@@ -65,8 +65,10 @@ ABSOLUTE_API_URL = re.compile(
 #: plain string, is still flagged; `test_the_exemption_hides_only_the_library_parsing_base` holds
 #: that. A version of the library that changes the expression makes this test red again, which
 #: is the safe direction.
+#: Either quote the bundler writes (exit-tests run #3, 30 November 2026: the build now emits template literals,
+#: `new URL(e,`http://127.0.0.1`)[t===`fragment`?`hash`:`search`]`), each pair matched to itself.
 LIBRARY_URL_PARSING_BASE = re.compile(
-    r'new URL\([\w$]+,"http://127\.0\.0\.1"\)\[[\w$]+==="fragment"\?"hash":"search"\]'
+    r'new URL\([\w$]+,(["`])http://127\.0\.0\.1\1\)\[[\w$]+===(["`])fragment\2\?(["`])hash\3:(["`])search\4\]'
 )
 
 

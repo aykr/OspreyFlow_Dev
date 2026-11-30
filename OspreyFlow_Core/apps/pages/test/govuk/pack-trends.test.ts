@@ -34,6 +34,8 @@ import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { WITHHELD_ITEMS_SENTENCE, formatDay } from "@ospreyflow/glass-shared";
 import type * as Real from "@ospreyflow/glass-shared";
 
@@ -904,14 +906,14 @@ describe("trends shown together (the govuk tree)", () => {
     const working = await trendsPage(editor);
     expect(trendsOf(working.text).map((t) => t.title)).toEqual(["Harbour meetings", "Ferry crossings", "Toll payments"]);
     expect(textOf(mainOf(working.text))).toContain("The working pack, as it stands now.");
-    expect(calls(editor.conduit)).toEqual([DRAFT_CALL]);
+    expect(calls(editor.conduit)).toEqual([DRAFT_CALL, ...FRAME_READS]);
     const reader = await world({ packs: [published], rights: [READ_REPORTS] });
     const version = await trendsPage(reader);
     expect(version.status).toBe(200);
     expect(trendsOf(version.text).map((t) => t.title)).toEqual(["Toll payments", "Harbour meetings"]);
     expect(textOf(mainOf(version.text))).toContain("Published version 2, on 3 November 2026.");
     expect(textOf(mainOf(version.text))).not.toContain("The working pack");
-    expect(calls(reader.conduit)).toEqual([DRAFT_CALL, PUBLISHED_CALL]);
+    expect(calls(reader.conduit)).toEqual([DRAFT_CALL, PUBLISHED_CALL, ...FRAME_READS]);
     // A published version's withheld item is said the same way.
     const hiddenThere = await trendsPage(await world({ packs: [published], rights: [READ_REPORTS], hide: ["item-toll"] }));
     expect(trendsOf(hiddenThere.text).map((t) => t.title)).toEqual(["Harbour meetings"]);
@@ -926,7 +928,7 @@ describe("trends shown together (the govuk tree)", () => {
       .set("X-CSRF-Token", w.csrf)
       .set("X-Forwarded-For", "203.0.113.7");
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([DRAFT_CALL]);
+    expect(calls(w.conduit)).toEqual([DRAFT_CALL, ...FRAME_READS]);
     const allowed = new Set(["authorization", "accept", "host", "connection", "user-agent", "accept-language", "accept-encoding", "sec-fetch-mode"]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);
@@ -958,7 +960,7 @@ describe("trends shown together (the govuk tree)", () => {
     // A plain name, ULIDs and dotted or underscored names included, is sent as it is, once.
     const plain = await world({ packs: [pack({ id: "01J9ZX3K.pack_2-a" })] });
     expect((await getAs(plain, address(CASE, "01J9ZX3K.pack_2-a"))).status).toBe(200);
-    expect(calls(plain.conduit)).toEqual([`GET /v1/investigations/${CASE}/packs/01J9ZX3K.pack_2-a`]);
+    expect(calls(plain.conduit)).toEqual([`GET /v1/investigations/${CASE}/packs/01J9ZX3K.pack_2-a`, ...FRAME_READS]);
     const bare = await world();
     const unsigned = await request(bare.app).get(address());
     expect(unsigned.status).toBe(302);
@@ -983,8 +985,8 @@ describe("trends shown together (the govuk tree)", () => {
       const res = await trendsPage(await world(options));
       expect(structureProblems(res.text), JSON.stringify(options)).toEqual([]);
       const stops = focusable(res.text);
-      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", ...buttons, "Back to Home"]);
-      expect(stops.map((s) => s.href)).toEqual(["#main", undefined, ...buttons.map(() => undefined), "/"]);
+      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Your account", ...buttons, "Back to Home", ...FOOTER_TEXTS]);
+      expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/account", ...buttons.map(() => undefined), "/", ...FOOTER_HREFS]);
     }
     const res = await trendsPage(await world());
     expect(headings(mainOf(res.text))).toEqual([

@@ -10,7 +10,7 @@
  */
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -101,12 +101,15 @@ describe("the bundle refuses a drawing library", () => {
  */
 describe("the budget page's bundle alone may carry Sigma", () => {
   it("names the two drawing modules, and for each only what it imports", () => {
-    expect(assets.DRAWING_MODULES).toEqual({ graph: ["sigma", "@sigma/node-image"], map: ["maplibre-gl", "sigma", "@sigma/layer-maplibre"] });
+    expect(assets.DRAWING_MODULES).toEqual({ graph: ["sigma", "@sigma/node-image", "@sigma/export-image"], map: ["maplibre-gl", "sigma", "@sigma/layer-maplibre"] });
     const source = readFileSync(GRAPH_MODULE, "utf8");
     const imported = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gms)].map((match) => match[1]);
     expect(imported.sort()).toEqual(["@sigma/node-image", "graphology", "sigma", "sigma/rendering"]);
     const mapImports = [...readFileSync(MAP_MODULE, "utf8").matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gms)].map((match) => match[1]);
     expect([...new Set(mapImports)].sort()).toEqual(["maplibre-gl", "pmtiles"]);
+    // Slice AE3: the chart's capture, beside the live renderer, is the one importer of `@sigma/export-image` (when a chart is captured).
+    const capture = readFileSync(join(dirname(GRAPH_MODULE), "liveChartCapture.ts"), "utf8");
+    expect(capture).toContain('await import("@sigma/export-image")');
     // Slice GG5f: the map folder's allowance is the drawing libraries its own files import, between them (the case map's page entry
     // draws the graph over the map), and no more.
     const mapFolder = join(PAGES, "modules", "map");
@@ -159,9 +162,9 @@ describe("the budget page's bundle alone may carry Sigma", () => {
   it("builds only the drawing module's page entries into the pages' own build, with Sigma in those bundles alone", async () => {
     const { manifest, outDir } = await assets.buildAssets({ outDir: join(root, "out-production") });
     const graphEntries = Object.keys(manifest).filter((key) => /graph/.test(key));
-    // Each graph page's own entry (the saved view's, GG2b; the live graph's, GG2e1), never the module's `index.ts`.
-    // The Map step's drawn row template (slice IS4m2a) and the graph preview (slice PV2) are the third and fourth page entries.
-    expect(graphEntries).toEqual(["modules/graph/live-graph.page.ts", "modules/graph/map-template.page.ts", "modules/graph/preview-graph.page.ts", "modules/graph/saved-view.page.ts"]);
+    // Each graph page's own entry (the saved view's, GG2b; the live graph's, GG2e1; Verify's, IS5g2), never the module's `index.ts`.
+    // The Map step's drawn row template (slice IS4m2a) and the graph preview (slice PV2) are page entries too.
+    expect(graphEntries).toEqual(["modules/graph/live-graph.page.ts", "modules/graph/map-template.page.ts", "modules/graph/preview-graph.page.ts", "modules/graph/saved-view.page.ts", "modules/graph/studio-verify.page.ts"]);
     const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
     expect(written.length).toBeGreaterThan(1);
     const withSigma = written.filter((name) => readFileSync(join(outDir, name), "utf8").includes("sigma-mouse"));

@@ -30,6 +30,8 @@
  */
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { utcStampOf } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
@@ -416,9 +418,12 @@ const boardsProblems = (html: string, caseId: string): string[] => {
 /** The case's page's stops, in order (CS60): the same function reads the real page and each planted one. */
 const STOPS = [
   "#main",
+  // The frame's places (slice HM2): this reader's rights open the Glass.
+  ...GLASS_PLACE_HREFS,
   "Sign out",
-  // The page's contents (slice GR1e, the saved views among them), and the drawing boards and timeline links with the case's facts
-  // (slices GG4a and GG3c).
+  "/account",
+  // The page's contents (slice GR1e, the saved views among them), the drawing boards and timeline links with the case's facts
+  // (slices GG4a and GG3c), its settings (GR1f1) and the assessment's (slice AE1).
   "#about",
   "#brief",
   "#history",
@@ -427,6 +432,9 @@ const STOPS = [
   "/cases/timeline?case=c-harbour",
   "/cases/explore?case=c-harbour",
   "/cases/connections?case=c-harbour",
+  // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
+  `${pageOf("c-harbour")}&settings=1`,
+  "/cases/assessment?case=c-harbour",
   viewHrefOf("c-harbour", "v-night"),
   // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
   askAboutOf("c-harbour", "v-night"),
@@ -454,6 +462,7 @@ const STOPS = [
   "Save the view",
   PATH,
   "/",
+  ...FOOTER_HREFS,
 ];
 const stopsProblems = (html: string): string[] => {
   const stops = focusable(html).map((s) => s.href ?? s.name ?? s.text);
@@ -464,12 +473,12 @@ const stopsProblems = (html: string): string[] => {
  * changed only for that read). */
 const caseCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
-  // The last is whether "Add a file" is offered (slice GG3e).
-  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/history`, "GET /v1/investigations", `GET /v1/investigations/${e}/views`, "GET /v1/me", "GET /v1/me/rights"];
+  // The last but two is whether "Add a file" is offered (slice GG3e); the GOV.UK frame's own two reads follow (FRM1).
+  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/history`, "GET /v1/investigations", `GET /v1/investigations/${e}/views`, "GET /v1/me", "GET /v1/me/rights", ...FRAME_READS];
 };
 const askingCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
-  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/views`, "GET /v1/me"];
+  return [`GET /v1/investigations/${e}`, `GET /v1/investigations/${e}/brief`, `GET /v1/investigations/${e}/views`, "GET /v1/me", ...FRAME_READS];
 };
 const callProblems = (made: string[], want: string[]): string[] => (JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page asked ${JSON.stringify(made)}, not ${JSON.stringify(want)}`]);
 
@@ -877,10 +886,10 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
     w.conduit.calls.splice(0);
     await getAs(w, askingOf("c-harbour", "v-night"));
     expect(callProblems(calls(w.conduit), askingCalls("c-harbour"))).toEqual([]);
-    // A form's own error redraws the page from the six reads, and writes nothing.
+    // A form's own error redraws the page from its own reads, GG3e's rights read among them, and writes nothing. It answers 4xx, so the frame makes neither of its two (HM2).
     w.conduit.calls.splice(0);
     await postAs(w, saveFields({ name: "" }));
-    expect(callProblems(calls(w.conduit), caseCalls("c-harbour"))).toEqual([]);
+    expect(callProblems(calls(w.conduit), caseCalls("c-harbour").slice(0, -FRAME_READS.length))).toEqual([]);
     // A write asks its one route and nothing before it, and its body carries nothing of the form's but name and filter.
     w.conduit.calls.splice(0);
     await postAs(w, { action: "delete", case: "c-harbour", view: "v-ferry" });
@@ -932,7 +941,9 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
     expect(stopsProblems(page.text)).toEqual([]);
     expect(STOPS).toEqual([
       "#main",
+      ...GLASS_PLACE_HREFS,
       "Sign out",
+      "/account",
       "#about",
       "#brief",
       "#history",
@@ -941,6 +952,9 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "/cases/timeline?case=c-harbour",
       "/cases/explore?case=c-harbour",
       "/cases/connections?case=c-harbour",
+      // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
+      `${pageOf("c-harbour")}&settings=1`,
+      "/cases/assessment?case=c-harbour",
       viewHrefOf("c-harbour", "v-night"),
       // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
       askAboutOf("c-harbour", "v-night"),
@@ -968,6 +982,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "Save the view",
       PATH,
       "/",
+      ...FOOTER_HREFS,
     ]);
     expect(headings(mainOf(page.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, 3, 3, 2, 2, 3]);
     const asking = await getAs(w, askingOf("c-harbour", "v-night"));
@@ -1123,6 +1138,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
         expect(await viewsCensusProblems(moved(field, "used", "left"))).toContain(`CaseView.${field} is left out but changes the page`);
       }
       expect(await viewsCensusProblems(moved("name", "drawn", "used"))).toContain("CaseView.name is used but its value is on the page");
+      // Each census renders the page several times, each render with the frame's own two reads (HM2, SB2): past the default 5 s here.
     }, 30_000);
 
     it("CS61: the fixture Conduit refuses what the real views routes refuse, in their order", async () => {

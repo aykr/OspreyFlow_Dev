@@ -59,6 +59,10 @@ import { MultipartRefusal } from "./multipart.js";
 import type { PageModule } from "./pages.js";
 import { ADD_WORDS, DOCUMENT_WORDS, addFormView, addedId, caseHref, documentHref, documentView, fieldProblems, levelAdds, markingsOffered, mayAddFiles, refusalOf } from "./views/documentWords.js";
 import type { AddProblem } from "./views/documentWords.js";
+import { markGet, markPost } from "./documentDesignate.js";
+import { findingsGet, findingsHref, findingsPost, isFindingsPost } from "./documentFindings.js";
+import { FINDINGS_WORDS } from "./views/documentFindingsWords.js";
+import { MARK_WORDS } from "./views/documentMarkWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
@@ -98,12 +102,16 @@ const notFound = (res: Response): void => void res.status(404).render("error", {
 
 async function documentGet(req: Request, res: Response): Promise<void> {
   if (req.query["add"] !== undefined) return addGet(req, res);
+  // Marking words as an entity (slice GG3f1): its own page, in the reader's address.
+  if (req.query["mark"] !== undefined) return markGet(req, res);
+  // A document's findings (slice GG3f2): its own page, in the reader's address.
+  if (req.query["findings"] !== undefined) return findingsGet(req, res);
   const caseId = req.query["case"];
   const documentId = req.query["document"];
   if (!plain(caseId) || !plain(documentId)) return notFound(res);
   const title = DOCUMENT_WORDS.about;
   const unreadable = (status = 502): void => void res.status(status).render("document", context(title, { kind: "unreadable", caseHref: caseHref(caseId) }));
-  const ended = (): void => void res.status(401).render("document", context(title, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
+  const ended = (body?: unknown): void => void res.status(401).render("document", context(title, { kind: "ended" }, { ended: refusalWords(401, body, "") }));
 
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
@@ -119,14 +127,20 @@ async function documentGet(req: Request, res: Response): Promise<void> {
 
   const reply = await ask(conduit, v1("investigations", caseId, "documents", documentId, "reader"));
   if (reply === undefined) return unreadable();
-  if (reply.status === 401) return ended();
+  if (reply.status === 401) return ended(reply.json);
   if (refused(reply)) return notFound(res);
   const view = reply.status === 200 ? documentView(caseId, documentId, reply.json) : undefined;
   if (view === undefined) return unreadable();
-  // A file just added as this document: said once, as its page is drawn.
+  // A file just added as this document, or words just marked in it: said once, as its page is drawn.
   const added = req.session.documentAdded === documentId;
   if (added) delete req.session.documentAdded;
-  res.render("document", context(view.title, view, added ? { notice: ADD_WORDS.added } : {}));
+  const marked = req.session.documentMarked?.document === documentId ? req.session.documentMarked : undefined;
+  if (marked !== undefined) delete req.session.documentMarked;
+  const notice = added ? ADD_WORDS.added : marked !== undefined ? MARK_WORDS.marked(marked.type) : undefined;
+  // The way to mark words in it (slice GG3f1): an offer, for a document with text; the mark page says who may.
+  // And its findings (slice GG3f2): an offer to every reader; the findings page says who may see them.
+  const marking = { markHref: `${documentHref(caseId, documentId)}&mark=1`, markLink: MARK_WORDS.link, findingsHref: findingsHref(caseId, documentId), findingsLink: FINDINGS_WORDS.link };
+  res.render("document", context(view.title, view, notice === undefined ? marking : { ...marking, notice }));
 }
 
 // ------------------------------------------------------------------------------------------------ adding a file (slice GG3e)
@@ -350,6 +364,8 @@ async function addPost(req: Request, res: Response): Promise<void> {
 }
 
 async function documentPost(req: Request, res: Response): Promise<void> {
+  // A url-encoded post is a mark form's (slice GG3f1), its token checked by `csrf.ts` before this; a file's post is multipart.
+  if (formKind(req.headers["content-type"]) === "urlencoded") return isFindingsPost(req.body) ? findingsPost(req, res) : markPost(req, res);
   await addPost(req, res);
 }
 

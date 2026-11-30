@@ -1,0 +1,40 @@
+     [32m✓[39m CS15: each check is red against the real page with one thing changed [2m(7)[22m
+       [33m[2m✓[22m[39m CS15: the census fails for a drawn field that changes nothing, the structure for a control or a link out of order, scripts off for a script[33m 4253[2mms[22m[39m
+   [32m✓[39m the history part of a case's page (scenario CS, slice GR1e) [2m(13)[22m
+     [33m[2m✓[22m[39m CS17: each label is drawn as the Conduit sent it; a stored label that is not fixed text is sent and drawn as Changed; one the route cannot send is could not be read[33m 304[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Suites 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m test/govuk/case-history.test.ts[2m [ test/govuk/case-history.test.ts ][22m
+[31m[1mError[22m: Cannot find module '../../server/views/caseHistoryWords.js' imported from /home/ospreyflow_build/away-docs2/OspreyFlow_Core/apps/pages/test/govuk/case-history.test.ts[39m
+[36m [2m❯[22m test/govuk/case-history.test.ts:[2m29:1[22m[39m
+    [90m 27|[39m import { PAGES } from "../../server/pageList.js";
+    [90m 28|[39m import { MemorySessionStore } from "../../server/sessionStore.js";
+    [90m 29|[39m import { HISTORY_WORDS } from "../../server/views/caseHistoryWords.js";
+    [90m   |[39m [31m^[39m
+    [90m 30|[39m import { LIVE_WORDS } from "../../server/views/liveGraphWords.js";
+    [90m 31|[39m import { testClock } from "../support/clock.js";
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m36 passed[39m[22m[90m (36)[39m
+[2m   Start at [22m 16:50:23
+[2m   Duration [22m 8.23s[2m (tests 92%, import 4%, transform 3%)[22m
+
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[a field added to the access answer]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[a field added to the dataset]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[a drawn access field moved to left out in the module alone]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[a left-out dataset field dropped from the settings sentence]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[the domains' sentence written again in the workspace]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[the domains' sentence no longer the shared package's]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[a change row removed]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[a change case retitled so its page test names no CS74]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[the change's keyboard walk naming no scenario]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[the change's scripts-off walk naming no scenario]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[a field added to the change's body]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[the page sending a field the model has not]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[the change's census sentence naming another field]
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py::test_the_check_fails_for_each_planted_fault[the change's one-call rule left out]
+101 failed in 26.28s

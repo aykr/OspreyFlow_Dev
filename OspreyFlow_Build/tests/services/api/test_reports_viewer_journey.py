@@ -319,6 +319,11 @@ OPEN_TO_ANY_SIGNED_IN = {
     # the token it holds, a kind from a closed list and no free text. A Reports Viewer reads nothing
     # through it and can record nothing of anyone else's (`test_sign_in_events_ingress.py`).
     "record_session_event",
+} | {
+    # AD4a1 and AD4b (ADR-152 Amendment 6 points 5 and 7): how every page is drawn and the
+    # deployment's logo, to everyone, before sign-in as well as after; the deployment's own words and
+    # picture, nothing of any case. Their writes name `administer_system`, which a Reports Viewer lacks.
+    "get_appearance_route", "get_appearance_logo_route",
 }  # fmt: skip
 
 #: L1.7 (ADR-141 decision 10), weighed at its rebase on 10 November: the run API names no right

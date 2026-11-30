@@ -1713,3 +1713,124 @@ def test_the_export_check_fails_for_a_reader_given_the_override_right(monkeypatc
     planted = page_goldens.compute(export_routes.ROUTE_ID, only={"consult.export-no-override-2.json"})
     problems = export_problems({**page_goldens.on_disk(export_routes.ROUTE_ID), **planted})
     assert any("is exported" in p for p in problems) and any("wrote the export ledger" in p for p in problems), problems
+
+
+# ------------------------------------------------------------------------------------------------ 12. Admin › People (slice AD3b)
+#
+# The three reads of the People list (`GET /v1/admin/people`, `/roles`, `/sign-in`), each a route module over `admin_world.py`'s world.
+# Which test fails if the invariant is broken (rule 12):
+#  * a golden not what its route answers now (a name edited by hand)                     -> `test_each_admin_golden_is_what_its_route_answers_now`
+#  * a refusal golden hand-written, or a stand-in asked before the right is checked     -> `test_the_admin_refusals_are_the_routes_own_and_ask_no_store`
+#  * a stand-in answering one unit for every reader                                     -> `test_the_other_units_administrator_is_the_routes_own_answer`
+#  * a role label copied rather than the route's                                        -> `test_the_role_labels_are_the_routes_own`
+#  * a world opening a connection                                                       -> `test_no_admin_world_opens_a_connection`
+#  * the writer rewriting another route's files, or bytes with no change                -> `test_writing_one_admin_route_touches_no_other`
+
+from tests.glass_trees.page_goldens import admin_people_route, admin_roles_route, admin_sign_in_route, admin_world  # noqa: E402
+
+ADMIN_ROUTES = [admin_people_route.ROUTE_ID, admin_roles_route.ROUTE_ID, admin_sign_in_route.ROUTE_ID]
+RIGHT_REQUIRED = {"detail": {"error": "right_required", "right": "manage_people"}}
+
+
+@pytest.fixture(scope="module")
+def admin_now() -> dict[str, dict[str, str]]:
+    return {route: page_goldens.compute(route) for route in ADMIN_ROUTES}
+
+
+def test_the_admin_routes_are_registered() -> None:
+    assert set(ADMIN_ROUTES) <= set(page_goldens.ROUTES)
+
+
+@pytest.mark.parametrize("route", ADMIN_ROUTES)
+def test_each_admin_golden_is_what_its_route_answers_now(route: str, admin_now: dict[str, dict[str, str]]) -> None:
+    disk = page_goldens.on_disk(route)
+    assert sorted(disk) == sorted(admin_now[route]), f"write them with `python -m scripts.page_goldens --write {route}`"
+    assert page_goldens.drift(route, admin_now[route], disk) == []
+    # Red: a name edited by hand is named with its route, world and field.
+    name = "main.administrator.json"
+    edited = json.loads(disk[name])
+    body = edited["answers"][0]["body"]
+    if route == admin_people_route.ROUTE_ID:
+        body[0]["name"] = "Alex Altered"
+    elif route == admin_roles_route.ROUTE_ID:
+        body["built_in"][0]["label"] = "A label copied in"
+    else:
+        body["kind"] = "entra"
+    found = page_goldens.drift(route, admin_now[route], {**disk, name: page_goldens.render(edited)})
+    assert found and all(f.startswith(f"{route} {name}:") for f in found), found
+
+
+@pytest.mark.parametrize("route", ADMIN_ROUTES)
+def test_the_admin_refusals_are_the_routes_own_and_ask_no_store(route: str, admin_now: dict[str, dict[str, str]]) -> None:
+    refused = json.loads(page_goldens.on_disk(route)["main.no-right.json"])["answers"][0]
+    assert (refused["status"], refused["body"]) == (403, RIGHT_REQUIRED)
+    # Asked before anything else the route does: the stand-ins saw no call for the reader without the right.
+    page_goldens.compute(route, only={"main.no-right.json", "main.administrator.json"})
+    asked = admin_world.LAST_ASKED[route]
+    assert asked["main.no-right.json"] == []
+    if route != admin_sign_in_route.ROUTE_ID:
+        assert asked["main.administrator.json"], "the administrator's read asked nothing: the stand-in is not the route's store"
+    # Red: a refusal hand-written as the Conduit's 404 is found by the drift check.
+    disk = page_goldens.on_disk(route)
+    hand = json.loads(disk["main.no-right.json"])
+    hand["answers"][0].update(status=404, body={"detail": "Not Found"})
+    assert page_goldens.drift(route, admin_now[route], {**disk, "main.no-right.json": page_goldens.render(hand)})
+
+
+def test_the_other_units_administrator_is_the_routes_own_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The people route lists every person in the realm, whoever asks (`list_people_route`, "Every person in the realm"): the other
+    unit's administrator is sent the same four people, written by the route, never a list of this file's making."""
+    disk = page_goldens.on_disk(admin_people_route.ROUTE_ID)
+    own = json.loads(disk["main.administrator.json"])["answers"][0]["body"]
+    other = json.loads(disk["main.other-unit-administrator.json"])["answers"][0]["body"]
+    assert [p["name"] for p in own] == ["Alex Example", "Blake Sample", "Casey Test", "Drew Placeholder"]
+    assert other == own
+    # Red: a stand-in that answers one unit's people (none for this world's other unit) writes another answer, which the drift
+    # check refuses and the equality above would not survive.
+    async def one_unit(self: Any) -> list[Any]:
+        return []
+
+    monkeypatch.setattr(admin_world.Directory, "list_people", one_unit)
+    name = "main.other-unit-administrator.json"
+    now = page_goldens.compute(admin_people_route.ROUTE_ID, only={name})
+    assert json.loads(now[name])["answers"][0]["body"] != own
+    assert page_goldens.drift(admin_people_route.ROUTE_ID, now, {name: disk[name]})
+
+
+def test_the_role_labels_are_the_routes_own() -> None:
+    from services.api.app import BUILT_IN_ROLE_LABELS
+
+    body = json.loads(page_goldens.on_disk(admin_roles_route.ROUTE_ID)["main.administrator.json"])["answers"][0]["body"]
+    labels = {role["id"]: role["label"] for role in body["built_in"]}
+    assert {k: v for k, v in labels.items() if k != "super_user"} == dict(BUILT_IN_ROLE_LABELS)
+    assert labels["super_user"] == "Super user"
+    assert [(r["id"], r["name"], r["holders"]) for r in body["custom"]] == [("night-desk", "Night desk", 1)]
+
+
+def test_the_sign_in_kind_is_the_routes_own_on_each_world() -> None:
+    disk = page_goldens.on_disk(admin_sign_in_route.ROUTE_ID)
+    kind = lambda name: json.loads(disk[name])["answers"][0]["body"]  # noqa: E731
+    assert kind("main.administrator.json") == {"kind": "keycloak", "administrator_sets": []}
+    assert kind("entra.entra-administrator.json") == {"kind": "entra", "administrator_sets": ["clearance", "org_unit"]}
+
+
+def test_no_admin_world_opens_a_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    import socket
+
+    async def connecting(self: Any) -> list[Any]:
+        socket.create_connection(("127.0.0.1", 9), timeout=0.1)
+        return []
+
+    monkeypatch.setattr(admin_world.Directory, "list_people", connecting)
+    with pytest.raises(page_goldens.NoConnectionError):
+        page_goldens.compute(admin_people_route.ROUTE_ID, only={"main.administrator.json"})
+
+
+def test_writing_one_admin_route_touches_no_other(tmp_path: Path, admin_now: dict[str, dict[str, str]], monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "goldens"
+    shutil.copytree(page_goldens.GOLDENS, root)
+    before = _bytes(root)
+    monkeypatch.setattr(page_goldens, "documents", lambda route_id, **_: parsed(admin_now[route_id]))
+    for route in ADMIN_ROUTES:
+        assert page_goldens.write(route, root=root) == [], route
+    assert _bytes(root) == before

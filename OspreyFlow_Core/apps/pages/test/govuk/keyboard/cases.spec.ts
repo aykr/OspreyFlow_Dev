@@ -6,6 +6,9 @@
 // the case for the `govuk` tree against a fixture Conduit that refuses what the real routes refuse.
 // **New case** (slice GR1b; scenario CS40): CK5 walks the form's stops, chooses an existing dataset by the arrow keys, ticks a box by
 // Space and makes the case by Enter; CK6 makes one with a new dataset, from a refused name to the banner.
+// **The settings page** (slice GR1f1; scenario CS72): CK10 follows the case's "Settings and access" link by Enter, walks the page's
+// stops and goes back to the case by Enter. **Changing what a case reads** (slice GR1f3; scenario CS84): CK11 reaches the checked radio by
+// Tab, chooses another by the arrow keys and sends the change by Enter on the button, ending on the settings page with its sentence.
 // **The saved views** (slice GR1d) are forms: CK7 to CK9 save a view, share one and delete one by keyboard (Tab, typing and Enter; a
 // control is reached with `.focus()` where the tab order is proved by its own step, as GR1a's cases do), each ending on the case's page
 // with the sentence that says what was done.
@@ -14,7 +17,7 @@ import type { Page } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { ASKING_TAB_ORDER, CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, focused, openCases, withCases } from "../casesServer.js";
+import { ASKING_TAB_ORDER, CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, SHARER_SETTINGS_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, focused, openCases, withCases } from "../casesServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -22,6 +25,41 @@ test.beforeAll(async () => {
 });
 test.beforeEach(async ({ context }) => {
   await viaProxy(context);
+});
+
+test.describe("the account link in the header, by keyboard (slice SI1; scenario SG7)", () => {
+  test("AK1: Your account is the stop after the sign-out, and Enter on it opens the account page, whose sign-out works by Enter", async ({ page }) => {
+    await withCases(assets, async (base) => {
+      await openCases(page, base);
+      await page.getByRole("button", { name: "Sign out" }).focus();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("link", { name: "Your account" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/account$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your account");
+      await page.getByRole("button", { name: "Sign out" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).not.toHaveURL(new RegExp(`^${base}/account$`));
+    });
+  });
+});
+
+test.describe("the places in the header, by keyboard (slice HM2; scenario FR33)", () => {
+  test("PK1: the Glass is the stop after the skip link, marked as the current place, and Enter on it from a case's page opens the cases list", async ({ page }) => {
+    await withCases(assets, async (base) => {
+      await openCases(page, base, "/cases?case=k-harbour");
+      // The banner names the place and the case, from the page's own view.
+      await expect(page.getByRole("region", { name: "Where you are" })).toHaveText("You are in the Glass · Harbour watch");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      const glass = page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "The Glass" });
+      await expect(glass).toBeFocused();
+      await expect(glass).toHaveAttribute("aria-current", "page");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases$`));
+      await expect(page.getByRole("region", { name: "Where you are" })).toHaveText("You are in the Glass");
+    });
+  });
 });
 
 test.describe("the cases page with scripts", () => {
@@ -143,7 +181,10 @@ test.describe("New case by keyboard", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?new=1$`));
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("New case");
         await tabTo(page, "a: Skip to main content");
+        // The frame's places (slice HM2): this reader's rights open the Glass.
+        await tabTo(page, "a: The Glass");
         await tabTo(page, "button: Sign out");
+        await tabTo(page, "a: Your account");
         await tabTo(page, "input: Case name");
         await page.keyboard.type("Keyboard watch");
         // The data question is one stop, its checked radio; the arrow keys choose within it, and back again.
@@ -200,7 +241,10 @@ test.describe("New case by keyboard", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=c-made-1$`));
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Untitled case");
         await tabTo(page, "a: Skip to main content");
+        // The frame's places (slice HM2): this reader's rights open the Glass.
+        await tabTo(page, "a: The Glass");
         await tabTo(page, "button: Sign out");
+        await tabTo(page, "a: Your account");
         await tabTo(page, "a: Open the Ingest Studio");
         await tabTo(page, "a: About this case");
         await tabTo(page, "a: Brief");
@@ -210,6 +254,9 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "a: The case's timeline");
         await tabTo(page, "a: Explore the case's data");
         await tabTo(page, "a: Find connections");
+        await tabTo(page, "a: Settings and access");
+        await tabTo(page, "a: The case's assessment");
+        await tabTo(page, "a: Change the brief");
         await tabTo(page, "a: See this case's drawing boards");
         for (const stop of ["input: Name", "input: Day", "input: Month", "input: Year", "input: Day", "input: Month", "input: Year", "button: Save the view"]) await tabTo(page, stop);
         await tabTo(page, "a: Back to your cases");
@@ -282,5 +329,44 @@ test.describe("a case's saved views with scripts", () => {
       await expect(page.getByRole("status")).toHaveText("Your view was deleted. Nothing else was deleted with it.");
       await expect(page.getByRole("table", { name: "Saved views in this case" }).getByRole("rowheader")).toHaveText(["Shared manifests"]);
     });
+  });
+  test("CK10 (CS72): Enter on Settings and access opens the case's settings page; its stops come in order; Enter on the way back returns to the case", async ({ page }) => {
+    await withCases(assets, async (base) => {
+      await openCases(page, base, "/cases?case=k-harbour");
+      // The timeline's link (slice GG3c) comes between the boards' and the settings'.
+      await page.getByRole("link", { name: "The case's timeline" }).focus();
+      await page.keyboard.press("Tab");
+      expect(await focused(page)).toBe("a: Settings and access");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings and access");
+      await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Data this case reads", "Domain models", "Who can open this case"]);
+      await expect(page.getByText("Quay ledger · ds-k")).toBeVisible();
+      expect(await caseTabOrder(page)).toEqual(SETTINGS_TAB_ORDER);
+      await page.getByRole("link", { name: "Back to the case" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
+    });
+  });
+  test("CK11 (CS84): Tab reaches the checked radio, an arrow key chooses another, and Enter on the button changes what the case reads", async ({ page }) => {
+    await withCases(
+      assets,
+      async (base) => {
+        await openCases(page, base, "/cases?case=k-harbour&settings=1");
+        await expect(page.getByRole("group", { name: "Choose the dataset this case reads" })).toBeVisible();
+        expect(await caseTabOrder(page)).toEqual(SHARER_SETTINGS_TAB_ORDER);
+        await page.getByRole("radio", { name: "Quay ledger · ds-k" }).focus();
+        await page.keyboard.press("ArrowUp");
+        await expect(page.getByRole("radio", { name: "Gate camera log · ds-k-gate" })).toBeChecked();
+        await page.keyboard.press("Tab");
+        expect(await focused(page)).toBe("button: Change the dataset");
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
+        await expect(page.getByRole("status")).toHaveText("This case now reads Gate camera log.");
+        await expect(page.getByRole("radio", { name: "Gate camera log · ds-k-gate" })).toBeChecked();
+      },
+      "sharer",
+    );
   });
 });

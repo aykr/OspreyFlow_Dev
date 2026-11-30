@@ -638,6 +638,11 @@ NON_JSON_ROUTES: dict[str, str] = {
     "DELETE /v1/investigations/{investigation_id}/packs/{pack_id}/items/{item_id}": "204, no body",
     "GET /v1/investigations/{investigation_id}/documents/{document_id}/file": "a file's bytes",
     "GET /v1/investigations/{investigation_id}/nodes/{node_id}/picture": "an image's bytes",
+    # AD4b (ADR-152 Amendment 6 point 5): the deployment's logo, and its change and removal, which
+    # answer the appearance as told (`_appearance_told`): names, colours and a digest, no case's figure.
+    "GET /v1/appearance/logo": "an image's bytes",
+    "PUT /v1/appearance/logo": "the deployment's appearance as told: no figure of any case",
+    "DELETE /v1/appearance/logo": "the deployment's appearance as told: no figure of any case",
     "GET /v1/map/tiles/{provider_id}/{z}/{x}/{y}": "a map tile's bytes",
     "GET /v1/map/local-source/{provider_id}": "a map source file's bytes",
     "GET /v1/investigations/{investigation_id}/sites/{site_id}/image": "an image's bytes",

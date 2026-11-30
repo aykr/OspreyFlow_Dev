@@ -9,6 +9,7 @@
 // rule filter by keyboard, Enter on a newest alert, and Enter on the way back to the alert the page was opened from. An alert's own
 // page is slice RM1c's (`/alerts?alert=<id>`): until it is in the service the address answers as a path nothing serves, and these
 // cases prove the link is reached and followed, which is this page's part.
+import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -33,7 +34,9 @@ test.beforeEach(async ({ context }) => {
 /** The page's own stops, in its own order: the skip link, the layout's sign-out, the periods but the one shown (12), the way back. */
 const TAB_ORDER = [
   "a: Skip to main content",
-  "button: Sign out",
+  // The frame's place for this reader (HM2).
+  "a: The Glass",
+  "button: Sign out", "a: Your account",
   // GR6a1: the Published place, for the Reports Viewer, once its page is served.
   "a: Published",
   "a: Data feeds",
@@ -46,6 +49,7 @@ const TAB_ORDER = [
   "a: Structuring: Synthetic alert number 1",
   "a: See every alert in the queue",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];
 
 async function withPage(run: (base: string) => Promise<void>, alertOpened?: string): Promise<void> {

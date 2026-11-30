@@ -49,9 +49,10 @@ export const ALLOWED_DRAWING = [];
  * (`*.page.ts`, slice GG2b) are the production build's. `map` draws the graph over the map (slice GG5f): Sigma 4, bound to
  * MapLibre by `@sigma/layer-maplibre`, the one binding `spec/02` names. `graph` also takes `@sigma/node-image`, by name and never
  * the rest of `@sigma/*`, for an item's own picture and a type's icon drawn inside a node (slice GG2h1; ADR-152 decision 9's
- * amendment, applied on the branch by the owner's ruling of 30 November 2026), at the version the React workspace resolves.
+ * amendment, applied on the branch by the owner's ruling of 30 November 2026), at the version the React workspace resolves; and
+ * `@sigma/export-image`, the live graph page's chart capture (slice AE3), imported by its page entry alone.
  */
-export const DRAWING_MODULES = { graph: ["sigma", "@sigma/node-image"], map: ["maplibre-gl", "sigma", "@sigma/layer-maplibre"] };
+export const DRAWING_MODULES = { graph: ["sigma", "@sigma/node-image", "@sigma/export-image"], map: ["maplibre-gl", "sigma", "@sigma/layer-maplibre"] };
 /**
  * A drawing module's worker: a file of the library's own, written beside the module unchanged, under a content-hashed `.js` name
  * (the asset handler serves no `.mjs`), so that the page names it on its own origin (`worker-src 'self'`). `map` is MapLibre's

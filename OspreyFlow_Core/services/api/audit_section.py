@@ -237,6 +237,8 @@ READS_AND_OTHER: tuple[str, ...] = (
     # `scripts/grading_change.py` outside any case; no analyst asserts anything, so not *Analyst
     # assertions*.
     "grading_change",
+    # ADR-152 Amendment 6 point 9 (AD4b): Admin › Themes changed, its logo changed, or reset.
+    "appearance_changed", "appearance_logo_changed", "appearance_reset",
     # L1.6's refusal and reads: a connector's read refused, a connection tested.
     "connector_read_refused", "test_ingest_connection",
     "dataset_list_subscriptions", "list_deployment_list_imports", "list_deployment_lists",

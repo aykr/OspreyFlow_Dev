@@ -4,7 +4,8 @@
  *
  *   GET  /cases/graph?case=<id>
  *       the case (`GET /v1/investigations/{id}`, its own gate) and its saved views (`GET /v1/investigations/{id}/views`), read once each per
- *       render, as the person: the case's name, a sentence that the live graph needs scripts, and each saved view as a link to its own page.
+ *       render, as the person: the case's name, a sentence that the live graph needs scripts, and each saved view as a link to its own page,
+ *       and *History and restore*, a link to the case's history page (slice GR1e2, `caseHistory.ts`), drawn here so it is there with scripts off.
  *       Then the case's match strictness (`GET .../resolution/threshold`) and, when it is read, the reader's level on it from their case
  *       list (`GET /v1/investigations`), once each: the setting in words and, for an Editor or Author, the form that changes it.
  *       With scripts on, the graph module (`modules/graph/live-graph.page.ts`) opens the case's stream through the page service's own proxy
@@ -27,7 +28,9 @@
  *    and how many could not be shown, never which; the answer named in the address (`answer=`) is read by the module alone;
  *  - a change refused for the level (a Viewer's, a 403): the page's words, a 403; one that fails, or is answered with what the page cannot
  *    read: that nothing was changed, a 502.
- * The GOV.UK tree's alone. Its id is the `working-set` row's, whose route stays empty until I8.
+ * GET, and POST: a post to a link's address (`&link=`) is the inspector's note forms' (slice GG3d2, `notesPost` below); any other is the
+ * Match strictness form's (slice GG4i3, `strictnessPost`). The GOV.UK tree's alone. Its id is the `working-set` row's, whose route stays
+ * empty until I8.
  */
 import type { Request, Response } from "express";
 
@@ -36,6 +39,7 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
+import { historyHref } from "./views/caseHistoryWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
 import { MATCH_WORDS, editsIn, outcomeOf, stopAt, stopNamed, strictnessView, thresholdOf } from "./views/matchStrictnessWords.js";
@@ -44,6 +48,22 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 import { OVER_CAP_WORDS } from "./views/viewOverCapWords.js";
 import { dateWords, windowOf } from "./views/timelineWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import {
+  CONTACTS_FIRST,
+  CONTACTS_MAX,
+  INSPECTOR_WORDS,
+  eventsNounOfPage,
+  inspectorAnswerOf,
+  linkEventsOf,
+  linkHistoryOf,
+  linkInspection,
+  linkNotesOf,
+  nodeInspection,
+  sharedContactsOf,
+  NOTE_WORDS,
+  noteRefusalOf,
+} from "./views/inspectorWords.js";
+import type { InspectorAnswer, InspectorView } from "./views/inspectorWords.js";
 import { LIVE_FRAME, LIVE_PANEL_WORDS, PANEL_FILLERS, slotsOf } from "./views/livePanels.js";
 
 declare module "express-session" {
@@ -63,6 +83,36 @@ const refused = (reply: Reply): boolean => reply.status === 403 || reply.status 
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
 const graphHref = (caseId: string): string => `/cases/graph?case=${encodeURIComponent(caseId)}`;
 
+/** What the address asks the inspector to draw (GG3d1 question 3 (a)): a link with its events' page, or an item with one link type's
+ * shared contacts; nothing; or a malformed ask, which is the one 404 and opens nothing. */
+type Inspect = { link: string; events: number; editing?: string; removing?: string } | { node: string; contacts?: { edgeType: string; limit: number } } | null | "refused";
+const INSPECT_KEYS = ["link", "node", "events", "contacts", "limit", "change-note", "remove-note"] as const;
+const COUNT_TEXT = /^(0|[1-9]\d{0,8})$/;
+
+function inspectOf(query: Request["query"]): Inspect {
+  if (INSPECT_KEYS.some((key) => Array.isArray(query[key]))) return "refused";
+  const { link, node, events, contacts, limit } = query as Record<string, unknown>;
+  // GG3d2: a note's change form or its remove confirmation, on a link's address alone, one at a time.
+  const editing = query["change-note"];
+  const removing = query["remove-note"];
+  if (link !== undefined && node !== undefined) return "refused";
+  if (link !== undefined) {
+    if (!plain(link) || contacts !== undefined || limit !== undefined) return "refused";
+    if (events !== undefined && !(typeof events === "string" && COUNT_TEXT.test(events))) return "refused";
+    if ((editing !== undefined && !plain(editing)) || (removing !== undefined && !plain(removing)) || (editing !== undefined && removing !== undefined)) return "refused";
+    return { link, events: events === undefined ? 0 : Number(events), ...(plain(editing) ? { editing } : {}), ...(plain(removing) ? { removing } : {}) };
+  }
+  if (editing !== undefined || removing !== undefined) return "refused";
+  if (node !== undefined) {
+    if (!plain(node) || events !== undefined) return "refused";
+    if (contacts === undefined) return limit === undefined ? { node } : "refused";
+    if (!plain(contacts)) return "refused";
+    if (limit !== undefined && !(typeof limit === "string" && COUNT_TEXT.test(limit) && Number(limit) >= 1 && Number(limit) <= CONTACTS_MAX)) return "refused";
+    return { node, contacts: { edgeType: contacts, limit: limit === undefined ? CONTACTS_FIRST : Number(limit) } };
+  }
+  return events !== undefined || contacts !== undefined || limit !== undefined ? "refused" : null;
+}
+
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
   return { title, page: "live-graph", words: LIVE_WORDS, matchWords: MATCH_WORDS, view, ...extra };
 }
@@ -73,6 +123,30 @@ async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
   } catch (error) {
     if (error instanceof ConduitUnreachable) return undefined;
     throw error;
+  }
+}
+
+/** What a refused note post gives the page it draws again (GG3d2): its status, the sentence, the text kept and which form. */
+interface Refused {
+  status: number;
+  error: string;
+  kept?: string;
+  editing?: string;
+}
+
+/** Whether the reader may write notes here: an Editor or Author of the case (`GET /v1/investigations`' `level`) holding `edit_graph`
+ * (`GET /v1/me/rights`), as GG4c's page offers its forms. A read that fails offers nothing; the route decides all the same. */
+function mayWrite(caseId: string, listed: Reply | undefined, rights: Reply | undefined): boolean {
+  const row = listed?.status === 200 && Array.isArray(listed.json) ? (listed.json as unknown[]).find((r) => typeof r === "object" && r !== null && (r as Record<string, unknown>)["id"] === caseId) : undefined;
+  const level = (row as Record<string, unknown> | undefined)?.["level"];
+  const held = rights?.status === 200 ? (rights.json as { rights?: unknown } | null)?.rights : undefined;
+  return (level === "editor" || level === "author") && Array.isArray(held) && held.includes("edit_graph");
+}
+
+declare module "express-session" {
+  interface SessionData {
+    /** GG3d2: what a note's write did, said once by the inspector of the link it was done on. */
+    inspectorSaid?: { link: string; words: string };
   }
 }
 
@@ -118,9 +192,13 @@ interface Drawn {
   strictness?: Strictness;
   /** GG3h: the timeline's window from the page's address. */
   window?: { from: string; to: string };
+  /** GG3d1: what the address asks the inspector to draw. */
+  inspect?: Exclude<Inspect, "refused">;
+  /** GG3d2: a refused note post, drawn again in the inspector with its text kept. */
+  refusedPost?: Refused;
 }
 
-/** The page, read and drawn: the case, its views, its match strictness; the banner said once. */
+/** The page, read and drawn: the case, its views, the inspector's reads, its match strictness; the banner said once. */
 async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: string, drawn: Drawn = {}): Promise<void> {
   const toCase = caseHref(caseId);
   const found = await ask(conduit, { path: v1("investigations", caseId) });
@@ -134,13 +212,67 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   if (listed.status === 401) return ended(res);
   const views = listed.status === 200 ? viewLinksOf(caseId, listed.json) : undefined;
   if (views === undefined) return unreadable(res, caseId);
+  const asked = drawn.window;
+  // GG3d1: the inspector's id reads, as the person, each once, nothing kept between renders or readers (rule 4). A 403 (no
+  // `INVESTIGATE`) is the case's own 404 page, as every refusal of the case is; a link the reader may not see, or one not in the case's
+  // graph, is said in its parts ("This link is not in the case's graph."), never drawn as empty.
+  const inspect = drawn.inspect ?? null;
+  const refusedPost = drawn.refusedPost;
+  let inspector: InspectorView | undefined;
+  if (inspect !== null) {
+    const place = { caseId, ...(asked ? { window: { from: asked.from, to: asked.to } } : {}) };
+    const paths =
+      "link" in inspect
+        ? [`${v1("investigations", caseId, "links", inspect.link, "history")}`, `${v1("investigations", caseId, "links", inspect.link, "events")}?offset=${inspect.events}&limit=50`, `${v1("investigations", caseId, "links", inspect.link, "notes")}`]
+        : inspect.contacts
+          ? [`${v1("investigations", caseId, "nodes", inspect.node, "shared-contacts")}?edge_type=${encodeURIComponent(inspect.contacts.edgeType)}&limit=${inspect.contacts.limit}`]
+          : [];
+    // GG3d2: whether the notes' forms are offered, read beside the link's own reads (the case list's level, the person's rights).
+    // GG3d3: an item's view reads the rights too, for the link to its neighbourhood risk.
+    const offer = "link" in inspect ? [v1("investigations"), v1("me", "rights")] : [v1("me", "rights")];
+    const [replies, offered] = await Promise.all([Promise.all(paths.map((path) => ask(conduit, { path }))), Promise.all(offer.map((path) => ask(conduit, { path })))]);
+    if (replies.some((reply) => reply === undefined)) return unreadable(res, caseId);
+    if (replies.some((reply) => reply?.status === 401)) return ended(res);
+    if (replies.some((reply) => reply?.status === 403)) return notFound(res);
+    const answer = <T,>(reply: Reply | undefined, parse: (body: unknown) => T | undefined): InspectorAnswer<T> => inspectorAnswerOf(reply?.status ?? 502, reply?.json, parse);
+    if ("link" in inspect) {
+      const events = answer(replies[1], linkEventsOf);
+      const key = `${caseId}\n${inspect.link}`;
+      const said = req.session.inspectorSaid?.link === key ? req.session.inspectorSaid.words : undefined;
+      if (said !== undefined) delete req.session.inspectorSaid;
+      const may = mayWrite(caseId, offered[0], offered[1]);
+      inspector = linkInspection({
+        place,
+        linkId: inspect.link,
+        notesWrite: {
+          may,
+          ...(inspect.editing ? { editing: inspect.editing } : {}),
+          ...(inspect.removing ? { removing: inspect.removing } : {}),
+          ...(refusedPost ? { error: refusedPost.error, kept: refusedPost.kept ?? "", ...(refusedPost.editing ? { editing: refusedPost.editing, editingKept: true } : {}) } : {}),
+          ...(said ? { said } : {}),
+        },
+        noun: events.kind === "ok" ? eventsNounOfPage(events.body) : "events",
+        history: answer(replies[0], linkHistoryOf),
+        events,
+        notes: answer(replies[2], linkNotesOf),
+      });
+    } else {
+      const rights = offered[0];
+      const held = rights?.status === 200 ? (rights.json as { rights?: unknown } | null)?.rights : undefined;
+      inspector = nodeInspection({
+        place,
+        nodeId: inspect.node,
+        asks: inspect.contacts ? [{ ...inspect.contacts, answer: answer(replies[0], sharedContactsOf) }] : [],
+        risk: Array.isArray(held) ? { may: held.includes("trace_ownership") } : { unread: true },
+      });
+    }
+  }
   const strictness = drawn.strictness ?? (await strictnessOf(conduit, caseId));
   if (strictness === "ended") return ended(res);
   const said = req.session.strictnessSaid;
   const banner = said !== undefined && said.caseId === caseId ? said.says : undefined;
   if (banner !== undefined) delete req.session.strictnessSaid;
   // GG3h: the timeline's window, as the address gave it, for the module's lit read.
-  const asked = drawn.window;
   const lit = asked === undefined ? undefined : { from: asked.from, to: asked.to, fromWords: dateWords(asked.from), toWords: dateWords(asked.to) };
   // An Ask & Chat answer's items put on the graph (slice GA1e, `ask.ts`'s *Show all on graph*), said once, on this case's page alone; the
   // answer named in the address is the module's to select, and nothing of it is read here.
@@ -148,27 +280,86 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const shownSays = req.method === "GET" && shown !== undefined && shown.caseId === caseId ? shown.says : undefined;
   if (shownSays !== undefined) delete req.session.answerShown;
   const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(lit ? { window: lit } : {}) }).replace(/</g, "\\u003c");
-  // PL8c: the side column's four panels (PL8b's frame), each a named slot, filled through `livePanels.ts`'s list alone.
+  // PL8c: the side column's four panels (PL8b's frame), each a named slot, filled through `livePanels.ts`'s list alone; the Inspector's
+  // slot is GG3d1's, drawn by the template from `inspector`.
   const frame = { frame: LIVE_FRAME, slots: slotsOf(PANEL_FILLERS), panelWords: LIVE_PANEL_WORDS };
   const title = `${drawn.error ? `${MATCH_WORDS.errorPrefix} ` : ""}${LIVE_WORDS.title(name)}`;
   const section = strictnessView(strictness);
   // The error's link: the first stop when the form is drawn, else the section itself.
   const errorHref = section["edits"] === true ? "#strictness-strict" : "#match-strictness";
   const spoken = [banner, shownSays].filter((part): part is string => part !== undefined).join(" ");
-  const view = { kind: "live", heading: LIVE_WORDS.title(name), name, views, toCase, caseId, action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, error: drawn.error, errorHref, strictness: section };
-  res.status(drawn.status ?? 200).render("live-graph", context(title, view, { pageData, draws: true, overCap: OVER_CAP_WORDS, ...frame }));
+  const view = { kind: "live", heading: LIVE_WORDS.title(name), name, views, toCase, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, error: drawn.error, errorHref, strictness: section };
+  res.status(drawn.status ?? refusedPost?.status ?? 200).render("live-graph", context(title, view, { pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, ...frame }));
 }
 
 async function liveGraphGet(req: Request, res: Response): Promise<void> {
-  const caseId = req.query["case"];
+  const query = req.query;
+  const caseId = query["case"];
   if (!plain(caseId)) return notFound(res);
   // GG3h: a window from the timeline, as two plain dates, both or neither, each once (GG3h question 2 (a)); anything else is the one 404,
   // and nothing is opened.
-  const asked = Array.isArray(req.query["from"]) || Array.isArray(req.query["to"]) ? { refused: "" } : windowOf(req.query["from"], req.query["to"]);
+  const asked = Array.isArray(query["from"]) || Array.isArray(query["to"]) ? { refused: "" } : windowOf(query["from"], query["to"]);
   if (asked !== null && "refused" in asked) return notFound(res);
+  const inspect = inspectOf(query);
+  if (inspect === "refused") return notFound(res);
   const conduit = await conduitAs(req);
   if (conduit === undefined) return unreadable(res, caseId, 503);
-  return drawPage(req, res, conduit, caseId, asked === null ? {} : { window: { from: asked.from, to: asked.to } });
+  return drawPage(req, res, conduit, caseId, { ...(asked === null ? {} : { window: { from: asked.from, to: asked.to } }), inspect });
+}
+
+function field(body: unknown, name: string): string | undefined {
+  if (typeof body !== "object" || body === null) return undefined;
+  const value = (body as Record<string, unknown>)[name];
+  return typeof value === "string" ? value : undefined;
+}
+
+const NOTE_ACTIONS = ["add-note", "change-note", "remove-note"] as const;
+
+/**
+ * GG3d2: a link's note added, changed or removed, posted to the live page's own address for that link (`&link=<id>` and nothing else),
+ * then a `303` to it, so a reload sends nothing again. The anti-forgery check (`csrf.ts`) runs before this handler; of the form, only the
+ * note's text goes on (`LinkNoteBody` takes `body` alone), so the token never reaches the Conduit. One write is one call. What it answers:
+ *  - a post that names no write of this page, or the wrong address for one: the 404 page, and nothing is sent;
+ *  - the route's 422 `invalid_note`: the page again (a 422) with the route's sentence above the box and the text kept;
+ *  - its 403 `note_not_yours`: the page again (a 403) with "Only the person who wrote a note can change or remove it.";
+ *  - a write's 403 for the level or the right, a link or a note not there: the 404 page, as for a path nothing serves;
+ *  - a 401: sign in again; the Conduit failing or not answering: could not be read (a 502).
+ */
+async function notesPost(req: Request, res: Response): Promise<void> {
+  const caseId = req.query["case"];
+  const linkId = req.query["link"];
+  const action = field(req.body, "action");
+  if (!plain(caseId) || !plain(linkId) || Object.keys(req.query).some((key) => key !== "case" && key !== "link")) return notFound(res);
+  if (!NOTE_ACTIONS.includes(action as (typeof NOTE_ACTIONS)[number])) return notFound(res);
+  const noteId = field(req.body, "note");
+  if (action !== "add-note" && !plain(noteId)) return notFound(res);
+  const text = field(req.body, "body") ?? "";
+  const conduit = await conduitAs(req);
+  if (conduit === undefined) return unreadable(res, caseId);
+  const notes = v1("investigations", caseId, "links", linkId, "notes");
+  // Each write's call is built here: of the form, only the note's text goes on.
+  const call: Call =
+    action === "add-note"
+      ? { method: "POST", path: notes, json: { body: text } }
+      : action === "change-note"
+        ? { method: "PUT", path: `${notes}/${encodeURIComponent(noteId as string)}`, json: { body: text } }
+        : { method: "DELETE", path: `${notes}/${encodeURIComponent(noteId as string)}` };
+  const reply = await ask(conduit, call);
+  if (reply === undefined) return unreadable(res, caseId);
+  if (reply.status === 401) return ended(res);
+  const done = action === "add-note" ? reply.status === 201 : action === "change-note" ? reply.status === 200 : reply.status === 204;
+  if (done) {
+    req.session.inspectorSaid = { link: `${caseId}\n${linkId}`, words: action === "add-note" ? NOTE_WORDS.added : action === "change-note" ? NOTE_WORDS.changed : NOTE_WORDS.removed };
+    res.redirect(303, `${graphHref(caseId)}&link=${encodeURIComponent(linkId)}`);
+    return;
+  }
+  const refusal = noteRefusalOf(reply.status, reply.json);
+  // A write's 403 for the level or the right, and a link or a note not there: told what they are told of a path nothing serves.
+  if (refusal.kind === "not-found" || refusal.kind === "refused") return notFound(res);
+  if (refusal.kind === "failed") return unreadable(res, caseId);
+  const again: Refused = { status: reply.status, error: refusal.says, kept: action === "remove-note" ? "" : text, ...(action === "change-note" ? { editing: noteId as string } : {}) };
+  // The remove's refusal (another's note) is said on the page itself, with no form to keep.
+  return drawPage(req, res, conduit, caseId, { inspect: { link: linkId, events: 0 }, refusedPost: again });
 }
 
 /** The strictness form: `strictness` one of the three stops (or none chosen), and the anti-forgery token; `undefined` for anything else. */
@@ -181,7 +372,7 @@ function formOf(body: unknown): { stop: ReturnType<typeof stopNamed> | null } | 
   return stop === undefined ? undefined : { stop };
 }
 
-async function liveGraphPost(req: Request, res: Response): Promise<void> {
+async function strictnessPost(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   if (!plain(caseId) || Object.keys(req.query).length !== 1) return notFound(res);
   const form = formOf(req.body);
@@ -211,10 +402,16 @@ async function liveGraphPost(req: Request, res: Response): Promise<void> {
   return drawPage(req, res, conduit, caseId, { status: 502, error: MATCH_WORDS.failed });
 }
 
+/** One POST, two forms: a post to a link's address is a note's (GG3d2), any other the strictness form's (GG4i3). */
+async function liveGraphPost(req: Request, res: Response): Promise<void> {
+  if (req.query["link"] !== undefined) return notesPost(req, res);
+  return strictnessPost(req, res);
+}
+
 export const liveGraphPage: PageModule = {
   id: "working-set",
   path: "/cases/graph",
-  // GG4i3: the post is the Match strictness form's alone.
+  // GG3d2: the inspector's note forms, and GG4i3: the Match strictness form, post to the page's own path.
   methods: ["GET", "POST"],
   trees: ["govuk"],
   handler: async (req, res) => {

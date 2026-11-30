@@ -71,8 +71,9 @@ async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
 }
 
 /** Whether the reader may resolve in this case: `resolve_entities`, and the Editor level or above from their case list. */
-export async function mayResolveIn(conduit: Conduit, caseId: string): Promise<boolean> {
-  const rights = await ask(conduit, { path: v1("me", "rights") });
+export async function mayResolveIn(conduit: Conduit, caseId: string, read?: { rights: Reply | undefined }): Promise<boolean> {
+  // The rights as the page already read them (the saved view page reads them once for GG3d3's risk links too), or read here.
+  const rights = read !== undefined ? read.rights : await ask(conduit, { path: v1("me", "rights") });
   const held = rights?.status === 200 && typeof rights.json === "object" && rights.json !== null ? (rights.json as Record<string, unknown>)["rights"] : undefined;
   if (!Array.isArray(held) || !held.includes("resolve_entities")) return false;
   const listed = await ask(conduit, { path: v1("investigations") });

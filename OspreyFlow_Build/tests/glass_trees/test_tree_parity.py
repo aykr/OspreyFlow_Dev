@@ -175,12 +175,12 @@ def parity_problems(tmp_path: Path) -> list[str]:
 
 
 def test_the_real_tree_is_partial() -> None:
-    """Today `FUNCTIONS.yaml` has 65 rows (GG5e1, GG4g, GG4g2, GG4h, GR4d1, RM4a, RM3a, RM2a1, GG2b, GG2f2, RM1c, GR6b, GR5a1 and GR6a1 added some), the GOV.UK tree's route list holds Help and the pages after it, each once, and the
+    """Today `FUNCTIONS.yaml` has 66 rows (GR1e2, GG5e1, GG4g, GG4g2, GG4h, GR4d1, RM4a, RM3a, RM2a1, GG2b, GG2f2, RM1c, GR6b, GR5a1 and GR6a1 added some), the GOV.UK tree's route list holds Help and the pages after it, each once, and the
     rows whose functions are complete carry a route (Help's and the alert monitoring figures' among them, each a path the list holds),
     while the others' routes stay empty.
     Which pages the list holds is checked against the page modules in one place, `apps/pages/test/govuk/help.test.ts` (HP9), not pinned
     here, so a page added to the tree edits nothing in this file (`test_route_pins.py`)."""
-    assert len(real_rows()) == 65
+    assert len(real_rows()) == 66
     assert tree_parity.govuk_tree_state() == PARTIAL
     assert tree_parity.ROUTE_LIST.is_file(), "the GOV.UK tree's route list is gone"
     listed = tree_parity._routes(tree_parity.ROUTE_LIST)
@@ -190,7 +190,8 @@ def test_the_real_tree_is_partial() -> None:
     # the routed rows).
     routed = [row for row in real_rows() if row["route"]]
     assert any(row["id"] == "help" for row in routed), routed
-    assert all(row["route"] in listed for row in routed), [row["route"] for row in routed if row["route"] not in listed]
+    # `/` is the service's own route, never listed (`routes.yaml`); the frame's Home rows (HM1, NY1) carry it.
+    assert all(row["route"] in listed or row["route"] == "/" for row in routed), [row["route"] for row in routed if row["route"] not in listed]
     assert len(routed) < len(real_rows())
 
 
@@ -210,7 +211,7 @@ def real_defaults_problems() -> list[str]:
 def test_the_defaults_point_at_the_real_files() -> None:
     """The real call is partial whatever it reads (every absent file means partial), so say where it reads."""
     assert real_defaults_problems() == []
-    assert len(tree_parity._mappings(tree_parity.FUNCTIONS, "functions") or []) == 65
+    assert len(tree_parity._mappings(tree_parity.FUNCTIONS, "functions") or []) == 66
     assert tree_parity._mappings(tree_parity.EXCEPTIONS, "exceptions"), (
         "the real exception lines did not load"
     )
@@ -317,8 +318,22 @@ def test_two_rows_on_one_route_are_refused_not_complete(tmp_path: Path) -> None:
 
 
 def test_the_real_rows_share_no_route() -> None:
-    routes = [row["route"] for row in real_rows() if row.get("route")]
+    """No two rows share a route but the borrowings the owner's P7 (a) names (`BORROWED_ROUTES`, slice SB1)."""
+    routes = [row["route"] for row in real_rows() if row.get("route") and row["id"] not in tree_parity.BORROWED_ROUTES.get(row["route"], ())]
     assert len(routes) == len(set(routes))
+
+
+def test_only_the_owners_borrowings_may_share_a_route(tmp_path: Path) -> None:
+    """P7 (a): the status bar may name `/help`, and Home's and Needs you's rows `/`; another row on `/help` is still refused."""
+    assert tree_parity.BORROWED_ROUTES == {"/help": frozenset({"status-bar"}), "/": frozenset({"top-bar-home", "needs-you"})}
+    allowed = Tree(tmp_path / "borrowed").write([{"id": "help", "route": "/help"}, {"id": "status-bar", "route": "/help"}], [], ["/help"])
+    assert allowed.state() == COMPLETE
+    refused = Tree(tmp_path / "refused").write([{"id": "help", "route": "/help"}, {"id": "admin", "route": "/help"}], [], ["/help"])
+    with pytest.raises(ValueError, match="one route belongs to one function"):
+        refused.state()
+    elsewhere = Tree(tmp_path / "elsewhere").write([{"id": "cases", "route": "/cases"}, {"id": "status-bar", "route": "/cases"}], [], ["/cases"])
+    with pytest.raises(ValueError, match="one route belongs to one function"):
+        elsewhere.state()
 
 
 def test_absent_files_are_partial(tmp_path: Path) -> None:

@@ -1,5 +1,5 @@
-{#- The reader's cases and one case's page with its brief, its history and its saved views (slices GR1a, GR1e and GR1d), and New case
-    (slice GR1b; scenario CS), drawn on the server and complete without a script. The list is a table with a caption, column headers (th,
+{#- The reader's cases and one case's page with its brief, its history and its saved views (slices GR1a, GR1e and GR1d), New case
+    (slice GR1b) and the case's settings and access (slice GR1f1, `case-settings.njk`, linked from the case's facts; scenario CS), drawn on the server and complete without a script. The list is a table with a caption, column headers (th,
     scope col) and a row header for each case holding its name as a link; a case's page is its contents (links to its parts), its facts as
     a description list with the link to its drawing boards after them (slice GG4a; the History part holds no link: CS25) and, for a
     reader who holds `trace_ownership`, the link to its Ownership page (slice GG4h), its brief as
@@ -65,7 +65,9 @@
 <p><a href="{{ view.explore }}">{{ words.explore }}</a></p>
 <p><a href="{{ view.connections }}">{{ words.connections }}</a></p>
 {% if addFile %}<p><a href="{{ addFile }}">{{ addWords.link }}</a></p>
-{% endif %}{% if ownership %}<p><a href="{{ ownership }}">{{ ownershipWords.caseLink }}</a></p>
+{% endif %}<p><a href="{{ view.settings }}">{{ words.settings }}</a></p>
+<p><a href="{{ view.assessment }}">{{ words.assessment }}</a></p>
+{% if ownership %}<p><a href="{{ ownership }}">{{ ownershipWords.caseLink }}</a></p>
 {% elif ownershipUnread %}<p>{{ ownershipWords.caseRightsUnread }}</p>
 {% endif %}<h2 id="brief">{{ words.brief }}</h2>
 {% if view.brief.kind == "none" %}
@@ -81,6 +83,8 @@
 {% else %}
 <p>{{ words.noRequirements }}</p>
 {% endif %}
+{% endif %}
+{% if view.changeBrief %}<p><a href="{{ view.changeBrief }}">{{ words.changeBrief }}</a></p>
 {% endif %}
 <h2 id="history">{{ words.history }}</h2>
 {% if view.history.kind == "none" %}
@@ -99,6 +103,19 @@
 </table>
 {% endif %}
 {% include "case-views.njk" %}
+<p><a href="/cases">{{ words.toCases }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "settings" %}
+{% include "case-settings.njk" %}
+{% elif view.kind == "change-failed" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ settingsWords.writeFailed }}</p>
+<p><a href="{{ caseHref }}">{{ settingsWords.title }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "unreadable-settings" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ settingsWords.unreadable }}</p>
+<p><a href="{{ caseHref }}">{{ settingsWords.toCase }}</a></p>
 <p><a href="/cases">{{ words.toCases }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "new" %}

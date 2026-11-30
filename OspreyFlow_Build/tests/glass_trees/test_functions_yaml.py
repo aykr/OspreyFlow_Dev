@@ -3,7 +3,7 @@
 Amendment 1 says the GOV.UK tree is *complete* when every row of `FUNCTIONS.yaml` has its page, less the
 owner-agreed lines of `PARITY_EXCEPTIONS.yaml`. It names no schema; the owner accepted these columns.
 
-  FUNCTIONS.yaml            functions: one row per function, 65 in all (GG5e1 `site-plans`, GG4g `find-connections`, GG4g2 `pathfinder`, GG4h `ownership`; the 46 rows of the front-end
+  FUNCTIONS.yaml            functions: one row per function, 66 in all (GR1e2 `case-history`, GG5e1 `site-plans`, GG4g `find-connections`, GG4g2 `pathfinder`, GG4h `ownership`; the 46 rows of the front-end
                             inventory, part B, the sign-in page's GOV.UK assets, the three rows the
                             owner's rulings of 24 November 2026 added by splitting two: `top-bar-home-help`
                             into `top-bar-home` and `help`, and `reports` into `reports-figures` and
@@ -73,7 +73,7 @@ SCRIPTS_OFF_REQUIRED = ("scripts-off-resize", "scripts-off-reorder", "scripts-of
 SCRIPTS_OFF_CLASS = (*SCRIPTS_OFF_REQUIRED, "scripts-off-live-working-set")
 
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-EXPECTED_FUNCTIONS = 65  # GG5e1: site-plans; GG4g: find-connections; GG4g2: pathfinder; GG4h: ownership; GG2b: saved-view; GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds; GR5a1: reports-packs; GR6a1: reports-published; RM2a1: alert-rules; RM3a: alert-watches; RM4a: connection-strength; GR4d1: reports-trends (one row is one page)
+EXPECTED_FUNCTIONS = 66  # GR1e2: case-history; GG5e1: site-plans; GG4g: find-connections; GG4g2: pathfinder; GG4h: ownership; GG2b: saved-view; GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds; GR5a1: reports-packs; GR6a1: reports-published; RM2a1: alert-rules; RM3a: alert-watches; RM4a: connection-strength; GR4d1: reports-trends (one row is one page)
 
 # Functions with no spec/08 scenario today (ADR-152 decision 12: each gets one before its page is built).
 # The list may only shrink: a new function with none fails the test. A slice that writes a scenario removes
@@ -87,11 +87,6 @@ KNOWN_WITHOUT_SCENARIO = {
     "studio-runs-external-orchestration",
     "drawing-boards",
     "reports-dashboards",
-    "needs-you",
-    "top-bar-home",
-    "govuk-frame",
-    "sign-in-session",
-    "signin-govuk-assets",
 }
 
 
@@ -238,19 +233,24 @@ def test_the_owners_rulings_of_20_november_are_in_the_files() -> None:
     excepted = {line["id"] for line in lines}
     assert "panel-frames" not in excepted and "studio-dataset-map" not in excepted
 
-    # Rows 515 and 516 wait for the owner: functions with an empty route and the status "owner to rule",
-    # in neither file as a whole exception.
+    # Rows 515 and 516 wait for the owner: functions with the status "owner to rule", in neither file as a
+    # whole exception. 516's route stays empty; 515's is its page's since GF2, as the owner's P7 (a) of
+    # 28 November 2026 lets a row with no page of its own name a route the service serves.
     for function_id in ("govuk-frame", "status-bar"):
-        assert rows[function_id]["status"] == "owner to rule" and rows[function_id]["route"] == ""
+        assert rows[function_id]["status"] == "owner to rule"
         assert function_id not in full_exceptions(lines)
+    # 516's route is `/help` since SB1 (P7 (a)), and the canvas's counts are its part-of-function line (O-F3 (a), 28 November 2026).
+    assert rows["status-bar"]["route"] == "/help"
+    assert rows["govuk-frame"]["route"] == "/accessibility-statement"
 
     # Only the light/dark switch, a part of 515, is an exception, and the rest of 515 stays a function.
     switch = [line for line in lines if line["id"] == "govuk-frame"]
     assert [line["scope"] for line in switch] == [PART]
     assert "light/dark" in switch[0]["reason"]
 
-    # The three whole-function exceptions the owner listed (478, 496, 520).
-    assert full_exceptions(lines) == {"admin-proposed-types", "studio-api-helpers", "app-shell"}
+    # The three whole-function exceptions the owner listed (478, 496, 520), and since SA1 the sign-in assets' wiring line,
+    # the owner's P7 (a) of 28 November 2026.
+    assert full_exceptions(lines) == {"admin-proposed-types", "studio-api-helpers", "app-shell", "signin-govuk-assets"}
     for function_id in full_exceptions(lines):
         assert rows[function_id]["status"] == "parity exception"
 

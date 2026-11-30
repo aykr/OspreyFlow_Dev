@@ -101,7 +101,7 @@ ROW = "reports-trends-shown-together"
 GR3A_ROW = "reports-figures"
 EXPECTED_IDS = [f"TS{n}" for n in range(1, 33)]
 #: 49 until this slice, which added the page's own row (the conductor's round-3 table, 25 November 2026).
-EXPECTED_FUNCTIONS = 65  # GG5e1: site-plans; GG4g: find-connections; GG4g2: pathfinder; GG4h: ownership; GG2b: saved-view; GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds; GR5a1: reports-packs; GR6a1: reports-published; RM2a1: alert-rules; RM3a: alert-watches; RM4a: connection-strength; GR4d1: reports-trends (one row is one page)
+EXPECTED_FUNCTIONS = 66  # GR1e2: case-history; GG5e1: site-plans; GG4g: find-connections; GG4g2: pathfinder; GG4h: ownership; GG2b: saved-view; GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds; GR5a1: reports-packs; GR6a1: reports-published; RM2a1: alert-rules; RM3a: alert-watches; RM4a: connection-strength; GR4d1: reports-trends (one row is one page)
 #: The owner's table of cases for GR4a (`process/lanes/v062/slices/GR4a.md`), by number, and the rows that carry each.
 CASES: dict[str, tuple[str, ...]] = {
     "1: three trend items in a stored order other than creation order": ("TS1",),
@@ -398,7 +398,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     # this check had named the routed rows).
     listed = data.get("routes")
     for routed_row in data["functions"]:
-        if routed_row.get("route") and listed is not None and routed_row["route"] not in listed:
+        # `/` is the service's own route, never in the list (`routes.yaml`): the frame's Home rows (HM1, NY1) carry it.
+        if routed_row.get("route") and routed_row["route"] != "/" and listed is not None and routed_row["route"] not in listed:
             found.append(f"the row {routed_row['id']} has the route {routed_row['route']!r}, which is not in the route list (I8)")
     if not any(r.get("id") == "help" and r.get("route") == "/help" for r in data["functions"]):
         found.append("the help row does not carry the route /help")

@@ -22,15 +22,30 @@
 //                             the sizes, the panel order and the side panel's mode, kept in this browser: the plain
 //                             halves (the React hooks over them stay in the workspace's files of the same names); the
 //                             store that holds them with the fold and the ten panel actions, and its attach point
+//   admin/personWords        `removalWords` and `clearsMarking`, a person's account in words (slice AD3e2)
+//   admin/roleOffer          the role-offer rule: `ROLES`, `rightsOf`, `withheldRights`, `withheldWords` (slice AD3d)
+//   admin/roleGroups         the rights grouped by the places they work in: `RIGHT_GROUPS`, `groupsFor` (slice AD3f1)
+//   admin/layerWords         a layer's size in words and where its merge or delete is done: `sizeWords`, `doneWhere` (slice AD3j)
+//   admin/connectionWords    a connection's kinds, where it reads and its secret's name: `CONNECTION_KINDS`, `connectionWhere`,
+//                             `connectionSecretOf` (slice AD3k1)
+//   admin/connectionForm     naming a connection: its fields, `connectionBody` and `notYet`, the secret's name only (slice AD3k2)
+//   admin/dashboardWords     a dashboard's figures' freshness and the Entra ID words: `feedFreshness`, `entraRegistered` (slice AD3g)
 //   admin/inviter             what an inviter may give: the types and `givableLevels`, `givableCodes` (the context and
 //                             `useInviter` stay in the workspace)
 //   ingest/api, ingest/sources/api, ingest/releases/releasesApi
 //                             the Conduit clients of the Ingest Studio, the registered sources and the releases
+//   admin/operationsWords    the run ledger's words: outcomes, triggers, a run and its cost in words (slice AD3l)
+//   admin/systemWords        Admin › System's words: dataset owners, an engine's contract, cases converted to views (slice AD3n)
+//   admin/modelsWords        Admin › Models' words: a key's state, each job's name, an engine's limits (slice AD3o)
+//   admin/mapsWords          Admin › Maps' words: a provider's tier, where its key is, the prefetch schedule (slice AD3r)
+//   admin/gradingWords       Admin › Grading scheme's words: the change command and the scheme's parts (slice AD3u)
+//   admin/auditWords         Admin › Audit's words: its records, kinds, an entry's words, the form as the query (slice AD3v)
 //   admin/sections/MapsApi, ModelsApi, admin/updateNotice
 //                             the Conduit clients of Admin's maps and models, and the update notice's words
 //                             (PL4 slice D2: each calls `fetch` and takes the bearer token as an argument; `admin/api`
 //                             stays in the workspace for now, because it takes its words about a refusal from
 //                             `help/roles`, which reads a record the workspace holds)
+//   marking/highestMarking   the marking order's `highestMarking` and `screenMarking`, out of the React strip's file (slice F2)
 //   export/withheldSentence, export/api, alerts/api, alerts/names, alerts/closingReasons, patterns/api,
 //   models/modelDeadline, reports/api, caseHttp, dashboards, trendsApi, packsApi, packText
 //                             the Conduit clients of the export, the alert queue and rules, the patterns and the reports,
@@ -127,14 +142,32 @@ export * from "./layout/panelFrameAttach";
 export * from "./layout/setFrameSize";
 export * from "./layout/containInnerScroll";
 export * from "./admin/inviter";
+export * from "./admin/roleOffer";
+export * from "./admin/roleGroups";
+export * from "./admin/personWords";
+export * from "./admin/layerWords";
+export * from "./admin/connectionWords";
+export * from "./admin/connectionForm";
+export * from "./admin/dashboardWords";
 export * from "./ingest/api";
 export * from "./ingest/sources/api";
 export * from "./ingest/releases/releasesApi";
 export * from "./admin/sections/MapsApi";
 export * from "./admin/sections/ModelsApi";
 export * from "./admin/updateNotice";
+export * from "./admin/operationsWords";
+export * from "./admin/systemWords";
+export * from "./admin/modelsWords";
+export * from "./admin/mapsWords";
+export * from "./admin/gradingWords";
+export * from "./admin/auditWords";
 export * from "./export/withheldSentence";
+export * from "./marking/highestMarking";
 export * from "./export/api";
+export * from "./export/subgraphArtefact";
+export * from "./export/reportArtefact";
+export * from "./export/pngMark";
+export * from "./export/chartMark";
 export * from "./models/modelDeadline";
 export * from "./alerts/names";
 export * from "./alerts/closingReasons";
@@ -154,6 +187,17 @@ export * from "./inspector/emailDocuments";
 export * from "./inspector/linkChangeApi";
 export * from "./inspector/linkEventsApi";
 export * from "./inspector/linkNotesApi";
+// The inspector's words and pure helpers, shared with the GOV.UK live graph (slice GG3d1; I11): moved from the workspace's
+// `src/inspector/` (`describeChange`, `intervalText`, `propertyNames`, `contactTypes`), and the panel's view model.
+export * from "./inspector/describeChange";
+export * from "./inspector/intervalText";
+export * from "./inspector/propertyNames";
+export * from "./inspector/contactTypes";
+export * from "./inspector/inspectorView";
+// The inspector's writes (slice GG3d2): their words, and the change form's arithmetic moved from the workspace (I11).
+export * from "./inspector/inspectorWrite";
+export * from "./inspector/linkChangeForm";
+export * from "./inspector/linkHandling";
 export { LinkTypeError, type LinkTypeErrorKind, send as sendLinkType } from "./linktypes/http";
 export * from "./linktypes/linkTypesApi";
 export * from "./linktypes/modelProposalsApi";
@@ -280,6 +324,7 @@ export {
   datasetLabel,
   DOMAIN_PACKS,
   domainLabels,
+  FROM_THE_DATASET,
   type DomainPack,
   listCases,
   listDatasets,
@@ -299,6 +344,8 @@ export * from "./ingest/studio/packs";
 export * from "./ingest/runs/externalOrchestrationApi";
 export * from "./help/roles";
 export { default as PLACES_BY_ROLE } from "./shell/placesByRole.json" with { type: "json" };
+export * from "./auth/refusals";
+export * from "./shell/places";
 export {
   addPersonByObjectId,
   type AdminApi,

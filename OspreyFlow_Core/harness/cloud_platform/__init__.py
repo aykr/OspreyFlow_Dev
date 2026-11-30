@@ -1149,7 +1149,12 @@ def render_cloud_platform(
     """`values.yaml`, `versions.lock` and `terraform/*.tf`."""
     from harness.cloud_platform.terraform import render_terraform
     from harness.cluster import render_cluster
-    from harness.render import UnpinnedImagesError, service_images, wants_govuk_identity
+    from harness.render import (
+        GOVUK_IDENTITY_SERVICES,
+        UnpinnedImagesError,
+        service_images,
+        wants_govuk_identity,
+    )
     from harness.site import highest_marking, render_glass_settings
 
     _refuse(config)
@@ -1199,7 +1204,11 @@ def render_cloud_platform(
         ours_prefix,
         resolver,
         profile,
-        {"workspace": {"OSPREY_GOVUK_IDENTITY": "1"}} if wants_govuk_identity(config) else None,
+        (
+            {name: {"OSPREY_GOVUK_IDENTITY": "1"} for name in GOVUK_IDENTITY_SERVICES}
+            if wants_govuk_identity(config)
+            else None
+        ),
     )
 
     workloads = [

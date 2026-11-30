@@ -49,6 +49,8 @@ import { refusalWords } from "../../server/views/studioWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
+import { FOOTER_HREFS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { UNKNOWN_BEARER, askConduit, askWorld } from "./askConduit.js";
 import type { Answer, AskConduit, AskConduitOptions, World } from "./askConduit.js";
@@ -220,11 +222,12 @@ function structureProblems(html: string): string[] {
   return found;
 }
 
-/** The page's stops, in order: the skip link, the layout's sign-out, the way back to the case, the way back to Home (AC13). */
-const STOPS = ["#main", "Sign out", `/cases?case=${CASE}`, "/"];
+/** The page's stops, in order: the skip link, the frame's sign-out and account link, the way back to the case, the way back to Home,
+ * the frame's footer (AC13). */
+const STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
 /** The Viewer's stops on the world's conversation (slice GA1e): each answer with items carries *Save as a view*, its name and its button,
- * between the sign-out and the way back. A pin added to, not rewritten (the owner's rule 5 widening). */
-const VIEWER_STOPS = ["#main", "Sign out", "", "Save as a view for “Who is Vance linked to?”", "", "Save as a view for “Where is the Kestrel mentioned?”", `/cases?case=${CASE}`, "/"];
+ * between the frame's account link and the way back. A pin added to, not rewritten (the owner's rule 5 widening). */
+const VIEWER_STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", "", "Save as a view for “Who is Vance linked to?”", "", "Save as a view for “Where is the Kestrel mentioned?”", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
 const stopProblems = (html: string, want: string[] = STOPS): string[] => {
   const made = focusable(html).map((s) => s.href ?? s.text);
   return JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page's stops are ${JSON.stringify(made)}, not ${JSON.stringify(want)}`];
@@ -720,7 +723,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
   it("AC11: one render reads the conversation exactly once, the case's own and no view's, as the person; no write, nothing unsigned", async () => {
     const w = await signedIn();
     await getAs(w, THE_PAGE).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    expect(callProblems(calls(w.conduit), THE_READS)).toEqual([]);
+    expect(callProblems(calls(w.conduit), [...THE_READS, ...FRAME_READS])).toEqual([]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
@@ -728,7 +731,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     // A view's conversation is not this page's: nothing of the address but the case goes on.
     w.conduit.calls.splice(0);
     await getAs(w, `${THE_PAGE}&view_id=v-quay&limit=1`);
-    expect(callProblems(calls(w.conduit), THE_READS)).toEqual([]);
+    expect(callProblems(calls(w.conduit), [...THE_READS, ...FRAME_READS])).toEqual([]);
     w.conduit.calls.splice(0);
     const unsigned = await request(w.app).get(THE_PAGE);
     expect(unsigned.status).toBe(302);
@@ -757,7 +760,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     expect(structureProblems(res.text)).toEqual([]);
     // Slice GA1e: the Viewer's *Save as a view* forms come before the ways back (AC70).
     expect(stopProblems(res.text, VIEWER_STOPS)).toEqual([]);
-    expect(focusable(res.text).map((s) => s.text).slice(-2)).toEqual(["Back to the case", "Back to Home"]);
+    expect(focusable(res.text).map((s) => s.text).slice(-FOOTER_HREFS.length - 2, -FOOTER_HREFS.length)).toEqual(["Back to the case", "Back to Home"]);
   });
 
   it("AC14: with scripts off the page is whole: no script but the data block, no handler, no inline style, nothing folded away", async () => {

@@ -65,6 +65,8 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "document.test.ts"
 #: The adding rows' page test (slice GG3e).
 ADD_TEST = PAGES / "test" / "govuk" / "document-add.test.ts"
+MARK_TEST = PAGES / "test" / "govuk" / "document-designate.test.ts"
+FINDINGS_TEST = PAGES / "test" / "govuk" / "document-findings.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "document.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "document.spec.ts"
 PAGE_MODULE = PAGES / "server" / "document.ts"
@@ -85,10 +87,16 @@ ID = re.compile(r"^DR\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(DR\d+): """)
 PAGE_TEST_NAME = "document.test.ts"
 ADD_TEST_NAME = "document-add.test.ts"
+MARK_TEST_NAME = "document-designate.test.ts"
+FINDINGS_TEST_NAME = "document-findings.test.ts"
 #: The rows whose page test is the adding one.
 ADD_IDS = [f"DR{n}" for n in range(21, 37)]
+#: Marking words as an entity (slice GG3f1), proved by its own page test.
+MARK_IDS = [f"DR{n}" for n in range(37, 50)]
+#: A document's findings (slice GG3f2), proved by their own page test.
+FINDINGS_IDS = [f"DR{n}" for n in range(50, 63)]
 PATH = "/cases/document"
-EXPECTED_IDS = [f"DR{n}" for n in range(1, 37)]
+EXPECTED_IDS = [f"DR{n}" for n in range(1, 63)]
 JOURNEYS = ["A6", "B6"]
 ROW = "documents"
 ROW_NAME = "Documents: reader, a node's Messages, adding files"
@@ -246,6 +254,8 @@ def inputs() -> dict[str, Any]:
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
         "add_test": read(ADD_TEST),
+        "mark_test": read(MARK_TEST),
+        "findings_test": read(FINDINGS_TEST),
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "words": read(WORDS),
@@ -275,7 +285,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the reader page is the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        own = ADD_TEST_NAME if row_id in ADD_IDS else PAGE_TEST_NAME
+        own = ADD_TEST_NAME if row_id in ADD_IDS else MARK_TEST_NAME if row_id in MARK_IDS else FINDINGS_TEST_NAME if row_id in FINDINGS_IDS else PAGE_TEST_NAME
         if f"`{own}`" not in page_test:
             found.append(f"{row_id} names no page test (its own is {own})")
     if list(rows) != EXPECTED_IDS:
@@ -284,7 +294,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    named_in_tests = set(TITLE.findall(data["page_test"])) | set(TITLE.findall(data["add_test"]))
+    named_in_tests = set(TITLE.findall(data["page_test"])) | set(TITLE.findall(data["add_test"])) | set(TITLE.findall(data["mark_test"])) | set(TITLE.findall(data["findings_test"]))
     for row_id in sorted(set(rows) - named_in_tests):
         found.append(f"{row_id} names its page test but no case of it is titled {row_id}")
     for row_id in sorted(named_in_tests - set(rows)):
@@ -352,7 +362,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     # this check had named the routed rows).
     listed = data.get("routes")
     for routed_row in data["functions"]:
-        if routed_row.get("route") and listed is not None and routed_row["route"] not in listed:
+        # `/` is the service's own route, never in the list (`routes.yaml`): the frame's Home rows (HM1, NY1) carry it.
+        if routed_row.get("route") and routed_row["route"] != "/" and listed is not None and routed_row["route"] not in listed:
             found.append(f"the row {routed_row['id']} has the route {routed_row['route']!r}, which is not in the route list (I8)")
     if not any(r.get("id") == "help" and r.get("route") == "/help" for r in data["functions"]):
         found.append("the help row does not carry the route /help")

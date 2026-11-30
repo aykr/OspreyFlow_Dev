@@ -1,0 +1,13 @@
+--- a/OspreyFlow_Build/tests/services/api/test_dataset_load_report.py
++++ b/OspreyFlow_Build/tests/services/api/test_dataset_load_report.py
+@@ -217,7 +217,9 @@
+     depot = steps["Depot visits"]
+     assert depot["counts"]["withheld"] is True and depot["counts"]["rows_read"] is None
+     assert depot["counts_words"] == COUNTS_WITHHELD
+-    assert "12" not in repr(depot)
++    # The withheld count can leak only through the step's counts or their words; the step's run id is a random ULID that
++    # may hold "12" by chance (ADMIN1's proof, 30 November 2026), so the id-free fields are the ones read.
++    assert "12" not in repr((depot["counts"], depot["counts_words"]))
+     assert steps["Suppliers"]["counts"]["rows_read"] == 12 and steps["Suppliers"]["counts_words"] is None
+     assert steps["Deliveries"]["counts"] is None
+ 

@@ -5,6 +5,8 @@
  * holds a level on both and the right to investigate. The case with a brief has two saved views: the person's own, private, and
  * another's, shared; the other case has none. For New case a creator holds the right to make a case too, and the unit has two datasets.
  */
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
@@ -50,19 +52,22 @@ export const KEYBOARD_VIEWS: View[] = [
 ];
 
 /** The stops of the list, in the page's own order: the skip link, the layout's sign-out, each case's link, the way back. */
-export const LIST_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Harbour watch", "a: Ferry routes", "a: Back to Home"];
-/** The stops after the contents of a case's page with no saved view: the drawing boards, timeline, Explore and Find connections links with the case's facts (slices GG4a, GG3c and GG4g), the
+export const LIST_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: Harbour watch", "a: Ferry routes", "a: Back to Home", ...FOOTER_TAB_STOPS];
+/** The stops after the contents of a case's page with no saved view: the drawing boards, timeline, Explore and Find connections links with the case's facts (slices GG4a, GG3c and GG4g), its settings (GR1f1) and its assessment (AE1), the
  * saved views' link to the boards and the save form (slice GR1d), the way back to the cases, the way back to Home. Each field is named
  * by its id, as two of them share a label ("Day"). */
-const CONTENTS_STOPS = ["a: About this case", "a: Brief", "a: History", "a: Saved views", "a: Drawing boards in this case", "a: The case's timeline", "a: Explore the case's data", "a: Find connections"];
+const CONTENTS_STOPS = ["a: About this case", "a: Brief", "a: History", "a: Saved views", "a: Drawing boards in this case", "a: The case's timeline", "a: Explore the case's data", "a: Find connections", "a: Settings and access", "a: The case's assessment"];
 const FORM_STOPS = ["input#view-name: Name", "input#from-day: Day", "input#from-month: Month", "input#from-year: Year", "input#to-day: Day", "input#to-month: Month", "input#to-year: Year", "button: Save the view"];
-const END_STOPS = ["a: See this case's drawing boards", ...FORM_STOPS, "a: Back to your cases", "a: Back to Home"];
-export const CASE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", ...CONTENTS_STOPS, ...END_STOPS];
+const END_STOPS = ["a: See this case's drawing boards", ...FORM_STOPS, "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const CASE_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", ...CONTENTS_STOPS, ...END_STOPS];
 /** The stops of the keyboard's case with its two views: each view's link, then share and delete on the person's own, among the rest. */
 export const VIEWS_TAB_ORDER = [
   "a: Skip to main content",
-  "button: Sign out",
+  ...GLASS_PLACE_STOPS,
+  "button: Sign out", "a: Your account",
   ...CONTENTS_STOPS,
+  // The brief's page, for the case's Author (slice GR1g1): the keyboard's reader is k-harbour's.
+  "a: Change the brief",
   "a: Night berths",
   // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
   "a: Ask about this view Night berths",
@@ -73,9 +78,11 @@ export const VIEWS_TAB_ORDER = [
   ...END_STOPS,
 ];
 /** The stops of the page that asks before a delete: its one button, and the way back to the case. */
-export const ASKING_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Delete the view", "a: No, go back to the case"];
+export const ASKING_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "button: Delete the view", "a: No, go back to the case", ...FOOTER_TAB_STOPS];
+/** The stops of a case's settings page (slice GR1f1): no control of its own, only the ways back. */
+export const SETTINGS_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: Back to the case", "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** The stops of the list for a creator: *New case* comes before the table's links. */
-export const CREATOR_LIST_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: New case", "a: Harbour watch", "a: Ferry routes", "a: Back to Home"];
+export const CREATOR_LIST_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: New case", "a: Harbour watch", "a: Ferry routes", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 /** What has the focus: a field by its id and its label, anything else by its text (a hidden part of a name says it in full). */
 async function focusedStop(page: Page): Promise<string> {
@@ -114,10 +121,16 @@ export async function focused(page: Page): Promise<string> {
   });
 }
 
-export async function withCases(assets: Assets, run: (base: string) => Promise<void>, who: "reader" | "creator" = "reader"): Promise<void> {
+/** The rights each keyboard reader holds: the creator may make a case (GR1b), the sharer may change what a case reads (GR1f3). */
+const KEYBOARD_RIGHTS = { reader: ["investigate"], creator: ["create_case", "investigate"], sharer: ["investigate", "share_case"] } as const;
+/** The stops of the settings page for the case's Author holding the right to share cases (slice GR1f3): the change's checked radio
+ * (a radio group is one stop), its button, and the ways back. */
+export const SHARER_SETTINGS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "input#dataset-2: Quay ledger · ds-k", "button: Change the dataset", "a: Back to the case", "a: Back to your cases", "a: Back to Home"];
+
+export async function withCases(assets: Assets, run: (base: string) => Promise<void>, who: "reader" | "creator" | "sharer" = "reader"): Promise<void> {
   const token = bearer();
   const conduit = await casesConduit({
-    readers: [{ token, unit: UNIT, rights: who === "creator" ? ["create_case", "investigate"] : ["investigate"], levels: { "k-harbour": "author", "k-ferry": "viewer" }, hidden: ["k-ferry"], account: "acct-reader" }],
+    readers: [{ token, unit: UNIT, rights: [...KEYBOARD_RIGHTS[who]], levels: { "k-harbour": "author", "k-ferry": "viewer" }, hidden: ["k-ferry"], account: "acct-reader" }],
     cases: KEYBOARD_CASES,
     datasets: KEYBOARD_DATASETS,
     views: KEYBOARD_VIEWS,

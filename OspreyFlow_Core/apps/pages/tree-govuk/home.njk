@@ -1,9 +1,37 @@
-{#- The GOV.UK tree's Home: a stub, as the Default tree's is, so that the tree switch decides which tree serves `/` and no other
-    path is added for it (the owner, 24 November 2026). The GOV.UK Home page is a later part (slice GR3's Home and its scenario). -#}
+{#- The GOV.UK tree's Home at the service's own `/` (slice HM1; scenario HO): the identity line, a GOV.UK card for each place the person's
+    rights open (its words, its figures, a link to its page when the tree serves one), and the recent cases as links. Each card is a
+    section with its own heading; no control but links, no script. Needs your attention (slice NY1) is under the cards. -#}
 {% extends "layout.njk" %}
-{% set title = "Home" %}
-{% set page = "home" %}
 {% block content %}
-<h1>Home</h1>
-<p>Signed in as <strong>{{ displayName }}</strong>.</p>
-{% endblock %}
+<h1>{{ words.title }}</h1>
+<p>{{ view.identity }}</p>
+{% if view.cards.length %}<ul class="govuk-home-cards">
+{% for card in view.cards %}<li class="govuk-home-card"><section aria-labelledby="card-{{ loop.index }}">
+<h2 id="card-{{ loop.index }}">{% if card.href %}<a href="{{ card.href }}">{{ card.name }}</a>{% else %}{{ card.name }}{% endif %}</h2>
+<p class="govuk-home-card__who">{{ card.who }}</p>
+<p>{{ card.what }}</p>
+{% if card.facts.length %}<ul class="govuk-home-card__facts">
+{% for fact in card.facts %}<li>{{ fact.text }}</li>
+{% endfor %}</ul>
+{% endif %}</section></li>
+{% endfor %}</ul>
+{% elif view.rightsUnread %}<p>{{ words.rightsUnread }}</p>
+{% else %}<p>{{ words.noPlace }}</p>
+{% endif %}{% if view.needs %}<section aria-labelledby="needs-you">
+<h2 id="needs-you">{{ words.needsYou }}</h2>
+{% if view.needs.unread %}<p role="alert">{{ words.needsYouUnread }}</p>
+{% else %}<ul class="govuk-list">
+{% for item in view.needs.items %}<li>{% if item.href %}<a href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>
+{% endfor %}</ul>
+{% endif %}</section>
+{% endif %}<h2 id="recent-cases">{{ words.recent }}</h2>
+{% if view.recent === null %}<p>{{ words.casesUnread }}</p>
+{% elif not view.recent.length %}<p>{{ words.noCases }}</p>
+{% else %}<table class="govuk-table">
+<caption class="govuk-visually-hidden">{{ words.recent }}</caption>
+<thead><tr>{% for col in words.columns %}<th scope="col">{{ col }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for c in view.recent %}<tr><th scope="row"><a href="{{ c.href }}">{{ c.name }}</a></th><td>{{ c.level }}</td><td>{{ c.entities }}</td><td>{{ c.created }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}{% endblock %}

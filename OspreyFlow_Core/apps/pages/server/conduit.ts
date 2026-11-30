@@ -33,6 +33,8 @@ export interface Reply {
   json: unknown;
   /** The body as text: a release's file is text. */
   text: string;
+  /** The answer's media type alone (`image/png`), when it said one (slice AD4b: the logo's kind). */
+  type?: string;
 }
 
 export interface Call {
@@ -47,6 +49,9 @@ export interface Call {
   /** A call that waits for a model (slice GA1b): its own bound, in place of the upstream setting's. When it fires the call is abandoned
    * and `ConduitDeadline` is thrown; the Conduit may still finish. */
   deadline?: AbortSignal;
+  /** A file's bytes, sent as they are with their own type and a computed length, never logged (slice AD4b: the Themes logo, PNG or
+   * SVG). Never with `json`. */
+  bytes?: { data: Buffer; type: "image/png" | "image/svg+xml" };
   /**
    * A `multipart/form-data` body (slice GG5e1, the site plan's upload, the owner's Q1 (a)): its fields, then its one file, built here
    * by `fetch`'s own `FormData` (it writes the boundary). Only the site plans page sends one, after its own reader has checked the
@@ -86,10 +91,14 @@ export async function conduitFor(
     const url = new URL(call.path, base);
     for (const [key, value] of Object.entries(call.query ?? {})) url.searchParams.set(key, String(value));
     const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: "application/json" };
-    let body: string | FormData | ArrayBuffer | undefined;
+    let body: string | FormData | ArrayBuffer | Blob | undefined;
     if (call.json !== undefined) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(call.json);
+    } else if (call.bytes !== undefined) {
+      // A Blob of the bytes: fetch sends its length, computed, and the type is set here, once.
+      headers["Content-Type"] = call.bytes.type;
+      body = new Blob([new Uint8Array(call.bytes.data)]);
     } else if (call.multipart !== undefined) {
       const form = new FormData();
       for (const [name, value] of Object.entries(call.multipart.fields)) form.append(name, value);
@@ -103,7 +112,12 @@ export async function conduitFor(
       new Uint8Array(bytes).set(call.raw.data);
       body = bytes;
     }
-    if (call.deadline !== undefined && !(body instanceof FormData)) return waiting(url, call.method ?? "GET", headers, body instanceof ArrayBuffer ? new Uint8Array(body) : body, call.deadline, log);
+    // The deadline path writes with `http.request`, so a file goes as its own bytes there, not as the Blob `fetch` takes; a multipart
+    // body goes by `fetch` alone.
+    if (call.deadline !== undefined && !(body instanceof FormData)) {
+      const raw = call.bytes !== undefined ? new Uint8Array(call.bytes.data) : body instanceof ArrayBuffer ? new Uint8Array(body) : typeof body === "string" ? body : undefined;
+      return waiting(url, call.method ?? "GET", headers, raw, call.deadline, log);
+    }
     let response: Response;
     try {
       response = await fetch(url, {
@@ -131,7 +145,8 @@ export async function conduitFor(
       json = undefined;
     }
     if (response.status >= 500) log(`pages: studio: the Conduit answered ${response.status}`);
-    return { status: response.status, json, text };
+    const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+    return { status: response.status, json, text, ...(type ? { type } : {}) };
   };
 }
 
@@ -178,7 +193,8 @@ function waiting(url: URL, method: string, headers: Record<string, string>, body
         const status = answer.statusCode ?? 502;
         const text = Buffer.concat(chunks).toString("utf8");
         if (status >= 500) log(`pages: studio: the Conduit answered ${status}`);
-        resolve({ status, json: parsed(text), text });
+        const type = String(answer.headers["content-type"] ?? "").split(";")[0]?.trim().toLowerCase();
+        resolve({ status, json: parsed(text), text, ...(type ? { type } : {}) });
       });
     });
     function onAbort(): void {

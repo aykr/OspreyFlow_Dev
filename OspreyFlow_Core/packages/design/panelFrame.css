@@ -26,6 +26,9 @@
 /* The canvas's side: the row *Details* stands in, which does not scroll, and under it what the page draws, which does. */
 .panel-frames__main { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
 .panel-frames__canvas { flex: 1 1 0; min-height: 0; overflow: auto; padding: 0 var(--sp-8); }
+/* A Matrix written into a page's frame (the GOV.UK live graph, slice GG3d1) flows with what the page draws there: the workspace's
+   `.matrix-view` fills its positioned ancestor, which in the frame would be the whole work area, over the side column. */
+.panel-frames__canvas .matrix-view { position: static; inset: auto; overflow: visible; }
 .panel-frames__toolbar {
   box-sizing: border-box; display: flex; flex: none; align-items: center; justify-content: flex-end;
   height: var(--h-canvas-toolbar); padding: 0 var(--sp-8);

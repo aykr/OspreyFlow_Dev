@@ -1,6 +1,7 @@
 // The Data feeds page's keyboard and scripts-off specs' one server (slice GR6b; scenario DF8): the real page service started for the
 // GOV.UK tree over the golden Conduit (`../support/goldenConduit.ts`), the data feeds route's and the rights route's own answers for
 // the official editor, and the tab order the two specs walk.
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { generateSecret } from "../support/secret.js";
 import { goldenConduit } from "../support/goldenConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
@@ -12,7 +13,8 @@ export const FEEDS_CASE = "case-wing";
 
 // GR6a1's Published place comes before Data feeds once its page is served (the REP1 review: the two streams met).
 /** The page's own stops, in its own order: the skip link, the layout's sign-out, the Reports places but the one shown, the way back. */
-export const FEEDS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Figures", "a: Published", "a: Back to Home"];
+/** With the frame's stops (FRM1): the reader's place (HM2), the account link (SI1) and the footer. */
+export const FEEDS_TAB_ORDER = ["a: Skip to main content", "a: The Glass", "button: Sign out", "a: Your account", "a: Figures", "a: Published", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 const READERS = ["secret-editor", "official-viewer", "colleague", "no-right", "outsider", "analyst", "data-engineer"];
 

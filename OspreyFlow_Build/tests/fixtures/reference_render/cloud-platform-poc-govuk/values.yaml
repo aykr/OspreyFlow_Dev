@@ -396,6 +396,8 @@ workloads:
     value: /var/lib/osprey/data/recipes
   - name: OSPREY_MAP_SETTINGS_DIR
     value: /run/osprey/map-settings
+  - name: OSPREY_APPEARANCE_SETTINGS_DIR
+    value: /run/osprey/appearance-settings
   - name: LITELLM_HOST
     value: litellm
   - name: LITELLM_PORT
@@ -450,6 +452,9 @@ workloads:
     readOnly: false
   - subPath: map-settings
     mountPath: /run/osprey/map-settings
+    readOnly: false
+  - subPath: appearance-settings
+    mountPath: /run/osprey/appearance-settings
     readOnly: false
   - subPath: model-settings
     mountPath: /run/osprey/model-settings
@@ -1109,6 +1114,8 @@ backups:
     subPath: model-settings
   - name: shared-map-settings
     subPath: map-settings
+  - name: shared-appearance-settings
+    subPath: appearance-settings
   clickhouse:
     env:
     - name: CLICKHOUSE_HOST

@@ -1,0 +1,22 @@
+{
+  "answers": [
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "manage_people"
+        }
+      },
+      "method": "GET",
+      "path": "/v1/admin/roles",
+      "query": {},
+      "status": 403
+    }
+  ],
+  "clearance": "SECRET",
+  "levels": {},
+  "reader": "no-right",
+  "route": "admin-roles",
+  "world": "main",
+  "written_by": "python -m scripts.page_goldens --write admin-roles"
+}

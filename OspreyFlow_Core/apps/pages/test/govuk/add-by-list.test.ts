@@ -12,6 +12,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ADD_WORDS, piecesOf } from "../../server/views/batchWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
@@ -91,7 +92,7 @@ describe("add many from a list", () => {
     expect(mainText(res.text)).toContain("Add many to the graph: Harbour watch");
     expect(res.text).toContain('<textarea class="input" id="add-identifiers" name="identifiers"');
     expect(res.text).toMatch(/<input type="checkbox" id="add-with-links" name="with_links" value="yes">/);
-    expect(w.fixture.cases.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`]);
+    expect(w.fixture.cases.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, ...FRAME_READS]);
     expect(w.fixture.calls).toEqual([]);
   });
 

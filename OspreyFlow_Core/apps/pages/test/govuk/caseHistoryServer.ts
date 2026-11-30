@@ -1,0 +1,67 @@
+/**
+ * The walk of a case's history page by keyboard alone (slice GR1e2; `CLAUDE.md` rule 13; scenario CS121), for the keyboard's spec and the
+ * scripts-off one, against GR1a's keyboard world (`casesServer.ts`): the reader is the Author of "Harbour watch", whose history holds a
+ * step that can be restored ("Seeded") and one that changed the brief. From the case's live graph page: Enter on *History and restore*,
+ * Enter on *Restore*, Enter on *Cancel* (back to the history), Enter on *Restore* again and Enter on *Restore the graph*, which ends on
+ * the live graph page. Each stop is reached by Tab (each page's tab order proved whole) and activated by Enter: no `page.mouse`, no
+ * `.click()`, no `.focus()`.
+ */
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import { tabOrder } from "./helpServer.js";
+import type { Assets } from "./helpServer.js";
+import { openCases, withCases } from "./casesServer.js";
+
+const CASE = "k-harbour";
+const RESTORE = "Restore the step Seeded, 2 Oct 2026 09:10 UTC";
+
+/** The history page's stops: the skip link, the sign-out, the one step's *Restore*, the ways back. */
+export const HISTORY_TAB_ORDER = ["a: Skip to main content", "button: Sign out", `a: ${RESTORE}`, "a: Back to the case's graph", "a: Back to the case", "a: Back to Home"];
+/** The asking page's: the button, then *Cancel*. */
+export const ASK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Restore the graph", "a: Cancel"];
+
+/** The focused element as `tabOrder` names it. */
+const focusedStop = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || active === document.body) return "(page)";
+    return `${active.tagName.toLowerCase()}: ${(active.getAttribute("aria-label") ?? active.textContent ?? "").replace(/\s+/g, " ").trim()}`;
+  });
+
+/** Tab from where focus is until the stop named is reached; a page whose tab order never reaches it fails. */
+async function tabTo(page: Page, name: string): Promise<void> {
+  for (let i = 0; i < 60; i += 1) {
+    await page.keyboard.press("Tab");
+    if ((await focusedStop(page)) === name) return;
+  }
+  throw new Error(`Tab never reached ${name}`);
+}
+
+export async function walkHistory(page: Page, assets: Assets): Promise<void> {
+  await withCases(assets, async (base) => {
+    await openCases(page, base, `/cases/graph?case=${CASE}`);
+    await tabTo(page, "a: History and restore");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`${base}/cases/history?case=${CASE}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("History of Harbour watch");
+    expect(await tabOrder(page)).toEqual(HISTORY_TAB_ORDER);
+    await page.reload();
+    await tabTo(page, `a: ${RESTORE}`);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`${base}/cases/history?case=${CASE}&step=hk-seed`);
+    await expect(page.getByText("Restore the graph to how it was at Seeded, 2 Oct 2026 09:10 UTC?")).toBeVisible();
+    expect(await tabOrder(page)).toEqual(ASK_TAB_ORDER);
+    await page.reload();
+    await tabTo(page, "a: Cancel");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`${base}/cases/history?case=${CASE}`);
+    await tabTo(page, `a: ${RESTORE}`);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`${base}/cases/history?case=${CASE}&step=hk-seed`);
+    await tabTo(page, "button: Restore the graph");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`${base}/cases/graph?case=${CASE}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Live graph: Harbour watch");
+  });
+}

@@ -17,14 +17,17 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
 import { generateSecret } from "../support/secret.js";
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { bearer } from "../support/studioWorld.js";
 
 const WORLD = askWorld();
 export const CASE_PATH = `/cases?case=${WORLD.case_id}`;
 export const ASK_PATH = `/cases/ask?case=${WORLD.case_id}`;
 
-/** The page's stops for the senior reader, an Editor who may ask (slice GA1b), in its own order: the skip link, the layout's sign-out,
- * the question's field and its two buttons, the way back to the case, the way back to Home. */
+/** The page's stops for the senior reader, an Editor who may ask (slice GA1b), in its own order: the skip link, the frame's place
+ * link, the layout's sign-out and the account link, the question's field and its two buttons, the way back to the case, the way back
+ * to Home, then the footer's. */
 // The world's one pending proposal carries its two review buttons (slice GA1c), before the question's form.
 // Slice GA1e: then each answer's actions that stands for items, in the conversation's order (the graph fact's, the third answer, and the
 // search's record, the fifth): *Show all on graph*, the view's name, *Save as a view*, each named by its question for a screen reader.
@@ -32,7 +35,7 @@ export const ASK_PATH = `/cases/ask?case=${WORLD.case_id}`;
 export const SHOWN_QUESTION = "Who is Vance linked to?";
 export const FOUND_QUESTION = "Where is the Kestrel mentioned?";
 export const ACTION_STOPS = (question: string): string[] => [`button: Show all on graph for “${question}”`, "input: ", `button: Save as a view for “${question}”`];
-export const ASK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Accept as inferred Person · MERCER, Dana · 82%", "button: Reject Person · MERCER, Dana · 82%", ...ACTION_STOPS(SHOWN_QUESTION), ...ACTION_STOPS(FOUND_QUESTION), "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home"];
+export const ASK_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "button: Accept as inferred Person · MERCER, Dana · 82%", "button: Reject Person · MERCER, Dana · 82%", ...ACTION_STOPS(SHOWN_QUESTION), ...ACTION_STOPS(FOUND_QUESTION), "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 /** Tab through the page once and say each stop as `helpServer.ts`'s `tabOrder` says it, stopping when focus leaves the page or comes back
  * to a stop already seen, told apart by the element and not by its words (slice GA1e, as `patternsServer.ts`'s walk of slice GA1f): two
@@ -58,7 +61,7 @@ export async function askTabOrder(page: Page): Promise<string[]> {
  * question's form, then the ways back. */
 export const VIEW_NAME = "Berth four watch";
 export const VIEW_PATH = `/cases/ask?case=${WORLD.case_id}&view=v-berths`;
-export const VIEW_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Accept as inferred Person · HOLT, Robin · 64%", "button: Reject Person · HOLT, Robin · 64%", "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home"];
+export const VIEW_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "button: Accept as inferred Person · HOLT, Robin · 64%", "button: Reject Person · HOLT, Robin · 64%", "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 export const ASK_ABOUT = `Ask about this view ${VIEW_NAME}`;
 
 /** A question asked in the specs (synthetic), and what the fixture's will-read says of it (slice GA1b). */

@@ -16,6 +16,7 @@
  *  - a drawing for a pipeline the person may not open, or a read the page did not make                                 -> PC9
  *  - a script, a style attribute or a handler on the drawing                                                           -> PC10
  */
+import { FRAME_PATHS } from "../support/frameRead.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CASE_ID, ORDERS_GRAPH, PIPELINE_ID, editor, editorConduit, node, supplierOrders } from "../support/pipelineEditorConduit.js";
@@ -187,7 +188,7 @@ describe("the pipeline canvas drawn by the server (Scenario PC)", () => {
   it("PC9: the drawing reads nothing the page did not, and a pipeline the person may not open is not drawn", async () => {
     const w = await make();
     await w.get(PIPELINE);
-    expect(w.conduit.calls.map((c) => c.path).sort()).toEqual(["/v1/investigations", `/v1/investigations/${CASE_ID}/ingest/recipe-registry`, `/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}`].sort());
+    expect(w.conduit.calls.map((c) => c.path).sort()).toEqual(["/v1/investigations", `/v1/investigations/${CASE_ID}/ingest/recipe-registry`, `/v1/investigations/${CASE_ID}/ingest/recipes/${PIPELINE_ID}`, ...FRAME_PATHS].sort());
     const without = await make(editor({ rights: ALL_RIGHTS.filter((r) => r !== "edit_pipelines") }));
     const refused = await without.get(PIPELINE);
     expect(refused.status).toBe(404);

@@ -15,7 +15,7 @@
  * leave (a page listed or imported twice, one listed and not imported), and the type check holds the rest.
  */
 import type { PageModule } from "./pages.js";
-import { adminPeople } from "./adminPeople.js";
+import { admin } from "./admin/page.js";
 import { alertMonitoring } from "./alertMonitoring.js";
 import { boardsPage } from "./boards.js";
 import { casesPage } from "./cases.js";
@@ -39,6 +39,8 @@ import { savedViewPage } from "./savedView.js";
 import { liveGraphPage } from "./liveGraph.js";
 import { batchExpansionPage } from "./batchExpansion.js";
 import { addByListPage } from "./addByList.js";
+import { statementsPage } from "./statements.js";
+import { accountPage } from "./account.js";
 import { caseMapPage } from "./caseMap.js";
 import { sitePlansPage } from "./sitePlans.js";
 import { packsPage } from "./packs.js";
@@ -54,12 +56,15 @@ import { studioDrawnMerge } from "./drawnMerge.js";
 import { studioExternal } from "./external.js";
 import { studioVerify } from "./verify.js";
 import { timelinePage } from "./timeline.js";
+import { riskPage } from "./risk.js";
 import { explorePage } from "./explore.js";
 import { connectionsPage } from "./connections.js";
 import { pathsPage } from "./paths.js";
 import { patternsPage } from "./patterns.js";
 import { screeningLists } from "./screeningLists.js";
 import { studioConnect } from "./studioConnect.js";
+import { assessmentPage } from "./assessment.js";
+import { caseHistoryPage } from "./caseHistory.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -67,7 +72,7 @@ export const PAGES: readonly PageModule[] = [
   studioDatasetMap,
   studioModel,
   help,
-  adminPeople,
+  admin,
   alertMonitoring,
   packTrends,
   casesPage,
@@ -83,6 +88,8 @@ export const PAGES: readonly PageModule[] = [
   liveGraphPage,
   batchExpansionPage,
   addByListPage,
+  statementsPage,
+  accountPage,
   caseMapPage,
   sitePlansPage,
   dataFeeds,
@@ -106,10 +113,13 @@ export const PAGES: readonly PageModule[] = [
   studioVerify,
   studioSources,
   timelinePage,
+  riskPage,
   explorePage,
   connectionsPage,
   pathsPage,
   patternsPage,
   screeningLists,
   studioConnect,
+  assessmentPage,
+  caseHistoryPage,
 ];

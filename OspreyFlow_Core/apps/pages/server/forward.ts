@@ -68,6 +68,7 @@ import { pipeline } from "node:stream";
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 
 import { SessionEnded, accessTokenFor } from "./accessToken.js";
+import { LOGO_PATH } from "./appearance.js";
 import { BodyStalled, DEFAULT_BODY_STALL_MS, untilStalled } from "./bodyStall.js";
 import type { ForwardSettings } from "./config.js";
 import { CSRF_REFUSED, csrfDeferred, formKind, tokensMatch } from "./csrf.js";
@@ -92,6 +93,13 @@ const BODYLESS_METHODS = new Set(["GET", "HEAD"]);
 
 /** Headers copied back from the Conduit, and no others. */
 const COPIED_BACK = ["content-type", "content-disposition", "x-guide-version"] as const;
+/**
+ * The logo of *Admin › Themes* keeps its own policy through this door (slice AD4c; ADR-152 Amendment 6 point 5): for the one path
+ * `GET /v1/appearance/logo`, matched on the canonical path exactly, the Conduit's `Content-Security-Policy` is sent in place of this
+ * service's (helmet's, `headers.ts`), its `ETag` is copied, and `X-Content-Type-Options: nosniff` stays. An SVG opened by itself is then
+ * held by the logo's `sandbox` policy, not the pages'. Every other path keeps this service's policy, whatever the Conduit sends.
+ */
+const LOGO_COPIED_BACK = ["content-security-policy", "etag", "x-content-type-options"] as const;
 /** With a ranged answer, the Conduit's own range headers too (GG5b1): a `206` carries all three, a `416` its `Content-Range`. */
 const COPIED_BACK_RANGED: Readonly<Record<number, readonly string[]>> = {
   206: ["content-range", "accept-ranges", "content-length"],
@@ -365,7 +373,8 @@ export function forwarder(deps: ForwarderDeps): RequestHandler {
       settled = true;
       const status = up.statusCode ?? 502;
       res.status(status);
-      for (const name of [...COPIED_BACK, ...(COPIED_BACK_RANGED[status] ?? [])]) {
+      const logo = path === LOGO_PATH && BODYLESS_METHODS.has(method);
+      for (const name of [...COPIED_BACK, ...(COPIED_BACK_RANGED[status] ?? []), ...(logo ? LOGO_COPIED_BACK : [])]) {
         const value = up.headers[name];
         if (value !== undefined) res.setHeader(name, value);
       }

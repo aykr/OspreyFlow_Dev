@@ -95,9 +95,9 @@ const sources = (folder: string) =>
     .filter((name) => /\.(ts|tsx|mts|cts|js|mjs)$/.test(name) && !/\.(test|spec)\./.test(name))
     .map((name) => ({ name: join(folder, name), source: readFileSync(join(folder, name), "utf8") }));
 
-/** The note's other writes: a graph page's canvas height and a map page's map height. Each is excused only as this exact text,
- * once, in its two modules. */
-const CANVAS_MODULES = ["live-graph.page.ts", "saved-view.page.ts"].map((name) => join(MODULES, "graph", name));
+/** The note's other writes: a graph page's canvas height and a map page's map height. Each is excused only as this exact text, once
+ * in each of its modules (Verify's graph, slice IS5g2, the canvas's third since the ASM1 merge). */
+const CANVAS_MODULES = ["live-graph.page.ts", "saved-view.page.ts", "studio-verify.page.ts"].map((name) => join(MODULES, "graph", name));
 const CANVAS_HELPER = "function setCanvasHeight(element: HTMLElement, pixels: number): void {\n  element.style.height = `${pixels}px`;\n}\n";
 const MAP_MODULES = ["case-map.page.ts", "site-plan.page.ts"].map((name) => join(MODULES, "map", name));
 const MAP_HELPER = "function setMapHeight(element: HTMLElement, pixels: number): void {\n  element.style.height = `${pixels}px`;\n}\n";
@@ -182,7 +182,7 @@ describe("the CSSOM writes the pattern note lists", () => {
     expect(note).toContain("`setFrameSize(element, axis, px)`");
     expect(note).toContain("`layout/setFrameSize.ts`");
     expect(note).toContain("`setCanvasHeight(element, pixels)`");
-    for (const module of ["live-graph", "saved-view"]) expect(note).toContain(`\`apps/pages/modules/graph/${module}.page.ts\``);
+    for (const module of ["live-graph", "saved-view", "studio-verify"]) expect(note).toContain(`\`apps/pages/modules/graph/${module}.page.ts\``);
     expect(note).toContain("`setMapHeight(element, pixels)`");
     for (const module of ["case-map", "site-plan"]) expect(note).toContain(`\`apps/pages/modules/map/${module}.page.ts\``);
     for (const property of Object.values(FRAME_SIZE_PROPERTIES)) expect(note).toContain(`\`${property}\``);

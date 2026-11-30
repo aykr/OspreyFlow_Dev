@@ -37,6 +37,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { BOARDS_WORDS, CENSUS, boardView } from "../../server/views/boardsWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -363,7 +364,7 @@ const tableRows = (html: string, caption: string): number => {
  * GG4f3's promotions (BD9). */
 const BOARD_READ = `GET /v1/investigations/${CASE}/boards/b-picture`;
 const BOARD_READS = [BOARD_READ, `${BOARD_READ}/matches`, `GET /v1/investigations/${CASE}/drawn-watches`, "GET /v1/me", `${BOARD_READ}/pictures`, `${BOARD_READ}/promotions`];
-const boardCalls = (made: string[]): string[] => (JSON.stringify(made) === JSON.stringify(BOARD_READS) ? [] : [`the page asked ${JSON.stringify(made)}, not the board's reads`]);
+const boardCalls = (made: string[]): string[] => (JSON.stringify(made) === JSON.stringify([...BOARD_READS, ...FRAME_READS]) ? [] : [`the page asked ${JSON.stringify(made)}, not the board's reads`]);
 
 /** A board of `count` loaded references and no stored place, as a board made from a selection is. */
 function selection(count: number): WorldOf {
@@ -609,7 +610,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     expect(sheetProblems(css.replace("stroke: var(--warning)", "stroke: var(--amber)"), TOKENS()).join()).toContain("not a token");
     expect(sheetProblems(css.replaceAll("stroke-dasharray: 6 4", "stroke-dasharray: none"), TOKENS()).join()).toContain("is not dashed");
     // 6: a write of the layout on a render.
-    const made = [...BOARD_READS];
+    const made = [...BOARD_READS, ...FRAME_READS];
     expect(boardCalls(made)).toEqual([]);
     expect(boardCalls([...made, `PUT /v1/investigations/${CASE}/boards/b-picture/layout`]).join()).toContain("/layout");
     // 7: the first 500 of 501 drawn.

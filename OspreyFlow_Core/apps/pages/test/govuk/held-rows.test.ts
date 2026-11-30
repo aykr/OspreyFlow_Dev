@@ -32,6 +32,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -83,6 +84,9 @@ async function visit(reader = "held-author", routes: string[] = [ROUTE]): Promis
   goldens.push(conduit);
   const app = appFor(conduit, conduit.tokens[reader] as string);
   const signed = await signIn(app);
+  // The sign-in's own Home render (FRM1: HM1 and the frame) is not the page's: neither its calls nor its misses are a case's.
+  conduit.calls.splice(0);
+  conduit.misses.splice(0);
   return {
     conduit,
     csrf: signed.csrf,
@@ -172,7 +176,7 @@ describe("held rows on the GOV.UK rules page", () => {
     for (const id of ["load-held-a", "recipe-held-a", "rule-held-structuring", "held-a-1", "/var/lib/osprey"]) expect(text, id).not.toContain(id);
     // Rule 15: a load's id as a heading is seen.
     expect(`${text} load-held-a`).toContain("load-held-a");
-    expect(v.conduit.calls.map((c) => c.url)).toEqual(["/v1/me/rights", "/v1/investigations", HELD]);
+    expect(v.conduit.calls.map((c) => c.url)).toEqual(["/v1/me/rights", "/v1/investigations", HELD, ...FRAME_PATHS]);
   });
 
   it("RU28: a case with nothing held says \"Nothing is held for review.\"", async () => {

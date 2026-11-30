@@ -49,6 +49,7 @@ import {
   linkTypeName,
   fetchOntologyRegistry,
   type OntologyRegistry,
+  screenMarking,
 } from "@ospreyflow/glass-shared";
 import { followCrossFilterWithMapBins } from "./crossfilter/mapBins";
 import {
@@ -88,7 +89,7 @@ import { NeedsYou } from "./admin/needsYou/NeedsYou";
 import { AnswersForSection } from "./home/AnswersForSection";
 import { requestOpening, takeOpening } from "./admin/needsYou/openings";
 import { AccountMenu } from "./auth/AccountMenu";
-import { ClassificationStrip, screenMarking } from "./shell/ClassificationStrip";
+import { ClassificationStrip } from "./shell/ClassificationStrip";
 import { LeftRail } from "./shell/LeftRail";
 import { MORE_VIEWS, offeredViews, RAIL_LABELS, railMark, splitRail, splitViews, VIEW_LABELS, VIEW_SWITCH, viewToLandOn } from "./shell/railLayout";
 

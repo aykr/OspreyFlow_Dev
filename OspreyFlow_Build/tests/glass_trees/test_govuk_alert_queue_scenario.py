@@ -282,10 +282,11 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if "/help" not in {r["route"] for r in data["functions"] if r.get("route")}:
         found.append("no row has the route /help")
     for r in data["functions"]:
-        if r.get("route") and r["route"] not in data["routes"]:
+        # `/` is the service's own route, never in the list (`routes.yaml`): the frame's Home rows (HM1, NY1) carry it.
+        if r.get("route") and r["route"] != "/" and r["route"] not in data["routes"]:
             found.append(f"the row {r['id']} has the route {r['route']!r}, which is not in the route list (I8)")
-    if len(data["functions"]) != 65:
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 65 (GG5e1, GG4g, GG4g2, GG4h, GG2b, GG2f2, RM1c, GR6b, GR5a1 and GR6a1, RM2a1, RM3a, RM4a, GR4d1 added rows since): this slice adds none")
+    if len(data["functions"]) != 66:
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 66 (GR1e2, GG5e1, GG4g, GG4g2, GG4h, GG2b, GG2f2, RM1c, GR6b, GR5a1 and GR6a1, RM2a1, RM3a, RM4a, GR4d1 added rows since): this slice adds none")
     return found
 
 
@@ -554,7 +555,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a page test case with no scenario row", _without_row("AQ11"), scenario_problems, "titled AQ11"),
     ("a row run on the other tree", _in_section("| GOV.UK |", "| Default |"), scenario_problems, "GOV.UK tree's"),
     ("the which-scenario answer left out", _replace("spec_08", "the queue page proves: none", "the queue page proves B14"), scenario_problems, "proves: none"),
-    ("the one-case-at-a-time sentence left out", _replace("spec_08", "one case at a time", "all cases"), scenario_problems, "one case at a time"),
+    ("the one-case-at-a-time sentence left out", _replace("spec_08", "for **one case at a time**", "for **all cases**"), scenario_problems, "one case at a time"),
     ("words a source does not hold", _replace("spec_08", '"Watched pattern"', '"Watched rumour"'), citation_problems, "does not hold"),
     ("the row's route emptied (RM1f)", _row(ROW, route=""), function_problems, "narrowed it to the queue"),
     ("the row's route emptied: the tree does not count it", _row(ROW, route=""), function_problems, "does not count"),
@@ -569,7 +570,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the row that lost the watches' scenarios before their row takes them", _row(ROW, scenario=", ".join(f"AQ{n}" for n in range(1, 21))), function_problems, "B12"),
     ("the row that does not name the page", _row(ROW, where="apps/workspace/src/alerts/"), function_problems, "does not name the page"),
     ("a row marked built while its halves are not", _row(ROW, status="built"), function_problems, "status"),
-    ("a second row given a route", _row("admin", route="/admin"), function_problems, "not in the route list"),
+    ("a second row given a route", _row("panel-frames", route="/panels"), function_problems, "not in the route list"),
     ("the route left out of the list", lambda d: d["routes"].remove(ROUTE), route_problems, "not once"),
     ("the page's path listed twice", lambda d: d["routes"].append(ROUTE), route_problems, "not once"),
     ("rows filtered after retrieval", _append("sources", QUEUE, "const shown = rows.filter((row) => row.state !== 'closed');"), source_problems, "filter"),

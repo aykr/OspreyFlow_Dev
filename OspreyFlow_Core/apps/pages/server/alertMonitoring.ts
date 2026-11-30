@@ -39,9 +39,11 @@ import { SessionEnded } from "./accessToken.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
+import { safeReturnTo } from "./loginState.js";
 import type { PageModule } from "./pages.js";
 import { ALERT_MONITORING_WORDS, CSV_HEADER, csvName, limitView, monitoringView, periodOf, readLimit, readReport } from "./views/alertMonitoringWords.js";
 import type { MonitoringView, Place } from "./views/alertMonitoringWords.js";
+import { refusalWords } from "./views/studioWords.js";
 import { placesFor, rightsOf } from "./views/reportsNav.js";
 import { identifier } from "./plainName.js";
 import { queueRows } from "./views/alertQueueWords.js";
@@ -66,6 +68,17 @@ function notFound(res: Response): void {
 function unreadable(res: Response): void {
   const words = ALERT_MONITORING_WORDS.unreadable;
   res.status(502).render("error", { title: words.title, message: words.message });
+}
+
+/**
+ * The Conduit's own 401 (slice SI2, the frame catch-up of 29 November 2026): the tree's ended-session page with the shared words for
+ * that 401 (a disabled account, an actionable refusal, or the session ended), never the 502 page and never the Conduit's own detail
+ * beyond the words `refusalWords` admits. *Sign in again* returns to this page, as `safeReturnTo` allows.
+ */
+function ended(req: Request, res: Response, body: unknown): void {
+  const back = req.originalUrl;
+  const signInHref = safeReturnTo(back) === back && back !== "/" ? `/session/sign-in?returnTo=${encodeURIComponent(back)}` : "/session/sign-in";
+  res.status(401).render("session-ended", { title: "Your session has ended", message: refusalWords(401, body, ""), signIn: "Sign in again", signInHref });
 }
 
 function draw(res: Response, status: number, caseId: string, view: MonitoringView): void {
@@ -183,6 +196,10 @@ async function alertMonitoringGet(req: Request, res: Response): Promise<void> {
       return;
     }
     draw(res, 409, asked, limitView(limit, asked, weeks, placesOf(req, await rightsFor(conduit), asked)));
+    return;
+  }
+  if (reply.status === 401) {
+    ended(req, res, reply.json);
     return;
   }
   // 404 (a case the person holds no level on is answered as one that is not there) and 403 (no `read_reports`, refused first): one page.

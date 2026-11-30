@@ -28,7 +28,7 @@ of theme A under theme B's folder is one too.
 **What is scanned.** Under `OspreyFlow_Core`: `packages/design`, `packages/themes`,
 `packages/glass-shared/src`, `apps/workspace/src`, `apps/workspace/scripts`, `apps/pages`,
 `apps/harness/src` (the `.css` files, the `<style>` blocks of `.njk` and `.html` files, and
-`fonts*.json`); and, as strings, `harness/keycloak_theme.py` and `harness/govuk_chrome.js` by name.
+`fonts*.json`); and, as strings, `harness/keycloak_theme.py` and `packages/themes/govuk/govuk_chrome.js` (moved there by slice SA1) by name.
 `node_modules` and `__pycache__` (at any depth) and the gitignored generated output, by exact path
 (`GENERATED`: `apps/{workspace,harness,pages}/dist`, `apps/workspace/public/assets/govuk`), are
 never read; a committed folder that merely shares a name (`dist`, `assets/govuk`) is read. Nor
@@ -87,7 +87,7 @@ SCAN_ROOTS = (
     "apps/harness/src",
 )
 #: The sign-in theme's files, read as strings, by name.
-SIGN_IN_FILES = ("harness/keycloak_theme.py", "harness/govuk_chrome.js")
+SIGN_IN_FILES = ("harness/keycloak_theme.py", "packages/themes/govuk/govuk_chrome.js")
 #: Folders never entered, at any depth: what `OspreyFlow_Core/.gitignore` ignores by name.
 PRUNED = frozenset({"node_modules", ".git", "__pycache__"})
 #: Generated, gitignored output, by its exact path under `OspreyFlow_Core` (never by a folder's
@@ -424,7 +424,9 @@ def scanned_files(core: Path = CORE) -> list[tuple[Path, str]]:
     for name in SIGN_IN_FILES:
         path = core / name
         if path.is_file():
-            files.append((path, "python" if name.endswith(".py") else "javascript"))
+            # A sign-in file already read as its theme folder's own (slice SA1 moved the chrome script there) is read once.
+            if all(path != seen for seen, _ in files):
+                files.append((path, "python" if name.endswith(".py") else "javascript"))
         elif moved_sign_in_file(core, name) is None:
             raise ThemeScanError(
                 f"the sign-in theme file {name} is not under {core}, and no file of that name is "

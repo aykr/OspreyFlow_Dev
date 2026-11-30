@@ -61,7 +61,7 @@ export async function attachLeaveOffHoldAndSave(page: Page, base: string, condui
   expect(await focusedName(page)).toBe("input: loads with an alert");
   await tabTo(page, "button: Save the load rules");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".govuk-notification-banner__content")).toHaveText(
+  await expect(page.locator("main .govuk-notification-banner__content")).toHaveText(
     "Saved: 1 rule(s) attached to this pipeline. Run Test to see the alerts its sample would raise.",
   );
   const saved = conduit.calls.filter((c) => c.method === "PUT" && c.path.endsWith("/checks"));

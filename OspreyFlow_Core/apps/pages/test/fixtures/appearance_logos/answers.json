@@ -1,0 +1,32 @@
+{
+  "deliveries-unit.png": {
+    "sha256": "a906106c5e72fe06019eb0a24605121ad96d3bd52bd880fa4ba60352721e7ba4",
+    "status": 200,
+    "type": "image/png"
+  },
+  "deliveries-unit.svg": {
+    "sha256": "a9a359bfc250f5db9b7e53d0570267827e72103a70a22e19e591ee5c55172542",
+    "status": 200,
+    "type": "image/svg+xml"
+  },
+  "gif-named-png.png": {
+    "status": 422,
+    "type": "image/png",
+    "words": "The logo is not a PNG: its first bytes are not a PNG's."
+  },
+  "nested-onload.svg": {
+    "status": 422,
+    "type": "image/svg+xml",
+    "words": "The logo holds an event attribute (onload), which is refused."
+  },
+  "too-large.png": {
+    "status": 413,
+    "type": "image/png",
+    "words": "The logo is larger than 256 KB."
+  },
+  "too-wide.png": {
+    "status": 422,
+    "type": "image/png",
+    "words": "The logo is 2001 by 10 pixels: it must be at most 2,000 by 2,000."
+  }
+}

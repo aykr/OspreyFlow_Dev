@@ -9,7 +9,7 @@
 # adds its path at the end, on a line of its own, and edits no other line. Nothing here counts the pages.
 routes:
   - /help
-  - /admin/people
+  - /admin
   - /reports
   - /packs/trends
   - /cases
@@ -24,6 +24,8 @@ routes:
   - /cases/graph
   - /cases/graph/batch
   - /cases/graph/add
+  - /accessibility-statement
+  - /account
   - /cases/map
   - /cases/sites
   - /reports/data-feeds
@@ -48,6 +50,7 @@ routes:
   - /studio/verify
   - /studio/sources
   - /cases/timeline
+  - /cases/risk
   - /cases/explore
   - /cases/connections
   - /cases/paths
@@ -57,3 +60,5 @@ routes:
   - /studio/pipelines/canvas
   - /studio/pipelines/map
   - /studio/pipelines/preview
+  - /cases/assessment
+  - /cases/history

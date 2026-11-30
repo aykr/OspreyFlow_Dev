@@ -4,6 +4,31 @@
 - **Needs:** every build in the plan whose slices are to ship merged (the owner names the last one), RL1b merged.
 - **Every finding that names a key, a credential, a certificate or a security rule is the owner's.**
 
+## How 0.7.0 closes (the owner's ruling, 30 November 2026, about 18:30 UTC, corrected about 19:00)
+
+**Two checks gate the release, both on the server, on main's tip after GRAPH3:** (a) the owed live-test run of groups A and B
+(item 2b), and (b) **a fresh install of 0.7.0 that starts and answers** (item 1b), which includes group C's 15 whole-stack files,
+run by hand one at a time. A red in either holds the release only if it stops 0.7.0 installing, starting or a part doing its job;
+anything else is a 0.7.1 backlog row and a line in the notes. Group C's green files, and those the server cannot run, go on the
+owner's released list (`live_released.tsv`, ADR-142 Amendment 10): reported as released, never as paid.
+
+**GitHub stays a gate (item 3, ADR-142 Amendment 9 unchanged),** made green by three test-only diffs the owner approves: the
+software-render first-frame budget at 45 s, community-links' polls after the zoom at 60 s, and site-wizard's case set aside on CI
+only (backlog rows 85 and 86 for the real fixes).
+
+**These run alongside and are reported in the one-page report (item 9), but do not hold the release:** the repeated full run
+inside `make ci-release` (item 3b; skipped if only records commits follow GRAPH3's proof), the line's own tests
+(`slice-line-check`, `lanes-check`), the three timed budget tests on a quiet Mac (item 3c), and the GPU extraction measurement (on
+the owner's word and key).
+
+**Order after GRAPH3 lands.** Server: the live run (started at once by the conductor), then the fresh install with group C. Mac,
+at the same time: the timed budgets first, while the Mac is quiet, then the line's tests, then the version file, notes, changelog,
+guides and manifest. **Nothing is tagged, signed or published without the owner's word.**
+
+1b. **A fresh install of 0.7.0 starts and answers** (the owner, 30 November 2026): on the server, on main's tip after GRAPH3,
+a fresh `ospreyflow install` of the GOV.UK deployment and the default one, each started, the demo opened and signed in, and
+`ospreyflow check` green. A red holds the release only if 0.7.0 does not install, start, or a part does not do its job.
+
 ## What it must show before the owner is asked to publish (each item has a test or a recorded run, not a sentence)
 
 1. **Every release blocker in `BACKLOG.md` cleared** ("RELEASE BLOCKERS", read the section on the day): BLOCKER 1 (PL7f merged; `pages.enabled` still off for the demo and every deployment of the owner's unless he has said otherwise; no guide or release note describes the setting as available), BLOCKER 2 (AD1c landed: the fourth route closed and the already-orphaned engine tokens shown none left), and **every blocker added after this draft** (the section is the list; the part reads it, never a copy).
@@ -30,6 +55,8 @@
 5d. **A second known security issue, beside 5b** (the owner, 30 November 2026, 05:25 UTC): the dossier's document route sends a document's full text to anyone in the unit with `investigate`, whatever the case or their clearance. GG3j found it on main. The fix ships in 0.7.1 with GG3j. The notes say what was visible, by which route, and that the fix is in 0.7.1.
 
 5e. **A second known gap, beside 5c** (the owner, 30 November 2026, 05:25 UTC): the case map's sites list says "not available". GG5e1's sites route moves to 0.7.1: as written, it would list the label of a site marked above the reader's clearance.
+
+5h. **A known issue: the graph is slow without a graphics processor** (the owner, 30 November 2026): since the move to Sigma 4, in a browser with no graphics processor the graph's first frame takes about twice as long, and links are slow to appear after a zoom; fixed in 0.7.1 (BACKLOG rows 85 and 89). The analysts' laptops have graphics hardware, so it is not their case; the notes say so in plain words.
 
 5g. **0.7.0 is a fresh install** (the owner, 30 November 2026): the notes say plainly that 0.7.0 is a fresh install, that upgrading from 0.6.x is not supported, and that later releases will upgrade from 0.7.0.
 

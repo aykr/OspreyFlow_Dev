@@ -50,7 +50,7 @@ afterEach(async () => {
 const page = (id: string): string => `/studio/publish?case=${CASE_ID}&pipeline=${id}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
-const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "");
+const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const reopens = (w: World) => w.conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/versions"));
 const reopen = (w: World, pipeline: string, csrf?: string | false) => w.post("/studio/publish", { case: CASE_ID, pipeline, action: "reopen" }, csrf);
 const BUTTON = /<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="reopen"([^>]*)>Reopen for editing<\/button>/;

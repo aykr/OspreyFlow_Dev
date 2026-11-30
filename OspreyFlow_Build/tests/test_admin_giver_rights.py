@@ -1,6 +1,6 @@
 """Route A2 (v0.5.2): the Glass offers a role only when the giver may give it, by the same list of administration
 rights the Conduit's giver rule reads (`schemas.rights.ADMINISTRATION_RIGHTS`, `custom_roles.giver_may_give`, ADR-145
-Amendment 5). People.tsx keeps its own copy of the list, so the two are held together here: a right made an
+Amendment 5). roleOffer.ts keeps its own copy of the list, so the two are held together here: a right made an
 administration right in one place and not the other would offer a role the Conduit refuses, or withhold one it
 allows. Rule 15: the copy is read from the file the Glass builds, by its own name."""
 
@@ -11,12 +11,12 @@ from pathlib import Path
 
 from schemas.rights import ADMINISTRATION_RIGHTS
 
-PEOPLE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core/apps/workspace/src/admin/sections/People.tsx"
+PEOPLE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core/packages/glass-shared/src/admin/roleOffer.ts"
 
 
 def glass_list(source: str) -> list[str]:
     m = re.search(r"export const ADMINISTRATION_RIGHTS = \[(.*?)\] as const", source, re.S)
-    assert m, "People.tsx no longer has ADMINISTRATION_RIGHTS"
+    assert m, "roleOffer.ts no longer has ADMINISTRATION_RIGHTS"
     return re.findall(r'"([a-z_]+)"', m.group(1))
 
 

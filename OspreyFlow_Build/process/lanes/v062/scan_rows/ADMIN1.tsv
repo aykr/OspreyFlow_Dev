@@ -1,2 +1,0 @@
-# ADMIN1's scan row (the conductor, 30 November 2026, from the Admin bundle's READY tip e4f3945b): the one walker it adds that the map does not cover.
-tests/harness/test_appearance_settings_backup.py	-	walks only its own temporary folders (the appearance volume it backs up and restores), and reads the harness's backup and restore modules by name

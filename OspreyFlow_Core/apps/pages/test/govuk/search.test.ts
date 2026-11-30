@@ -47,6 +47,7 @@ import { CENSUS, PAGE_SIZE, REQUIRED, SEARCH_WORDS, readResponse } from "../../s
 import { refusalWords } from "../../server/views/studioWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import {
@@ -865,7 +866,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
   it("SP5: a reader of lower clearance gets the page of a world that never held what they may not read: no count, name, dataset or date of it", async () => {
     const lower = await world({ clearance: 1 });
     const seen = await getAs(lower, pageOf("c-leak", { q: "smyth" }));
-    expect(callProblems(calls(lower.conduit), [searchCall("c-leak")])).toEqual([]);
+    expect(callProblems(calls(lower.conduit), [searchCall("c-leak"), ...FRAME_READS])).toEqual([]);
     const without = await world({ clearance: 1, cases: [caseOf("c-leak", SEEN)] });
     const pruned = await getAs(without, pageOf("c-leak", { q: "smyth" }));
     const same = (html: string): string => mainOf(withoutNonce(html));
@@ -878,7 +879,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     const all = await getAs(higher, pageOf("c-leak", { q: "smyth" }));
     expect(labelsOf(all.text)).toEqual(["Smythe, Hidden", "Smythe, John", "Withheld note on Smythe", "Smythe Shipping"]);
     expect(mainText(all.text)).toContain("Found 4 results.");
-    expect(callProblems(calls(higher.conduit), [searchCall("c-leak")])).toEqual([]);
+    expect(callProblems(calls(higher.conduit), [searchCall("c-leak"), ...FRAME_READS])).toEqual([]);
   });
 
   it("SP6: a search the route refuses (422) is said in the form's error summary, with the words kept, never as no results", async () => {
@@ -991,10 +992,10 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
   it("SP8: one search is one POST, as the person with nothing of the browser's; a first visit asks nothing; nothing else is answered", async () => {
     const w = await world();
     await rawGet(w, pageOf("c-harbour", { q: "kestrel" })).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    expect(callProblems(calls(w.conduit), [searchCall("c-harbour")])).toEqual([]);
+    expect(callProblems(calls(w.conduit), [searchCall("c-harbour"), ...FRAME_READS])).toEqual([]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
-      // The search sends JSON; GG2f1b's level read (a GET) sends no body.
+      // The search sends JSON; GG2f1b's level read and the frame's two reads (GETs) send no body.
       if (call.method === "POST") expect(call.headers["content-type"]).toBe("application/json");
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
     }
@@ -1003,14 +1004,18 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     w.conduit.calls.splice(0);
     const mine = await getAs(w, pageOf("c-harbour"));
     expect(mine.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([]);
+    // The frame's two reads, which name no case, are made by every page that is drawn (FR27): nothing else.
+    expect(calls(w.conduit)).toEqual([...FRAME_READS]);
     expect([wordsKept(mine.text), optionsOf(mine.text, "group"), optionsOf(mine.text, "dataset")]).toEqual(["", [], []]);
     expect(mainOf(mine.text)).not.toMatch(/<table|error-summary/);
     for (const other of ["c-unshared", "c-no-such-case"]) {
       const theirs = await getAs(w, pageOf(other));
       expect(withoutNonce(theirs.text).replaceAll(other, "c-harbour"), other).toBe(withoutNonce(mine.text));
     }
-    expect(calls(w.conduit)).toEqual([]);
+    // Three pages drawn since the search (this case, one not shared, one that is not there): the frame's two reads each, alike.
+    expect(calls(w.conduit)).toEqual([...FRAME_READS, ...FRAME_READS, ...FRAME_READS]);
+    // From here on nothing at all is asked: no session, no such path, and no method the page does not take.
+    w.conduit.calls.splice(0);
     const unsigned = await request(w.app).get(pageOf("c-harbour", { q: "kestrel" }));
     expect([unsigned.status, unsigned.headers["location"]]).toEqual([302, "/session/sign-in"]);
     const unknown = await getAs(w, NOWHERE);

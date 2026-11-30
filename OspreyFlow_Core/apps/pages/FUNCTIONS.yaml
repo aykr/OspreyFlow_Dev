@@ -133,8 +133,8 @@ functions:
     name: "Studio: Verify"
     where: "apps/workspace/src/ingest/verify/"
     slice: "IS5g"
-    scenario: "B13, VF1, VF2, VF3, VF4, VF5, VF6, VF7, VF8, VF9, VF10, VF11"
-    route: ""
+    scenario: "B13, VF1, VF2, VF3, VF4, VF5, VF6, VF7, VF8, VF9, VF10, VF11, VF12, VF13, VF14, VF15, VF16, VF17, VF18, VF19"
+    route: "/studio/verify"
     status: "planned"
   # The plan has not yet named a build for this row. C1 and C3 (spec/08) are proposed, not owner-ruled.
   - id: studio-checks
@@ -230,7 +230,16 @@ functions:
     name: "Cases, case brief, saved views, history (also access, settings, datasets, domains, new case)"
     where: "apps/workspace/src/investigation/, apps/workspace/src/views/, apps/workspace/src/history/"
     slice: "R4 (list), R5"
-    scenario: "A7, B14, B21, CS1, CS2, CS3, CS4, CS5, CS6, CS7, CS8, CS9, CS10, CS11, CS12, CS13, CS14, CS15, CS16, CS17, CS18, CS19, CS20, CS21, CS22, CS23, CS24, CS25, CS26, CS27, CS28, CS29, CS30, CS31, CS32, CS33, CS34, CS35, CS36, CS37, CS38, CS39, CS40, CS41, CS42, CS43, CS44, CS45, CS46, CS47, CS48, CS49, CS50, CS51, CS52, CS53, CS54, CS55, CS56, CS57, CS58, CS59, CS60, CS61"
+    scenario: "A7, B14, B21, CS1, CS2, CS3, CS4, CS5, CS6, CS7, CS8, CS9, CS10, CS11, CS12, CS13, CS14, CS15, CS16, CS17, CS18, CS19, CS20, CS21, CS22, CS23, CS24, CS25, CS26, CS27, CS28, CS29, CS30, CS31, CS32, CS33, CS34, CS35, CS36, CS37, CS38, CS39, CS40, CS41, CS42, CS43, CS44, CS45, CS46, CS47, CS48, CS49, CS50, CS51, CS52, CS53, CS54, CS55, CS56, CS57, CS58, CS59, CS60, CS61, CS62, CS63, CS64, CS65, CS66, CS67, CS68, CS69, CS70, CS71, CS72, CS73, CS74, CS75, CS76, CS77, CS78, CS79, CS80, CS81, CS82, CS83, CS84, CS85, CS86, CS87, CS88, CS89, CS90, CS91, CS92, CS93, CS94, CS95, CS96, CS97, CS98, CS99, CS100, CS101, CS102, CS103, CS104, CS105, CS106, CS107, CS108, CS109, CS110, CS111, CS112, CS113, CS114, CS115, CS116, CS117, CS118, CS119, CS120, CS121, CS122"
+    route: "/cases"
+    status: "planned"
+  # Slice GR1e2: a case's history on a page of its own, with a step restored by form, at /cases/history?case=…, a row of its own as GG2b's
+  # saved view has one (one id is one page in a tree). The function is the `cases-and-views` row's history; its route stays empty until I8.
+  - id: case-history
+    name: "A case's history, and restoring a step"
+    where: "apps/workspace/src/history/HistoryPanel.tsx; GOV.UK page apps/pages/server/caseHistory.ts"
+    slice: "GR1e2"
+    scenario: "CS111, CS112, CS113, CS114, CS115, CS116, CS117, CS118, CS119, CS120, CS121, CS122"
     route: ""
     status: "planned"
   # Slice GG2b: one saved view of a case, opened read-only at /cases/views?case=…&view=…, drawn by the graph module with its graph as paged
@@ -243,12 +252,13 @@ functions:
     scenario: "GV1, GV2, GV3, GV4, GV5, GV6, GV7, GV8, GV9, GV10, GV11, GV12, GV13, GV14, GV15, GV16, GV29, GV30, GV31, GV32, GV33, GV34, GV35, GV36, GV37, GV38, GV39, GV40, GV41, GV42, GV43, GV44, GV45, GV46, GV47"
     route: ""
     status: "planned"
-  # The plan has not yet named a build for this row; the inventory's own slice is kept.
+  # Slices GG3d1 and GG3d2: the inspector's reads, then a link's notes as forms and its change by the module, a side panel of GG2e's live graph page (PL8b's frame's `inspector` panel); scenario IN. Its route
+  # stays empty: the page is the working set's, and the function is not complete (GG3d2's changes, GG4h's risk and the rest are to come).
   - id: inspector
     name: "Inspector (link change, notes, events, risk)"
-    where: "apps/workspace/src/inspector/"
-    slice: "R5"
-    scenario: "B11"
+    where: "apps/workspace/src/inspector/; GOV.UK panel apps/pages/modules/graph/liveInspector.ts, apps/pages/tree-govuk/inspector.njk; GOV.UK risk page apps/pages/server/risk.ts"
+    slice: "GG3d1"
+    scenario: "B11, IN1, IN2, IN3, IN4, IN5, IN6, IN7, IN8, IN9, IN10, IN11, IN12, IN13, IN14, IN15, IN16, IN17, IN18, IN19, IN20, IN21, IN22, IN23, IN24, IN25, IN26, IN27, IN28, IN29, IN30, IN31, IN32, IN33, IN34, IN35, IN36, IN37, IN38, IN39, IN40, IN41, IN42, IN43, IN44, IN45"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -280,7 +290,7 @@ functions:
     name: "Documents: reader, a node's Messages, adding files"
     where: "apps/workspace/src/reader/, apps/workspace/src/dossier/, apps/workspace/src/content/"
     slice: "R5"
-    scenario: "A6, B6, DR1, DR2, DR3, DR4, DR5, DR6, DR7, DR8, DR9, DR10, DR11, DR12, DR13, DR14, DR15, DR16, DR17, DR18, DR19, DR20, DR21, DR22, DR23, DR24, DR25, DR26, DR27, DR28, DR29, DR30, DR31, DR32, DR33, DR34, DR35, DR36"
+    scenario: "A6, B6, DR1, DR2, DR3, DR4, DR5, DR6, DR7, DR8, DR9, DR10, DR11, DR12, DR13, DR14, DR15, DR16, DR17, DR18, DR19, DR20, DR21, DR22, DR23, DR24, DR25, DR26, DR27, DR28, DR29, DR30, DR31, DR32, DR33, DR34, DR35, DR36, DR37, DR38, DR39, DR40, DR41, DR42, DR43, DR44, DR45, DR46, DR47, DR48, DR49, DR50, DR51, DR52, DR53, DR54, DR55, DR56, DR57, DR58, DR59, DR60, DR61, DR62"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -343,13 +353,15 @@ functions:
     scenario: "A3, A7, A8, A12, B9, B10, B19"
     route: ""
     status: "planned"
-  # The plan has not yet named a build for this row; the inventory's own slice is kept.
+  # The plan has not yet named a build for this row; the inventory's own slice is kept. Slice AE1 built the assessment page
+  # (`/cases/assessment`, scenario AS) and AE2 its export of a subgraph and the report; AE3's chart, exported from the live graph page
+  # (`/cases/graph`, with scripts on), makes the function whole, so the row names the assessment page's route.
   - id: assessment-export
     name: "Assessment and export"
     where: "apps/workspace/src/assessment/, apps/workspace/src/export/"
     slice: "R7"
-    scenario: "A13, A14, A15"
-    route: ""
+    scenario: "A13, A14, A15, AS1, AS2, AS3, AS4, AS5, AS6, AS7, AS8, AS9, AS10, AS11, AS12, AS13, AS14, AS15, AS16, AS17, AS18, AS19, AS20, AS21, AS22, AS23, AS24, AS25, AS26, AS27, AS28, AS29, AS30, AS31, AS32, AS33, AS34, AS35, AS36, AS37, AS38, AS39, AS40, AS41, AS42"
+    route: "/cases/assessment"
     status: "planned"
   # Split from the old `reports` row by the owner's ruling of 24 November 2026: the figures are slice GR3's. C8, C11 and C12 (spec/08) are proposed, not owner-ruled.
   # Slice GR3a built the alert monitoring figures (scenario AM) at `/reports`, the GOV.UK tree's second page, and the row names that route as every page's row does
@@ -471,31 +483,32 @@ functions:
     route: "/connection-strength"
     status: "planned"
   # The plan has not yet named a build for this row. C9 and C11 (spec/08) are proposed, not owner-ruled.
-  # Only the People list has a scenario so far (slice AD3a: AP1 to AP11, a read-only GOV.UK page at /admin/people). The row's route stays
-  # empty: the function is complete only when every section has its page, and the page is in `tree-govuk/routes.yaml` as the first of them.
+  # The People list (slice AD3a: AP1 to AP11) and the Admin index (slice AD3c: AX1 to AX15). Every section is a section of the one
+  # GOV.UK page `/admin` (`/admin?section=people`), in `tree-govuk/routes.yaml`; the row's route is written by the last section's part.
+  # Operations (slices AD3l and AD3m: OP1 to OP24); System (slice AD3n: SY1 to SY9); Models (slice AD3o: MO1 to MO8; slice AD3p1, an engine's key: MO9 to MO19; slice AD3p2, an engine edited and added: MO20 to MO31; slice AD3q, defaults, limits, removal and the test: MO32 to MO42); Maps (slice AD3r: MG1 to MG8; slice AD3s, providers and their keys: MG9 to MG20; slice AD3t, areas, schedule, prefetch and verify: MG21 to MG32); Grading scheme (slice AD3u: GD1 to GD6); Audit (slice AD3v: AU1 to AU12); Demo packs (slice AD3w: DP1 to DP6).
   - id: admin
     name: "Admin: every section in `W/admin/sections.json` (people, roles, dashboard identities, datasets, connections, operations, system, models, maps, grading scheme, audit, demo packs; 2 still \"coming\")"
     where: "apps/workspace/src/admin/ except needsYou (6,326), plus apps/workspace/src/models/ (458)"
     slice: "R7"
-    scenario: "AP1, AP2, AP3, AP4, AP5, AP6, AP7, AP8, AP9, AP10, AP11"
-    route: ""
+    scenario: "AP1, AP2, AP3, AP4, AP5, AP6, AP7, AP8, AP9, AP10, AP11, AP12, AP13, AP14, AP15, AP16, AP17, AP18, AP19, AP20, AP21, AP22, AP23, AP24, AP25, AP26, AP27, AP28, AP29, AP30, AP31, AP32, AP33, AP34, AP35, AP36, AP37, AP38, AP39, AP40, AP41, AP42, AP43, AP44, AP45, AP46, AP47, AP48, AP49, AP50, AP51, AP52, AP53, AP54, AP55, AP56, AP57, AP58, AP59, AP60, AP61, AP62, AP63, AP64, AX1, AX2, AX3, AX4, AX5, AX6, AX7, AX8, AX9, AX10, AX11, AX12, AX13, AX14, AX15, AR1, AR2, AR3, AR4, AR5, AR6, AR7, AR8, AR9, AR10, AR11, AR12, AR13, AR14, AR15, AR16, AR17, AR18, AR19, AR20, AR21, AR22, DS1, DS2, DS3, DS4, DS5, DS6, DS7, DS8, DS9, DS10, DS11, DS12, DS13, DS14, DS15, DS16, DS17, DS18, DS19, DS20, DS21, DS22, DS23, DS24, DS25, DS26, DS27, DS28, DS29, DS30, DS31, DS32, CX1, CX2, CX3, CX4, CX5, CX6, CX7, CX8, CX9, CX10, CX11, CX12, CX13, CX14, CX15, CX16, CX17, CX18, CX19, CX20, CX21, OP1, OP2, OP3, OP4, OP5, OP6, OP7, OP8, OP9, OP10, OP11, OP12, OP13, OP14, OP15, OP16, OP17, OP18, OP19, OP20, OP21, OP22, OP23, OP24, SY1, SY2, SY3, SY4, SY5, SY6, SY7, SY8, SY9, MO1, MO2, MO3, MO4, MO5, MO6, MO7, MO8, MO9, MO10, MO11, MO12, MO13, MO14, MO15, MO16, MO17, MO18, MO19, MO20, MO21, MO22, MO23, MO24, MO25, MO26, MO27, MO28, MO29, MO30, MO31, MO32, MO33, MO34, MO35, MO36, MO37, MO38, MO39, MO40, MO41, MO42, MG1, MG2, MG3, MG4, MG5, MG6, MG7, MG8, MG9, MG10, MG11, MG12, MG13, MG14, MG15, MG16, MG17, MG18, MG19, MG20, MG21, MG22, MG23, MG24, MG25, MG26, MG27, MG28, MG29, MG30, MG31, MG32, GD1, GD2, GD3, GD4, GD5, GD6, AU1, AU2, AU3, AU4, AU5, AU6, AU7, AU8, AU9, AU10, AU11, AU12, DP1, DP2, DP3, DP4, DP5, DP6, DI1, DI2, DI3, DI4, DI5, DI6, DI7, DI8, DI9, DI10, DI11, TH27, TH28, TH29, TH30, TH31, TH32, TH33, TH34, TH35, TH36, TH37, TH38, TH39, TH40, TH60"
+    route: "/admin"
     status: "planned"
   # The plan has not yet named a build for this row; the inventory counts it inside the Admin row.
   - id: needs-you
     name: "Needs you (proposals queue on Home and in the Studio)"
-    where: "apps/workspace/src/admin/needsYou/; mounted apps/workspace/src/App.tsx:1743 and apps/workspace/src/ingest/IngestStudio.tsx:8"
-    slice: "R7"
-    scenario: ""
-    route: ""
+    where: "apps/workspace/src/admin/needsYou/; mounted apps/workspace/src/App.tsx:1743 and apps/workspace/src/ingest/IngestStudio.tsx:8; GOV.UK Home apps/pages/server/home.ts"
+    slice: "R7; NY1"
+    scenario: "HO10, HO11, HO12, HO13, HO14, HO15, HO16"
+    route: "/"
     status: "planned"
   # Split from the old `top-bar-home-help` row by the owner's ruling of 24 November 2026: Help is slice GR2a's (the next row), and
   # the top bar stays R1. The plan has not yet named a build for the rest of this row; the inventory's own slice is kept.
   - id: top-bar-home
     name: "Top bar, context banner, Home, Welcome"
-    where: "apps/workspace/src/shell/, apps/workspace/src/home/, apps/workspace/src/welcome/"
-    slice: "R1 (header), R7"
-    scenario: ""
-    route: ""
+    where: "apps/workspace/src/shell/, apps/workspace/src/home/, apps/workspace/src/welcome/; GOV.UK Home apps/pages/server/home.ts, places apps/pages/server/places.ts"
+    slice: "R1 (header), R7; HM1"
+    scenario: "HO1, HO2, HO3, HO4, HO5, HO6, HO7, HO8, HO9"
+    route: "/"
     status: "planned"
   # The first page of the GOV.UK tree (slice GR2a). It has no React-first proof: the React page has no scenario, so scenario HP of
   # spec/08 is written first and `apps/pages/test/govuk/help.test.ts` is the proof. No Default twin yet (the owner, 24 November 2026).
@@ -503,24 +516,24 @@ functions:
     name: "Help: the roles, teams and Authors, and what each right lets a person do"
     where: "apps/workspace/src/help/RolesHelpPage.tsx, packages/glass-shared/src/help/roles.ts; GOV.UK page apps/pages/server/help.ts"
     slice: "GR2a"
-    scenario: "HP1, HP2, HP3, HP4, HP5, HP6, HP7, HP8, HP9, HP10"
+    scenario: "HP1, HP2, HP3, HP4, HP5, HP6, HP7, HP8, HP9, HP10, HP11, HP12, HP13, HP14"
     route: "/help"
     status: "planned"
   # The owner rules on this row line by line. The light/dark switch is a parity exception (a part of the row); the rest of the row stays a function.
   - id: govuk-frame
     name: "GOV.UK frame (header, footer, phase banner, skip link) and light/dark switch"
-    where: "apps/workspace/src/brand/, apps/workspace/src/theme/"
-    slice: "R1 (header)"
-    scenario: ""
-    route: ""
+    where: "apps/workspace/src/brand/, apps/workspace/src/theme/; GOV.UK frame apps/pages/tree-govuk/layout.njk, apps/pages/server/frame.ts, apps/pages/server/statements.ts"
+    slice: "R1 (header); GF1; GF2; HM2; AD4c; AD4e"
+    scenario: "FR1, FR2, FR3, FR4, FR5, FR6, FR7, FR8, FR9, FR10, FR11, FR12, FR13, FR14, FR15, FR16, FR17, FR18, FR19, FR20, FR21, FR22, FR23, FR24, FR25, FR26, FR27, FR28, FR29, FR30, FR31, FR32, FR33, FR34, FR35, TH41, TH42, TH43, TH44, TH45, TH46, TH47, TH48, TH49, TH50, TH61, TH62, TH63"
+    route: "/accessibility-statement"
     status: "owner to rule"
   # The owner rules on this row.
   - id: status-bar
     name: "Status bar (dimmed count, withheld sentence) and classification strip"
-    where: "apps/workspace/src/statusbar/ (71); apps/workspace/src/shell/ClassificationStrip.tsx (38, already in the shell count)"
-    slice: "none named"
-    scenario: "A3"
-    route: ""
+    where: "apps/workspace/src/statusbar/ (71); apps/workspace/src/shell/ClassificationStrip.tsx (38, already in the shell count); GOV.UK strip apps/pages/server/markingStrip.ts, apps/pages/tree-govuk/layout.njk"
+    slice: "none named; SB2; SB1"
+    scenario: "A3, SB1, SB2, SB3, SB4, SB5, SB6, SB7, SB8, SB9, SB10, SB11, SB12, SB13, SB14, SB15"
+    route: "/help"
     status: "owner to rule"
   # A function, built as PL8 (the owner, 20 November 2026): not an exception, whatever Amendment 1's earlier wording said.
   # PL8c (the owner's F1 (a) and F2 (a), 29 November 2026): the third PL8 slice mounts the frame on the live graph, the first product
@@ -548,10 +561,10 @@ functions:
     status: "planned"
   - id: sign-in-session
     name: "Sign-in, session renewal, account menu, launcher handoff"
-    where: "apps/workspace/src/auth/ (userManager.ts uses oidc-client-ts)"
-    slice: "PL9"
-    scenario: ""
-    route: ""
+    where: "apps/workspace/src/auth/ (userManager.ts uses oidc-client-ts); GOV.UK account page apps/pages/server/account.ts"
+    slice: "PL9; SI1; SI2"
+    scenario: "SG1, SG2, SG3, SG4, SG5, SG6, SG7, SG8, SG9, SG10, SG11, SG12, SG13, SG14, SG15, SG16"
+    route: "/account"
     status: "planned"
   # No function: the app shell and shared infrastructure. A whole-function line in PARITY_EXCEPTIONS.yaml.
   - id: app-shell
@@ -565,8 +578,8 @@ functions:
   # front proxy sends the sign-in name's /assets/govuk/* to the workspace (Amendment 1, "Context").
   - id: signin-govuk-assets
     name: "Sign-in page's GOV.UK assets"
-    where: "harness/keycloak_theme.py (the sign-in theme's stylesheet); harness/site.py (the sign-in name's /assets/govuk/* route)"
-    slice: "PL7"
-    scenario: ""
+    where: "harness/keycloak_theme.py (the sign-in theme's stylesheet); harness/site.py (the sign-in name's /assets/govuk/* route); packages/themes/govuk/ (signinAssets.mjs, govuk_chrome.js); apps/pages/server/signinAssets.ts"
+    slice: "PL7; SA1"
+    scenario: "SG17, SG18, SG19, SG20, SG21, SG22, SG23"
     route: ""
-    status: "planned"
+    status: "parity exception"

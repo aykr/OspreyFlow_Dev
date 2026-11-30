@@ -192,7 +192,8 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
     expect(frame.text).toMatch(/<a class="govuk-link" href="\/studio\/sources\?case=case-harbour">2 Sources<\/a>/);
     const own = await govuk.get(PAGE);
     expect(own.text).toContain('href="/studio/sources?case=case-harbour" aria-current="page">2 Sources</a>');
-    expect((own.text.match(/aria-current="page"/g) ?? []).length).toBe(1);
+    // In the page itself: the frame's header marks its own place, the Ingest Studio, as current too (FRM1: HM2).
+    expect((own.text.slice(own.text.indexOf("<main")).match(/aria-current="page"/g) ?? []).length).toBe(1);
     const onDefault = await make(person({ sources: SOURCES() }), { tree: "default" });
     const defaultFrame = await onDefault.get(`/studio?case=${CASE_ID}`);
     expect(defaultFrame.text).toContain(`href="${WORKSPACE}">2 Sources</a>`);

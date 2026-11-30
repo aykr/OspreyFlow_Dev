@@ -525,7 +525,7 @@ This replaces "there is no application switch" (ADR-097 step 1), which this sect
 **The places.** *The Glass* (analysis: its views in the top bar's view switch, ADR-145 Amendment 15; *Drawing board* the drawing boards, §2.0b),
 *Ingest Studio* (data: 1 Model · 2 Sources · 3 Pipelines · 4 Runs), *Rules and Monitoring* (alerts:
 Alerts · What raises alerts · Held rows · Changes, the owner's M1) and *Admin*. One table,
-`apps/workspace/src/shell/places.json`, names them, the single rights that open each, and what a place's
+`packages/glass-shared/src/shell/places.json`, names them, the single rights that open each, and what a place's
 first read also `needs`; a place is offered to whoever holds any one of its rights and all it needs, and
 nobody else: Rules and Monitoring for `triage_alerts` or `author_rules` with the queue's
 `read_alert_queue` (ADR-146 Amendment 2; the *Rule author* role holds that right by the owner's ruling
@@ -1758,7 +1758,7 @@ leaves out what it would only be refused — never in place of the Conduit's che
 (`rights/visibility.ts`): the rail shows no alerts (Rules and Monitoring is a place, §2.0a; ADR-146
 decision 2), *History* and *Explore* for investigate, *Ask & Chat* for ask_model (the Ingest Studio,
 Admin and Proposed types are no longer on the rail: the place switcher offers the places,
-`shell/places.ts`, §2.0a); the view switch offers Graph, Map and Drawing board for investigate and
+`packages/glass-shared/src/shell/places.ts`, §2.0a); the view switch offers Graph, Map and Drawing board for investigate and
 *Reports* for read_reports, and its *More* Matrix for investigate, Figures for read_reports,
 *Ownership* for trace_ownership and *Connection strength* for investigate or
 manage_strength_influencers (ADR-145 Amendment 15); a person who may not investigate (a Reports Viewer)

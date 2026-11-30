@@ -1043,8 +1043,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row's scenario is {row['scenario']!r}, not {ROW_SCENARIO!r}: this part changes no row")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
-    if len(data["functions"]) != 65:  # GG4h ownership, and since: GG5e1 site-plans, GG4g find-connections, GG4g2 pathfinder, and the eight main added (GG2b to GR4d1)
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 65: this part adds none")
+    if len(data["functions"]) != 66:  # GG4h ownership, and since: GG5e1 site-plans, GG4g find-connections, GG4g2 pathfinder, GR1e2 case-history, and the eight main added (GG2b to GR4d1)
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 66: this part adds none")
     return found
 
 

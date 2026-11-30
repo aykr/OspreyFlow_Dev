@@ -9,8 +9,11 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
+import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
+import { READER_ACTIONS } from "@ospreyflow/glass-shared";
+import { NOT_YET_OFFERED } from "./pageRegistries.js";
 import { PNG } from "../documentConduit.js";
-import { ADD_TAB_ORDER, CASE_ID, DOCUMENT_TAB_ORDER, FILM_TAB_ORDER, KEPT_TAB_ORDER, namedTabOrder, openDocument, tabOrderPastControls, withDocuments } from "../documentServer.js";
+import { ADD_TAB_ORDER, CASE_ID, DOCUMENT_TAB_ORDER, PHOTO_TAB_ORDER, markByKeyboard, findingsByKeyboard, FILM_TAB_ORDER, KEPT_TAB_ORDER, namedTabOrder, openDocument, tabOrderPastControls, withDocuments } from "../documentServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -44,7 +47,7 @@ test.describe("the reader page with scripts", () => {
       const picture = page.getByRole("img", { name: "A picture from the document" });
       await expect(picture).toHaveAttribute("src", `/v1/investigations/${CASE_ID}/documents/k-photo/file`);
       await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
-      expect(await tabOrder(page)).toEqual(DOCUMENT_TAB_ORDER);
+      expect(await tabOrder(page)).toEqual(PHOTO_TAB_ORDER);
       expect(violations).toEqual([]);
     });
   });
@@ -103,5 +106,18 @@ test.describe("the reader page with scripts", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("gate-photo.png");
       await expect.poll(() => page.getByRole("img", { name: "A picture from the document" }).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
     });
+  });
+  test("DK9 (DR48, DR62): words marked as an entity, and a document's findings scanned, accepted and rejected, by keyboard alone with scripts on", async ({ page }) => {
+    await withDocuments(assets, (base) => markByKeyboard(page, base));
+    // The reader's registry (I7a): this action is proved here, end to end; the registry's others wait in `pageRegistries.ts`.
+    registerCovered("READER_ACTIONS", "mark-an-entity-in-the-reader-by-keyboard");
+    // A document's findings (slice GG3f2): the scan, the model's read, one accepted, one rejected, and the rest accepted together.
+    await withDocuments(assets, (base) => findingsByKeyboard(page, base));
+    registerCovered("READER_ACTIONS", "extract-and-accept-from-the-reader-by-keyboard");
+    registerCovered("READER_ACTIONS", "ask-the-model-to-extract-in-the-reader-by-keyboard");
+    registerCovered("READER_ACTIONS", "reject-a-finding-in-the-reader-by-keyboard");
+    registerCovered("READER_ACTIONS", "accept-all-pending-in-the-reader-by-keyboard");
+    const waiting = new Set(NOT_YET_OFFERED.filter((row) => row.registry === "READER_ACTIONS").map((row) => row.id));
+    assertAllCovered("READER_ACTIONS", READER_ACTIONS.filter((id) => !waiting.has(id)));
   });
 });

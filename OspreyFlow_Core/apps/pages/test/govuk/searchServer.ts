@@ -13,6 +13,7 @@ import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 
 const UNIT = "keyboard-unit";
 
@@ -55,17 +56,20 @@ const KEYBOARD_CASE: SearchCase = {
 export const FIRST_TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
+  "a: Your account",
   "input: Words to search for",
   "input: From date",
   "input: To date",
   "button: Search",
   "a: Back to this case",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];
 /** The stops of the first page of results for "berth": the groups are one stop (the chosen one), each dataset a stop of its own. */
 export const RESULTS_TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
+  "a: Your account",
   "input: Words to search for",
   "input: All (23)",
   "input: Quay ledger (12)",
@@ -76,6 +80,7 @@ export const RESULTS_TAB_ORDER = [
   "a: Next page",
   "a: Back to this case",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];
 
 export async function withSearch(assets: Assets, run: (base: string, conduit: SearchConduit) => Promise<void>, level: "viewer" | "editor" = "viewer", added: string[] = []): Promise<void> {

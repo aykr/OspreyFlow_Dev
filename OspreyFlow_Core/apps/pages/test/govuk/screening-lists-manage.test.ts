@@ -56,7 +56,7 @@ afterEach(async () => {
 
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
-const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "");
+const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const sent = (w: World, method: string, fragment: string) => w.conduit.calls.filter((c) => c.method === method && c.path.includes(fragment));
 const post = (w: World, fields: Record<string, string>, csrf?: string | false) => w.post("/studio/screening-lists", { case: CASE_ID, ...fields }, csrf);
 const TEMPLATE_IMPORT = { action: "import", template: "ofac_sdn", name: "Sanctions sample C", location: "lists/sample_sanctions.csv" };

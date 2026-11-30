@@ -66,6 +66,9 @@ async function as(reader: Who): Promise<Person> {
     log: () => undefined,
   });
   const signed = await signIn(built.app);
+  // The sign-in's own Home render (FRM1: HM1 and the frame) is not the page's: neither its calls nor its misses are a case's.
+  conduit.calls.splice(0);
+  conduit.misses.splice(0);
   const api = request(built.app);
   return { conduit, get: (path) => api.get(path).set("Cookie", signed.cookie) };
 }

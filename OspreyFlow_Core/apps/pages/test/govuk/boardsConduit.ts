@@ -6,7 +6,8 @@
  *  - the router first, for anyone, on the path as the Conduit's server gives it to the router: decoded first, so a `%2F` in a segment is
  *    a slash and the path another route (uvicorn decodes the path before Starlette matches it). A path it has not is 404 `{"detail": "Not Found"}`, a method the path does not serve is 405
  *    `{"detail": "Method Not Allowed"}`. The methods are the real routes': `.../boards` GET and POST (a new board), `.../boards/{id}` GET
- *    and DELETE, `.../boards/{id}/share` POST, and `/v1/me/rights` GET (any signed-in person: the rights they hold, sorted). Every other
+ *    and DELETE, `.../boards/{id}/share` POST, `/v1/me/rights` GET (any signed-in person: the rights they hold, sorted) and
+ *    `/v1/handling-scheme` GET (any signed-in person: the scheme's classifications, lowest first; slice SB2). Every other
  *    path under a case or a board (`/views`, `/brief`, `/drawn-watches`, `/boards/{id}/items`, `/layout`, `/pictures`, `/matches` and the
  *    rest the real Conduit serves) is NOT modelled: 500, recorded, never a 404 the real router would not give;
  *  - then who the bearer is: none is 401 `{"detail": "Not authenticated"}`; one it does not know is 401 with the resolver's own reason;
@@ -202,6 +203,9 @@ export interface BoardsConduitOptions {
   list_answer?: Canned;
   board_answer?: Canned;
   rights_answer?: Canned;
+  /** `GET /v1/handling-scheme`'s answer in place of the scheme (slice SB2), or none at all. */
+  scheme_answer?: Canned;
+  scheme_no_answer?: boolean;
   /** What a write that would be carried out answers instead (nothing is carried out and nothing audited). */
   write_answer?: Canned;
   /** The promotion's target and checks (slice GG4f3): the dataset, its policy, a case reading none (`refused`), each item's problems by
@@ -1212,21 +1216,24 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
     }
     // The router answers first, as FastAPI's does.
     const rightsPath = path === "/v1/me/rights";
+    const schemePath = path === "/v1/handling-scheme";
     const match = /^\/v1\/investigations\/([^/]+)\/boards(?:\/([^/]+)(\/share)?)?$/.exec(path);
-    if (!match && !rightsPath) {
+    if (!match && !rightsPath && !schemePath) {
       if (/^\/v1\/investigations(?:\/[^/]+(?:\/.*)?)?$/.test(path)) return send(500, { detail: "the fixture Conduit does not model this route" });
       return send(404, { detail: "Not Found" });
     }
     const caseId = match?.[1] ?? "";
     const boardId = match?.[2];
-    const route = rightsPath ? "rights" : match?.[3] !== undefined ? "share" : boardId === undefined ? "list" : "board";
-    const methods: Record<string, string[]> = { rights: ["GET"], list: ["GET", "POST"], board: ["GET", "DELETE"], share: ["POST"] };
+    const route = schemePath ? "scheme" : rightsPath ? "rights" : match?.[3] !== undefined ? "share" : boardId === undefined ? "list" : "board";
+    const methods: Record<string, string[]> = { scheme: ["GET"], rights: ["GET"], list: ["GET", "POST"], board: ["GET", "DELETE"], share: ["POST"] };
     if (!(methods[route] as string[]).includes(method)) return send(405, { detail: "Method Not Allowed" });
     const header = req.headers["authorization"];
     const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
     if (token === undefined) return send(401, { detail: "Not authenticated" });
     const reader = options.readers.find((r) => r.token === token);
     if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+    // `GET /v1/handling-scheme` (slice SB2): any signed-in person, no right; the scheme's classifications, lowest first.
+    if (route === "scheme") return canned(options.scheme_answer, options.scheme_no_answer, () => send(200, { name: "synthetic-scheme", classification: [...MARKINGS] }));
     if (route === "rights") return canned(options.rights_answer, options.rights_no_answer, () => send(200, { rights: [...reader.rights].sort() }));
     // The route-level rights, before the case's gate: a write needs `draw_on_boards` (listed first), and every route `investigate`.
     const rights = method === "GET" ? ["investigate"] : ["draw_on_boards", "investigate"];
