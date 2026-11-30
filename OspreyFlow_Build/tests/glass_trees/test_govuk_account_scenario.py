@@ -7,7 +7,7 @@ This file holds the scenario, its tests, the `sign-in-session` row, the route li
 * a row whose cited words are not in the file it cites                          -> `test_every_row_cites_words_that_are_in_the_source`
 * the `sign-in-session` row without its ids, or still in KNOWN_WITHOUT_SCENARIO  -> `test_the_row_names_the_scenario`
 * `/account` not in the route list, or listed twice                              -> `test_the_route_list_holds_the_account_page_once`
-* the section not directly after Scenario DR                                    -> `test_the_section_sits_after_scenario_dr`
+* the section not directly after Scenario GW                                    -> `test_the_section_sits_after_scenario_dr`
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path, and plants every fault in an
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
@@ -41,7 +41,7 @@ TESTS = {
 }
 
 SECTION = "## Scenario SG"
-BEFORE = "## Scenario DR"
+BEFORE = "## Scenario GW"  # main's scenarios first (GV and GW, after DR), then this one (the ADMIN bundle)
 ROW = "sign-in-session"
 PATH = "/account"
 #: SI1's rows (SG1 to SG7), then SI2's (SG8 to SG16), then SA1's (SG17 to SG23). SI3 is not built (the owner's O-S2 (a)).
@@ -146,7 +146,7 @@ def placement_problems(spec: str) -> list[str]:
     headings = [line for line in spec.splitlines() if line.startswith("## ")]
     at = next((i for i, h in enumerate(headings) if h.startswith(SECTION)), None)
     if at is None or at == 0 or not headings[at - 1].startswith(BEFORE):
-        return ["Scenario SG is not directly after Scenario DR"]
+        return ["Scenario SG is not directly after Scenario GW"]
     return []
 
 
@@ -197,7 +197,7 @@ def test_each_check_is_red() -> None:
     section = section_of(spec)
     elsewhere = spec.replace(section, "", 1).replace("## Scenario B ", section + "## Scenario B ", 1)
     assert elsewhere != spec
-    assert placement_problems(elsewhere) == ["Scenario SG is not directly after Scenario DR"]
+    assert placement_problems(elsewhere) == ["Scenario SG is not directly after Scenario GW"]
 
 
 def test_sg15_the_row_closes_at_the_account_page_and_the_tree_counts_it() -> None:
