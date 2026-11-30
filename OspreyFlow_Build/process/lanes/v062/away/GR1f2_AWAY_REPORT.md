@@ -69,3 +69,17 @@ passed**, through `REPO=~/away-cases bash ~/osprey-d246/d246_ns.sh`. This branch
 ## What the Mac's verifier should look at first
 
 Nothing to verify for GR1f2. Its question goes to the owner in the morning batch.
+
+## Catch-up, 29 November 2026
+
+Reviewed on 30 November 2026 in unit DOC2 (`catchup/docs-f`): `away/GR1f3` (it holds GR1f1, GR1f2's report and GR1f3), merged at
+`87b3ca559`, **level with origin/main `d0027a2a4`** (GRAPH1b merged). The one conflict, `spec/08_ACCEPTANCE_SCENARIOS.md`, kept
+both sides whole: main's Scenarios MP and AC, then Scenario CS under this stream's wider heading.
+
+- None of its own: it is a stop report with no code (its question 6, the last Author grant, waits for the owner). It is carried in the unit for its report only.
+- `OspreyFlow_Build/tests/glass_trees`, all of it: **2,068 passed, 24 skipped**.
+- `npm run typecheck`: clean.
+- The page service's suite (`apps/pages`, vitest, plain `TMPDIR`): **1,530 of 1,533 passed**. The three red ones
+  (`pack-trends` TS6, `saved-view` GV3, `view-matrix` GV19) are in no file of this stream, and pass alone (48 of 48): load
+  timing. Under the wrapper's dot-named `TMPDIR` the traversal probes fail, as earlier reports found.
+- **Fixed:** nothing; nothing was broken.
