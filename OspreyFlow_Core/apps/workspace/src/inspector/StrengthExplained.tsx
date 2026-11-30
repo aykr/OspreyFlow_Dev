@@ -16,7 +16,7 @@ import {
   type Composition,
   type LinkName,
   type RarityMeasure,
-} from "../strength/words";
+} from "@ospreyflow/glass-shared";
 
 const SCORE = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const EXACT = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 4, maximumFractionDigits: 4 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { OntologySchema } from "../../../../packages/schemas/generated";
+import type { OntologySchema } from "../../../schemas/generated";
 import {
   addCondition,
   addEdge,
@@ -82,6 +82,23 @@ describe("unpinnedSecondaryRoots", () => {
     state = removeElement(state, "a");
     // `b` (now the only node) is trivially a single root, not a *second* root — nothing to flag.
     expect(unpinnedSecondaryRoots(state)).toEqual([]);
+  });
+});
+
+describe("removeElement", () => {
+  // Added in slice GG4i1, when this file moved to the shared package: no case held the links' removal, so a `removeElement` that kept
+  // every link passed this suite and the panel's (rule 12). The GOV.UK page's remove step relies on it.
+  it("takes every link touching the removed part with it, and leaves the others", () => {
+    let state = createEmptyPattern();
+    state = addVariableNode(state, "Person"); // a
+    state = addVariableNode(state, "Endpoint"); // b
+    state = addVariableNode(state, "Endpoint"); // c
+    state = addEdge(state, "USES", "a", "b");
+    state = addEdge(state, "COMMUNICATED_WITH", "c", "a");
+    state = addEdge(state, "COMMUNICATED_WITH", "b", "c");
+    state = removeElement(state, "a");
+    expect(state.nodes.map((n) => n.var)).toEqual(["b", "c"]);
+    expect(state.edges).toEqual([{ edgeType: "COMMUNICATED_WITH", fromVar: "b", toVar: "c" }]);
   });
 });
 

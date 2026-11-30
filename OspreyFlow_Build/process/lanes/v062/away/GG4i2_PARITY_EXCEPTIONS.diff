@@ -1,0 +1,28 @@
+# GG4i2: the proposed word for the owner on the live graph page's metrics panel, scripts off (the brief's question 9 (a)).
+# PARITY_EXCEPTIONS.yaml is the owner's file ("Each line is the owner's: his reason, and the day he agreed it", its line 2), so this is
+# a diff for him to approve and apply. The builder did not write it, and `apps/pages/PARITY_EXCEPTIONS.yaml` is unchanged on away/GG4i2.
+#
+# Why a word is needed. GG2e1's line (`slices/drafts_2026-11-28/GG2e1_PARITY_LINE.diff`, not yet applied on this branch) excuses the
+# live working set for the scripts-off case because "every task of reading the graph can still be done there", on the case's saved
+# views drawn as tables. Ranking the graph by a network measure, connection strength, rarity or Mentions is not a task of reading it:
+# no scripts-off page ranks a view, so that line's condition is not met for the metrics panel and the builder may not stretch it.
+#
+# What this diff proposes. It applies on top of GG2e1's line (apply that first) and adds one sentence to its reason, naming the metrics
+# panel and saying plainly that the ranking is not offered with scripts off. It does NOT claim every task can be done: that is the
+# owner's to judge. The alternative, the brief's question 9 (b), is a server-rendered ranking, which needs a working-set read for the
+# labels (GG2e's question 2 (b), ruled out), so it is an amendment, not this part's.
+#
+# Tests that read this file (CLAUDE lesson of 28 November): `tests/glass_trees/test_functions_yaml.py`, `test_tree_parity.py`, and this
+# part's `test_govuk_metrics_scenario.py` (`test_the_parity_line_is_left_to_the_owner`, which is red once a line naming the metrics
+# panel is in the file, so that test changes with the owner's commit: its first check becomes "the owner's line is there").
+--- a/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
++++ b/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
+@@ -47,6 +47,6 @@
+     scope: "scripts off only"
+     agreed: "the owner, 20 November 2026"
+   - id: scripts-off-live-working-set
+-    reason: "The live working set reaches a page only through the delta stream, which needs a script. With scripts off the live graph page says so in words and links to each of the case's saved views, each of which is drawn as tables; every task of reading the graph can still be done there."
++    reason: "The live working set reaches a page only through the delta stream, which needs a script. With scripts off the live graph page says so in words and links to each of the case's saved views, each of which is drawn as tables; every task of reading the graph can still be done there. The metrics panel of that page (ranking what is in view by a network measure, connection strength, rarity or Mentions, and the strength legend beside it) works on the same stream and is not offered with scripts off."
+     scope: "scripts off only"
+-    agreed: "the owner, 26 November 2026 (GG2e question 2 (a)); these words approved on 28 November 2026"
++    agreed: "the owner, 26 November 2026 (GG2e question 2 (a)); these words approved on 28 November 2026; the metrics panel's sentence on <the owner's date> (GG4i2 question 9)"

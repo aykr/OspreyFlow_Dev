@@ -63,7 +63,7 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AP\d+): """)
 PAGE_TEST_NAME = "admin-people.test.ts"
 PATH = "/admin/people"
 EXPECTED_IDS = [f"AP{n}" for n in range(1, 12)]
-EXPECTED_FUNCTIONS = 53  # GG2f2: working-set-batch and working-set-add
+EXPECTED_FUNCTIONS = 54  # GG2f2: working-set-batch and working-set-add; GG2b: saved-view; GG4h: the Ownership view's own row
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {

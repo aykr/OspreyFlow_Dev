@@ -8,8 +8,8 @@ import type {
   LinkStrength,
   StrengthInfluencer,
   StrengthLegend,
-} from "../../../../packages/schemas/generated";
-import { linkTypeName } from "@ospreyflow/glass-shared";
+} from "../../../schemas/generated";
+import { linkTypeName } from "../canvas/linkLabel";
 
 /** The link-type name an influencer uses for a pair linked through a shared value (ADR-139
  * Amendment 2; `schemas/strength.py`'s `SHARED_VALUE`): the client's `dup_*` rows. */

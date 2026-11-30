@@ -268,7 +268,7 @@ functions:
     name: "Ask & Chat"
     where: "apps/workspace/src/questions/ (also uses apps/workspace/src/models/engines.tsx, counted under Admin)"
     slice: "R5"
-    scenario: "AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11, AC12, AC13, AC14, AC15, AC16, AC17, AC18, AC19, AC20, AC21, AC22, AC23, AC24, AC25, AC26, AC27, AC28, AC29, AC30, AC31, AC32, AC33, AC34, AC35, AC36, AC37, AC38, AC39, AC40, AC41, AC42, AC43, AC44, AC45, AC46, AC47, AC48, AC49, AC50, AC51, AC52, AC53, AC54, AC55, AC56, AC57"
+    scenario: "AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11, AC12, AC13, AC14, AC15, AC16, AC17, AC18, AC19, AC20, AC21, AC22, AC23, AC24, AC25, AC26, AC27, AC28, AC29, AC30, AC31, AC32, AC33, AC34, AC35, AC36, AC37, AC38, AC39, AC40, AC41, AC42, AC43, AC44, AC45, AC46, AC47, AC48, AC49, AC50, AC51, AC52, AC53, AC54, AC55, AC56, AC57, AC58, AC59, AC60, AC61, AC62, AC63, AC64, AC65, AC66, AC67, AC68, AC69, AC70, AC71, AC72"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -295,12 +295,22 @@ functions:
     route: ""
     status: "planned"
   # Slice GG2d (the owner, 26 November 2026: "The Matrix is GG2d's"): the Matrix on the saved view page, Scenario GV's rows GV17 to GV28.
-  # C5 (spec/08) is proposed, not owner-ruled. Ownership has no page yet (GG4h gives it a row of its own); the route stays empty.
+  # C5 (spec/08) is proposed, not owner-ruled. Narrowed to the Matrix by slice GG4h (its question 2 (a)): the Ownership view is the
+  # `ownership` row below. Both sides taken in the merge of away/GG2g4 into away/GG4i1.
   - id: matrix-ownership
-    name: "Matrix and Ownership views"
-    where: "apps/workspace/src/matrix/, apps/workspace/src/ownership/"
+    name: "Matrix view"
+    where: "apps/workspace/src/matrix/"
     slice: "GG2d"
     scenario: "GV17, GV18, GV19, GV20, GV21, GV22, GV23, GV24, GV25, GV26, GV27, GV28"
+    route: ""
+    status: "planned"
+  # Slice GG4h: the Ownership view as a GOV.UK page, read-only (scenario OW; C5 is the React place's). Its route stays empty until the
+  # function is whole: *Show the structure on the canvas* writes the working set, and comes with GG2f.
+  - id: ownership
+    name: "Ownership view: who owns or controls an entity, and its due diligence"
+    where: "apps/workspace/src/ownership/"
+    slice: "R6"
+    scenario: "C5, OW1, OW2, OW3, OW4, OW5, OW6, OW7, OW8, OW9, OW10, OW11, OW12, OW13, OW14, OW15, OW16, OW17, OW18, OW19, OW20, OW21"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.

@@ -1,0 +1,135 @@
+{#- The query builder (slices GG4i1 and GA1f; scenario PQ), drawn on the server and complete without a script. The pattern is a summary list of
+    its numbered parts and one of its links, each part with its own *Remove* buttons; below it a plain POST form for each step (add a part,
+    find an item to pin, add a condition, link two parts, count, run, add, save), every one carrying the anti-forgery token, the step and
+    the whole pattern in one hidden field. What a run found is one table (a caption with its count, column headers, a row header for each
+    item, the pinned one tagged). The reader's saved patterns are a table, each with a *Load* link. A refusal is said in the GOV.UK error
+    summary, the value typed kept. Nothing counts and nothing sorts: the page draws what it is given, in the order given. The words are
+    `server/views/patternsWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% macro carried(view, csrfToken, step) %}<input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="step" value="{{ step }}"><input type="hidden" name="pattern" value="{{ view.pattern }}">{% if view.savedId %}<input type="hidden" name="saved" value="{{ view.savedId }}">{% endif %}{% endmacro %}
+{% block content %}
+{% if view.kind == "builder" %}
+<h1>{{ view.heading }}</h1>
+{% if view.banner %}<div class="govuk-notification-banner" role="status"><p>{{ view.banner.says }}{% if view.banner.toGraph %} <a href="{{ view.toGraph }}">{{ words.toGraph }}</a>{% endif %}</p></div>{% endif %}
+{% if view.errors.length %}<div class="govuk-error-summary" role="alert" aria-labelledby="problem-title"><h2 class="govuk-error-summary__title" id="problem-title">{{ words.problem }}</h2><ul class="govuk-list govuk-error-summary__list">{% for e in view.errors %}<li>{% if e.href %}<a href="{{ e.href }}">{{ e.text }}</a>{% else %}{{ e.text }}{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+{% if view.cap %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.capTitle }}</h2><p>{{ view.cap }}</p><p>{{ words.nothingAdded }}</p><p><a href="{{ view.saveSmaller }}">{{ words.saveSmaller }}</a></p><p>{{ words.narrow }}</p></div>{% endif %}
+<p>{{ words.lede }}</p>
+{% if view.ask %}
+<h2>{{ askWords.heading }}</h2>
+<form method="post" action="{{ view.ask.action }}" novalidate>{{ carried(view, csrfToken, "ask") }}
+<div class="govuk-form-group"><label class="govuk-label" for="ask-question">{{ askWords.label }}</label><div class="govuk-hint" id="ask-question-hint">{{ askWords.hint }} {{ askWords.wait }}</div><input class="input govuk-input" id="ask-question" name="question" type="text" aria-describedby="ask-question-hint" value="{{ view.typed.question }}"></div>
+<button type="submit" class="btn">{{ askWords.propose }}</button></form>
+{% endif %}
+<h2 id="pattern-heading">{{ words.patternHeading }}</h2>
+{% if view.proposed %}<div class="govuk-inset-text" id="pattern-proposed"><p>{{ view.proposed.by }}</p><p>{{ view.proposed.words }}</p><p>{{ view.proposed.count }}</p>{% if view.previous %}<form method="post" action="{{ view.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="step" value="restore"><input type="hidden" name="pattern" value="{{ view.previous.pattern }}">{% if view.previous.savedId %}<input type="hidden" name="saved" value="{{ view.previous.savedId }}">{% endif %}<button type="submit" class="btn btn-secondary">{{ askWords.restore }}</button></form>{% endif %}</div>{% endif %}
+{% if view.parts.length %}
+<dl class="govuk-summary-list" id="pattern-parts">{% for p in view.parts %}
+<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ p.var }}</dt><dd class="govuk-summary-list__value">{{ p.says }}</dd><dd class="govuk-summary-list__actions">{% for c in p.conditions %}<form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "uncondition") }}<input type="hidden" name="part" value="{{ p.var }}"><input type="hidden" name="property" value="{{ c }}"><button type="submit" class="btn btn-secondary">{{ words.remove }}<span class="visually-hidden"> the condition on {{ c }} of part {{ p.var }}</span></button></form>{% endfor %}<form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "remove") }}<input type="hidden" name="part" value="{{ p.var }}"><button type="submit" class="btn btn-secondary">{{ words.remove }}<span class="visually-hidden"> part {{ p.var }}</span></button></form></dd></div>{% endfor %}
+</dl>
+{% else %}
+<p>{{ words.noParts }}</p>
+{% endif %}
+{% if view.links.length %}
+<h3>{{ words.linksHeading }}</h3>
+<dl class="govuk-summary-list" id="pattern-links">{% for l in view.links %}
+<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ l.key }}</dt><dd class="govuk-summary-list__value">{{ l.says }}</dd></div>{% endfor %}
+</dl>
+{% endif %}
+<h2>{{ words.partHeading }}</h2>
+<form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "add-part") }}
+<div class="govuk-form-group"><label class="govuk-label" for="part-type">{{ words.typeLabel }}</label><select class="input govuk-select" id="part-type" name="type">{% for t in view.types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></div>
+<button type="submit" class="btn">{{ words.addPart }}</button></form>
+<h2>{{ words.findHeading }}</h2>
+<form method="post" action="{{ view.action }}" novalidate>{{ carried(view, csrfToken, "find") }}
+<div class="govuk-form-group"><label class="govuk-label" for="find-words">{{ words.findLabel }}</label><input class="input govuk-input" id="find-words" name="q" type="text" value="{{ view.typed.q }}"></div>
+<button type="submit" class="btn">{{ words.find }}</button></form>
+{% if view.found %}
+{% if view.found.items.length %}
+<table class="table">
+<caption class="caption">{{ view.found.caption }}</caption>
+<thead>
+<tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Pin</th></tr>
+</thead>
+<tbody>
+{% for i in view.found.items %}<tr><th scope="row">{{ i.name }}</th><td>{{ i.type }}</td><td><form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "pin") }}<input type="hidden" name="node" value="{{ i.id }}"><input type="hidden" name="type" value="{{ i.type }}"><input type="hidden" name="label" value="{{ i.name }}"><button type="submit" class="btn btn-secondary">{{ words.pin }}<span class="visually-hidden"> {{ i.name }}</span></button></form></td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p>{{ words.nothingFound }}</p>
+{% endif %}
+{% if view.found.more %}<p>{{ words.moreFound }}</p>{% endif %}
+{% endif %}
+{% if view.conditionForms.length %}
+<h2>{{ words.conditionHeading }}</h2>
+{% for f in view.conditionForms %}<form method="post" action="{{ view.action }}" novalidate>{{ carried(view, csrfToken, "condition") }}<input type="hidden" name="part" value="{{ f.var }}">
+<div class="govuk-form-group"><label class="govuk-label" for="condition-property-{{ f.var }}">{{ words.propertyLabel(f.var) }}</label><select class="input govuk-select" id="condition-property-{{ f.var }}" name="property">{% for p in f.properties %}<option value="{{ p }}">{{ p }}</option>{% endfor %}</select></div>
+<div class="govuk-form-group"><label class="govuk-label" for="condition-value-{{ f.var }}">{{ words.valueLabel(f.var) }}</label><input class="input govuk-input" id="condition-value-{{ f.var }}" name="value" type="text"></div>
+<button type="submit" class="btn">{{ words.addCondition }}</button></form>
+{% endfor %}
+{% endif %}
+{% if view.canLink %}
+<h2>{{ words.linkHeading }}</h2>
+<form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "link") }}
+<div class="govuk-form-group"><label class="govuk-label" for="link-from">{{ words.fromLabel }}</label><select class="input govuk-select" id="link-from" name="from">{% for v in view.vars %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</select></div>
+<div class="govuk-form-group"><label class="govuk-label" for="link-edge">{{ words.edgeLabel }}</label><select class="input govuk-select" id="link-edge" name="edge">{% for e in view.edges %}<option value="{{ e.name }}">{{ e.label }}</option>{% endfor %}</select></div>
+<div class="govuk-form-group"><label class="govuk-label" for="link-to">{{ words.toLabel }}</label><select class="input govuk-select" id="link-to" name="to">{% for v in view.vars %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</select></div>
+<button type="submit" class="btn">{{ words.link }}</button></form>
+{% endif %}
+{% if view.parts.length %}
+<h2>{{ words.countHeading }}</h2>
+<form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "count") }}<button type="submit" class="btn">{{ words.count }}</button></form>
+{% if view.count %}<p id="pattern-count" role="status">{{ view.count.said }}</p>
+{% if view.count.runnable %}<form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "run") }}<button type="submit" class="btn">{{ words.run }}</button></form>{% endif %}
+{% endif %}
+{% if view.job %}<p>{{ words.job }}</p>{% endif %}
+{% if view.result %}
+{% if view.result.caption %}
+<table class="table">
+<caption class="caption">{{ view.result.caption }}</caption>
+<thead>
+<tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for i in view.result.items %}<tr><th scope="row">{{ i.name }}{% if i.pinned %} <strong class="govuk-tag">{{ words.pinned }}</strong>{% endif %}</th><td>{{ i.type }}</td><td>{{ i.marking }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% if view.add %}<form method="post" action="{{ view.action }}">{{ carried(view, csrfToken, "add") }}{% for id in view.add.ids %}<input type="hidden" name="id" value="{{ id }}">{% endfor %}<button type="submit" class="btn">{{ words.addThem }}</button></form>{% endif %}
+{% if view.tooLargeToAdd %}<p>{{ words.tooLargeToAdd }}</p>{% endif %}
+{% else %}
+<p>{{ words.noneFound }}</p>
+{% endif %}
+{% endif %}
+{% endif %}
+{% if view.writes and view.parts.length %}
+<h2>{{ words.saveHeading }}</h2>
+<form method="post" action="{{ view.action }}" novalidate>{{ carried(view, csrfToken, "save") }}
+<div class="govuk-form-group"><label class="govuk-label" for="pattern-name">{{ words.nameLabel }}</label><input class="input govuk-input" id="pattern-name" name="name" type="text" value="{{ view.typed.name }}"></div>
+<button type="submit" class="btn">{{ words.save }}</button></form>
+{% endif %}
+<h2>{{ words.savedHeading }}</h2>
+{% if view.saved.length %}
+<table class="table">
+<caption class="caption">{{ words.savedHeading }}</caption>
+<thead>
+<tr>{% for column in words.savedColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for s in view.saved %}<tr><th scope="row">{{ s.name }}</th><td>{{ s.version }}</td><td>{{ s.saved }}</td><td><a href="{{ s.href }}">{{ words.load }}<span class="visually-hidden"> {{ s.name }}</span></a></td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p>{{ words.noSaved }}</p>
+{% endif %}
+<p><a href="{{ view.startAgain }}">{{ words.startAgain }}</a></p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.titleOnly }}</h1>
+<div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<h1>{{ words.titleOnly }}</h1>
+<div class="govuk-error-summary" role="alert"><p>{{ words.unreadable }}</p></div>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}

@@ -421,7 +421,7 @@ const failedListProblems = (html: string): string[] => {
 };
 
 /** The calls one render of a case's page must make, and no others (CS8): with the saved views' two reads after the list (slice GR1d,
- * CS59). */
+ * CS59), and the person's rights last (slice GG4h: the Ownership page is linked for `trace_ownership`; changed only for that read). */
 const caseCalls = (id: string): string[] => [
   `GET /v1/investigations/${encodeURIComponent(id)}`,
   `GET /v1/investigations/${encodeURIComponent(id)}/brief`,
@@ -429,6 +429,7 @@ const caseCalls = (id: string): string[] => [
   "GET /v1/investigations",
   `GET /v1/investigations/${encodeURIComponent(id)}/views`,
   "GET /v1/me",
+  "GET /v1/me/rights",
 ];
 const callProblems = (made: string[], want: string[]): string[] => (JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page asked ${JSON.stringify(made)}, not ${JSON.stringify(want)}`]);
 
@@ -1197,9 +1198,10 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
       const res = await getAs(w, pageOf("c-harbour"));
       expect(res.status, JSON.stringify(options)).toBe(502);
       expect(failedHistoryProblems(res.text), JSON.stringify(options)).toEqual([]);
-      // A refused status asks nothing more; a 200 that is not a list of steps is found by the reader, after the one read of the list.
+      // A refused status asks nothing more; a 200 that is not a list of steps is found by the reader, after the one read of the list
+      // and the views' (and before the rights, slice GG4h: a page that could not be read asks nothing more; changed only for that read).
       const text = options.history_answer?.status === 200;
-      expect(calls(w.conduit), JSON.stringify(options)).toEqual(text ? caseCalls("c-harbour") : caseCalls("c-harbour").slice(0, 3));
+      expect(calls(w.conduit), JSON.stringify(options)).toEqual(text ? caseCalls("c-harbour").slice(0, 6) : caseCalls("c-harbour").slice(0, 3));
     }
     const w = await world({ history_answer: { status: 401, body: { detail: "Not authenticated" } } });
     const res = await getAs(w, pageOf("c-harbour"));

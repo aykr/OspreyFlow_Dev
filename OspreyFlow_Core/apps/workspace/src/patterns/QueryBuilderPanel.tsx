@@ -1,5 +1,5 @@
 // The visual query builder's own panel — Phase 7 Stage 4, `02_GLASS_FRONTEND.md` §3.3, B19
-// (`08_ACCEPTANCE_SCENARIOS.md`). Pairs with `store.ts` (pure pattern state/validation) the same
+// (`08_ACCEPTANCE_SCENARIOS.md`). Pairs with the shared `patterns/store.ts` (pure pattern state/validation) the same
 // way `MetricsPanel.tsx` pairs with `metrics/hulls.ts`.
 //
 // **Pinning is how a node is placed, not a checkbox after the fact** — `06_DECISIONS.md` ADR-030's
@@ -33,6 +33,8 @@ import { Select } from "../design/primitives/Select";
 import { AnsweredBy, EnginePicker, useEngineChoice } from "../models/engines";
 import { GlobalSearch } from "../search/GlobalSearch";
 import { RaiseAlert, SaveAsWatch } from "../watches/GlassWatchActions";
+// The pattern logic (`addCondition` to `unpinnedSecondaryRoots`) is the shared package's since slice
+// GG4i1, moved unchanged from `./store`, so the GOV.UK query builder page runs the same checks.
 import {
   askToSearch,
   fetchPatternPreview,
@@ -43,8 +45,6 @@ import {
   type PatternPreview,
   type PatternProposal,
   type PatternRunAccepted,
-} from "@ospreyflow/glass-shared";
-import {
   addCondition,
   addEdge,
   addVariableNode,
@@ -59,7 +59,7 @@ import {
   toPatternQuery,
   unpinnedSecondaryRoots,
   type PatternBuilderState,
-} from "./store";
+} from "@ospreyflow/glass-shared";
 
 export interface QueryBuilderPanelProps {
   apiBaseUrl: string;
