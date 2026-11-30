@@ -80,7 +80,9 @@ def _find(name: str) -> Path | None:
 def _joined(text: str) -> str:
     """The file's text with each line's comment markers and indentation taken away and the lines joined by a space, so that words a
     comment wraps over two lines are found as the row writes them (as `test_govuk_frame_scenario.py` reads them)."""
-    lines = [re.sub(r"^\s*(?://|/\*\*|\*|#|<!--|\{#-?)?\s?", "", line) for line in text.splitlines()]
+    lines = [
+        re.sub(r"^\s*(?://|/\*\*|\*|#|<!--|\{#-?)?\s?", "", line) for line in text.splitlines()
+    ]
     return re.sub(r"\s+", " ", " ".join(lines))
 
 
@@ -97,7 +99,10 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}, not {wanted}")
     named = set(TITLE.findall(data["page_test"]))
     found += [f"{r} has no case titled {r} in {PAGE_TEST_NAME}" for r in sorted(set(rows) - named)]
-    found += [f"{PAGE_TEST_NAME} has a case titled {r}, which is no row" for r in sorted(named - set(rows) - {"FR35"})]
+    found += [
+        f"{PAGE_TEST_NAME} has a case titled {r}, which is no row"
+        for r in sorted(named - set(rows) - {"FR35"})
+    ]
     return found
 
 
@@ -129,7 +134,11 @@ def policy_problems(data: dict[str, Any]) -> list[str]:
     fake = re.search(r'^export const LOGO_POLICY = "([^"]+)";', data["fixture"], re.M)
     if real is None or fake is None:
         return ["the logo policy is not found in the route or in the fixture"]
-    return [] if real.group(1) == fake.group(1) else [f"the fixture's logo policy {fake.group(1)!r} is not the route's {real.group(1)!r}"]
+    return (
+        []
+        if real.group(1) == fake.group(1)
+        else [f"the fixture's logo policy {fake.group(1)!r} is not the route's {real.group(1)!r}"]
+    )
 
 
 def test_every_row_has_a_case_and_back() -> None:
@@ -172,18 +181,48 @@ def _row_without(row_id: str) -> Callable[[dict[str, Any]], None]:
     return plant
 
 
-PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], list[str]], str]] = [
+PLANTS: list[
+    tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], list[str]], str]
+] = [
     ("a row removed", _spec("| TH44 |", "| XX44 |"), scenario_problems, "not ['TH41'"),
-    ("a row on the other tree", _spec('who is reading" | `frame-appearance.test.ts` | GOV.UK |', 'who is reading" | `frame-appearance.test.ts` | Default |'), scenario_problems, "runs on 'Default'"),
-    ("a case with no row", _field("page_test", 'it("TH49:', 'it("TH59:'), scenario_problems, "TH59"),
-    ("words a source does not hold", _spec('"a page draws only what passed"', '"a page draws whatever it is sent"'), citation_problems, "does not hold"),
+    (
+        "a row on the other tree",
+        _spec(
+            'who is reading" | `frame-appearance.test.ts` | GOV.UK |',
+            'who is reading" | `frame-appearance.test.ts` | Default |',
+        ),
+        scenario_problems,
+        "runs on 'Default'",
+    ),
+    (
+        "a case with no row",
+        _field("page_test", 'it("TH49:', 'it("TH59:'),
+        scenario_problems,
+        "TH59",
+    ),
+    (
+        "words a source does not hold",
+        _spec('"a page draws only what passed"', '"a page draws whatever it is sent"'),
+        citation_problems,
+        "does not hold",
+    ),
     ("the row's id left out", _row_without("TH47"), function_problems, "TH47"),
-    ("the fixture's policy drifted", _field("fixture", "style-src 'unsafe-inline'; sandbox", "style-src 'unsafe-inline'"), policy_problems, "is not the route's"),
+    (
+        "the fixture's policy drifted",
+        _field("fixture", "style-src 'unsafe-inline'; sandbox", "style-src 'unsafe-inline'"),
+        policy_problems,
+        "is not the route's",
+    ),
 ]
 
 
 @pytest.mark.parametrize(("name", "plant", "check", "expected"), PLANTS, ids=[p[0] for p in PLANTS])
-def test_each_check_is_red(name: str, plant: Callable[[dict[str, Any]], None], check: Callable[[dict[str, Any]], list[str]], expected: str) -> None:
+def test_each_check_is_red(
+    name: str,
+    plant: Callable[[dict[str, Any]], None],
+    check: Callable[[dict[str, Any]], list[str]],
+    expected: str,
+) -> None:
     data = inputs()
     assert check(data) == [], f"{name}: not clean first"
     plant(data)

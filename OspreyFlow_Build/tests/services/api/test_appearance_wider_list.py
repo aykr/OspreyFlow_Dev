@@ -34,7 +34,10 @@ ALL_TOLD_KEYS = {
 }  # fmt: skip
 #: The seven keys this slice adds, each left out of the read while unset.
 WIDER = {
-    "header_links": [{"text": "Help", "href": "/help"}, {"text": "Contact us", "href": "https://www.example.gov.uk/contact"}],
+    "header_links": [
+        {"text": "Help", "href": "/help"},
+        {"text": "Contact us", "href": "https://www.example.gov.uk/contact"},
+    ],
     "footer_links": [{"text": "Deliveries guidance", "href": "/help"}],
     "footer_statement": "Orders and deliveries shown here are synthetic.",
     "sign_in_sentence": "Sign in with the account your department gave you.",
@@ -65,10 +68,14 @@ def _put(token: str | None, body: object) -> Any:
     return _client(token).put("/v1/appearance", content=json.dumps(body))
 
 
-def test_th55_the_public_read_answers_exactly_the_fixed_list_with_the_seven_keys(world: World) -> None:
+def test_th55_the_public_read_answers_exactly_the_fixed_list_with_the_seven_keys(
+    world: World,
+) -> None:
     """TH55 (X8's key-list test, written with the new keys): the same bytes to everyone, exactly the fixed list."""
     assert _put("admin-token", {**CHANGED, **WIDER}).status_code == 200
-    answers = [_client(t).get("/v1/appearance") for t in (None, "a-token-nobody-issued", "admin-token")]
+    answers = [
+        _client(t).get("/v1/appearance") for t in (None, "a-token-nobody-issued", "admin-token")
+    ]
     assert len({a.content for a in answers}) == 1
     body = answers[0].json()
     assert set(body) == ALL_TOLD_KEYS
@@ -103,12 +110,22 @@ LINK_REFUSALS = [
 
 
 @pytest.mark.parametrize(("href", "reason"), LINK_REFUSALS, ids=[h for h, _ in LINK_REFUSALS])
-def test_th57_an_address_that_is_not_a_path_or_https_is_refused_naming_the_link(world: World, href: str, reason: str) -> None:
+def test_th57_an_address_that_is_not_a_path_or_https_is_refused_naming_the_link(
+    world: World, href: str, reason: str
+) -> None:
     """TH57: 422 naming the link by its place and the reason, nothing written; `osprey.yaml` refuses it too."""
-    links = [{"text": "Help", "href": "/help"}, {"text": "Contact", "href": "/help"}, {"text": "Elsewhere", "href": href}]
+    links = [
+        {"text": "Help", "href": "/help"},
+        {"text": "Contact", "href": "/help"},
+        {"text": "Elsewhere", "href": href},
+    ]
     refused = _put("admin-token", {**CHANGED, "footer_links": links})
     assert refused.status_code == 422, refused.text
-    assert refused.json()["detail"] == {"error": "appearance_refused", "field": "footer_links", "detail": f"Footer link 3: {reason}."}
+    assert refused.json()["detail"] == {
+        "error": "appearance_refused",
+        "field": "footer_links",
+        "detail": f"Footer link 3: {reason}.",
+    }
     assert world.stamp() == (False, b"")
     with pytest.raises(ValueError):
         AppearanceConfig.model_validate({"footer_links": links})
@@ -121,7 +138,10 @@ def test_th57_an_address_that_is_not_a_path_or_https_is_refused_naming_the_link(
 def test_th57_a_link_text_past_60_characters_and_a_ninth_link_are_refused(world: World) -> None:
     long = [{"text": "x" * 61, "href": "/help"}]
     refused = _put("admin-token", {**CHANGED, "header_links": long})
-    assert refused.json()["detail"]["detail"] == "Header link 1: the link text must be 1 to 60 characters."
+    assert (
+        refused.json()["detail"]["detail"]
+        == "Header link 1: the link text must be 1 to 60 characters."
+    )
     nine = [{"text": f"Link {n}", "href": "/help"} for n in range(9)]
     refused = _put("admin-token", {**CHANGED, "header_links": nine})
     assert refused.status_code == 422
@@ -131,16 +151,31 @@ def test_th57_a_link_text_past_60_characters_and_a_ninth_link_are_refused(world:
     assert world.stamp() == (False, b"")
 
 
-WORDING_REFUSALS = ["<b>bold</b>", "a > b", "{{ x }}", "{% if 1 %}", "{# note #}", "one\ntwo", "one\rtwo", "y" * 501, "   "]
+WORDING_REFUSALS = [
+    "<b>bold</b>",
+    "a > b",
+    "{{ x }}",
+    "{% if 1 %}",
+    "{# note #}",
+    "one\ntwo",
+    "one\rtwo",
+    "y" * 501,
+    "   ",
+]
 
 
 @pytest.mark.parametrize("words", WORDING_REFUSALS, ids=[w[:12] for w in WORDING_REFUSALS])
 @pytest.mark.parametrize("field", ["footer_statement", "sign_in_sentence"])
-def test_th58_a_wording_with_markup_template_syntax_a_line_break_or_past_500_is_refused(world: World, field: str, words: str) -> None:
+def test_th58_a_wording_with_markup_template_syntax_a_line_break_or_past_500_is_refused(
+    world: World, field: str, words: str
+) -> None:
     """TH58: refused in the slot's words, nothing written; `osprey.yaml` refuses it too. A link text is held to the same plain rule."""
     refused = _put("admin-token", {**CHANGED, field: words})
     assert refused.status_code == 422, refused.text
-    label = {"footer_statement": "The footer statement", "sign_in_sentence": "The sign-in sentence"}[field]
+    label = {
+        "footer_statement": "The footer statement",
+        "sign_in_sentence": "The sign-in sentence",
+    }[field]
     assert refused.json()["detail"] == {
         "error": "appearance_refused",
         "field": field,
@@ -152,7 +187,10 @@ def test_th58_a_wording_with_markup_template_syntax_a_line_break_or_past_500_is_
 
 
 def test_th58_a_link_text_with_markup_is_refused(world: World) -> None:
-    refused = _put("admin-token", {**CHANGED, "header_links": [{"text": "<script>x</script>", "href": "/help"}]})
+    refused = _put(
+        "admin-token",
+        {**CHANGED, "header_links": [{"text": "<script>x</script>", "href": "/help"}]},
+    )
     assert refused.status_code == 422
     assert refused.json()["detail"]["detail"] == (
         "Header link 1: the link text must be plain text: no < or >, no {{, {% or {#, and no line break."
@@ -170,9 +208,16 @@ def test_th59_good_values_are_saved_in_order_and_audited(world: World) -> None:
     assert told["header_links"] == eight
     assert told["privacy_notice"] == "https://www.example.gov.uk/privacy"
     row = world.audit.rows[-1]
-    assert set(row["resolved_query"]["changed"]) >= {"header_links", "footer_links", "privacy_notice", "footer_statement"}
+    assert set(row["resolved_query"]["changed"]) >= {
+        "header_links",
+        "footer_links",
+        "privacy_notice",
+        "footer_statement",
+    }
     assert row["resolved_query"]["changed"]["header_links"]["new"] == eight
     # `osprey.yaml` takes the same values, and its dump leaves the unset ones out.
     config = AppearanceConfig.model_validate({"brand": "govuk", "header_links": eight})
-    assert "footer_links" not in config.model_dump() and config.model_dump()["header_links"] == eight
+    assert (
+        "footer_links" not in config.model_dump() and config.model_dump()["header_links"] == eight
+    )
     assert "header_links" not in INSTALLED.model_dump()

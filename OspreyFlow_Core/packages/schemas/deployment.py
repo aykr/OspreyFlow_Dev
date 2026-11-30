@@ -48,7 +48,19 @@ from pydantic import (
     model_validator,
 )
 
-from schemas.appearance import BannerText, Organisation, Phase, ServiceName
+from schemas.appearance import (
+    AccessibilityStatement,
+    BannerText,
+    Cookies,
+    FooterLinks,
+    FooterStatement,
+    HeaderLinks,
+    Organisation,
+    Phase,
+    PrivacyNotice,
+    ServiceName,
+    SignInSentence,
+)
 from schemas.domain import BUILT_IN_GRADING_SCHEMES, GradingSchemeAnswer
 from schemas.mapconfig import MapConfig
 from schemas.sources import (
@@ -1726,6 +1738,17 @@ class AppearanceConfig(BaseModel):
     organisation: Organisation = None
     phase: Phase = "none"
     banner_text: BannerText = None
+    # The wider list (slice AD4e), the same declarations; each left out of every dump while unset,
+    # so a deployment that sets none renders byte for byte what it did.
+    header_links: HeaderLinks = Field(default=None, exclude_if=lambda unset: unset is None)
+    footer_links: FooterLinks = Field(default=None, exclude_if=lambda unset: unset is None)
+    footer_statement: FooterStatement = Field(default=None, exclude_if=lambda unset: unset is None)
+    sign_in_sentence: SignInSentence = Field(default=None, exclude_if=lambda unset: unset is None)
+    accessibility_statement: AccessibilityStatement = Field(
+        default=None, exclude_if=lambda unset: unset is None
+    )
+    privacy_notice: PrivacyNotice = Field(default=None, exclude_if=lambda unset: unset is None)
+    cookies: Cookies = Field(default=None, exclude_if=lambda unset: unset is None)
 
     govuk_identity: bool = Field(
         default=False,

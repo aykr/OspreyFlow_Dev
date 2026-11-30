@@ -268,10 +268,19 @@ def test_the_themes_keys_are_appearance_configs_less_the_brand_and_the_identity(
     assert set(AppearanceConfig.model_fields) - set(ThemesSettings.model_fields) == {
         "brand", "govuk_identity",
     }  # fmt: skip
-    assert set(ThemesSettings.model_fields) == {"service_name", "organisation", "phase", "banner_text"}
+    assert set(ThemesSettings.model_fields) == {
+        "service_name", "organisation", "phase", "banner_text",
+        # The wider list (slice AD4e; Amendment 6 point 6), written out.
+        "header_links", "footer_links", "footer_statement", "sign_in_sentence",
+        "accessibility_statement", "privacy_notice", "cookies",
+    }  # fmt: skip
     for name, field in ThemesSettings.model_fields.items():
         theirs = AppearanceConfig.model_fields[name]
         assert (field.annotation, field.default, field.metadata) == (
             theirs.annotation, theirs.default, theirs.metadata,
         ), name  # fmt: skip
-    assert appearance.THEMES_KEYS == ("service_name", "organisation", "phase", "banner_text")
+    assert appearance.THEMES_KEYS == (
+        "service_name", "organisation", "phase", "banner_text",
+        "header_links", "footer_links", "footer_statement", "sign_in_sentence",
+        "accessibility_statement", "privacy_notice", "cookies",
+    )  # fmt: skip

@@ -588,6 +588,7 @@ export type { PrefetchScheduleInput } from "./PrefetchScheduleInput";
 export type { BuildBasemapInput } from "./BuildBasemapInput";
 export type { MapAdminEntry } from "./MapAdminEntry";
 export type { MapAdminHistory } from "./MapAdminHistory";
+export type { ThemeLink } from "./ThemeLink";
 export type { ThemesSettings } from "./ThemesSettings";
 export type { LogoRecord } from "./LogoRecord";
 export type { AppearanceHeld } from "./AppearanceHeld";

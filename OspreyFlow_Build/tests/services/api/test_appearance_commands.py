@@ -62,7 +62,11 @@ def test_show_says_when_the_file_is_in_force_and_the_day(
     assert shown["in_force_from"] == "Admin › Themes"
     assert len(shown["changed_on"]) == 10 and shown["changed_on"][4] == "-"
     assert shown["themes"] == {"service_name": "Order tracking", "organisation": None,
-                               "phase": "none", "banner_text": None}  # fmt: skip
+                               "phase": "none", "banner_text": None,
+                               # The wider list (slice AD4e), every key said, unset ones as none.
+                               "header_links": None, "footer_links": None, "footer_statement": None,
+                               "sign_in_sentence": None, "accessibility_statement": None,
+                               "privacy_notice": None, "cookies": None}  # fmt: skip
     assert _run(admin, "show") == 0
     assert f"Admin › Themes changed the appearance on {shown['changed_on']}." in capsys.readouterr().out
 

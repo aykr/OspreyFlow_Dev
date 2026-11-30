@@ -549,6 +549,36 @@ export type Phase = "alpha" | "beta" | "live" | "none";
  */
 export type BannerText = string | null;
 /**
+ * Default: none. At most 8 links after the places in the GOV.UK header: text 1 to 60 characters, a / path or an https:// address.
+ */
+export type HeaderLinks = ThemeLink[] | null;
+export type Text = string;
+export type Href = string;
+/**
+ * Default: none. At most 8 links in the GOV.UK footer, before the statement links.
+ */
+export type FooterLinks = ThemeLink[] | null;
+/**
+ * Default: none. A paragraph under the GOV.UK footer's links: plain text, at most 500 characters.
+ */
+export type FooterStatement = string | null;
+/**
+ * Default: none. A sentence under the sign-in form, at the next re-render: plain text, at most 500 characters.
+ */
+export type SignInSentence = string | null;
+/**
+ * Default: the service's own page. The footer's accessibility statement link: a / path or an https:// address.
+ */
+export type AccessibilityStatement = string | null;
+/**
+ * Default: none (no link). The footer's privacy notice link: a / path or an https:// address.
+ */
+export type PrivacyNotice = string | null;
+/**
+ * Default: the service's own page. The footer's cookies link: a / path or an https:// address.
+ */
+export type Cookies = string | null;
+/**
  * Default: false. The GOV.UK identity switch (ADR-152 decision 14): whether, under `brand: govuk`, the page shows the crown, the GOV.UK logotype and the GOV.UK typeface (GDS Transport, which is licensed for services on GOV.UK domains only). Off, the header carries the organisation's name and the type is the fallback stack; a build holds no GDS Transport file. true or false, nothing else. It means nothing under `ospreyflow`. The crown still shows only on a gov.uk address (ADR-132 Amendment 7).
  */
 export type GovukIdentity = boolean;
@@ -1085,7 +1115,22 @@ export interface AppearanceConfig {
   organisation?: Organisation;
   phase?: Phase;
   banner_text?: BannerText;
+  header_links?: HeaderLinks;
+  footer_links?: FooterLinks;
+  footer_statement?: FooterStatement;
+  sign_in_sentence?: SignInSentence;
+  accessibility_statement?: AccessibilityStatement;
+  privacy_notice?: PrivacyNotice;
+  cookies?: Cookies;
   govuk_identity?: GovukIdentity;
+}
+/**
+ * One header or footer link: its words and its address. Checked by the list that holds it,
+ * which names it by its place.
+ */
+export interface ThemeLink {
+  text: Text;
+  href: Href;
 }
 /**
  * Whether the deployment runs the page service (ADR-152 Amendment 3, 21 November 2026): the
