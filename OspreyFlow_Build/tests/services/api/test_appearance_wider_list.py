@@ -223,10 +223,10 @@ def test_th59_good_values_are_saved_in_order_and_audited(world: World) -> None:
     assert "header_links" not in INSTALLED.model_dump()
 
 
-#: The shared table of refusals (`tests/fixtures/appearance_wider/refusals.json`): the page tests' fixture Conduit answers each row
+#: The shared table of refusals (`OspreyFlow_Core/apps/pages/test/fixtures/appearance_wider/refusals.json`, beside the page tests): the page tests' fixture Conduit answers each row
 #: in the same words (`admin-themes.test.ts`, TH60), so this case holds the fixture to the real check (rule 15).
 TABLE = json.loads(
-    (Path(__file__).resolve().parents[2] / "fixtures" / "appearance_wider" / "refusals.json").read_text(encoding="utf-8")
+    (Path(__file__).resolve().parents[4] / "OspreyFlow_Core" / "apps" / "pages" / "test" / "fixtures" / "appearance_wider" / "refusals.json").read_text(encoding="utf-8")
 )["rows"]
 
 
