@@ -15,6 +15,7 @@
     logo is an image beside the organisation's name, decorative (the name is the text beside it, so its text alternative is empty), its
     height the stylesheet's; it is never inlined, and its address carries its digest, so a new logo is a new address. Every setting is printed escaped, never marked safe. -#}
 {% from "macros/marking.njk" import markingStrip -%}
+{% from "macros/frame.njk" import headerLinks, footerLinks, footerStatement -%}
 <!doctype html>
 <html lang="en-GB" data-tree="govuk">
 <head>
@@ -36,7 +37,7 @@
 {% endif %}{% endif %}{% if framePlaces and framePlaces.links.length %}<nav class="govuk-places" aria-label="Places"><ul class="govuk-places__list">
 {% for place in framePlaces.links %}<li><a class="govuk-places__item" href="{{ place.href }}"{% if place.current %} aria-current="page"{% endif %}>{{ place.name }}</a></li>
 {% endfor %}</ul></nav>
-{% endif %}{% if csrfToken %}<div class="app-header__account"><form method="post" action="/session/sign-out">
+{% endif %}{{ headerLinks(frame) }}{% if csrfToken %}<div class="app-header__account"><form method="post" action="/session/sign-out">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <button type="submit" class="btn">Sign out</button>
 </form><a class="app-header__account-link" href="/account">Your account</a></div>
@@ -51,8 +52,8 @@
 {% block content %}{% endblock %}
 </main>
 <footer class="app-footer">
-{% if frame.crown %}{% include "identity-footer.njk" %}{% else %}<p>{% if frame.organisation %}Run by {{ frame.organisation }} · {% endif %}Built with OspreyFlow, open source. · <a href="{{ frame.statementsPath }}">Accessibility statement</a> · <a href="{{ frame.cookiesPath }}">Cookies</a></p>
-{% endif %}</footer>
+{% if frame.crown %}{% include "identity-footer.njk" %}{% else %}{{ footerLinks(frame) }}<p>{% if frame.organisation %}Run by {{ frame.organisation }} · {% endif %}Built with OspreyFlow, open source. · <a href="{{ frame.accessibilityHref }}">Accessibility statement</a> · <a href="{{ frame.cookiesHref }}">Cookies</a>{% if frame.privacyHref %} · <a href="{{ frame.privacyHref }}">Privacy notice</a>{% endif %}</p>
+{{ footerStatement(frame) }}{% endif %}</footer>
 {#- The data block a page's interactive module reads (ADR-152 decision 1). It is data, not code: nothing here needs a script to run. -#}
 {% block page_data %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{"page":"{{ page }}"}</script>{% endblock %}
 {#- A page's modules go here, each a script element whose src is asset('modules/NAME.ts'), a file the build made. Never inline code. -#}

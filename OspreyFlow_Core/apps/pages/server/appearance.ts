@@ -45,13 +45,97 @@ const PHASES: readonly Phase[] = ["alpha", "beta", "live", "none"];
 const BRANDS = ["ospreyflow", "govuk"] as const;
 const MAX_BANNER = 200;
 const REQUIRED = ["brand", "govuk_identity", "service_name", "organisation", "phase"] as const;
-const OPTIONAL = ["banner_text", "logo"] as const;
+const WIDER = ["header_links", "footer_links", "footer_statement", "sign_in_sentence", "accessibility_statement", "privacy_notice", "cookies"] as const;
+const OPTIONAL = ["banner_text", "logo", ...WIDER] as const;
 const SHA256 = /^[0-9a-f]{64}$/;
+const LINK_LIMIT = 8;
+const LINK_TEXT_LIMIT = 60;
+const WORDING_LIMIT = 500;
+
+/** A link of the wider list as the frame draws it: `outside` when it is an `https://` address, which takes `rel="noopener noreferrer"`. */
+export interface FrameLink {
+  text: string;
+  href: string;
+  outside: boolean;
+}
+
+/** The wider list (slice AD4e), read by the same rules as the Conduit's (`packages/schemas/appearance.py`). */
+export interface Wider {
+  headerLinks: FrameLink[];
+  footerLinks: FrameLink[];
+  footerStatement: string | null;
+  signInSentence: string | null;
+  accessibilityStatement: string | null;
+  privacyNotice: string | null;
+  cookies: string | null;
+}
+
+export const NO_WIDER: Wider = {
+  headerLinks: [],
+  footerLinks: [],
+  footerStatement: null,
+  signInSentence: null,
+  accessibilityStatement: null,
+  privacyNotice: null,
+  cookies: null,
+};
+
+/** Plain text: no `<` or `>`, no `{{`, `{%` or `{#`, and no line break (Amendment 6 point 6, T-1d (a)). */
+export const isPlain = (value: string): boolean => !["<", ">", "{{", "{%", "{#", "\n", "\r"].some((mark) => value.includes(mark));
+
+/** A same-origin path (`/` then a path, never `//`), or an `https://` address with a host and no name or password; never a backslash or
+ * a control character. */
+export function isAddress(href: string): boolean {
+  if (href.includes("\\") || [...href].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return false;
+  if (href.startsWith("/")) return !href.startsWith("//");
+  if (href.slice(0, 8).toLowerCase() !== "https://") return false;
+  const authority = href.slice(8).split(/[/?#]/)[0] ?? "";
+  return !authority.includes("@") && (authority.split(":")[0] ?? "") !== "";
+}
+
+function readLinks(value: unknown): FrameLink[] | undefined {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > LINK_LIMIT) return undefined;
+  const links: FrameLink[] = [];
+  for (const item of value) {
+    if (!isPlainObject(item) || Object.keys(item).sort().join(",") !== "href,text") return undefined;
+    const { text, href } = item;
+    if (typeof text !== "string" || typeof href !== "string") return undefined;
+    if (text.length < 1 || text.length > LINK_TEXT_LIMIT || text.trim() === "" || !isPlain(text) || !isAddress(href)) return undefined;
+    links.push({ text, href, outside: !href.startsWith("/") });
+  }
+  return links;
+}
+
+const readWording = (value: unknown): string | null | undefined =>
+  value === undefined || value === null
+    ? null
+    : typeof value === "string" && value.trim() !== "" && value.length <= WORDING_LIMIT && isPlain(value)
+      ? value
+      : undefined;
+const readAddress = (value: unknown): string | null | undefined =>
+  value === undefined || value === null ? null : typeof value === "string" && isAddress(value) ? value : undefined;
+
+/** The wider list read by the same rules as the Conduit's: `undefined` when any of it would not pass them. */
+export function readWider(body: Record<string, unknown>): Wider | undefined {
+  const headerLinks = readLinks(body["header_links"]);
+  const footerLinks = readLinks(body["footer_links"]);
+  const footerStatement = readWording(body["footer_statement"]);
+  const signInSentence = readWording(body["sign_in_sentence"]);
+  const accessibilityStatement = readAddress(body["accessibility_statement"]);
+  const privacyNotice = readAddress(body["privacy_notice"]);
+  const cookies = readAddress(body["cookies"]);
+  if (headerLinks === undefined || footerLinks === undefined || footerStatement === undefined || signInSentence === undefined) return undefined;
+  if (accessibilityStatement === undefined || privacyNotice === undefined || cookies === undefined) return undefined;
+  return { headerLinks, footerLinks, footerStatement, signInSentence, accessibilityStatement, privacyNotice, cookies };
+}
 
 /** What the Conduit said, once it has passed: the Themes keys as the frame takes them, and the logo's digest when one is set. */
 export interface AppearanceAnswer {
   themes: Pick<FrameSettings, "serviceName" | "organisation" | "phase" | "bannerText">;
   logo: { sha256: string } | null;
+  /** The wider list (slice AD4e): the wider list read by the same rules as the Conduit's, its unset keys empty. */
+  wider: Wider;
 }
 
 /** What a render draws: the Conduit's answer, or `null` when there has never been a good one (GF1's environment then). */
@@ -87,6 +171,8 @@ export function readAppearance(body: unknown): AppearanceAnswer | undefined {
     if (logo["address"] !== LOGO_PATH || typeof logo["sha256"] !== "string" || !SHA256.test(logo["sha256"])) return undefined;
     told = { sha256: logo["sha256"] };
   }
+  const wider = readWider(body);
+  if (wider === undefined) return undefined;
   return {
     themes: {
       ...(service === null ? {} : { serviceName: service }),
@@ -95,6 +181,7 @@ export function readAppearance(body: unknown): AppearanceAnswer | undefined {
       ...(typeof banner === "string" ? { bannerText: banner } : {}),
     },
     logo: told,
+    wider,
   };
 }
 

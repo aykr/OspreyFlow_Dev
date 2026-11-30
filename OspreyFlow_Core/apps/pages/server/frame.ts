@@ -28,6 +28,7 @@ import { fileURLToPath } from "node:url";
 import { isGovUkHost } from "@ospreyflow/glass-shared";
 
 import { ASSETS_PREFIX } from "./assets.js";
+import type { FrameLink, Wider } from "./appearance.js";
 import type { FrameSettings } from "./config.js";
 
 /** Where the identity's public files are served (its stylesheet and faces, under a folder named by their content). */
@@ -101,6 +102,28 @@ export interface FrameView {
    * name as a decorative image, the digest changing the address whenever the logo changes. Absent: the names only, as GF1 draws them.
    */
   logo?: string;
+  /** The wider list (slice AD4e): the header's links after the places, and the footer's links before the statements. */
+  headerLinks: readonly FrameLink[];
+  footerLinks: readonly FrameLink[];
+  /** The footer's statement links: Themes' own where set, else GF1's targets; the privacy notice only when set. */
+  accessibilityHref: string;
+  cookiesHref: string;
+  privacyHref: string | null;
+  /** The footer statement, a paragraph under the links, when set. */
+  footerStatement: string | null;
+}
+
+/** The wider list in the frame (slice AD4e): GF1's frame with Themes' links and words in their places. */
+export function withWider(view: FrameView, wider: Wider): FrameView {
+  return {
+    ...view,
+    headerLinks: wider.headerLinks,
+    footerLinks: wider.footerLinks,
+    accessibilityHref: wider.accessibilityStatement ?? view.accessibilityHref,
+    cookiesHref: wider.cookies ?? view.cookiesHref,
+    privacyHref: wider.privacyNotice,
+    footerStatement: wider.footerStatement,
+  };
 }
 
 /**
@@ -127,5 +150,11 @@ export function frameView(settings: FrameSettings = { phase: "none" }, identityS
     identityServiceName: identity ? (service ?? organisation) : null,
     markingFloor: settings.marking ?? null,
     identityStylesheet: crown ? (identityStylesheet ?? null) : null,
+    headerLinks: [],
+    footerLinks: [],
+    accessibilityHref: STATEMENTS_PATH,
+    cookiesHref: `${STATEMENTS_PATH}#${COOKIES_ANCHOR}`,
+    privacyHref: null,
+    footerStatement: null,
   };
 }

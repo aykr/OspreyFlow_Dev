@@ -47,7 +47,7 @@ import type { SessionStore } from "./sessionStore.js";
 import { SIGNED_OUT_WORDS, isV1Path, rawPathOf, refuseJson } from "./v1.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import type { FrameSettings } from "./config.js";
-import { IDENTITY_PREFIX, frameView, govukIdentityFiles } from "./frame.js";
+import { IDENTITY_PREFIX, frameView, govukIdentityFiles, withWider } from "./frame.js";
 import type { FrameView } from "./frame.js";
 import { LOGO_PATH, settingsInForce } from "./appearance.js";
 import type { AppearanceAnswer, AppearanceSource } from "./appearance.js";
@@ -313,7 +313,7 @@ export function createApp(deps: AppDeps): Express {
       appearance.current().then(
         (answer) => {
           if (answer !== drawn.answer) {
-            const view = answer === null ? frame : frameView(settingsInForce(environment, answer), identity?.stylesheet);
+            const view = answer === null ? frame : withWider(frameView(settingsInForce(environment, answer), identity?.stylesheet), answer.wider);
             drawn = { answer, view: answer?.logo ? { ...view, logo: `${LOGO_PATH}?v=${answer.logo.sha256}` } : view };
           }
           res.locals["frame"] = drawn.view;

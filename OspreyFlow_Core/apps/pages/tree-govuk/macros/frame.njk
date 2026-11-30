@@ -1,0 +1,23 @@
+{#- The wider list's macros (slice AD4e; ADR-152 Amendment 6 point 6 and Amendment 1 decision 4): a department's links and words are data
+    this tree draws here, never a template of theirs. Every value is printed escaped, never marked safe. A link is a plain link: an `https://`
+    one carries rel="noopener noreferrer", and a link never opens a new window. The header's links come after the places, the footer's before
+    the statement links. -#}
+{% macro frameLink(link, class) -%}
+<a class="{{ class }}" href="{{ link.href }}"{% if link.outside %} rel="noopener noreferrer"{% endif %}>{{ link.text }}</a>
+{%- endmacro %}
+{% macro headerLinks(frame) -%}
+{% if frame.headerLinks and frame.headerLinks.length %}<nav class="govuk-header-links" aria-label="Service links"><ul class="govuk-header-links__list">
+{% for link in frame.headerLinks %}<li>{{ frameLink(link, "govuk-header-links__item") }}</li>
+{% endfor %}</ul></nav>
+{% endif %}
+{%- endmacro %}
+{% macro footerLinks(frame) -%}
+{% if frame.footerLinks and frame.footerLinks.length %}<ul class="app-footer__links">
+{% for link in frame.footerLinks %}<li>{{ frameLink(link, "app-footer__link") }}</li>
+{% endfor %}</ul>
+{% endif %}
+{%- endmacro %}
+{% macro footerStatement(frame) -%}
+{% if frame.footerStatement %}<p class="app-footer__statement">{{ frame.footerStatement }}</p>
+{% endif %}
+{%- endmacro %}
