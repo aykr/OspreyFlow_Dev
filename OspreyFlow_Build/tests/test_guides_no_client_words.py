@@ -1,6 +1,6 @@
 """No guide names the client, or a setting still to be confirmed, where the Glass now says neither (the owner's
 exception of 14 November 2026: studio's route V3). The composition the code keys `client_parity` is called by the
-Glass's own label, `COMPOSITION_LABEL.client_parity` in `strength/words.ts`; its scale is the raw-sum scale, as the
+Glass's own label, `COMPOSITION_LABEL.client_parity` in the shared package's `strength/words.ts`; its scale is the raw-sum scale, as the
 Inspector and the sentence builder say; the share measure is called by `MEASURE_LABEL.share`. Held to the code's
 strings, never its comments (rule 12), and each check shown flagging the guides' own old words (rule 15).
 """
@@ -12,6 +12,8 @@ import re
 from tests.test_guides_cloud_platform import CORE
 
 SRC = CORE / "apps/workspace/src"
+#: GG4i2 (ASK2) moved the strength words to the shared package, for the page service's Ranking section.
+SHARED = CORE / "packages/glass-shared/src"
 #: What the guides said before V3: the composition, its scale, the measure and the influencers' note.
 OLD_WORDS = ("client parity", "client-parity", "client's scale", "confirmed with the client", "as the client works",
              "the client's own sum")  # fmt: skip
@@ -56,7 +58,7 @@ def test_the_guides_old_words_are_flagged() -> None:
 
 
 def test_the_user_guide_names_the_composition_its_scale_and_the_measure_as_the_glass_does() -> None:
-    words = code("strength/words.ts")
+    words = code(str(SHARED / "strength/words.ts"))
     composition, measure = label(words, "COMPOSITION_LABEL", "client_parity"), label(words, "MEASURE_LABEL", "share")
     assert composition == "Rarity plus adds" and measure == "share of pair links"
     inspector = code("inspector/StrengthExplained.tsx")
