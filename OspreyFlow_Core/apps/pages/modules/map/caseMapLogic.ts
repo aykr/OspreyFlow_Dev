@@ -1,5 +1,5 @@
 // The case map's pure parts (slice GG5b2; scenario MP): the token a place's colour is, the camera's box, the archive's own centre and
-// the style's layers. Plain TypeScript with no import of the drawing library, so the server's words module and the page test read the
+// the basemap's layers (since slice GG5f the places are Sigma's nodes over the map, not MapLibre's circles, so no place layer is here). Plain TypeScript with no import of the drawing library, so the server's words module and the page test read the
 // same functions the map module (`case-map.page.ts`) draws with.
 //
 // COLOURS. A place's colour is the design token `--ch-<channel>`, the channel the ontology names for its type (`/v1/ontology`'s
@@ -16,10 +16,7 @@ export const GLYPH_FONT = "Noto Sans Regular";
 /** Where the labels' glyphs come from: the page service's own glyph route (slice GG5b1), on the page's origin. Written as a style's
  * `glyphs` template so the font list's check reads it (`tests/glass_trees/test_fonts_list.py`); the module puts the origin before it. */
 export const GLYPH_SOURCE = { glyphs: "/assets/pages/glyphs/{fontstack}/{range}.pbf" } as const;
-/** The layers' ids, so the module and its tests name the same ones. */
-export const CIRCLE_LAYER = "case-map-places";
-export const LABEL_LAYER = "case-map-labels";
-export const PLACES_SOURCE = "places";
+/** The basemap source's id, so the module and its tests name the same one. */
 export const BASEMAP_SOURCE = "basemap";
 
 /** The token of a channel: `ch-<channel>` for one of the nine, the fall-back for anything else. */
@@ -88,27 +85,5 @@ export function basemapLayers(resolve: Resolve): Layer[] {
     { id: "water", type: "fill", source: BASEMAP_SOURCE, "source-layer": "water", paint: { "fill-color": resolve("surface-sunken"), "fill-antialias": false } },
     { id: "road", type: "line", source: BASEMAP_SOURCE, "source-layer": "transportation", paint: { "line-color": resolve("border"), "line-width": 2 } },
     { id: "boundary", type: "line", source: BASEMAP_SOURCE, "source-layer": "boundary", paint: { "line-color": resolve("border-strong"), "line-width": 1 } },
-  ];
-}
-
-/** The places' layers: the circles and their labels, each place's colour its own token's value (`["get", "colour"]` is the token's
- * name; a `match` turns it into the resolved value). */
-export function placeLayers(resolve: Resolve, tokens: readonly string[]): Layer[] {
-  const unique = [...new Set(tokens)];
-  const colour = unique.length === 0 ? resolve(FALLBACK_TOKEN) : ["match", ["get", "colour"], ...unique.flatMap((token) => [token, resolve(token)]), resolve(FALLBACK_TOKEN)];
-  return [
-    {
-      id: CIRCLE_LAYER,
-      type: "circle",
-      source: PLACES_SOURCE,
-      paint: { "circle-color": colour, "circle-radius": 7, "circle-stroke-color": resolve("surface-app"), "circle-stroke-width": 2 },
-    },
-    {
-      id: LABEL_LAYER,
-      type: "symbol",
-      source: PLACES_SOURCE,
-      layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 13, "text-offset": [0, 1.2], "text-anchor": "top" },
-      paint: { "text-color": resolve("text-primary"), "text-halo-color": resolve("surface-app"), "text-halo-width": 1.5 },
-    },
   ];
 }

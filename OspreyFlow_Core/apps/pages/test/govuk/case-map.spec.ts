@@ -109,6 +109,9 @@ test.describe("the case map with scripts", () => {
     await withCaseMap(assets, async ({ base }) => {
       await openMap(page, base);
       await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
+      // GG5f: the places are Sigma's nodes over the map, and the colour is the pixel Sigma painted at the first, reported once the
+      // graph is ready too.
+      await expect(page.locator('#map[data-graph-state="ready"]')).toHaveCount(1, { timeout: 30_000 });
       const [painted, token] = await Promise.all([
         page.locator("#map").getAttribute("data-place-colours"),
         page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ch-ochre").trim()),
@@ -124,13 +127,15 @@ test.describe("the case map with scripts", () => {
       await openMap(page, base);
       await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
       await page.locator("body").focus();
-      expect(await tabStops(page, 11)).toEqual([
+      expect(await tabStops(page, 12)).toEqual([
         "a: Skip to main content",
         "button: Sign out",
         "a: Skip to the table of places",
         "button: Zoom in",
         "button: Zoom out",
         `canvas: ${MAP}`,
+        // GG5f's links table's way to the view's Matrix, after the table of places.
+        "a: See this view's links in its Matrix",
         // GG5d1's place search, after the table of places.
         "input: ",
         "button: Find",
@@ -171,7 +176,8 @@ test.describe("the case map with scripts off", () => {
     await withCaseMap(assets, async ({ base }) => {
       await openMap(page, base);
       await page.locator("body").focus();
-      expect(await tabStops(page, 8)).toEqual(["a: Skip to main content", "button: Sign out", "a: Skip to the table of places", "input: ", "button: Find", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
+      // GG5f's links table's way to the view's Matrix is a stop with scripts off too, after the table of places.
+      expect(await tabStops(page, 9)).toEqual(["a: Skip to main content", "button: Sign out", "a: Skip to the table of places", "a: See this view's links in its Matrix", "input: ", "button: Find", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
     });
   });
 });

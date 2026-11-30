@@ -16,12 +16,18 @@
  * The map's providers are read for the default basemap's local source alone; anything else leaves the map without a basemap and the
  * table whole.
  *
+ * **The links (slice GG5f).** The view's links, read by the same strict reader, each between two of the view's own nodes. A link whose two
+ * ends are both places is drawn on the map, by Sigma over MapLibre, and handed to the module as the two places' positions in the data
+ * block's `places` (`{ from, to }`, never an id); a link with an end that has no map position is not drawn, and the links table says so in
+ * its row (rule 2: listed, never dropped). The links table is drawn on the server, whole without a script, each link's two ends by name
+ * and its type by its label (`linkRowsOf`, the Matrix's own rows, with no ontology read: `linkTypeName`'s sentence case).
+ *
  * Plain words, British English.
  */
-import { coordinatesFrom, locationGeometryRefs, placeableTypes } from "@ospreyflow/glass-shared";
+import { coordinatesFrom, linkRowsOf, locationGeometryRefs, placeableTypes } from "@ospreyflow/glass-shared";
 
 import { channelToken } from "../../modules/map/caseMapLogic.js";
-import type { ItemRead } from "./savedViewWords.js";
+import type { ItemRead, LinkRead } from "./savedViewWords.js";
 
 export const CASE_MAP_WORDS = {
   title: (name: string): string => `${name}: places on a map`,
@@ -43,11 +49,29 @@ export const CASE_MAP_WORDS = {
   cannotPlaceTitle: "You cannot see places on a map in this case",
   cannotPlace: "Your role does not let you look up where places are, so no map or table of places is shown. The view itself is on its own page.",
   unreadable: "This view's places could not be read just now. Nothing is shown. Try again in a few minutes.",
+  // The graph over the map (slice GG5f).
+  northUp: "This map stays north up and flat: it cannot be turned or tilted while the graph is drawn over it.",
+  stepKeys: "On the map, press ] to move from one place to the next and [ to move back; the map centres on each place and says its name.",
+  noWebgl: "This map needs a browser with WebGL 2. The tables below show the same places and links.",
+  linksHeading: "The links between places in this view",
+  linksCaption: "Links between places",
+  linkHeaders: { from: "From", to: "To", link: "Link", onMap: "On the map" },
+  drawnOnMap: "Drawn on the map",
+  unlocatedEnd: "One end has no map position.",
+  noLinks: "No link in this view joins two of its items.",
+  toMatrix: "See this view's links in its Matrix",
   toView: "See this view as a graph",
   toMap: "Back to the map",
   toCase: "Back to this case",
   back: "Back to Home",
 } as const;
+
+/**
+ * The graph's actions on the case map this page offers by keyboard (slice GG5f; rule 13), each proved end to end by a case of
+ * `test/govuk/case-map-graph.spec.ts` that registers it under `CASE_MAP_GRAPH_ACTIONS`, and a last case that checks every id was proved.
+ * The page's own: the React Map view has no step between places, so these are not `MAP_VIEW_ACTIONS`' ids, which its walk holds.
+ */
+export const OFFERED_MAP_GRAPH_ACTIONS = ["step-between-places-by-keyboard", "zoom-the-graph-map-by-keyboard"] as const;
 
 /** The words the map module reads from the page's data block (decision 1: a module's words come from the page). */
 export const MODULE_WORDS = {
@@ -56,6 +80,8 @@ export const MODULE_WORDS = {
   basemapNotBuilt: CASE_MAP_WORDS.basemapNotBuilt,
   noBasemap: CASE_MAP_WORDS.noBasemap,
   mapFailed: CASE_MAP_WORDS.mapFailed,
+  // The module says this in the status line's place when the browser has no WebGL 2 (GG5f), with the tables whole below.
+  noWebgl: "This map needs a browser with WebGL 2.",
   mapShowsOne: CASE_MAP_WORDS.mapShows(1),
   mapShowsMany: CASE_MAP_WORDS.mapShows(2).replace("2", "{n}"),
 } as const;
@@ -163,12 +189,58 @@ export function referencesOf(nodes: readonly ItemRead[], ontology: OntologyRead)
 
 /** The places, in the route's order, of the nodes whose references resolved: no node id and no reference. */
 export function placesOf(nodes: readonly ItemRead[], byNode: ReadonlyMap<string, string>, records: readonly GeometryRead[], ontology: OntologyRead): Place[] {
+  return placedOf(nodes, byNode, records, ontology).places;
+}
+
+/** The places, and each placed node's index among them (the server's own: it never leaves the page as an id). */
+export function placedOf(
+  nodes: readonly ItemRead[],
+  byNode: ReadonlyMap<string, string>,
+  records: readonly GeometryRead[],
+  ontology: OntologyRead,
+): { places: Place[]; indexOf: ReadonlyMap<string, number> } {
   const coordinates = coordinatesFrom(byNode, records as never);
   const places: Place[] = [];
+  const indexOf = new Map<string, number>();
   for (const node of nodes) {
     const at = coordinates.get(node.id);
     if (at === undefined) continue;
+    indexOf.set(node.id, places.length);
     places.push({ name: node.label, type: node.type, where: positionWords(at.lat, at.lng), lat: at.lat, lng: at.lng, colour: channelToken(ontology.channelOf.get(node.type)) });
   }
-  return places;
+  return { places, indexOf };
+}
+
+/** One row of the links table: its two ends by name, its type by label, and whether the map draws it. */
+export interface LinkTableRow {
+  from: string;
+  to: string;
+  link: string;
+  onMap: string;
+}
+
+/** A link the map draws: the indices of its two places in the data block's `places`. */
+export interface DrawnLink {
+  from: number;
+  to: number;
+}
+
+/**
+ * The view's links as the links table lists them (every one, in the view's order) and as the map draws them (only those whose two ends
+ * are both places, by place index): a link with an unlocated end is listed, said, and never handed to the module (rule 2).
+ */
+export function linksOf(nodes: readonly ItemRead[], edges: readonly LinkRead[], indexOf: ReadonlyMap<string, number>): { rows: LinkTableRow[]; drawn: DrawnLink[] } {
+  const label = (node: object): string => (node as { label: string }).label;
+  const asNodes = nodes.map((n) => ({ id: n.id, type: n.type, properties: n.properties, label: n.label, handling: { classification: n.marking }, provenance: { state: n.provenance } }));
+  const asEdges = edges.map((e) => ({ id: e.id, type: e.type, source: e.source, target: e.target, handling: { classification: e.marking }, provenance: { state: e.provenance } }));
+  const rows: LinkTableRow[] = [];
+  const drawn: DrawnLink[] = [];
+  for (const row of linkRowsOf(asNodes as never, asEdges as never, [], label)) {
+    const from = indexOf.get(row.fromId);
+    const to = indexOf.get(row.toId);
+    const onMap = from !== undefined && to !== undefined;
+    if (onMap) drawn.push({ from, to });
+    rows.push({ from: row.from, to: row.to, link: row.type, onMap: onMap ? CASE_MAP_WORDS.drawnOnMap : CASE_MAP_WORDS.unlocatedEnd });
+  }
+  return { rows, drawn };
 }

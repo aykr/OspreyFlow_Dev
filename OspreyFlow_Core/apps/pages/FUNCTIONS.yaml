@@ -445,7 +445,7 @@ functions:
     name: "Map and site plans (heat layer, hotspot histogram, boundary filter, gazetteers, site calibration)"
     where: "apps/workspace/src/map/, apps/workspace/src/site/; GOV.UK page apps/pages/server/caseMap.ts (a saved view's places on a case map)"
     slice: "GG5, GG5b2, GG5d1"
-    scenario: "A1, A2, A3, B17, MP20, MP21, MP22, MP23, MP24, MP25, MP26, MP27, MP28, MP29, MP30, MP31, MP32, MP33, MP34, MP35, MP36, MP37, MP38, MP39, MP40, MP41, MP42, MP43, MP44, MP45, MP46, MP47, MP48"
+    scenario: "A1, A2, A3, B17, MP20, MP21, MP22, MP23, MP24, MP25, MP26, MP27, MP28, MP29, MP30, MP31, MP32, MP33, MP34, MP35, MP36, MP37, MP38, MP39, MP40, MP41, MP42, MP43, MP44, MP45, MP46, MP47, MP48, MP77, MP78, MP79, MP80, MP81, MP82, MP83, MP84, MP85, MP86, MP87, MP88, MP89, MP90, MP91"
     route: ""
     status: "planned"
   - id: site-plans

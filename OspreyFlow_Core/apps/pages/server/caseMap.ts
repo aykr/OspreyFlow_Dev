@@ -5,7 +5,8 @@
  *   GET /cases/map?case=<id>&view=<id>
  *       the view's located places as a table (name, type, where in words), drawn on the server and whole without a script; with scripts
  *       on, the map module (`modules/map/case-map.page.ts`) draws the same places, handed to it in the data block, as MapLibre's circles
- *       over the basemap, above the table.
+ *       over the basemap, above the table; with the view's links between two places drawn over the same map by Sigma 4 through
+ *       `@sigma/layer-maplibre` (slice GG5f), and every link listed in a links table drawn on the server.
  *
  * It reads, once per render and as the person, through the same door a script's call takes (`conduit.ts`), in this order:
  *  1. the view, `GET /v1/investigations/{id}/views/{view_id}`, read by GG2b's strict reader (`readOpened`), behind the case's level;
@@ -46,8 +47,8 @@ import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { caseHref } from "./views/casesWords.js";
-import { CASE_MAP_WORDS, MODULE_WORDS, basemapOf, caseMapHref, placesOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
-import type { Place } from "./views/caseMapWords.js";
+import { CASE_MAP_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
+import type { DrawnLink, Place } from "./views/caseMapWords.js";
 import { EMPTY_WORDS, PLACES_WORDS, atOf, gazetteerState, readGazetteers, readPlaces, searchOf } from "./views/mapPlacesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { SAVED_VIEW_WORDS, limitView, readOpened, savedViewHref } from "./views/savedViewWords.js";
@@ -66,10 +67,10 @@ const notFound = (res: Response): void => void res.status(404).render("error", {
 class Ended extends Error {}
 class Unreadable extends Error {}
 
-/** The data block's JSON (decision 1): the places, the basemap's local source, the worker, the chosen centre (GG5d1) and the words; no
- * `<` can end the element. */
-function pageData(places: readonly Place[], basemap: string | null, worker: string, centre: { lat: number; lng: number; zoom: number } | null): string {
-  return JSON.stringify({ page: "case-map", basemap, worker, centre, places, words: MODULE_WORDS }).replace(/</g, "\\u003c");
+/** The data block's JSON (decision 1): the places, the links among them by place index (GG5f), the basemap's local source, the worker,
+ * the chosen centre (GG5d1) and the words; no `<` can end the element. Built from this render's own reads, never kept. */
+function pageData(places: readonly Place[], links: readonly DrawnLink[], basemap: string | null, worker: string, centre: { lat: number; lng: number; zoom: number } | null): string {
+  return JSON.stringify({ page: "case-map", basemap, worker, centre, places, links, words: MODULE_WORDS }).replace(/</g, "\\u003c");
 }
 
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -180,6 +181,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
     // 4. The geometries, once, for the unique references; none when no node carries one.
     const { byNode, unique } = referencesOf(opened.nodes, ontology);
     let places: Place[] = [];
+    let indexOf: ReadonlyMap<string, number> = new Map();
     if (unique.length > 0) {
       const geometries = await call({ method: "POST", path: v1("analytics", "geometries"), json: { geometry_refs: unique } });
       if (geometries.status === 401) throw new Ended();
@@ -189,8 +191,10 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       }
       const records = geometries.status === 200 ? readGeometries(geometries.json, new Set(unique)) : undefined;
       if (records === undefined) throw new Unreadable();
-      places = placesOf(opened.nodes, byNode, records, ontology);
+      ({ places, indexOf } = placedOf(opened.nodes, byNode, records, ontology));
     }
+    // The links (GG5f): every one listed, only those between two places drawn, from this render's own read of the view.
+    const links = linksOf(opened.nodes, opened.edges, indexOf);
     const worker = (res.locals["assetIfBuilt"] as (name: string) => string)("modules/map/worker.js");
     // 5. The place search and the gazetteers (GG5d1).
     const search = await placesPart(call, caseId, viewId, find);
@@ -208,6 +212,8 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       caption: CASE_MAP_WORDS.caption(places.length),
       toCase,
       toView: savedViewHref(caseId, viewId),
+      toMatrix: `${savedViewHref(caseId, viewId)}#matrix-heading`,
+      links: links.rows,
       caseId,
       viewId,
       search,
@@ -215,7 +221,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       centredOn: at === undefined ? undefined : PLACES_WORDS.centredOn(at.name),
       badAt: atField !== undefined && at === undefined ? PLACES_WORDS.badAt : undefined,
     };
-    res.render("case-map", context(CASE_MAP_WORDS.title(opened.name), view, { pageData: pageData(places, basemap, worker, centre), draws: true }));
+    res.render("case-map", context(CASE_MAP_WORDS.title(opened.name), view, { pageData: pageData(places, links.drawn, basemap, worker, centre), draws: true }));
   } catch (error) {
     if (error instanceof Ended) return ended();
     if (error instanceof Unreadable) return unreadable();

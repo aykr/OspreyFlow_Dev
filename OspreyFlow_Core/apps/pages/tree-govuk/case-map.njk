@@ -3,7 +3,10 @@
     each place's position in words. With scripts on, the map module (`modules/map/case-map.page.ts`) shows the map region, which stays
     hidden without it, and draws the same places over the basemap. The keyboard reaches the skip link ("Skip to the table of places"),
     the map's zoom buttons, the map and the ways on, in that order. No form; nothing writes. The words are
-    `server/views/caseMapWords.ts`'s. -#}
+    `server/views/caseMapWords.ts`'s.
+    The graph over the map (slice GG5f): the view's links between two places drawn over the same map by the module, every link listed in
+    the links table below the places, whole without a script, with a link to the view's Matrix. With the graph drawn, the map stays north
+    up and flat, and says so; on the focused map ] and [ step from place to place, and the live line says each one's name. -#}
 {% extends "layout.njk" %}
 {% block content %}
 {% if view.kind == "map" %}
@@ -16,7 +19,10 @@
 <button type="button" class="btn" data-action="zoom-out">{{ words.zoomOut }}</button>
 </div>
 <p class="case-map__status" id="case-map-status">{{ words.drawing }}</p>
-<div class="case-map__map" id="map" role="region" aria-label="{{ words.mapLabel }}"></div>
+<p class="govuk-hint">{{ words.northUp }}</p>
+<p class="govuk-hint" id="case-map-keys">{{ words.stepKeys }}</p>
+<div class="case-map__map" id="map" role="region" aria-label="{{ words.mapLabel }}" aria-describedby="case-map-keys"></div>
+<p class="case-map__place" id="case-map-place" aria-live="polite"></p>
 </div>
 <section class="case-map__places" aria-labelledby="places-heading">
 <h2 id="places-heading" tabindex="-1">{{ words.tableHeading }}</h2>
@@ -31,6 +37,22 @@
 </table>
 {% else %}<p>{{ words.noPlaces }}</p>
 {% endif %}</section>
+{#- The links between places (slice GG5f): every link of the view, drawn on the server; a link with an end that has no map position is
+    listed and said, never dropped (rule 2). -#}
+<section class="case-map__links" aria-labelledby="links-heading">
+<h2 id="links-heading">{{ words.linksHeading }}</h2>
+{% if view.links.length %}<table class="table govuk-table" id="case-map-links">
+<caption class="caption govuk-table__caption">{{ words.linksCaption }}</caption>
+<thead>
+<tr><th scope="col" class="govuk-table__header">{{ words.linkHeaders.from }}</th><th scope="col" class="govuk-table__header">{{ words.linkHeaders.to }}</th><th scope="col" class="govuk-table__header">{{ words.linkHeaders.link }}</th><th scope="col" class="govuk-table__header">{{ words.linkHeaders.onMap }}</th></tr>
+</thead>
+<tbody>
+{% for l in view.links %}<tr><th scope="row" class="govuk-table__header">{{ l.from }}</th><td class="govuk-table__cell">{{ l.to }}</td><td class="govuk-table__cell">{{ l.link }}</td><td class="govuk-table__cell">{{ l.onMap }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}<p>{{ words.noLinks }}</p>
+{% endif %}<p><a href="{{ view.toMatrix }}">{{ words.toMatrix }}</a></p>
+</section>
 {#- The place search and the case's gazetteers (slice GG5d1): plain forms, whole with scripts off. -#}
 <section class="case-map__find" aria-labelledby="find-heading">
 <h2 id="find-heading">{{ placesWords.heading }}</h2>
