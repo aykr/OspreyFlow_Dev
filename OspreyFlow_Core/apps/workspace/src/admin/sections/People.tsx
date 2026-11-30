@@ -35,7 +35,16 @@ import {
   personOwnership,
   removePerson,
   resetSignIn,
-  rightName,
+  ROLES,
+  SUPER_USER,
+  clearsMarking,
+  removalWords,
+  ADMINISTRATION_RIGHTS,
+  rightsOf,
+  withheldRights,
+  withheldWords,
+  WITHHELD_ID,
+  WITHHELD_RULE,
   setAccess,
   setGuestSignIn,
   setRoles,
@@ -48,17 +57,13 @@ import { Button, Input, Select } from "../../design/primitives";
 import { useInviter } from "../inviter";
 import { KEPT_WORDS, noLongerOffered, useSeenNames, WithdrawnWords } from "../withdrawn";
 
+// The role-offer rule and its words are kept once in the shared package (slice AD3d: the GOV.UK invite form offers by the same rule);
+// re-exported for the importers that read them here.
+export { clearsMarking, removalWords };
+export { ROLES, SUPER_USER, ADMINISTRATION_RIGHTS, rightsOf, withheldRights, withheldWords, WITHHELD_ID, WITHHELD_RULE };
+
 const utc = (iso: string) => `${iso.slice(0, 16).replace("T", " ")} UTC`;
 
-/** The built-in roles, by the name the identity provider gives them: ADR-112's four and Amendment 5's
- * Rule author. */
-export const ROLES: { id: string; label: string }[] = [
-  { id: "analyst", label: "Analyst" },
-  { id: "data_engineer", label: "Data Engineer" },
-  { id: "osprey-admin", label: "Admin" },
-  { id: "reports_viewer", label: "Reports Viewer" },
-  { id: "rule_author", label: "Rule author" },
-];
 const ROLE_IDS = new Set(ROLES.map((r) => r.id));
 /** Whether a catalogue's built-in list names every role the form offers, each with its rights (`list_roles_route` always
  * does). Anything less is not read in full: a role missing from it would be offered as if it gave nothing. */
@@ -69,16 +74,6 @@ function namesEveryRoleOffered(builtIn: unknown): builtIn is { id: string; right
     return Array.isArray(named?.rights) && named.rights.length > 0 && named.rights.every((r) => typeof r === "string");
   });
 }
-/** The Super user preset (ADR-145 Amendment 5 point 2): three roles given together, never one. */
-export const SUPER_USER = ["analyst", "data_engineer", "rule_author"];
-
-/** The rights only their holder may give (`schemas.rights.ADMINISTRATION_RIGHTS`, ADR-145 Amendment 5;
- * `test_admin_giver_rights.py` holds this list to it). Every other right is given freely. */
-export const ADMINISTRATION_RIGHTS = [
-  "administer_system", "manage_people", "manage_dashboards", "operate_schedules", "manage_ontology",
-  "manage_geospatial", "read_audit", "read_export_ledger", "manage_models",
-] as const;  // prettier-ignore
-const ADMINISTRATION = new Set<string>(ADMINISTRATION_RIGHTS);
 
 /** What the People rows need besides the people: the custom roles, the built-in roles' rights,
  * the case levels, read once for the section, and the giver's own rights. */
@@ -90,46 +85,6 @@ interface Context {
    * (`builtIn`, `custom`), are not yet read, every role is offered and the Conduit refuses what it must. */
   giver?: ReadonlySet<string> | null;
 }
-
-/** The rights a set of roles confers, as the Conduit reads them (`rights_for`): a built-in role's, a single grant's
- * (`right:<name>`), and a custom role's current ones. */
-export function rightsOf(roles: Iterable<string>, ctx: Context): Set<string> {
-  const rights = new Set<string>();
-  for (const role of roles) {
-    for (const r of ctx.builtIn[role] ?? []) rights.add(r);
-    if (role.startsWith("right:")) rights.add(role.slice("right:".length));
-    const custom = ctx.custom.find((c) => `role:${c.id}` === role);
-    for (const r of custom?.rights ?? []) rights.add(r);
-  }
-  return rights;
-}
-
-/** Route A2, the Conduit's own giver rule (`_may_give`, ADR-145 Amendment 5): the administration rights that
- * setting a person's roles to `roles` would newly give, over what their roles `held` give now, which the giver does
- * not hold. The Conduit refuses such a change, so the Glass does not offer it. Nothing is withheld while the giver's
- * rights or the roles' catalogue are not yet read: the Conduit refuses what it must. */
-export function withheldRights(roles: Iterable<string>, held: Iterable<string>, ctx: Context): string[] {
-  const giver = ctx.giver;
-  if (!giver) return [];
-  const before = rightsOf(held, ctx);
-  return [...rightsOf(roles, ctx)].filter((r) => ADMINISTRATION.has(r) && !before.has(r) && !giver.has(r)).sort();
-}
-
-const listed = (words: string[]) =>
-  words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
-
-/** Why a role is not offered, said on its own box, naming roles and rights, never people (Admin's words, ADR-145
- * Amendment 4 decision 12): "You cannot give Admin here: it would give Administer system and Read audit, which you
- * do not hold." */
-export function withheldWords(label: string, rights: string[]): string {
-  return `You cannot give ${label} here: it would give ${listed(rights.map(rightName))}, which you do not hold.`;
-}
-
-/** The one visible line saying the rule, when any role is not offered; each box not offered also says its own why. */
-export const WITHHELD_ID = "people-withheld-roles";
-export const WITHHELD_RULE =
-  "A role that would give an administration right you do not hold is not offered: only someone who holds the right " +
-  "can give it. Each such box says which.";
 
 const describedBy = (...ids: (string | undefined)[]) => ids.filter(Boolean).join(" ") || undefined;
 const NOT_OFFERED_STYLE = { opacity: 0.45, cursor: "not-allowed" } as const;
@@ -337,16 +292,6 @@ function AccessEditor({
   );
 }
 
-/** ADR-112 Amendment 3: what removing a person does, said before it is done. */
-export function removalWords(person: PersonAccount): string {
-  const who = person.name && person.name !== person.username ? `${person.name} (${person.username})` : person.username;
-  return (
-    `Remove ${who}? Their account is deleted: they can no longer sign in, and their sign-in name and email address ` +
-    "become free to use again. Cases, alerts and pipelines they made stay as they are and show their id in place of " +
-    "their name. This cannot be undone. To keep the account but stop them signing in, disable it instead."
-  );
-}
-
 function RemoveConfirmation({
   api,
   person,
@@ -388,13 +333,6 @@ function RemoveConfirmation({
 
 /** *Disable…* (ADR-145 decision 6, A4): everything the person owns, each with *Transfer to…*;
  * *Transfer and disable* is the Conduit's to refuse, in its words, while any item has no recipient. */
-/** Whether a clearance clears a marking, by the scheme's order; an unknown one clears nothing. */
-export function clearsMarking(levels: string[], clearance: string | null | undefined, marking: string): boolean {
-  const held = clearance ? levels.indexOf(clearance) : -1;
-  const needed = levels.indexOf(marking);
-  return held >= 0 && needed >= 0 && held >= needed;
-}
-
 function DisablePanel({
   api,
   person,

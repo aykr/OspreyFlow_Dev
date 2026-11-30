@@ -7,14 +7,14 @@
     Nothing here is a form, a button or a control, and nothing counts: the page draws what it is given. The words are
     `server/views/packTrendsWords.ts`'s. The one link of the page's own is the way back. -#}
 {% extends "layout.njk" %}
+{% from "macros/withheld.njk" import withheld %}
 {% block content %}
 <h1>{{ words.title }}</h1>
 {% if view.kind == "trends" %}
 <p>{{ words.lede }}</p>
 <p>{{ view.pack }}</p>
 <p>{{ view.standing }}</p>
-{% if view.withheld %}<p class="pack-trends__withheld">{{ words.withheld }}</p>
-{% endif %}
+{{ withheld(view.withheld, words.withheld, "pack-trends__withheld") }}
 {% for trend in view.trends %}
 <section class="pack-trend" aria-labelledby="pack-trend-{{ loop.index }}">
 <h2 id="pack-trend-{{ loop.index }}">{{ trend.title }}</h2>

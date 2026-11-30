@@ -443,8 +443,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row's name or where has moved: only its scenario is this slice's to fill")
     routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
     # The alert monitoring figures' row (`reports-figures`, slice GR3a) carries its route; the cases row, incomplete, does not.
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # Slice AD3g closed the admin row at `/admin`.
+    if routed != ["/admin", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /admin, /help and /reports")
     return found
 
 

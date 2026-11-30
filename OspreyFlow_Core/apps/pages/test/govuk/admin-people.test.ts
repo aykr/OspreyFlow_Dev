@@ -16,7 +16,7 @@
  *  - a call that carries the browser's headers, a route other than the two, a query, a write, an unsigned read       -> AP7
  *  - a form, a control, a script, a handler, an inline style, a stop out of order                                     -> AP8
  *  - an American spelling, a sentence of roles.ts written again, the session's words not the Studio's                  -> AP9
- *  - the page in the Default tree, left out of the route list, or the `admin` row given a route while incomplete      -> AP10
+ *  - the page in the Default tree, left out of the route list, or the `admin` row not at /admin (slice AD3g closed it) -> AP10
  * Every planted fault is the real page (or the real file) with one thing changed, run through the same function that finds nothing in
  * the real one (AP11, rule 15).
  */
@@ -47,7 +47,10 @@ const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
 
-const PATH = "/admin/people";
+/** The People section of the Admin page (slice AD3c moved it here from `/admin/people`; scenario AX). */
+const PATH = "/admin?section=people";
+/** The Admin page's own path: the route list's line and the page module's. */
+const ROUTE = "/admin";
 const NOWHERE = "/nothing-is-served-here";
 
 // ------------------------------------------------------------------------------------------------ the world
@@ -243,7 +246,10 @@ function scriptsOffProblems(html: string): string[] {
 
 /** Identifiers the page must never show: a role's, a right's, a person's own id, and the Conduit's refusal. */
 const IDENTIFIERS = ["osprey-admin", "data_engineer", "analyst", "role:", "right:", "night-desk", "create_case", "source_author", "p-alex", "p-blake", "right_required", MANAGE_PEOPLE];
-const identifierProblems = (html: string): string[] => IDENTIFIERS.filter((id) => strip(html).includes(id)).map((id) => `the page shows ${JSON.stringify(id)}`);
+/** Since slice AD3e1 a person's id is in one place only, the address of their page's link (the 27 November convention: ids appear
+ * only where the reader cannot see them); everywhere else in the page, as before, no identifier at all. */
+const withoutAddresses = (html: string): string => strip(html).replace(/\shref="\/admin\?section=people&amp;person=[^"]*"/g, "");
+const identifierProblems = (html: string): string[] => IDENTIFIERS.filter((id) => withoutAddresses(html).includes(id)).map((id) => `the page shows ${JSON.stringify(id)}`);
 
 /** A number in the main landmark's text: a count of people (the fixture's names, roles and words have no digit). */
 const countProblems = (html: string): string[] => (/\d/.test(textOf(mainOf(html))) ? [`the main landmark's text holds a number: ${textOf(mainOf(html))}`] : []);
@@ -259,7 +265,7 @@ interface Source {
   text: string;
 }
 
-const SOURCES = ["server/adminPeople.ts", "server/views/adminPeopleWords.ts", "tree-govuk/admin-people.njk"];
+const SOURCES = ["server/admin/people.ts", "server/views/adminPeopleWords.ts", "tree-govuk/admin/people.njk"];
 const sourcesOfThePage = (): Source[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 
@@ -549,13 +555,16 @@ describe("the People list (the govuk tree)", () => {
 
   it("AP7: asks the Conduit as the person and nothing of the browser's, for the people and the roles once each, and writes nothing", async () => {
     const w = await world();
-    const res = await getAs(w, `${PATH}?unit=another&limit=1&token=abc`)
+    const res = await getAs(w, `${PATH}&unit=another&limit=1&token=abc`)
       .set("Origin", "https://browser.example.test")
       .set("Referer", "https://browser.example.test/somewhere")
       .set("X-CSRF-Token", w.csrf)
       .set("X-Forwarded-For", "203.0.113.7");
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles"]);
+    // Then the Admin side navigation's one read (scenario AX10).
+    // Since slice AD3d the sign-in kind is read too, for whether the invite is offered (Keycloak only).
+    // Slice AD3e3 reads the refused organisation arrivals after the rows (on Entra ID the guests' setting too).
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/admin/organisation-arrivals", "GET /v1/me/rights"]);
     const allowed = new Set(["authorization", "accept", "host", "connection", "user-agent", "accept-language", "accept-encoding", "sec-fetch-mode"]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);
@@ -575,8 +584,9 @@ describe("the People list (the govuk tree)", () => {
       expect(sent.status, method).toBe(404);
     }
     expect(bare.conduit.calls).toEqual([]);
-    const page = PAGES.find((p) => p.path === PATH);
-    expect(page?.methods).toEqual(["GET"]);
+    // The Admin page answers POST for the sections that write; People has none, so a POST to it is the page of a path nothing serves (above).
+    const page = PAGES.find((p) => p.path === ROUTE);
+    expect(page?.methods).toEqual(["GET", "POST"]);
   });
 
   it("AP8: has the structure a reader moves by, no control but the sign-out, no script, and the stops in the page's order: skip link, sign-out, Help, Home", async () => {
@@ -587,8 +597,10 @@ describe("the People list (the govuk tree)", () => {
     expect(scriptsOffProblems(res.text)).toEqual([]);
     expect(res.headers["content-security-policy"]).not.toMatch(/unsafe-inline|unsafe-eval/);
     const stops = focusable(res.text);
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "What each role and right lets a person do", "Back to Home"]);
-    expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/help", "/"]);
+    // The Admin side navigation's links come after the sign-out (slice AD3c, scenario AX14): People, then Roles (slice AD3f1).
+    // Each person's name is a link to their page since slice AD3e1, in the table's order.
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "Roles", "Invite a person", ...PEOPLE.map((p) => p.name), "What each role and right lets a person do", "Back to Home"]);
+    expect(stops.map((s) => s.href)).toEqual(["#main", undefined, PATH, "/admin?section=roles", "/admin?section=people&amp;invite=1", ...PEOPLE.map((p) => `/admin?section=people&amp;person=${p.id}`), "/help", "/"]);
     // The same for an empty list and for a failure: no control, in the main landmark, in either.
     for (const options of [{ people: [] }, { people_answer: { status: 503, body: {} } }] as WorldOptions[]) {
       const other = await people(await world(options));
@@ -602,7 +614,7 @@ describe("the People list (the govuk tree)", () => {
     expect(americanSpellings(sourcesOfThePage().map((s) => s.text).join("\n"))).toEqual([]);
     const words = read(PAGES_DIR, "server", "views", "adminPeopleWords.ts");
     expect(words).toContain("./helpWords.js");
-    expect(withoutComments(read(PAGES_DIR, "server", "adminPeople.ts"))).toContain("refusalWords");
+    expect(withoutComments(read(PAGES_DIR, "server", "admin", "people.ts"))).toContain("refusalWords");
   });
 });
 
@@ -624,13 +636,15 @@ function adminRow(functionsText: string): { scenario: string; route: string } | 
 /** What the list, the rows and the page module must say together while the `admin` function is not complete. */
 function listProblems(routesText: string, functionsText: string): string[] {
   const found: string[] = [];
-  if (!listedRoutes(routesText).includes(PATH)) found.push(`${PATH} is not in the route list`);
+  if (!listedRoutes(routesText).includes(ROUTE)) found.push(`${ROUTE} is not in the route list`);
   const row = adminRow(functionsText);
   if (!row) return [...found, "the admin row of FUNCTIONS.yaml has no scenario and route"];
   const ids = row.scenario.split(",").map((s) => s.trim());
   const wanted = Array.from({ length: 11 }, (_, i) => `AP${i + 1}`);
-  if (ids.join() !== wanted.join()) found.push(`the admin row's scenario is ${JSON.stringify(row.scenario)}, not ${wanted.join(", ")}`);
-  if (row.route !== "") found.push(`the admin row has the route ${JSON.stringify(row.route)} while the function is not complete`);
+  // Scenario AX's ids follow AP's (slice AD3c): this scenario's are the row's first.
+  if (ids.slice(0, wanted.length).join() !== wanted.join()) found.push(`the admin row's scenario is ${JSON.stringify(row.scenario)}, not ${wanted.join(", ")}`);
+  // Slice AD3g, the last section's part, closed the row: its route is the Admin page's.
+  if (row.route !== ROUTE) found.push(`the admin row has the route ${JSON.stringify(row.route)}, not ${ROUTE}: slice AD3g closed it`);
   return found;
 }
 
@@ -648,7 +662,7 @@ describe("the tree that serves the page, and the lists that name it", () => {
       }
       expect(other.conduit.calls).toEqual([]);
     }
-    const page = PAGES.find((p) => p.path === PATH);
+    const page = PAGES.find((p) => p.path === ROUTE);
     expect(page).toBeDefined();
     expect([page?.id, page?.trees]).toEqual(["admin", ["govuk"]]);
   });
@@ -658,7 +672,7 @@ describe("the tree that serves the page, and the lists that name it", () => {
     const functionsText = read(PAGES_DIR, "FUNCTIONS.yaml");
     expect(listProblems(routesText, functionsText)).toEqual([]);
     // The path once; the list as a whole is HP9's (help.test.ts), so a page added to the tree edits nothing here.
-    expect(listedRoutes(routesText).filter((r) => r === PATH)).toEqual([PATH]);
+    expect(listedRoutes(routesText).filter((r) => r === ROUTE)).toEqual([ROUTE]);
   });
 });
 
@@ -744,7 +758,7 @@ describe("each check above is red against the real page, file or fixture with on
       expect(choosingProblems(inLoop(planted)).join("\n"), name).toMatch(/chooses which rows are drawn/);
     }
     // The scan reads code, not a sentence about it.
-    const talked = real_sources.map((s) => (s.name === "server/adminPeople.ts" ? { ...s, text: `${s.text}\n// never .filter( a row\n` } : s));
+    const talked = real_sources.map((s) => (s.name === "server/admin/people.ts" ? { ...s, text: `${s.text}\n// never .filter( a row\n` } : s));
     expect(choosingProblems(talked)).toEqual([]);
     // The copy scan finds a sentence of roles.ts written again.
     const literal = rolesLiterals()[0] as string;
@@ -784,9 +798,9 @@ describe("each check above is red against the real page, file or fixture with on
     const functionsText = read(PAGES_DIR, "FUNCTIONS.yaml");
     expect(listProblems(routesText, functionsText)).toEqual([]);
     expect(listProblems("routes:\n  - /help\n", functionsText).join("\n")).toMatch(/is not in the route list/);
-    const routed = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    route: )""/, `$1"${PATH}"`);
-    expect(routed).not.toBe(functionsText);
-    expect(listProblems(routesText, routed).join("\n")).toMatch(/while the function is not complete/);
+    const unrouted = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    route: )"\/admin"/, '$1""');
+    expect(unrouted).not.toBe(functionsText);
+    expect(listProblems(routesText, unrouted).join("\n")).toMatch(/slice AD3g closed it/);
     const unwritten = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    scenario: )"[^"]*"/, '$1""');
     expect(unwritten).not.toBe(functionsText);
     expect(listProblems(routesText, unwritten).join("\n")).toMatch(/scenario is ""/);
