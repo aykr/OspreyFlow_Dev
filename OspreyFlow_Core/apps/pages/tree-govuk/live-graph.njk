@@ -150,6 +150,7 @@
 {% endfor %}</ul>
 {% else %}<p>{{ words.noViews }}</p>
 {% endif %}
+<p><a href="{{ view.history }}">{{ words.history }}</a></p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "ended" %}

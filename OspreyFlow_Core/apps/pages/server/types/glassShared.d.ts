@@ -84,6 +84,8 @@ export function utcStampOf(iso: string): string;
 // New case (slice GR1b): the untitled name the page sends in the route's place, and how a dataset is offered in a choice (its name
 // alone; a composite says how many it joins). `test/govuk/cases-new.test.ts` holds both to the package's own types.
 export const UNTITLED_CASE = "Untitled case";
+export function datasetLabel(id: string, name: string): string;
+export const FROM_THE_DATASET: string;
 export function datasetChoiceLabel(dataset: { id: string; name: string; owning_unit: string; kind?: "source" | "composite"; members?: string[] }): string;
 
 /*
@@ -111,6 +113,48 @@ export function candidateSource(candidate: EmailCandidate): string;
  * `packages/glass-shared/src/alerts/names.ts`'s. `test/govuk/search.test.ts` holds it to the package's own type.
  */
 export const TYPOLOGY_LABELS: Record<string, string>;
+
+/*
+ * For the assessment page's export (`server/views/assessmentExport.ts`; slice AE2): the React panel's own builders of the subgraph's and
+ * the report's files and its file name, moved unchanged to `packages/glass-shared/src/export/`, and the route's mark and manifest as the
+ * package types them. `test/govuk/assessment-export.test.ts` holds each declaration to the package's own type.
+ */
+export interface ExportMark {
+  osprey_mark: "OspreyFlow";
+  investigation_id: string;
+  exported_at: string;
+  resolution_threshold: number;
+  handling_level: string;
+}
+export interface ExportManifest {
+  policy: "disclose" | "omit";
+  withheld: boolean | null;
+}
+export interface ElementSnapshot {
+  id: string;
+  data?: Record<string, unknown>;
+}
+export interface SubgraphArtefact {
+  mark: ExportMark;
+  manifest: ExportManifest;
+  nodes: Array<{ id: string; [key: string]: unknown }>;
+  edges: Array<{ id: string; [key: string]: unknown }>;
+}
+export function buildSubgraphArtefact(nodes: readonly ElementSnapshot[], edges: readonly ElementSnapshot[], mark: ExportMark, manifest: ExportManifest): SubgraphArtefact;
+export function serialiseSubgraphArtefact(artefact: SubgraphArtefact): string;
+export type ArtefactKind = "chart" | "subgraph" | "report";
+export function artefactFilename(kind: ArtefactKind, mark: Pick<ExportMark, "exported_at" | "investigation_id">): string;
+export interface ReportArtefactInput {
+  judgements: never[];
+  gaps: never[];
+  assumptions: never[];
+  yardstick: { name: string; bands: { label: string; lower: number; upper: number }[] };
+  mark: ExportMark;
+  manifest: ExportManifest;
+  caseName?: string;
+  citationLabel?: (id: string) => string;
+}
+export function buildReportArtefact(input: ReportArtefactInput): string;
 
 /** The Ask page's question (slice GA1b; `server/views/askWords.ts`): the Glass's own bound on a call that waits for a model, and its
  * words when no answer came in it (`packages/glass-shared/src/models/modelDeadline.ts`). `test/govuk/ask-post.test.ts` holds each to

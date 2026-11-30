@@ -10,7 +10,8 @@ that proves it, by id; every row runs on the GOV.UK tree. This file holds them i
 * a row whose words are not in the file it cites                  -> `test_cited_words_that_are_not_in_the_source_are_caught`
 * a row on another tree                                            -> `test_a_row_on_another_tree_is_caught`
 * the section anywhere but directly after Scenario XO              -> `test_the_section_moved_to_the_end_is_caught`
-* the FUNCTIONS row without VF's ids, or with a route before IS5g2 -> `test_the_function_row_without_the_ids_or_with_a_route_is_caught`
+* the FUNCTIONS row without VF's ids, or without its route `/studio/verify` (IS5g2 closes the row)
+                                                                  -> `test_the_function_row_without_the_ids_or_with_a_route_is_caught`
 * the page's own path not in the route list once                   -> `test_the_page_s_own_route_is_listed_once`
 * the module on the Default tree, or claiming the Runs place      -> `test_the_module_on_the_default_tree_or_claiming_a_place_is_caught`
 * the page's words saying "recipe" or "publish"                    -> `test_a_forbidden_word_in_the_page_is_caught`
@@ -46,6 +47,8 @@ WORDS = PAGES / "server" / "views" / "verifyWords.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "verify.njk"
 PAGE_TESTS = {
     "govuk/studio-verify.test.ts": PAGES / "test" / "govuk" / "studio-verify.test.ts",
+    # Slice IS5g2: Verify's graph.
+    "govuk/studio-verify-graph.test.ts": PAGES / "test" / "govuk" / "studio-verify-graph.test.ts",
     "govuk/keyboard/studio-verify.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "studio-verify.spec.ts",
     "govuk/scripts-off/studio-verify.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "studio-verify.spec.ts",
 }
@@ -54,7 +57,7 @@ WALK = PAGES / "test" / "govuk" / "studioVerifyWalk.ts"
 SECTION = "## Scenario VF"
 AFTER = "Scenario XO"
 ROW = "studio-verify"
-#: The page's own path. It is not yet the row's route: Verify's graph (IS5g2, after WS4b) closes the row and writes it.
+#: The page's own path, and since Verify's graph (IS5g2, after WS4b) closed the row, the row's route.
 PATH = "/studio/verify"
 ID = re.compile(r"^VF\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(VF\d+)\b""")
@@ -68,10 +71,19 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "Test never on GET": ("VF5",),
     "each ERROR_MESSAGES code": ("VF6",),
     "access control (rule 4)": ("VF7",),
-    "nodes and edges not drawn here": ("VF8",),
+    "nodes and edges only in the graph module's data block": ("VF8",),
     "anti-forgery": ("VF9",),
     "keyboard (rule 13)": ("VF10",),
     "scripts off": ("VF11",),
+    # Slice IS5g2: Verify's graph.
+    "the data block: exactly what the tables count, in mountGraph's shape; one canvas": ("VF12",),
+    "scripts on: every node by the module's keys, its label and type said": ("VF13",),
+    "scripts off: the sentence and the tables; no canvas, no empty region": ("VF14",),
+    "read-only: no expansion, drag or write": ("VF15",),
+    "access control (rule 4): no block for a refused Test": ("VF16",),
+    "Sigma only in the graph module": ("VF17",),
+    "the performance budget (rule 10)": ("VF18",),
+    "the row's route": ("VF19",),
 }
 FORBIDDEN = re.compile(r"\brecipe|\bpublish|target\s+model", re.IGNORECASE)
 
@@ -203,8 +215,9 @@ def problems(data: dict[str, Any]) -> list[str]:
         missing = sorted(set(rows) - have)
         if missing:
             found.append(f"FUNCTIONS row {ROW} does not name {missing}")
-        if row["route"] != "":
-            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, which waits for IS5g2")
+        # IS5g2, Verify's graph, closes the row and writes its route.
+        if row["route"] != PATH:
+            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, not {PATH}: IS5g2 closes the row")
     found += route_problems(data)
     module = data["module"]
     for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'methods: ["GET", "POST"]', 'trees: ["govuk"]'):
@@ -312,10 +325,10 @@ def test_the_function_row_without_the_ids_or_with_a_route_is_caught() -> None:
     data = planted()
     for row in data["functions"]:
         if row["id"] == ROW:
-            row["route"] = PATH
+            row["route"] = ""
             row["scenario"] = ""
     found = problems(data)
-    assert any(f"{ROW} has the route '{PATH}'" in p for p in found)
+    assert any(f"{ROW} has the route ''" in p for p in found)
     assert any(f"{ROW} does not name ['VF1', 'VF10'" in p for p in found)
 
 

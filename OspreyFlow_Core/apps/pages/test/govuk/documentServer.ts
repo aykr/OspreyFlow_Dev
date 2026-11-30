@@ -13,7 +13,8 @@ import { createServer, request as httpRequest } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import type { Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
 import { casesConduit } from "./casesConduit.js";
@@ -56,15 +57,33 @@ export const KEYBOARD_DOCUMENTS: Doc[] = [
   }),
   doc({ id: "k-photo", title: "Gate photograph", media_kind: "image", has_file: true, file: { bytes: PNG, type: "image/png" } }),
   doc({ id: "k-film", title: "Quay camera", media_kind: "video", has_file: true, file: { bytes: Buffer.from("synthetic film"), type: "video/webm" } }),
+  // Words twice in its text, for the marking's choice of place (slice GG3f1).
+  doc({
+    id: "k-twice",
+    title: "Two sightings",
+    text: "Ada Quill came at dusk. Ada Quill left at dawn.",
+    // What each engine finds in it (slice GG3f2).
+    scan: {
+      recogniser: [
+        { id: "kf-ada", entity_type: "Person", name: "Ada Quill", status: "pending" },
+        { id: "kf-dusk", entity_type: "Location", name: "The east berth", status: "pending" },
+        { id: "kf-gate", entity_type: "Location", name: "The north gate", status: "pending" },
+      ],
+      model: [{ id: "kf-ferry", entity_type: "Location", name: "The night ferry", status: "pending" }],
+    },
+  }),
   doc({ id: "k-kept", title: "Kept text", text: "A kept note.", media_kind: "text", has_file: true, file: { bytes: Buffer.from("A kept note, from the file."), type: "text/plain" } }),
 ];
 
 /** The stops of a document's page: the skip link, the layout's sign-out, the way back to the case, the way back to Home. */
-export const DOCUMENT_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Back to the case", "a: Back to Home"];
+// A document with text links to the page that marks words in it (slice GG3f1), before the way back.
+export const DOCUMENT_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home"];
 /** A kept text's page has the file's link before the ways back. */
-export const KEPT_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Open the document's file", "a: Back to the case", "a: Back to Home"];
+/** A picture with no text: nothing to mark, so no link to mark words (slice GG3f1). */
+export const PHOTO_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Findings from this document", "a: Back to the case", "a: Back to Home"];
+export const KEPT_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Open the document's file", "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home"];
 /** A film's page has one stop more, the film's own controls, before the ways back. */
-export const FILM_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "video: A film from the document", "a: Back to the case", "a: Back to Home"];
+export const FILM_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "video: A film from the document", "a: Findings from this document", "a: Back to the case", "a: Back to Home"];
 
 export async function withDocuments(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
@@ -76,7 +95,8 @@ export async function withDocuments(assets: Assets, run: (base: string) => Promi
   });
   // One front: a document's path, the upload and the scheme to the reader's fixture, every other path to the cases fixture.
   const front: Server = createServer((req, res) => {
-    const ours = /^\/v1\/(?:investigations\/[^/]+\/documents(?:[/?]|$)|handling-scheme$)/.test(req.url ?? "");
+    // (A document's findings, slice GG3f2, are the reader's fixture's too.)
+    const ours = /^\/v1\/(?:investigations\/[^/]+\/(?:documents(?:[/?]|$)|ingest\/candidates(?:\?|$))|handling-scheme$)/.test(req.url ?? "");
     const target = new URL(ours ? documents.url : cases.url);
     const upstream = httpRequest({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
       res.writeHead(answer.statusCode ?? 502, answer.headers);
@@ -177,4 +197,70 @@ export async function namedTabOrder(page: Page): Promise<string[]> {
     seen.push(name);
   }
   return seen;
+}
+
+/** Tab, from wherever the focus is, until the target holds it: by the keyboard alone (slice GG3f1). */
+async function tabUntil(page: Page, target: Locator): Promise<void> {
+  for (let i = 0; i < 60; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+  }
+  throw new Error("Tab never reached the target");
+}
+
+/** Marking words as an entity by keyboard alone (slice GG3f1; DR48): once in the text, then where the words are twice, the place chosen. */
+export async function markByKeyboard(page: Page, base: string): Promise<void> {
+  await openDocument(page, base, "k-note");
+  await tabUntil(page, page.getByRole("link", { name: "Mark words as an entity" }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mark words as an entity");
+  await tabUntil(page, page.locator("#mark-words"));
+  await page.keyboard.type("Ada Quill");
+  await tabUntil(page, page.locator("#mark-type-1"));
+  await page.keyboard.press("Space");
+  await tabUntil(page, page.getByRole("button", { name: "Mark the words" }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The words are marked as a Person.")).toBeVisible();
+  await expect(page.locator("mark", { hasText: "Ada Quill" })).toBeVisible();
+  await openDocument(page, base, "k-twice");
+  await tabUntil(page, page.getByRole("link", { name: "Mark words as an entity" }));
+  await page.keyboard.press("Enter");
+  await tabUntil(page, page.locator("#mark-words"));
+  await page.keyboard.type("Ada Quill");
+  await tabUntil(page, page.locator("#mark-type-1"));
+  await page.keyboard.press("Space");
+  await tabUntil(page, page.getByRole("button", { name: "Mark the words" }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which place in the document?");
+  await tabUntil(page, page.locator("#mark-place-1"));
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator("#mark-place-2")).toBeChecked();
+  await tabUntil(page, page.getByRole("button", { name: "Mark the words here" }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The words are marked as a Person.")).toBeVisible();
+}
+
+/** A document's findings by keyboard alone (slice GG3f2; DR62): *Quick scan* and *Deep read*, one accepted, one rejected, and the two
+ * left accepted together by *Accept all 2 pending*, each by Tab and Enter and each ending at its banner. */
+export async function findingsByKeyboard(page: Page, base: string): Promise<void> {
+  await openDocument(page, base, "k-twice");
+  await tabUntil(page, page.getByRole("link", { name: "Findings from this document" }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Findings from this document");
+  for (const button of ["Quick scan", "Deep read"]) {
+    await tabUntil(page, page.getByRole("button", { name: button }));
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("The document was scanned. Its findings are listed below.")).toBeVisible();
+  }
+  await expect(page.getByRole("rowheader")).toHaveCount(4);
+  await tabUntil(page, page.getByRole("button", { name: /^Accept as inferred/ }).first());
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The finding is accepted as inferred.")).toBeVisible();
+  await tabUntil(page, page.getByRole("button", { name: /^Reject/ }).first());
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The finding is rejected.")).toBeVisible();
+  await tabUntil(page, page.getByRole("button", { name: "Accept all 2 pending" }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("2 findings are accepted as inferred.")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Not yet reviewed" })).toHaveCount(0);
 }

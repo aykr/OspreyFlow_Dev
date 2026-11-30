@@ -1,0 +1,7 @@
+[2m Test Files [22m [1m[32m7 passed[39m[22m[90m (7)[39m
+[2m      Tests [22m [1m[32m90 passed[39m[22m[90m (90)[39m
+PASS (326 resolved packages, 443 source files, 127 modules reached, 0 bundle files)
+0
+0
+984 passed, 2 warnings in 265.90s (0:04:25)
+All checks passed!
