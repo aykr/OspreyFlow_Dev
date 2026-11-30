@@ -109,7 +109,8 @@ export async function reprofilesAndOpensInAPipeline(page: Page, base: string, co
   expect(conduit.calls.slice(before).filter((c) => c.method !== "GET")).toEqual([]);
   await tabTo(page, "a: Open in a pipeline");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/\\?investigation=${CASE_ID}&from=case&view=ingest$`));
+  // The Pipelines place is a page of the GOV.UK tree since IS4a, and its tab since the owner's ruling of 30 November 2026 (STU1).
+  await expect(page).toHaveURL(new RegExp(`/studio/pipelines\\?case=${CASE_ID}$`));
 }
 
 /** A watched refresh paused with why, then resumed, by keyboard; each says so in a banner. */
