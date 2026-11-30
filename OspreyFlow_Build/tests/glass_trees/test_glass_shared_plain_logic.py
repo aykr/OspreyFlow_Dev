@@ -687,7 +687,7 @@ _PLANTED_IMPORTS = {
         "The theme module is `packages/glass-shared/src/theme/theme.ts`; it reads and writes the one cookie.",
     ),
     "an old path in a comment of a harness script": (
-        "OspreyFlow_Core/harness/govuk_chrome.js",
+        "OspreyFlow_Core/packages/themes/govuk/govuk_chrome.js",
         "(`brandTitle` in `apps/workspace/src/brand/brand.ts`, whose fallbacks this follows).",
         "(`brandTitle` in `packages/glass-shared/src/brand/brand.ts`, whose fallbacks this follows).",
     ),

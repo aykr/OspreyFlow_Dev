@@ -76,7 +76,8 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(tabs.some((t) => t.opensModel)).toBe(false);
     // The real pages say the places themselves.
     expect(placesOf(PAGES, "default", "studio")).toEqual(new Map([["model", "/studio/model"], ["pipelines", "/studio/pipelines"], ["releases", "/studio/releases"]]));
-    expect(placesOf(PAGES, "govuk", "admin")).toEqual(new Map([["people", "/admin/people"]]));
+    // Slice AD3c made Admin one page, `/admin`, its sections listed in `server/admin/sections.ts`: no page names an Admin place now.
+    expect(placesOf(PAGES, "govuk", "admin").size).toBe(0);
   });
 
   it("P1: a place served by the GOV.UK tree only is not a place of the Default tree", () => {
@@ -145,7 +146,8 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(govuk).toThrow(/the Studio place "runs"/);
     // Two Admin pages claiming one section likewise.
     const people = placePage({ id: "admin-proposed-types", path: "/_fixture/people", trees: ["govuk"], place: { area: "admin", id: "people" } });
-    expect(() => build({ pages: [...PAGES, people], tree: "govuk" })).toThrow(/the Admin section "people"/);
+    const again = placePage({ id: "studio-runs", path: "/_fixture/people-again", trees: ["govuk"], place: { area: "admin", id: "people" } });
+    expect(() => build({ pages: [...PAGES, people, again], tree: "govuk" })).toThrow(/the Admin section "people"/);
   });
 
   it("P5: a page claiming a Studio place that is not one of the five is refused in words", () => {

@@ -3,6 +3,7 @@
  * started in the case for the `govuk` tree, against the fixture Conduit that answers and refuses as the real pack routes do
  * (`packsConduit.ts`), with a pack of two trends and a note, of which the person may read one trend and the note. Synthetic throughout.
  */
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
@@ -19,7 +20,7 @@ export const PACK = "pack-estuary";
 export const ADDRESS = `/packs/trends?case=${CASE}&pack=${PACK}`;
 
 /** The stops of the page, in its own order: the skip link, the layout's sign-out and the way back. A chart and a table add none. */
-export const TRENDS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Back to Home"];
+export const TRENDS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Your account", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withTrends(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
@@ -86,12 +87,17 @@ export const ORDER_ADDRESS = `/packs/trends?case=${CASE}&pack=pack-order`;
  * with no move down), and the way back. */
 export const ORDER_TAB_ORDER = [
   "a: Skip to main content",
+  // The frame (FRM1): the reader's places (HM2) and the account link (SI1); the footer last.
+  "a: The Glass",
+  "a: Rules and Monitoring",
   "button: Sign out",
+  "a: Your account",
   "button: Move 'Harbour meetings' down",
   "button: Move 'Ferry crossings' up",
   "button: Move 'Ferry crossings' down",
   "button: Move 'Toll payments' up",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];
 
 /** The pages service for the GOV.UK tree over the golden Conduit, signed in as the official editor of the order world. A request no

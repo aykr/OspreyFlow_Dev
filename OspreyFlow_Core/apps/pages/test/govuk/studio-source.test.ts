@@ -72,7 +72,7 @@ const summaryList = (html: string, id: string): [string, string][] => {
   return [...list.matchAll(/<dt class="govuk-summary-list__key">([\s\S]*?)<\/dt><dd class="govuk-summary-list__value">([\s\S]*?)<\/dd>/g)].map((m) => [textOf(m[1] as string), textOf(m[2] as string)]);
 };
 const sourceCalls = (w: World, method = "GET") => w.conduit.calls.filter((c) => c.method === method && /^\/v1\/datasets\/[^/]+\/sources\/.+/.test(c.path));
-const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "");
+const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const act = (w: World, fields: Record<string, string>, csrf?: string | false) => w.post("/studio/sources", { case: CASE_ID, ...fields }, csrf);
 
 describe("one source's page on the GOV.UK tree (Scenario SN, IS5b2)", () => {

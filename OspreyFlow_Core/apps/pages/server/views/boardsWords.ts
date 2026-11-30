@@ -510,6 +510,9 @@ export interface BoardView {
   own: { here: string; confirm: string; share: boolean } | undefined;
   /** What may be drawn on it, when the route says the reader may draw on it (`may_draw`); otherwise `undefined` (slice GG4d). */
   draw: DrawView | undefined;
+  /** The classification of every item and link the page draws (the drawn, the loaded and the links), for the marking strip (slice SB2):
+   * never the route's own `markings` list, which can name what this reader was not sent. */
+  markings: string[];
 }
 
 /** A grade's parts, each the values the deployment's scheme allows (`grading_grades`), or `undefined` when the route sent none it can read. */
@@ -682,6 +685,7 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
           linkNames: Object.fromEntries(edgesRead.map((edge) => [edge.id, linkLabel(edge)])),
         }
       : undefined,
+    markings: [...nodesRead.map((node) => node.marking), ...edgesRead.map((edge) => edge.marking)],
   };
 }
 

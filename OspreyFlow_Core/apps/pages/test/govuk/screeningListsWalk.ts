@@ -34,7 +34,7 @@ async function tabTo(page: Page, name: string): Promise<void> {
   expect(seen).toBe(name);
 }
 
-const banner = (page: Page) => page.locator(".govuk-notification-banner__content");
+const banner = (page: Page) => page.locator("main .govuk-notification-banner__content");
 
 /** From Sources, Tab to Screening lists and press Enter: the table of the deployment's lists, as this dataset reads them. */
 export async function opensTheListsByKeyboard(page: Page, base: string, conduit: FakeConduit): Promise<void> {

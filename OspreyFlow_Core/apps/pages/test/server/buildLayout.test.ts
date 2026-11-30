@@ -220,7 +220,7 @@ function bareImports(code: string): string[] {
  * The real `build.mjs` into a folder of its own under the machine's temporary folder (so no `node_modules` above it holds the
  * workspace), with one step taken out of a copy of the script. `tree` leaves out the `cpSync` of `tree-govuk`; `bundle` leaves out
  * the esbuild step (so `tsc`'s own output of `helpWords.ts`, which imports the package, stays); `external` tells esbuild to leave the
- * package external; `fontList` leaves out the copy of `fonts.json`. The copy sits beside the script (it imports `./assets.mjs` and finds the package from its own place) and is
+ * package external; `fontList` leaves out the writing of `fonts.json`. The copy sits beside the script (it imports `./assets.mjs` and finds the package from its own place) and is
  * removed at once. A step whose text has moved is a failure here, not a silent no-op.
  */
 function build(fault: "none" | "tree" | "bundle" | "external" | "fontList", parent: string = tmpdir()): { dist: string; home: string } {
@@ -233,7 +233,7 @@ function build(fault: "none" | "tree" | "bundle" | "external" | "fontList", pare
     tree: (t: string) => t.replace(/^cpSync\(join\(root, "tree-govuk"\).*$/m, ""),
     bundle: (t: string) => t.replace(/^await build\(\{[\s\S]*?^\}\);$/m, ""),
     external: (t: string) => t.replace("  bundle: true,\n", '  bundle: true,\n  external: ["@ospreyflow/glass-shared"],\n'),
-    fontList: (t: string) => t.replace(/^cpSync\(.*"fonts\.json".*$/m, ""),
+    fontList: (t: string) => t.replace(/^writeFileSync\(.*"fonts\.json".*$/m, ""),
   };
   const changed = edits[fault](text);
   if (fault !== "none" && changed === text) throw new Error(`build.mjs no longer has the text this test takes out for "${fault}": update the test`);

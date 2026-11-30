@@ -1,0 +1,62 @@
+{#- The live graph's inspector, the server's drawing (slice GG3d1; scenario IN; ADR-152 decision 3). `view` is the shared view model
+    (`packages/glass-shared/src/inspector/inspectorView.ts`), which the page's module draws into the same box with the same structure
+    (`modules/graph/liveInspector.ts`), so the two hold the same words. Each part is a native `details`, open, which opens and folds by
+    keyboard with no script (`a-part-opens-and-folds-by-keyboard`). An action is a link to the same page with the ask in its address
+    (GG3d1 question 3 (a)); the module makes it a button. No style is written. -#}
+{%- macro inspectorItems(items) -%}
+{% if items.length %}<ul class="govuk-list inspector__items">
+{% for item in items %}<li><span class="inspector__text">{{ item.text }}</span>{% for line in item.lines %}<span class="inspector__line">{{ line }}</span>{% endfor %}{% if item.link %} <a class="govuk-link" href="{{ item.link.href }}" aria-label="{{ item.link.name }}">{{ item.link.words }}</a>{% endif %}{% for more in item.links %} <a class="govuk-link" href="{{ more.href }}" aria-label="{{ more.name }}">{{ more.words }}</a>{% endfor %}</li>
+{% endfor %}</ul>{% endif %}
+{%- endmacro -%}
+{%- macro inspectorActions(actions) -%}
+{% if actions.length %}<p class="inspector__actions">{% for action in actions %}<a class="govuk-link" href="{{ action.href }}" data-inspector-action="{{ action.kind }}">{{ action.words }}</a>{% if not loop.last %} {% endif %}{% endfor %}</p>{% endif %}
+{%- endmacro -%}
+{#- GG3d2: a note's server form, posted to the live page's own address with the anti-forgery token (the macro is given it: a macro
+    does not see the page's context). -#}
+{%- macro inspectorForm(form, csrfToken) -%}
+<form class="inspector__form" method="post" action="{{ form.action }}" data-inspector-form="{{ form.id }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{% for hidden in form.hidden %}<input type="hidden" name="{{ hidden.name }}" value="{{ hidden.value }}">
+{% endfor %}<h3 class="govuk-heading-s">{{ form.title }}</h3>
+{% if form.error %}<div class="govuk-error-summary" role="alert"><p class="govuk-body govuk-error-summary__body">{{ form.error }}</p></div>
+{% endif %}{% for line in form.says %}<p class="govuk-body inspector__says">{{ line }}</p>
+{% endfor %}{% if form.textarea %}<div class="govuk-form-group{% if form.error %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="{{ form.textarea.id }}">{{ form.textarea.label }}</label>
+<div class="govuk-hint" id="{{ form.textarea.id }}-hint">{{ form.textarea.hint }}</div>
+<textarea class="govuk-textarea" id="{{ form.textarea.id }}" name="{{ form.textarea.name }}" rows="4" aria-describedby="{{ form.textarea.id }}-hint">{{ form.textarea.value }}</textarea>
+</div>
+{% endif %}<p><button type="submit" class="govuk-button">{{ form.submit }}</button>{% if form.cancel %} <a class="govuk-link" href="{{ form.cancel.href }}">{{ form.cancel.words }}</a>{% endif %}</p>
+</form>
+{%- endmacro -%}
+{%- macro inspector(view, words, csrfToken) -%}
+<div class="inspector" id="inspector" data-inspector>
+{% if view %}
+<p class="govuk-body inspector__heading" id="inspector-heading">{{ view.heading }}</p>
+{% for part in view.parts %}
+<details class="govuk-details inspector__part" data-part="{{ part.id }}" open>
+<summary class="govuk-details__summary"><span class="govuk-details__summary-text">{{ part.title }}</span></summary>
+<div class="govuk-details__text">
+{% for line in part.says %}<p class="govuk-body inspector__says">{{ line }}</p>
+{% endfor %}{% if part.facts.length %}<dl class="govuk-summary-list inspector__facts">
+{% for fact in part.facts %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ fact.term }}</dt><dd class="govuk-summary-list__value">{{ fact.value }}</dd></div>
+{% endfor %}</dl>{% endif %}
+{{ inspectorItems(part.items) }}
+{% for group in part.groups %}<div class="inspector__group">
+<h3 class="govuk-heading-s">{{ group.title }}</h3>
+{% for line in group.says %}<p class="govuk-body inspector__says">{{ line }}</p>
+{% endfor %}{{ inspectorItems(group.items) }}
+{{ inspectorActions(group.actions) }}
+</div>
+{% endfor %}{{ inspectorActions(part.actions) }}
+{% for form in part.forms %}{{ inspectorForm(form, csrfToken) }}
+{% endfor %}</div>
+</details>
+{% endfor %}
+{% else %}
+<p class="govuk-body inspector__heading" id="inspector-heading">{{ words.nothing }}</p>
+{% endif %}
+</div>
+{#- GG3d2: the module's change form opens here, beside the box, and a write's outcome is said here; both empty with scripts off. -#}
+<div class="inspector__change-slot" id="inspector-change-slot"></div>
+<p class="govuk-body" id="inspector-said" role="status" aria-live="polite"></p>
+{%- endmacro -%}

@@ -1,6 +1,7 @@
 // The GOV.UK tree's Packs page by keyboard alone, with scripts on (slice GR5a1; `CLAUDE.md` rule 13: a case per action; ADR-152
 // decision 6 and I4; scenario PK15). Over the pack routes' goldens: the stops in the page's order, each pack's link followed by Enter,
 // and Create pack used by keyboard alone. No `page.mouse`, no `.click()`.
+import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -18,7 +19,11 @@ test.beforeEach(async ({ context }) => {
 const LIST = "/packs?case=case-estuary";
 const LIST_STOPS = [
   "a: Skip to main content",
+  // The frame (FRM1): the reader's places (HM2) and the account link (SI1); the footer last.
+  "a: The Glass",
+  "a: Rules and Monitoring",
   "button: Sign out",
+  "a: Your account",
   "a: Figures",
   "a: Trends",
   "a: Published",
@@ -29,6 +34,7 @@ const LIST_STOPS = [
   "input: ",
   "button: Create pack",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];
 
 test.describe("packs with scripts", () => {

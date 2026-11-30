@@ -46,10 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.45** · 2026-11-25 · For OspreyFlow v0.6.1 · Issued
+**Version 2.46** · 2026-11-30 · For OspreyFlow v0.6.1 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 2.46 | 2026-11-30 | *Admin › Themes* (ADR-152 Amendment 6): §8's command table has `ospreyflow appearance show` and `ospreyflow appearance reset`; §6a.8 backs up and restores the appearance settings (`appearance-settings`); Appendix A, from the schema, has the wider list's keys (`appearance.header_links`, `appearance.footer_links`, `appearance.footer_statement`, `appearance.sign_in_sentence`, `appearance.accessibility_statement`, `appearance.privacy_notice`, `appearance.cookies`). Each of the two link lists holds at most 8 links, each its words (`text`) and its address (`href`). `ospreyflow appearance show` says which appearance is in force and whether *Admin › Themes* set it. `ospreyflow appearance reset` removes the settings and the logo that *Admin › Themes* saved, so the `appearance` section of `osprey.yaml` is in force again; it is audited as `appearance_reset`, by the machine account that ran it. Both commands need the Conduit running. The appearance settings are backed up beside the model settings and the map settings. PDF made again. |
 | 2.45 | 2026-11-25 | Appendix A: the `pages` section's row, the `pages` service's app-registration row (`cloud_platform.claims.pages_client_id`) and the 2.35 row below now say what the `pages.enabled` row says: the setting exists, is off and is not for use yet. No sentence in a guide or the release notes says it is turned on. The rows come from the schema and the options tool. Version set at merge, after 2.44. |
 | 2.44 | 2026-11-25 | Appendix A: `pages.enabled` says the setting exists and is off and is not for use yet (the page service's addresses are worked out in one place, slice PL7f); the description is the schema's own. Version set at merge, after main's 2.43. |
 | 2.43 | 2026-11-24 | *Why OspreyFlow is built this way*: the Superset tracking fix is said to be in v0.7.0, the number the coming release will carry (the owner's ruling of 24 November 2026: one release, numbered 0.7.0, no interim release). Row 2.37 below is kept as it was written. PDF made again. |
@@ -1950,7 +1951,8 @@ every shape, the shared volume's folders the deployment cannot make again**: the
 pipelines (`data/recipes`), the model settings (`model-settings`) and the map settings
 (`map-settings`, ADR-147: its maps file, never the map key file beside it, since no backup holds a
 key; after a restore, `restore-claims` names each map provider whose key must be entered again in
-*Admin › Maps*); and the Ingest root (uploads and the drop folder) beside them:
+*Admin › Maps*), and the appearance settings (`appearance-settings`, ADR-152 Amendment 6: *Admin ›
+Themes*' appearance file and logo); and the Ingest root (uploads and the drop folder) beside them:
 in the poc shape its own claim, and in the standard shape the shared volume's folder of it (`ingest`,
 a part of its own). Uploads can be large, so the claims run's size and time grow with them. Each is
 read-only to the backup, and the pods that mount them are writers a restore refuses to run beside.
@@ -2313,6 +2315,8 @@ server (with `server.certificate`, `key` and `ca` as `network.tls`, `server.back
 | `ospreyflow models remove-key <name>` | Removes a provider's key; the provider stays enabled but shows "no key" and is not offered to analysts |
 | `ospreyflow grading change --to <scheme> --mapping <file> --dry-run` | Says how many drawn items each line of the mapping (every grade of the old scheme to one of the new) would move, writes nothing, and gives the token the change needs. `--to` is `5x5x5`, `3x5x2` or a scheme file: a YAML file with `scheme` (a name of its own), `source`, `intelligence` and `handling`, each its list of grades. Runs beside a running deployment |
 | `ospreyflow grading change --to <scheme> --mapping <file> --confirm <token> [--stop-api]` | Changes every live drawn item's grade, each keeping the grade it had before beside the new one; refused unless the token is the dry run's for the items as they are now, and while the Conduit runs unless `--stop-api` says to stop it. After the change it sets `grading.scheme` (a scheme file kept beside `osprey.yaml`), applies the settings and starts the Conduit. A refusal names the items it concerns and changes nothing; a run stopped part way leaves the Conduit stopped: run the dry run and the change again |
+| `ospreyflow appearance show` | Says which appearance is in force, and whether *Admin › Themes* set it (ADR-152 Amendment 6 point 10). Runs the Conduit's own Themes code inside its container, so it needs the Conduit running |
+| `ospreyflow appearance reset` | Removes *Admin › Themes*' settings and logo, so `osprey.yaml`'s `appearance` is in force again; audited as `appearance_reset`, by the machine account that ran it. Needs the Conduit running |
 | `ospreyflow release export <dataset> --name <name> --release-version <version> --out <folder>` | Writes the dataset's release as a YAML bundle into a new, empty folder: `release.yaml` (`apiVersion: ospreyflow.io/v1`, `kind: DatasetRelease`, checked by `packages/schemas/release.schema.json`), the domain model, each published pipeline and each reference list's definition, and a small list's rows as a CSV named by its checksum. Never a credential, loaded data, case membership, an owner or a licensed screening list's rows. Does what Studio › Releases' *Export* does, as you: set `OSPREY_TOKEN` to your own sign-in token (and `OSPREY_API_URL` for another deployment's address). A pipeline marked above what you may view is left out, and the command says how many |
 | `ospreyflow release import <folder> --dataset <id> [--dry-run]` | Reads a bundle whole (every file's SHA-256, nothing it does not list) and lands the model, the pipelines and the lists as drafts in the dataset, each pipeline through the Studio's own save gates; with `--dry-run`, says what it would write and writes nothing. A refusal writes nothing. Nothing goes live: make the model live in the Studio |
 | `ospreyflow run <dataset> <pipeline> --external-run-id <id> [--version <n>\|latest] [--wait] [--fail-on held\|rejections>N%]` | Triggers a deployed pipeline as the deployment's service identity (`OSPREY_TOKEN_URL`, `OSPREY_CLIENT_ID`, `OSPREY_CLIENT_SECRET`, by client credentials, and on Entra ID `OSPREY_TOKEN_SCOPE`, the API's application ID URI followed by `/.default`); the run acts as the pipeline's owner, never as the identity. The same `--external-run-id` again loads nothing more. `--wait` waits for the run; `--fail-on` exits 2 when held rows or the share of rejected rows meets it, or when the run's counts are withheld. Exits 1 on a refusal, in words. Where people sign in with Entra ID (`cloud-platform`), the owner as *Admin › People and roles* holds them, refused if they have not signed in within 24 hours (section 6a.7) |
@@ -3561,6 +3565,17 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `appearance.organisation` | str or none | none | The organisation in the GOV.UK footer and the page title. |
 | `appearance.phase` | `alpha` \| `beta` \| `live` \| `none` | `none` | The phase banner shows at alpha or beta. |
 | `appearance.banner_text` | str or none | none | The banner's own words, in place of "This is a new service.", in the Glass and on the sign-in page: after the phase's tag at alpha or beta, alone at live or none. One line of at most 200 characters. |
+| `appearance.header_links` | list of section or none | none | The header's own links, at most 8, each its words and its address (Admin › Themes). |
+| `appearance.header_links.text` | str | required |  |
+| `appearance.header_links.href` | str | required |  |
+| `appearance.footer_links` | list of section or none | none | The footer's own links, at most 8, each its words and its address (Admin › Themes). |
+| `appearance.footer_links.text` | str | required |  |
+| `appearance.footer_links.href` | str | required |  |
+| `appearance.footer_statement` | str or none | none | A paragraph under the GOV.UK footer's links: plain text, at most 500 characters. |
+| `appearance.sign_in_sentence` | str or none | none | A sentence under the sign-in form, at the next re-render: plain text, at most 500 characters. |
+| `appearance.accessibility_statement` | str or none | none | The footer's accessibility statement link: a / path or an https:// address. |
+| `appearance.privacy_notice` | str or none | none | The footer's privacy notice link: a / path or an https:// address. |
+| `appearance.cookies` | str or none | none | The footer's cookies link: a / path or an https:// address. |
 | `appearance.govuk_identity` | bool | false | The GOV.UK identity switch: whether, under `brand: govuk`, the page shows the crown, the GOV.UK logotype and the GOV.UK typeface (GDS Transport, which is licensed for services on GOV.UK domains only). Off, the header carries the organisation's name and the type is the fallback stack; a build holds no GDS Transport file. true or false, nothing else. It means nothing under `ospreyflow`. The crown still shows only on a gov.uk address. |
 | `pages` | section | — | The page service (the server-rendered pages): the setting exists and is off; it is not for use yet. |
 | `pages.enabled` | bool | false | Whether this deployment runs the page service, the server-rendered pages. The setting exists and is off; it is not for use yet, and nothing is switched on by it for a deployment you run. true or false, nothing else. |

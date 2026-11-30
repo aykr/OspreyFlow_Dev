@@ -31,12 +31,14 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { askConduit, askWorld } from "./askConduit.js";
 import type { AskConduit, AskConduitOptions, World } from "./askConduit.js";
 import { casesConduit } from "./casesConduit.js";
 import type { CasesConduit } from "./casesConduit.js";
+import { FOOTER_TEXTS } from "../support/footerStops.js";
 
 const WORLD: World = askWorld();
 const CASE = WORLD.case_id;
@@ -348,7 +350,7 @@ describe("a saved view's own conversation on the GOV.UK Ask & Chat page, scripts
   it("AC53: one render asks the view's conversation, the views' list, the rights and the cases, once each, and nothing else", async () => {
     const w = await signedIn();
     await getAs(w);
-    const want = [`GET ${QUESTIONS}?view_id=${OWN}`, `GET /v1/investigations/${CASE}/views`, "GET /v1/me/rights", "GET /v1/investigations"];
+    const want = [`GET ${QUESTIONS}?view_id=${OWN}`, `GET /v1/investigations/${CASE}/views`, "GET /v1/me/rights", "GET /v1/investigations", ...FRAME_READS];
     expect(calls(w.conduit)).toEqual(want);
     // Never the case's own conversation, and never the view itself.
     expect(calls(w.conduit)).not.toContain(`GET ${QUESTIONS}`);
@@ -417,7 +419,7 @@ describe("a saved view's own conversation on the GOV.UK Ask & Chat page, scripts
     const w = await signedIn();
     const res = await getAs(w);
     expect(scriptsOffProblems(res.text)).toEqual([]);
-    expect(stopsOf(res.text)).toEqual(["Skip to main content", "Sign out", `Accept as inferred ${VIEW_NAMED}`, `Reject ${VIEW_NAMED}`, "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home"]);
+    expect(stopsOf(res.text)).toEqual(["Skip to main content", "The Glass", "Sign out", "Your account", `Accept as inferred ${VIEW_NAMED}`, `Reject ${VIEW_NAMED}`, "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies"]);
     // The plants: a form out of the tab order, and a form posting elsewhere.
     expect(stopsOf(planted(res.text, 'value="ask">', 'value="ask" tabindex="-1">'))).not.toContain("Ask");
     expect(scriptsOffProblems(planted(res.text, /<form method="post" novalidate>\n/, `<form method="post" action="${THE_PAGE}" novalidate>\n`))).not.toEqual([]);

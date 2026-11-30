@@ -42,6 +42,7 @@ import { ontologyTypes, smallerForm, viewOverCapPost } from "./viewOverCap.js";
 import { OVER_CAP_WORDS } from "./views/viewOverCapWords.js";
 import { FIRST_SEEN_WORDS, firstSeenFilter, firstSeenNodesOf, firstSeenRows } from "./views/firstSeenWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { RISK_WORDS, riskLink } from "./views/riskWords.js";
 import { DEFAULT_QUERY, ENTITY_SORTS, LINK_SORTS, MATRIX_WORDS, ORDERS, matrixView } from "./views/matrixWords.js";
 import type { MatrixQuery } from "./views/matrixWords.js";
 import { MODULE_WORDS, SAVED_VIEW_WORDS, limitView, readOpened } from "./views/savedViewWords.js";
@@ -147,6 +148,25 @@ async function savedViewGet(req: Request, res: Response): Promise<void> {
     }
     const seen = read?.status === 200 ? firstSeenNodesOf(read.json) : undefined;
     firstSeen = seen !== undefined ? { rows: firstSeenRows(opened.nodes, seen) } : { said: read?.status === 403 ? FIRST_SEEN_WORDS.refused : FIRST_SEEN_WORDS.failed };
+  }
+  // GG3d3: each item row's link to its neighbourhood risk, for a holder of `trace_ownership` alone (`GET /v1/me/rights`, as the person;
+  // the owner's R1 (a): the route decides, and the page only hides the link from a reader it would refuse). A read that fails offers none.
+  let rights: Reply | undefined;
+  try {
+    rights = await conduit({ path: v1("me", "rights") });
+  } catch (error) {
+    if (!(error instanceof ConduitUnreachable)) throw error;
+  }
+  const held = rights?.status === 200 ? (rights.json as { rights?: unknown } | null)?.rights : undefined;
+  if (Array.isArray(held) && held.includes("trace_ownership") && matrix.entities) {
+    matrix.entities = {
+      ...matrix.entities,
+      riskHead: RISK_WORDS.title,
+      rows: matrix.entities.rows.map((row) => {
+        const node = opened.nodes[Number(row.dataId.slice(1))];
+        return node ? { ...row, risk: riskLink(caseId, node.id, node.label) } : row;
+      }),
+    };
   }
   const view = { kind: "view", name: opened.name, missing: opened.missing > 0 ? SAVED_VIEW_WORDS.missing(opened.missing) : undefined, matrix, toCase, firstSeen };
   res.render("saved-view", context(opened.name, view, { pageData: pageData(caseId, viewId), draws: true, matrixWords: MATRIX_WORDS, firstSeenWords: FIRST_SEEN_WORDS }));

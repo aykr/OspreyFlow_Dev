@@ -31,6 +31,7 @@ import { LIVE_WORDS } from "../../server/views/liveGraphWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
+import { FRAME_PATHS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, casesConduit, rightRefusal } from "./casesConduit.js";
 import type { Call, Case, CasesConduit, CasesConduitOptions, Reader } from "./casesConduit.js";
@@ -194,7 +195,7 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
     w.conduit.calls.splice(0);
     await getAs(w, listOf(EDITED));
     expect(writes(w.conduit.calls)).toEqual([]);
-    expect(reads(w.conduit.calls)).toEqual([`/v1/investigations/${EDITED}`, `/v1/investigations/${EDITED}/history`, "/v1/investigations"]);
+    expect(reads(w.conduit.calls)).toEqual([`/v1/investigations/${EDITED}`, `/v1/investigations/${EDITED}/history`, "/v1/investigations", ...FRAME_PATHS]);
     // Planted: Cancel drawn as a second form's button, which would send.
     const planted = asked.text.replace(`<a href="${listOf(EDITED).replace(/&/g, "&amp;")}">${HISTORY_WORDS.cancel}</a>`, `<form method="post" action="${PATH}"><button>${HISTORY_WORDS.cancel}</button></form>`);
     expect((mainOf(planted).match(/<form/g) ?? []).length).not.toBe(1);
@@ -287,7 +288,7 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
     const w = await world();
     const res = await request(w.app).get(listOf(EDITED)).set("Cookie", w.cookie).set("Origin", "https://elsewhere.test").set("Referer", "https://elsewhere.test/x");
     expect(res.status).toBe(200);
-    expect(reads(w.conduit.calls)).toEqual([`/v1/investigations/${EDITED}`, `/v1/investigations/${EDITED}/history`, "/v1/investigations"]);
+    expect(reads(w.conduit.calls)).toEqual([`/v1/investigations/${EDITED}`, `/v1/investigations/${EDITED}/history`, "/v1/investigations", ...FRAME_PATHS]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
       expect(call.headers["cookie"]).toBeUndefined();

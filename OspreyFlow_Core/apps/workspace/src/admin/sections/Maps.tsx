@@ -28,27 +28,17 @@ import {
   setMapKey,
   setSchedule,
   verifyMaps,
+  MAP_KEY_WORDS,
+  MAP_SCHEDULES,
+  MAP_TIER_WORDS,
   type MapProvider,
   type MapsApi,
 } from "@ospreyflow/glass-shared";
 
-const KEY_WORDS: Record<AdminMapProvider["key_state"], string> = {
-  set: "Key set",
-  env: "Key from the installer's settings",
-  none: "No key",
-};
-const TIER_WORDS: Record<number, string> = {
-  1: "Tier 1: OpenStreetMap, built here",
-  2: "Tier 2: open data, a local file",
-  3: "Tier 3: hosted, through the Conduit",
-  4: "Tier 4: an OGC service",
-};
-const SCHEDULES: { hours: 0 | 6 | 24 | 168; label: string }[] = [
-  { hours: 0, label: "By hand only" },
-  { hours: 6, label: "Every 6 hours" },
-  { hours: 24, label: "Every day" },
-  { hours: 168, label: "Every week" },
-];
+// A key's state, a tier and the schedule in words: the shared package's, imported (slice AD3r moved them there).
+const KEY_WORDS = MAP_KEY_WORDS;
+const TIER_WORDS = MAP_TIER_WORDS;
+const SCHEDULES = MAP_SCHEDULES;
 
 function when(at: string | null | undefined): string {
   return at ? new Date(at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "";

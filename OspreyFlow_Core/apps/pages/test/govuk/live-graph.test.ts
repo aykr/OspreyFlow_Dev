@@ -26,6 +26,7 @@ import { refusalWords } from "../../server/views/studioWords.js";
 import { startLive } from "../../modules/graph/liveLogic.js";
 import type { LiveState, SocketLike } from "../../modules/graph/liveLogic.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
@@ -180,7 +181,7 @@ describe("the live graph page (scenario GW)", () => {
     const w = await world();
     const res = await getAs(w, `${PATH}?case=${CASE}`);
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`]);
+    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, ...FRAME_READS]);
     const data = JSON.parse(dataBlockOf(res.text)) as Record<string, unknown>;
     expect(Object.keys(data).sort()).toEqual(["case", "page", "words"]);
     expect(data).toMatchObject({ page: "live-graph", case: CASE, words: LIVE_MODULE_WORDS });
@@ -350,7 +351,8 @@ describe("the live graph page (scenario GW)", () => {
   it("GW14: /cases/graph is in the route list once; the GOV.UK tree serves it; the Default tree answers it as a path nothing serves", async () => {
     const routes = (read(PAGES_DIR, "tree-govuk", "routes.yaml").match(/^\s*-\s*(\S+)\s*$/gm) ?? []).map((l) => l.replace(/^\s*-\s*/, "").trim());
     expect(routes.filter((r) => r === PATH)).toHaveLength(1);
-    expect(PAGES.find((p) => p.path === PATH)).toMatchObject({ id: "working-set", methods: ["GET"], trees: ["govuk"] });
+    // GG3d2: the inspector's note forms post to the page's own path (`liveGraphPost`), so it answers POST too.
+    expect(PAGES.find((p) => p.path === PATH)).toMatchObject({ id: "working-set", methods: ["GET", "POST"], trees: ["govuk"] });
     const w = await world({ tree: "default" });
     const res = await getAs(w, `${PATH}?case=${CASE}`);
     expect(res.status).toBe(404);

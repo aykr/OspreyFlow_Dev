@@ -30,6 +30,7 @@ import { BRIEF_WORDS } from "../../server/views/caseBriefWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { briefConduit, briefWorld } from "./caseBriefConduit.js";
 import type { BriefConduit, BriefConduitOptions, Call } from "./caseBriefConduit.js";
@@ -275,7 +276,7 @@ describe("a case's brief written by form (scenario CS, GR1g1)", () => {
   it("CS96: the read: the case, the brief, the list and the rights once each, as the person; a refused brief read is the 404 page", async () => {
     const w = await signedIn();
     await getAs(w, BRIEF);
-    expect(w.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, `GET ${ROUTE}`, "GET /v1/investigations", "GET /v1/me/rights"]);
+    expect(w.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, `GET ${ROUTE}`, "GET /v1/investigations", "GET /v1/me/rights", ...FRAME_READS]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);
       expect(call.headers["cookie"]).toBeUndefined();

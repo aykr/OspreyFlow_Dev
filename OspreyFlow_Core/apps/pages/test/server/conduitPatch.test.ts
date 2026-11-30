@@ -66,7 +66,8 @@ describe("a PATCH in the page service's own call to the Conduit", () => {
       json: { label: "Taller man" },
     });
 
-    expect(reply).toEqual({ status: 200, json: { changed: true }, text: '{"changed":true}' });
+    // The answer's media type (slice AD4b's `Reply.type`), as the stand-in sends it.
+    expect(reply).toEqual({ status: 200, json: { changed: true }, text: '{"changed":true}', type: "application/json" });
     expect(arrived).toHaveLength(1);
     const [request] = arrived as [Arrived];
     expect(request.method).toBe("PATCH");

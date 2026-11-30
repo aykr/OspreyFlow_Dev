@@ -34,7 +34,6 @@ import os
 import re
 import shutil
 import sys
-import tempfile
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -65,6 +64,7 @@ from schemas.mapconfig import MapConfig, MapProvider
 from schemas.sources import address_is_inside
 
 from .model_admin import _Exclusive
+from .settings_file import write_private
 
 if TYPE_CHECKING:
     from ontology.handling import HandlingScheme
@@ -117,20 +117,6 @@ class MapSettings(BaseModel):
     keys_held: list[str] = []
 
 
-def _write_private(path: Path, text: str, prefix: str) -> None:
-    """Atomic, and `600` from the moment it exists (a temporary file renamed over the old)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=prefix, suffix=".yaml")
-    try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as out:
-            out.write(text)
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
-
-
 class MapSettingsFile:
     def __init__(self, folder: Path) -> None:
         self.path = folder / SETTINGS_FILE
@@ -153,7 +139,7 @@ class MapSettingsFile:
 
     def save(self, settings: MapSettings) -> None:
         text = yaml.safe_dump(settings.model_dump(mode="json", exclude_none=True), sort_keys=False)
-        _write_private(self.path, text, ".maps-")
+        write_private(self.path, text, ".maps-")
 
 
 @dataclass(frozen=True)
@@ -211,7 +197,7 @@ class MapKeyFile:
             }  # fmt: skip
             for pid, r in keys.items()
         }
-        _write_private(self.path, yaml.safe_dump(raw, sort_keys=True), ".map-keys-")
+        write_private(self.path, yaml.safe_dump(raw, sort_keys=True), ".map-keys-")
 
 
 # --- the tile cache, as prefetch sees it -------------------------------------------------------

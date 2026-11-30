@@ -86,7 +86,7 @@ from .run import (
 VERBS = (
     "doctor", "install", "start", "stop", "status", "open", "logs", "demo", "backup", "restore",
     "update", "uninstall", "repair-sign-in", "switch", "models", "apply", "deployments",
-    "starters", "map", "grading", "release", "run", "images",
+    "starters", "map", "grading", "release", "run", "images", "appearance",
 )  # fmt: skip
 _NOT_INSTALLED = "Nothing is installed here yet — run ospreyflow install."
 
@@ -379,6 +379,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     build.add_argument(
         "--planetiler-jar", type=Path, help="planetiler's release jar, copied into the tiles folder"
+    )
+
+    # ADR-152 Amendment 6 point 10: what Admin › Themes holds, and osprey.yaml back in charge.
+    appearance = verbs.add_parser(
+        "appearance", help="say which appearance is in force, or put osprey.yaml's back in force"
+    )
+    appearance_actions = appearance.add_subparsers(dest="action", metavar="ACTION", required=True)
+    appearance_actions.add_parser(
+        "show", help="what is in force, and whether Admin › Themes set it"
+    )
+    appearance_actions.add_parser(
+        "reset", help="remove Admin › Themes' settings and logo, so osprey.yaml's are in force"
     )
 
     # ADR-148 decision 8: a cloud-platform render's images into the namespace's registry.
@@ -1340,6 +1352,11 @@ def _status(ctx: _Context) -> int:
             continue
         print(f"{service}: {state}" + (f", {health}" if health else ""))
         healthy &= state == "running" and health in ("", "healthy")
+    conduit = [r for r in rows if str(r.get("Service")) == "api"]
+    if conduit and str(conduit[0].get("State")) == "running":
+        sentence = _appearance_sentence(ctx, directory)
+        if sentence is not None:
+            print(sentence)
     return 0 if healthy else 1
 
 
@@ -1411,6 +1428,60 @@ def _map(args: argparse.Namespace, ctx: _Context) -> int:
         return 0
     ctx.step(f"{args.action} the maps", [*in_conduit, args.action, "--by", who])
     return 0
+
+
+#: The Conduit's *Themes* code, run inside its container (ADR-152 Amendment 6 point 10).
+APPEARANCE_PATH = ("python", "-m", "services.api.appearance_admin")
+
+
+def _appearance(args: argparse.Namespace, ctx: _Context) -> int:
+    """ADR-152 Amendment 6 point 10: through the Conduit's own *Themes* code inside its container,
+    so the command line and *Admin › Themes* are one code with one audit."""
+    in_conduit = [*_compose_of(ctx.deployed()), "exec", "-T", "api", *APPEARANCE_PATH]
+    if args.action == "show":
+        code, out = ctx.capture([*in_conduit, "show"])
+        print(out, end="")
+        return code
+    ctx.step(
+        "put osprey.yaml's appearance back in force",
+        [*in_conduit, "reset", "--by", getpass.getuser()],
+    )
+    return 0
+
+
+def _appearance_sentence(ctx: _Context, directory: Path) -> str | None:
+    """`status`'s sentence (ADR-152 Amendment 6 point 10, the owner's answer 9): when *Admin ›
+    Themes* holds the appearance and its Themes keys differ from this folder's `osprey.yaml` (the
+    file the operator edits), it says so, with the day and the way back. Brand and identity are
+    always osprey.yaml's and are not compared. Nothing is said when the Conduit cannot say."""
+    code, out = ctx.capture(
+        [*_compose_of(directory), "exec", "-T", "api", *APPEARANCE_PATH, "show", "--json"],
+        cwd=ctx.product,
+    )
+    if code != 0:
+        return None
+    try:
+        shown = json.loads(out)
+        in_force = dict(shown["themes"])
+        from_file = shown["in_force_from"] != "osprey.yaml"
+        day = shown["changed_on"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not from_file:
+        return None
+    try:
+        raw = yaml.safe_load(ctx.config_path.read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return None
+    ours = dict(raw.get("appearance") or {}) if isinstance(raw, dict) else {}
+    defaults = {"service_name": None, "organisation": None, "phase": "none", "banner_text": None}
+    written = {key: ours.get(key, default) for key, default in defaults.items()}
+    if {key: in_force.get(key) for key in defaults} == written:
+        return None
+    return (
+        f"osprey.yaml's appearance is not in force: Admin › Themes changed it on {day}. "
+        "To put osprey.yaml back in charge: ospreyflow appearance reset."
+    )
 
 
 def _conduit_running(ctx: _Context, directory: Path) -> bool:
@@ -1676,6 +1747,8 @@ def _dispatch(args: argparse.Namespace, ctx: _Context) -> int:
         return _models(args, ctx)
     if verb == "map":
         return _map(args, ctx)
+    if verb == "appearance":
+        return _appearance(args, ctx)
     if verb == "grading":
         return _grading(args, ctx)
     if verb in ("release", "run"):

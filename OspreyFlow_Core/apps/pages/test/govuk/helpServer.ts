@@ -3,6 +3,7 @@
  * front proxy's word that the request came over TLS (the session cookie is `Secure`), and the tab order read off the page. No Conduit
  * is needed: the Help page asks it nothing, so the service is started with no address for one.
  */
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -89,11 +90,15 @@ export async function tabOrder(page: Page): Promise<string[]> {
 /** The stops of the Help page, in the page's own order: the skip link, the layout's sign-out, a link to each section, the way back. */
 export const HELP_TAB_ORDER: string[] = [
   "a: Skip to main content",
-  "button: Sign out",
+  "button: Sign out", "a: Your account",
   "a: The places",
   "a: Roles",
   "a: Your level in a case",
   "a: Teams, leads and Authors",
   "a: What each right lets you do",
+  // Welcome's keys (slice WL1): the contents' link to them, then the user guide's link in their section.
+  "a: Keys worth knowing",
+  "a: Read the user guide (PDF)",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];

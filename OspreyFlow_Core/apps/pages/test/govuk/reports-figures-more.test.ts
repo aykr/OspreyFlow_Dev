@@ -27,6 +27,7 @@ import type { PageModule } from "../../server/pages.js";
 import { functionIdsFromFile } from "../../server/pages.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
 import type { GoldenConduit, GoldenReader } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -78,6 +79,9 @@ async function visit(reader: GoldenReader, options: { conduit?: GoldenConduit; p
     log: () => undefined,
   });
   const signed = await signIn(app);
+  // The sign-in's own Home render (FRM1: HM1 and the frame) is not the page's: neither its calls nor its misses are a case's.
+  conduit.calls.splice(0);
+  conduit.misses.splice(0);
   return { conduit, token, csrf: signed.csrf, get: (path) => request(app).get(path).set("Cookie", signed.cookie) };
 }
 
@@ -426,7 +430,7 @@ describe("the Reports places (the govuk tree)", () => {
     const v = await visit("analyst", { pages: LATER });
     await v.get(`/reports?case=${MAIN}`);
     // GR3d adds the queue's rows, once, for the newest alerts.
-    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${MAIN}/reports`, "/v1/me/rights", `/v1/investigations/${MAIN}/alert-queue`]);
+    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${MAIN}/reports`, "/v1/me/rights", `/v1/investigations/${MAIN}/alert-queue`, ...FRAME_PATHS]);
   });
 });
 

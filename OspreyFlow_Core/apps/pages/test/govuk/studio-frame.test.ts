@@ -14,6 +14,7 @@
  *  - a page that needs a script (a handler on the select, an inline script)               -> SF2, SF11
  * The fake Conduit is the Default tests' (`test/support/fakeConduit.ts`): it refuses as the real one does (rule 15).
  */
+import { FRAME_PATHS } from "../support/frameRead.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PAGES } from "../../server/pageList.js";
@@ -65,7 +66,8 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(res.text).toMatch(/<h1 class="govuk-heading-l">Ingest Studio<\/h1>/);
     expect(textOf(res.text)).toContain(NO_CASE);
     expect(res.text).not.toContain("<select");
-    expect(w.conduit.calls).toEqual([]);
+    // Nothing of the Studio's: the frame's own two reads (FRM1: HM2, SB2) are every render's.
+    expect(w.conduit.calls.filter((c) => !(FRAME_PATHS as readonly string[]).includes(c.path))).toEqual([]);
   });
 
   it("SF2: the switch is a GET form with a labelled select (the open case's dataset first) and a button; a switch goes to the serving case by 303", async () => {
@@ -285,6 +287,8 @@ describe("the GOV.UK frame's access control (rules 3 and 4)", () => {
         "/v1/me",
         "/v1/me/needs-you",
         "/v1/me/rights",
+        // The frame's marking scheme (FRM1: SB2).
+        "/v1/handling-scheme",
         `/v1/investigations/${CASE_ID}/ingest/recipe-registry`,
         `/v1/investigations/${CASE_ID}/ingest/recipes/r1/runs`,
         `/v1/datasets/${DATASET}/sources`,

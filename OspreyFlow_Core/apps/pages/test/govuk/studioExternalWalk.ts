@@ -57,7 +57,7 @@ export async function markOwnedExternally(page: Page, base: string, conduit: Fak
   await page.keyboard.type("orchestrator-test");
   await tabTo(page, "button: Mark owned externally");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".govuk-notification-banner__content")).toHaveText("Subscribers is owned externally: only orchestrator-test may trigger it, and each run acts as you.");
+  await expect(page.locator("main .govuk-notification-banner__content")).toHaveText("Subscribers is owned externally: only orchestrator-test may trigger it, and each run acts as you.");
   expect(writes(conduit)).toEqual([["PUT", JSON.stringify({ client_id: "orchestrator-test" })]]);
 }
 
@@ -67,6 +67,6 @@ export async function takeItBack(page: Page, base: string, conduit: FakeConduit)
   await expect(page.getByText("Owned externally: only orchestrator-test may trigger it.")).toBeVisible();
   await tabTo(page, "button: Take it back");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".govuk-notification-banner__content")).toHaveText("Run elsewhere is no longer owned externally.");
+  await expect(page.locator("main .govuk-notification-banner__content")).toHaveText("Run elsewhere is no longer owned externally.");
   expect(writes(conduit)).toEqual([["DELETE", ""]]);
 }

@@ -27,6 +27,7 @@ EIGHTH = "/an-eighth-page"
 SCENARIO_TESTS = [
     "test_govuk_help_scenario",
     "test_govuk_admin_people_scenario",
+    "test_govuk_admin_index_scenario",
     "test_govuk_alert_monitoring_scenario",
     "test_govuk_pack_trends_scenario",
     "test_govuk_cases_scenario",

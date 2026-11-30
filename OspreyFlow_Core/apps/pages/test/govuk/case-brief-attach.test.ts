@@ -27,6 +27,7 @@ import { BRIEF_WORDS } from "../../server/views/caseBriefWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
+import { FRAME_PATHS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { briefConduit, briefWorld } from "./caseBriefConduit.js";
 import type { BriefConduit, BriefConduitOptions, Call } from "./caseBriefConduit.js";
@@ -133,20 +134,20 @@ describe("a brief's requirement given what answers it (scenario CS, GR1g2)", () 
   it("CS103: each kind's list read once, as the person, only when that kind is chosen", async () => {
     const w = await signedIn();
     await getAs(w, ATTACH);
-    expect(reads(w.conduit.calls)).toEqual([`/v1/investigations/${CASE}`, `/v1/investigations/${CASE}/brief`, "/v1/investigations", "/v1/me/rights"]);
+    expect(reads(w.conduit.calls)).toEqual([`/v1/investigations/${CASE}`, `/v1/investigations/${CASE}/brief`, "/v1/investigations", "/v1/me/rights", ...FRAME_PATHS]);
     const expected: Record<string, string> = { trend: `/v1/investigations/${CASE}/trends`, pattern: `/v1/investigations/${CASE}/patterns`, assessment: `/v1/investigations/${CASE}/judgements`, view: "/v1/investigations" };
     for (const [kind, path] of Object.entries(expected)) {
       w.conduit.calls.splice(0);
       const page = await getAs(w, `${ATTACH}&kind=${kind}`);
       expect(page.status, kind).toBe(200);
       const asked = reads(w.conduit.calls).slice(4);
-      expect(asked, kind).toEqual([path]);
+      expect(asked, kind).toEqual([path, ...FRAME_PATHS]);
       for (const call of w.conduit.calls) expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);
     }
     // The brief's page itself reads no list.
     w.conduit.calls.splice(0);
     await getAs(w, BRIEF);
-    expect(reads(w.conduit.calls)).toHaveLength(4);
+    expect(reads(w.conduit.calls)).toHaveLength(4 + FRAME_PATHS.length);
     // Planted: all four lists read on every render.
     expect([...reads(w.conduit.calls), ...Object.values(expected)].length).not.toBe(4);
   });

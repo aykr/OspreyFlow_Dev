@@ -34,6 +34,8 @@ export interface Reader {
   /** The cases the reader holds a level on (any level: the route stands behind the Viewer level). */
   cases: string[];
   clearance: Marking;
+  /** GG3d3: the reader's rights (`GET /v1/me/rights`), sorted as the route sends them; none unless a case gives them. */
+  rights?: string[];
 }
 
 export interface Case {
@@ -96,6 +98,8 @@ export interface SavedViewConduitOptions {
   no_answer?: boolean;
   /** GG3i: when each item was first seen (by item id), as the adapter answers it for a reader who may see the item. */
   firstSeen?: Record<string, string>;
+  /** GG3d3: the rights route's answer in place of the reader's own (a failure). */
+  rightsAnswer?: Canned;
   /** GG3i: the first-seen route's answer in place of the store's own (a refusal or a failure). */
   firstSeenAnswer?: Canned;
 }
@@ -217,6 +221,16 @@ export async function savedViewConduit(options: SavedViewConduitOptions): Promis
       if (sent !== "") call.body = sent;
       // GG3i: `POST /v1/analytics/first-seen`, in the route's order: the bearer, the body (a filter with a case), the case's gate
       // (`_case_event_filter`), then the reader's own answer: the items named in `node_ids` that the reader may see, and when.
+      // GG3d3: `GET /v1/me/rights`, the bearer first, then the reader's own rights (whether to offer each item's risk link).
+      if (path === "/v1/me/rights") {
+        if (method !== "GET") return send(405, { detail: "Method Not Allowed" });
+        const header = req.headers["authorization"];
+        const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+        const reader = options.readers.find((r) => r.token === token);
+        if (!reader) return send(401, { detail: "Not authenticated" });
+        if (options.rightsAnswer) return send(options.rightsAnswer.status, options.rightsAnswer.body);
+        return send(200, { rights: [...(reader.rights ?? [])].sort() });
+      }
       if (path === "/v1/analytics/first-seen") {
         if (method !== "POST") return send(405, { detail: "Method Not Allowed" });
         const header = req.headers["authorization"];

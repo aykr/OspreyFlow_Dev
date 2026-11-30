@@ -4,6 +4,7 @@
  * GS0; scenario SF2, SF6, SF8 and SF5). The signed-in person has two synthetic cases, each loading into its own dataset, and two
  * proposed link types waiting in the first, so the reminder is drawn. Synthetic throughout (rule 9).
  */
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import type { Page } from "@playwright/test";
 
 import { MemorySessionStore } from "../../server/sessionStore.js";
@@ -21,7 +22,10 @@ export const OTHER_DATASET_NAME = "Second dataset (synthetic)";
 /** The frame's stops, in the page's own order: the skip link, the sign-out, the switch, the help, the reminder, the five places. */
 export const FRAME_TAB_ORDER = [
   "a: Skip to main content",
+  // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
+  "a: Ingest Studio",
   "button: Sign out",
+  "a: Your account",
   `select: ${DATASET_NAME} ${OTHER_DATASET_NAME}`,
   "button: Switch dataset",
   "summary: Roles, teams and Authors",
@@ -31,6 +35,7 @@ export const FRAME_TAB_ORDER = [
   "a: 3 Pipelines",
   "a: 4 Runs",
   "a: 5 Releases",
+  ...FOOTER_TAB_STOPS,
 ];
 
 /**
