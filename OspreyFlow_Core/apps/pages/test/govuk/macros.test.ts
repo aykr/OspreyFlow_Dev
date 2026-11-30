@@ -35,7 +35,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
-import { PACK_TRENDS_WORDS, readDraft } from "../../server/views/packTrendsWords.js";
+import { PACK_TRENDS_WORDS, readDraft, seenOf } from "../../server/views/packTrendsWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
@@ -179,9 +179,14 @@ async function trendsPage(hide: string[]): Promise<{ html: string; body: Record<
 }
 
 const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html.replace(/<!--[\s\S]*?-->/g, ""))?.[1] ?? "";
-/** The page's main as a template draws it from the same view the real page was drawn from. */
-const drawnBy = (folder: string, body: Record<string, unknown>): string =>
-  mainOf(envOver(folder).render("pack-trends.njk", { title: PACK_TRENDS_WORDS.title, page: "pack-trends", words: PACK_TRENDS_WORDS, view: readDraft(body) }));
+/** The page's main as a template draws it from the same view the real page was drawn from, with the move form the real page offers
+ * a working pack of two trends or more (GR4b), its token the real page's own. */
+const drawnBy = (folder: string, body: Record<string, unknown>, html: string): string => {
+  const view = readDraft(body);
+  const order = view !== undefined && view.working && view.trends.length > 1 ? { action: `/packs/trends?case=${CASE}&pack=pack-estuary`, seen: seenOf(view) } : undefined;
+  const csrfToken = /name="_csrf" value="([^"]*)"/.exec(html)?.[1];
+  return mainOf(envOver(folder).render("pack-trends.njk", { title: PACK_TRENDS_WORDS.title, page: "pack-trends", words: PACK_TRENDS_WORDS, view, order, csrfToken }));
+};
 
 describe("/packs/trends, the macro's first caller", () => {
   it("M4: draws the page byte for byte as main's template did, with the sentence and without it", async () => {
@@ -190,14 +195,14 @@ describe("/packs/trends, the macro's first caller", () => {
       const { html, body } = await trendsPage(hide);
       const real = mainOf(html);
       expect(real.length).toBeGreaterThan(0);
-      expect(real).toBe(drawnBy(mainTree, body));
+      expect(real).toBe(drawnBy(mainTree, body, html));
       expect(real.includes(`<p class="pack-trends__withheld">${WITHHELD_ITEMS_SENTENCE}</p>\n`)).toBe(hide.length > 0);
       if (hide.length === 0) expect(real).not.toContain(WITHHELD_ITEMS_SENTENCE);
     }
     // Planted: the class dropped from the call. The same comparison finds it.
     const { body } = await trendsPage(["item-ferry"]);
     const dropped = treeWith("pack-trends.njk", PACK_TRENDS().replace(CALL_LINE, "{{ withheld(view.withheld, words.withheld) }}"));
-    expect(drawnBy(dropped, body)).not.toBe(drawnBy(mainTree, body));
+    expect(drawnBy(dropped, body, "")).not.toBe(drawnBy(mainTree, body, ""));
   });
 });
 
