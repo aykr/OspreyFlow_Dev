@@ -148,7 +148,7 @@ test.describe("the live graph's selection", () => {
     await page.keyboard.press("Enter");
     await expect(canvasOf(page)).toHaveAttribute("data-hidden-links", "0");
     await expect(show).toBeHidden();
-    expect(server.writes.filter((w) => w.method !== "GET").map((w) => w.path)).toEqual([]);
+    expect(server.writes.filter((w) => w.method !== "GET" && w.path !== "/v1/analytics/first-seen").map((w) => w.path)).toEqual([]); // the first-seen read is a read (GRAPH2 review)
     // Nothing about the case or its graph is written (the sign-in's own report to the Conduit aside).
     expect(server.caseCalls.filter((c) => c.method !== "GET" && c.url.startsWith("/v1/investigations")).map((c) => c.url)).toEqual([]);
   }));

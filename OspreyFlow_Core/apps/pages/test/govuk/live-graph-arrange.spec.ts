@@ -47,7 +47,8 @@ const canvasOf = (page: Page): Locator => page.getByRole("application", { name: 
 const label = (page: Page): Locator => page.locator("#live-graph-panel-label");
 const bar = (page: Page): Locator => page.locator("#live-graph-selection");
 const layoutOf = async (page: Page): Promise<string[]> => ((await canvasOf(page).getAttribute("data-layout")) ?? "").split(";");
-const writesOf = (server: LiveServer) => server.writes.filter((w) => w.method !== "GET" && !w.path.endsWith("/expand/preview"));
+// The first-seen read (GG3h, GG3i) is a read the page makes on its first draw, not a write: it is left out here (GRAPH2 review).
+const writesOf = (server: LiveServer) => server.writes.filter((w) => w.method !== "GET" && !w.path.endsWith("/expand/preview") && w.path !== "/v1/analytics/first-seen");
 
 function run(body: (page: Page, server: LiveServer) => Promise<void>, level: "viewer" | "editor" = "editor", world = { around: { a: { OWNS: 2 } } }) {
   return async ({ page }: { page: Page }) => {
