@@ -88,7 +88,7 @@ the page suite was red in 39 cases, besides the two known probes. The fixes:
   - the Pipelines page names its Studio place (F1), as main's places list did.
 - **`8deb1ebbc`**: F1's places test takes main's Pipelines page.
 - **`9a90582df`**, for the Python gates:
-  - **GF2's FR20 met GG5b1.** `scripts/build.mjs` copied the whole `fonts.json`, which names GDS Transport, into every build. The
+  - **GF2's FR20 met GG5b1.** `apps/pages/scripts/build.mjs` copied the whole `fonts.json`, which names GDS Transport, into every build. The
     built list now holds only its `map-glyphs` entries, which is all the glyph route reads.
   - **The glyph-origin scan read `glyphs: "Place-name fonts"` in `adminMapsWords.ts` as a map style's template.** The key is now
     `glyphFonts`.
@@ -127,9 +127,9 @@ All runs go through `~/osprey-d246/d246_ns.sh` at `nice -n 19`, from `OspreyFlow
       BD26 use a `closedAddress()` port that another file's server can take in a parallel run, so the "closed" Conduit answers 401
       instead. That is a test-isolation fault, not this part's code. It was not fixed.
   - `npm run lint`, `npm run typecheck` and `node scripts/no_react_check.mjs` are clean.
-  - The Python list: `tests/glass_trees` whole, with `harness/test_pages_setting.py`, `test_reference_render.py`,
+  - The Python list: `tests/glass_trees` whole, with `tests/harness/test_pages_setting.py`, `test_reference_render.py`,
     `test_keycloak_theme_govuk.py`, `test_banner_text.py`, `test_refresh.py`, `test_ui_words_check.py`,
-    `test_copy_says_no_client.py`, `test_doc_citations_check.py` and `services/api/test_appearance_routes.py`,
+    `test_copy_says_no_client.py`, `test_doc_citations_check.py` and `tests/services/api/test_appearance_routes.py`,
     `test_appearance_admin.py` and `test_principal_free_routes.py`.
     - First run: 3298 passed, 9 failed. The nine were the merge's, fixed in `9a90582df`.
     - The nine files' re-run (with `npm run build`): 213 passed.
