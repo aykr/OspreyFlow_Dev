@@ -1,4 +1,4 @@
-State: RUNNING (14:56 UTC: make -k ci again, then the whole GOV.UK suite, after 9a7f13b41)
+State: RUNNING (15:12 UTC: gate green at f4c3313dc; origin/main moved to 196be4600 (STUDIO1), merging)
 
 # GRAPH bundle (bundle/graph), 30 November 2026
 
