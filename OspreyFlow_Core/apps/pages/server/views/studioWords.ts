@@ -12,6 +12,7 @@
  *
  * Rights are named, never their identifiers; the roles that hold a right are not named at all (see `whyNot`).
  */
+import { DISABLED_ACCOUNT_WORDS, actionableAnswerWords, isDisabledAnswer } from "@ospreyflow/glass-shared";
 
 export type StudioPlace = "model" | "sources" | "pipelines" | "runs" | "releases";
 
@@ -338,8 +339,16 @@ export function planView(plan: Plan, dryRun: boolean): PlanView {
  * and a 404 is never shown (the 403's names the right, and the 404's is the same as for a dataset that does not exist). Only a
  * Conduit that failed (5xx, or an answer the page could not read) is worded as a fault to try again; a 4xx never is.
  */
+/** A page's Conduit 401 that is neither the disabled nor an actionable refusal: the words every page said before slice SI2. */
+export const SESSION_ENDED_WORDS = "Your session has ended, or your access could not be checked. Sign in again.";
+
 export function refusalWords(status: number, body: unknown, what: string): string {
-  if (status === 401) return "Your session has ended, or your access could not be checked. Sign in again.";
+  // A 401 (slice SI2): the disabled words only on the Conduit's own exact words, an actionable refusal by its own words, and every
+  // other 401 as before. None is guessed from the status alone (`packages/glass-shared/src/auth/refusals.ts`).
+  if (isDisabledAnswer(status, body)) return DISABLED_ACCOUNT_WORDS;
+  const actionable = actionableAnswerWords(status, body);
+  if (actionable !== null) return actionable;
+  if (status === 401) return SESSION_ENDED_WORDS;
   if (status === 403 || status === 404) {
     return `${what} is not available to you: it needs rights you do not hold, or the dataset is not one of yours.`;
   }

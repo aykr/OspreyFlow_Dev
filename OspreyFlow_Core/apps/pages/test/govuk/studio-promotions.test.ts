@@ -79,7 +79,7 @@ const LIST = `/studio/runs/promotions?case=${CASE_ID}`;
 const one = (id: string, extra = ""): string => `${LIST}&promotion=${id}${extra}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
-const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "");
+const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const rowsOf = (html: string): string[][] =>
   [...(/<tbody[\s\S]*?<\/tbody>/.exec(placeOf(html))?.[0] ?? "").matchAll(/<tr class="govuk-table__row">([\s\S]*?)<\/tr>/g)].map((m) =>
     [...(m[1] as string).matchAll(/<td class="govuk-table__cell">([\s\S]*?)<\/td>/g)].map((c) => textOf(c[1] as string)),

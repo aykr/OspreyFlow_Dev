@@ -84,7 +84,7 @@ afterEach(async () => {
 const PAGE = `/studio/runs/drawn-merge?case=${CASE_ID}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
-const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "");
+const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const calls = (w: World, route: string) => w.conduit.calls.filter((c) => c.path === `/v1/datasets/${DATASET}/${route}`);
 const MAPPED = { "type:node:Vehicle": "Vehicle", "type:node:Note": "" };
 const step = (w: World, action: string, fields: Record<string, string | string[]> = {}, csrf?: string | false) => {

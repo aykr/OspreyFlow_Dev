@@ -36,6 +36,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CASE_ID, DATASET, DATASET_NAME, caseRow, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { request } from "../support/http.js";
 
 const TREES = ["default", "govuk"] as const;
@@ -431,11 +432,12 @@ describe("one pipeline's page", () => {
       }
       expect(recipeReads(w)).toEqual([`/v1/investigations/${CASE_ID}/ingest/recipes/r-visits`]);
       if (tree === "govuk") {
-        // The GOV.UK page needs the cases, the pipelines it may list and the one pipeline: nothing else.
+        // The GOV.UK page needs the cases, the pipelines it may list and the one pipeline, then the frame's two reads: nothing else.
         expect(paths(w)).toEqual([
           "/v1/investigations",
           `/v1/investigations/${CASE_ID}/ingest/recipe-registry`,
           `/v1/investigations/${CASE_ID}/ingest/recipes/r-visits`,
+          ...FRAME_READS.map((line) => line.replace(/^GET /, "")),
         ]);
       }
     });

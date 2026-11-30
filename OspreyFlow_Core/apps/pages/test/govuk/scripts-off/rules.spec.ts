@@ -23,6 +23,8 @@ test.describe("what raises alerts with scripts switched off", () => {
     const service = await startQueueService(assets, conduit.url, conduit.tokens["rules-official"] as string);
     try {
       await page.goto(`${service.base}/session/sign-in`);
+      // The sign-in's Home render (FRM1: HM1) reads the case the golden world lists: not the page's, so not a case's misses.
+      conduit.misses.splice(0);
       await page.goto(`${service.base}/rules?case=case-rules`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("What raises alerts");
       await expect(page.locator("table.rules__table tbody tr")).toHaveCount(5);
@@ -43,6 +45,8 @@ test.describe("what raises alerts with scripts switched off", () => {
     const service = await startQueueService(assets, conduit.url, conduit.tokens["rule-author"] as string);
     try {
       await page.goto(`${service.base}/session/sign-in`);
+      // The sign-in's Home render (FRM1: HM1) reads the case the golden world lists: not the page's, so not a case's misses.
+      conduit.misses.splice(0);
       await page.goto(`${service.base}/rules?case=case-rulebook&rule=rulebook-scheduled`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Accounts checked each morning");
       await expect(page.getByRole("list", { name: "Runs of Accounts checked each morning" }).locator("li")).toHaveCount(2);
@@ -63,6 +67,8 @@ test.describe("what raises alerts with scripts switched off", () => {
     const service = await startQueueService(assets, conduit.url, conduit.tokens["held-author"] as string);
     try {
       await page.goto(`${service.base}/session/sign-in`);
+      // The sign-in's Home render (FRM1: HM1) reads the case the golden world lists: not the page's, so not a case's misses.
+      conduit.misses.splice(0);
       await page.goto(`${service.base}/rules?case=case-held&held=1`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Held rows");
       await expect(page.locator("section.held__load")).toHaveCount(4);
@@ -88,6 +94,8 @@ test.describe("what raises alerts with scripts switched off", () => {
     const service = await startQueueService(assets, conduit.url, conduit.tokens["draft-author"] as string);
     try {
       await page.goto(`${service.base}/session/sign-in`);
+      // The sign-in's Home render (FRM1: HM1) reads the case the golden world lists: not the page's, so not a case's misses.
+      conduit.misses.splice(0);
       await page.goto(`${service.base}/rules?case=case-drafting&new=1`);
       await page.getByLabel("Harbour payments (synthetic)", { exact: true }).check();
       await page.getByRole("button", { name: "Continue" }).press("Enter");

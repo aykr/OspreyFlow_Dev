@@ -1,0 +1,11 @@
+{#- The accessibility and cookies statements (slice GF1; scenario FR9): one page, two sections, the second at #cookies, which the
+    footer's Cookies link opens. Static words, no form, no control and no call of its own. -#}
+{% extends "layout.njk" %}
+{% block content %}
+<h1>{{ words.accessibility.heading }}</h1>
+{% for said in words.accessibility.body %}<p>{{ said }}</p>
+{% endfor %}<section aria-labelledby="{{ cookiesId }}">
+<h2 id="{{ cookiesId }}">{{ words.cookies.heading }}</h2>
+{% for said in words.cookies.body %}<p>{{ said }}</p>
+{% endfor %}</section>
+{% endblock %}

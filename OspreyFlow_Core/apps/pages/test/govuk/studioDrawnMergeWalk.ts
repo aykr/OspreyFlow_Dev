@@ -75,7 +75,7 @@ export async function mergeAsTheDryRunShowed(page: Page, base: string, conduit: 
   await tickAMatchAndDryRun(page, base, conduit);
   await tabTo(page, "button: 4. Merge");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".govuk-notification-banner__content")).toContainText("Committed: 1 item, load drawn-merge-1.");
+  await expect(page.locator("main .govuk-notification-banner__content")).toContainText("Committed: 1 item, load drawn-merge-1.");
   expect(posts(conduit, "/merges").map((c) => JSON.parse(c.body) as unknown)).toEqual([
     { target_dataset_id: "harbour-main", item_ids: ["i1"], matches: [{ drawn: "el-i1", loaded: "n9" }], mapping: [{ kind: "node", drawn_type: "Vehicle", target_type: "Vehicle", properties: [] }] },
   ]);

@@ -68,7 +68,7 @@ afterEach(async () => {
 const page = (id: string): string => `/studio/publish?case=${CASE_ID}&pipeline=${id}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
-const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "");
+const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const previewOf = (html: string): string => textOf(/<div class="govuk-inset-text" role="status" aria-label="Schedule preview">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "");
 const scheduleCalls = (w: World) =>
   w.conduit.calls.filter((c) => /\/schedule(\/pause|\/resume)?$/.test(c.path) || c.path === "/v1/ingest/schedule-preview");

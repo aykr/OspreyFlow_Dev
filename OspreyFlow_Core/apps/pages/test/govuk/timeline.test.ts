@@ -45,6 +45,8 @@ import { BAR_BASE, CENSUS, PLOT_LEFT, PLOT_WIDTH, REQUIRED, TALLEST, TIMELINE_WO
 import { refusalWords } from "../../server/views/studioWords.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { testClock } from "../support/clock.js";
+import { FOOTER_HREFS } from "../support/footerStops.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
@@ -512,7 +514,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     const w = await world();
     const res = await getAs(w, pageOf(CASE));
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY)]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ...FRAME_READS]);
     const body = JSON.parse(w.conduit.calls[0]?.body ?? "{}") as { filter: Record<string, unknown> };
     expect(Object.keys(body.filter)).toEqual(["investigation_scope"]);
     const buckets = bucketsOf(FORTY, DAY);
@@ -529,7 +531,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
   it("TL2: every event on one day is asked again by the hour, and drawn by the hour", async () => {
     const w = await world({ events: ONE_DAY });
     const res = await getAs(w, pageOf(CASE));
-    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 3600)]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 3600), ...FRAME_READS]);
     const buckets = bucketsOf(ONE_DAY, 3600);
     expect(buckets.length).toBeLessThanOrEqual(24);
     expect(densityProblems(res.text, buckets)).toEqual([]);
@@ -546,7 +548,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
   it("TL3: a span over 400 days is asked again by 7 days, then by 30 and by 365, nothing cut and the total the same", async () => {
     const six = await world({ events: SIX_YEARS });
     const res = await getAs(six, pageOf(CASE));
-    expect(calls(six.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 7 * DAY)]);
+    expect(calls(six.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ask(CASE, "fixed_interval", 7 * DAY), ...FRAME_READS]);
     const weeks = bucketsOf(SIX_YEARS, 7 * DAY);
     expect(bucketsOf(SIX_YEARS, DAY).length).toBeGreaterThan(400);
     expect(weeks.length).toBeLessThanOrEqual(400);
@@ -558,7 +560,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
 
     const decades = await world({ events: DECADES });
     const long = await getAs(decades, pageOf(CASE));
-    expect(calls(decades.conduit)).toEqual([1, 7, 30, 365].map((n) => ask(CASE, "fixed_interval", n * DAY)));
+    expect(calls(decades.conduit)).toEqual([...[1, 7, 30, 365].map((n) => ask(CASE, "fixed_interval", n * DAY)), ...FRAME_READS]);
     expect(bucketsOf(DECADES, 30 * DAY).length).toBeGreaterThan(400);
     expect(densityProblems(long.text, bucketsOf(DECADES, 365 * DAY))).toEqual([]);
     expect(mainText(long.text)).toMatch(/Counted in 365-day periods, from [A-Z][a-z]+day \d+ [A-Z][a-z]+ \d{4}\./);
@@ -577,14 +579,14 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     const w = await world();
     const res = await getAs(w, pageOf(CASE, "week"));
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([ask(CASE, "weekday_hour")]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "weekday_hour"), ...FRAME_READS]);
     expect(gridProblems(res.text, FORTY)).toEqual([]);
     expect(mainText(res.text)).toContain("Times are in UTC, as the Conduit counts them.");
     expect(tablesOf(res.text)[0]?.caption).toBe("Events by weekday and hour, in UTC");
     // `view=time` is the count over time, as no view is.
     w.conduit.calls.splice(0);
     await getAs(w, pageOf(CASE, "time"));
-    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY)]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), ...FRAME_READS]);
   });
 
   it("TL6: whole in structure, no inline style, no script but the data block, its stops in order on both views", async () => {
@@ -595,15 +597,15 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       expect(scriptsOffProblems(res.text), view).toEqual([]);
       const other = view === "week" ? { href: pageOf(CASE, "time"), text: "Over time" } : { href: pageOf(CASE, "week"), text: "By weekday and hour" };
       // GG3h's window form comes after the views' links: its two date boxes and Show, in that order.
-      expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", "Sign out", other.href, "", "", "Show", `/cases?case=${CASE}`, "/"]);
-      expect(focusable(res.text)[2]?.text).toBe(other.text);
+      expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", "Sign out", "/account", other.href, "", "", "Show", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
+      expect(focusable(res.text)[3]?.text).toBe(other.text);
     }
   });
 
   it("TL7: no events of its own: the holders asked once, each named a link to its case, in the route's order", async () => {
     const w = await world({ events: [] });
     const res = await getAs(w, pageOf(CASE));
-    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), `GET ${holdersOf(CASE)}`]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), `GET ${holdersOf(CASE)}`, ...FRAME_READS]);
     const sentence = /<p>(This case holds no events of its own[\s\S]*?)<\/p>/.exec(mainOf(res.text))?.[1] ?? "";
     expect(unescape(sentence.replace(/<[^>]+>/g, ""))).toBe(
       "This case holds no events of its own: events stay with the case they were loaded into. The events of the datasets it reads are in Ferry crossings and an untitled case.",
@@ -617,14 +619,14 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     // The same for the grid.
     w.conduit.calls.splice(0);
     const week = await getAs(w, pageOf(CASE, "week"));
-    expect(calls(w.conduit)).toEqual([ask(CASE, "weekday_hour"), `GET ${holdersOf(CASE)}`]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "weekday_hour"), `GET ${holdersOf(CASE)}`, ...FRAME_READS]);
     expect(mainText(week.text)).toContain("are in Ferry crossings and an untitled case");
   });
 
   it("TL8: no events and no holder: the case has no dated events, with no chart and no table", async () => {
     const w = await world({ events: [], cases: [harbour([]), { id: "c-ferry", name: "Ferry", owning_unit: UNIT, datasets: [], events: FORTY }] });
     const res = await getAs(w, pageOf(CASE));
-    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), `GET ${holdersOf(CASE)}`]);
+    expect(calls(w.conduit)).toEqual([ask(CASE, "fixed_interval", DAY), `GET ${holdersOf(CASE)}`, ...FRAME_READS]);
     expect(mainText(res.text)).toContain("This case has no dated events.");
     expect(mainOf(res.text)).not.toMatch(/<(svg|table)\b/);
     expect(mainText(res.text)).not.toContain("Periods with no events");
@@ -789,7 +791,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
   it("TL15: each read as the person with nothing of the browser's; no sign-in asks nothing; markup drawn as text", async () => {
     const w = await world({ events: [] , cases: [harbour([]), { id: "c-ferry", name: "<b>Ferry</b> & <script>x()</script>", owning_unit: UNIT, datasets: ["ds-harbour"], events: FORTY }] });
     const res = await getAs(w, pageOf(CASE)).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x").set("X-Forwarded-For", "203.0.113.9");
-    expect(w.conduit.calls).toHaveLength(2);
+    expect(w.conduit.calls).toHaveLength(2 + FRAME_READS.length);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();

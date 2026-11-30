@@ -33,6 +33,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { NOT_FOUND } from "../../server/views/notFoundWords.js";
 import { PUBLISHED_WORDS } from "../../server/views/publishedWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
 import type { GoldenConduit, GoldenReader } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -80,6 +81,9 @@ async function visit(reader: GoldenReader = "reports-reader"): Promise<Visit> {
   goldens.push(conduit);
   const app = appFor(conduit, conduit.tokens[reader] as string);
   const signed = await signIn(app);
+  // The sign-in's own Home render (FRM1: HM1 and the frame) is not the page's: neither its calls nor its misses are a case's.
+  conduit.calls.splice(0);
+  conduit.misses.splice(0);
   return {
     conduit,
     csrf: signed.csrf,
@@ -152,7 +156,7 @@ describe("published packs (the govuk tree)", () => {
     expect(kindsOf(res.text)).toEqual(["note", "alert", "trend", "entity"]);
     expect(words(res.text)).toContain(PUBLISHED_WORDS.version(3, "20 November 2026", "Sam Synthetic"));
     expect(words(res.text)).toContain("Marking of this version: OFFICIAL");
-    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${CASE}/packs/pack-pub-read/published`, "/v1/me/rights"]);
+    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${CASE}/packs/pack-pub-read/published`, "/v1/me/rights", ...FRAME_PATHS]);
   });
 
   it("PB4: access control (rule 4): an item only a SECRET reader may see is absent for the OFFICIAL reader, said once; present for the SECRET reader", async () => {

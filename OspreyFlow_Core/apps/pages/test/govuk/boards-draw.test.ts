@@ -41,6 +41,8 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { boardView } from "../../server/views/boardsWords.js";
 import { LEVEL_REFUSAL, NOT_CREATOR, NOT_FOUND_BOARD, NOT_FOUND_CASE, boardsConduit, openedOf, rightRefusal } from "./boardsConduit.js";
@@ -414,7 +416,7 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     expect(res.status).toBe(200);
     // Tall man and Lark are Alex's, drawn on this board; Night crew is Blake's, a reference here; Hidden man is not sent.
     expect(offeredProblems(res.text, [{ label: "Tall man", item: "i-tall" }, { label: "Lark", item: "i-sensitive" }], true)).toEqual([]);
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`]);
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, ...FRAME_READS]);
     // A board showing one item or none offers no link.
     expect(hrefOf((await getAs(w, boardOf("b-lone"))).text, LINK)).toBeUndefined();
     // Blake's shared board, to Alex; Alex's own board, to Alex without the right to draw: nothing, and no drawing page.
@@ -438,12 +440,12 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     expect(choose.status).toBe(200);
     expect(h1Of(choose.text)).toBe("Add an item to this board");
     expect(linksOf(choose.text).filter((l) => l.href.includes("&type=")).map((l) => [l.text, l.href])).toEqual(["Person", "Vessel", "Organisation"].map((t) => [t, addTypeOf(t)]));
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`]);
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, ...FRAME_READS]);
     w.conduit.calls.splice(0);
     const page = await getAs(w, addTypeOf("Person"));
     expect(page.status).toBe(200);
     expect(h1Of(page.text)).toBe("New Person");
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, "GET /v1/ontology"]);
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, "GET /v1/ontology", ...FRAME_READS]);
     const form = formFor(page.text, "add-item");
     expect(form?.action).toBe(boardOf());
     expect(labelled(form)).toEqual({ label: "What you call it", "property.family_name": "Family name", "grade.source": "Source", "grade.intelligence": "Intelligence", "grade.handling": "Handling", source_note: "Source note" });
@@ -842,7 +844,7 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
   it("BD45: every drawing page is native controls in the page's order, each labelled, and whole with scripts off", async () => {
     const w = await world();
     const board = await getAs(w, boardOf());
-    expect(stops(board.text).slice(2)).toEqual([
+    expect(stops(board.text).slice(4, -FOOTER_TAB_STOPS.length)).toEqual([
       "a: Add an item",
       "a: Draw a link",
       "a: Change Tall man",
@@ -855,7 +857,7 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
       "a: Back to Home",
     ]);
     const item = await getAs(w, addTypeOf("Person"));
-    expect(stops(item.text).slice(2)).toEqual([
+    expect(stops(item.text).slice(4, -FOOTER_TAB_STOPS.length)).toEqual([
       "input: label",
       "input: property.family_name",
       "input: marking=OFFICIAL",
@@ -870,7 +872,7 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     ]);
     const pages = [board, item, await getAs(w, addOf()), await getAs(w, linkOf()), await getAs(w, changeOf("i-tall")), await getAs(w, withdrawOf("i-tall")), await addItem(w, "Person", { ...ASHDOWN, label: "" })];
     for (const page of pages) expect(formProblems(page.text, w.csrf)).toEqual([]);
-    expect(stops((await getAs(w, withdrawOf("i-tall"))).text).slice(2)).toEqual(["button: Withdraw it", "a: Cancel and go back to the board", "a: Back to Home"]);
+    expect(stops((await getAs(w, withdrawOf("i-tall"))).text).slice(4, -FOOTER_TAB_STOPS.length)).toEqual(["button: Withdraw it", "a: Cancel and go back to the board", "a: Back to Home"]);
   });
 
   it("BD46: the fixture's opened board offers the markings within the case's ceiling and the reader's clearance alone, and tells the ceiling no higher", async () => {

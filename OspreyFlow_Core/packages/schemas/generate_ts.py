@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from schemas.admin import ALL_MODELS as ADMIN_MODELS  # noqa: E402
 from schemas.analytics import ALL_MODELS as ANALYTICS_MODELS  # noqa: E402
+from schemas.appearance import ALL_MODELS as APPEARANCE_MODELS  # noqa: E402
 from schemas.batch_expansion import ALL_MODELS as BATCH_EXPANSION_MODELS  # noqa: E402
 from schemas.boards import ALL_MODELS as BOARD_MODELS  # noqa: E402
 from schemas.case_views import ALL_MODELS as CASE_VIEW_MODELS  # noqa: E402
@@ -96,6 +97,7 @@ ALL_MODELS: tuple[type[BaseModel], ...] = (
     *PROMOTION_MODELS,
     *MODEL_ADMIN_MODELS,
     *MAP_ADMIN_MODELS,
+    *APPEARANCE_MODELS,
     *OWNERSHIP_MODELS,
     *OPERATIONS_MODELS,
     *RELEASE_MODELS,

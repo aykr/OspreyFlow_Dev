@@ -94,7 +94,7 @@ const step = (name: string, answers: Record<string, string> = {}): string =>
   `/studio/sources?${new URLSearchParams({ case: CASE_ID, register: "1", step: name, ...answers }).toString()}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
-const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "");
+const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const currentStep = (html: string): string => textOf(/<li aria-current="step">([\s\S]*?)<\/li>/.exec(html)?.[1] ?? "");
 const radiosOf = (html: string, name: string): string[] => [...html.matchAll(new RegExp(`name="${name}" type="radio" value="([^"]*)"`, "g"))].map((m) => m[1] as string);
 const hiddenOf = (html: string): Record<string, string> =>

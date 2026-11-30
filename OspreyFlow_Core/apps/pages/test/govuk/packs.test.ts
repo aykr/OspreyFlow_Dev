@@ -40,6 +40,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { NOT_FOUND } from "../../server/views/notFoundWords.js";
 import { PACKS_WORDS } from "../../server/views/packsWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
 import type { GoldenConduit, GoldenReader, Seen } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -93,6 +94,9 @@ async function visit(reader: GoldenReader = "official-editor"): Promise<Visit> {
   goldens.push(conduit);
   const app = appFor(conduit, conduit.tokens[reader] as string);
   const signed = await signIn(app);
+  // The sign-in's own Home render (FRM1: HM1 and the frame) is not the page's: neither its calls nor its misses are a case's.
+  conduit.calls.splice(0);
+  conduit.misses.splice(0);
   return {
     conduit,
     csrf: signed.csrf,
@@ -318,7 +322,7 @@ describe("packs (the govuk tree)", () => {
       ["Quayside review", packPage("pack-kinds")],
     ]);
     expect(rowsOf(res.text)[1]?.cells).toEqual(["4 November 2026", "0"]);
-    expect(v.conduit.calls.map(describeCall)).toEqual([`GET ${listPath()}`, "GET /v1/me/rights"]);
+    expect(v.conduit.calls.map(describeCall)).toEqual([`GET ${listPath()}`, "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("PK2: a case with no pack says React's sentence and draws no table", async () => {

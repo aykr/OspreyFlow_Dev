@@ -11,7 +11,7 @@
 
 What a mistake would do, and the case that catches it (rule 12):
 - a restore that brings back the stores but not the pipelines or the settings that make sense of them
-  — `test_the_shared_claim_s_three_folders_are_parts_of_the_set`;
+  — `test_the_shared_claim_s_four_folders_are_parts_of_the_set`;
 - a set older than RDS's window, so the stores and PostgreSQL cannot be brought to one time —
   `test_rds_keeps_point_in_time_a_day_longer_than_the_sets_are_kept`;
 - a decommission that keeps (or destroys) the backups because nobody said otherwise —
@@ -35,12 +35,13 @@ from tests.harness.test_cloud_platform_render import _artefacts, _config, _value
 # ---- 1. the shared claim -----------------------------------------------------------------------
 
 
-def test_the_shared_claim_s_three_folders_are_parts_of_the_set() -> None:
+def test_the_shared_claim_s_four_folders_are_parts_of_the_set() -> None:
     backups = _values(_config("poc"))["backups"]
     assert backups["shared"] == [
         {"name": "shared-recipes", "subPath": "data/recipes"},
         {"name": "shared-model-settings", "subPath": "model-settings"},
         {"name": "shared-map-settings", "subPath": "map-settings"},
+        {"name": "shared-appearance-settings", "subPath": "appearance-settings"},
     ]
     # Every pod that mounts one of them is a writer a restore refuses to run beside.
     assert {"api", "worker"} <= set(backups["writers"])
@@ -58,6 +59,7 @@ def test_the_ingest_root_joins_the_set_wherever_it_is_not_a_claim_of_its_own(fix
         {"name": "shared-recipes", "subPath": "data/recipes"},
         {"name": "shared-model-settings", "subPath": "model-settings"},
         {"name": "shared-map-settings", "subPath": "map-settings"},
+        {"name": "shared-appearance-settings", "subPath": "appearance-settings"},
         {"name": "shared-ingest", "subPath": "ingest"},
     ]
 

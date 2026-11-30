@@ -130,7 +130,7 @@ paths = [
 
 [[area]]
 name = "GOV.UK tree"
-paths = ["apps/pages/tree-govuk", "packages/themes/govuk"]
+paths = ["apps/pages/tree-govuk", "apps/pages/identity-govuk", "packages/themes/govuk"]
 
 [[area]]
 name = "default tree"

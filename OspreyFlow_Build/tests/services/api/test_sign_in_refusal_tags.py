@@ -87,8 +87,8 @@ def _tags_raised() -> set[str]:
 
 def test_the_glass_shows_exactly_the_tags_the_conduit_sends() -> None:
     """A tag spelt one way here and another in the Glass would pass both tiers' own tests and show the general
-    words: the Glass's list (`apps/workspace/src/auth/refusalWords.ts`) is held to the Conduit's tags."""
-    source = (Path(__file__).resolve().parents[4] / "OspreyFlow_Core/apps/workspace/src/auth/refusalWords.ts").read_text()
+    words: the Glass's list (`packages/glass-shared/src/auth/refusals.ts`) is held to the Conduit's tags."""
+    source = (Path(__file__).resolve().parents[4] / "OspreyFlow_Core/packages/glass-shared/src/auth/refusals.ts").read_text()
     listed = re.search(r"ACTIONABLE_REFUSALS[^=]*=\s*\[([^\]]*)\]", source)
     assert listed is not None
     assert set(re.findall(r'"([a-z_]+)"', listed.group(1))) == _tags_raised() == {

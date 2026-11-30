@@ -106,7 +106,7 @@ function answers(res: Response, title: string, caseId: string, oneBoard: boolean
   return {
     back,
     unreadable: (status = 502): void => void res.status(status).render("boards", context(title, { kind: oneBoard ? "unreadable-board" : "unreadable-list", ...back })),
-    ended: (): void => void res.status(401).render("boards", context(title, { kind: "ended" }, { ended: refusalWords(401, undefined, "") })),
+    ended: (body?: unknown): void => void res.status(401).render("boards", context(title, { kind: "ended" }, { ended: refusalWords(401, body, "") })),
   };
 }
 
@@ -129,11 +129,11 @@ async function conduitAs(req: Request, unreadable: (status?: number) => void): P
 }
 
 /** One board read and drawn as a view, or `undefined` once the page has answered that it cannot be (a 404, the cap's 409, a 502, a 401). */
-async function readBoard(conduit: Conduit, res: Response, caseId: string, boardId: string, unreadable: (status?: number) => void, ended: () => void): Promise<BoardView | undefined> {
+async function readBoard(conduit: Conduit, res: Response, caseId: string, boardId: string, unreadable: (status?: number) => void, ended: (body?: unknown) => void): Promise<BoardView | undefined> {
   const back = { toCase: caseHref(caseId), toBoards: boardsHref(caseId) };
   const opened = await ask(conduit, { path: v1("investigations", caseId, "boards", boardId) });
   if (opened === undefined) return void unreadable();
-  if (opened.status === 401) return void ended();
+  if (opened.status === 401) return void ended(opened.json);
   // The cap's typed refusal is a 409 with its own body: said with its three options, never a 404 and never a part of the board.
   if (opened.status === 409 && typeof opened.json === "object" && opened.json !== null && (opened.json as Record<string, unknown>)["error"] === "limit_exceeded") {
     const limit = limitView(opened.json);
@@ -148,7 +148,7 @@ async function readBoard(conduit: Conduit, res: Response, caseId: string, boardI
 }
 
 /** What the drawing pages and writes are given (`boardsDraw.ts`, slice GG4d). */
-function drawContext(req: Request, res: Response, conduit: Conduit, caseId: string, boardId: string, unreadable: (status?: number) => void, ended: () => void): DrawContext {
+function drawContext(req: Request, res: Response, conduit: Conduit, caseId: string, boardId: string, unreadable: (status?: number) => void, ended: (body?: unknown) => void): DrawContext {
   return {
     req,
     res,
@@ -180,13 +180,13 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   if (!oneBoard) {
     const list = await ask(conduit, { path: v1("investigations", caseId, "boards") });
     if (list === undefined) return unreadable();
-    if (list.status === 401) return ended();
+    if (list.status === 401) return ended(list.json);
     if (refused(list)) return notFound(res);
     const view = list.status === 200 ? listView(caseId, list.json) : undefined;
     if (view === undefined) return unreadable();
     // Asked once the list is the reader's to see. Rights that cannot be read offer nothing, and the page says so.
     const rights = await ask(conduit, { path: v1("me", "rights") });
-    if (rights?.status === 401) return ended();
+    if (rights?.status === 401) return ended(rights.json);
     const mayMake = rights?.status === 200 ? mayMakeBoards(rights.json) : undefined;
     // The delete's banner: said once, by the list of the case it was deleted from, and only when that list is drawn.
     const deleted = req.method === "GET" && req.session.boardDeleted === caseId;
@@ -255,7 +255,7 @@ async function boardsPost(req: Request, res: Response): Promise<void> {
       : { method: "DELETE", path: v1("investigations", caseId, "boards", boardId as string) };
   const reply = await ask(conduit, call);
   if (reply === undefined) return unreadable();
-  if (reply.status === 401) return ended();
+  if (reply.status === 401) return ended(reply.json);
   if (reply.status === 403) {
     // A non-creator was never offered the write: told what they are told of a board that is not there.
     if ((reply.json as Record<string, unknown> | null | undefined)?.["error"] === "not_the_boards_creator") return notFound(res);

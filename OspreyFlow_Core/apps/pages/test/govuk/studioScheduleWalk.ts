@@ -47,7 +47,7 @@ async function tabTo(page: Page, name: string): Promise<void> {
   expect(seen).toBe(name);
 }
 
-const banner = (page: Page) => page.locator(".govuk-notification-banner__content");
+const banner = (page: Page) => page.locator("main .govuk-notification-banner__content");
 const patches = (conduit: FakeConduit) => conduit.calls.filter((c) => c.method === "PATCH").map((c) => JSON.parse(c.body) as unknown);
 
 /** Every weekday chosen by the arrow keys, Continue for its time, the time typed, Preview, then Update schedule. */

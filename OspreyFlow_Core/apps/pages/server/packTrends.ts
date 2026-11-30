@@ -76,7 +76,7 @@ function context(view: unknown, extra: Record<string, unknown> = {}): Record<str
 
 const unreadable = (res: Response, status = 502): void => void res.status(status).render("pack-trends", context({ kind: "unreadable" }));
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
-const ended = (res: Response): void => void res.status(401).render("pack-trends", context({ kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
+const ended = (res: Response, body?: unknown): void => void res.status(401).render("pack-trends", context({ kind: "ended" }, { ended: refusalWords(401, body, "") }));
 
 const here = (caseId: string, packId: string): string => `/packs/trends?case=${encodeURIComponent(caseId)}&pack=${encodeURIComponent(packId)}`;
 
@@ -91,11 +91,11 @@ async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
 }
 
 /** What a read's answer is: a view, or how the page says it has none. */
-type Outcome = { view: PackTrendsView } | { said: "unreadable" | "ended" | "not-found" } | { refusedForTheRight: true };
+type Outcome = { view: PackTrendsView } | { said: "unreadable" | "not-found" } | { said: "ended"; body: unknown } | { refusedForTheRight: true };
 
 function outcomeOf(reply: Reply | undefined, read: (body: unknown) => PackTrendsView | undefined, mayFallThrough: boolean): Outcome {
   if (reply === undefined || reply.status >= 500) return { said: "unreadable" };
-  if (reply.status === 401) return { said: "ended" };
+  if (reply.status === 401) return { said: "ended", body: reply.json };
   if (mayFallThrough && reply.status === 403) return { refusedForTheRight: true };
   if (reply.status >= 400) return { said: "not-found" };
   if (reply.status !== 200) return { said: "unreadable" };
@@ -123,7 +123,7 @@ async function conduitAs(req: Request, res: Response): Promise<Conduit | undefin
 }
 
 const said = (res: Response, outcome: Outcome): void => {
-  if ("said" in outcome && outcome.said === "ended") return ended(res);
+  if ("said" in outcome && outcome.said === "ended") return ended(res, outcome.body);
   if ("said" in outcome && outcome.said === "not-found") return notFound(res);
   return unreadable(res);
 };
@@ -178,7 +178,7 @@ async function packTrendsPost(req: Request, res: Response): Promise<void> {
   if (moved === undefined) return notFound(res);
   const reply = await ask(conduit, { method: "PUT", path: v1("investigations", caseId, "packs", packId, "order"), json: { item_ids: moved.items } });
   if (reply?.status === 200) return void res.redirect(303, `${back}#pack-trend-${moved.landsAt + 1}`);
-  if (reply?.status === 401) return ended(res);
+  if (reply?.status === 401) return ended(res, reply.json);
   if (reply?.status === 422) {
     req.session.packOrderChanged = `${caseId} ${packId}`;
     return void res.redirect(303, back);

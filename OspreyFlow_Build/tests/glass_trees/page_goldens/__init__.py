@@ -30,6 +30,9 @@ from typing import Any
 import pytest
 
 from . import (
+    admin_people_route,
+    admin_roles_route,
+    admin_sign_in_route,
     alert_address_route,
     alert_explain_route,
     alert_queue_route,
@@ -73,7 +76,9 @@ ROUTES: dict[str, ModuleType] = {
                    watches_routes, hotlists_routes,
                    strength_routes,
                    trend_routes,
-                   export_routes)
+                   export_routes,
+                   # Slice AD3b: the Admin › People list's three reads.
+                   admin_people_route, admin_roles_route, admin_sign_in_route)
 }
 
 

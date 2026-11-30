@@ -63,7 +63,7 @@ const LIST = `/studio/runs/promotions?case=${CASE_ID}`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const sectionOf = (html: string): string => /<section class="studio-removed-layers"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
-const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "");
+const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const layerCalls = (w: World, method: string, tail: RegExp) => w.conduit.calls.filter((c) => c.method === method && c.path.startsWith(`/v1/datasets/${DATASET}/`) && tail.test(c.path));
 const act = (w: World, action: string, fields: Record<string, string | string[]> = {}, csrf?: string | false) => {
   const pairs: [string, string][] = [["case", CASE_ID], ["action", action]];

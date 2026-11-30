@@ -39,7 +39,7 @@ async function tabTo(page: Page, name: string): Promise<void> {
   expect(seen).toBe(name);
 }
 
-const banner = (page: Page) => page.locator(".govuk-notification-banner__content");
+const banner = (page: Page) => page.locator("main .govuk-notification-banner__content");
 const writes = (conduit: FakeConduit, kind: string) => conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith(`/${kind}`));
 
 /** From the pipelines, the draft opened by keyboard and deployed as v3; nothing is run. */

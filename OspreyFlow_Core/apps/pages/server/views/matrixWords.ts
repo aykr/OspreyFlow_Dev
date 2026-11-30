@@ -116,7 +116,9 @@ export interface MatrixHeader {
 export interface MatrixTable {
   caption: string;
   headers: MatrixHeader[];
-  rows: { dataId: string; from?: string; to?: string; cells: string[] }[];
+  rows: { dataId: string; from?: string; to?: string; cells: string[]; risk?: { href: string; words: string; name: string } }[];
+  /** GG3d3: the column of each item's neighbourhood risk link, drawn for a holder of `trace_ownership` alone. */
+  riskHead?: string;
   previous: string | undefined;
   next: string | undefined;
 }

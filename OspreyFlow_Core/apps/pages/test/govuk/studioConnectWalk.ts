@@ -53,7 +53,7 @@ async function press(page: Page, name: string, key = "Enter"): Promise<void> {
   await page.waitForLoadState("load");
 }
 
-const banner = (page: Page) => page.locator(".govuk-notification-banner__content");
+const banner = (page: Page) => page.locator("main .govuk-notification-banner__content");
 
 /** A new draft by keyboard: its label, connector, file on the server, marking and legal basis, then Create draft. */
 export async function createsADraftByKeyboard(page: Page, base: string, conduit: FakeConduit): Promise<void> {

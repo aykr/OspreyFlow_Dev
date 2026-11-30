@@ -16,7 +16,7 @@ from tests.services.api.test_auth_entra_claims import _GOOD, BY_EXTENSION, entra
 
 GLASS = (
     Path(__file__).resolve().parents[4]
-    / "OspreyFlow_Core/apps/workspace/src/auth/disabledAccount.ts"
+    / "OspreyFlow_Core/packages/glass-shared/src/auth/refusals.ts"
 )
 
 

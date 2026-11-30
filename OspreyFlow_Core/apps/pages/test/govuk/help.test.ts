@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_TEXTS } from "../support/footerStops.js";
 import {
   HELP_TITLE,
   LEVEL_WORDS,
@@ -35,6 +36,9 @@ import {
   TEAM_WORDS,
   rightName,
   rightSays,
+  CANVAS_KEYS,
+  CANVAS_KEYS_HEADING,
+  GUIDE_FOR_PLACE,
 } from "@ospreyflow/glass-shared";
 
 import type * as Real from "@ospreyflow/glass-shared";
@@ -54,6 +58,7 @@ import { fakeConduit } from "../support/fakeConduit.js";
 import type { FakeConduit } from "../support/fakeConduit.js";
 import { csrfFromPage, cookieFrom, request } from "../support/http.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS, asLines } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 
@@ -282,7 +287,8 @@ describe("the tree's own Help page (the govuk tree)", () => {
     const react = read(CORE, "apps", "workspace", "src", "help", "RolesHelpPage.tsx");
     const reactHeadings = [...react.matchAll(/<h3 id="help-[a-z]+">([^<]+)<\/h3>/g)].map((m) => m[1]);
     expect(reactHeadings.length).toBe(5);
-    expect(headings(mainOf(res.text)).filter((h) => h.level === 2).map((h) => h.text)).toEqual(reactHeadings);
+    // Then (slice WL1, the owner's O-H1 (b)) Welcome's keys, the page's last section.
+    expect(headings(mainOf(res.text)).filter((h) => h.level === 2).map((h) => h.text)).toEqual([...reactHeadings, "Keys worth knowing"]);
   });
 
   it("HP2: a heading, a skip link first, the landmarks, captioned tables, definition lists and links to the sections", async () => {
@@ -291,8 +297,8 @@ describe("the tree's own Help page (the govuk tree)", () => {
     expect(structureProblems(html)).toEqual([]);
     expect(headings(mainOf(html))[0]).toMatchObject({ level: 1, text: "Help" });
     expect(/<title>Help · OspreyFlow<\/title>/.test(html)).toBe(true);
-    // The places and the levels are definition lists; the roles and the rights are the two tables.
-    expect([...mainOf(html).matchAll(/<dl\b/g)].length).toBe(2);
+    // The places, the levels and (slice WL1) the canvas's keys are definition lists; the roles and the rights are the two tables.
+    expect([...mainOf(html).matchAll(/<dl\b/g)].length).toBe(3);
   });
 
   it("HP3: needs no sign-in beyond the session: an unsigned request goes to sign-in, and anyone signed in sees the same page, whatever their rights", async () => {
@@ -332,9 +338,12 @@ describe("the tree's own Help page (the govuk tree)", () => {
       forward: { conduitUrl: conduit.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
     });
     const who = await signIn(app);
+    // The sign-in's own home render reads Home's figures (slice HM1): not this page's.
+    conduit.calls.splice(0);
     const page = await request(app).get("/help").set("Cookie", who.cookie);
     expect(page.status).toBe(200);
-    expect(conduit.calls).toEqual([]);
+    // The page asks nothing; the frame's own reads (the places' rights, HM2; the marking scheme, SB2) are the only calls.
+    expect(asLines(conduit.calls)).toEqual([...FRAME_READS]);
     // The one form the page has is the layout's sign-out, which posts to the service's own route.
     const forms = [...strip(page.text).matchAll(/<form\b([^>]*)>/g)].map((f) => [attr(f[1] as string, "method"), attr(f[1] as string, "action")]);
     expect(forms).toEqual([["post", "/session/sign-out"]]);
@@ -344,7 +353,8 @@ describe("the tree's own Help page (the govuk tree)", () => {
       expect(sent.status, method).toBe(404);
     }
     expect(help.methods).toEqual(["GET"]);
-    expect(conduit.calls).toEqual([]);
+    // The writes, each a 404 page, asked nothing more: the frame reads no rights for a 404 (slice HM2, FR27).
+    expect(asLines(conduit.calls)).toEqual([...FRAME_READS]);
   });
 
   it("HP5: is complete with scripts off: no script, handler, inline style or tab stop above 0, and the stops come in the page's order", async () => {
@@ -354,10 +364,11 @@ describe("the tree's own Help page (the govuk tree)", () => {
     expect(res.headers["content-security-policy"]).not.toMatch(/unsafe-inline|unsafe-eval/);
     const stops = focusable(res.text);
     const sections = headings(mainOf(res.text)).filter((h) => h.level === 2);
-    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", ...sections.map((s) => s.text), "Back to Home"]);
+    // The guide's link (slice WL1) is the keys section's, after the contents and before the way back.
+    expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Your account", ...sections.map((s) => s.text), "Read the user guide (PDF)", "Back to Home", ...FOOTER_TEXTS]);
     expect(stops[0]?.href).toBe("#main");
-    expect(stops.at(-1)?.href).toBe("/");
-    expect(stops.slice(2, -1).map((s) => s.href)).toEqual(sections.map((s) => `#${s.id}`));
+    expect(stops.at(-3)?.href).toBe("/");
+    expect(stops.slice(3, -4).map((s) => s.href)).toEqual(sections.map((s) => `#${s.id}`));
   });
 
   it("HP6: the page's own words are British English and its own: nothing roles.ts says is written again in server/ or tree-govuk/", () => {
@@ -693,10 +704,67 @@ describe("each check above is red against the real page or file with one thing c
     expect(moved).not.toBe(functionsText);
     expect(routeListProblems(listText, PAGES, moved).join("\n")).toMatch(/row help of FUNCTIONS.yaml has route "\/helps"/);
     // A row given a route that is not its page's path (whether a row may carry its route yet is its page's own scenario test's).
-    const routedElsewhere = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    route: )""/, '$1"/admin"');
+    const routedElsewhere = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    route: )"\/admin"/, '$1"/admins"');
     expect(routedElsewhere).not.toBe(functionsText);
-    expect(routeListProblems(listText, PAGES, routedElsewhere).join("\n")).toMatch(/row admin of FUNCTIONS.yaml has route "\/admin", not "" or "\/admin\/people"/);
+    expect(routeListProblems(listText, PAGES, routedElsewhere).join("\n")).toMatch(/row admin of FUNCTIONS.yaml has route "\/admins", not "" or "\/admin"/);
     const unclaimed: PageModule = { ...help, id: "welcome", path: "/welcome", trees: ["govuk"] };
     expect(routeListProblems(listText, [...PAGES, unclaimed], functionsText).join("\n")).toMatch(/\/welcome is served and not listed/);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ Welcome's keys (slice WL1)
+// The canvas's keys worth knowing, in the React Welcome's words (`CANVAS_KEYS`, kept once in `packages/glass-shared`), and the user
+// guide's link, as Help's last section at `/help#keys` (the owner's O-H1 (b) of 28 November 2026). No history, no restore, no count.
+
+async function keysHelpPage(): Promise<{ html: string; conduit: FakeConduit; app: Express; cookie: string }> {
+  const token = bearer();
+  const conduit = await fakeConduit([{ token, rights: ["investigate"], cases: [] }]);
+  conduits.push(conduit);
+  const app = createApp({
+    store: new MemorySessionStore({ clock: testClock() }),
+    identityProvider: providerFor(token),
+    sessionSecret: generateSecret(48),
+    pages: PAGES,
+    tree: "govuk",
+    forward: { conduitUrl: conduit.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+  });
+  const cookie = cookieFrom(await request(app).get("/session/sign-in"));
+  conduit.calls.splice(0);
+  const res = await request(app).get("/help").set("Cookie", cookie);
+  return { html: res.text, conduit, app, cookie };
+}
+
+const keysOf = (html: string): string | undefined => /<section aria-labelledby="keys">([\s\S]*?)<\/section>/.exec(html)?.[1];
+
+describe("the canvas's keys on Help", () => {
+  it("HP11: /help#keys lists the keys in the React Welcome's words, and links the user guide", async () => {
+    const { html } = await keysHelpPage();
+    const section = keysOf(html) ?? "";
+    expect(section).toContain(`<h2 id="keys">${CANVAS_KEYS_HEADING}</h2>`);
+    const pairs = [...section.matchAll(/<dt[^>]*>([\s\S]*?)<\/dt><dd[^>]*>([\s\S]*?)<\/dd>/g)].map((m) => [textOf(m[1] as string), textOf(m[2] as string)]);
+    expect(pairs).toEqual(CANVAS_KEYS.map(([key, what]) => [key.replace(/&/g, "&amp;"), what].map((t) => textOf(t))));
+    expect(section).toContain(`<a href="/v1/guides/user">${GUIDE_FOR_PLACE.glass?.words}</a>`);
+    // The React Welcome reads the same table: nothing of it is written again there.
+    const welcome = readFileSync(join(CORE, "apps", "workspace", "src", "welcome", "WorkspaceWelcome.tsx"), "utf8");
+    expect(welcome).toMatch(/const KEYS = CANVAS_KEYS;/);
+    expect(welcome).not.toContain("Expand the focused node by one hop");
+  });
+
+  it("HP12: access control: Help reads nothing of the Conduit for the section; the frame's own reads are all", async () => {
+    const { conduit } = await keysHelpPage();
+    expect(asLines(conduit.calls)).toEqual([...FRAME_READS]);
+  });
+
+  it("HP13: no count and no history in the section", async () => {
+    const { html } = await keysHelpPage();
+    const section = keysOf(html) ?? "";
+    expect(section).toContain(CANVAS_KEYS_HEADING);
+    expect(section).not.toMatch(/\d+ (nodes?|entities|steps?)|history|restore/i);
+  });
+
+  it("HP14: the contents link to #keys and the guide's link are plain links; no control and no script", async () => {
+    const { html } = await keysHelpPage();
+    expect(html).toContain('<li><a href="#keys">Keys worth knowing</a></li>');
+    expect(keysOf(html)).not.toMatch(/<script|<form|<button|\son[a-z]+=|tabindex/i);
   });
 });

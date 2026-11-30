@@ -76,6 +76,8 @@ test.describe("an influencer written by form with scripts (RM4b2)", () => {
     };
     try {
       await page.goto(`${service.base}/session/sign-in`);
+      // The sign-in's Home render (FRM1: HM1) reads the case the golden world lists: not the page's, so not a case's misses.
+      conduit.misses.splice(0);
       await page.goto(`${service.base}/connection-strength?case=case-strength`);
       await page.getByRole("link", { name: "Add an influencer to a new version" }).focus();
       await page.keyboard.press("Enter");
