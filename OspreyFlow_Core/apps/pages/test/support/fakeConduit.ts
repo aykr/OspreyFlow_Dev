@@ -589,6 +589,14 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       return;
     // Connect: the connectors, the case's files on the server, and a pipeline draft's own settings, in the real routes' order (IS5f1).
     if (answerConnect(res, { method, path, body, query: target.searchParams, person, has, visibleCase: (id) => visibleCase(id) !== undefined && !(person.casesDenied ?? []).includes(id), compositeWords: COMPOSITE_WORDS })) return;
+    // The Model page's lists fake (IS2c2, below) answers three of the same real routes as IS5c2's and IS5b4's fakes, with the same
+    // refusals in the same order: a dataset seeded in it is answered by it, and every other by theirs.
+    const listsPath = /^\/v1\/datasets\/([^/]+)\/(?:reference-lists|source-files)/.exec(path);
+    const listsId = listsPath ? decodeURIComponent(listsPath[1] as string) : undefined;
+    if (listsId !== undefined && (fake.lists.own.has(listsId) || fake.lists.subscribed.has(listsId) || fake.lists.files.has(listsId))) {
+      const modelAsked = { path, method, body, personId: person.id, has: (right: string) => has(right), visibleDataset, composite: person.datasetKind === "composite", compositeWords: COMPOSITE_WORDS, proposals: fake.proposals, json };
+      if (answerModelLists(res, { ...modelAsked, models: fake.models, live: fake.makeLive, lists: fake.lists })) return;
+    }
     // Managing the screening lists, and a dataset's own list rows, in the real routes' order (IS5c2).
     if (answerManage(res, { method, path, body, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
     // The screening lists and a dataset's subscriptions to them, in the real routes' order (IS5c1).
