@@ -35,7 +35,16 @@ RUN npm ci --workspace apps/pages
 COPY packages/design ./packages/design
 COPY packages/glass-shared/src ./packages/glass-shared/src
 COPY packages/schemas/generated ./packages/schemas/generated
+# The GOV.UK sign-in page's assets (slice SA1): the theme's builder and the workspace's stylesheet rules it imports.
+COPY packages/themes ./packages/themes
+COPY apps/workspace/scripts/sync_govuk_assets.mjs ./apps/workspace/scripts/sync_govuk_assets.mjs
 COPY apps/pages ./apps/pages
+# The GOV.UK identity (slice GF2; ADR-152 decision 14, invariant I9; the owner's O-F2 (a), PL7c's rule for the workspace applied
+# here): the crown, the GOV.UK logotype and GDS Transport are written into `dist/govuk-identity` only when the deployment's switch
+# is on (`harness/render.py` passes `--build-arg OSPREY_GOVUK_IDENTITY=1` then, and tags the image `-govuk`). Empty by default:
+# a default image holds none of them.
+ARG OSPREY_GOVUK_IDENTITY=
+ENV OSPREY_GOVUK_IDENTITY=${OSPREY_GOVUK_IDENTITY}
 RUN npm run build --workspace apps/pages
 
 FROM node:22-slim AS runtime-deps
@@ -46,7 +55,10 @@ COPY apps/workspace/package.json ./apps/workspace/
 COPY apps/harness/package.json ./apps/harness/
 COPY apps/pages/package.json ./apps/pages/
 COPY packages/glass-shared/package.json ./packages/glass-shared/
-RUN npm ci --omit=dev --workspace apps/pages && npm cache clean --force
+# `govuk-frontend` is a build-time package of this service and not installed here; its fonts and images are removed besides, in
+# case another workspace's manifest brings the package in, so the run-time `node_modules` never holds the face or the crown (GF2).
+RUN npm ci --omit=dev --workspace apps/pages && npm cache clean --force \
+    && rm -rf node_modules/govuk-frontend/dist/govuk/assets
 
 FROM node:22-slim
 

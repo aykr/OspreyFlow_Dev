@@ -1,31 +1,54 @@
-{#- The GOV.UK tree's layout (ADR-152 decisions 6, 7 and 13; slice GR2a). The frame a page of this tree stands in, kept to what the
-    specification names: a skip link first, a banner landmark holding the product's name and the sign-out form, the page's own content
-    in the one main landmark, and the page's data block and scripts. There is no script or style in it, no footer and no
-    GOV.UK identity: the crown, the GOV.UK logotype and the GOV.UK typeface are shown only with `appearance.govuk_identity` on and on a
-    gov.uk address (decision 14), a switch this tree does not have yet, so none of them is here. The stylesheet is `packages/design`'s, built,
-    as the Default tree's is, until the GOV.UK tree has stylesheets of its own (it will use govuk-frontend's macros and styles when a
-    page first needs them; the package is in the licence register, and is not a dependency of this service yet). -#}
+{#- The GOV.UK tree's layout (ADR-152 decisions 6, 7, 13 and 14; slices GR2a and GF1). The frame a page of this tree stands in: a skip
+    link first, a banner landmark holding the organisation's and the service's names and the sign-out form, the phase banner, the page's
+    own content in the one main landmark, the slim footer, and the page's data block and scripts. There is no script or style in it. The
+    names, the phase and the banner's words are the deployment's settings (`server/frame.ts`, handed to every render as `frame` by one
+    middleware), the same for every reader, so the frame reads nothing. The GOV.UK identity (decision 14, slice GF2) is not in this file:
+    with `frame.identity` (the deployment's switch on, and a build that holds the identity's files) the logotype is
+    `identity-header.njk`; with `frame.crown` as well (the service's own public origin on gov.uk) the crown is in it, the GOV.UK typeface's
+    stylesheet is linked and the footer is `identity-footer.njk`, with Crown copyright and the licence line. Both templates are in a
+    switch-on build alone (`apps/pages/scripts/identity.mjs`). The stylesheet is `packages/design`'s, built, as the Default tree's is.
+    The places and the context banner (ADR-145 decisions 1 to 3, slice HM2) are what `server/places.ts` hands a page's own
+    render (as `framePlaces`) after the page has decided, and never the 404 page or a refusal. The protective marking strip (ADR-115
+    decision 2, slice SB2) is F2's macro, under the skip link: `frameMarking` (`server/markingStrip.ts`) on a page's own render, the
+    deployment's marking (`frame.markingFloor`) on every other. -#}
+{% from "macros/marking.njk" import markingStrip -%}
 <!doctype html>
 <html lang="en-GB" data-tree="govuk">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {% if csrfToken %}<meta name="csrf-token" content="{{ csrfToken }}">{% endif %}
-<title>{% block title %}{{ title }}{% endblock %} · OspreyFlow</title>
+<title>{% block title %}{{ title }}{% endblock %} · {{ frame.titleName }}</title>
 {% if stylesheet %}<link rel="stylesheet" href="{{ stylesheet }}">{% endif %}
-</head>
+{% if frame.identityStylesheet %}<link rel="stylesheet" href="{{ frame.identityStylesheet }}">
+{% endif %}</head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
+{{ markingStrip(frameMarking if frameMarking is defined else frame.markingFloor) }}
 <header class="app-header">
-<span class="brand-mark__name">OspreyFlow</span>
-{% if csrfToken %}<div class="app-header__account"><form method="post" action="/session/sign-out">
+{% if frame.identity %}{% include "identity-header.njk" %}{% if frame.identityServiceName %}<span class="app-header__service">{{ frame.identityServiceName }}</span>
+{% endif %}{% else %}<span class="brand-mark__name">{{ frame.name }}</span>
+{% if frame.serviceName %}<span class="app-header__service">{{ frame.serviceName }}</span>
+{% endif %}{% endif %}{% if framePlaces and framePlaces.links.length %}<nav class="govuk-places" aria-label="Places"><ul class="govuk-places__list">
+{% for place in framePlaces.links %}<li><a class="govuk-places__item" href="{{ place.href }}"{% if place.current %} aria-current="page"{% endif %}>{{ place.name }}</a></li>
+{% endfor %}</ul></nav>
+{% endif %}{% if csrfToken %}<div class="app-header__account"><form method="post" action="/session/sign-out">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <button type="submit" class="btn">Sign out</button>
-</form></div>
+</form><a class="app-header__account-link" href="/account">Your account</a></div>
 {% endif %}</header>
-<main id="main" tabindex="-1">
+{% if frame.bannerWords %}<div class="phase-banner" role="region" aria-label="Service phase">
+<p>{% if frame.phaseTag %}<strong class="phase-banner__tag">{{ frame.phaseTag }}</strong> {% endif %}<span>{{ frame.bannerWords }}</span></p>
+</div>
+{% endif %}{% if framePlaces and framePlaces.banner %}<div class="govuk-notification-banner context-banner--govuk" role="region" aria-label="Where you are">
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ framePlaces.banner }}</p></div>
+</div>
+{% endif %}<main id="main" tabindex="-1">
 {% block content %}{% endblock %}
 </main>
+<footer class="app-footer">
+{% if frame.crown %}{% include "identity-footer.njk" %}{% else %}<p>{% if frame.organisation %}Run by {{ frame.organisation }} · {% endif %}Built with OspreyFlow, open source. · <a href="{{ frame.statementsPath }}">Accessibility statement</a> · <a href="{{ frame.cookiesPath }}">Cookies</a></p>
+{% endif %}</footer>
 {#- The data block a page's interactive module reads (ADR-152 decision 1). It is data, not code: nothing here needs a script to run. -#}
 {% block page_data %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{"page":"{{ page }}"}</script>{% endblock %}
 {#- A page's modules go here, each a script element whose src is asset('modules/NAME.ts'), a file the build made. Never inline code. -#}
