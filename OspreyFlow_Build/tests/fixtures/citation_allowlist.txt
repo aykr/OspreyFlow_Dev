@@ -119,3 +119,10 @@ apps/workspace/src/map/sigmaMaplibreLayer.ts
 # The slice's away report, the moved file's own "Moved here from" line and the spec/08 row that cites that line name the old
 # place as history and stay as written.
 apps/workspace/src/canvas/communities.ts
+
+# Moved to `packages/glass-shared/src/` by the ASK2 unit: `patterns/store.ts` (GG4i1), `strength/words.ts` (GG4i2) and
+# `resolution/explainView.ts` (GG4i3). The parts' away reports and the build plan's row name the old place as history and
+# stay as written (ASK2 catch-up review, 30 November 2026).
+apps/workspace/src/patterns/store.ts
+apps/workspace/src/strength/words.ts
+apps/workspace/src/resolution/explainView.ts

@@ -206,7 +206,7 @@ Each case's own check also has its planted fault in the test, beside it.
 
 The tab-order pins (shared, append-only, by rule 5's widening): `askServer.ts`'s `ASK_TAB_ORDER`, `ask.test.ts`'s Viewer stops,
 `ask-post.test.ts`'s `EDITOR_STOPS` and `ask-review.test.ts`'s AC44 list, each added to with a comment. `FUNCTIONS.yaml`'s `ask-chat`
-scenario ids. `routes.yaml` is unchanged (the same path), and so is `scripts/build.mjs` (no new words file).
+scenario ids. `routes.yaml` is unchanged (the same path), and so is `apps/pages/scripts/build.mjs` (no new words file).
 
 ## Review as a stranger: gaps, and what could not be checked
 
