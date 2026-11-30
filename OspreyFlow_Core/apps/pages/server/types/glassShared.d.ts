@@ -540,7 +540,7 @@ export interface InspectorAction {
   limit?: number;
 }
 export interface InspectorPart {
-  id: "details" | "links" | "contacts" | "history" | "events" | "notes" | "left-out";
+  id: "details" | "links" | "contacts" | "history" | "events" | "notes" | "risk" | "left-out";
   title: string;
   facts: InspectorFact[];
   says: string[];
@@ -612,5 +612,10 @@ export function linkInspection(input: {
   notes: InspectorAnswer<InspectorNote[]>;
   notesWrite?: NotesWrite;
 }): InspectorView;
-export function nodeInspection(input: { place: InspectorPlace; nodeId: string; asks: readonly { edgeType: string; limit: number; answer: InspectorAnswer<InspectorContacts> }[] }): InspectorView;
+export function nodeInspection(input: {
+  place: InspectorPlace;
+  nodeId: string;
+  asks: readonly { edgeType: string; limit: number; answer: InspectorAnswer<InspectorContacts> }[];
+  risk?: { may: boolean } | { unread: true };
+}): InspectorView;
 export function eventsNounOfPage(page: InspectorEventPage): "emails" | "messages" | "events";

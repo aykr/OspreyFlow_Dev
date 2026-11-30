@@ -48,10 +48,11 @@ TESTS = {
     "inspector.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "inspector.spec.ts",
     "inspector-write.test.ts": PAGES / "test" / "govuk" / "inspector-write.test.ts",
     "live-inspector-write.spec.ts": PAGES / "test" / "govuk" / "live-inspector-write.spec.ts",
+    "risk.test.ts": PAGES / "test" / "govuk" / "risk.test.ts",
 }
 
 SECTION = "## Scenario IN"
-EXPECTED_IDS = [f"IN{n}" for n in range(1, 34)]
+EXPECTED_IDS = [f"IN{n}" for n in range(1, 46)]
 ROW = "inspector"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*"([^"]*)\"""")
 TOKEN = re.compile(r"\bIN\d+\b")
@@ -66,6 +67,15 @@ MODELS: dict[str, tuple[Path, str]] = {
     "LinkNote": (CORE / "packages" / "schemas" / "domain.py", "linkNotesOf"),
     "SharedContacts": (CORE / "packages" / "schemas" / "explore.py", "sharedContactsOf"),
     "SharedContact": (CORE / "packages" / "schemas" / "explore.py", "sharedContactsOf"),
+    # GG3d3: the risk page's, read by `riskReadOf` in `server/views/riskWords.ts` (READER_FILES).
+    "NeighbourhoodRisk": (CORE / "packages" / "schemas" / "domain.py", "riskReadOf"),
+    "RiskContribution": (CORE / "packages" / "schemas" / "domain.py", "riskReadOf"),
+}
+
+#: A reader that is not the view model's, by model: the file it is in.
+READER_FILES: dict[str, Path] = {
+    "NeighbourhoodRisk": PAGES / "server" / "views" / "riskWords.ts",
+    "RiskContribution": PAGES / "server" / "views" / "riskWords.ts",
 }
 
 #: The fields the panel draws, by model: each must be read by its strict reader, by name.
@@ -78,6 +88,8 @@ DRAWN: dict[str, tuple[str, ...]] = {
     "LinkNote": ("body", "created_at", "edited_at", "mine"),
     "SharedContacts": ("contacts", "total"),
     "SharedContact": ("node", "shared"),
+    "NeighbourhoodRisk": ("score", "max_hops", "decay", "window_days", "as_of", "contributions"),
+    "RiskContribution": ("name", "hops", "contribution", "summaries"),
 }
 
 #: GG3d2: each request a write sends, the file it is defined in, the file that builds it, and how a field it sends is written there.
@@ -130,7 +142,7 @@ def left_out_of(section: str) -> dict[str, list[str]]:
     """The "Left out, by field name." paragraph: each `Of `Model`:` sentence and the backticked names in it."""
     paragraph = section[section.index("**Left out, by field name.**") :].split("\n\n")[0]
     out: dict[str, list[str]] = {}
-    for model, rest in re.findall(r"Of `(\w+)`(?:'s `\w+`)?: (.*?)(?=\. Of `|\. Neighbourhood|$)", paragraph, flags=re.S):
+    for model, rest in re.findall(r"Of `(\w+)`(?:'s `\w+`)?: (.*?)(?=\. Of `|\. A link's strength|$)", paragraph, flags=re.S):
         out[model] = re.findall(r"`(\w+)`", rest)
     return out
 
@@ -147,6 +159,7 @@ def inputs() -> dict[str, Any]:
         "functions": yaml.safe_load(read(FUNCTIONS)),
         "tests": {name: read(path) for name, path in TESTS.items()},
         "view_model": read(VIEW_MODEL),
+        "reader_files": {name: read(path) for name, path in READER_FILES.items()},
         "models": {name: read(path) for name, (path, _) in MODELS.items()},
         "sent_models": {name: read(path) for name, (path, _, _) in SENT.items()},
         "builders": {name: read(builder) for name, (_, builder, _) in SENT.items()},
@@ -158,7 +171,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
     rows = rows_of(section_of(data["spec"]))
     problems: list[str] = []
     if sorted(rows, key=lambda i: int(i[2:])) != EXPECTED_IDS:
-        problems.append(f"the scenario's ids are {sorted(rows)}, not IN1 to IN33")
+        problems.append(f"the scenario's ids are {sorted(rows)}, not IN1 to IN45")
     titled: dict[str, set[str]] = {}
     for name, source in data["tests"].items():
         for title in TITLE.findall(source):
@@ -229,7 +242,7 @@ def census_problems(data: dict[str, Any]) -> list[str]:
             continue
         drawn = DRAWN[model]
         out = left.get(model, [])
-        source = reader_source(data["view_model"], reader)
+        source = reader_source(data["reader_files"].get(model, data["view_model"]), reader)
         for field in fields:
             if field in drawn and field in out:
                 problems.append(f"{model}.{field} is both drawn and left out")
@@ -358,7 +371,7 @@ def _cited(path: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
 
 
 PLANTS: dict[str, tuple[Callable[[dict[str, Any]], None], str]] = {
-    "a row removed": (_spec("| IN16 |", "| XX16 |"), "not IN1 to IN33"),
+    "a row removed": (_spec("| IN16 |", "| XX16 |"), "not IN1 to IN45"),
     "a case removed from its page test": (_test("live-inspector.spec.ts", '"IN8: two', '"two'), "IN8 has no case in live-inspector.spec.ts"),
     "a case naming no row": (_test("inspector.test.ts", '"IN3: a history', '"IN99: a history'), "names IN99"),
     "a row naming the wrong page test": (_spec("| `live-inspector.spec.ts` | GOV.UK |\n| IN9", "| `inspector.test.ts` | GOV.UK |\n| IN9"), "IN8 has no case in inspector.test.ts"),

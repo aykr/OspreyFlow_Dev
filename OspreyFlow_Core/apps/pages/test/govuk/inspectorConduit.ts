@@ -136,7 +136,23 @@ export interface InspectorWorld {
   answers?: { path: string; status: number; body: unknown }[];
   /** GG3d2: the case reads a composite (`composite_read_only` on every change). */
   composite?: boolean;
+  /** GG3d3: each reader's neighbourhood risk by node, as the route works it out from that reader's own visible graph; `"too-large"`
+   * for one past `MAX_NEIGHBOURHOOD`. A node not here is one the reader may not see, or none: the one 404. */
+  risk?: Record<string, ReturnType<typeof riskOf> | "too-large">[];
 }
+
+/** A `NeighbourhoodRisk` as the route sends it, its ids the page must never draw. */
+export const riskOf = (nodeId: string, contributions: { name: string; hops: number; contribution: number; summaries: string[] }[], over: Partial<{ max_hops: number; decay: number; window_days: number; as_of: string }> = {}) => ({
+  node_id: nodeId,
+  score: contributions.reduce((sum, c) => sum + c.contribution, 0),
+  max_hops: 2,
+  decay: 0.5,
+  window_days: 90,
+  as_of: "2026-03-12",
+  ...over,
+  contributions: contributions.map((c, i) => ({ node_id: "node-secret-" + i, alert_ids: ["alert-secret-" + i], ...c })),
+});
+export const TOO_LARGE = "More than 2,000 entities lie within two links of it, so it was not scored in part";
 
 /** GG3d2: the writes, each with its body as sent. */
 export interface Written {
@@ -277,7 +293,30 @@ function writeAnswer(
   return [200, { edge: newEdge, delta: { op: "replace_edge", old_edge_id: linkId, edge: newEdge }, change: entry }];
 }
 
+const RISK = /^\/v1\/investigations\/([^/]+)\/risk\/([^/]+)$/;
+
+/**
+ * GG3d3: `GET …/risk/{node}` (`neighbourhood_risk_route`) in the route's order: the bearer; the route-level right `trace_ownership`
+ * (403 `right_required` naming it, before the case's gate); the case's gate (Viewer: no level, another case: 404); a node the reader may
+ * not see, or none (`NodeNotVisibleError`: 404 `node_not_found`, never a 403); a neighbourhood too large (409 `neighbourhood_too_large`
+ * with its sentence, nothing scored in part); then the reader's own figure.
+ */
+function riskAnswer(options: { caseId: string; readers: InspectorReader[]; world: InspectorWorld }, method: string, path: string, token: string): [number, unknown] {
+  const route = RISK.exec(path) as RegExpExecArray;
+  if (method !== "GET") return [405, { detail: "Method Not Allowed" }];
+  const place = options.readers.findIndex((r) => r.token === token);
+  const reader = options.readers[place];
+  if (!reader) return [401, { detail: "Not authenticated" }];
+  if (!(reader.rights ?? []).includes("trace_ownership")) return [403, { detail: { error: "right_required", right: "trace_ownership" } }];
+  if (route[1] !== options.caseId || reader.level === undefined) return [404, NOT_FOUND_CASE];
+  const found = options.world.risk?.[place]?.[route[2] as string];
+  if (found === undefined) return [404, { error: "node_not_found" }];
+  if (found === "too-large") return [409, { error: "neighbourhood_too_large", detail: TOO_LARGE }];
+  return [200, found];
+}
+
 const isWritePath = (method: string, path: string): boolean =>
+  RISK.test(path) ||
   path === "/v1/handling-scheme" || LINK_TYPES.test(path) || CHANGE.test(path) || (NOTES.test(path) && method !== "GET");
 
 export function inspectorFixture(options: { caseId: string; readers: InspectorReader[]; world: InspectorWorld; push?: (frame: Record<string, unknown>) => void }): {
@@ -304,7 +343,9 @@ export function inspectorFixture(options: { caseId: string; readers: InspectorRe
         const header = String(req.headers["authorization"] ?? "");
         const token = header.startsWith("Bearer ") ? header.slice(7) : "";
         if (req.method !== "GET") writes.push({ method: req.method ?? "", path, token, body });
-        const [status, answer] = writeAnswer(options, req.method ?? "", path, token, body);
+        // GG3d3: a risk read is recorded with the reads, with its bearer.
+        if (req.method === "GET" && RISK.test(path)) calls.push({ method: "GET", path, query: Object.fromEntries(url.searchParams.entries()), token });
+        const [status, answer] = RISK.test(path) ? riskAnswer(options, req.method ?? "", path, token) : writeAnswer(options, req.method ?? "", path, token, body);
         res.writeHead(status, status === 204 ? {} : { "Content-Type": "application/json" });
         res.end(status === 204 ? undefined : JSON.stringify(answer));
       });

@@ -13,6 +13,7 @@ import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { LIVE_PATH, READY, openLive, withLive } from "../liveGraphServer.js";
 import { DEPOT, DEPOT_WORLD, DEPOT_WRITE, SAID, writeWorld } from "../inspectorWorld.js";
+import { riskOf } from "../inspectorConduit.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -302,6 +303,27 @@ test("IK11 (IN33): the Author lowers the marking by keyboard, after its confirma
       registerCovered("INSPECTOR_ACTIONS", "lower-a-links-handling-with-a-confirmation-by-keyboard");
     },
     { snapshots: [DEPOT_WRITE], inspector: writeWorld(), level: "author", rights: WRITER },
+  );
+});
+
+test("IK12 (IN44): Tab to Neighbourhood risk in the inspector, Enter, and the risk page with its table", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await page.keyboard.press("Control+Shift+ArrowRight");
+      await expect(page.locator("#inspector-heading")).toHaveText("Harbour Freight Ltd, Organisation");
+      const link = page.locator('#inspector [data-part="risk"]').getByRole("link", { name: "Neighbourhood risk of Harbour Freight Ltd" });
+      await tabTo(page, link);
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Neighbourhood risk");
+      await expect(page.locator("main")).toContainText("Of the item you chose: Harbour Freight Ltd.");
+      await expect(page.locator("main table tbody tr")).toHaveCount(1);
+      await tabTo(page, page.getByRole("link", { name: "Back to the case's live graph" }));
+      registerCovered("INSPECTOR_ACTIONS", "score-a-neighbourhoods-risk-by-keyboard");
+    },
+    { snapshots: [DEPOT], inspector: { ...DEPOT_WORLD, risk: [{ sup: riskOf("sup", [{ name: "Night crew", hops: 1, contribution: 1, summaries: ["Deliveries at night to a closed office"] }]) }] }, rights: ["investigate", "trace_ownership"] },
   );
 });
 
