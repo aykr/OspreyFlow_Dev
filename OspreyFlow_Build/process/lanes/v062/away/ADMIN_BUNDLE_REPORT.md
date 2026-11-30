@@ -1,4 +1,4 @@
-State: RUNNING (14:02 UTC: main and welcome merged, the reds found so far fixed; running the full gate, make -k ci)
+State: RUNNING (14:12 UTC: make -k ci run, its one red fixed (ruff); running harness-a11y, then make test)
 
 # ADMIN bundle report (bundling session on the server, 30 November 2026)
 
