@@ -127,6 +127,9 @@ export interface Board {
   drawn: string[];
   /** Its own layout, by element id: where an item drawn by form was placed (slice GG4d). Others are placed in a row. */
   layout?: Record<string, { x: number; y: number }>;
+  /** Set where the test says every place the board stores (slice GG4e1; a fraction of the board's width and height): an item shown with
+   * no place in `layout` is then sent none, as the route sends none for a reference of a board made from a selection, which stores none. */
+  storedOnly?: boolean;
 }
 
 export interface Call {
@@ -449,7 +452,13 @@ export function openedOf(board: Board, reader: Reader, options: BoardsConduitOpt
     edges: edges.map((e) => edgeOf(e, board.case_id, unit, reader.id)),
     drawn,
     items,
-    layout: Object.fromEntries(nodes.map((n, i) => [n.id, board.layout?.[n.id] ?? { x: 0.1 * (i + 1), y: 0.5 }])),
+    // The route's own filter (`boards.py`, `if k in set(shown)`): a stored place of an item the reader is not shown is never sent.
+    layout: Object.fromEntries(
+      nodes.flatMap((n, i) => {
+        const at = board.layout?.[n.id] ?? (board.storedOnly === true ? undefined : { x: 0.1 * (i + 1), y: 0.5 });
+        return at === undefined ? [] : [[n.id, at] as const];
+      }),
+    ),
     missing,
     node_types: ["Person", "Vessel", "Organisation"],
     link_types: ["KNOWS", "OWNS"],

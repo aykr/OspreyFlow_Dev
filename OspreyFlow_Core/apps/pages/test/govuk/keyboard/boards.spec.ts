@@ -50,6 +50,8 @@ test.describe("the boards page with scripts", () => {
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=k-quay$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quay sketch");
       await expect(page.getByRole("table", { name: "Links on this board" }).getByRole("rowheader")).toHaveText(["Boards at night"]);
+      // The board's picture (GG4e1; scenario BD54) is one image above the tables: no stop of its own, and no action to reach.
+      await expect(page.getByRole("img", { name: "A picture of the board; the same items and links are in the tables below" })).toBeVisible();
       expect(await tabOrder(page)).toEqual(BOARD_TAB_ORDER);
       await page.getByRole("link", { name: "Back to this case's boards" }).focus();
       await page.keyboard.press("Enter");
