@@ -24,7 +24,7 @@ export const ADMIN_MAPS_WORDS = {
   basemapColumns: ["Provider", "File", "State"],
   built: (when: string, size: string): string => `Built ${when}${size ? `, ${size}` : ""}`,
   notBuilt: "Not built yet",
-  glyphsRow: "Place-name fonts",
+  glyphFonts: "Place-name fonts",
   glyphsInstalled: "Installed",
   glyphsMissing: "Not installed: the map is drawn without names",
   areas: "Prefetch areas",
@@ -376,7 +376,7 @@ export function mapsView(body: unknown): MapsView | undefined {
     if (!isObject(b) || !isString(b["provider_id"]) || !isString(b["file"]) || typeof b["built"] !== "boolean" || !optionalString(b["built_at"])) return undefined;
     basemaps.push([b["provider_id"], b["file"], b["built"] ? ADMIN_MAPS_WORDS.built(isString(b["built_at"]) ? utcStampOf(b["built_at"]) : "", bytes(b["size_bytes"])) : ADMIN_MAPS_WORDS.notBuilt]);
   }
-  const glyphs = [ADMIN_MAPS_WORDS.glyphsRow, (basemap["glyph_fonts"] as string[]).join(", "), basemap["glyphs_installed"] ? ADMIN_MAPS_WORDS.glyphsInstalled : ADMIN_MAPS_WORDS.glyphsMissing];
+  const glyphs = [ADMIN_MAPS_WORDS.glyphFonts, (basemap["glyph_fonts"] as string[]).join(", "), basemap["glyphs_installed"] ? ADMIN_MAPS_WORDS.glyphsInstalled : ADMIN_MAPS_WORDS.glyphsMissing];
   const areas: string[][] = [];
   for (const a of body["areas"]) {
     if (!isObject(a) || !isObject(a["area"]) || !isNumber(a["tiles"])) return undefined;

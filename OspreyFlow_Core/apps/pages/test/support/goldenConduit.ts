@@ -116,6 +116,9 @@ const reply = (res: ServerResponse, status: number, body: unknown): void => {
 
 /** One route's goldens, or several routes' at once (slice AD3b: a page that reads three routes on one render is served all three). Two
  * goldens answering the same reader, method, path and query are refused: one request has one answer. */
+/** The reads the GOV.UK shell makes around every page (the frame, and Home at sign-in), never a page's own route. */
+const SHELL_READS: ReadonlySet<string> = new Set(["/v1/me", "/v1/me/rights", "/v1/me/needs-you", "/v1/investigations", "/v1/handling-scheme"]);
+
 export async function goldenConduit(routes: string | readonly string[], tokens: Record<string, string>): Promise<GoldenConduit> {
   const answers = new Map<string, Omit<GoldenAnswer, "writtenBy">>();
   for (const routeId of typeof routes === "string" ? [routes] : routes) {
@@ -144,9 +147,15 @@ export async function goldenConduit(routes: string | readonly string[], tokens: 
     const header = req.headers["authorization"];
     const seen: Seen = { method, path: target.pathname, query: target.searchParams, authorization: header };
     const reported = method === "POST" && target.pathname === "/v1/session-events";
-    if (!reported) conduit.calls.push(seen);
     const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
     const reader = token === undefined ? undefined : readerOf.get(token);
+    if (!reported) conduit.calls.push(seen);
+    // The shell's own reads (the frame's rights and scheme on every render, slices HM2 and SB2; the sign-in's Home render, HM1 and NY1)
+    // are not the page's route: when no golden answers one, it is recorded as a call and answered as the Conduit answers a path it has
+    // no golden for, but is not a miss (the frame's own tests hold the frame). One a golden answers is answered as before.
+    if (reader !== undefined && method === "GET" && SHELL_READS.has(target.pathname) && !answers.has(keyOf(reader, method, target.pathname, target.searchParams))) {
+      return reply(res, 404, { detail: "Not Found" });
+    }
     if (reader === undefined) return reply(res, 401, { detail: "Not authenticated" });
     if (reported) {
       res.writeHead(204);

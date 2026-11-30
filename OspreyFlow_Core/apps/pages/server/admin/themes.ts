@@ -28,11 +28,12 @@
  */
 import type { Request } from "express";
 
+import type { AppearanceSource } from "../appearance.js";
 import { ConduitUnreachable, v1 } from "../conduit.js";
 import type { Call, Conduit, Reply } from "../conduit.js";
 import { UploadRefusal, drainBody, readUploadForm } from "../upload.js";
-import { ADMIN_THEMES_WORDS, PHASES, logoIsSet, logoRefusalOf, themesRefusalOf, themesView } from "../views/adminThemesWords.js";
-import type { ThemesValues, ThemesView } from "../views/adminThemesWords.js";
+import { ADMIN_THEMES_WORDS, LINK_PAIRS, PHASES, logoIsSet, logoRefusalOf, pairsOf, themesRefusalOf, themesView } from "../views/adminThemesWords.js";
+import type { LinkPair, ThemesValues, ThemesView } from "../views/adminThemesWords.js";
 import { refusalWords } from "../views/studioWords.js";
 import { formKind } from "../csrf.js";
 import { ask, refused } from "./section.js";
@@ -57,8 +58,44 @@ const CHECK_REFUSED = "This request could not be checked, so it was not carried 
 
 interface Extra {
   values?: ThemesValues;
-  error?: { field: string | null; words: string };
+  /** `anchor` is the field the summary links to, when the refusal names one the form has. */
+  error?: { field: string | null; words: string; anchor?: string };
   logoError?: string;
+}
+
+const SIMPLE_FIELDS = ["organisation", "service_name", "phase", "banner_text", "footer_statement", "sign_in_sentence", "accessibility_statement", "privacy_notice", "cookies"];
+
+/**
+ * A link list's filled pairs as the Conduit takes them (slice AD4e): only the filled pairs, in order, a pair with either half typed
+ * counting as filled (the Conduit judges a half-empty one in its own words); with none filled, none. `at` keeps each one's place on
+ * the form, so a refusal of the Conduit's n-th link is said as the form's own pair.
+ */
+function filledPairs(fields: Record<string, string>, list: "header_links" | "footer_links"): { links: LinkPair[] | null; at: number[] } {
+  const links: LinkPair[] = [];
+  const at: number[] = [];
+  for (let n = 1; n <= LINK_PAIRS; n += 1) {
+    const text = fields[`${list}-${n}-text`] ?? "";
+    const href = fields[`${list}-${n}-href`] ?? "";
+    if (text === "" && href === "") continue;
+    links.push({ text, href });
+    at.push(n);
+  }
+  return { links: links.length === 0 ? null : links, at };
+}
+
+/** The Conduit's refusal said as the form numbers its pairs, with the field to link to. */
+function refusalOnTheForm(why: { field: string | null; words: string }, places: Record<string, number[]>): Extra["error"] {
+  const field = why.field;
+  if (field === "header_links" || field === "footer_links") {
+    const m = /^(Header|Footer) link (\d+): /.exec(why.words);
+    if (m) {
+      const pair = places[field]?.[Number(m[2]) - 1] ?? Number(m[2]);
+      const words = `${m[1]} link ${pair}: ${why.words.slice(m[0].length)}`;
+      return { field, words, anchor: `${field}-${pair}-${/link text/.test(words) ? "text" : "href"}` };
+    }
+    return { field, words: why.words, anchor: `${field}-1-text` };
+  }
+  return field !== null && SIMPLE_FIELDS.includes(field) ? { field, words: why.words, anchor: field } : { field, words: why.words };
 }
 
 function page(status: number, view: Record<string, unknown>, frame: boolean, extra: Record<string, unknown> = {}): SectionOutcome {
@@ -157,24 +194,54 @@ function fieldsOf(req: Request): Record<string, string> {
 
 const orNone = (value: string | undefined): string | null => (value === undefined || value === "" ? null : value);
 
+/**
+ * A change the Conduit took: this process's kept appearance is dropped, so the saver's next page (after the 303) is drawn from the
+ * Conduit's new answer (slice AD4c, `server/appearance.ts`; question 3 (a) of its brief). Another replica waits out its 30 seconds.
+ */
+function forgetAppearance(req: Request): void {
+  (req.app.locals["appearance"] as AppearanceSource | undefined)?.forget();
+}
+
 async function save(req: Request, conduit: Conduit, fields: Record<string, string>): Promise<SectionOutcome> {
   const values: ThemesValues = {
     organisation: fields["organisation"] ?? "",
     service_name: fields["service_name"] ?? "",
     phase: fields["phase"] ?? "none",
     banner_text: fields["banner_text"] ?? "",
+    header_links: pairsOf([1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ text: fields[`header_links-${n}-text`] ?? "", href: fields[`header_links-${n}-href`] ?? "" }))),
+    footer_links: pairsOf([1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ text: fields[`footer_links-${n}-text`] ?? "", href: fields[`footer_links-${n}-href`] ?? "" }))),
+    footer_statement: fields["footer_statement"] ?? "",
+    sign_in_sentence: fields["sign_in_sentence"] ?? "",
+    accessibility_statement: fields["accessibility_statement"] ?? "",
+    privacy_notice: fields["privacy_notice"] ?? "",
+    cookies: fields["cookies"] ?? "",
   };
-  // Exactly the four Themes keys, built here: nothing else the form carries is sent.
-  const json = { service_name: orNone(values.service_name), organisation: orNone(values.organisation), phase: values.phase, banner_text: orNone(values.banner_text) };
+  const header = filledPairs(fields, "header_links");
+  const footer = filledPairs(fields, "footer_links");
+  // Exactly the Themes keys, built here: nothing else the form carries is sent. Of a link list, only the filled pairs, in order.
+  const json = {
+    service_name: orNone(values.service_name),
+    organisation: orNone(values.organisation),
+    phase: values.phase,
+    banner_text: orNone(values.banner_text),
+    header_links: header.links,
+    footer_links: footer.links,
+    footer_statement: orNone(values.footer_statement),
+    sign_in_sentence: orNone(values.sign_in_sentence),
+    accessibility_statement: orNone(values.accessibility_statement),
+    privacy_notice: orNone(values.privacy_notice),
+    cookies: orNone(values.cookies),
+  };
   const reply = await write(conduit, { method: "PUT", path: v1("appearance"), json });
   const stop = settled(reply);
   if (stop) return stop;
   if (reply?.status === 422) {
     const why = themesRefusalOf(reply.json);
     if (why === undefined) return message(502, ADMIN_THEMES_WORDS.notDone);
-    return themesPage(conduit, 422, { values, error: why });
+    return themesPage(conduit, 422, { values, error: refusalOnTheForm(why, { header_links: header.at, footer_links: footer.at }) });
   }
   if (reply?.status !== 200) return message(502, ADMIN_THEMES_WORDS.notDone);
+  forgetAppearance(req);
   req.session.themesSaid = ADMIN_THEMES_WORDS.saved;
   return { kind: "see-other", location: SECTION_HREF };
 }
@@ -185,6 +252,7 @@ async function removeLogo(req: Request, conduit: Conduit, fields: Record<string,
   const stop = settled(reply);
   if (stop) return stop;
   if (reply?.status !== 200) return message(502, ADMIN_THEMES_WORDS.notDone);
+  forgetAppearance(req);
   req.session.themesSaid = ADMIN_THEMES_WORDS.logoRemoved;
   return { kind: "see-other", location: SECTION_HREF };
 }
@@ -241,6 +309,7 @@ async function uploadLogo(req: Request, conduit: Conduit): Promise<SectionOutcom
     return themesPage(conduit, reply.status, { logoError: words });
   }
   if (reply?.status !== 200) return message(502, ADMIN_THEMES_WORDS.notDone);
+  forgetAppearance(req);
   req.session.themesSaid = ADMIN_THEMES_WORDS.logoSet;
   return { kind: "see-other", location: SECTION_HREF };
 }

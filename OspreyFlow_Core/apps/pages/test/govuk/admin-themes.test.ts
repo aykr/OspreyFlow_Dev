@@ -35,6 +35,9 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, ANSWERS, IDENTITY_WORDS, logoFile, themesConduit } from "./adminThemesConduit.js";
 import type { ThemesConduit, ThemesConduitOptions } from "./adminThemesConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
+import { readFileSync } from "node:fs";
+import { WIDER_TABLE, wideRefusal } from "./adminThemesConduit.js";
 
 const SECTION = "/admin?section=themes";
 const NOWHERE = "/nothing-is-served-here";
@@ -163,7 +166,7 @@ describe("Admin › Themes (the govuk tree)", () => {
     expect(mainOf(other.text)).toContain('<img src="/v1/appearance/logo" alt="">');
   });
 
-  it("TH32: Save sends one PUT of exactly the four Themes keys, then a 303 and the banner, said once", async () => {
+  it("TH32: Save sends one PUT of exactly the Themes keys (the four, and AD4e's seven), then a 303 and the banner, said once", async () => {
     const w = await world();
     const sent = await post(w, { ...FULL, brand: "ospreyflow", govuk_identity: "true" });
     expect(sent.status).toBe(303);
@@ -172,6 +175,8 @@ describe("Admin › Themes (the govuk tree)", () => {
     expect(put.map((c) => `${c.method} ${c.url}`)).toEqual(["PUT /v1/appearance"]);
     expect(JSON.parse(put[0]?.body.toString("utf8") ?? "{}")).toEqual({
       service_name: "Order tracking", organisation: "Deliveries unit", phase: "live", banner_text: "Orders are synthetic.",
+      // The wider list (slice AD4e), sent as none when the form leaves it empty.
+      header_links: null, footer_links: null, footer_statement: null, sign_in_sentence: null, accessibility_statement: null, privacy_notice: null, cookies: null,
     });
     const after = await getAs(w, SECTION);
     expect(textOf(mainOf(after.text))).toContain(ADMIN_THEMES_WORDS.saved);
@@ -180,7 +185,7 @@ describe("Admin › Themes (the govuk tree)", () => {
     // An empty field is sent as none, so the Conduit's default holds.
     const blank = await world();
     await post(blank, { ...FULL, banner_text: "", organisation: "" });
-    expect(JSON.parse(writes(blank.conduit)[0]?.body.toString("utf8") ?? "{}")).toEqual({ service_name: "Order tracking", organisation: null, phase: "live", banner_text: null });
+    expect(JSON.parse(writes(blank.conduit)[0]?.body.toString("utf8") ?? "{}")).toEqual({ service_name: "Order tracking", organisation: null, phase: "live", banner_text: null, header_links: null, footer_links: null, footer_statement: null, sign_in_sentence: null, accessibility_statement: null, privacy_notice: null, cookies: null });
   });
 
   it("TH33: a refusal is the error summary with the field's own words on its field, the entry kept", async () => {
@@ -310,5 +315,60 @@ describe("Admin › Themes (the govuk tree)", () => {
     expect(nav).toContain('href="/admin?section=themes"');
     const other = await getAs(await world({ rights: ["manage_geospatial", "manage_models"] }), "/admin");
     expect(other.text).not.toContain("section=themes");
+  });
+
+  it("TH60: the wider list with scripts off: 8 fixed pairs of link fields each, the two wordings and the three statement links; only filled pairs are sent, in order", async () => {
+    const w = await world({
+      appearance: { header_links: [{ text: "Help", href: "/help" }], privacy_notice: "https://www.example.gov.uk/privacy" },
+    });
+    const page = mainOf((await getAs(w, SECTION)).text);
+    for (const list of ["header_links", "footer_links"]) {
+      for (let n = 1; n <= 8; n += 1) {
+        expect(page, `${list} ${n}`).toMatch(new RegExp(`<input type="text" id="${list}-${n}-text" name="${list}-${n}-text"`));
+        expect(page, `${list} ${n}`).toMatch(new RegExp(`<input type="text" id="${list}-${n}-href" name="${list}-${n}-href"`));
+      }
+      expect(page).not.toContain(`id="${list}-9-text"`);
+    }
+    // Filled from what is in force, each pair in its place.
+    expect(page).toMatch(/id="header_links-1-text" name="header_links-1-text" value="Help"/);
+    expect(page).toMatch(/id="header_links-1-href" name="header_links-1-href" value="\/help"/);
+    expect(page).toMatch(/id="privacy_notice" name="privacy_notice" value="https:\/\/www.example.gov.uk\/privacy"/);
+    for (const area of ["footer_statement", "sign_in_sentence"]) expect(page).toMatch(new RegExp(`<textarea id="${area}" name="${area}"`));
+    expect(textOf(page)).toContain(ADMIN_THEMES_WORDS.statementHint);
+    expect(textOf(page)).toContain(ADMIN_THEMES_WORDS.privacyHint);
+    expect(page).not.toMatch(/<script|\son[a-z]+=/);
+    // Pairs 1 and 3 filled, 2 blank: one PUT with two links, in that order.
+    w.conduit.calls.splice(0);
+    const sent = await post(w, {
+      ...FULL,
+      "footer_links-1-text": "Deliveries guidance", "footer_links-1-href": "/help",
+      "footer_links-2-text": "", "footer_links-2-href": "",
+      "footer_links-3-text": "Contact us", "footer_links-3-href": "https://www.example.gov.uk/contact",
+      footer_statement: "Orders shown here are synthetic.",
+      cookies: "",
+    });
+    expect(sent.status).toBe(303);
+    const put = writes(w.conduit);
+    expect(put.map((c) => `${c.method} ${c.url}`)).toEqual(["PUT /v1/appearance"]);
+    const body = JSON.parse(put[0]?.body.toString("utf8") ?? "{}") as Record<string, unknown>;
+    expect(body["footer_links"]).toEqual([{ text: "Deliveries guidance", href: "/help" }, { text: "Contact us", href: "https://www.example.gov.uk/contact" }]);
+    expect(body["header_links"]).toBeNull();
+    expect(body["footer_statement"]).toBe("Orders shown here are synthetic.");
+    expect(body["cookies"]).toBeNull();
+    // A refusal names the pair as the form numbers it: the Conduit counts the second link sent, which is the form's third.
+    const bad = await post(w, { ...FULL, "footer_links-1-text": "Help", "footer_links-1-href": "/help", "footer_links-3-text": "Elsewhere", "footer_links-3-href": "javascript:alert(1)" });
+    expect(bad.status).toBe(422);
+    const said = mainOf(bad.text);
+    expect(said).toContain('<a href="#footer_links-3-href">Footer link 3: the address must start with / or https://.</a>');
+    expect(said).toMatch(/id="footer_links-3-href" name="footer_links-3-href" value="javascript:alert\(1\)"/);
+  });
+
+  it("TH60: the fixture Conduit refuses the wider list as the real check does, row by row of the shared table", () => {
+    const rows = WIDER_TABLE.length;
+    expect(rows).toBeGreaterThan(30);
+    for (const row of WIDER_TABLE) expect(wideRefusal({ [row.key]: row.value }), JSON.stringify(row).slice(0, 80)).toEqual({ field: row.key, detail: row.detail });
+    expect(readFileSync(new URL("../../../../../OspreyFlow_Build/tests/fixtures/appearance_wider/refusals.json", import.meta.url), "utf8")).toContain("Footer link 3");
+    // And a good body passes.
+    expect(wideRefusal({ header_links: [{ text: "x".repeat(60), href: "/help" }], privacy_notice: "https://www.example.gov.uk/p" })).toBeUndefined();
   });
 });

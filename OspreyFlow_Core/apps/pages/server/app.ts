@@ -47,7 +47,10 @@ import type { SessionStore } from "./sessionStore.js";
 import { SIGNED_OUT_WORDS, isV1Path, rawPathOf, refuseJson } from "./v1.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import type { FrameSettings } from "./config.js";
-import { IDENTITY_PREFIX, frameView, govukIdentityFiles } from "./frame.js";
+import { IDENTITY_PREFIX, frameView, govukIdentityFiles, withWider } from "./frame.js";
+import type { FrameView } from "./frame.js";
+import { LOGO_PATH, settingsInForce } from "./appearance.js";
+import type { AppearanceAnswer, AppearanceSource } from "./appearance.js";
 import { SIGNIN_ASSETS_PREFIX, signinAssetsHandler } from "./signinAssets.js";
 import { markingInFrame } from "./markingStrip.js";
 import { homeHandler } from "./home.js";
@@ -113,6 +116,12 @@ export interface AppDeps {
   renewal?: RenewalOptions;
   /** The frame's names, phase and banner words (`config.frame`, slice GF1): none set when left out. */
   frame?: FrameSettings;
+  /**
+   * The appearance in force, read from `GET /v1/appearance` and kept for at most 30 seconds (slice AD4c, `appearance.ts`): on the GOV.UK
+   * tree its Themes keys take the place of `frame`'s, whole, and its logo is drawn in the header. `start.ts` makes it on the GOV.UK tree
+   * when the Conduit's address is set. Absent, or under the Default tree, the frame is `frame`'s alone and nothing is read for it.
+   */
+  appearance?: AppearanceSource;
   /**
    * The folder the tree's templates are read from, in place of the tree's own: a test's planted copy of the tree, with one file
    * changed (rule 15). A deployment never sets it; `start.ts` does not pass it.
@@ -290,6 +299,31 @@ export function createApp(deps: AppDeps): Express {
     res.locals["assetIfBuilt"] = (name: string): string => (manifest?.[name] === undefined ? "" : assetUrl(manifest, name));
     next();
   });
+  // The appearance in force (slice AD4c): on the GOV.UK tree with an appearance source, the Conduit's Themes keys take the place of the
+  // environment's, whole, and the logo joins the header. Worked out once per answer, and the answer is the same for everyone
+  // (`appearance.ts`: asked with no bearer, kept for at most 30 seconds), so the frame still cannot differ by reader. A `/v1` call draws no
+  // frame, so asks nothing for one. The source is kept on `app.locals` for Admin › Themes, which drops the kept answer after a save.
+  const appearance = tree === "govuk" ? deps.appearance : undefined;
+  app.locals["appearance"] = appearance;
+  if (appearance !== undefined) {
+    const environment = deps.frame ?? { phase: "none" as const };
+    let drawn: { answer: AppearanceAnswer | null; view: FrameView } = { answer: null, view: frame };
+    app.use((req, res, next) => {
+      if (isV1Path(rawPathOf(req))) return next();
+      appearance.current().then(
+        (answer) => {
+          if (answer !== drawn.answer) {
+            const view = answer === null ? frame : withWider(frameView(settingsInForce(environment, answer), identity?.stylesheet), answer.wider);
+            drawn = { answer, view: answer?.logo ? { ...view, logo: `${LOGO_PATH}?v=${answer.logo.sha256}` } : view };
+          }
+          res.locals["frame"] = drawn.view;
+          next();
+        },
+        // `current()` answers the fallback rather than throw; were it to throw, the page keeps GF1's frame.
+        () => next(),
+      );
+    });
+  }
 
   // No session, no secret and no call to the store or the identity provider: a probe must answer
   // when either is down. It is mounted before the session middleware so that nothing reads the store.

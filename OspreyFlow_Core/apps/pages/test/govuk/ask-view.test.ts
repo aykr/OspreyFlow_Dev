@@ -39,6 +39,8 @@ import { askConduit, askWorld } from "./askConduit.js";
 import type { AskConduit, AskConduitOptions, World } from "./askConduit.js";
 import { casesConduit } from "./casesConduit.js";
 import type { CasesConduit } from "./casesConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
+import { FOOTER_TEXTS } from "../support/footerStops.js";
 
 const WORLD: World = askWorld();
 const CASE = WORLD.case_id;

@@ -1,0 +1,398 @@
+{
+ "comment": "Synthetic. Each row: one key of a PUT /v1/appearance body, its value, and the real check's words (slice AD4e). Held to the real validators by test_appearance_wider_list.py and to the page tests' fixture Conduit by admin-themes.test.ts.",
+ "rows": [
+  {
+   "key": "footer_links",
+   "value": [
+    {
+     "text": "Help",
+     "href": "/help"
+    },
+    {
+     "text": "Contact",
+     "href": "/help"
+    },
+    {
+     "text": "Elsewhere",
+     "href": "javascript:alert(1)"
+    }
+   ],
+   "detail": "Footer link 3: the address must start with / or https://."
+  },
+  {
+   "key": "privacy_notice",
+   "value": "javascript:alert(1)",
+   "detail": "Privacy notice: the address must start with / or https://."
+  },
+  {
+   "key": "footer_links",
+   "value": [
+    {
+     "text": "Help",
+     "href": "/help"
+    },
+    {
+     "text": "Contact",
+     "href": "/help"
+    },
+    {
+     "text": "Elsewhere",
+     "href": "JaVaScRiPt:alert(1)"
+    }
+   ],
+   "detail": "Footer link 3: the address must start with / or https://."
+  },
+  {
+   "key": "privacy_notice",
+   "value": "JaVaScRiPt:alert(1)",
+   "detail": "Privacy notice: the address must start with / or https://."
+  },
+  {
+   "key": "footer_links",
+   "value": [
+    {
+     "text": "Help",
+     "href": "/help"
+    },
+    {
+     "text": "Contact",
+     "href": "/help"
+    },
+    {
+     "text": "Elsewhere",
+     "href": "data:text/html,x"
+    }
+   ],
+   "detail": "Footer link 3: the address must start with / or https://."
+  },
+  {
+   "key": "privacy_notice",
+   "value": "data:text/html,x",
+   "detail": "Privacy notice: the address must start with / or https://."
+  },
+  {
+   "key": "footer_links",
+   "value": [
+    {
+     "text": "Help",
+     "href": "/help"
+    },
+    {
+     "text": "Contact",
+     "href": "/help"
+    },
+    {
+     "text": "Elsewhere",
+     "href": "http://example.invalid/"
+    }
+   ],
+   "detail": "Footer link 3: the address must start with / or https://."
+  },
+  {
+   "key": "privacy_notice",
+   "value": "http://example.invalid/",
+   "detail": "Privacy notice: the address must start with / or https://."
+  },
+  {
+   "key": "footer_links",
+   "value": [
+    {
+     "text": "Help",
+     "href": "/help"
+    },
+    {
+     "text": "Contact",
+     "href": "/help"
+    },
+    {
+     "text": "Elsewhere",
+     "href": "//example.invalid/"
+    }
+   ],
+   "detail": "Footer link 3: the address must start with / or https://."
+  },
+  {
+   "key": "privacy_notice",
+   "value": "//example.invalid/",
+   "detail": "Privacy notice: the address must start with / or https://."
+  },
+  {
+   "key": "footer_links",
+   "value": [
+    {
+     "text": "Help",
+     "href": "/help"
+    },
+    {
+     "text": "Contact",
+     "href": "/help"
+    },
+    {
+     "text": "Elsewhere",
+     "href": "help"
+    }
+   ],
+   "detail": "Footer link 3: the address must start with / or https://."
+  },
+  {
+   "key": "privacy_notice",
+   "value": "help",
+   "detail": "Privacy notice: the address must start with / or https://."
+  },
+  {
+   "key": "footer_links",
+   "value": [
+    {
+     "text": "Help",
+     "href": "/help"
+    },
+    {
+     "text": "Contact",
+     "href": "/help"
+    },
+    {
+     "text": "Elsewhere",
+     "href": "https://user:pw@example.invalid/"
+    }
+   ],
+   "detail": "Footer link 3: the address must not hold a name or a password."
+  },
+  {
+   "key": "privacy_notice",
+   "value": "https://user:pw@example.invalid/",
+   "detail": "Privacy notice: the address must not hold a name or a password."
+  },
+  {
+   "key": "footer_links",
+   "value": [
+    {
+     "text": "Help",
+     "href": "/help"
+    },
+    {
+     "text": "Contact",
+     "href": "/help"
+    },
+    {
+     "text": "Elsewhere",
+     "href": "https:///x"
+    }
+   ],
+   "detail": "Footer link 3: the address must name a host."
+  },
+  {
+   "key": "privacy_notice",
+   "value": "https:///x",
+   "detail": "Privacy notice: the address must name a host."
+  },
+  {
+   "key": "footer_links",
+   "value": [
+    {
+     "text": "Help",
+     "href": "/help"
+    },
+    {
+     "text": "Contact",
+     "href": "/help"
+    },
+    {
+     "text": "Elsewhere",
+     "href": "/a\\b"
+    }
+   ],
+   "detail": "Footer link 3: the address must hold no backslash and no control character."
+  },
+  {
+   "key": "privacy_notice",
+   "value": "/a\\b",
+   "detail": "Privacy notice: the address must hold no backslash and no control character."
+  },
+  {
+   "key": "footer_links",
+   "value": [
+    {
+     "text": "Help",
+     "href": "/help"
+    },
+    {
+     "text": "Contact",
+     "href": "/help"
+    },
+    {
+     "text": "Elsewhere",
+     "href": "/a\tb"
+    }
+   ],
+   "detail": "Footer link 3: the address must hold no backslash and no control character."
+  },
+  {
+   "key": "privacy_notice",
+   "value": "/a\tb",
+   "detail": "Privacy notice: the address must hold no backslash and no control character."
+  },
+  {
+   "key": "header_links",
+   "value": [
+    {
+     "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "href": "/help"
+    }
+   ],
+   "detail": "Header link 1: the link text must be 1 to 60 characters."
+  },
+  {
+   "key": "header_links",
+   "value": [
+    {
+     "text": "",
+     "href": "/help"
+    }
+   ],
+   "detail": "Header link 1: the link text must be 1 to 60 characters."
+  },
+  {
+   "key": "header_links",
+   "value": [
+    {
+     "text": "<b>x</b>",
+     "href": "/help"
+    }
+   ],
+   "detail": "Header link 1: the link text must be plain text: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "header_links",
+   "value": [
+    {
+     "text": "Link 0",
+     "href": "/help"
+    },
+    {
+     "text": "Link 1",
+     "href": "/help"
+    },
+    {
+     "text": "Link 2",
+     "href": "/help"
+    },
+    {
+     "text": "Link 3",
+     "href": "/help"
+    },
+    {
+     "text": "Link 4",
+     "href": "/help"
+    },
+    {
+     "text": "Link 5",
+     "href": "/help"
+    },
+    {
+     "text": "Link 6",
+     "href": "/help"
+    },
+    {
+     "text": "Link 7",
+     "href": "/help"
+    },
+    {
+     "text": "Link 8",
+     "href": "/help"
+    }
+   ],
+   "detail": "There may be at most 8 header links."
+  },
+  {
+   "key": "header_links",
+   "value": [
+    {
+     "text": "Help",
+     "href": "/help",
+     "rel": "opener"
+    }
+   ],
+   "detail": "header_links is not a Themes setting."
+  },
+  {
+   "key": "footer_statement",
+   "value": "<b>bold</b>",
+   "detail": "The footer statement must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "footer_statement",
+   "value": "a > b",
+   "detail": "The footer statement must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "footer_statement",
+   "value": "{{ x }}",
+   "detail": "The footer statement must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "footer_statement",
+   "value": "{% if 1 %}",
+   "detail": "The footer statement must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "footer_statement",
+   "value": "{# note #}",
+   "detail": "The footer statement must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "footer_statement",
+   "value": "one\ntwo",
+   "detail": "The footer statement must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "footer_statement",
+   "value": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "detail": "The footer statement must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "footer_statement",
+   "value": "   ",
+   "detail": "The footer statement must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "sign_in_sentence",
+   "value": "<b>bold</b>",
+   "detail": "The sign-in sentence must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "sign_in_sentence",
+   "value": "a > b",
+   "detail": "The sign-in sentence must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "sign_in_sentence",
+   "value": "{{ x }}",
+   "detail": "The sign-in sentence must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "sign_in_sentence",
+   "value": "{% if 1 %}",
+   "detail": "The sign-in sentence must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "sign_in_sentence",
+   "value": "{# note #}",
+   "detail": "The sign-in sentence must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "sign_in_sentence",
+   "value": "one\ntwo",
+   "detail": "The sign-in sentence must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "sign_in_sentence",
+   "value": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "detail": "The sign-in sentence must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  },
+  {
+   "key": "sign_in_sentence",
+   "value": "   ",
+   "detail": "The sign-in sentence must be plain text of at most 500 characters: no < or >, no {{, {% or {#, and no line break."
+  }
+ ]
+}

@@ -65,6 +65,7 @@ function tabsOf(html: string): { label: string; href: string; opensModel: boolea
 }
 
 describe("the frame's places, from the pages its tree serves (F1)", () => {
+  // Pipelines is a page of both trees since main's Pipelines place (slice IS4a: `server/pipelines.ts`), as main's places list said.
   it("P1: the Default tree's frame has main's five tabs: Model, Pipelines and Releases its own pages, the other two the workspace's", async () => {
     const w = await make();
     const tabs = tabsOf((await w.get(`/studio?case=${CASE_ID}`)).text);

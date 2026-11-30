@@ -45,6 +45,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { boardsConduit, openedOf } from "./boardsConduit.js";
 import type { Board, BoardsConduit, BoardsConduitOptions, Item, Link, Marking, Reader } from "./boardsConduit.js";
 import type * as BoardPictureModule from "../../server/views/boardPicture.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 /** Case 10's fault, off unless BD55 turns it on: the view model reads the layout's keys rather than the items the route sent. It stands
  * at the view model's one real call (`boardView`'s, which the served page goes through); off, every call is the real one, unchanged. */

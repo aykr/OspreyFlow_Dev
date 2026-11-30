@@ -62,6 +62,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, NOT_FOUND_VIEW, openedOf, savedViewConduit } from "./savedViewConduit.js";
 import type { Item, Link, Reader, SavedViewConduit, SavedViewConduitOptions, View } from "./savedViewConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
@@ -292,7 +293,7 @@ describe("the saved view page (scenario GV)", () => {
     expect(bad.text).not.toContain("<table");
   });
 
-  // 43 pages walked: about 1 to 2 s alone, past Vitest's default 5 s in a full run on a loaded machine (slice GRAPH2). No speed is asserted here.
+  // Given 30 s, as CS61 is: with the frame's two reads on each render, its many renders passed 5 s (the frame's catch-up).
   it("GV3: 4,213 items: Rows 1 to 100 of 4,213, page links reach every row, the last page says 4,201 to 4,213; a page past the last is the 404 page", async () => {
     const w = await world();
     const first = await getAs(w, viewPath("v-big"));

@@ -227,7 +227,7 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(res.text).not.toContain("The graph as tables");
   });
 
-  // 43 pages walked: about 1 to 2 s alone, past Vitest's default 5 s in a full run on a loaded machine (slice GRAPH2). No speed is asserted here.
+  // Given 30 s, as CS61 is: with the frame's two reads on each render, its many renders passed 5 s (the frame's catch-up).
   it("GV19: 4,213 items: the caption says Rows 1 to 100 of 4,213; Next page reaches every row", async () => {
     const w = await world();
     const first = await getAs(w, viewPath("v-big"));

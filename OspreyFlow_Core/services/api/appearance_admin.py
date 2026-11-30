@@ -61,6 +61,7 @@ from pydantic import ValidationError
 from schemas.appearance import (
     IDENTITY_KEYS,
     THEMES_KEYS,
+    WIDER_KEYS,
     AppearanceHeld,
     AppearanceTold,
     LogoRecord,
@@ -298,10 +299,12 @@ def _principal(by: Principal | str) -> Principal:
 
 def _changed(old: ThemesSettings, new: ThemesSettings) -> dict[str, dict[str, object]]:
     """Each key whose value changed, with both values; nothing for one that did not."""
+    # As JSON: a link list is models in memory, and the audit row is written as JSON (slice AD4e).
+    before, after = old.model_dump(mode="json"), new.model_dump(mode="json")
     return {
-        key: {"old": getattr(old, key), "new": getattr(new, key)}
+        key: {"old": before[key], "new": after[key]}
         for key in THEMES_KEYS
-        if getattr(old, key) != getattr(new, key)
+        if before[key] != after[key]
     }
 
 
@@ -392,6 +395,7 @@ class AppearanceAdmin:
             organisation=held.organisation,
             phase=held.phase,
             banner_text=held.banner_text,
+            **{key: getattr(held, key) for key in WIDER_KEYS},
             logo=LogoTold(address=LOGO_ADDRESS, sha256=logo.sha256) if logo is not None else None,
         )
 

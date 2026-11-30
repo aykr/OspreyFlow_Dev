@@ -36,6 +36,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { KEY_BODY_REFUSED, KEY_HAS_SPACES, KEY_LOST_502, MANAGE_MODELS, keylessSet, modelsConduit, refusedBy, viewBody } from "./adminModelsConduit.js";
 import type { ModelsConduit, ModelsConduitOptions } from "./adminModelsConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 const SECTION = "/admin?section=models";
 const ALPHA = `${SECTION}&engine=pr-alpha`;
@@ -333,7 +334,7 @@ describe("Admin › Models, an engine's key (the govuk tree)", () => {
     const w = await world();
     expect((await post(w, SET_BETA, { key: long.slice(1) })).status).toBe(303);
     expect(writes(w.conduit).length).toBe(1);
-    // A body past the service's 32 KB reader is refused before any handler: nothing sent, the key in no answer or log line.
+    // A body past the service's 32 KB reader (main's, since GW57) is refused before any handler: nothing sent, the key in no answer or log line.
     const huge = `sk-test-${"9".repeat(40_000)}`;
     const big = await world();
     const res = await post(big, SET_BETA, { key: huge });

@@ -30,6 +30,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, NAMED_BY, connectionsConduit } from "./adminConnectionsConduit.js";
 import type { ConnectionWorld, ConnectionsConduit, ConnectionsConduitOptions } from "./adminConnectionsConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`. The kinds are held to the package's own type both ways; the two
 // functions take the generated `Connection`, which the declarations cannot import, so their answers' types are held here and their words

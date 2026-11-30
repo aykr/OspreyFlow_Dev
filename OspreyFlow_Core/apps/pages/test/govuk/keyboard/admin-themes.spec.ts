@@ -76,12 +76,29 @@ test.describe("Admin › Themes with scripts", () => {
       await expect(page.getByRole("radio", { name: "Live" })).toBeChecked();
       await page.keyboard.press("Tab");
       await expect(page.getByLabel("Banner words")).toBeFocused();
+      // The wider list (slice AD4e, TH63): 8 pairs of link fields for the header, then for the footer, each reached in order; the
+      // first header pair typed by keyboard and saved.
+      for (const [list, which] of [["header", "Header"], ["footer", "Footer"]] as const) {
+        for (let n = 1; n <= 8; n += 1) {
+          await page.keyboard.press("Tab");
+          await expect(page.getByLabel(`${which} link ${n}: link text`), `${list} ${n}`).toBeFocused();
+          if (list === "header" && n === 1) await page.keyboard.type("Help");
+          await page.keyboard.press("Tab");
+          await expect(page.getByLabel(`${which} link ${n}: address`), `${list} ${n}`).toBeFocused();
+          if (list === "header" && n === 1) await page.keyboard.type("/help");
+        }
+      }
+      for (const label of ["Footer statement", "Sign-in sentence", "Accessibility statement", "Privacy notice", "Cookies"]) {
+        await page.keyboard.press("Tab");
+        await expect(page.getByLabel(label, { exact: true })).toBeFocused();
+      }
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Save" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("status").filter({ hasText: "Themes saved." })).toHaveCount(1);
       await expect(page.getByRole("radio", { name: "Live" })).toBeChecked();
       expect(conduit.state.appearance.organisation).toBe("Deliveries unit");
+      expect(conduit.state.appearance.header_links).toEqual([{ text: "Help", href: "/help" }]);
     });
   });
 

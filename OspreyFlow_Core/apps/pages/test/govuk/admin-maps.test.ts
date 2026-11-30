@@ -26,6 +26,7 @@ import { MANAGE_GEOSPATIAL, mapsConduit, mapsHistoryBody, mapsViewBody } from ".
 import type { MapsConduit, MapsConduitOptions } from "./adminMapsConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import type * as Stub from "../../server/types/glassShared.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 type Conforms<R, S> = R extends S ? true : never;
 export const STUB_CONFORMS_TO_THE_PACKAGE: [
@@ -134,7 +135,7 @@ describe("Admin › Maps (the govuk tree)", () => {
     const basemaps = rowsOf(res.text, ADMIN_MAPS_WORDS.basemapCaption);
     expect(basemaps).toEqual([
       ["local-streets", "basemap-synthetic.pmtiles", "Built 20 Nov 2026 06:00 UTC, 52.4 MB"],
-      [ADMIN_MAPS_WORDS.glyphsRow, "Noto Sans Regular", "Installed"],
+      [ADMIN_MAPS_WORDS.glyphFonts, "Noto Sans Regular", "Installed"],
     ]);
     const areas = rowsOf(res.text, ADMIN_MAPS_WORDS.areasCaption);
     expect(areas.map((r) => r[0])).toEqual(["Depot north", "Supplier yard"]);

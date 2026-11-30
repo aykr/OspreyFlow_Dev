@@ -21,6 +21,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { batchConduit } from "./batchConduit.js";
 import type { BatchWorld, Level, Recorded } from "./batchConduit.js";
 import type { Case } from "./casesConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 const CASE = "c-harbour";
 const UNIT = "harbour-unit";

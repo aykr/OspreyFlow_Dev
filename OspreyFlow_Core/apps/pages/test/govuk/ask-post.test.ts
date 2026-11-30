@@ -50,6 +50,8 @@ import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { askConduit, askWorld } from "./askConduit.js";
 import type { AskConduit, AskConduitOptions, World } from "./askConduit.js";
+import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
+import { FOOTER_HREFS } from "../support/footerStops.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`: this holds the two declarations the ask added to the package's
 // own, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.

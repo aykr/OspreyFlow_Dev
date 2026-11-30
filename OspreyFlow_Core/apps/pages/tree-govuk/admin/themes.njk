@@ -6,7 +6,7 @@
 {% block section %}
 {% if view.kind == "themes" %}
 {% if view.said %}<div class="notification-banner" role="status"><p>{{ view.said }}</p></div>
-{% endif %}{% if view.error or view.logoError %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul>{% if view.error %}<li>{% if view.error.field in ["organisation", "service_name", "phase", "banner_text"] %}<a href="#{{ view.error.field }}">{{ view.error.words }}</a>{% else %}{{ view.error.words }}{% endif %}</li>{% endif %}{% if view.logoError %}<li><a href="#logo">{{ words.logoNotChanged }} {{ view.logoError }}</a></li>{% endif %}</ul></div>
+{% endif %}{% if view.error or view.logoError %}<div class="error-summary" role="alert" tabindex="-1"><h2>{{ words.errorTitle }}</h2><ul>{% if view.error %}<li>{% if view.error.anchor %}<a href="#{{ view.error.anchor }}">{{ view.error.words }}</a>{% else %}{{ view.error.words }}{% endif %}</li>{% endif %}{% if view.logoError %}<li><a href="#logo">{{ words.logoNotChanged }} {{ view.logoError }}</a></li>{% endif %}</ul></div>
 {% endif %}<h2>{{ words.facts }}</h2>
 <p>{{ words.brand(view.brand) }}</p>
 <p>{{ words.identity(view.govukIdentity) }}</p>
@@ -26,6 +26,23 @@
 <div><label for="banner_text">{{ words.banner }}</label> <span class="hint" id="banner_text-hint">{{ words.bannerHint }}</span>
 {% if view.error and view.error.field == "banner_text" %}<p class="error-message" id="banner_text-error">{{ view.error.words }}</p>
 {% endif %}<input type="text" id="banner_text" name="banner_text" value="{{ view.values.banner_text }}" aria-describedby="banner_text-hint{% if view.error and view.error.field == "banner_text" %} banner_text-error{% endif %}"></div>
+{#- The wider list (slice AD4e): 8 fixed pairs of fields for each link list, so it works with scripts off; blank pairs are left out. -#}
+{% for list in [{ name: "header_links", which: "header", legend: words.headerLinks }, { name: "footer_links", which: "footer", legend: words.footerLinks }] %}<fieldset id="{{ list.name }}" aria-describedby="{{ list.name }}-hint{% if view.error and view.error.field == list.name %} {{ list.name }}-error{% endif %}">
+<legend>{{ list.legend }}</legend>
+<span class="hint" id="{{ list.name }}-hint">{{ words.linksHint }}</span>
+{% if view.error and view.error.field == list.name %}<p class="error-message" id="{{ list.name }}-error">{{ view.error.words }}</p>
+{% endif %}{% for pair in view.values[list.name] %}{% set n = loop.index %}<div><label for="{{ list.name }}-{{ n }}-text">{{ words.linkText(list.which, n) }}</label> <input type="text" id="{{ list.name }}-{{ n }}-text" name="{{ list.name }}-{{ n }}-text" value="{{ pair.text }}">
+<label for="{{ list.name }}-{{ n }}-href">{{ words.linkAddress(list.which, n) }}</label> <input type="text" id="{{ list.name }}-{{ n }}-href" name="{{ list.name }}-{{ n }}-href" value="{{ pair.href }}"></div>
+{% endfor %}</fieldset>
+{% endfor %}{% for f in [{ name: "footer_statement", label: words.footerStatement, hint: words.footerStatementHint }, { name: "sign_in_sentence", label: words.signInSentence, hint: words.signInSentenceHint }] %}<div><label for="{{ f.name }}">{{ f.label }}</label> <span class="hint" id="{{ f.name }}-hint">{{ f.hint }}</span>
+{% if view.error and view.error.field == f.name %}<p class="error-message" id="{{ f.name }}-error">{{ view.error.words }}</p>
+{% endif %}<textarea id="{{ f.name }}" name="{{ f.name }}" rows="3" aria-describedby="{{ f.name }}-hint{% if view.error and view.error.field == f.name %} {{ f.name }}-error{% endif %}">{{ view.values[f.name] }}</textarea></div>
+{% endfor %}<fieldset>
+<legend>{{ words.statementLinks }}</legend>
+{% for f in [{ name: "accessibility_statement", label: words.accessibility, hint: words.statementHint }, { name: "privacy_notice", label: words.privacy, hint: words.privacyHint }, { name: "cookies", label: words.cookies, hint: words.statementHint }] %}<div><label for="{{ f.name }}">{{ f.label }}</label> <span class="hint" id="{{ f.name }}-hint">{{ f.hint }}</span>
+{% if view.error and view.error.field == f.name %}<p class="error-message" id="{{ f.name }}-error">{{ view.error.words }}</p>
+{% endif %}<input type="text" id="{{ f.name }}" name="{{ f.name }}" value="{{ view.values[f.name] }}" aria-describedby="{{ f.name }}-hint{% if view.error and view.error.field == f.name %} {{ f.name }}-error{% endif %}"></div>
+{% endfor %}</fieldset>
 <p>{{ words.signInNote }}</p>
 <button type="submit" class="btn">{{ words.save }}</button>
 </form>

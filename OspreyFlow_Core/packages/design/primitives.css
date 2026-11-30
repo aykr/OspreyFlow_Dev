@@ -287,6 +287,9 @@
 .app-header .btn { white-space: nowrap; padding-left: var(--sp-8); padding-right: var(--sp-8); }
 /* The account, at the right-hand end. */
 .app-header__account { margin-left: auto; }
+/* The organisation's logo, set in Admin › Themes, beside its name (slice AD4c). Its height is the stylesheet's alone, never an
+   attribute's or an inline style's; its width follows the image. */
+.app-header__logo { display: block; height: var(--sp-32); width: auto; max-width: 160px; }
 
 /* Which application is open (ADR-065): a two-part switch, the open one marked as current is, and a
    line under the bar while the Ingest Studio is open; neutral, since current is not brass (ADR-097). */

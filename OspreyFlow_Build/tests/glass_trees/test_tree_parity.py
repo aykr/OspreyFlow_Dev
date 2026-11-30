@@ -175,8 +175,9 @@ def parity_problems(tmp_path: Path) -> list[str]:
 
 
 def test_the_real_tree_is_partial() -> None:
-    """Today `FUNCTIONS.yaml` has 53 rows (GG2f2 added two), the GOV.UK tree's route list holds Help and the pages after it, each once, and three rows carry a
-    route (Help's, the alert monitoring figures', since GF2 the GOV.UK frame's, under the owner's P7 (a), and since slice AD3g Admin's), since the other pages' functions are not complete and their rows' routes stay empty.
+    """Today `FUNCTIONS.yaml` has 53 rows (GG2f2 added two), the GOV.UK tree's route list holds Help and the pages after it, each once, and
+    some rows carry a route (Help's, the alert monitoring figures', since slice AD3g Admin's, and, since GF2, the GOV.UK frame's, under the
+    owner's P7 (a), with the shell's after it), since the other pages' functions are not complete and their rows' routes stay empty.
     Which pages the list holds is checked against the page modules in one place, `apps/pages/test/govuk/help.test.ts` (HP9), not pinned
     here, so a page added to the tree edits nothing in this file (`test_route_pins.py`)."""
     assert len(real_rows()) == 53

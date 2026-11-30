@@ -52,6 +52,8 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
 import { HISTOGRAM, INTERVAL_REQUIRED, NOT_FOUND_CASE, RIGHT_REFUSAL, UNKNOWN_BEARER, histogramOf, timelineConduit } from "./timelineConduit.js";
 import type { Reader, TimelineCase, TimelineConduit, TimelineConduitOptions } from "./timelineConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
+import { FOOTER_HREFS } from "../support/footerStops.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration the timeline added to the package's
 // own type, both ways, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
@@ -160,7 +162,12 @@ async function world(options: WorldOptions = {}): Promise<World> {
 }
 
 const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
-const calls = (c: TimelineConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}${call.body === "" ? "" : ` ${call.body}`}`);
+// The page's own reads: each render ends with the frame's two (slices HM2 and SB2), held here once and left off every pin below.
+const calls = (c: TimelineConduit): string[] => {
+  const all = c.calls.map((call) => `${call.method} ${call.url}${call.body === "" ? "" : ` ${call.body}`}`);
+  const framed = all.length >= FRAME_READS.length && FRAME_READS.every((read, i) => all[all.length - FRAME_READS.length + i] === read);
+  return framed ? all.slice(0, -FRAME_READS.length) : all;
+};
 const ask = (caseId: string, bucketing: "fixed_interval" | "weekday_hour", interval?: number): string =>
   `POST ${HISTOGRAM} ${JSON.stringify(bucketing === "weekday_hour" ? { filter: { investigation_scope: caseId }, bucketing } : { filter: { investigation_scope: caseId }, bucketing, interval_seconds: interval })}`;
 

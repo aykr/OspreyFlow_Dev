@@ -27,6 +27,7 @@ import { textOf } from "../support/studioWorld.js";
 import { PREFETCH_RUNNING, mapRefused } from "./adminMapsConduit.js";
 import type { MapsConduit } from "./adminMapsConduit.js";
 import { NOWHERE, SECTION, calls, formsOf, getAs, inputNamed, mainOf, mapsWorld, notFoundProblems, postAs, strip, writes } from "./adminMapsWorld.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 const NEW_AREA = `${SECTION}&area=new`;
 const REMOVE_DEPOT = `${SECTION}&area=Depot%20north&action=remove`;

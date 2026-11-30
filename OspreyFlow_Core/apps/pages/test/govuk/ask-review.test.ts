@@ -34,6 +34,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { askConduit, askWorld } from "./askConduit.js";
 import type { AskConduit, AskConduitOptions, World } from "./askConduit.js";
+import { FOOTER_TEXTS } from "../support/footerStops.js";
 
 const WORLD: World = askWorld();
 const CASE = WORLD.case_id;

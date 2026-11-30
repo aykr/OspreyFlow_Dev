@@ -4,6 +4,8 @@
  * public read's answer is read strictly, key by key, and anything else in it is never drawn. Plain words, British English.
  */
 
+import { readWider } from "../appearance.js";
+
 export const PHASES = [
   { value: "alpha", label: "Alpha" },
   { value: "beta", label: "Beta" },
@@ -27,6 +29,22 @@ export const ADMIN_THEMES_WORDS = {
   phaseHint: "At alpha or beta the phase banner is shown.",
   banner: "Banner words",
   bannerHint: "One line, in place of “This is a new service.”. You can enter up to 200 characters.",
+  // The wider list (slice AD4e).
+  headerLinks: "Header links",
+  footerLinks: "Footer links",
+  linksHint: "Up to 8 links. Leave a pair blank to leave it out. Link text can be up to 60 characters; an address starts with / or https://.",
+  linkText: (list: "header" | "footer", n: number): string => `${list === "header" ? "Header" : "Footer"} link ${n}: link text`,
+  linkAddress: (list: "header" | "footer", n: number): string => `${list === "header" ? "Header" : "Footer"} link ${n}: address`,
+  footerStatement: "Footer statement",
+  footerStatementHint: "Shown under the footer's links. Plain text on one line, up to 500 characters.",
+  signInSentence: "Sign-in sentence",
+  signInSentenceHint: "Shown under the sign-in form after the deployment is next restarted. Plain text on one line, up to 500 characters.",
+  statementLinks: "Statement links",
+  accessibility: "Accessibility statement",
+  privacy: "Privacy notice",
+  cookies: "Cookies",
+  statementHint: "Leave blank to use the service's own page.",
+  privacyHint: "Leave blank for no link.",
   save: "Save",
   signInNote: "The sign-in page shows this after the deployment is next restarted.",
   saved: "Themes saved.",
@@ -51,12 +69,32 @@ export const ADMIN_THEMES_WORDS = {
   backToThemes: "Back to Themes",
 } as const;
 
+export interface LinkPair {
+  text: string;
+  href: string;
+}
+
+/** The form's 8 fixed pairs of a link list (slice AD4e): no "Add another" that needs a script. */
+export const LINK_PAIRS = 8;
+
 export interface ThemesValues {
   organisation: string;
   service_name: string;
   phase: string;
   banner_text: string;
+  /** Always 8 pairs, blank ones `""`. */
+  header_links: LinkPair[];
+  footer_links: LinkPair[];
+  footer_statement: string;
+  sign_in_sentence: string;
+  accessibility_statement: string;
+  privacy_notice: string;
+  cookies: string;
 }
+
+/** A list padded to the form's 8 pairs. */
+export const pairsOf = (links: readonly LinkPair[]): LinkPair[] =>
+  Array.from({ length: LINK_PAIRS }, (_, i) => ({ text: links[i]?.text ?? "", href: links[i]?.href ?? "" }));
 
 export interface ThemesView {
   brand: "ospreyflow" | "govuk";
@@ -80,6 +118,8 @@ export function themesView(body: unknown, logoKind: "png" | "svg" | null): Theme
   if (!isText(b["service_name"]) || !isText(b["organisation"])) return undefined;
   if (!PHASES.some((p) => p.value === b["phase"])) return undefined;
   if (b["banner_text"] !== undefined && typeof b["banner_text"] !== "string") return undefined;
+  const wider = readWider(b);
+  if (wider === undefined) return undefined;
   return {
     brand: b["brand"],
     govukIdentity: b["govuk_identity"],
@@ -88,6 +128,13 @@ export function themesView(body: unknown, logoKind: "png" | "svg" | null): Theme
       service_name: (b["service_name"] as string | null) ?? "",
       phase: b["phase"] as string,
       banner_text: (b["banner_text"] as string | undefined) ?? "",
+      header_links: pairsOf(wider.headerLinks),
+      footer_links: pairsOf(wider.footerLinks),
+      footer_statement: wider.footerStatement ?? "",
+      sign_in_sentence: wider.signInSentence ?? "",
+      accessibility_statement: wider.accessibilityStatement ?? "",
+      privacy_notice: wider.privacyNotice ?? "",
+      cookies: wider.cookies ?? "",
     },
     logo: logoKind,
   };

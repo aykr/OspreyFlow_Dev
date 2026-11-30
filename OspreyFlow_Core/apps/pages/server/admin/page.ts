@@ -154,15 +154,14 @@ async function draw(res: Response, outcome: SectionOutcome, access: Access, curr
   if (outcome.kind === "see-other") return void res.redirect(303, outcome.location);
   let nav: unknown;
   // The person's rights, for a section that offers a form only to the holders of a route's rights (an offer, never the control:
-  // the route refuses all the same). Read once, with the side navigation; none when they could not be read.
-  let rights: readonly string[] | undefined;
-  if (outcome.frame && outcome.rights !== undefined) {
-    // The section read the rights itself (the invite form, slice AD3d): they are not asked a second time.
-    rights = outcome.rights;
-    nav = { kind: "sections", groups: navGroups(rights, current) };
-  } else if (outcome.frame && "conduit" in access) {
+  // the route refuses all the same). Read once, with the side navigation, unless the section read them itself (the invite form,
+  // slice AD3d): they are not asked a second time. None when they could not be read.
+  let rights: readonly string[] | undefined = outcome.rights;
+  if (outcome.frame && rights === undefined && "conduit" in access) {
     const read = await readRights(access.conduit);
     if ("rights" in read) rights = read.rights;
+  }
+  if (outcome.frame && (rights !== undefined || "conduit" in access)) {
     nav = rights !== undefined ? { kind: "sections", groups: navGroups(rights, current) } : { kind: "unreadable" };
   }
   res.status(outcome.status).render(outcome.template, { ...outcome.context, adminWords: ADMIN_WORDS, nav, rights: rights ?? [] });

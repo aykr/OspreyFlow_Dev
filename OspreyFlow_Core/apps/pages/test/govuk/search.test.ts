@@ -63,6 +63,7 @@ import {
   searchConduit,
 } from "./searchConduit.js";
 import type { Hit, Reader, SearchCase, SearchConduit, SearchConduitOptions } from "./searchConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds the declaration the search page added to the
 // package's own type, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
@@ -1128,9 +1129,10 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     }
   });
 
+  // Given 30 s, as CS61 is: with the frame's two reads on each render, its many renders passed 5 s (the frame's catch-up).
   it("SP15: every field of the route's answer is drawn or named as left out; a drawn field changes the page and a left-out one does not", async () => {
     expect(await censusProblems(CENSUS)).toEqual([]);
-  });
+  }, 30_000);
 
   it("SP16: the GOV.UK tree serves the page and the Default tree does not; the list names it; the page chooses nothing and its words are British", async () => {
     const w = await world({ tree: "default" });
@@ -1327,6 +1329,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       expect(reordered(["metrics", "inspector", "search"])).toBe(false);
     });
 
+    // Given 30 s, as CS61 is: with the frame's two reads on each render, its many renders passed 5 s (the frame's catch-up).
     it("SP17: the census fails for a left-out field claimed as drawn and a drawn one claimed as left out; the source check for a sort or a filter", async () => {
       const moved = (model: keyof typeof CENSUS, field: string, to: "drawn" | "left"): Census => {
         const { drawn: d, left: l } = CENSUS[model] as { drawn: readonly string[]; left: readonly string[] };
@@ -1340,7 +1343,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       expect(choosingProblems(change("server/views/searchWords.ts", (t) => `${t}\nexport const x = [].sort();\n`))).not.toEqual([]);
       expect(choosingProblems(change("server/search.ts", (t) => `${t}\nexport const y = [].filter(Boolean);\n`))).not.toEqual([]);
       expect(choosingProblems(change("tree-govuk/search.njk", (t) => `${t}\n{% for r in view.rows | sort(attribute="label") %}{% endfor %}`))).not.toEqual([]);
-    });
+    }, 30_000);
 
     it("SP17: the fixture Conduit refuses what the real route refuses, in its order", async () => {
       const w = await world({ rights: [] });
