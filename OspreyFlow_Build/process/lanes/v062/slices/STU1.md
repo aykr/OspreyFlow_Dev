@@ -54,3 +54,18 @@ The parts' frozen checks, as one list: the pages' tests, lint, typecheck and `no
 | IS5e1 | `fcc732b1`, 29 Nov 08:26 | (1) "Deploy sends the schedule the draft already holds, as React does, not the brief's `{}`" (`PublishScreen.tsx:246-262`; `app.py:14279-14293`). (2) "Run now sends React's `{"source_location": null}`" (same to `RunRecipeInput`). (3) The fake's order differs from the brief's | (1) behaviour: departure from the brief (React parity); (2) other; (3) other |
 
 **No behaviour fault or security gap is open in the code as the catch-ups read it.** Three items depart from the brief on purpose (CK1 (1), CK1 (2), IS5e1 (1)) and need the conductor's word that the React form stands (decision 12); a verifier should check those three against their React sources.
+
+## Round 3: the Pipelines tab, the one change to build (the owner, 30 November 2026, about 07:00; RULINGS.md)
+
+Round 2 merged main and built nothing; its light seat sent it back. **This round's one job:**
+
+1. **`OspreyFlow_Core/apps/pages/server/pipelines.ts`:** give the GOV.UK page `studioPipelinesGovuk` (line 262) a place, as the
+   Default page has at line 163: `place: { area: "studio", id: "pipelines" }`. Then the GOV.UK Studio frame's "3 Pipelines" tab
+   leads to the GOV.UK tree's own `/studio/pipelines`, never to the React workspace. Correct the doc comment at lines 9 to 11
+   ("The GOV.UK tree has no Studio frame yet").
+2. **`OspreyFlow_Core/apps/pages/test/server/places.test.ts` P3** (lines 112 to 120): the GOV.UK tabs expect
+   `["3 Pipelines", <the GOV.UK tree's /studio/pipelines href>, …]`, not `WORKSPACE`. Show it red first against the old line 262.
+3. **`OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md` PP13** (line 832): the sentence "on the GOV.UK tree, which has no Studio
+   frame, …" says what is now true: the GOV.UK tree has the Studio frame (GS0), and its Pipelines tab is this page.
+
+**Change nothing else.** No refreeze is needed: the frozen file list and commands are unchanged.
