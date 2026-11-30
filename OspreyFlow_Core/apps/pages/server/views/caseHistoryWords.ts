@@ -35,6 +35,8 @@ export const HISTORY_WORDS = {
   unreadable: "The case's history could not be read.",
   failed: "The graph could not be restored.",
   tooLargeTitle: "This step is too large to restore",
+  // The restore's 409 offers no form of its own for the three options (the saved view's own words lost theirs to GG2f3's form).
+  noPageYet: "None of these has a page in this service yet.",
   // The route's typed refusal past the working-set cap (rule 2), read by the saved view page's strict reader: the restorer's own count.
   tooLarge: (wouldBe: number, kind: string, cap: number): string =>
     `Too many for the canvas: ${wouldBe.toLocaleString("en-GB")} ${kind} against a limit of ${cap.toLocaleString("en-GB")}. Nothing was restored, and the graph has not changed.`,
@@ -152,5 +154,5 @@ export function restoreLimitOf(body: unknown): { says: string; whatYouCanDo: str
   const limit = limitView(body);
   if (limit === undefined || !isObject(body)) return undefined;
   const kind = SAVED_VIEW_WORDS.kinds[body["cap_kind"] as keyof typeof SAVED_VIEW_WORDS.kinds];
-  return { says: HISTORY_WORDS.tooLarge(body["would_be"] as number, kind, body["cap"] as number), whatYouCanDo: SAVED_VIEW_WORDS.whatYouCanDo, options: limit.options, noPageYet: SAVED_VIEW_WORDS.noPageYet };
+  return { says: HISTORY_WORDS.tooLarge(body["would_be"] as number, kind, body["cap"] as number), whatYouCanDo: SAVED_VIEW_WORDS.whatYouCanDo, options: limit.options, noPageYet: HISTORY_WORDS.noPageYet };
 }
