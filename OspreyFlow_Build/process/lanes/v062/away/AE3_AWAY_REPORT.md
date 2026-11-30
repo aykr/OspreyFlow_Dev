@@ -51,7 +51,7 @@ sha256 `6c9cfc7d1f561767318ad31c7f850676f01287ccd0cbe885d8b3483b5bd4c071`. It ap
   `data-charts-exported` counts accepted exports on the canvas. The words are `liveGraphWords.ts`'s (`LIVE_WORDS`, `CHART_WORDS`).
 - **`@sigma/export-image` 4.0.0** added to `apps/pages` (exact, a dev dependency as `sigma` is: bundled), the version the workspace
   resolves after WS4b (`away/WS4b`'s lock: 4.0.0, peer `sigma ^4.0.0`); the workspace resolves 3.0.0 today, so
-  `VERSION_WINDOW.yaml` gains one entry (`@sigma/export-image`, 3.0.0 / 4.0.0, opened 2026-11-29), which WS4b closes. `scripts/assets.mjs`'s
+  `VERSION_WINDOW.yaml` gains one entry (`@sigma/export-image`, 3.0.0 / 4.0.0, opened 2026-11-29), which WS4b closes. `apps/pages/scripts/assets.mjs`'s
   graph allowance names `@sigma/export-image` by its package name (a scoped name may now be allowed alone, without its whole scope), and
   `bundleRules.test.ts` holds it; `@sigma/node-border` is still refused in the graph bundle (its case unchanged, green).
 - **The row closes**: `assessment-export`'s `route: "/cases/assessment"` and its scenario AS33 to AS42; Scenario AS gains *The chart*
@@ -112,7 +112,7 @@ New: `packages/glass-shared/src/export/chartMark.ts`, `chartMark.test.ts`, `pngM
 `liveChartCapture.ts`; `apps/pages/test/govuk/chart-export.test.ts`, `chart-export.spec.ts`, `chartConduit.ts`.
 Moved: `apps/workspace/src/export/pngMark.ts` → `packages/glass-shared/src/export/pngMark.ts` (the workspace file now re-exports).
 Edited: `packages/glass-shared/src/index.ts` (two `export *`), `apps/workspace/src/export/chartExport.ts` (the pure half imported back),
-`apps/pages/modules/graph/live-graph.page.ts`, `tree-govuk/live-graph.njk`, `server/views/liveGraphWords.ts`, `scripts/assets.mjs`,
+`apps/pages/modules/graph/live-graph.page.ts`, `tree-govuk/live-graph.njk`, `server/views/liveGraphWords.ts`, `apps/pages/scripts/assets.mjs`,
 `package.json` and `package-lock.json` (one dependency), `VERSION_WINDOW.yaml`, `FUNCTIONS.yaml`, `test/govuk/liveGraphServer.ts`,
 `test/govuk/keyboard/live-graph.spec.ts`, `test/server/bundleRules.test.ts`; `spec/08_ACCEPTANCE_SCENARIOS.md` (Scenario AS);
 `OspreyFlow_Build/tests/glass_trees/test_govuk_assessment_scenario.py`, `test_tree_parity.py`, and the routed-rows pin in
@@ -121,7 +121,7 @@ Edited: `packages/glass-shared/src/index.ts` (two `export *`), `apps/workspace/s
 ## Shared lists added to
 
 `FUNCTIONS.yaml`'s `assessment-export` row (its route and AS33 to AS42); `VERSION_WINDOW.yaml` (one entry, for WS4b to close);
-`scripts/assets.mjs`'s `DRAWING_MODULES.graph` (`@sigma/export-image`); `packages/glass-shared/src/index.ts` (two exports); the
+`apps/pages/scripts/assets.mjs`'s `DRAWING_MODULES.graph` (`@sigma/export-image`); `packages/glass-shared/src/index.ts` (two exports); the
 routed-rows pin in six other pages' scenario tests (now `/cases/assessment`, `/help`, `/reports`) and `test_tree_parity.py`'s.
 No route or page-list line (the same page).
 
