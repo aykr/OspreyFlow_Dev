@@ -30,6 +30,8 @@ def running_builders() -> dict:
     out = {}
     if c.RECORDS.exists():
         for d in c.RECORDS.iterdir():
+            if (d / "retired.json").exists():  # a retired part holds no builder seat (CO3i, FRM1, GRAPH1: 30 November)
+                continue
             st = c.read_json(d / "state.json") or {}
             if st.get("phase") in ("building", "verifying"):
                 out[d.name] = st
