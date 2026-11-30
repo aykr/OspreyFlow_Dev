@@ -1,4 +1,4 @@
-State: RUNNING (15:14 UTC: the whole gate after STUDIO1 (ci, test, page vitest, GOV.UK, keyboard), in sequence)
+State: RUNNING (15:32 UTC: the one full gate after STUDIO1, in sequence)
 
 # GRAPH bundle (bundle/graph), 30 November 2026
 
