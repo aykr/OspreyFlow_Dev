@@ -205,6 +205,7 @@ export interface IdentifierCounts {
   records?: number;
 }
 export function countSentence(counts: IdentifierCounts): string;
+/*
  * The invite's offer (slice AD3d): `packages/glass-shared/src/admin/roleOffer.ts`, moved out of the React `admin/sections/People.tsx`,
  * and `admin/inviter.ts`'s two functions. `test/govuk/admin-people-invite.test.ts` holds each to the package's own type.
  */

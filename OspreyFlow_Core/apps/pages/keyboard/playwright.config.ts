@@ -15,7 +15,6 @@ export default defineConfig({
   testMatch: /.*\.spec\.ts$/,
   // A new folder for this run's keyboard proofs, shared by its workers, so that a worker replaced
   // after a failed case loses none of them (`apps/provedActions.ts`).
-  globalSetup: "../../provedActions.ts",
   timeout: 60_000,
   workers: 1,
   // Results go to the machine's temporary folder, never into the checkout.

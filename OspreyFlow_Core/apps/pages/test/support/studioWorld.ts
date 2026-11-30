@@ -88,8 +88,6 @@ export interface WorldOptions {
   sessionStoreWrites?: string[];
   /** The page list, when a test wants its own (a throw-away page beside the real ones): the real list when left out. */
   pages?: readonly PageModule[];
-  /** The tree the service serves: the Default tree when left out. */
-  tree?: PagesTree;
   /** Extra template folders, searched after the tree's. */
   viewDirs?: readonly string[];
 }
