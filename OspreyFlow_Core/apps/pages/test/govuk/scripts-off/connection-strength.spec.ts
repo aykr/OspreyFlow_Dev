@@ -61,6 +61,8 @@ test.describe("connection strength with scripts switched off", () => {
     const next = (name = "Next"): Promise<void> => page.getByRole("button", { name }).press("Enter");
     try {
       await page.goto(`${service.base}/session/sign-in`);
+      // The sign-in's Home render (FRM1: HM1) reads the case the golden world lists: not the page's, so not a case's misses.
+      conduit.misses.splice(0);
       await page.goto(`${service.base}/connection-strength?case=case-strength`);
       await page.getByRole("link", { name: "Add an influencer to this case" }).press("Enter");
       await page.getByLabel("Label in the legend").fill("Paid in cash or by card");

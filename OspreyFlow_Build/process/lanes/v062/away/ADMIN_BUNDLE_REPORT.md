@@ -1,4 +1,4 @@
-State: RUNNING (14:36 UTC: make test running, three workers)
+State: RUNNING (14:54 UTC: make test done (only the PDF and the server's container refusals red); fixing RULES1's GOV.UK keyboard stops)
 
 # ADMIN bundle report (bundling session on the server, 30 November 2026)
 

@@ -1,6 +1,7 @@
 // The GOV.UK tree's published packs page by keyboard alone, with scripts on (slice GR6a1; `CLAUDE.md` rule 13; scenario PB11). Over the
 // pack routes' goldens, signed in as a reader of reports: the stops in the page's order, and a published pack opened by Enter. The
 // page is read-only, so its only actions are links. No `page.mouse`, no `.click()`.
+import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
 import { expect, test } from "@playwright/test";
 
 import { goldenConduit, goldenReaders } from "../../support/goldenConduit.js";
@@ -24,12 +25,15 @@ test.describe("published packs with scripts", () => {
       await page.goto(`${base}/reports/published?case=case-estuary`);
       expect(await tabOrder(page)).toEqual([
         "a: Skip to main content",
+        "a: The Glass",
         "button: Sign out",
+        "a: Your account",
         "a: Figures",
         "a: Data feeds",
         "a: Estuary movements · Version 2, 10 November 2026",
         "a: Quayside review · Version 1, 12 November 2026",
         "a: Back to Home",
+        ...FOOTER_TAB_STOPS,
       ]);
     });
   });

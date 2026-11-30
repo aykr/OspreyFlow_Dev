@@ -3,6 +3,7 @@
 // Filter and each suppressed alert's link in the page's own order, a filter typed and sent by Enter, and Enter on a suppressed alert's link
 // following it. The service is the real one for the `govuk` tree, over the golden Conduit (the rules routes' own answers). No
 // `page.mouse`, no `.click()`.
+import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -60,6 +61,7 @@ test.describe("what raises alerts with scripts", () => {
       expect(await stops(page)).toEqual([
         "a: Skip to main content",
         "button: Sign out",
+        "a: Your account",
         "input: Filter by name",
         "input: Filter by maker",
         "input: Filter by source",
@@ -77,6 +79,7 @@ test.describe("what raises alerts with scripts", () => {
         "a: Hotlist 07700 900789",
         "a: Watched pattern",
         "a: Back to Home",
+        ...FOOTER_TAB_STOPS,
       ]);
     });
   });
@@ -143,13 +146,17 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
         await page.goto(`${base}/rules?case=case-rulebook&rule=rulebook-sentence`);
         expect(await stops(page)).toEqual([
           "a: Skip to main content",
+          "a: The Glass",
+          "a: Rules and Monitoring",
           "button: Sign out",
+          "a: Your account",
           "a: Download as BPMN",
           "a: Download as DMN",
           "a: Show its alerts",
           "a: Changes to this case's rules",
           "a: Held rows",
           "a: Back to what raises alerts",
+          ...FOOTER_TAB_STOPS,
         ]);
         await page.getByRole("link", { name: "Changes to this case's rules" }).focus();
         await page.keyboard.press("Enter");
@@ -176,9 +183,13 @@ test.describe("held rows with scripts (RM6)", () => {
         // Each load's controls say which load they decide (to a screen reader, after the visible words), so no two stops share a name.
         const first = "2 rows of harbour-payments.csv, held 22 November 2026, 07:30 UTC";
         const second = "1 row of harbour-payments-week-2.csv, held 22 November 2026, 08:15 UTC";
-        expect(order.slice(0, 8)).toEqual([
+        expect(order.slice(0, 12)).toEqual([
           "a: Skip to main content",
+          "a: The Glass",
+          "a: Rules and Monitoring",
+          "a: Admin",
           "button: Sign out",
+          "a: Your account",
           `textarea: Reason (required to reject): ${first}`,
           `button: Release and load: ${first}`,
           `button: Reject: ${first}`,
@@ -186,7 +197,7 @@ test.describe("held rows with scripts (RM6)", () => {
           `button: Release and load: ${second}`,
           `button: Reject: ${second}`,
         ]);
-        expect(order.at(-1)).toBe("a: Back to what raises alerts");
+        expect(order.slice(-3)).toEqual(["a: Back to what raises alerts", ...FOOTER_TAB_STOPS]);
         await page.locator("section.held__load").first().getByRole("button", { name: /^Release and load/ }).focus();
         await page.keyboard.press("Enter");
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Release and load 2 rows of harbour-payments.csv, held 22 November 2026, 07:30 UTC?");

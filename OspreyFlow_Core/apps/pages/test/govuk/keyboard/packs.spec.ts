@@ -18,7 +18,11 @@ test.beforeEach(async ({ context }) => {
 const LIST = "/packs?case=case-estuary";
 const LIST_STOPS = [
   "a: Skip to main content",
+  // The frame (FRM1): the reader's places (HM2) and the account link (SI1); the footer last.
+  "a: The Glass",
+  "a: Rules and Monitoring",
   "button: Sign out",
+  "a: Your account",
   "a: Figures",
   "a: Trends",
   "a: Published",

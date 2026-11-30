@@ -87,12 +87,17 @@ export const ORDER_ADDRESS = `/packs/trends?case=${CASE}&pack=pack-order`;
  * with no move down), and the way back. */
 export const ORDER_TAB_ORDER = [
   "a: Skip to main content",
+  // The frame (FRM1): the reader's places (HM2) and the account link (SI1); the footer last.
+  "a: The Glass",
+  "a: Rules and Monitoring",
   "button: Sign out",
+  "a: Your account",
   "button: Move 'Harbour meetings' down",
   "button: Move 'Ferry crossings' up",
   "button: Move 'Ferry crossings' down",
   "button: Move 'Toll payments' up",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];
 
 /** The pages service for the GOV.UK tree over the golden Conduit, signed in as the official editor of the order world. A request no

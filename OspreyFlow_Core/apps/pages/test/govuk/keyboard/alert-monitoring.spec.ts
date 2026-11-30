@@ -34,6 +34,8 @@ test.beforeEach(async ({ context }) => {
 /** The page's own stops, in its own order: the skip link, the layout's sign-out, the periods but the one shown (12), the way back. */
 const TAB_ORDER = [
   "a: Skip to main content",
+  // The frame's place for this reader (HM2).
+  "a: The Glass",
   "button: Sign out", "a: Your account",
   // GR6a1: the Published place, for the Reports Viewer, once its page is served.
   "a: Published",
