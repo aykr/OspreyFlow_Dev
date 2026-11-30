@@ -188,7 +188,7 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
   heading (`## Scenario MP — A case's map`). The proposals' own test (`test_govuk_model_proposals_scenario.py`) is
   unchanged and passes; 45 of 45 in the two.
 - After STUDIO1, `test_fonts_list.py::test_pages_loads_no_font_the_list_does_not_name_and_no_gds_transport` was red on
-  `apps/pages/dist/fonts.json`. It is main's: `scripts/build.mjs` (GG5b1, on main) copies `packages/design/fonts.json`,
+  `apps/pages/dist/fonts.json`. It is main's: `apps/pages/scripts/build.mjs` (GG5b1, on main) copies `packages/design/fonts.json`,
   which names GDS Transport, into `dist/`, and the check reads `apps/pages/dist`. It is red on any tree where the page
   service has been built before `make test`. Here, the page vitest step of the earlier run had built it; the first
   `make test`, run before any build, passed it. Not changed; see the backlog.
