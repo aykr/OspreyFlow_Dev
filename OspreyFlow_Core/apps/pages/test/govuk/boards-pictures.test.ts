@@ -1,25 +1,25 @@
 /**
  * A drawn item's picture on a board, GOV.UK tree (slice GG4f2; ADR-143 C17 and decision 7; ADR-152 decisions 5, 6 and 12; FUNCTIONS row
- * `drawing-boards`; scenario BD63 onward, written first from GG4f2's draft on the owner's standing (a), D274, and his ruling on its question
+ * `drawing-boards`; scenario BD71 onward, written first from GG4f2's draft on the owner's standing (a), D274, and his ruling on its question
  * 3b: SE9g first, merged, its check not repeated here). Rules 3 and 7.
  *
  * The proof is the real service started for the GOV.UK tree against the boards fixture Conduit, which answers the pictures' routes and
  * refuses as they do, in their order, recording each call's bytes. The words are written here.
  *
  * Which test fails if the invariant is broken (rule 12):
- *  - an image whose address is not its own node's picture route, or a sign of a picture the reader may not see  -> BD63, BD64
- *  - an upload sent as anything but the file's bytes and the three query fields                              -> BD65
- *  - a file read before the anti-forgery token                                                                -> BD66
- *  - an upload or a choice sent that the page could see the route would refuse                               -> BD67
- *  - a refusal said in the Conduit's words                                                                    -> BD68
- *  - a choice's body with more than its two fields, or an empty choice drawn                                 -> BD69
- *  - another's board or item told other than as missing                                                       -> BD70
- *  - a picture's bytes read by the page's server                                                              -> BD71
- *  - a pictures body of the wrong shape drawn from                                                            -> BD72
- *  - the Conduit client changing a raw body                                                                   -> BD73
- *  - a fixture that grants what the real routes refuse                                                        -> BD75
- *  - a failed write said as done                                                                              -> BD76
- * Each check is red against the real page or calls with one thing changed (BD77, rule 15). Keyboard and scripts-off: BK12 and BO6 (BD74).
+ *  - an image whose address is not its own node's picture route, or a sign of a picture the reader may not see  -> BD71, BD72
+ *  - an upload sent as anything but the file's bytes and the three query fields                              -> BD73
+ *  - a file read before the anti-forgery token                                                                -> BD74
+ *  - an upload or a choice sent that the page could see the route would refuse                               -> BD75
+ *  - a refusal said in the Conduit's words                                                                    -> BD76
+ *  - a choice's body with more than its two fields, or an empty choice drawn                                 -> BD77
+ *  - another's board or item told other than as missing                                                       -> BD78
+ *  - a picture's bytes read by the page's server                                                              -> BD79
+ *  - a pictures body of the wrong shape drawn from                                                            -> BD80
+ *  - the Conduit client changing a raw body                                                                   -> BD81
+ *  - a fixture that grants what the real routes refuse                                                        -> BD83
+ *  - a failed write said as done                                                                              -> BD84
+ * Each check is red against the real page or calls with one thing changed (BD85, rule 15). Keyboard and scripts-off: BK12 and BO6 (BD82).
  */
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -160,7 +160,7 @@ function errorSaid(html: string): string[] {
 const notFoundProblems = (res: { status: number; text: string }, unknown: { status: number; text: string }): string[] =>
   res.status === 404 && unknown.status === 404 && withoutNonce(res.text) === withoutNonce(unknown.text) ? [] : ["not the page of a path nothing serves"];
 
-// ------------------------------------------------------------------------------------------------ the checks (BD77 plants on each)
+// ------------------------------------------------------------------------------------------------ the checks (BD85 plants on each)
 
 /** The images a board shows: one for each node the route names, its address that node's own picture route, its words its label. */
 function imageProblems(html: string, want: { node: string; label: string }[]): string[] {
@@ -190,7 +190,7 @@ function uploadCallProblems(calls: readonly Call[], node: string, query: Record<
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4f2)", () => {
-  it("BD63: the pictures the route names are images, each its own node's picture route through the forwarder, read once", async () => {
+  it("BD71: the pictures the route names are images, each its own node's picture route through the forwarder, read once", async () => {
     const w = await world({ pictures: { "d-lark": "doc-lark", "d-tall": "doc-quay", "d-hid": "doc-secret" } });
     const res = await getAs(w, boardOf());
     expect(res.status).toBe(200);
@@ -198,7 +198,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     expect(lines(w.conduit.calls).filter((l) => l.includes("pictures"))).toEqual([`GET ${base}/boards/b-quay/pictures`]);
   });
 
-  it("BD64: a node with no picture, and one whose picture the reader may not see, have no image and no sign of one; a failed read says so", async () => {
+  it("BD72: a node with no picture, and one whose picture the reader may not see, have no image and no sign of one; a failed read says so", async () => {
     const w = await world();
     const res = await getAs(w, boardOf());
     // Lark's picture is shown; Quiet man's is SECRET (the route leaves it out); Tall man has none.
@@ -216,7 +216,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     expect(bare).not.toMatch(/<img|Pictures on this board/);
   });
 
-  it("BD65: the upload sends one PUT of the file's bytes raw with name, marking and source_note alone; 303; the banner once", async () => {
+  it("BD73: the upload sends one PUT of the file's bytes raw with name, marking and source_note alone; 303; the banner once", async () => {
     const w = await world();
     const board = await getAs(w, boardOf());
     expect(board.text).toContain(`href="${pictureOf("i-tall").replaceAll("&", "&amp;")}"`);
@@ -239,7 +239,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     expect(bannerOf((await getAs(w, boardOf())).text)).toBeUndefined();
   });
 
-  it("BD66: an upload whose anti-forgery token is not the first part is refused before the file is read, and nothing is sent", async () => {
+  it("BD74: an upload whose anti-forgery token is not the first part is refused before the file is read, and nothing is sent", async () => {
     const w = await world();
     for (const fields of [
       [["action", "upload-picture"], ["_csrf", w.csrf], ["node", "d-tall"], ["marking", "OFFICIAL"], ["source_note", "x"]],
@@ -252,7 +252,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     expect(lines(w.conduit.calls)).toEqual([]);
   });
 
-  it("BD67: no note, no marking or no file, and a choice with no picture or marking, are the error summary with the words kept; nothing sent", async () => {
+  it("BD75: no note, no marking or no file, and a choice with no picture or marking, are the error summary with the words kept; nothing sent", async () => {
     for (const [extra, file, sentence] of [
       [[["source_note", " "]], { name: "harbour.png", data: PNG }, "Give a source note: where this comes from."],
       [[["marking", ""]], { name: "harbour.png", data: PNG }, "Choose a handling marking"],
@@ -278,7 +278,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     expect(writes(w.conduit.calls)).toEqual([]);
   });
 
-  it("BD68: the route's refusals of an upload are the page's sentences, the note and the marking kept", async () => {
+  it("BD76: the route's refusals of an upload are the page's sentences, the note and the marking kept", async () => {
     const cases: [WorldOptions, [string, string][], { name: string; data: Buffer } | undefined, string][] = [
       [{}, [], { name: "plan.pdf", data: PNG }, NOT_A_PICTURE],
       [{ uploadLimit: 8 }, [], { name: "harbour.png", data: PNG }, TOO_LARGE],
@@ -304,7 +304,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     expect(writes(w.conduit.calls)).toEqual([]);
   });
 
-  it("BD69: a choice of the board's own image Documents sends one POST of document_id and marking; an empty board offers none", async () => {
+  it("BD77: a choice of the board's own image Documents sends one POST of document_id and marking; an empty board offers none", async () => {
     const w = await world();
     const page = await getAs(w, pictureOf("i-tall"));
     expect(mainText(page.text)).toContain(AT_LEAST);
@@ -328,7 +328,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     expect(formFor(bare.text, "choose-picture")).toBeUndefined();
   });
 
-  it("BD70: someone else's board, someone else's item, and a node not on the board are the board's 404 page", async () => {
+  it("BD78: someone else's board, someone else's item, and a node not on the board are the board's 404 page", async () => {
     const w = await world();
     const unknown = await getAs(w, NOWHERE);
     expect(notFoundProblems(await getAs(w, pictureOf("i-crew")), unknown)).toEqual([]);
@@ -346,7 +346,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     expect(notFoundProblems(res, unknown)).toEqual([]);
   });
 
-  it("BD71: one render of a board with two pictures asks the picture route nothing; no picture bytes are in the page", async () => {
+  it("BD79: one render of a board with two pictures asks the picture route nothing; no picture bytes are in the page", async () => {
     const w = await world({ pictures: { "d-lark": "doc-lark", "d-tall": "doc-quay" } });
     const res = await getAs(w, boardOf());
     // A picture's own file route (`.../nodes/{id}/picture`), never the list (`.../pictures`), which the board reads once.
@@ -355,7 +355,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     expect(mainOf(res.text)).not.toMatch(/data:|base64/);
   });
 
-  it("BD72: a pictures body that is not a map of text to text, or names a node the board does not show, draws no image", async () => {
+  it("BD80: a pictures body that is not a map of text to text, or names a node the board does not show, draws no image", async () => {
     for (const body of [{ pictures: "all" }, { pictures: { "d-lark": 7 } }, {}, { pictures: { "d-elsewhere": "doc-lark" } }]) {
       const w = await world({ pictures_answer: { status: 200, body } });
       const res = await getAs(w, boardOf());
@@ -364,7 +364,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     }
   });
 
-  it("BD73: the Conduit client sends a raw body as given, its bytes unchanged and its content type named, with no JSON header", async () => {
+  it("BD81: the Conduit client sends a raw body as given, its bytes unchanged and its content type named, with no JSON header", async () => {
     const seen: { type: string | undefined; body: Buffer }[] = [];
     const server = createServer((req, res) => {
       const chunks: Buffer[] = [];
@@ -387,7 +387,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     }
   });
 
-  it("BD74: the picture page is native fields, radios and buttons, each labelled, in the page's order, with no script", async () => {
+  it("BD82: the picture page is native fields, radios and buttons, each labelled, in the page's order, with no script", async () => {
     const w = await world();
     const page = await getAs(w, pictureOf("i-tall"));
     const main = mainOf(page.text);
@@ -406,7 +406,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     expect(strip(page.text)).not.toMatch(/\son[a-z]+\s*=|\sstyle\s*=|tabindex="[1-9]/i);
   });
 
-  it("BD75: the fixture refuses as the routes do, in their order", async () => {
+  it("BD83: the fixture refuses as the routes do, in their order", async () => {
     const w = await world();
     const t = w.reader.token;
     const ask = async (method: string, path: string, body?: Buffer | string, type?: string) => {
@@ -445,7 +445,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     expect((await ask("GET", fileRoute("d-hid"))).status).toBe(404);
   });
 
-  it("BD76: a failed upload or choice says nothing has changed (502), with no banner; a 401 says to sign in again", async () => {
+  it("BD84: a failed upload or choice says nothing has changed (502), with no banner; a 401 says to sign in again", async () => {
     for (const options of [{ write_no_answer: true }, { write_answer: { status: 500, body: {} } }] as WorldOptions[]) {
       const w = await world(options);
       await getAs(w, pictureOf("i-tall"));
@@ -461,8 +461,8 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
     expect((await harbour(ended)).status).toBe(401);
   });
 
-  describe("BD77: each check is red against the real page or calls with one thing changed", () => {
-    it("BD77: the image check fails for an address from the Document's id, a placeholder, the bytes inlined", async () => {
+  describe("BD85: each check is red against the real page or calls with one thing changed", () => {
+    it("BD85: the image check fails for an address from the Document's id, a placeholder, the bytes inlined", async () => {
       const w = await world();
       const real = (await getAs(w, boardOf())).text;
       const want = [{ node: "d-lark", label: "Lark" }];
@@ -478,7 +478,7 @@ describe("a drawn item's picture on a board, GOV.UK tree (scenario BD, slice GG4
       }
     });
 
-    it("BD77: the upload's check fails for the envelope as the body, an extra query field, a JSON body", async () => {
+    it("BD85: the upload's check fails for the envelope as the body, an extra query field, a JSON body", async () => {
       const w = await world();
       await harbour(w);
       const real = w.conduit.calls.slice();

@@ -109,7 +109,7 @@ SECTION = "## Scenario BD"
 ID = re.compile(r"^BD\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(BD\d+): """)
 PATH = "/cases/boards"
-EXPECTED_IDS = [f"BD{n}" for n in range(1, 94)]
+EXPECTED_IDS = [f"BD{n}" for n in range(1, 102)]
 
 
 def _test_file(row_id: str) -> str:
@@ -118,9 +118,9 @@ def _test_file(row_id: str) -> str:
         return "boards.test.ts" if n <= 17 else "boards-write.test.ts"
     if n <= 47:
         return "boards-draw.test.ts"
-    if n <= 62:
+    if n <= 70:
         return "boards-matches.test.ts"
-    return "boards-pictures.test.ts" if n <= 77 else "boards-promote.test.ts"
+    return "boards-pictures.test.ts" if n <= 85 else "boards-promote.test.ts"
 
 
 #: Which page test proves each row: GG4a's rows in its file, GG4c's (the writes) in theirs, GG4d's (drawing) in theirs.
@@ -201,52 +201,52 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "drawing by keyboard and with scripts off": ("BD45",),
     "the fixture refuses drawing as the routes do": ("BD46",),
     "each drawing check red with one thing changed": ("BD47",),
-    "a suggestion said with its tag, the loaded item by its name alone": ("BD48",),
-    "more than are shown, said": ("BD49",),
-    "no suggestion, said": ("BD50",),
-    "Same, asked first, one post": ("BD51",),
-    "Not the same, a boolean": ("BD52",),
-    "the decisions on may_draw alone": ("BD53",),
-    "a decision by hand: a missing board": ("BD54",),
-    "a decision's marking refused in words": ("BD55",),
-    "a decision's anti-forgery token": ("BD56",),
-    "the watched column, the owner by the reader's own id": ("BD57",),
-    "one read of each per render; a part that fails says so": ("BD58",),
-    "the matches' strict reader and census": ("BD59",),
-    "the decisions by keyboard and with scripts off": ("BD60",),
-    "the fixture refuses the matches as the routes do": ("BD61",),
-    "each match check red with one thing changed": ("BD62",),
-    "the pictures shown through the forwarder, by node": ("BD63",),
-    "no picture: no sign of one": ("BD64",),
-    "an upload: one PUT of the bytes raw": ("BD65",),
-    "the upload's anti-forgery token first": ("BD66",),
-    "the page's own checks before an upload or a choice": ("BD67",),
-    "the route's upload refusals in words": ("BD68",),
-    "a choice of the board's own image Documents": ("BD69",),
-    "another's board or item: a missing board": ("BD70",),
-    "no picture read on the server": ("BD71",),
-    "the pictures' strict reader": ("BD72",),
-    "the Conduit client's raw body": ("BD73",),
-    "the pictures by keyboard and with scripts off": ("BD74",),
-    "the fixture refuses the pictures as the routes do": ("BD75",),
-    "a failed picture write": ("BD76",),
-    "each picture check red with one thing changed": ("BD77",),
-    "Promote offered on may_promote alone": ("BD78",),
-    "the sheet: ticks, problems, what follows, the checks": ("BD79",),
-    "a promotion: one post of the ticked ids": ("BD80",),
-    "sent for review, by the answer's status": ("BD81",),
-    "what was left out, every one": ("BD82",),
-    "a refused sheet: the route's words, no button": ("BD83",),
-    "a failed check on the post: the route's words, the ticks kept": ("BD84",),
-    "the warnings, and a Same going": ("BD85",),
-    "more than 500 said before sending": ("BD86",),
-    "the board's promotions, with no name or command": ("BD87",),
-    "the deployment's highest marking never named": ("BD88",),
-    "another's sheet, or a level too low: a missing board": ("BD89",),
-    "promotion's anti-forgery token and strict reader": ("BD90",),
-    "the sheet by keyboard and with scripts off": ("BD91",),
-    "the fixture refuses promotion as the routes do": ("BD92",),
-    "each promotion check red with one thing changed": ("BD93",),
+    "a suggestion said with its tag, the loaded item by its name alone": ("BD56",),
+    "more than are shown, said": ("BD57",),
+    "no suggestion, said": ("BD58",),
+    "Same, asked first, one post": ("BD59",),
+    "Not the same, a boolean": ("BD60",),
+    "the decisions on may_draw alone": ("BD61",),
+    "a decision by hand: a missing board": ("BD62",),
+    "a decision's marking refused in words": ("BD63",),
+    "a decision's anti-forgery token": ("BD64",),
+    "the watched column, the owner by the reader's own id": ("BD65",),
+    "one read of each per render; a part that fails says so": ("BD66",),
+    "the matches' strict reader and census": ("BD67",),
+    "the decisions by keyboard and with scripts off": ("BD68",),
+    "the fixture refuses the matches as the routes do": ("BD69",),
+    "each match check red with one thing changed": ("BD70",),
+    "the pictures shown through the forwarder, by node": ("BD71",),
+    "no picture: no sign of one": ("BD72",),
+    "an upload: one PUT of the bytes raw": ("BD73",),
+    "the upload's anti-forgery token first": ("BD74",),
+    "the page's own checks before an upload or a choice": ("BD75",),
+    "the route's upload refusals in words": ("BD76",),
+    "a choice of the board's own image Documents": ("BD77",),
+    "another's board or item: a missing board": ("BD78",),
+    "no picture read on the server": ("BD79",),
+    "the pictures' strict reader": ("BD80",),
+    "the Conduit client's raw body": ("BD81",),
+    "the pictures by keyboard and with scripts off": ("BD82",),
+    "the fixture refuses the pictures as the routes do": ("BD83",),
+    "a failed picture write": ("BD84",),
+    "each picture check red with one thing changed": ("BD85",),
+    "Promote offered on may_promote alone": ("BD86",),
+    "the sheet: ticks, problems, what follows, the checks": ("BD87",),
+    "a promotion: one post of the ticked ids": ("BD88",),
+    "sent for review, by the answer's status": ("BD89",),
+    "what was left out, every one": ("BD90",),
+    "a refused sheet: the route's words, no button": ("BD91",),
+    "a failed check on the post: the route's words, the ticks kept": ("BD92",),
+    "the warnings, and a Same going": ("BD93",),
+    "more than 500 said before sending": ("BD94",),
+    "the board's promotions, with no name or command": ("BD95",),
+    "the deployment's highest marking never named": ("BD96",),
+    "another's sheet, or a level too low: a missing board": ("BD97",),
+    "promotion's anti-forgery token and strict reader": ("BD98",),
+    "the sheet by keyboard and with scripts off": ("BD99",),
+    "the fixture refuses promotion as the routes do": ("BD100",),
+    "each promotion check red with one thing changed": ("BD101",),
 }
 
 #: The words the owner ruled for the writes (26 November 2026): each in the page's words module and in the scenario.
@@ -1051,9 +1051,9 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         "_Asserted no longer forbids an extra field",
     ),
     ("a drawing test retitled", _replace("draw_test", 'it("BD40: ', 'it("BD99: '), scenario_problems, "titled BD40"),
-    ("a match test retitled", _replace("matches_test", 'it("BD51: ', 'it("BD99: '), scenario_problems, "titled BD51"),
-    ("a picture test retitled", _replace("pictures_test", 'it("BD65: ', 'it("BD99: '), scenario_problems, "titled BD65"),
-    ("a promotion test retitled", _replace("promote_test", 'it("BD80: ', 'it("BD99: '), scenario_problems, "titled BD80"),
+    ("a match test retitled", _replace("matches_test", 'it("BD59: ', 'it("BD99: '), scenario_problems, "titled BD59"),
+    ("a picture test retitled", _replace("pictures_test", 'it("BD73: ', 'it("BD99: '), scenario_problems, "titled BD73"),
+    ("a promotion test retitled", _replace("promote_test", 'it("BD88: ', 'it("BD99: '), scenario_problems, "titled BD88"),
     ("the promotions' census without a proposer's name", _replace("words", '"proposed_by_name", ', ""), census_problems, "Promotion.proposed_by_name is neither drawn"),
     (
         "the deployment's words changed",

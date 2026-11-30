@@ -1,6 +1,6 @@
 /**
  * *Promote…* from a board, scripts off, and *Promotions from this board*, the GOV.UK tree's boards page (slice GG4f3; ADR-143 decisions 8
- * and 10; ADR-145 decision 8; ADR-152 decisions 5, 6 and 12; FUNCTIONS row `drawing-boards`; scenario BD78 onward). The owner's standing
+ * and 10; ADR-145 decision 8; ADR-152 decisions 5, 6 and 12; FUNCTIONS row `drawing-boards`; scenario BD86 onward). The owner's standing
  * (a) on GG4f3's draft, and his ruling on its question 8b: the page never names the deployment's highest marking.
  *
  *   GET  /cases/boards?case=<id>&board=<id>              the board, with its promotions (`GET .../boards/{id}/promotions`) read once, for

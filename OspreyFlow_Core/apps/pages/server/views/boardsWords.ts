@@ -805,7 +805,7 @@ export function limitView(body: unknown): LimitView | undefined {
 
 /** The matches' census (slice GG4f1): `MatchSuggestions`, `MatchSuggestion` and `DrawnWatch` (`packages/schemas/boards.py`) and the
  * person's own principal (`MeResponse`, `packages/schemas/rights.py`). Scenario BD's census sentences name the same, and
- * `test/govuk/boards-matches.test.ts` BD59 changes each field in turn. */
+ * `test/govuk/boards-matches.test.ts` BD67 changes each field in turn. */
 export const MATCH_CENSUS = {
   MatchSuggestions: { drawn: ["suggestions", "more"], checked: [], left: [] },
   MatchSuggestion: { drawn: ["drawn", "loaded", "score", "why"], checked: ["state"], left: [] },
@@ -922,7 +922,7 @@ export function picturesView(caseId: string, boardId: string, body: unknown, boa
 // ------------------------------------------------------------------------------------------------ promotion (slice GG4f3)
 
 /** The promotions' census (slice GG4f3): `PromotionSheet`, `SheetItem`, `PromotionCheck`, `Promotion` and `LeftOut`
- * (`packages/schemas/promotions.py`). Scenario BD's census sentences name the same; `boards-promote.test.ts` BD90 changes each in turn. */
+ * (`packages/schemas/promotions.py`). Scenario BD's census sentences name the same; `boards-promote.test.ts` BD98 changes each in turn. */
 export const PROMOTION_CENSUS = {
   PromotionSheet: { drawn: ["dataset_name", "policy", "items", "checks", "warnings", "recorded_as", "refused"], checked: ["board_id"], left: ["dataset_id", "highest_marking"] },
   SheetItem: { drawn: ["item_id", "kind", "type", "label", "marking", "follows", "problems"], checked: [], left: ["element_id", "source", "target"] },

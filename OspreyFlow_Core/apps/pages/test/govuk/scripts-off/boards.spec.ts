@@ -103,7 +103,7 @@ test.describe("the boards page with scripts switched off", () => {
     }, DRAWS);
   });
 
-  test("BO5: Not the same is decided by its link and its form with no script (slice GG4f1, BD60)", async ({ page }) => {
+  test("BO5: Not the same is decided by its link and its form with no script (slice GG4f1, BD68)", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, QUAY_PATH);
       await page.getByRole("link", { name: "Not the same: Tall man and Tom Mann" }).focus();
@@ -115,7 +115,7 @@ test.describe("the boards page with scripts switched off", () => {
     }, DRAWS);
   });
 
-  test("BO6: a picture is uploaded by its multipart form with no script (slice GG4f2, BD74)", async ({ page }) => {
+  test("BO6: a picture is uploaded by its multipart form with no script (slice GG4f2, BD82)", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, `${QUAY_PATH}&picture=i-k-tall`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("A picture of Tall man");
@@ -130,7 +130,7 @@ test.describe("the boards page with scripts switched off", () => {
     }, DRAWS);
   });
 
-  test("BO7: the promotion sheet is whole and promotes by its form with no script (slice GG4f3, BD91)", async ({ page }) => {
+  test("BO7: the promotion sheet is whole and promotes by its form with no script (slice GG4f3, BD99)", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, `${QUAY_PATH}&promote=1`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Promote into Port records");

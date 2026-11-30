@@ -1,26 +1,26 @@
 /**
  * A board's drawn watches and *Looks like a loaded item*, decided by form, on the GOV.UK pages (slice GG4f1; ADR-143 decision 6 and
- * Amendment 2 decision 8; ADR-152 decisions 5, 6 and 12; FUNCTIONS row `drawing-boards`; scenario BD48 onward, written first from GG4f1's
+ * Amendment 2 decision 8; ADR-152 decisions 5, 6 and 12; FUNCTIONS row `drawing-boards`; scenario BD56 onward, written first from GG4f1's
  * draft on the owner's standing (a), D274). Rules 2, 3, 5 and 6.
  *
  * The proof is the real service started for the GOV.UK tree against the boards fixture Conduit (`boardsConduit.ts`), which answers the
  * matches, the drawn watches and `/v1/me` as the routes do and refuses a decision in the route's order. The words are written here.
  *
  * Which test fails if the invariant is broken (rule 12):
- *  - an `inferred` suggestion said as fact, or the loaded item told by more than its name        -> BD48
- *  - `more` dropped (rule 2)                                                                       -> BD49
- *  - an empty list drawn                                                                           -> BD50
- *  - a decision sent before its page asks, with more than its three fields, or `same` as text      -> BD51, BD52
- *  - a decision offered to a reader who may not draw                                               -> BD53
- *  - another's decision, or a gone item, told other than as missing                                -> BD54
- *  - a marking refusal said in the Conduit's words, or a marking named                             -> BD55
- *  - a decision without this session's anti-forgery token                                          -> BD56
- *  - a watch's owner printed, "you" decided by anything but the watch's owner, a withheld watch told -> BD57
- *  - a read per item, or a part that fails drawn as empty                                          -> BD58
- *  - a body of the wrong shape read as empty, or a field in the wrong census list                 -> BD59
- *  - a fixture that grants what the real routes refuse                                             -> BD61
- * Each check is red against the real page or calls with one thing changed (BD62, rule 15). The keyboard and scripts-off cases are
- * `keyboard/boards.spec.ts` BK11 and `scripts-off/boards.spec.ts` BO5 (BD60).
+ *  - an `inferred` suggestion said as fact, or the loaded item told by more than its name        -> BD56
+ *  - `more` dropped (rule 2)                                                                       -> BD57
+ *  - an empty list drawn                                                                           -> BD58
+ *  - a decision sent before its page asks, with more than its three fields, or `same` as text      -> BD59, BD60
+ *  - a decision offered to a reader who may not draw                                               -> BD61
+ *  - another's decision, or a gone item, told other than as missing                                -> BD62
+ *  - a marking refusal said in the Conduit's words, or a marking named                             -> BD63
+ *  - a decision without this session's anti-forgery token                                          -> BD64
+ *  - a watch's owner printed, "you" decided by anything but the watch's owner, a withheld watch told -> BD65
+ *  - a read per item, or a part that fails drawn as empty                                          -> BD66
+ *  - a body of the wrong shape read as empty, or a field in the wrong census list                 -> BD67
+ *  - a fixture that grants what the real routes refuse                                             -> BD69
+ * Each check is red against the real page or calls with one thing changed (BD70, rule 15). The keyboard and scripts-off cases are
+ * `keyboard/boards.spec.ts` BK11 and `scripts-off/boards.spec.ts` BO5 (BD68).
  */
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
@@ -161,7 +161,7 @@ const watched = (html: string): Record<string, string> => {
   );
 };
 
-// ------------------------------------------------------------------------------------------------ the checks (BD62 plants on each)
+// ------------------------------------------------------------------------------------------------ the checks (BD70 plants on each)
 
 function suggestionProblems(html: string, want: string[]): string[] {
   const found: string[] = [];
@@ -195,14 +195,14 @@ function errorSaid(html: string): string[] {
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("a board's drawn watches and its matches on the GOV.UK tree (scenario BD, slice GG4f1)", () => {
-  it("BD48: each suggestion is the React panel's sentence with its grey tag; the loaded item by its name alone; one hidden by its marking is not there", async () => {
+  it("BD56: each suggestion is the React panel's sentence with its grey tag; the loaded item by its name alone; one hidden by its marking is not there", async () => {
     const w = await world();
     const res = await getAs(w, boardOf());
     expect(res.status).toBe(200);
     expect(suggestionProblems(res.text, ["R. Halloran looks like Rory Halloran (the same passport_number, 100%)", "Tall man looks like Tallis (a name alike, 80%)"])).toEqual([]);
   });
 
-  it("BD49: the route's more is said as the React sentence, and nothing promises the next ones", async () => {
+  it("BD57: the route's more is said as the React sentence, and nothing promises the next ones", async () => {
     const w = await world({ matchesMore: true });
     const part = unescape(textOf(matchPart((await getAs(w, boardOf())).text)));
     expect(part).toContain(MORE);
@@ -210,7 +210,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     expect(unescape(textOf(matchPart((await getAs(await world(), boardOf())).text)))).not.toContain(MORE);
   });
 
-  it("BD50: no suggestion is a sentence and no list; the panel's sentence is said either way", async () => {
+  it("BD58: no suggestion is a sentence and no list; the panel's sentence is said either way", async () => {
     const w = await world({ matches: [] });
     const part = matchPart((await getAs(w, boardOf())).text);
     expect(unescape(textOf(part))).toContain(NONE);
@@ -219,7 +219,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     expect(unescape(textOf(matchPart((await getAs(await world(), boardOf())).text)))).toContain(DOES_NOTHING);
   });
 
-  it("BD51: Same asks first, then one POST of exactly drawn, loaded and same: true, then 303, the banner once, the pair no longer suggested", async () => {
+  it("BD59: Same asks first, then one POST of exactly drawn, loaded and same: true, then 303, the banner once, the pair no longer suggested", async () => {
     const w = await world();
     const board = await getAs(w, boardOf());
     const same = linksOf(board.text).find((l) => l.text === "Same: R. Halloran is Rory Halloran");
@@ -244,7 +244,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     expect(bannerOf((await getAs(w, boardOf())).text)).toBeUndefined();
   });
 
-  it("BD52: Not the same sends same: false as a JSON boolean, and the banner says they are kept apart", async () => {
+  it("BD60: Not the same sends same: false as a JSON boolean, and the banner says they are kept apart", async () => {
     const w = await world();
     const asked = await getAs(w, decideOf(false, "d-tall", "n-tallis"));
     expect(h1Of(asked.text)).toBe("Tall man and Tallis are not the same?");
@@ -255,7 +255,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     expect(bannerOf((await getAs(w, boardOf())).text)).toBe("Kept apart: Tall man and Tallis are not the same.");
   });
 
-  it("BD53: a reader of a shared board that is not theirs sees the suggestions and no decision, form or decision page", async () => {
+  it("BD61: a reader of a shared board that is not theirs sees the suggestions and no decision, form or decision page", async () => {
     const w = await world();
     const unknown = await getAs(w, NOWHERE);
     const shift = await getAs(w, boardOf("b-shift"));
@@ -268,7 +268,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     expect(linksOf((await getAs(unrighted, boardOf())).text).filter((l) => l.href.includes("&decide="))).toEqual([]);
   });
 
-  it("BD54: another's decision, a gone drawn item, a loaded item the reader may not see, and a pair not suggested are the board's 404 page", async () => {
+  it("BD62: another's decision, a gone drawn item, a loaded item the reader may not see, and a pair not suggested are the board's 404 page", async () => {
     const w = await world();
     const unknown = await getAs(w, NOWHERE);
     for (const [path, fields] of [
@@ -287,7 +287,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     expect(w.conduit.audits).toEqual([]);
   });
 
-  it("BD55: a marking the route refuses is said on the decision page in the page's words, naming no marking, and nothing is written", async () => {
+  it("BD63: a marking the route refuses is said on the decision page in the page's words, naming no marking, and nothing is written", async () => {
     // Rory Halloran is OFFICIAL-SENSITIVE and R. Halloran OFFICIAL: the link is marked OFFICIAL-SENSITIVE, the stricter of the two.
     for (const [options, sentence] of [
       [{ caseCeiling: "OFFICIAL" }, "These two together are marked higher than this case may hold"],
@@ -306,7 +306,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     }
   });
 
-  it("BD56: a decision without this session's anti-forgery token is refused before anything is asked", async () => {
+  it("BD64: a decision without this session's anti-forgery token is refused before anything is asked", async () => {
     const w = await world();
     const other = await world();
     for (const token of [undefined, other.csrf, ""]) {
@@ -317,7 +317,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     expect(lines(w.conduit.calls)).toEqual([]);
   });
 
-  it("BD57: Watched says yes to the watch's owner by the reader's own id, Yes to any other reader, nothing for none, and no owner or id", async () => {
+  it("BD65: Watched says yes to the watch's owner by the reader's own id, Yes to any other reader, nothing for none, and no owner or id", async () => {
     const w = await world();
     const res = await getAs(w, boardOf());
     // R. Halloran is Alex's, watched; Tall man's watch has ended; Night crew is Blake's, a reference here: "Yes" to Alex, its board's creator.
@@ -333,7 +333,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     expect(mainText(page.text)).not.toMatch(/\b2 watch|\b1 watch|watches/i);
   });
 
-  it("BD58: one render asks the board, its matches, the drawn watches and /v1/me once each; a part that fails says so and the rest is drawn", async () => {
+  it("BD66: one render asks the board, its matches, the drawn watches and /v1/me once each; a part that fails says so and the rest is drawn", async () => {
     const w = await world();
     await getAs(w, boardOf());
     expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`, `GET ${base}/drawn-watches`, "GET /v1/me", `GET ${base}/boards/b-quay/pictures`, `GET ${base}/boards/b-quay/promotions`]);
@@ -359,7 +359,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     }
   });
 
-  it("BD59: a body of the wrong shape is that part's could-not-be-read sentence; each field of the matches' census is where it belongs", async () => {
+  it("BD67: a body of the wrong shape is that part's could-not-be-read sentence; each field of the matches' census is where it belongs", async () => {
     const w = await world();
     const ask = async (path: string): Promise<unknown> => (await fetch(`${w.conduit.url}${path}`, { headers: { Authorization: `Bearer ${w.reader.token}` } })).json();
     const matches = (await ask(`${base}/boards/b-quay/matches`)) as { suggestions: Record<string, unknown>[]; more: boolean };
@@ -411,7 +411,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     }
   });
 
-  it("BD60: the decisions and their page are native links, a form and a button in the page's order, with no script", async () => {
+  it("BD68: the decisions and their page are native links, a form and a button in the page's order, with no script", async () => {
     const w = await world();
     const board = await getAs(w, boardOf());
     const decisions = linksOf(board.text).filter((l) => l.href.includes("&decide=")).map((l) => l.text);
@@ -426,7 +426,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     }
   });
 
-  it("BD61: the fixture refuses as the routes do, in their order, cuts at twenty with more, and leaves out a decided pair", async () => {
+  it("BD69: the fixture refuses as the routes do, in their order, cuts at twenty with more, and leaves out a decided pair", async () => {
     const w = await world();
     const ask = async (token: string | undefined, method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> => {
       const res = await fetch(`${w.conduit.url}${path}`, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body === undefined ? {} : { "Content-Type": "application/json" }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -461,8 +461,8 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
     expect([cut.suggestions.length, cut.more]).toEqual([20, true]);
   });
 
-  describe("BD62: each check is red against the real page or calls with one thing changed", () => {
-    it("BD62: the suggestions' check fails for the tag left out, the loaded node's id printed, a suggestion dropped", async () => {
+  describe("BD70: each check is red against the real page or calls with one thing changed", () => {
+    it("BD70: the suggestions' check fails for the tag left out, the loaded node's id printed, a suggestion dropped", async () => {
       const w = await world();
       const real = (await getAs(w, boardOf())).text;
       const want = ["R. Halloran looks like Rory Halloran (the same passport_number, 100%)", "Tall man looks like Tallis (a name alike, 80%)"];
@@ -477,7 +477,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
       }
     });
 
-    it("BD62: the decision's check fails for _csrf in the body, same as text, a second call", async () => {
+    it("BD70: the decision's check fails for _csrf in the body, same as text, a second call", async () => {
       const w = await world();
       await getAs(w, decideOf(true, "d-tall", "n-tallis"));
       w.conduit.calls.splice(0);
@@ -491,7 +491,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
       expect(decisionCallProblems([call, call], want, w.reader.token)).not.toEqual([]);
     });
 
-    it("BD62: the watched check fails for the owner printed, and you decided by the board's creator", async () => {
+    it("BD70: the watched check fails for the owner printed, and you decided by the board's creator", async () => {
       const w = await world();
       const real = (await getAs(w, boardOf())).text;
       expect(watched(real)["Night crew"]).toBe("Yes");

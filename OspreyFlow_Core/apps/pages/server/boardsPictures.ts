@@ -1,6 +1,6 @@
 /**
  * A drawn item's picture on a board, the GOV.UK tree's boards page (slice GG4f2; ADR-143 C17 and decision 7; ADR-152 decisions 5, 6 and 12;
- * FUNCTIONS row `drawing-boards`; scenario BD63 onward). The owner's standing (a) on GG4f2's draft, and his ruling on its question 3b
+ * FUNCTIONS row `drawing-boards`; scenario BD71 onward). The owner's standing (a) on GG4f2's draft, and his ruling on its question 3b
  * (SE9g first: `choose_picture` refuses, and `picture_file` answers as none, a Document whose file is not of a picture type; merged, and not
  * repeated here):
  *

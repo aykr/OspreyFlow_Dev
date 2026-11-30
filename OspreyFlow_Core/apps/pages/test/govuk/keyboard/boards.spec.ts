@@ -233,7 +233,7 @@ test.describe("the boards page with scripts", () => {
     }, DRAWS);
   });
 
-  // Slice GG4f1 (scenario BD60; rule 13): a decision of Looks like a loaded item, by keyboard alone, from its link to the board that says it.
+  // Slice GG4f1 (scenario BD68; rule 13): a decision of Looks like a loaded item, by keyboard alone, from its link to the board that says it.
   test("BK11: Same is decided by keyboard: its link asks first, Enter on the button keeps the link, and the board says so", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, QUAY_PATH);
@@ -249,7 +249,7 @@ test.describe("the boards page with scripts", () => {
     }, DRAWS);
   });
 
-  // Slice GG4f2 (scenario BD74; rule 13): a picture uploaded by keyboard alone. The file chooser is the platform's own window, so the
+  // Slice GG4f2 (scenario BD82; rule 13): a picture uploaded by keyboard alone. The file chooser is the platform's own window, so the
   // test gives the focused file field its file as that window would; every other step is a key.
   test("BK12: a picture is uploaded by keyboard: Picture, the marking by Space, the note typed, the file given, Enter, and the board shows it", async ({ page }) => {
     await withBoards(assets, async (base) => {
@@ -274,7 +274,7 @@ test.describe("the boards page with scripts", () => {
     }, DRAWS);
   });
 
-  // Slice GG4f3 (scenario BD91; rule 13): a promotion by keyboard alone, from Promote… to the board that says what went.
+  // Slice GG4f3 (scenario BD99; rule 13): a promotion by keyboard alone, from Promote… to the board that says what went.
   test("BK13: a board is promoted by keyboard: Promote…, a box by Space, Enter on Promote, and the board says what went", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, QUAY_PATH);

@@ -1,6 +1,6 @@
 /**
  * A board's drawn watches and *Looks like a loaded item*, on the GOV.UK tree's boards page (slice GG4f1; ADR-143 decision 6 and Amendment 2
- * decision 8; ADR-152 decisions 5, 6 and 12; FUNCTIONS row `drawing-boards`; scenario BD48 onward). The owner's standing (a) on GG4f1's
+ * decision 8; ADR-152 decisions 5, 6 and 12; FUNCTIONS row `drawing-boards`; scenario BD56 onward). The owner's standing (a) on GG4f1's
  * draft:
  *
  *   GET  /cases/boards?case=<id>&board=<id>                                the board, with its matches (`GET .../boards/{id}/matches`), the

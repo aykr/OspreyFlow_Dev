@@ -1,6 +1,6 @@
 /**
  * *Promote…* from a board, scripts off, and *Promotions from this board*, GOV.UK tree (slice GG4f3; ADR-143 decisions 8 and 10; ADR-145
- * decision 8; ADR-152 decisions 5, 6 and 12; FUNCTIONS row `drawing-boards`; scenario BD78 onward, written first from GG4f3's draft on the
+ * decision 8; ADR-152 decisions 5, 6 and 12; FUNCTIONS row `drawing-boards`; scenario BD86 onward, written first from GG4f3's draft on the
  * owner's standing (a), D274, and his ruling on its question 8b: the deployment's highest marking is never named).
  *
  * The proof is the real service started for the GOV.UK tree against the boards fixture Conduit, which answers the sheet, the promotion and
@@ -8,22 +8,22 @@
  * `startingTicks`) are the shared package's, imported by the page and never written again.
  *
  * Which test fails if the invariant is broken (rule 12):
- *  - Promote offered without may_promote, or its sheet served                                 -> BD78
- *  - a failing item ticked, or what follows its items given a box                             -> BD79
- *  - a post with more than the ticked ids (`_csrf`, the following items)                      -> BD80
- *  - the banner read from the policy rather than the answer                                   -> BD81
- *  - what was left out cut (rule 2)                                                           -> BD82
- *  - a refused sheet with a button                                                            -> BD83
- *  - a failed check said as a missing board, or the ticks lost                                -> BD84
- *  - the Same sentence with no match decision                                                 -> BD85
- *  - more than 500 sent                                                                       -> BD86
- *  - a proposer's or reviewer's name, a reason, a revert command or an id drawn               -> BD87
- *  - the deployment's highest marking named                                                   -> BD88
- *  - another's sheet or a level too low said in words                                         -> BD89
- *  - a post without the token; a body read as empty; a field in the wrong census list          -> BD90
- *  - a control out of order, or a disabled box a stop                                         -> BD91
- *  - a fixture that grants what the real routes refuse                                        -> BD92
- * Each check is red against the real page or calls with one thing changed (BD93, rule 15).
+ *  - Promote offered without may_promote, or its sheet served                                 -> BD86
+ *  - a failing item ticked, or what follows its items given a box                             -> BD87
+ *  - a post with more than the ticked ids (`_csrf`, the following items)                      -> BD88
+ *  - the banner read from the policy rather than the answer                                   -> BD89
+ *  - what was left out cut (rule 2)                                                           -> BD90
+ *  - a refused sheet with a button                                                            -> BD91
+ *  - a failed check said as a missing board, or the ticks lost                                -> BD92
+ *  - the Same sentence with no match decision                                                 -> BD93
+ *  - more than 500 sent                                                                       -> BD94
+ *  - a proposer's or reviewer's name, a reason, a revert command or an id drawn               -> BD95
+ *  - the deployment's highest marking named                                                   -> BD96
+ *  - another's sheet or a level too low said in words                                         -> BD97
+ *  - a post without the token; a body read as empty; a field in the wrong census list          -> BD98
+ *  - a control out of order, or a disabled box a stop                                         -> BD99
+ *  - a fixture that grants what the real routes refuse                                        -> BD100
+ * Each check is red against the real page or calls with one thing changed (BD101, rule 15).
  */
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
@@ -185,7 +185,7 @@ const promotionRows = (html: string): string[][] => {
 const notFoundProblems = (res: { status: number; text: string }, unknown: { status: number; text: string }): string[] =>
   res.status === 404 && unknown.status === 404 && withoutNonce(res.text) === withoutNonce(unknown.text) ? [] : ["not the page of a path nothing serves"];
 
-// ------------------------------------------------------------------------------------------------ the checks (BD93 plants on each)
+// ------------------------------------------------------------------------------------------------ the checks (BD101 plants on each)
 
 /** The sheet: a box for each item that does not follow, ticked as `startingTicks` ticks, one with a problem disabled and said. */
 function sheetProblems(html: string): string[] {
@@ -223,7 +223,7 @@ const deploymentProblems = (html: string, marking: string): string[] =>
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, slice GG4f3)", () => {
-  it("BD78: Promote… is offered where the board says may_promote, and its sheet is no one else's", async () => {
+  it("BD86: Promote… is offered where the board says may_promote, and its sheet is no one else's", async () => {
     const w = await world();
     const board = await getAs(w, boardOf());
     expect(linksOf(board.text).find((l) => l.text === "Promote…")?.href).toBe(sheetOf());
@@ -242,7 +242,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(linksOf((await getAs(w, boardOf("b-shift"))).text).some((l) => l.text === "Promote…")).toBe(false);
   });
 
-  it("BD79: the sheet's boxes, ticked by startingTicks, the failing one disabled and said, what follows with no box, the checks", async () => {
+  it("BD87: the sheet's boxes, ticked by startingTicks, the failing one disabled and said, what follows with no box, the checks", async () => {
     const w = await world();
     const sheet = await getAs(w, sheetOf());
     expect(h1Of(sheet.text)).toBe("Promote into Port records");
@@ -254,7 +254,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(text).toContain("you promote it");
   });
 
-  it("BD80: promoting sends one POST of exactly the ticked ids, then 303, and the board says what went, once", async () => {
+  it("BD88: promoting sends one POST of exactly the ticked ids, then 303, and the board says what went, once", async () => {
     const w = await world();
     await getAs(w, sheetOf());
     w.conduit.calls.splice(0);
@@ -268,7 +268,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(bannerOf((await getAs(w, boardOf())).text)).toBeUndefined();
   });
 
-  it("BD81: a promotion sent for review is said from the answer's status, never the sheet's policy", async () => {
+  it("BD89: a promotion sent for review is said from the answer's status, never the sheet's policy", async () => {
     const reviews = await world({ promotion: { ...PLAN, policy: "second_person_reviews" } });
     await getAs(reviews, sheetOf());
     await promote(reviews, ["i-tall"]);
@@ -279,7 +279,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(bannerOf((await getAs(committed, boardOf())).text)).toMatch(/^Promoted into Port records\. What went: 1 item\./);
   });
 
-  it("BD82: every item of left_out is listed with its reason, none cut", async () => {
+  it("BD90: every item of left_out is listed with its reason, none cut", async () => {
     const leftOut = Array.from({ length: 30 }, (_, i) => ({ item_id: `i-${i}`, label: `Item ${i}`, why: `Reason ${i}.` }));
     const w = await world({ promote_answer: { status: 201, body: promotionOf({ ...(PAST[0] as PromotionRecord), id: "p-new", nodes: 1, links: 0, left_out: leftOut }) } });
     await promote(w, ["i-tall"]);
@@ -287,7 +287,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     for (const l of leftOut) expect(said, l.label).toContain(`${l.label} ${l.why}`);
   });
 
-  it("BD83: a refused sheet says the route's words and has no form or button; a 409 on the post says the route's words", async () => {
+  it("BD91: a refused sheet says the route's words and has no form or button; a 409 on the post says the route's words", async () => {
     const w = await world({ promotion: { ...PLAN, refused: "This case reads no dataset to promote into: add one in Case settings." } });
     const sheet = await getAs(w, sheetOf());
     expect(mainText(sheet.text)).toContain("This case reads no dataset to promote into: add one in Case settings.");
@@ -297,7 +297,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(w.conduit.audits).toEqual([]);
   });
 
-  it("BD84: check_failed and nothing_goes are the route's words above the sheet drawn again, the ticks kept; nothing promoted", async () => {
+  it("BD92: check_failed and nothing_goes are the route's words above the sheet drawn again, the ticks kept; nothing promoted", async () => {
     const w = await world();
     const res = await promote(w, ["i-van"]);
     expect(res.status).toBe(422);
@@ -311,7 +311,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(w.conduit.audits).toEqual([]);
   });
 
-  it("BD85: the warnings in a GOV.UK warning text; the Same sentence only when a match decision goes", async () => {
+  it("BD93: the warnings in a GOV.UK warning text; the Same sentence only when a match decision goes", async () => {
     const w = await world({ promotion: { ...PLAN, warnings: ["Tall man looks like a loaded item no one has decided on."] } });
     const sheet = mainOf((await getAs(w, sheetOf())).text);
     expect(sheet).toMatch(/<div class="govuk-warning-text">[\s\S]*Tall man looks like a loaded item no one has decided on\./);
@@ -320,7 +320,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(mainText((await getAs(without, sheetOf())).text)).not.toContain(SAME_GOES);
   });
 
-  it("BD86: more than 500 ticked by hand is said before anything is sent; none ticked too", async () => {
+  it("BD94: more than 500 ticked by hand is said before anything is sent; none ticked too", async () => {
     const w = await world();
     const many = Array.from({ length: 501 }, (_, i) => `i-${i}`);
     const res = await request(w.app).post(boardOf()).set("Cookie", w.cookie).type("form").send([`_csrf=${encodeURIComponent(w.csrf)}`, "action=promote", ...many.map((t) => `item=${t}`)].join("&"));
@@ -331,7 +331,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(writes(w.conduit.calls)).toEqual([]);
   });
 
-  it("BD87: the board's promotions, for any reader, in the route's order: what, status, dataset, when; no name, reason, command or id", async () => {
+  it("BD95: the board's promotions, for any reader, in the route's order: what, status, dataset, when; no name, reason, command or id", async () => {
     const w = await world({ as: BLAKE });
     const res = await getAs(w, boardOf());
     expect(promotionRows(res.text)).toEqual([
@@ -346,7 +346,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(promotionRows(page.text)).toEqual([]);
   });
 
-  it("BD88: the deployment's highest marking is named nowhere: problems, checks, warnings, refusals and the write's refusal", async () => {
+  it("BD96: the deployment's highest marking is named nowhere: problems, checks, warnings, refusals and the write's refusal", async () => {
     const named = "above this deployment's highest marking, OFFICIAL-SENSITIVE.";
     const w = await world({
       deploymentTop: "OFFICIAL",
@@ -364,7 +364,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(errorSaid(failed.text)).toEqual([`Grey van cannot be promoted: ${DEPLOYMENT}.`]);
   });
 
-  it("BD89: another's sheet, a level too low, the right wanting, and an item not on the sheet are the board's 404 page", async () => {
+  it("BD97: another's sheet, a level too low, the right wanting, and an item not on the sheet are the board's 404 page", async () => {
     const w = await world();
     const unknown = await getAs(w, NOWHERE);
     expect(notFoundProblems(await getAs(w, sheetOf("b-shift")), unknown)).toEqual([]);
@@ -378,7 +378,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(w.conduit.audits).toEqual([]);
   });
 
-  it("BD90: a post without the token is refused; a body missing a field is could-not-be-read; each census field where it belongs", async () => {
+  it("BD98: a post without the token is refused; a body missing a field is could-not-be-read; each census field where it belongs", async () => {
     const w = await world();
     const unsigned = await request(w.app).post(boardOf()).set("Cookie", w.cookie).type("form").send("action=promote&item=i-tall");
     expect(unsigned.status).toBe(403);
@@ -423,7 +423,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(await pageOf({ promotions_answer: { status: 200, body: { promotions: [{ status: "committed" }] } } }, boardOf())).toContain("The promotions from this board could not be read just now.");
   });
 
-  it("BD91: the sheet is native boxes and a button in the page's order, a disabled box no stop, with no script", async () => {
+  it("BD99: the sheet is native boxes and a button in the page's order, a disabled box no stop, with no script", async () => {
     const w = await world();
     const main = mainOf((await getAs(w, sheetOf())).text);
     const stops = [...main.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>|<input\b([^>]*)>/g)].flatMap((m) => {
@@ -436,7 +436,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(strip(main)).not.toMatch(/<script\b|\son[a-z]+\s*=|\sstyle\s*=/i);
   });
 
-  it("BD92: the fixture refuses as the routes do, in their order, and lists only what the reader is cleared for", async () => {
+  it("BD100: the fixture refuses as the routes do, in their order, and lists only what the reader is cleared for", async () => {
     const w = await world();
     const t = w.reader.token;
     const ask = async (token: string, method: string, path: string, body?: unknown) => {
@@ -462,8 +462,8 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(listed.promotions.map((p) => p.id)).toEqual(["p-old", "p-rejected", "p-1"]);
   });
 
-  describe("BD93: each check is red against the real page or calls with one thing changed", () => {
-    it("BD93: the sheet's check fails for a failing item ticked, a follower given a box; the call's for _csrf or a follower in the body", async () => {
+  describe("BD101: each check is red against the real page or calls with one thing changed", () => {
+    it("BD101: the sheet's check fails for a failing item ticked, a follower given a box; the call's for _csrf or a follower in the body", async () => {
       const w = await world();
       const real = (await getAs(w, sheetOf())).text;
       expect(sheetProblems(real)).toEqual([]);
@@ -481,7 +481,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
       expect(promoteCallProblems([{ ...call, body: JSON.stringify({ item_ids: ["i-tall", "i-boards"] }) }], ["i-tall"], w.reader.token)).not.toEqual([]);
     });
 
-    it("BD93: the promotions' check fails for a name or a command drawn; the deployment's for its marking named", async () => {
+    it("BD101: the promotions' check fails for a name or a command drawn; the deployment's for its marking named", async () => {
       const w = await world();
       const real = (await getAs(w, boardOf())).text;
       expect(promotionsProblems(real)).toEqual([]);
