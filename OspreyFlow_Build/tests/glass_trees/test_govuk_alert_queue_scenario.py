@@ -282,7 +282,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if "/help" not in {r["route"] for r in data["functions"] if r.get("route")}:
         found.append("no row has the route /help")
     for r in data["functions"]:
-        if r.get("route") and r["route"] not in data["routes"]:
+        # `/` is the service's own route, never in the list (`routes.yaml`): the frame's Home rows (HM1, NY1) carry it.
+        if r.get("route") and r["route"] != "/" and r["route"] not in data["routes"]:
             found.append(f"the row {r['id']} has the route {r['route']!r}, which is not in the route list (I8)")
     if len(data["functions"]) != 61:
         found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 61 (GG2b, GG2f2, RM1c, GR6b, GR5a1 and GR6a1, RM2a1, RM3a, RM4a, GR4d1 added rows since): this slice adds none")

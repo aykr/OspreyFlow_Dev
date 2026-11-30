@@ -278,7 +278,8 @@ def route_problems(data: dict[str, Any]) -> list[str]:
     # not complete is in the list, and its row's route stays empty (each page's own scenario test holds its row and says when it is
     # routed). What this file holds for every row is I8's half that no page's own test can: a row's route is a path of the list.
     for row in data["functions"]:
-        if row.get("route") and row["route"] not in data["routes"]:
+        # `/` is the service's own route, never in the list (`routes.yaml`): the frame's Home rows (HM1, NY1) carry it.
+        if row.get("route") and row["route"] != "/" and row["route"] not in data["routes"]:
             found.append(f"the row {row['id']} has the route {row['route']!r}, which is not in the route list")
     if not any(row.get("route") == "/help" for row in data["functions"]):
         found.append("no row has the route /help")
