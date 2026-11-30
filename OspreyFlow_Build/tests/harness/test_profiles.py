@@ -93,7 +93,7 @@ def test_the_server_floor_is_thirty_gib() -> None:
     """Decision 6 and the owner's answer 16: a server for Small is a nominal 32 GB one, 30 GiB as
     Docker reports it — the doctor's floor, and Preflight's for the small profile."""
     assert PROFILE_FLOORS["small"] == 30 * 1024**3
-    assert PROFILE_FLOORS["local-lite"] == 16 * 1024**3
+    assert PROFILE_FLOORS["local-lite"] == 16 * 10**9
 
 
 def test_stores_sized_beyond_the_server_are_refused_in_words() -> None:

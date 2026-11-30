@@ -15,9 +15,9 @@ instruction that will fail.
 
 ## 0. System requirements
 
-**Minimum: 16GiB system RAM, with the Docker Desktop VM allocated 10GiB of it** (Docker Desktop
+**Minimum: 16 GB system RAM, with the Docker Desktop VM allocated 10GiB of it** (Docker Desktop
 → Settings → Resources → Memory). **32GiB total system RAM is the comfortable floor**, not the
-minimum — 16GiB leaves the remaining 6GiB to cover macOS/Docker Desktop's own overhead, the
+minimum — 16 GB leaves the remaining 6GiB to cover macOS/Docker Desktop's own overhead, the
 Conduit, the Glass, and a browser tab actually rendering the Glass, which is tight rather than
 comfortable. Both numbers come from measuring this stack directly, not from a vendor
 specification: ArcadeDB alone peaked at 7.75GiB in a demo rehearsal, above an earlier measurement's

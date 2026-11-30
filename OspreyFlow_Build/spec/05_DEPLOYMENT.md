@@ -940,8 +940,9 @@ external:
   its own identity, installs onto the services above, and leaves the first administrator's one-time
   code (`harness.first_admin`, made with Keycloak's own `kcadm.sh` inside its container) in the
   cloud's secret store; the operator's command waits for the name and the server, shows the code
-  once and deletes it. Servers start at 32 GB: a nominal 16 GB machine shows its system less than
-  Preflight's 16 GiB floor.
+  once and deletes it. Servers start at 32 GB. The cloud servers' floor is still 16 GiB (`cluster`
+  and `cloud-platform`; `small`'s is 30 GiB, §3a.1), which a nominal 16 GB machine shows its system
+  less than. The `local-lite` floor is 16 GB, decimal, so that a nominal 16 GB machine meets it.
 - **`ospreyflow backup` refuses a deployment with an external Postgres**, in words: the cloud's own
   backups (AWS Backup, RDS snapshots, Azure Backup) protect it, and a dump from inside the server
   would be a second, unscheduled copy no one restores from.

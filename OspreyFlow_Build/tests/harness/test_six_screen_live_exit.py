@@ -9,7 +9,7 @@ outcome** (round 10, closing the measurement-scope gap this file's own previous 
 and left open): `harness/preflight/memory.py`/`disk.py` now verdict on the container runtime's own
 daemon, not this process's own host OS (that module's own docstring has the full account of the
 false pass this fixes). On a daemon genuinely below `local-lite`'s floor — this sandbox, confirmed
-directly, unchanged since round 05/06 (9.7GiB/~17-20GiB against a 16GiB/20GiB floor) — Preflight
+directly, unchanged since round 05/06 (9.7GiB/~17-20GiB against a 16 GB/20GiB floor) — Preflight
 now correctly refuses, and this test asserts that real refusal by check name, then stops *before*
 Launch: forcing past a real resource gate is exactly the class of shortcut `CLAUDE.md` rule 14
 names as a stop condition, not a workaround to script around. On a properly-resourced daemon
