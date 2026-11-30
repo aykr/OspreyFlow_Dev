@@ -148,6 +148,8 @@ export async function world(me: Person = person(), others: Person[] = [], option
     log: (message) => logs.push(message),
   });
   const signed = await signIn(built.app);
+  // The sign-in's own Home render (FRM1: HM1 and the frame) is not a page's: its reads are no case's calls.
+  conduit.calls.splice(0);
   const api = request(built.app);
   return {
     ...built,
