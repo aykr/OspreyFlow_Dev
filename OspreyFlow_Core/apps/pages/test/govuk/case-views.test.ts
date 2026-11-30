@@ -883,7 +883,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
     // A form's own error redraws the page from the six reads, and writes nothing. It answers 4xx, so the frame reads no rights (HM2).
     w.conduit.calls.splice(0);
     await postAs(w, saveFields({ name: "" }));
-    expect(callProblems(calls(w.conduit), caseCalls("c-harbour").filter((c) => !(FRAME_READS as readonly string[]).includes(c)))).toEqual([]);
+    expect(callProblems(calls(w.conduit), caseCalls("c-harbour").slice(0, -FRAME_READS.length))).toEqual([]);
     // A write asks its one route and nothing before it, and its body carries nothing of the form's but name and filter.
     w.conduit.calls.splice(0);
     await postAs(w, { action: "delete", case: "c-harbour", view: "v-ferry" });

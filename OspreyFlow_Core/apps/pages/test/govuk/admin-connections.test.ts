@@ -29,6 +29,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, NAMED_BY, connectionsConduit } from "./adminConnectionsConduit.js";
 import type { ConnectionWorld, ConnectionsConduit, ConnectionsConduitOptions } from "./adminConnectionsConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`. The kinds are held to the package's own type both ways; the two
 // functions take the generated `Connection`, which the declarations cannot import, so their answers' types are held here and their words
@@ -128,7 +129,7 @@ describe("Admin › Connections (the govuk tree)", () => {
       ["Orders bucket", "Amazon S3 bucket", "s3://orders-exports/daily/ (eu-west-2)", "none: the deployment's own cloud role", "Suppliers", "Test connection: Orders bucket"],
     ]);
     for (const hidden of ["conn-files", "conn-sql", "conn-api", "conn-s3", "ds-gone", NAMED_BY]) expect(textOf(mainOf(res.text)), hidden).not.toContain(hidden);
-    expect(asked(w.conduit)).toEqual(["GET /v1/admin/connections", "GET /v1/admin/datasets", "GET /v1/me/rights"]);
+    expect(asked(w.conduit)).toEqual(["GET /v1/admin/connections", "GET /v1/admin/datasets", "GET /v1/me/rights", ...FRAME_READS]);
     expect(navLabels(res.text)).toContain("Connections");
   });
 

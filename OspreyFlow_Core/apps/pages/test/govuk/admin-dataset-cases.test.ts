@@ -33,6 +33,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, LAYER_DELETED_WORDS, datasetsConduit } from "./adminDatasetsConduit.js";
 import type { DatasetWorld, DatasetsConduit, DatasetsConduitOptions } from "./adminDatasetsConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds the new declarations to the package's own types.
 type Conforms<R, S> = R extends S ? true : never;
@@ -118,7 +119,7 @@ describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets"]);
     const holder = await world();
     await getAs(holder, SUPPLIERS);
-    expect(asked(holder.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/admin/datasets/ds-suppliers/cases", "GET /v1/me/rights"]);
+    expect(asked(holder.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/admin/datasets/ds-suppliers/cases", "GET /v1/me/rights", ...FRAME_READS]);
     // Cases that cannot be read are said, never left out (rule 2).
     const failing = await world({ cases_fail: true });
     expect(textOf(mainOf((await getAs(failing, SUPPLIERS)).text))).toContain(W.casesUnread);

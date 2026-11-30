@@ -30,6 +30,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, COMPOSITE_WORDS, datasetsConduit } from "./adminDatasetsConduit.js";
 import type { DatasetWorld, DatasetsConduit, DatasetsConduitOptions } from "./adminDatasetsConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 const DATASETS = "/admin?section=datasets";
 const SUPPLIERS = `${DATASETS}&dataset=ds-suppliers`;
@@ -115,7 +116,7 @@ describe("Admin › Datasets (the govuk tree)", () => {
     expect(mainOf(res.text)).toContain(`<a href="/admin?section=datasets&amp;dataset=ds-suppliers">Suppliers</a>`);
     for (const id of ["ds-suppliers", "ds-orders", "ds-joined", "ds-deliveries"]) expect(textOf(mainOf(res.text)), id).not.toContain(id);
     // The list alone is asked, then the rights for the side navigation; never an Author.
-    expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/me/rights"]);
+    expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/me/rights", ...FRAME_READS]);
     expect(navLabels(res.text)).toContain("Datasets");
   });
 
@@ -137,7 +138,7 @@ describe("Admin › Datasets (the govuk tree)", () => {
     const res = await getAs(holder, SUPPLIERS);
     expect(res.status).toBe(200);
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Suppliers");
-    expect(asked(holder.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/admin/datasets/ds-suppliers/cases", "GET /v1/me/rights"]);
+    expect(asked(holder.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/admin/datasets/ds-suppliers/cases", "GET /v1/me/rights", ...FRAME_READS]);
     expect(textOf(mainOf(res.text))).toContain("Can approve: Ash Example, Bo Sample.");
     // Authors that cannot be read are said, never left out (rule 2); the forms stay, since the Conduit decides each write.
     const failing = await world({ authors_fail: true });

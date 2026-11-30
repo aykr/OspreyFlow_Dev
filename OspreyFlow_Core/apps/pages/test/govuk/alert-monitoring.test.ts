@@ -151,6 +151,8 @@ async function goldenVisitOn(conduit: GoldenConduit, reader: GoldenReader, tree:
   const token = conduit.tokens[reader] as string;
   const app = appFor(conduit, token, tree);
   const signed = await signIn(app);
+  // The sign-in's own Home render (slices HM1, HM2 and NY1): not the page's, so not in the calls a test reads.
+  conduit.calls.splice(0);
   return { conduit, app, cookie: signed.cookie, csrf: signed.csrf, token, get: (path) => request(app).get(path).set("Cookie", signed.cookie) };
 }
 

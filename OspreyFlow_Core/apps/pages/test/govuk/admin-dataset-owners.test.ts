@@ -29,6 +29,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, datasetsConduit } from "./adminDatasetsConduit.js";
 import type { DatasetWorld, DatasetsConduit, DatasetsConduitOptions } from "./adminDatasetsConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 const DATASETS = "/admin?section=datasets";
 const SUPPLIERS = `${DATASETS}&dataset=ds-suppliers`;
@@ -112,7 +113,7 @@ describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () =>
     const res = await getAs(w, OWNERS);
     expect(res.status).toBe(200);
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Change owner of Suppliers");
-    expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/me/rights"]);
+    expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/me/rights", ...FRAME_READS]);
     const main = mainOf(res.text);
     expect(main).toContain(`<legend>Who answers for Suppliers?</legend>`);
     expect(main).toContain(`<label for="people">New owners of Suppliers: people&#39;s account ids, separated by commas</label>`);

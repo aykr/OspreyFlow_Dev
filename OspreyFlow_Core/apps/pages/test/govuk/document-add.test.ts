@@ -374,7 +374,7 @@ describe("adding a file to a case, on the GOV.UK tree, scripts off (scenario DR,
     ]);
     expect(SCHEME.slice(0, CLEARANCE + 1)).toEqual(["OFFICIAL", "OFFICIAL-SENSITIVE"]);
     expect(mainOf(res.text)).not.toContain("handling_code");
-    expect(w.conduit.calls.map((c) => `${c.method} ${c.url}`).sort()).toEqual(["GET /v1/handling-scheme", "GET /v1/investigations", "GET /v1/me", "GET /v1/me/rights"]);
+    expect(w.conduit.calls.map((c) => `${c.method} ${c.url}`).sort()).toEqual(["GET /v1/handling-scheme", "GET /v1/handling-scheme", "GET /v1/investigations", "GET /v1/me", "GET /v1/me/rights", "GET /v1/me/rights"]); // the page's four, then the frame's two (HM2, SB2)
     // The full scheme offered is seen.
     const whole = res.text.replace('value="OFFICIAL-SENSITIVE">', 'value="OFFICIAL-SENSITIVE"><input type="radio" name="classification" value="SECRET">');
     expect(formOn(whole)?.markings.map((m) => m.value)).not.toEqual(["OFFICIAL", "OFFICIAL-SENSITIVE"]);

@@ -1207,7 +1207,7 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
       expect(failedHistoryProblems(res.text), JSON.stringify(options)).toEqual([]);
       // A refused status asks nothing more; a 200 that is not a list of steps is found by the reader, after the one read of the list.
       const text = options.history_answer?.status === 200;
-      expect(calls(w.conduit), JSON.stringify(options)).toEqual(text ? caseCalls("c-harbour").filter((c) => !(FRAME_READS as readonly string[]).includes(c)) : caseCalls("c-harbour").slice(0, 3));
+      expect(calls(w.conduit), JSON.stringify(options)).toEqual(text ? caseCalls("c-harbour").slice(0, -FRAME_READS.length) : caseCalls("c-harbour").slice(0, 3));
     }
     const w = await world({ history_answer: { status: 401, body: { detail: "Not authenticated" } } });
     const res = await getAs(w, pageOf("c-harbour"));
