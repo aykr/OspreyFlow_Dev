@@ -52,6 +52,10 @@ SUPPRESS_SPEC = PAGES / "test" / "govuk" / "live-graph-suppression.spec.ts"
 GROUPS_SPEC = PAGES / "test" / "govuk" / "live-graph-groups.spec.ts"
 ARRANGE_SPEC = PAGES / "test" / "govuk" / "live-graph-arrange.spec.ts"
 SELECT_SPEC = PAGES / "test" / "govuk" / "live-graph-select.spec.ts"
+LABELS_SPEC = PAGES / "test" / "govuk" / "live-labels.spec.ts"
+OVERCAP_SPEC = PAGES / "test" / "govuk" / "live-graph-over-cap.spec.ts"
+LIT_SPEC = PAGES / "test" / "govuk" / "live-lit.spec.ts"
+PLAY_SPEC = PAGES / "test" / "govuk" / "live-playback.spec.ts"
 BROWSER_TESTS = [
     PAGES / "test" / "govuk" / "live-graph.spec.ts",
     PAGES / "test" / "govuk" / "scripts-off" / "live-graph.spec.ts",
@@ -62,6 +66,10 @@ BROWSER_TESTS = [
     PAGES / "test" / "govuk" / "live-graph-groups.spec.ts",
     PAGES / "test" / "govuk" / "live-graph-arrange.spec.ts",
     PAGES / "test" / "govuk" / "live-graph-select.spec.ts",
+    PAGES / "test" / "govuk" / "live-labels.spec.ts",
+    PAGES / "test" / "govuk" / "live-graph-over-cap.spec.ts",
+    PAGES / "test" / "govuk" / "live-lit.spec.ts",
+    PAGES / "test" / "govuk" / "live-playback.spec.ts",
     PAGES / "test" / "csp" / "live-graph.spec.ts",
     PAGES / "test" / "perf" / "live-graph.spec.ts",
 ]
@@ -81,6 +89,10 @@ SUPPRESS_NAME = "live-graph-suppression.spec.ts"
 GROUPS_NAME = "live-graph-groups.spec.ts"
 ARRANGE_NAME = "live-graph-arrange.spec.ts"
 SELECT_NAME = "live-graph-select.spec.ts"
+LABELS_NAME = "live-labels.spec.ts"
+OVERCAP_NAME = "live-graph-over-cap.spec.ts"
+LIT_NAME = "live-lit.spec.ts"
+PLAY_NAME = "live-playback.spec.ts"
 PATH = "/cases/graph"
 #: GG2e1's rows, then GG2e2's (the read-only actions and the live Matrix), then GG2f1a's (the expansion), each naming its own slice's
 #: page test.
@@ -96,9 +108,17 @@ SELECT_IDS = [f"GW{n}" for n in range(63, 74)]
 ARRANGE_IDS = [f"GW{n}" for n in range(74, 82)]
 GROUPS_IDS = [f"GW{n}" for n in range(82, 90)]
 SUPPRESS_IDS = [f"GW{n}" for n in range(90, 99)]
-EXPECTED_IDS = PAGE_IDS + ACTION_IDS + EXPAND_IDS + BATCH_IDS + ADD_IDS + BATCH_SPEC_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS
+#: GG2h2's: the Labels menu and the value icons named in the legend.
+LABELS_IDS = [f"GW{n}" for n in range(99, 109)]
+#: GG2f3's: the case past the cap, Save a smaller view and Try again.
+OVERCAP_IDS = [f"GW{n}" for n in range(109, 112)]
+#: GG3h's: what is lit, from the timeline's window.
+LIT_IDS = [f"GW{n}" for n in range(112, 119)]
+#: GG3i's: playback.
+PLAY_IDS = [f"GW{n}" for n in range(119, 126)]
+EXPECTED_IDS = PAGE_IDS + ACTION_IDS + EXPAND_IDS + BATCH_IDS + ADD_IDS + BATCH_SPEC_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS
 #: The ids each row of FUNCTIONS.yaml carries: one page, one row (GG2f2's two pages have rows of their own).
-ROW_IDS = {"working-set": PAGE_IDS + ACTION_IDS + EXPAND_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS, "working-set-batch": BATCH_IDS + BATCH_SPEC_IDS, "working-set-add": ADD_IDS}
+ROW_IDS = {"working-set": PAGE_IDS + ACTION_IDS + EXPAND_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS, "working-set-batch": BATCH_IDS + BATCH_SPEC_IDS, "working-set-add": ADD_IDS}
 #: GG2f2's two pages: their paths and their modules.
 GG2F2_PAGES = {"/cases/graph/batch": ("working-set-batch", "batchExpansion.ts", "batchExpansionPage", '["GET", "POST"]'), "/cases/graph/add": ("working-set-add", "addByList.ts", "addByListPage", '["GET", "POST"]')}
 ROW = "working-set"
@@ -202,6 +222,33 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "Edit on board for the author": ("GW96",),
     "another reader: no link": ("GW97",),
     "the mark's keyboard id": ("GW98",),
+    "nothing chosen: Family, Given everywhere": ("GW99",),
+    "a type named by the property chosen; a missing one keeps the default": ("GW100",),
+    "the picker: Default, identifiers, others; never sensitive, never a list": ("GW101",),
+    "kept after a reload, never sent": ("GW102",),
+    "storage refused: the page only, nothing fails": ("GW103",),
+    "the legend names each value icon shown": ("GW104",),
+    "the reader's own icon comes first": ("GW105",),
+    "the pickers are the reader's canvas's types (rule 4)": ("GW106",),
+    "no internal id in the labels' words": ("GW107",),
+    "the two keyboard ids offered and proved": ("GW108",),
+    "past the cap: the form, Try again, the batch sentence": ("GW109",),
+    "Try again: one resync with no last sequence": ("GW110",),
+    "the form by keys: saved as the person and opened; focus on a refusal": ("GW111",),
+    "a window: one first-seen read as the person; the rest quiet; the sentence": ("GW112",),
+    "Select what is lit: the store's lit items; Save as a view sends those": ("GW113",),
+    "Undo, once": ("GW114",),
+    "a late answer dropped and said": ("GW115",),
+    "nothing lit said; the selection unchanged": ("GW116",),
+    "the address's window read strictly; no internal id": ("GW117",),
+    "the three ids offered and proved": ("GW118",),
+    "Play: drawn when the clock passes first seen; one read": ("GW119",),
+    "speed 8 is eight times as fast": ("GW120",),
+    "Pause and Back to the start": ("GW121",),
+    "reduced motion steps a day": ("GW122",),
+    "the day said at most once a second": ("GW123",),
+    "no dated events: said, no playback": ("GW124",),
+    "the playback ids offered and proved; the others listed": ("GW125",),
 }
 
 
@@ -262,6 +309,10 @@ def inputs() -> dict[str, Any]:
         "groups_spec": read(GROUPS_SPEC),
         "arrange_spec": read(ARRANGE_SPEC),
         "select_spec": read(SELECT_SPEC),
+        "labels_spec": read(LABELS_SPEC),
+        "overcap_spec": read(OVERCAP_SPEC),
+        "lit_spec": read(LIT_SPEC),
+        "play_spec": read(PLAY_SPEC),
         "pages": {path: read(PAGES / "server" / module) for path, (_, module, _, _) in GG2F2_PAGES.items()},
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
@@ -291,6 +342,10 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             else GROUPS_NAME if row_id in GROUPS_IDS
             else ARRANGE_NAME if row_id in ARRANGE_IDS
             else SELECT_NAME if row_id in SELECT_IDS
+            else LABELS_NAME if row_id in LABELS_IDS
+            else OVERCAP_NAME if row_id in OVERCAP_IDS
+            else LIT_NAME if row_id in LIT_IDS
+            else PLAY_NAME if row_id in PLAY_IDS
             else PAGE_TEST_NAME
         )
         if own not in page_test:
@@ -312,6 +367,10 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         (GROUPS_NAME, "groups_spec", GROUPS_IDS),
         (ARRANGE_NAME, "arrange_spec", ARRANGE_IDS),
         (SELECT_NAME, "select_spec", SELECT_IDS),
+        (LABELS_NAME, "labels_spec", LABELS_IDS),
+        (OVERCAP_NAME, "overcap_spec", OVERCAP_IDS),
+        (LIT_NAME, "lit_spec", LIT_IDS),
+        (PLAY_NAME, "play_spec", PLAY_IDS),
     ):
         named = set(TITLE.findall(data[key]))
         for row_id in sorted(set(ids) & set(rows) - named):
@@ -347,6 +406,11 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("GG2g3's paragraph", "**Groups (slice GG2g3).**"),
         ("GG2g2's paragraph", "**Arranging and clearing (slice GG2g2).**"),
         ("GG2g1's paragraph", "**The selection (slice GG2g1).**"),
+        ("GG2h2's paragraph", "**Labels and value icons (slice GG2h2).**"),
+        ("no icon drawn on the canvas", "**The canvas itself draws no icon**"),
+        ("GG2f3's paragraph", "**The case past the cap (slice GG2f3).**"),
+        ("GG3h's paragraph", "**What is lit (slice GG3h).**"),
+        ("GG3i's paragraph", "**Playback (slice GG3i).**"),
         ("no automatic reload", "no automatic reload with scripts off"),
         ("the list never in the page", "never in the page"),
     ):

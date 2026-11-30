@@ -216,6 +216,7 @@ folders = ["docs", "notices", "config", "providers", "recipes"]
 files = [
   "apps/lanePorts.ts",
   "apps/provedActions.ts",
+  "apps/registryScan.ts",
   "README.md",
   "DESIGN.md",
   "DEMO_GUIDE.md",

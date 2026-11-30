@@ -10,20 +10,15 @@
 //                               alone, never sent to the server: the workspace's `labelChoices.ts`, `LABEL_CHOICES_KEY`)
 //
 // It asks nothing of the Conduit, and reads a row by its `data-id`, its place in the route's answer: never an id of the store's.
-import { asLabelText } from "@ospreyflow/glass-shared";
+import { LABEL_CHOICES_KEY, chosenLabelFrom, parseLabelChoices } from "@ospreyflow/glass-shared";
 
 import { attachGrid } from "./matrix/grid.js";
 
-/** The workspace's own key for the reader's label choices (`apps/workspace/src/canvas/labelChoices.ts`). */
-const LABEL_CHOICES_KEY = "ospreyflow.node-labels";
-
-/** The label this browser chose for each type, or none: the workspace's own store, read as it reads it. */
+/** The label this browser chose for each type, or none: the workspace's own key (`ospreyflow.node-labels`) and form, read by the shared package's one parse (I11,
+ * slice GG2h2); with storage refused, none. */
 function labelChoices(): Record<string, string> {
   try {
-    const raw = window.localStorage.getItem(LABEL_CHOICES_KEY);
-    const value: unknown = raw === null ? {} : JSON.parse(raw);
-    if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
-    return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1] !== ""));
+    return { ...parseLabelChoices(window.localStorage.getItem(LABEL_CHOICES_KEY)) };
   } catch {
     return {};
   }
@@ -40,8 +35,7 @@ function relabel(items: readonly ReadItem[]): void {
   if (Object.keys(choices).length === 0) return;
   const chosen = (place: string | null): string | null => {
     const item = place !== null && /^e\d+$/.test(place) ? items[Number(place.slice(1))] : undefined;
-    const property = item ? choices[item.type] : undefined;
-    return item && property !== undefined ? asLabelText(item.properties[property]) : null;
+    return item ? chosenLabelFrom(choices, item) : null;
   };
   for (const row of Array.from(document.querySelectorAll<HTMLTableRowElement>("table[data-matrix='entities'] tbody tr"))) {
     const name = chosen(row.getAttribute("data-id"));

@@ -26,6 +26,8 @@ import type { PageModule } from "./pages.js";
 import { caseHref } from "./views/casesWords.js";
 import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { OVER_CAP_WORDS } from "./views/viewOverCapWords.js";
+import { dateWords, windowOf } from "./views/timelineWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 interface Settings {
@@ -53,6 +55,10 @@ async function ask(conduit: Conduit, path: string): Promise<Reply | undefined> {
 async function liveGraphGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   if (!plain(caseId)) return notFound(res);
+  // GG3h: a window from the timeline, as two plain dates, both or neither, each once (GG3h question 2 (a)); anything else is the one 404,
+  // and nothing is opened.
+  const asked = Array.isArray(req.query["from"]) || Array.isArray(req.query["to"]) ? { refused: "" } : windowOf(req.query["from"], req.query["to"]);
+  if (asked !== null && "refused" in asked) return notFound(res);
   const toCase = caseHref(caseId);
   const unreadable = (status = 502): void => void res.status(status).render("live-graph", context(LIVE_WORDS.unreadable, { kind: "unreadable", toCase }));
   const ended = (): void => void res.status(401).render("live-graph", context(LIVE_WORDS.unreadable, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
@@ -78,8 +84,9 @@ async function liveGraphGet(req: Request, res: Response): Promise<void> {
   if (listed.status === 401) return ended();
   const views = listed.status === 200 ? viewLinksOf(caseId, listed.json) : undefined;
   if (views === undefined) return unreadable();
-  const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS }).replace(/</g, "\\u003c");
-  res.render("live-graph", context(LIVE_WORDS.title(name), { kind: "live", name, views, toCase }, { pageData, draws: true }));
+  const lit = asked === null ? undefined : { from: asked.from, to: asked.to, fromWords: dateWords(asked.from), toWords: dateWords(asked.to) };
+  const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(lit ? { window: lit } : {}) }).replace(/</g, "\\u003c");
+  res.render("live-graph", context(LIVE_WORDS.title(name), { kind: "live", name, views, toCase, caseId }, { pageData, draws: true, overCap: OVER_CAP_WORDS }));
 }
 
 export const liveGraphPage: PageModule = {

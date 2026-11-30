@@ -71,6 +71,7 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
+import { ADD_WORDS, addHref, levelAdds, mayAddFiles } from "./views/documentWords.js";
 import {
   BLANK_FIELDS,
   CASES_WORDS,
@@ -247,9 +248,15 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
   const bodies = await readEach(res, conduit, title, reads, unreadable);
   if (bodies === undefined) return;
   const [investigation, brief, history, list, views, me] = bodies;
+  // "Add a file" (slice GG3e, question 7 (a)): offered to a reader holding the right to extract files at the Editor level or above, as
+  // the route's own right and gate are; asked once the case is the reader's to see, with the other reads. Rights that cannot be read
+  // offer nothing.
+  const rights = await ask(conduit, { path: v1("me", "rights") });
+  if (rights?.status === 401) return ended(res, title);
   const view = caseView(caseId, investigation, brief, history, list);
   const part = viewsPart(caseId, views, me);
   if (view === undefined || part === undefined) return unreadable();
+  const addFile = rights?.status === 200 && mayAddFiles(rights.json) === true && levelAdds(list, caseId) === true ? addHref(caseId) : undefined;
   const form = over.form ?? emptyForm();
   const failed = form.problems.length > 0 || over.pageProblem !== undefined;
   // The made case's banner: said once, by that case's page, and only when the page is drawn.
@@ -265,7 +272,7 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
   }
   res.status(over.status ?? 200).render(
     "cases",
-    context(failed ? `${VIEWS_WORDS.errorPrefix} ${view.name}` : view.name, view, { made, caseId, viewsPart: part, form, pageProblem: over.pageProblem, notice }),
+    context(failed ? `${VIEWS_WORDS.errorPrefix} ${view.name}` : view.name, view, { made, caseId, viewsPart: part, form, pageProblem: over.pageProblem, notice, addFile, addWords: ADD_WORDS }),
   );
 }
 

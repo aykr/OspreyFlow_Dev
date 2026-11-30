@@ -20,7 +20,26 @@
  * order of their start (`spans.sort(key=lambda span: span.start)`); the file as its bytes with its own content type, and no other header
  * but a PDF's, which the route sends as a download under its own name (`PDF_DISPOSITION`), never a name a loader gave.
  * A test can make the reader's route fail (`reader_answer`, `reader_no_answer`).
+ *
+ * **Adding a file** (slice GG3e). `POST /v1/investigations/{id}/documents` (`upload_document_route`), refusing in the real route's order:
+ *  - the router: the path serves POST alone (405 otherwise); then the bearer (401);
+ *  - the route-level right (`require_right(Right.EXTRACT_FILES)`): 403 `{"detail": {"error": "right_required", "right": "extract_files"}}`;
+ *  - the case's Editor gate (`InvestigationEditorDep`): no case, another unit's, no level, the same 404 `investigation_not_found`; a level
+ *    too low (a Viewer) 403 with the denial's words as `detail` (`_authorized_at`: "a level too low is a 403");
+ *  - `NoLoadingInACompositeCase`: a case reading a composite 409 `composite_read_only`, one reading a drawn dataset 409 `drawn_not_loaded`;
+ *  - the query (`name`, `classification`, `legal_basis`, each `min_length=1`): 422 with FastAPI's `detail` list;
+ *  - in the handler: a declared length over the Conduit's own limit 413; a bad name 400 and a type not allowed 415 (`validate_upload_name`,
+ *    each `{"detail": "<sentence>"}` with no `error`); a marking of the scheme above the deployment's highest 422
+ *    `above_the_deployments_highest_marking`, before the body; a stream past the limit 413;
+ *  - the service: a kind the reader cannot show 422 `upload_refused`, a marking the uploader could not read themselves 422
+ *    `upload_refused` (an unknown marking among them); then a canned answer if the test gives one (a 503 `not_writable`, a 409 at the cap);
+ *  - kept: `DocumentUploadResult`, `{"document_id", "delta"}`, and the new Document joins the case, readable by the reader route.
+ * The refusals before the body are answered at once and the rest of the body is read and dropped, as the real server does; every upload is
+ * recorded with its query, its headers, its byte count and whether it arrived whole (`uploads`), and its bytes are never kept past 4 MB.
+ * The add form's reads: `GET /v1/me/rights`, `GET /v1/me` (the reader's clearance, by name), `GET /v1/handling-scheme` (the scheme, lowest
+ * first) and `GET /v1/investigations` (the cases the reader holds a level on, with it).
  */
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -36,6 +55,8 @@ export interface Reader {
   levels: Record<string, Level>;
   /** The highest marking they may read: a node marked above it is one they may not see (a number, for the fixture alone). */
   clearance: number;
+  /** The same clearance as the scheme names it (`GET /v1/me`'s `clearance`); absent, the scheme's marking at `clearance`. */
+  clearance_name?: string;
 }
 
 export interface Span {
@@ -72,6 +93,17 @@ export interface Doc {
 export interface Case {
   id: string;
   owning_unit: string;
+  /** A case reading a composite, or a drawn dataset: it loads and uploads nothing. */
+  reads?: "composite" | "drawn";
+}
+
+export interface Upload {
+  url: string;
+  query: URLSearchParams;
+  headers: IncomingHttpHeaders;
+  bytes: number;
+  /** The body arrived whole (the call was ended, not abandoned). */
+  complete: boolean;
 }
 
 export interface Call {
@@ -91,13 +123,42 @@ export interface DocumentConduitOptions {
   documents: Doc[];
   reader_answer?: Canned;
   reader_no_answer?: boolean;
+  /** The deployment's scheme, lowest first; absent, `SCHEME`. */
+  scheme?: string[];
+  /** The deployment's highest marking; absent, `CEILING`. */
+  ceiling?: string;
+  /** The Conduit's own upload limit (`max_upload_bytes()`); absent, 512 MiB. */
+  max_upload_bytes?: number;
+  /** The upload's answer once its body is in and every refusal passed (a 503, a 409 at the cap). */
+  upload_answer?: Canned;
+  /** The upload is never answered: the call is held open with no byte back. */
+  upload_silent?: boolean;
+  /** Answers each of the add form's reads with this, in place of its own. */
+  reads_answer?: Partial<Record<"rights" | "me" | "scheme" | "list", Canned>>;
 }
 
 export interface DocumentConduit {
   url: string;
   calls: Call[];
+  uploads: Upload[];
   stop(): Promise<void>;
 }
+
+/** A synthetic scheme, lowest first, and its highest marking held. */
+export const SCHEME = ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET", "TOP SECRET"];
+export const CEILING = "SECRET";
+export const EXTRACT_REFUSAL = { detail: { error: "right_required", right: "extract_files" } };
+export const LEVEL_TOO_LOW = "this needs the editor level on the case";
+/** The route's words (`services/api/app.py`, `services/api/ingest_sources.py`, `services/api/document_content.py`). */
+export const UPLOAD_LIMIT_WORDS = "That file is larger than the upload limit.";
+export const BAD_NAME_WORDS = "That file name cannot be used. Use a plain name of up to 200 characters, with no folders, and not starting with a dot.";
+export const TYPE_WORDS = "That type of file cannot be uploaded.";
+export const COMPOSITE_WORDS = "this case reads a composite dataset, which is read-only for now";
+export const DRAWN_WORDS = "a drawn dataset is drawn on its board, not loaded: nothing is loaded or run into it, and it reaches another dataset by being merged into it";
+export const CEILING_WORDS = "This deployment holds nothing marked above SECRET, so the import was not made.";
+/** What the real service keeps (`_UPLOAD_TYPES`): each extension and its kind. */
+export const UPLOAD_TYPES: Record<string, string> = { png: "image", jpg: "image", jpeg: "image", gif: "image", webp: "image", tif: "image", tiff: "image", heic: "image", mp4: "video", mov: "video", webm: "video", txt: "text" };
+const DOCUMENTS_ROUTE = /^\/v1\/investigations\/([^/]+)\/documents$/;
 
 /** A 1x1 PNG: a real picture, so a browser can be seen to load it (synthetic: one grey pixel). */
 export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
@@ -132,12 +193,100 @@ const ROUTE = /^\/v1\/investigations\/([^/]+)\/documents\/([^/]+)\/(reader|file)
 
 export async function documentConduit(options: DocumentConduitOptions): Promise<DocumentConduit> {
   const calls: Call[] = [];
+  const uploads: Upload[] = [];
+  const scheme = options.scheme ?? SCHEME;
+  const ceiling = options.ceiling ?? CEILING;
+  const limit = options.max_upload_bytes ?? 512 * 1024 * 1024;
   const server: Server = createServer((req, res) => {
     const url = req.url ?? "/";
     calls.push({ method: req.method ?? "", url, headers: req.headers });
+    if (DOCUMENTS_ROUTE.test(url.split("?")[0] ?? "")) return upload(req, res, url);
     req.on("data", () => undefined);
     req.on("end", () => answer(req, res, url));
   });
+  const json = (res: ServerResponse, status: number, body: unknown): void => {
+    res.statusCode = status;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify(body));
+  };
+  const bearerOf = (req: IncomingMessage, res: ServerResponse): Reader | undefined => {
+    const header = req.headers["authorization"];
+    const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+    if (token === undefined) return void json(res, 401, { detail: "Not authenticated" });
+    const reader = options.readers.find((r) => r.token === token);
+    if (!reader) return void json(res, 401, { detail: UNKNOWN_BEARER });
+    return reader;
+  };
+  const clearanceOf = (reader: Reader): string => reader.clearance_name ?? scheme[reader.clearance] ?? "";
+
+  /** `POST /v1/investigations/{id}/documents`, in the route's order (the module's comment). */
+  const upload = (req: IncomingMessage, res: ServerResponse, url: string): void => {
+    const query = new URLSearchParams(url.split("?")[1] ?? "");
+    const record: Upload = { url, query, headers: req.headers, bytes: 0, complete: false };
+    uploads.push(record);
+    const parts: Buffer[] = [];
+    const hash = createHash("sha256");
+    let early = false;
+    req.on("data", (chunk: Buffer) => {
+      record.bytes += chunk.length;
+      if (early) return;
+      hash.update(chunk);
+      if (record.bytes <= 4 * 1024 * 1024) parts.push(chunk);
+    });
+    // A refusal before the body: answered now; the rest of the body is read and dropped.
+    const refuse = (status: number, body: unknown): void => {
+      early = true;
+      json(res, status, body);
+    };
+    req.on("end", () => {
+      record.complete = true;
+      if (early) return;
+      after();
+    });
+    if (req.method !== "POST") return refuse(405, { detail: "Method Not Allowed" });
+    const header = req.headers["authorization"];
+    const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+    if (token === undefined) return refuse(401, { detail: "Not authenticated" });
+    const reader = options.readers.find((r) => r.token === token);
+    if (!reader) return refuse(401, { detail: UNKNOWN_BEARER });
+    if (!reader.rights.includes("extract_files")) return refuse(403, EXTRACT_REFUSAL);
+    const caseId = decodeURIComponent(DOCUMENTS_ROUTE.exec(url.split("?")[0] ?? "")?.[1] ?? "");
+    const found = options.cases.find((c) => c.id === caseId);
+    const level = found && found.owning_unit === reader.unit ? reader.levels[found.id] : undefined;
+    if (!found || level === undefined) return refuse(404, NOT_FOUND_CASE);
+    if (level === "viewer") return refuse(403, { detail: LEVEL_TOO_LOW });
+    if (found.reads === "composite") return refuse(409, { error: "composite_read_only", detail: COMPOSITE_WORDS });
+    if (found.reads === "drawn") return refuse(409, { error: "drawn_not_loaded", detail: DRAWN_WORDS });
+    const missing = ["name", "classification", "legal_basis"].filter((key) => (query.get(key) ?? "") === "");
+    if (missing.length > 0) return refuse(422, { detail: missing.map((key) => ({ type: "missing", loc: ["query", key], msg: "Field required", input: null })) });
+    const declared = req.headers["content-length"];
+    if (typeof declared === "string" && /^\d+$/.test(declared) && Number(declared) > limit) return refuse(413, { detail: UPLOAD_LIMIT_WORDS });
+    const name = query.get("name") as string;
+    if (name.length > 200 || name.startsWith(".") || name.includes("/") || name.includes("\\") || /[\u0000-\u001f\u007f]/.test(name)) return refuse(400, { detail: BAD_NAME_WORDS });
+    const extension = name.includes(".") ? (name.split(".").pop() ?? "").toLowerCase() : "";
+    if (!(extension in UPLOAD_TYPES)) return refuse(415, { detail: TYPE_WORDS });
+    const classification = query.get("classification") as string;
+    if (scheme.includes(classification) && scheme.indexOf(classification) > scheme.indexOf(ceiling)) {
+      return refuse(422, { error: "above_the_deployments_highest_marking", detail: CEILING_WORDS, problems: [CEILING_WORDS] });
+    }
+    // The body, then: a stream past the limit, the service's refusals, a canned answer, or the Document kept.
+    const after = (): void => {
+      if (options.upload_silent === true) return;
+      if (record.bytes > limit) return json(res, 413, { detail: UPLOAD_LIMIT_WORDS });
+      if (!scheme.includes(classification) || scheme.indexOf(classification) > scheme.indexOf(clearanceOf(reader))) {
+        return json(res, 422, { error: "upload_refused", detail: `the marking ${classification} is one you could not read yourself` });
+      }
+      if (options.upload_answer) return json(res, options.upload_answer.status, options.upload_answer.body);
+      const id = `content:${hash.digest("hex").slice(0, 32)}`;
+      const kind = UPLOAD_TYPES[extension] as string;
+      const kept = record.bytes <= 4 * 1024 * 1024 ? { bytes: Buffer.concat(parts), type: kind === "text" ? "text/plain" : `${kind}/${extension}` } : undefined;
+      options.documents.push({
+        case_id: caseId, id, title: name, text: "", truncated: false, spans: [], sent_at: null, sender_id: null, recipient_id: null,
+        edge_id: null, event_id: null, media_kind: kind, has_file: true, marking: scheme.indexOf(classification), ...(kept ? { file: kept } : {}),
+      });
+      json(res, 200, { document_id: id, delta: { op: "add", nodes: [{ id, type: "Document" }], edges: [] } });
+    };
+  };
   const answer = (req: IncomingMessage, res: ServerResponse, url: string): void => {
     const send = (status: number, body: unknown): void => {
       res.statusCode = status;
@@ -151,6 +300,24 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
     };
     const path = url.split("?")[0] ?? "";
     const method = req.method ?? "";
+    const reads: Record<string, "rights" | "me" | "scheme" | "list"> = { "/v1/me/rights": "rights", "/v1/me": "me", "/v1/handling-scheme": "scheme", "/v1/investigations": "list" };
+    const read = reads[path];
+    if (read !== undefined) {
+      if (method !== "GET") return send(405, { detail: "Method Not Allowed" });
+      const reader = bearerOf(req, res);
+      if (!reader) return;
+      const canned = options.reads_answer?.[read];
+      if (canned) return send(canned.status, canned.body);
+      if (read === "rights") return send(200, { rights: [...reader.rights].sort() });
+      if (read === "me") return send(200, { id: "acct-reader", clearance: clearanceOf(reader), org_unit: reader.unit, roles: [], receivable_handling_codes: [] });
+      if (read === "scheme") return send(200, { name: "synthetic", classification: scheme, handling_codes: {}, action_codes: {}, sanitisation_codes: {} });
+      return send(
+        200,
+        options.cases
+          .filter((c) => c.owning_unit === reader.unit && reader.levels[c.id] !== undefined)
+          .map((c) => ({ id: c.id, name: `Case ${c.id}`, created_at: "2026-10-02T09:05:00Z", created_by: "acct-reader", domains: [], tab_hidden: false, datasets: [], dataset_ids: [], level: reader.levels[c.id] })),
+      );
+    }
     // The router answers first, as FastAPI's does.
     const match = ROUTE.exec(path);
     if (!match) {
@@ -191,6 +358,11 @@ export async function documentConduit(options: DocumentConduitOptions): Promise<
   return {
     url: `http://127.0.0.1:${port}`,
     calls,
-    stop: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    uploads,
+    stop: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
   };
 }

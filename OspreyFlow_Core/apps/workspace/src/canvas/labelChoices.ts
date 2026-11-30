@@ -7,34 +7,21 @@
 // The choice is a way of looking, so it is kept in this browser only, never sent to the server and
 // not part of the case: the same standing the light/dark theme has (ADR-070). The canvas cannot
 // read it from a component's state, so, like the theme, it is a small store the canvas listens to.
-import type { EntityTypeDef, Node } from "../../../../packages/schemas/generated";
-import { asLabelText as asText } from "@ospreyflow/glass-shared";
+import type { Node } from "../../../../packages/schemas/generated";
+import { LABEL_CHOICES_KEY, chosenLabelFrom, parseLabelChoices as parse, withLabelChoice } from "@ospreyflow/glass-shared";
+import type { LabelChoices } from "@ospreyflow/glass-shared";
 
 // What a node is called when nothing was chosen lives in the shared package (slice GG2d), so the saved view page names a node by the
 // same rule; it is re-exported here for the workspace's importers.
 export { defaultLabel } from "@ospreyflow/glass-shared";
 
-export const LABEL_CHOICES_KEY = "ospreyflow.node-labels";
-
-/** Entity type name to the name of the property chosen for it. A type with no entry has no choice. */
-export type LabelChoices = Readonly<Record<string, string>>;
+// The choice's form, its parse, its application to a node and the properties a type offers are the shared package's (slice GG2h2, I11),
+// so the GOV.UK live graph page names a node by the same rule; this file keeps the browser's own store, and re-exports them.
+export { LABEL_CHOICES_KEY, labelPropertiesFor } from "@ospreyflow/glass-shared";
+export type { LabelChoices } from "@ospreyflow/glass-shared";
 
 let cache: LabelChoices | null = null;
 const listeners = new Set<() => void>();
-
-function parse(raw: string | null): LabelChoices {
-  if (raw === null) return {};
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
-    const entries = Object.entries(value).filter(
-      (entry): entry is [string, string] => typeof entry[1] === "string" && entry[1] !== "",
-    );
-    return Object.fromEntries(entries);
-  } catch {
-    return {};
-  }
-}
 
 function load(): LabelChoices {
   if (cache === null) {
@@ -57,9 +44,7 @@ export function getLabelChoices(): LabelChoices {
 export function setLabelChoice(entityType: string, property: string | null): void {
   const before = load();
   if ((before[entityType] ?? null) === property) return;
-  const next: Record<string, string> = { ...before };
-  if (property === null) delete next[entityType];
-  else next[entityType] = property;
+  const next = withLabelChoice(before, entityType, property);
   cache = next;
   try {
     localStorage.setItem(LABEL_CHOICES_KEY, JSON.stringify(next));
@@ -86,21 +71,5 @@ export function forgetLabelChoicesForTest(): void {
 /** The label the analyst chose for this node's type, or `null` when none was chosen or this node
  * has no value for the chosen property (so a node is never left without a name). */
 export function chosenLabel(node: Node): string | null {
-  const property = load()[node.type];
-  if (property === undefined) return null;
-  return asText(node.properties?.[property]);
-}
-
-/** The properties an analyst can choose from for a type: its identifiers, then its other
- * properties, each once. A sensitive property is never offered (a label is drawn on the canvas for
- * anyone looking over a shoulder), nor a list. */
-export function labelPropertiesFor(type: EntityTypeDef): string[] {
-  const offered = (property: { sensitivity?: string | null; type: string } | undefined): boolean =>
-    property === undefined || (property.sensitivity !== "high" && property.type !== "string[]");
-  const declared = new Map((type.properties ?? []).map((p) => [p.name, p]));
-  const names: string[] = [];
-  for (const name of [...(type.identifiers ?? []), ...declared.keys()]) {
-    if (!names.includes(name) && offered(declared.get(name))) names.push(name);
-  }
-  return names;
+  return chosenLabelFrom(load(), node);
 }

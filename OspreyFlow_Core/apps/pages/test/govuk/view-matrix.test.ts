@@ -227,6 +227,7 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(res.text).not.toContain("The graph as tables");
   });
 
+  // 43 pages walked: about 1 to 2 s alone, past Vitest's default 5 s in a full run on a loaded machine (slice GRAPH2). No speed is asserted here.
   it("GV19: 4,213 items: the caption says Rows 1 to 100 of 4,213; Next page reaches every row", async () => {
     const w = await world();
     const first = await getAs(w, viewPath("v-big"));
@@ -310,7 +311,8 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(unescape(textOf(res.text))).toContain("Sorting links by connection strength is offered on the live graph.");
     expect(w.conduit.calls.map((c) => c.url).filter((u) => /connection-strength|rarity/.test(u))).toEqual([]);
     // The view's one read, then the frame's two.
-    expect(w.conduit.calls).toHaveLength(1 + FRAME_READS.length);
+    // One read of the view (GG3i's First seen read is the table's, after it, and asks no sort).
+    expect(w.conduit.calls.filter((c) => c.method === "GET")).toHaveLength(1 + FRAME_READS.length);
     for (const source of [read(PAGES_DIR, "modules", "matrix.ts"), read(PAGES_DIR, "server", "views", "matrixWords.ts")]) expect(source).not.toMatch(/connection-strength|\/rarity/);
   });
 
