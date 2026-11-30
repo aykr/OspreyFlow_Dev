@@ -35,6 +35,10 @@ made from `origin/main` at `dfd946fe4`. Nothing pushed; no container started but
    time on macOS, kept). Merged at `ddbd7158d`.
 8. **WEL1, `catchup/welcome`** (`b25438076`): WL1, the Welcome section of Help, on base-FRM1b. Merged at `b48cd6be8`.
 9. **`origin/main` with STUDIO1** (`196be4600`: merge: slice STUDIO1 (IS2), the Studio bundle). Merged at `09960764a`.
+10. **`origin/main`** (`93bc1dd2f`: `bc7dba0bd`, ADR-141 Amendment 4 recut 2 in the decision log and its reservation, and two
+    process notes). Merged after READY at `1d3458765`, no conflict. Documentation only, so its own checks were run, not the whole
+    gate again: `make citation-check`, `make product-tree-link-check` and the decision log's, reservations' and spec paths' tests
+    (105 passed).
 
 ## Reds and their fixes
 
@@ -252,8 +256,6 @@ services harness` (511 source files, no issues): all clean. Check ONE: the branc
 
 ## For the owner
 
-- **`bc7dba0bd` was not on origin** when READY was written (`git ls-remote origin main`: `196be4600`). The branch is level with
-  `196be4600`; this session keeps fetching every 15 minutes and takes main in as it moves.
 - **64 files on main are not ruff-formatted.** `make ci`'s lint runs `ruff check`, not `ruff format --check`, so nothing has held
   them. Options: (a) one layout-only commit on main by the conductor, `ruff format .` from OspreyFlow_Core, before or after this
   bundle; (b) leave them, and have the merge line check only the files a bundle changes; (c) this bundle formats them too (it would
