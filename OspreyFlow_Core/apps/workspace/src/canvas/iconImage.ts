@@ -1,26 +1,10 @@
 // Turning a file the analyst chose into the small picture kept for a type (ADR-079). The file is read
 // and cut in this browser and never sent anywhere.
-import { MAX_IMAGE_ICON_CHARS, isSafeImageDataUrl } from "@ospreyflow/glass-shared";
+import { MAX_IMAGE_ICON_CHARS, MAX_PICTURE_BYTES, PICTURE_ACCEPT, checkPictureFile, isSafeImageDataUrl, squareCrop } from "@ospreyflow/glass-shared";
 
-export const MAX_PICTURE_BYTES = 5 * 1024 * 1024;
-export const PICTURE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
-const TYPES = new Set(PICTURE_ACCEPT.split(","));
+// The file check and the middle square are the shared package's (`canvas/iconChoice.ts`, slice GG2h1, moved from here: I11).
+export { MAX_PICTURE_BYTES, PICTURE_ACCEPT, checkPictureFile, squareCrop };
 const THUMBNAIL_SIDES = [64, 48, 32];
-
-/** Why a file cannot be taken as a picture, or `null` when it can. An SVG is refused on purpose: it
- * can carry scripts and links, and only a raster is ever drawn into a node. */
-export function checkPictureFile(file: { type: string; size: number }): string | null {
-  if (!TYPES.has(file.type)) return "That file is not a picture I can use: png, jpeg, webp or gif.";
-  if (file.size <= 0) return "That file is empty.";
-  if (file.size > MAX_PICTURE_BYTES) return "That picture is too large: 5 MB at most.";
-  return null;
-}
-
-/** The middle square of a `width` by `height` picture. */
-export function squareCrop(width: number, height: number): { sx: number; sy: number; side: number } {
-  const side = Math.max(1, Math.min(width, height));
-  return { sx: Math.floor((width - side) / 2), sy: Math.floor((height - side) / 2), side };
-}
 
 function load(file: Blob): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {

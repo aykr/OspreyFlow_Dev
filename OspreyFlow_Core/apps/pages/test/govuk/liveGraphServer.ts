@@ -25,6 +25,8 @@ import type { BatchWorld, Recorded as BatchRecorded } from "./batchConduit.js";
 import { expandFixture } from "./expandConduit.js";
 import type { ExpandWorld, Level, Recorded } from "./expandConduit.js";
 import type { Case, View } from "./casesConduit.js";
+import { isPicturePath, picturesFixture } from "./picturesConduit.js";
+import type { PictureCall, PictureWorld } from "./picturesConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
@@ -98,12 +100,15 @@ export interface LiveServer {
   /** The batch routes' fixture (`batchConduit.ts`, slice GG2f2): its calls, and its jobs, which a case moves on as the worker would. */
   batchCalls: BatchRecorded[];
   batchWorld: BatchWorld;
+  /** The picture routes' fixture (`picturesConduit.ts`, slice GG2h1): its calls, and its world, which a case may change. */
+  pictureCalls: PictureCall[];
+  pictureWorld: PictureWorld;
 }
 
 export async function withLive(
   assets: Assets,
   run: (server: LiveServer) => Promise<void>,
-  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; world?: ExpandWorld; batch?: BatchWorld } = {},
+  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; world?: ExpandWorld; batch?: BatchWorld; pictures?: PictureWorld; clearance?: number } = {},
 ): Promise<void> {
   const readers = options.readers ?? 1;
   const tokens = Array.from({ length: readers }, () => bearer());
@@ -138,6 +143,14 @@ export async function withLive(
     readers: tokens.map((token) => ({ token, level: options.routeLevel ?? options.level ?? "viewer", rights: options.rights ?? ["investigate"] })),
     world: batchWorld,
   });
+  const snapshotNodes = ((snapshots[0] as { nodes?: { id: string }[] } | undefined)?.nodes ?? []).map((n) => n.id);
+  const pictureWorld: PictureWorld = options.pictures ?? { pictures: {}, nodes: snapshotNodes };
+  const pictures = picturesFixture({
+    caseId: CASE,
+    readers: tokens.map((token) => ({ token, level: options.routeLevel ?? options.level ?? "viewer", rights: options.rights ?? ["investigate"], clearance: options.clearance ?? 1 })),
+    world: pictureWorld,
+    push: (frame) => push(frame),
+  });
   const state: LiveServer = {
     base: "",
     streams: [],
@@ -154,8 +167,12 @@ export async function withLive(
     batchCalls: batch.calls,
     caseCalls: http.calls,
     batchWorld,
+    pictureCalls: pictures.calls,
+    pictureWorld,
   };
   const front = createServer((req, res) => {
+    // The picture routes and the handling scheme are the picture fixture's (GG2h1); it reads the body itself.
+    if (isPicturePath(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) return pictures.handle(req, res);
     // The batch and add-by-identifiers routes are the batch fixture's (GG2f2).
     if (isBatchPath(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
       const chunks: Buffer[] = [];

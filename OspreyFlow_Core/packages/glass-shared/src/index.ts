@@ -365,6 +365,8 @@ export * from "./perf/fixture";
 export * from "./canvas/defaultLabel";
 // The label choice's plain half (slice GG2h2, moved from the workspace: I11); each tree keeps its own browser store.
 export * from "./canvas/labelChoice";
+// The icon choice's plain half (slice GG2h1, moved from the workspace: I11); each tree keeps its own browser store.
+export * from "./canvas/iconChoice";
 // Select what is lit's plain half (slice GG3h, moved from the workspace: I11).
 export * from "./crossfilter/selectLit";
 // The playback clock's pure math (slice GG3i, moved from the workspace: I11).
