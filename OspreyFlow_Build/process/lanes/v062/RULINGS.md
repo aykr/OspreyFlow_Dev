@@ -3,6 +3,15 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 05:10 UTC: the owner's seven points (in chat)
+
+1. **GG2h1: `@sigma/node-image` is allowed** for the pages graph module, by name, at the workspace's 4.0.x. The amendment to ADR-152 decision 9 is re-cut on today's main (`recut_2026-11-30/GG2h1_ADR152_DECISION9_NODE_IMAGE_recut.diff`). Two phrases changed: "proposed for GG2h1, not applied" became "the owner, 30 November 2026, for GG2h1", and "It merges after WS4b" was dropped, since WS4b is on main. The owner applies it. GG2h1 is being built on the server on `away/GG2h1r`, then GG2h3.
+2. **IS2b1 moves to 0.7.1.** 0.7.0 adds no new Conduit read of a link by id. The release notes name the gap (RL2 item 5c): with scripts off, a link type cannot be proposed from a GOV.UK page.
+3. **AD4c and AD4e** are being built on the server, on the reviewed frame (`catchup/frame`), on `away/AD4c` and `away/AD4e`.
+4. **Four fast reviews started on the server at 05:03, on main `d0027a2a`:** EDIT1 (`catchup/editor`, 19 parts), ASK2 (`catchup/ask`), EXT1 (`catchup/extras`) and INS1 (`catchup/inspect`). Each is cut as its report lands.
+5. **Re-cut on main `c2a80ccd`, in the owner's apply order** (`recut_2026-11-30/`): WS4b's decision 9 (Amendment 5, placed at the end of the decisions file, its reservation row after ADR-152 Amendment 4's; the rendering row keeps main's licence detail) and ADR-141 Amendments 3 and 4. `WS4B_WEBGL2` and the GG2e1 parity line apply as they are.
+6. **`CI_RELEASE_BUDGET`** was applied by the owner as `c2a80ccd`.
+
 ## 30 November 2026, about 04:55 UTC: GRAPH1b merged; a retired part holds no seat; GRAPH2 and MAP1 cut (the conductor's record)
 
 - **GRAPH1b (the spine) merged** as `d0027a2a`, and was pushed.
