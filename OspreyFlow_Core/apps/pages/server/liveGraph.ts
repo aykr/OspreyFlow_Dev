@@ -29,6 +29,7 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 import { OVER_CAP_WORDS } from "./views/viewOverCapWords.js";
 import { dateWords, windowOf } from "./views/timelineWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { LIVE_FRAME, LIVE_PANEL_WORDS, PANEL_FILLERS, slotsOf } from "./views/livePanels.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -86,7 +87,9 @@ async function liveGraphGet(req: Request, res: Response): Promise<void> {
   if (views === undefined) return unreadable();
   const lit = asked === null ? undefined : { from: asked.from, to: asked.to, fromWords: dateWords(asked.from), toWords: dateWords(asked.to) };
   const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(lit ? { window: lit } : {}) }).replace(/</g, "\\u003c");
-  res.render("live-graph", context(LIVE_WORDS.title(name), { kind: "live", name, views, toCase, caseId }, { pageData, draws: true, overCap: OVER_CAP_WORDS }));
+  // PL8c: the side column's four panels (PL8b's frame), each a named slot, filled through `livePanels.ts`'s list alone.
+  const frame = { frame: LIVE_FRAME, slots: slotsOf(PANEL_FILLERS), panelWords: LIVE_PANEL_WORDS };
+  res.render("live-graph", context(LIVE_WORDS.title(name), { kind: "live", name, views, toCase, caseId }, { pageData, draws: true, overCap: OVER_CAP_WORDS, ...frame }));
 }
 
 export const liveGraphPage: PageModule = {

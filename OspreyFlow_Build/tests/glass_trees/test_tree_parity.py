@@ -184,7 +184,8 @@ def test_the_real_tree_is_partial() -> None:
     assert tree_parity.ROUTE_LIST.is_file(), "the GOV.UK tree's route list is gone"
     listed = tree_parity._routes(tree_parity.ROUTE_LIST)
     assert "/help" in listed and len(set(listed)) == len(listed), listed
-    assert [row["id"] for row in real_rows() if row["route"]] == ["reports-figures", "help"]
+    # PL8c: the panel frames" row closes on the live graph (the owner"s F2 (a)).
+    assert [row["id"] for row in real_rows() if row["route"]] == ["reports-figures", "help", "panel-frames"]
 
 
 def real_defaults_problems() -> list[str]:

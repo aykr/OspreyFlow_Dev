@@ -15,6 +15,12 @@
   border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle);
 }
 .panel-frames__work { position: relative; display: flex; flex: 1 1 0; min-height: 0; }
+/* A frame in a page that flows (slice PL8c, the live graph): as tall as what the page draws in it, the page's own scroll kept, and the
+   side column held at the top of the window as the page scrolls past it, scrolling on its own when it is taller. */
+.panel-frames--flow { height: auto; }
+.panel-frames--flow .panel-frames__work { align-items: flex-start; }
+.panel-frames--flow .panel-frames__canvas { overflow: visible; }
+.panel-frames--flow .panel-frames__side { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; }
 /* The canvas's side: the row *Details* stands in, which does not scroll, and under it what the page draws, which does. */
 .panel-frames__main { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
 .panel-frames__canvas { flex: 1 1 0; min-height: 0; overflow: auto; padding: 0 var(--sp-8); }

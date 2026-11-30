@@ -359,8 +359,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if dashboards is None or dashboards["scenario"] != "" or dashboards["route"] != "":
         found.append("the reports-dashboards row is not as it was: no scenario and no route")
     routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # PL8c: the panel frames' row closes on the live graph (the owner's F2 (a) of 29 November 2026).
+    if routed != ["/cases/graph", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /cases/graph, /help and /reports")
     return found
 
 

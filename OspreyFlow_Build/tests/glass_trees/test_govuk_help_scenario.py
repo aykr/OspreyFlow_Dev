@@ -274,10 +274,11 @@ def route_problems(data: dict[str, Any]) -> list[str]:
     if len(set(data["routes"])) != len(data["routes"]):
         found.append("the route list names a path twice")
     routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
-    # The rows whose function is complete carry their route (Help's and the alert monitoring figures'); a page whose function is
-    # not complete is in the list, and its row's route stays empty (each page's own scenario test holds its row).
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # The rows whose function is complete carry their route (Help's, the alert monitoring figures', and since PL8c the panel frames',
+    # on the live graph: the owner's F2 (a) of 29 November 2026); a page whose function is not complete is in the list, and its row's
+    # route stays empty (each page's own scenario test holds its row).
+    if routed != ["/cases/graph", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /cases/graph, /help and /reports")
     return found
 
 
@@ -422,7 +423,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("reports not split", _row("functions", "reports-figures", id="reports"), function_problems, "owner ruled it split"),
     ("the dashboards row given a slice", _row("functions", "reports-dashboards", slice="GR3"), function_problems, "must be later"),
     ("the page's path listed twice", lambda d: d["routes"].append("/help"), route_problems, "not once"),
-    ("a row routed with the list left short", _row("functions", "top-bar-home", route="/"), route_problems, "not just /help"),
+    ("a row routed with the list left short", _row("functions", "top-bar-home", route="/"), route_problems, "not just /cases/graph"),
     ("no register row", _drop("register", "govuk-frontend"), register_problems, "not one"),
     ("a licence that is not MIT", _register_row(licence="GPL-3.0-only"), register_problems, "not MIT"),
     ("the identity condition left out of the row", _register_row(note="A package.", ships="Not shipped."), register_problems, "does not say"),
