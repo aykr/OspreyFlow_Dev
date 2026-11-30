@@ -212,7 +212,7 @@ They were left alone. My own GG2h1 report's were fixed.
 
 Run on 30 November 2026 by the PIC1 review session (`~/away-rv-pics`, branch `catchup/pics`).
 
-- **Level with:** `origin/main` at `dfd946fe4` (fetched again before the unit report). Merged in this order: `catchup/graph2`, then
+- **Level with:** `origin/main` at `06ed4e316` (GRAPH2's slice merge, merged in after a first round level with `dfd946fe4`). Merged in this order: `catchup/graph2`, then
   `away/GG2h3`, then `catchup/ask`, then `away/GG2h1r`. GG2h3 needs `catchup/ask` because it carries `away/GG4i3`, so the reviewed unit
   was merged and not GG4i3 alone. Conflicts were resolved as unions: the GW list in `FUNCTIONS.yaml` (GW13 kept retired, as on main),
   the live page, `liveGraph.ts`, `glassShared.d.ts` and the live test server. For ADR-152, main's text was kept: the owner applied the
@@ -230,3 +230,7 @@ Run on 30 November 2026 by the PIC1 review session (`~/away-rv-pics`, branch `ca
 - **Fixed:** `6f05469d3`. RS13 (`live-explain.spec.ts`, from GG4i3) said the page body must not contain "try again". The merged live
   page also carries GG2f3's *Save a smaller view* section, which is hidden but still holds a "Try again" choice, so RS13 was red twice.
   It now reads only the text that is shown (`useInnerText`). No product code changed.
+- **Fixed, after `06ed4e316`:** `df96f5024`. Main's new `test_page_registry_owners.py` allowed only one spread in `NOT_YET_OFFERED`,
+  and it planted on GG4i3's match-strictness row, which GG4i3 now offers. GG2h3's link-menu list is now read and planted like the live
+  one: 15 passed. On the tree after that merge, the page vitest gave 1,716 passed and 3 failed (SP17 under load, 26/26 alone; the two
+  d246 probes). `glass_trees` was green apart from that gate. The unit's GOV.UK specs gave 108 passed, and the keyboard suite 81 passed.
