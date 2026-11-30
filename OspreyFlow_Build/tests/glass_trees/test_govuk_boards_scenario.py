@@ -55,7 +55,7 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/pages/server/{boards,boardsDraw,pageList,pages,conduit}.ts`, `apps/pages/server/views/{boardsWords,notFoundWords}.ts`,
 `apps/pages/tree-govuk/boards.njk`,
 `services/api/{app,boards}.py`, `services/api/working_set/models.py`, `packages/schemas/{boards,domain}.py`, `packages/ontology/handling.py`,
-`apps/workspace/src/workingset/ViewOverCapDialog.tsx`,
+`packages/glass-shared/src/canvas/capSentence.ts` (the cap sentence, moved there from `ViewOverCapDialog.tsx` by GG2f1a),
 `apps/workspace/src/boards/{BoardsPlace,BoardEditor}.tsx`, and for the picture `apps/pages/test/govuk/board-picture.test.ts`,
 `apps/pages/test/csp/{board-picture.spec,playwright.config}.ts`, `apps/pages/server/views/boardPicture.ts`,
 `apps/pages/tree-govuk/{boards,board-picture}.njk`, `packages/design/primitives.css`, `apps/pages/scripts/assets.mjs` and

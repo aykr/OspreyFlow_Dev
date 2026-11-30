@@ -1,0 +1,7 @@
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_admin_clients.py::test_no_new_dependency_was_added_to_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_canvas_logic.py::test_the_files_that_stay_stay
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_canvas_logic.py::test_no_new_dependency_and_no_new_entry_was_added_to_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_case_clients.py::test_no_new_dependency_was_added_to_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_leaves.py::test_the_manifest_lists_graphology_and_zustand_and_nothing_from_react
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_no_sigma_page_merges_in_the_window.py::test_the_real_trees_hold_the_window
+6 failed, 2460 passed, 24 skipped, 2 warnings in 512.10s (0:08:32)

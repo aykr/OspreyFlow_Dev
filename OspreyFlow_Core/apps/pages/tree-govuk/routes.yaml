@@ -19,3 +19,7 @@ routes:
   - /cases/ask
   - /studio/pipelines
   - /cases/document
+  - /cases/views
+  - /cases/graph
+  - /cases/graph/batch
+  - /cases/graph/add

@@ -114,3 +114,8 @@ apps/workspace/src/canvas/edgeTypeMenu.ts
 # moved to Sigma 4 (ADR-152 decision 9). The decision-log entries that name it (ADR-014 Amendment 2 among them) are history
 # and stay as written.
 apps/workspace/src/map/sigmaMaplibreLayer.ts
+
+# Moved by GG2g3 to `packages/glass-shared/src/canvas/communities.ts` (the owner's answer to Q-GRAPH1-4, 29 November 2026).
+# The slice's away report, the moved file's own "Moved here from" line and the spec/08 row that cites that line name the old
+# place as history and stay as written.
+apps/workspace/src/canvas/communities.ts

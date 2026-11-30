@@ -45,7 +45,7 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/pages/server/{search,pageList,pages,conduit}.ts`, `apps/pages/server/views/{searchWords,notFoundWords}.ts`,
 `packages/schemas/{search,domain}.py`, `services/api/{app,search_service,search_index_query}.py`,
 `packages/glass-shared/src/layout/{panelFrameAttach,panelOrder}.ts`, `apps/workspace/src/search/SearchResults.tsx`,
-`apps/workspace/src/canvas/labelChoices.ts`.
+`packages/glass-shared/src/canvas/defaultLabel.ts`.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,
 which finds nothing in them.
@@ -83,7 +83,7 @@ DOMAIN = CORE / "packages" / "schemas" / "domain.py"
 APP = CORE / "services" / "api" / "app.py"
 SEARCH_SERVICE = CORE / "services" / "api" / "search_service.py"
 INDEX_QUERY = CORE / "services" / "api" / "search_index_query.py"
-LABELS = CORE / "apps" / "workspace" / "src" / "canvas" / "labelChoices.ts"
+LABELS = CORE / "packages" / "glass-shared" / "src" / "canvas" / "defaultLabel.ts"
 REACT_RESULTS = CORE / "apps" / "workspace" / "src" / "search" / "SearchResults.tsx"
 PANEL_ORDER = CORE / "packages" / "glass-shared" / "src" / "layout" / "panelOrder.ts"
 
@@ -461,8 +461,9 @@ def function_body(source: str, header: str) -> str:
 
 
 def react_chain(labels: str) -> list[str]:
-    """The properties `defaultLabel` falls back through after the family name, in its order; the list of identifiers is one step."""
-    steps = re.findall(r'asText\(properties\["(\w+)"\]\) \?\?|(IDENTIFYING)\.map\(', function_body(labels, "export function defaultLabel("))
+    """The properties `namedLabel` (all of `defaultLabel` but its id) falls back through after the family name, in its order; the
+    list of identifiers is one step."""
+    steps = re.findall(r'asLabelText\(properties\["(\w+)"\]\) \?\?|(IDENTIFYING)\.map\(', function_body(labels, "export function namedLabel("))
     return [key or f"...{spread}" for key, spread in steps]
 
 
@@ -478,11 +479,14 @@ def react_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     theirs, ours = IDENTIFYING.search(data["labels"]), IDENTIFYING.search(data["words"])
     if theirs is None or ours is None or names(theirs.group(1)) != names(ours.group(1)):
-        found.append("the identifiers a nameless record is known by are not labelChoices.ts's, in its order")
+        found.append("the identifiers a nameless record is known by are not defaultLabel.ts's, in its order")
+    # The chain is `namedLabel`'s: it speaks for the canvas only while `defaultLabel` is that chain and then the id.
+    if "return namedLabel(node) ?? node.id;" not in function_body(data["labels"], "export function defaultLabel("):
+        found.append("the canvas's defaultLabel is no longer namedLabel and then the id")
     # The list being the same says nothing unless `nameOf` tries it, where the canvas does.
     react, page = react_chain(data["labels"]), page_chain(data["words"])
     if "...IDENTIFYING" not in react or page != react:
-        found.append(f"the page's nameOf tries {page}, not labelChoices.ts's defaultLabel's {react}")
+        found.append(f"the page's nameOf tries {page}, not defaultLabel.ts's namedLabel's {react}")
     size = re.search(r"export const RESULTS_PAGE_SIZE = (\d+);", data["react_results"])
     mine = re.search(r"export const PAGE_SIZE = (\d+);", data["words"])
     if size is None or mine is None or size.group(1) != mine.group(1):
@@ -710,7 +714,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         "SearchMatch.band holds",
     ),
     ("a source dropped from the page", _replace("words", 'export const SOURCES = ["index", "fallback"] as const;', 'export const SOURCES = ["index"] as const;'), values_problems, "the page's SOURCES"),
-    ("the canvas naming by another list", _replace("labels", '"account_number", "imei"', '"account_number", "iban", "imei"'), react_problems, "labelChoices.ts"),
+    ("the canvas naming by another list", _replace("labels", '"account_number", "imei"', '"account_number", "iban", "imei"'), react_problems, "defaultLabel.ts"),
+    ("the canvas naming past its named label", _replace("labels", "return namedLabel(node) ?? node.id;", "return node.id;"), react_problems, "no longer namedLabel"),
     ("nameOf no longer trying the identifiers", _replace("words", '"value_normalised", ...IDENTIFYING]', '"value_normalised"]'), react_problems, "nameOf tries"),
     ("nameOf no longer trying the normalised value", _replace("words", '"title", "value_normalised", ', '"title", '), react_problems, "nameOf tries"),
     (

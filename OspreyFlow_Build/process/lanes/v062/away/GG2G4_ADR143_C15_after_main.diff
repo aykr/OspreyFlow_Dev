@@ -1,0 +1,36 @@
+--- a/OspreyFlow_Build/spec/06_DECISIONS.md
++++ b/OspreyFlow_Build/spec/06_DECISIONS.md
+@@ -42504,3 +42504,33 @@
+ - `tests/conformance/analytics_port/test_suite.py`:
+   `test_geocode_events_leaves_an_event_below_the_asked_marking_untouched`.
+ - The keyboard suite: the upload step's marking, chosen and sent by keyboard.
++
++
++### ADR-143, Amendment ‹number: the owner's› (29 November 2026) — C15 as built on the GOV.UK live graph: *Edit on board* for a drawn item's author alone — Proposed for the owner's approval
++
++**Status: proposed** (slice GG2g4, an away build; GG2g question 8 (a), the owner's answer of 27 November 2026: "drawn items are read-only on
++the canvas. *Edit on board* is offered only to the item's author. The ADR-143 C15 amendment is written as a diff for the owner's
++approval"; RULINGS.md, 27 November, item 9). GG2g4 does not merge before this is approved.
++
++**What C15 says.** "Drawn items show on the case's analysis canvas, dashed and read-only, with *Edit on board*."
++
++**Why it cannot hold as written for every reader.** A drawn element's `provenance.drawn.board_id` is kept for its author alone and sent
++empty to everyone else (`packages/ontology/handling.py`, `_board_as_known`, which `withhold_sources` applies on every read path; L3.3): only a board's creator draws on it, and a board's
++existence is not told to a reader the case does not tell it to. *Edit on board* needs that id. Building the link from any other field
++would tell a reader which board an item was drawn on, which the stream withholds on purpose (rule 3).
++
++**Decision.**
++1. Drawn nodes and links show on the case's analysis canvas, marked as drawn, and read-only there for every reader: no drag that writes
++   (no drag writes anything: positions are the reader's own), no *Remove from view*, no *Clear the graph*, no suppression mark, no
++   expansion from the item's menu.
++2. *Edit on board* is offered only where the item's `provenance.drawn.board_id` is not empty, which by `_board_as_known` is for its
++   author alone; it links to the board on the case's boards page (`/cases/boards?case=…&board=…` on the GOV.UK tree).
++3. To any other reader the item says "Drawn on a board", with no link and no board id anywhere in the page.
++
++**Which tests would fail if it were violated** (rule 12): `apps/pages/test/govuk/live-graph-suppression.spec.ts` GW95 (no editing action
++on a drawn item), GW96 (*Edit on board* for the author, to the board), GW97 (another reader: no link, no board id in the page); and
++`live-graph-arrange.spec.ts` GW80 (a drawn item never removed).
++
++**Not changed.** The React workspace has no *Edit on board* today; it is not added by this amendment. "Dashed": the workspace dashes a
++drawn link (`nodeAttributes.ts`); the GOV.UK page marks drawn items by colour and says so in the item panel until its graph module has
++a dashed program (see GG2g4's away report).

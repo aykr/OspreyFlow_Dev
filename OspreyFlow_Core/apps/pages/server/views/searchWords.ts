@@ -262,7 +262,7 @@ const asText = (value: unknown): string | undefined => {
   return typeof value === "number" || typeof value === "boolean" ? String(value) : undefined;
 };
 
-/** The identifiers a thing with no name is known by, in the order `apps/workspace/src/canvas/labelChoices.ts` tries them. */
+/** The identifiers a thing with no name is known by, in the order `packages/glass-shared/src/canvas/defaultLabel.ts` tries them. */
 const IDENTIFYING = ["account_number", "imei", "imsi", "e164", "email", "handle", "org_ref", "registration"];
 
 /**
