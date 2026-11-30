@@ -35,7 +35,7 @@ const VIEWER: PictureReader = { token: "t-viewer", level: "viewer", rights: ["in
 const NO_RIGHT: PictureReader = { token: "t-noright", level: "editor", rights: ["investigate"], clearance: 1 };
 const ELSEWHERE: PictureReader = { token: "t-elsewhere", rights: ["investigate", "edit_graph"], clearance: 1 };
 const put = (base: string, token: string | null, query: string, body: Buffer = PNG, caseId = CASE, headers: Record<string, string> = {}) =>
-  fetch(`${base}/v1/investigations/${caseId}/nodes/pier/picture?${query}`, { method: "PUT", headers: { ...(token === null ? {} : { Authorization: `Bearer ${token}` }), "Content-Type": "application/octet-stream", ...headers }, body });
+  fetch(`${base}/v1/investigations/${caseId}/nodes/pier/picture?${query}`, { method: "PUT", headers: { ...(token === null ? {} : { Authorization: `Bearer ${token}` }), "Content-Type": "application/octet-stream", ...headers }, body: new Uint8Array(body) });
 const Q = "name=pier-office.png&classification=OFFICIAL&legal_basis=Synthetic%20test";
 
 describe("GW139: the picture fixture refuses as the routes do", () => {

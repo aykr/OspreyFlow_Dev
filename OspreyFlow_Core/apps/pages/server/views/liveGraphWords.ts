@@ -32,6 +32,18 @@ export const LIVE_WORDS = {
   labelsKept: "Kept in this browser only: never sent, and not part of the case.",
   labelsClose: "Close",
   legendIcons: "Icons by value",
+  // GG2h1: the Icons menu (`modules/graph/liveIcons.ts`) and an item's own picture in the panel (`modules/graph/livePictures.ts`).
+  icons: "Icons",
+  iconsTitle: "Draw items with",
+  iconsKept: "Kept in this browser only: never sent, and not part of the case.",
+  iconsClose: "Close",
+  pictureTitle: "Picture",
+  pictureHint: "A picture is added to the case as evidence, with its marking and legal basis. Any earlier one is kept.",
+  pictureFile: "Picture file",
+  pictureMarking: "Marking",
+  pictureBasis: "Legal basis",
+  pictureSet: "Set picture",
+  pictureRemove: "Remove picture",
   // GG3h: what is lit, from the timeline's window.
   selectLit: "Select what is lit",
   // GG3i: playback.
