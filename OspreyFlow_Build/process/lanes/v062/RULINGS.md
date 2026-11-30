@@ -3,6 +3,13 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 07:00 UTC: STU1's round 2, the Pipelines tab (the owner, in chat)
+
+1. **STU1: (a).** Round 2 fixes the GOV.UK Studio frame's "3 Pipelines" tab so it leads to the GOV.UK tree's own `/studio/pipelines` page: a GOV.UK place on `studioPipelinesGovuk` (`apps/pages/server/pipelines.ts`, beside the Default page's at line 163).
+   - **The owner allows** frozen `apps/pages/test/server/places.test.ts` **P3** to change, beside P1, P2 and P7 of his 21:12 ruling, and the **PP13 sentence in `spec/08_ACCEPTANCE_SCENARIOS.md`** ("on the GOV.UK tree, which has no Studio frame") to say what is now true.
+   - **Change nothing else. This binds STU1's round 2.**
+2. **No refreeze line is needed.** The frozen record holds only the acceptance file list and the three commands, and none of them changes. Last night's round changed values inside `places.test.ts` with no refreeze and went green.
+
 ## 30 November 2026, about 06:50 UTC: five bundles from the server; the eight units held (the owner, in chat)
 
 1. **STU1, GRAPH2, MAP1 and FRM1b finish and land as they are.**
