@@ -87,3 +87,56 @@ None of the owner's kind.
 ## Diffs for the owner
 
 None.
+
+## Catch-up, 29 November 2026
+
+A review session on the server's build account, on the owner's word of 29 November 2026. It worked alone, in the worktree
+`~/away-rv-rules`, branch `catchup/rules`. It did not build this part, and read it as a stranger would, against its brief.
+It made no push, no rebase and no change to main.
+
+**Level with origin/main at `28979a5de`.** The session merged main, then `catchup/reports`, then the six tips (`away/RM2b4`,
+`away/RM3b`, `away/RM4b2`, `away/RM1f`, `away/GR4d2`, `away/GR6a2`). Every one of the sixteen parts is in the branch. Main
+moved during the session to `7a256e323` (CO3m: model administration, ten files, none of this unit's); that was not merged, so
+every test below ran on one tree. The merge conflicts and how each was resolved are in `RUL_UNIT_REPORT.md`.
+
+**Tests.** All of them ran on the unit's final tree, through `~/osprey-d246/d246_ns.sh` at nice 19, from the worktree's
+`OspreyFlow_Core` with `REPO=~/away-rv-rules`:
+
+| Run | Result |
+| --- | --- |
+| The page service's whole suite (`npx vitest run --root apps/pages`) | 1,662/1,665. The three reds are main's own: the traversal probe in `foundation.test.ts`, `assetsTraversal`, and `case-views` CS61. |
+| Every `keyboard/` and `scripts-off/` spec (`npm run test:keyboard:govuk`) | 130/130 |
+| `pytest` on all of `tests/glass_trees` and `tests/harness/test_pages_setting.py` | 2,708 passed, 24 skipped. Before the fixes, one red: RM2a2's old path. |
+| `npm run typecheck`, `npx eslint apps/pages` | both exit 0 |
+| The six checks (citations, UI words, design, colour drift, route coverage, test-file coverage) | each exit 0 |
+| `scripts.page_goldens --check` | every route as it answers now, after RM1f's `me-route` fix |
+
+The unit's commands, its shared files and every question are in `RUL_UNIT_REPORT.md`.
+
+**Its own checks, after this part's fixes:** `hotlists.test.ts` 12/12 after the fix.
+
+**Reads by an event's end (the analytics store's leak, fixed in the next release):** none. **Not held.**
+
+**Findings.** Each is sorted into one of four kinds:
+1. a fault in behaviour;
+2. a security or access finding;
+3. a gap in a test;
+4. a question for the owner.
+
+Each fix was shown red at its real call site first.
+
+- **Kind 1, fixed:**
+  - A review date with month 13, day 32 or day 00 made `toISOString()` throw, and the person met the service's 500
+    (`watches.ts:149`).
+  - It is now the error summary.
+  - Red first in WH15 (it had answered 500).
+- **Kind 1, open:** wrong words in three places.
+  - Where the deployment fixes the audience, `done=hotlist` still says "Its alerts reach whom you chose."
+  - A create refused as `hotlist_audience_fixed` says "…so it was not changed."
+  - An identifier over 200 characters says "Enter the identifier".
+- **Kind 2: none.** Another person's hotlist, posted by hand, is refused as missing (WH19).
+- **Kind 3:**
+  - The hotlist stand-in does not run `canonical_identifier`, and applies no reach.
+  - WH20 checks the status alone, not the unknown path's page byte for byte.
+  - WHK2 does not walk the audience change by keyboard.
+- **Words:** the numbers are in the drama range, and the address is on a reserved domain: synthetic.

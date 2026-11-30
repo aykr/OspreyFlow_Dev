@@ -115,3 +115,67 @@ None of the owner's kind. Finding 1 is a merge note, not a question.
 ## Diffs for the owner
 
 None.
+
+## Catch-up, 29 November 2026
+
+A review session on the server's build account, on the owner's word of 29 November 2026. It worked alone, in the worktree
+`~/away-rv-rules`, branch `catchup/rules`. It did not build this part, and read it as a stranger would, against its brief.
+It made no push, no rebase and no change to main.
+
+**Level with origin/main at `28979a5de`.** The session merged main, then `catchup/reports`, then the six tips (`away/RM2b4`,
+`away/RM3b`, `away/RM4b2`, `away/RM1f`, `away/GR4d2`, `away/GR6a2`). Every one of the sixteen parts is in the branch. Main
+moved during the session to `7a256e323` (CO3m: model administration, ten files, none of this unit's); that was not merged, so
+every test below ran on one tree. The merge conflicts and how each was resolved are in `RUL_UNIT_REPORT.md`.
+
+**Tests.** All of them ran on the unit's final tree, through `~/osprey-d246/d246_ns.sh` at nice 19, from the worktree's
+`OspreyFlow_Core` with `REPO=~/away-rv-rules`:
+
+| Run | Result |
+| --- | --- |
+| The page service's whole suite (`npx vitest run --root apps/pages`) | 1,662/1,665. The three reds are main's own: the traversal probe in `foundation.test.ts`, `assetsTraversal`, and `case-views` CS61. |
+| Every `keyboard/` and `scripts-off/` spec (`npm run test:keyboard:govuk`) | 130/130 |
+| `pytest` on all of `tests/glass_trees` and `tests/harness/test_pages_setting.py` | 2,708 passed, 24 skipped. Before the fixes, one red: RM2a2's old path. |
+| `npm run typecheck`, `npx eslint apps/pages` | both exit 0 |
+| The six checks (citations, UI words, design, colour drift, route coverage, test-file coverage) | each exit 0 |
+| `scripts.page_goldens --check` | every route as it answers now, after RM1f's `me-route` fix |
+
+The unit's commands, its shared files and every question are in `RUL_UNIT_REPORT.md`.
+
+**Its own checks, after this part's fixes:** `alert-queue.test.ts` and `alert-queue-filters.test.ts`, and the queue goldens' filter checks.
+
+**Reads by an event's end (the analytics store's leak, fixed in the next release):** none.
+- The rows draw the Conduit's `summary`, which names the alert's own referents by the names the route gives them, read as
+  the reader. They also draw the kind, the state and the time.
+- The case's name comes from `GET /v1/investigations`.
+- The page draws no end itself, and reads none of cross-filter, histogram or first-seen. **Not held.**
+
+**Findings.** Each is sorted into one of four kinds:
+1. a fault in behaviour;
+2. a security or access finding;
+3. a gap in a test;
+4. a question for the owner.
+
+Each fix was shown red at its real call site first.
+
+- **Kind 1, fixed:**
+  - `scripts.page_goldens --check` was red: `me-route` drifted. This part added the readers `filter-official` and
+    `filter-secret` to the queue's stand-in, and `me-route` builds a world for every such reader, so two goldens were never
+    written.
+  - Written with `python -m scripts.page_goldens --write me-route`, and the check now passes for every route.
+  - No pytest case checks `me-route`'s drift, which is why the folder run stayed green: kind 3.
+- **Kind 1, open:**
+  - A day count typed out of range is blanked, not kept beside its error (`alertQueue.ts:96`).
+  - The template's comment, "The only form is the layout's sign-out", is now wrong.
+- **Kind 2: none.**
+  - Every filter is sent to the route as its own parameter, and none is applied by the page.
+  - The queue stand-in matches `AlertStore.list_queue` for `show` and `older_than_days`.
+- **Kind 3:**
+  - The cross-reader cases build a new app for each reader, so the brief's planted cache fault could never fire.
+  - The team check in `filter_problems` is weaker than the query, and no world alert is routed to a team.
+  - QK5 moves by `.focus()`.
+- **Kind 4:** **RUL-Q1:** in the merged `FUNCTIONS.yaml`, `alerts-rules-watches` is routed (counted complete) and still
+  carries B12 and B20, which the queue page does not prove. The options:
+  - (a) move B12 and B20 to `alert-watches` now;
+  - (b) un-route the queue's row.
+
+  I recommend (a).

@@ -115,3 +115,58 @@ None of the owner's kind.
 ## Diffs for the owner
 
 None.
+
+## Catch-up, 29 November 2026
+
+A review session on the server's build account, on the owner's word of 29 November 2026. It worked alone, in the worktree
+`~/away-rv-rules`, branch `catchup/rules`. It did not build this part, and read it as a stranger would, against its brief.
+It made no push, no rebase and no change to main.
+
+**Level with origin/main at `28979a5de`.** The session merged main, then `catchup/reports`, then the six tips (`away/RM2b4`,
+`away/RM3b`, `away/RM4b2`, `away/RM1f`, `away/GR4d2`, `away/GR6a2`). Every one of the sixteen parts is in the branch. Main
+moved during the session to `7a256e323` (CO3m: model administration, ten files, none of this unit's); that was not merged, so
+every test below ran on one tree. The merge conflicts and how each was resolved are in `RUL_UNIT_REPORT.md`.
+
+**Tests.** All of them ran on the unit's final tree, through `~/osprey-d246/d246_ns.sh` at nice 19, from the worktree's
+`OspreyFlow_Core` with `REPO=~/away-rv-rules`:
+
+| Run | Result |
+| --- | --- |
+| The page service's whole suite (`npx vitest run --root apps/pages`) | 1,662/1,665. The three reds are main's own: the traversal probe in `foundation.test.ts`, `assetsTraversal`, and `case-views` CS61. |
+| Every `keyboard/` and `scripts-off/` spec (`npm run test:keyboard:govuk`) | 130/130 |
+| `pytest` on all of `tests/glass_trees` and `tests/harness/test_pages_setting.py` | 2,708 passed, 24 skipped. Before the fixes, one red: RM2a2's old path. |
+| `npm run typecheck`, `npx eslint apps/pages` | both exit 0 |
+| The six checks (citations, UI words, design, colour drift, route coverage, test-file coverage) | each exit 0 |
+| `scripts.page_goldens --check` | every route as it answers now, after RM1f's `me-route` fix |
+
+The unit's commands, its shared files and every question are in `RUL_UNIT_REPORT.md`.
+
+**Its own checks, after this part's fixes:** `trends.test.ts` 16/16, and the trends goldens' checks.
+
+**Reads by an event's end (the analytics store's leak, fixed in the next release):** none.
+- A saved trend reads `GET …/trends/{id}/figures`, which goes to the analytics port's `trend` (or `alert_trend`).
+- Its series are by event type or by a declared categorical property (`trends.py:283-284`), never by an end.
+- It reads none of cross-filter, histogram or first-seen. **Not held.** RUL-Q15 has the one way in.
+
+**Findings.** Each is sorted into one of four kinds:
+1. a fault in behaviour;
+2. a security or access finding;
+3. a gap in a test;
+4. a question for the owner.
+
+Each fix was shown red at its real call site first.
+
+- **Kind 1: none.**
+- **Kind 2: none.** Delete and Add to pack are drawn by rights, and refused by the route in the page's words.
+- **Kind 3:**
+  - There is no browser walk with scripts off: TB16 checks the page's markup alone.
+  - TK1 to TK3 move by `.focus()`.
+  - The trends stand-in (`trend_routes.py`, `Events.trend`) ignores value filters, the measure and the interval, and
+    models clearance alone.
+- **Kind 4:** **RUL-Q15:** the adapter's `_field_expression` maps a property named `source_id` or `target_id` to the
+  event's end column (`analytics_duckdb/adapter.py:82-97`). If an ontology declared such a property, a trend would group
+  by an end. The options:
+  - (a) the Conduit refuses those names in a trend;
+  - (b) leave it.
+
+  I recommend (a).

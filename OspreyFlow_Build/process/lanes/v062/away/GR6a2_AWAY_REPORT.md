@@ -117,3 +117,83 @@ None of the owner's kind. O4 was answered (R-O4 (a)), and SE4b is on main.
 ## Diffs for the owner
 
 None.
+
+## Catch-up, 29 November 2026
+
+A review session on the server's build account, on the owner's word of 29 November 2026. It worked alone, in the worktree
+`~/away-rv-rules`, branch `catchup/rules`. It did not build this part, and read it as a stranger would, against its brief.
+It made no push, no rebase and no change to main.
+
+**Level with origin/main at `28979a5de`.** The session merged main, then `catchup/reports`, then the six tips (`away/RM2b4`,
+`away/RM3b`, `away/RM4b2`, `away/RM1f`, `away/GR4d2`, `away/GR6a2`). Every one of the sixteen parts is in the branch. Main
+moved during the session to `7a256e323` (CO3m: model administration, ten files, none of this unit's); that was not merged, so
+every test below ran on one tree. The merge conflicts and how each was resolved are in `RUL_UNIT_REPORT.md`.
+
+**Tests.** All of them ran on the unit's final tree, through `~/osprey-d246/d246_ns.sh` at nice 19, from the worktree's
+`OspreyFlow_Core` with `REPO=~/away-rv-rules`:
+
+| Run | Result |
+| --- | --- |
+| The page service's whole suite (`npx vitest run --root apps/pages`) | 1,662/1,665. The three reds are main's own: the traversal probe in `foundation.test.ts`, `assetsTraversal`, and `case-views` CS61. |
+| Every `keyboard/` and `scripts-off/` spec (`npm run test:keyboard:govuk`) | 130/130 |
+| `pytest` on all of `tests/glass_trees` and `tests/harness/test_pages_setting.py` | 2,708 passed, 24 skipped. Before the fixes, one red: RM2a2's old path. |
+| `npm run typecheck`, `npx eslint apps/pages` | both exit 0 |
+| The six checks (citations, UI words, design, colour drift, route coverage, test-file coverage) | each exit 0 |
+| `scripts.page_goldens --check` | every route as it answers now, after RM1f's `me-route` fix |
+
+The unit's commands, its shared files and every question are in `RUL_UNIT_REPORT.md`.
+
+**Its own checks, after this part's fixes:** `published-export.test.ts` 13/13 and `published.test.ts` 12/12 after the fix.
+
+**Reads by an event's end (the analytics store's leak, fixed in the next release):** the export draws each pack alert item's links and transactions by their snapshot's `source_name` and `target_name`. That is
+the reason for the open kind 2 finding below. It reads none of cross-filter, histogram or first-seen.
+
+**Findings.** Each is sorted into one of four kinds:
+1. a fault in behaviour;
+2. a security or access finding;
+3. a gap in a test;
+4. a question for the owner.
+
+Each fix was shown red at its real call site first.
+
+- **Kind 2, fixed:** the override's fields could be drawn for anyone.
+  - Posting `override=1` by hand with a field left empty drew them, whoever posted it: the 400 redraw hard-coded
+    `mayOverride: true` (`published.ts:133`). That is brief case 8's named fault, on a path PB20 did not walk.
+  - The redraw now reads `/v1/me/rights`. A reader without `export_override` meets the unknown path's page, byte for byte,
+    and nothing is sent.
+  - Red first in PB20.
+  - SE4b itself holds: `export-no-override-2` meets the real `refuse_override_without_the_right` at its call site, and the
+    plant at `rights_for` is red for the reason named.
+- **Kind 2, open, holds GR6a2:** a pack alert item can draw an internal node id.
+  - The item names an end the alert does not name by that end's raw node id: `packs.py:468-476`,
+    `names.get(e.source, e.source)` and `names.get(t.source_id, t.source_id)`.
+  - The item's marking rests on the nodes, links and transactions the alert cites, not on that end.
+  - An analyst-raised alert may cite a link without naming its ends: `RaiseAlertInput` asks nothing of the kind.
+  - So a reader of the published pack, and of this export, can be shown the id of a node they may not read. That breaks
+    rule 7 and, by its existence, rule 3.
+  - It is the Conduit's code, not this part's. It reaches Packs and Published (GR5a1, GR6a1) too, and now print. See
+    **RUL-Q2**.
+- **Kind 1, open:**
+  - Any 403 with a string `detail` is called the level's refusal (`published.ts`).
+  - The last printed page also breaks after it, so a blank last sheet is likely.
+  - The layout's header prints above the cover's top marking.
+  - On the 400 redraw, the blocked items' labels are taken from the request body (escaped), not from the Conduit.
+- **Kind 3:**
+  - `export_problems` skips the ledger check when `LEDGERS` was never filled.
+  - No golden holds an entity, alert or trend item; `omit` is untested.
+  - There is no scripts-off walk of the export: PBO1 is GR6a1's.
+- **Kind 4:**
+  - **RUL-Q2:** the options:
+    - (a) a Conduit security part: an end the item does not name is a word ("someone"), never its id, and the item rests on
+      both ends' handlings. GR6a2 merges after it.
+    - (b) GR6a2 merges now, and the part is cut before the release.
+
+    I recommend (a).
+  - **RUL-Q16:** Export PDF on a working pack (`/packs?case=…&pack=…`, in the brief) is not built, yet `reports-published`
+    closes. The options:
+    - (a) a small part for it before the row counts complete;
+    - (b) the row closes on Published alone.
+
+    I recommend (a).
+- **Words:** a goldens docstring names the handling scheme by the name main and the decision log already use. No new name
+  is added.

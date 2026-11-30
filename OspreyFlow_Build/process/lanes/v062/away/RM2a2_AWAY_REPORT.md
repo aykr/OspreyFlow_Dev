@@ -122,3 +122,57 @@ scenario.
 ## Diffs for the owner
 
 None.
+
+## Catch-up, 29 November 2026
+
+A review session on the server's build account, on the owner's word of 29 November 2026. It worked alone, in the worktree
+`~/away-rv-rules`, branch `catchup/rules`. It did not build this part, and read it as a stranger would, against its brief.
+It made no push, no rebase and no change to main.
+
+**Level with origin/main at `28979a5de`.** The session merged main, then `catchup/reports`, then the six tips (`away/RM2b4`,
+`away/RM3b`, `away/RM4b2`, `away/RM1f`, `away/GR4d2`, `away/GR6a2`). Every one of the sixteen parts is in the branch. Main
+moved during the session to `7a256e323` (CO3m: model administration, ten files, none of this unit's); that was not merged, so
+every test below ran on one tree. The merge conflicts and how each was resolved are in `RUL_UNIT_REPORT.md`.
+
+**Tests.** All of them ran on the unit's final tree, through `~/osprey-d246/d246_ns.sh` at nice 19, from the worktree's
+`OspreyFlow_Core` with `REPO=~/away-rv-rules`:
+
+| Run | Result |
+| --- | --- |
+| The page service's whole suite (`npx vitest run --root apps/pages`) | 1,662/1,665. The three reds are main's own: the traversal probe in `foundation.test.ts`, `assetsTraversal`, and `case-views` CS61. |
+| Every `keyboard/` and `scripts-off/` spec (`npm run test:keyboard:govuk`) | 130/130 |
+| `pytest` on all of `tests/glass_trees` and `tests/harness/test_pages_setting.py` | 2,708 passed, 24 skipped. Before the fixes, one red: RM2a2's old path. |
+| `npm run typecheck`, `npx eslint apps/pages` | both exit 0 |
+| The six checks (citations, UI words, design, colour drift, route coverage, test-file coverage) | each exit 0 |
+| `scripts.page_goldens --check` | every route as it answers now, after RM1f's `me-route` fix |
+
+The unit's commands, its shared files and every question are in `RUL_UNIT_REPORT.md`.
+
+**Its own checks, after this part's fixes:** `rule.test.ts`, the rule goldens' checks and `test_glass_shared_report_clients.py` (70/70 after the fix).
+
+**Reads by an event's end (the analytics store's leak, fixed in the next release):** none. It reads the rules list, versions, runs, standard files, the rule audit, rights, and the alert it was opened from. **Not held.**
+
+**Findings.** Each is sorted into one of four kinds:
+1. a fault in behaviour;
+2. a security or access finding;
+3. a gap in a test;
+4. a question for the owner.
+
+Each fix was shown red at its real call site first.
+
+- **Kind 1, fixed:** `views/ruleWords.ts:16` named `alerts/names.ts`, an old path. The whole `glass_trees` run caught it
+  (`test_no_tracked_file_names_an_old_path`, red). It now names `packages/glass-shared/src/alerts/names.ts`, and the check
+  is green.
+- **Kind 1, open:**
+  - Changes is reached only from a rule's page, not from the place itself as React's tab is. The builder lists this.
+  - The download's file name and type are the page's own copy of `rule_standards_routes.py` `_file_name`, not the route's
+    headers. If the two drift apart, no test fails.
+  - `hasFiles` copies the route's 422 checks, so a hand-made address for another rule gets the 404 page without the route
+    being asked.
+- **Kind 2: none.** A rule's id comes only from the reader's own list. The `from` alert is drawn only once the Conduit's
+  explanation confirms this rule raised it.
+- **Kind 3:**
+  - The audit stand-ins let every entry about an alert or a list through (`Alerts.routed_readable`, `Lists.markings`), and
+    the world has no such entry. So the real `readable_rule_audit`'s alert and list branches are not exercised here; RU21
+    covers the node branch alone.
+  - Download, Show its alerts and "Back to the alert" are never followed by keyboard (rule 13).

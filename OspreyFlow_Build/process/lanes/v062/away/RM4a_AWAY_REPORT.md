@@ -101,3 +101,66 @@ None of the owner's kind.
 ## Diffs for the owner
 
 None.
+
+## Catch-up, 29 November 2026
+
+A review session on the server's build account, on the owner's word of 29 November 2026. It worked alone, in the worktree
+`~/away-rv-rules`, branch `catchup/rules`. It did not build this part, and read it as a stranger would, against its brief.
+It made no push, no rebase and no change to main.
+
+**Level with origin/main at `28979a5de`.** The session merged main, then `catchup/reports`, then the six tips (`away/RM2b4`,
+`away/RM3b`, `away/RM4b2`, `away/RM1f`, `away/GR4d2`, `away/GR6a2`). Every one of the sixteen parts is in the branch. Main
+moved during the session to `7a256e323` (CO3m: model administration, ten files, none of this unit's); that was not merged, so
+every test below ran on one tree. The merge conflicts and how each was resolved are in `RUL_UNIT_REPORT.md`.
+
+**Tests.** All of them ran on the unit's final tree, through `~/osprey-d246/d246_ns.sh` at nice 19, from the worktree's
+`OspreyFlow_Core` with `REPO=~/away-rv-rules`:
+
+| Run | Result |
+| --- | --- |
+| The page service's whole suite (`npx vitest run --root apps/pages`) | 1,662/1,665. The three reds are main's own: the traversal probe in `foundation.test.ts`, `assetsTraversal`, and `case-views` CS61. |
+| Every `keyboard/` and `scripts-off/` spec (`npm run test:keyboard:govuk`) | 130/130 |
+| `pytest` on all of `tests/glass_trees` and `tests/harness/test_pages_setting.py` | 2,708 passed, 24 skipped. Before the fixes, one red: RM2a2's old path. |
+| `npm run typecheck`, `npx eslint apps/pages` | both exit 0 |
+| The six checks (citations, UI words, design, colour drift, route coverage, test-file coverage) | each exit 0 |
+| `scripts.page_goldens --check` | every route as it answers now, after RM1f's `me-route` fix |
+
+The unit's commands, its shared files and every question are in `RUL_UNIT_REPORT.md`.
+
+**Its own checks, after this part's fixes:** `connection-strength.test.ts`, inside the unit runs.
+
+**Reads by an event's end (the analytics store's leak, fixed in the next release):** none. Influencers name link types only; `readOntology` ignores each type's ends. **Not held.**
+
+**Findings.** Each is sorted into one of four kinds:
+1. a fault in behaviour;
+2. a security or access finding;
+3. a gap in a test;
+4. a question for the owner.
+
+Each fix was shown red at its real call site first.
+
+- **Kind 1, open, holds RM4a:** saving the form switches influencers back on.
+  - The real `resolve_influencers` takes a switched-off influencer out of the influencers in force
+    (`packages/ontology/influencers.py:211-215`).
+  - The form's boxes are drawn from those alone (`strength.ts:114`), so nothing switched off is drawn.
+  - The next Change sends `switched_off` without the earlier ones, and the `PUT` replaces the whole override. So every
+    earlier switch-off is turned back on, without a word.
+  - The brief's item 1 asks for "Switched off in this case". The page computes `offIds`, but its template draws nothing
+    from it.
+  - React adds them back as checked boxes, labelled by their ids (`StrengthPanel.tsx:381-385`).
+  - Not fixed here: the legend sends ids only, so a fix needs a label, which is **RUL-Q12**.
+- **Kind 1, open:** link types are drawn as stored, not by their names from the ontology's list, which the brief's item 1
+  asks for.
+- **Kind 2, low:** the `off` ids posted are not checked against the boxes drawn. The route accepts any list, and nothing is
+  shown.
+- **Kind 3:**
+  - CN6's plant cannot fail: `` expect(`${text} inst-cash`).toContain("inst-cash") ``.
+  - The census (case 11) is missing.
+- **Kind 4:**
+  - **RUL-Q12:** the options:
+    - (a) the Conduit's legend sends each switched-off influencer's label, and the page draws it checked;
+    - (b) the page draws the id, as React does;
+    - (c) the page carries them as hidden, checked values, kept off but not shown.
+
+    I recommend (a); (c) is a stop-gap.
+  - **RUL-Q3 (also RM2a1):** a trigger's datasets are drawn by id (`strengthWords.ts:40`), as React does.

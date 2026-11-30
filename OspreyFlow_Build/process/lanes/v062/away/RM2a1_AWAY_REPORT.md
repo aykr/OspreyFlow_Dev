@@ -104,3 +104,61 @@ None of the owner's kind. Two judgments, recorded:
 ## Diffs for the owner
 
 None.
+
+## Catch-up, 29 November 2026
+
+A review session on the server's build account, on the owner's word of 29 November 2026. It worked alone, in the worktree
+`~/away-rv-rules`, branch `catchup/rules`. It did not build this part, and read it as a stranger would, against its brief.
+It made no push, no rebase and no change to main.
+
+**Level with origin/main at `28979a5de`.** The session merged main, then `catchup/reports`, then the six tips (`away/RM2b4`,
+`away/RM3b`, `away/RM4b2`, `away/RM1f`, `away/GR4d2`, `away/GR6a2`). Every one of the sixteen parts is in the branch. Main
+moved during the session to `7a256e323` (CO3m: model administration, ten files, none of this unit's); that was not merged, so
+every test below ran on one tree. The merge conflicts and how each was resolved are in `RUL_UNIT_REPORT.md`.
+
+**Tests.** All of them ran on the unit's final tree, through `~/osprey-d246/d246_ns.sh` at nice 19, from the worktree's
+`OspreyFlow_Core` with `REPO=~/away-rv-rules`:
+
+| Run | Result |
+| --- | --- |
+| The page service's whole suite (`npx vitest run --root apps/pages`) | 1,662/1,665. The three reds are main's own: the traversal probe in `foundation.test.ts`, `assetsTraversal`, and `case-views` CS61. |
+| Every `keyboard/` and `scripts-off/` spec (`npm run test:keyboard:govuk`) | 130/130 |
+| `pytest` on all of `tests/glass_trees` and `tests/harness/test_pages_setting.py` | 2,708 passed, 24 skipped. Before the fixes, one red: RM2a2's old path. |
+| `npm run typecheck`, `npx eslint apps/pages` | both exit 0 |
+| The six checks (citations, UI words, design, colour drift, route coverage, test-file coverage) | each exit 0 |
+| `scripts.page_goldens --check` | every route as it answers now, after RM1f's `me-route` fix |
+
+The unit's commands, its shared files and every question are in `RUL_UNIT_REPORT.md`.
+
+**Its own checks, after this part's fixes:** `rules.test.ts` and the rules goldens' checks in `test_page_goldens.py`, inside the unit runs above.
+
+**Reads by an event's end (the analytics store's leak, fixed in the next release):** none. The inventory reads `GET …/alert-sources` and `GET /v1/screening-lists`, and the suppressed alerts beside each. It reads none of cross-filter, histogram or first-seen. **Not held.**
+
+**Findings.** Each is sorted into one of four kinds:
+1. a fault in behaviour;
+2. a security or access finding;
+3. a gap in a test;
+4. a question for the owner.
+
+Each fix was shown red at its real call site first.
+
+- **Kind 1: none fixed, none open.**
+- **Kind 2: none.** The page draws only what the two reads send. A rule's id goes into a link only from the reader's own
+  inventory row. A refused read is the unknown path's page, byte for byte (RU8, RU9).
+- **Kind 3, for the backlog:**
+  - The rules stand-in (`page_goldens/rules_routes.py`, `Rules.list_for_case`) returns every rule of the case to every
+    reader. The real store limits the list to the reader's datasets and adds deployment-wide rules
+    (`typology_rules.py`, `reach_clause` and `_DEPLOYMENT_WIDE`), so no golden proves that a rule out of reach is left out.
+    RM2a2's `rule_routes.Rules` models the reach for `case-rulebook` alone. The store's own reach is tested in its own
+    suites (`test_rule_maker_checker_store.py`, `test_rule_editor_routes.py`).
+  - The watches stand-in (`Watches.list_authorized`) checks the owner but not the dataset reach.
+  - The plants in RU1, RU2, RU5, RU6 and RU11 edit the rendered page, then look for the edit. They prove the matcher, not
+    the invariant. RU11's census is the real proof for "no id as text".
+  - The brief's plants for case 4 (the filter sent) and case 8 (the 403 in words) are only ever asserted green.
+  - RU9 uses a refusal written by hand, not a golden.
+  - The watch links are reached by Tab in RUK1, but never followed (rule 13).
+- **Kind 4, for the owner:**
+  - **RUL-Q3:** the Dataset column draws OspreyFlow's own `dataset_id`, as React does. Is that an id under rule 7?
+  - **RUL-Q4:** the lists' lede says "read through its connector", copied from React. Does this word need changing?
+- **Scope:** the part also changed the shared `goldenConduit.ts` (`REQUEST_ORDER_ROUTES`: two ways of ordering answers).
+  That was the merge of the two streams. The follow-up, one rule for both orders, is the conductor's.

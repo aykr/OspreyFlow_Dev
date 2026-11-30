@@ -109,3 +109,62 @@ None of the owner's kind. Judgments recorded:
 ## Diffs for the owner
 
 None.
+
+## Catch-up, 29 November 2026
+
+A review session on the server's build account, on the owner's word of 29 November 2026. It worked alone, in the worktree
+`~/away-rv-rules`, branch `catchup/rules`. It did not build this part, and read it as a stranger would, against its brief.
+It made no push, no rebase and no change to main.
+
+**Level with origin/main at `28979a5de`.** The session merged main, then `catchup/reports`, then the six tips (`away/RM2b4`,
+`away/RM3b`, `away/RM4b2`, `away/RM1f`, `away/GR4d2`, `away/GR6a2`). Every one of the sixteen parts is in the branch. Main
+moved during the session to `7a256e323` (CO3m: model administration, ten files, none of this unit's); that was not merged, so
+every test below ran on one tree. The merge conflicts and how each was resolved are in `RUL_UNIT_REPORT.md`.
+
+**Tests.** All of them ran on the unit's final tree, through `~/osprey-d246/d246_ns.sh` at nice 19, from the worktree's
+`OspreyFlow_Core` with `REPO=~/away-rv-rules`:
+
+| Run | Result |
+| --- | --- |
+| The page service's whole suite (`npx vitest run --root apps/pages`) | 1,662/1,665. The three reds are main's own: the traversal probe in `foundation.test.ts`, `assetsTraversal`, and `case-views` CS61. |
+| Every `keyboard/` and `scripts-off/` spec (`npm run test:keyboard:govuk`) | 130/130 |
+| `pytest` on all of `tests/glass_trees` and `tests/harness/test_pages_setting.py` | 2,708 passed, 24 skipped. Before the fixes, one red: RM2a2's old path. |
+| `npm run typecheck`, `npx eslint apps/pages` | both exit 0 |
+| The six checks (citations, UI words, design, colour drift, route coverage, test-file coverage) | each exit 0 |
+| `scripts.page_goldens --check` | every route as it answers now, after RM1f's `me-route` fix |
+
+The unit's commands, its shared files and every question are in `RUL_UNIT_REPORT.md`.
+
+**Its own checks, after this part's fixes:** `held-rows.test.ts` 12/12 after the fix, and the held goldens' checks.
+
+**Reads by an event's end (the analytics store's leak, fixed in the next release):** none. **Not held.**
+
+**Findings.** Each is sorted into one of four kinds:
+1. a fault in behaviour;
+2. a security or access finding;
+3. a gap in a test;
+4. a question for the owner.
+
+Each fix was shown red at its real call site first.
+
+- **Kind 1, fixed:**
+  - `?problem=constructor` (and any other key an object has of its own) drew a function's source in the page's alert
+    paragraph, at `heldRows.ts:124`.
+  - Now only the page's own messages are looked up.
+  - Red first in RU27, which now also checks `__proto__`, `toString` and `hasOwnProperty`.
+- **Kind 1, open:**
+  - Any 409 is drawn as the composite case's sentence (`heldRows.ts:183`). A drawn case answers 409 `drawn_not_loaded`
+    (`app.py:10794-10800`), and would be told it is a case of several datasets. The fix is to match on `composite_read_only`
+    and give the drawn case its own sentence; that sentence is the owner's to word.
+  - The message after a decision is rebuilt from the address (`done=released&links=N`), so a link can show any count.
+- **Kind 2: none.** The ids posted are checked against a fresh read before anything is sent (`problem=moved`).
+- **Kind 3:**
+  - `held_routes._may_read` compares the classification rank alone. The real store also filters on the full marking and the
+    dataset reach (`held_rows.py:202-207`).
+  - The decision stand-in skips rows it cannot read, where the real `decide_for_reader` refuses the whole decision
+    (`held_rows.py:304-305`). So the 404 a person meets after a race is not tested.
+  - The recipe stand-in ignores the principal.
+  - RU36 was never shown red.
+  - Cancel, the error summary's link and the Held rows link are not followed by keyboard.
+- **Kind 4:** **RUL-Q5:** the raw source row is drawn (a payer's name, amounts), as React and the brief do. Under rule 7,
+  should a column that may hold a source-system key be left out?
