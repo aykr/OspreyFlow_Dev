@@ -1,4 +1,4 @@
-State: RUNNING (14:46 UTC: RS20 fixed (9a7f13b41); make -k ci again, then the whole GOV.UK suite)
+State: RUNNING (14:56 UTC: make -k ci again, then the whole GOV.UK suite, after 9a7f13b41)
 
 # GRAPH bundle (bundle/graph), 30 November 2026
 
