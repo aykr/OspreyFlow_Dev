@@ -24,3 +24,10 @@ upgrading, or a page not doing its job.
 ## The light verifier seat (the owner, 29 November 2026)
 
 **One question: does this unit break anything?** Report what would stop a merge, and list the rest for the backlog in one block.
+
+## Round 2 (the owner, 30 November 2026): one round taking in everything
+
+Round 1's work is committed (`adc5a18d`); its builder was stopped so ADMIN1 could have the slot. **This round merges main**, which then
+holds ADMIN1, DOCS1 and the owner's five diffs, and resolves each clash as the rehearsal did: the "Clashes" section of
+`process/lanes/v062/away/REHEARSAL_REPORT.md` on `server-backup/rehearse/070`, "bundle/graph" (46 files; file, side taken, why).
+Run the formatter first, then the checks.

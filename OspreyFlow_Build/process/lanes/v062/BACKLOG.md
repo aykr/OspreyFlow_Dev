@@ -717,3 +717,7 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 - **85.** Sigma 4 doubles the software-rendered first frame (A/B on the Mac: 5.0 s before WS4b, 10.7 s after; CI about 15 s to 33 s). The time is the edge upload after the page is ready. Move it after the first interactive frame, then bring CI's proxy budget back from 45 s and community-links' polls back from 60 s.
 - **86.** `keyboard/site-wizard.spec.ts:54`: on GitHub's headless Chrome, the file chooser opened by Enter on the file input does not always come (3 of 4 runs red on 29 November). The case is set aside on CI only for 0.7.0; make the chooser steady and lift the set-aside.
 - **87.** The line's own suite case for the owner's released list (`owed.py`'s `live_released.tsv`, ADR-142 Amendment 10): a released file is left out of what is owed, and a malformed list releases nothing. Shown on a scratch tree on 30 November.
+
+### New row 88 (30 November 2026, ADMIN1's proof, for 0.7.1 or before)
+
+- **88.** `tests/services/api/test_dataset_load_report.py::test_dl22_…`: `assert "12" not in repr(depot)` reads the step's random run id (a ULID), so it fails by chance. The fix reads only the counts and their words: `DL22_ID_FREE.diff` (`b6048c3d`), the owner's. Rerun under his rule meanwhile; nothing is held for it.
