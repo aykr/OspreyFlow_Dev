@@ -1,4 +1,4 @@
-State: RUNNING at 15:37Z: all three units in (2d5ddea66); waiting on the account memory (24.8 GB) before AE3's walks and the full gate
+State: RUNNING at 15:47Z: all three units in; waiting on the account memory (22.6 GB, over 20) before AE3's walks and the full gate
 
 # DOCS bundle report (30 November 2026)
 
