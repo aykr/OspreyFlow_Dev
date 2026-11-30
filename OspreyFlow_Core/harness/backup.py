@@ -935,12 +935,16 @@ APPEARANCE_FILES = ("appearance.yaml", "appearance-logo.png", "appearance-logo.s
 def backup_appearance_files(compose_file: Path, destination: Path) -> list[Path]:
     """The appearance file and the logo (*Admin › Themes*), from the Conduit's own volume, byte for
     byte: each named file read as base64 in the container (the logo is binary), never the lock
-    file beside them. A fresh deployment has none, and nothing is written."""
+    file beside them. A fresh deployment has none, and nothing is written.
+
+    `base64` reads standard input, which GNU's, BusyBox's and BSD's all take (BSD's refuses a file
+    named as an argument). It is not piped from, because a pipe's status is its last command's:
+    a read that fails fails the backup, and never leaves an empty file in the set."""
     names = " ".join(APPEARANCE_FILES)
     read = (
         f"cd {APPEARANCE_FOLDER_IN_CONDUIT} 2>/dev/null || exit 0; "
-        f'for f in {names}; do if [ -f "$f" ]; then printf "%s " "$f"; base64 "$f" | tr -d "\\n"; '
-        "echo; fi; done"
+        f'for f in {names}; do if [ -f "$f" ]; then held=$(base64 < "$f") || exit 1; '
+        'printf "%s " "$f"; printf "%s" "$held" | tr -d "\\n"; echo; fi; done'
     )
     compose = _compose(compose_file)
     try:
