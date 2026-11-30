@@ -15,6 +15,7 @@ import type { Item, Link, SavedViewConduitOptions, View } from "./savedViewCondu
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
 
@@ -52,17 +53,20 @@ const VIEWS: View[] = [
 export const SMALL_PATH = `/cases/views?case=${CASE}&view=k-small`;
 export const FORTY_PATH = `/cases/views?case=${CASE}&view=k-forty`;
 export const BIG_PATH = `/cases/views?case=${CASE}&view=k-big`;
-/** With scripts off: the skip links, the sign-out, each of the Matrix's column headings (its sort links), the ways back. */
+/** With scripts off: the skip links, the sign-out, each of the Matrix's column headings (its sort links), the ways back. The frame (FRM1)
+ * adds the account link after the sign-out and the footer's two links last; this reader's rights open no place. */
 export const TABLES_TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
+  "a: Your account",
   "a: Skip to the Matrix",
   ...["Name", "Type", "Marking", "Provenance", "Links in view", "Link", "From", "To", "Marking", "Provenance"].map((h) => `a: ${h}`),
   "a: Back to this case",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];
 /** With the graph drawn: the zoom buttons, the canvas, then each Matrix grid once (its first row's name), and the ways back. */
-export const GRAPH_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Skip to the Matrix", "button: Zoom in", "button: Zoom out", "button: Fit to view", "div: The saved view as a graph", "th: Hale, Rowan", "th: Moored at", "a: Back to this case", "a: Back to Home"];
+export const GRAPH_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Your account", "a: Skip to the Matrix", "button: Zoom in", "button: Zoom out", "button: Fit to view", "div: The saved view as a graph", "th: Hale, Rowan", "th: Moored at", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export interface SavedViewServer {
   base: string;
