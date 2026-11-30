@@ -1,0 +1,162 @@
+{
+  "answers": [
+    {
+      "body": {
+        "alerts_by_week": [],
+        "alerts_total": 0,
+        "as_of": "2026-11-23",
+        "drawing": null,
+        "generated_at": "2026-11-23T09:00:00Z",
+        "held": {
+          "held": 2,
+          "rejected": 1,
+          "released": 5
+        },
+        "kyc": null,
+        "monitoring": {
+          "closed_by_outcome": [
+            {
+              "count": 1,
+              "label": "true_positive",
+              "typology": "",
+              "week_start": "2026-11-16"
+            }
+          ],
+          "hotlist_matches": [],
+          "open_by_source": [
+            {
+              "age": "over 30 days",
+              "count": 1,
+              "label": "hotlists",
+              "typology": ""
+            },
+            {
+              "age": "over 30 days",
+              "count": 2,
+              "label": "typology",
+              "typology": "structuring"
+            }
+          ],
+          "raised_by_rule": [],
+          "team": [
+            {
+              "closed": 0,
+              "label": "hotlists",
+              "mine": 0,
+              "not_of_interest": 0,
+              "older_than_week": 1,
+              "typology": "",
+              "unassigned": 1
+            },
+            {
+              "closed": 1,
+              "label": "typology",
+              "mine": 0,
+              "not_of_interest": 0,
+              "older_than_week": 2,
+              "typology": "structuring",
+              "unassigned": 2
+            }
+          ],
+          "time_to_close": [
+            {
+              "label": "under a day",
+              "value": 0
+            },
+            {
+              "label": "1 to 7 days",
+              "value": 0
+            },
+            {
+              "label": "7 to 30 days",
+              "value": 0
+            },
+            {
+              "label": "over 30 days",
+              "value": 1
+            }
+          ]
+        },
+        "open_by_age": [
+          {
+            "label": "under a day",
+            "value": 0
+          },
+          {
+            "label": "1 to 7 days",
+            "value": 0
+          },
+          {
+            "label": "7 to 30 days",
+            "value": 0
+          },
+          {
+            "label": "over 30 days",
+            "value": 2
+          }
+        ],
+        "outcomes": [],
+        "period_weeks": 12,
+        "pole": {
+          "classes": [
+            {
+              "pole_class": "person",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "object",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "location",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "event",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "organisation",
+              "total": 0,
+              "types": []
+            }
+          ],
+          "counted_at": "2026-11-23T09:00:00Z",
+          "links": 0,
+          "other": []
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-old-open/reports",
+      "query": {
+        "weeks": "12"
+      },
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-busy": "editor",
+    "case-cards": "editor",
+    "case-customers": "editor",
+    "case-keys": "editor",
+    "case-kyc": "editor",
+    "case-none-open": "editor",
+    "case-nothing-closed": "editor",
+    "case-old-closures": "editor",
+    "case-old-open": "editor",
+    "case-open-ages": "editor",
+    "case-other-kinds": "editor",
+    "case-quiet": "editor",
+    "case-team": "editor",
+    "case-wing": "editor"
+  },
+  "reader": "official-editor",
+  "route": "report-route",
+  "world": "open-not-raised",
+  "written_by": "python -m scripts.page_goldens --write report-route"
+}

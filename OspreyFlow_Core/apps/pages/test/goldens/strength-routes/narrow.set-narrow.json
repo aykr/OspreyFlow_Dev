@@ -1,0 +1,257 @@
+{
+  "answers": [
+    {
+      "body": {
+        "default_composition": "standard",
+        "default_rarity_measure": "share",
+        "defaults": [
+          {
+            "change": "add",
+            "enabled": true,
+            "id": "shipped-calls",
+            "label": "Calls between them",
+            "link_types": [
+              "CALLED"
+            ],
+            "note": null,
+            "size": 0.135,
+            "trigger": null
+          }
+        ],
+        "versions": [
+          {
+            "composition": null,
+            "decided_at": null,
+            "decided_by": null,
+            "decided_by_name": null,
+            "decision_words": null,
+            "in_force": false,
+            "influencers": [
+              {
+                "change": "multiply",
+                "enabled": true,
+                "id": "inst-cash",
+                "label": "Paid in cash",
+                "link_types": [
+                  "PAID"
+                ],
+                "note": null,
+                "size": 2.0,
+                "trigger": null
+              }
+            ],
+            "proposed_at": "2026-11-15T09:00:00Z",
+            "proposed_by": "analyst-set-manager",
+            "proposed_by_name": "Morgan Manager",
+            "rarity_measure": null,
+            "status": "pending",
+            "version": 3,
+            "words": "Cash payments weigh more still"
+          },
+          {
+            "composition": null,
+            "decided_at": "2026-11-15T09:00:00Z",
+            "decided_by": "analyst-set-approver",
+            "decided_by_name": "Quinn Approver",
+            "decision_words": null,
+            "in_force": true,
+            "influencers": [
+              {
+                "change": "multiply",
+                "enabled": true,
+                "id": "inst-cash",
+                "label": "Paid in cash",
+                "link_types": [
+                  "PAID"
+                ],
+                "note": null,
+                "size": 1.5,
+                "trigger": null
+              }
+            ],
+            "proposed_at": "2026-11-15T09:00:00Z",
+            "proposed_by": "analyst-set-manager",
+            "proposed_by_name": "Morgan Manager",
+            "rarity_measure": null,
+            "status": "approved",
+            "version": 2,
+            "words": "Cash payments weigh more"
+          },
+          {
+            "composition": null,
+            "decided_at": "2026-11-15T09:00:00Z",
+            "decided_by": "analyst-set-approver",
+            "decided_by_name": "Quinn Approver",
+            "decision_words": "Not yet",
+            "in_force": false,
+            "influencers": [
+              {
+                "change": "multiply",
+                "enabled": true,
+                "id": "inst-cash",
+                "label": "Paid in cash",
+                "link_types": [
+                  "PAID"
+                ],
+                "note": null,
+                "size": 1.5,
+                "trigger": null
+              }
+            ],
+            "proposed_at": "2026-11-15T09:00:00Z",
+            "proposed_by": "analyst-set-manager",
+            "proposed_by_name": "Morgan Manager",
+            "rarity_measure": null,
+            "status": "sent_back",
+            "version": 1,
+            "words": "A first try"
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/strength-influencers",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "edge_types": [
+          {
+            "aliases": [],
+            "analyst_defined": false,
+            "basis": "direct",
+            "colour": null,
+            "direct_since": null,
+            "directed": true,
+            "from": [
+              "Person"
+            ],
+            "hidden": false,
+            "label": null,
+            "name": "PAID",
+            "properties": [],
+            "system": false,
+            "temporal": false,
+            "thickness": null,
+            "to": [
+              "Person"
+            ]
+          },
+          {
+            "aliases": [],
+            "analyst_defined": false,
+            "basis": "direct",
+            "colour": null,
+            "direct_since": null,
+            "directed": true,
+            "from": [
+              "Person"
+            ],
+            "hidden": false,
+            "label": null,
+            "name": "KNOWS",
+            "properties": [],
+            "system": false,
+            "temporal": false,
+            "thickness": null,
+            "to": [
+              "Person"
+            ]
+          },
+          {
+            "aliases": [],
+            "analyst_defined": false,
+            "basis": "direct",
+            "colour": null,
+            "direct_since": null,
+            "directed": true,
+            "from": [
+              "Person"
+            ],
+            "hidden": false,
+            "label": null,
+            "name": "CALLED",
+            "properties": [],
+            "system": false,
+            "temporal": false,
+            "thickness": null,
+            "to": [
+              "Person"
+            ]
+          }
+        ],
+        "entity_types": [
+          {
+            "channel": "cat-1",
+            "icon": null,
+            "icon_by_value": null,
+            "identifiers": [],
+            "name": "Person",
+            "pole_class": "person",
+            "properties": [
+              {
+                "indexed": false,
+                "name": "name",
+                "required": false,
+                "sensitivity": null,
+                "type": "string",
+                "values": null
+              }
+            ],
+            "resolution": null,
+            "shape": "circle"
+          },
+          {
+            "channel": "cat-1",
+            "icon": null,
+            "icon_by_value": null,
+            "identifiers": [],
+            "name": "Payment",
+            "pole_class": "event",
+            "properties": [
+              {
+                "indexed": false,
+                "name": "method",
+                "required": false,
+                "sensitivity": null,
+                "type": "enum",
+                "values": [
+                  "cash",
+                  "card",
+                  "transfer"
+                ]
+              },
+              {
+                "indexed": false,
+                "name": "amount",
+                "required": false,
+                "sensitivity": null,
+                "type": "float",
+                "values": null
+              }
+            ],
+            "resolution": null,
+            "shape": "circle"
+          }
+        ],
+        "overlay_revision": 0,
+        "packs": {},
+        "storage_aliases": {},
+        "type_packs": {},
+        "version": 1
+      },
+      "method": "GET",
+      "path": "/v1/ontology",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-strength": "viewer"
+  },
+  "reader": "set-narrow",
+  "route": "strength-routes",
+  "world": "narrow",
+  "written_by": "python -m scripts.page_goldens --write strength-routes"
+}

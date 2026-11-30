@@ -1,0 +1,120 @@
+{
+  "answers": [
+    {
+      "body": {
+        "items": [
+          {
+            "added_at": "2026-11-02T10:01:00Z",
+            "added_by": "someone-synthetic",
+            "alert": null,
+            "assessment": null,
+            "entity": null,
+            "id": "item-quiet-first",
+            "kind": "note",
+            "marking": "OFFICIAL",
+            "note": "The first note of the pack.",
+            "replaced_at": null,
+            "replaced_by": null,
+            "trend": null,
+            "trend_id": null
+          }
+        ],
+        "marking": "OFFICIAL",
+        "pack": {
+          "created_at": "2026-11-01T09:00:00Z",
+          "created_by": "someone-synthetic",
+          "id": "pack-quiet",
+          "investigation_id": "case-quiet",
+          "title": "Harbour review",
+          "updated_at": "2026-11-01T09:00:00Z",
+          "versions": []
+        },
+        "withheld": false
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-quiet/packs/pack-quiet",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [],
+      "method": "GET",
+      "path": "/v1/investigations/case-quiet/trends",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "judgements": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-quiet/judgements",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [],
+      "method": "GET",
+      "path": "/v1/investigations/case-quiet/alert-queue",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "action_codes": {
+          "A1": {
+            "direct_action": false,
+            "label": "Covert development",
+            "originator_permission": true
+          },
+          "A2": {
+            "direct_action": true,
+            "label": "Action permitted",
+            "originator_permission": false
+          }
+        },
+        "classification": [
+          "PUBLIC",
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ],
+        "handling_codes": {
+          "C": {
+            "dissemination": "conditional",
+            "label": "Conditions apply"
+          },
+          "P": {
+            "dissemination": "permitted",
+            "label": "Lawful sharing permitted"
+          },
+          "R": {
+            "dissemination": "restricted",
+            "label": "Recipient restricted"
+          }
+        },
+        "name": "uk-le",
+        "sanitisation_codes": {
+          "S1": {
+            "consult_originator": false,
+            "label": "May be sanitised"
+          },
+          "S2": {
+            "consult_originator": true,
+            "label": "Consult originator"
+          }
+        }
+      },
+      "method": "GET",
+      "path": "/v1/handling-scheme",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "level": "editor",
+  "reader": "official-editor",
+  "route": "pack-routes",
+  "world": "quiet",
+  "written_by": "python -m scripts.page_goldens --write pack-routes"
+}

@@ -26,6 +26,14 @@ routes:
   - /cases/graph/add
   - /cases/map
   - /cases/sites
+  - /reports/data-feeds
+  - /alerts
+  - /packs
+  - /reports/published
+  - /rules
+  - /watches
+  - /connection-strength
+  - /reports/trends
   - /cases/timeline
   - /cases/explore
   - /cases/connections

@@ -3,14 +3,13 @@
 Amendment 1 says the GOV.UK tree is *complete* when every row of `FUNCTIONS.yaml` has its page, less the
 owner-agreed lines of `PARITY_EXCEPTIONS.yaml`. It names no schema; the owner accepted these columns.
 
-  FUNCTIONS.yaml            functions: one row per function, 57 in all (GG5e1 added `site-plans`, GG4g `find-connections`, GG4g2 `pathfinder`, GG4h `ownership`; the 46 rows of the front-end
+  FUNCTIONS.yaml            functions: one row per function, 65 in all (GG5e1 `site-plans`, GG4g `find-connections`, GG4g2 `pathfinder`, GG4h `ownership`; the 46 rows of the front-end
                             inventory, part B, the sign-in page's GOV.UK assets, the three rows the
                             owner's rulings of 24 November 2026 added by splitting two: `top-bar-home-help`
                             into `top-bar-home` and `help`, and `reports` into `reports-figures` and
-                            `reports-dashboards`; slice GR2a; `reports-trends-shown-together`, the
-                            row of the new page of ADR-152 decision 10; slice GR4a; and `ownership`,
-                            the Ownership view's own row, out of `matrix-ownership`, now the Matrix's; slice GG4h; `saved-view`,
-                            slice GG2b; and `working-set-batch` and `working-set-add`, slice GG2f2)
+                            `reports-dashboards`; slice GR2a; and `reports-trends-shown-together`, the
+                            row of the new page of ADR-152 decision 10; slice GR4a; and `reports-data-feeds`,
+                            the Data feeds page's row of its own, one id one page; slice GR6b)
                             id, name, where, slice, scenario, route, status
   PARITY_EXCEPTIONS.yaml    exceptions: id, reason, scope, agreed
 
@@ -73,7 +72,7 @@ SCRIPTS_OFF_REQUIRED = ("scripts-off-resize", "scripts-off-reorder", "scripts-of
 SCRIPTS_OFF_CLASS = (*SCRIPTS_OFF_REQUIRED, "scripts-off-live-working-set")
 
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-EXPECTED_FUNCTIONS = 57  # GG5e1: site-plans; GG4g: find-connections; GG4g2: pathfinder; GG4h: ownership
+EXPECTED_FUNCTIONS = 65  # GG5e1: site-plans; GG4g: find-connections; GG4g2: pathfinder; GG4h: ownership; GG2b: saved-view; GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds; GR5a1: reports-packs; GR6a1: reports-published; RM2a1: alert-rules; RM3a: alert-watches; RM4a: connection-strength; GR4d1: reports-trends (one row is one page)
 
 # Functions with no spec/08 scenario today (ADR-152 decision 12: each gets one before its page is built).
 # The list may only shrink: a new function with none fails the test. A slice that writes a scenario removes

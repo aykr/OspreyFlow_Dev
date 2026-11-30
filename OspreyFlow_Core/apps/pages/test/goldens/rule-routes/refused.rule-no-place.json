@@ -1,0 +1,69 @@
+{
+  "answers": [
+    {
+      "body": {
+        "detail": {
+          "error": "place_required",
+          "needs": [
+            "read_alert_queue"
+          ],
+          "place": "rules",
+          "rights": [
+            "author_rules",
+            "triage_alerts"
+          ]
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "place_required",
+          "needs": [
+            "read_alert_queue"
+          ],
+          "place": "rules",
+          "rights": [
+            "author_rules",
+            "triage_alerts"
+          ]
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/rulebook-sentence/export.bpmn",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "place_required",
+          "needs": [
+            "read_alert_queue"
+          ],
+          "place": "rules",
+          "rights": [
+            "author_rules",
+            "triage_alerts"
+          ]
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/audit",
+      "query": {},
+      "status": 403
+    }
+  ],
+  "clearance": "SECRET",
+  "levels": {
+    "case-rulebook": "author"
+  },
+  "reader": "rule-no-place",
+  "route": "rule-routes",
+  "world": "refused",
+  "written_by": "python -m scripts.page_goldens --write rule-routes"
+}

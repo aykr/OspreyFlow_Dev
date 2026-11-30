@@ -37,6 +37,7 @@ answering from memory (no database, no port), as `tests/services/api/test_report
 repository's root: `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,02_GLASS_FRONTEND}.md`,
 `OspreyFlow_Build/tests/services/api/test_reports_viewer_journey.py` (its harness is imported), and under `OspreyFlow_Core`:
 `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `packages/schemas/generated/ReportFigures.ts`, `apps/pages/test/govuk/alert-monitoring.test.ts`,
+`apps/pages/test/govuk/reports-figures-more.test.ts` (slice GR3c), `apps/pages/test/govuk/reports-figures-filter.test.ts` (slice GR3d),
 `apps/pages/test/govuk/keyboard/alert-monitoring.spec.ts`, `apps/pages/server/{alertMonitoring,pageList}.ts`,
 `apps/pages/server/views/alertMonitoringWords.ts`, `apps/pages/tree-govuk/alert-monitoring.njk`,
 `apps/workspace/src/reports/AlertMonitoringBoard.tsx`, `services/api/{app,investigations,reports}.py`.
@@ -71,6 +72,10 @@ SPEC_02 = SPEC / "02_GLASS_FRONTEND.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "alert-monitoring.test.ts"
+#: Slice GR3c's page test: the POLE and KYC cards, the CSV download and the Reports places (AM12 onward).
+PAGE_TEST_MORE = PAGES / "test" / "govuk" / "reports-figures-more.test.ts"
+#: Slice GR3d's page test: the rule filter, opened from an alert, and the newest alerts (AM18 onward).
+PAGE_TEST_FILTER = PAGES / "test" / "govuk" / "reports-figures-filter.test.ts"
 GENERATED = CORE / "packages" / "schemas" / "generated" / "ReportFigures.ts"
 KEYBOARD_TESTS = {
     "keyboard/alert-monitoring.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "alert-monitoring.spec.ts",
@@ -80,6 +85,7 @@ SECTION = "## Scenario AM"
 ID = re.compile(r"^AM\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|'|`)(AM\d+): """)
 PAGE_TEST_NAME = "alert-monitoring.test.ts"
+PAGE_TEST_NAMES = (PAGE_TEST_NAME, "reports-figures-more.test.ts", "reports-figures-filter.test.ts")
 PATH = "/reports"
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
@@ -95,6 +101,19 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the route list, the one Conduit read, and no Superset board": ("AM9",),
     "the Conduit's own two refusals, pinned": ("AM10",),
     "each check is red against the real page with one thing changed": ("AM11",),
+    # Slice GR3c.
+    "the POLE summary, the route's classes in its order, a chart before its tables": ("AM12",),
+    "customers by KYC status, the route's own counts, each reader's own": ("AM13",),
+    "a card the route does not send is not drawn, and a card missing a field is not the figures": ("AM14",),
+    "the CSV download: a link for a holder, the route's CSV as an attachment, one feed read": ("AM15",),
+    "the download asks its own right, and each reader is sent their own CSV": ("AM16",),
+    "the Reports places, from the page list and the person's rights, never the level": ("AM17",),
+    # Slice GR3d.
+    "the rule filter, a GET form over the rows the reader was sent": ("AM18",),
+    "the filter offers the reader's own groups alone": ("AM19",),
+    "opened from an alert, and the way back to the alert itself": ("AM20",),
+    "the five newest alerts, newest first, and always the way to the whole queue": ("AM21",),
+    "the queue's refusal said as nothing, a failed read said, the figures standing": ("AM22",),
 }
 
 # ---------------------------------------------------------------------------------------------------- reading the scenario
@@ -154,7 +173,8 @@ def inputs() -> dict[str, Any]:
         "spec_02": read(SPEC_02),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
-        "page_test": read(PAGE_TEST),
+        # Both page tests, as one text: a case of either is a case of the scenario.
+        "page_test": read(PAGE_TEST) + "\n" + read(PAGE_TEST_MORE) + "\n" + read(PAGE_TEST_FILTER),
         "generated": read(GENERATED),
     }
 
@@ -180,18 +200,18 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the alert monitoring page is the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        if PAGE_TEST_NAME not in page_test and "spec.ts" not in page_test and ".py" not in page_test:
+        if not any(name in page_test for name in PAGE_TEST_NAMES) and "spec.ts" not in page_test and ".py" not in page_test:
             found.append(f"{row_id} names no page test")
     for behaviour, ids in BRIEF.items():
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
     named_in_tests = page_test_ids(data["page_test"])
-    page_rows = {row_id for row_id, cells in rows.items() if PAGE_TEST_NAME in cells[2]}
+    page_rows = {row_id for row_id, cells in rows.items() if any(name in cells[2] for name in PAGE_TEST_NAMES)}
     for row_id in sorted(page_rows - named_in_tests):
-        found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
+        found.append(f"{row_id} names a page test but no case of it is titled {row_id}")
     for row_id in sorted(named_in_tests - set(rows)):
-        found.append(f"{PAGE_TEST_NAME} has a case titled {row_id}, which is no scenario")
+        found.append(f"a page test has a case titled {row_id}, which is no scenario")
     for text in ("counted for the reader", "scripts off", "404", "no new Conduit route"):
         if text not in section:
             found.append(f"the scenario's own text does not say {text!r}")
@@ -247,8 +267,12 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append("the figures row's scenario ids are not the section's rows")
     if figures["slice"] != "GR3":
         found.append(f"the figures row's slice is {figures['slice']!r}, not GR3")
+    # GR3d closes the row: its route is the page's (under the briefs' question O1 (a) it was empty from GR3c until here), and its name
+    # is the Figures alone, since trends, packs, published and data feeds have rows of their own.
     if figures["route"] != PATH:
-        found.append(f"the figures row's route is {figures['route']!r}, not {PATH} (every page's row names its route: help.test.ts HP9)")
+        found.append(f"the figures row's route is {figures['route']!r}, not {PATH} (every page's row names its route once it is complete)")
+    if any(place in figures["name"].lower() for place in ("trends", "packs", "published", "data feeds")):
+        found.append(f"the figures row's name {figures['name']!r} still names the other Reports places, which have rows of their own")
     dashboards = rows.get("reports-dashboards", {})
     if dashboards.get("slice") != "none named" or dashboards.get("route") or dashboards.get("scenario"):
         found.append("the dashboards row must be later: slice 'none named', no route, no scenario")
@@ -327,7 +351,7 @@ def test_the_real_inputs_have_no_problem() -> None:
 
 def test_every_scenario_has_a_page_test_and_back() -> None:
     assert scenario_problems(inputs()) == []
-    assert PAGE_TEST.is_file()
+    assert PAGE_TEST.is_file() and PAGE_TEST_MORE.is_file() and PAGE_TEST_FILTER.is_file()
     section = section_of(read(SPEC_08))
     for name, path in KEYBOARD_TESTS.items():
         assert path.is_file(), f"AM8 names {name}, which is not a file"
@@ -736,9 +760,10 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the figures row with no scenario", _row("reports-figures", scenario=""), function_problems, "not AM ids"),
     ("the figures row on the wrong slice", _row("reports-figures", slice="R7"), function_problems, "not GR3"),
     ("the figures row without its route", _row("reports-figures", route=""), function_problems, "not /reports"),
+    ("the figures row's name left as the five places'", _row("reports-figures", name="Reports: Reports and Figures views, trends, packs, published and data feeds"), function_problems, "other Reports places"),
     ("the dashboards row given a slice", _row("reports-dashboards", slice="GR3"), function_problems, "must be later"),
     ("the dashboards row given a route", _row("reports-dashboards", route=PATH), function_problems, "must be later"),
-    ("a field left out and not named in spec/08", _in_section("`kyc`, ", ""), field_problems, "does not name it"),
+    ("a field left out and not named in spec/08", _in_section("`outcomes` and ", ""), field_problems, "does not name it"),
     ("spec/08 naming a field the page test does not list", _in_section("`drawing`", "`drawing`, `monitoring`"), field_problems, "not on the page test's list"),
     ("a name that is no field of the generated type", _in_section("`drawing`", "`drawing`, `no_such_field`"), field_problems, "not a field"),
     ("the paragraph of left-out fields missing", _in_section(LEFT_OUT_HEAD, "**Something else.**"), field_problems, "no paragraph"),

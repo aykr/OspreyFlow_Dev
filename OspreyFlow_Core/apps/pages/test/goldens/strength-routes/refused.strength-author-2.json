@@ -1,0 +1,560 @@
+{
+  "answers": [
+    {
+      "body": {
+        "can_override": true,
+        "legend": {
+          "case_set_by_name": "Avery Author",
+          "case_version": 1,
+          "composition": "standard",
+          "composition_layer": "file",
+          "direct_link_types": [
+            "CALLED",
+            "OLD_LINK",
+            "PAID"
+          ],
+          "influencers": [
+            {
+              "influencer": {
+                "change": "add",
+                "enabled": true,
+                "id": "shipped-calls",
+                "label": "Calls between them",
+                "link_types": [
+                  "CALLED"
+                ],
+                "note": null,
+                "size": 0.135,
+                "trigger": null
+              },
+              "layer": "file",
+              "version": null
+            },
+            {
+              "influencer": {
+                "change": "multiply",
+                "enabled": true,
+                "id": "inst-cash",
+                "label": "Paid in cash",
+                "link_types": [
+                  "PAID"
+                ],
+                "note": null,
+                "size": 1.5,
+                "trigger": null
+              },
+              "layer": "installation",
+              "version": 2
+            },
+            {
+              "influencer": {
+                "change": "add",
+                "enabled": true,
+                "id": "case-old",
+                "label": "A link type since removed",
+                "link_types": [
+                  "OLD_LINK"
+                ],
+                "note": null,
+                "size": 0.2,
+                "trigger": null
+              },
+              "layer": "case",
+              "version": 1
+            }
+          ],
+          "rarity_measure": "share",
+          "rarity_note": "Shared-attribute rarity is worked out over what you may see: two analysts with different access can see different rarity for the same pair.",
+          "switched_off": []
+        },
+        "override": {
+          "added": [
+            {
+              "change": "add",
+              "enabled": true,
+              "id": "case-old",
+              "label": "A link type since removed",
+              "link_types": [
+                "OLD_LINK"
+              ],
+              "note": null,
+              "size": 0.2,
+              "trigger": null
+            }
+          ],
+          "composition": null,
+          "switched_off": [],
+          "words": ""
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-strength-old/strength-influencers",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "rights": [
+          "add_ingest_files",
+          "ask_model",
+          "confirm_inferred",
+          "create_case",
+          "decide_held_rows",
+          "deploy_rules",
+          "draw_on_boards",
+          "edit_graph",
+          "export",
+          "export_override",
+          "extract_files",
+          "investigate",
+          "keep_watches",
+          "manage_strength_influencers",
+          "promote_to_dataset",
+          "propose_link_type",
+          "propose_types",
+          "read_alert_queue",
+          "read_data_feeds",
+          "read_held_rows",
+          "read_reports",
+          "read_rule_audit",
+          "record_assessment",
+          "remove_case",
+          "resolve_entities",
+          "run_analysis",
+          "share_case",
+          "trace_ownership",
+          "triage_alerts"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "clearance": "OFFICIAL",
+        "id": "analyst-strength-author-2",
+        "org_unit": "unit-1",
+        "receivable_handling_codes": [],
+        "roles": [
+          "analyst"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "default_composition": "standard",
+        "default_rarity_measure": "share",
+        "defaults": [
+          {
+            "change": "add",
+            "enabled": true,
+            "id": "shipped-calls",
+            "label": "Calls between them",
+            "link_types": [
+              "CALLED"
+            ],
+            "note": null,
+            "size": 0.135,
+            "trigger": null
+          }
+        ],
+        "versions": [
+          {
+            "composition": null,
+            "decided_at": null,
+            "decided_by": null,
+            "decided_by_name": null,
+            "decision_words": null,
+            "in_force": false,
+            "influencers": [
+              {
+                "change": "multiply",
+                "enabled": true,
+                "id": "inst-cash",
+                "label": "Paid in cash",
+                "link_types": [
+                  "PAID"
+                ],
+                "note": null,
+                "size": 2.0,
+                "trigger": null
+              }
+            ],
+            "proposed_at": "2026-11-15T09:00:00Z",
+            "proposed_by": "analyst-set-manager",
+            "proposed_by_name": "Morgan Manager",
+            "rarity_measure": null,
+            "status": "pending",
+            "version": 3,
+            "words": "Cash payments weigh more still"
+          },
+          {
+            "composition": null,
+            "decided_at": "2026-11-15T09:00:00Z",
+            "decided_by": "analyst-set-approver",
+            "decided_by_name": "Quinn Approver",
+            "decision_words": null,
+            "in_force": true,
+            "influencers": [
+              {
+                "change": "multiply",
+                "enabled": true,
+                "id": "inst-cash",
+                "label": "Paid in cash",
+                "link_types": [
+                  "PAID"
+                ],
+                "note": null,
+                "size": 1.5,
+                "trigger": null
+              }
+            ],
+            "proposed_at": "2026-11-15T09:00:00Z",
+            "proposed_by": "analyst-set-manager",
+            "proposed_by_name": "Morgan Manager",
+            "rarity_measure": null,
+            "status": "approved",
+            "version": 2,
+            "words": "Cash payments weigh more"
+          },
+          {
+            "composition": null,
+            "decided_at": "2026-11-15T09:00:00Z",
+            "decided_by": "analyst-set-approver",
+            "decided_by_name": "Quinn Approver",
+            "decision_words": "Not yet",
+            "in_force": false,
+            "influencers": [
+              {
+                "change": "multiply",
+                "enabled": true,
+                "id": "inst-cash",
+                "label": "Paid in cash",
+                "link_types": [
+                  "PAID"
+                ],
+                "note": null,
+                "size": 1.5,
+                "trigger": null
+              }
+            ],
+            "proposed_at": "2026-11-15T09:00:00Z",
+            "proposed_by": "analyst-set-manager",
+            "proposed_by_name": "Morgan Manager",
+            "rarity_measure": null,
+            "status": "sent_back",
+            "version": 1,
+            "words": "A first try"
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/strength-influencers",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "error": "influencer_refused",
+        "influencer": "case-old",
+        "reason": "“OLD_LINK” is not a link type this deployment declares"
+      },
+      "json": {
+        "added": [
+          {
+            "change": "add",
+            "enabled": true,
+            "id": "case-old",
+            "label": "A link type since removed",
+            "link_types": [
+              "OLD_LINK"
+            ],
+            "note": null,
+            "size": 0.2,
+            "trigger": null
+          }
+        ],
+        "composition": null,
+        "switched_off": [],
+        "words": ""
+      },
+      "method": "PUT",
+      "path": "/v1/investigations/case-strength-old/strength-influencers",
+      "query": {},
+      "status": 422
+    },
+    {
+      "body": {
+        "can_override": true,
+        "legend": {
+          "case_set_by_name": "Avery Author",
+          "case_version": 1,
+          "composition": "standard",
+          "composition_layer": "file",
+          "direct_link_types": [
+            "CALLED",
+            "OLD_LINK",
+            "PAID"
+          ],
+          "influencers": [
+            {
+              "influencer": {
+                "change": "add",
+                "enabled": true,
+                "id": "shipped-calls",
+                "label": "Calls between them",
+                "link_types": [
+                  "CALLED"
+                ],
+                "note": null,
+                "size": 0.135,
+                "trigger": null
+              },
+              "layer": "file",
+              "version": null
+            },
+            {
+              "influencer": {
+                "change": "multiply",
+                "enabled": true,
+                "id": "inst-cash",
+                "label": "Paid in cash",
+                "link_types": [
+                  "PAID"
+                ],
+                "note": null,
+                "size": 1.5,
+                "trigger": null
+              },
+              "layer": "installation",
+              "version": 2
+            },
+            {
+              "influencer": {
+                "change": "add",
+                "enabled": true,
+                "id": "case-old",
+                "label": "A link type since removed",
+                "link_types": [
+                  "OLD_LINK"
+                ],
+                "note": null,
+                "size": 0.2,
+                "trigger": null
+              },
+              "layer": "case",
+              "version": 1
+            }
+          ],
+          "rarity_measure": "share",
+          "rarity_note": "Shared-attribute rarity is worked out over what you may see: two analysts with different access can see different rarity for the same pair.",
+          "switched_off": []
+        },
+        "override": {
+          "added": [
+            {
+              "change": "add",
+              "enabled": true,
+              "id": "case-old",
+              "label": "A link type since removed",
+              "link_types": [
+                "OLD_LINK"
+              ],
+              "note": null,
+              "size": 0.2,
+              "trigger": null
+            }
+          ],
+          "composition": null,
+          "switched_off": [],
+          "words": ""
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-strength-old/strength-influencers",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "rights": [
+          "add_ingest_files",
+          "ask_model",
+          "confirm_inferred",
+          "create_case",
+          "decide_held_rows",
+          "deploy_rules",
+          "draw_on_boards",
+          "edit_graph",
+          "export",
+          "export_override",
+          "extract_files",
+          "investigate",
+          "keep_watches",
+          "manage_strength_influencers",
+          "promote_to_dataset",
+          "propose_link_type",
+          "propose_types",
+          "read_alert_queue",
+          "read_data_feeds",
+          "read_held_rows",
+          "read_reports",
+          "read_rule_audit",
+          "record_assessment",
+          "remove_case",
+          "resolve_entities",
+          "run_analysis",
+          "share_case",
+          "trace_ownership",
+          "triage_alerts"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "clearance": "OFFICIAL",
+        "id": "analyst-strength-author-2",
+        "org_unit": "unit-1",
+        "receivable_handling_codes": [],
+        "roles": [
+          "analyst"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "default_composition": "standard",
+        "default_rarity_measure": "share",
+        "defaults": [
+          {
+            "change": "add",
+            "enabled": true,
+            "id": "shipped-calls",
+            "label": "Calls between them",
+            "link_types": [
+              "CALLED"
+            ],
+            "note": null,
+            "size": 0.135,
+            "trigger": null
+          }
+        ],
+        "versions": [
+          {
+            "composition": null,
+            "decided_at": null,
+            "decided_by": null,
+            "decided_by_name": null,
+            "decision_words": null,
+            "in_force": false,
+            "influencers": [
+              {
+                "change": "multiply",
+                "enabled": true,
+                "id": "inst-cash",
+                "label": "Paid in cash",
+                "link_types": [
+                  "PAID"
+                ],
+                "note": null,
+                "size": 2.0,
+                "trigger": null
+              }
+            ],
+            "proposed_at": "2026-11-15T09:00:00Z",
+            "proposed_by": "analyst-set-manager",
+            "proposed_by_name": "Morgan Manager",
+            "rarity_measure": null,
+            "status": "pending",
+            "version": 3,
+            "words": "Cash payments weigh more still"
+          },
+          {
+            "composition": null,
+            "decided_at": "2026-11-15T09:00:00Z",
+            "decided_by": "analyst-set-approver",
+            "decided_by_name": "Quinn Approver",
+            "decision_words": null,
+            "in_force": true,
+            "influencers": [
+              {
+                "change": "multiply",
+                "enabled": true,
+                "id": "inst-cash",
+                "label": "Paid in cash",
+                "link_types": [
+                  "PAID"
+                ],
+                "note": null,
+                "size": 1.5,
+                "trigger": null
+              }
+            ],
+            "proposed_at": "2026-11-15T09:00:00Z",
+            "proposed_by": "analyst-set-manager",
+            "proposed_by_name": "Morgan Manager",
+            "rarity_measure": null,
+            "status": "approved",
+            "version": 2,
+            "words": "Cash payments weigh more"
+          },
+          {
+            "composition": null,
+            "decided_at": "2026-11-15T09:00:00Z",
+            "decided_by": "analyst-set-approver",
+            "decided_by_name": "Quinn Approver",
+            "decision_words": "Not yet",
+            "in_force": false,
+            "influencers": [
+              {
+                "change": "multiply",
+                "enabled": true,
+                "id": "inst-cash",
+                "label": "Paid in cash",
+                "link_types": [
+                  "PAID"
+                ],
+                "note": null,
+                "size": 1.5,
+                "trigger": null
+              }
+            ],
+            "proposed_at": "2026-11-15T09:00:00Z",
+            "proposed_by": "analyst-set-manager",
+            "proposed_by_name": "Morgan Manager",
+            "rarity_measure": null,
+            "status": "sent_back",
+            "version": 1,
+            "words": "A first try"
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/strength-influencers",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-strength-old": "author"
+  },
+  "reader": "strength-author-2",
+  "route": "strength-routes",
+  "world": "refused",
+  "written_by": "python -m scripts.page_goldens --write strength-routes"
+}

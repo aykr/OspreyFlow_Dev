@@ -1,0 +1,67 @@
+{
+  "answers": [
+    {
+      "body": {
+        "clearance": "OFFICIAL",
+        "id": "analyst-member",
+        "org_unit": "unit-1",
+        "receivable_handling_codes": [],
+        "roles": [
+          "analyst",
+          "role:team-wing"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "rights": [
+          "add_ingest_files",
+          "ask_model",
+          "confirm_inferred",
+          "create_case",
+          "decide_held_rows",
+          "deploy_rules",
+          "draw_on_boards",
+          "edit_graph",
+          "export",
+          "export_override",
+          "extract_files",
+          "investigate",
+          "keep_watches",
+          "manage_strength_influencers",
+          "promote_to_dataset",
+          "propose_link_type",
+          "propose_types",
+          "read_alert_queue",
+          "read_data_feeds",
+          "read_held_rows",
+          "read_reports",
+          "read_rule_audit",
+          "record_assessment",
+          "remove_case",
+          "resolve_entities",
+          "run_analysis",
+          "share_case",
+          "trace_ownership",
+          "triage_alerts"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-wing": "editor"
+  },
+  "reader": "member",
+  "route": "me-route",
+  "world": "me",
+  "written_by": "python -m scripts.page_goldens --write me-route"
+}

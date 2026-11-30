@@ -31,8 +31,8 @@ import type { Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
-import { ALERT_QUEUE_WORDS, QUEUE_PATH, caseLinks, caseList, nameOfCase, queueRows } from "./views/alertQueueWords.js";
-import type { CaseLink, QueueRow } from "./views/alertQueueWords.js";
+import { ALERT_QUEUE_WORDS, QUEUE_PATH, caseLinks, caseList, nameOfCase, queueRows, readFilters } from "./views/alertQueueWords.js";
+import type { CaseLink, Filters, QueueRow } from "./views/alertQueueWords.js";
 
 /** What the app keeps for the pages that call the Conduit (`app.ts`: the Conduit's address and the log), settings and never a request's own. */
 interface Settings {
@@ -42,14 +42,23 @@ interface Settings {
 
 /** What the template draws, and the status it is sent with. */
 type View =
-  | { kind: "table"; caption: string; caseName: string; rows: QueueRow[] }
+  | { kind: "table"; caption: string; caseName: string; rows: QueueRow[]; filters: FilterForm }
   | { kind: "cases"; cases: CaseLink[] }
-  | { kind: "empty" | "unreadable" | "message"; message: string };
+  | { kind: "empty" | "unreadable" | "message"; message: string; filters?: FilterForm }
+  | { kind: "wrong"; filters: FilterForm };
+
+/** RM1f: the filter form as the template draws it, a GET form to this page with the case and the chosen values. */
+interface FilterForm {
+  caseId: string;
+  selects: Filters["selects"];
+  olderThan: string;
+  errors: string[];
+}
 
 /** The status of a read, and its body when it was 200 and JSON: 0 for a Conduit that could not be reached. */
-async function readAs(conduit: Conduit, path: string): Promise<{ status: number; json: unknown }> {
+async function readAs(conduit: Conduit, path: string, query?: Record<string, string>): Promise<{ status: number; json: unknown }> {
   try {
-    const reply = await conduit({ path });
+    const reply = await conduit(query === undefined ? { path } : { path, query });
     return { status: reply.status, json: reply.status === 200 ? reply.json : undefined };
   } catch (error) {
     if (error instanceof ConduitUnreachable) return { status: 0, json: undefined };
@@ -82,6 +91,14 @@ async function alertQueueGet(req: Request, res: Response): Promise<void> {
     notFound(res);
     return;
   }
+  // RM1f: the filters, read from the address; each value the route takes is sent to it as its own parameter, and the page filters nothing.
+  const filters = readFilters(req.query as Record<string, unknown>);
+  const form = (errors: string[] = []): FilterForm => ({ caseId: caseId ?? "", selects: filters.selects, olderThan: filters.olderThan, errors });
+  if (caseId !== null && filters.wrong) {
+    // A day count typed out of range: said before any call (Q1 (a)), never the route's 422.
+    draw(res, 400, { kind: "wrong", filters: form([ALERT_QUEUE_WORDS.filters.olderWrong]) });
+    return;
+  }
   let conduit: Conduit;
   try {
     conduit = await conduitFor(settings.forward, auth, settings.log);
@@ -102,26 +119,28 @@ async function alertQueueGet(req: Request, res: Response): Promise<void> {
     return;
   }
   // The queue and the case's name, as the person, at once: the name is for the caption and the Case column and decides nothing.
-  const [queue, cases] = await Promise.all([readAs(conduit, v1("investigations", caseId, "alert-queue")), readAs(conduit, v1("investigations"))]);
+  const [queue, cases] = await Promise.all([readAs(conduit, v1("investigations", caseId, "alert-queue"), filters.sent), readAs(conduit, v1("investigations"))]);
   if (queue.status >= 400 && queue.status < 500) {
     notFound(res);
     return;
   }
   const rows = queue.status === 200 ? queueRows(queue.json) : undefined;
   if (rows === undefined) {
-    draw(res, 502, { kind: "unreadable", message: ALERT_QUEUE_WORDS.unreadable });
+    draw(res, 502, { kind: "unreadable", message: ALERT_QUEUE_WORDS.unreadable, filters: form() });
     return;
   }
   if (rows.length === 0) {
-    draw(res, 200, { kind: "empty", message: ALERT_QUEUE_WORDS.empty });
+    // React's sentence for a filtered queue with nothing in it; the queue's own when nothing was filtered.
+    draw(res, 200, { kind: "empty", message: filters.filtered ? ALERT_QUEUE_WORDS.filters.none : ALERT_QUEUE_WORDS.empty, filters: form() });
     return;
   }
   const name = nameOfCase(cases.status === 200 ? caseList(cases.json) : undefined, caseId);
   draw(res, 200, {
     kind: "table",
-    caption: `${ALERT_QUEUE_WORDS.captionFor} ${name ?? ALERT_QUEUE_WORDS.thisCaseLower}`,
+    caption: `${ALERT_QUEUE_WORDS.captions[filters.status] ?? ALERT_QUEUE_WORDS.captionFor} ${name ?? ALERT_QUEUE_WORDS.thisCaseLower}`,
     caseName: name ?? ALERT_QUEUE_WORDS.thisCase,
     rows,
+    filters: form(),
   });
 }
 
