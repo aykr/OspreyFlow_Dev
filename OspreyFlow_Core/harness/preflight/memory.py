@@ -42,6 +42,12 @@ def _gib(value: int) -> str:
     return f"{value / 1024**3:.1f}GiB"
 
 
+def _floor_words(floor: int) -> str:
+    """A floor in the unit it is set in: `local-lite`'s is whole decimal GB ("16 GB", as
+    `05_DEPLOYMENT.md` says it, never "14.9GiB"); the others are whole GiB."""
+    return f"{floor // 10**9} GB" if floor % 10**9 == 0 else _gib(floor)
+
+
 def check(context: PreflightContext) -> CheckResult:
     try:
         total = context.memory_probe()
@@ -72,7 +78,7 @@ def check(context: PreflightContext) -> CheckResult:
     floor = PROFILE_FLOORS[context.config.profile.value]
     detail = (
         f"container runtime memory: {_gib(total)}",
-        f"profile floor: {_gib(floor)}",
+        f"profile floor: {_floor_words(floor)}",
         host_note,
     )
     if total >= floor:
@@ -82,7 +88,8 @@ def check(context: PreflightContext) -> CheckResult:
         NAME,
         what_is_wrong=(
             f"the container runtime has {_gib(total)} of memory configured and the "
-            f"{context.config.profile.value} profile's floor is {_gib(floor)}. The full stack is "
+            f"{context.config.profile.value} profile's floor is {_floor_words(floor)}. "
+            "The full stack is "
             "twelve containers at roughly 11GiB at rest, so it will not fit."
         ),
         what_to_do=(

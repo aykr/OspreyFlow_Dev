@@ -108,7 +108,7 @@ def test_memory_below_the_floor_fails_and_says_what_to_do(context: PreflightCont
     result = memory.check(context)
 
     assert result.status is Status.FAIL
-    assert "8.0GiB" in result.what_is_wrong and "16.0GiB" in result.what_is_wrong
+    assert "8.0GiB" in result.what_is_wrong and "16 GB" in result.what_is_wrong
     assert "reduced variant" in result.what_to_do
     assert result.what_to_do, "05 §2.1 requires a remedy, not only a diagnosis"
 

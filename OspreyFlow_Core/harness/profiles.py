@@ -35,8 +35,8 @@ to run on a 16 GB machine (`05_DEPLOYMENT.md` §1, §3), and ArcadeDB is the lar
 in the stack by a wide margin. Measured at rest on this host, the rest of the dev stack together is
 well under a gigabyte (litellm 451MiB, speaches 173MiB, minio 85MiB, postgres 24MiB, valkey
 12MiB), with Ollama the one other heavyweight at ~3.5GiB with a model loaded. Half the floor
-leaves that comfortably covered and is a number that moves correctly if the floor ever does, which
-a literal cannot.
+(counted in the floor's own unit: `arcadedb_heap_gib`) leaves that covered and is a number that
+moves correctly if the floor ever does, which a literal cannot.
 
 This is **arithmetic from measurements, not a specification quoted from anywhere** — the same
 thing `harness/preflight/memory.py`'s own docstring says about its floor, and it is said again here
@@ -53,12 +53,16 @@ if TYPE_CHECKING:
     from schemas.deployment import ResourcesConfig
 
 #: `05_DEPLOYMENT.md` §1 ("One laptop, 16 GB") and §3 ("If Preflight finds less than 16 GB").
-LOCAL_LITE_FLOOR_BYTES = 16 * 1024**3
+#: **Decimal GB, as the specification says it.** It was read as 16 GiB until 30 November 2026, and
+#: an ordinary 16 GB machine reports less than that: GitHub's 16 GB runner measured "the container
+#: runtime has 15.6GiB of memory configured and the local-lite profile's floor is 16.0GiB"
+#: (exit-tests run #3), so the full install was refused on the minimum its own documents name.
+LOCAL_LITE_FLOOR_BYTES = 16 * 10**9
 
-#: Every profile's own memory floor. `cluster` shares `local-lite`'s number because the
-#: specification gives no larger one for it, not because it has been checked against it. `small` is
-#: a nominal 32 GB server, 30 GiB as Docker reports it (ADR-114 Amendment 33 decision 6 and the
-#: owner's answer 16; cloud Small starts at 32 GB, Amendment 10) — the doctor's floor too.
+#: Every profile's own memory floor. `cluster` has `local-lite`'s 16, still counted in GiB, because
+#: the specification gives no larger one for it, not because it has been checked against it.
+#: `small` is a nominal 32 GB server, 30 GiB as Docker reports it (ADR-114 Amendment 33 decision 6
+#: and the owner's answer 16; cloud Small starts at 32 GB, Amendment 10) — the doctor's floor too.
 PROFILE_FLOORS: dict[str, int] = {
     "local-lite": LOCAL_LITE_FLOOR_BYTES,
     "small": 30 * 1024**3,
@@ -80,8 +84,14 @@ ARCADEDB_INITIAL_HEAP_GIB = 1
 def arcadedb_heap_gib(profile: str = "local-lite") -> int:
     """The `-Xmx` value in whole gibibytes. Whole GiB because that is the only unit a human reads
     off a `docker inspect` or a `ps` line without arithmetic, and the fraction is not so finely
-    tuned that a rounding would mean anything."""
-    return int(PROFILE_FLOORS[profile] * ARCADEDB_HEAP_FRACTION_OF_FLOOR / 1024**3)
+    tuned that a rounding would mean anything.
+
+    The fraction is of the floor's **number**, counted in the floor's own unit: `local-lite`'s
+    16 (decimal GB) gives 8, as every other floor's count of GiB gives its own. Counting
+    `local-lite`'s bytes in GiB (14.9, halved and truncated) would have cut its heap to 7 when
+    only the floor's unit was corrected; the machine and ArcadeDB's need had not changed."""
+    floor_unit = 10**9 if profile == "local-lite" else 1024**3
+    return int(PROFILE_FLOORS[profile] / floor_unit * ARCADEDB_HEAP_FRACTION_OF_FLOOR)
 
 
 def arcadedb_java_memory_opts(profile: str = "local-lite") -> str:
@@ -143,7 +153,7 @@ class StoreMemory:
 
 #: Every store as it was before sizing (decision 6: "Lite is unchanged").
 LITE_STORE_MEMORY = StoreMemory(
-    graph_heap_gib=int(LOCAL_LITE_FLOOR_BYTES * ARCADEDB_HEAP_FRACTION_OF_FLOOR / 1024**3),
+    graph_heap_gib=arcadedb_heap_gib("local-lite"),
     search_heap_mib=512,
     postgres_shared_buffers_mib=None,
     postgres_effective_cache_mib=None,
