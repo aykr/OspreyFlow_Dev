@@ -183,3 +183,17 @@ client-facing scope, removing what a decision record requires). **A is noted for
    - none to a reader holding no right.
 
    CS73's last case holds them.
+
+## Catch-up, 29 November 2026
+
+Reviewed on 30 November 2026 in unit DOC2 (`catchup/docs-f`): `away/GR1f3` (it holds GR1f1, GR1f2's report and GR1f3), merged at
+`87b3ca559`, **level with origin/main `d0027a2a4`** (GRAPH1b merged). The one conflict, `spec/08_ACCEPTANCE_SCENARIOS.md`, kept
+both sides whole: main's Scenarios MP and AC, then Scenario CS under this stream's wider heading.
+
+- Its own: `case-settings.test.ts` with GR1f3's, **27 of 27 passed**; `test_govuk_cases_scenario.py` inside the glass_trees run.
+- `OspreyFlow_Build/tests/glass_trees`, all of it: **2,068 passed, 24 skipped**.
+- `npm run typecheck`: clean.
+- The page service's suite (`apps/pages`, vitest, plain `TMPDIR`): **1,530 of 1,533 passed**. The three red ones
+  (`pack-trends` TS6, `saved-view` GV3, `view-matrix` GV19) are in no file of this stream, and pass alone (48 of 48): load
+  timing. Under the wrapper's dot-named `TMPDIR` the traversal probes fail, as earlier reports found.
+- **Fixed:** nothing; nothing was broken.
