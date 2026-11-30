@@ -152,7 +152,7 @@ def _wording(label: str) -> object:
 
 HeaderLinks = Annotated[
     list[ThemeLink] | None,
-    AfterValidator(_links("Header link", "header links")),  # type: ignore[arg-type]
+    AfterValidator(_links("Header link", "header links")),
     Field(
         description=(
             "Default: none. At most 8 links after the places in the GOV.UK header: text 1 to 60 "
@@ -162,7 +162,7 @@ HeaderLinks = Annotated[
 ]
 FooterLinks = Annotated[
     list[ThemeLink] | None,
-    AfterValidator(_links("Footer link", "footer links")),  # type: ignore[arg-type]
+    AfterValidator(_links("Footer link", "footer links")),
     Field(
         description=(
             "Default: none. At most 8 links in the GOV.UK footer, before the statement links."
@@ -171,7 +171,7 @@ FooterLinks = Annotated[
 ]
 FooterStatement = Annotated[
     str | None,
-    AfterValidator(_wording("The footer statement")),  # type: ignore[arg-type]
+    AfterValidator(_wording("The footer statement")),
     Field(
         description=(
             "Default: none. A paragraph under the GOV.UK footer's links: plain text, at most 500 "
@@ -181,7 +181,7 @@ FooterStatement = Annotated[
 ]
 SignInSentence = Annotated[
     str | None,
-    AfterValidator(_wording("The sign-in sentence")),  # type: ignore[arg-type]
+    AfterValidator(_wording("The sign-in sentence")),
     Field(
         description=(
             "Default: none. A sentence under the sign-in form, at the next re-render: plain text, "
@@ -191,7 +191,7 @@ SignInSentence = Annotated[
 ]
 AccessibilityStatement = Annotated[
     str | None,
-    AfterValidator(_address("Accessibility statement")),  # type: ignore[arg-type]
+    AfterValidator(_address("Accessibility statement")),
     Field(
         description=(
             "Default: the service's own page. The footer's accessibility statement link: a / path "
@@ -201,7 +201,7 @@ AccessibilityStatement = Annotated[
 ]
 PrivacyNotice = Annotated[
     str | None,
-    AfterValidator(_address("Privacy notice")),  # type: ignore[arg-type]
+    AfterValidator(_address("Privacy notice")),
     Field(
         description=(
             "Default: none (no link). The footer's privacy notice link: a / path or an https:// "
@@ -211,7 +211,7 @@ PrivacyNotice = Annotated[
 ]
 Cookies = Annotated[
     str | None,
-    AfterValidator(_address("Cookies")),  # type: ignore[arg-type]
+    AfterValidator(_address("Cookies")),
     Field(
         description=(
             "Default: the service's own page. The footer's cookies link: a / path or an https:// "
