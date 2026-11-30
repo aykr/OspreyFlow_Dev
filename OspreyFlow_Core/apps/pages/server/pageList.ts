@@ -45,7 +45,6 @@ import { studioVerify } from "./verify.js";
 import { timelinePage } from "./timeline.js";
 import { screeningLists } from "./screeningLists.js";
 import { studioConnect } from "./studioConnect.js";
-import { timelinePage } from "./timeline.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -83,5 +82,4 @@ export const PAGES: readonly PageModule[] = [
   timelinePage,
   screeningLists,
   studioConnect,
-  timelinePage,
 ];
