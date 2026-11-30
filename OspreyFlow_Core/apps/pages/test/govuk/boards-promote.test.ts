@@ -421,7 +421,7 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(found).toEqual([]);
     for (const body of [{ ...sheet, items: "x" }, { ...sheet, policy: "anyone" }]) expect(await pageOf({ sheet_answer: { status: 200, body } }, sheetOf())).toMatch(/could not be read just now/);
     expect(await pageOf({ promotions_answer: { status: 200, body: { promotions: [{ status: "committed" }] } } }, boardOf())).toContain("The promotions from this board could not be read just now.");
-  });
+  }, 30_000); // a long walk of posts, past the 5 s default under load (as GRAPH2's three on main, ffab1b56c)
 
   it("BD99: the sheet is native boxes and a button in the page's order, a disabled box no stop, with no script", async () => {
     const w = await world();
