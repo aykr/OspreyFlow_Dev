@@ -154,13 +154,16 @@ export async function openDocument(page: Page, base: string, id: string): Promis
 /** The add form's stops (slice GG3e), in the page's own order: each input named by its id, since a field has no text of its own. */
 export const ADD_TAB_ORDER = [
   "a: Skip to main content",
+  ...GLASS_PLACE_STOPS,
   "button: Sign out",
+  "a: Your account",
   "input#marking-1",
   "input#legal-basis",
   "input#file-to-add",
   "button: Add the file",
   "a: Back to the case",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];
 
 /** Tab through the whole page once: a link or a button by its words, a field by its id; until focus leaves the page or comes back. */
