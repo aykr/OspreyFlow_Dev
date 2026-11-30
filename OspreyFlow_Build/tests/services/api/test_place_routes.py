@@ -76,6 +76,10 @@ PLACE_RULES: list[tuple[str, frozenset[str], str]] = [
      r"|/monitors|/rules(/|$)",
      frozenset({"rules"}), "Rules and Monitoring (alerts/, watches/)"),
     (r"^/v1/admin/", frozenset({"admin"}), "the Admin place"),
+    # ADR-152 Amendment 6: the appearance's writes are Admin › Themes' (slice AD4b, `apps/pages/server/admin/themes.ts`), behind
+    # `administer_system`; its two reads take no principal, so they place nothing. Without this row the catch-all below put the
+    # writes in the Glass, and `administer_system` alone would have been offered the Glass (found merging AD4b and the frame, AD4c).
+    (r"^/v1/appearance(/|$)", frozenset({"admin"}), "Admin › Themes (apps/pages/server/admin/themes.ts)"),
     (r"^/v1/exports$", frozenset({"admin"}), "the export ledger, Admin's right (ADR-112 A8)"),
     (r"/ingest/(extract|candidates)", frozenset({"glass"}),
      "extraction of a case's files, an investigation right (ADR-112 I4)"),

@@ -924,7 +924,7 @@ reasoning, are recorded as out of scope for v1, not deleted from here.
 | MO12 | A refusal (a key with a space in it, an engine signed in by the IAM role) is said in the Conduit's fixed words, the field drawn empty and the key nowhere on the page; words that would hold the key are a fixed sentence instead. A key posted to an engine signed in by the role is refused on the page and never sent. | `services/api/model_admin.py` "A key has no spaces or line breaks in it; nothing was changed."; `apps/workspace/src/admin/sections/Models.tsx` "The write-only key field: never filled from anything, cleared once sent." | `admin-models-keys.test.ts` | GOV.UK |
 | MO13 | The gateway refusing the new key after the old one was removed (502) is said in its words, with the key now "Key lost: enter it again", never the 502 page. | `services/api/model_admin.py` "after the old one was removed"; `packages/glass-shared/src/admin/modelsWords.ts` "Key lost: enter it again" | `admin-models-keys.test.ts` | GOV.UK |
 | MO14 | Removing a key asks first, on a page of its own reached by a link; the confirmed form is one `DELETE …/key` with no body, then a `303`. A post without the confirmation removes nothing. | `services/api/app.py` "models_admin_remove_key_route" | `admin-models-keys.test.ts` | GOV.UK |
-| MO15 | A key over 4,096 characters, or an empty one, is refused on the page with nothing sent and nothing echoed; a body past the service's 16 KB reader is refused before any handler. | `packages/schemas/model_admin.py` "max_length=4096"; `apps/pages/server/app.ts` "and refuse past 16 kB" | `admin-models-keys.test.ts` | GOV.UK |
+| MO15 | A key over 4,096 characters, or an empty one, is refused on the page with nothing sent and nothing echoed; a body past the service's 32 KB reader (main's, since GW57) is refused before any handler. | `packages/schemas/model_admin.py` "max_length=4096"; `apps/pages/server/app.ts` "and refuse past 32 kB" | `admin-models-keys.test.ts` | GOV.UK |
 | MO16 | The key field is `type="password"`, `autocomplete="new-password"` with the password managers' opt-outs, and never has a value. | `apps/workspace/src/admin/sections/Models.tsx` "data-1p-ignore" | `admin-models-keys.test.ts` | GOV.UK |
 | MO17 | A key write or a removal by a person without the right is the 404 page, with nothing sent; so is a write to an engine the view does not list. | `services/api/app.py` "_MANAGE_MODELS" | `admin-models-keys.test.ts` | GOV.UK |
 | MO18 | A write with no anti-forgery token, or a wrong one, is refused before the handler runs: nothing is sent, and the key is in no log line. | `apps/pages/server/csrf.ts` "Default-deny: every method but GET, HEAD and OPTIONS needs it." | `admin-models-keys.test.ts` | GOV.UK |
@@ -1901,6 +1901,85 @@ recorded with the part's away report.
 
 **Built in the narrower reading until he rules otherwise** (each is in the slice's report): in a deployment where the workspace still serves `/v1`, the front door sends the file's address to the workspace and not to this service's forwarder, so the picture and the film load only where the page service carries `/v1` (his to rule, an ADR-152 decision 7 matter); a span whose place is not in the text is drawn as a row that says so rather than making the document "could not be read", since the real route can send one (the designation route checks the words with a Python slice, which accepts an end past the text, and a second extraction replaces the kept text under spans accepted from the first); the words for an unresolved span are this slice's; an asserted span says "Marked by a person"; the time says UTC; a TIFF or HEIC picture is an `<img>` whatever the browser can draw; and only a 403 or 404 is the not-found page.
 
+## Scenario SG — Signing in and the account (slices SI1, SI2, SA1 and SI3, GOV.UK tree)
+
+**Status: written first (29 November 2026, slice SI1), with no React-first proof of its own.** The React account menu
+(`apps/workspace/src/auth/AccountMenu.tsx`) is the model. The proof is `apps/pages/test/govuk/account.test.ts` (vitest, the real
+service for the GOV.UK tree, the real page list, a fixture Conduit that serves `GET /v1/me` as the real route does and refuses what
+it refuses) and its keyboard case `keyboard/cases.spec.ts` AK1. SI2's rows (SG8 to SG16: the refusals in words, the ended-session page, the row's route) add `apps/pages/test/govuk/session-words.test.ts`; SA1's rows (SG17 to SG23: the sign-in page's assets) add `apps/pages/test/govuk/signin-assets.test.ts` and `test_pages_setting.py`'s `test_sg22_*`, and the `signin-govuk-assets` row is the owner's whole-function wiring line (P7 (a)); SI3 is not built (O-S2 (a)).
+
+**What the account page is.** `/account`, linked from every page's header after the sign-out, says the person's name (the session's),
+their clearance, unit, the handling codes they may receive and their roles, from one `GET /v1/me` asked as the person. A built-in
+role is said by the Help page's label, a custom role as "A custom role"; the person's id, their identity provider's subject, is
+never drawn (questions 1 (a) and 2 (a)).
+
+`tests/glass_trees/test_govuk_account_scenario.py` holds this table, the page test, the `sign-in-session` row and the section's place
+in step.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| SG1 | The page is a summary list of the person's name, clearance, unit, the handling codes they may receive and their roles; a built-in role by its label, a custom role as "A custom role", no role by its id. | `apps/workspace/src/auth/AccountMenu.tsx` "Clearance" | `account.test.ts` | GOV.UK |
+| SG2 | **Access control:** the page asks one `GET /v1/me`, as the person, with their bearer alone and nothing of the browser's. | `packages/schemas/rights.py` "nothing of anyone else's and no count" | `account.test.ts` | GOV.UK |
+| SG3 | **Access control:** a request with no session for `/account` is sent to sign-in and asks nothing. | `apps/pages/server/pages.ts` "an unsigned request is sent to sign-in" | `account.test.ts` | GOV.UK |
+| SG4 | A 401 is the session's words; a failure, an answer that never comes or a body that is not the person's principal is "Your account's details could not be read." with 502, and never part of the list. | `apps/pages/server/views/accountWords.ts` "Your account's details could not be read." | `account.test.ts` | GOV.UK |
+| SG5 | The person's id, their identity provider's subject, is nowhere in the page. | `apps/pages/server/views/accountWords.ts` "is read and never drawn" | `account.test.ts` | GOV.UK |
+| SG6 | Every page's header links *Your account* after the sign-out. | `apps/pages/tree-govuk/layout.njk` "Your account" | `account.test.ts` | GOV.UK |
+| SG7 | The page needs no script and has no control of its own; *Your account* is reached by Tab and opened by Enter, and the page's sign-out works by Enter (`keyboard/cases.spec.ts` AK1). It answers GET alone. | `apps/pages/server/account.ts` "GET is the only method it answers" | `account.test.ts` | GOV.UK |
+| SG8 | A page's Conduit 401 whose `detail` is exactly the Conduit's words for a disabled account says "Your account is disabled in this deployment. Ask an administrator.", keeps the sign-out and never says to sign in again; words near those are not it. | `packages/glass-shared/src/auth/refusals.ts` "this account is disabled in this deployment: ask an administrator" | `session-words.test.ts` | GOV.UK |
+| SG9 | Every other 401, with any other detail or none, keeps the session's words. | `apps/pages/server/views/studioWords.ts` "the words every page said before slice SI2" | `session-words.test.ts` | GOV.UK |
+| SG10 | Each actionable refusal (`access_not_set`, `token_version`, `guest_not_admitted`) is said in the Conduit's own words for it; an untagged detail is not. | `apps/workspace/src/auth/refusalWords.ts` "none is shown from a guess at an untagged `detail`" | `session-words.test.ts` | GOV.UK |
+| SG11 | **Access control:** the disabled and the actionable words are never said without the Conduit's 401: not from a 403, a 404, a 5xx or a body that is not the route's. | `packages/glass-shared/src/auth/refusals.ts` "never a guess from any other status, body or failure to read one" | `session-words.test.ts` | GOV.UK |
+| SG12 | An ended session on a page `GET` meets the page "Your session has ended" with *Sign in again*, a link back to the page as `safeReturnTo` allows, in place of a silent redirect; nothing is asked of the Conduit (the owner's O-S1 (a)). | `apps/workspace/src/auth/SessionPrompt.tsx` "Sign in again to carry on." | `session-words.test.ts` | GOV.UK |
+| SG13 | A script's call with an ended session is answered 401 in words, as JSON, as before, and never given the page. | `apps/pages/server/app.ts` "A script's call is 401 in the forwarder's own words" | `session-words.test.ts` | GOV.UK |
+| SG14 | A sign-in refused moments after it was made is still "Sign-in refused", and the Default tree's page `GET` is still sent to sign in. | `apps/pages/server/app.ts` "Sign-in was refused. Nothing about your access has changed." | `session-words.test.ts` | GOV.UK |
+| SG15 | The `sign-in-session` row's route is `/account`, the account page, and the tree counts it. | `apps/pages/server/account.ts` "GET is the only method it answers" | `test_govuk_account_scenario.py` | GOV.UK |
+| SG16 | *Sign in again* is a plain link: the page has no form, no script and no handler. | `apps/pages/tree-govuk/session-ended.njk` "No form, no control and no script" | `session-words.test.ts` | GOV.UK |
+| SG17 | The page service answers `GET /assets/govuk/govuk-frontend.css`, the GOV.UK sign-in page's stylesheet, as `text/css`, with no session; with no such build it is a plain 404, never the sign-in redirect. | `harness/keycloak_theme.py` "GOV.UK Frontend's stylesheet, served on the sign-in page's own name" | `signin-assets.test.ts` | GOV.UK |
+| SG18 | A default build serves no GDS Transport face and no crest under `/assets/govuk/`, and its stylesheet names neither. | `apps/workspace/scripts/sync_govuk_assets.mjs` "What must be gone from the stylesheet of a build with the identity off." | `signin-assets.test.ts` | GOV.UK |
+| SG19 | A build with the GOV.UK identity on serves the faces and the crest there, so SG18 cannot pass by an empty folder. | `packages/themes/govuk/signinAssets.mjs` "the package's fonts and images as well" | `signin-assets.test.ts` | GOV.UK |
+| SG20 | An unknown file, a dot segment, an encoded escape, a file of another type or another method under `/assets/govuk/` is the plain 404. | `apps/pages/server/signinAssets.ts` "every other request the same plain-text 404" | `signin-assets.test.ts` | GOV.UK |
+| SG21 | **Access control:** the sign-in assets read no session and ask the Conduit nothing, and no page of the service is reached under the path. | `apps/pages/server/signinAssets.ts` "No session is read" | `signin-assets.test.ts` | GOV.UK |
+| SG22 | On a complete GOV.UK render, with no workspace, the front proxy sends the sign-in page's `/assets/govuk/*` to the page service; while the tree is partial, to the workspace. | `harness/site.py` "the sign-in page's GOV.UK stylesheet and fonts come from the" | `test_pages_setting.py` | GOV.UK |
+| SG23 | The sign-in page's chrome script is the GOV.UK theme's, `packages/themes/govuk/govuk_chrome.js`, moved there whole; the old file is gone and the Keycloak theme reads the new one. | `spec/06_DECISIONS.md` "the sign-in theme's stylesheet and `govuk_chrome.js`" | `signin-assets.test.ts` | GOV.UK |
+
+---
+
+## Scenario HO — The GOV.UK Home page (slices HM1, NY1 and WL1, GOV.UK tree)
+
+**Status: written first (29 November 2026, slice HM1), with no React-first proof of its own.** The React Home
+(`apps/workspace/src/home/HomePage.tsx`) is the model, and its reads are the shared package's (`loadHome` and `summariseHome`,
+`packages/glass-shared/src/home/homeData.ts`). The proof is `apps/pages/test/govuk/home.test.ts` (vitest, the real service for the
+GOV.UK tree, a fixture Conduit that serves the routes `loadHome` reads and refuses what they refuse) and the keyboard and scripts-off
+cases `keyboard/home.spec.ts` and `scripts-off/home.spec.ts`. NY1's rows (HO10 to HO16, Needs your attention, in `apps/pages/test/govuk/home-needs-you.test.ts`; the `needs-you` row borrows `/` too) follow; WL1 adds its own.
+
+**What Home is.** The service's own `/` on the GOV.UK tree: the person's name and clearance; a GOV.UK card for each place their rights
+open, with its words, its figures and a link to its page; and their recent cases as links. Every figure is read as the person from a
+route the Conduit already has, each only for the right that reads it; a 403 leaves that figure out, any other failure says "could not
+be read" on its card alone. The `top-bar-home` row borrows `/` (the owner's P7 (a), 28 November 2026).
+
+`tests/glass_trees/test_govuk_home_scenario.py` holds this table, the page test, the `top-bar-home` row and the section's place in step.
+
+| # | Behaviour | Read from (path and words) | Page test | Tree |
+| --- | --- | --- | --- | --- |
+| HO1 | A card for each place the person's rights open, in the places' table's order, each with its words, its figures and a link to its GOV.UK page; no card for any other place. | `packages/glass-shared/src/shell/places.ts` "so both front ends' Home say it alike" | `home.test.ts` | GOV.UK |
+| HO2 | **Access control:** a figure's read the Conduit refuses (403) leaves that figure out; it is never drawn as zero or as could not be read, and the rest is drawn. | `packages/glass-shared/src/home/homeData.ts` "A route that refuses this case" | `home.test.ts` | GOV.UK |
+| HO3 | **Access control:** with no rights there is no card, said in words; the identity line and the recent cases are still drawn as the cases list allows. | `apps/pages/server/home.ts` "Your account opens no place yet. Ask an administrator to give you a role." | `home.test.ts` | GOV.UK |
+| HO4 | **Access control:** a request with no session for `/` is sent to sign-in and asks nothing. | `apps/pages/server/pages.ts` "an unsigned request is sent to sign-in" | `home.test.ts` | GOV.UK |
+| HO5 | A figure's read that fails says it could not be read, on that card alone; the page is drawn. | `packages/glass-shared/src/home/homeData.ts` "any other failure is said" | `home.test.ts` | GOV.UK |
+| HO6 | The recent cases are links to each case's page, in the shared summary's order, with no case id in the visible text. | `apps/pages/server/home.ts` "the recent cases" | `home.test.ts` | GOV.UK |
+| HO7 | One render reads each route once overall and once per case, as the person. | `packages/glass-shared/src/home/homeData.ts` "only from routes the reader's rights open" | `home.test.ts` | GOV.UK |
+| HO8 | The Default tree's `/` is unchanged and reads nothing. | `apps/pages/server/app.ts` "the Default tree's `/` is as it was" | `home.test.ts` | Default |
+| HO9 | Every card's way in is a plain link, opened by Enter with scripts on or off; the page has no control of its own. | `apps/pages/tree-govuk/home.njk` "no control but links, no script" | `home.test.ts` | GOV.UK |
+| HO10 | Under the cards, *Needs your attention* lists the reader's overdue promotions, their schedule notices and the datasets with proposals to decide, in the React control's order and words, and says the notices not listed when the total exceeds them. | `packages/glass-shared/src/admin/needsYou/needsYouApi.ts` "more notices" | `home-needs-you.test.ts` | GOV.UK |
+| HO11 | With every list empty nothing is drawn: no heading and no list. | `apps/pages/server/home.ts` "`null` when every list is empty, as React hides it" | `home-needs-you.test.ts` | GOV.UK |
+| HO12 | **Access control:** one `GET /v1/me/needs-you` as the person, and what it sent for that reader is drawn whole; the page filters and adds nothing. | `packages/schemas/admin.py` "served only while they are still a" | `home-needs-you.test.ts` | GOV.UK |
+| HO13 | **Access control:** a reader the route sends no proposals to sees none. | `packages/schemas/admin.py` "for a holder of `accept_types`" | `home-needs-you.test.ts` | GOV.UK |
+| HO14 | The read failing says "What needs you could not be read." on its own, and the rest of Home is drawn. | `apps/pages/server/home.ts` "What needs you could not be read." | `home-needs-you.test.ts` | GOV.UK |
+| HO15 | A row whose page the tree does not serve (Admin's Operations, the Studio's Model step) is its words with no link; once served, it links there. | `apps/pages/server/home.ts` "a link to a path nothing serves is a dead link" | `home-needs-you.test.ts` | GOV.UK |
+| HO16 | The rows are plain list items and links: no control and no script. | `apps/pages/tree-govuk/home.njk` "no control but links, no script" | `home-needs-you.test.ts` | GOV.UK |
+
+---
+
 ## Scenario GV — A case's saved view drawn read-only, and its graph as tables (slice GG2b, GOV.UK tree)
 
 **Status: written first** (29 November 2026, slice GG2b, an away build on the server's account; the owner's rulings of 26 November 2026 on the 25 November drafts, every proposal (a), and of 28 November, O1 (a): GG2a's "never served" test narrowed to the budget page and the perf harness). ADR-152 decision 12 runs a scenario against today's React screen "where one exists": the React workspace opens a saved view onto its live canvas, so there is no read-only screen of one view to run it against, and the page test (`apps/pages/test/govuk/saved-view.test.ts`) and its browser cases are the proof. **It merges only after WS4b** (ADR-152 decision 9: "The rest of R4 may be written meanwhile, but it waits to merge"); until then `tests/glass_trees/test_no_sigma_page_merges_in_the_window.py` (I20's third test) is red against this page by design.
@@ -2085,85 +2164,6 @@ recorded with the part's away report.
 | GW98 | The mark's id is offered on the page and proved by keys alone in the keyboard folder. | `packages/glass-shared/src/keyboard/actionRegistry.ts` "menu-item-mark-for-suppression" | `live-graph-suppression.spec.ts` | GOV.UK |
 
 **Each check is red against the real page with one thing changed** (rule 15): the faults planted, at the real call site, and the runs that showed each red, are in the slice's away report, `GG2e1_AWAY_REPORT.md`, in the build record.
-## Scenario SG — Signing in and the account (slices SI1, SI2, SA1 and SI3, GOV.UK tree)
-
-**Status: written first (29 November 2026, slice SI1), with no React-first proof of its own.** The React account menu
-(`apps/workspace/src/auth/AccountMenu.tsx`) is the model. The proof is `apps/pages/test/govuk/account.test.ts` (vitest, the real
-service for the GOV.UK tree, the real page list, a fixture Conduit that serves `GET /v1/me` as the real route does and refuses what
-it refuses) and its keyboard case `keyboard/cases.spec.ts` AK1. SI2's rows (SG8 to SG16: the refusals in words, the ended-session page, the row's route) add `apps/pages/test/govuk/session-words.test.ts`; SA1's rows (SG17 to SG23: the sign-in page's assets) add `apps/pages/test/govuk/signin-assets.test.ts` and `test_pages_setting.py`'s `test_sg22_*`, and the `signin-govuk-assets` row is the owner's whole-function wiring line (P7 (a)); SI3 is not built (O-S2 (a)).
-
-**What the account page is.** `/account`, linked from every page's header after the sign-out, says the person's name (the session's),
-their clearance, unit, the handling codes they may receive and their roles, from one `GET /v1/me` asked as the person. A built-in
-role is said by the Help page's label, a custom role as "A custom role"; the person's id, their identity provider's subject, is
-never drawn (questions 1 (a) and 2 (a)).
-
-`tests/glass_trees/test_govuk_account_scenario.py` holds this table, the page test, the `sign-in-session` row and the section's place
-in step.
-
-| # | Behaviour | Read from (path and words) | Page test | Tree |
-| --- | --- | --- | --- | --- |
-| SG1 | The page is a summary list of the person's name, clearance, unit, the handling codes they may receive and their roles; a built-in role by its label, a custom role as "A custom role", no role by its id. | `apps/workspace/src/auth/AccountMenu.tsx` "Clearance" | `account.test.ts` | GOV.UK |
-| SG2 | **Access control:** the page asks one `GET /v1/me`, as the person, with their bearer alone and nothing of the browser's. | `packages/schemas/rights.py` "nothing of anyone else's and no count" | `account.test.ts` | GOV.UK |
-| SG3 | **Access control:** a request with no session for `/account` is sent to sign-in and asks nothing. | `apps/pages/server/pages.ts` "an unsigned request is sent to sign-in" | `account.test.ts` | GOV.UK |
-| SG4 | A 401 is the session's words; a failure, an answer that never comes or a body that is not the person's principal is "Your account's details could not be read." with 502, and never part of the list. | `apps/pages/server/views/accountWords.ts` "Your account's details could not be read." | `account.test.ts` | GOV.UK |
-| SG5 | The person's id, their identity provider's subject, is nowhere in the page. | `apps/pages/server/views/accountWords.ts` "is read and never drawn" | `account.test.ts` | GOV.UK |
-| SG6 | Every page's header links *Your account* after the sign-out. | `apps/pages/tree-govuk/layout.njk` "Your account" | `account.test.ts` | GOV.UK |
-| SG7 | The page needs no script and has no control of its own; *Your account* is reached by Tab and opened by Enter, and the page's sign-out works by Enter (`keyboard/cases.spec.ts` AK1). It answers GET alone. | `apps/pages/server/account.ts` "GET is the only method it answers" | `account.test.ts` | GOV.UK |
-| SG8 | A page's Conduit 401 whose `detail` is exactly the Conduit's words for a disabled account says "Your account is disabled in this deployment. Ask an administrator.", keeps the sign-out and never says to sign in again; words near those are not it. | `packages/glass-shared/src/auth/refusals.ts` "this account is disabled in this deployment: ask an administrator" | `session-words.test.ts` | GOV.UK |
-| SG9 | Every other 401, with any other detail or none, keeps the session's words. | `apps/pages/server/views/studioWords.ts` "the words every page said before slice SI2" | `session-words.test.ts` | GOV.UK |
-| SG10 | Each actionable refusal (`access_not_set`, `token_version`, `guest_not_admitted`) is said in the Conduit's own words for it; an untagged detail is not. | `apps/workspace/src/auth/refusalWords.ts` "none is shown from a guess at an untagged `detail`" | `session-words.test.ts` | GOV.UK |
-| SG11 | **Access control:** the disabled and the actionable words are never said without the Conduit's 401: not from a 403, a 404, a 5xx or a body that is not the route's. | `packages/glass-shared/src/auth/refusals.ts` "never a guess from any other status, body or failure to read one" | `session-words.test.ts` | GOV.UK |
-| SG12 | An ended session on a page `GET` meets the page "Your session has ended" with *Sign in again*, a link back to the page as `safeReturnTo` allows, in place of a silent redirect; nothing is asked of the Conduit (the owner's O-S1 (a)). | `apps/workspace/src/auth/SessionPrompt.tsx` "Sign in again to carry on." | `session-words.test.ts` | GOV.UK |
-| SG13 | A script's call with an ended session is answered 401 in words, as JSON, as before, and never given the page. | `apps/pages/server/app.ts` "A script's call is 401 in the forwarder's own words" | `session-words.test.ts` | GOV.UK |
-| SG14 | A sign-in refused moments after it was made is still "Sign-in refused", and the Default tree's page `GET` is still sent to sign in. | `apps/pages/server/app.ts` "Sign-in was refused. Nothing about your access has changed." | `session-words.test.ts` | GOV.UK |
-| SG15 | The `sign-in-session` row's route is `/account`, the account page, and the tree counts it. | `apps/pages/server/account.ts` "GET is the only method it answers" | `test_govuk_account_scenario.py` | GOV.UK |
-| SG16 | *Sign in again* is a plain link: the page has no form, no script and no handler. | `apps/pages/tree-govuk/session-ended.njk` "No form, no control and no script" | `session-words.test.ts` | GOV.UK |
-| SG17 | The page service answers `GET /assets/govuk/govuk-frontend.css`, the GOV.UK sign-in page's stylesheet, as `text/css`, with no session; with no such build it is a plain 404, never the sign-in redirect. | `harness/keycloak_theme.py` "GOV.UK Frontend's stylesheet, served on the sign-in page's own name" | `signin-assets.test.ts` | GOV.UK |
-| SG18 | A default build serves no GDS Transport face and no crest under `/assets/govuk/`, and its stylesheet names neither. | `apps/workspace/scripts/sync_govuk_assets.mjs` "What must be gone from the stylesheet of a build with the identity off." | `signin-assets.test.ts` | GOV.UK |
-| SG19 | A build with the GOV.UK identity on serves the faces and the crest there, so SG18 cannot pass by an empty folder. | `packages/themes/govuk/signinAssets.mjs` "the package's fonts and images as well" | `signin-assets.test.ts` | GOV.UK |
-| SG20 | An unknown file, a dot segment, an encoded escape, a file of another type or another method under `/assets/govuk/` is the plain 404. | `apps/pages/server/signinAssets.ts` "every other request the same plain-text 404" | `signin-assets.test.ts` | GOV.UK |
-| SG21 | **Access control:** the sign-in assets read no session and ask the Conduit nothing, and no page of the service is reached under the path. | `apps/pages/server/signinAssets.ts` "No session is read" | `signin-assets.test.ts` | GOV.UK |
-| SG22 | On a complete GOV.UK render, with no workspace, the front proxy sends the sign-in page's `/assets/govuk/*` to the page service; while the tree is partial, to the workspace. | `harness/site.py` "the sign-in page's GOV.UK stylesheet and fonts come from the" | `test_pages_setting.py` | GOV.UK |
-| SG23 | The sign-in page's chrome script is the GOV.UK theme's, `packages/themes/govuk/govuk_chrome.js`, moved there whole; the old file is gone and the Keycloak theme reads the new one. | `spec/06_DECISIONS.md` "the sign-in theme's stylesheet and `govuk_chrome.js`" | `signin-assets.test.ts` | GOV.UK |
-
----
-
-## Scenario HO — The GOV.UK Home page (slices HM1, NY1 and WL1, GOV.UK tree)
-
-**Status: written first (29 November 2026, slice HM1), with no React-first proof of its own.** The React Home
-(`apps/workspace/src/home/HomePage.tsx`) is the model, and its reads are the shared package's (`loadHome` and `summariseHome`,
-`packages/glass-shared/src/home/homeData.ts`). The proof is `apps/pages/test/govuk/home.test.ts` (vitest, the real service for the
-GOV.UK tree, a fixture Conduit that serves the routes `loadHome` reads and refuses what they refuse) and the keyboard and scripts-off
-cases `keyboard/home.spec.ts` and `scripts-off/home.spec.ts`. NY1's rows (HO10 to HO16, Needs your attention, in `apps/pages/test/govuk/home-needs-you.test.ts`; the `needs-you` row borrows `/` too) follow; WL1 adds its own.
-
-**What Home is.** The service's own `/` on the GOV.UK tree: the person's name and clearance; a GOV.UK card for each place their rights
-open, with its words, its figures and a link to its page; and their recent cases as links. Every figure is read as the person from a
-route the Conduit already has, each only for the right that reads it; a 403 leaves that figure out, any other failure says "could not
-be read" on its card alone. The `top-bar-home` row borrows `/` (the owner's P7 (a), 28 November 2026).
-
-`tests/glass_trees/test_govuk_home_scenario.py` holds this table, the page test, the `top-bar-home` row and the section's place in step.
-
-| # | Behaviour | Read from (path and words) | Page test | Tree |
-| --- | --- | --- | --- | --- |
-| HO1 | A card for each place the person's rights open, in the places' table's order, each with its words, its figures and a link to its GOV.UK page; no card for any other place. | `packages/glass-shared/src/shell/places.ts` "so both front ends' Home say it alike" | `home.test.ts` | GOV.UK |
-| HO2 | **Access control:** a figure's read the Conduit refuses (403) leaves that figure out; it is never drawn as zero or as could not be read, and the rest is drawn. | `packages/glass-shared/src/home/homeData.ts` "A route that refuses this case" | `home.test.ts` | GOV.UK |
-| HO3 | **Access control:** with no rights there is no card, said in words; the identity line and the recent cases are still drawn as the cases list allows. | `apps/pages/server/home.ts` "Your account opens no place yet. Ask an administrator to give you a role." | `home.test.ts` | GOV.UK |
-| HO4 | **Access control:** a request with no session for `/` is sent to sign-in and asks nothing. | `apps/pages/server/pages.ts` "an unsigned request is sent to sign-in" | `home.test.ts` | GOV.UK |
-| HO5 | A figure's read that fails says it could not be read, on that card alone; the page is drawn. | `packages/glass-shared/src/home/homeData.ts` "any other failure is said" | `home.test.ts` | GOV.UK |
-| HO6 | The recent cases are links to each case's page, in the shared summary's order, with no case id in the visible text. | `apps/pages/server/home.ts` "the recent cases" | `home.test.ts` | GOV.UK |
-| HO7 | One render reads each route once overall and once per case, as the person. | `packages/glass-shared/src/home/homeData.ts` "only from routes the reader's rights open" | `home.test.ts` | GOV.UK |
-| HO8 | The Default tree's `/` is unchanged and reads nothing. | `apps/pages/server/app.ts` "the Default tree's `/` is as it was" | `home.test.ts` | Default |
-| HO9 | Every card's way in is a plain link, opened by Enter with scripts on or off; the page has no control of its own. | `apps/pages/tree-govuk/home.njk` "no control but links, no script" | `home.test.ts` | GOV.UK |
-| HO10 | Under the cards, *Needs your attention* lists the reader's overdue promotions, their schedule notices and the datasets with proposals to decide, in the React control's order and words, and says the notices not listed when the total exceeds them. | `packages/glass-shared/src/admin/needsYou/needsYouApi.ts` "more notices" | `home-needs-you.test.ts` | GOV.UK |
-| HO11 | With every list empty nothing is drawn: no heading and no list. | `apps/pages/server/home.ts` "`null` when every list is empty, as React hides it" | `home-needs-you.test.ts` | GOV.UK |
-| HO12 | **Access control:** one `GET /v1/me/needs-you` as the person, and what it sent for that reader is drawn whole; the page filters and adds nothing. | `packages/schemas/admin.py` "served only while they are still a" | `home-needs-you.test.ts` | GOV.UK |
-| HO13 | **Access control:** a reader the route sends no proposals to sees none. | `packages/schemas/admin.py` "for a holder of `accept_types`" | `home-needs-you.test.ts` | GOV.UK |
-| HO14 | The read failing says "What needs you could not be read." on its own, and the rest of Home is drawn. | `apps/pages/server/home.ts` "What needs you could not be read." | `home-needs-you.test.ts` | GOV.UK |
-| HO15 | A row whose page the tree does not serve (Admin's Operations, the Studio's Model step) is its words with no link; once served, it links there. | `apps/pages/server/home.ts` "a link to a path nothing serves is a dead link" | `home-needs-you.test.ts` | GOV.UK |
-| HO16 | The rows are plain list items and links: no control and no script. | `apps/pages/tree-govuk/home.njk` "no control but links, no script" | `home-needs-you.test.ts` | GOV.UK |
-
----
-
 ## Scenario S — The Ingest Studio's frame and Releases as server-rendered pages (slice IS5a, Default tree)
 
 **Status: written first, against today's React screen, as ADR-152 decision 12 asks** (21 November 2026, slice IS5a; the first batch of the owner's answer 9

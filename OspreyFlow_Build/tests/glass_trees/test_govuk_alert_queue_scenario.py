@@ -482,7 +482,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a page test case with no scenario row", _without_row("AQ11"), scenario_problems, "titled AQ11"),
     ("a row run on the other tree", _in_section("| GOV.UK |", "| Default |"), scenario_problems, "GOV.UK tree's"),
     ("the which-scenario answer left out", _replace("spec_08", "the queue page proves: none", "the queue page proves B14"), scenario_problems, "proves: none"),
-    ("the one-case-at-a-time sentence left out", _replace("spec_08", "one case at a time", "all cases"), scenario_problems, "one case at a time"),
+    ("the one-case-at-a-time sentence left out", _replace("spec_08", "for **one case at a time**", "for **all cases**"), scenario_problems, "one case at a time"),
     ("words a source does not hold", _replace("spec_08", '"Watched pattern"', '"Watched rumour"'), citation_problems, "does not hold"),
     ("the row given the route while incomplete", _row(ROW, route=ROUTE), function_problems, "stays empty"),
     ("the row given the route: the tree counts it as covered", _row(ROW, route=ROUTE), function_problems, "count the alerts-rules-watches row"),
