@@ -3,6 +3,22 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 06:50 UTC: five bundles from the server; the eight units held (the owner, in chat)
+
+1. **STU1, GRAPH2, MAP1 and FRM1b finish and land as they are.**
+2. **Everything else reaches the Mac as five bundles,** each assembled and fully tested on the server on main alone (`make -k ci`, `make test` and the acceptance tests, the shared list files settled, kept level with origin/main), and each cut as one unit:
+   - **Graph,** `bundle/graph`: EXT1 (holding MAP1) and ASK2, plus BRD1 and PIC1 if their reviews land in time. After GRAPH2 and MAP1.
+   - **Studio,** `bundle/studio`: EDIT1 (holding STU2 and STU3), MOD1, LOAD1, and `IS5d5_ROUTE.diff` as its own commit. After STU1.
+   - **Admin,** `bundle/admin`: INS1 (holding ADM2). After FRM1b and GRAPH2.
+   - **Reports and rules,** `bundle/rules`: REP1 (16 parts), then RUL without RM2b2 to RM2b4. Starts now.
+   - **Documents:** DOC1a, DOC1b and DOC2, after the Studio bundle. "I11" is not a part (it is ADR-152's invariant) and is dropped.
+3. **The eight units cut this morning are held** (STU2, MOD1, LOAD1, ADM2, ASK2, EXT1, INS1, DOC1b): no round starts. Each is retired when its bundle is cut.
+4. **Each bundle writes `<NAME>_BUNDLE_REPORT.md`** in the away folder, its first line "State: RUNNING" until it reads "State: READY at <commit>, level with origin/main <commit>". A bundle is cut only at READY. Its report suggests the row's acceptance tests: its own new tests, none naming the Build folder.
+5. **A bundle's round 1 is the minimum,** then its light seat and its proof; up to three bundles in a train.
+6. **Not for 0.7.0:** the seat limit stays at 4, TRAIN_MAX_FIVE is not applied, the shield is not chased, no server-tested line. Early warnings are still sent at each green.
+7. **Three small reviews run first on the server:** BRD1 (boards), PIC1 (GG2h1 and GG2h3) and THM2 (AD4c and AD4e). A report that misses its bundle is cut as one small unit afterwards.
+8. **The GitHub red:** the conductor tries CI's software rendering on the Mac and brings the owner the ruling on the 30 second budget with a number.
+
 ## 30 November 2026, about 06:20 UTC: eight units moving now; the server's first proof since 28 November (the owner, in chat)
 
 1. **Cut:** ASK2 (`catchup/ask`), EXT1 (`catchup/extras`, carrying GRAPH2 and MAP1), INS1 (`catchup/inspect`, carrying ADM2, ADM3 and GRAPH2) and DOC1b (GR1e2 and IS5g2 alone). Each acceptance is the unit's own new tests, none of them on another unit's branch, and none of them naming the Build folder.
