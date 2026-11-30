@@ -42722,3 +42722,23 @@ amendment's item 4. Amendment 2 is unchanged except where this amendment says so
 - `tests/services/api/test_recipe_runs.py`: the load store's live cases.
 - `tests/services/api/test_route_rights.py`: each new route names its right.
 - `apps/pages/test/govuk/dataset-load.test.ts` and `tests/glass_trees/test_dataset_load_scenario.py` (IS6b3), with Scenario DL.
+
+### ADR-142, Amendment 10 (30 November 2026) — an owed live test the owner releases by his own list — Proposed for the owner's approval
+
+Status: **Proposed**, for the owner's approval by this diff. It amends Amendment 9's "while the live step is off, live tests are
+owed rather than run, and a release waits for them". Nothing else in Amendment 9 changes: a release still needs GitHub green on the
+commit released, and still waits for every owed live test that is neither paid nor released.
+
+**Decision.** The owner may release a named owed live test file by his own list, without its being run. The list is his file in the
+slice line's data folder (`~/.ospreyflow/slice-line/live_released.tsv`, which no agent may write), one file a line:
+`<test file>`, the date, and his ruling's words. `owed.py` leaves a listed file out of what is owed. It is **reported as released,
+never as paid**, with the ruling's words beside it, in `owed.py`'s list and in the release report. A list that cannot be read
+releases nothing, and `owed.py check` says so and refuses.
+
+**Why.** On 30 November 2026 fifteen owed files (group C: the whole-stack install, restore and end-to-end tests) could not be run
+by the build account's live job as it is. They are gate (b) of 0.7.0's close, the fresh install, run by hand on the server one at
+a time. Those that pass, and those that cannot run there for a server reason, are released by the owner's ruling with words saying
+which; a product failure holds the release under his one rule (it stops 0.7.0 installing, starting or a part doing its job).
+
+**What would fail if it were broken.** A planted released file is left out of what is owed, and a malformed list releases nothing
+and is a problem (the conductor's scratch run of 30 November 2026). The line's own suite case for both is backlog row 87 (0.7.1).
