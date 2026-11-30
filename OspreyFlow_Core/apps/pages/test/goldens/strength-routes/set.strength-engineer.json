@@ -1,0 +1,163 @@
+{
+  "answers": [
+    {
+      "body": {
+        "can_override": true,
+        "legend": {
+          "case_set_by_name": "Avery Author",
+          "case_version": 1,
+          "composition": "standard",
+          "composition_layer": "file",
+          "direct_link_types": [
+            "CALLED",
+            "KNOWS",
+            "PAID"
+          ],
+          "influencers": [
+            {
+              "influencer": {
+                "change": "add",
+                "enabled": true,
+                "id": "shipped-calls",
+                "label": "Calls between them",
+                "link_types": [
+                  "CALLED"
+                ],
+                "note": null,
+                "size": 0.135,
+                "trigger": null
+              },
+              "layer": "file",
+              "version": null
+            },
+            {
+              "influencer": {
+                "change": "multiply",
+                "enabled": true,
+                "id": "inst-cash",
+                "label": "Paid in cash",
+                "link_types": [
+                  "PAID"
+                ],
+                "note": null,
+                "size": 1.5,
+                "trigger": null
+              },
+              "layer": "installation",
+              "version": 2
+            },
+            {
+              "influencer": {
+                "change": "floor",
+                "enabled": true,
+                "id": "case-floor",
+                "label": "Known associates",
+                "link_types": [
+                  "KNOWS"
+                ],
+                "note": null,
+                "size": 0.6,
+                "trigger": null
+              },
+              "layer": "case",
+              "version": 1
+            }
+          ],
+          "rarity_measure": "share",
+          "rarity_note": "Shared-attribute rarity is worked out over what you may see: two analysts with different access can see different rarity for the same pair.",
+          "switched_off": []
+        },
+        "override": {
+          "added": [
+            {
+              "change": "floor",
+              "enabled": true,
+              "id": "case-floor",
+              "label": "Known associates",
+              "link_types": [
+                "KNOWS"
+              ],
+              "note": null,
+              "size": 0.6,
+              "trigger": null
+            }
+          ],
+          "composition": null,
+          "switched_off": [],
+          "words": ""
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-strength/strength-influencers",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "rights": [
+          "accept_types",
+          "add_ingest_files",
+          "create_case",
+          "decide_held_rows",
+          "deploy_rules",
+          "edit_pipelines",
+          "edit_target_model",
+          "investigate",
+          "load_screening_lists",
+          "merge_datasets",
+          "operate_schedules",
+          "propose_link_type",
+          "publish_pipelines",
+          "read_alert_queue",
+          "read_data_feeds",
+          "read_held_rows",
+          "read_reports",
+          "read_rule_audit",
+          "revert_loads",
+          "review_promotions",
+          "run_analysis",
+          "run_pipelines",
+          "schedule_pipelines",
+          "share_case",
+          "verify_pipelines"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "manage_strength_influencers"
+        }
+      },
+      "method": "GET",
+      "path": "/v1/strength-influencers",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "manage_strength_influencers"
+        }
+      },
+      "method": "POST",
+      "path": "/v1/strength-influencers/3/approve",
+      "query": {},
+      "status": 403
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-strength": "author"
+  },
+  "reader": "strength-engineer",
+  "route": "strength-routes",
+  "world": "set",
+  "written_by": "python -m scripts.page_goldens --write strength-routes"
+}

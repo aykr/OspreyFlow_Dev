@@ -1524,3 +1524,126 @@ def test_the_hotlists_check_fails_for_each_refusal_taken_away(plant: str, monkey
         expected = "a fixed audience is changed"
     planted = page_goldens.compute(HOT, only=_HOT_GOLDENS)
     assert any(expected in m for m in hotlist_problems(planted)), hotlist_problems(planted)
+
+
+# ------------------------------------------------------------------------------------------------ connection strength (slice RM4a)
+#
+# * a strength golden that is not what its routes answer now                                     -> `test_the_strength_goldens_are_what_the_routes_answer_now`
+# * a non-Author's change saved, can_override told true to a Viewer, or a refused influencer let in (rule 4) -> `test_the_strength_routes_refuse_as_they_must`
+#   (red at its real call site: `check_influencers`, which the route calls on the added influencers)
+
+from tests.glass_trees.page_goldens import strength_routes  # noqa: E402
+
+STRENGTH = strength_routes.ROUTE_ID
+
+
+def test_the_strength_goldens_are_what_the_routes_answer_now() -> None:
+    now, disk = page_goldens.compute(STRENGTH), page_goldens.on_disk(STRENGTH)
+    assert page_goldens.drift(STRENGTH, now, disk) == [], f"the goldens have drifted: run `python -m scripts.page_goldens --write {STRENGTH}`"
+    assert set(now) == set(disk) and len(disk) >= 5
+
+
+def strength_problems(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+    viewer = json.loads(answers["strength.strength-viewer.json"])["answers"]
+    put = next(a for a in viewer if a["method"] == "PUT")
+    if viewer[0]["body"]["can_override"] is not False or put["status"] != 403:
+        found.append("a Viewer may override the case's strength")
+    refused = [a for a in json.loads(answers["refused.strength-author-2.json"])["answers"] if a["method"] == "PUT"]
+    if not refused or refused[0]["status"] != 422 or refused[0]["body"].get("error") != "influencer_refused":
+        found.append("an influencer naming an undeclared link type is let in")
+    return found
+
+
+def test_the_strength_routes_refuse_as_they_must() -> None:
+    assert strength_problems(page_goldens.on_disk(STRENGTH)) == []
+    assert strength_problems(page_goldens.compute(STRENGTH, only={"strength.strength-viewer.json", "refused.strength-author-2.json"})) == []
+
+
+def test_the_strength_check_fails_for_an_ontology_check_taken_away(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: `check_influencers` answering yes, where the route calls it."""
+    from services.api import app as app_module
+
+    monkeypatch.setattr(app_module, "check_influencers", lambda influencers, ontology: None)
+    planted = page_goldens.compute(STRENGTH, only={"strength.strength-viewer.json", "refused.strength-author-2.json"})
+    assert any("undeclared link type is let in" in p for p in strength_problems(planted))
+
+
+
+# ------------------------------------------------------------------------------------------------ the installation set (slice RM4b1)
+#
+# * the proposer's own approval taken, or a version no longer waiting decided (ADR-139 decision 3) -> `test_the_set_decisions_refuse_as_they_must`
+#   (red at its real call site: the store's own-version check, `strength_routes` `MemoryInfluencers.approve`)
+
+
+def set_problems(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+    own = [a for a in json.loads(answers["set.set-manager.json"])["answers"] if a["method"] == "POST"]
+    if not own or own[0]["status"] != 403 or "own_change" not in json.dumps(own[0]["body"]):
+        found.append("the proposer approves their own version")
+    stale = [a for a in json.loads(answers["set.set-checker-3.json"])["answers"] if a["method"] == "POST"]
+    if not stale or stale[0]["status"] != 409:
+        found.append("a version no longer waiting is decided")
+    return found
+
+
+def test_the_set_decisions_refuse_as_they_must() -> None:
+    assert set_problems(page_goldens.on_disk(STRENGTH)) == []
+
+
+def test_the_set_check_fails_for_a_store_that_lets_the_proposer_approve(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the store's own-version check removed, where the route reaches it: the proposer named someone else."""
+    real = strength_routes._store
+
+    def forgetful(with_installation: bool, world: str = "") -> Any:
+        store = real(with_installation, world)
+        store.versions = [v.model_copy(update={"proposed_by": "someone-else"}) for v in store.versions]
+        return store
+
+    monkeypatch.setattr(strength_routes, "_store", forgetful)
+    planted = {**page_goldens.on_disk(STRENGTH), **page_goldens.compute(STRENGTH, only={"set.set-manager.json"})}
+    assert any("approves their own version" in p for p in set_problems(planted))
+
+
+# ------------------------------------------------------------------------------------------------ an influencer written by form (slice RM4b2)
+#
+# * a new version taken while one is already waiting (ADR-139 decision 3: one waiting at a time), or the listing the form offers datasets
+#   from naming a dataset of a case the reader does not hold (rule 3) -> `test_the_form_goldens_refuse_and_offer_as_they_must`
+#   (red at their real call sites: the store's `propose` given no version waiting; the listing given a case the reader does not hold)
+
+
+def form_problems(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+    waiting = [a for a in json.loads(answers["set.set-proposer-2.json"])["answers"] if a["method"] == "POST"]
+    if not waiting or waiting[0]["status"] != 409 or "influencer_change_refused" not in json.dumps(waiting[0]["body"]):
+        found.append("a new version is taken while one is waiting")
+    listing = [a for a in json.loads(answers["propose.set-proposer-3.json"])["answers"] if a["path"] == "/v1/investigations"]
+    if not listing or "ledger-extract" in json.dumps(listing[0]["body"]) or "harbour-extract" not in json.dumps(listing[0]["body"]):
+        found.append("the listing names a dataset of a case the reader does not hold")
+    return found
+
+
+def test_the_form_goldens_refuse_and_offer_as_they_must() -> None:
+    assert form_problems(page_goldens.on_disk(STRENGTH)) == []
+
+
+def test_the_form_check_fails_for_a_store_that_takes_a_second_waiting_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the waiting version gone from the store the route reaches, so its `propose` takes a second."""
+    real = strength_routes._store
+
+    def unwaiting(with_installation: bool, world: str = "") -> Any:
+        store = real(with_installation, world)
+        store.versions = [v for v in store.versions if v.status != "pending"]
+        return store
+
+    monkeypatch.setattr(strength_routes, "_store", unwaiting)
+    planted = {**page_goldens.on_disk(STRENGTH), **page_goldens.compute(STRENGTH, only={"set.set-proposer-2.json"})}
+    assert any("taken while one is waiting" in p for p in form_problems(planted))
+
+
+def test_the_form_check_fails_for_a_listing_of_a_case_the_reader_does_not_hold(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the reader given the older case too, so the real listing route names its ledger extract."""
+    monkeypatch.setitem(strength_routes._READERS, "set-proposer-3",
+                        ("analyst-set-proposer-3", ["analyst"], {strength_routes.CASE: "viewer", strength_routes.REFUSED_CASE: "viewer"}))  # fmt: skip
+    planted = {**page_goldens.on_disk(STRENGTH), **page_goldens.compute(STRENGTH, only={"propose.set-proposer-3.json"})}
+    assert any("does not hold" in p for p in form_problems(planted))

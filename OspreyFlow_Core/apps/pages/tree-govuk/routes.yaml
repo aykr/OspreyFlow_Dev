@@ -29,3 +29,4 @@ routes:
   - /reports/published
   - /rules
   - /watches
+  - /connection-strength

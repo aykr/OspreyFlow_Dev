@@ -417,6 +417,16 @@ functions:
     scenario: "WH1, WH2, WH3, WH4, WH5, WH6, WH7, WH8, WH9, WH10, WH11, WH12, WH13, WH14, WH15, WH16, WH17, WH18, WH19, WH20, WH21, WH22, WH23"
     route: "/watches"
     status: "planned"
+  # Connection strength (slices RM4a, RM4b1, RM4b2; ADR-139): the influencers in force in a case and its Author's override (RM4a), the
+  # installation set's versions decided (RM4b1) and an influencer written by form (RM4b2), at /connection-strength, a row of its own since
+  # one row is one page in a tree. Its route stays empty until RM4b2 closes the function.
+  - id: connection-strength
+    name: "Connection strength: the influencers in force, a case's override and the installation's set"
+    where: "apps/workspace/src/strength/StrengthPanel.tsx; GOV.UK page apps/pages/server/strength.ts"
+    slice: "RM1"
+    scenario: "CN1, CN2, CN3, CN4, CN5, CN6, CN7, CN8, CN9, CN10, CN11, CN12, CN13, CN14, CN15, CN16, CN17, CN18, CN19, CN20, CN21, CN22, CN23, CN24, CN25, CN26, CN27, CN28, CN29, CN30, CN31, CN32, CN33, CN34"
+    route: "/connection-strength"
+    status: "planned"
   # The plan has not yet named a build for this row. C9 and C11 (spec/08) are proposed, not owner-ruled.
   # Only the People list has a scenario so far (slice AD3a: AP1 to AP11, a read-only GOV.UK page at /admin/people). The row's route stays
   # empty: the function is complete only when every section has its page, and the page is in `tree-govuk/routes.yaml` as the first of them.
