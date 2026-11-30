@@ -214,7 +214,7 @@ const REQUEST_ORDER_ROUTES = new Set(["alert-work-route"]);
 const SHELL_READS: ReadonlySet<string> = new Set(["/v1/me", "/v1/me/rights", "/v1/me/needs-you", "/v1/investigations", "/v1/handling-scheme"]);
 
 /** A server over one route's goldens, or several routes' (a page that reads the figures and the person's rights asks both). */
-export async function goldenConduit(routeIds: string | string[], tokens: Record<string, string>): Promise<GoldenConduit> {
+export async function goldenConduit(routeIds: string | readonly string[], tokens: Record<string, string>): Promise<GoldenConduit> {
   /** Each request's answers, with the golden file each is from and how many of that file's writes came before it. */
   const answers = new Map<string, { file: string; step: number; answer: Omit<GoldenAnswer, "writtenBy"> }[]>();
   const steps = new Map<string, number>();

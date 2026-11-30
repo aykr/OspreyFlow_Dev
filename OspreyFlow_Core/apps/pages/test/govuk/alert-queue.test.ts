@@ -603,9 +603,9 @@ describe("the alert queue page (the govuk tree)", () => {
       expect(sameFor(res.text, p.signed.csrf), raw).toBe(sameFor((await p.get(NOWHERE)).text, p.signed.csrf));
     }
     // A request with no session learns nothing and is sent to sign-in; the Conduit is not asked.
-    const asOk = await w.as(ok);
+    const asOk = await w.as("official-analyst");
     const before = w.conduit.calls.length;
-    const bare = await request((await w.as("official-analyst")).app).get(queueUrl(WING));
+    const bare = await request(asOk.app).get(queueUrl(WING));
     expect(bare.status).toBe(302);
     expect(bare.headers["location"]).toBe("/session/sign-in");
     expect(w.conduit.calls.length).toBe(before);
