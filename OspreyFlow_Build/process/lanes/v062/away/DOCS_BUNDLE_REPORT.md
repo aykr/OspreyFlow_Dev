@@ -1,4 +1,4 @@
-State: RUNNING at 15:47Z: all three units in; waiting on the account memory (22.6 GB, over 20) before AE3's walks and the full gate
+State: RUNNING at 16:00Z: make -k ci green but for the server skips (after fixes 2 to 4); make test running
 
 # DOCS bundle report (30 November 2026)
 
