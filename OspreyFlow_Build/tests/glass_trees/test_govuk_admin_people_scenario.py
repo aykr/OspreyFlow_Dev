@@ -616,7 +616,7 @@ PLANTS: list[
     ),
     (
         "admin left in the known list",
-        _replace("known", '"panel-frames",', '"panel-frames", "admin",'),
+        _replace("known", '"reports-dashboards",', '"reports-dashboards", "admin",'),
         known_list_problems,
         "still holds",
     ),

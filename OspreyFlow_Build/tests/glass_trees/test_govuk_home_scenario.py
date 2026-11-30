@@ -175,7 +175,7 @@ def test_each_check_is_red() -> None:
     unrouted = re.sub(r'(- id: top-bar-home\n(?:    .*\n)*?    route: )"/"', r'\1""', functions, count=1)
     assert unrouted != functions
     assert "the top-bar-home row does not borrow / as the owner's P7 (a) lets it" in row_problems(unrouted, known)
-    still = known.replace('    "panel-frames",\n', '    "panel-frames",\n    "top-bar-home",\n', 1)
+    still = known.replace('    "reports-dashboards",\n', '    "reports-dashboards",\n    "top-bar-home",\n', 1)
     assert still != known
     assert "top-bar-home is still listed in KNOWN_WITHOUT_SCENARIO" in row_problems(functions, still)
     section = section_of(spec)

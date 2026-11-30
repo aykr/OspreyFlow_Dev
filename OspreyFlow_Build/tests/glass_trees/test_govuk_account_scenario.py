@@ -190,7 +190,7 @@ def test_each_check_is_red() -> None:
     unrouted = functions.replace('    route: "/account"', '    route: ""', 1)
     assert unrouted != functions
     assert "the sign-in-session row's route is '': its page is /account" in row_problems(unrouted, known)
-    still = known.replace('    "panel-frames",\n', '    "panel-frames",\n    "sign-in-session",\n', 1)
+    still = known.replace('    "reports-dashboards",\n', '    "reports-dashboards",\n    "sign-in-session",\n', 1)
     assert still != known
     assert "sign-in-session is still listed in KNOWN_WITHOUT_SCENARIO" in row_problems(functions, still)
     routes = read(ROUTES)

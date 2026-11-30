@@ -1441,7 +1441,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a path that is not a file", _in_section('`services/api/patterns.py` "the honest difference"', '`services/api/pattern.py` "the honest difference"'), citation_problems, "which is not a file"),
     ("the row routed while GG4i is not whole", _row(ROW, route=PATH), function_problems, "routed when GG4i4 merges"),
     ("the row's scenarios changed", _row(ROW, scenario=ROW_SCENARIO + ", PQ1"), function_problems, "changes no row"),
-    ("a row added", lambda d: d["functions"].append({**d["functions"][0], "id": "query-builder-page"}), function_problems, "not 65"),
+    ("a row added", lambda d: d["functions"].append({**d["functions"][0], "id": "query-builder-page"}), function_problems, "not 66"),
     ("the page's path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the page's path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/patterns"'), module_problems, "its path"),
