@@ -3,6 +3,13 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 11:00 UTC: one page-test worker on macOS (the owner, in chat)
+
+1. **RULES1's `f46be473` stays:** `maxWorkers: 1` for the page tests (`apps/pages/vitest.config.ts`) on macOS only; Linux and GitHub keep vitest's default. It replaces the owner's "no vitest change for now" of this morning, which was said before there was a measurement. Its builder measured the page suite failing on `EADDRNOTAVAIL` three times (184, 325 and 23 tests), then passing 1,977 of 1,977 in about 115 seconds with one worker.
+2. **RULES1 goes first,** through its light seat and proof, ahead of anything else: every bundle after it needs the setting.
+3. **The port count is measured during RULES1's remaining runs.** If it stays low, the conductor says whether the limit of two heavy runs at once can go to three, and the owner decides.
+4. **No bundle's Mac round starts before the bundle holds the setting,** which comes when its session takes main in after RULES1 lands.
+
 ## 30 November 2026, about 10:40 UTC: STU1 to the Studio bundle; two parts in no unit (the owner, in chat)
 
 A. **STU1.**
