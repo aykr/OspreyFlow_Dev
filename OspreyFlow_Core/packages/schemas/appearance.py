@@ -70,8 +70,34 @@ class ThemesSettings(BaseModel):
     banner_text: BannerText = None
 
 
+class LogoRecord(BaseModel):
+    """The logo, as the appearance file records it (Amendment 6 point 5): its kind and the SHA-256
+    digest of its bytes, never the bytes, which sit beside the file."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["png", "svg"]
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class AppearanceHeld(ThemesSettings):
+    """The appearance file: the Themes keys, whole, and the logo's record when one is set. Never
+    `brand` or `govuk_identity`."""
+
+    logo: LogoRecord | None = None
+
+
+class LogoTold(BaseModel):
+    """The logo as the public read tells it: its fixed address and its digest, no path on disk."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    address: Literal["/v1/appearance/logo"]
+    sha256: str
+
+
 #: The Themes keys, in the order the file and the form hold them.
-THEMES_KEYS: tuple[str, ...] = tuple(ThemesSettings.model_fields)
+THEMES_KEYS: tuple[str, ...] = tuple(ThemesSettings.model_fields)  # never `logo`
 #: The two keys of `appearance:` that are deployment settings, never the file's (point 4).
 IDENTITY_KEYS: tuple[str, ...] = ("brand", "govuk_identity")
 
@@ -91,6 +117,10 @@ class AppearanceTold(BaseModel):
     organisation: str | None
     phase: Literal["alpha", "beta", "live", "none"]
     banner_text: str | None = Field(default=None, exclude_if=lambda unset: unset is None)
+    #: Slice AD4a2: when a logo is set, its address and digest; left out when not.
+    logo: LogoTold | None = Field(default=None, exclude_if=lambda unset: unset is None)
 
 
-ALL_MODELS: tuple[type[BaseModel], ...] = (ThemesSettings, AppearanceTold)
+ALL_MODELS: tuple[type[BaseModel], ...] = (
+    ThemesSettings, LogoRecord, AppearanceHeld, LogoTold, AppearanceTold,
+)  # fmt: skip

@@ -36,6 +36,7 @@ from services.api.appearance_admin import (
 )
 
 from principal_auth import PrincipalResolutionError
+from tests.services.api.test_appearance_admin import InMemoryAudit
 from schemas.deployment import AppearanceConfig
 from schemas.domain import Principal
 
@@ -91,7 +92,10 @@ class World:
     def __init__(self, tmp_path: Path, installed: AppearanceConfig = INSTALLED) -> None:
         self.folder = tmp_path / "appearance-settings"
         self.file = self.folder / APPEARANCE_FILE
-        self.admin = AppearanceAdmin(installed=installed, settings_file=AppearanceFile(self.folder))
+        self.audit = InMemoryAudit()
+        self.admin = AppearanceAdmin(
+            installed=installed, settings_file=AppearanceFile(self.folder), audit=self.audit
+        )
 
     def stamp(self) -> tuple[bool, bytes]:
         return (self.file.exists(), self.file.read_bytes() if self.file.exists() else b"")
@@ -333,7 +337,7 @@ def test_the_appearance_file_replaces_osprey_yamls_themes_keys_whole(
             brand="ospreyflow", govuk_identity=True, service_name="Another name",
             organisation="Another organisation", phase="alpha", banner_text="Another banner",
         ),
-        settings_file=AppearanceFile(world.folder),
+        settings_file=AppearanceFile(world.folder), audit=InMemoryAudit(),
     )  # fmt: skip
     app.state.appearance_admin = restarted
     body = _client().get("/v1/appearance").json()

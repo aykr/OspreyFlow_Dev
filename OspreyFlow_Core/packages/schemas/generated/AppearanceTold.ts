@@ -6,6 +6,8 @@ export type ServiceName = string | null;
 export type Organisation = string | null;
 export type Phase = "alpha" | "beta" | "live" | "none";
 export type BannerText = string | null;
+export type Address = "/v1/appearance/logo";
+export type Sha256 = string;
 
 /**
  * `GET /v1/appearance`'s answer, to everyone, before sign-in as well as after (Amendment 6
@@ -21,4 +23,12 @@ export interface AppearanceTold {
   organisation: Organisation;
   phase: Phase;
   banner_text?: BannerText;
+  logo?: LogoTold | null;
+}
+/**
+ * The logo as the public read tells it: its fixed address and its digest, no path on disk.
+ */
+export interface LogoTold {
+  address: Address;
+  sha256: Sha256;
 }

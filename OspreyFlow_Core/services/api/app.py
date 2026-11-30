@@ -551,6 +551,7 @@ from . import (
     sentence_rules,
 )
 from . import appearance_admin as appearance_admin_module
+from . import appearance_logo as appearance_logo_module
 from . import audit_section as audit_section_module
 from . import compute_routes as compute_routes_module
 from . import connections as connections_module
@@ -1649,9 +1650,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     prefetch_schedule.start()
     # ADR-152 Amendment 6: *Admin › Themes*; its appearance file replaces `osprey.yaml`'s Themes
     # keys whole once changed there, `brand` and `govuk_identity` always `osprey.yaml`'s.
+    # Every change is audited in the general audit (point 9, slice AD4a2).
     app.state.appearance_admin = appearance_admin_module.AppearanceAdmin(
         installed=appearance_admin_module.load_installed(config.osprey_config_path),
         settings_file=appearance_admin_module.AppearanceFile.from_env(),
+        audit=audit,
     )
 
     # ADR-109 phase F, ruling 7: the daily sweep for verifying documents that lapse — the clock
@@ -9976,16 +9979,96 @@ async def put_appearance_route(
     in words (422 `appearance_refused`), and so is any other key, or a value outside its limits;
     nothing is written. The body is read here, not by FastAPI, so no refusal echoes what was sent.
 
-    **Not audited yet:** the general audit row (`appearance_changed`, point 9) is slice AD4a2's."""
+    Audited `appearance_changed` (point 9): a row that cannot be written puts the file back and
+    answers 503 (`audit_unavailable`)."""
     try:
         settings = appearance_admin_module.themes_body(await request.body())
-        await admin.change(principal.id, settings)
+        await admin.change(principal, settings)
     except appearance_admin_module.AppearanceRefused as refused:
         detail: dict[str, str] = {"error": "appearance_refused"}
         if refused.field is not None:
             detail["field"] = refused.field
         detail["detail"] = refused.words
         raise HTTPException(status_code=refused.status, detail=detail) from None
+    return _appearance_told(admin)
+
+
+#: The logo's own policy and headers (Amendment 6 point 5): drawn only as an `<img>`, and opened on
+#: its own address it runs nothing, fetches nothing and is sandboxed.
+LOGO_POLICY: Final[str] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+
+
+def _logo_refused(words: str, status: int) -> HTTPException:
+    return HTTPException(
+        status_code=status, detail={"error": "appearance_logo_refused", "detail": words}
+    )
+
+
+async def _bounded_body(request: Request, limit: int) -> bytes:
+    """The body, read no further than `limit` bytes and one more, so a body too large is refused
+    before it is held whole or parsed (never `UploadFile`, whose one route here reads all)."""
+    held = bytearray()
+    async for piece in request.stream():
+        held.extend(piece)
+        if len(held) > limit:
+            break
+    return bytes(held[: limit + 1])
+
+
+@app.get("/v1/appearance/logo")
+async def get_appearance_logo_route(admin: AppearanceAdminDep) -> Response:
+    """ADR-152 Amendment 6 point 5: the logo, to everyone, **before sign-in** (the third route of
+    this app with no principal, `test_principal_free_routes.py`). The bytes as they were checked,
+    with the type of what was checked, whatever the request asks; `nosniff`; a policy of its own;
+    `no-cache` with the digest as its `ETag`. Nothing is read from the request."""
+    logo = admin.logo()
+    if logo is None:
+        return JSONResponse(
+            status_code=404, content={"detail": "There is no logo."},
+            headers={"Cache-Control": "no-cache"},
+        )  # fmt: skip
+    return Response(
+        content=logo.data,
+        media_type=logo.content_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": LOGO_POLICY,
+            "Cache-Control": "no-cache",
+            "ETag": f'"{logo.sha256}"',
+        },
+    )
+
+
+@app.put("/v1/appearance/logo", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
+async def put_appearance_logo_route(
+    request: Request, principal: PrincipalDep, admin: AppearanceAdminDep
+) -> JSONResponse:
+    """ADR-152 Amendment 6 point 5: the logo, as raw bytes with their `Content-Type` (`image/png`
+    or `image/svg+xml`), at most 256 KB (judged on at most that and one byte read), checked
+    (`services/api/appearance_logo.py`), each refusal in words (413 or 422
+    `appearance_logo_refused`) with the logo in force left as it was. Audited
+    `appearance_logo_changed`, its digest, never its bytes."""
+    data = await _bounded_body(request, appearance_logo_module.MAX_LOGO_BYTES)
+    try:
+        logo = appearance_logo_module.checked_logo(data, request.headers.get("content-type"))
+    except appearance_logo_module.LogoRefused as refused:
+        raise _logo_refused(refused.words, refused.status) from None
+    try:
+        await admin.set_logo(principal, logo)
+    except appearance_admin_module.AppearanceRefused as refused:
+        raise _logo_refused(refused.words, refused.status) from None
+    return _appearance_told(admin)
+
+
+@app.delete("/v1/appearance/logo", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
+async def delete_appearance_logo_route(
+    principal: PrincipalDep, admin: AppearanceAdminDep
+) -> JSONResponse:
+    """ADR-152 Amendment 6 point 5: the logo removed; 404 in words when there is none. Audited."""
+    try:
+        await admin.remove_logo(principal)
+    except appearance_admin_module.AppearanceRefused as refused:
+        raise _logo_refused(refused.words, refused.status) from None
     return _appearance_told(admin)
 
 

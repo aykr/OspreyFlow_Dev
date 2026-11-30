@@ -125,13 +125,17 @@ async def _scenario(folder: Path, watch: _WatchedFlock) -> None:
     from schemas.appearance import ThemesSettings
     from schemas.deployment import AppearanceConfig
 
-    one = AppearanceAdmin(installed=AppearanceConfig(), settings_file=AppearanceFile(folder))
-    two = AppearanceAdmin(installed=AppearanceConfig(), settings_file=AppearanceFile(folder))
+    from tests.services.api.test_appearance_admin import InMemoryAudit
+
+    one = AppearanceAdmin(installed=AppearanceConfig(), settings_file=AppearanceFile(folder),
+                          audit=InMemoryAudit())  # fmt: skip
+    two = AppearanceAdmin(installed=AppearanceConfig(), settings_file=AppearanceFile(folder),
+                          audit=InMemoryAudit())  # fmt: skip
     at_write, go = asyncio.Event(), threading.Event()
     real_save = one._file.save
     loop = asyncio.get_running_loop()
 
-    def held_save(settings: ThemesSettings) -> None:
+    def held_save(settings: object) -> None:
         loop.call_soon_threadsafe(at_write.set)
         go.wait(WATCHDOG)
         real_save(settings)

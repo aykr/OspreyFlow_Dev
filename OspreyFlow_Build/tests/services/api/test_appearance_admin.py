@@ -16,6 +16,7 @@ import os
 import stat
 import threading
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -28,6 +29,7 @@ from services.api.appearance_admin import (
     AppearanceFile,
     AppearanceRefused,
     load_installed,
+    themes_of,
 )
 
 from schemas.appearance import ThemesSettings
@@ -40,8 +42,26 @@ LOCK_FILE = ".appearance.lock"
 PATIENCE = 5.0
 
 
+class InMemoryAudit:
+    """`AuditWriter.record` as the store calls it: each row's arguments kept, and, while `failing`,
+    refused as the real writer refuses (`AuditWriteError`)."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict[str, Any]] = []
+        self.failing = False
+
+    async def record(self, **row: Any) -> None:
+        from services.api.audit import AuditWriteError
+
+        if self.failing:
+            raise AuditWriteError(f"audit write failed for action {row['action']!r}: planted")
+        self.rows.append(row)
+
+
 def _admin(folder: Path) -> AppearanceAdmin:
-    return AppearanceAdmin(installed=INSTALLED, settings_file=AppearanceFile(folder))
+    return AppearanceAdmin(
+        installed=INSTALLED, settings_file=AppearanceFile(folder), audit=InMemoryAudit()
+    )
 
 
 # --- TH9: the write ----------------------------------------------------------------------------
@@ -111,7 +131,7 @@ async def test_two_changes_at_once_are_both_applied_one_after_the_other(tmp_path
     at_write, go = threading.Event(), threading.Event()
     real_save = one._file.save
 
-    def held_save(settings: ThemesSettings) -> None:
+    def held_save(settings: Any) -> None:
         at_write.set()
         assert go.wait(PATIENCE), "the test never let the first change go"
         real_save(settings)
@@ -120,7 +140,7 @@ async def test_two_changes_at_once_are_both_applied_one_after_the_other(tmp_path
     reads: list[str] = []
     real_load = two._file.load
 
-    def watched_load() -> ThemesSettings | None:
+    def watched_load() -> Any:
         reads.append("read")
         return real_load()
 
@@ -139,9 +159,11 @@ async def test_two_changes_at_once_are_both_applied_one_after_the_other(tmp_path
     go.set()
     made_first = await asyncio.wait_for(first, PATIENCE)
     made_second = await asyncio.wait_for(second, PATIENCE)
-    assert made_first.before is None and made_first.after == FIRST
-    assert made_second.before == FIRST, "the second did not read the file as the first left it"
-    assert made_second.after == SECOND
+    assert made_first.before is None and themes_of(made_first.after) == FIRST
+    assert made_second.before is not None and themes_of(made_second.before) == FIRST, (
+        "the second did not read the file as the first left it"
+    )
+    assert themes_of(made_second.after) == SECOND
     assert one.in_force().service_name == two.in_force().service_name == "Deliveries"
 
 

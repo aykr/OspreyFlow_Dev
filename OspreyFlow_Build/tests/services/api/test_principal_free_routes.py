@@ -1,7 +1,8 @@
 """Which routes of the Conduit answer without sign-in (Scenario TH, row TH5; slice AD4a1;
 `spec/03_CONDUIT_MIDDLEWARE.md` §1, "no page of this API answers without sign-in except"):
-exactly `/healthz` (`liveness_route`, the owner's decision of 24 September 2026) and
-`GET /v1/appearance` (`get_appearance_route`, ADR-152 Amendment 6 point 7).
+exactly `/healthz` (`liveness_route`, the owner's decision of 24 September 2026), `GET /v1/appearance`
+(`get_appearance_route`, ADR-152 Amendment 6 point 7) and `GET /v1/appearance/logo`
+(`get_appearance_logo_route`, point 5; slice AD4a2).
 
 Until this file, nothing pinned that set: `test_route_rights.py`'s table gives `None` both to a
 route any signed-in person may call and to one nobody need sign in for, and `liveness_route` only
@@ -28,7 +29,7 @@ from services.api.app import app
 from services.api.auth import bearer_scheme
 
 #: The routes that answer with no principal, written here as the test's own data.
-WITHOUT_SIGN_IN = {"liveness_route", "get_appearance_route"}
+WITHOUT_SIGN_IN = {"liveness_route", "get_appearance_route", "get_appearance_logo_route"}
 #: The WebSocket routes, each of which resolves its principal in its own body.
 SOCKETS_SIGNING_IN_THEMSELVES = {"stream"}
 
@@ -66,7 +67,10 @@ def test_the_walk_reads_every_route_and_most_ask_for_sign_in() -> None:
     http = [r for r in app.routes if isinstance(r, APIRoute)]
     assert len(http) > 300
     asking = {r.endpoint.__name__ for r in http if _asks_for_sign_in(r.dependant)}
-    assert {"me_route", "readiness_route", "put_appearance_route", "start_external_run_route"} <= asking
+    assert {
+        "me_route", "readiness_route", "put_appearance_route", "put_appearance_logo_route",
+        "delete_appearance_logo_route", "start_external_run_route",
+    } <= asking  # fmt: skip
 
 
 def test_a_second_route_with_no_principal_is_found() -> None:
