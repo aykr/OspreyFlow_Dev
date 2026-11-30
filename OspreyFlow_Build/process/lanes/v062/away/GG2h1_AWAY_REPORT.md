@@ -224,7 +224,7 @@ Run on 30 November 2026 by the PIC1 review session (`~/away-rv-pics`, branch `ca
     left by this session's own build. With that folder moved aside it passed (75 passed).
   - `npm run test:govuk --workspace apps/pages`: 368 passed, 1 failed (RS13, fixed below; the file then gave 11 passed).
   - `npm run test:csp`: Chromium 47 passed. WebKit 47 failed at launch, because WebKit cannot start on this server.
-  - The page keyboard suite: see the unit report.
+  - The page keyboard suite (`keyboard/playwright.config.ts`): 81 passed.
 - **Fixed:** `6f05469d3`. RS13 (`live-explain.spec.ts`, from GG4i3) said the page body must not contain "try again". The merged live
   page also carries GG2f3's *Save a smaller view* section, which is hidden but still holds a "Try again" choice, so RS13 was red twice.
   It now reads only the text that is shown (`useInnerText`). No product code changed.
