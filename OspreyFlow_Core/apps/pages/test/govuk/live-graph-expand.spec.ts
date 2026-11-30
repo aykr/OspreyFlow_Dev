@@ -58,7 +58,8 @@ const prompt = (page: Page): Locator => page.locator("#live-graph-prompt");
 const menu = (page: Page): Locator => page.locator("#live-graph-menu");
 const notice = (page: Page): Locator => page.locator("#live-graph-notice");
 const drawn = (page: Page): Locator => page.locator("#graph");
-const paths = (writes: Recorded[]): string[] => writes.filter((w) => w.method === "POST").map((w) => w.path.replace(`/v1/investigations/${CASE}/`, ""));
+// The writes a case makes: GG3i's one first-seen read at load (a POST that reads, for playback) is not one of them.
+const paths = (writes: Recorded[]): string[] => writes.filter((w) => w.method === "POST" && w.path !== "/v1/analytics/first-seen").map((w) => w.path.replace(`/v1/investigations/${CASE}/`, ""));
 
 function run(world: ExpandWorld, body: (page: Page, server: LiveServer) => Promise<void>, level: Level = "editor", snapshot: unknown = LINE) {
   return async ({ page }: { page: Page }) => {
@@ -79,13 +80,24 @@ async function onFirst(page: Page): Promise<void> {
   await expect(page.locator("#live-graph-panel-label")).toHaveText("Hale, Rowan");
 }
 
+// GG2f1b (scenario GW127): an add from a search hit is a server-side post that answers 303 to this page, so the module never sees the
+// add's answer; the node arrives from the stream's frame alone, and is drawn once.
+test("SD1: a node added from a search hit arrives from the stream's frame and is drawn once", run({ around: {} }, async (page, server) => {
+  server.push({ op: "add", nodes: [nodeOf("pier-office", "Site", { name: "Pier office" })], edges: [] });
+  await expect(drawn(page)).toHaveAttribute("data-drawn-items", "7");
+  await page.waitForTimeout(300);
+  await expect(drawn(page)).toHaveAttribute("data-drawn-items", "7");
+  // Nothing is written by the page: its one load-time read (GG3i's first-seen, a POST that reads) aside, no call is made.
+  expect(server.writes.filter((w) => w.method === "POST" && !w.path.endsWith("/analytics/first-seen")).map((w) => w.path)).toEqual([]);
+}));
+
 test.describe("expanding the live graph", () => {
   test("GW27: Enter on a focused item previews once, then expands it by every type at depth 1; the new items come from the stream", run({ around: { a: { ASSOCIATE_OF: 9, OWNS: 3 } } }, async (page, server) => {
     await onFirst(page);
     await page.keyboard.press("Enter");
     await expect(drawn(page)).toHaveAttribute("data-drawn-items", "18");
     expect(paths(server.writes)).toEqual(["expand/preview", "expand"]);
-    const [preview, expand] = server.writes.filter((w) => w.method === "POST");
+    const [preview, expand] = server.writes.filter((w) => w.method === "POST" && w.path !== "/v1/analytics/first-seen");
     expect(preview!.body).toEqual({ request: { node_ids: ["a"], depth: 1 } });
     expect(expand!.body).toEqual({ request: { node_ids: ["a"], depth: 1 } });
     // Drawn once: the response's own delta is never applied as well (the store counts each item once).

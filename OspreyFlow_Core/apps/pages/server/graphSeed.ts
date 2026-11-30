@@ -1,0 +1,108 @@
+/**
+ * *Add to the case's graph* from a search hit, the search page's one write (slice GG2f1b; `spec/03` §3.2, `POST …/working-set/add-by-ids`;
+ * ADR-152 decision 5; scenario GW126 to GW136 and SP18; GG2f1's questions 2 and 3, ruled (a)):
+ *
+ *   POST /cases/search?case=<id>&q=…[&…the search's own fields]     _csrf, node      one `POST …/working-set/add-by-ids`
+ *
+ * The form is a plain post on each hit, offered to a reader at Editor or above on the case (the search page reads the case list once for
+ * the level, `search.ts`); its address is the search's own, so the way back is the search the reader was on. The body sent is built here,
+ * **exactly** `{"node_ids": [<the hit's node>], "link_ids": []}`, never the form passed through: the route's model is a plain `BaseModel`,
+ * which would drop `_csrf` silently rather than refuse it. A hand-made node is sent as given; the route reads each id for the reader
+ * (rule 3) and counts what it could not add, never which.
+ *
+ * What it answers: the add taken and all shown, `303` to the case's live graph (`/cases/graph?case=…`), where the node arrives from the
+ * stream (scripts on) or the scripts-off sentence stands; `not_shown` above 0, `303` back to the search with "It could not be added." said
+ * once; the route's 403 (a Viewer, or no right to investigate), its words for it (a 403); its 404 (another unit's case, no level, none),
+ * the page of a path nothing serves; the cap (409 `limit_exceeded`), a page in `spec/02`'s words with *Save a smaller view…* and *Cancel*;
+ * any other 409, "It could not be added just now. Try again."; a 401, sign in again; anything else, could not be carried out (a 502). A
+ * post that is not this form's (another field, an empty or dotted node) is the 404 page and nothing is asked.
+ */
+import { capSentence } from "@ospreyflow/glass-shared";
+import type { Request, Response } from "express";
+
+import { SessionEnded } from "./accessToken.js";
+import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
+import type { ForwardSettings } from "./config.js";
+import { NOT_FOUND } from "./views/notFoundWords.js";
+import { refusalWords } from "./views/studioWords.js";
+
+declare module "express-session" {
+  interface SessionData {
+    /** What an add from a search hit could not do, for the search it came from to say once (slice GG2f1b). */
+    searchSaid?: { address: string; words: string };
+  }
+}
+
+export const SEED_WORDS = {
+  add: "Add to the case's graph",
+  addLabel: (name: string): string => `Add ${name} to the case's graph`,
+  notShown: "It could not be added.",
+  needsEditor: "You need the Editor level on this case to change its graph.",
+  needsRight: "You need the right to investigate to change the case's graph.",
+  capTitle: "Too many for the case's graph",
+  nothingAdded: "Nothing has been added.",
+  saveSmaller: "Save a smaller view…",
+  cancel: "Cancel",
+  otherConflict: "It could not be added just now. Try again.",
+  failed: "It could not be added just now. Nothing has changed. Try again in a few minutes.",
+  toSearch: "Back to the search",
+} as const;
+
+interface Settings {
+  forward: ForwardSettings | undefined;
+  log: (message: string) => void;
+}
+
+const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
+
+/** The search's own address, which the form posts to and the way back returns to: the page's path and the query as it came. */
+export const searchAddress = (req: Request): string => `/cases/search${req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : ""}`;
+
+export async function seedPost(req: Request, res: Response, caseId: string): Promise<void> {
+  const notFound = (): void => void res.status(404).render("error", { ...NOT_FOUND });
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  if (Object.keys(body).some((key) => key !== "_csrf" && key !== "node")) return notFound();
+  const node = body["node"];
+  if (!plain(node)) return notFound();
+  const back = searchAddress(req);
+  const said = (status: number, words: string, extra: Record<string, unknown> = {}): void =>
+    void res.status(status).render("graph-seed", { title: SEED_WORDS.add, page: "graph-seed", words: SEED_WORDS, said: words, back, ...extra });
+
+  const settings = req.app.locals["studio"] as Settings;
+  const auth = req.session.auth;
+  if (!auth || !settings.forward) return said(503, SEED_WORDS.failed);
+  let reply;
+  try {
+    const conduit = await conduitFor(settings.forward, auth, settings.log);
+    reply = await conduit({ method: "POST", path: v1("investigations", caseId, "working-set", "add-by-ids"), json: { node_ids: [node], link_ids: [] } });
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    if (!(error instanceof ConduitUnreachable)) settings.log("pages: search: the person's access could not be prepared (502)");
+    return said(502, SEED_WORDS.failed);
+  }
+  if (reply.status === 401) return said(401, refusalWords(401, undefined, ""));
+  if (reply.status === 404) return notFound();
+  if (reply.status === 403) {
+    const right = (reply.json as { detail?: { error?: unknown } } | undefined)?.detail?.error === "right_required";
+    return said(403, right ? SEED_WORDS.needsRight : SEED_WORDS.needsEditor);
+  }
+  if (reply.status === 409) {
+    const refused = reply.json as { error?: unknown; cap?: unknown; would_be?: unknown; cap_kind?: unknown } | undefined;
+    const isCount = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0;
+    if (refused?.error === "limit_exceeded" && isCount(refused.cap) && isCount(refused.would_be)) {
+      return said(409, capSentence({ cap: refused.cap, would_be: refused.would_be, ...(typeof refused.cap_kind === "string" ? { cap_kind: refused.cap_kind } : {}) }), {
+        cap: { nothing: SEED_WORDS.nothingAdded, save: `/cases?case=${encodeURIComponent(caseId)}#saved-views` },
+      });
+    }
+    return said(409, SEED_WORDS.otherConflict);
+  }
+  const answer = reply.json as { not_shown?: unknown; outcome?: unknown } | undefined;
+  if (reply.status !== 200 || typeof answer?.not_shown !== "number" || !Number.isInteger(answer.not_shown) || answer.not_shown < 0 || typeof answer.outcome !== "object" || answer.outcome === null) {
+    return said(502, SEED_WORDS.failed);
+  }
+  if (answer.not_shown > 0) {
+    req.session.searchSaid = { address: back, words: SEED_WORDS.notShown };
+    return void res.redirect(303, back);
+  }
+  res.redirect(303, `/cases/graph?case=${encodeURIComponent(caseId)}`);
+}
