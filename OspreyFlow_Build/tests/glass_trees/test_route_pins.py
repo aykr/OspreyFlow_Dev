@@ -34,6 +34,20 @@ SCENARIO_TESTS = [
     "test_govuk_alert_queue_scenario",
     "test_govuk_saved_view_scenario",
     "test_govuk_live_graph_scenario",
+    "test_studio_frame_scenarios",
+    "test_dataset_map_scenario",
+    "test_model_step_scenario",
+    "test_govuk_model_proposals_scenario",
+    "test_govuk_studio_load_rules_scenario",
+    "test_govuk_studio_publish_scenario",
+    "test_govuk_studio_runs_scenario",
+    "test_govuk_studio_promotions_scenario",
+    "test_govuk_studio_drawn_merge_scenario",
+    "test_govuk_studio_external_scenario",
+    "test_govuk_studio_verify_scenario",
+    "test_govuk_studio_sources_scenario",
+    "test_govuk_screening_lists_scenario",
+    "test_govuk_studio_connect_scenario",
 ]
 
 #: The page's own path, where its test has no `PATH` (or `ROUTE`) of its own.

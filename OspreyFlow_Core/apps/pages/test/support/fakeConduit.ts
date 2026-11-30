@@ -51,6 +51,23 @@ import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { answerLoadRules } from "../govuk/loadRulesConduit.js";
+import { answerPublish } from "../govuk/publishConduit.js";
+import { answerPreview, answerSchedule } from "../govuk/scheduleConduit.js";
+import { answerPromotions } from "../govuk/promotionsConduit.js";
+import { answerDrawnMerge } from "../govuk/drawnMergeConduit.js";
+import { answerRemovedLayers } from "../govuk/removedLayersConduit.js";
+import { answerExternal } from "../govuk/externalConduit.js";
+import { answerVerify } from "../govuk/verifyConduit.js";
+import { answerSources } from "../govuk/studioSourcesConduit.js";
+import { SCHEME, answerGovernance } from "../govuk/sourceGovernanceConduit.js";
+import { answerRegister } from "../govuk/sourceRegisterConduit.js";
+import { answerLists } from "../govuk/screeningConduit.js";
+import { answerManage } from "../govuk/screeningManageConduit.js";
+import { answerConnect } from "../govuk/connectConduit.js";
+import { answerProposals } from "./modelProposalsConduit.js";
+import type { FakeProposal } from "./modelProposalsConduit.js";
+
 export interface CaseRow {
   id: string;
   name: string;
@@ -113,6 +130,8 @@ export interface Person {
    * dataset's own gate and the rights (`refuse_loading_a_composite`, `services/api/app.py`).
    */
   datasetKind?: "composite" | "drawn";
+  /** The person's clearance as `GET /v1/me` answers it (slice IS5b3); OFFICIAL when not given. */
+  clearance?: string;
 }
 
 /** The words the real Conduit sends with those 409s, as `dataset_scope.py` and `app.py` word them (the composite named: past the gate). */
@@ -242,6 +261,8 @@ export interface FakeConduit {
   orders: Map<string, FakeOrder>;
   /** The next save of a run order answers 500, once (a failing store). */
   failNextOrderSave: boolean;
+  /** Each dataset's proposed link types (slice IS2d), which the proposals routes list and decide: a test seeds them and reads them back. */
+  proposals: Map<string, FakeProposal[]>;
   people: Map<string, Person>;
   stop(): Promise<void>;
 }
@@ -297,6 +318,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     nextOtherConflict: undefined,
     orders: new Map(),
     failNextOrderSave: false,
+    proposals: new Map(),
     people: new Map(people.map((p) => [p.token, p])),
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
@@ -347,7 +369,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     const has = (...rights: string[]): boolean => rights.every((r) => person.rights.includes(r));
 
     if (path === "/v1/me" && method === "GET") {
-      return json(res, 200, { id: person.id ?? "analyst-1", clearance: "OFFICIAL", org_unit: "unit-1", roles: person.roles ?? [], receivable_handling_codes: [] });
+      return json(res, 200, { id: person.id ?? "analyst-1", clearance: person.clearance ?? "OFFICIAL", org_unit: "unit-1", roles: person.roles ?? [], receivable_handling_codes: [] });
     }
     if (path === "/v1/me/rights" && method === "GET") return json(res, 200, { rights: [...person.rights].sort() });
     if (path === "/v1/investigations" && method === "GET") return json(res, 200, person.cases);
@@ -380,8 +402,12 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/runs$/.exec(path);
     if (found && method === "GET") {
       if (!has("run_pipelines")) return json(res, 403, { detail: "Missing right: run_pipelines" });
-      if (!visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
-      return json(res, 200, person.runs?.[decodeURIComponent(found[2] as string)] ?? []);
+      const opened = visibleCase(decodeURIComponent(found[1] as string));
+      if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
+      // The pipeline's own gate (`get_authorized_studio_recipe`): none, or another unit's, is refused alike (catch-up, 29 November 2026).
+      const pipeline = decodeURIComponent(found[2] as string);
+      if (!(person.pipelines ?? []).some((r) => r["recipe_id"] === pipeline)) return json(res, 404, { error: "studio_recipe_not_found" });
+      return json(res, 200, person.runs?.[pipeline] ?? []);
     }
     found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)$/.exec(path);
     if (found && method === "GET") {
@@ -400,12 +426,184 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       if (!latest || (person.recipesDenied ?? []).includes(id)) return json(res, 404, { detail: "Not Found" });
       return json(res, 200, { ...latest, pipeline: latest["pipeline"] ?? canonicalChain(latest) });
     }
-    found = /^\/v1\/datasets\/([^/]+)\/sources$/.exec(path);
-    if (found && method === "GET") {
-      if (!has("add_ingest_files")) return json(res, 403, { detail: "Missing right: add_ingest_files" });
-      if (!visibleDataset(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
-      return json(res, 200, person.sources ?? []);
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/checks$/.exec(path);
+    // A pipeline's load rules, read and saved, in the real routes' order (slice CK1).
+    if (
+      found &&
+      answerLoadRules(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    // A pipeline's Test, in the real route's order (slice IS5g1).
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/verify$/.exec(path);
+    if (
+      found &&
+      answerVerify(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    // A deployed pipeline's external orchestration and its dataset's quota, in the real routes' order (slice IS5d5).
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/(owned-externally|quota)$/.exec(path);
+    if (
+      found &&
+      answerExternal(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        route: found[3] as string,
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    // A deployed pipeline's schedule, its pause and resume, and the schedule's preview, in the real routes' order (slice IS5e2).
+    if (path === "/v1/ingest/schedule-preview" && answerPreview(res, method, body, has)) return;
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/schedule(?:\/(pause|resume))?$/.exec(path);
+    if (
+      found &&
+      answerSchedule(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        action: found[3] ?? "",
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)(?:\/(publish|run|versions))?$/.exec(path);
+    // A pipeline's draft read, its deploy, its run (slice IS5e1) and its reopening as a new version (slice IS5e3), in the real routes' order.
+    if (
+      found &&
+      answerPublish(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        action: found[3] ?? "",
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    // A dataset's removed cases' layers: the list, a merge through its grant, and a delete after its dry run (slice IS5d3b).
+    found =
+      /^\/v1\/datasets\/([^/]+)\/removed-cases(?:\/([^/]+)\/(merge-sheet|delete\/dry-run|layer))?$/.exec(path) ??
+      /^\/v1\/datasets\/([^/]+)\/(layer-merges)\/([^/]+)$/.exec(path);
+    if (found) {
+      const grant = found[2] === "layer-merges";
+      const step = grant ? "grant" : found[3] === undefined ? "list" : found[3] === "merge-sheet" ? "open" : found[3] === "layer" ? "delete" : "dry-run";
+      if (
+        answerRemovedLayers(res, {
+          method,
+          datasetId: decodeURIComponent(found[1] as string),
+          route: step,
+          caseId: grant || found[2] === undefined ? "" : decodeURIComponent(found[2]),
+          grantId: grant ? decodeURIComponent(found[3] as string) : "",
+          body,
+          person,
+          has,
+          visibleDataset,
+        })
+      )
+        return;
     }
+    // A drawn dataset's merge: its targets, its sheet, its dry run and the merge, in the real routes' order (slice IS5d4).
+    found = /^\/v1\/datasets\/([^/]+)\/(merge-targets|merge-sheet|merges\/dry-run|merges)$/.exec(path);
+    if (
+      found &&
+      answerDrawnMerge(res, {
+        method,
+        datasetId: decodeURIComponent(found[1] as string),
+        route: found[2] as string,
+        query: target.searchParams,
+        body,
+        person,
+        has,
+        visibleDataset,
+      })
+    )
+      return;
+    // A dataset's analyst promotions, a promotion's details and its decision, in the real routes' order (slice IS5d3a).
+    found = /^\/v1\/datasets\/([^/]+)\/promotions(?:\/([^/]+)(?:\/(decision))?)?$/.exec(path);
+    if (
+      found &&
+      answerPromotions(res, {
+        method,
+        datasetId: decodeURIComponent(found[1] as string),
+        promotionId: found[2] === undefined ? "" : decodeURIComponent(found[2]),
+        action: found[3] ?? "",
+        body,
+        person,
+        has,
+        visibleDataset,
+      })
+    )
+      return;
+    // The handling scheme (any signed-in person), and a source's governance edit and default marking, in the real routes' order (IS5b3).
+    if (path === "/v1/handling-scheme" && method === "GET") return json(res, 200, SCHEME);
+    found = /^\/v1\/datasets\/([^/]+)\/sources\/([^/]+)\/(governance|default-marking)$/.exec(path);
+    if (
+      found &&
+      answerGovernance(res, {
+        method,
+        dataset: decodeURIComponent(found[1] as string),
+        sourceId: decodeURIComponent(found[2] as string),
+        route: found[3] as string,
+        body,
+        person,
+        clearance: person.clearance ?? "OFFICIAL",
+        has,
+        visibleDataset,
+        compositeWords: COMPOSITE_WORDS,
+      })
+    )
+      return;
+    // Connect: the connectors, the case's files on the server, and a pipeline draft's own settings, in the real routes' order (IS5f1).
+    if (answerConnect(res, { method, path, body, query: target.searchParams, person, has, visibleCase: (id) => visibleCase(id) !== undefined && !(person.casesDenied ?? []).includes(id), compositeWords: COMPOSITE_WORDS })) return;
+    // Managing the screening lists, and a dataset's own list rows, in the real routes' order (IS5c2).
+    if (answerManage(res, { method, path, body, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
+    // The screening lists and a dataset's subscriptions to them, in the real routes' order (IS5c1).
+    if (answerLists(res, { method, path, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
+    // Registering a source, and the connections and files its steps offer, in the real routes' order (IS5b4).
+    if (answerRegister(res, { method, path, body, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
+    found = /^\/v1\/datasets\/([^/]+)\/sources((?:\/[^/]+)*)$/.exec(path);
+    // A dataset's sources and one source's reads and refresh, in the real routes' order (slices IS5b1 and IS5b2).
+    if (
+      found &&
+      answerSources(res, {
+        method,
+        rest: found[2] ?? "",
+        dataset: decodeURIComponent(found[1] as string),
+        body,
+        has,
+        visibleDataset,
+        datasetKind: person.datasetKind,
+        compositeWords: COMPOSITE_WORDS,
+        drawnWords: DRAWN_WORDS,
+        principalId: person.id ?? "analyst-1",
+        sources: person.sources,
+      })
+    )
+      return;
     found = /^\/v1\/datasets\/([^/]+)\/release$/.exec(path);
     if (found && method === "GET") {
       const dataset = decodeURIComponent(found[1] as string);
@@ -700,6 +898,20 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       fake.orders.set(dataset, saved);
       return json(res, 200, view(saved));
     }
+    // The proposed link types (slice IS2d), refused in the real routes' order: `modelProposalsConduit.ts`.
+    const asked = {
+      path,
+      method,
+      body,
+      personId: person.id,
+      has: (right: string) => has(right),
+      visibleDataset,
+      composite: person.datasetKind === "composite",
+      compositeWords: COMPOSITE_WORDS,
+      proposals: fake.proposals,
+      json,
+    };
+    if (answerProposals(res, asked)) return;
     return json(res, 404, { detail: "Not Found" });
   };
 

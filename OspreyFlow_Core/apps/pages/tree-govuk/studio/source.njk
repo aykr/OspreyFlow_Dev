@@ -1,0 +1,86 @@
+{#- Studio › 2 Sources › one source, on the GOV.UK tree (slice IS5b2; scenario SN11 to SN22): its name and version, "Back to sources",
+    Re-profile (a GET form: the page drawn again, nothing written) and Open in a pipeline (a link to the Pipelines place); its governance
+    and default marking as summary lists; the refresh's forms (Refresh now for a source read through a connection, Pause with an
+    optional reason, Resume), each posted with the anti-forgery token, the case, the source and the action, and each a real disabled
+    button with the reason beside it where the person lacks the right; its profile and its lineage as tables. A refresh carried out is a
+    notification banner; a problem is an error summary. A refusal is one sentence, with nothing of the source. Complete without a script.
+    The words are `server/views/sourcePageWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% from "studio/rights.njk" import gated %}
+{% block place %}
+{% if pv.banner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="source-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="source-banner-title">{{ pw.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ pv.banner }}</p></div>
+</div>
+{% endif %}
+{% if pv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ pv.problem }}</p>
+{% elif pv.kind == "unreadable" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ pv.problem }}</p></div></div>
+<p class="govuk-body"><a class="govuk-link" href="{{ pv.back }}">{{ pw.back }}</a></p>
+{% else %}{% set s = pv.source %}
+<p class="govuk-body"><a class="govuk-link" href="{{ pv.back }}">{{ pw.back }}</a></p>
+<h2 class="govuk-heading-l" id="source-heading">{{ s.name }} <span class="govuk-caption-m">{{ pw.version(s.version) }}</span></h2>
+{% if pv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list"><li>{% if pv.problemHref %}<a href="{{ pv.problemHref }}">{{ pv.problem }}</a>{% else %}{{ pv.problem }}{% endif %}</li></ul></div></div>
+{% endif %}
+<div class="govuk-button-group">
+<form method="get" action="/studio/sources" novalidate>
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="source" value="{{ s.id }}">
+<button type="submit" class="govuk-button govuk-button--secondary" name="reprofile" value="1">{{ pw.reprofile }}</button>
+</form>
+<a class="govuk-link" href="{{ pv.pipelinesHref }}">{{ pw.openInPipeline }}</a>
+</div>
+<h3 class="govuk-heading-m" id="source-governance-title">{{ pw.governance }}</h3>
+<dl class="govuk-summary-list" id="source-governance">
+{% for row in pv.governance %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ row[0] }}</dt><dd class="govuk-summary-list__value">{{ row[1] }}</dd></div>
+{% endfor %}</dl>
+<p class="govuk-body"><a class="govuk-link" href="{{ pv.editGovernance }}">{{ gw.editGovernance }}</a></p>
+{% if s.refresh.trigger == "watch" %}<form method="post" action="/studio/sources" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="source" value="{{ s.id }}">
+{% if s.refresh.paused %}{{ gated(pw.resume, pv.whySchedule, "resume", "action", "resume") }}
+{% else %}<div class="govuk-form-group{% if pv.problemHref == '#pause-reason' %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="pause-reason">{{ pw.pauseLabel }}</label>
+{% if pv.problemHref == "#pause-reason" %}<p id="pause-reason-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ pv.problem }}</p>
+{% endif %}<input class="govuk-input" id="pause-reason" name="reason" type="text" maxlength="500" value="{{ pv.reason }}"{% if pv.problemHref == "#pause-reason" %} aria-describedby="pause-reason-error"{% endif %}>
+</div>
+{{ gated(pw.pause, pv.whySchedule, "pause", "action", "pause") }}
+{% endif %}</form>
+{% endif %}
+{% if s.readThroughConnection %}<form method="post" action="/studio/sources" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="source" value="{{ s.id }}">
+{{ gated(pw.readNow, pv.whyRead, "read", "action", "read") }}
+</form>
+{% endif %}
+<h3 class="govuk-heading-m">{{ pw.defaultMarking }}</h3>
+<p class="govuk-body">{{ pw.defaultIntro }}</p>
+<p class="govuk-body">{{ pv.defaultLine }}</p>
+<p class="govuk-body"><a class="govuk-link" href="{{ pv.editDefault }}">{{ gw.changeDefault }}</a></p>
+<h3 class="govuk-heading-m">{{ pw.profile }}</h3>
+{% if pv.profile %}<p class="govuk-body">{{ pv.profileLine }}</p>
+<table class="govuk-table">
+<caption class="govuk-table__caption govuk-visually-hidden">{{ pw.profile }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in pw.profileColumns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">
+{% for c in pv.profile.columns %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ c.name }}</th><td class="govuk-table__cell">{{ c.inferred_type }}</td><td class="govuk-table__cell">{{ c.null_count }}</td><td class="govuk-table__cell">{{ c.distinct_count }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}<p class="govuk-body" role="alert">{{ pw.unreadableProfile }}</p>
+{% endif %}
+<h3 class="govuk-heading-m">{{ pw.lineage }}</h3>
+{% if pv.lineage == null %}<p class="govuk-body" role="alert">{{ pw.unreadableLineage }}</p>
+{% elif pv.lineage | length == 0 %}<p class="govuk-body">{{ pw.noLineage }}</p>
+{% else %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-visually-hidden">{{ pw.lineage }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in pw.lineageColumns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">
+{% for l in pv.lineage %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ l.label }}</th>{% for cell in l.cells %}<td class="govuk-table__cell">{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+{% endif %}
+{% endblock %}
