@@ -1,4 +1,4 @@
-State: RUNNING at 16:50Z: merging origin/main 93bc1dd2f (docs only)
+State: RUNNING at 16:54Z: origin/main 93bc1dd2f merged (62bec2aa3); make -k ci red only in the skips; make test running
 
 # DOCS bundle report (30 November 2026)
 
