@@ -728,3 +728,7 @@ export function nodeInspection(input: {
   risk?: { may: boolean } | { unread: true };
 }): InspectorView;
 export function eventsNounOfPage(page: InspectorEventPage): "emails" | "messages" | "events";
+// Welcome's keys on Help (slice WL1): `packages/glass-shared/src/welcome/statement.ts`, and the guide's words (`packages/glass-shared/src/home/guides.ts`).
+export const CANVAS_KEYS: readonly (readonly [string, string])[];
+export const CANVAS_KEYS_HEADING: string;
+export const GUIDE_FOR_PLACE: Partial<Record<PlaceId, { id: string; words: string }>>;

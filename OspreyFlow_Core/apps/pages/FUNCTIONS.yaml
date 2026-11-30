@@ -473,7 +473,7 @@ functions:
     name: "Help: the roles, teams and Authors, and what each right lets a person do"
     where: "apps/workspace/src/help/RolesHelpPage.tsx, packages/glass-shared/src/help/roles.ts; GOV.UK page apps/pages/server/help.ts"
     slice: "GR2a"
-    scenario: "HP1, HP2, HP3, HP4, HP5, HP6, HP7, HP8, HP9, HP10"
+    scenario: "HP1, HP2, HP3, HP4, HP5, HP6, HP7, HP8, HP9, HP10, HP11, HP12, HP13, HP14"
     route: "/help"
     status: "planned"
   # The owner rules on this row line by line. The light/dark switch is a parity exception (a part of the row); the rest of the row stays a function.
