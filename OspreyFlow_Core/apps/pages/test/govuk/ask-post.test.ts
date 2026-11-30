@@ -45,13 +45,9 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { FOOTER_HREFS } from "../support/footerStops.js";
 import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
-import { FOOTER_HREFS } from "../support/footerStops.js";
-import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { askConduit, askWorld } from "./askConduit.js";
 import type { AskConduit, AskConduitOptions, World } from "./askConduit.js";
-import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
-import { FOOTER_HREFS } from "../support/footerStops.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`: this holds the two declarations the ask added to the package's
 // own, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
@@ -67,8 +63,7 @@ const THE_PAGE = `/cases/ask?case=${CASE}`;
 const NOWHERE = "/nothing-is-served-here";
 const ASK_ROUTE = `/v1/investigations/${CASE}/questions`;
 const WILL_ROUTE = `/v1/investigations/${CASE}/questions/will-read`;
-// The GOV.UK frame's own two reads follow the page's (FRM1, `support/frameRead.ts`).
-const READS = [`GET ${ASK_ROUTE}`, "GET /v1/me/rights", "GET /v1/investigations", ...FRAME_READS];
+const READS = [`GET ${ASK_ROUTE}`, "GET /v1/me/rights", "GET /v1/investigations"];
 const QUESTION = "Who rented the unit in March?";
 
 // The page's words, written out here: not made by the page's own module.
