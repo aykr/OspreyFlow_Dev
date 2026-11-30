@@ -101,3 +101,23 @@ not in `test_page_lists_merge.py`'s union lists); `goldenConduit.ts`'s `GoldenRe
   real `require_right` dependency and cannot be planted without editing `services/` (out of this part's scope).
 - The Entra ID world's people are the Keycloak world's people: no Entra-only field (a guest, `access_read_at`) is golden'd.
 - Nothing ran against a live identity provider: the identity provider is stood in for at `get_identity_admin`, as GR3b1's stores are.
+
+## Catch-up, 29 November 2026
+
+Reviewed on 30 November 2026 by an away review session on the server, in unit INS1 (`INS1_UNIT_REPORT.md`), branch
+`catchup/inspect`. **Level with `origin/main` at `d0027a2a4`** (the merge of GRAPH1b), with `catchup/admin2` (`9e6ab43f0`) and
+`catchup/graph2` (`407ecbca2`) merged first, then GG3d1, GG3d2, GG3d3, AD4a1, AD4a2, AD4b and AD3b in that order.
+
+**Tests run** (from `OspreyFlow_Core`, through `d246_ns.sh` at nice 19):
+- `npx tsc --noEmit`: clean (after the fixes below).
+- `npx vitest run --root apps/pages`: 1958 passed, 7 failed. Five are load timeouts that pass alone with `--testTimeout 60000`
+  (GV3, GV19, CS61, SP17, BD26: 94 passed). Two are the known traversal probes, red in the namespace on every branch.
+- `pytest OspreyFlow_Build/tests/glass_trees -n 6 --dist loadgroup`: 2412 passed, 24 skipped.
+- Playwright (GOV.UK config): `live-inspector`, `live-inspector-write`, `keyboard/inspector`, `keyboard/admin-themes`,
+  `keyboard/admin-index`, `keyboard/admin-maps`, `keyboard/admin-system`, `keyboard/live-graph`: 92 passed.
+- The Themes Conduit, CLI and harness tests (`test_appearance_*`, `test_compose_lockout`, `test_status_says_the_appearance_file_overrides`,
+  `test_appearance_settings_{backup,render}`, `test_backup_fresh_deployment`, `test_cloud_platform_data_safety`, `test_reference_render`,
+  `test_principal_free_routes`, `test_route_rights`): 483 passed, 3 failed. The three are `test_route_rights.py`'s stack cases,
+  which refuse a connection with no stack running (none may be started here).
+- `python -m tools.reference_render --check`: 0 differences. `python -m scripts.page_goldens --check`: every route "as the route answers now".
+- **Fixed for this part:** the `glassShared.d.ts` conflict (both sides kept), and a comment opener the keep-both resolution lost (`018bc29ad`). This part carries `away/GR3b1` (9 commits) from the rules line; see the unit report, For the owner.

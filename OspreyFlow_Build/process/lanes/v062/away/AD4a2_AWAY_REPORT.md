@@ -217,3 +217,23 @@ None new. The logo's checks are as Amendment 6 states them, with the refusals ab
   - one test asserted a shortened form of the refusal's words.
 - **A finding for the conductor, not fixed here:** `create_site` still reads its upload with no limit (the INDEX's
   finding). This part does not copy that shape.
+
+## Catch-up, 29 November 2026
+
+Reviewed on 30 November 2026 by an away review session on the server, in unit INS1 (`INS1_UNIT_REPORT.md`), branch
+`catchup/inspect`. **Level with `origin/main` at `d0027a2a4`** (the merge of GRAPH1b), with `catchup/admin2` (`9e6ab43f0`) and
+`catchup/graph2` (`407ecbca2`) merged first, then GG3d1, GG3d2, GG3d3, AD4a1, AD4a2, AD4b and AD3b in that order.
+
+**Tests run** (from `OspreyFlow_Core`, through `d246_ns.sh` at nice 19):
+- `npx tsc --noEmit`: clean (after the fixes below).
+- `npx vitest run --root apps/pages`: 1958 passed, 7 failed. Five are load timeouts that pass alone with `--testTimeout 60000`
+  (GV3, GV19, CS61, SP17, BD26: 94 passed). Two are the known traversal probes, red in the namespace on every branch.
+- `pytest OspreyFlow_Build/tests/glass_trees -n 6 --dist loadgroup`: 2412 passed, 24 skipped.
+- Playwright (GOV.UK config): `live-inspector`, `live-inspector-write`, `keyboard/inspector`, `keyboard/admin-themes`,
+  `keyboard/admin-index`, `keyboard/admin-maps`, `keyboard/admin-system`, `keyboard/live-graph`: 92 passed.
+- The Themes Conduit, CLI and harness tests (`test_appearance_*`, `test_compose_lockout`, `test_status_says_the_appearance_file_overrides`,
+  `test_appearance_settings_{backup,render}`, `test_backup_fresh_deployment`, `test_cloud_platform_data_safety`, `test_reference_render`,
+  `test_principal_free_routes`, `test_route_rights`): 483 passed, 3 failed. The three are `test_route_rights.py`'s stack cases,
+  which refuse a connection with no stack running (none may be started here).
+- `python -m tools.reference_render --check`: 0 differences. `python -m scripts.page_goldens --check`: every route "as the route answers now".
+- **Fixed for this part:** the four cloud-platform manifests, regenerated as for AD4a1. `placesByRole.json` was regenerated (`OSPREY_WRITE_PLACES_BY_ROLE=1`), so `right:administer_system` now carries the `glass` place its appearance routes answer (`bbfb7916c`).
