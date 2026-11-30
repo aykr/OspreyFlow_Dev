@@ -1,0 +1,189 @@
+"""The owners in the page service's table of not-yet-offered keyboard ids (slice GRAPH2; I7a's case (iii)).
+
+`apps/pages/test/govuk/keyboard/pageRegistries.ts` lists every action id no GOV.UK page offers yet, each
+with the part that will offer it: a row of `slices.tsv`, or `unowned` (which the backlog takes). Part of
+that list is the live page's own, `NOT_OFFERED_LIVE_ACTIONS` in `modules/graph/liveActions.ts`, which the
+table reads as it is. I7a held the owners from its own Vitest case; the product folder may read nothing in
+this one (`tests/test_core_stands_alone.py`), so the cross-check is here. What the table owes the registries
+themselves (offered or listed, never both, never neither) stays in `registryCoverage.test.ts` beside it.
+
+Which case fails if the invariant is broken (rule 12):
+
+* an id waiting for a part that is not a row of `slices.tsv`, written in the table or in the live page's
+  list      -> `test_the_real_tables_name_only_real_owners`; planted in both
+* a line the reader cannot parse, so an owner would go unchecked
+            -> it is a fault itself, never skipped; planted as a row over two lines, a computed owner and
+               a second spread
+* a list or `slices.tsv` moved or renamed, so nothing is read
+            -> `test_the_real_files_are_really_read`; a missing list is a fault
+
+Every planted fault is the real file's text with one thing changed (rule 15), run through the same
+`owner_faults` the real files go through. It reads source text only: there is no read path here, so
+rule 4 has nothing to hold.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+PAGES = ROOT / "OspreyFlow_Core" / "apps" / "pages"
+TABLE = PAGES / "test" / "govuk" / "keyboard" / "pageRegistries.ts"
+LIVE = PAGES / "modules" / "graph" / "liveActions.ts"
+SLICES_TSV = ROOT / "OspreyFlow_Build" / "process" / "lanes" / "v062" / "slices.tsv"
+
+#: The one spread the table may hold: the live page's own list, which is read from its file below.
+LIVE_SPREAD = (
+    "...Object.entries(NOT_OFFERED_LIVE_ACTIONS).map(([id, by]) => "
+    '({ registry: "CANVAS_ACTIONS", id, by })),'
+)
+#: One entry to a line in each list, its parts string literals. Anything else is a fault, never skipped.
+OWNED_ROW = re.compile(r'\{ registry: "\w+", id: "(?P<id>[\w-]+)", by: "(?P<by>\w+)" \},')
+LIVE_ENTRY = re.compile(r'"(?P<id>[\w-]+)": "(?P<by>\w+)",')
+
+
+def slice_ids(text: str) -> set[str]:
+    rows = (line for line in text.splitlines() if line.strip() and not line.startswith("#"))
+    return {row.split("\t")[0] for row in rows} - {"", "id"}
+
+
+def _list_lines(text: str, name: str, close: str) -> list[str] | None:
+    """The lines inside `export const <name>: … = [` (or `{`), trailing and whole-line comments left out."""
+    found = re.search(
+        rf"^export const {name}:[^\n]*= [\[{{]\n(.*?)^{re.escape(close)};$", text, re.M | re.S
+    )
+    if found is None:
+        return None
+    lines = (re.sub(r"(^|\s)//.*$", "", line).strip() for line in found.group(1).splitlines())
+    return [line for line in lines if line]
+
+
+def owners(table: str, live: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """Each (action id, owner) the two lists hold, and each fault in reading them."""
+    found: list[tuple[str, str]] = []
+    faults: list[str] = []
+
+    rows = _list_lines(table, "NOT_YET_OFFERED", "]")
+    if rows is None:
+        faults.append("NOT_YET_OFFERED is not in pageRegistries.ts")
+    else:
+        if LIVE_SPREAD not in rows:
+            faults.append("NOT_YET_OFFERED does not read NOT_OFFERED_LIVE_ACTIONS")
+        for line in rows:
+            if line == LIVE_SPREAD:
+                continue
+            row = OWNED_ROW.fullmatch(line)
+            if row is None:
+                faults.append(f"cannot read this line of NOT_YET_OFFERED: {line}")
+            else:
+                found.append((row["id"], row["by"]))
+
+    entries = _list_lines(live, "NOT_OFFERED_LIVE_ACTIONS", "}")
+    if entries is None:
+        faults.append("NOT_OFFERED_LIVE_ACTIONS is not in liveActions.ts")
+    else:
+        for line in entries:
+            entry = LIVE_ENTRY.fullmatch(line)
+            if entry is None:
+                faults.append(f"cannot read this line of NOT_OFFERED_LIVE_ACTIONS: {line}")
+            else:
+                found.append((entry["id"], entry["by"]))
+    return found, faults
+
+
+def owner_faults(table: str, live: str, ids: set[str]) -> list[str]:
+    found, faults = owners(table, live)
+    return faults + [
+        f'{action} waits for {by}, which is not a row of slices.tsv and not "unowned"'
+        for action, by in found
+        if by != "unowned" and by not in ids
+    ]
+
+
+def _real() -> tuple[str, str, set[str]]:
+    return (
+        TABLE.read_text(encoding="utf-8"),
+        LIVE.read_text(encoding="utf-8"),
+        slice_ids(SLICES_TSV.read_text(encoding="utf-8")),
+    )
+
+
+def _planted(text: str, old: str, new: str) -> str:
+    assert text.count(old) == 1, f"the real file no longer holds {old!r} once"
+    return text.replace(old, new)
+
+
+TABLE_ROW = '{ registry: "MATRIX_ACTIONS", id: "expand-from-a-row-by-keyboard", by: "GG2f1" },'
+LIVE_ROW = '"match-strictness-by-keyboard": "GG4i3",'
+SPREAD = "...Object.entries(NOT_OFFERED_LIVE_ACTIONS)"
+
+
+def test_the_real_tables_name_only_real_owners() -> None:
+    assert owner_faults(*_real()) == []
+
+
+def test_the_real_files_are_really_read() -> None:
+    table, live, ids = _real()
+    found, faults = owners(table, live)
+    assert faults == []
+    assert ("expand-from-a-row-by-keyboard", "GG2f1") in found, "a row of the table"
+    assert ("match-strictness-by-keyboard", "GG4i3") in found, "a row of the live page's list"
+    assert {"GG2b", "GRAPH2"} <= ids and len(ids) > 50
+
+
+@pytest.mark.parametrize("which", ["table", "live"])
+def test_an_owner_that_is_no_row_of_slices_tsv_is_caught(which: str) -> None:
+    table, live, ids = _real()
+    if which == "table":
+        table = _planted(table, TABLE_ROW, TABLE_ROW.replace('"GG2f1"', '"GG9z"'))
+        action = "expand-from-a-row-by-keyboard"
+    else:
+        live = _planted(live, LIVE_ROW, LIVE_ROW.replace('"GG4i3"', '"GG9z"'))
+        action = "match-strictness-by-keyboard"
+    assert owner_faults(table, live, ids) == [
+        f'{action} waits for GG9z, which is not a row of slices.tsv and not "unowned"'
+    ]
+
+
+def test_unowned_passes() -> None:
+    table, live, ids = _real()
+    table = _planted(table, TABLE_ROW, TABLE_ROW.replace('"GG2f1"', '"unowned"'))
+    assert owner_faults(table, live, ids) == []
+
+
+@pytest.mark.parametrize(
+    ("which", "old", "new"),
+    [
+        ("table", TABLE_ROW, TABLE_ROW.replace(", by:", ",\n    by:")),
+        ("table", TABLE_ROW, TABLE_ROW.replace('"GG2f1"', "LATER")),
+        ("table", TABLE_ROW, "...MORE_ROWS,"),
+        ("live", LIVE_ROW, LIVE_ROW.replace('"GG4i3"', "LATER")),
+        ("live", LIVE_ROW, "...MORE_ROWS,"),
+    ],
+)
+def test_a_line_the_reader_cannot_parse_is_a_fault(which: str, old: str, new: str) -> None:
+    table, live, ids = _real()
+    if which == "table":
+        table = _planted(table, old, new)
+    else:
+        live = _planted(live, old, new)
+    faults = owner_faults(table, live, ids)
+    assert faults and all("cannot read" in fault for fault in faults), faults
+
+
+@pytest.mark.parametrize("which", ["table", "spread", "live"])
+def test_a_list_that_is_not_there_is_a_fault(which: str) -> None:
+    table, live, ids = _real()
+    if which == "table":
+        table = _planted(table, "export const NOT_YET_OFFERED:", "export const LATER:")
+        words = "NOT_YET_OFFERED is not in pageRegistries.ts"
+    elif which == "spread":
+        table = "\n".join(line for line in table.splitlines() if SPREAD not in line)
+        words = "NOT_YET_OFFERED does not read NOT_OFFERED_LIVE_ACTIONS"
+    else:
+        live = _planted(live, "export const NOT_OFFERED_LIVE_ACTIONS:", "export const LATER:")
+        words = "NOT_OFFERED_LIVE_ACTIONS is not in liveActions.ts"
+    assert words in owner_faults(table, live, ids)

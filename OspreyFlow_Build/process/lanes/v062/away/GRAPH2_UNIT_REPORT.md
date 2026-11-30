@@ -116,7 +116,7 @@ All are run from `OspreyFlow_Core`, with `REPO=<worktree> nice -n 19 bash ~/ospr
 1. **Fix 3 edits the shared design stylesheet** (`packages/design/primitives.css`, one new modifier rule; commit `7afe98ea5`). Options:
    (a) keep it. The GOV.UK pages' Matrix sits in the page's flow, after the graph. (b) Revert it. Pointer users then cannot use the
    live graph until a GOV.UK stylesheet of its own lands.
-2. **Icons inside nodes (GG2h2).** The page's drawing module may import `sigma` and nothing of `@sigma/*` (`scripts/assets.mjs`).
+2. **Icons inside nodes (GG2h2).** The page's drawing module may import `sigma` and nothing of `@sigma/*` (`apps/pages/scripts/assets.mjs`).
    Options: (a) keep icons in the legend and the live region only, as built. (b) Allow `@sigma/node-image` in the module's
    allowance. (c) Write an image program by hand.
 3. **Inherited from GRAPH1 and unchanged here:** Q-GRAPH1-4 (the five red glass-shared guards: `graphology-communities-louvain` in

@@ -290,6 +290,7 @@ describe("the saved view page (scenario GV)", () => {
     expect(bad.text).not.toContain("<table");
   });
 
+  // 43 pages walked: about 1 to 2 s alone, past Vitest's default 5 s in a full run on a loaded machine (slice GRAPH2). No speed is asserted here.
   it("GV3: 4,213 items: Rows 1 to 100 of 4,213, page links reach every row, the last page says 4,201 to 4,213; a page past the last is the 404 page", async () => {
     const w = await world();
     const first = await getAs(w, viewPath("v-big"));
@@ -318,7 +319,7 @@ describe("the saved view page (scenario GV)", () => {
       expect(res.status, extra).toBe(404);
       expect(withoutNonce(res.text), extra).toBe(nowhere);
     }
-  });
+  }, 30_000);
 
   it("GV4: two readers of different clearance each see only what the route sent them, keyed by the session, with no count beyond their rows", async () => {
     const w = await world({ clearances: ["OFFICIAL-SENSITIVE", "OFFICIAL"] });
