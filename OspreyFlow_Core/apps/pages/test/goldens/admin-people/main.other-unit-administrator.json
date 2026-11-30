@@ -1,0 +1,93 @@
+{
+  "answers": [
+    {
+      "body": [
+        {
+          "access_read_at": null,
+          "clearance": null,
+          "email": null,
+          "enabled": true,
+          "guest": false,
+          "id": "p-alex",
+          "must_set_password": false,
+          "name": "Alex Example",
+          "org_unit": null,
+          "organisation_linked": false,
+          "receivable_handling_codes": [],
+          "roles": [
+            "analyst"
+          ],
+          "signed_in": true,
+          "system_account": false,
+          "username": "alex.example"
+        },
+        {
+          "access_read_at": null,
+          "clearance": null,
+          "email": null,
+          "enabled": true,
+          "guest": false,
+          "id": "p-blake",
+          "must_set_password": false,
+          "name": "Blake Sample",
+          "org_unit": null,
+          "organisation_linked": false,
+          "receivable_handling_codes": [],
+          "roles": [
+            "osprey-admin",
+            "role:night-desk"
+          ],
+          "signed_in": true,
+          "system_account": false,
+          "username": "blake.sample"
+        },
+        {
+          "access_read_at": null,
+          "clearance": null,
+          "email": null,
+          "enabled": true,
+          "guest": false,
+          "id": "p-casey",
+          "must_set_password": false,
+          "name": "Casey Test",
+          "org_unit": null,
+          "organisation_linked": false,
+          "receivable_handling_codes": [],
+          "roles": [],
+          "signed_in": true,
+          "system_account": false,
+          "username": "casey.test"
+        },
+        {
+          "access_read_at": null,
+          "clearance": null,
+          "email": null,
+          "enabled": false,
+          "guest": false,
+          "id": "p-drew",
+          "must_set_password": false,
+          "name": "Drew Placeholder",
+          "org_unit": null,
+          "organisation_linked": false,
+          "receivable_handling_codes": [],
+          "roles": [
+            "data_engineer"
+          ],
+          "signed_in": true,
+          "system_account": false,
+          "username": "drew.placeholder"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/admin/people",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "SECRET",
+  "levels": {},
+  "reader": "other-unit-administrator",
+  "route": "admin-people",
+  "world": "main",
+  "written_by": "python -m scripts.page_goldens --write admin-people"
+}

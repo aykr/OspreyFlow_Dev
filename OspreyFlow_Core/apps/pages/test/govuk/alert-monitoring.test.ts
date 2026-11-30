@@ -6,9 +6,11 @@
  *
  * There is no React-first proof for this page (the React board, `AlertMonitoringBoard.tsx`, has no scenario in `spec/08`): each case's
  * id is a scenario of `spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario AM"), written first, and `tests/glass_trees/test_govuk_alert_monitoring_scenario.py`
- * holds the two in step. The Conduit is a fixture (`support/fakeReportConduit.ts`) that models the real report route's refusals as well
- * as its grants (rule 15): the right asked before the case, a case the person holds no level on answered as one that is not there,
- * every figure counted as the reader, the 409 past the bound, the held rows for Editors and above.
+ * holds the two in step. The Conduit, for every case over the report route's three golden worlds (`main`, `empty`, `past-the-bound`) and its refusals, is
+ * the golden Conduit (`support/goldenConduit.ts`, slice GR3b1): it answers only with what the real route answered, run in process
+ * by `python -m scripts.page_goldens --write report-route` and held to the route by `tests/glass_trees/test_page_goldens.py`, and
+ * answers anything else as the Conduit does (401, or 404 recorded as a miss). The cases over other worlds, or that plant an answer,
+ * still use the hand-written fixture (`support/fakeReportConduit.ts`) until GR3b2 moves them: each says which it reads.
  *
  * Which test fails if the invariant is broken (rule 12):
  *  - a figure missing from the table, or one the route did not send, or a table with no caption or scope                -> AM1
@@ -35,7 +37,9 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
 import { fakeReportConduit } from "../support/fakeReportConduit.js";
-import type { FakeReportConduit, Reader, WorldAlert } from "../support/fakeReportConduit.js";
+import type { FakeReportConduit, Reader, Seen, WorldAlert } from "../support/fakeReportConduit.js";
+import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
+import type { GoldenConduit, GoldenReader } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -89,7 +93,7 @@ afterEach(async () => {
   while (conduits.length > 0) await conduits.pop()?.stop();
 });
 
-function appFor(conduit: FakeReportConduit, token: string, tree: "govuk" | "default" = "govuk", log: (m: string) => void = () => undefined): Express {
+function appFor(conduit: { url: string }, token: string, tree: "govuk" | "default" = "govuk", log: (m: string) => void = () => undefined): Express {
   return createApp({
     store: new MemorySessionStore({ clock: testClock() }),
     identityProvider: providerFor(token),
@@ -108,6 +112,42 @@ async function visitAs(reader: Reader, others: Reader[] = [], tree: "govuk" | "d
   conduit.world.set(CASE, alertsOf());
   conduit.world.set(EMPTY_CASE, []);
   return visitOn(conduit, reader, tree);
+}
+
+/** The `past-the-bound` world's case (`tests/glass_trees/page_goldens/report_route.py`); `main` is `CASE` and `empty` `EMPTY_CASE`. */
+const BUSY_CASE = "case-busy";
+const GOLDEN_READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "no-right", "outsider"];
+
+interface GoldenVisit {
+  conduit: GoldenConduit;
+  app: Express;
+  cookie: string;
+  csrf: string;
+  token: string;
+  get(path: string): ReturnType<ReturnType<typeof request>["get"]>;
+}
+
+const goldens: GoldenConduit[] = [];
+afterEach(async () => {
+  // A page that asked the golden Conduit for something the route was never asked is a page test over nothing: every miss a case
+  // does not expect (and clear) fails it here.
+  const misses = goldens.flatMap((g) => g.misses.map((seen) => `${seen.method} ${seen.path}?${seen.query.toString()}`));
+  while (goldens.length > 0) await goldens.pop()?.stop();
+  expect(misses, "asked of the golden Conduit and answered by no golden").toEqual([]);
+});
+
+/** One golden Conduit, each golden reader given a bearer of its own, and a signed-in visit as the reader named. */
+async function goldenVisit(reader: GoldenReader, tree: "govuk" | "default" = "govuk"): Promise<GoldenVisit> {
+  const conduit = await goldenConduit("report-route", Object.fromEntries(GOLDEN_READERS.map((r) => [r, bearer()])));
+  goldens.push(conduit);
+  return goldenVisitOn(conduit, reader, tree);
+}
+
+async function goldenVisitOn(conduit: GoldenConduit, reader: GoldenReader, tree: "govuk" | "default" = "govuk"): Promise<GoldenVisit> {
+  const token = conduit.tokens[reader] as string;
+  const app = appFor(conduit, token, tree);
+  const signed = await signIn(app);
+  return { conduit, app, cookie: signed.cookie, csrf: signed.csrf, token, get: (path) => request(app).get(path).set("Cookie", signed.cookie) };
 }
 
 async function visitOn(conduit: FakeReportConduit, reader: Reader, tree: "govuk" | "default" = "govuk"): Promise<Visit> {
@@ -271,7 +311,7 @@ interface Route {
 }
 
 /** What the route sends this reader, asked of the fixture directly with the reader's own bearer (never through the page). */
-async function routeSays(conduit: FakeReportConduit, token: string, caseId: string, weeks = 12): Promise<Route> {
+async function routeSays(conduit: { url: string; calls: Seen[] }, token: string, caseId: string, weeks = 12): Promise<Route> {
   const response = await fetch(`${conduit.url}/v1/investigations/${caseId}/reports?weeks=${weeks}`, { headers: { Authorization: `Bearer ${token}` } });
   conduit.calls.pop();
   if (response.status !== 200) throw new Error(`the fixture answered ${response.status}`);
@@ -303,20 +343,19 @@ function openProblems(html: string): string[] {
   return found;
 }
 
-const reportCalls = (conduit: FakeReportConduit): string[] => conduit.calls.map((c) => `${c.method} ${c.path}${c.query.size > 0 ? `?${c.query.toString()}` : ""}`);
+const reportCalls = (conduit: { calls: Seen[] }): string[] => conduit.calls.map((c) => `${c.method} ${c.path}${c.query.size > 0 ? `?${c.query.toString()}` : ""}`);
 
 // ------------------------------------------------------------------------------------------------ the page
 
 describe("the alert monitoring figures (the govuk tree)", () => {
   it("AM1: draws the figures the route sends as captioned tables, with column headers, a row header, the period and the count", async () => {
-    const official = readerOf({});
-    const v = await visitAs(official);
+    const v = await goldenVisit("official-editor");
     const res = await v.get(`/reports?case=${CASE}`);
     expect(res.status).toBe(200);
     expect(res.type).toMatch(/html/);
     expect(/<title>Alert monitoring · OspreyFlow<\/title>/.test(res.text)).toBe(true);
     expect(structureProblems(res.text)).toEqual([]);
-    const route = await routeSays(v.conduit, official.token, CASE);
+    const route = await routeSays(v.conduit, v.token, CASE);
     const tables = figuresOnPage(res.text);
     // The week's total is the sum of its rows as the route sent them, in order of week; the page adds nothing of its own.
     // The open alerts, as the route counts them for this reader (every one it may see, whenever raised), in the order the route sent.
@@ -350,7 +389,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   });
 
   it("AM1: the period is the week of a link, and a value that is not a period is the default", async () => {
-    const v = await visitAs(readerOf({}));
+    const v = await goldenVisit("official-editor");
     const four = await v.get(`/reports?case=${CASE}&weeks=4`);
     expect(words(four.text)).toContain("in the last 4 weeks");
     const odd = await v.get(`/reports?case=${CASE}&weeks=7`);
@@ -365,7 +404,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   });
 
   it("AM2: draws each figure as a plain SVG bar chart, each bar a rect with a class, a text alternative, and the table of the same figures after it", async () => {
-    const v = await visitAs(readerOf({}));
+    const v = await goldenVisit("official-editor");
     const html = (await v.get(`/reports?case=${CASE}`)).text;
     expect(chartProblems(html)).toEqual([]);
     const charts = chartsIn(mainOf(html));
@@ -387,10 +426,10 @@ describe("the alert monitoring figures (the govuk tree)", () => {
 
   it("AM3: shows only the reader's own counts (test_the_alert_monitoring_page_shows_only_the_readers_own_counts)", async () => {
     // The leak test's worlds in miniature: one case, two readers of different clearance, and seven alerts that only the secret one may see.
-    const official = readerOf({ id: "reader-official", clearance: "OFFICIAL" });
-    const secret = readerOf({ id: "reader-secret", clearance: "SECRET" });
-    const asOfficial = await visitAs(official, [secret]);
-    const asSecret = await visitOn(asOfficial.conduit, secret);
+    const asOfficial = await goldenVisit("official-editor");
+    const asSecret = await goldenVisitOn(asOfficial.conduit, "secret-editor");
+    const official = { token: asOfficial.token };
+    const secret = { token: asSecret.token };
     const seenByOfficial = (await asOfficial.get(`/reports?case=${CASE}`)).text;
     const seenBySecret = (await asSecret.get(`/reports?case=${CASE}`)).text;
     // Different readers, different counts, each the route's own for that reader.
@@ -409,10 +448,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   });
 
   it("AM3: the held rows are drawn only when the route sends them, which it does for Editors and above", async () => {
-    const editor = readerOf({ id: "editor", cases: { [CASE]: "editor" } });
-    const viewer = readerOf({ id: "viewer", cases: { [CASE]: "viewer" } });
-    const asEditor = await visitAs(editor, [viewer]);
-    const asViewer = await visitOn(asEditor.conduit, viewer);
+    const asEditor = await goldenVisit("official-editor");
+    const asViewer = await goldenVisitOn(asEditor.conduit, "official-viewer");
     const held = figuresOnPage((await asEditor.get(`/reports?case=${CASE}`)).text)["Held rows by what became of them"];
     expect(held).toEqual([
       ["Held", "2"],
@@ -426,25 +463,28 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   });
 
   it("AM4: a report past its bound is said in words with its numbers and the way out, and draws no figure (rule 2)", async () => {
-    const secret = readerOf({ id: "reader-secret", clearance: "SECRET" });
-    const official = readerOf({ id: "reader-official", clearance: "OFFICIAL" });
-    const v = await visitAs(secret, [official]);
-    v.conduit.bound = 10;
-    const res = await v.get(`/reports?case=${CASE}`);
+    // The `past-the-bound` world: more alerts in the period than the route's bound for the secret reader, fewer for the official one.
+    const v = await goldenVisit("secret-editor");
+    const refused = goldenOf("report-route", "past-the-bound", "secret-editor", "weeks=12");
+    expect(refused.status).toBe(409);
+    const { would_be: wouldBe, cap } = refused.body as { would_be: number; cap: number };
+    const res = await v.get(`/reports?case=${BUSY_CASE}`);
     expect(res.status).toBe(409);
     const text = words(res.text);
-    expect(text).toContain("This report would count 15 alerts, past its limit of 10. Choose a shorter period.");
+    expect(text).toContain(`This report would count ${wouldBe.toLocaleString("en-GB")} alerts, past its limit of ${cap.toLocaleString("en-GB")}. Choose a shorter period.`);
     expect(mainOf(res.text)).not.toMatch(/<svg|<table/);
     expect(text).not.toContain("Raised each week");
     expect(text).not.toContain("alerts open");
     // The way out is a link to each shorter period, and no other.
     const links = [...mainOf(res.text).matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map((m) => [attr(m[1] as string, "href"), m[2]]).filter(([href]) => String(href).startsWith("/reports"));
-    expect(links).toEqual([[`/reports?case=${CASE}&weeks=4`, "Last 4 weeks"]]);
+    expect(links).toEqual([[`/reports?case=${BUSY_CASE}&weeks=4`, "Last 4 weeks"]]);
     // The bound is counted from what the reader sees: the official reader, under it, is answered with figures.
-    const under = await visitOn(v.conduit, official);
-    const figures = await under.get(`/reports?case=${CASE}`);
+    const under = await goldenVisitOn(v.conduit, "official-editor");
+    const figures = await under.get(`/reports?case=${BUSY_CASE}`);
     expect(figures.status).toBe(200);
-    expect(words(figures.text)).toContain(`${OFFICIAL_TOTAL} alerts raised`);
+    const raised = weeklyFrom(await routeSays(v.conduit, under.token, BUSY_CASE)).reduce((n, [, count]) => n + count, 0);
+    expect(raised).toBeLessThanOrEqual(cap);
+    expect(words(figures.text)).toContain(`${raised.toLocaleString("en-GB")} alerts raised`);
   });
 
   it("AM4: at the shortest period it says there is none shorter, and the customers' bound is said as customers", async () => {
@@ -475,7 +515,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
 
   it("AM5: a case with no alerts in the period says so in words and draws no chart", async () => {
     // A Viewer: the route sends no held rows, so nothing at all is left to draw.
-    const v = await visitAs(readerOf({ cases: { [EMPTY_CASE]: "viewer" } }));
+    const v = await goldenVisit("official-viewer");
     const res = await v.get(`/reports?case=${EMPTY_CASE}`);
     expect(res.status).toBe(200);
     const text = words(res.text);
@@ -487,7 +527,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
 
   it("AM5: an Editor's case with no alerts says so and still draws the held rows the route sent, and no chart", async () => {
     // The route sends the held rows to Editors whatever the period holds (`app.py` `_case_report`): the page does not hide them.
-    const v = await visitAs(readerOf({}));
+    const v = await goldenVisit("official-editor");
     const res = await v.get(`/reports?case=${EMPTY_CASE}`);
     expect(words(res.text)).toContain("No alerts were raised in this period.");
     expect(figuresOnPage(res.text)).toEqual({
@@ -615,10 +655,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   });
 
   it("AM3: the open alerts are the reader's own: a count of open alerts only a secret reader may see is on no other page", async () => {
-    const official = readerOf({ id: "reader-official", clearance: "OFFICIAL" });
-    const secret = readerOf({ id: "reader-secret", clearance: "SECRET" });
-    const asOfficial = await visitAs(official, [secret]);
-    const asSecret = await visitOn(asOfficial.conduit, secret);
+    const asOfficial = await goldenVisit("official-editor");
+    const asSecret = await goldenVisitOn(asOfficial.conduit, "secret-editor");
     const seenByOfficial = (await asOfficial.get(`/reports?case=${CASE}`)).text;
     const seenBySecret = (await asSecret.get(`/reports?case=${CASE}`)).text;
     expect(words(seenByOfficial)).toContain("5 alerts open");
@@ -697,7 +735,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   });
 
   it("AM1: the headline is the sum of the raised-each-week table on the same page, for every kind of alert", async () => {
-    const v = await visitAs(readerOf({}));
+    const v = await goldenVisit("official-editor");
     const html = (await v.get(`/reports?case=${CASE}`)).text;
     const week = figuresOnPage(html)["Alerts raised each week"] as string[][];
     const sum = week.reduce((n, row) => n + Number((row[1] as string).replace(/,/g, "")), 0);
@@ -707,12 +745,10 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   });
 
   it("AM6: a missing case, no case, a non-viewer and a reader without read_reports are the one page, the same status and the same words", async () => {
-    const reader = readerOf({ id: "reader" });
-    const noRight = readerOf({ id: "no-right", rights: [] });
-    const outsider = readerOf({ id: "outsider", cases: {} });
-    const v = await visitAs(reader, [noRight, outsider]);
-    const asNoRight = await visitOn(v.conduit, noRight);
-    const asOutsider = await visitOn(v.conduit, outsider);
+    const v = await goldenVisit("official-editor");
+    const asNoRight = await goldenVisitOn(v.conduit, "no-right");
+    const asOutsider = await goldenVisitOn(v.conduit, "outsider");
+    const reader = { token: v.token };
     const missing = await v.get("/reports?case=case-that-is-not-there");
     const none = await v.get("/reports");
     const nonViewer = await asOutsider.get(`/reports?case=${CASE}`);
@@ -742,10 +778,9 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   // ADR-152 invariant I15's second test, by the name the owner's approved correction gives it (the page is the alert monitoring figures,
   // the one a dashboard-viewing reader opens): a reader without `read_reports` is answered exactly as a report that is not there is.
   it("test_the_dashboard_page_answers_a_reader_without_read_reports_as_a_missing_report", async () => {
-    const reader = readerOf({ id: "reader" });
-    const noRight = readerOf({ id: "no-right", rights: [] });
-    const v = await visitAs(reader, [noRight]);
-    const asNoRight = await visitOn(v.conduit, noRight);
+    const v = await goldenVisit("official-editor");
+    const asNoRight = await goldenVisitOn(v.conduit, "no-right");
+    const noRight = { token: asNoRight.token };
     // The Conduit refuses the right first (403, naming it) and says a case there is not 404 (the real route's two refusals).
     const missing = await v.get("/reports?case=case-that-is-not-there");
     const withoutRight = await asNoRight.get(`/reports?case=${CASE}`);
@@ -770,7 +805,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   });
 
   it("AM6: an unsigned request is sent to sign-in and learns nothing of the page", async () => {
-    const v = await visitAs(readerOf({}));
+    const v = await goldenVisit("official-editor");
     const res = await request(v.app).get(`/reports?case=${CASE}`);
     expect(res.status).toBe(302);
     expect(res.headers["location"]).toBe("/session/sign-in");
@@ -808,7 +843,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   });
 
   it("AM8: is complete with scripts off, sends no style, script or handler, and the policy names none; the tab order is the page's own", async () => {
-    const v = await visitAs(readerOf({}));
+    const v = await goldenVisit("official-editor");
     const res = await v.get(`/reports?case=${CASE}`);
     expect(scriptsOffProblems(res.text)).toEqual([]);
     const policy = String(res.headers["content-security-policy"]);
@@ -832,7 +867,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   });
 
   it("AM8: answers GET alone: a write with the anti-forgery token is a path nothing serves", async () => {
-    const v = await visitAs(readerOf({}));
+    const v = await goldenVisit("official-editor");
     for (const method of ["post", "put", "patch", "delete"] as const) {
       const res = await request(v.app)[method](`/reports?case=${CASE}`).set("Cookie", v.cookie).type("form").send({ _csrf: v.csrf });
       expect(res.status, method).toBe(404);
@@ -841,12 +876,11 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   });
 
   it("AM9: asks the Conduit for one route and nothing else, as the person, and is in the route list and the page list as the GOV.UK tree's", async () => {
-    const official = readerOf({});
-    const v = await visitAs(official);
+    const v = await goldenVisit("official-editor");
     await v.get(`/reports?case=${CASE}`);
     expect(reportCalls(v.conduit)).toEqual([`GET /v1/investigations/${CASE}/reports?weeks=12`]);
     expect(v.conduit.calls.some((c) => c.path.includes("dashboards"))).toBe(false);
-    expect(v.conduit.calls.every((c) => c.authorization === `Bearer ${official.token}`)).toBe(true);
+    expect(v.conduit.calls.every((c) => c.authorization === `Bearer ${v.token}`)).toBe(true);
     const page = PAGES.find((p) => p.id === "reports-figures");
     expect(page).toMatchObject({ id: "reports-figures", path: "/reports", methods: ["GET"], trees: ["govuk"] });
     const list = readFileSync(join(PAGES_DIR, "tree-govuk", "routes.yaml"), "utf8");
@@ -855,15 +889,82 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     await v.get(`/reports?case=${encodeURIComponent("x/../../v1/reports/dashboards")}`);
     expect(v.conduit.calls.at(-1)?.path).toBe("/v1/investigations/x%2F..%2F..%2Fv1%2Freports%2Fdashboards/reports");
     expect(v.conduit.calls.some((c) => c.path === "/v1/reports/dashboards")).toBe(false);
+    // The route was never asked that path, so no golden answers it: the Conduit's own 404, recorded as the one miss expected here.
+    expect(v.conduit.misses.map((seen) => seen.path)).toEqual(["/v1/investigations/x%2F..%2F..%2Fv1%2Freports%2Fdashboards/reports"]);
+    v.conduit.misses.length = 0;
   });
 
   it("AM9: the Default tree has no such page: signed in or not, /reports is a path nothing serves", async () => {
-    const v = await visitAs(readerOf({}), [], "default");
+    const v = await goldenVisit("official-editor", "default");
     const signedIn = await v.get(`/reports?case=${CASE}`);
     expect(signedIn.status).toBe(404);
     expect(words(signedIn.text)).not.toContain("Alert monitoring");
     expect((await request(v.app).get(`/reports?case=${CASE}`)).status).toBe(404);
     expect(v.conduit.calls).toEqual([]);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ the golden Conduit itself (GR3b1)
+
+describe("the golden Conduit answers only what the route answered, and anything else as the Conduit does (rule 15)", () => {
+  const ask = (conduit: GoldenConduit, path: string, token: string | undefined, method = "GET"): Promise<Response> =>
+    fetch(`${conduit.url}${path}`, { method, headers: token === undefined ? {} : { Authorization: `Bearer ${token}` } });
+
+  it("the golden Conduit answers a golden's request with the route's own status and body, and records it", async () => {
+    const v = await goldenVisit("official-editor");
+    const answered = await ask(v.conduit, `/v1/investigations/${CASE}/reports?weeks=12`, v.token);
+    const golden = goldenOf("report-route", "main", "official-editor", "weeks=12");
+    expect(answered.status).toBe(golden.status);
+    expect(await answered.json()).toEqual(golden.body);
+    expect(reportCalls(v.conduit)).toEqual([`GET /v1/investigations/${CASE}/reports?weeks=12`]);
+  });
+
+  it("the golden Conduit refuses no bearer and an unknown bearer as the Conduit does: 401, recorded", async () => {
+    const v = await goldenVisit("official-editor");
+    for (const token of [undefined, bearer()]) {
+      const refused = await ask(v.conduit, `/v1/investigations/${CASE}/reports?weeks=12`, token);
+      expect(refused.status).toBe(401);
+      expect(await refused.json()).toEqual({ detail: "Not authenticated" });
+    }
+    expect(v.conduit.calls.length).toBe(2);
+    expect(v.conduit.misses).toEqual([]);
+  });
+
+  it("the golden Conduit answers a path, query, method or reader it has no golden for with the Conduit's own 404, and records each as a miss", async () => {
+    const v = await goldenVisit("official-editor");
+    const outsider = v.conduit.tokens["outsider"] as string;
+    const unanswered: [string, string, string][] = [
+      ["/v1/reports/dashboards", v.token, "GET"],
+      // The nearest golden is weeks=12: a server that answered it for weeks=26 would draw figures the route never sent.
+      [`/v1/investigations/${CASE}/reports?weeks=26`, v.token, "GET"],
+      [`/v1/investigations/${CASE}/reports?weeks=12&extra=1`, v.token, "GET"],
+      [`/v1/investigations/${CASE}/reports?weeks=12`, v.token, "POST"],
+      // The outsider has goldens for `main`, none for `empty`: another reader's golden is never theirs.
+      [`/v1/investigations/${EMPTY_CASE}/reports?weeks=12`, outsider, "GET"],
+    ];
+    for (const [path, token, method] of unanswered) {
+      const missed = await ask(v.conduit, path, token, method);
+      expect(missed.status, `${method} ${path}`).toBe(404);
+      expect(await missed.json()).toEqual({ detail: "Not Found" });
+    }
+    expect(v.conduit.misses.map((seen) => `${seen.method} ${seen.path}?${seen.query.toString()}`)).toEqual([
+      "GET /v1/reports/dashboards?",
+      `GET /v1/investigations/${CASE}/reports?weeks=26`,
+      `GET /v1/investigations/${CASE}/reports?weeks=12&extra=1`,
+      `POST /v1/investigations/${CASE}/reports?weeks=12`,
+      `GET /v1/investigations/${EMPTY_CASE}/reports?weeks=12`,
+    ]);
+    v.conduit.misses.length = 0;
+  });
+
+  it("the golden Conduit refuses to start with a golden for a reader it was given no bearer for", async () => {
+    await expect(goldenConduit("report-route", { "official-editor": bearer() })).rejects.toThrow(/no bearer for the golden reader/);
+  });
+
+  it("the golden Conduit's goldens are the route's: each says it was written by the route's command, for its own route", () => {
+    const golden = goldenOf("report-route", "main", "official-editor", "weeks=12");
+    expect(golden.writtenBy).toBe("python -m scripts.page_goldens --write report-route");
+    expect(() => goldenOf("report-route", "main", "official-editor", "weeks=26")).toThrow(/no golden/);
   });
 });
 
