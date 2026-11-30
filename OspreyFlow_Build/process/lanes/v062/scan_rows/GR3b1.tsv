@@ -1,1 +1,0 @@
-tests/glass_trees/test_page_goldens.py	OspreyFlow_Core/apps/pages/test/goldens/	the page goldens, every route folder and file (orphans and unregistered routes), against the registry in OspreyFlow_Build/tests/glass_trees/page_goldens/ (imported)
