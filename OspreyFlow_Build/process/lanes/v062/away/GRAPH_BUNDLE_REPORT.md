@@ -27,7 +27,7 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
 
 ## Reds and fixes
 
-- After GRAPH2, citation-check was red: `scripts/assets.mjs` cited in spec/08 and two reports.
+- After GRAPH2, citation-check was red: `assets.mjs`, cited bare in spec/08 and two reports.
   Fixed as 990373269 (GRAPH2). Main's 94c45f7c6 made the same fix, so it merged away with origin/main.
 - After GRAPH2, the tree walk in `test_maintainer_manifest.py` (three cases) was red. Main fixed it in 778adc250.
 - After GRAPH2, the two 4,213-row page cases (GV3, GV19) and five workspace test files were red under load.

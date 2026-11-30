@@ -119,3 +119,7 @@ apps/workspace/src/map/sigmaMaplibreLayer.ts
 # The slice's away report, the moved file's own "Moved here from" line and the spec/08 row that cites that line name the old
 # place as history and stay as written.
 apps/workspace/src/canvas/communities.ts
+
+# GG5e1 (MAP1): the site plan list's access case, written into the owner's diff GG5E1_SITES_ROUTE.diff (Q2 (a)) and not yet
+# applied; the part's report names it as in the diff (GRAPH bundle, 30 November 2026).
+tests/services/api/test_sites_list_access.py

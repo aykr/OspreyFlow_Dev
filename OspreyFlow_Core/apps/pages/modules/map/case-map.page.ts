@@ -1,5 +1,5 @@
 // The case map page's map (slice GG5b2; ADR-152 decisions 1, 3, 8 and 9; scenario MP's case-map rows), with the view's graph drawn
-// over it (slice GG5f; scenario MP77 to MP91): a page entry of the map module, built into the production bundle by `scripts/assets.mjs`
+// over it (slice GG5f; scenario MP77 to MP91): a page entry of the map module, built into the production bundle by `apps/pages/scripts/assets.mjs`
 // under the `map` folder's allowance (`maplibre-gl`, `sigma` and `@sigma/layer-maplibre`, by package name), and loaded by
 // `tree-govuk/case-map.njk` alone.
 //

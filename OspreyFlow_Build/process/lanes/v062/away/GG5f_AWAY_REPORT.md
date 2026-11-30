@@ -58,7 +58,7 @@ merges only after WS4b.** The check that says so is red on this branch, as it sh
   - A link with an unlocated end says "One end has no map position." (rule 2: listed, never dropped).
   - It carries a link to the view's Matrix (`/cases/views?…#matrix-heading`).
   - The data block gains `links`: the places' indices only, never an id.
-- **The scoped allow-list** (`scripts/assets.mjs`; Q4 (a)).
+- **The scoped allow-list** (`apps/pages/scripts/assets.mjs`; Q4 (a)).
   - `packageOf` and `drawingAllowed` read a scoped import by its first two segments.
   - `DRAWING_MODULES.map` is exactly `["maplibre-gl", "sigma", "@sigma/layer-maplibre"]`.
   - `@sigma/node-image` is refused in words.
@@ -72,7 +72,7 @@ merges only after WS4b.** The check that says so is red on this branch, as it sh
 
 ## Built otherwise than (a), for the owner to confirm
 
-1. **The allow-list lets in a named package's own declared dependency** (`bundledBy`, `scripts/assets.mjs`).
+1. **The allow-list lets in a named package's own declared dependency** (`bundledBy`, `apps/pages/scripts/assets.mjs`).
    - The cause: the scoped rule of Q4 (a), built exactly, refused the real build. `@sigma/layer-maplibre` itself imports
      `@sigma/utils`.
    - I did not add `@sigma/utils` to the named list. The brief says the list is exactly the three.
@@ -198,7 +198,7 @@ While `VERSION_WINDOW.yaml` lists `sigma` (3.0.3 in the workspace against 4.0.6 
 
 - **The two traversal probes** (`test/server/assetsTraversal.test.ts`, `test/server/foundation.test.ts`) fail in this namespace. GG4d's
   and GG5a's reports measured them red on `origin/main` too.
-- **`test_doc_citations_check`'s list** is the base's: report citations of `scripts/assets.mjs` and `scripts/build.mjs`, `communities.ts`,
+- **`test_doc_citations_check`'s list** is the base's: report citations of `apps/pages/scripts/assets.mjs` and `apps/pages/scripts/build.mjs`, `communities.ts`,
   and others. Each of the 10 was there before GG5f, `case-map.page.ts:2`'s included (read at `1f74405d4`).
 - **WebKit is not installed for this account**, so every browser figure here is Chromium's.
 
@@ -206,7 +206,7 @@ While `VERSION_WINDOW.yaml` lists `sigma` (3.0.3 in the workspace against 4.0.6 
 
 - `spec/08_ACCEPTANCE_SCENARIOS.md`: MP77 to MP91, after MP76 (and MP20 and MP30 reworded).
 - `apps/pages/FUNCTIONS.yaml`: `map-and-site-plans`' scenario gains MP77 to MP91.
-- `scripts/assets.mjs`'s `DRAWING_MODULES.map`.
+- `apps/pages/scripts/assets.mjs`'s `DRAWING_MODULES.map`.
 - `scripts/same_drawing_versions_check.mjs`'s new `BOUND`.
 - `packages/glass-shared/src/index.ts`: one export, and one line in its header list.
 - `spec/02` §3.5: one paragraph, after GG5e2's.
@@ -217,7 +217,7 @@ While `VERSION_WINDOW.yaml` lists `sigma` (3.0.3 in the workspace against 4.0.6 
 
 `apps/pages/`:
 - `modules/map/case-map.page.ts`, `modules/map/index.ts`, `modules/map/caseMapLogic.ts`;
-- `scripts/assets.mjs`, `scripts/assets.d.mts`;
+- `apps/pages/scripts/assets.mjs`, `scripts/assets.d.mts`;
 - `server/caseMap.ts`, `server/views/caseMapWords.ts`, `tree-govuk/case-map.njk`;
 - `package.json`, and the root `package-lock.json`;
 - `test/govuk/`: `case-map-graph.test.ts`, `case-map-graph.spec.ts` and `caseMapGraphWorld.ts` (new), and `case-map.test.ts`,

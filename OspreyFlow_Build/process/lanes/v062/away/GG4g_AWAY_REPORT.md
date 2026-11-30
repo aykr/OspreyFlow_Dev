@@ -143,7 +143,7 @@ Every question of the brief is built as its (a). These are worth a look:
    `18b664910`** (the import line, and one config line naming `../../provedActions.ts`); the walk then ran `58 passed`. PL8b will meet
    the same when it takes main in.
 2. **away/GG3i's citations:** `tests/test_doc_citations_check.py::test_the_repository_itself_is_clean` fails with 7 broken citations,
-   all from the spine (`scripts/assets.mjs` and `apps/workspace/src/canvas/communities.ts`, in `spec/08` :1334 and :1427, two page
+   all from the spine (`apps/pages/scripts/assets.mjs` and `apps/workspace/src/canvas/communities.ts`, in `spec/08` :1334 and :1427, two page
    modules, `glass-shared/src/canvas/communities.ts` and the GG2g3 and GG2h2 reports). They are in `away/GG3i` itself and not on main.
    Not fixed here: they are the spine's to correct.
 

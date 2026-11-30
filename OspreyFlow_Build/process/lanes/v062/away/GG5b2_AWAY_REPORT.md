@@ -55,7 +55,7 @@ worker beside the case map's entry.
 | `ruff check .` | clean |
 
 **Faults that the full run found in this part, all fixed (`6a07eb243`):**
-1. The service build (`scripts/build.mjs` running `tsc` against `glassShared.d.ts`) failed. The stub did not declare the three steps.
+1. The service build (`apps/pages/scripts/build.mjs` running `tsc` against `glassShared.d.ts`) failed. The stub did not declare the three steps.
    This turned `buildLayout.test.ts`, `budgetPageNotServed.test.ts` and the foundation test red.
 2. `test_fonts_list.py` refused the module's style. The `glyphs` template was a template literal and `text-font` was a constant, and
    the gate can read neither. Both are now written as literals the gate reads (`GLYPH_SOURCE`, `["Noto Sans Regular"]`).
