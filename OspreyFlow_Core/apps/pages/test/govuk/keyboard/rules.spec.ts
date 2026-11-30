@@ -73,6 +73,9 @@ test.describe("what raises alerts with scripts", () => {
         "a: One alert suppressed until 1 December 2026",
         "a: Money moved on within the hour",
         "a: Payments split across the team's accounts",
+        // RM3a: each of the reader's watches opens the Watches page, now that it is served.
+        "a: Hotlist 07700 900789",
+        "a: Watched pattern",
         "a: Back to Home",
       ]);
     });

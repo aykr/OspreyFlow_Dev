@@ -1,0 +1,38 @@
+{
+  "answers": [
+    {
+      "body": {
+        "detail": [
+          {
+            "ctx": {
+              "error": "day value is outside expected range"
+            },
+            "input": "2027-02-30",
+            "loc": [
+              "body",
+              "review_date"
+            ],
+            "msg": "Input should be a valid date or datetime, day value is outside expected range",
+            "type": "date_from_datetime_parsing"
+          }
+        ]
+      },
+      "json": {
+        "identifier": "07700 900111",
+        "review_date": "2027-02-30"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-watching/hotlists",
+      "query": {},
+      "status": 422
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-watching": "editor"
+  },
+  "reader": "watch-owner",
+  "route": "hotlists-routes",
+  "world": "shapes",
+  "written_by": "python -m scripts.page_goldens --write hotlists-routes"
+}

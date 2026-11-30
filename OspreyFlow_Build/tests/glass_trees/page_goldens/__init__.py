@@ -38,6 +38,7 @@ from . import (
     data_feeds_route,
     figures_queue_route,
     held_routes,
+    hotlists_routes,
     me_rights,
     me_route,
     pack_routes,
@@ -46,6 +47,7 @@ from . import (
     rule_draft_routes,
     rule_routes,
     rules_routes,
+    watches_routes,
 )
 from .shapes import Ask, Golden, Happen
 

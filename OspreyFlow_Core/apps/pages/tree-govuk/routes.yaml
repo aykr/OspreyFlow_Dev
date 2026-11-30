@@ -28,3 +28,4 @@ routes:
   - /packs
   - /reports/published
   - /rules
+  - /watches
