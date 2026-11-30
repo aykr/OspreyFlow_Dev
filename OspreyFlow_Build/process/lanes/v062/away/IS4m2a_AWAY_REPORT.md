@@ -104,3 +104,17 @@ part's drawn template. Nothing here changes the gate.
 - **The window gate is red until WS4b**, as above.
 - **The drawing's look** was checked by Playwright's ready signal and its keyboard, not by eye.
 - **The Default tree** has none of this; its twin is owed for 0.7.5.
+
+## Catch-up, 29 November 2026
+
+Reviewed on 30 November 2026 as part of unit EDIT1 (`process/lanes/v062/away/EDIT1_UNIT_REPORT.md`), on branch `catchup/editor`.
+
+- **Level with** origin/main `d0027a2a4` (`merge: slice GRAPH1b (GG2)`), with `catchup/studio3` (`5ef783e1b`) and `away/PV2` (`d338ffb41`)
+  merged in; this part's tip ``8f38ecc17`` is an ancestor.
+- **Tests run** (through `d246_ns.sh`, nice 19): root `npm run typecheck` 0 errors; `mypy packages services harness` clean; the page
+  service's whole vitest suite 2,060 of 2,061 (CS38, load: green alone); all of `tests/glass_trees` 2,376 passed, 2 failed, the two
+  fixed (MF25's citation) and then green; the unit's browser specs (keyboard and scripts-off: pipeline*, map-step, studio-dataset-map)
+  43 of 43; IS4f's and IS4e's Conduit tests 26 of 27 (the one needs Postgres, not in the wrapper). The Sigma window gate is green: WS4b is on main.
+- **Fixed** (the unit's, none in this part's own code unless named): the page list's and route list's union duplicates, the test world's
+  `tree` option, IS4a's fake recipe read shadowing Connect's, SN14's link, main's MapLibre manifest filter, the no-branches gate's
+  `PIPELINE_FILES`, MF25's citation (`be33a06ca`, `6ea8ae679`, `ed2c2c4f7`, `5d650699e`). This part's: `map-template.page.ts` no longer caught by main's MapLibre manifest filter (`ed2c2c4f7`); MF25's citation (`5d650699e`).
