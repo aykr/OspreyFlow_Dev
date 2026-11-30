@@ -1,76 +1,77 @@
 # The alerts stream (RM1b, RM1c, RM1d1, RM1d2, RM1e): away session report, 28 November 2026
 
-**Bottom line: nothing was built. The stream cannot start on this branch, because every part stands on GR3b1, which
-is not on main and is not in this branch's history.** No product code, no test, no container, no run. This report is
-the only change on `away/RM1b`. No other branch was cut.
+**Bottom line: all five parts are built, each on its own branch cut from the one before, each with its checks green through
+`~/osprey-d246/d246_ns.sh`, and each with its own report.**
 
-## Why the stream stopped before RM1b
+- **Every branch holds GR3b1's unmerged work.** On the owner's word (an exception for this stream, once), `away/RM1b` merged
+  `away/GR3b1` (`c6e794589`). No other merge and no rebase was made.
+- Nothing was pushed, and main was not touched.
+- **RM1c to RM1e all wait for INDEX O5 to merge.** O5 is the owner's choice of when the address `/alerts/<id>` moves to the page
+  service; it was built to its recommendation, (a).
 
-- RM1b's brief is "After: GR3b1 (the machinery)". Its whole *What* is to move `alert-queue.test.ts` onto goldens that
-  GR3b1's `scripts/page_goldens.py` writes from the real route, served by GR3b1's `goldenConduit.ts` and drift-checked by
-  GR3b1's `tests/glass_trees/test_page_goldens.py`. None of the three exists on this tree (checked: all missing at
-  `fa7861f67`).
-- GR3b1 is in **another stream** (Reports, R-a). Its away session is building it now, in `~/away-reports` on
-  `away/GR3b1`. At the time of reading, that branch held only its brief commit (`9061042bf`, 18:38 UTC).
-- This session may not merge or rebase. The 28 November 12:10 ruling lets an away session build only on **its own
-  stream's** unmerged work, and GR3b1 is not in this stream.
-- RM1c, RM1d1, RM1d2 and RM1e each come after the one before. RM1c's acceptance test also reads goldens of
-  `GET /v1/alerts/{id}` (a registered route `alert_at_address`), and INDEX item 6 makes goldens from the real route the
-  fixture of every new page (the owner's (B) of 25 November). So the chain is blocked at its root, not only at RM1b.
+This file replaces the earlier stopped-before-start version of the report.
 
-### What was considered and turned down
+## The branches, in merge order
 
-| Option | Why not |
-| --- | --- |
-| Build the goldens machinery here too | It would duplicate GR3b1's files while that session writes them. Two versions of `page_goldens.py` and `goldenConduit.ts` would conflict at merge, and the line would have to choose between them. |
-| Build RM1c to RM1e on hand-written fixtures in `alertQueueConduit.ts`'s style | It goes against the owner's 25 November (B), which a ruling holds over a brief. RM1b's own red case, `test_the_queue_page_reads_no_hand_written_rows`, exists to refuse exactly that shape. The work would all have to be redone. |
-| Point `away/RM1b` at `away/GR3b1`'s tip | That amounts to a rebase onto a branch of another stream. The owner fixed this branch's base as origin/main. |
+| Branch | Report | What | Merge waits for |
+| --- | --- | --- | --- |
+| `away/RM1b` | `RM1b_AWAY_REPORT.md` | the queue page's 17 cases on the queue route's and the case list's goldens; `alertQueueConduit.ts` removed, its fault switches on the golden Conduit | GR3b1 |
+| `away/RM1c` | `RM1c_AWAY_REPORT.md` | an alert's own page, `/alerts?alert=<id>` (a new FUNCTIONS row, `alert-detail`); `/alerts/<id>` answered with a `303`; the queue's rows linked; Scenario AL after Scenario B | RM1b, **O5** |
+| `away/RM1d1` | `RM1d1_AWAY_REPORT.md` | Claim, Release, Give to (case, and the team's lead) | RM1c |
+| `away/RM1d2` | `RM1d2_AWAY_REPORT.md` | close, propose, approve, send back, withdraw; the next alert after a close | RM1d1 |
+| `away/RM1e` | `RM1e_AWAY_REPORT.md` | Suppress until…, for the team's lead | RM1d2 |
 
-## What was checked (the citations, re-read against this tree at `fa7861f67`)
+## The owner's questions
 
-Every route path the five briefs cite is still on its stated line of `OspreyFlow_Core/services/api/app.py`:
+- **O5 (the address moves) stops RM1c's merge.** It was built to (a): accept the move.
+  - Every later part carries it.
+  - Under (b), the page would move to a holding path before merging; under (c), the stream would be held and merged as one train.
+- **No other INDEX question touches these parts.**
+- **Every brief's own questions were answered (a), as recommended.**
+- **No security question arose**, and no access rule was added or loosened.
 
-| Cited | Found |
-| --- | --- |
-| `GET /v1/alerts/{alert_id}` :9139, `open_alert_at_address` | :9139, :9145 |
-| `require_queue_rows` :15195 | :15195 |
-| the queue :15236, `read_alert_queue` | :15236, :15242 |
-| `alert-assignees` :15304 | :15304 |
-| claim :15499, release :15522, disposition :15545 | :15499, :15522, :15545 |
-| approve-close :15587, send-back :15624, assign :15659 | :15587, :15624, :15659 |
-| suppress :15723, `alert-teams` :15770, canvas :15939 | :15723, :15770, :15939 |
+## Findings for the owner and the conductor
 
-The schema citations in `packages/schemas/domain.py` also hold: `CLOSING_REASONS` :1142, `AlertExplanation` :1716,
-`lead` :1746, `AlertAtAddress` :1749, `AlertDispositionInput` :1770, `AlertAssignInput` :1795, `AlertAssignee` :1801
-and `AlertSuppressInput` :1812.
+1. **The alert's address route does not answer what its docstring says** (RM1c).
+   - `GET /v1/alerts/{id}` claims its explanation is "read as `explain_alert` reads it". It skips `_with_lead_tools` and
+     `with_what_fired_it`, so it always says not suppressed, not the lead, with no hotlist entry.
+   - The page reads the address for the case and the case route for the explanation, as React does.
+   - The route itself is a backlog candidate.
+2. **RM1a's fixture made up a refusal the queue route cannot give** (RM1b). There is no "level below Viewer", and Scenario AQ5's row
+   still names it.
+3. **Every new FUNCTIONS row edits 9 count pins in 7 files.** RM1c added one, and the Reports stream's GR6b adds others. Whichever
+   merges second resolves the pins to the sum.
+4. **The goldens grew new powers** (RM1d1), all additive to GR3b1's:
+   - the golden Conduit matches a write by its JSON body;
+   - it answers a repeated request in the order the route answered it;
+   - one store serves a whole golden;
+   - `goldenReaders()` gives every reader a bearer.
 
-The following are as the briefs say:
+   A write's after-state can then come only from the route itself, never from a test. A FastAPI pitfall was found on the way: a
+   dependency written as `lambda held=x: held` is handed a copy of `x` (see RM1d1's report).
+5. **A true match on an alert that has an `Alert` node** confirms the node through a graph transaction. No golden world has one yet
+   (RM1d2's report).
+6. **For the conductor:**
+   - scan row `scan_rows/RM1c.tsv`;
+   - a Default twin line for `DEFAULT_TWINS_0.7.5.md` (RM1c's report);
+   - spec/08 grows by about 50 lines from :642, so later anchors move;
+   - GR3b2, in the Reports stream, also edits `test_page_goldens.py` and `goldenConduit.ts`, and both of these branches' edits there are
+     additive.
 
-- `apps/pages/test/govuk/alert-queue.test.ts` has 17 cases.
-- `alertQueueConduit.ts`, `server/alertQueue.ts`, `server/views/alertQueueWords.ts` and `server/plainName.ts` exist.
-- In `spec/08_ACCEPTANCE_SCENARIOS.md`, Scenario B starts at :536, Cross-cutting assertions at :642 and Scenario AQ at
-  :1016. RM1b's brief cites AQ's status paragraph at :1018, two lines into the section, which is consistent.
+## The red and green runs
 
-The rest was not checked: `AlertQueue.tsx`'s line numbers, and `alert_queue.py`'s refusal sentences at :421-435,
-:726-748 and :772-786. A builder re-reads them at the start in any case.
-
-## The owner's questions and this stream
-
-- **O5** stops RM1c's **merge**, not its start. The brief recommends (a) if no GOV.UK deployment runs before 0.7.0's
-  cut, and (c) otherwise. No choice was built, because nothing was built.
-- No security question came up. No right, key or rule was widened.
-
-## What the owner (or the conductor) needs to decide to restart this stream
-
-1. **Either** GR3b1 merges to main, and then this stream is re-cut from main as briefed (RM1b first). This is the
-   simplest route.
-2. **Or** the owner's word lets this stream build on `away/GR3b1` once its report is in, as an exception to "own
-   stream only". `away/RM1b` would then be re-cut from GR3b1's tip. RM1b's machinery would come in by GR3b1's merge,
-   and RM1b would merge after it.
-
-RM1b itself is small (S–M, two rounds), so the queue page is the right place to prove GR3b1's machinery on a second
-route before RM1c adds the first new one.
+Each part's report has its red run (the new acceptance test against the page as it stood before the part) and its green runs, with
+their commands. In every pages suite run, the two traversal probes (`assetsTraversal.test.ts`, `foundation.test.ts`) were red. GR3b1's
+and GG5a's reports measured them red on `origin/main` in this same namespace. They are not this stream's.
 
 ## What the Mac's verifier should look at first
 
-There is no product change to verify. Look at the branch's diff: this file should be its only change.
+1. **`OspreyFlow_Build/tests/glass_trees/page_goldens/alert_queue_route.py`'s stand-ins**, against the real queries:
+   - `readable`, `_in_scope`, `QueueStore.list_queue` and `set_queue_triage`;
+   - `Hotlists` (owner alone);
+   - `Teams` and `People`.
+
+   Every golden of the stream is only as strict as these are (rule 15).
+2. **`apps/pages/server/alert.ts`.** It reads the address as the person before every write. Every refusal is one page. No Conduit
+   sentence is passed through.
+3. **`apps/pages/test/support/goldenConduit.ts`'s body key and sequence.**

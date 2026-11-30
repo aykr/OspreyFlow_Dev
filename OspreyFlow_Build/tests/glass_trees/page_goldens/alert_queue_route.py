@@ -53,6 +53,11 @@ ROUTE_ID = "alert-queue-route"
 #: store's own `older_than_days` arithmetic (`alerts`, never reached by these worlds but fixed so it cannot drift).
 CLOCK_MODULES: tuple[str, ...] = ("services.api.app", "services.api.alert_queue", "services.api.alerts")
 
+#: The one team (a custom role, ADR-145 Amendment 5): the wing case's team-routed alert goes to it.
+TEAM = "team-wing"
+#: RM1e's team, led by the suppressor, whose alerts are in a case of their own (so no other world's lists change).
+TEAM_TWO = "team-desk"
+
 CASES: dict[str, tuple[str, str]] = {
     "wing": ("case-wing", "Wing review"),
     "harbour": ("case-harbour", "Harbour case"),
@@ -61,6 +66,7 @@ CASES: dict[str, tuple[str, str]] = {
     "many": ("case-many", "Busy case"),
     # Listed by the case list alone (its id is not a plain name, so the page never reads its queue): the links' own escaping.
     "quay": ("case with / and ?", "Harbour & <quay> case"),
+    "desk": ("case-desk", "Desk review"),
 }
 MISSING_CASE = "no-such-case"
 #: The one alert of `wing` the OFFICIAL reader may not see: its entity needs SECRET.
@@ -84,8 +90,8 @@ class Reader:
     levels: dict[str, str] = field(default_factory=dict)
 
 
-def _reader(id_: str, clearance: str, roles: Sequence[str], cases: Sequence[str]) -> Reader:
-    levels = {CASES[c][0]: "viewer" for c in cases}
+def _reader(id_: str, clearance: str, roles: Sequence[str], cases: Sequence[str], level: str = "viewer") -> Reader:
+    levels = {CASES[c][0]: level for c in cases}
     return Reader(Principal(id=id_, clearance=clearance, org_unit="unit-1", roles=list(roles)), levels)
 
 
@@ -99,9 +105,28 @@ READERS: dict[str, Reader] = {
     "counts-only": _reader("engineer", "SECRET", ["data_engineer"], ["wing"]),
     # Holds no case at all.
     "nobody": _reader("analyst-new", "OFFICIAL", ["analyst"], []),
+    # RM1d1's workers, each an Editor, each with a flow of its own (`alert_work_route.py`), so no two goldens ask one request.
+    "claimer": _reader("analyst-claimer", "OFFICIAL", ["analyst"], ["wing"], "editor"),
+    "assigner": _reader("analyst-assigner", "OFFICIAL", ["analyst"], ["words"], "editor"),
+    # The wing team (`TEAMS`): its lead, and a member who is not its lead.
+    "lead": _reader("analyst-lead", "OFFICIAL", ["analyst", f"role:{TEAM}"], ["wing"], "editor"),
+    "member": _reader("analyst-member", "OFFICIAL", ["analyst", f"role:{TEAM}"], ["wing"], "editor"),
+    # RM1d2's: a member of the words case who closes, and a second who decides a proposed close.
+    "closer": _reader("analyst-closer", "OFFICIAL", ["analyst"], ["words"], "editor"),
+    "approver": _reader("analyst-approver", "OFFICIAL", ["analyst"], ["words"], "editor"),
+    # RM1e's: the desk team's lead, and a member of it who is not its lead.
+    "suppressor": _reader("analyst-suppressor", "OFFICIAL", ["analyst", f"role:{TEAM_TWO}"], ["desk"], "editor"),
+    "desk-member": _reader("analyst-desk", "OFFICIAL", ["analyst", f"role:{TEAM_TWO}"], ["desk"], "editor"),
+    # Catch-up, 29 November 2026: an Editor of the harbour case, whose one alert closed leaves no open alert in the queue (AL33).
+    "harbour-closer": _reader("analyst-harbour-closer", "OFFICIAL", ["analyst"], ["harbour"], "editor"),
 }
 #: The people a claimed alert is held by, by the name the identity provider gives them (`principal_names`); `who` has none.
-PEOPLE = {"sam": "Sam Example"}
+PEOPLE = {"sam": "Sam Example", "analyst-claimer": "Casey Claimer", "analyst-assigner": "Ash Assigner", "analyst-lead": "Lee Lead",
+          "analyst-member": "Morgan Member", "analyst-closer": "Cam Closer", "analyst-approver": "Avi Approver",
+          "analyst-suppressor": "Sol Suppressor", "analyst-desk": "Dee Desk",
+          "analyst-harbour-closer": "Hal Harbour"}  # fmt: skip
+#: A case's grants beyond the readers' own levels: Sam holds the words case at Editor, so an alert there may be given to Sam.
+EXTRA_GRANTS = {"case-words": {"sam": "editor"}}
 
 
 def _queue(world: str, **query: str) -> Ask:
@@ -166,6 +191,9 @@ def everything() -> list[Any]:
         # owner's alone (`Hotlists`).
         _alert("alert-wing-2", "wing", rule_id="hotlist:h-wing", created_at="2026-11-21T08:00:00+00:00", nodes=["n-avery"],
                owner=owner, severity="high", team="unit-1"),
+        # Routed to the wing team: its members alone read it, and its lead gives it to a member (ADR-146 Amendment 1).
+        _alert("alert-wing-team", "wing", rule_id="typology:structuring", typology="structuring", created_at="2026-11-21T15:00:00+00:00",
+               words="Payments split across the team's accounts by n-jordan", nodes=["n-jordan"], routed_team=TEAM),
         _alert("alert-wing-3", "wing", rule_id="typology:rapid_movement", typology="rapid_movement",
                created_at="2026-11-19T14:30:00+00:00", words="Money moved on within the hour by n-avery", nodes=["n-avery"],
                status="claimed", assignee="sam"),
@@ -203,6 +231,16 @@ def everything() -> list[Any]:
                suppressed_by="sam"),
         _alert("alert-words-11", "words", rule_id="typology:structuring", typology="structuring",
                created_at="2026-11-20T10:15:00+01:00", words="Written with an offset", nodes=["n-jordan"]),
+        # RM1d2: a high-severity alert the case shares (its close is proposed, and a second person decides), and a high-severity hotlist
+        # alert its owner alone may read (closed at once: there is no second reader).
+        _alert("alert-words-12", "words", rule_id="typology:kyc_screening", typology="kyc_screening", created_at="2026-11-20T08:00:00+00:00",
+               words="A screening match to decide", nodes=["n-jordan"]),
+        _alert("alert-words-13", "words", rule_id="hotlist:h-closer", created_at="2026-11-20T07:00:00+00:00", nodes=["n-avery"],
+               owner="analyst-closer", severity="high"),
+        # A close Sam proposed, which a second member sends back.
+        _alert("alert-words-14", "words", rule_id="typology:structuring", typology="structuring", created_at="2026-11-19T09:15:00+00:00",
+               words="A close to send back", nodes=["n-jordan"], status="closing", disposition="false_positive",
+               disposition_reason="Looked like a duplicate", close_proposed_by="sam", close_proposed_at=_at(day)),
     ]  # fmt: skip
     many = [
         _alert(f"alert-many-{n}", "many", rule_id="typology:structuring", typology="structuring",
@@ -210,7 +248,14 @@ def everything() -> list[Any]:
                words=f"Finding number {n}", nodes=["n-jordan"])
         for n in range(1, 151)
     ]  # fmt: skip
-    return wing + harbour + words + many
+    desk = [
+        _alert("alert-desk-1", "desk", rule_id="typology:structuring", typology="structuring", created_at="2026-11-21T10:00:00+00:00",
+               words="Payments split across the desk's accounts by n-jordan", nodes=["n-jordan"], routed_team=TEAM_TWO),
+        _alert("alert-desk-closed", "desk", rule_id="typology:structuring", typology="structuring", created_at="2026-11-20T10:00:00+00:00",
+               words="A closed one of the desk's", nodes=["n-jordan"], routed_team=TEAM_TWO, status="closed", disposition="false_positive",
+               disposition_reason="Not ours", decided_by="sam", decided_at=_at("2026-11-21T10:00:00+00:00")),
+    ]  # fmt: skip
+    return wing + harbour + words + many + desk
 
 
 def _kind(alert: Any) -> str:
@@ -239,6 +284,9 @@ def _in_scope(alert: Any, investigation_id: str, principal: Principal) -> bool:
     shared with the owner's team (the reader's unit)."""
     if alert.investigation_id != investigation_id:
         return False
+    if alert.routed_team is not None:
+        # ADR-146 decision 8: only the team's members (and the home case's Authors, none here) read a routed alert.
+        return f"role:{alert.routed_team}" in principal.roles
     if _kind(alert) in ("typology", "analyst"):
         return True
     return alert.owner_id == principal.id or (_shared(alert) and alert.team == principal.org_unit)
@@ -294,6 +342,38 @@ class QueueStore:
     async def case_of(self, alert_id: str) -> str | None:
         """`AlertStore.case_of`: the case an alert was raised in, whoever asks (the route checks the reader against it)."""
         return next((a.investigation_id for a in self.alerts if a.id == alert_id), None)
+
+    async def set_queue_triage(self, alert_id: str, investigation_id: str, principal: Principal, *, expect_status: Sequence[str],
+                               status: str, assignee: str | None, disposition: str | None = None, disposition_reason: str | None = None,
+                               decided_by: str | None = None, alert_node_id: str | None = None,
+                               close_proposed_by: str | None = None) -> Any:  # fmt: skip
+        """`AlertStore.set_queue_triage`: one update, only of an alert in the reader's queue scope and in an expected state, else the
+        conflict the real statement's `RETURNING` nothing raises (409 `alert_moved_on`)."""
+        from services.api.alerts import AlertTriageConflict
+
+        from . import FIXED_NOW
+
+        for n, a in enumerate(self.alerts):
+            if a.id == alert_id and _in_scope(a, investigation_id, principal) and a.status in expect_status:
+                kept = a.close_proposed_by == close_proposed_by
+                self.alerts[n] = a.model_copy(update={
+                    "status": status, "assignee": assignee, "disposition": disposition, "disposition_reason": disposition_reason,
+                    "decided_by": decided_by, "decided_at": FIXED_NOW if decided_by else None,
+                    "alert_node_id": alert_node_id or a.alert_node_id, "close_proposed_by": close_proposed_by,
+                    "close_proposed_at": None if close_proposed_by is None else (a.close_proposed_at if kept else FIXED_NOW),
+                })  # fmt: skip
+                return self.alerts[n]
+        raise AlertTriageConflict(alert_id)
+
+    async def set_suppression(self, alert_id: str, investigation_id: str, principal: Principal, *, until: Any, reason: str) -> Any:
+        """`AlertStore.set_suppression`: one update, of an alert in the reader's queue scope; its status unchanged."""
+        from services.api.alerts import AlertTriageConflict
+
+        for n, a in enumerate(self.alerts):
+            if a.id == alert_id and _in_scope(a, investigation_id, principal):
+                self.alerts[n] = a.model_copy(update={"suppressed_until": until, "suppress_reason": reason, "suppressed_by": principal.id})
+                return self.alerts[n]
+        raise AlertTriageConflict(alert_id)
 
     async def get_queue_alert(self, alert_id: str, investigation_id: str, reader: Principal) -> Any:
         """`AlertStore.get_queue_alert`: one alert of the reader's queue in the case (`queue_scope`), else not found."""
@@ -401,7 +481,8 @@ class Cases:
         if level is None:
             raise InvestigationNotFoundError(investigation_id)
         if need.rank > AccessLevel(level).rank:
-            raise InsufficientAccessError(investigation_id)
+            # The real store's own words (`InvestigationStore.get_authorized`).
+            raise InsufficientAccessError(f"{need.value} access is needed on this case; this account has {AccessLevel(level).value}")
         return _case(investigation_id)
 
     async def effective_level(self, investigation_id: str, principal: Principal) -> Any:
@@ -419,6 +500,14 @@ class Cases:
 
     async def hidden_tab_ids(self, principal: Principal) -> set[str]:
         return set()
+
+    async def list_grants(self, investigation_id: str) -> dict[str, Any]:
+        """Each person's level on the case: the readers' own, and `EXTRA_GRANTS`."""
+        from services.api.investigations import AccessLevel
+
+        grants = {r.principal.id: AccessLevel(r.levels[investigation_id]) for r in READERS.values() if investigation_id in r.levels}
+        grants.update({who: AccessLevel(level) for who, level in EXTRA_GRANTS.get(investigation_id, {}).items()})
+        return grants
 
 
 def _reader_of(principal: Principal) -> Reader | None:
@@ -458,6 +547,42 @@ class Names:
     async def display_names(self, ids: list[str]) -> dict[str, str]:
         return {i: PEOPLE[i] for i in ids if i in PEOPLE}
 
+    async def people(self, ids: list[str]) -> set[str]:
+        """The ids the identity provider holds as people: every reader and Sam, no service account."""
+        return set(ids) & ({r.principal.id for r in READERS.values()} | set(PEOPLE))
+
+
+class NoWorkingSet:
+    """The working-set service a close is handed (to purge a re-marked copy): no case's working set holds a copy here."""
+
+    async def remove_reverted(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+class Teams:
+    """The custom-role store's two team reads (`app.state.custom_roles`): the wing team, led by the lead, with no cover."""
+
+    async def team(self, role_id: str, today: Any) -> Any:
+        from schemas.admin import Team
+
+        leads = {TEAM: ("Wing team", "analyst-lead"), TEAM_TWO: ("Desk team", "analyst-suppressor")}
+        if role_id not in leads:
+            return None
+        name, lead = leads[role_id]
+        return Team(role_id=role_id, display_name=name, mailbox=f"{role_id}@example.org", lead=lead, acting_lead=lead)
+
+    async def teams(self, today: Any) -> list[Any]:
+        return [await self.team(TEAM, today), await self.team(TEAM_TWO, today)]
+
+
+class People:
+    """The identity provider's people (`get_identity_admin`): every reader, each enabled, each holding their own roles."""
+
+    async def list_people(self) -> list[Any]:
+        from types import SimpleNamespace
+
+        return [SimpleNamespace(id=r.principal.id, roles=list(r.principal.roles), enabled=True, system_account=False) for r in READERS.values()]
+
 
 class Audit:
     async def record(self, **_: Any) -> None:
@@ -469,6 +594,16 @@ class Audit:
 
 def _body(response: Any) -> Any:
     return response.json() if response.headers.get("content-type", "").startswith("application/json") else response.text
+
+
+def _the(held: Any) -> Any:
+    """A dependency answering one object, with no parameter of its own: FastAPI reads a parameter's default as a query value and pydantic
+    copies it, so `lambda held=store: held` would hand each request a copy and a read after a write would not see the write."""
+
+    def provide() -> Any:
+        return held
+
+    return provide
 
 
 def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: str) -> dict[str, Any]:
@@ -483,7 +618,9 @@ def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: 
         get_graph,
         get_investigations,
         get_hotlists_store,
+        get_identity_admin,
         get_principal,
+        get_working_set,
         get_principal_names,
     )
 
@@ -500,16 +637,24 @@ def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: 
     app.dependency_overrides.update({
         get_investigations: Cases, get_graph: ClearedGraph, get_analytics: ClearedAnalytics, get_alerts_store: QueueStore,
         get_audit: Audit, get_principal_names: Names, get_datasets: CaseDatasets, get_hotlists_store: Hotlists,
+        get_identity_admin: People, get_working_set: NoWorkingSet,
     })  # fmt: skip
+    # The team reads (`_leads_today`, `_team_names`, the alert-teams route) read the app's own custom-role store.
+    monkeypatch.setattr(app.state, "custom_roles", Teams(), raising=False)
+    # `_team_members_in_case` asks the app's people directory itself, not through a dependency.
+    monkeypatch.setattr(app.state, "identity_admin", People(), raising=False)
     out: dict[str, Any] = {}
     with TestClient(app, raise_server_exceptions=False) as client:
         for golden in chosen:
             reader = READERS[golden.reader]
             app.dependency_overrides[get_principal] = lambda who=reader.principal: who
+            # One store for the whole golden, so a read after a write answers what the write left (RM1d1).
+            app.dependency_overrides[get_alerts_store] = _the(QueueStore())
             answers = []
             for ask in golden.asks:
-                response = client.request(ask.method, ask.path, params=ask.query, headers={"Authorization": "Bearer golden"})
-                answers.append({"method": ask.method, "path": ask.path, "query": dict(ask.query),
+                response = client.request(ask.method, ask.path, params=ask.query, json=ask.json, headers={"Authorization": "Bearer golden"})
+                sent = {} if ask.json is None else {"json": ask.json}
+                answers.append({"method": ask.method, "path": ask.path, "query": dict(ask.query), **sent,
                                 "status": response.status_code, "body": _body(response)})  # fmt: skip
             out[golden.name] = {
                 "route": route_id,

@@ -1,6 +1,7 @@
 {#- An alert's own page, read-only (slice RM1c; scenario AL): what raised it, its state, what fired it and what it rests on, in words, or the
     one refusal for a missing alert and one the reader may not see. Every word is `server/views/alertWords.ts`'s, every value one the view
-    model carries; no id is drawn but the alert's own, inside its own links. The only form is the layout's sign-out. -#}
+    model carries; no id is drawn but the alert's own, inside its own links. The forms are the layout's sign-out and RM1d1's (Claim, Release, Give to), each drawn only where the person may use it and
+    each posting to /alerts with the anti-forgery token; a person in a radio is drawn by name, their identifier only its value. -#}
 {% extends "layout.njk" %}
 {% block content %}
 {% if refused %}
@@ -8,6 +9,17 @@
 <p>{{ words.noAlert.message }}</p>
 <p><a href="/alert-queue">{{ words.backToQueue }}</a></p>
 {% else %}
+{% if problem %}
+<div class="govuk-error-summary" role="alert" aria-labelledby="alert-problem-title" tabindex="-1">
+<h2 class="govuk-error-summary__title" id="alert-problem-title">{{ work.problemTitle }}</h2>
+<div class="govuk-error-summary__body"><p>{{ problem }}</p></div>
+</div>
+{% elif banner %}
+<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="alert-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="alert-banner-title">{{ work.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ banner }}</p></div>
+</div>
+{% endif %}
 <h1>{{ a.heading }}</h1>
 <p>{{ a.line }}</p>
 <h2>{{ words.summaryHeading }}</h2>
@@ -45,6 +57,77 @@
 {% for t in a.transactions %}<tr><th scope="row"><time datetime="{{ t.iso }}">{{ t.when }}</time></th><td>{{ t.from }}</td><td>{{ t.to }}</td><td>{{ t.amount }}</td></tr>
 {% endfor %}</tbody>
 </table>
+{% endif %}
+{% if forms.claim %}
+<form method="post" action="/alerts"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="alert" value="{{ alertId }}"><input type="hidden" name="action" value="claim">
+<button type="submit" class="btn btn--primary">{{ work.claim }}</button>
+</form>
+{% endif %}
+{% if forms.release %}
+<form method="post" action="/alerts"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="alert" value="{{ alertId }}"><input type="hidden" name="action" value="release">
+<button type="submit" class="btn">{{ work.release }}</button>
+</form>
+{% endif %}
+{% if forms.giveTo %}
+<form method="post" action="/alerts"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="alert" value="{{ alertId }}"><input type="hidden" name="action" value="assign">
+<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend">{{ forms.giveTo.legend }}</legend>
+<div class="govuk-radios">
+{% for person in forms.giveTo.people %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="give-{{ loop.index }}" name="assignee" type="radio" value="{{ person.id }}"> <label class="govuk-label govuk-radios__label" for="give-{{ loop.index }}">{{ person.name }}</label></div>
+{% endfor %}</div>
+</fieldset>
+<button type="submit" class="btn">{{ work.give }}</button>
+</form>
+{% endif %}
+{% if forms.close %}
+<form method="post" action="/alerts"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="alert" value="{{ alertId }}"><input type="hidden" name="action" value="close">
+<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend">{{ work.closeLegend }}</legend>
+<div class="govuk-radios">
+{% for reason in forms.close.reasons %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="reason-{{ reason.value }}" name="disposition" type="radio" value="{{ reason.value }}"{% if reason.hint %} aria-describedby="reason-{{ reason.value }}-hint"{% endif %}> <label class="govuk-label govuk-radios__label" for="reason-{{ reason.value }}">{{ reason.label }}</label>{% if reason.hint %}<div id="reason-{{ reason.value }}-hint" class="govuk-hint govuk-radios__hint">{{ reason.hint }}</div>{% endif %}</div>
+{% endfor %}</div>
+<label class="govuk-label" for="close-why">{{ work.closeWhy }}</label>
+<textarea class="govuk-textarea" id="close-why" name="reason" rows="3" maxlength="2000"></textarea>
+</fieldset>
+<button type="submit" class="btn btn--primary">{{ forms.close.button }}</button>
+</form>
+{% endif %}
+{% if forms.decide %}
+<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend">{{ work.secondPersonLegend }}</legend>
+{% if forms.decide.proposer %}
+<p>{{ work.proposerSays }}</p>
+<form method="post" action="/alerts"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="alert" value="{{ alertId }}"><input type="hidden" name="action" value="withdraw">
+<label class="govuk-label" for="withdraw-why">{{ work.withdrawWhy }}</label>
+<textarea class="govuk-textarea" id="withdraw-why" name="reason" rows="2" maxlength="1000"></textarea>
+<button type="submit" class="btn">{{ work.withdraw }}</button>
+</form>
+{% else %}
+<form method="post" action="/alerts"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="alert" value="{{ alertId }}"><input type="hidden" name="action" value="approve">
+<button type="submit" class="btn btn--primary">{{ work.approve }}</button>
+</form>
+<form method="post" action="/alerts"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="alert" value="{{ alertId }}"><input type="hidden" name="action" value="send-back">
+<label class="govuk-label" for="send-back-why">{{ work.sendBackWhy }}</label>
+<textarea class="govuk-textarea" id="send-back-why" name="reason" rows="2" maxlength="1000"></textarea>
+<button type="submit" class="btn">{{ work.sendBack }}</button>
+</form>
+{% endif %}
+</fieldset>
+{% endif %}
+{% if forms.suppress %}
+<form method="post" action="/alerts"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="alert" value="{{ alertId }}"><input type="hidden" name="action" value="suppress">
+<fieldset class="govuk-fieldset" role="group">
+<legend class="govuk-fieldset__legend">{{ work.suppressLegend }}</legend>
+<div class="govuk-date-input">
+<div class="govuk-date-input__item"><label class="govuk-label govuk-date-input__label" for="until-day">{{ work.day }}</label><input class="govuk-input govuk-date-input__input govuk-input--width-2" id="until-day" name="until-day" type="text" inputmode="numeric"></div>
+<div class="govuk-date-input__item"><label class="govuk-label govuk-date-input__label" for="until-month">{{ work.month }}</label><input class="govuk-input govuk-date-input__input govuk-input--width-2" id="until-month" name="until-month" type="text" inputmode="numeric"></div>
+<div class="govuk-date-input__item"><label class="govuk-label govuk-date-input__label" for="until-year">{{ work.year }}</label><input class="govuk-input govuk-date-input__input govuk-input--width-4" id="until-year" name="until-year" type="text" inputmode="numeric"></div>
+</div>
+<label class="govuk-label" for="suppress-why">{{ work.suppressWhy }}</label>
+<textarea class="govuk-textarea" id="suppress-why" name="reason" rows="2" maxlength="2000"></textarea>
+</fieldset>
+<button type="submit" class="btn">{{ work.suppressButton }}</button>
+</form>
 {% endif %}
 {% if a.seeTheTrend %}<p><a href="{{ a.seeTheTrend }}">{{ words.seeTheTrend }}</a></p>{% endif %}
 <p><a href="{{ a.backToQueue }}">{{ words.backToQueue }}</a></p>

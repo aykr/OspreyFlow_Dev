@@ -55,6 +55,8 @@ export interface Seen {
   path: string;
   query: URLSearchParams;
   authorization: string | undefined;
+  /** The request's body as JSON, for a write (RM1d1); undefined for none. */
+  json: unknown;
   /** Every header the request carried (RM1b: a page test proves nothing the browser sent reaches the Conduit). */
   headers: IncomingHttpHeaders;
   rawHeaders: string[];
@@ -65,6 +67,8 @@ export interface GoldenAnswer {
   method: string;
   path: string;
   query: Record<string, string>;
+  /** The JSON body the route was sent, for a write (RM1d1): the golden Conduit answers only a request with exactly this body. */
+  json?: unknown;
   status: number;
   /** JSON as the route sent it; or, where the route sent another media type (a CSV), its text. */
   body: unknown;
@@ -114,8 +118,14 @@ const queryKey = (query: URLSearchParams | Record<string, string>): string => {
   return new URLSearchParams(params.sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : x > y ? 1 : 0))).toString();
 };
 
-const keyOf = (reader: string, method: string, path: string, query: URLSearchParams | Record<string, string>): string =>
-  `${reader} ${method} ${path}?${queryKey(query)}`;
+/** A JSON value as one string, its keys sorted at every depth, so two bodies that are the same document are one key. */
+const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_key, v: unknown) =>
+    v !== null && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : 1))) : v,
+  ) ?? "";
+
+const keyOf = (reader: string, method: string, path: string, query: URLSearchParams | Record<string, string>, json?: unknown): string =>
+  `${reader} ${method} ${path}?${queryKey(query)}${json === undefined ? "" : ` ${canonical(json)}`}`;
 
 function filesOf(routeId: string): GoldenFile[] {
   const folder = join(GOLDENS, routeId);
@@ -140,18 +150,31 @@ export function goldenOf(routeId: string, world: string, reader: string, query: 
   return { ...answer, writtenBy: file.written_by };
 }
 
+/** Every reader the routes' goldens name (RM1d2): a test gives each a bearer of its own, so a new world's reader needs no edit of it. */
+export function goldenReaders(routeIds: string[]): string[] {
+  return [...new Set(routeIds.flatMap((routeId) => filesOf(routeId).map((file) => file.reader)))].sort();
+}
+
 const reply = (res: ServerResponse, status: number, body: unknown): void => {
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body));
 };
 
-/** A server over one route's goldens, or several routes' (a page that reads the figures and the person's rights asks both). */
+/**
+ * A golden whose reader asks the same request more than once (a read, a write, the read again: RM1d1) is answered **in that order**, as the
+ * route answered it when the golden was written, the last answer standing after: a page that writes and reads again sees what the route's
+ * own store held after the write, and nothing the test wrote by hand.
+ */
 export async function goldenConduit(routeIds: string | string[], tokens: Record<string, string>): Promise<GoldenConduit> {
-  const answers = new Map<string, Omit<GoldenAnswer, "writtenBy">>();
-  for (const file of (typeof routeIds === "string" ? [routeIds] : routeIds).flatMap(filesOf)) {
+  const answers = new Map<string, Omit<GoldenAnswer, "writtenBy">[]>();
+  const served = new Map<string, number>();
+  for (const file of (typeof routeIds === "string" ? [routeIds] : routeIds).flatMap((routeId) => filesOf(routeId))) {
     const routeId = file.route;
     if (tokens[file.reader] === undefined) throw new Error(`no bearer for the golden reader ${file.reader} (${routeId}/${file.world}.${file.reader}.json)`);
-    for (const answer of file.answers) answers.set(keyOf(file.reader, answer.method, answer.path, answer.query), answer);
+    for (const answer of file.answers) {
+      const key = keyOf(file.reader, answer.method, answer.path, answer.query, answer.json);
+      answers.set(key, [...(answers.get(key) ?? []), answer]);
+    }
   }
   const readerOf = new Map(Object.entries(tokens).map(([reader, token]) => [token, reader]));
   const conduit: GoldenConduit = {
@@ -165,12 +188,17 @@ export async function goldenConduit(routeIds: string | string[], tokens: Record<
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
 
-  const handle = (req: IncomingMessage, res: ServerResponse): void => {
-    req.resume();
+  const handle = (req: IncomingMessage, res: ServerResponse, text: string): void => {
+    let json: unknown;
+    try {
+      json = text === "" ? undefined : (JSON.parse(text) as unknown);
+    } catch {
+      json = text;
+    }
     const target = new URL(req.url ?? "/", "http://conduit.test");
     const method = req.method ?? "GET";
     const header = req.headers["authorization"];
-    const seen: Seen = { method, url: req.url ?? "/", path: target.pathname, query: target.searchParams, authorization: header, headers: req.headers, rawHeaders: req.rawHeaders };
+    const seen: Seen = { method, url: req.url ?? "/", path: target.pathname, query: target.searchParams, authorization: header, json, headers: req.headers, rawHeaders: req.rawHeaders };
     const reported = method === "POST" && target.pathname === "/v1/session-events";
     if (!reported) conduit.calls.push(seen);
     const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
@@ -188,7 +216,11 @@ export async function goldenConduit(routeIds: string | string[], tokens: Record<
     if (fault && (typeof fault.path === "string" ? fault.path === target.pathname : fault.path.test(target.pathname))) {
       return reply(res, fault.status ?? 200, fault.body === undefined && fault.status !== undefined ? { detail: "Internal Server Error" } : fault.body);
     }
-    const answer = answers.get(keyOf(reader, method, target.pathname, target.searchParams));
+    const key = keyOf(reader, method, target.pathname, target.searchParams, method === "GET" ? undefined : json);
+    const sequence = answers.get(key);
+    const at = served.get(key) ?? 0;
+    served.set(key, at + 1);
+    const answer = sequence?.[Math.min(at, sequence.length - 1)];
     if (!answer) {
       conduit.misses.push(seen);
       return reply(res, 404, { detail: "Not Found" });
@@ -208,7 +240,11 @@ export async function goldenConduit(routeIds: string | string[], tokens: Record<
     return reply(res, answer.status, answer.body);
   };
 
-  const server: Server = createServer(handle);
+  const server: Server = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => handle(req, res, Buffer.concat(chunks).toString("utf8")));
+  });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   conduit.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return conduit;

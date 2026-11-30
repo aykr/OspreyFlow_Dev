@@ -31,6 +31,7 @@ export const ALERT_WORDS = {
   states: { open: "Open", claimed: "Claimed", closing: "Closing", closed: "Closed" },
   claimedBy: "Claimed by",
   aMember: "a member",
+  you: "you",
   closingAs: "Closing as",
   proposedBy: "proposed by",
   waiting: "waiting for a second person to approve it",
@@ -110,6 +111,8 @@ export interface AlertView {
   transactions: { when: string; iso: string; from: string; to: string; amount: string }[];
   seeTheTrend: string | undefined;
   backToQueue: string;
+  /** What the work forms are drawn by (RM1d1), never drawn as words: the state, whether the reader holds it, who may see it, and the lead. */
+  work: { status: string; mine: boolean; proposedByMe: boolean; audience: string; severity: string; routedTeam: string | undefined; lead: boolean; assigneeName: string | null };
 }
 
 /** The address's answer (`AlertAtAddress`): the case the alert is worked in, a plain name; undefined when it is not the route's. */
@@ -126,7 +129,7 @@ function audienceWords(audience: (typeof AUDIENCES)[number], teamName: string | 
   return a.owner;
 }
 
-function stateSentence(alert: Record<string, unknown>, proposer: string | null, holder: string | null): string | undefined {
+function stateSentence(alert: Record<string, unknown>, proposer: string | null, holder: string | null, meId: string | undefined): string | undefined {
   const status = alert["status"];
   if (!isState(status)) return undefined;
   const reason = alert["disposition"];
@@ -134,9 +137,13 @@ function stateSentence(alert: Record<string, unknown>, proposer: string | null, 
   const why = isText(alert["disposition_reason"]) ? alert["disposition_reason"] : "";
   if (status === "closed") return reasonWords ? `${ALERT_WORDS.closedAs} ${reasonWords}: ${why}` : ALERT_WORDS.states.closed;
   if (status === "closing") {
-    return `${ALERT_WORDS.closingAs} ${reasonWords} (${why}), ${ALERT_WORDS.proposedBy} ${proposer ?? ALERT_WORDS.aMember}: ${ALERT_WORDS.waiting}`;
+    const mine = meId !== undefined && alert["close_proposed_by"] === meId;
+    return `${ALERT_WORDS.closingAs} ${reasonWords} (${why}), ${ALERT_WORDS.proposedBy} ${mine ? ALERT_WORDS.you : (proposer ?? ALERT_WORDS.aMember)}: ${ALERT_WORDS.waiting}`;
   }
-  if (status === "claimed") return `${ALERT_WORDS.claimedBy} ${holder ?? ALERT_WORDS.aMember}`;
+  if (status === "claimed") {
+    const mine = meId !== undefined && alert["assignee"] === meId;
+    return `${ALERT_WORDS.claimedBy} ${mine ? ALERT_WORDS.you : (holder ?? ALERT_WORDS.aMember)}`;
+  }
   return ALERT_WORDS.states.open;
 }
 
@@ -173,7 +180,7 @@ function nodeName(node: Record<string, unknown>): string {
 }
 
 /** The explanation the case's route sent (`AlertExplanation`), as the page draws it; undefined when it is not the route's. */
-export function alertView(body: unknown, caseId: string, alertId: string): AlertView | undefined {
+export function alertView(body: unknown, caseId: string, alertId: string, meId?: string): AlertView | undefined {
   if (!isObject(body) || !isObject(body["alert"])) return undefined;
   const alert = body["alert"];
   const { summary, kind, severity, audience, nodes, edges, transactions } = body;
@@ -189,7 +196,7 @@ export function alertView(body: unknown, caseId: string, alertId: string): Alert
   const rule = alert["rule_id"];
   if (kind === "typology" && !textOrNull(typology)) return undefined;
   if (kind === "analyst" && !isText(rule)) return undefined;
-  const state = stateSentence(alert, proposer, holder);
+  const state = stateSentence(alert, proposer, holder, meId);
   if (state === undefined) return undefined;
   const names = new Map<string, string>();
   const concerns: string[] = [];
@@ -241,6 +248,16 @@ export function alertView(body: unknown, caseId: string, alertId: string): Alert
       ? `/reports?case=${encodeURIComponent(caseId)}&rule=${encodeURIComponent(`typology:${typology}`)}&weeks=12&from=${encodeURIComponent(alertId)}`
       : undefined,
     backToQueue: `${QUEUE_PATH}?case=${encodeURIComponent(caseId)}`,
+    work: {
+      status: alert["status"] as string,
+      mine: meId !== undefined && alert["assignee"] === meId,
+      proposedByMe: meId !== undefined && alert["close_proposed_by"] === meId,
+      audience: audience as string,
+      severity,
+      routedTeam: routed ? (alert["routed_team"] as string) : undefined,
+      lead: body["lead"] === true,
+      assigneeName: holder,
+    },
   };
 }
 

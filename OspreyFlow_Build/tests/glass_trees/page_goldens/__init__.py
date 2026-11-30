@@ -29,7 +29,19 @@ from typing import Any
 
 import pytest
 
-from . import alert_address_route, alert_explain_route, alert_queue_route, case_list_route, data_feeds_route, figures_queue_route, me_rights, report_feed, report_route
+from . import (
+    alert_address_route,
+    alert_explain_route,
+    alert_queue_route,
+    alert_work_route,
+    case_list_route,
+    data_feeds_route,
+    figures_queue_route,
+    me_rights,
+    me_route,
+    report_feed,
+    report_route,
+)
 from .shapes import Ask, Golden
 
 BUILD = Path(__file__).resolve().parents[3]
@@ -46,7 +58,7 @@ __all__ = ["FIXED_NOW", "GOLDENS", "ROUTES", "Ask", "Golden", "NoConnectionError
 ROUTES: dict[str, ModuleType] = {
     module.ROUTE_ID: module
     for module in (report_route, report_feed, me_rights, figures_queue_route, alert_queue_route, case_list_route, alert_address_route,
-                   alert_explain_route, data_feeds_route)
+                   alert_explain_route, data_feeds_route, me_route, alert_work_route)
 }
 
 

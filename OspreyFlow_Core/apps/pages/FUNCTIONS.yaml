@@ -378,7 +378,7 @@ functions:
     name: "Alerts: one alert's page, worked, suppressed and opened as evidence"
     where: "apps/workspace/src/alerts/AlertQueue.tsx, apps/workspace/src/alerts/address.ts; GOV.UK page apps/pages/server/alert.ts"
     slice: "RM1"
-    scenario: "B14, AL1, AL2, AL3, AL4, AL5, AL6, AL7, AL8, AL9, AL10, AL11, AL12, AL13, AL14, AL15"
+    scenario: "B14, AL1, AL2, AL3, AL4, AL5, AL6, AL7, AL8, AL9, AL10, AL11, AL12, AL13, AL14, AL15, AL16, AL17, AL18, AL19, AL20, AL21, AL22, AL23, AL24, AL25, AL26, AL27, AL28, AL29, AL30, AL31, AL32, AL33, AL34, AL35, AL36, AL37, AL38"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row. C9 and C11 (spec/08) are proposed, not owner-ruled.
