@@ -711,3 +711,9 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 ### New row 84 (30 November 2026, the owner's scope decision, for 0.7.1)
 
 - **84.** Set 0.7.0 as the upgrade baseline, and remove the 0.6.x-only upgrade steps and their tests. The general machinery (the version stamp, the step runner, the migrations framework) stays. Not started before 0.7.0; no product code changes for this before then.
+
+### New rows 85 to 87 (30 November 2026, the owner's closing ruling, for 0.7.1)
+
+- **85.** Sigma 4 doubles the software-rendered first frame (A/B on the Mac: 5.0 s before WS4b, 10.7 s after; CI about 15 s to 33 s). The time is the edge upload after the page is ready. Move it after the first interactive frame, then bring CI's proxy budget back from 45 s and community-links' polls back from 60 s.
+- **86.** `keyboard/site-wizard.spec.ts:54`: on GitHub's headless Chrome, the file chooser opened by Enter on the file input does not always come (3 of 4 runs red on 29 November). The case is set aside on CI only for 0.7.0; make the chooser steady and lift the set-aside.
+- **87.** The line's own suite case for the owner's released list (`owed.py`'s `live_released.tsv`, ADR-142 Amendment 10): a released file is left out of what is owed, and a malformed list releases nothing. Shown on a scratch tree on 30 November.

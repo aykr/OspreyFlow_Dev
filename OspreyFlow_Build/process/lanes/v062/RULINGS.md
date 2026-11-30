@@ -3,6 +3,22 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 18:30 UTC, corrected about 19:00: how 0.7.0 closes (the owner, in chat)
+
+1. **Two checks gate the release,** both on the server, on main's tip after GRAPH3: (a) the owed live-test run of groups A and B, and (b) a fresh install of 0.7.0 that starts and answers (RL2 item 1b). Group C's 15 files, the whole-stack install, restore and end-to-end tests, **are** gate (b). The rehearsal session runs them by hand on the server, one at a time, and reports each as green, as unable to run there (with the server reason), or as red for a product reason.
+2. **GitHub stays a gate.** ADR-142 Amendment 9 is unchanged on that, and so are `tools/release_local.py` and the publish script. It is made green with three test-only diffs the owner approves:
+   - `CI_FIRST_FRAME_45S.diff`: the software-render first-frame budget goes to 45 s. The measured A/B is 5.0 s before WS4b against 10.7 s after on the Mac, and about 15 s against 33 s on CI.
+   - `CI_COMMUNITY_LINKS_60S.diff`: the two polls after the zoom wait 60 s.
+   - `CI_SITE_WIZARD_SET_ASIDE.diff`: set aside on CI only.
+   - Backlog rows 85 and 86 carry the real fixes.
+3. **These run alongside and are reported, but do not hold the release:** the repeated full run in `ci-release` (skipped if only records commits follow GRAPH3's proof), `slice-line-check` and `lanes-check`, the three timed budget tests on a quiet Mac, and the GPU extraction measurement (on the owner's word and key).
+4. **A red in (a) or (b) holds the release** only if it stops 0.7.0 installing or starting, or a part doing its job. Anything else is a 0.7.1 backlog row and a line in the notes.
+5. **Group C, released file by file:** the files that pass, and those that cannot run on the server, go on the owner's released list, with words saying which. A product failure holds the release.
+   - The list works through `OWED_RELEASED_BY_RULING.diff` (`bea4fa8b`), which the owner applies once the train has landed.
+   - The ADR-142 amendment that goes with it is `ADR142_AMENDMENT_10_RELEASED.diff` (`115f8e25`): released, never paid.
+   - The line's own test of the released list is backlog row 87.
+6. **Order after GRAPH3 lands.** Server: the live run of groups A and B, started at once by the conductor, and the fresh install with group C. Mac, at the same time: the timed budgets first while the Mac is quiet, then the line's tests, then the version file, notes, changelog, guides and manifest. Nothing is tagged, signed or published without the owner's word.
+
 ## 30 November 2026, about 17:05 UTC: FOR THE OWNER'S HAND: retire MAP1 (the conductor)
 
 - **GRAPH3, the graph bundle, is cut** (records `43b28e4d`), and ASK2 and EXT1 are retired as replaced by it. **MAP1 is not:** the line refuses the conductor's own word on a part whose open findings name a security rule (its rows 81 to 83, which GRAPH3's session fixed). Retiring it takes the owner's line:
