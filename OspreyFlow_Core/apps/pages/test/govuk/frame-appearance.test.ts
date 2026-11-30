@@ -226,6 +226,15 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
       .send({ _csrf: who.csrf, action: "save", organisation: "A department", service_name: "Saved service", phase: "beta", banner_text: "" });
     expect(saved.status).toBe(303);
     expect(textOf(headerOf((await getAs(w.app, who.cookie, saved.headers["location"] as string)).text))).toContain("Saved service");
+    // A question already asked when the save drops the kept answer does not become the kept answer after it.
+    const source = appearanceSource({ conduitUrl: w.conduit.url, clock: w.clock });
+    const before = appearanceCalls(w.conduit).length;
+    const inFlight = source.current();
+    source.forget();
+    w.conduit.state.appearance.service_name = "After the save";
+    await inFlight;
+    expect((await source.current())?.themes.serviceName).toBe("After the save");
+    expect(appearanceCalls(w.conduit).length - before).toBe(2);
   });
 
   it("TH45: with the Conduit unreachable the kept answer is drawn, else GF1's settings; never an empty frame or a 502; one log line each time", async () => {

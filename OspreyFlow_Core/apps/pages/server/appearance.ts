@@ -119,6 +119,8 @@ export function appearanceSource(options: AppearanceSourceOptions): AppearanceSo
   let lastGood: AppearanceAnswer | null = null;
   /** One question at a time: renders that arrive while the Conduit is being asked wait for the same answer. */
   let asking: Promise<AppearanceAnswer | null> | undefined;
+  /** Moved on by `forget()`: a question asked before a save does not become the kept answer after it. */
+  let generation = 0;
 
   async function ask(): Promise<AppearanceAnswer | null> {
     let response: Response;
@@ -156,16 +158,20 @@ export function appearanceSource(options: AppearanceSourceOptions): AppearanceSo
       if (kept !== undefined && now < kept.until) return kept.answer;
       if (asking === undefined) {
         const started = now;
-        asking = ask().then((answer) => {
-          kept = { answer, until: started + APPEARANCE_KEPT_MS };
-          asking = undefined;
+        const mine = generation;
+        const question: Promise<AppearanceAnswer | null> = ask().then((answer) => {
+          if (mine === generation) kept = { answer, until: started + APPEARANCE_KEPT_MS };
+          if (asking === question) asking = undefined;
           return answer;
         });
+        asking = question;
       }
       return asking;
     },
     forget() {
       kept = undefined;
+      asking = undefined;
+      generation += 1;
     },
   };
 }
