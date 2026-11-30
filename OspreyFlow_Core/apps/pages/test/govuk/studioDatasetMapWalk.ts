@@ -45,6 +45,9 @@ export const MAP_TAB_ORDER = [
   "input: Visits",
   "input: Calls (not deployed)",
   "button: Save the run order",
+  // Load this dataset (slice IS6b3): its button, for a person who may run pipelines, and the link to the dataset's loads.
+  "button: Load the dataset",
+  "a: Loads of this dataset",
   // The drawn map (slice DM1), after GS2's section: each box a stop, column by column (named here by its text: the box's title,
   // then its drawn words, which are hidden from assistive technology). Calls and Visits record no file for their sources.
   "a: Source: File not recorded Source File not recorded",

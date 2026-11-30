@@ -53,6 +53,12 @@ ROUTE_RIGHTS = {
     # IS6a: a dataset's run order, behind the dataset's own gate; read and save both need edit_pipelines.
     "read_dataset_run_order": "edit_pipelines",
     "save_dataset_run_order": "edit_pipelines",
+    # IS6b1 (ADR-141 Amendment 4 item 2): a whole-dataset load, started from a case with Run now's
+    # rights (run_pipelines; the Loader role is that right; the case at editor level).
+    "start_dataset_load": "run_pipelines",
+    # IS6b2 (Amendment 4 item 8): its report, read under the dataset's own gate with the dataset map's right.
+    "list_dataset_loads": "edit_pipelines",
+    "read_dataset_load": "edit_pipelines",
     # ADR-141 (phase 10): owned externally, the run API, the quota bar and Operations' figures.
     "read_pipeline_owned_externally": "schedule_pipelines",
     "mark_pipeline_owned_externally": "schedule_pipelines",

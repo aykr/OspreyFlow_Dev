@@ -201,7 +201,12 @@ interface Group {
 }
 
 /** The page's one POST form, its inside; null when there is none. */
-const formOf = (html: string): string | null => /<form method="post" action="\/studio\/dataset-map">([\s\S]*?)<\/form>/.exec(strip(html))?.[1] ?? null;
+/** The order form: the map's POST form that is not Load this dataset's. Since slice IS6b3 the map has a second POST form to the
+ * same path, the load's (`action=load`), which this is never; a planted fault in the order form is still found here (DM14). */
+const formOf = (html: string): string | null =>
+  [...strip(html).matchAll(/<form method="post" action="\/studio\/dataset-map">([\s\S]*?)<\/form>/g)]
+    .map((m) => m[1] as string)
+    .find((form) => !form.includes('<input type="hidden" name="action" value="load">')) ?? null;
 const hiddenOf = (form: string): Record<string, string> =>
   Object.fromEntries([...form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map((m) => [m[1] as string, m[2] as string]));
 const groupsOf = (form: string): Group[] =>
@@ -445,9 +450,11 @@ describe("the dataset map (Scenario DM)", () => {
     const place = placeOf((await w.get(PATH)).text);
     expect(textOf(place)).toMatch(/Every pipeline that loads this dataset maps into its domain model, which is on 1 Model ?\./);
     expect(place).toContain(`which is on <a class="govuk-link" href="/studio/model?case=${CASE_ID}">1 Model</a>.`);
-    // With no Model page in this tree, it is words alone, as on the Default tree.
+    // With no Model page in this tree, it is words alone, as on the Default tree: IS6b3's link to the dataset's loads is then the
+    // place's one link.
     const noModel = await make(person({ pipelines: [recipe()] }), [], { pages: PAGES.filter((p) => p.id !== "studio-model-text") });
-    expect(placeOf((await noModel.get(PATH)).text)).not.toMatch(/<a\b/);
+    const lonePlace = placeOf((await noModel.get(PATH)).text);
+    expect([...lonePlace.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((m) => textOf(m[1] as string))).toEqual(["Loads of this dataset"]);
     expect(textOf(place)).not.toMatch(/target model/i);
   });
 
@@ -491,11 +498,12 @@ describe("the dataset map (Scenario DM)", () => {
     }
     const res = await w.get(PATH);
     // Beyond the frame's own controls (the dataset switch, a GET form with a button), the place's controls are the order form's
-    // alone: one POST form, tick boxes and a submit button; no select, no text field, and no link but DM10's to this tree's Model page.
+    // and, since slice IS6b3, Load this dataset's: two POST forms, tick boxes and submit buttons; no select, no text field; and two
+    // links, DM10's to this tree's Model page and IS6b3's to the dataset's loads.
     const place = placeOf(res.text);
-    expect(place.match(/<form\b/g)).toHaveLength(1);
-    expect([...place.matchAll(/<a\b[^>]*>/g)].map((m) => m[0])).toEqual([`<a class="govuk-link" href="/studio/model?case=${CASE_ID}">`]);
+    expect(place.match(/<form\b/g)).toHaveLength(2);
     expect(place).not.toMatch(/<(?:select|textarea)\b/i);
+    expect([...place.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((m) => textOf(m[1] as string)).sort()).toEqual(["1 Model", "Loads of this dataset"]);
     expect([...place.matchAll(/<input type="([a-z]+)"/g)].every((m) => m[1] === "hidden" || m[1] === "checkbox")).toBe(true);
     expect(formProblems(res.text)).toEqual([]);
     // The frame's switch still works from this page: a GET form to this path, with a labelled select.

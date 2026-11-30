@@ -378,7 +378,11 @@ def problems(
     if row is None:
         found.append("FUNCTIONS.yaml lacks the studio-dataset-map row")
     else:
-        have = sorted(part.strip() for part in row["scenario"].split(",") if part.strip())
+        # Scenario DM's rows, and Scenario DL's page rows for the map's own action (slice IS6b3: Load this dataset lives on the
+        # map, so its rows DL35 to DL50 are this row's too, held by `test_dataset_load_scenario.py`).
+        have = sorted(
+            part.strip() for part in row["scenario"].split(",") if part.strip() and not part.strip().startswith("DL")
+        )
         if have != sorted(rows):
             found.append(
                 f"FUNCTIONS row studio-dataset-map names scenarios {have}, not {sorted(rows)}"

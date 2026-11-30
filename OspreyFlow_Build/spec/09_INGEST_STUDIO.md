@@ -249,7 +249,7 @@ before ADR-120 is not flagged blind: it is stamped once with each pack's last ve
 record (NIEM 2, FIBO 1, STIX 1), so the NIEM bump to version 3 flags exactly the recipes naming
 NIEM or writing its types.
 
-### 1.2 The dataset map (slice IS3, 22 November 2026; slice IS6a, 24 November 2026; ADR-140 Amendment 22 items 1, 7 and 8; ADR-141 Amendment 2)
+### 1.2 The dataset map (slice IS3, 22 November 2026; slice IS6a, 24 November 2026; slice IS6b1, 29 November 2026; ADR-140 Amendment 22 items 1, 7 and 8; ADR-141 Amendment 2; ADR-141 Amendment 4, approved by the owner on 29 November 2026 and not yet applied)
 
 The dataset map is the Studio page that shows one dataset and the pipelines that load it, and where a person sets the order they run in. It
 is a server-rendered page of the `pages` service (`/studio/dataset-map`, in the Studio's frame: its dataset switch, readiness strip and
@@ -311,10 +311,86 @@ screen.
   count or timing, because refusing it would tell them that a hidden pipeline and a path through it exist (access rule 3); the save's
   answer is the one they would have had with no such path (the owner's ruling of 25 November 2026, option (a), which amends his ruling 3
   of 24 November, "a cycle is refused on save, naming its pipelines", for that case only). **A stored order whose links make a cycle is
-  not run**: whoever runs it, or can see every pipeline in it, is told so in words naming them, and a person who cannot see one of them
-  is never told (rule 3). The part that runs the order owns that rule and its test; no code runs an order yet. Saving the
-  order runs nothing: it is not the run (the whole-dataset load is a later slice), the scheduler's job file is decided with the
-  scheduler slice, and the cover for a scheduled load is the owner's with options before its own slice (ADR-141 Amendment 2 point 5).
+  not run** (ADR-141 Amendment 4 item 6, which corrects the sentence that stood here). A cycle among the pipelines the starter can see is
+  refused at the start in the save's words naming them. A cycle that runs through a pipeline the starter cannot see is refused as every
+  order through such a pipeline is (the whole-dataset load, below): in one sentence that names nothing, so the starter is told that the
+  load is refused and nothing of the hidden pipeline or of any path through it (rule 3). Saving the order runs nothing: it is not the
+  run, which is the whole-dataset load below; the scheduler's job file is decided with the scheduler slice, and the cover for a scheduled
+  load is the owner's with options before its own slice (ADR-141 Amendment 2 point 5).
+- **The whole-dataset load** (slice IS6b1; the owner's word of 29 November 2026, "the whole-dataset load is in 0.7.0 … One action on the
+  dataset map loads a dataset: every one of its pipelines run in the stored order, with a report of what ran, what failed and where it
+  stopped", which reverses the ruling S-O3 (a) of 28 November 2026 for X3 alone; ADR-141 Amendment 2 points 1 and 2 and Amendment 4). In
+  0.7.0 a load is **started by a person**, from a case; the start by an outside scheduler, the job file and the cover for a scheduled load
+  come after 0.7.0 (the ruling S-O1 (a) stands). What the load does:
+  - **As whom.** It acts as the person who started it, with Run now's rights: Run pipelines, the Loader role and the case at editor
+    level, and no load in a case that reads a composite. Each pipeline in it runs as Run now runs one (the trigger "dataset load"), under
+    the same refusals: its source at or below the starter's clearance, Run now's check that it reads the files Test read, and the
+    quotas. The starter is recorded on the load and on every run in it.
+  - **What it runs.** The dataset's pipelines the starter can see, read through their own listing as the dataset map reads it, each at its
+    deployed version (a pipeline whose latest version is a draft runs the version that is deployed); the versions are fixed when the load
+    starts, with the number of the order. The start names the order's number the person read, and a start from a number that has moved on
+    is refused in the run-order words, with nothing run. A pipeline that is not deployed is not run ("not run: not deployed"). A pipeline
+    the starter cannot see is never run by their load, and is never named or counted in its answer, its record or its audit.
+  - **In what order.** One pipeline at a time. A pipeline starts only when every pipeline it runs after has run and succeeded. Among the
+    pipelines that are ready, the first by name as the Studio shows it (case ignored), then by identifier. With no order stored, every
+    pipeline runs after nothing, by name, and the load records that no order is stored.
+  - **What a failure stops.** A pipeline that fails, one refused at its own start (a quota, a source above the starter's clearance,
+    files changed since Test) and one that is not deployed each stop only the pipelines set to run after it, directly or through
+    another. Each of those is "not run", with the reason in words naming the pipeline it waited for ("not run: runs after Orders, which
+    failed"; "… which is not deployed"; "… which was not run"), and the rest carry on. That is "where it stopped", pipeline by pipeline.
+  - **An order through a pipeline the starter cannot see is refused** at the start, before any pipeline runs: any order in which a
+    pipeline the load would run runs after one the starter cannot see, directly or through others. It is refused in one sentence, the
+    same whatever the hidden part is (how many, which, whether it closes a cycle, whether it exists at all now), naming no pipeline and
+    counting none: "This dataset cannot be loaded as a whole by you. Its run order depends on work you cannot start. Ask the people who
+    manage the dataset." It is judged on the stored links before any pipeline is read for its version, so its timing does not depend on
+    the hidden part. A hidden pipeline that only runs after the starter's does not stop the load. A link to a pipeline that no longer
+    exists is refused in the same words, since telling the two apart would say which hidden pipelines exist.
+  - **One load at a time** of the pipelines one unit holds in a dataset. A second start while one is running is refused in words naming
+    who started the running one and when. A load of another unit's pipelines in the same dataset neither stops it nor is told of it. A
+    load whose Conduit stopped part way is never counted as running: the load records a heartbeat while it runs, and one whose heartbeat
+    is older than its bound is read as "did not finish".
+  - **The record.** Every load is kept with the dataset (the table `dataset_loads`): who started it and when, the order's number, and its
+    steps in order, each with its pipeline, version, outcome, reason and the run it made. A step is written before its run starts and
+    again when it ends, so a load that stops part way shows where. A refused start leaves no load, only its audit entry.
+  - **The audit.** The start, a refusal (with its reason) and the finish (with how many ran, failed and were not run, all of them the
+    starter's) are recorded under Admin › Audit's *Datasets* kind, whose words only a holder of Administer system reads: a unit's
+    administrator sees that a start was refused, never why. Each pipeline's run is audited as Run now's is.
+  - **The report** (slice IS6b2; ADR-141 Amendment 2 point 2 and Amendment 4 item 8). Every load is read back through the dataset's
+    own routes: the dataset's loads, newest first, paged, 50 at most a page with a cursor for the next (never a bare slice: rule 2), and
+    one load's report. Both are read through the dataset's own gate with Edit pipelines, the dataset map's right, and **a load is shown
+    only to a reader who can see every pipeline the load ran** (read through their own listing, as the map reads it); to any other
+    reader it is as a load that does not exist: not in the list, not counted, not moving a cursor, and its identifier answered 404 in
+    the words for one that does not exist. A load with no step is shown only to readers of its starter's unit. The report says who
+    started the load and when, the order's number (or that no order was stored, and the pipelines ran by name), its state (running,
+    finished, or "did not finish" for a running load whose heartbeat is past its bound, never shown as running), a summary of how many
+    ran, failed and were not run (all of them pipelines the reader can see), "Where it stopped" (each failure or refusal and the
+    pipelines it stopped), and each step in the order it ran or was planned: its name in the reader's listing, its version, its outcome
+    in words, with the step under way said as running, and in a load that did not finish as "stopped part way". A step's counts are its
+    run's, withheld as the ledger withholds them (never drawn as 0) where the run wrote at a marking the reader may not view; a step
+    whose run cannot be read says its counts could not be read. A step not run because its files changed since Test is said in Run
+    now's words, which name the files, to the load's starter alone; to any other reader it says only "not run: its files have changed
+    since Test checked them. Nothing of it was loaded.", since the ledger gives a run's file only to a reader who may view its source
+    (the catch-up review of 29 November 2026). The words are the Studio's words, never recipe or job.
+  - **The page** (slice IS6b3; GOV.UK tree only, its Default twin owed for 0.7.5). On the dataset map, under the order, a section headed
+    "Load this dataset" says: "This runs each deployed Pipeline in the order above, one at a time, as you. A Pipeline that fails stops
+    the Pipelines that run after it. The rest carry on." It holds one form that needs no script, posting to the map's own path (`/studio/dataset-map`, with
+    `action=load`) the anti-forgery token, the case, the dataset and the number of the order the page drew (0 when none is stored), and one button, "Load
+    the dataset" (never "Load now", which is one Pipeline's Deploy and run now). The form is offered only to a person whose rights say
+    they may run pipelines; with no deployed Pipeline it is a sentence instead, "No Pipeline in this dataset is deployed, so there is
+    nothing to load." No count of what will run is drawn: the page cannot know what it cannot see, and the Conduit decides. A link,
+    "Loads of this dataset", is there for every reader of the map. The start goes to the Conduit as the person; once started, the
+    report's page opens on the map's path (`/studio/dataset-map?case=…&dataset=…&load=…`; the loads' list is `…&view=loads`: the load
+    is the map's own action, and a page's id is its row of the owner's inventory `apps/pages/FUNCTIONS.yaml`, so it takes no path or row
+    of its own), and a refused start draws the map again with the Conduit's
+    own words in an error summary, the page adding no name or count of its own. The report page shows who started the load, when, its
+    state and the order's version as a summary list, "Where it stopped" as an inset when anything failed or was not run, and a table
+    captioned "What ran" with the columns Pipeline, Version, Outcome and Counts, withheld counts said in the Conduit's words. A running
+    load has a "Check again" link to the same address and no automatic refresh. Without a load named, the page lists the dataset's
+    loads, newest first, with "Older loads" only when the Conduit says there are more. A load or dataset the reader may not see, one
+    that does not exist, and a reader without the right all read one sentence, with no name, count or time. A read that failed is said
+    in an alert, never drawn as no loads. Every action is reached by Tab and taken by Enter, with scripts on and off.
+  - **Not in 0.7.0:** stopping a running load, resuming one, re-running only what failed, running pipelines side by side, a schedule, and
+    the suggestion of an order (rule 5). The page's action is slice IS6b3's.
 - **The release carries it.** A dataset's release export carries the order among the pipelines the release carries (a link to a pipeline it
   does not carry, such as one not deployed or marked above the exporter's view, is left out and never named) with its number, and an
   import writes it as a new version of the receiving dataset's order, its pipelines being the drafts the import makes, joined to the links

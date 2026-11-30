@@ -101,7 +101,9 @@ class ExternalRunStatus(BaseModel):
     withheld: bool = False
 
 
-TriggerName = Literal["manual", "schedule", "watch", "release", "source_refresh", "external"]
+TriggerName = Literal[
+    "manual", "schedule", "watch", "release", "source_refresh", "external", "dataset_load"
+]
 
 
 class RollupRow(BaseModel):
