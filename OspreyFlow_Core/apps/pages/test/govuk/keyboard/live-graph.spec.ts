@@ -465,7 +465,9 @@ test.describe("the live graph's selection by keyboard", () => {
     await page.keyboard.press("\\");
     const folded = page.getByRole("menuitem", { name: /types with no links$/ });
     await expect(folded).toBeVisible();
+    // The item's own entries come last (GG4g2's Find paths… is one for every reader), so the folded line is one above End.
     await page.keyboard.press("End");
+    await page.keyboard.press("ArrowUp");
     await expect(folded).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(folded).toHaveCount(0);
@@ -824,6 +826,121 @@ test("LP2: a case with no dated events says so, and Tab reaches no playback cont
 
 test("LP3: every playback action the live page offers was proved by a case above", () => {
   assertAllCovered("TIMELINE_PLAYBACK_ACTIONS", OFFERED_TIMELINE_PLAYBACK);
+});
+
+// The pathfinder on the live graph by keyboard (slice GG4g2; scenario EX33 to EX35): *Find paths…* in the focused item's menu by the
+// backslash and End, To chosen in its own list by the arrow keys, Find paths by Enter; one read through the forwarder lights the first
+// route; *Next route* by Tab and Enter lights the second with no second read; Escape closes the routes, and the error, giving the focus
+// back to the canvas. The route's graph: the line's items, a depot the graph does not hold joining Hale to North quay, and a yard above
+// the reader's clearance that would join them too.
+const PATHS_CASE = {
+  id: "k-harbour",
+  name: "Harbour watch",
+  owning_unit: "keyboard-unit",
+  nodes: [
+    ...LINE.nodes.map((n) => ({ id: n.id, type: n.type, properties: n.properties as Record<string, unknown> })),
+    { id: "x-depot", type: "Site", properties: { name: "Eastern Depot" } },
+    { id: "x-yard", type: "Site", properties: { name: "Marlow Yard" }, marking: 5 },
+  ],
+  edges: [
+    ...LINE.edges.map((e) => ({ id: e.id, type: e.type, source: e.source, target: e.target, occurrences: 1 })),
+    { id: "xa", type: "DELIVERED_TO", source: "a", target: "x-depot", occurrences: 1 },
+    { id: "xc", type: "SUPPLIES", source: "x-depot", target: "c", occurrences: 1 },
+    { id: "ya", type: "DELIVERED_TO", source: "a", target: "x-yard", occurrences: 1 },
+    { id: "yc", type: "SUPPLIES", source: "x-yard", target: "c", occurrences: 1 },
+  ],
+};
+const routesSaid = (page: Page): Locator => page.locator("#live-graph-paths-said");
+async function findPathsTo(page: Page, downs: number): Promise<void> {
+  await page.keyboard.press("\\");
+  await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: "Find paths…" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const to = page.getByRole("combobox", { name: "To" });
+  await expect(to).toBeFocused();
+  for (let i = 0; i < downs; i += 1) await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Find paths", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
+test("LF1: Find paths… from the item's menu, To by the arrow keys, Enter: one read, the first route lit", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, paths }) => {
+      await onCanvas(page, base);
+      await expect(label(page)).toHaveText("Hale, Rowan");
+      await findPathsTo(page, 3);
+      await expect(routesSaid(page)).toHaveText("Route 1 of 2: 2 links. Hale, Rowan → Owns → Morning Star → Moored at → North quay");
+      await expect(canvasOf(page)).toHaveAttribute("data-path-lit", "3");
+      await expect(canvasOf(page)).toHaveAttribute("data-path-quiet", "3");
+      expect(paths?.calls.map((c) => `${c.method} ${c.url} ${c.body}`)).toEqual([`POST /v1/investigations/k-harbour/paths ${JSON.stringify({ source: "a", target: "c", max_hops: 6, k: 3 })}`]);
+      expect(paths?.calls[0]?.headers["x-csrf-token"]).toBeUndefined();
+      await expect(page.locator("#live-graph-paths-result")).not.toContainText("Marlow");
+      registerCovered("CANVAS_ACTIONS", "menu-item-find-paths");
+    },
+    { snapshots: [LINE], paths: PATHS_CASE },
+  );
+});
+
+test("LF2: Next route by Tab and Enter lights the second route with no second read; its item off the graph is said, with the table's link", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, paths }) => {
+      await onCanvas(page, base);
+      await findPathsTo(page, 3);
+      await expect(routesSaid(page)).toContainText("Route 1 of 2");
+      const next = page.getByRole("button", { name: "Next route" });
+      await tabTo(page, next);
+      await page.keyboard.press("Enter");
+      await expect(routesSaid(page)).toHaveText("Route 2 of 2: 2 links. Hale, Rowan → Delivered to → Eastern Depot → Supplies → North quay");
+      await expect(page.locator("#live-graph-paths-missing")).toHaveText("1 of this route's items is not on the graph.");
+      await expect(page.getByRole("link", { name: "See the route as a table" })).toHaveAttribute("href", "/cases/paths?case=k-harbour&step=find&from=a&to=c&links=6&routes=3#routes");
+      await expect(canvasOf(page)).toHaveAttribute("data-path-lit", "2");
+      await expect(canvasOf(page)).toHaveAttribute("data-drawn-items", "6");
+      await page.getByRole("button", { name: "Previous route" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(routesSaid(page)).toContainText("Route 1 of 2");
+      expect(paths?.calls).toHaveLength(1);
+      registerCovered("CANVAS_ACTIONS", "path-selector-cycles-highlighted-path");
+    },
+    { snapshots: [LINE], paths: PATHS_CASE },
+  );
+});
+
+test("LF3: Escape on the routes closes them, draws the graph as it was, and gives the focus back to the canvas", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await onCanvas(page, base);
+      await findPathsTo(page, 3);
+      await expect(canvasOf(page)).toHaveAttribute("data-path-lit", "3");
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#live-graph-paths-result")).toBeHidden();
+      await expect(canvasOf(page)).toBeFocused();
+      expect(await canvasOf(page).getAttribute("data-path-lit")).toBeNull();
+      registerCovered("CANVAS_ACTIONS", "overlay-dismiss-pathfinder-result");
+    },
+    { snapshots: [LINE], paths: PATHS_CASE },
+  );
+});
+
+test("LF4: a failed read is said in its own dialog, which Escape closes, the focus back on the canvas", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await onCanvas(page, base);
+      await findPathsTo(page, 3);
+      const error = page.getByRole("alertdialog");
+      await expect(error).toContainText("The routes could not be found just now. Nothing is lit.");
+      await page.keyboard.press("Escape");
+      await expect(error).toBeHidden();
+      await expect(canvasOf(page)).toBeFocused();
+      registerCovered("CANVAS_ACTIONS", "overlay-dismiss-pathfinder-error");
+    },
+    { snapshots: [LINE], paths: PATHS_CASE, pathsAnswer: { status: 500, body: {} } },
+  );
 });
 
 test("LK14: every action the live page offers was proved by a case above", () => {

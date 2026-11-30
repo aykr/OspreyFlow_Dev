@@ -237,8 +237,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     # together's and this queue's do not, because each is one section of a function that is not complete.
     if routed != {"help": "/help", "reports-figures": "/reports"}:
         found.append(f"the rows that have a route are {routed!r}, not Help's and the alert monitoring page's")
-    if len(data["functions"]) != 55:
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 55: this slice adds none (50 at this slice; GG2b added saved-view, GG2f2 working-set-batch and working-set-add, GG5e1 site-plans and GG4g find-connections since)")
+    if len(data["functions"]) != 56:
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 56: this slice adds none (50 at this slice; GG2b added saved-view, GG2f2 working-set-batch and working-set-add, GG5e1 site-plans, GG4g find-connections and GG4g2 pathfinder since)")
     return found
 
 

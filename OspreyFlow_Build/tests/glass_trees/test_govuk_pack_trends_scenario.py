@@ -93,7 +93,7 @@ ROW = "reports-trends-shown-together"
 GR3A_ROW = "reports-figures"
 EXPECTED_IDS = [f"TS{n}" for n in range(1, 16)]
 #: 49 until this slice, which added the page's own row (the conductor's round-3 table, 25 November 2026).
-EXPECTED_FUNCTIONS = 55  # 50 at this slice; GG2b added saved-view, GG2f2 working-set-batch and working-set-add (GRAPH1 review), GG5e1 site-plans (MAP1 review), and GG4g find-connections (EXT1 review) since
+EXPECTED_FUNCTIONS = 56  # 50 at this slice; GG2b added saved-view, GG2f2 working-set-batch and working-set-add (GRAPH1 review), GG5e1 site-plans (MAP1 review), GG4g find-connections and GG4g2 pathfinder (EXT1 review) since
 #: The owner's table of cases for GR4a (`process/lanes/v062/slices/GR4a.md`), by number, and the rows that carry each.
 CASES: dict[str, tuple[str, ...]] = {
     "1: three trend items in a stored order other than creation order": ("TS1",),

@@ -28,3 +28,4 @@ routes:
   - /cases/timeline
   - /cases/explore
   - /cases/connections
+  - /cases/paths

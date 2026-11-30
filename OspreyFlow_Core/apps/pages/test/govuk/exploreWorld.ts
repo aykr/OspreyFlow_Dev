@@ -144,11 +144,35 @@ export function manyCase(): ExploreCase {
   return { id: "c-many", name: "Many routes", owning_unit: UNIT, nodes, edges };
 }
 
+/** GG4g2's hidden hop: Ada Volkov reaches Pier Office in three links through Quay Store and Eastern Depot, and in two through Marlow Yard,
+ * which only a reader cleared above the file's clearance may see. */
+export function hopCase(): ExploreCase {
+  return {
+    id: "c-hop",
+    name: "Pier deliveries",
+    owning_unit: UNIT,
+    nodes: [
+      node("h-ada", "Person", "Ada Volkov"),
+      node("h-quay", "Site", "Quay Store"),
+      node("h-depot", "Site", "Eastern Depot"),
+      node("h-pier", "Site", "Pier Office"),
+      node("h-yard", "Site", "Marlow Yard", {}, 5),
+    ],
+    edges: [
+      edge("he-1", "DELIVERED_TO", "h-ada", "h-quay"),
+      edge("he-2", "SUPPLIES", "h-quay", "h-depot"),
+      edge("he-3", "DELIVERED_TO", "h-depot", "h-pier"),
+      edge("he-4", "DELIVERED_TO", "h-ada", "h-yard"),
+      edge("he-5", "SUPPLIES", "h-yard", "h-pier"),
+    ],
+  };
+}
+
 export const OTHER_CASES = (): ExploreCase[] => [
   { id: "c-unshared", name: "Unshared", owning_unit: UNIT, ...depotGraph() },
   { id: "c-away", name: "Away", owning_unit: "south-unit", ...depotGraph() },
 ];
-export const LEVELS: Reader["levels"] = { [CASE]: "viewer", [ROUTE_CASE]: "viewer", "c-many": "viewer", "c-away": "author" };
+export const LEVELS: Reader["levels"] = { [CASE]: "viewer", [ROUTE_CASE]: "viewer", "c-many": "viewer", "c-hop": "viewer", "c-away": "author" };
 
 // ------------------------------------------------------------------------------------------------ the world
 
@@ -178,7 +202,7 @@ export async function world(options: WorldOptions = {}): Promise<World> {
   const token = bearer();
   const reader: Reader = { token, unit: UNIT, rights: options.rights ?? ["investigate"], levels: options.levels ?? LEVELS, clearance: options.clearance ?? CLEARANCE };
   const { rights: _r, levels: _l, clearance: _k, tree: _t, conduitUrl: _c, ...rest } = options;
-  const fixture: ExploreConduitOptions = { readers: [reader], cases: options.cases ?? [depotCase(), routeCase(), manyCase(), ...OTHER_CASES()], ...rest };
+  const fixture: ExploreConduitOptions = { readers: [reader], cases: options.cases ?? [depotCase(), routeCase(), manyCase(), hopCase(), ...OTHER_CASES()], ...rest };
   const conduit = await exploreConduit(fixture);
   conduits.push(conduit);
   const app = createApp({

@@ -38,6 +38,7 @@ import { sitePlansPage } from "./sitePlans.js";
 import { timelinePage } from "./timeline.js";
 import { explorePage } from "./explore.js";
 import { connectionsPage } from "./connections.js";
+import { pathsPage } from "./paths.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -65,4 +66,5 @@ export const PAGES: readonly PageModule[] = [
   timelinePage,
   explorePage,
   connectionsPage,
+  pathsPage,
 ];

@@ -18,6 +18,10 @@
  *    (the Explore reads); a `query` under 2 characters, a `limit` outside 1 to 25, an unknown `mode` (suggest); a missing `source` or
  *    `target`, a `degree` outside 1 to 8, or the same node twice (`ConnectionsRequest`'s own validator, its words) is 422 with
  *    FastAPI's `detail` list;
+ *  - for the pathfinder (`paths_route`, slice GG4g2), the body `PathRequest`: a missing `source` or `target`, a `max_hops` outside 1 to 8
+ *    or a `k` outside 1 to 10 is 422; the answer is the `k` shortest simple routes of at most `max_hops` links through what the reader
+ *    may see, shortest first (ties by their links' ids), a bare list; an end the reader may not see and one that does not exist answer
+ *    alike, `[]`, as the adapter's `PathBuilder` injects access on the source, each step and each vertex;
  *  - then the answer, **as the reader**: a node or a link marked above their clearance is in no count, ranking, degree, suggestion or
  *    route (rule 3), a link counts only when both its ends can be seen, rankings are most first, ties by id, with `total` and
  *    `offset`, and Find connections is ADR-116's: with no `degree`, the fewest links from 1 to 6 that join the two through what the
@@ -93,7 +97,7 @@ export interface Canned {
   body: unknown;
 }
 
-export type RouteName = "case" | "counts" | "most-connected" | "busiest-links" | "busiest-days" | "groups" | "whats-new" | "suggest" | "connections";
+export type RouteName = "paths" | "case" | "counts" | "most-connected" | "busiest-links" | "busiest-days" | "groups" | "whats-new" | "suggest" | "connections";
 
 export interface ExploreConduitOptions {
   readers: Reader[];
@@ -119,7 +123,7 @@ export const CONNECTIONS_CEILING = 8;
 export const CONNECTIONS_SHOWN = 10;
 
 const EXPLORE = /^\/v1\/investigations\/([^/]+)\/explore\/([^/]+)$/;
-const CASE_POST = /^\/v1\/investigations\/([^/]+)\/(suggest|connections)$/;
+const CASE_POST = /^\/v1\/investigations\/([^/]+)\/(suggest|connections|paths)$/;
 const ONE_CASE = /^\/v1\/investigations\/([^/]+)$/;
 const READS = new Set(["counts", "most-connected", "busiest-links", "busiest-days", "groups", "whats-new"]);
 
@@ -209,6 +213,13 @@ export function routesAt(seen: { nodes: Map<string, FixtureNode>; edges: Fixture
   };
   walk(source, [source], []);
   return { paths: found.slice(0, most), more: found.length > most };
+}
+
+/** The simple routes of at most `most` links from `source` to `target` through what is seen, shortest first, ties by their links' ids. */
+export function routesUpTo(seen: { nodes: Map<string, FixtureNode>; edges: FixtureEdge[] }, source: string, target: string, most: number): { nodes: string[]; edges: string[] }[] {
+  const all: { nodes: string[]; edges: string[] }[] = [];
+  for (let length = 1; length <= most; length += 1) all.push(...routesAt(seen, source, target, length, 10_000).paths);
+  return all.sort((a, b) => a.edges.length - b.edges.length || (a.edges.join(",") < b.edges.join(",") ? -1 : a.edges.join(",") > b.edges.join(",") ? 1 : 0));
 }
 
 export async function exploreConduit(options: ExploreConduitOptions): Promise<ExploreConduit> {
@@ -365,6 +376,26 @@ export async function exploreConduit(options: ExploreConduitOptions): Promise<Ex
         return mode === "contains" ? name.includes(wanted) : mode === "exact" ? name === wanted : name.startsWith(wanted);
       });
       return { status: 200, body: { nodes: matches.slice(0, limit).map(wireNode), more: matches.length > limit, source: "graph", limited: mode === "starts_with", limited_why: mode === "starts_with" ? "no_index" : null } };
+    }
+    if (route === "paths") {
+      const from = body["source"];
+      const to = body["target"];
+      if (typeof from !== "string") return unprocessable("Field required", ["body", "source"]);
+      if (typeof to !== "string") return unprocessable("Field required", ["body", "target"]);
+      const hops = body["max_hops"] ?? 6;
+      if (typeof hops !== "number" || !Number.isInteger(hops) || hops < 1 || hops > 8) return unprocessable("Input should be less than or equal to 8", ["body", "max_hops"]);
+      const k = body["k"] ?? 1;
+      if (typeof k !== "number" || !Number.isInteger(k) || k < 1 || k > 10) return unprocessable("Input should be less than or equal to 10", ["body", "k"]);
+      if (replaced) return replaced;
+      const found = routesUpTo(seen, from, to, hops).slice(0, k);
+      return {
+        status: 200,
+        body: found.map((r) => ({
+          nodes: r.nodes.map((id) => wireNode(seen.nodes.get(id) as FixtureNode)),
+          edges: r.edges.map((id) => wireEdge(seen.edges.find((e) => e.id === id) as FixtureEdge)),
+          length: r.edges.length,
+        })),
+      };
     }
     // connections
     const source = body["source"];

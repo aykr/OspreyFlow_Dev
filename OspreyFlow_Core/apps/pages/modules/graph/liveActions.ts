@@ -92,8 +92,11 @@ export const LABEL_LIVE_ACTIONS = ["labels-menu-by-keyboard", "legend-says-which
 /** GG3h's select-what-is-lit ids, each with its case in `keyboard/live-graph.spec.ts` (LT1 to LT3). */
 export const LIT_LIVE_ACTIONS = ["select-what-is-lit-then-save-as-a-view-by-keyboard", "undo-select-what-is-lit-by-keyboard", "undo-select-what-is-lit-from-the-selections-menu"] as const;
 
+/** GG4g2's pathfinder ids, each with its case in `keyboard/live-graph.spec.ts` (LF1 to LF4). */
+export const PATH_LIVE_ACTIONS = ["menu-item-find-paths", "path-selector-cycles-highlighted-path", "overlay-dismiss-pathfinder-result", "overlay-dismiss-pathfinder-error"] as const;
+
 /** Every `CANVAS_ACTIONS` id the live page offers. */
-export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS, ...LABEL_LIVE_ACTIONS, ...LIT_LIVE_ACTIONS] as const;
+export const OFFERED_LIVE_ACTIONS = [...READ_ONLY_LIVE_ACTIONS, ...EXPANSION_LIVE_ACTIONS, ...SELECTION_LIVE_ACTIONS, ...ARRANGE_LIVE_ACTIONS, ...GROUP_LIVE_ACTIONS, ...SUPPRESSION_LIVE_ACTIONS, ...LABEL_LIVE_ACTIONS, ...LIT_LIVE_ACTIONS, ...PATH_LIVE_ACTIONS] as const;
 
 /** The `MATRIX_ACTIONS` ids the live Matrix offers (the brief's item 8 and 9); `expand-from-a-row-by-keyboard` is a write, GG2f1's. */
 export const OFFERED_LIVE_MATRIX_ACTIONS = ["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"] as const;
@@ -107,10 +110,6 @@ export const NOT_OFFERED_LIVE_ACTIONS: Readonly<Record<string, string>> = {
   "menu-item-view-messages": "GG3d1",
   "menu-item-set-picture": "GG3d1",
   "overlay-dismiss-cluster-explain": "GG2g2",
-  "menu-item-find-paths": "GG2f1",
-  "path-selector-cycles-highlighted-path": "GG2f1",
-  "overlay-dismiss-pathfinder-result": "GG2f1",
-  "overlay-dismiss-pathfinder-error": "GG2f1",
   "icons-menu-by-keyboard": "GG3d1",
   "icon-picture-from-file": "GG3d1",
   "match-strictness-by-keyboard": "GG4i3",
