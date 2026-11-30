@@ -9,6 +9,8 @@ export const FRAME_READ = "GET /v1/me/rights" as const;
 export const SCHEME_READ = "GET /v1/handling-scheme" as const;
 export const FRAME_READS = [FRAME_READ, SCHEME_READ] as const;
 export const FRAME_READ_PATH = "/v1/me/rights" as const;
+/** The same two reads as paths alone, for a test that pins the calls by path or address. */
+export const FRAME_PATHS = ["/v1/me/rights", "/v1/handling-scheme"] as const;
 
 /** The calls as `METHOD path`, from any fixture's record that has `method` and `path` (or `url`). */
 export function asLines(calls: readonly { method: string; path?: string; url?: string }[]): string[] {

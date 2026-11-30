@@ -27,6 +27,7 @@ import type { PageModule } from "../../server/pages.js";
 import { functionIdsFromFile } from "../../server/pages.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
 import type { GoldenConduit, GoldenReader } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -429,7 +430,7 @@ describe("the Reports places (the govuk tree)", () => {
     const v = await visit("analyst", { pages: LATER });
     await v.get(`/reports?case=${MAIN}`);
     // GR3d adds the queue's rows, once, for the newest alerts.
-    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${MAIN}/reports`, "/v1/me/rights", `/v1/investigations/${MAIN}/alert-queue`]);
+    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${MAIN}/reports`, "/v1/me/rights", `/v1/investigations/${MAIN}/alert-queue`, ...FRAME_PATHS]);
   });
 });
 

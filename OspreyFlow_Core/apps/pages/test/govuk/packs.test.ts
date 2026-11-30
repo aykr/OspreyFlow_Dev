@@ -40,6 +40,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { NOT_FOUND } from "../../server/views/notFoundWords.js";
 import { PACKS_WORDS } from "../../server/views/packsWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
 import type { GoldenConduit, GoldenReader, Seen } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -321,7 +322,7 @@ describe("packs (the govuk tree)", () => {
       ["Quayside review", packPage("pack-kinds")],
     ]);
     expect(rowsOf(res.text)[1]?.cells).toEqual(["4 November 2026", "0"]);
-    expect(v.conduit.calls.map(describeCall)).toEqual([`GET ${listPath()}`, "GET /v1/me/rights"]);
+    expect(v.conduit.calls.map(describeCall)).toEqual([`GET ${listPath()}`, "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("PK2: a case with no pack says React's sentence and draws no table", async () => {

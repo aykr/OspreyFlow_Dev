@@ -31,6 +31,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { NOT_FOUND } from "../../server/views/notFoundWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -142,7 +143,7 @@ describe("watches on the GOV.UK tree", () => {
     ]);
     for (const id of ["pat-new-payees", "pat-deleted", "m-payees", "analyst-watch-owner"]) expect(words(res.text), id).not.toContain(id);
     // RM3b: the page reads the reader's hotlists too.
-    expect(v.conduit.calls.map((c) => c.url)).toEqual([MONITORS, PATTERNS, `/v1/investigations/${CASE}/hotlists`]);
+    expect(v.conduit.calls.map((c) => c.url)).toEqual([MONITORS, PATTERNS, `/v1/investigations/${CASE}/hotlists`, ...FRAME_PATHS]);
   });
 
   it("WH2: Watch a saved pattern sends exactly the pattern's id, then a 303 says it is watched", async () => {

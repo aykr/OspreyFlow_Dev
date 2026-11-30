@@ -24,6 +24,7 @@ import { CLOSING_REASONS } from "@ospreyflow/glass-shared";
 import type { AlertExplanation } from "../../../../packages/schemas/generated/AlertExplanation.js";
 import { PAGES } from "../../server/pageList.js";
 import { build } from "../support/build.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -194,7 +195,7 @@ describe("an alert's own page (the govuk tree)", () => {
     // are drawn by them), and the case's members for the Give to form, which the route refuses a Viewer: GETs and nothing else.
     const calls = w.conduit.calls.map((c) => `${c.method} ${c.path}`);
     expect(calls[0]).toBe(`GET ${addressPath(CLAIMED)}`);
-    expect(calls.slice(1).sort()).toEqual([`GET /v1/investigations/case-wing/alert-assignees`, `GET /v1/investigations/case-wing/alert-queue/${CLAIMED}`, "GET /v1/me", "GET /v1/me/rights"]);
+    expect(calls.slice(1).sort()).toEqual([`GET /v1/investigations/case-wing/alert-assignees`, `GET /v1/investigations/case-wing/alert-queue/${CLAIMED}`, "GET /v1/me", "GET /v1/me/rights", ...FRAME_READS].sort());
     // The case's members are refused a Viewer (403, the route's own): that read is no golden, and the form is not drawn.
     expect(w.conduit.misses.map((m) => m.path)).toEqual(["/v1/investigations/case-wing/alert-assignees"]);
     // A Conduit that is not the route: the same explanation with no name for its holder. The page says "a member", never the id.
