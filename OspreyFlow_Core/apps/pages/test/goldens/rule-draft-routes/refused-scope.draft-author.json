@@ -1,0 +1,38 @@
+{
+  "answers": [
+    {
+      "body": {
+        "detail": {
+          "error": "sentence_refused",
+          "message": "A rule watches one dataset: a rule for the whole deployment is converted per dataset."
+        }
+      },
+      "json": {
+        "dataset_id": "ds-harbour",
+        "name": "Payments to new payees",
+        "sentence": {
+          "conditions": [],
+          "on_hit": "load",
+          "runs": "post_commit",
+          "scope": "deployment",
+          "severity": "medium",
+          "subject": "Person",
+          "team": "case"
+        }
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-drafting/rules/drafts",
+      "query": {},
+      "status": 422
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-drafting": "author",
+    "case-drafting-elsewhere": "author"
+  },
+  "reader": "draft-author",
+  "route": "rule-draft-routes",
+  "world": "refused-scope",
+  "written_by": "python -m scripts.page_goldens --write rule-draft-routes"
+}

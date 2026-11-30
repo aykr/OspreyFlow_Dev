@@ -1,0 +1,411 @@
+{
+  "answers": [
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-18T10:00:00Z",
+            "dataset_id": "dataset-of-harbour",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-harbour-1",
+            "investigation_id": "case-harbour",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-harbour"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Cash paid in through n-harbour"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-harbour",
+              "properties": {
+                "name": "Harbour Quay Traders"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "Cash paid in through Harbour Quay Traders",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-harbour"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-harbour-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-18T10:00:00Z",
+          "dataset_id": "dataset-of-harbour",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-harbour-1",
+          "investigation_id": "case-harbour",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-harbour"
+          ],
+          "routed_team": null,
+          "rule_id": "typology:structuring",
+          "severity": null,
+          "status": "open",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "structuring",
+          "window": null,
+          "words": "Cash paid in through n-harbour"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": false,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-harbour",
+            "properties": {
+              "name": "Harbour Quay Traders"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "Cash paid in through Harbour Quay Traders",
+        "suppressed": false,
+        "team": null,
+        "team_name": null,
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-harbour/alert-queue/alert-harbour-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "id": "analyst-harbour-closer",
+          "name": "Hal Harbour"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-harbour/alert-assignees",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "explanation": {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-18T10:00:00Z",
+            "dataset_id": "dataset-of-harbour",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-harbour-1",
+            "investigation_id": "case-harbour",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-harbour"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Cash paid in through n-harbour"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "close_proposed_by_name": null,
+          "edges": [],
+          "fired_on": null,
+          "hotlist": null,
+          "kind": "typology",
+          "lead": false,
+          "nodes": [
+            {
+              "audit": {
+                "created_at": "2026-11-01T00:00:00Z",
+                "created_by": "loader-1",
+                "load_id": null,
+                "recipe_id": null,
+                "recipe_version": null,
+                "reverted": false,
+                "revision": 1,
+                "superseded_by": null,
+                "withdrawn_by_load": null
+              },
+              "datasets": [],
+              "handling": {
+                "action_code": null,
+                "classification": "OFFICIAL",
+                "handling_code": "P",
+                "legal_basis": null,
+                "originator": "unit-1",
+                "owning_unit": "unit-1",
+                "review_date": null,
+                "sanitisation_code": null
+              },
+              "id": "n-harbour",
+              "properties": {
+                "name": "Harbour Quay Traders"
+              },
+              "provenance": {
+                "confirmed_by": null,
+                "extracted_by": null,
+                "extraction_confidence": null,
+                "first_seen": "2026-11-01T00:00:00Z",
+                "last_confirmed": null,
+                "sources": [
+                  {
+                    "document_id": "doc-1",
+                    "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "locator": "row 1"
+                  }
+                ],
+                "sources_withheld": false,
+                "state": "asserted"
+              },
+              "resolution": {
+                "cluster_id": null,
+                "cluster_score": null,
+                "manually_linked": [],
+                "manually_split": [],
+                "resolution_run": null
+              },
+              "type": "Person"
+            }
+          ],
+          "severity": "medium",
+          "summary": "Cash paid in through Harbour Quay Traders",
+          "suppressed": false,
+          "team": null,
+          "team_name": null,
+          "transactions": []
+        },
+        "investigation_id": "case-harbour"
+      },
+      "method": "GET",
+      "path": "/v1/alerts/alert-harbour-1",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert_node_id": null,
+        "assignee": "analyst-harbour-closer",
+        "citations": [],
+        "close_proposed_at": null,
+        "close_proposed_by": null,
+        "created_at": "2026-11-18T10:00:00Z",
+        "dataset_id": "dataset-of-harbour",
+        "decided_at": "2026-11-23T09:00:00Z",
+        "decided_by": "analyst-harbour-closer",
+        "disposition": "true_positive",
+        "disposition_reason": "Matched the bank's own record",
+        "edge_ids": [],
+        "event_ids": [],
+        "id": "alert-harbour-1",
+        "investigation_id": "case-harbour",
+        "mode": "full",
+        "owner_id": "deployer",
+        "referent_node_ids": [
+          "n-harbour"
+        ],
+        "routed_team": null,
+        "rule_id": "typology:structuring",
+        "severity": null,
+        "status": "closed",
+        "suppress_reason": null,
+        "suppressed_by": null,
+        "suppressed_until": null,
+        "team": null,
+        "trigger": null,
+        "typology": "structuring",
+        "window": null,
+        "words": "Cash paid in through n-harbour"
+      },
+      "json": {
+        "disposition": "true_positive",
+        "reason": "Matched the bank's own record"
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-harbour/alert-queue/alert-harbour-1/disposition",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [],
+      "method": "GET",
+      "path": "/v1/investigations/case-harbour/alert-queue",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-harbour": "editor"
+  },
+  "reader": "harbour-closer",
+  "route": "alert-work-route",
+  "world": "close",
+  "written_by": "python -m scripts.page_goldens --write alert-work-route"
+}

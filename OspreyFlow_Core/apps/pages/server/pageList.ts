@@ -19,9 +19,11 @@ import { admin } from "./admin/page.js";
 import { alertMonitoring } from "./alertMonitoring.js";
 import { boardsPage } from "./boards.js";
 import { casesPage } from "./cases.js";
+import { dataFeeds } from "./dataFeeds.js";
 import { documentPage } from "./document.js";
 import { studioDatasetMap } from "./datasetMap.js";
 import { alertQueue } from "./alertQueue.js";
+import { alertPage } from "./alert.js";
 import { help } from "./help.js";
 import { studioModel } from "./model.js";
 import { packTrends } from "./packTrends.js";
@@ -35,6 +37,12 @@ import { batchExpansionPage } from "./batchExpansion.js";
 import { addByListPage } from "./addByList.js";
 import { statementsPage } from "./statements.js";
 import { accountPage } from "./account.js";
+import { packsPage } from "./packs.js";
+import { publishedPage } from "./published.js";
+import { rulesPage } from "./rules.js";
+import { watchesPage } from "./watches.js";
+import { strengthPage } from "./strength.js";
+import { trendsPage } from "./trends.js";
 import { timelinePage } from "./timeline.js";
 import { riskPage } from "./risk.js";
 
@@ -61,6 +69,14 @@ export const PAGES: readonly PageModule[] = [
   addByListPage,
   statementsPage,
   accountPage,
+  dataFeeds,
+  alertPage,
+  packsPage,
+  publishedPage,
+  rulesPage,
+  watchesPage,
+  strengthPage,
+  trendsPage,
   timelinePage,
   riskPage,
 ];

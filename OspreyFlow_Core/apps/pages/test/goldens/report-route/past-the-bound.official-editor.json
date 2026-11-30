@@ -4,12 +4,12 @@
       "body": {
         "alerts_by_week": [
           {
-            "count": 9995,
+            "count": 1,
             "typology": "structuring",
             "week_start": "2026-11-16"
           }
         ],
-        "alerts_total": 9995,
+        "alerts_total": 1,
         "as_of": "2026-11-23",
         "drawing": null,
         "generated_at": "2026-11-23T09:00:00Z",
@@ -25,14 +25,14 @@
           "open_by_source": [
             {
               "age": "7 to 30 days",
-              "count": 9995,
+              "count": 1,
               "label": "typology",
               "typology": "structuring"
             }
           ],
           "raised_by_rule": [
             {
-              "count": 9995,
+              "count": 1,
               "label": "typology",
               "typology": "structuring",
               "week_start": "2026-11-16"
@@ -44,9 +44,9 @@
               "label": "typology",
               "mine": 0,
               "not_of_interest": 0,
-              "older_than_week": 9995,
+              "older_than_week": 1,
               "typology": "structuring",
-              "unassigned": 9995
+              "unassigned": 1
             }
           ],
           "time_to_close": [
@@ -79,7 +79,7 @@
           },
           {
             "label": "7 to 30 days",
-            "value": 9995
+            "value": 1
           },
           {
             "label": "over 30 days",
@@ -93,7 +93,7 @@
             "duplicate": 0,
             "false_positive": 0,
             "no_further_action": 0,
-            "open": 9995,
+            "open": 1,
             "referred": 0,
             "true_positive": 0,
             "typology": "structuring"
@@ -144,7 +144,18 @@
   "clearance": "OFFICIAL",
   "levels": {
     "case-busy": "editor",
+    "case-cards": "editor",
+    "case-customers": "editor",
+    "case-keys": "editor",
+    "case-kyc": "editor",
+    "case-none-open": "editor",
+    "case-nothing-closed": "editor",
+    "case-old-closures": "editor",
+    "case-old-open": "editor",
+    "case-open-ages": "editor",
+    "case-other-kinds": "editor",
     "case-quiet": "editor",
+    "case-team": "editor",
     "case-wing": "editor"
   },
   "reader": "official-editor",

@@ -1,11 +1,14 @@
 /**
- * Trends shown together, a read-only page of the GOV.UK tree (slice GR4a; ADR-152 decisions 5, 6, 7, 10 and 12, invariant I21;
- * FUNCTIONS row `reports-trends-shown-together`; scenario TS; the owner's rulings of 25 November 2026):
+ * Trends shown together, a page of the GOV.UK tree (slices GR4a and GR4b; ADR-152 decisions 5, 6, 7, 10 and 12, invariant I21;
+ * FUNCTIONS row `reports-trends-shown-together`; scenario TS; the owner's rulings of 25 November 2026 for GR4a and his (a) of 26
+ * November 2026 on GR4b's eight questions):
  *
  *   GET  /packs/trends?case={case id}&pack={pack id}   one pack's trend items, in the pack's stored order, each as its figures drawn
+ *   POST /packs/trends?case={case id}&pack={pack id}   one trend moved up or down, the pack's new order sent to the order route
  *
  * The address is the owner's to keep (his answer of 25 November 2026, which replaces `/packs/{pack_id}/trends`): a page's path is a plain
- * path (`pages.ts`) and the pack routes need the case as well as the pack, so the two go in the query, as the dataset map's do.
+ * path (`pages.ts`) and the pack routes need the case as well as the pack, so the two go in the query, as the dataset map's do. A move
+ * posts to the page's own address (GR4b, Q7 (a)).
  *
  * Decision 10 says this page is "a pack of trend items shown together on one page" with no new Conduit route, so it reads the pack
  * through the same door a script's call takes (`conduit.ts`), as the person, with their bearer and nothing of the browser's, and shows
@@ -24,22 +27,43 @@
  *  - the Conduit failing, not answering, or answering what the strict reader cannot read (`views/packTrendsWords.ts`): the trends could
  *    not be read (a 502), with no chart, no table and no part of either (rule 2).
  *
- * It is the GOV.UK tree's alone: a GOV.UK page may exist before its Default twin (the owner, 24 November 2026). GET is the only method
- * it answers, and it has no form, control or script. Its id is its own row's, `reports-trends-shown-together` (one id is one page in a tree, and
- * `reports-figures` is the alert monitoring page's), whose route stays empty until the function is complete.
+ * **Arranging (GR4b).** On the working pack alone (Q3 (a): a published version is frozen), each trend has "Move up" and "Move down"
+ * (Q1 (a)), the first no "Move up" and the last no "Move down", each a form of this session's anti-forgery token, the trend's item id
+ * and the trends' ids in the order the person saw. A post reads the working pack again, as the person, and:
+ *  - if the trends' order is not the order the person saw (another person's change), sends nothing and says so with the pack as it is
+ *    now (Q4 (a)); the gap between that read and the write is a known limit, said in the scenario, not a guarantee;
+ *  - otherwise swaps the trend with the next trend in that direction and sends **every item it was sent, of every kind**, in that
+ *    order, to `PUT …/packs/{pack_id}/order` (Q2 (a)): never an id it was not sent, so each withheld item's place is the store's;
+ *  - the route's 422, for its own set check or the store's, is the same sentence as a change seen (Q6 (a)), never the Conduit's words;
+ *    its 403 (a Viewer of the case: the route is the Editor's) is "Only an editor of this case can change the order." (Q5 (a)); a 404,
+ *    a refusal of the read again, an item that is not one of the pack's trends, or a move with no trend to swap with, is the unknown
+ *    path's page, and nothing is sent.
+ * A move that is made, and a change seen, are answered `303` to the page (the moved trend's heading as the fragment), so a reload sends
+ * nothing again; a failure is drawn on the post.
+ *
+ * It is the GOV.UK tree's alone: a GOV.UK page may exist before its Default twin (the owner, 24 November 2026). It has no script. Its id
+ * is its own row's, `reports-trends-shown-together` (one id is one page in a tree, and `reports-figures` is the alert monitoring page's),
+ * whose route is this page's path now the function is whole (GR4b).
  */
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
-import type { Conduit, Reply } from "./conduit.js";
+import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
-import { PACK_TRENDS_WORDS, readDraft, readPublished } from "./views/packTrendsWords.js";
+import { PACK_TRENDS_WORDS, movedOrder, readDraft, readPublished, seenOf } from "./views/packTrendsWords.js";
 import type { PackTrendsView } from "./views/packTrendsWords.js";
 import { refusalWords } from "./views/studioWords.js";
+
+declare module "express-session" {
+  interface SessionData {
+    /** The page (`case pack`) whose move found the order changed: it says so once, at its next view (slice GR4b). */
+    packOrderChanged?: string;
+  }
+}
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -54,10 +78,12 @@ const unreadable = (res: Response, status = 502): void => void res.status(status
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
 const ended = (res: Response, body?: unknown): void => void res.status(401).render("pack-trends", context({ kind: "ended" }, { ended: refusalWords(401, body, "") }));
 
-/** One read, as the person: the reply, or `undefined` when the Conduit could not be reached. */
-async function ask(conduit: Conduit, path: string): Promise<Reply | undefined> {
+const here = (caseId: string, packId: string): string => `/packs/trends?case=${encodeURIComponent(caseId)}&pack=${encodeURIComponent(packId)}`;
+
+/** One call, as the person: the reply, or `undefined` when the Conduit could not be reached. */
+async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
   try {
-    return await conduit({ path });
+    return await conduit(call);
   } catch (error) {
     if (error instanceof ConduitUnreachable) return undefined;
     throw error;
@@ -77,37 +103,98 @@ function outcomeOf(reply: Reply | undefined, read: (body: unknown) => PackTrends
   return view === undefined ? { said: "unreadable" } : { view };
 }
 
-async function packTrendsGet(req: Request, res: Response): Promise<void> {
+/** The person's Conduit, or `undefined` once the page has answered that it has none. */
+async function conduitAs(req: Request, res: Response): Promise<Conduit | undefined> {
   const settings = req.app.locals["studio"] as Settings;
-  const caseId = identifier(req.query["case"]);
-  const packId = identifier(req.query["pack"]);
-  if (caseId === undefined || packId === undefined) return notFound(res);
   const auth = req.session.auth;
-  if (!auth || !settings.forward) return unreadable(res, 503);
-  let conduit: Conduit;
+  if (!auth || !settings.forward) {
+    unreadable(res, 503);
+    return undefined;
+  }
   try {
-    conduit = await conduitFor(settings.forward, auth, settings.log);
+    return await conduitFor(settings.forward, auth, settings.log);
   } catch (error) {
     // The provider would not renew the token and the session is ended: the app answers with the sign-in redirect (`app.ts`).
     if (error instanceof SessionEnded) throw error;
     settings.log("pages: trends: the person's access could not be prepared (502)");
-    return unreadable(res);
+    unreadable(res);
+    return undefined;
   }
-  // The working pack first; its refusal for the right, and only that, sends the page to the newest published version.
-  let outcome = outcomeOf(await ask(conduit, v1("investigations", caseId, "packs", packId)), readDraft, true);
-  if ("refusedForTheRight" in outcome) {
-    outcome = outcomeOf(await ask(conduit, v1("investigations", caseId, "packs", packId, "published")), readPublished, false);
-  }
-  if ("view" in outcome) return void res.render("pack-trends", context(outcome.view));
+}
+
+const said = (res: Response, outcome: Outcome): void => {
   if ("said" in outcome && outcome.said === "ended") return ended(res, outcome.body);
   if ("said" in outcome && outcome.said === "not-found") return notFound(res);
   return unreadable(res);
+};
+
+async function packTrendsGet(req: Request, res: Response): Promise<void> {
+  const caseId = identifier(req.query["case"]);
+  const packId = identifier(req.query["pack"]);
+  if (caseId === undefined || packId === undefined) return notFound(res);
+  const conduit = await conduitAs(req, res);
+  if (conduit === undefined) return;
+  // The working pack first; its refusal for the right, and only that, sends the page to the newest published version.
+  let outcome = outcomeOf(await ask(conduit, { path: v1("investigations", caseId, "packs", packId) }), readDraft, true);
+  if ("refusedForTheRight" in outcome) {
+    outcome = outcomeOf(await ask(conduit, { path: v1("investigations", caseId, "packs", packId, "published") }), readPublished, false);
+  }
+  if (!("view" in outcome)) return said(res, outcome);
+  const key = `${caseId} ${packId}`;
+  const changed = req.session.packOrderChanged === key;
+  if (changed) delete req.session.packOrderChanged;
+  // Only the working pack is offered a move, and only where there are two trends to swap.
+  const order = outcome.view.working && outcome.view.trends.length > 1 ? { action: here(caseId, packId), seen: seenOf(outcome.view) } : undefined;
+  res.render("pack-trends", context(outcome.view, { order, changed }));
+}
+
+/** A field of the posted form, when it was sent once. */
+function field(body: unknown, name: string): string | undefined {
+  if (typeof body !== "object" || body === null) return undefined;
+  const value = (body as Record<string, unknown>)[name];
+  return typeof value === "string" ? value : undefined;
+}
+
+async function packTrendsPost(req: Request, res: Response): Promise<void> {
+  const caseId = identifier(req.query["case"]);
+  const packId = identifier(req.query["pack"]);
+  const trend = identifier(field(req.body, "trend"));
+  const move = field(req.body, "move");
+  const seen = field(req.body, "seen");
+  if (caseId === undefined || packId === undefined || trend === undefined || seen === undefined || (move !== "up" && move !== "down")) {
+    return notFound(res);
+  }
+  const conduit = await conduitAs(req, res);
+  if (conduit === undefined) return;
+  // The working pack again, as the person: a move is made from what the pack holds now, never from the form alone.
+  const outcome = outcomeOf(await ask(conduit, { path: v1("investigations", caseId, "packs", packId) }), readDraft, false);
+  if (!("view" in outcome)) return said(res, outcome);
+  const back = here(caseId, packId);
+  if (seenOf(outcome.view) !== seen) {
+    req.session.packOrderChanged = `${caseId} ${packId}`;
+    return void res.redirect(303, back);
+  }
+  const moved = movedOrder(outcome.view, trend, move);
+  if (moved === undefined) return notFound(res);
+  const reply = await ask(conduit, { method: "PUT", path: v1("investigations", caseId, "packs", packId, "order"), json: { item_ids: moved.items } });
+  if (reply?.status === 200) return void res.redirect(303, `${back}#pack-trend-${moved.landsAt + 1}`);
+  if (reply?.status === 401) return ended(res, reply.json);
+  if (reply?.status === 422) {
+    req.session.packOrderChanged = `${caseId} ${packId}`;
+    return void res.redirect(303, back);
+  }
+  if (reply?.status === 403) return void res.status(403).render("pack-trends", context({ kind: "refused" }, { back }));
+  if (reply?.status === 404) return notFound(res);
+  res.status(502).render("pack-trends", context({ kind: "order-failed" }, { back }));
 }
 
 export const packTrends: PageModule = {
   id: "reports-trends-shown-together",
   path: "/packs/trends",
-  methods: ["GET"],
+  methods: ["GET", "POST"],
   trees: ["govuk"],
-  handler: packTrendsGet,
+  handler: async (req, res) => {
+    if (req.method === "POST") await packTrendsPost(req, res);
+    else await packTrendsGet(req, res);
+  },
 };

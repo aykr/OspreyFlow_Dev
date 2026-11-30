@@ -1,2 +1,0 @@
-# RULES1's scan row (the conductor, 30 November 2026, from the rules bundle's GR3b2 row and the builder's Stop hook): the one pure walker the bundle adds.
-tests/glass_trees/test_page_goldens.py	OspreyFlow_Core/apps/pages/test/,OspreyFlow_Core/apps/pages/test/goldens/,OspreyFlow_Build/tests/glass_trees/page_goldens/	every .ts file under the pages test folder, for an import of the hand-written figure fixture (GR3b2); under it goldens/, every route folder and file (orphans and unregistered routes), against the registry in OspreyFlow_Build/tests/glass_trees/page_goldens/

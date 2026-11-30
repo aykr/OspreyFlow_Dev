@@ -75,7 +75,7 @@ PERSON_TEST = PAGES / "test" / "govuk" / "admin-person.test.ts"
 LIFECYCLE_TEST = PAGES / "test" / "govuk" / "admin-person-lifecycle.test.ts"
 #: Who can sign in: the reset, the arrivals and their join, the guests and the add by object id (slice AD3e3: AP51 to AP64).
 SIGN_IN_TEST = PAGES / "test" / "govuk" / "admin-person-sign-in.test.ts"
-EXPECTED_FUNCTIONS = 53  # GG2f2: working-set-batch and working-set-add
+EXPECTED_FUNCTIONS = 61  # GG2b: saved-view; GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds; GR5a1: reports-packs; GR6a1: reports-published; RM2a1: alert-rules; RM3a: alert-watches; RM4a: connection-strength; GR4d1: reports-trends (one row is one page)
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
@@ -294,11 +294,11 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     help_row = rows.get("help")
     if help_row is None or help_row["route"] != "/help":
         found.append("the help row's route is not /help")
-    routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
-    # slice GR3a's page (`reports-figures`, `/reports`) is the other row with a route; slice RM1a's `/alert-queue` is in the list and no row carries it
-    # carries it; slice AD3g closed the admin row at `/admin`
-    if routed != ["/", "/", "/accessibility-statement", "/account", "/admin", "/help", "/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just / (twice), /accessibility-statement, /account, /admin, /help (twice) and /reports")
+    # Which other rows carry a route is each of those pages' own scenario test's to say (a row is routed when its function is whole:
+    # Help's; trends shown together's since GR4b; the alert monitoring figures' is emptied from GR3c until GR3d). Pinning the whole
+    # list here broke this file each time another page's function closed or opened; what holds for every row is that Help keeps its.
+    if "/help" not in {r["route"] for r in data["functions"] if r.get("route")}:
+        found.append("no row has the route /help")
     return found
 
 
@@ -420,7 +420,15 @@ def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
 
 
 def _replace(key: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    """One change. A change to spec/08 is made inside this page's own section: another page's section above it may hold the same
+    sentence (GR5a1's Scenario PK, after Scenario C, holds several), and a plant that changed that one would change nothing here."""
+
     def plant(data: dict[str, Any]) -> None:
+        if key == "spec_08":
+            section = section_of(data[key])
+            assert old in section, f"the plant's anchor {old!r} is not in this page's section"
+            data[key] = data[key].replace(section, section.replace(old, new, 1), 1)
+            return
         assert old in data[key], f"the plant's anchor {old!r} is not in {key}"
         if key == "spec_08":
             # Within this scenario: Scenario AX (slice AD3c), above it, says some of the same words.

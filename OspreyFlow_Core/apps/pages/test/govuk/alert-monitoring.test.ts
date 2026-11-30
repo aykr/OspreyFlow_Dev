@@ -6,11 +6,11 @@
  *
  * There is no React-first proof for this page (the React board, `AlertMonitoringBoard.tsx`, has no scenario in `spec/08`): each case's
  * id is a scenario of `spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario AM"), written first, and `tests/glass_trees/test_govuk_alert_monitoring_scenario.py`
- * holds the two in step. The Conduit, for every case over the report route's three golden worlds (`main`, `empty`, `past-the-bound`) and its refusals, is
- * the golden Conduit (`support/goldenConduit.ts`, slice GR3b1): it answers only with what the real route answered, run in process
- * by `python -m scripts.page_goldens --write report-route` and held to the route by `tests/glass_trees/test_page_goldens.py`, and
- * answers anything else as the Conduit does (401, or 404 recorded as a miss). The cases over other worlds, or that plant an answer,
- * still use the hand-written fixture (`support/fakeReportConduit.ts`) until GR3b2 moves them: each says which it reads.
+ * holds the two in step. The Conduit is the golden Conduit (`support/goldenConduit.ts`, slices GR3b1 and GR3b2): it answers only with what the real report
+ * route answered, run in process over the worlds of `tests/glass_trees/page_goldens/report_route.py` by
+ * `python -m scripts.page_goldens --write report-route` and held to the route by `tests/glass_trees/test_page_goldens.py`, and
+ * answers anything else as the Conduit does (401, or 404 recorded as a miss). No case reads a hand-written figure: AM7 and the field
+ * census plant a failing Conduit or a golden body with one thing changed, never a figure the route did not send.
  *
  * Which test fails if the invariant is broken (rule 12):
  *  - a figure missing from the table, or one the route did not send, or a table with no caption or scope                -> AM1
@@ -39,10 +39,8 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
-import { fakeReportConduit } from "../support/fakeReportConduit.js";
-import type { FakeReportConduit, Reader, Seen, WorldAlert } from "../support/fakeReportConduit.js";
 import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
-import type { GoldenConduit, GoldenReader } from "../support/goldenConduit.js";
+import type { GoldenConduit, GoldenReader, Seen } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -55,47 +53,10 @@ const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CASE = "case-wing";
 const EMPTY_CASE = "case-quiet";
 
-/** What the case holds: the official alerts every reader below may see, and the ones only a secret reader may. */
-function alertsOf(): WorldAlert[] {
-  const official = (over: Partial<WorldAlert>): WorldAlert => ({ week: "2026-11-09", label: "typology", typology: "structuring", needs: "OFFICIAL", ...over });
-  return [
-    official({}),
-    official({ closedAs: "false_positive", tookBand: "under a day" }),
-    official({ closedAs: "true_positive", tookBand: "1 to 7 days" }),
-    official({ label: "hotlists", typology: undefined }),
-    official({ week: "2026-11-16" }),
-    official({ week: "2026-11-16", closedAs: "false_positive", tookBand: "under a day" }),
-    official({ week: "2026-11-16", typology: "rapid_movement" }),
-    official({ week: "2026-11-16", typology: "rapid_movement" }),
-    // Seven alerts of a typology that only the secret reader may see: they are in no figure of an official reader.
-    ...Array.from({ length: 7 }, () => official({ week: "2026-11-16", typology: "circular_flow", needs: "SECRET" })),
-  ];
-}
+/** The `main` world's figures for each reader (`tests/glass_trees/page_goldens/report_route.py`: the page test's world of eight alerts the
+ * official reader may see and seven more only the secret one may). */
 const OFFICIAL_TOTAL = 8;
 const SECRET_TOTAL = 15;
-
-const readerOf = (over: Partial<Reader>): Reader => ({
-  token: bearer(),
-  id: "reader",
-  clearance: "OFFICIAL",
-  rights: ["read_reports"],
-  cases: { [CASE]: "editor", [EMPTY_CASE]: "editor" },
-  ...over,
-});
-
-interface Visit {
-  conduit: FakeReportConduit;
-  app: Express;
-  cookie: string;
-  csrf: string;
-  token: string;
-  get(path: string): ReturnType<ReturnType<typeof request>["get"]>;
-}
-
-const conduits: FakeReportConduit[] = [];
-afterEach(async () => {
-  while (conduits.length > 0) await conduits.pop()?.stop();
-});
 
 function appFor(conduit: { url: string }, token: string, tree: "govuk" | "default" = "govuk", log: (m: string) => void = () => undefined): Express {
   return createApp({
@@ -109,18 +70,20 @@ function appFor(conduit: { url: string }, token: string, tree: "govuk" | "defaul
   });
 }
 
-/** One Conduit, the world in it, and a signed-in visit for a reader of it. */
-async function visitAs(reader: Reader, others: Reader[] = [], tree: "govuk" | "default" = "govuk"): Promise<Visit> {
-  const conduit = await fakeReportConduit([reader, ...others]);
-  conduits.push(conduit);
-  conduit.world.set(CASE, alertsOf());
-  conduit.world.set(EMPTY_CASE, []);
-  return visitOn(conduit, reader, tree);
-}
-
-/** The `past-the-bound` world's case (`tests/glass_trees/page_goldens/report_route.py`); `main` is `CASE` and `empty` `EMPTY_CASE`. */
+/** Each golden world's case (`tests/glass_trees/page_goldens/report_route.py`); `main` is `CASE` and `empty` is `EMPTY_CASE`. */
 const BUSY_CASE = "case-busy";
-const GOLDEN_READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "no-right", "outsider"];
+const CLOSED_NOT_RAISED = "case-old-closures";
+const OPEN_BY_AGE = "case-open-ages";
+const NONE_OPEN = "case-none-open";
+const OPEN_NOT_RAISED = "case-old-open";
+const TEAM_CASE = "case-team";
+const NOTHING_CLOSED = "case-nothing-closed";
+const OTHER_KINDS = "case-other-kinds";
+const CUSTOMERS_CASE = "case-customers";
+const CARDS = "case-cards";
+const GOLDEN_READERS: GoldenReader[] = ["official-editor", "secret-editor", "official-viewer", "colleague", "no-right", "outsider", "analyst", "data-engineer"];
+/** The routes a drawn page reads: the figures, and (GR3c) the person's rights; the download, the feed. */
+const GOLDEN_ROUTES = ["report-route", "me-rights", "report-feed", "alert-queue"];
 
 interface GoldenVisit {
   conduit: GoldenConduit;
@@ -130,6 +93,9 @@ interface GoldenVisit {
   token: string;
   get(path: string): ReturnType<ReturnType<typeof request>["get"]>;
 }
+
+/** The frame's reads as a miss is written: the golden Conduit answers neither, and the frame draws without them. */
+const FRAME_MISSES: readonly string[] = FRAME_READS.map((read) => `${read}?`);
 
 const goldens: GoldenConduit[] = [];
 afterEach(async () => {
@@ -145,7 +111,7 @@ afterEach(async () => {
 
 /** One golden Conduit, each golden reader given a bearer of its own, and a signed-in visit as the reader named. */
 async function goldenVisit(reader: GoldenReader, tree: "govuk" | "default" = "govuk"): Promise<GoldenVisit> {
-  const conduit = await goldenConduit("report-route", Object.fromEntries(GOLDEN_READERS.map((r) => [r, bearer()])));
+  const conduit = await goldenConduit(GOLDEN_ROUTES, Object.fromEntries(GOLDEN_READERS.map((r) => [r, bearer()])));
   goldens.push(conduit);
   return goldenVisitOn(conduit, reader, tree);
 }
@@ -158,17 +124,6 @@ async function goldenVisitOn(conduit: GoldenConduit, reader: GoldenReader, tree:
   conduit.calls.splice(0);
   conduit.misses.splice(0);
   return { conduit, app, cookie: signed.cookie, csrf: signed.csrf, token, get: (path) => request(app).get(path).set("Cookie", signed.cookie) };
-}
-
-/** The frame's reads as a miss is written: the golden Conduit answers neither, and the frame draws without them. */
-const FRAME_MISSES: readonly string[] = FRAME_READS.map((read) => `${read}?`);
-
-async function visitOn(conduit: FakeReportConduit, reader: Reader, tree: "govuk" | "default" = "govuk"): Promise<Visit> {
-  const app = appFor(conduit, reader.token, tree);
-  const signed = await signIn(app);
-  // The sign-in's own home render asks the frame's rights read (slice HM2): not the page's, so not in the calls a test reads.
-  conduit.calls.splice(0);
-  return { conduit, app, cookie: signed.cookie, csrf: signed.csrf, token: reader.token, get: (path) => request(app).get(path).set("Cookie", signed.cookie) };
 }
 
 // ------------------------------------------------------------------------------------------------ reading a page
@@ -358,7 +313,8 @@ function openProblems(html: string): string[] {
   return found;
 }
 
-const reportCalls = (conduit: { calls: Seen[] }): string[] => conduit.calls.map((c) => `${c.method} ${c.path}${c.query.size > 0 ? `?${c.query.toString()}` : ""}`);
+/** The calls to the report route alone (GR3c: a drawn page also reads the person's rights, once; AM9 holds the two). */
+const reportCalls = (conduit: { calls: Seen[] }): string[] => conduit.calls.filter((c) => c.path.endsWith("/reports")).map((c) => `${c.method} ${c.path}${c.query.size > 0 ? `?${c.query.toString()}` : ""}`);
 
 // ------------------------------------------------------------------------------------------------ the page
 
@@ -400,7 +356,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(text).toContain(`${OFFICIAL_TOTAL} alerts raised in the last 12 weeks`);
     expect(text).toContain("1 match");
     expect(text).toContain("5 alerts open");
-    expect(headingsOf(res.text)).toEqual(["Alert monitoring", "Alerts", "Raised each week", "Raised by rule", "Closed by outcome", "Time to close", "Hotlist matches", "Team view", "Held rows"]);
+    expect(headingsOf(res.text)).toEqual(["Alert monitoring", "Alerts", "Newest", "Raised each week", "Raised by rule", "Closed by outcome", "Time to close", "Hotlist matches", "Team view", "POLE summary", "Held rows"]);
   });
 
   it("AM1: the period is the week of a link, and a value that is not a period is the default", async () => {
@@ -456,9 +412,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(leakProblems(seenByOfficial, ["Circular flow", String(SECRET_TOTAL)])).toEqual([]);
     expect(leakProblems(seenBySecret, ["Circular flow"])).toEqual(["the page shows \"Circular flow\""]);
     // Each page was asked for with its own reader's bearer, never a service identity or a token shared between the two.
-    const tokens = asOfficial.conduit.calls.map((c) => c.authorization);
-    // Each render's own read and then the frame's two (the places' rights, HM2; the marking scheme, SB2), all with that reader's bearer.
-    expect(tokens).toEqual([...Array<string>(3).fill(`Bearer ${official.token}`), ...Array<string>(3).fill(`Bearer ${secret.token}`)]);
+    const tokens = asOfficial.conduit.calls.filter((c) => c.path.endsWith("/reports")).map((c) => c.authorization);
+    expect(tokens).toEqual([`Bearer ${official.token}`, `Bearer ${secret.token}`]);
     // The page adds nothing of its own: every table is the route's answer for that reader.
     expect(figuresOnPage(seenByOfficial)["Alerts raised each week"]).toEqual(weeklyFrom(await routeSays(asOfficial.conduit, official.token, CASE)).map(([w, n]) => [day(w), String(n)]));
     expect(figuresOnPage(seenBySecret)["Alerts raised each week"]).toEqual(weeklyFrom(await routeSays(asOfficial.conduit, secret.token, CASE)).map(([w, n]) => [day(w), String(n)]));
@@ -495,7 +450,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(text).not.toContain("Raised each week");
     expect(text).not.toContain("alerts open");
     // The way out is a link to each shorter period, and no other.
-    const links = [...mainOf(res.text).matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map((m) => [attr(m[1] as string, "href"), m[2]]).filter(([href]) => String(href).startsWith("/reports"));
+    const links = [...mainOf(res.text).matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map((m) => [attr(m[1] as string, "href"), m[2]]).filter(([href]) => String(href).startsWith("/reports?"));
     expect(links).toEqual([[`/reports?case=${BUSY_CASE}&weeks=4`, "Last 4 weeks"]]);
     // The bound is counted from what the reader sees: the official reader, under it, is answered with figures.
     const under = await goldenVisitOn(v.conduit, "official-editor");
@@ -503,27 +458,28 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(figures.status).toBe(200);
     const raised = weeklyFrom(await routeSays(v.conduit, under.token, BUSY_CASE)).reduce((n, [, count]) => n + count, 0);
     expect(raised).toBeLessThanOrEqual(cap);
-    expect(words(figures.text)).toContain(`${raised.toLocaleString("en-GB")} alerts raised`);
+    expect(words(figures.text)).toContain(`${raised.toLocaleString("en-GB")} ${raised === 1 ? "alert" : "alerts"} raised`);
   });
 
   it("AM4: at the shortest period it says there is none shorter, and the customers' bound is said as customers", async () => {
-    const secret = readerOf({ clearance: "SECRET" });
-    const v = await visitAs(secret);
-    v.conduit.bound = 10;
-    const shortest = await v.get(`/reports?case=${CASE}&weeks=4`);
+    // The `past-the-bound` world at its shortest period: still past the bound for the secret reader.
+    const v = await goldenVisit("secret-editor");
+    const shortest = await v.get(`/reports?case=${BUSY_CASE}&weeks=4`);
     expect(shortest.status).toBe(409);
     expect(words(shortest.text)).toContain("This is the shortest period.");
-    v.conduit.bound = 1000;
-    // The customers' bound does not move with the period (the route counts every verifying document the reader can see): the fake answers
-    // it for every period, as the route does, so a link to a shorter period would answer the same.
-    v.conduit.customersOver = { cap: 100, wouldBe: 120 };
-    for (const query of [`case=${CASE}`, `case=${CASE}&weeks=4`]) {
-      const customers = await v.get(`/reports?${query}`);
+    // The customers' bound does not move with the period (the route counts every verifying document the reader can see, with no date):
+    // the `customers-past-the-bound` world's goldens are the route's own 409 for each period, so a link to a shorter period would answer the same.
+    const asEditor = await goldenVisitOn(v.conduit, "official-editor");
+    const over = goldenOf("report-route", "customers-past-the-bound", "official-editor", "weeks=12");
+    expect(over.status).toBe(409);
+    const { would_be: wouldBe, cap } = over.body as { would_be: number; cap: number };
+    for (const query of [`case=${CUSTOMERS_CASE}`, `case=${CUSTOMERS_CASE}&weeks=4`]) {
+      const customers = await asEditor.get(`/reports?${query}`);
       expect(customers.status).toBe(409);
       const said = words(customers.text);
-      expect(said).toContain("This report would count 120 customers, past its limit of 100.");
+      expect(said).toContain(`This report would count ${wouldBe.toLocaleString("en-GB")} customers, past its limit of ${cap.toLocaleString("en-GB")}.`);
       // No way out that cannot work: no link to a period, and no "shorter period" said as one.
-      const links = [...mainOf(customers.text).matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map((m) => attr(m[1] as string, "href")).filter((href) => String(href).startsWith("/reports"));
+      const links = [...mainOf(customers.text).matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map((m) => attr(m[1] as string, "href")).filter((href) => String(href).startsWith("/reports?"));
       expect(links).toEqual([]);
       expect(said).not.toContain("Choose a shorter period");
       expect(said).not.toContain("This is the shortest period");
@@ -562,20 +518,11 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   it("AM5: a period with nothing raised in it still draws what the route sent of closures, the team and held rows (a round-4 finding)", async () => {
     // The real route counts a closure by when it was decided and the team rows over every alert the reader may see, not by when the
     // alert was raised (`reports.py` `_monitoring_figures`, `_panel_figures`): so `raised_by_rule` is empty here while the rest is not.
-    const viewer = readerOf({ id: "viewer", cases: { [CASE]: "viewer" } });
-    const v = await visitAs(readerOf({}), [viewer]);
-    const old = (over: Partial<WorldAlert>): WorldAlert => ({ week: "2026-01-05", label: "typology", typology: "structuring", needs: "OFFICIAL", ...over });
-    v.conduit.world.set(CASE, [
-      old({ closedAs: "true_positive", closedWeek: "2026-11-16", tookBand: "over 30 days" }),
-      old({ closedAs: "false_positive", closedWeek: "2026-11-09", tookBand: "over 30 days" }),
-      old({}),
-      old({ closedAs: "false_positive", closedWeek: "2026-02-02", tookBand: "over 30 days" }),
-      old({ label: "hotlists", typology: undefined }),
-    ]);
-    const route = await routeSays(v.conduit, v.token, CASE);
-    expect(route.monitoring.raised_by_rule, "the fixture models a period with nothing raised in it").toEqual([]);
+    const v = await goldenVisit("official-editor");
+    const route = await routeSays(v.conduit, v.token, CLOSED_NOT_RAISED);
+    expect(route.monitoring.raised_by_rule, "the world holds a period with nothing raised in it").toEqual([]);
     expect(route.monitoring.closed_by_outcome.length).toBeGreaterThan(0);
-    const html = (await v.get(`/reports?case=${CASE}`)).text;
+    const html = (await v.get(`/reports?case=${CLOSED_NOT_RAISED}`)).text;
     const text = words(html);
     expect(text).toContain("0 alerts raised in the last 12 weeks");
     expect(text).toContain("No alerts were raised in this period.");
@@ -603,32 +550,23 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       ["Rejected", "1"],
     ]);
     // The same of a Viewer: the route sends no held rows, and the closures and the team are still drawn.
-    const seen = await visitOn(v.conduit, viewer);
-    const asViewer = figuresOnPage((await seen.get(`/reports?case=${CASE}`)).text);
+    const seen = await goldenVisitOn(v.conduit, "official-viewer");
+    const asViewer = figuresOnPage((await seen.get(`/reports?case=${CLOSED_NOT_RAISED}`)).text);
     expect(Object.keys(asViewer)).toContain("Alerts closed by outcome");
     expect(Object.keys(asViewer)).not.toContain("Held rows by what became of them");
     expect(structureProblems(html)).toEqual([]);
   });
 
   it("AM1: draws the open alerts the route sent, as the count in words and a captioned table of source and age, before the rest", async () => {
-    const v = await visitAs(readerOf({}));
-    v.conduit.world.set(CASE, [
-      { week: "2026-11-23", label: "typology", typology: "structuring", needs: "OFFICIAL" },
-      { week: "2026-11-23", label: "typology", typology: "structuring", needs: "OFFICIAL", closedAs: "true_positive", tookBand: "under a day" },
-      { week: "2026-11-16", createdOn: "2026-11-20", label: "typology", typology: "structuring", needs: "OFFICIAL" },
-      { week: "2026-11-02", label: "monitors", needs: "OFFICIAL" },
-      { week: "2026-09-28", label: "monitors", needs: "OFFICIAL" },
-      { week: "2026-09-28", label: "monitors", needs: "OFFICIAL" },
-      { week: "2026-09-28", label: "hotlists", needs: "OFFICIAL", closedAs: "false_positive", tookBand: "over 30 days" },
-    ]);
-    const route = await routeSays(v.conduit, v.token, CASE, 52);
+    const v = await goldenVisit("official-editor");
+    const route = await routeSays(v.conduit, v.token, OPEN_BY_AGE, 52);
     expect(route.monitoring.open_by_source.map((c) => `${c.label}:${c.typology}:${c.age}:${c.count}`)).toEqual([
       "monitors::7 to 30 days:1",
       "monitors::over 30 days:2",
       "typology:structuring:1 to 7 days:1",
       "typology:structuring:under a day:1",
     ]);
-    const html = (await v.get(`/reports?case=${CASE}&weeks=52`)).text;
+    const html = (await v.get(`/reports?case=${OPEN_BY_AGE}&weeks=52`)).text;
     expect(words(html)).toContain("5 alerts open");
     expect(figuresOnPage(html)["Open alerts by source and age"]).toEqual([
       ["Monitors", "0", "0", "1", "2"],
@@ -642,10 +580,9 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   });
 
   it("AM1: with no alert open the page says 0 alerts open and draws no table of nothing", async () => {
-    const v = await visitAs(readerOf({}));
-    v.conduit.world.set(CASE, [{ week: "2026-11-09", label: "typology", typology: "structuring", needs: "OFFICIAL", closedAs: "true_positive", tookBand: "1 to 7 days" }]);
-    expect((await routeSays(v.conduit, v.token, CASE)).monitoring.open_by_source).toEqual([]);
-    const html = (await v.get(`/reports?case=${CASE}`)).text;
+    const v = await goldenVisit("official-editor");
+    expect((await routeSays(v.conduit, v.token, NONE_OPEN)).monitoring.open_by_source).toEqual([]);
+    const html = (await v.get(`/reports?case=${NONE_OPEN}`)).text;
     expect(words(html)).toContain("0 alerts open");
     expect(Object.keys(figuresOnPage(html))).not.toContain("Open alerts by source and age");
     expect(openProblems(html)).toEqual([]);
@@ -653,14 +590,11 @@ describe("the alert monitoring figures (the govuk tree)", () => {
 
   it("AM5: a period with nothing raised in it still draws the open alerts the route sent, whatever their age", async () => {
     // The real route counts the open alerts over every alert the reader may see, not those raised in the period (`_panel_figures`).
-    const viewer = readerOf({ id: "viewer", cases: { [CASE]: "viewer" } });
-    const v = await visitAs(readerOf({}), [viewer]);
-    const old = (over: Partial<WorldAlert>): WorldAlert => ({ week: "2026-01-05", label: "typology", typology: "structuring", needs: "OFFICIAL", ...over });
-    v.conduit.world.set(CASE, [old({}), old({}), old({ label: "hotlists", typology: undefined }), old({ closedAs: "true_positive", closedWeek: "2026-11-16", tookBand: "over 30 days" })]);
-    const route = await routeSays(v.conduit, v.token, CASE);
-    expect(route.monitoring.raised_by_rule, "the fixture models a period with nothing raised in it").toEqual([]);
+    const v = await goldenVisit("official-editor");
+    const route = await routeSays(v.conduit, v.token, OPEN_NOT_RAISED);
+    expect(route.monitoring.raised_by_rule, "the world holds a period with nothing raised in it").toEqual([]);
     expect(route.monitoring.open_by_source.length, "and open alerts in it").toBeGreaterThan(0);
-    const html = (await v.get(`/reports?case=${CASE}`)).text;
+    const html = (await v.get(`/reports?case=${OPEN_NOT_RAISED}`)).text;
     expect(words(html)).toContain("No alerts were raised in this period.");
     expect(words(html)).toContain("3 alerts open");
     expect(figuresOnPage(html)["Open alerts by source and age"]).toEqual([
@@ -669,7 +603,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     ]);
     expect(openProblems(html)).toEqual([]);
     // A Viewer is sent them too: the route counts them for the reader and holds nothing back for a level.
-    const seen = (await (await visitOn(v.conduit, viewer)).get(`/reports?case=${CASE}`)).text;
+    const seen = (await (await goldenVisitOn(v.conduit, "official-viewer")).get(`/reports?case=${OPEN_NOT_RAISED}`)).text;
     expect(words(seen)).toContain("3 alerts open");
   });
 
@@ -687,54 +621,34 @@ describe("the alert monitoring figures (the govuk tree)", () => {
 
   it("AM1: the team view's Mine and Older than 7 days are the route's own counts under their own headings, and Mine is the reader's own", async () => {
     // Distinct, non-zero figures in every column, so a page that swapped two columns or put another figure under one is red (round 6, rule 15).
-    const reader = readerOf({ id: "reader" });
-    const colleague = readerOf({ id: "colleague" });
-    const v = await visitAs(reader, [colleague]);
-    const mk = (over: Partial<WorldAlert>): WorldAlert => ({ week: "2026-11-23", label: "typology", typology: "structuring", needs: "OFFICIAL", ...over });
-    v.conduit.world.set(CASE, [
-      mk({}), // no one on it, raised today
-      mk({}),
-      mk({ week: "2026-11-09" }), // no one on it, older than a week
-      mk({ week: "2026-11-16", assignee: "reader" }), // the reader's own, seven days and nine hours old
-      mk({ week: "2026-11-02", assignee: "reader" }),
-      mk({ week: "2026-10-05", assignee: "colleague" }), // another person's: neither unassigned nor the reader's own
-      mk({ week: "2026-10-05", assignee: "colleague" }),
-      mk({ week: "2026-10-05", assignee: "colleague" }),
-      mk({ week: "2026-11-09", closedAs: "false_positive", closedWeek: "2026-11-16", tookBand: "1 to 7 days", assignee: "reader" }),
-    ]);
-    const asReader = await v.get(`/reports?case=${CASE}`);
-    expect((await routeSays(v.conduit, v.token, CASE)).monitoring).toMatchObject({
+    const v = await goldenVisit("official-editor");
+    const asReader = await v.get(`/reports?case=${TEAM_CASE}`);
+    expect((await routeSays(v.conduit, v.token, TEAM_CASE)).monitoring).toMatchObject({
       team: [{ label: "typology", typology: "structuring", unassigned: 3, mine: 2, older_than_week: 6, closed: 1, not_of_interest: 1 }],
     });
     const team = tablesOf(asReader.text).find((t) => t.caption === "Team view by rule");
     expect(team?.heads).toEqual(["Rule", "Unassigned", "Mine", "Older than 7 days", "Closed as not of interest"]);
     expect(team?.rows).toEqual([expect.objectContaining({ head: "Structuring", cells: ["3", "2", "6", "100% of 1"] })]);
     // Another reader of the same case is sent their own "Mine": the three alerts on them.
-    const asColleague = await visitOn(v.conduit, colleague);
-    const theirs = tablesOf((await asColleague.get(`/reports?case=${CASE}`)).text).find((t) => t.caption === "Team view by rule");
+    const asColleague = await goldenVisitOn(v.conduit, "colleague");
+    const theirs = tablesOf((await asColleague.get(`/reports?case=${TEAM_CASE}`)).text).find((t) => t.caption === "Team view by rule");
     expect(theirs?.rows).toEqual([expect.objectContaining({ head: "Structuring", cells: ["3", "3", "6", "100% of 1"] })]);
   });
 
   it("AM5: a section with nothing to count says so, and a chart is never drawn with no bar", async () => {
-    const v = await visitAs(readerOf({}));
-    v.conduit.world.set(CASE, [{ week: "2026-11-09", label: "typology", typology: "structuring", needs: "OFFICIAL" }]);
-    const html = (await v.get(`/reports?case=${CASE}`)).text;
+    const v = await goldenVisit("official-editor");
+    const html = (await v.get(`/reports?case=${NOTHING_CLOSED}`)).text;
     expect(words(html)).toContain("No alerts were closed in this period.");
     expect(chartsIn(mainOf(html)).every((c) => c.bars.length > 0)).toBe(true);
     expect(chartProblems(html)).toEqual([]);
   });
 
   it("AM5: a period whose alerts are all hotlist or monitor alerts is drawn from the figures the route sent, not said to have none", async () => {
-    // The real route's `alerts_total` counts typology alerts only (the fake does the same): here it is 0 while three alerts were raised.
-    const v = await visitAs(readerOf({}));
-    v.conduit.world.set(CASE, [
-      { week: "2026-11-09", label: "hotlists", needs: "OFFICIAL" },
-      { week: "2026-11-16", label: "hotlists", needs: "OFFICIAL", closedAs: "true_positive", tookBand: "1 to 7 days" },
-      { week: "2026-11-16", label: "monitors", needs: "OFFICIAL" },
-    ]);
-    const route = await routeSays(v.conduit, v.token, CASE);
+    // The real route's `alerts_total` counts typology alerts only: here it is 0 while three alerts were raised.
+    const v = await goldenVisit("official-editor");
+    const route = await routeSays(v.conduit, v.token, OTHER_KINDS);
     expect(route.alerts_total).toBe(0);
-    const html = (await v.get(`/reports?case=${CASE}`)).text;
+    const html = (await v.get(`/reports?case=${OTHER_KINDS}`)).text;
     const text = words(html);
     expect(text).toContain("3 alerts raised in the last 12 weeks");
     expect(text).not.toContain("No alerts were raised in this period.");
@@ -834,7 +748,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   });
 
   it("AM7: a Conduit that fails, answers a body that is not figures, or cannot be reached says so and draws no figure", async () => {
-    const v = await visitAs(readerOf({}));
+    const v = await goldenVisit("official-editor");
     const unreadable = "The figures could not be read just now. Nothing has changed. Try again in a few minutes.";
     v.conduit.failing.add("/reports");
     const failing = await v.get(`/reports?case=${CASE}`);
@@ -866,7 +780,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(disabled.status).toBe(401);
     expect(words(disabled.text)).toContain(DISABLED_ACCOUNT_WORDS);
     await v.conduit.stop();
-    conduits.splice(conduits.indexOf(v.conduit), 1);
+    goldens.splice(goldens.indexOf(v.conduit), 1);
     const gone = await v.get(`/reports?case=${CASE}`);
     expect(gone.status).toBe(502);
     expect(words(gone.text)).toContain(unreadable);
@@ -880,22 +794,38 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(policy).not.toContain("unsafe-inline");
     expect(policy).not.toContain("unsafe-eval");
     expect(policy).toMatch(/default-src 'self'/);
-    // The stops, in the page's own order: the skip link, the layout's sign-out, the periods but the one drawn, the way back.
+    // The stops, in the page's own order: the skip link, the layout's sign-out, the periods but the one drawn, the download, the way back.
     const stops = [...strip(res.text).matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => `${attr(m[2] as string, "href") ?? "button"} ${textOf(m[3] as string)}`);
     expect(stops).toEqual([
       "#main Skip to main content",
       "button Sign out",
       "/account Your account",
+      // GR6a1: the Published place, drawn for the Reports Viewer (who holds read_reports) once its page is served.
+      `/reports/published?case=${CASE} Published`,
+      // GR6b: the Reports places, Data feeds the one this reader's rights hold besides Figures (the page they are on).
+      `/reports/data-feeds?case=${CASE} Data feeds`,
+      // GR3d: the rule filter's button (its select is a stop too, not matched here: `keyboard/alert-monitoring.spec.ts` has it).
+      "button Show",
       `/reports?case=${CASE}&weeks=4 Last 4 weeks`,
       `/reports?case=${CASE}&weeks=26 Last 26 weeks`,
       `/reports?case=${CASE}&weeks=52 Last 52 weeks`,
+      // GR3c: the download, for a holder of read_report_feed (the Reports Viewer's role holds it).
+      `/reports?case=${CASE}&weeks=12&format=csv Download the figures (CSV)`,
+      // GR3d: the five newest alerts, newest first, each to its own page, and the way to the whole queue.
+      "/alerts?alert=a-5 Structuring: Synthetic alert number 5",
+      "/alerts?alert=a-7 Rapid movement: Synthetic alert number 7",
+      "/alerts?alert=a-8 Rapid movement: Synthetic alert number 8",
+      "/alerts?alert=a-1 Structuring: Synthetic alert number 1",
+      "/alerts?alert=a-4 Hotlists: Synthetic alert number 4",
+      `/alert-queue?case=${CASE} See every alert in the queue`,
       "/ Back to Home",
       ...FOOTER_TEXTS.map((text, i) => `${FOOTER_HREFS[i]} ${text}`),
     ]);
     expect(mainOf(res.text)).toContain('aria-current="page"');
-    // The page adds no action beyond links: no form but sign-out, no input, no select.
-    expect([...strip(res.text).matchAll(/<form\b/g)].length).toBe(1);
-    expect(mainOf(res.text)).not.toMatch(/<(?:form|input|select|textarea|button)\b/);
+    // The page adds no action beyond links but the rule filter (GR3d), a GET form that writes nothing: no other form, no textarea.
+    expect([...strip(res.text).matchAll(/<form\b/g)].length).toBe(2);
+    expect([...mainOf(res.text).matchAll(/<form\b([^>]*)>/g)].map((m) => m[1])).toEqual([' method="get" action="/reports"']);
+    expect(mainOf(res.text)).not.toMatch(/<textarea\b|method="post"/i);
   });
 
   it("AM8: answers GET alone: a write with the anti-forgery token is a path nothing serves", async () => {
@@ -911,7 +841,10 @@ describe("the alert monitoring figures (the govuk tree)", () => {
   it("AM9: asks the Conduit for one route and nothing else, as the person, and is in the route list and the page list as the GOV.UK tree's", async () => {
     const v = await goldenVisit("official-editor");
     await v.get(`/reports?case=${CASE}`);
-    expect(reportCalls(v.conduit)).toEqual([`GET /v1/investigations/${CASE}/reports?weeks=12`, ...FRAME_READS]);
+    expect(reportCalls(v.conduit)).toEqual([`GET /v1/investigations/${CASE}/reports?weeks=12`]);
+    // GR3c: and the person's rights, once, for the Reports places and the download link; GR3d: and the queue's rows, once, for the
+    // newest alerts; nothing else.
+    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${CASE}/reports`, "/v1/me/rights", `/v1/investigations/${CASE}/alert-queue`]);
     expect(v.conduit.calls.some((c) => c.path.includes("dashboards"))).toBe(false);
     expect(v.conduit.calls.every((c) => c.authorization === `Bearer ${v.token}`)).toBe(true);
     const page = PAGES.find((p) => p.id === "reports-figures");
@@ -1011,7 +944,7 @@ describe("the golden Conduit answers only what the route answered, and anything 
 // The list of cases is made from the generated type's own field list, so a field added to the model is a case with no one writing it.
 
 /** The fields of `ReportFigures` that the page does not draw, by name (a nested one as `Interface.field`): spec/08, scenario AM, "Fields of the report the page leaves out". */
-const LEFT_OUT = ["generated_at", "alerts_total", "alerts_by_week", "open_by_age", "outcomes", "kyc", "pole", "drawing"];
+const LEFT_OUT = ["alerts_total", "alerts_by_week", "open_by_age", "outcomes", "drawing"];
 
 interface Field {
   name: string;
@@ -1073,9 +1006,13 @@ function holdersAt(root: unknown, at: string[]): Record<string, unknown>[] {
 const clone = (body: unknown): unknown => JSON.parse(JSON.stringify(body));
 const pathOf = (spot: Spot): string => ["ReportFigures", ...spot.at, spot.field.name].join(".").replace(/^ReportFigures\./, "");
 
-/** A value to put in a field of the sample so that, if the page draws it, the page changes: another figure, another word, another date. */
+/** A value to put in a field of the sample so that, if the page draws it, the page changes: another figure, another word, another date,
+ *  one more row of a list, another object of the type. (The route fills fields the hand-written fixture sent empty, the left-out
+ *  `alerts_by_week`, `outcomes` and `pole` among them, so a list or an object must be changeable too: GR3b2.) */
 function another(value: unknown, field: Field): unknown {
   if (typeof value === "number") return value + 7;
+  if (Array.isArray(value) && childOf(field.type)) return [...value, ...(made(field.type) as unknown[])];
+  if (isObject(value) && childOf(field.type)) return made(field.type);
   if (typeof value !== "string") return undefined;
   const words = [...field.type.matchAll(/"([^"]+)"/g)].map((m) => m[1] as string);
   if (words.length > 0) return words.find((w) => w !== value) ?? value;
@@ -1105,11 +1042,12 @@ describe("the figures the page reads are the figures the route always sends (the
 
   /** One visit, the route's own answer for it, and a way to have the page draw any body in place of it. */
   async function sample(): Promise<{ body: Record<string, unknown>; page: (body: unknown) => Promise<{ status: number; html: string }> }> {
-    const v = await visitAs(readerOf({}));
-    const body = (await routeSays(v.conduit, v.token, CASE)) as unknown as Record<string, unknown>;
+    // The `cards` world (GR3c): `main`'s alerts and held rows, and both cards, so every field the route can send is in the sample.
+    const v = await goldenVisit("official-editor");
+    const body = (await routeSays(v.conduit, v.token, CARDS)) as unknown as Record<string, unknown>;
     const page = async (sent: unknown): Promise<{ status: number; html: string }> => {
       v.conduit.next = { status: 200, body: JSON.stringify(sent) };
-      const res = await v.get(`/reports?case=${CASE}`);
+      const res = await v.get(`/reports?case=${CARDS}`);
       return { status: res.status, html: sameFor(res.text, v.csrf) };
     };
     return { body, page };
@@ -1184,7 +1122,7 @@ function leakProblems(html: string, hidden: string[]): string[] {
 
 describe("each check is red against the real page with one thing changed (AM11)", () => {
   async function realPage(): Promise<string> {
-    const v = await visitAs(readerOf({}));
+    const v = await goldenVisit("official-editor");
     return (await v.get(`/reports?case=${CASE}`)).text;
   }
 

@@ -1,0 +1,45 @@
+{
+  "answers": [
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "keep_watches"
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/monitors",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "patterns": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/patterns",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "keep_watches"
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-watching/hotlists",
+      "query": {},
+      "status": 403
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-watching": "author"
+  },
+  "reader": "watch-no-place",
+  "route": "watches-routes",
+  "world": "refused",
+  "written_by": "python -m scripts.page_goldens --write watches-routes"
+}

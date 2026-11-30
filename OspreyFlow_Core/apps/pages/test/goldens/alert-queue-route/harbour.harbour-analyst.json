@@ -1,0 +1,65 @@
+{
+  "answers": [
+    {
+      "body": [
+        {
+          "alert": {
+            "alert_node_id": null,
+            "assignee": null,
+            "citations": [],
+            "close_proposed_at": null,
+            "close_proposed_by": null,
+            "created_at": "2026-11-18T10:00:00Z",
+            "dataset_id": "dataset-of-harbour",
+            "decided_at": null,
+            "decided_by": null,
+            "disposition": null,
+            "disposition_reason": null,
+            "edge_ids": [],
+            "event_ids": [],
+            "id": "alert-harbour-1",
+            "investigation_id": "case-harbour",
+            "mode": "full",
+            "owner_id": "deployer",
+            "referent_node_ids": [
+              "n-harbour"
+            ],
+            "routed_team": null,
+            "rule_id": "typology:structuring",
+            "severity": null,
+            "status": "open",
+            "suppress_reason": null,
+            "suppressed_by": null,
+            "suppressed_until": null,
+            "team": null,
+            "trigger": null,
+            "typology": "structuring",
+            "window": null,
+            "words": "Cash paid in through n-harbour"
+          },
+          "assignee_name": null,
+          "audience": "case",
+          "kind": "typology",
+          "lead": false,
+          "severity": "medium",
+          "summary": "Cash paid in through Harbour Quay Traders",
+          "suppressed": false,
+          "team": null,
+          "team_name": null
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-harbour/alert-queue",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-harbour": "viewer"
+  },
+  "reader": "harbour-analyst",
+  "route": "alert-queue-route",
+  "world": "harbour",
+  "written_by": "python -m scripts.page_goldens --write alert-queue-route"
+}

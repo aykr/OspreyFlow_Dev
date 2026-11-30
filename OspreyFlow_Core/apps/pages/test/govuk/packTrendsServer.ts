@@ -8,6 +8,7 @@ import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
 import { RECORD_ASSESSMENT, figures, packItem, packsConduit } from "./packsConduit.js";
+import { goldenConduit } from "../support/goldenConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
@@ -75,4 +76,70 @@ export async function withTrends(assets: Assets, run: (base: string) => Promise<
 export async function openTrends(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}${ADDRESS}`);
+}
+
+// ------------------------------------------------------------------------------------------------ arranging (slice GR4b; TS28, TS29)
+
+/** The pack of three trends and two notes the official editor moves, over the pack routes' goldens (`pack-routes`, world `order`). */
+export const ORDER_ADDRESS = `/packs/trends?case=${CASE}&pack=pack-order`;
+
+/** The order pack's stops: the skip link, the sign-out, each trend's moves in the page's order (the first with no move up and the last
+ * with no move down), and the way back. */
+export const ORDER_TAB_ORDER = [
+  "a: Skip to main content",
+  "button: Sign out",
+  "button: Move 'Harbour meetings' down",
+  "button: Move 'Ferry crossings' up",
+  "button: Move 'Ferry crossings' down",
+  "button: Move 'Toll payments' up",
+  "a: Back to Home",
+];
+
+/** The pages service for the GOV.UK tree over the golden Conduit, signed in as the official editor of the order world. A request no
+ * golden answers fails the case. */
+export async function withOrderTrends(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
+  await withPackGoldens(assets, "official-editor", run);
+}
+
+/** The pages service for the GOV.UK tree over the pack routes' goldens, signed in as one golden reader (the Packs page's cases, slice
+ * GR5a1, share it). A request no golden answers fails the case. */
+export async function withPackGoldens(assets: Assets, reader: string, run: (base: string) => Promise<void>): Promise<void> {
+  const readers = ["official-editor", "secret-editor", "official-viewer", "reports-reader", "outsider", "no-right"] as const;
+  const conduit = await goldenConduit("pack-routes", Object.fromEntries(readers.map((r) => [r, bearer()])));
+  const token = conduit.tokens[reader] as string;
+  const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
+  const running: Running | undefined = await main(
+    {
+      OSPREY_PAGES_PORT: "0",
+      OSPREY_PAGES_SESSION_SECRET: generateSecret(48),
+      OSPREY_PAGES_TREE: "govuk",
+      OSPREY_PAGES_CONDUIT_URL: conduit.url,
+      OSPREY_PAGES_PUBLIC_ORIGIN: "https://osprey.test",
+    },
+    io,
+    {
+      store: new MemorySessionStore(),
+      host: "127.0.0.1",
+      assets,
+      identityProvider: {
+        async signIn() {
+          return { subject: "sub-order", displayName: "Alex Example", accessToken: token, refreshToken: "not-used", idpSessionExpiresAt: Date.now() + 3_600_000 };
+        },
+      },
+    },
+  );
+  if (!running) throw new Error("the pages server did not start");
+  try {
+    await run(`http://127.0.0.1:${running.port}`);
+    const missed = conduit.misses.map((m) => `${m.method} ${m.path} ${m.body}`);
+    if (missed.length > 0) throw new Error(`asked of the golden Conduit and answered by no golden: ${missed.join("; ")}`);
+  } finally {
+    await running.stop();
+    await conduit.stop();
+  }
+}
+
+export async function openOrderTrends(page: Page, base: string): Promise<void> {
+  await page.goto(`${base}/session/sign-in`);
+  await page.goto(`${base}${ORDER_ADDRESS}`);
 }

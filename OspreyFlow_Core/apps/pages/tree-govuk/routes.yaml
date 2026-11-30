@@ -25,5 +25,13 @@ routes:
   - /cases/graph/add
   - /accessibility-statement
   - /account
+  - /reports/data-feeds
+  - /alerts
+  - /packs
+  - /reports/published
+  - /rules
+  - /watches
+  - /connection-strength
+  - /reports/trends
   - /cases/timeline
   - /cases/risk

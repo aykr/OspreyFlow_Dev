@@ -345,9 +345,12 @@ function structureProblems(html: string): string[] {
       if (!firstCell || firstCell[1] !== "th" || attr(firstCell[2] as string, "scope") !== "row") found.push('a table row does not start with a th scope="row"');
     }
   }
-  const forms = [...page.matchAll(/<form\b([^>]*)>/g)].map((f) => `${attr(f[1] as string, "method") ?? ""} ${attr(f[1] as string, "action") ?? ""}`);
-  if (forms.some((f) => f !== "post /session/sign-out")) found.push(`a form that is not the sign-out: ${forms.join("; ")}`);
-  if (/<(form|button|input|select|textarea)\b/.test(mainOf(page))) found.push("the main landmark holds a control or a form");
+  const forms = [...page.matchAll(/<form\b([^>]*)>/g)].map((f) => ({ said: `${attr(f[1] as string, "method") ?? ""} ${attr(f[1] as string, "action") ?? ""}`, cls: attr(f[1] as string, "class") }));
+  const own = (f: { said: string; cls: string | undefined }): boolean => f.cls === "pack-trend__order" && f.said.startsWith(`post ${PATH}?`);
+  if (forms.some((f) => f.said !== "post /session/sign-out" && !own(f))) found.push(`a form that is not the sign-out or a move: ${forms.map((f) => f.said).join("; ")}`);
+  // Outside the move forms (GR4b), the main landmark holds no control.
+  const outsideMoves = mainOf(page).replace(/<form\b[^>]*class="pack-trend__order"[^>]*>[\s\S]*?<\/form>/g, "");
+  if (/<(form|button|input|select|textarea)\b/.test(outsideMoves)) found.push("the main landmark holds a control or a form that is not a move");
   return found;
 }
 
@@ -514,6 +517,16 @@ const LEFT_OUT = [
 
 const leftOut = (): Set<string> => new Set(LEFT_OUT);
 
+/** Left out of what is drawn, and sent (slice GR4b): the item's id goes in the move form's hidden fields on a working pack, and in the
+ * view the page draws from, never in a word of the page. For these alone the census compares the page without the move form's hidden
+ * values (and a view without its ids), so a change shows only if it reaches what is drawn. */
+const SENT_NOT_DRAWN = new Set(["PackItem.id"]);
+const unsent = (text: string): string =>
+  text
+    .replace(/(name="(?:trend|seen)" value=")[^"]*"/g, '$1SENT"')
+    .replace(/"id":"[^"]*"/g, '"id":"SENT"')
+    .replace(/"items":\[[^\]]*\]/g, '"items":"SENT"');
+
 /** For each drawn field, a change a reader would see; `setup` puts both bodies where the field shows (a sum, a series). */
 interface Change {
   setup?: (b: Body) => void;
@@ -597,9 +610,10 @@ async function censusProblems(render: Render, named: Set<string> = leftOut()): P
       if (drawn) drawn.change(after);
       else type.locate(after)[field] = otherValue(type.locate(after)[field]);
       const [a, b] = [await render(type.body, before), await render(type.body, after)];
+      const seen = (text: string): string => (SENT_NOT_DRAWN.has(key) ? unsent(text) : text);
       if (a.status !== 200) found.push(`${key}: the body before the change was not drawn (${a.status})`);
       if (drawn && a.text === b.text) found.push(`${key} is not drawn: changing it does not change the page`);
-      if (!drawn && b.status === 200 && a.text !== b.text) found.push(`${key} is named as left out, but changing it changes the page`);
+      if (!drawn && b.status === 200 && seen(a.text) !== seen(b.text)) found.push(`${key} is named as left out, but changing it changes the page`);
     }
   }
   return found;
@@ -957,16 +971,22 @@ describe("trends shown together (the govuk tree)", () => {
       expect(sent.status, method).toBe(404);
     }
     expect(bare.conduit.calls).toEqual([]);
-    expect(PAGES.find((p) => p.path === PATH)?.methods).toEqual(["GET"]);
+    expect(PAGES.find((p) => p.path === PATH)?.methods).toEqual(["GET", "POST"]);
   });
 
   it("TS11: has the structure a reader moves by, no control but the sign-out, and the stops in the page's order: skip link, sign-out, Home", async () => {
-    for (const options of [{}, { hide: ["item-ferry"] }, { packs: [pack({ items: [] })] }, { draft_answer: { status: 503, body: {} } }] as WorldOptions[]) {
+    // The working pack's trends each have their moves (GR4b: TS16 onward); one trend alone has none, and nor has no trend or no answer.
+    const moves = {
+      three: ["Move 'Harbour meetings' down", "Move 'Ferry crossings' up", "Move 'Ferry crossings' down", "Move 'Toll payments' up"],
+      two: ["Move 'Harbour meetings' down", "Move 'Toll payments' up"],
+      none: [] as string[],
+    };
+    for (const [options, buttons] of [[{}, moves.three], [{ hide: ["item-ferry"] }, moves.two], [{ packs: [pack({ items: [] })] }, moves.none], [{ draft_answer: { status: 503, body: {} } }, moves.none]] as [WorldOptions, string[]][]) {
       const res = await trendsPage(await world(options));
       expect(structureProblems(res.text), JSON.stringify(options)).toEqual([]);
       const stops = focusable(res.text);
-      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Your account", "Back to Home", ...FOOTER_TEXTS]);
-      expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/account", "/", ...FOOTER_HREFS]);
+      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Your account", ...buttons, "Back to Home", ...FOOTER_TEXTS]);
+      expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/account", ...buttons.map(() => undefined), "/", ...FOOTER_HREFS]);
     }
     const res = await trendsPage(await world());
     expect(headings(mainOf(res.text))).toEqual([
@@ -1018,9 +1038,9 @@ function listProblems(routesText: string, functionsText: string): string[] {
   if (!listedRoutes(routesText).includes(PATH)) found.push(`${PATH} is not in the route list`);
   const row = ownRow(functionsText);
   if (!row) return [...found, "the reports-trends-shown-together row of FUNCTIONS.yaml has no scenario and route"];
-  const wanted = Array.from({ length: 15 }, (_, i) => `TS${i + 1}`);
+  const wanted = Array.from({ length: 32 }, (_, i) => `TS${i + 1}`);
   if (row.scenario.split(",").map((s) => s.trim()).join() !== wanted.join()) found.push(`the reports-trends-shown-together row's scenario is ${JSON.stringify(row.scenario)}`);
-  if (row.route !== "") found.push(`the reports-trends-shown-together row has the route ${JSON.stringify(row.route)} while the function is not complete`);
+  if (row.route !== PATH) found.push(`the reports-trends-shown-together row has the route ${JSON.stringify(row.route)}, not ${PATH}, now the function is whole (GR4b)`);
   return found;
 }
 
@@ -1106,7 +1126,7 @@ describe("each check above is red against the real page, file or fixture with on
     const lenient = await plantedViews(replaceOnce('isNumber(result["total"])', '(result["total"] === undefined || isNumber(result["total"]))'));
     expect(await strictProblems(throughAView(lenient.readDraft, lenient.readPublished))).toContain("TrendResult.total left out was drawn (200)");
     // A field the scenario names as left out, drawn: the person who added the item.
-    const addedBy = await plantedViews(replaceOnce("trends.push(trendView(figures, item.marking));", "trends.push(trendView(figures, `${item.marking} ${String(item[\"added_by\"])}`));"));
+    const addedBy = await plantedViews(replaceOnce('trends.push(trendView(item["id"] as string, figures, item.marking));', "trends.push(trendView(item[\"id\"] as string, figures, `${item.marking} ${String(item[\"added_by\"])}`));"));
     expect(await censusProblems(throughAView(addedBy.readDraft, addedBy.readPublished))).toContain("PackItem.added_by is named as left out, but changing it changes the page");
     // A field the census reads as drawn but the view drops: the published version's number.
     const noVersion = await plantedViews(replaceOnce("published(version,", "published(0,"));
@@ -1155,7 +1175,7 @@ describe("each check above is red against the real page, file or fixture with on
     const routesText = read(PAGES_DIR, "tree-govuk", "routes.yaml");
     const functionsText = read(PAGES_DIR, "FUNCTIONS.yaml");
     expect(listProblems(routesText.replace(`  - ${PATH}\n`, ""), functionsText)).not.toEqual([]);
-    expect(listProblems(routesText, functionsText.replace(/(- id: reports-trends-shown-together\n(?:    .*\n)*?    route: )""/, `$1"${PATH}"`))).not.toEqual([]);
+    expect(listProblems(routesText, functionsText.replace(/(- id: reports-trends-shown-together\n(?:    .*\n)*?    route: )"[^"]*"/, '$1""'))).not.toEqual([]);
   });
 
   it("TS15: the fixture Conduit refuses what the real pack routes refuse, in their order, and decides withheld from its world", async () => {

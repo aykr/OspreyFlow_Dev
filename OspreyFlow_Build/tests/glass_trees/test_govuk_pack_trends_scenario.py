@@ -6,7 +6,9 @@ every GOV.UK page).
 pack's trends together. The scenario is written first, from the pack routes and models, the React pack view's words and the decision
 log, and the page test (`apps/pages/test/govuk/pack-trends.test.ts`) is the proof.
 
-This file holds the document, the page test, the page's own function row (`reports-trends-shown-together`), the route list and the page module in step.
+This file holds the document, the page tests, the page's own function row (`reports-trends-shown-together`), the route list and the page module in step.
+Rows TS16 onward are slice GR4b's (arranging the trends: Move up and Move down, the owner's (a) of 26 November 2026), and their page test is
+`apps/pages/test/govuk/pack-trends-order.test.ts`; with them the function is whole, so the row carries the route `/packs/trends`.
 The row is the page's own because one id is one page in a tree (`server/pages.ts`): `reports-figures` is slice GR3a's page, `/reports`.
 
 * a scenario with no page test, or a page test with no scenario       -> `test_every_scenario_has_a_page_test_and_back`
@@ -14,12 +16,13 @@ The row is the page's own because one id is one page in a tree (`server/pages.ts
 * a scenario that does not say what the page shows, who may see it,
   that it reads strictly and that it works with scripts off            -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
 * a field named as left out that no generated type has                 -> `test_every_field_named_as_left_out_is_a_field_of_the_generated_types`
-* the `reports-trends-shown-together` row left without its scenario ids, given a
-  route while the function is incomplete, its name or where moved, or
-  `reports-figures` given this scenario's ids                          -> `test_the_pages_own_row_carries_the_scenario_and_no_route`
+* the `reports-trends-shown-together` row left without its scenario ids or
+  its route (GR4b made the function whole), its name or where moved, or
+  `reports-figures` given this scenario's ids                          -> `test_the_pages_own_row_carries_the_scenario_and_its_route`
 * the page's path not in the route list, or listed twice               -> `test_the_route_list_holds_the_page_once`
 * the page module not the row's, at the path, for the GOV.UK tree
-  alone, answering GET alone, or not in the one table of pages         -> `test_the_page_module_is_its_own_rows_at_its_path`
+  alone, answering other than GET and POST, or not in the one table
+  of pages                                                             -> `test_the_page_module_is_its_own_rows_at_its_path`
 * the "no scenario" list holding the page's row                        -> `test_the_known_without_scenario_list_no_longer_holds_the_row`
 * the citation correction for ADR-152 decision 10 pointing a line
   number at a line that does not hold what it says, citing by text a
@@ -31,7 +34,8 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
 `OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md` and the files its rows cite,
 `OspreyFlow_Build/tests/glass_trees/test_functions_yaml.py`, and under `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`,
-`apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/pack-trends.test.ts`, `apps/pages/test/govuk/keyboard/pack-trends.spec.ts`,
+`apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/pack-trends.test.ts`, `apps/pages/test/govuk/pack-trends-order.test.ts`,
+`apps/pages/test/govuk/keyboard/pack-trends.spec.ts`,
 `apps/pages/test/govuk/scripts-off/pack-trends.spec.ts`, `apps/pages/server/{packTrends,pageList}.ts`,
 `packages/schemas/generated/{PackDraft,PublishedPack}.ts`, and, for the citation correction, `OspreyFlow_Build/process/lanes/v062/away/
 GR4a_ADR152_DECISION10_CITATION.diff`, `packages/schemas/packs.py` and `services/api/app.py`.
@@ -61,6 +65,8 @@ SPEC_08 = SPEC / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "pack-trends.test.ts"
+#: Slice GR4b's page test: the rows from TS16 (`FIRST_ORDER_ROW`) onward are its.
+ORDER_TEST = PAGES / "test" / "govuk" / "pack-trends-order.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "pack-trends.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "pack-trends.spec.ts"
 PAGE_MODULE = PAGES / "server" / "packTrends.ts"
@@ -85,15 +91,17 @@ SECTION = "## Scenario TS"
 ID = re.compile(r"^TS\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(TS\d+): """)
 PAGE_TEST_NAME = "pack-trends.test.ts"
+ORDER_TEST_NAME = "pack-trends-order.test.ts"
+FIRST_ORDER_ROW = 16
 #: I21's test, under the name the owner's approved diff gives it in the decision log (25 November 2026, answer 3): "board" stays out of this page.
 I21_TEST = "test_trends_shown_together_show_a_trend_its_viewer_can_no_longer_read_as_withheld_not_as_missing_data"
 PATH = "/packs/trends"
 ROW = "reports-trends-shown-together"
 #: Slice GR3a's row, with its own page (`/reports`): this slice leaves its scenario ids and route as they are.
 GR3A_ROW = "reports-figures"
-EXPECTED_IDS = [f"TS{n}" for n in range(1, 16)]
+EXPECTED_IDS = [f"TS{n}" for n in range(1, 33)]
 #: 49 until this slice, which added the page's own row (the conductor's round-3 table, 25 November 2026).
-EXPECTED_FUNCTIONS = 53  # 50 at this slice; GG2b added saved-view and GG2f2 working-set-batch and working-set-add since (GRAPH1 review)
+EXPECTED_FUNCTIONS = 61  # GG2b: saved-view; GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds; GR5a1: reports-packs; GR6a1: reports-published; RM2a1: alert-rules; RM3a: alert-watches; RM4a: connection-strength; GR4d1: reports-trends (one row is one page)
 #: The owner's table of cases for GR4a (`process/lanes/v062/slices/GR4a.md`), by number, and the rows that carry each.
 CASES: dict[str, tuple[str, ...]] = {
     "1: three trend items in a stored order other than creation order": ("TS1",),
@@ -107,6 +115,23 @@ CASES: dict[str, tuple[str, ...]] = {
     "9: no script": ("TS12",),
     "the field census (the owner's ruling 6)": ("TS8",),
     "planted faults and the fixture's refusals (rule 15)": ("TS15",),
+    # Slice GR4b's table (`process/lanes/v062/slices/drafts_2026-11-25/GR4b.md` and its re-read of 28 November 2026), by number.
+    "GR4b 1: three trends and two notes, Move down on the first": ("TS16",),
+    "GR4b 2 and 15: an item withheld between the two trends (rule 4)": ("TS17",),
+    "GR4b 3: no first Move up, no last Move down": ("TS18",),
+    "GR4b 4: another person reordered meanwhile": ("TS19",),
+    "GR4b 5: an item added or removed meanwhile (the route's 422)": ("TS20",),
+    "GR4b 6: a Viewer presses a move (403)": ("TS21",),
+    "GR4b 7: no anti-forgery token": ("TS22",),
+    "GR4b 8: a pack, case or item the reader cannot see, or a published pack": ("TS23",),
+    "GR4b 9: a published version has no form": ("TS24",),
+    "GR4b 10: one move, one read and one write": ("TS25",),
+    "GR4b 11: the write fails or answers 401": ("TS26",),
+    "GR4b 12: the form's markup": ("TS27",),
+    "GR4b 13: keyboard": ("TS28",),
+    "GR4b 14: scripts off": ("TS29",),
+    "GR4b 16: the store's own 422": ("TS30",),
+    "GR4b 17: the row": ("TS31",),
 }
 
 #: The interfaces the census walks, and the generated file each is read from.
@@ -183,6 +208,7 @@ def inputs() -> dict[str, Any]:
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
+        "order_test": read(ORDER_TEST),
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "known": read(KNOWN_LIST),
@@ -213,8 +239,9 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the page is the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        if PAGE_TEST_NAME not in page_test:
-            found.append(f"{row_id} names no page test")
+        wanted = ORDER_TEST_NAME if ID.match(row_id) and int(row_id[2:]) >= FIRST_ORDER_ROW else PAGE_TEST_NAME
+        if wanted not in page_test:
+            found.append(f"{row_id} names no page test ({wanted})")
     if list(rows) != EXPECTED_IDS:
         found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")
     for case, ids in CASES.items():
@@ -225,11 +252,15 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"{PAGE_TEST_NAME} has no case named {I21_TEST}, the name the decision log gives I21's test")
     if I21_TEST not in section:
         found.append(f"the scenario does not name I21's test, {I21_TEST}")
-    named_in_tests = set(TITLE.findall(data["page_test"]))
-    for row_id in sorted(set(rows) - named_in_tests):
-        found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
-    for row_id in sorted(named_in_tests - set(rows)):
-        found.append(f"{PAGE_TEST_NAME} has a case titled {row_id}, which is no scenario")
+    for name, text, mine in (
+        (PAGE_TEST_NAME, data["page_test"], [r for r in rows if ID.match(r) and int(r[2:]) < FIRST_ORDER_ROW]),
+        (ORDER_TEST_NAME, data["order_test"], [r for r in rows if ID.match(r) and int(r[2:]) >= FIRST_ORDER_ROW]),
+    ):
+        named_in_tests = set(TITLE.findall(text))
+        for row_id in sorted(set(mine) - named_in_tests):
+            found.append(f"{row_id} names {name} but no case of it is titled {row_id}")
+        for row_id in sorted(named_in_tests - set(mine)):
+            found.append(f"{name} has a case titled {row_id}, which is no scenario of it")
     return found
 
 
@@ -346,22 +377,22 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     ids = [item.strip() for item in row["scenario"].split(",") if item.strip()]
     if ids != EXPECTED_IDS or ids != list(rows_of(section_of(data["spec_08"]))):
         found.append(f"the {ROW} row's scenario is {row['scenario']!r}, not the section's ids {EXPECTED_IDS}")
-    if row["route"] != "":
-        found.append(f"the {ROW} row has the route {row['route']!r}: the function is not complete, so its route stays empty")
+    if row["route"] != PATH:
+        found.append(f"the {ROW} row has the route {row['route']!r}, not {PATH}: slice GR4b made the function whole")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
     if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
         found.append(f"the {ROW} row's name or where has moved")
+    # Its route is GR3c's and GR3d's (the owner's O1 (a): emptied until GR3d writes it back), so only its ids are this scenario's to check.
     figures = rows.get(GR3A_ROW)
-    if figures is None or figures["route"] != "/reports" or re.search(r"\bTS\d", figures["scenario"]):
-        found.append(f"the {GR3A_ROW} row is not slice GR3a's: its own scenario ids and the route /reports")
+    if figures is None or figures["route"] not in ("", "/reports") or re.search(r"\bTS\d", figures["scenario"]):
+        found.append(f"the {GR3A_ROW} row is not slice GR3a's: its own scenario ids, and no route but /reports")
     dashboards = rows.get("reports-dashboards")
     if dashboards is None or dashboards["scenario"] != "" or dashboards["route"] != "":
         found.append("the reports-dashboards row is not as it was: no scenario and no route")
-    routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
-    # Slice AD3g closed the admin row at `/admin`; the frame's rows (GF2, SB1, SI2, HM1 and NY1) carry theirs.
-    if routed != ["/", "/", "/accessibility-statement", "/account", "/admin", "/help", "/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just / (twice), /accessibility-statement, /account, /admin, /help (twice) and /reports")
+    routed = [r["route"] for r in data["functions"] if r.get("route")]
+    if routed.count(PATH) != 1:
+        found.append(f"{PATH} is the route of {routed.count(PATH)} rows, not one")
     return found
 
 
@@ -384,7 +415,7 @@ def module_problems(data: dict[str, Any]) -> list[str]:
         ("its id", f'id: "{ROW}"'),
         ("its path", f'path: "{PATH}"'),
         ("the GOV.UK tree alone", 'trees: ["govuk"]'),
-        ("GET alone", 'methods: ["GET"]'),
+        ("GET and POST", 'methods: ["GET", "POST"]'),
     ):
         if needle not in text:
             found.append(f"the page module does not name {label}: {needle!r}")
@@ -468,7 +499,7 @@ def test_every_field_named_as_left_out_is_a_field_of_the_generated_types() -> No
     assert census_problems(inputs()) == []
 
 
-def test_the_pages_own_row_carries_the_scenario_and_no_route() -> None:
+def test_the_pages_own_row_carries_the_scenario_and_its_route() -> None:
     assert function_problems(inputs()) == []
 
 
@@ -604,10 +635,11 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the page test holding no list", _replace("page_test", "const LEFT_OUT = [", "const SOMETHING_ELSE = ["), census_problems, "holds no LEFT_OUT"),
     ("a left-out field named twice", _in_section("`ReportPack.investigation_id`", "`ReportPack.id`"), census_problems, "twice"),
     ("the row without its scenario", _row(ROW, scenario=""), function_problems, "scenario"),
-    ("the row routed while incomplete", _row(ROW, route=PATH), function_problems, "stays empty"),
+    ("the row without its route", _row(ROW, route=""), function_problems, "made the function whole"),
+    ("the row's route given to a second row", _row("reports-dashboards", route=PATH), function_problems, "the route of 2 rows"),
     ("the row's where moved", _row(ROW, where="apps/workspace/src/reports/"), function_problems, "has moved"),
     ("GR3a's row given this scenario's ids", _row(GR3A_ROW, scenario="TS1"), function_problems, "is not slice GR3a's"),
-    ("GR3a's row without its route", _row(GR3A_ROW, route=""), function_problems, "is not slice GR3a's"),
+    ("GR3a's row given another route", _row(GR3A_ROW, route="/packs"), function_problems, "is not slice GR3a's"),
     (
         "the page back under GR3a's row (two pages, one id: the page service refuses to start)",
         _replace("page_module", f'id: "{ROW}"', f'id: "{GR3A_ROW}"'),
@@ -619,7 +651,9 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/packs/board"'), module_problems, "its path"),
     ("the page for both trees", _replace("page_module", 'trees: ["govuk"]', 'trees: ["default", "govuk"]'), module_problems, "GOV.UK tree alone"),
-    ("the page answering POST", _replace("page_module", 'methods: ["GET"]', 'methods: ["GET", "POST"]'), module_problems, "GET alone"),
+    ("the page answering GET alone", _replace("page_module", 'methods: ["GET", "POST"]', 'methods: ["GET"]'), module_problems, "GET and POST"),
+    ("an order case retitled so its page test names no TS20", _replace("order_test", 'it("TS20: ', 'it("TS99: '), scenario_problems, "titled TS20"),
+    ("an order row naming the read-only page test", _in_section("| `pack-trends-order.test.ts` | GOV.UK |\n| TS25 ", "| `pack-trends.test.ts` | GOV.UK |\n| TS25 "), scenario_problems, "TS24 names no page test"),
     ("the page under another row", _replace("page_module", f'id: "{ROW}"', 'id: "reports-dashboards"'), module_problems, "its id"),
     ("the page left out of the table of pages", _replace_all("page_list", "packTrends", "somethingElse"), module_problems, "does not hold the page"),
     ("the word board in the page's code", _replace("page_module", "export const packTrends", "const boardName = 1;\nexport const packTrends"), module_problems, "says board"),

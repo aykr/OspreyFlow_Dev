@@ -29,8 +29,33 @@ from typing import Any
 
 import pytest
 
-from . import admin_people_route, admin_roles_route, admin_sign_in_route, report_route
-from .shapes import Ask, Golden
+from . import (
+    admin_people_route,
+    admin_roles_route,
+    admin_sign_in_route,
+    alert_address_route,
+    alert_explain_route,
+    alert_queue_route,
+    alert_work_route,
+    case_list_route,
+    data_feeds_route,
+    export_routes,
+    figures_queue_route,
+    held_routes,
+    hotlists_routes,
+    me_rights,
+    me_route,
+    pack_routes,
+    report_feed,
+    report_route,
+    rule_draft_routes,
+    rule_routes,
+    rules_routes,
+    strength_routes,
+    trend_routes,
+    watches_routes,
+)
+from .shapes import Ask, Golden, Happen
 
 BUILD = Path(__file__).resolve().parents[3]
 CORE = BUILD.parent / "OspreyFlow_Core"
@@ -40,15 +65,20 @@ GOLDENS = CORE / "apps" / "pages" / "test" / "goldens"
 FIXED_NOW = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)
 WRITE_COMMAND = "python -m scripts.page_goldens --write"
 
-__all__ = ["FIXED_NOW", "GOLDENS", "ROUTES", "Ask", "Golden", "NoConnectionError", "compute", "documents", "drift",
+__all__ = ["FIXED_NOW", "GOLDENS", "ROUTES", "Ask", "Golden", "Happen", "NoConnectionError", "compute", "documents", "drift",
            "names", "on_disk", "render", "unregistered", "write"]
 
 ROUTES: dict[str, ModuleType] = {
-    report_route.ROUTE_ID: report_route,
-    # Slice AD3b: the Admin › People list's three reads.
-    admin_people_route.ROUTE_ID: admin_people_route,
-    admin_roles_route.ROUTE_ID: admin_roles_route,
-    admin_sign_in_route.ROUTE_ID: admin_sign_in_route,
+    module.ROUTE_ID: module
+    for module in (report_route, report_feed, me_rights, figures_queue_route, alert_queue_route, case_list_route, alert_address_route,
+                   alert_explain_route, data_feeds_route, me_route, alert_work_route, pack_routes,
+                   rules_routes, rule_routes, held_routes, rule_draft_routes,
+                   watches_routes, hotlists_routes,
+                   strength_routes,
+                   trend_routes,
+                   export_routes,
+                   # Slice AD3b: the Admin › People list's three reads.
+                   admin_people_route, admin_roles_route, admin_sign_in_route)
 }
 
 

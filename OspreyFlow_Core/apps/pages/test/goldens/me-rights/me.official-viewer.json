@@ -1,0 +1,29 @@
+{
+  "answers": [
+    {
+      "body": {
+        "rights": [
+          "read_alert_queue",
+          "read_data_feeds",
+          "read_report_feed",
+          "read_reports"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-old-closures": "viewer",
+    "case-old-open": "viewer",
+    "case-quiet": "viewer",
+    "case-wing": "viewer"
+  },
+  "reader": "official-viewer",
+  "route": "me-rights",
+  "world": "me",
+  "written_by": "python -m scripts.page_goldens --write me-rights"
+}

@@ -1,0 +1,103 @@
+{#- Watches (slice RM3a; scenario WH): the reader's watched patterns as a captioned table, each named by its pattern, when it runs in
+    React's words and its state, with its own schedule as a POST form beside it; then a saved pattern to watch, as radios and a POST form.
+    What the route said after a write is a sentence above; a blank missed an error summary. No id is drawn but in a form's hidden field.
+    The words are `server/views/watchesWords.ts`'s. No script, no handler, no inline style. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if view.kind == "page" %}
+{% if view.errors %}<div class="govuk-error-summary" role="alert" tabindex="-1">
+<h2 class="govuk-error-summary__title">{{ words.errorTitle }}</h2>
+<ul class="govuk-error-summary__list">{% for key, message in view.errors %}<li>{{ message }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+<h1>{{ words.title }}</h1>
+{% if view.said %}<p role="status">{{ view.said }}</p>
+{% endif %}{% if view.problem %}<p role="alert">{{ view.problem }}</p>
+{% endif %}
+<p>{{ words.lede }}</p>
+<h2>{{ words.tableTitle }}</h2>
+{% if view.watches.length == 0 %}<p>{{ words.noWatches }}</p>
+{% else %}<table class="table watches__table">
+<caption class="caption">{{ words.caption }}</caption>
+<thead>
+<tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for w in view.watches %}<tr><th scope="row">{{ w.name }}</th><td>{{ w.runs }}</td><td>{{ w.state }}{% if w.note %} <span class="watches__note">{{ w.note }}</span>{% endif %}</td><td><form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="schedule">
+<input type="hidden" name="monitor" value="{{ w.id }}">
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.every }}<span class="visually-hidden">: {{ w.name }}</span></legend>
+{% for e in w.every %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="every-{{ w.id }}-{{ loop.index }}" name="every" type="radio" value="{{ e.value }}"{% if e.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="every-{{ w.id }}-{{ loop.index }}">{{ e.label }}</label></div>
+{% endfor %}</fieldset>
+<label class="govuk-label" for="hour-{{ w.id }}">{{ words.hour }}<span class="visually-hidden">: {{ w.name }}</span></label>
+<select class="govuk-select" id="hour-{{ w.id }}" name="hour">{% for h in w.hours %}<option value="{{ h.value }}"{% if h.selected %} selected{% endif %}>{{ h.label }}</option>{% endfor %}</select>
+<label class="govuk-label" for="weekday-{{ w.id }}">{{ words.weekday }}<span class="visually-hidden">: {{ w.name }}</span></label>
+<select class="govuk-select" id="weekday-{{ w.id }}" name="weekday"><option value="">{{ words.weekdayChoose }}</option>{% for d in w.weekdays %}<option value="{{ d.value }}"{% if d.selected %} selected{% endif %}>{{ d.label }}</option>{% endfor %}</select>
+<button type="submit" class="govuk-button govuk-button--secondary">{{ words.setSchedule }}<span class="visually-hidden">: {{ w.name }}</span></button>
+</form></td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+<h2>{{ words.watchTitle }}</h2>
+{% if view.patterns.length == 0 %}<p>{{ words.noPatterns }}</p>
+{% else %}<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="watch">
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.pattern }}</legend>
+<p class="govuk-hint">{{ words.choose }}</p>
+{% for p in view.patterns %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="pattern-{{ loop.index }}" name="pattern" type="radio" value="{{ p.value }}"><label class="govuk-label govuk-radios__label" for="pattern-{{ loop.index }}">{{ p.label }}</label></div>
+{% endfor %}</fieldset>
+<button type="submit" class="govuk-button">{{ words.watch }}</button>
+</form>
+{% endif %}
+<h2>{{ words.hotlistsTitle }}</h2>
+<p>{{ words.hotlistsLede }}</p>
+{% if not view.audienceEditable %}<p>{{ words.audienceFixed }}</p>
+{% endif %}{% if view.hotlists.length == 0 %}<p>{{ words.noHotlists }}</p>
+{% else %}<table class="table watches__hotlists">
+<caption class="caption">{{ words.hotlistsCaption }}</caption>
+<thead>
+<tr>{% for column in words.hotlistColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for h in view.hotlists %}<tr><th scope="row">{{ h.identifier }}</th><td>{{ h.review }}</td><td>{{ h.state }}</td><td>{{ h.reach }}{% if view.audienceEditable %}<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="audience">
+<input type="hidden" name="hotlist" value="{{ h.id }}">
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.audienceLegend }}<span class="visually-hidden">: {{ h.identifier }}</span></legend>
+{% for c in h.choices %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="audience-{{ h.id }}-{{ loop.index }}" name="audience" type="radio" value="{{ c.value }}"{% if c.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="audience-{{ h.id }}-{{ loop.index }}">{{ c.label }}</label></div>
+{% endfor %}</fieldset>
+<button type="submit" class="govuk-button govuk-button--secondary">{{ words.changeAudience }}<span class="visually-hidden">: {{ h.identifier }}</span></button>
+</form>{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+<h3>{{ words.newHotlist }}</h3>
+<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="hotlist">
+<div class="govuk-form-group">
+<label class="govuk-label" for="hotlist-identifier">{{ words.identifier }}</label>
+<input class="govuk-input" id="hotlist-identifier" name="identifier" type="text" maxlength="200">
+</div>
+<fieldset class="govuk-fieldset" role="group"><legend class="govuk-fieldset__legend">{{ words.reviewDate }}</legend>
+<p class="govuk-hint">{{ words.reviewHint }}</p>
+<div class="govuk-date-input">
+<label class="govuk-label" for="review-day">{{ words.day }}</label><input class="govuk-input govuk-input--width-2" id="review-day" name="review-day" type="text" inputmode="numeric">
+<label class="govuk-label" for="review-month">{{ words.month }}</label><input class="govuk-input govuk-input--width-2" id="review-month" name="review-month" type="text" inputmode="numeric">
+<label class="govuk-label" for="review-year">{{ words.year }}</label><input class="govuk-input govuk-input--width-4" id="review-year" name="review-year" type="text" inputmode="numeric">
+</div>
+</fieldset>
+{% if view.audienceEditable %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.audienceLegend }}</legend>
+{% for c in view.newAudience %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="new-audience-{{ loop.index }}" name="audience" type="radio" value="{{ c.value }}"{% if c.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="new-audience-{{ loop.index }}">{{ c.label }}</label></div>
+{% endfor %}</fieldset>
+{% endif %}<button type="submit" class="govuk-button">{{ words.keep }}</button>
+</form>
+<p><a href="{{ view.back }}">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ view.ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+{% endblock %}

@@ -102,7 +102,18 @@
   "clearance": "OFFICIAL",
   "levels": {
     "case-busy": "editor",
+    "case-cards": "editor",
+    "case-customers": "editor",
+    "case-keys": "editor",
+    "case-kyc": "editor",
+    "case-none-open": "editor",
+    "case-nothing-closed": "editor",
+    "case-old-closures": "editor",
+    "case-old-open": "editor",
+    "case-open-ages": "editor",
+    "case-other-kinds": "editor",
     "case-quiet": "editor",
+    "case-team": "editor",
     "case-wing": "editor"
   },
   "reader": "official-editor",
