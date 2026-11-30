@@ -135,7 +135,8 @@ wherever the same lines differ.
 9. **origin/main at 93bc1dd2f**, which holds bc7dba0bd (ADR-141 Amendment 4, the owner's of 30 November), merged clean just
    before READY. It is docs only: `spec/06_DECISIONS.md`, `ADR_RESERVATIONS.md` and two process notes. After it:
    - The checks that read the decision log and citations: `product-tree-link-check`, `decision-log-publication-check` and
-     `citation-check`. The last was red on this report's own bare `scripts/build.mjs`, fixed as a53c3aec9.
+     `citation-check`. The last was red on this report's own bare citation of the page service's
+     `apps/pages/scripts/build.mjs`, fixed as a53c3aec9.
    - `tests/glass_trees` with the link-check and core-stands-alone tests: 3,055 passed. The one red is main's fonts-list case,
      which passes (75 of 75) once the ignored `apps/pages/dist` is removed.
    - `ruff check .` passes; the protected files are untouched.
