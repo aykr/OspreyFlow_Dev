@@ -35,11 +35,16 @@ TABLE = PAGES / "test" / "govuk" / "keyboard" / "pageRegistries.ts"
 LIVE = PAGES / "modules" / "graph" / "liveActions.ts"
 SLICES_TSV = ROOT / "OspreyFlow_Build" / "process" / "lanes" / "v062" / "slices.tsv"
 
-#: The one spread the table may hold: the live page's own list, which is read from its file below.
+#: The spreads the table may hold: the live page's own lists, each read from its file below (the link menu's since GG2h3).
 LIVE_SPREAD = (
     "...Object.entries(NOT_OFFERED_LIVE_ACTIONS).map(([id, by]) => "
     '({ registry: "CANVAS_ACTIONS", id, by })),'
 )
+LINK_SPREAD = (
+    "...Object.entries(NOT_OFFERED_LINK_MENU_ACTIONS).map(([id, by]) => "
+    '({ registry: "LINK_MENU_ACTIONS", id, by })),'
+)
+LIVE_LISTS = ("NOT_OFFERED_LIVE_ACTIONS", "NOT_OFFERED_LINK_MENU_ACTIONS")
 #: One entry to a line in each list, its parts string literals. Anything else is a fault, never skipped.
 OWNED_ROW = re.compile(r'\{ registry: "\w+", id: "(?P<id>[\w-]+)", by: "(?P<by>\w+)" \},')
 LIVE_ENTRY = re.compile(r'"(?P<id>[\w-]+)": "(?P<by>\w+)",')
@@ -73,7 +78,7 @@ def owners(table: str, live: str) -> tuple[list[tuple[str, str]], list[str]]:
         if LIVE_SPREAD not in rows:
             faults.append("NOT_YET_OFFERED does not read NOT_OFFERED_LIVE_ACTIONS")
         for line in rows:
-            if line == LIVE_SPREAD:
+            if line in (LIVE_SPREAD, LINK_SPREAD):
                 continue
             row = OWNED_ROW.fullmatch(line)
             if row is None:
@@ -81,14 +86,17 @@ def owners(table: str, live: str) -> tuple[list[tuple[str, str]], list[str]]:
             else:
                 found.append((row["id"], row["by"]))
 
-    entries = _list_lines(live, "NOT_OFFERED_LIVE_ACTIONS", "}")
-    if entries is None:
-        faults.append("NOT_OFFERED_LIVE_ACTIONS is not in liveActions.ts")
-    else:
+    for name in LIVE_LISTS:
+        if name == "NOT_OFFERED_LINK_MENU_ACTIONS" and rows is not None and LINK_SPREAD not in rows:
+            continue
+        entries = _list_lines(live, name, "}")
+        if entries is None:
+            faults.append(f"{name} is not in liveActions.ts")
+            continue
         for line in entries:
             entry = LIVE_ENTRY.fullmatch(line)
             if entry is None:
-                faults.append(f"cannot read this line of NOT_OFFERED_LIVE_ACTIONS: {line}")
+                faults.append(f"cannot read this line of {name}: {line}")
             else:
                 found.append((entry["id"], entry["by"]))
     return found, faults
@@ -117,7 +125,8 @@ def _planted(text: str, old: str, new: str) -> str:
 
 
 TABLE_ROW = '{ registry: "MATRIX_ACTIONS", id: "expand-from-a-row-by-keyboard", by: "GG2f1" },'
-LIVE_ROW = '"match-strictness-by-keyboard": "GG4i3",'
+LIVE_ROW = '"menu-item-view-messages": "GG3d1",'
+LINK_ROW = '"hide-link-from-the-menu": "GG2g1",'
 SPREAD = "...Object.entries(NOT_OFFERED_LIVE_ACTIONS)"
 
 
@@ -130,19 +139,23 @@ def test_the_real_files_are_really_read() -> None:
     found, faults = owners(table, live)
     assert faults == []
     assert ("expand-from-a-row-by-keyboard", "GG2f1") in found, "a row of the table"
-    assert ("match-strictness-by-keyboard", "GG4i3") in found, "a row of the live page's list"
+    assert ("menu-item-view-messages", "GG3d1") in found, "a row of the live page's list"
+    assert ("hide-link-from-the-menu", "GG2g1") in found, "a row of the live page's link-menu list"
     assert {"GG2b", "GRAPH2"} <= ids and len(ids) > 50
 
 
-@pytest.mark.parametrize("which", ["table", "live"])
+@pytest.mark.parametrize("which", ["table", "live", "link"])
 def test_an_owner_that_is_no_row_of_slices_tsv_is_caught(which: str) -> None:
     table, live, ids = _real()
     if which == "table":
         table = _planted(table, TABLE_ROW, TABLE_ROW.replace('"GG2f1"', '"GG9z"'))
         action = "expand-from-a-row-by-keyboard"
+    elif which == "live":
+        live = _planted(live, LIVE_ROW, LIVE_ROW.replace('"GG3d1"', '"GG9z"'))
+        action = "menu-item-view-messages"
     else:
-        live = _planted(live, LIVE_ROW, LIVE_ROW.replace('"GG4i3"', '"GG9z"'))
-        action = "match-strictness-by-keyboard"
+        live = _planted(live, LINK_ROW, LINK_ROW.replace('"GG2g1"', '"GG9z"'))
+        action = "hide-link-from-the-menu"
     assert owner_faults(table, live, ids) == [
         f'{action} waits for GG9z, which is not a row of slices.tsv and not "unowned"'
     ]
@@ -160,7 +173,8 @@ def test_unowned_passes() -> None:
         ("table", TABLE_ROW, TABLE_ROW.replace(", by:", ",\n    by:")),
         ("table", TABLE_ROW, TABLE_ROW.replace('"GG2f1"', "LATER")),
         ("table", TABLE_ROW, "...MORE_ROWS,"),
-        ("live", LIVE_ROW, LIVE_ROW.replace('"GG4i3"', "LATER")),
+        ("live", LIVE_ROW, LIVE_ROW.replace('"GG3d1"', "LATER")),
+        ("live", LINK_ROW, LINK_ROW.replace('"GG2g1"', "LATER")),
         ("live", LIVE_ROW, "...MORE_ROWS,"),
     ],
 )

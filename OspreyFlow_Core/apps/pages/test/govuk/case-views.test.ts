@@ -425,6 +425,8 @@ const STOPS = [
   "#saved-views",
   boardsHrefOf("c-harbour"),
   "/cases/timeline?case=c-harbour",
+  "/cases/explore?case=c-harbour",
+  "/cases/connections?case=c-harbour",
   viewHrefOf("c-harbour", "v-night"),
   // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
   askAboutOf("c-harbour", "v-night"),
@@ -458,7 +460,8 @@ const stopsProblems = (html: string): string[] => {
   return JSON.stringify(stops) === JSON.stringify(STOPS) ? [] : [`the stops are ${JSON.stringify(stops)}`];
 };
 
-/** The calls one render of a case's page must make, and no others. */
+/** The calls one render of a case's page must make, and no others: the person's rights last (slice GG4h, the Ownership page's link;
+ * changed only for that read). */
 const caseCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
   // The last is whether "Add a file" is offered (slice GG3e).
@@ -936,6 +939,8 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "#saved-views",
       boardsHrefOf("c-harbour"),
       "/cases/timeline?case=c-harbour",
+      "/cases/explore?case=c-harbour",
+      "/cases/connections?case=c-harbour",
       viewHrefOf("c-harbour", "v-night"),
       // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
       askAboutOf("c-harbour", "v-night"),

@@ -59,6 +59,23 @@ function sameOrigin(address: string, what: string): string {
  * worker or style address on another origin; the map's own errors are said by the container's `data-map-state`.
  */
 export function mountMap(container: HTMLElement, style: StyleSpecification | string, options: MountOptions): MapHandle {
+  const styleInput = prepareMap(style, options);
+  container.setAttribute(READY_ATTRIBUTE, LOADING_VALUE);
+  // The product's options (the workspace's `MapView.tsx`): no attribution control, which would draw a link to another site.
+  const map = new MapLibreMap({ container, style: styleInput, attributionControl: false });
+  watchReady(container, map);
+  return {
+    map,
+    remove: () => map.remove(),
+  };
+}
+
+/**
+ * What every map of the page needs before MapLibre is made (`mountMap`, and the case map's graph layer, slice GG5f, whose map the
+ * layer makes itself): the worker set once on the page's own origin and the `pmtiles://` protocol added. Returns the style to give
+ * MapLibre; throws, in words, for a worker or style address on another origin.
+ */
+export function prepareMap(style: StyleSpecification | string, options: MountOptions): StyleSpecification | string {
   const worker = sameOrigin(options.workerUrl, "worker");
   if (workerSet !== undefined && workerSet !== worker) {
     throw new Error("the map's worker is already set for this page, to another address: a page has one");
@@ -72,9 +89,12 @@ export function mountMap(container: HTMLElement, style: StyleSpecification | str
     addProtocol("pmtiles", new Protocol().tile);
     protocolAdded = true;
   }
+  return styleInput;
+}
+
+/** Marks `container`'s `data-map-state`: `loading` now, `ready` at the map's first `idle` after `load`, `error` on an error before. */
+export function watchReady(container: HTMLElement, map: MapLibreMap): void {
   container.setAttribute(READY_ATTRIBUTE, LOADING_VALUE);
-  // The product's options (the workspace's `MapView.tsx`): no attribution control, which would draw a link to another site.
-  const map = new MapLibreMap({ container, style: styleInput, attributionControl: false });
   let settled = false;
   map.once("load", () => {
     map.once("idle", () => {
@@ -88,8 +108,4 @@ export function mountMap(container: HTMLElement, style: StyleSpecification | str
     settled = true;
     container.setAttribute(READY_ATTRIBUTE, ERROR_VALUE);
   });
-  return {
-    map,
-    remove: () => map.remove(),
-  };
 }

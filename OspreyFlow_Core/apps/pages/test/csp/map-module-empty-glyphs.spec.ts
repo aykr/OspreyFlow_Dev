@@ -1,4 +1,4 @@
-// The map module with no glyph installed (slice GG5b1, round 2; spec/08 Scenario MP, row MP21): a deployment's state before
+// The map module with no glyph installed (slice GG5b1, round 2; spec/08 Scenario MP, row MP93): a deployment's state before
 // `python -m scripts.fetch_basemap_glyphs` has run, when the folder the renderer mounts into `pages` is empty
 // (`harness/render.py`) and every glyph is the page service's own 404. The same real service, build and policy as
 // `map-module.spec.ts` (`mapModuleServer.ts`), with a label layer on the basemap's own vector source as well, where the product's
@@ -80,7 +80,7 @@ async function pixelsOf(page: Page, wanted: Record<string, string>): Promise<Rec
   );
 }
 
-test("MP21: with no glyph installed the map still reaches ready, its basemap and labels drawn, with nothing refused and nothing from another origin", async ({ page }) => {
+test("MP93: with no glyph installed the map still reaches ready, its basemap and labels drawn, with nothing refused and nothing from another origin", async ({ page }) => {
   const outside: string[] = [];
   const refusals: string[] = [];
   const pageErrors: string[] = [];

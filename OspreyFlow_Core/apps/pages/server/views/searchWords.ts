@@ -299,6 +299,8 @@ export interface Option {
 }
 
 export interface ResultRow {
+  /** The record the hit is named by (GG2f1b): the add form's hidden field, never text. */
+  node: string;
   name: string;
   type: string;
   why: string;
@@ -335,6 +337,8 @@ export interface ResultsView {
   page: string;
   previous: string | undefined;
   next: string | undefined;
+  /** GG2f1b: the add form's address, for a reader at Editor or above; otherwise `undefined`, and no form. */
+  add?: { action: string } | undefined;
 }
 
 export type SearchView = ResultsView | { kind: "form" } | { kind: "refused"; errors: ErrorLine[] } | { kind: "ended" } | { kind: "unreadable" };
@@ -405,6 +409,7 @@ export function resultsView(caseId: string, chosen: Chosen, response: SearchResp
     caption: SEARCH_WORDS.caption(response.query),
     rows: response.results.map((result) => ({
       // The reader has checked that every record a result names is among the nodes.
+      node: result.node_ids[0] as string,
       name: nameOf(response.nodes.get(result.node_ids[0] as string) as ReadNode),
       type: result.type,
       why: result.field === null ? result.why : `${result.why} (${result.field})`,

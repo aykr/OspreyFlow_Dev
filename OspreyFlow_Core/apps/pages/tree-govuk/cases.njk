@@ -1,7 +1,8 @@
 {#- The reader's cases and one case's page with its brief, its history and its saved views (slices GR1a, GR1e and GR1d), and New case
     (slice GR1b; scenario CS), drawn on the server and complete without a script. The list is a table with a caption, column headers (th,
     scope col) and a row header for each case holding its name as a link; a case's page is its contents (links to its parts), its facts as
-    a description list with the link to its drawing boards after them (slice GG4a; the History part holds no link: CS25), its brief as
+    a description list with the link to its drawing boards after them (slice GG4a; the History part holds no link: CS25) and, for a
+    reader who holds `trace_ownership`, the link to its Ownership page (slice GG4h), its brief as
     headings and an ordered list, its history as a table whose row header is each step's label, then its saved views (`case-views.njk`),
     whose forms are the case's page's only ones but the layout's sign-out. A view's delete asks first, on a page of its own (`ask`).
     The list holds no form, button or control: *New case* is a link drawn as a button, offered where the handler says so, and its form is
@@ -61,7 +62,11 @@
 </dl>
 <p><a href="{{ view.boards }}">{{ words.boards }}</a></p>
 <p><a href="{{ view.timeline }}">{{ words.timeline }}</a></p>
+<p><a href="{{ view.explore }}">{{ words.explore }}</a></p>
+<p><a href="{{ view.connections }}">{{ words.connections }}</a></p>
 {% if addFile %}<p><a href="{{ addFile }}">{{ addWords.link }}</a></p>
+{% endif %}{% if ownership %}<p><a href="{{ ownership }}">{{ ownershipWords.caseLink }}</a></p>
+{% elif ownershipUnread %}<p>{{ ownershipWords.caseRightsUnread }}</p>
 {% endif %}<h2 id="brief">{{ words.brief }}</h2>
 {% if view.brief.kind == "none" %}
 <p>{{ words.noBrief }}</p>

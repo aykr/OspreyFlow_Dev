@@ -1,0 +1,59 @@
+F.FFF                                                                    [100%]
+=================================== FAILURES ===================================
+__________________ test_a_site_of_another_unit_is_not_listed ___________________
+
+listing = <tests.services.api.test_sites_list_access._ListingSites object at 0x7e8e2e47c560>
+
+    def test_a_site_of_another_unit_is_not_listed(listing: _ListingSites) -> None:
+        res = _client(listing).get("/v1/investigations/inv-1/sites")
+>       assert res.status_code == 200
+E       assert 405 == 200
+E        +  where 405 = <Response [405 Method Not Allowed]>.status_code
+
+../OspreyFlow_Build/tests/services/api/test_sites_list_access.py:97: AssertionError
+_____________ test_a_case_the_reader_cannot_see_is_the_case_s_404 ______________
+
+listing = <tests.services.api.test_sites_list_access._ListingSites object at 0x7e8e2e345b20>
+
+    def test_a_case_the_reader_cannot_see_is_the_case_s_404(listing: _ListingSites) -> None:
+        res = _client(listing).get("/v1/investigations/inv-missing/sites")
+>       assert res.status_code == 404
+E       assert 405 == 404
+E        +  where 405 = <Response [405 Method Not Allowed]>.status_code
+
+../OspreyFlow_Build/tests/services/api/test_sites_list_access.py:112: AssertionError
+_______________________ test_the_list_needs_investigate ________________________
+
+listing = <tests.services.api.test_sites_list_access._ListingSites object at 0x7e8e2e344470>
+
+    def test_the_list_needs_investigate(listing: _ListingSites) -> None:
+        res = _client(listing, NO_RIGHTS).get("/v1/investigations/inv-1/sites")
+>       assert res.status_code == 403
+E       assert 405 == 403
+E        +  where 405 = <Response [405 Method Not Allowed]>.status_code
+
+../OspreyFlow_Build/tests/services/api/test_sites_list_access.py:118: AssertionError
+_____________________ test_the_list_sends_a_summary_alone ______________________
+
+listing = <tests.services.api.test_sites_list_access._ListingSites object at 0x7e8e2e347ec0>
+
+    def test_the_list_sends_a_summary_alone(listing: _ListingSites) -> None:
+        res = _client(listing).get("/v1/investigations/inv-1/sites")
+        rows = res.json()
+>       assert rows[0] == {"id": "site-a", "label": "Depot plan site-a", "calibrated": True, "grid_drawn": False}
+               ^^^^^^^
+E       KeyError: 0
+
+../OspreyFlow_Build/tests/services/api/test_sites_list_access.py:125: KeyError
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/ospreyflow_build/away-map/OspreyFlow_Core/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ../OspreyFlow_Build/tests/services/api/test_sites_list_access.py::test_a_site_of_another_unit_is_not_listed
+FAILED ../OspreyFlow_Build/tests/services/api/test_sites_list_access.py::test_a_case_the_reader_cannot_see_is_the_case_s_404
+FAILED ../OspreyFlow_Build/tests/services/api/test_sites_list_access.py::test_the_list_needs_investigate
+FAILED ../OspreyFlow_Build/tests/services/api/test_sites_list_access.py::test_the_list_sends_a_summary_alone
+4 failed, 1 passed, 1 warning in 3.37s

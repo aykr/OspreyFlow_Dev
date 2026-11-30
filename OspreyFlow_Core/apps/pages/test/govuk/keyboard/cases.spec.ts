@@ -62,6 +62,15 @@ test.describe("the cases page with scripts", () => {
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=k-harbour$`));
       await page.goBack();
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
+      // The case's Explore figures and Find connections (slice GG4g): Enter on each link opens its page of this case; each page's own
+      // walk is `explore.spec.ts`. Back by the browser's history.
+      for (const [name, path] of [["Explore the case's data", "explore"], ["Find connections", "connections"]] as const) {
+        await page.getByRole("link", { name }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(new RegExp(`^${base}/cases/${path}\\?case=k-harbour$`));
+        await page.goBack();
+        await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
+      }
       await page.getByRole("link", { name: "Back to your cases" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases$`));
@@ -199,6 +208,8 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "a: Saved views");
         await tabTo(page, "a: Drawing boards in this case");
         await tabTo(page, "a: The case's timeline");
+        await tabTo(page, "a: Explore the case's data");
+        await tabTo(page, "a: Find connections");
         await tabTo(page, "a: See this case's drawing boards");
         for (const stop of ["input: Name", "input: Day", "input: Month", "input: Year", "input: Day", "input: Month", "input: Year", "button: Save the view"]) await tabTo(page, stop);
         await tabTo(page, "a: Back to your cases");

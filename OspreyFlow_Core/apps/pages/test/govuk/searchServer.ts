@@ -78,11 +78,13 @@ export const RESULTS_TAB_ORDER = [
   "a: Back to Home",
 ];
 
-export async function withSearch(assets: Assets, run: (base: string, conduit: SearchConduit) => Promise<void>): Promise<void> {
+export async function withSearch(assets: Assets, run: (base: string, conduit: SearchConduit) => Promise<void>, level: "viewer" | "editor" = "viewer", added: string[] = []): Promise<void> {
   const token = bearer();
+  // GG2f1b: an Editor is offered Add to the case's graph on each hit; the fixture records each node it adds.
   const conduit = await searchConduit({
-    readers: [{ token, unit: UNIT, rights: ["investigate"], levels: { "k-harbour": "viewer" }, clearance: 1 }],
+    readers: [{ token, unit: UNIT, rights: ["investigate"], levels: { "k-harbour": level }, clearance: 1 }],
     cases: [KEYBOARD_CASE],
+    added,
   });
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(

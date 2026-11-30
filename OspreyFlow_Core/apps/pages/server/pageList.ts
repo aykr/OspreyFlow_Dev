@@ -33,11 +33,14 @@ import { packTrends } from "./packTrends.js";
 import { caseSearchPage } from "./search.js";
 import { studioFrame, studioReleases } from "./studio.js";
 import { askPage } from "./ask.js";
+import { ownershipPage } from "./ownership.js";
 import { studioSources } from "./studioSources.js";
 import { savedViewPage } from "./savedView.js";
 import { liveGraphPage } from "./liveGraph.js";
 import { batchExpansionPage } from "./batchExpansion.js";
 import { addByListPage } from "./addByList.js";
+import { caseMapPage } from "./caseMap.js";
+import { sitePlansPage } from "./sitePlans.js";
 import { packsPage } from "./packs.js";
 import { publishedPage } from "./published.js";
 import { rulesPage } from "./rules.js";
@@ -51,6 +54,10 @@ import { studioDrawnMerge } from "./drawnMerge.js";
 import { studioExternal } from "./external.js";
 import { studioVerify } from "./verify.js";
 import { timelinePage } from "./timeline.js";
+import { explorePage } from "./explore.js";
+import { connectionsPage } from "./connections.js";
+import { pathsPage } from "./paths.js";
+import { patternsPage } from "./patterns.js";
 import { screeningLists } from "./screeningLists.js";
 import { studioConnect } from "./studioConnect.js";
 
@@ -71,10 +78,13 @@ export const PAGES: readonly PageModule[] = [
   studioPipelines,
   studioPipelinesGovuk,
   documentPage,
+  ownershipPage,
   savedViewPage,
   liveGraphPage,
   batchExpansionPage,
   addByListPage,
+  caseMapPage,
+  sitePlansPage,
   dataFeeds,
   alertPage,
   packsPage,
@@ -96,6 +106,10 @@ export const PAGES: readonly PageModule[] = [
   studioVerify,
   studioSources,
   timelinePage,
+  explorePage,
+  connectionsPage,
+  pathsPage,
+  patternsPage,
   screeningLists,
   studioConnect,
 ];

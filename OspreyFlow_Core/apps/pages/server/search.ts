@@ -26,8 +26,14 @@
  * The panel is marked up as PL8's frame with scripts off: open, in its normal state, with no control, and the hooks PL8's attach
  * function reads (`packages/glass-shared/src/layout/panelFrameAttach.ts`). No frame is mounted: there is no script here. PL8 has no
  * `search` panel yet, so what a mounted frame would do with this one is open (scenario SP). The page is the
- * GOV.UK tree's alone, and GET is the only method it answers. Its id is the `search` row's, whose route stays empty until the function
- * is whole (suggestions and adding a result to the working set are later slices').
+ * GOV.UK tree's alone. Its id is the `search` row's, whose route stays empty until the function is whole (suggestions are a later
+ * slice's).
+ *
+ * **Adding a hit to the case's graph (slice GG2f1b).** After a search with results, the page reads the case list once
+ * (`GET /v1/investigations`, the reader's level as GR1a's page reads it) and, for a reader at Editor or above, draws on each hit a plain
+ * `POST` form to this same address with the anti-forgery token and the hit's own node (the record it is named by). The post is
+ * `graphSeed.ts`'s. A level that cannot be read offers no form; the results are drawn as they are. A Viewer is offered none, and the
+ * route's own gate refuses a hand-made post all the same.
  */
 import type { Request, Response } from "express";
 
@@ -36,6 +42,7 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
+import { SEED_WORDS, searchAddress, seedPost } from "./graphSeed.js";
 import { caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { NOTHING_CHOSEN, SEARCH_WORDS, formOf, readResponse, refusalErrors, requestBody, resultsView } from "./views/searchWords.js";
@@ -109,13 +116,45 @@ async function searchGet(req: Request, res: Response): Promise<void> {
   if (reply.status >= 400 && reply.status < 500) return notFound(res);
   const response = reply.status === 200 ? readResponse(reply.json) : undefined;
   if (response === undefined) return unreadable();
-  draw(res, 200, resultsView(caseId, chosen, response), formOf(caseId, chosen, response));
+  const view = resultsView(caseId, chosen, response);
+  // GG2f1b: the reader's level on the case, once, only when there is a hit to offer: Editor or above is offered the add on each.
+  const mayAdd = view.rows.length > 0 && (await levelOf(req, settings, caseId)) !== "viewer";
+  const address = searchAddress(req);
+  const said = req.session.searchSaid?.address === address ? req.session.searchSaid.words : undefined;
+  if (req.session.searchSaid !== undefined) delete req.session.searchSaid;
+  draw(res, 200, { ...view, add: mayAdd ? { action: address } : undefined }, formOf(caseId, chosen, response), { seed: SEED_WORDS, seedSaid: said });
+}
+
+/** The reader's level on the case from the case list (`GET /v1/investigations`), or "viewer" when it cannot be read: no add is offered. */
+async function levelOf(req: Request, settings: Settings, caseId: string): Promise<string> {
+  const auth = req.session.auth;
+  if (!auth || !settings.forward) return "viewer";
+  try {
+    const conduit = await conduitFor(settings.forward, auth, settings.log);
+    const reply = await conduit({ path: v1("investigations") });
+    if (reply.status !== 200 || !Array.isArray(reply.json)) return "viewer";
+    const row = (reply.json as unknown[]).find((r) => typeof r === "object" && r !== null && (r as { id?: unknown }).id === caseId) as { level?: unknown } | undefined;
+    return row?.level === "editor" || row?.level === "author" ? row.level : "viewer";
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    return "viewer";
+  }
+}
+
+async function searchPost(req: Request, res: Response): Promise<void> {
+  const caseId = req.query["case"];
+  if (typeof caseId !== "string" || caseId === "" || caseId === "." || caseId === ".." || caseId.includes("/")) return notFound(res);
+  if (chosenOf(req.query) === undefined) return notFound(res);
+  await seedPost(req, res, caseId);
 }
 
 export const caseSearchPage: PageModule = {
   id: "search",
   path: "/cases/search",
-  methods: ["GET"],
+  methods: ["GET", "POST"],
   trees: ["govuk"],
-  handler: searchGet,
+  handler: async (req, res) => {
+    if (req.method === "POST") await searchPost(req, res);
+    else await searchGet(req, res);
+  },
 };

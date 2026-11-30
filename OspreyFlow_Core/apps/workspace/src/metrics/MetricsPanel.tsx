@@ -27,7 +27,7 @@ import { NO_FILTER, valueRange, type FilterMetricName, type MetricFilter } from 
 import type { WorkingSetGraph } from "@ospreyflow/glass-shared";
 import { fetchComputeMetric } from "@ospreyflow/glass-shared";
 import { fetchConnectionStrengths, fetchRarity, type RarityScope } from "@ospreyflow/glass-shared";
-import { strengthValues } from "../strength/words";
+import { strengthValues } from "@ospreyflow/glass-shared";
 
 const METRIC_OPTIONS: { value: FilterMetricName; label: string }[] = [
   { value: "degree", label: "Degree" },

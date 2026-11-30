@@ -175,12 +175,12 @@ def parity_problems(tmp_path: Path) -> list[str]:
 
 
 def test_the_real_tree_is_partial() -> None:
-    """Today `FUNCTIONS.yaml` has 61 rows (GR4d1, RM4a, RM3a, RM2a1, GG2b, GG2f2, RM1c, GR6b, GR5a1 and GR6a1 added some), the GOV.UK tree's route list holds Help and the pages after it, each once, and the
+    """Today `FUNCTIONS.yaml` has 65 rows (GG5e1, GG4g, GG4g2, GG4h, GR4d1, RM4a, RM3a, RM2a1, GG2b, GG2f2, RM1c, GR6b, GR5a1 and GR6a1 added some), the GOV.UK tree's route list holds Help and the pages after it, each once, and the
     rows whose functions are complete carry a route (Help's and the alert monitoring figures' among them, each a path the list holds),
     while the others' routes stay empty.
     Which pages the list holds is checked against the page modules in one place, `apps/pages/test/govuk/help.test.ts` (HP9), not pinned
     here, so a page added to the tree edits nothing in this file (`test_route_pins.py`)."""
-    assert len(real_rows()) == 61
+    assert len(real_rows()) == 65
     assert tree_parity.govuk_tree_state() == PARTIAL
     assert tree_parity.ROUTE_LIST.is_file(), "the GOV.UK tree's route list is gone"
     listed = tree_parity._routes(tree_parity.ROUTE_LIST)
@@ -210,7 +210,7 @@ def real_defaults_problems() -> list[str]:
 def test_the_defaults_point_at_the_real_files() -> None:
     """The real call is partial whatever it reads (every absent file means partial), so say where it reads."""
     assert real_defaults_problems() == []
-    assert len(tree_parity._mappings(tree_parity.FUNCTIONS, "functions") or []) == 61
+    assert len(tree_parity._mappings(tree_parity.FUNCTIONS, "functions") or []) == 65
     assert tree_parity._mappings(tree_parity.EXCEPTIONS, "exceptions"), (
         "the real exception lines did not load"
     )

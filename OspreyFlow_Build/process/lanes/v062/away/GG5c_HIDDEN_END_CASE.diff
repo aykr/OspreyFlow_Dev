@@ -1,0 +1,42 @@
+diff --git a/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py b/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py
+index 3a1b3b54c..4a2be2553 100644
+--- a/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py
++++ b/OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py
+@@ -1221,6 +1221,37 @@ async def test_unauthorised_baseline_matches_a_corpus_without_the_hidden_event(
+         assert authorised.comparison_count == 2  # proves the filter is real, not a no-op
+ 
+ 
++async def test_unauthorised_categorical_target_bucket_matches_a_corpus_without_the_hidden_end(
++    factory: AnalyticsAdapterFactory,
++) -> None:
++    """GG5c question 2 (the owner's (a), 27 November 2026): **a visible event whose end the reader may not read.** The access
++    predicate reads the event's own handling (`access_filter.py`), so an OFFICIAL event to a SECRET `Location` is counted for an
++    OFFICIAL reader, and the hotspot cells' categorical dimension on `target_id` names the SECRET node's id as a bucket's label
++    with its count: the reader learns the node exists. A corpus without that end must look the same to the reader as one with it.
++
++    How the end is SECRET: in the graph store, where the `Location` node lives (the event carries no handling of its ends). The
++    analytics port is given that node's handling through nothing at all; so this case, as written, asks whether anything in the
++    adapter keeps an end the reader may not read out of a bucket, and the answer it records is the finding."""
++    now = datetime(2026, 1, 1, tzinfo=UTC)
++    # Two OFFICIAL deliveries to an OFFICIAL depot: what the reader may see either way.
++    visible = [
++        _event(occurred_at=now, edge_type="DELIVERED_TO", source_id="van-1", target_id="depot-official", classification="OFFICIAL"),
++        _event(occurred_at=now, edge_type="DELIVERED_TO", source_id="van-2", target_id="depot-official", classification="OFFICIAL"),
++    ]
++    # One OFFICIAL delivery to a depot whose node is SECRET in the graph store: the event is visible, its end is not.
++    to_hidden_end = _event(occurred_at=now, edge_type="DELIVERED_TO", source_id="van-1", target_id="depot-secret", classification="OFFICIAL")
++    req = HistogramRequest(filter=_filter(), bucketing=HistogramBucketing.CATEGORICAL, field="target_id")
++
++    async with factory.context(visible) as adapter:
++        before = await adapter.histogram(req, OFFICIAL)
++    async with factory.context([*visible, to_hidden_end]) as adapter:
++        after = await adapter.histogram(req, OFFICIAL)
++        # The OFFICIAL reader's buckets and total must be those of a corpus without the SECRET end.
++        assert {b.label for b in after.buckets} == {b.label for b in before.buckets}
++        assert after.total == before.total
++        assert "depot-secret" not in {b.label for b in after.buckets}
++
++
+ async def test_unauthorised_cross_filter_matches_a_corpus_without_the_hidden_event(
+     factory: AnalyticsAdapterFactory,
+ ) -> None:

@@ -42,12 +42,16 @@ const DESIGN = join(CORE, "packages", "design");
 /** The drawing libraries a page module may import: none (ADR-152 decision 9). A drawing module's own list is `DRAWING_MODULES`. */
 export const ALLOWED_DRAWING = [];
 /**
- * Each drawing module (a folder of `modules/` with an `index.ts`) and the drawing libraries its bundles alone may import, by the
- * first segment of the import path. `graph` is the Sigma 4 module (slice GG2a: the owner's ruling 4(a), "only what the module
- * imports"): its own bundle is served only by `apps/pages/test/perf/`, and its page entries (`*.page.ts`, slice GG2b) are the
- * production build's.
+ * Each drawing module (a folder of `modules/` with an `index.ts`) and the drawing libraries its bundles alone may import, by
+ * package name: the first segment of the import path, or the first two for a scoped package (`@sigma/layer-maplibre`), so that
+ * allowing one `@sigma/*` package lets in no other (`drawingAllowed`). `graph` is the Sigma 4 module (slice GG2a: the owner's
+ * ruling 4(a), "only what the module imports"): its own bundle is served only by `apps/pages/test/perf/`, and its page entries
+ * (`*.page.ts`, slice GG2b) are the production build's. `map` draws the graph over the map (slice GG5f): Sigma 4, bound to
+ * MapLibre by `@sigma/layer-maplibre`, the one binding `spec/02` names. `graph` also takes `@sigma/node-image`, by name and never
+ * the rest of `@sigma/*`, for an item's own picture and a type's icon drawn inside a node (slice GG2h1; ADR-152 decision 9's
+ * amendment, applied on the branch by the owner's ruling of 30 November 2026), at the version the React workspace resolves.
  */
-export const DRAWING_MODULES = { graph: ["sigma"], map: ["maplibre-gl"] };
+export const DRAWING_MODULES = { graph: ["sigma", "@sigma/node-image"], map: ["maplibre-gl", "sigma", "@sigma/layer-maplibre"] };
 /**
  * A drawing module's worker: a file of the library's own, written beside the module unchanged, under a content-hashed `.js` name
  * (the asset handler serves no `.mjs`), so that the page names it on its own origin (`worker-src 'self'`). `map` is MapLibre's
@@ -58,6 +62,34 @@ export const DRAWING_MODULES = { graph: ["sigma"], map: ["maplibre-gl"] };
 export const DRAWING_WORKERS = { map: { package: "maplibre-gl", file: "dist/maplibre-gl-worker.mjs", stem: "maplibre-gl-worker" } };
 const REACT = /^(react|react-dom|scheduler)(\/|$)/;
 const DRAWING = /^(sigma|@sigma\/.+|maplibre-gl)(\/|$)/;
+/** The package an import path names: its first segment, or its first two when it is scoped (`@sigma/layer-maplibre/x`). */
+export function packageOf(path) {
+  const parts = path.split("/");
+  return path.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
+}
+
+/** Whether a bundle whose allowance is `allowed` may import `path`: its package is named there, whole (slice GG5f). */
+export function drawingAllowed(path, allowed) {
+  return allowed.includes(packageOf(path));
+}
+
+/**
+ * The allowed package an importer's file lies inside (`.../node_modules/@sigma/layer-maplibre/dist/x.js`), when that package also
+ * declares `path`'s package among its own `dependencies` (slice GG5f): a named library's own dependency is part of that library, so
+ * `@sigma/layer-maplibre`'s import of `@sigma/utils` is the layer's, while a page entry, or any other file, importing `@sigma/utils`
+ * is still refused. `undefined` for anything else.
+ */
+export function bundledBy(importer, path, allowed) {
+  const at = importer.split("\\").join("/").lastIndexOf("/node_modules/");
+  if (at === -1) return undefined;
+  const rest = importer.split("\\").join("/").slice(at + "/node_modules/".length);
+  const owner = packageOf(rest);
+  if (!allowed.includes(owner)) return undefined;
+  const manifest = join(importer.split("\\").join("/").slice(0, at), "node_modules", owner, "package.json");
+  if (!existsSync(manifest)) return undefined;
+  const declared = JSON.parse(readFileSync(manifest, "utf8")).dependencies ?? {};
+  return Object.hasOwn(declared, packageOf(path)) ? owner : undefined;
+}
 const FONT_LIST = JSON.parse(readFileSync(join(DESIGN, "fonts.json"), "utf8"));
 
 /** The entries the list conditions on the GOV.UK identity: the other tree's faces, never the Default tree's. */
@@ -206,7 +238,7 @@ function rulesPlugin(allowedDrawing = ALLOWED_DRAWING) {
             errors: [{ text: `${args.path} is imported by ${relative(CORE, args.importer)}: React is not allowed in a pages bundle (ADR-152 invariant I1, no React in apps/pages or packages/glass-shared)` }],
           };
         }
-        if (DRAWING.test(args.path) && !allowedDrawing.includes(args.path.split("/")[0])) {
+        if (DRAWING.test(args.path) && !drawingAllowed(args.path, allowedDrawing) && !bundledBy(args.importer, args.path, allowedDrawing)) {
           return {
             errors: [{ text: `${args.path} is imported by ${relative(CORE, args.importer)}: a drawing library is not bundled until a slice that draws allows it by name in scripts/assets.mjs (ADR-152 decision 9)` }],
           };

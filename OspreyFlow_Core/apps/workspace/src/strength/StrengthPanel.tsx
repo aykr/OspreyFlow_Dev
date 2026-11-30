@@ -45,7 +45,7 @@ import {
   type Composition,
   type LinkName,
   type RarityMeasure,
-} from "./words";
+} from "@ospreyflow/glass-shared";
 
 export interface StrengthPanelProps {
   apiBaseUrl: string;

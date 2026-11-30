@@ -225,6 +225,35 @@ export declare namespace pipelineCanvas {
 }
 
 /*
+ * For the Ownership page's words (`server/views/ownershipWords.ts`; slice GG4h): a share, a chain in words and an owner's notes are
+ * `packages/glass-shared/src/ownership/words.ts`'s (moved there from the React place), a party's name is
+ * `packages/glass-shared/src/alerts/names.ts`'s and a day is `formatDay` above. Each shape is only what the function reads: the page passes
+ * the route's own bodies, read strictly. `test/govuk/ownership.test.ts` holds each to the package's own type: the package's type is
+ * assignable to the shape declared here, so a field the package's function would read that the shape leaves out fails the typecheck.
+ */
+export interface ChainEdge {
+  type: string;
+  source: string;
+  target: string;
+  properties?: { [k: string]: unknown };
+}
+export interface NotedOwner {
+  share_unknown?: boolean;
+  controls?: boolean;
+  beneficial_owner?: boolean;
+  possible_beneficial_owner?: boolean;
+}
+export interface NamedNode {
+  id: string;
+  type: string;
+  properties?: { [k: string]: unknown };
+}
+export function percent(value: number): string;
+export function describeChain(linkIds: string[], edges: Map<string, ChainEdge>, names: Map<string, string>): string;
+export function ownerNotes(owner: NotedOwner): string[];
+export function nodeName(node: NamedNode): string;
+
+/*
  * For the saved view page's Matrix (`server/views/matrixWords.ts` and `server/views/savedViewWords.ts`; slices GG2b and GG2d): the
  * Matrix's rows (`packages/glass-shared/src/matrix/matrixRows.ts`) and the default label (`packages/glass-shared/src/canvas/defaultLabel.ts`),
  * moved to the package from the workspace. Only the parts the page reads of a node and a link are written here (the generated `Node` and
@@ -304,6 +333,25 @@ export interface IdentifierCounts {
 }
 export function countSentence(counts: IdentifierCounts): string;
 
+/** The map's plain geometry steps (`packages/glass-shared/src/map/geometries.ts`, slice GG5b2), for the case map's words
+ * (`server/views/caseMapWords.ts`), bundled with the package as `helpWords.ts` is. `test/govuk/case-map.test.ts` holds these to the
+ * package's own types (MP33). */
+export function placeableTypes(schema: { entity_types: readonly { name: string; properties?: readonly { name: string }[] | null }[] } | null): ReadonlySet<string>;
+export function locationGeometryRefs(nodes: readonly { id: string; type: string; properties: { [k: string]: unknown } }[], placeable?: ReadonlySet<string>): Map<string, string>;
+export function coordinatesFrom(
+  refsByNode: ReadonlyMap<string, string>,
+  records: readonly { geometry_ref: string; lat?: number | null; lon?: number | null; geometry_wkb?: string | null }[],
+): Map<string, { lat: number; lng: number }>;
+
+/** How close a found place is shown (`packages/glass-shared/src/map/geometries.ts`, slice GG5d1), for the case map (`server/caseMap.ts`). */
+export const PLACE_ZOOM: number;
+
+/** The site plan's shape check (`packages/glass-shared/src/site/bilinear.ts`, the workspace's own), for the site plans page's words
+ * (`server/views/sitePlansWords.ts`, slice GG5e1). */
+export function formsASimpleQuadrilateral(points: readonly { lon: number; lat: number }[]): boolean;
+
+/** A site plan's own bearing (`packages/glass-shared/src/site/planBearing.ts`, slice GG5e2), for the site plans page's words. */
+export function planBearing(points: readonly { lon: number; lat: number }[]): { bearing: number } | "mirrored" | undefined;
 /*
  * For *Save a smaller view* (`server/viewOverCap.ts`; slice GG2f3): the body `POST …/views` takes, in the route's own names, from
  * `packages/glass-shared/src/views/viewsApi.ts`, so the page sends the filter as the workspace does. `test/govuk/view-over-cap.test.ts`
@@ -357,3 +405,103 @@ export function alertStatusSentence(alert: AlertSnapshot): string;
 export function alertMatchSentence(alert: AlertSnapshot): string;
 export function alertEntityWords(entity: AlertEntitySnapshot): string;
 export function alertEvidence(alert: AlertSnapshot): string[];
+
+/*
+ * For the Explore and Find connections pages' words (`server/views/exploreWords.ts`; slice GG4g): a link's type by its name in sentence
+ * case and its count by what it counts (`packages/glass-shared/src/canvas/linkLabel.ts`), and what an email link's count is called
+ * (`packages/glass-shared/src/inspector/linkEventsApi.ts`). `test/govuk/explore.test.ts` holds these to the package's own types.
+ */
+export interface NamedType {
+  name: string;
+  label?: string | null;
+}
+export function linkTypeName(type: string, types: readonly NamedType[]): string;
+export type EventsNoun = "emails" | "messages" | "events";
+export function linkCaption(typeName: string, count: number, noun: EventsNoun): string;
+export function eventsNoun(edgeType: string, source: { type: string; properties?: { [k: string]: unknown } } | undefined): EventsNoun;
+
+/*
+ * For the live graph's side column (`server/views/livePanels.ts`; slice PL8c): the workspace's four side panels in their order
+ * (`packages/glass-shared/src/layout/panelOrder.ts`). `test/govuk/live-frame.test.ts` holds these to the package's own types.
+ */
+export const SIDE_PANEL_IDS: readonly ["inspector", "metrics", "query-builder", "connections"];
+export type SidePanelId = (typeof SIDE_PANEL_IDS)[number];
+/** The query builder's pattern logic (`packages/glass-shared/src/patterns/store.ts`, moved there from the workspace in slice GG4i1), for
+ * the query builder page's words (`server/views/patternsWords.ts`), bundled with the package as `helpWords.ts` is. Only what the page
+ * calls is declared. `test/govuk/patterns.test.ts` holds each to the package's own type: the state's shapes both ways, each function's
+ * type, and the ontology and the pattern the page passes and is given, so a shape the package changes fails `npm run typecheck`. The
+ * wire pattern is a type, not an interface, so the generated `PatternQuery` (which has an index signature) accepts it. */
+export const MAX_CONDITIONS: number;
+export interface PatternNodeState {
+  var: string;
+  entityType: string;
+  pinnedNodeId: string | null;
+  pinnedLabel: string | null;
+  where: Record<string, string>;
+}
+export interface PatternEdgeState {
+  edgeType: string;
+  fromVar: string;
+  toVar: string;
+}
+export interface PatternBuilderState {
+  nodes: PatternNodeState[];
+  edges: PatternEdgeState[];
+}
+export interface ConditionableProperty {
+  name: string;
+  type: string;
+  indexed?: boolean;
+  sensitivity?: string | null;
+}
+export type OntologyShape = { entity_types: { name: string; properties?: ConditionableProperty[] }[] };
+export type WirePatternQuery = {
+  nodes: { var: string; entity_type?: string | null; node_id?: string | null; where?: { [k: string]: string } }[];
+  edges: { edge_type: string; from_var: string; to_var: string }[];
+  limit?: number;
+};
+export function createEmptyPattern(): PatternBuilderState;
+export function addVariableNode(state: PatternBuilderState, entityType: string): PatternBuilderState;
+export function pinNode(state: PatternBuilderState, entityType: string, nodeId: string, label: string): PatternBuilderState;
+export function addEdge(state: PatternBuilderState, edgeType: string, fromVar: string, toVar: string): PatternBuilderState;
+export function removeElement(state: PatternBuilderState, nodeVar: string): PatternBuilderState;
+export function addCondition(state: PatternBuilderState, nodeVar: string, property: string, value: string): PatternBuilderState;
+export function removeCondition(state: PatternBuilderState, nodeVar: string, property: string): PatternBuilderState;
+export function unpinnedSecondaryRoots(state: PatternBuilderState): PatternNodeState[];
+export function conditionableProperties(schema: OntologyShape, entityType: string): ConditionableProperty[];
+export function toPatternQuery(state: PatternBuilderState, limit?: number): WirePatternQuery;
+export function fromPatternQuery(definition: WirePatternQuery): PatternBuilderState;
+
+/** An Ask & Chat answer's items and the saved view's name offered for them (`packages/glass-shared/src/questions/answerActions.ts`, moved
+ * from the workspace in slice GA1e), for the Ask & Chat page's words (`server/views/askWords.ts`), bundled with the package as
+ * `helpWords.ts` is. `test/govuk/ask-actions.test.ts` holds each to the package's own type, both ways. */
+export interface AnswerIds {
+  nodeIds: string[];
+  linkIds: string[];
+}
+export interface AnswerMarkers {
+  graph_citations?: readonly { node_ids: readonly string[]; link_ids: readonly string[] }[] | null;
+  search_citations?: readonly { node_ids: readonly string[] }[] | null;
+}
+export function answerIds(entry: AnswerMarkers): AnswerIds;
+export function answerViewName(question: string): string;
+
+// Promotion from a board (slice GG4f3; `server/views/boardsWords.ts`): the statuses' words, what a promotion adds, and the ticks a sheet
+// starts with (`packages/glass-shared/src/boards/promotionsApi.ts`), never written again in the page. `SheetItem` is the generated
+// model's shape (`packages/schemas/generated/SheetItem.ts`), written out here as `TrendFigures` is. `test/govuk/boards-promote.test.ts`
+// holds the three to the package's own types.
+export type SheetItem = {
+  item_id: string;
+  element_id: string;
+  kind: "node" | "link" | "picture" | "match";
+  type: string;
+  label: string;
+  marking: string;
+  follows?: boolean;
+  source?: string | null;
+  target?: string | null;
+  problems?: string[];
+};
+export const STATUS_WORDS: Readonly<Record<"awaiting_review" | "committed" | "rejected" | "reverted", string>>;
+export function addsInWords(p: { nodes: number; links: number }): string;
+export function startingTicks(items: readonly SheetItem[]): Set<string>;

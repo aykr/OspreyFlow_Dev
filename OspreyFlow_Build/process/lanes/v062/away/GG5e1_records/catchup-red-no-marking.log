@@ -1,0 +1,93 @@
+time="2026-11-29T20:04:38Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-29T20:04:38Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/home/ospreyflow_build/away-rv-map/OspreyFlow_Core/apps/pages[39m
+
+ [31m❯[39m test/govuk/site-plans.test.ts [2m([22m[2m20 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[33m 1331[2mms[22m[39m
+   [31m❯[39m site plans (scenario MP, GG5e1) [2m(20)[22m
+[31m     [31m×[31m MP49: an 800 by 600 PNG with a name is one multipart post with label and image, then a 303 to the plan's page[39m[32m 160[2mms[22m[39m
+[31m     [31m×[31m MP49: the upload offers the scheme's markings; none chosen, one not in the scheme, or one above the clearance is said in words[39m[32m 105[2mms[22m[39m
+     [32m✓[39m MP49: a reader whose markings cannot be read is not offered the upload, in words[32m 50[2mms[22m[39m
+     [32m✓[39m MP50: a reader without edit_graph who posts a file is refused before any byte of it is read; nothing is sent[32m 36[2mms[22m[39m
+[31m     [31m×[31m MP51: a GIF, an SVG, or a file over the cap is said in the page's words; the route's detail never[39m[32m 75[2mms[22m[39m
+     [32m✓[39m MP52: with no anti-forgery token as the first part nothing is read and nothing is sent[32m 14[2mms[22m[39m
+     [32m✓[39m MP53: the four points by the picture button and the map field are one PATCH, in top-left, top-right, bottom-right, bottom-left order[32m 85[2mms[22m[39m
+     [32m✓[39m MP54: typed pixel fields win over the picture button's 0, 0, which a keyboard press sends[32m 39[2mms[22m[39m
+     [32m✓[39m MP55: four points that cross are refused in words, and no PATCH is sent[32m 78[2mms[22m[39m
+     [32m✓[39m MP56: a 10 by 10 grid is one POST with rows and cols and the page's sentence; no grid form before the points[32m 106[2mms[22m[39m
+     [32m✓[39m MP57: a grid of 0 or 51, or not a whole number, is refused in words and nothing is sent[32m 82[2mms[22m[39m
+     [32m✓[39m MP60: scripts off, the picture from the page's own origin, the grid as lines over it, and the table of the four points[32m 28[2mms[22m[39m
+     [32m✓[39m MP61: another unit's site, another case's, and none are the same 404 page; two readers each get their own reads[32m 77[2mms[22m[39m
+     [32m✓[39m MP62: a Viewer sees the plan and no form; a reader holding edit_graph gets the forms[32m 78[2mms[22m[39m
+     [32m✓[39m MP63: no site id in the page's text[32m 27[2mms[22m[39m
+     [32m✓[39m MP65: with the amendment's route the case's own sites are listed; without it the page says the list is not available[32m 85[2mms[22m[39m
+     [32m✓[39m MP71: planBearing answers 0, 90 and 135 for plans turned so, and east is never west[32m 1[2mms[22m[39m
+     [32m✓[39m MP72: a plan whose points were placed in mirror order is answered mirrored; the page says so and offers no Turn to the plan[32m 35[2mms[22m[39m
+     [32m✓[39m MP73: with scripts off, the sentence of the plan's bearing, east or west of north[32m 54[2mms[22m[39m
+     [32m✓[39m MP74: a bearing or a pitch in the address that the map cannot show is said in words and ignored[32m 87[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 3 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m test/govuk/site-plans.test.ts[2m > [22msite plans (scenario MP, GG5e1)[2m > [22mMP49: an 800 by 600 PNG with a name is one multipart post with label and image, then a 303 to the plan's page
+[31m[1mAssertionError[22m: expected 422 to be 303 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 303[39m
+[31m+ 422[39m
+
+[36m [2m❯[22m test/govuk/site-plans.test.ts:[2m173:24[22m[39m
+    [90m171|[39m     const w = await world();
+    [90m172|[39m     const res = await upload(w, pngOf(800, 600));
+    [90m173|[39m     expect(res.status).toBe(303);
+    [90m   |[39m                        [31m^[39m
+    [90m174|[39m     expect(res.headers["location"]).toBe(`/cases/sites?case=${CASE}&si…
+    [90m175|[39m     const posts = w.conduit.calls.filter((c) => c.method === "POST" &&…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m test/govuk/site-plans.test.ts[2m > [22msite plans (scenario MP, GG5e1)[2m > [22mMP49: the upload offers the scheme's markings; none chosen, one not in the scheme, or one above the clearance is said in words
+[31m[1mAssertionError[22m: expected 422 to be 409 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 409[39m
+[31m+ 422[39m
+
+[36m [2m❯[22m test/govuk/site-plans.test.ts:[2m198:25[22m[39m
+    [90m196|[39m     expect(odd.text).not.toContain("choose one of this deployment");
+    [90m197|[39m     const high = await upload(w, pngOf(800, 600), "yard.png", 0, true,…
+    [90m198|[39m     expect(high.status).toBe(409);
+    [90m   |[39m                         [31m^[39m
+    [90m199|[39m     expect(mainText(high.text)).toContain(SITE_WORDS.markingTooHigh);
+    [90m200|[39m     expect(high.text).not.toContain("above your own clearance");
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m test/govuk/site-plans.test.ts[2m > [22msite plans (scenario MP, GG5e1)[2m > [22mMP51: a GIF, an SVG, or a file over the cap is said in the page's words; the route's detail never
+[31m[1mAssertionError[22m: yard.gif: expected 'Site plans Pictures of a site, placed…' to contain 'Only a PNG or JPEG picture can be a s…'[39m
+
+Expected: [32m"Only a PNG or JPEG picture can be a site plan."[39m
+Received: [31m"Site plans Pictures of a site, placed on the map by four points, with a grid whose cells are places in this case. This service does not list a case's site plans yet. A site plan's page is reached from the address it was given when it was uploaded. Upload a site plan Choose the site plan's marking. Name Marking PUBLIC OFFICIAL OFFICIAL-SENSITIVE SECRET Picture (PNG or JPEG) Upload Back to this case Back to Home"[39m
+
+[36m [2m❯[22m test/govuk/site-plans.test.ts:[2m226:40[22m[39m
+    [90m224|[39m       const res = await upload(w, file, name);
+    [90m225|[39m       expect(res.status, name).toBe(422);
+    [90m226|[39m       expect(mainText(res.text), name).toContain(SITE_WORDS.onlyPictur…
+    [90m   |[39m                                        [31m^[39m
+    [90m227|[39m       expect(res.text).not.toContain(UNSUPPORTED);
+    [90m228|[39m     }
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m17 passed[39m[22m[90m (20)[39m
+[2m   Start at [22m 20:04:39
+[2m   Duration [22m 2.49s[2m (tests 58%, import 21%, transform 21%)[22m
+
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.8xkxTc/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.8xkxTc/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.8xkxTc/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.8xkxTc/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.8xkxTc/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 npx vitest run --root apps/pages test/govuk/site-plans.test.ts] exited: exit status 1
+time="2026-11-29T20:04:42Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1

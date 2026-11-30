@@ -19,10 +19,13 @@ routes:
   - /cases/ask
   - /studio/pipelines
   - /cases/document
+  - /cases/ownership
   - /cases/views
   - /cases/graph
   - /cases/graph/batch
   - /cases/graph/add
+  - /cases/map
+  - /cases/sites
   - /reports/data-feeds
   - /alerts
   - /packs
@@ -45,6 +48,10 @@ routes:
   - /studio/verify
   - /studio/sources
   - /cases/timeline
+  - /cases/explore
+  - /cases/connections
+  - /cases/paths
+  - /cases/patterns
   - /studio/screening-lists
   - /studio/connect
   - /studio/pipelines/canvas

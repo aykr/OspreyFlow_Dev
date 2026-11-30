@@ -197,3 +197,32 @@ test.describe("the saved view page's canvas by keyboard", () => {
     assertAllCovered("CANVAS_ACTIONS", OFFERED_ACTIONS);
   });
 });
+
+// The view's link form by keys alone (slice GG2h3; scenario GV43; the brief's case 11): Tab to the first item's choice, an arrow key to
+// choose, Tab to the second and the reason, the reason typed, Tab to the button and Enter; the page comes back saying what was done.
+test("GK12: Link two items as the same by Tab, the arrow keys, typing and Enter, and the view says it once", async ({ page }) => {
+  await withSavedView(
+    assets,
+    async ({ base, manualCalls }) => {
+      await openView(page, base);
+      await expect(page.locator(READY)).toHaveCount(1);
+      const first = page.getByRole("combobox", { name: "First item" }).first();
+      await tabTo(page, first);
+      await expect(first).toHaveValue("k-a");
+      const second = page.getByRole("combobox", { name: "Second item" }).first();
+      await page.keyboard.press("Tab");
+      await expect(second).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      await expect(second).toHaveValue("k-c");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("Same registration (synthetic)");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Link as the same" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#resolve-said")).toHaveText("Linked Hale, Rowan and North quay as the same.");
+      expect(manualCalls.map((c) => [c.route, c.body])).toEqual([["link", { node_a: "k-a", node_b: "k-c", reason: "Same registration (synthetic)" }]]);
+    },
+    {},
+    { level: "editor", rights: ["investigate", "resolve_entities"] },
+  );
+});

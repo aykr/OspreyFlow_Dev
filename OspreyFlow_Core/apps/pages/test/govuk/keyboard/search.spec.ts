@@ -85,3 +85,28 @@ test.describe("the case search page with scripts", () => {
     });
   });
 });
+
+// GG2f1b (scenario GW136): an Editor's Add to the case's graph is a stop after its hit's row, and Enter adds the hit and opens the case's
+// live graph; a Viewer's results have no such stop (SP13 above).
+test("GS1: an Editor's Add to the case's graph is reached by Tab after its row, and Enter adds the hit and opens the live graph", async ({ page }) => {
+  const added: string[] = [];
+  await withSearch(
+    assets,
+    async (base) => {
+      await openSearch(page, base, "/cases/search?case=k-harbour&q=berth");
+      const buttons = page.getByRole("button", { name: /^Add .* to the case's graph$/ });
+      await expect(buttons.first()).toBeVisible();
+      const first = buttons.first();
+      const name = (await first.getAttribute("aria-label")) ?? "";
+      await page.getByRole("button", { name: "Search" }).focus();
+      for (let i = 0; i < 5 && !(await first.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+      await expect(first).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-harbour$`));
+      expect(added).toHaveLength(1);
+      expect(name).toMatch(/^Add .+ to the case's graph$/);
+    },
+    "editor",
+    added,
+  );
+});

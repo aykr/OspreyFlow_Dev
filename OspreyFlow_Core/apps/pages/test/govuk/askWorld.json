@@ -1,5 +1,5 @@
 {
- "about": "Synthetic (rule 9). One case's conversation for the Ask & Chat page (slice GA1a). `sent` and `refusals` are what the real list route answers each reader over this world: tests/glass_trees/test_govuk_ask_scenario.py runs the route in-process and fails if they differ. The fixture Conduit (askConduit.ts) serves them and nothing else. Slice GA1d: `saved_views` are the case's saved views, and `views_sent`, `views_refusals`, `sent_in_view` and `view_refusals` (with `asking.view_refusals`, `reviewing.view_refusals` and `reviewing.done_in_view`) are what the real routes answer with a view, held by the same test.",
+ "about": "Synthetic (rule 9). One case's conversation for the Ask & Chat page (slice GA1a). `sent` and `refusals` are what the real list route answers each reader over this world: tests/glass_trees/test_govuk_ask_scenario.py runs the route in-process and fails if they differ. The fixture Conduit (askConduit.ts) serves them and nothing else. Slice GA1d: `saved_views` are the case's saved views, and `views_sent`, `views_refusals`, `sent_in_view` and `view_refusals` (with `asking.view_refusals`, `reviewing.view_refusals` and `reviewing.done_in_view`) are what the real routes answer with a view, held by the same test. Slice GA1e: `adding` and `saving` are what the real `POST .../working-set/add-by-ids` and `POST .../views` answer each add and save of an answer's items over this world, the cap's refusal (`adding.cap`, at a cap of 4) and items the Vault no longer holds (`adding.gone`) included, and each refusal in the routes' order; `<made>` stands where the store made a value (a view's id, when it was saved), and `<as sent>` where a refusal echoes what was posted whole.",
  "case_id": "c-harbour",
  "unit": "harbour-unit",
  "readers": {
@@ -2457,6 +2457,616 @@
       }
      }
     ]
+   }
+  }
+ },
+ "adding": {
+  "answers": [
+   {
+    "reader": "senior",
+    "node_ids": [
+     "n-vance",
+     "n-marchbank"
+    ],
+    "link_ids": [
+     "l-assoc"
+    ],
+    "status": 200,
+    "body": {
+     "outcome": {
+      "delta": {
+       "seq": 1,
+       "op": "add",
+       "nodes": [
+        {
+         "id": "n-vance",
+         "type": "Person",
+         "properties": {
+          "family_name": "VANCE",
+          "given_names": "Callum"
+         },
+         "provenance": {
+          "state": "asserted",
+          "sources": [
+           {
+            "document_id": "doc-ledger",
+            "locator": "p.1",
+            "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+           }
+          ],
+          "sources_withheld": false,
+          "extracted_by": null,
+          "extraction_confidence": null,
+          "first_seen": "2026-01-01T00:00:00Z",
+          "last_confirmed": null,
+          "confirmed_by": null
+         },
+         "handling": {
+          "classification": "OFFICIAL",
+          "handling_code": "P",
+          "action_code": null,
+          "sanitisation_code": null,
+          "originator": "harbour-unit",
+          "owning_unit": "harbour-unit",
+          "review_date": null,
+          "legal_basis": null
+         },
+         "resolution": {
+          "cluster_id": null,
+          "cluster_score": null,
+          "resolution_run": null,
+          "manually_linked": [],
+          "manually_split": []
+         },
+         "audit": {
+          "created_at": "2026-01-01T00:00:00Z",
+          "created_by": "fixture",
+          "revision": 1,
+          "superseded_by": null,
+          "load_id": null,
+          "recipe_id": null,
+          "recipe_version": null,
+          "reverted": false,
+          "withdrawn_by_load": null
+         },
+         "datasets": []
+        },
+        {
+         "id": "n-marchbank",
+         "type": "Person",
+         "properties": {
+          "family_name": "MARCHBANK",
+          "given_names": "Lewis"
+         },
+         "provenance": {
+          "state": "asserted",
+          "sources": [
+           {
+            "document_id": "doc-ledger",
+            "locator": "p.1",
+            "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+           }
+          ],
+          "sources_withheld": false,
+          "extracted_by": null,
+          "extraction_confidence": null,
+          "first_seen": "2026-01-01T00:00:00Z",
+          "last_confirmed": null,
+          "confirmed_by": null
+         },
+         "handling": {
+          "classification": "OFFICIAL",
+          "handling_code": "P",
+          "action_code": null,
+          "sanitisation_code": null,
+          "originator": "harbour-unit",
+          "owning_unit": "harbour-unit",
+          "review_date": null,
+          "legal_basis": null
+         },
+         "resolution": {
+          "cluster_id": null,
+          "cluster_score": null,
+          "resolution_run": null,
+          "manually_linked": [],
+          "manually_split": []
+         },
+         "audit": {
+          "created_at": "2026-01-01T00:00:00Z",
+          "created_by": "fixture",
+          "revision": 1,
+          "superseded_by": null,
+          "load_id": null,
+          "recipe_id": null,
+          "recipe_version": null,
+          "reverted": false,
+          "withdrawn_by_load": null
+         },
+         "datasets": []
+        }
+       ],
+       "edges": [
+        {
+         "id": "l-assoc",
+         "type": "ASSOCIATED_WITH",
+         "source": "n-vance",
+         "target": "n-marchbank",
+         "properties": {},
+         "interval": null,
+         "occurrences": 1,
+         "weight": 0.0,
+         "basis": null,
+         "provenance": {
+          "state": "asserted",
+          "sources": [
+           {
+            "document_id": "doc-ledger",
+            "locator": "p.1",
+            "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+           }
+          ],
+          "sources_withheld": false,
+          "extracted_by": null,
+          "extraction_confidence": null,
+          "first_seen": "2026-01-01T00:00:00Z",
+          "last_confirmed": null,
+          "confirmed_by": null
+         },
+         "handling": {
+          "classification": "OFFICIAL",
+          "handling_code": "P",
+          "action_code": null,
+          "sanitisation_code": null,
+          "originator": "harbour-unit",
+          "owning_unit": "harbour-unit",
+          "review_date": null,
+          "legal_basis": null
+         },
+         "audit": {
+          "created_at": "2026-01-01T00:00:00Z",
+          "created_by": "fixture",
+          "revision": 1,
+          "superseded_by": null,
+          "load_id": null,
+          "recipe_id": null,
+          "recipe_version": null,
+          "reverted": false,
+          "withdrawn_by_load": null
+         },
+         "datasets": []
+        }
+       ]
+      },
+      "links_among": "not_asked",
+      "clusters": null
+     },
+     "not_shown": 0
+    }
+   },
+   {
+    "reader": "senior",
+    "node_ids": [
+     "n-vance"
+    ],
+    "link_ids": [],
+    "status": 200,
+    "body": {
+     "outcome": {
+      "delta": {
+       "seq": 1,
+       "op": "add",
+       "nodes": [
+        {
+         "id": "n-vance",
+         "type": "Person",
+         "properties": {
+          "family_name": "VANCE",
+          "given_names": "Callum"
+         },
+         "provenance": {
+          "state": "asserted",
+          "sources": [
+           {
+            "document_id": "doc-ledger",
+            "locator": "p.1",
+            "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+           }
+          ],
+          "sources_withheld": false,
+          "extracted_by": null,
+          "extraction_confidence": null,
+          "first_seen": "2026-01-01T00:00:00Z",
+          "last_confirmed": null,
+          "confirmed_by": null
+         },
+         "handling": {
+          "classification": "OFFICIAL",
+          "handling_code": "P",
+          "action_code": null,
+          "sanitisation_code": null,
+          "originator": "harbour-unit",
+          "owning_unit": "harbour-unit",
+          "review_date": null,
+          "legal_basis": null
+         },
+         "resolution": {
+          "cluster_id": null,
+          "cluster_score": null,
+          "resolution_run": null,
+          "manually_linked": [],
+          "manually_split": []
+         },
+         "audit": {
+          "created_at": "2026-01-01T00:00:00Z",
+          "created_by": "fixture",
+          "revision": 1,
+          "superseded_by": null,
+          "load_id": null,
+          "recipe_id": null,
+          "recipe_version": null,
+          "reverted": false,
+          "withdrawn_by_load": null
+         },
+         "datasets": []
+        }
+       ],
+       "edges": []
+      },
+      "links_among": "not_asked",
+      "clusters": null
+     },
+     "not_shown": 0
+    }
+   }
+  ],
+  "refusals": {
+   "no_right": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "no_right_no_case": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "unshared": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "elsewhere": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "no_case": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "viewer": {
+    "status": 403,
+    "body": {
+     "detail": "editor needed"
+    }
+   },
+   "viewer_bad_body": {
+    "status": 403,
+    "body": {
+     "detail": "editor needed"
+    }
+   },
+   "too_many": {
+    "status": 422,
+    "body": {
+     "detail": [
+      {
+       "type": "too_long",
+       "loc": [
+        "body",
+        "node_ids"
+       ],
+       "msg": "List should have at most 50000 items after validation, not 50001",
+       "input": "<as sent>",
+       "ctx": {
+        "field_type": "List",
+        "max_length": 50000,
+        "actual_length": 50001
+       }
+      }
+     ]
+    }
+   }
+  },
+  "gone": {
+   "status": 200,
+   "body": {
+    "outcome": {
+     "delta": {
+      "seq": 1,
+      "op": "add",
+      "nodes": [
+       {
+        "id": "n-vance",
+        "type": "Person",
+        "properties": {
+         "family_name": "VANCE",
+         "given_names": "Callum"
+        },
+        "provenance": {
+         "state": "asserted",
+         "sources": [
+          {
+           "document_id": "doc-ledger",
+           "locator": "p.1",
+           "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+         ],
+         "sources_withheld": false,
+         "extracted_by": null,
+         "extraction_confidence": null,
+         "first_seen": "2026-01-01T00:00:00Z",
+         "last_confirmed": null,
+         "confirmed_by": null
+        },
+        "handling": {
+         "classification": "OFFICIAL",
+         "handling_code": "P",
+         "action_code": null,
+         "sanitisation_code": null,
+         "originator": "harbour-unit",
+         "owning_unit": "harbour-unit",
+         "review_date": null,
+         "legal_basis": null
+        },
+        "resolution": {
+         "cluster_id": null,
+         "cluster_score": null,
+         "resolution_run": null,
+         "manually_linked": [],
+         "manually_split": []
+        },
+        "audit": {
+         "created_at": "2026-01-01T00:00:00Z",
+         "created_by": "fixture",
+         "revision": 1,
+         "superseded_by": null,
+         "load_id": null,
+         "recipe_id": null,
+         "recipe_version": null,
+         "reverted": false,
+         "withdrawn_by_load": null
+        },
+        "datasets": []
+       }
+      ],
+      "edges": []
+     },
+     "links_among": "not_asked",
+     "clusters": null
+    },
+    "not_shown": 2
+   }
+  },
+  "cap": {
+   "status": 409,
+   "body": {
+    "error": "limit_exceeded",
+    "cap_kind": "nodes",
+    "cap": 4,
+    "would_be": 5,
+    "options": [
+     "save_as_view",
+     "filter",
+     "promote_to_batch"
+    ]
+   }
+  }
+ },
+ "saving": {
+  "answers": [
+   {
+    "reader": "senior",
+    "node_ids": [
+     "n-vance",
+     "n-marchbank"
+    ],
+    "status": 201,
+    "body": {
+     "id": "<made>",
+     "case_id": "c-harbour",
+     "name": "<as sent>",
+     "created_by": "acct-senior",
+     "created_at": "<made>",
+     "shared": false,
+     "chosen": 2,
+     "first_item": null,
+     "filter": null,
+     "window": null,
+     "threshold": null,
+     "drawing": false,
+     "converted_from_case": null,
+     "merged_load": null
+    }
+   },
+   {
+    "reader": "senior",
+    "node_ids": [
+     "n-vance"
+    ],
+    "status": 201,
+    "body": {
+     "id": "<made>",
+     "case_id": "c-harbour",
+     "name": "<as sent>",
+     "created_by": "acct-senior",
+     "created_at": "<made>",
+     "shared": false,
+     "chosen": 1,
+     "first_item": null,
+     "filter": null,
+     "window": null,
+     "threshold": null,
+     "drawing": false,
+     "converted_from_case": null,
+     "merged_load": null
+    }
+   },
+   {
+    "reader": "junior",
+    "node_ids": [
+     "n-vance",
+     "n-marchbank"
+    ],
+    "status": 201,
+    "body": {
+     "id": "<made>",
+     "case_id": "c-harbour",
+     "name": "<as sent>",
+     "created_by": "acct-junior",
+     "created_at": "<made>",
+     "shared": false,
+     "chosen": 2,
+     "first_item": null,
+     "filter": null,
+     "window": null,
+     "threshold": null,
+     "drawing": false,
+     "converted_from_case": null,
+     "merged_load": null
+    }
+   },
+   {
+    "reader": "junior",
+    "node_ids": [
+     "n-vance"
+    ],
+    "status": 201,
+    "body": {
+     "id": "<made>",
+     "case_id": "c-harbour",
+     "name": "<as sent>",
+     "created_by": "acct-junior",
+     "created_at": "<made>",
+     "shared": false,
+     "chosen": 1,
+     "first_item": null,
+     "filter": null,
+     "window": null,
+     "threshold": null,
+     "drawing": false,
+     "converted_from_case": null,
+     "merged_load": null
+    }
+   }
+  ],
+  "refusals": {
+   "no_right": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "no_right_no_case": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "investigate"
+     }
+    }
+   },
+   "unshared": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "elsewhere": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "no_case": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "empty_name": {
+    "status": 422,
+    "body": {
+     "detail": [
+      {
+       "type": "string_too_short",
+       "loc": [
+        "body",
+        "name"
+       ],
+       "msg": "String should have at least 1 character",
+       "input": "<as sent>",
+       "ctx": {
+        "min_length": 1
+       }
+      }
+     ]
+    }
+   },
+   "long_name": {
+    "status": 422,
+    "body": {
+     "detail": [
+      {
+       "type": "string_too_long",
+       "loc": [
+        "body",
+        "name"
+       ],
+       "msg": "String should have at most 200 characters",
+       "input": "<as sent>",
+       "ctx": {
+        "max_length": 200
+       }
+      }
+     ]
+    }
+   },
+   "too_many": {
+    "status": 422,
+    "body": {
+     "detail": [
+      {
+       "type": "too_long",
+       "loc": [
+        "body",
+        "node_ids"
+       ],
+       "msg": "List should have at most 10000 items after validation, not 10001",
+       "input": "<as sent>",
+       "ctx": {
+        "field_type": "List",
+        "max_length": 10000,
+        "actual_length": 10001
+       }
+      }
+     ]
+    }
    }
   }
  }

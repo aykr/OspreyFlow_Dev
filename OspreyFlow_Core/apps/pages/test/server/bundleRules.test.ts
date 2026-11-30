@@ -68,8 +68,15 @@ describe("the bundle refuses a drawing library", () => {
 
   it("refuses by name: with the names on the allowance list the same import is not refused as a drawing library", async () => {
     const modulesDir = plant("allowed", 'import { NodeBorderProgram } from "@sigma/node-border";\ndocument.title = String(NodeBorderProgram);\n');
-    // The scoped package itself imports `sigma/rendering`, so a slice that draws names both, by the first path segment.
-    assets.ALLOWED_DRAWING.push("@sigma", "sigma");
+    // The scoped package itself imports `sigma/rendering`, so a slice that draws names both; a scoped package by its whole name
+    // (slice GG5f: its first two segments), so naming the scope `@sigma` alone allows none of its packages.
+    assets.ALLOWED_DRAWING.push("@sigma");
+    try {
+      await expect(assets.buildAssets({ outDir: join(root, "out-scope-alone"), modulesDir })).rejects.toThrow(/@sigma\/node-border is imported by/);
+    } finally {
+      assets.ALLOWED_DRAWING.splice(0);
+    }
+    assets.ALLOWED_DRAWING.push("@sigma/node-border", "sigma");
     try {
       let message = "";
       try {
@@ -94,12 +101,20 @@ describe("the bundle refuses a drawing library", () => {
  */
 describe("the budget page's bundle alone may carry Sigma", () => {
   it("names the two drawing modules, and for each only what it imports", () => {
-    expect(assets.DRAWING_MODULES).toEqual({ graph: ["sigma"], map: ["maplibre-gl"] });
+    expect(assets.DRAWING_MODULES).toEqual({ graph: ["sigma", "@sigma/node-image"], map: ["maplibre-gl", "sigma", "@sigma/layer-maplibre"] });
     const source = readFileSync(GRAPH_MODULE, "utf8");
     const imported = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gms)].map((match) => match[1]);
-    expect(imported.sort()).toEqual(["graphology", "sigma"]);
+    expect(imported.sort()).toEqual(["@sigma/node-image", "graphology", "sigma", "sigma/rendering"]);
     const mapImports = [...readFileSync(MAP_MODULE, "utf8").matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gms)].map((match) => match[1]);
     expect([...new Set(mapImports)].sort()).toEqual(["maplibre-gl", "pmtiles"]);
+    // Slice GG5f: the map folder's allowance is the drawing libraries its own files import, between them (the case map's page entry
+    // draws the graph over the map), and no more.
+    const mapFolder = join(PAGES, "modules", "map");
+    const folderImports = readdirSync(mapFolder)
+      .filter((name) => name.endsWith(".ts"))
+      .flatMap((name) => [...readFileSync(join(mapFolder, name), "utf8").matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gms)].map((match) => match[1] as string));
+    const drawing = [...new Set(folderImports.filter((path) => /^(sigma|@sigma\/[^/]+|maplibre-gl)$/.test(path)))].sort();
+    expect(drawing).toEqual([...(assets.DRAWING_MODULES["map"] ?? [])].sort());
   });
 
   it("builds the real graph module with Sigma in its bundle", async () => {
@@ -150,7 +165,9 @@ describe("the budget page's bundle alone may carry Sigma", () => {
     const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
     expect(written.length).toBeGreaterThan(1);
     const withSigma = written.filter((name) => readFileSync(join(outDir, name), "utf8").includes("sigma-mouse"));
-    expect(withSigma).toEqual(graphEntries.map((key) => manifest[key]));
+    // Slice GG5f: and the case map's, which draws the graph over the map; the site plan's, which draws none, carries no Sigma.
+    expect(withSigma.sort()).toEqual([...graphEntries, "modules/map/case-map.page.ts"].map((key) => manifest[key]).sort());
+    expect(withSigma).not.toContain(manifest["modules/map/site-plan.page.ts"]);
   }, 60_000);
 
   it("refuses a drawing library past the folder's allowance in a page entry of the drawing module", async () => {
@@ -194,24 +211,34 @@ describe("the map module's bundle alone may carry MapLibre", () => {
     await expect(attempt).rejects.toThrow(/maplibre-gl is imported by apps\/pages\/modules\/map\/index\.ts/);
   }, 60_000);
 
-  it("refuses Sigma in the map module's bundle: only what the module imports is allowed", async () => {
+  // Narrowed by slice GG5f: the map module may now import Sigma and its MapLibre layer (the case map draws the graph over the map), and
+  // a Sigma package it does not name is still refused.
+  it("refuses a Sigma package the map module does not name: only what the module imports is allowed", async () => {
     const modulesDir = join(root, "drawing-map-sigma");
     mkdirSync(join(modulesDir, "map"), { recursive: true });
-    writeFileSync(join(modulesDir, "map", "index.ts"), 'import maplibregl from "maplibre-gl";\nimport Sigma from "sigma";\ndocument.title = String(maplibregl) + String(Sigma);\n');
+    writeFileSync(join(modulesDir, "map", "index.ts"), 'import maplibregl from "maplibre-gl";\nimport { NodeBorderProgram } from "@sigma/node-border";\ndocument.title = String(maplibregl) + String(NodeBorderProgram);\n');
     const attempt = assets.buildDrawingModule({ name: "map", outDir: join(root, "out-map-sigma"), modulesDir });
     await expect(attempt).rejects.toThrow(WORDS);
-    await expect(attempt).rejects.toThrow(/sigma is imported by/);
+    await expect(attempt).rejects.toThrow(/@sigma\/node-border is imported by/);
   }, 60_000);
 
-  it("leaves the map module out of the pages' own build: no entry for it, no worker, and no MapLibre in any file written", async () => {
+  // Narrowed by slice GG5b2, as GG2b narrowed GG2a's for the graph: the production build now carries the map module's page entries
+  // (`modules/map/*.page.ts`, the case map's) and MapLibre's worker beside them, never the module's own `index.ts` as an entry, and
+  // MapLibre in no file but those two.
+  it("carries the map module's page entries and worker alone: never its index.ts as an entry, and MapLibre in no other file", async () => {
     const { manifest, outDir } = await assets.buildAssets({ outDir: join(root, "out-production-map") });
-    // The map module's own folder: the Map step's row template (`modules/graph/map-template.page.ts`, slice IS4m2a) is a graph page.
-    expect(Object.keys(manifest).filter((key) => /(^|\/)modules\/map\//.test(key))).toEqual([]);
+    const mapKeys = Object.keys(manifest).filter((key) => key.startsWith("modules/map/")).sort();
+    // GG5e1 added the site plan's page entry.
+    expect(mapKeys).toEqual(["modules/map/case-map.page.ts", "modules/map/site-plan.page.ts", "modules/map/worker.js"]);
+    expect(manifest["modules/map/index.ts"]).toBeUndefined();
+    const allowed = new Set([manifest["modules/map/case-map.page.ts"], manifest["modules/map/site-plan.page.ts"], manifest["modules/map/worker.js"]]);
     const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
-    expect(written.length).toBeGreaterThan(0);
+    expect(written.length).toBeGreaterThan(allowed.size);
     for (const name of written) {
+      if (allowed.has(name)) continue;
       expect(name).not.toMatch(/maplibre/);
-      expect(readFileSync(join(outDir, name), "utf8")).not.toContain("maplibregl-canvas");
+      expect(readFileSync(join(outDir, name), "utf8"), name).not.toContain("maplibregl-canvas");
     }
+    expect(readFileSync(join(outDir, manifest["modules/map/case-map.page.ts"] as string), "utf8")).toContain("maplibregl-canvas");
   }, 60_000);
 });
