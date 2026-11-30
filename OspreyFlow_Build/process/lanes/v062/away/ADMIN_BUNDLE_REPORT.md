@@ -110,6 +110,12 @@ draws "You are in the Ingest Studio" on every Studio page. Tests only; no produc
   STUDIO1's fake now answers); the Studio's call and current-page pins take the frame's reads and header.
 - `d24f3fc2a`: the Studio's keyboard and scripts-off stops take the Ingest Studio place, the account link and the footer.
 
+### Before READY, each its own commit
+
+- `20297d925` (INS1: AD4a2, AD4b): `ruff format` on the two files of this bundle it named (layout only).
+- `d4154790f`: the I8 check STUDIO1 spread to five scenario tests and the tree parity leaves out `/`, as `750c29e39` did for RULES1's.
+- `8ec3ea477`: spec/08's RN3 and RN14 cite the run ledger's words in glass-shared, where AD3l moved them.
+
 ### The FRM1 merge (`99052255e`): 13 conflicts
 
 - **Kept whole, main's first:** `spec/08` (main's GV and GW, then the frame's SG and HO), `test_pages_setting.py` (GG5b1's glyph
@@ -185,13 +191,37 @@ THM2 holds `catchup/frame`, `catchup/inspect` and main, settled on its own; it d
 - `faee30fcf`: `test_appearance_wider_list.py` reads AD4e's refusals table from
   `apps/pages/test/fixtures/appearance_wider/`, where it moved so that Core names no Build folder.
 
-## Results so far
+## Results
 
-(To be completed after the full gate.)
+**The full gate, once, with every unit in** (15:49 to 16:25 UTC, at `bec81c06b`, level with origin/main `196be4600`; three workers,
+through `d246_ns.sh` at nice 19):
+- `make -k ci`: green but what this server cannot run (below), and `citation-check`, which named this report's own short path to a
+  Build test (fixed in the report).
+- `make -k test`: 22496 passed, 626 skipped. Its reds: five glass_trees scenario tests and the tree parity, whose I8 check (STUDIO1's)
+  rejected `/`, and STUDIO1's Scenario RN citing two run-ledger words AD3l moved (`d4154790f`, `8ec3ea477`); after them all of
+  `tests/glass_trees` and the citation tests passed (3160). The rest are below.
+- The page service, run on its own after the STUDIO1 fixes: vitest 2983 passed (196 files), the GOV.UK keyboard and scripts-off
+  cases 535 passed, the live inspector's two specs 12 passed; the workspace's 4059, glass-shared's and the harness's in `make test`.
+- `ruff check .`, `mypy packages services harness` (511 files), `make route-coverage-check` (446 routes) and
+  `make test-file-coverage-check` (1406 files): clean. `npx tsc --noEmit`: clean.
 
-## Skipped
+**The one red the bundle carries:** `tests/test_docs_pdf.py::test_the_guides_and_their_pdfs_are_in_step`. The administration guide
+changed (INS1's AD4a2 and AD4b, and the Themes rows above), and its PDF cannot be made on this server (For the owner).
 
-(To be filled after the full gate.)
+**Memory:** two runs were started over the owner's 20 GB line, without the five-minute wait: the harness's a11y run (20.4 GB) and
+the last glass_trees run (22.1 GB). Neither passed 25 GB; every other heavy run waited.
+
+## Skipped (this server cannot run them)
+
+- The container targets: `trivy-image-*` (nine images), `opentofu-check`, `chart-check`, `cp-policy-check` (each needs `docker run`,
+  which D246 refuses).
+- In `make test`: `tests/harness/test_page_addresses_caddy.py` (40 errors: the real Caddy runs in a container),
+  `tests/harness/test_gateway_token_reader_role.py::test_the_verifier_command_runs_in_the_pinned_image` (a pinned image),
+  `tests/test_stack_lease.py::test_a_local_stack_never_reaches_the_server` (reads the stopped stack's containers through D246's
+  refusing docker).
+- `tests/test_docs_pdf.py`: as above, the PDF is made on the Mac.
+- The client-name check and the darwin-only snapshots and timing budgets: not run here.
+
 
 ## New tests that walk a folder (the owner's check THREE)
 
@@ -202,7 +232,7 @@ Of the 101 test files new to main, eight walk a folder:
   `withheld` macro.
 - Six Build tests of Admin › Themes, each over a folder the test makes under `tmp_path`, never a real one: the appearance settings'
   folder (`test_appearance_admin.py`, `test_appearance_audit.py`, `test_appearance_commands.py`, `test_appearance_logo.py`,
-  `test_appearance_routes.py`) and the backup's source and target (`harness/test_appearance_settings_backup.py`).
+  `test_appearance_routes.py`) and the backup's source and target (`tests/harness/test_appearance_settings_backup.py`).
 
 ## The static checks before READY (the owner's check TWO)
 
@@ -222,6 +252,8 @@ services harness` (511 source files, no issues): all clean. Check ONE: the branc
 
 ## For the owner
 
+- **`bc7dba0bd` was not on origin** when READY was written (`git ls-remote origin main`: `196be4600`). The branch is level with
+  `196be4600`; this session keeps fetching every 15 minutes and takes main in as it moves.
 - **64 files on main are not ruff-formatted.** `make ci`'s lint runs `ruff check`, not `ruff format --check`, so nothing has held
   them. Options: (a) one layout-only commit on main by the conductor, `ruff format .` from OspreyFlow_Core, before or after this
   bundle; (b) leave them, and have the merge line check only the files a bundle changes; (c) this bundle formats them too (it would
