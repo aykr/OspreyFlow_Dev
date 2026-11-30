@@ -1,4 +1,4 @@
-State: RUNNING at 16:00Z: make -k ci green but for the server skips (after fixes 2 to 4); make test running
+State: READY at `f4fd24de1`, level with origin/main `196be4600`
 
 # DOCS bundle report (30 November 2026)
 
