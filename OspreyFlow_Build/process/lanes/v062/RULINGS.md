@@ -3,6 +3,14 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 02:40 UTC: FRM1 and GRAPH1 replaced (the conductor's record, for the owner's morning)
+
+- **Merged since 23:45:** WS4b (`b14c46f2`) and GG4e1 (`0e9df5a2`), each alone after their train split on GG4e1's scans; and GG5b1 (`a4321d41`), alone.
+- **FRM1 stopped red six times on one scan:** `tests/test_core_stands_alone.py::test_nothing_committed_in_core_names_the_build_folder`. `frame.test.ts` and `marking-strip.test.ts` name `OspreyFlow_Build` in comments, and both were frozen as FRM1's acceptance, so the builder could not change them.
+- **GRAPH1's frozen `live-graph.test.ts` reads the Build folder** (one case reads the GG2e1 parity-line draft), so it would stop the same way.
+- **Both are retired on the conductor's own word and replaced:** FRM1b (acceptance `frame-places.test.ts`) and GRAPH1b (acceptance `saved-view`, `view-matrix` and `communities`). Each round 1 merges its branch and makes only that change. A refreeze is the owner's line, so this is the way that needs none.
+- **The same scan will meet later units:** GRAPH2 and DOC1 (`keyboard/registryCoverage.test.ts` reads `slices.tsv`) and RUL (`alert-queue.test.ts`, `alert.test.ts`, `support/goldenConduit.ts`, `scripts/page_goldens.py`). Their rows leave those files out of the acceptance, and their briefs name the change.
+
 ## 29 November 2026, about 23:45 UTC: the night, continued (the conductor's record, for the owner's morning)
 
 - **Merged tonight since 21:30:** AD1c (`e4a69547`), PL8b (`923d41ae`), CO3n (`766ddfda`), GA1U (`5b5997b2`: GA1b, GA1c and GA1d), and SE9l (`6e973f18`).
