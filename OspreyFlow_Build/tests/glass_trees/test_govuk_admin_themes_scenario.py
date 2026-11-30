@@ -12,7 +12,7 @@ This file holds the document, the page test, the `admin` function row, the secti
   accepted what the real route refuses would hide the fault, rule 15)  -> `test_the_shared_logo_files_answer_as_the_real_check_does`
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only: `OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md`
-and the files its rows cite, the files named in `OspreyFlow_Build/tests/fixtures/appearance_logos/answers.json`, and under
+and the files its rows cite, the files named in `OspreyFlow_Core/apps/pages/test/fixtures/appearance_logos/answers.json`, and under
 `OspreyFlow_Core/apps/pages`: `FUNCTIONS.yaml`, `tree-govuk/routes.yaml`, `test/govuk/admin-themes.test.ts`,
 `test/govuk/keyboard/admin-themes.spec.ts`, `server/admin/{sections,themes}.ts`. Every planted fault is the real inputs with one thing
 changed (rule 15).
@@ -42,7 +42,7 @@ PAGE_TEST = PAGES / "test" / "govuk" / "admin-themes.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "admin-themes.spec.ts"
 SECTIONS = PAGES / "server" / "admin" / "sections.ts"
 MODULE = PAGES / "server" / "admin" / "themes.ts"
-LOGOS = BUILD / "tests" / "fixtures" / "appearance_logos"
+LOGOS = PAGES / "test" / "fixtures" / "appearance_logos"
 
 SECTION = "## Scenario TH"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(TH\d+): """)

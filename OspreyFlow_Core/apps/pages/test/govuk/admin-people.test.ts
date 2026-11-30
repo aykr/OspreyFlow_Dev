@@ -70,7 +70,7 @@ afterEach(async () => {
 
 /**
  * Slice AD3b: the list's three reads (`GET /v1/admin/people`, `/roles` and `/sign-in`) are answered by the routes' own goldens, written
- * by the routes run in process over this file's world (`OspreyFlow_Build/tests/glass_trees/page_goldens/admin_world.py`: `PEOPLE` and
+ * by the routes run in process over this file's world (the build record's `tests/glass_trees/page_goldens/admin_world.py`: `PEOPLE` and
  * `CUSTOM` below, on Keycloak) and held to the routes by `tests/glass_trees/test_page_goldens.py`. A world is served them whenever it is
  * that world: the default people and custom roles, the default sign-in, and no answer planted; the reader is the goldens'
  * `administrator` when they hold the right and `no-right` when they do not (the route's 403 is the same for every reader without it).

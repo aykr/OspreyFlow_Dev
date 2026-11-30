@@ -7,10 +7,10 @@ separate step a builder runs on purpose, never automatic).
     python -m scripts.page_goldens --write report-route    one route
     python -m scripts.page_goldens --check [<route-id>]    say what has drifted, write nothing
 
-Run from `OspreyFlow_Core`, with no store running: the routes answer from memory, and any
-connection is refused. The worlds and the registry are
-`OspreyFlow_Build/tests/glass_trees/page_goldens/`; the drift check is
-`OspreyFlow_Build/tests/glass_trees/test_page_goldens.py`. A golden that changes is a change to
+Run from this product folder, with no store running, and with the build record's folder on
+`PYTHONPATH` (the worlds and the registry are its `tests/glass_trees/page_goldens/`, the drift check
+its `tests/glass_trees/test_page_goldens.py`; this folder names no other, ADR-114 decision 1): the
+routes answer from memory, and any connection is refused. A golden that changes is a change to
 what a page test is served: read the diff before committing it.
 """
 
@@ -21,13 +21,12 @@ import sys
 from pathlib import Path
 
 CORE = Path(__file__).resolve().parents[1]
-BUILD = CORE.parent / "OspreyFlow_Build"
 
 
 def _paths() -> None:
-    """The pure suite's import paths (`OspreyFlow_Build/pytest.ini`), so the registry and its
-    harness import as they do there."""
-    for path in (BUILD, CORE / "cli", CORE / "packages", CORE):
+    """The pure suite's import paths for this folder, so the harness imports as it does there; the
+    registry's folder comes from the caller's `PYTHONPATH`."""
+    for path in (CORE / "cli", CORE / "packages", CORE):
         if str(path) not in sys.path:
             sys.path.insert(0, str(path))
 
@@ -42,7 +41,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("routes", nargs="*", help="route ids (default: every registered route)")
     args = parser.parse_args(argv)
     _paths()
-    from tests.glass_trees import page_goldens
+    try:
+        from tests.glass_trees import page_goldens
+    except ModuleNotFoundError:
+        parser.error("the goldens' registry is not importable: put the build record's folder on PYTHONPATH")
 
     registered = sorted(page_goldens.ROUTES)
     routes = args.routes or registered

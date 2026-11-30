@@ -10,7 +10,7 @@
  *    the identity's words, before any other key is judged; any other key not a Themes key 422 in its words; a phase not of the four, a
  *    banner over 200 characters, blank or of two lines, an empty name 422 in the field's words; else the file replaced whole;
  *  - `PUT /v1/appearance/logo`: a type not `image/png` or `image/svg+xml` 422; over 256 KB 413; **any other refusal is the real check's,
- *    read from the shared table** (`OspreyFlow_Build/tests/fixtures/appearance_logos/answers.json`, held to `checked_logo` itself by
+ *    read from the shared table** (`test/fixtures/appearance_logos/answers.json`, held to `checked_logo` itself by
  *    `test_govuk_admin_themes_scenario.py`): a file of that folder is answered as the table says, and bytes in no row are refused, never
  *    accepted (a fixture that accepted what the real route refuses would hide the fault);
  *  - `DELETE /v1/appearance/logo` with no logo: 404 in words;
@@ -24,7 +24,7 @@ import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 
 export const ADMINISTER_SYSTEM = "administer_system";
-export const LOGOS = fileURLToPath(new URL("../../../../../OspreyFlow_Build/tests/fixtures/appearance_logos/", import.meta.url));
+export const LOGOS = fileURLToPath(new URL("../fixtures/appearance_logos/", import.meta.url));
 export const IDENTITY_WORDS = "The brand and the GOV.UK identity are set when the deployment is set up, not here.";
 export const BANNER_WORDS = "appearance.banner_text must be one line of at most 200 characters";
 export const NOT_A_KIND = "The logo must be a PNG (image/png) or an SVG (image/svg+xml).";
