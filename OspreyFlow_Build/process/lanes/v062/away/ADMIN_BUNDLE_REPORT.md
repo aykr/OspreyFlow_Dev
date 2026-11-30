@@ -1,4 +1,4 @@
-State: RUNNING (13:44 UTC: origin/main 8c645190e merged at ddbd7158d; running the page tests, then catchup/welcome)
+State: RUNNING (13:53 UTC: catchup/welcome merged at b48cd6be8; running WEL1's acceptance, then the gate)
 
 # ADMIN bundle report (bundling session on the server, 30 November 2026)
 
