@@ -132,6 +132,14 @@ wherever the same lines differ.
      expectation predates the map pages, and its Map step template is under `modules/graph/`, which the case does not read.
    - `primitives.css`: both sides, main's first.
 
+9. **origin/main at 93bc1dd2f**, which holds bc7dba0bd (ADR-141 Amendment 4, the owner's of 30 November), merged clean just
+   before READY. It is docs only: `spec/06_DECISIONS.md`, `ADR_RESERVATIONS.md` and two process notes. After it:
+   - The checks that read the decision log and citations: `product-tree-link-check`, `decision-log-publication-check` and
+     `citation-check`. The last was red on this report's own bare `scripts/build.mjs`, fixed as a53c3aec9.
+   - `tests/glass_trees` with the link-check and core-stands-alone tests: 3,055 passed. The one red is main's fonts-list case,
+     which passes (75 of 75) once the ignored `apps/pages/dist` is removed.
+   - `ruff check .` passes; the protected files are untouched.
+
 Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5c, GG5d2.
 
 ## Reds and fixes
