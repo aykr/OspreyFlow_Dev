@@ -3,6 +3,31 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, 05:25 UTC: the sites list, GG3j, the rules parts, Reports and DOC1a's loose parts (the owner, in chat)
+
+1. **GG5e1's sites diff is not in 0.7.0; it moves to 0.7.1.** As written, it would list the label of a site marked above the reader's clearance. MAP1 merges with the list "not available", a known gap (RL2 5e). The part is not cut. Backlog row 76.
+2. **DOC1b goes as GR1e2 and IS5g2 alone.** GG3j moves to 0.7.1 with the fix to the dossier document route it found on main: a document's full text goes to anyone in the unit with `investigate`, whatever the case or clearance. That is a known **security** issue in 0.7.0's release notes (RL2 5d), beside the analytics one. Backlog row 77. AE1's finding (contradicting citations are not checked at save) is row 78.
+3. **RM2b2, RM2b3 and RM2b4 move to 0.7.1** with the analytics fix (row 79). The other rules and alerts parts merge in 0.7.0. RUL's own questions are backlog rows, not holds (row 80).
+4. **The Reports unit:** a fast review on the server, on `catchup/reports-rv` (which merges `catchup/reports` first), with its report `REP1_UNIT_REPORT.md`. The conductor cuts it when the report lands, then RUL behind it.
+5. **DOC1a's four loose parts (GR1f1, GR1f2, GR1f3, I11):** a fast review on the server, on `catchup/docs-f`, with its report `DOC2_UNIT_REPORT.md`. They are not put under the light seat unreviewed. DOC1a waits for GRAPH2 anyway.
+
+## 30 November 2026, about 06:00 UTC: six diffs applied; IS5d5's parity line re-cut (the owner, in chat)
+
+- **Applied by the owner, in order:** `WS4B_WEBGL2` (`31f09b92`), WS4b's decision 9 (`00f447fb`), GG2h1's node image (`263f6438`), ADR-141 Amendment 3 (`d25aeeb2`), the GG2e1 parity line (`2690e269`) and the hotspot line (`9a8465a3`).
+- **IS5d5's parity line was held back.** Its `agreed` read `<date>`, and its reason said the whole-dataset load was not in 0.7.0, but LOAD1 puts it there. The conductor's check had not read the words. The re-cut is `IS5d5_PARITY_LINE_recut2.diff`; the first one is removed.
+  - **The line is still needed after LOAD1.** LOAD1 is the load a person starts from the dataset map. The job file an outside tool runs stays out of 0.7.0 (S-O1 (a), 28 November 2026; ADR-141 Amendment 4).
+- **Agreed:** ADR-141 Amendment 4 after LOAD1 merges. IS5d5's route diff is a small part after STU2, cut by the conductor.
+- **The two `lists.tsv` rows are dropped** from the morning list; the conductor could not find what they were for.
+
+## 30 November 2026, about 05:10 UTC: the owner's seven points (in chat)
+
+1. **GG2h1: `@sigma/node-image` is allowed** for the pages graph module, by name, at the workspace's 4.0.x. The amendment to ADR-152 decision 9 is re-cut on today's main (`recut_2026-11-30/GG2h1_ADR152_DECISION9_NODE_IMAGE_recut.diff`). Two phrases changed: "proposed for GG2h1, not applied" became "the owner, 30 November 2026, for GG2h1", and "It merges after WS4b" was dropped, since WS4b is on main. The owner applies it. GG2h1 is being built on the server on `away/GG2h1r`, then GG2h3.
+2. **IS2b1 moves to 0.7.1.** 0.7.0 adds no new Conduit read of a link by id. The release notes name the gap (RL2 item 5c): with scripts off, a link type cannot be proposed from a GOV.UK page.
+3. **AD4c and AD4e** are being built on the server, on the reviewed frame (`catchup/frame`), on `away/AD4c` and `away/AD4e`.
+4. **Four fast reviews started on the server at 05:03, on main `d0027a2a`:** EDIT1 (`catchup/editor`, 19 parts), ASK2 (`catchup/ask`), EXT1 (`catchup/extras`) and INS1 (`catchup/inspect`). Each is cut as its report lands.
+5. **Re-cut on main `c2a80ccd`, in the owner's apply order** (`recut_2026-11-30/`): WS4b's decision 9 (Amendment 5, placed at the end of the decisions file, its reservation row after ADR-152 Amendment 4's; the rendering row keeps main's licence detail) and ADR-141 Amendments 3 and 4. `WS4B_WEBGL2` and the GG2e1 parity line apply as they are.
+6. **`CI_RELEASE_BUDGET`** was applied by the owner as `c2a80ccd`.
+
 ## 30 November 2026, about 04:55 UTC: GRAPH1b merged; a retired part holds no seat; GRAPH2 and MAP1 cut (the conductor's record)
 
 - **GRAPH1b (the spine) merged** as `d0027a2a`, and was pushed.

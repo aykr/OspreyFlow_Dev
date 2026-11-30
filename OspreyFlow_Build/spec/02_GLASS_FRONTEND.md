@@ -7,7 +7,7 @@
 | Framework | React 19 + TypeScript, Vite (React 18 until the owner's dependency upgrade of 19 October 2026), for the React workspace: the default theme's analysis, service and Admin (ADR-152 decision 1) | MIT | Largest pool of maintainers; the requirement is a long-lived platform, not a clever one |
 | Server-rendered pages | The `pages` service (`apps/pages`): Node, Express, Nunjucks, esbuild bundles of plain TypeScript modules, no React; GOV.UK Frontend in the GOV.UK tree only (ADR-152 decisions 1, 2, 6) | MIT, BSD-2-Clause (licences verified at install, `00_ARCHITECTURE.md` §7) | The Ingest Studio in both themes, and every function in the GOV.UK theme; the form a department's developers already work in |
 | Graph data model | graphology (0.26.0 in the budget page, `apps/pages`, pinned exactly: slice GG2a) | MIT | Typed graph structure, and its algorithm packages give the browser compute tier for free |
-| Graph rendering | **Sigma.js v3** (WebGL) today; **one version in both front ends** under ADR-152: Sigma 4 in the `pages` modules and the React workspace once R4's first step meets the budget, Sigma 3 in both if it does not; no release ships two (ADR-002 Amendment 1, ADR-152 decision 9). R4's first step, the budget page (slice GG2a), measures **Sigma 4.0.6**, pinned exactly in `apps/pages` as a development dependency and bundled only into the perf harness's `modules/graph/` (never a production build) | MIT (Sigma 3 and Sigma 4.0.6 alike; both pass `make licence-check`'s code gate, with what Sigma 4 brings: `events`, `graphology-utils`, MIT) | See ADR-002. Scale ceiling is the binding constraint |
+| Graph rendering | **Sigma.js 4** (WebGL 2), **one version in both front ends** (ADR-002 Amendment 1, ADR-152 decision 9 and Amendment 5): the React workspace on it since slice WS4b, and the `pages` modules on the same version; no release ships two | MIT (Sigma 4, with what it brings: `events`, `graphology-utils`, MIT; it passes `make licence-check`'s code gate) | See ADR-002. Scale ceiling is the binding constraint |
 | Map | **MapLibre GL JS** | BSD-3 | Vector tiles, offline tile support, and `@sigma/layer-maplibre` projects the graph onto it |
 | Charts | Apache ECharts | Apache-2.0 | Histograms and timeline density; canvas-rendered, handles the row counts |
 | Tables | TanStack Table (headless) | MIT | Virtualised; styling stays ours |
@@ -25,6 +25,11 @@ theme (`tree-govuk`). Logic shared by all of them is plain TypeScript in `packag
 imports no React, no `sigma`, no `@sigma/*` and no `maplibre-gl`. Which tree a deployment serves is
 `appearance.brand`. Everything in this document about the workspace holds for the React workspace; a
 rule about what a screen does holds for both trees (ADR-152 I6, I8).
+
+**The browser needs WebGL 2** (the owner's ruling D280, question 2). Everything the Glass draws with the graph renderer or the map
+renderer needs it: the network canvas, the Ingest Studio's graph preview and the Map view, in both trees. Sigma 4 has no WebGL 1
+path, as MapLibre 6 has none (ADR-014 Amendment 2, item 4). There is no second renderer for a browser without it. The Map view says
+so in words where it is missing. **The network canvas and the Studio's graph preview do not yet show such a message.**
 
 ### Why Sigma.js rather than Cytoscape.js
 

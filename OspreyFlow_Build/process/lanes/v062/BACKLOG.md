@@ -693,3 +693,11 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
   - SI2: a 401 is drawn as the 502 page in the alert figures and the queue.
   - GF1: the accessibility and cookies statements are placeholders.
   - Every access finding in its "Access" section is also a known issue for 0.7.0's release notes.
+
+### New rows 76 to 80 (30 November 2026, the owner's answers of 05:25 UTC, for 0.7.1)
+
+- **76.** GG5e1's sites route (`recut_2026-11-30/GG5E1_SITES_ROUTE.diff`, `368a917e`). Before it ships, the list must not name a site marked above the reader's clearance. Known gap in 0.7.0 (RL2 5e).
+- **77.** GG3j, together with the fix to the dossier's document route: a document's full text goes to anyone in the unit with `investigate`, whatever the case or clearance. Known security issue in 0.7.0 (RL2 5d).
+- **78.** AE1's finding: contradicting citations are not checked at save.
+- **79.** RM2b2, RM2b3 and RM2b4, with the analytics fix (SE9m).
+- **80.** RUL's own questions (RUL-Q0, Q1, Q2, Q12, Q17, and the rest in `away/RUL_UNIT_REPORT.md`). These are backlog rows, not holds (the owner's rule of 29 November 19:20).
