@@ -423,6 +423,8 @@ const STOPS = [
   "#history",
   "#saved-views",
   boardsHrefOf("c-harbour"),
+  // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
+  `${pageOf("c-harbour")}&settings=1`,
   viewHrefOf("c-harbour", "v-night"),
   // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
   askAboutOf("c-harbour", "v-night"),
@@ -932,6 +934,8 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "#history",
       "#saved-views",
       boardsHrefOf("c-harbour"),
+      // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
+      `${pageOf("c-harbour")}&settings=1`,
       viewHrefOf("c-harbour", "v-night"),
       // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
       askAboutOf("c-harbour", "v-night"),

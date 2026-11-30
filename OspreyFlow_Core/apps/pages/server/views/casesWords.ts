@@ -74,6 +74,8 @@ export const CASES_WORDS = {
   unreadableCase: "This case could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   // The case's drawing boards (slice GG4a; scenario BD): a link to the boards page, which reads the boards' own route.
   boards: "Drawing boards in this case",
+  // The case's settings and access (slice GR1f1): a link with the case's facts, after its boards.
+  settings: "Settings and access",
   toCases: "Back to your cases",
   back: "Back to Home",
   // New case (slice GR1b). The two refusals, "You cannot make cases", the banner and the data question's two choices are the owner's
@@ -196,6 +198,8 @@ export interface CaseView {
   history: HistoryView;
   /** The address of the case's drawing boards. */
   boards: string;
+  /** The address of the case's settings and access (slice GR1f1). */
+  settings: string;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -215,6 +219,8 @@ const isTime = (value: unknown): value is string => isText(value) && !Number.isN
 export const caseHref = (id: string): string => `/cases?case=${encodeURIComponent(id)}`;
 /** The address of a case's drawing boards (slice GG4a): the boards page, under the cases page, in the same query form. */
 export const caseBoardsHref = (id: string): string => `/cases/boards?case=${encodeURIComponent(id)}`;
+/** The address of a case's settings and access (slice GR1f1): a page of the case's own row, in the query, as New case's `?new=1`. */
+export const caseSettingsHref = (id: string): string => `${caseHref(id)}&settings=1`;
 
 /** One row of `GET /v1/investigations`, read strictly; `undefined` when it is not one. */
 function listingOf(row: unknown):
@@ -227,8 +233,9 @@ function listingOf(row: unknown):
   return { id, name, level, created_at, domains, tab_hidden, datasets };
 }
 
-/** `GET /v1/investigations` as rows, every one in the order sent; `undefined` when it is not a list of listings. */
-function listingsOf(body: unknown): NonNullable<ReturnType<typeof listingOf>>[] | undefined {
+/** `GET /v1/investigations` as rows, every one in the order sent; `undefined` when it is not a list of listings. The settings page
+ * (`caseSettingsWords.ts`, slice GR1f1) reads the reader's level on a case through it, as the case's page does. */
+export function listingsOf(body: unknown): NonNullable<ReturnType<typeof listingOf>>[] | undefined {
   if (!Array.isArray(body)) return undefined;
   const rows: NonNullable<ReturnType<typeof listingOf>>[] = [];
   for (const row of body as unknown[]) {
@@ -319,8 +326,8 @@ function historyOf(body: unknown): HistoryView | undefined {
   return rows.length === 0 ? { kind: "none" } : { kind: "steps", rows };
 }
 
-/** `Investigation`, read strictly; `undefined` when the body is not one. */
-function investigationOf(body: unknown): { id: string; name: string; created_at: string; domains: DomainPack[] } | undefined {
+/** `Investigation`, read strictly; `undefined` when the body is not one (the settings page reads its case through it too). */
+export function investigationOf(body: unknown): { id: string; name: string; created_at: string; domains: DomainPack[] } | undefined {
   if (!isObject(body)) return undefined;
   const { id, name, created_at, created_by, owning_unit, domains } = body;
   if (!isText(id) || !isText(name) || !isTime(created_at) || !isText(created_by) || !isText(owning_unit) || !isPacks(domains)) return undefined;
@@ -352,6 +359,7 @@ export function caseView(caseId: string, investigation: unknown, brief: unknown,
     brief: briefView,
     history: historyView,
     boards: caseBoardsHref(caseId),
+    settings: caseSettingsHref(caseId),
   };
 }
 

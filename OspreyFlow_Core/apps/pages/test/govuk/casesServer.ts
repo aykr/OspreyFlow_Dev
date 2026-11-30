@@ -54,7 +54,7 @@ export const LIST_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a
 /** The stops after the contents of a case's page with no saved view: the drawing boards link with the case's facts (slice GG4a), the
  * saved views' link to the boards and the save form (slice GR1d), the way back to the cases, the way back to Home. Each field is named
  * by its id, as two of them share a label ("Day"). */
-const CONTENTS_STOPS = ["a: About this case", "a: Brief", "a: History", "a: Saved views", "a: Drawing boards in this case"];
+const CONTENTS_STOPS = ["a: About this case", "a: Brief", "a: History", "a: Saved views", "a: Drawing boards in this case", "a: Settings and access"];
 const FORM_STOPS = ["input#view-name: Name", "input#from-day: Day", "input#from-month: Month", "input#from-year: Year", "input#to-day: Day", "input#to-month: Month", "input#to-year: Year", "button: Save the view"];
 const END_STOPS = ["a: See this case's drawing boards", ...FORM_STOPS, "a: Back to your cases", "a: Back to Home"];
 export const CASE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", ...CONTENTS_STOPS, ...END_STOPS];
@@ -74,6 +74,8 @@ export const VIEWS_TAB_ORDER = [
 ];
 /** The stops of the page that asks before a delete: its one button, and the way back to the case. */
 export const ASKING_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Delete the view", "a: No, go back to the case"];
+/** The stops of a case's settings page (slice GR1f1): no control of its own, only the ways back. */
+export const SETTINGS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Back to the case", "a: Back to your cases", "a: Back to Home"];
 /** The stops of the list for a creator: *New case* comes before the table's links. */
 export const CREATOR_LIST_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: New case", "a: Harbour watch", "a: Ferry routes", "a: Back to Home"];
 
@@ -114,10 +116,16 @@ export async function focused(page: Page): Promise<string> {
   });
 }
 
-export async function withCases(assets: Assets, run: (base: string) => Promise<void>, who: "reader" | "creator" = "reader"): Promise<void> {
+/** The rights each keyboard reader holds: the creator may make a case (GR1b), the sharer may change what a case reads (GR1f3). */
+const KEYBOARD_RIGHTS = { reader: ["investigate"], creator: ["create_case", "investigate"], sharer: ["investigate", "share_case"] } as const;
+/** The stops of the settings page for the case's Author holding the right to share cases (slice GR1f3): the change's checked radio
+ * (a radio group is one stop), its button, and the ways back. */
+export const SHARER_SETTINGS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "input#dataset-2: Quay ledger · ds-k", "button: Change the dataset", "a: Back to the case", "a: Back to your cases", "a: Back to Home"];
+
+export async function withCases(assets: Assets, run: (base: string) => Promise<void>, who: "reader" | "creator" | "sharer" = "reader"): Promise<void> {
   const token = bearer();
   const conduit = await casesConduit({
-    readers: [{ token, unit: UNIT, rights: who === "creator" ? ["create_case", "investigate"] : ["investigate"], levels: { "k-harbour": "author", "k-ferry": "viewer" }, hidden: ["k-ferry"], account: "acct-reader" }],
+    readers: [{ token, unit: UNIT, rights: [...KEYBOARD_RIGHTS[who]], levels: { "k-harbour": "author", "k-ferry": "viewer" }, hidden: ["k-ferry"], account: "acct-reader" }],
     cases: KEYBOARD_CASES,
     datasets: KEYBOARD_DATASETS,
     views: KEYBOARD_VIEWS,

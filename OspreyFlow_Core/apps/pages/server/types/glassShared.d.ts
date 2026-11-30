@@ -84,6 +84,8 @@ export function utcStampOf(iso: string): string;
 // New case (slice GR1b): the untitled name the page sends in the route's place, and how a dataset is offered in a choice (its name
 // alone; a composite says how many it joins). `test/govuk/cases-new.test.ts` holds both to the package's own types.
 export const UNTITLED_CASE = "Untitled case";
+export function datasetLabel(id: string, name: string): string;
+export const FROM_THE_DATASET: string;
 export function datasetChoiceLabel(dataset: { id: string; name: string; owning_unit: string; kind?: "source" | "composite"; members?: string[] }): string;
 
 /*
