@@ -1,0 +1,18 @@
+--- a/OspreyFlow_Core/apps/pages/FUNCTIONS.yaml
++++ b/OspreyFlow_Core/apps/pages/FUNCTIONS.yaml
+@@ -169,7 +169,7 @@
+   - id: studio-runs-external-orchestration
+     name: "Studio: Runs, external orchestration"
+     where: "apps/workspace/src/ingest/runs/ExternalOrchestration.tsx"
+     slice: "IS5d"
+     scenario: "XO1, XO2, XO3, XO4, XO5, XO6, XO7, XO8, XO9, XO10, XO11, XO12"
+-    route: ""
++    route: "/studio/runs/external"
+     status: "planned"
+--- a/OspreyFlow_Build/tests/glass_trees/test_govuk_studio_external_scenario.py
++++ b/OspreyFlow_Build/tests/glass_trees/test_govuk_studio_external_scenario.py
+@@ (the route check, to go with the row's route once the parity line is agreed)
+-        if row["route"] != "":
+-            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, which is the owner's to write (O1)")
++        if row["route"] != PATH:
++            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, not {PATH!r}")

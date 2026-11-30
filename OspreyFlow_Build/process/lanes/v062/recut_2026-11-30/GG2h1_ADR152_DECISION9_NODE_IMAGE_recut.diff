@@ -1,0 +1,16 @@
+diff --git a/OspreyFlow_Build/spec/06_DECISIONS.md b/OspreyFlow_Build/spec/06_DECISIONS.md
+index 6b6211ac..399f7c3b 100644
+--- a/OspreyFlow_Build/spec/06_DECISIONS.md
++++ b/OspreyFlow_Build/spec/06_DECISIONS.md
+@@ -41101,6 +41101,11 @@ template and sign-in.
+    - **If it meets the budget**, the React workspace moves to Sigma 4 at once, as its own slice, **WS4**. WS4
+      is held to the React workspace's own whole suite, its budget and the canvas-look comparison. WS4 ports
+      `GlassCanvas.tsx` and the version-bound files of decision 6 to Sigma 4.
++   - **Amendment (the owner, 30 November 2026, for GG2h1): `@sigma/node-image` in the graph module.** The `pages` graph module
++     may also import `@sigma/node-image` at the version the React workspace resolves (4.0.x, which WS4b's port brings,
++     `^4.0.2`), for an entity's own picture (ADR-105) and a type's icon (ADR-079) drawn inside a node. It is added to
++     `apps/pages`' dependencies and to `DRAWING_MODULES.graph` (`apps/pages/scripts/assets.mjs`) by name, never as all of
++     `@sigma/*`, and held to one version in both front ends by I20.
+    - **R4's budget proof and WS4 come first.** No other page that draws with Sigma 4 merges until WS4 is in,
+      the Studio's graph preview included. The rest of R4 may be written meanwhile, but it waits to merge.
+    - **If it does not**, `pages` falls back to Sigma 3. Both front ends stay on Sigma 3, and the owner is told

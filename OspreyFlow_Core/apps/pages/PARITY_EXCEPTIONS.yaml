@@ -3,7 +3,7 @@
 # A line lists only what one tree lacks, never a version or a look difference (decision 9).
 #
 #   id      a function's id in FUNCTIONS.yaml, or (for a "scripts off only" line) the name of a class of
-#           behaviour: scripts-off-resize, scripts-off-reorder or scripts-off-drawn-canvas
+#           behaviour: scripts-off-resize, scripts-off-reorder, scripts-off-drawn-canvas or scripts-off-live-working-set
 #   reason  why it is left out
 #   scope   whole function        the function has no GOV.UK page, and the tree is complete without it
 #           part of a function    one named part is left out; the rest of the function stays a function
@@ -54,3 +54,15 @@ exceptions:
     reason: "The drawn canvases (the graph, the map and the Studio canvases) need a script. With scripts off a table takes the place of the graph, and every task can still be done."
     scope: "scripts off only"
     agreed: "the owner, 20 November 2026"
+  - id: scripts-off-live-working-set
+    reason: "The live working set reaches a page only through the delta stream, which needs a script. With scripts off the live graph page says so in words and links to each of the case's saved views, each of which is drawn as tables; every task of reading the graph can still be done there."
+    scope: "scripts off only"
+    agreed: "the owner, 26 November 2026 (GG2e question 2 (a)); these words approved on 28 November 2026"
+  - id: map-and-site-plans
+    reason: "The heat layer and the hotspot histogram, one part of the map row (GG5c and GG5d2): they draw counts by a link's end, and the analytics end-leak fix (SE9m) that makes those counts safe comes in 0.7.1, so in 0.7.0 the GOV.UK tree has no hotspot view. The rest of the map and site plans stays a function. This line comes out in 0.7.1, in the change that adds the hotspot view."
+    scope: "part of a function"
+    agreed: "the owner, 29 November 2026"
+  - id: studio-runs-external-orchestration
+    reason: "The job file, one part of the external orchestration row: ADR-141 Amendment 2 point 3 replaces the React screen's generated Airflow job, built per pipeline, with one neutral file for the whole dataset, which an outside tool runs. 0.7.0 offers no job file in either tree, by the owner's S-O1 (a) of 28 November 2026. The whole-dataset load itself is in 0.7.0, started by a person from the dataset map (LOAD1). The rest of the row (owned externally, the quota) stays a function."
+    scope: "part of a function"
+    agreed: "the owner, 28 November 2026"
