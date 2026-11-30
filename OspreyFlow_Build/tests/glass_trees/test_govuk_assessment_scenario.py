@@ -13,8 +13,8 @@ This file holds the document, the page test, the `assessment-export` row, the ro
 * a row whose cited words are not in the file it cites               -> `test_every_row_cites_words_that_are_in_the_source`
 * a scenario that does not say what the page shows, who may see it,
   that it works with scripts off, or what it leaves out             -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
-* the row without its scenario ids or its journeys, given a route
-  while the function is incomplete                                   -> `test_the_assessment_row_carries_the_scenario_and_no_route`
+* the row without its scenario ids or its journeys, or without its
+  route now AE3's chart makes the function whole                     -> `test_the_assessment_row_carries_the_scenario_and_its_route`
 * the page's path not in the route list, or listed twice            -> `test_the_route_list_holds_the_page_s_path_once`
 * the page module not the row's, at the path, for the GOV.UK tree
   alone, answering GET and POST alone, or not in the one table       -> `test_the_page_module_is_the_rows_at_its_path`
@@ -30,7 +30,8 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
 `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,06_DECISIONS}.md`, `OspreyFlow_Build/process/lanes/v062/RULINGS.md`, and under
 `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/assessment.test.ts`,
-`apps/pages/test/govuk/keyboard/assessment.spec.ts`, `apps/pages/server/{assessment,pageList,cases,csrf,app}.ts`,
+`apps/pages/test/govuk/keyboard/assessment.spec.ts`, `apps/pages/test/govuk/{chart-export.test,chart-export.spec}.ts` and
+`apps/pages/test/govuk/keyboard/live-graph.spec.ts` (slice AE3), `apps/pages/server/{assessment,pageList,cases,csrf,app}.ts`,
 `apps/pages/server/views/{assessmentWords,notFoundWords}.ts`, `services/api/{app,assessments}.py`,
 `services/api/working_set/models.py`, `packages/schemas/domain.py`, `packages/ontology/yardstick.py`,
 `apps/workspace/src/assessment/JudgementsPanel.tsx`.
@@ -62,6 +63,9 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "assessment.test.ts"
 EXPORT_TEST = PAGES / "test" / "govuk" / "assessment-export.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "assessment.spec.ts"
+CHART_TEST = PAGES / "test" / "govuk" / "chart-export.test.ts"
+CHART_SPEC = PAGES / "test" / "govuk" / "chart-export.spec.ts"
+LIVE_KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "live-graph.spec.ts"
 PAGE_MODULE = PAGES / "server" / "assessment.ts"
 WORDS = PAGES / "server" / "views" / "assessmentWords.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
@@ -77,9 +81,12 @@ PAGE_TEST_NAME = "assessment.test.ts"
 #: AE2's rows (AS20 on) are proved by the export's own page test.
 EXPORT_TEST_NAME = "assessment-export.test.ts"
 FIRST_EXPORT_ROW = 20
+#: AE3's rows (AS33 on) are proved by the chart's own page test, with its browser spec.
+CHART_TEST_NAME = "chart-export.test.ts"
+FIRST_CHART_ROW = 33
 PATH = "/cases/assessment"
-#: AE1's rows (AS1 to AS19), then AE2's (AS20 to AS32); AE3 adds its own after them.
-EXPECTED_IDS = [f"AS{n}" for n in range(1, 33)]
+#: AE1's rows (AS1 to AS19), then AE2's (AS20 to AS32), then AE3's chart (AS33 to AS42).
+EXPECTED_IDS = [f"AS{n}" for n in range(1, 43)]
 JOURNEYS = ["A13", "A14", "A15"]
 ROW = "assessment-export"
 ROW_NAME = "Assessment and export"
@@ -130,6 +137,16 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the file kept nowhere": ("AS30",),
     "no anti-forgery token on the export": ("AS31",),
     "the export by keyboard and scripts off": ("AS32",),
+    "the chart's items, two readers (access control)": ("AS33",),
+    "the chart's handling as received (access control)": ("AS34",),
+    "the chart with no right or below the gate (access control)": ("AS35",),
+    "the chart blocked, nothing captured": ("AS36",),
+    "the chart's override": ("AS37",),
+    "the chart's mark": ("AS38",),
+    "the real capture": ("AS39",),
+    "the capture library's version (I20)": ("AS40",),
+    "the chart by keyboard": ("AS41",),
+    "the row closed at its route": ("AS42",),
 }
 
 
@@ -241,6 +258,7 @@ def inputs() -> dict[str, Any]:
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
         "export_test": read(EXPORT_TEST),
+        "chart_test": read(CHART_TEST),
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "words": read(WORDS),
@@ -270,7 +288,8 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the assessment page is the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        expected = EXPORT_TEST_NAME if ID.match(row_id) and int(row_id[2:]) >= FIRST_EXPORT_ROW else PAGE_TEST_NAME
+        number = int(row_id[2:]) if ID.match(row_id) else 0
+        expected = CHART_TEST_NAME if number >= FIRST_CHART_ROW else EXPORT_TEST_NAME if number >= FIRST_EXPORT_ROW else PAGE_TEST_NAME
         if f"`{expected}`" not in page_test:
             found.append(f"{row_id} names no page test {expected}")
     if list(rows)[: len(EXPECTED_IDS)] != EXPECTED_IDS:
@@ -281,7 +300,8 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
     for name, key, own in (
         (PAGE_TEST_NAME, "page_test", lambda n: n < FIRST_EXPORT_ROW),
-        (EXPORT_TEST_NAME, "export_test", lambda n: n >= FIRST_EXPORT_ROW),
+        (EXPORT_TEST_NAME, "export_test", lambda n: FIRST_EXPORT_ROW <= n < FIRST_CHART_ROW),
+        (CHART_TEST_NAME, "chart_test", lambda n: n >= FIRST_CHART_ROW),
     ):
         named_in_tests = set(TITLE.findall(data[key]))
         mine = {row_id for row_id in set(EXPECTED_IDS) & set(rows) if own(int(row_id[2:]))}
@@ -313,6 +333,9 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the file as the answer", "**The answer is the file itself**"),
         ("never a 303", "never a `303`"),
         ("the manifest (E-2)", "**The manifest is the working set's**"),
+        ("the chart", "**The chart**"),
+        ("the gate before the picture", "**the gate first, then the picture**"),
+        ("the chart's scripts-off form", "With scripts off there is no chart"),
     ):
         if text not in section:
             found.append(f"the scenario does not say {label}: {text!r}")
@@ -341,8 +364,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     ids = [item.strip() for item in row["scenario"].split(",") if item.strip()]
     if ids[: len(JOURNEYS)] != JOURNEYS or ids[len(JOURNEYS) :] != list(rows_of(section_of(data["spec_08"]))):
         found.append(f"the {ROW} row's scenario is {row['scenario']!r}, not its journeys and the section's ids")
-    if row["route"] != "":
-        found.append(f"the {ROW} row has the route {row['route']!r}: the function is not complete, so its route stays empty")
+    # AE3's chart makes the function whole: the row names its page's route, as every page's row does.
+    if row["route"] != PATH:
+        found.append(f"the {ROW} row has the route {row['route']!r}, not {PATH}: AE3's chart makes the function whole")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
     if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
@@ -455,8 +479,11 @@ def test_the_real_inputs_have_no_problem() -> None:
 def test_every_scenario_has_a_page_test_and_back() -> None:
     assert scenario_problems(inputs()) == []
     assert KEYBOARD_TEST.is_file(), "AS19 names keyboard/assessment.spec.ts, which is not a file"
+    assert CHART_SPEC.is_file(), "AS39 names chart-export.spec.ts, which is not a file"
+    assert re.search(r"""\btest\(\s*"AS39: """, read(CHART_SPEC)), "chart-export.spec.ts has no case titled AS39"
+    assert re.search(r"""\btest\(\s*"AS41: """, read(LIVE_KEYBOARD_TEST)), "keyboard/live-graph.spec.ts has no case titled AS41"
     section = section_of(read(SPEC_08))
-    for name in ("keyboard/assessment.spec.ts", "test_govuk_assessment_scenario.py"):
+    for name in ("keyboard/assessment.spec.ts", "keyboard/live-graph.spec.ts", "chart-export.spec.ts", "test_govuk_assessment_scenario.py"):
         assert name in section, name
 
 
@@ -468,7 +495,7 @@ def test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off() -> None:
     assert prose_problems(inputs()) == []
 
 
-def test_the_assessment_row_carries_the_scenario_and_no_route() -> None:
+def test_the_assessment_row_carries_the_scenario_and_its_route() -> None:
     assert function_problems(inputs()) == []
 
 
@@ -575,7 +602,12 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     ("the row without its scenario", _row(ROW, scenario="A13, A14, A15"), function_problems, "scenario"),
     ("the row without its journeys", _row(ROW, scenario=", ".join(EXPECTED_IDS)), function_problems, "scenario"),
-    ("the row routed while incomplete", _row(ROW, route=PATH), function_problems, "stays empty"),
+    ("the row left unrouted", _row(ROW, route=""), function_problems, "makes the function whole"),
+    ("the row routed to the live page", _row(ROW, route="/cases/graph"), function_problems, "makes the function whole"),
+    ("a chart row removed", _without_row("AS36"), scenario_problems, "no scenario AS36"),
+    ("a chart case retitled", _replace("chart_test", 'it("AS38: ', 'it("AS83: '), scenario_problems, "titled AS38"),
+    ("a chart row naming the export's test", _in_section("| `chart-export.test.ts` | GOV.UK |\n| AS35", "| `assessment-export.test.ts` | GOV.UK |\n| AS35"), scenario_problems, "AS34 names no page test"),
+    ("the gate-first sentence left out", _in_section("**the gate first, then the picture**", "the picture, then the gate"), prose_problems, "the gate before the picture"),
     ("the row's where moved", _row(ROW, where="apps/workspace/src/assessment/"), function_problems, "has moved"),
     ("the page's path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the page's path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),

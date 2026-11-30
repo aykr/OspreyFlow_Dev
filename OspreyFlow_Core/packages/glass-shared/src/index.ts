@@ -122,6 +122,8 @@ export * from "./export/withheldSentence";
 export * from "./export/api";
 export * from "./export/subgraphArtefact";
 export * from "./export/reportArtefact";
+export * from "./export/pngMark";
+export * from "./export/chartMark";
 export * from "./models/modelDeadline";
 export * from "./alerts/names";
 export * from "./alerts/closingReasons";

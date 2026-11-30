@@ -10,7 +10,7 @@
  */
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -94,12 +94,15 @@ describe("the bundle refuses a drawing library", () => {
  */
 describe("the budget page's bundle alone may carry Sigma", () => {
   it("names the two drawing modules, and for each only what it imports", () => {
-    expect(assets.DRAWING_MODULES).toEqual({ graph: ["sigma"], map: ["maplibre-gl"] });
+    expect(assets.DRAWING_MODULES).toEqual({ graph: ["sigma", "@sigma/export-image"], map: ["maplibre-gl"] });
     const source = readFileSync(GRAPH_MODULE, "utf8");
     const imported = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gms)].map((match) => match[1]);
     expect(imported.sort()).toEqual(["graphology", "sigma"]);
     const mapImports = [...readFileSync(MAP_MODULE, "utf8").matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gms)].map((match) => match[1]);
     expect([...new Set(mapImports)].sort()).toEqual(["maplibre-gl", "pmtiles"]);
+    // Slice AE3: the chart's capture, beside the live renderer, is the one importer of `@sigma/export-image` (when a chart is captured).
+    const capture = readFileSync(join(dirname(GRAPH_MODULE), "liveChartCapture.ts"), "utf8");
+    expect(capture).toContain('await import("@sigma/export-image")');
   });
 
   it("builds the real graph module with Sigma in its bundle", async () => {
