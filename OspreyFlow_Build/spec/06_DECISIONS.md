@@ -42507,3 +42507,54 @@ matched on a redraw.
 - `tests/conformance/analytics_port/test_suite.py`:
   `test_geocode_events_leaves_an_event_below_the_asked_marking_untouched`.
 - The keyboard suite: the upload step's marking, chosen and sent by keyboard.
+
+### ADR-152, Amendment 5 (28 November 2026) — decision 9 carried out: the React workspace on Sigma 4, its look accepted, and the speed it was measured at — Proposed for the owner's approval
+
+Status: **Proposed**, for the owner's approval by this diff (slice WS4b, before it merges). It rests on the owner's rulings of 26 and
+27 November 2026 (D280 to D286). It amends decision 9 and records what was done under it. It changes no invariant, no budget figure
+and no gate.
+
+1. **What moved to Sigma 4.** The React workspace resolves `sigma` 4.0.6, with `@sigma/export-image` 4.0.0, `@sigma/layer-maplibre`
+   4.0.1, `@sigma/node-border` 4.0.0, `@sigma/node-image` 4.0.2 and `@sigma/utils` 4.0.0: the network canvas (`GlassCanvas.tsx`) with
+   its version-bound files, the Map view, the Ingest Studio's graph preview and the chart export. The local port of
+   `@sigma/layer-maplibre` 3.0.0 is gone. `apps/pages/VERSION_WINDOW.yaml` lists nothing (I20).
+2. **The look is accepted** (the owner, 27 November 2026, D286), as Sigma 4 draws it, with two things the workspace draws itself:
+   - the chart export carries every link the canvas draws, the links between communities (ADR-119) included. `@sigma/export-image` 4
+     makes its own renderer without the canvas's reducers, so the canvas gives them to it, and draws its own layers over the picture;
+   - a link's label is written beside its line, as Sigma 3 wrote it, by a 2D layer of the canvas's own over Sigma 4's stage (a local
+     port of Sigma 3.0.3's edge-label renderer, MIT, named in `NOTICE`). Sigma 4's own link labels are off.
+
+   Everything else is Sigma 4's own drawing. The canvas-look comparison's references are remade on this look with its own command,
+   under the reason "Sigma 4's look, accepted by the owner on 27 November 2026"; its tolerance is unchanged. From then on it guards
+   Sigma 4's look.
+3. **How the canvas uses Sigma 4** (D282; D286 for the picking ratio):
+   - its reducers are declared to Sigma as reading item state, in two fields Sigma's types call private, and every node and link is
+     refreshed once when the camera stops. A test fails if the field moves (`keyboard/canvas-reducer-passes.spec.ts`);
+   - on a view of more than 10,000 links, links are picked by the pointer only from the neighbourhood band in, or while a link is
+     drawn by itself; a smaller view picks them at every band. Choosing a link by keyboard is unchanged;
+   - a finished icon texture refreshes the nodes a share per frame;
+   - `pickingDownSizingRatio` is 4, and a node reaches 3 screen pixels past its drawn edge in the picking buffer
+     (`nodePickingPadding` 6, which Sigma 4.0.6 halves; its default 0), so that hover and click find the smallest drawn
+     nodes at their centres and edges. Without it a click on one could choose the link through it. The padding draws
+     nothing. A folded group's node is drawn over the members hidden under it, so that they never take the pointer
+     from it (`keyboard/smallest-node-picking.spec.ts`).
+4. **The speed it was measured at** (`process/lanes/v062/away/WS4B_SPEED_REPORT.md`, Q6; 27 November 2026; the server's build account,
+   headless Chromium, WebGL by SwiftShader, under other load; three runs of the ported tree interleaved with three of the tree before
+   the speed work, with `pickingDownSizingRatio` still 2). These are that server's figures, not CI's and not the owner's Mac's.
+   None was taken with item 3's node padding either.
+
+   | `spec/02` §5, the workspace's perf suite | Ported tree with the speed work | The tree before it | Gate |
+   | --- | --- | --- | --- |
+   | First frame | 19.1 to 24.2 s, passed in every run | 34.1 to 35.3 s, failed in every run | under 30 s |
+   | Sweep, a frame | 3.5 to 3.8 s, **red** | 8.4 to 10.6 s, red | under 3 s |
+   | Community links (`perf/community-links.spec.ts`) | **red** | red | each step within 30 s |
+
+   The sweep is about three times as fast and still over its budget there. **The gate is not changed** (D282, Q6). The sweep's budget
+   is judged on CI's runner, three runs, and once on the owner's Mac (D280, Q6). If it still misses on CI with the ratio at 4, the
+   slice stops and the owner is given the figures, with ADR-119's lever (WS4c) as the option. This record does not say that Sigma 4
+   meets `spec/02` §5 in the workspace.
+
+Tests that would fail: `scripts/same_drawing_versions_check.mjs` (I20); `apps/workspace/src/canvas/reducerDependency.test.ts` and
+`linkPicking.test.ts`; in the keyboard suite, `canvas-reducer-passes.spec.ts`, `canvas-link-picking.spec.ts`,
+`smallest-node-picking.spec.ts`, `export-links.spec.ts`, `link-labels.spec.ts` and `sigma-settings.spec.ts`; the canvas-look
+comparison (`npm run test:canvas-compare`), which runs on the references' own renderer only and is not in CI.
