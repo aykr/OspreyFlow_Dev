@@ -701,3 +701,9 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 - **78.** AE1's finding: contradicting citations are not checked at save.
 - **79.** RM2b2, RM2b3 and RM2b4, with the analytics fix (SE9m).
 - **80.** RUL's own questions (RUL-Q0, Q1, Q2, Q12, Q17, and the rest in `away/RUL_UNIT_REPORT.md`). These are backlog rows, not holds (the owner's rule of 29 November 19:20).
+
+### New rows 81 to 83 (30 November 2026, MAP1's light seat at `c15e596f`, for 0.7.1 under the owner's rule of 19:20 UTC)
+
+- **81.** `apps/pages/server/sitePlans.ts:296`: an upload marked above the deployment's highest marking (422 `above_the_deployments_highest_marking`) is told "Only a PNG or JPEG picture can be a site plan" instead of a marking refusal. The fixture never sends that refusal.
+- **82.** `apps/pages/test/govuk/sitesConduit.ts:226`: the fixture's site read does not refuse a site marked above the reader's clearance, as the real Conduit does (ADR-010 Amendment 2). No test shows the page hides such a site. **An access gap: a known issue in 0.7.0's release notes.**
+- **83.** `apps/pages/test/govuk/sitesConduit.ts:210`: the fixture has no case ceiling, so the page's handling of 409 `above_the_ceiling` is never exercised.

@@ -4,8 +4,9 @@
 // in `NOT_YET_OFFERED`; a part that offers a listed id deletes that id's line, in the same change as its keyboard case (rule 13). Nothing
 // here is edited in place, so two parts that each add lines merge with both kept.
 //
-// `by` is a row of `slices.tsv`, or `unowned` (which the backlog takes). A registry no GOV.UK page offers anything of is not here: the
-// workspace's own coverage test holds it.
+// `by` is a row of the build record's `slices.tsv`, or `unowned` (which the backlog takes). The build record's own pytest holds that,
+// reading this file as text, so keep each row on one line, its parts string literals. A registry no GOV.UK page offers anything of is not
+// here: the workspace's own coverage test holds it.
 //
 // It started empty: on the day it was built, no GOV.UK keyboard spec on main named a registry id. Its first rows come with the graph
 // spine (GG2b's `CANVAS_ACTIONS`, GG2e2's `MATRIX_ACTIONS`) and GG4e2's `BOARD_ACTIONS`.

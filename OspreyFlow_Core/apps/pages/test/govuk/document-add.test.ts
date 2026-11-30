@@ -30,6 +30,8 @@ import { createServer, request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 
 import type { Express } from "express";
 import express from "express";
@@ -627,13 +629,20 @@ async function chunkedPost(app: Express, path: string, cookie: string, body: Buf
   });
 }
 
+// A full collection on demand, for DR22's measure: what is still held, not what is dead and not yet collected.
+setFlagsFromString("--expose-gc");
+const collect = runInNewContext("gc") as () => void;
+
 /**
  * Posts a form whose file is `size` synthetic bytes, written as it goes from one reused chunk (so the sender holds nothing), and gives the
- * most the process's heap and buffers grew by while it went through, sampled as it streams.
+ * most the process's heap and buffers grew by while it went through, sampled as it streams: each sample after a full collection, since
+ * uncollected chunks alone came to 47 to 95 MB on a busy Mac (200 to 800 MB streamed, no larger for a larger file; slice GRAPH2). The last
+ * sample of the send is taken just before the closing boundary, so a server that holds the file is always seen holding nearly all of it.
  */
 async function memoryGrowthOf(app: Express, path: string, cookie: string, csrf: string, size: number): Promise<{ status: number; bytes: number }> {
   const [host, port] = (await listening(app)).split(":");
   const used = (): number => {
+    collect();
     const m = process.memoryUsage();
     return m.heapUsed + m.arrayBuffers;
   };
@@ -647,7 +656,10 @@ async function memoryGrowthOf(app: Express, path: string, cookie: string, csrf: 
   const chunk = Buffer.alloc(256 * 1024, 0x61);
   const before = used();
   let most = 0;
-  const timer = setInterval(() => (most = Math.max(most, used() - before)), 20);
+  const sample = (): void => {
+    most = Math.max(most, used() - before);
+  };
+  const timer = setInterval(sample, 100);
   try {
     const status = await new Promise<number>((resolve, reject) => {
       const req = httpRequest(
@@ -668,12 +680,13 @@ async function memoryGrowthOf(app: Express, path: string, cookie: string, csrf: 
             return;
           }
         }
+        sample();
         req.end(tail);
       };
       req.write(head);
       pump();
     });
-    most = Math.max(most, used() - before);
+    sample();
     return { status, bytes: most };
   } finally {
     clearInterval(timer);
