@@ -60,7 +60,12 @@ from schemas.ingest import (
 )
 from schemas.staging import LookupStep, SqlStep, StagingStep, step_inputs
 
-from .list_connector import ListStore, deployment_references, subscribed_list_ids
+from .list_connector import (
+    ListStore,
+    deployment_references,
+    own_list_ids,
+    subscribed_list_ids,
+)
 from .run_source import branch_location, topological
 from .sources import SourceStore
 from .studio_map import draft_handling_columns, resolve_source_handling
@@ -99,8 +104,9 @@ async def dataset_reference_lists(
         return []
     own: list[ReferenceList] = []
     live = await models.live(dataset_id) if models is not None else None
-    if live is not None:
-        named = set(live.reference_lists)
+    # IS2c2 (ADR-152 X6): a list the dataset created without a Make live is one of its own too.
+    named = await own_list_ids(dataset_id, live.reference_lists if live is not None else [], lists)
+    if named:
         kept = await asyncio.to_thread(kept_lists, dataset_id, storage=storage)
         own = [r for r in kept if r.id in named]
     if lists is None:

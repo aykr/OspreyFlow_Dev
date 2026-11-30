@@ -175,9 +175,9 @@ def parity_problems(tmp_path: Path) -> list[str]:
 
 
 def test_the_real_tree_is_partial() -> None:
-    """Today `FUNCTIONS.yaml` has 65 rows (GG5e1, GG4g, GG4g2, GG4h one each; GR4d1: reports-trends; RM4a: connection-strength; RM3a: alert-watches; RM2a1: alert-rules; GG2b and GG2f2 added three; RM1c, GR6b, GR5a1 and GR6a1 one each), the GOV.UK tree's route list holds Help and the pages after it, each once, and one row carries a
-    route each where the function is complete (Help's, since GR6a2 the Published place's, since GR4d2 the Trends', since RM1f the alert queue's, since RM4b2 connection strength's, since RM3b the Watches', since GR4b trends shown together's, since GR5b the Packs', since GR6b Data feeds', and the alert monitoring figures', emptied
-    from GR3c until GR3d), since the other pages' functions are not complete and their rows' routes stay empty.
+    """Today `FUNCTIONS.yaml` has 65 rows (GG5e1, GG4g, GG4g2, GG4h, GR4d1, RM4a, RM3a, RM2a1, GG2b, GG2f2, RM1c, GR6b, GR5a1 and GR6a1 added some), the GOV.UK tree's route list holds Help and the pages after it, each once, and the
+    rows whose functions are complete carry a route (Help's and the alert monitoring figures' among them, each a path the list holds),
+    while the others' routes stay empty.
     Which pages the list holds is checked against the page modules in one place, `apps/pages/test/govuk/help.test.ts` (HP9), not pinned
     here, so a page added to the tree edits nothing in this file (`test_route_pins.py`)."""
     assert len(real_rows()) == 65
@@ -185,8 +185,13 @@ def test_the_real_tree_is_partial() -> None:
     assert tree_parity.ROUTE_LIST.is_file(), "the GOV.UK tree's route list is gone"
     listed = tree_parity._routes(tree_parity.ROUTE_LIST)
     assert "/help" in listed and len(set(listed)) == len(listed), listed
-    # `reports-figures` closed by GR3d (emptied from GR3c until then: the reports and alerts briefs' question O1 (a)); Data feeds by GR6b; PL8c: the panel frames' row closes on the live graph (the owner's F2 (a)).
-    assert [row["id"] for row in real_rows() if row["route"]] == ["reports-figures", "reports-trends-shown-together", "reports-trends", "reports-packs", "reports-published", "reports-data-feeds", "alerts-rules-watches", "alert-watches", "connection-strength", "help", "panel-frames"]
+    # A row carries a route once its function is complete, and that route is in the list; which rows are complete is each page's
+    # own scenario test's to hold, so a row that closes edits nothing here (slice GS3 closed `studio-releases`; this line had named
+    # the routed rows).
+    routed = [row for row in real_rows() if row["route"]]
+    assert any(row["id"] == "help" for row in routed), routed
+    assert all(row["route"] in listed for row in routed), [row["route"] for row in routed if row["route"] not in listed]
+    assert len(routed) < len(real_rows())
 
 
 def real_defaults_problems() -> list[str]:

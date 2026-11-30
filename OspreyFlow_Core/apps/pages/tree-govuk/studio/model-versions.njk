@@ -1,0 +1,43 @@
+{#- Studio › 1 Model › the version history, on the GOV.UK tree (slice IS2c1; scenario ML14 to ML21; ADR-152 X6): the versions of the
+    dataset's domain model that were made live, newest first, as a GOV.UK table (a caption, column headers, a row header per version,
+    the state in words). Each previous version's row has the form *Open a draft from this version*, posted with the anti-forgery
+    token, the case and that row's version, unless a draft is open, which a sentence says. A problem is an error summary; a refusal is
+    one sentence. Complete without a script. The words are `server/views/modelLiveWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% block place %}
+{% if problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list"><li>{{ problem }}</li></ul></div></div>
+{% endif %}
+{% if vv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ vv.words }}</p>
+{% elif vv.kind == "unreadable" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ liveWords.versionsUnreadable }}</p></div></div>
+{% elif vv.kind == "versions" %}
+<section aria-labelledby="versions-heading">
+<h2 class="govuk-heading-m" id="versions-heading">{{ liveWords.historyHeading }}</h2>
+<p class="govuk-body">{{ liveWords.historyIntro }}</p>
+{% if vv.draftOpen %}<p class="govuk-body">{{ liveWords.draftOpen(vv.draftOpen) }}</p>
+{% endif %}
+{% if vv.rows | length %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--s">{{ liveWords.historyCaption }}</caption>
+<thead class="govuk-table__head">
+<tr class="govuk-table__row">{% for column in liveWords.historyColumns %}<th scope="col" class="govuk-table__header">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody class="govuk-table__body">
+{% for row in vv.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ row.name }}</th><td class="govuk-table__cell">{{ row.state }}</td><td class="govuk-table__cell">{{ row.by }}</td><td class="govuk-table__cell">{{ row.when }}</td><td class="govuk-table__cell">{{ row.holds }}</td>
+</tr>
+{% endfor %}</tbody>
+</table>
+{% if not vv.draftOpen and not vv.readOnly %}{% for row in vv.rows %}{% if row.previous %}<form method="post" action="/studio/model" class="revert">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="action" value="revert">
+<input type="hidden" name="version" value="{{ row.version }}">
+<button type="submit" class="govuk-button govuk-button--secondary">{{ liveWords.openFrom(row.version) }}</button>
+</form>
+{% endif %}{% endfor %}{% endif %}
+{% else %}<p class="govuk-body">{{ liveWords.noVersions }}</p>
+{% endif %}</section>
+{% endif %}
+{% if back %}<p class="govuk-body"><a class="govuk-link" href="{{ back }}">{{ liveWords.back }}</a></p>{% endif %}
+{% endblock %}

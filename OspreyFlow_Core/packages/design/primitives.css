@@ -1042,6 +1042,53 @@
     display: none;
   }
 }
+/* The pipeline canvas drawn by the server (slice IS4g1): boxes, lines and words take their colours from the tokens alone; the
+   SVG's attributes set position only (the CSP refuses an inline style). An expert step's edge is dashed; the chosen box outlined. */
+.pipeline-canvas { margin: 0 0 var(--sp-16); }
+.pipeline-canvas__scroll { overflow-x: auto; }
+.pipeline-canvas__drawing { display: block; max-width: none; color: var(--border-strong); }
+.pipeline-canvas__box rect { fill: var(--surface-raised); stroke: var(--border-strong); stroke-width: 1; }
+.pipeline-canvas__box--item rect, .pipeline-canvas__box--link rect { stroke-width: 2; }
+.pipeline-canvas__box--end rect { fill: var(--surface-hover); }
+.pipeline-canvas__box--expert rect { stroke-dasharray: 6 4; }
+.pipeline-canvas__box--chosen rect { stroke: var(--focus); stroke-width: 3; }
+.pipeline-canvas__box:focus rect, .pipeline-canvas__box:hover rect { stroke: var(--focus); }
+.pipeline-canvas__kind { fill: var(--text-secondary); font-size: var(--fs-12); }
+.pipeline-canvas__name { fill: var(--text-primary); font-size: var(--fs-13); }
+.pipeline-canvas__warning { fill: var(--text-primary); font-size: var(--fs-13); font-weight: 600; }
+.pipeline-canvas__head { color: var(--border-strong); }
+/* The editor's palette (slice IS4g2a), drawn by `modules/pipeline-canvas.ts` beside the canvas: each item a button. */
+.pipeline-palette { margin: 0 0 var(--sp-12); }
+.pipeline-palette__items { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0 0 var(--sp-8); padding: 0; }
+.pipeline-palette__items li { margin: 0; }
+.pipeline-palette__item { margin: 0; cursor: grab; }
+.pipeline-canvas__box:focus { outline: none; }
+.pipeline-canvas__box:focus rect { stroke-width: 3; }
+/* The boxes' dots (slice IS4g2b), each a button drawn by the module, and the line drawn while one is dragged. */
+.pipeline-canvas__dot { cursor: crosshair; }
+.pipeline-canvas__dot circle { fill: var(--surface-raised); stroke: var(--border-strong); stroke-width: 2; }
+.pipeline-canvas__dot:focus { outline: none; }
+.pipeline-canvas__dot:focus circle, .pipeline-canvas__dot:hover circle { stroke: var(--focus); stroke-width: 3; }
+.pipeline-canvas__dot[aria-pressed="true"] circle { fill: var(--focus); stroke: var(--focus); }
+.pipeline-canvas__pending { fill: none; stroke: var(--focus); stroke-width: 2; stroke-dasharray: 4 3; }
+/* The dataset map drawn by the server (slice DM1): sources, pipelines and the domain model, in three columns; tokens only. */
+.dataset-map-drawing { margin: 0 0 var(--sp-16); }
+.dataset-map-drawing__scroll { overflow-x: auto; }
+.dataset-map-drawing__svg { display: block; max-width: none; color: var(--border-strong); }
+.dataset-map-drawing__heading { fill: var(--text-secondary); font-size: var(--fs-13); font-weight: 600; }
+.dataset-map-drawing__box rect { fill: var(--surface-raised); stroke: var(--border-strong); stroke-width: 1; }
+.dataset-map-drawing__box--pipeline rect { stroke-width: 2; }
+.dataset-map-drawing__box--item rect, .dataset-map-drawing__box--link rect { fill: var(--surface-hover); }
+.dataset-map-drawing__box:focus { outline: none; }
+.dataset-map-drawing__box:focus rect, .dataset-map-drawing__box:hover rect { stroke: var(--focus); stroke-width: 3; }
+.dataset-map-drawing__kind { fill: var(--text-secondary); font-size: var(--fs-12); }
+.dataset-map-drawing__name { fill: var(--text-primary); font-size: var(--fs-13); }
+.dataset-map-drawing__head { color: var(--border-strong); }
+/* The Map step's row template, drawn by the graph module (slice IS4m2a): the canvas's height, and its focus. */
+.map-template__canvas { position: relative; height: 280px; border: 1px solid var(--border); background: var(--surface-raised); }
+.map-template__canvas:focus { outline: 3px solid var(--focus); outline-offset: 0; }
+/* A bound column of the Map step (slice IS4m2b): outlined, its text the page's own colour, never faded. */
+.map-step__column--bound { outline: 2px solid var(--focus); outline-offset: -2px; }
 .board-picture__item--movable { cursor: move; }
 .board-picture__item--from { stroke: var(--focus); stroke-width: 3; stroke-dasharray: 2 2; }
 .board-picture__handle { fill: var(--surface-panel); stroke: var(--border-strong); stroke-width: 1.5; cursor: crosshair; }

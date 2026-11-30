@@ -32,7 +32,17 @@ import type { Frame } from "./studio.js";
 import type { PageModule } from "./pages.js";
 import { DATASET_MAP_WORDS, drawsOrder, fieldsets, mapRows, orderLine, parseLink, readOrder, withOrder } from "./views/datasetMapWords.js";
 import type { Fieldset, MapRow, StoredOrder } from "./views/datasetMapWords.js";
+import { isLoadView, loadGet, loadPost } from "./datasetLoad.js";
+import { DATASET_LOAD_WORDS } from "./views/datasetLoadWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { DRAWING_WORDS, mapDrawingOf, mapTableOf } from "./views/datasetMapDrawing.js";
+import type { DrawnPipeline, MapDrawing, MapTableRow } from "./views/datasetMapDrawing.js";
+import { PANEL_WORDS, panelOf } from "./views/datasetMapPanel.js";
+import type { PanelView } from "./views/datasetMapPanel.js";
+import { ACTION_WORDS, isAction, runAction } from "./pipelineActions.js";
+import type { ActionOutcome } from "./pipelineActions.js";
+import { VERIFY_WORDS } from "./views/verifyWords.js";
+import { identifier } from "./plainName.js";
 
 /** The form that sets the order: drawn when there is more than one pipeline to put in order and the stored order was read. */
 export interface OrderForm {
@@ -59,7 +69,26 @@ export type MapView =
       /** The stored order could not be read: said, and no column and no form (it is never drawn as none stored). */
       orderProblem: string | null;
       form: OrderForm | null;
+      /** The map drawn (slice DM1, the GOV.UK tree): the drawing, or `"tooLarge"` past its cap, with its table; absent elsewhere. */
+      drawing?: MapDrawing | "tooLarge" | null;
+      drawnTable?: MapTableRow[];
+      /** The detail panel of the box chosen (slice DM2), or the notice for a box the map does not draw, and an outcome with no panel. */
+      panel?: PanelView | null;
+      panelNotice?: string | null;
+      loneOutcome?: ActionOutcome | null;
+      /** Load this dataset (slice IS6b3, drawn on the GOV.UK tree): the start's form, offered by right, and the link to the loads. */
+      load: LoadSection;
     };
+
+/** The dataset's load, under the order (IS6b3). No count of what will run: the page cannot see what it cannot see. */
+export interface LoadSection {
+  /** The form, with the number of the order the page drew; null when not offered (no right, nothing deployed, the order unread). */
+  form: { expected: number } | null;
+  /** Nothing of the dataset is deployed: a sentence instead of the button (only to a person who may run). */
+  noneDeployed: boolean;
+  /** The dataset's loads, on the map's own path (`view=loads`). */
+  loadsHref: string;
+}
 
 /** What the Conduit answered for the dataset's stored order: its status (0 when unreachable) and the order when it was read. */
 export interface OrderRead {
@@ -98,8 +127,22 @@ export function viewOf(frame: Frame, read?: OrderRead, typed?: ReadonlySet<strin
       orderProblem: readable ? null : DATASET_MAP_WORDS.orderUnreadable,
       // Nothing to put in order with fewer than two pipelines; and no form over an order that could not be read.
       form: readable && rows.length > 1 ? { expected: order.version, fieldsets: fieldsets(rows, order, typed) } : null,
+      load: loadSection(frame, rows, readable ? order.version : null),
     },
     status: readable ? 200 : 502,
+  };
+}
+
+/** The load's section: offered to a person whose rights say they may run pipelines (the Conduit decides all the same: a rights
+ * read that failed offers it, and a start it refuses is said), with the number of the order drawn; none with nothing deployed. */
+function loadSection(frame: Frame, rows: readonly MapRow[], expected: number | null): LoadSection {
+  const mayRun = frame.rights === null || frame.rights.has("run_pipelines");
+  const anyDeployed = rows.some((row) => row.deployed);
+  const query = new URLSearchParams({ case: frame.caseId ?? "", dataset: frame.datasetId ?? "", view: "loads" });
+  return {
+    form: mayRun && anyDeployed && expected !== null ? { expected } : null,
+    noneDeployed: mayRun && !anyDeployed,
+    loadsHref: `/studio/dataset-map?${query.toString()}`,
   };
 }
 
@@ -127,22 +170,52 @@ async function readStoredOrder(frame: Frame): Promise<OrderRead | undefined> {
   return { status: reply.status, order: reply.status === 200 ? readOrder(reply.json) : undefined };
 }
 
-interface Finish {
+export interface Finish {
   status?: number;
   problem?: string;
   notice?: string;
   typed?: ReadonlySet<string>;
+  /** The box chosen (`chosen`, slice DM2), and what an action posted from its panel came to. */
+  chosen?: string | null;
+  outcome?: ActionOutcome;
+}
+
+/**
+ * The registered sources' names by their files (O13 (a)), for a reader who holds `add_ingest_files` alone, the right the sources
+ * read asks. The Studio frame's readiness strip reads the sources once on every Studio page; the map makes no read of its own
+ * and takes that answer. `null` for anyone else, and for a read refused or failed: the files are then named as the pipelines name
+ * them, and nothing is said of how many sources there are.
+ */
+function registeredSources(frame: Frame): ReadonlyMap<string, string> | null {
+  return frame.rights?.has("add_ingest_files") === true ? frame.sourceNames : null;
 }
 
 /** Draws the page: the table and the form as the Conduit has them now, with what was said and, when kept, what was ticked. */
-async function draw(req: Request, res: Response, frame: Frame, over: Finish = {}): Promise<void> {
+export async function draw(req: Request, res: Response, frame: Frame, over: Finish = {}): Promise<void> {
   // The frame's own note about a pipelines read that did not work is this page's table's to say, once.
   frame.pipelinesProblem = null;
   const read = await readStoredOrder(frame);
   const { view, status } = viewOf(frame, read, over.typed);
+  // The drawn map (slice DM1), on the GOV.UK tree, from the pipelines the table already holds: drawn only once the table is.
+  if (view.kind === "table" && req.app.locals["tree"] === "govuk" && frame.registry?.list !== undefined && frame.datasetId !== null) {
+    const datasetId = frame.datasetId;
+    const pipelines = frame.registry.list.filter((p) => p.dataset_id === datasetId && p.status !== "superseded") as DrawnPipeline[];
+    const here = `/studio/dataset-map?${new URLSearchParams({ case: frame.caseId ?? "", dataset: datasetId }).toString()}`;
+    view.drawing = mapDrawingOf(pipelines, { here, registered: registeredSources(frame) });
+    view.drawnTable = mapTableOf(pipelines);
+    // The detail panel (slice DM2): from what the map read, nothing more.
+    const chosen = over.chosen !== undefined ? over.chosen : one(req.query["chosen"]) ?? null;
+    const panel = panelOf(chosen, { pipelines, drawing: view.drawing, rows: view.rows, drawsOrder: view.drawsOrder, runs: frame.runsByPipeline, rights: frame.rights, caseId: frame.caseId ?? "", here });
+    view.panel = panel === "notOnMap" ? null : panel;
+    view.panelNotice = panel === "notOnMap" ? PANEL_WORDS.notOnMap : null;
+    if (over.outcome !== undefined) {
+      if (view.panel !== null && view.panel !== undefined) view.panel.outcome = over.outcome;
+      else view.loneOutcome = over.outcome;
+    }
+  }
   res.status(view.kind === "table" && over.status !== undefined ? over.status : status).render(
     "studio/dataset-map",
-    context(req, frame, { title: DATASET_MAP_WORDS.title, dm: view, mapWords: DATASET_MAP_WORDS, problem: over.problem ?? null, notice: over.notice ?? null }),
+    context(req, frame, { title: DATASET_MAP_WORDS.title, dm: view, mapWords: DATASET_MAP_WORDS, drawWords: DRAWING_WORDS, panelWords: PANEL_WORDS, aw: ACTION_WORDS, vw: VERIFY_WORDS, loadWords: DATASET_LOAD_WORDS, problem: over.problem ?? null, notice: over.notice ?? null }),
   );
 }
 
@@ -191,11 +264,11 @@ async function datasetMapPost(req: Request, res: Response): Promise<void> {
   if (frame === "sent") return;
   frame.pipelinesProblem = null;
   if (frame.caseId === null) {
-    res.status(422).render("studio/dataset-map", context(req, frame, { title: DATASET_MAP_WORDS.title, dm: { kind: "none" }, mapWords: DATASET_MAP_WORDS, problem: null, notice: null }));
+    res.status(422).render("studio/dataset-map", context(req, frame, { title: DATASET_MAP_WORDS.title, dm: { kind: "none" }, mapWords: DATASET_MAP_WORDS, loadWords: DATASET_LOAD_WORDS, problem: null, notice: null }));
     return;
   }
   if (frame.casesProblem !== null) {
-    res.status(502).render("studio/dataset-map", context(req, frame, { title: DATASET_MAP_WORDS.title, dm: { kind: "none" }, mapWords: DATASET_MAP_WORDS, problem: null, notice: null }));
+    res.status(502).render("studio/dataset-map", context(req, frame, { title: DATASET_MAP_WORDS.title, dm: { kind: "none" }, mapWords: DATASET_MAP_WORDS, loadWords: DATASET_LOAD_WORDS, problem: null, notice: null }));
     return;
   }
   const conduit = frame.conduit;
@@ -208,6 +281,20 @@ async function datasetMapPost(req: Request, res: Response): Promise<void> {
   // The form was for the dataset the person read; a page open on another is refused before anything is sent.
   if (fields["dataset"] !== datasetId) {
     await draw(req, res, frame, { status: 409, problem: DATASET_MAP_WORDS.otherDataset });
+    return;
+  }
+  // A pipeline's action from the detail panel (slice DM2): IS4e's own, the Test and Deploy pages' functions, as the person. A post
+  // for a pipeline the map does not draw is sent all the same, and the Conduit's refusal said: the page adds no rule of its own.
+  if (fields["action"] !== undefined) {
+    const chosen = fields["chosen"] ?? "";
+    const pipelineId = chosen.startsWith("pipeline:") ? identifier(chosen.slice(9)) : undefined;
+    const action = fields["action"];
+    if (pipelineId === undefined || !isAction(action) || req.app.locals["tree"] !== "govuk") {
+      await draw(req, res, frame, { status: 400, problem: DATASET_MAP_WORDS.notUnderstood });
+      return;
+    }
+    const outcome = await runAction(conduit, frame.caseId, pipelineId, action);
+    await draw(req, res, frame, { status: outcome.kind === "report" ? 200 : outcome.status, chosen, outcome });
     return;
   }
   const expected = /^\d{1,9}$/.test(fields["expected_version"] ?? "") ? Number(fields["expected_version"]) : undefined;
@@ -239,7 +326,7 @@ async function datasetMapPost(req: Request, res: Response): Promise<void> {
   }
   // A right not held, or a dataset the Conduit does not open: one sentence, nothing of the order.
   if (reply.status === 403 || reply.status === 404) {
-    res.status(403).render("studio/dataset-map", context(req, frame, { title: DATASET_MAP_WORDS.title, dm: { kind: "refused" }, mapWords: DATASET_MAP_WORDS, problem: null, notice: null }));
+    res.status(403).render("studio/dataset-map", context(req, frame, { title: DATASET_MAP_WORDS.title, dm: { kind: "refused" }, mapWords: DATASET_MAP_WORDS, loadWords: DATASET_LOAD_WORDS, problem: null, notice: null }));
     return;
   }
   const words = orderWords(reply);
@@ -251,8 +338,14 @@ export const studioDatasetMap: PageModule = {
   id: "studio-dataset-map",
   path: "/studio/dataset-map",
   methods: ["GET", "POST"],
+  // Both trees (slice GS2): one handler, so one set of reads, the one write and its refusals; each tree draws its own template.
+  trees: ["default", "govuk"],
   handler: async (req, res) => {
-    if (req.method === "POST") await datasetMapPost(req, res);
+    // Load this dataset (IS6b3, GOV.UK tree): the start and the load's views are the map's own action, on its path.
+    if (isLoadView(req)) {
+      if (req.method === "POST") await loadPost(req, res);
+      else await loadGet(req, res);
+    } else if (req.method === "POST") await datasetMapPost(req, res);
     else await datasetMapGet(req, res);
   },
 };

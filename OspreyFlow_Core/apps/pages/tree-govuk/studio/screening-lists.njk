@@ -1,0 +1,57 @@
+{#- Studio › 2 Sources › Screening lists, on the GOV.UK tree (slice IS5c1; scenario SL; React's `ScreeningLists.tsx`): the deployment's
+    lists as this dataset sees them, as a GOV.UK table captioned "Screening lists" with React's seven columns, each list's name its
+    row's header, and a Manage column only where the deployment read answered this person. "This dataset" says Subscribed or Not
+    subscribed, with a form posted each way (the anti-forgery token, the case, the list and the action), its button a real disabled
+    one with the reason beside it where the person lacks a right the route needs. A refusal is one sentence; a read that failed is an
+    error summary and never "none". Complete without a script. The words are `server/views/screeningListsWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% from "studio/rights.njk" import gated %}
+{% block place %}
+{% if lv.kind == "none" %}
+<p class="govuk-body">{{ lw.noDataset }}</p>
+{% elif lv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ lv.problem }}</p>
+{% elif lv.kind == "unreadable" or lv.kind == "stopped" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ lv.problem }}</p></div></div>
+<p class="govuk-body"><a class="govuk-link" href="{{ lv.sourcesHref }}">{{ lw.back }}</a></p>
+{% else %}
+{% if lv.banner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="screening-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="screening-banner-title">{{ lw.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ lv.banner }}</p></div></div>
+{% endif %}
+{% if lv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ lv.problem }}</p></div></div>
+{% endif %}
+<p class="govuk-body"><a class="govuk-link" href="{{ lv.sourcesHref }}">{{ lw.back }}</a></p>
+<h2 class="govuk-heading-l">{{ lw.heading }}</h2>
+<p class="govuk-body">{{ lw.intro }}</p>
+{% if lv.note %}<div class="govuk-inset-text" role="note">{{ lv.note }}</div>
+{% endif %}
+{% if lv.manage %}<p class="govuk-body"><a class="govuk-link" href="{{ lv.importHref }}">{{ mw.importList }}</a></p>
+{% endif %}
+{% if lv.rows | length == 0 %}<p class="govuk-body">{{ lw.noLists }}</p>
+{% else %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m govuk-visually-hidden">{{ lw.caption }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in lw.columns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}{% if lv.manage %}<th scope="col" class="govuk-table__header">{{ lw.manage }}</th>{% endif %}</tr></thead>
+<tbody class="govuk-table__body">
+{% for r in lv.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ r.name }}</th>{% for cell in r.cells %}<td class="govuk-table__cell">{{ cell }}</td>{% endfor %}
+<td class="govuk-table__cell">{% if r.subscribed %}{{ lw.subscribedWord }}{% else %}{{ lw.notSubscribedWord }}{% endif %}
+<form method="post" action="/studio/screening-lists" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="list" value="{{ r.id }}">
+{% if r.subscribed %}<button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" name="action" value="unsubscribe"{% if lv.why %} disabled aria-describedby="why-list-{{ loop.index }}"{% endif %}>{{ lw.stop }}<span class="govuk-visually-hidden">{{ lw.of(r.name) }}</span></button>
+{% else %}<button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" name="action" value="subscribe"{% if lv.why %} disabled aria-describedby="why-list-{{ loop.index }}"{% endif %}>{{ lw.subscribe }}<span class="govuk-visually-hidden">{{ lw.to(r.name) }}</span></button>
+{% endif %}{% if lv.why %}<p id="why-list-{{ loop.index }}" class="govuk-hint" data-why-not>{{ lv.why }}</p>{% endif %}
+</form></td>{% if lv.manage %}<td class="govuk-table__cell"><form method="post" action="/studio/screening-lists" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="list" value="{{ r.id }}">
+<button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-1" name="action" value="refresh">{{ mw.refreshNow }}<span class="govuk-visually-hidden">: {{ r.name }}</span></button>
+</form>
+<a class="govuk-link" href="{{ lv.scheduleHref }}{{ r.id | urlencode }}">{{ mw.schedule }}<span class="govuk-visually-hidden"> {{ r.name }}</span></a></td>{% endif %}</tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+<p class="govuk-body"><a class="govuk-link" href="{{ lv.ownHref }}">{{ mw.own }}</a></p>
+{% endif %}
+{% endblock %}

@@ -8,7 +8,15 @@
 {% if pv.kind == "pipeline" %}
 <h1>{{ pv.pipeline.name }}</h1>
 <p>{{ pv.pipeline.facts }}</p>
+{% if pv.savedBanner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="saved-title"><div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="saved-title">{{ ew.link }}</h2></div><div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ pv.savedBanner }}</p></div></div>
+{% endif %}<p><a href="{{ pv.definitionHref }}">{{ dfw.link }}</a>{% if pv.editHref %} · <a href="{{ pv.editHref }}">{{ ew.link }}</a>{% endif %}</p>
+{% if pv.writesNothing %}<div class="govuk-warning-text"><span class="govuk-warning-text__icon" aria-hidden="true">!</span><strong class="govuk-warning-text__text"><span class="govuk-visually-hidden">Warning</span> {{ tw.writesNothing }}</strong></div>
+{% endif %}{% if pv.actionOutcome %}{% set oc = pv.actionOutcome %}<section class="pipeline-outcome" id="outcome" tabindex="-1" aria-labelledby="outcome-heading"><h2 class="govuk-heading-m" id="outcome-heading">{{ aw.outcome }}</h2>
+{% include "studio/action-outcome.njk" %}</section>
+{% endif %}{% if pv.editWords %}<p>{{ pv.editWords }}</p>
+{% endif %}
 <p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
+{% include "studio/pipeline-canvas.njk" %}
 {% set drawing = pv.pipeline.drawing %}
 {% if drawing %}
 <p>{{ pw.order }}</p>
@@ -17,8 +25,8 @@
 {% for join in drawing.joins %}<path class="pipeline-join" d="{{ join.line }}" fill="none" stroke="currentColor"></path><path class="pipeline-join-head" d="{{ join.head }}" fill="currentColor"></path>
 {% endfor %}</svg>
 <ol class="pipeline-steps" aria-label="{{ pv.pipeline.stepsLabel }}">
-{% for step in drawing.steps %}<li class="pipeline-step-item" id="step-{{ step.number }}">
-<a class="pipeline-step" href="#step-{{ step.number }}"><span class="caption pipeline-step__number">{{ step.heading }}</span> <span class="label pipeline-step__kind">{{ step.kind }}</span> <span class="pipeline-step__name">{{ step.name }}</span></a>
+{% for step in pv.steps %}<li class="pipeline-step-item" id="step-{{ step.number }}" tabindex="-1">
+<a class="pipeline-step" href="{{ step.href }}"{% if step.current %} aria-current="step"{% endif %}><span class="caption pipeline-step__number">{{ step.heading }}</span> <span class="label pipeline-step__kind">{{ step.kind }}</span> <span class="pipeline-step__name">{{ step.name }}</span></a>
 <p class="caption pipeline-step__fed">{{ step.fed }}</p>
 </li>
 {% endfor %}</ol>
@@ -26,6 +34,9 @@
 {% else %}
 <p>{{ pw.noSteps }}</p>
 {% endif %}
+{% include "studio/pipeline-drawer.njk" %}
+{% if pv.definition %}{% include "studio/pipeline-definition.njk" %}{% endif %}
+{% if pv.editor %}{% include "studio/pipeline-editor.njk" %}{% endif %}
 <p><a href="{{ listHref }}">{{ pw.allPipelines }}</a></p>
 {% else %}
 <h1>{{ pw.heading }}</h1>
@@ -53,9 +64,13 @@
 {% for item in pv.cases %}<li><a href="{{ item.href }}">{{ item.name }}</a></li>
 {% endfor %}</ul>
 {% else %}
-<p>{{ pv.words }}</p>
+<p{% if pv.alert %} role="alert"{% endif %}>{{ pv.words }}</p>
 {% endif %}
 {% endif %}
 {% if caseId %}<p><a href="{{ pagePath }}">{{ pw.allCases }}</a></p>
 {% endif %}<p><a href="/">{{ pw.back }}</a></p>
 {% endblock %}
+{#- The Map step's drawn row template's data (slice IS4m2a): `studio/map-template-data.njk`. -#}
+{% block page_data %}{% include "studio/map-template-data.njk" %}{% endblock %}
+{#- The canvas's editing module (slice IS4g2a), in the editor alone: `studio/pipeline-canvas-module.njk`. -#}
+{% block scripts %}{% include "studio/pipeline-canvas-module.njk" %}{% endblock %}

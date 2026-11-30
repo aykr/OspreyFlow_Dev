@@ -34,8 +34,26 @@ routes:
   - /watches
   - /connection-strength
   - /reports/trends
+  - /studio
+  - /studio/releases
+  - /studio/dataset-map
+  - /studio/model
+  - /studio/model/proposals
+  - /studio/load-rules
+  - /studio/publish
+  - /studio/runs
+  - /studio/runs/promotions
+  - /studio/runs/drawn-merge
+  - /studio/runs/external
+  - /studio/verify
+  - /studio/sources
   - /cases/timeline
   - /cases/explore
   - /cases/connections
   - /cases/paths
   - /cases/patterns
+  - /studio/screening-lists
+  - /studio/connect
+  - /studio/pipelines/canvas
+  - /studio/pipelines/map
+  - /studio/pipelines/preview
