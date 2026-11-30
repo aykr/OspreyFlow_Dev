@@ -402,8 +402,8 @@ functions:
   - id: govuk-frame
     name: "GOV.UK frame (header, footer, phase banner, skip link) and light/dark switch"
     where: "apps/workspace/src/brand/, apps/workspace/src/theme/; GOV.UK frame apps/pages/tree-govuk/layout.njk, apps/pages/server/frame.ts, apps/pages/server/statements.ts"
-    slice: "R1 (header); GF1; GF2; HM2"
-    scenario: "FR1, FR2, FR3, FR4, FR5, FR6, FR7, FR8, FR9, FR10, FR11, FR12, FR13, FR14, FR15, FR16, FR17, FR18, FR19, FR20, FR21, FR22, FR23, FR24, FR25, FR26, FR27, FR28, FR29, FR30, FR31, FR32, FR33, FR34"
+    slice: "R1 (header); GF1; GF2; HM2; AD4c"
+    scenario: "FR1, FR2, FR3, FR4, FR5, FR6, FR7, FR8, FR9, FR10, FR11, FR12, FR13, FR14, FR15, FR16, FR17, FR18, FR19, FR20, FR21, FR22, FR23, FR24, FR25, FR26, FR27, FR28, FR29, FR30, FR31, FR32, FR33, FR34, FR35, TH41, TH42, TH43, TH44, TH45, TH46, TH47, TH48, TH49, TH50"
     route: "/accessibility-statement"
     status: "owner to rule"
   # The owner rules on this row.

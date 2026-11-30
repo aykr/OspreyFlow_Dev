@@ -78,7 +78,8 @@ def rows_of(section: str) -> dict[str, list[str]]:
     for line in section.splitlines():
         if line.startswith("| TH"):
             cells = [cell.strip() for cell in line.strip().strip("|").split(" | ")]
-            if len(cells) == 5:
+            # AD4c's rows (the frame drawn from the route) are held by `test_govuk_frame_appearance_scenario.py`.
+            if len(cells) == 5 and "frame-appearance.test.ts" not in cells[3]:
                 rows[cells[0]] = cells[1:]
     return rows
 

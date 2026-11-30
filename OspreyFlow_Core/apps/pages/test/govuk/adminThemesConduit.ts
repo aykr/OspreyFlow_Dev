@@ -14,7 +14,12 @@
  *    `test_govuk_admin_themes_scenario.py`): a file of that folder is answered as the table says, and bytes in no row are refused, never
  *    accepted (a fixture that accepted what the real route refuses would hide the fault);
  *  - `DELETE /v1/appearance/logo` with no logo: 404 in words;
- *  - `GET /v1/me/rights` takes the principal alone.
+ *  - `GET /v1/me/rights` takes the principal alone;
+ *  - the logo is answered with the real route's headers (`get_appearance_logo_route`): its type, `nosniff`, `LOGO_POLICY`, `no-cache` and
+ *    its digest as `ETag`; the public read with `Cache-Control: no-cache` (slice AD4c, which carries them through the page service);
+ *  - **a forced answer** (`answers`, kept on the returned fixture so a test can change it between renders) is taken for the two public
+ *    reads too, before the real shape: a hand-edited file's body, a 5xx, or `status: 0`, the connection dropped with no answer (an
+ *    unreachable Conduit, slice AD4c).
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -29,6 +34,8 @@ export const IDENTITY_WORDS = "The brand and the GOV.UK identity are set when th
 export const BANNER_WORDS = "appearance.banner_text must be one line of at most 200 characters";
 export const NOT_A_KIND = "The logo must be a PNG (image/png) or an SVG (image/svg+xml).";
 const MAX_LOGO_BYTES = 256 * 1024;
+/** `services/api/app.py`'s `LOGO_POLICY`, which `test_govuk_frame_appearance_scenario.py` holds to the real route's text. */
+export const LOGO_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 const THEMES_KEYS = ["service_name", "organisation", "phase", "banner_text"] as const;
 const PHASES = ["alpha", "beta", "live", "none"];
 
@@ -56,6 +63,8 @@ export interface Call {
 export interface Canned {
   status: number;
   body: unknown;
+  /** Headers of the public reads' forced answer (slice AD4c: a policy the page service must not carry on another path). */
+  headers?: Record<string, string>;
 }
 export interface Appearance {
   brand: "ospreyflow" | "govuk";
@@ -75,6 +84,8 @@ export interface ThemesConduitOptions {
 export interface ThemesConduit {
   url: string;
   calls: Call[];
+  /** The forced answers, by route key: the options' own record, which a test may change between renders. */
+  answers: Record<string, Canned>;
   state: { appearance: Appearance; logo?: { data: Buffer; type: string; sha256: string } };
   stop(): Promise<void>;
 }
@@ -136,6 +147,7 @@ export async function themesConduit(options: ThemesConduitOptions): Promise<Them
     return a;
   };
   const readers = new Map(options.readers.map((r) => [r.token, r]));
+  const answers: Record<string, Canned> = options.answers ?? {};
   const server: Server = createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => chunks.push(c));
@@ -144,18 +156,27 @@ export async function themesConduit(options: ThemesConduitOptions): Promise<Them
       const method = req.method ?? "GET";
       const path = (req.url ?? "/").split("?")[0] ?? "/";
       calls.push({ method, url: req.url ?? "/", headers: req.headers, body });
-      const send = (status: number, payload: unknown): void => {
-        res.writeHead(status, { "Content-Type": "application/json" });
+      const send = (status: number, payload: unknown, headers: Record<string, string> = {}): void => {
+        res.writeHead(status, { "Content-Type": "application/json", ...headers });
         res.end(JSON.stringify(payload));
       };
       const key = `${method} ${path}`;
-      const canned = options.answers?.[key];
+      const canned = answers[key];
+      const isPublic = key === "GET /v1/appearance" || key === "GET /v1/appearance/logo";
+      if (isPublic && canned?.status === 0) return void req.socket.destroy();
+      if (isPublic && canned) return send(canned.status, canned.body, { "Cache-Control": "no-cache", ...(canned.headers ?? {}) });
       const auth = req.headers["authorization"];
       const reader = typeof auth === "string" && auth.startsWith("Bearer ") ? readers.get(auth.slice(7)) : undefined;
-      if (key === "GET /v1/appearance") return send(200, told());
+      if (key === "GET /v1/appearance") return send(200, told(), { "Cache-Control": "no-cache" });
       if (key === "GET /v1/appearance/logo") {
-        if (!state.logo) return send(404, { detail: "There is no logo." });
-        res.writeHead(200, { "Content-Type": state.logo.type, "X-Content-Type-Options": "nosniff" });
+        if (!state.logo) return send(404, { detail: "There is no logo." }, { "Cache-Control": "no-cache" });
+        res.writeHead(200, {
+          "Content-Type": state.logo.type,
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": LOGO_POLICY,
+          "Cache-Control": "no-cache",
+          ETag: `"${state.logo.sha256}"`,
+        });
         return void res.end(state.logo.data);
       }
       const known = ["GET /v1/me/rights", "PUT /v1/appearance", "PUT /v1/appearance/logo", "DELETE /v1/appearance/logo"];
@@ -200,6 +221,7 @@ export async function themesConduit(options: ThemesConduitOptions): Promise<Them
   return {
     url: `http://127.0.0.1:${port}`,
     calls,
+    answers,
     state,
     stop: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
