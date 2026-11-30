@@ -38,7 +38,8 @@ import { currentDataset, studioDatasets, workspaceStudioHref } from "./views/stu
 import type { CaseListing } from "./views/studioWords.js";
 
 /** The page's identity, the same in both trees: a page and its twin are one function (`pages.ts`). */
-const PAGE = { id: "studio-pipelines-place", path: "/studio/pipelines", methods: ["GET"] } as const;
+// The Studio's Pipelines place in each tree that serves it (slice F1: a page names its own place; the merge of IS4a and F1).
+const PAGE = { id: "studio-pipelines-place", path: "/studio/pipelines", methods: ["GET"], place: { area: "studio", id: "pipelines" } } as const;
 
 /** What the Conduit's reads come to, before either tree draws it. */
 type Outcome =

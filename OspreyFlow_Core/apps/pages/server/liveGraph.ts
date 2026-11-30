@@ -4,7 +4,8 @@
  *
  *   GET /cases/graph?case=<id>
  *       the case (`GET /v1/investigations/{id}`, its own gate) and its saved views (`GET /v1/investigations/{id}/views`), read once each per
- *       render, as the person: the case's name, a sentence that the live graph needs scripts, and each saved view as a link to its own page.
+ *       render, as the person: the case's name, a sentence that the live graph needs scripts, and each saved view as a link to its own page,
+ *       and *History and restore*, a link to the case's history page (slice GR1e2, `caseHistory.ts`), drawn here so it is there with scripts off.
  *       With scripts on, the graph module (`modules/graph/live-graph.page.ts`) opens the case's stream through the page service's own proxy
  *       (`stream.ts`), applies the snapshot and the deltas to the shared store and draws it.
  *
@@ -23,6 +24,7 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
+import { historyHref } from "./views/caseHistoryWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
@@ -86,7 +88,7 @@ async function liveGraphGet(req: Request, res: Response): Promise<void> {
   if (views === undefined) return unreadable();
   const lit = asked === null ? undefined : { from: asked.from, to: asked.to, fromWords: dateWords(asked.from), toWords: dateWords(asked.to) };
   const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(lit ? { window: lit } : {}) }).replace(/</g, "\\u003c");
-  res.render("live-graph", context(LIVE_WORDS.title(name), { kind: "live", name, views, toCase, caseId }, { pageData, draws: true, overCap: OVER_CAP_WORDS }));
+  res.render("live-graph", context(LIVE_WORDS.title(name), { kind: "live", name, views, toCase, caseId, history: historyHref(caseId) }, { pageData, draws: true, overCap: OVER_CAP_WORDS }));
 }
 
 export const liveGraphPage: PageModule = {

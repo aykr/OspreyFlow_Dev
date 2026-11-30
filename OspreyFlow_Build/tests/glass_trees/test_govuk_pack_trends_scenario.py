@@ -93,7 +93,7 @@ ROW = "reports-trends-shown-together"
 GR3A_ROW = "reports-figures"
 EXPECTED_IDS = [f"TS{n}" for n in range(1, 16)]
 #: 49 until this slice, which added the page's own row (the conductor's round-3 table, 25 November 2026).
-EXPECTED_FUNCTIONS = 53  # 50 at this slice; GG2b added saved-view and GG2f2 working-set-batch and working-set-add since (GRAPH1 review)
+EXPECTED_FUNCTIONS = 54  # 50 at this slice; GG2b added saved-view, GG2f2 working-set-batch and working-set-add, and GR1e2 case-history since
 #: The owner's table of cases for GR4a (`process/lanes/v062/slices/GR4a.md`), by number, and the rows that carry each.
 CASES: dict[str, tuple[str, ...]] = {
     "1: three trend items in a stored order other than creation order": ("TS1",),
@@ -358,9 +358,15 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     dashboards = rows.get("reports-dashboards")
     if dashboards is None or dashboards["scenario"] != "" or dashboards["route"] != "":
         found.append("the reports-dashboards row is not as it was: no scenario and no route")
-    routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # A row carries a route once its function is complete, and that route is a path of the GOV.UK route list. Which rows are
+    # complete is each page's own test's to hold, so a row that closes edits nothing here (slice GS3 closed `studio-releases`;
+    # this check had named the routed rows).
+    listed = data.get("routes")
+    for routed_row in data["functions"]:
+        if routed_row.get("route") and listed is not None and routed_row["route"] not in listed:
+            found.append(f"the row {routed_row['id']} has the route {routed_row['route']!r}, which the route list does not hold")
+    if not any(r.get("id") == "help" and r.get("route") == "/help" for r in data["functions"]):
+        found.append("the help row does not carry the route /help")
     return found
 
 

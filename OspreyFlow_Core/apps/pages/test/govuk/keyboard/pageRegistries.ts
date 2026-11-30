@@ -23,6 +23,7 @@ export const PAGE_REGISTRIES: readonly string[] = [
   "CANVAS_ACTIONS",
   "MATRIX_ACTIONS",
   "TIMELINE_PLAYBACK_ACTIONS",
+  "READER_ACTIONS",
 ];
 
 export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
@@ -37,4 +38,9 @@ export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
   { registry: "TIMELINE_PLAYBACK_ACTIONS", id: "choose-the-weekend-by-keyboard", by: "GG3c" },
   { registry: "TIMELINE_PLAYBACK_ACTIONS", id: "tick-a-day-by-keyboard-sends-its-cells", by: "GG3c" },
   { registry: "TIMELINE_PLAYBACK_ACTIONS", id: "set-the-hours-by-keyboard-sends-them", by: "GG3c" },
+  // The GOV.UK reader (slice GG3f1 proves `mark-an-entity-in-the-reader-by-keyboard`, GG3f2 the four of extraction and its findings).
+  // Opening and closing the reader from a canvas are the graph spine's, not yet a row of slices.tsv: unowned until it is.
+  { registry: "READER_ACTIONS", id: "enter-on-a-document-opens-it-to-read", by: "unowned" },
+  { registry: "READER_ACTIONS", id: "escape-closes-the-reader", by: "unowned" },
+  { registry: "READER_ACTIONS", id: "read-full-screen-from-a-documents-menu", by: "unowned" },
 ];

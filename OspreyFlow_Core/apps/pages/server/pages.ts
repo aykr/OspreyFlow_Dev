@@ -11,6 +11,10 @@
  *   names none is the Default tree's, as every page was before there was a second tree. A GOV.UK page may exist before its
  *   Default twin (the owner, 24 November 2026): the twin is the same id and path with the other tree named, and the id and the
  *   path belong to one page *in a tree*, so the two may share them.
+ * - `place` says which Studio place (or Admin section) the page is, when it is one (slice F1). The Studio frame draws its tabs
+ *   from the places of the pages its tree serves (`placesOf`), so turning a place into a page edits only the page's own module
+ *   and the union-merged page list, never a shared list of places; a place no page of the tree names still opens the
+ *   workspace. Within a tree a place belongs to one page; a Default page and its GOV.UK twin each name it for their own tree.
  *
  * The server registers every page through `registerPages`, which checks the list when the app is made, so a mistake is a
  * refusal to start, in words, and never a route that quietly does the wrong thing. Every page route sits behind the
@@ -23,8 +27,14 @@ import type { RequestHandler, Router } from "express";
 
 import { PAGES_TREES } from "./config.js";
 import type { PagesTree } from "./config.js";
+import { PLACES } from "./views/studioWords.js";
+import type { StudioPlace } from "./views/studioWords.js";
 
 export type PageMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/** A Studio place (one of `PLACES`' five) or an Admin section (its id, as AD3c's index will draw it). */
+export type PagePlace = { area: "studio"; id: StudioPlace } | { area: "admin"; id: string };
+export type PlaceArea = PagePlace["area"];
 
 export interface PageModule {
   id: string;
@@ -39,6 +49,8 @@ export interface PageModule {
    * read: the check in `csrf.ts` leaves a multipart body of exactly these paths to it. Needs POST among `methods`.
    */
   upload?: boolean;
+  /** The Studio place or Admin section the page is, when it is one (slice F1): the frame's tabs follow it in this page's trees. */
+  place?: PagePlace;
 }
 
 /** A page list that cannot be served: the message says which page and what is wrong, in words. */
@@ -103,9 +115,29 @@ function check(pages: readonly PageModule[], known: ReadonlySet<string>): void {
   for (const tree of PAGES_TREES) checkTree(pages.filter((page) => servedBy(page, tree)), known);
 }
 
+const AREA_NAMES: Record<PlaceArea, string> = { studio: "Studio place", admin: "Admin section" };
+const STUDIO_IDS: readonly string[] = PLACES.map((place) => place.id);
+
+/** A place a page names must be one the frame can draw: a known area, and in the Studio one of its five places. */
+function checkPlace(page: PageModule, where: string): void {
+  const place: unknown = page.place;
+  if (place === undefined) return;
+  const area = (place as { area?: unknown } | null)?.area;
+  const id = (place as { id?: unknown } | null)?.id;
+  if (area !== "studio" && area !== "admin") {
+    throw new PageRegistrationError(`${where} names the area ${JSON.stringify(area)} for its place, which is not one: use studio or admin.`);
+  }
+  if (typeof id !== "string" || id === "") throw new PageRegistrationError(`${where} names a place with no id.`);
+  if (area === "studio" && !STUDIO_IDS.includes(id)) {
+    const five = `${STUDIO_IDS.slice(0, -1).join(", ")} or ${STUDIO_IDS[STUDIO_IDS.length - 1] ?? ""}`;
+    throw new PageRegistrationError(`${where} names the Studio place ${JSON.stringify(id)}, which is not one of the Studio's places: ${five}.`);
+  }
+}
+
 function checkTree(pages: readonly PageModule[], known: ReadonlySet<string>): void {
   const byPath = new Map<string, PageModule>();
   const byId = new Map<string, PageModule>();
+  const byPlace = new Map<string, PageModule>();
   for (const page of pages) {
     const where = `the page ${JSON.stringify(page.id)} at ${JSON.stringify(page.path)}`;
     if (typeof page.id !== "string" || !known.has(page.id)) {
@@ -140,9 +172,36 @@ function checkTree(pages: readonly PageModule[], known: ReadonlySet<string>): vo
         `two pages claim the path ${page.path}: ${samePath.id} and ${page.id}. A path belongs to one page, whatever methods each lists.`,
       );
     }
+    checkPlace(page, where);
+    if (page.place) {
+      const key = `${page.place.area}:${page.place.id}`;
+      const samePlace = byPlace.get(key);
+      if (samePlace) {
+        throw new PageRegistrationError(
+          `two pages claim the ${AREA_NAMES[page.place.area]} ${JSON.stringify(page.place.id)}: ${samePlace.id} at ${samePlace.path} and ${page.id} at ${page.path}. A place is one page in a tree.`,
+        );
+      }
+      byPlace.set(key, page);
+    }
     byId.set(page.id, page);
     byPath.set(page.path, page);
   }
+}
+
+/** What `createApp` keeps as `app.locals["places"]`: each area's places in the tree it serves, by id, with the page's path. */
+export type Places = Readonly<Record<PlaceArea, ReadonlyMap<string, string>>>;
+
+/**
+ * Each place of `area` that a page `tree` serves names, and that page's path (slice F1). A place no page of the tree names is
+ * not in the map: the frame then sends its tab to the workspace. Read from the page list alone, never from a request or the
+ * Conduit, so it is the same for every person and asks nothing of anyone.
+ */
+export function placesOf(pages: readonly PageModule[], tree: PagesTree, area: PlaceArea): ReadonlyMap<string, string> {
+  const found = new Map<string, string>();
+  for (const page of pages) {
+    if (page.place?.area === area && servedBy(page, tree)) found.set(page.place.id, page.path);
+  }
+  return found;
 }
 
 /** The paths of the pages that take a file upload: the anti-forgery check leaves a multipart body there to the page's own reader. */

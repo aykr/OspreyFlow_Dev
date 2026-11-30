@@ -63,7 +63,7 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AP\d+): """)
 PAGE_TEST_NAME = "admin-people.test.ts"
 PATH = "/admin/people"
 EXPECTED_IDS = [f"AP{n}" for n in range(1, 12)]
-EXPECTED_FUNCTIONS = 53  # GG2f2: working-set-batch and working-set-add
+EXPECTED_FUNCTIONS = 54  # GG2f2: working-set-batch and working-set-add; GR1e2: case-history
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
@@ -267,10 +267,15 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     help_row = rows.get("help")
     if help_row is None or help_row["route"] != "/help":
         found.append("the help row's route is not /help")
-    routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
-    # slice GR3a's page (`reports-figures`, `/reports`) is the other row with a route; slice RM1a's `/alert-queue` is in the list and no row carries it
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # A row carries a route once its function is complete, and that route is a path of the GOV.UK route list. Which rows are
+    # complete is each page's own test's to hold, so a row that closes edits nothing here (slice GS3 closed `studio-releases`;
+    # this check had named the routed rows).
+    listed = data.get("routes")
+    for routed_row in data["functions"]:
+        if routed_row.get("route") and listed is not None and routed_row["route"] not in listed:
+            found.append(f"the row {routed_row['id']} has the route {routed_row['route']!r}, which the route list does not hold")
+    if not any(r.get("id") == "help" and r.get("route") == "/help" for r in data["functions"]):
+        found.append("the help row does not carry the route /help")
     return found
 
 

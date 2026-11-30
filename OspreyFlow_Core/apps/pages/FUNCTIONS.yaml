@@ -20,7 +20,8 @@
 #             with its slice's scenario passing on that tree (I8). A row with a route has a scenario
 #   status    planned | owner to rule | parity exception | built
 #             `built`: the Default tree's page for the function is built and its scenario passes (the owner's ruling of
-#             24 November 2026); its GOV.UK page is a later build, so its route stays empty.
+#             24 November 2026); its GOV.UK page is a later build, so its route stays empty until that page is built
+#             (then it is the page's path, as the dataset map's is since slice GS2).
 #
 # Checked by the developer repository's `tests/glass_trees/test_functions_yaml.py`.
 functions:
@@ -29,14 +30,14 @@ functions:
     where: "apps/workspace/src/ingest/studio/ModelTab.tsx (20, a placeholder: \"thin until phase 5\", :1), packages/glass-shared/src/ingest/studio/packs.ts"
     slice: "IS2"
     scenario: "MS1, MS2, MS3, MS4, MS5, MS6, MS7, MS8, MS9, MS10, MS11, MS12, MS13, MS14, MS15, MS16, MS17, MS18, MS19"
-    route: ""
+    route: "/studio/model"
     status: "planned"
   - id: studio-model-proposals
     name: "Studio: Model step, proposed link types"
     where: "apps/workspace/src/linktypes/ModelProposals.tsx, packages/glass-shared/src/linktypes/modelProposalsApi.ts, mounted apps/workspace/src/ingest/IngestStudio.tsx:20,219 (shares packages/glass-shared/src/linktypes/http.ts 53 and packages/glass-shared/src/linktypes/linkTypesApi.ts 171)"
     slice: "IS2"
-    scenario: "MS1, MS2, MS3, MS4, MS5, MS6, MS7, MS8, MS9, MS10, MS11, MS12, MS13, MS14, MS15, MS16, MS17, MS18, MS19"
-    route: ""
+    scenario: "MP1, MP2, MP3, MP4, MP5, MP6, MP7, MP8, MP9, MP10, MP11, MP12, MP13, MP14, MP15, MP16, MP17"
+    route: "/studio/model/proposals"
     status: "planned"
   # B11 names it by its wording only.
   - id: inspector-define-link-type
@@ -82,7 +83,7 @@ functions:
     where: "does not exist (no file; grep -ri \"dataset map\" apps/workspace/src/ finds only \"dataset maps\" in a ModelTab sentence)"
     slice: "IS3"
     scenario: "DM1, DM2, DM3, DM4, DM5, DM6, DM7, DM8, DM9, DM10, DM11, DM12, DM13, DM14, DM15, DM16, DM17, DM18, DM19, DM20, DM21, DM22, DM23, DM24"
-    route: ""
+    route: "/studio/dataset-map"
     status: "built"
   - id: studio-pipeline-canvas
     name: "Studio: pipeline editor canvas"
@@ -129,50 +130,50 @@ functions:
     name: "Studio: Verify"
     where: "apps/workspace/src/ingest/verify/"
     slice: "IS5g"
-    scenario: "B13"
-    route: ""
+    scenario: "B13, VF1, VF2, VF3, VF4, VF5, VF6, VF7, VF8, VF9, VF10, VF11, VF12, VF13, VF14, VF15, VF16, VF17, VF18, VF19"
+    route: "/studio/verify"
     status: "planned"
   # The plan has not yet named a build for this row. C1 and C3 (spec/08) are proposed, not owner-ruled.
   - id: studio-checks
     name: "Studio: Checks"
     where: "apps/workspace/src/ingest/checks/ChecksScreen.tsx"
     slice: "R3 (H)"
-    scenario: ""
-    route: ""
+    scenario: "CH1, CH2, CH3, CH4, CH5, CH6, CH7, CH8, CH9, CH10"
+    route: "/studio/load-rules"
     status: "planned"
   - id: studio-publish
     name: "Studio: Publish and schedule"
     where: "apps/workspace/src/ingest/publish/"
     slice: "IS5e"
-    scenario: "B13"
-    route: ""
+    scenario: "B13, PB1, PB2, PB3, PB4, PB5, PB6, PB7, PB8, PB9, PB10, PB11, PB12, PB13, PB14, PB15, PB16, PB17, PB18, PB19, PB20, PB21, PB22, PB23, PB24, PB25, PB26, PB27, PB28, PB29, PB30"
+    route: "/studio/publish"
     status: "planned"
   - id: studio-runs
     name: "Studio: Runs (grid, revert)"
     where: "apps/workspace/src/ingest/runs/RunsTab.tsx, runsGrid.ts"
     slice: "IS5d"
-    scenario: "B13"
-    route: ""
+    scenario: "B13, RN1, RN2, RN3, RN4, RN5, RN6, RN7, RN8, RN9, RN10, RN11, RN12, RN13, RN14, RN15, RN16, RN17"
+    route: "/studio/runs"
     status: "planned"
   - id: studio-runs-promotions
     name: "Studio: Runs, analyst promotions"
     where: "apps/workspace/src/ingest/runs/promotions.tsx, promotionsApi.ts"
     slice: "IS5d"
-    scenario: ""
-    route: ""
+    scenario: "RP1, RP2, RP3, RP4, RP5, RP6, RP7, RP8, RP9, RP10, RP11, RP12, RP13, RP14, RP15, RP16, RP17, RP18, RP19, RP20, RP21, RP22, RP23"
+    route: "/studio/runs/promotions"
     status: "planned"
   - id: studio-runs-drawn-merge
     name: "Studio: Runs, merge a drawn dataset"
     where: "apps/workspace/src/ingest/runs/drawnMerge.tsx, drawnMergeApi.ts"
     slice: "IS5d"
-    scenario: ""
-    route: ""
+    scenario: "DW1, DW2, DW3, DW4, DW5, DW6, DW7, DW8, DW9, DW10, DW11, DW12, DW13, DW14"
+    route: "/studio/runs/drawn-merge"
     status: "planned"
   - id: studio-runs-external-orchestration
     name: "Studio: Runs, external orchestration"
     where: "apps/workspace/src/ingest/runs/ExternalOrchestration.tsx"
     slice: "IS5d"
-    scenario: ""
+    scenario: "XO1, XO2, XO3, XO4, XO5, XO6, XO7, XO8, XO9, XO10, XO11, XO12"
     route: ""
     status: "planned"
   - id: studio-releases
@@ -180,7 +181,7 @@ functions:
     where: "apps/workspace/src/ingest/releases/"
     slice: "IS5a"
     scenario: "SR1, SR2, SR3, SR4, SR5, SR6, SR7, SR8, SR9, SR10, SR11, SR12, SR13, SR14, SR15, SR16, SK1, SK2, SK3, SK4, SO1, SO2, SO3"
-    route: ""
+    route: "/studio/releases"
     status: "planned"
   # Plain shared code with no screen. A whole-function line in PARITY_EXCEPTIONS.yaml.
   - id: studio-api-helpers
@@ -226,7 +227,16 @@ functions:
     name: "Cases, case brief, saved views, history (also access, settings, datasets, domains, new case)"
     where: "apps/workspace/src/investigation/, apps/workspace/src/views/, apps/workspace/src/history/"
     slice: "R4 (list), R5"
-    scenario: "A7, B14, B21, CS1, CS2, CS3, CS4, CS5, CS6, CS7, CS8, CS9, CS10, CS11, CS12, CS13, CS14, CS15, CS16, CS17, CS18, CS19, CS20, CS21, CS22, CS23, CS24, CS25, CS26, CS27, CS28, CS29, CS30, CS31, CS32, CS33, CS34, CS35, CS36, CS37, CS38, CS39, CS40, CS41, CS42, CS43, CS44, CS45, CS46, CS47, CS48, CS49, CS50, CS51, CS52, CS53, CS54, CS55, CS56, CS57, CS58, CS59, CS60, CS61"
+    scenario: "A7, B14, B21, CS1, CS2, CS3, CS4, CS5, CS6, CS7, CS8, CS9, CS10, CS11, CS12, CS13, CS14, CS15, CS16, CS17, CS18, CS19, CS20, CS21, CS22, CS23, CS24, CS25, CS26, CS27, CS28, CS29, CS30, CS31, CS32, CS33, CS34, CS35, CS36, CS37, CS38, CS39, CS40, CS41, CS42, CS43, CS44, CS45, CS46, CS47, CS48, CS49, CS50, CS51, CS52, CS53, CS54, CS55, CS56, CS57, CS58, CS59, CS60, CS61, CS62, CS63, CS64, CS65, CS66, CS67, CS68, CS69, CS70, CS71, CS72, CS73, CS74, CS75, CS76, CS77, CS78, CS79, CS80, CS81, CS82, CS83, CS84, CS85, CS86, CS87, CS88, CS89, CS90, CS91, CS92, CS93, CS94, CS95, CS96, CS97, CS98, CS99, CS100, CS101, CS102, CS103, CS104, CS105, CS106, CS107, CS108, CS109, CS110, CS111, CS112, CS113, CS114, CS115, CS116, CS117, CS118, CS119, CS120, CS121, CS122"
+    route: "/cases"
+    status: "planned"
+  # Slice GR1e2: a case's history on a page of its own, with a step restored by form, at /cases/history?case=…, a row of its own as GG2b's
+  # saved view has one (one id is one page in a tree). The function is the `cases-and-views` row's history; its route stays empty until I8.
+  - id: case-history
+    name: "A case's history, and restoring a step"
+    where: "apps/workspace/src/history/HistoryPanel.tsx; GOV.UK page apps/pages/server/caseHistory.ts"
+    slice: "GR1e2"
+    scenario: "CS111, CS112, CS113, CS114, CS115, CS116, CS117, CS118, CS119, CS120, CS121, CS122"
     route: ""
     status: "planned"
   # Slice GG2b: one saved view of a case, opened read-only at /cases/views?case=…&view=…, drawn by the graph module with its graph as paged
@@ -276,7 +286,7 @@ functions:
     name: "Documents: reader, a node's Messages, adding files"
     where: "apps/workspace/src/reader/, apps/workspace/src/dossier/, apps/workspace/src/content/"
     slice: "R5"
-    scenario: "A6, B6, DR1, DR2, DR3, DR4, DR5, DR6, DR7, DR8, DR9, DR10, DR11, DR12, DR13, DR14, DR15, DR16, DR17, DR18, DR19, DR20, DR21, DR22, DR23, DR24, DR25, DR26, DR27, DR28, DR29, DR30, DR31, DR32, DR33, DR34, DR35, DR36"
+    scenario: "A6, B6, DR1, DR2, DR3, DR4, DR5, DR6, DR7, DR8, DR9, DR10, DR11, DR12, DR13, DR14, DR15, DR16, DR17, DR18, DR19, DR20, DR21, DR22, DR23, DR24, DR25, DR26, DR27, DR28, DR29, DR30, DR31, DR32, DR33, DR34, DR35, DR36, DR37, DR38, DR39, DR40, DR41, DR42, DR43, DR44, DR45, DR46, DR47, DR48, DR49, DR50, DR51, DR52, DR53, DR54, DR55, DR56, DR57, DR58, DR59, DR60, DR61, DR62"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -311,12 +321,14 @@ functions:
     scenario: "A3, A7, A8, A12, B9, B10, B19"
     route: ""
     status: "planned"
-  # The plan has not yet named a build for this row; the inventory's own slice is kept.
+  # The plan has not yet named a build for this row; the inventory's own slice is kept. Slice AE1 built the assessment page
+  # (`/cases/assessment`, scenario AS) and AE2 its export of a subgraph and the report; its route stays empty until AE3's chart makes the
+  # function whole.
   - id: assessment-export
     name: "Assessment and export"
     where: "apps/workspace/src/assessment/, apps/workspace/src/export/"
     slice: "R7"
-    scenario: "A13, A14, A15"
+    scenario: "A13, A14, A15, AS1, AS2, AS3, AS4, AS5, AS6, AS7, AS8, AS9, AS10, AS11, AS12, AS13, AS14, AS15, AS16, AS17, AS18, AS19, AS20, AS21, AS22, AS23, AS24, AS25, AS26, AS27, AS28, AS29, AS30, AS31, AS32"
     route: ""
     status: "planned"
   # Split from the old `reports` row by the owner's ruling of 24 November 2026: the figures are slice GR3's. C8, C11 and C12 (spec/08) are proposed, not owner-ruled.

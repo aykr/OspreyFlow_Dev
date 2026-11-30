@@ -1,0 +1,6 @@
+[21/25] test/govuk/scripts-off/saved-view.spec.ts:20:3 › the saved view page with scripts switched off › GO1: two tables in the route's order, a link's ends named from the route's own items; no canvas; the stops in order
+[22/25] test/govuk/scripts-off/saved-view.spec.ts:38:3 › the saved view page with scripts switched off › GO2: forty items and sixty links are all in the tables, with the sentence saying so
+[23/25] test/govuk/scripts-off/studio-verify.spec.ts:34:3 › Verify (Test) on the GOV.UK tree with scripts switched off › VF11: the whole pipeline is tested with scripts switched off, and the tables read
+[24/25] test/govuk/scripts-off/studio-verify.spec.ts:35:3 › Verify (Test) on the GOV.UK tree with scripts switched off › VF11: the would-be alerts are read beside the rejections, with scripts switched off
+[25/25] test/govuk/scripts-off/studio-verify.spec.ts:40:3 › Verify's graph with scripts switched off (VF14) › VF14: the region says the graph needs scripts and nothing else; no canvas is shown; the tables are the content
+  25 passed (25.1s)

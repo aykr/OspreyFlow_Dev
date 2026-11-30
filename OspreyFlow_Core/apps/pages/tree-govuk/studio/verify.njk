@@ -1,0 +1,88 @@
+{#- Studio › Pipelines › Test, on the GOV.UK tree (slice IS5g1; scenario VF): the dataset's pipelines as links; for one, its Test's
+    heading and intro and Run the test, a POST button; after it, in the post's own response, the report as tables and lists: the counts,
+    Entities, Edges, the rejected rows by cause, and the alerts the sample would raise. Complete without a script. Above the tables, after
+    a Test with a graph to draw (slice IS5g2), the region "The graph this sample would make": with scripts on, the graph module
+    (`modules/graph/studio-verify.page.ts`) hides its sentence, shows the drawn part, which stays hidden without it, and draws the sample's
+    graph read-only from the page's data block; with scripts off the region is its one sentence. Past the gate's size the region says the
+    graph is not drawn, and there is no data block. With nothing to draw there is no region. The words are `server/views/verifyWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% from "studio/rights.njk" import gated %}
+{% block place %}
+{% if vv.kind == "none" %}{% if vv.problem %}<p class="govuk-body">{{ vv.problem }}</p>{% endif %}
+{% elif vv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ vv.problem }}</p>
+{% elif vv.kind == "list" %}
+<h2 class="govuk-heading-l">{{ vw.heading }}</h2>
+<p class="govuk-body">{{ vw.choose }}</p>
+<ul class="govuk-list">{% for l in vv.links %}<li><a class="govuk-link" href="{{ l.href }}">{{ l.text }}</a></li>{% endfor %}</ul>
+{% else %}{% set r = vv.report %}
+<p class="govuk-body"><a class="govuk-link" href="{{ vv.back }}">{{ vw.back }}</a></p>
+<h2 class="govuk-heading-l">{{ vw.heading }} <span class="govuk-caption-m">{{ vv.label }}</span></h2>
+{% if vv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ vv.problem }}</p></div></div>
+{% endif %}
+{% if not r %}<p class="govuk-body">{{ vw.intro }}</p>
+{% endif %}
+<form method="post" action="{{ vv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="pipeline" value="{{ vv.pipelineId }}">
+{{ gated(vw.run, vv.why, "test", "action", "test") }}
+</form>
+<p class="govuk-body-s">{{ vw.again }}</p>
+{% if r %}<p class="govuk-body">{{ vw.rowsRead(r.rowsRead, r.wholeSource) }} · {{ vw.deduplicated(r.rowsDeduplicated) }}</p>
+{% if r.rowsAlreadyLoaded > 0 %}<p class="govuk-body">{{ vw.alreadyLoaded(r.rowsAlreadyLoaded) }}</p>
+{% endif %}
+{% if r.masked %}<div class="govuk-inset-text" role="status">{{ vw.masked }}</div>
+{% endif %}
+{% if vv.graph %}<section class="studio-verify-graph" id="verify-graph" aria-labelledby="verify-graph-title">
+<h3 class="govuk-heading-m" id="verify-graph-title">{{ vw.graphHeading }}</h3>
+{% if vv.graph == "too-large" %}<p class="govuk-body">{{ vw.graphTooLarge }}</p>
+{% else %}<p class="govuk-body" id="verify-graph-scripts-off">{{ vw.graphNeedsScripts }}</p>
+<div class="studio-verify-graph__drawn" id="verify-graph-drawn" hidden>
+<p id="verify-graph-help" class="govuk-hint">{{ vw.canvasHelp }}</p>
+<div class="studio-verify-graph__zoom" role="group" aria-label="Zoom">
+<button type="button" class="govuk-button govuk-button--secondary" data-action="zoom-in">{{ vw.zoomIn }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="zoom-out">{{ vw.zoomOut }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="fit">{{ vw.fit }}</button>
+</div>
+<div class="studio-verify-graph__canvas network-canvas" id="graph" role="application" tabindex="0" aria-label="{{ vw.canvasLabel }}" aria-describedby="verify-graph-help"></div>
+<p class="studio-verify-graph__announce" id="verify-graph-announce" role="status" aria-live="polite"></p>
+</div>
+{% endif %}</section>
+{% endif %}
+{% if r.entities | length %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ vw.entities }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in vw.entityColumns %}<th scope="col" class="govuk-table__header{% if not loop.first %} govuk-table__header--numeric{% endif %}">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">{% for e in r.entities %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ e.type }}</th><td class="govuk-table__cell govuk-table__cell--numeric">{{ e.created }}</td><td class="govuk-table__cell govuk-table__cell--numeric">{{ e.referenced }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+{% if r.edges | length %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ vw.edges }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in vw.edgeColumns %}<th scope="col" class="govuk-table__header{% if not loop.first %} govuk-table__header--numeric{% endif %}">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">{% for e in r.edges %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ e.type }}</th><td class="govuk-table__cell govuk-table__cell--numeric">{{ e.created }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+{% if r.rejections | length %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ vw.rejections }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in vw.rejectionColumns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">{% for g in r.rejections %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ g.reason }}</th><td class="govuk-table__cell">{{ g.count }}</td><td class="govuk-table__cell">{% for s in g.samples %}{{ s }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+<section class="studio-would-raise" aria-labelledby="would-raise-title">
+<h3 class="govuk-heading-m" id="would-raise-title">{{ vw.alertsHeading }}</h3>
+<p class="govuk-body">{% if r.judged == 0 and r.notJudged | length == 0 %}{{ vw.noRule }}{% else %}{{ vw.judged(r.judged) }}{% endif %}</p>
+{% if r.wouldRaise | length %}<ul class="govuk-list govuk-list--bullet">{% for w in r.wouldRaise %}<li>{{ w }}</li>{% endfor %}</ul>
+{% elif r.judged > 0 %}<p class="govuk-body">{{ vw.noneRaised }}</p>
+{% endif %}
+{% if r.notJudged | length %}<h4 class="govuk-heading-s">{{ vw.notJudged }}</h4>
+<ul class="govuk-list govuk-list--bullet">{% for n in r.notJudged %}<li>{{ n }}</li>{% endfor %}</ul>
+{% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}
+{% block page_data %}{% if draws %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block scripts %}{{ super() }}{% if draws %}{% set graph = assetIfBuilt('modules/graph/studio-verify.page.ts') %}{% if graph %}<script type="module" src="{{ graph }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}{% endblock %}

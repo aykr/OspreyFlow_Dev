@@ -1,0 +1,8 @@
+tree-govuk/live-graph.njk mounts the Sigma module modules/graph/live-graph.page.ts
+tree-govuk/saved-view.njk mounts the Sigma module modules/graph/saved-view.page.ts
+tree-govuk/studio/verify.njk mounts the Sigma module modules/graph/studio-verify.page.ts
+server/liveGraph.ts names the Sigma module modules/graph/live-graph.page.ts
+server/savedView.ts names the Sigma module modules/graph/saved-view.page.ts
+server/verify.ts names the Sigma module modules/graph/studio-verify.page.ts
+server/views/savedViewWords.ts names the Sigma module modules/graph/saved-view.page.ts
+server/views/verifyWords.ts names the Sigma module modules/graph/studio-verify.page.ts

@@ -175,16 +175,23 @@ def parity_problems(tmp_path: Path) -> list[str]:
 
 
 def test_the_real_tree_is_partial() -> None:
-    """Today `FUNCTIONS.yaml` has 53 rows (GG2f2 added two), the GOV.UK tree's route list holds Help and the pages after it, each once, and two rows carry a
-    route (Help's and the alert monitoring figures'), since the other pages' functions are not complete and their rows' routes stay empty.
+    """Today `FUNCTIONS.yaml` has 54 rows (GG2f2 added two, GG2b, GG2e1 and GR1e2 one each over main's), the GOV.UK tree's route list holds
+    Help and the pages after it, each once, and the rows whose functions are complete carry a route (Help's among them, each a path the
+    list holds), while the others' routes stay empty.
     Which pages the list holds is checked against the page modules in one place, `apps/pages/test/govuk/help.test.ts` (HP9), not pinned
     here, so a page added to the tree edits nothing in this file (`test_route_pins.py`)."""
-    assert len(real_rows()) == 53
+    assert len(real_rows()) == 54
     assert tree_parity.govuk_tree_state() == PARTIAL
     assert tree_parity.ROUTE_LIST.is_file(), "the GOV.UK tree's route list is gone"
     listed = tree_parity._routes(tree_parity.ROUTE_LIST)
     assert "/help" in listed and len(set(listed)) == len(listed), listed
-    assert [row["id"] for row in real_rows() if row["route"]] == ["reports-figures", "help"]
+    # A row carries a route once its function is complete, and that route is in the list; which rows are complete is each page's
+    # own scenario test's to hold, so a row that closes edits nothing here (slice GS3 closed `studio-releases`; this line had named
+    # the routed rows).
+    routed = [row for row in real_rows() if row["route"]]
+    assert any(row["id"] == "help" for row in routed), routed
+    assert all(row["route"] in listed for row in routed), [row["route"] for row in routed if row["route"] not in listed]
+    assert len(routed) < len(real_rows())
 
 
 def real_defaults_problems() -> list[str]:
@@ -203,7 +210,7 @@ def real_defaults_problems() -> list[str]:
 def test_the_defaults_point_at_the_real_files() -> None:
     """The real call is partial whatever it reads (every absent file means partial), so say where it reads."""
     assert real_defaults_problems() == []
-    assert len(tree_parity._mappings(tree_parity.FUNCTIONS, "functions") or []) == 53
+    assert len(tree_parity._mappings(tree_parity.FUNCTIONS, "functions") or []) == 54
     assert tree_parity._mappings(tree_parity.EXCEPTIONS, "exceptions"), (
         "the real exception lines did not load"
     )

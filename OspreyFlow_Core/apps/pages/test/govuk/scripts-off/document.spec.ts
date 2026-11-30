@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { PNG } from "../documentConduit.js";
-import { ADD_TAB_ORDER, CASE_ID, DOCUMENT_TAB_ORDER, FILM_TAB_ORDER, KEPT_TAB_ORDER, namedTabOrder, openDocument, tabOrderPastControls, withDocuments } from "../documentServer.js";
+import { ADD_TAB_ORDER, CASE_ID, DOCUMENT_TAB_ORDER, PHOTO_TAB_ORDER, markByKeyboard, findingsByKeyboard, FILM_TAB_ORDER, KEPT_TAB_ORDER, namedTabOrder, openDocument, tabOrderPastControls, withDocuments } from "../documentServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -26,7 +26,7 @@ test.describe("the reader page with scripts switched off", () => {
       expect(await tabOrder(page)).toEqual(DOCUMENT_TAB_ORDER);
       await openDocument(page, base, "k-photo");
       await expect.poll(() => page.getByRole("img", { name: "A picture from the document" }).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
-      expect(await tabOrder(page)).toEqual(DOCUMENT_TAB_ORDER);
+      expect(await tabOrder(page)).toEqual(PHOTO_TAB_ORDER);
       await openDocument(page, base, "k-film");
       expect(await tabOrderPastControls(page)).toEqual(FILM_TAB_ORDER);
     });
@@ -80,5 +80,9 @@ test.describe("the reader page with scripts switched off", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("gate-photo.png");
       await expect.poll(() => page.getByRole("img", { name: "A picture from the document" }).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
     });
+  });
+  test("DO9 (DR48, DR62): words marked as an entity, and a document's findings scanned, accepted and rejected, by keyboard alone with scripts off", async ({ page }) => {
+    await withDocuments(assets, (base) => markByKeyboard(page, base));
+    await withDocuments(assets, (base) => findingsByKeyboard(page, base));
   });
 });

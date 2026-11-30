@@ -5,7 +5,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { FROM_THE_DATASET } from "./CaseDomains";
+import { FROM_THE_DATASET } from "@ospreyflow/glass-shared";
 import { CaseSettings } from "./CaseSettings";
 
 afterEach(() => {
