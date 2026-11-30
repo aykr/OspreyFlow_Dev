@@ -19,6 +19,8 @@ import { WebSocketServer } from "ws";
 import type { WebSocket } from "ws";
 
 import type { Assets } from "./helpServer.js";
+import { askConduit } from "./askConduit.js";
+import type { AskConduit, World as AskWorld } from "./askConduit.js";
 import { casesConduit } from "./casesConduit.js";
 import { batchFixture, isBatchPath } from "./batchConduit.js";
 import type { BatchWorld, Recorded as BatchRecorded } from "./batchConduit.js";
@@ -117,12 +119,14 @@ export interface LiveServer {
   /** The resolution routes' fixture (`resolutionConduit.ts`, slice GG4i3): its calls, and the case's threshold now. */
   resolutionCalls: ResolutionCall[];
   resolution: { stored: number | null };
+  /** The ask fixture's calls (`askConduit.ts`, slice GA1e), when the case gave it a world: the conversation and an answer's add. */
+  askCalls: AskConduit["calls"];
 }
 
 export async function withLive(
   assets: Assets,
   run: (server: LiveServer) => Promise<void>,
-  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; rightsByReader?: string[][]; levelsByReader?: Level[]; world?: ExpandWorld; batch?: BatchWorld; metrics?: MetricsOptions; resolution?: ResolutionOptions; pictures?: PictureWorld; clearance?: number; manual?: { hidden?: string[]; after?: unknown[] } } = {},
+  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; rightsByReader?: string[][]; levelsByReader?: Level[]; world?: ExpandWorld; batch?: BatchWorld; metrics?: MetricsOptions; resolution?: ResolutionOptions; pictures?: PictureWorld; clearance?: number; manual?: { hidden?: string[]; after?: unknown[] }; ask?: AskWorld } = {},
 ): Promise<void> {
   const readers = options.readers ?? 1;
   const tokens = Array.from({ length: readers }, () => bearer());
@@ -183,6 +187,9 @@ export async function withLive(
       push(frame);
     },
   });
+  // The Ask & Chat routes (GA1e), only where a case asks for them: the case's conversation and an answer's add are the ask fixture's,
+  // over its world held at this case's id, each reader the world's senior (an Editor who may ask).
+  const asking = options.ask ? await askConduit({ world: { ...options.ask, case_id: CASE }, readers: tokens.map((token) => ({ token, key: "senior" })) }) : undefined;
   const state: LiveServer = {
     base: "",
     streams: [],
@@ -206,6 +213,7 @@ export async function withLive(
     metrics: metrics?.state ?? { membership: "main" },
     resolutionCalls: resolution?.calls ?? [],
     resolution: resolution?.state ?? { stored: null },
+    askCalls: asking?.calls ?? [],
   };
   const front = createServer((req, res) => {
     // The picture routes and the handling scheme are the picture fixture's (GG2h1); it reads the body itself.
@@ -215,6 +223,16 @@ export async function withLive(
       const chunks: Buffer[] = [];
       req.on("data", (chunk: Buffer) => chunks.push(chunk));
       req.on("end", () => manual.handle(req, res, Buffer.concat(chunks).toString("utf8")));
+      return;
+    }
+    // The conversation and an answer's add are the ask fixture's (GA1e), when the case gave it a world.
+    if (asking && new RegExp(`^/v1/investigations/${CASE}/(questions|working-set/add-by-ids)$`).test(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
+      const target = new URL(asking.url);
+      const onward = forward({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
+        res.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(res);
+      });
+      req.pipe(onward);
       return;
     }
     // The batch and add-by-identifiers routes are the batch fixture's (GG2f2).
@@ -334,6 +352,7 @@ export async function withLive(
       front.closeAllConnections();
     });
     await http.stop();
+    await asking?.stop();
   }
 }
 

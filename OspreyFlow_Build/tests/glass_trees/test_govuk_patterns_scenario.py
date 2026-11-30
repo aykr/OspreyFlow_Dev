@@ -21,6 +21,21 @@ writes them again. The page test (`apps/pages/test/govuk/patterns.test.ts`) is t
 * a keyboard id offered with no case, an ask id not GA1f's           -> `test_the_offered_keyboard_ids_are_the_registry_s`
 * the fixture Conduit's answers and refusals not the real routes'    -> `test_the_fixture_s_answers_are_the_real_routes`,
                                                                         `test_the_fixture_refuses_as_the_real_routes_refuse`
+* the ask (slice GA1f): a field of `AskToSearchRequest` sent that the
+  scenario leaves out, a reason of `could_not_express` the page words
+  otherwise than the route, the ask sent without GA1b's own signal or
+  from the builder's own module                                      -> `test_the_ask_sends_its_question_alone_and_says_the_route_s_reasons`
+* the real `POST .../patterns/ask` refusing in another order than the
+  fixture's, or a proposal of this page pinning a node               -> `test_the_ask_route_refuses_in_the_fixture_s_order`,
+                                                                        `test_a_proposal_of_this_page_pins_nothing`
+
+**The ask (slice GA1f; the part GG4i1's brief called GG4i1b, retired).** `POST .../patterns/ask` is run through the real app as the other
+routes are: its right (`ask_model`), the case's gate at Viewer, the body's validation (`AskToSearchRequest`, `extra="forbid"`), the real
+`PatternAskService` (the reader's own working set, the real `parse_proposal` and the preview's own count over the world's graph) and its
+exception handler for `could_not_express`. The model is the route's own tests' stand-in, `RecordingModel`
+(`tests/services/api/test_pattern_ask.py`), answering the world's fixed model answer for each question (`asks`), behind the real routing
+(`RoutedModel`, with the deployment's own model alone, so the proposal names the engine the routing chose); a post refused before the model
+reaches `_NoModel`, which fails. What a real model would propose is the golden set's, not this file's.
 
 **The real routes, in process.** `POST .../patterns/preview`, `POST .../patterns/run`, `POST .../patterns/save`, `GET .../patterns`,
 `GET .../patterns/{id}`, `POST .../search`, `POST .../working-set/add-by-ids`, `GET /v1/investigations/{id}`, `GET /v1/investigations`
@@ -44,7 +59,8 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/pages/test/govuk/{keyboard,scripts-off}/patterns.spec.ts`, `apps/pages/server/{patterns,pageList}.ts`,
 `apps/pages/server/views/patternsWords.ts`, `apps/workspace/src/patterns/QueryBuilderPanel.tsx`,
 `packages/glass-shared/src/{index.ts,patterns/store.ts,patterns/store.test.ts}`, `packages/glass-shared/src/keyboard/actionRegistry.ts`,
-`packages/schemas/{domain,search}.py`, `services/api/patterns.py`, `services/api/working_set/models.py`, and the sources the scenario's
+`packages/schemas/{domain,search}.py`, `services/api/{patterns,pattern_ask}.py`, `services/api/working_set/models.py`,
+`apps/pages/server/patternsAsk.ts`, `apps/pages/test/govuk/patterns-ask.test.ts`, and the sources the scenario's
 rows cite. It imports the real app.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,
@@ -69,6 +85,8 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from services.api import app as conduit
+from services.api.model_routing import ModelRoutes, RoutedModel
+from services.api.pattern_ask import PatternAskService
 from services.api.investigations import (
     AccessLevel,
     InsufficientAccessError,
@@ -95,6 +113,7 @@ from schemas.domain import (
     SourceRef,
     Subgraph,
 )
+from tests.services.api.test_pattern_ask import RecordingModel
 from tests.services.api.working_set.fakes import FakeWorkingSetStore
 
 BUILD = Path(__file__).resolve().parents[2]
@@ -126,13 +145,21 @@ DOMAIN = CORE / "packages" / "schemas" / "domain.py"
 SEARCH_SCHEMA = CORE / "packages" / "schemas" / "search.py"
 PATTERNS = CORE / "services" / "api" / "patterns.py"
 WS_MODELS = CORE / "services" / "api" / "working_set" / "models.py"
+PATTERN_ASK = CORE / "services" / "api" / "pattern_ask.py"
+#: GA1f's page test and module: the ask's rows (PQ24 on) name the test.
+ASK_TEST_NAME = "patterns-ask.test.ts"
+ASK_TEST = PAGES / "test" / "govuk" / ASK_TEST_NAME
+ASK_MODULE = PAGES / "server" / "patternsAsk.ts"
+FIRST_ASK_ROW = 24
+#: B19's row, the last of the builder's own table (GG4i1's); the ask's rows follow it in their own part.
+B19_ROW = "PQ23"
 
 SECTION = "## Scenario PQ"
 ID = re.compile(r"^PQ\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(PQ\d+): """)
 PAGE_TEST_NAME = "patterns.test.ts"
 PATH = "/cases/patterns"
-EXPECTED_IDS = [f"PQ{n}" for n in range(1, 24)]
+EXPECTED_IDS = [f"PQ{n}" for n in range(1, 38)]
 ROW = "query-builder"
 ROW_SCENARIO = "A3, A7, A8, A12, B9, B10, B19"
 
@@ -147,6 +174,8 @@ MODELS: dict[str, Path] = {
     "AddedByIds": WS_MODELS,
     "SearchPageResponse": SEARCH_SCHEMA,
     "SearchResult": SEARCH_SCHEMA,
+    "PatternProposal": PATTERN_ASK,
+    "CouldNotExpressBody": PATTERN_ASK,
 }
 
 #: What each behaviour of the page is, by id (the brief's table of cases, 1 to 18, and the duties beside them).
@@ -173,14 +202,30 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the trees and the lists": ("PQ21",),
     "each check red": ("PQ22",),
     "B19, last": ("PQ23",),
+    # The ask (slice GA1f): its brief's twelve cases, and the restore beside them.
+    "ask: one post of the question alone, the proposal drawn": ("PQ24",),
+    "ask: nothing runs": ("PQ25",),
+    "ask: a new pattern, and the restore": ("PQ26",),
+    "ask: the count, a floor at least": ("PQ27",),
+    "ask: could_not_express and the model's refusals": ("PQ28",),
+    "ask: a blank or too long question": ("PQ29",),
+    "ask: access control by right": ("PQ30",),
+    "ask: access control by the case": ("PQ31",),
+    "ask: access control by the proposal": ("PQ32",),
+    "ask: the long call": ("PQ33",),
+    "ask: no id, no key, no prompt": ("PQ34",),
+    "ask: keyboard and scripts off": ("PQ35",),
+    "ask: the fixture": ("PQ36",),
+    "ask: each check red": ("PQ37",),
 }
 
-#: The keyboard ids of the panel that are a later part's, and that part: *Ask to search* is GA1f's (the brief's GG4i1b).
+#: The keyboard ids of the panel that are a later part's, and why: *Ask to search*'s own two are GA1f's and offered (the brief's GG4i1b,
+#: retired); choosing an engine is a later part's, as GA1b's question 4.
 LATER = {
-    "ask-to-search-propose-pattern": "GA1f",
-    "restore-the-previous-pattern-after-ask": "GA1f",
-    "choose-the-ask-to-search-engine-by-keyboard": "GA1f",
+    "choose-the-ask-to-search-engine-by-keyboard": "a later part: choosing the engine",
 }
+#: The ask's ids this page offers (slice GA1f), each proved in the keyboard folder.
+ASK_OFFERED = ("ask-to-search-propose-pattern", "restore-the-previous-pattern-after-ask")
 #: The panel's ids the page has no counterpart for at all, and why.
 NONE_HERE = {"open-a-folded-part-by-keyboard": "no part of this page folds"}
 
@@ -521,6 +566,106 @@ def _case(data: dict[str, Any], case: str | None = None) -> str:
     return f"/v1/investigations/{case or data['case_id']}"
 
 
+class _NoModel:
+    """Stands in for the model a refused ask must never reach: reached, it fails the test (the route's order is not the fixture's)."""
+
+    async def extract(self, req: Any) -> Any:
+        raise AssertionError("a refused ask reached the model: the route's order is not the fixture's")
+
+
+def _model_for(data: dict[str, Any], body: Any) -> Any:
+    """The route's own tests' stand-in, answering the world's fixed model answer for the question posted, behind the real routing
+    with the deployment's own model alone; `_NoModel` for a question the world gives no model answer."""
+    question = body.get("question") if isinstance(body, dict) else None
+    named = next((a for a in data.get("asks", {}).values() if a["question"] == question), None)
+    if named is None:
+        return _NoModel()
+    return RoutedModel(RecordingModel(copy.deepcopy(named["model"])), routes=ModelRoutes(locals={"extraction": "local-model"}))  # type: ignore[arg-type]
+
+
+def real_ask_call(data: dict[str, Any], key: str, body: Any, case: str | None = None) -> tuple[int, Any]:
+    """What the real app answers the reader `key` posting `body` to `POST .../patterns/ask` (slice GA1f): the route's right, the
+    case's gate at Viewer, the body's validation, the real service (the reader's working set, `parse_proposal`, the preview's own
+    count over the world's graph) and the handler of `could_not_express`."""
+    who = data["readers"][key]
+    principal = Principal(id=who["id"], clearance=who["clearance"], org_unit=who["unit"], roles=who["roles"])
+    graph = _Graph(data)
+    ontology = OntologySchema.model_validate(data["ontology"])
+    working_set = WorkingSetService(graph, FakeWorkingSetStore(), _SCHEME)  # type: ignore[arg-type]
+    service = PatternAskService(working_set, graph, _model_for(data, body), default_model="local-model")  # type: ignore[arg-type]
+    overrides: dict[Callable[..., Any], Callable[[], Any]] = {
+        conduit.get_principal: lambda: principal,
+        conduit.get_investigations: lambda: _Investigations(data, who["level"], data["unit"]),
+        conduit.get_audit: lambda: _Audit(),
+        conduit.get_graph: lambda: graph,
+        conduit.get_ontology: lambda: ontology,
+        conduit.get_working_set: lambda: working_set,
+        conduit.get_pattern_ask: lambda: service,
+    }
+    before = dict(conduit.app.dependency_overrides)
+    conduit.app.dependency_overrides.update(overrides)
+    try:
+        response = TestClient(conduit.app, raise_server_exceptions=False).post(f"{_case(data, case)}/patterns/ask", json=body)
+    finally:
+        conduit.app.dependency_overrides.clear()
+        conduit.app.dependency_overrides.update(before)
+    try:
+        return response.status_code, response.json()
+    except ValueError:
+        return response.status_code, response.text
+
+
+def ask_body(data: dict[str, Any], name: str) -> dict[str, Any]:
+    return {"question": data["asks"][name]["question"]}
+
+
+#: A question of exactly 1,000 characters, the most the route takes: the world's `long` ask is it.
+LONG_QUESTION = ("Which orders are open? " * 50)[:1000]
+
+
+def real_ask_answers(data: dict[str, Any]) -> dict[str, Any]:
+    """What the real route sends each reader the world names, for each question it asks (`asked.ask`), by `reader|ask`."""
+    out: dict[str, Any] = {}
+    for reader, name in data["asked"]["ask"]:
+        status, body = real_ask_call(data, reader, ask_body(data, name))
+        assert status == 200, (reader, name, status, body)
+        out[f"{reader}|{name}"] = body
+    return out
+
+
+#: Each refusal of an ask the fixture models, in the route's order (the right, the case's gate, the body, then the model's answer): the
+#: reader, the case (None: the world's) and the body posted (a name of the world's `asks`, or the body itself).
+ASK_REFUSED: dict[str, tuple[str, str | None, str | dict[str, Any]]] = {
+    "no_right": ("no-right", None, "lines"),
+    "no_right_no_case": ("no-right", "c-no-such-case", "lines"),
+    "engineer": ("engineer", None, "lines"),
+    # The right before the body: a reader without it posting a blank question is refused for the right.
+    "engineer_blank": ("engineer", None, {"question": ""}),
+    "unshared": ("unshared", None, "lines"),
+    "elsewhere": ("elsewhere", None, "lines"),
+    "no_case": ("analyst", "c-no-such-case", "lines"),
+    # The case before the body.
+    "no_case_blank": ("analyst", "c-no-such-case", {"question": ""}),
+    "blank": ("analyst", None, {"question": ""}),
+    "spaces": ("analyst", None, {"question": "   "}),
+    "too_long": ("analyst", None, {"question": "x" * 1001}),
+    "unknown_key": ("analyst", None, {"question": "Which lines called both the Northgate depot desk and the Harbour supplies desk?", "_csrf": "t"}),
+    "declined": ("analyst", None, "declined"),
+    "selected": ("analyst", None, "selected"),
+    "sensitive": ("analyst", None, "sensitive"),
+}
+
+
+def real_ask_refusals(data: dict[str, Any]) -> dict[str, Any]:
+    """`{refusal: {status, body}}`: what the real route answers each refused ask."""
+    out: dict[str, Any] = {}
+    for name, (key, case, posted) in ASK_REFUSED.items():
+        body = ask_body(data, posted) if isinstance(posted, str) else posted
+        status, answer = real_ask_call(data, key, body, case)
+        out[name] = {"status": status, "body": answer}
+    return out
+
+
 def add_key(reader: str, ids: list[str], gone: list[str]) -> str:
     return f"{reader}|{','.join(ids)}|{','.join(gone)}"
 
@@ -571,6 +716,7 @@ def real_answers(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
         status, body = real_call(data, reader, "POST", f"{_case(data)}/patterns/save", body={"pattern_id": None, "name": "Common contacts", "definition": data["patterns"][pattern]})
         assert status == 201, (reader, pattern, status, body)
         out["save"][f"{reader}|{pattern}"] = _unfresh(body)
+    out["ask"] = real_ask_answers(data)
     return out
 
 
@@ -652,11 +798,12 @@ def real_refusals(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
     for name, (key, case, cap) in ADD_REFUSED.items():
         status, body = real_call(data, key, "POST", f"{_case(data, case)}/working-set/add-by-ids", body={"node_ids": ADD_IDS, "link_ids": []}, cap=cap)
         out["add"][name] = {"status": status, "body": body}
+    out["ask"] = real_ask_refusals(data)
     return out
 
 
 #: The rights the page and the routes ask about: the fixture's `ROLE_RIGHTS` holds these of each role, as `rights_for` gives them.
-ASKED_RIGHTS = {"investigate"}
+ASKED_RIGHTS = {"ask_model", "investigate"}
 
 
 def names(listed: str) -> list[str]:
@@ -791,6 +938,9 @@ def inputs() -> dict[str, Any]:
         "registry": read(REGISTRY),
         "keyboard": read(KEYBOARD_TEST) if KEYBOARD_TEST.is_file() else "",
         "models": {name: read(path) for name, path in MODELS.items()},
+        "ask_test": read(ASK_TEST) if ASK_TEST.is_file() else "",
+        "ask_module": read(ASK_MODULE) if ASK_MODULE.is_file() else "",
+        "pattern_ask": read(PATTERN_ASK),
     }
 
 
@@ -815,17 +965,21 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the query builder page is the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        if PAGE_TEST_NAME not in page_test:
-            found.append(f"{row_id} names no page test")
+        named = ASK_TEST_NAME if int(row_id[2:] or 0) >= FIRST_ASK_ROW else PAGE_TEST_NAME
+        if not re.search(rf"`{re.escape(named)}`", page_test):
+            found.append(f"{row_id} names no page test (it should name {named})")
     if list(rows) != EXPECTED_IDS:
         found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")
-    if rows and not rows.get(EXPECTED_IDS[-1], [""])[0].startswith("B19 on the GOV.UK tree"):
-        found.append(f"{EXPECTED_IDS[-1]}, the last row, is not B19's")
+    if rows and not rows.get(B19_ROW, [""])[0].startswith("B19 on the GOV.UK tree"):
+        found.append(f"{B19_ROW}, the last row of the builder's own table, is not B19's")
+    ask_part = section.split("### Ask to search, scripts off (slice GA1f)")
+    if len(ask_part) != 2 or any(f"| {row_id} |" in ask_part[0] for row_id in EXPECTED_IDS[FIRST_ASK_ROW - 1 :]):
+        found.append("the ask's rows are not in their own part after B19's")
     for behaviour, ids in BRIEF.items():
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    named_in_tests = set(TITLE.findall(data["page_test"]))
+    named_in_tests = set(TITLE.findall(data["page_test"])) | set(TITLE.findall(data["ask_test"]))
     for row_id in sorted(set(rows) - named_in_tests):
         found.append(f"{row_id} names {PAGE_TEST_NAME} but no case of it is titled {row_id}")
     for row_id in sorted(named_in_tests - set(rows)):
@@ -845,7 +999,15 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the refusal", "**the same 404 page, words and status, as a path nothing serves**"),
         ("a step writes nothing", "**Each step posts the whole pattern back in a hidden field and the page answers with the next state, a `200`: nothing is written by a step**"),
         ("count first", "**no run is sent**"),
-        ("the ask's absence", "*Ask to search* is not on this page: it is GA1f's."),
+        ("the ask's part", "*Ask to search* is GA1f's, in its own part below (PQ24 to PQ37)"),
+        ("what asking is", "**What asking is.**"),
+        ("waiting for the model", "**Waiting for the model.**"),
+        ("who may ask", "**Who may ask.**"),
+        ("what is sent", "**Sent, by field name.**"),
+        ("the proposal drawn into the forms", "**The proposal is drawn into this page's own forms as if the person had drawn it**"),
+        ("nothing runs", "**Nothing runs** (rule 5: a proposal is the model's and is never confirmed)"),
+        ("the ask's merge", "**Its merge waits for WS4b, through GG4i1**"),
+        ("one id, GG4i1b retired", "the id GG4i1b is retired"),
         ("the Default tree", "answers `/cases/patterns` as a path nothing serves"),
         ("the filtering rule", "filters nothing after an answer comes"),
         ("the merge", "**Its merge waits for WS4b**"),
@@ -908,7 +1070,16 @@ def module_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"the page module does not name {label}: {needle!r}")
     code = re.sub(r"/\*[\s\S]*?\*/|//.*", "", text)
     if re.search(r'"patterns", "ask"|patterns/ask', code):
-        found.append("the page module asks the ask route: *Ask to search* is GA1f's")
+        found.append("the page module asks the ask route itself: *Ask to search* is patternsAsk.ts's (slice GA1f)")
+    ask = re.sub(r"/\*[\s\S]*?\*/|//.*", "", data["ask_module"])
+    if len(re.findall(r'v1\("investigations", caseId, "patterns", "ask"\)', ask)) != 1:
+        found.append("patternsAsk.ts does not ask the ask route once")
+    if not re.search(r"deadline: deadline\(ASK_DEADLINE_MS\)", ask):
+        found.append("patternsAsk.ts does not send the ask with GA1b's own signal (`deadline(ASK_DEADLINE_MS)`)")
+    if re.search(r'"patterns", "(?:preview|run)"', ask):
+        found.append("patternsAsk.ts counts or runs: nothing runs until the person presses Count or Run (rule 5)")
+    if not re.search(r"\bpatternsAsk\b|from \"\./patternsAsk\.js\"", text):
+        found.append("the page module does not hand the ask to patternsAsk.ts")
     if re.search(r"\bjobs\b", code):
         found.append("the page module reads a job: a job's result is the owner's question 4 (b)")
     if not re.search(r"\bpatternsPage\b", data["page_list"]):
@@ -947,6 +1118,58 @@ def census_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"the scenario's checked sentence names {checked_sentence.get(model, [])} of {model}, the page checks {checked}")
     for model in sorted((set(left_sentence) | set(checked_sentence)) - set(data["models"])):
         found.append(f"the scenario's census sentences name {model}, which the page does not read")
+    return found
+
+
+def _sent_sentence(section: str) -> tuple[list[str], list[str]]:
+    """What the scenario says is sent of `AskToSearchRequest`, and what it leaves out."""
+    para = next((p for p in section.split("\n\n") if p.startswith("**Sent, by field name.**")), "")
+    body = re.sub(r"\([^)]*\)", "", para)
+    sent_part, _, left_part = body.partition("it leaves out")
+    return re.findall(r"`(\w+)`", sent_part.split("the page sends", 1)[-1]), re.findall(r"`(\w+)`", left_part)
+
+
+def _route_reasons(source: str) -> tuple[list[str], dict[str, str]]:
+    """The `Reason` literal of `pattern_ask.py`, and its `_DETAIL` words, as written."""
+    tree = ast.parse(source)
+    reasons: list[str] = []
+    details: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "Reason" for t in node.targets):
+            value = node.value
+            if isinstance(value, ast.Subscript) and isinstance(value.slice, ast.Tuple):
+                reasons = [e.value for e in value.slice.elts if isinstance(e, ast.Constant)]
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.target.id == "_DETAIL" and node.value is not None:
+            details = ast.literal_eval(node.value)
+    return reasons, details
+
+
+def ask_problems(data: dict[str, Any]) -> list[str]:
+    """Slice GA1f: what the page sends of `AskToSearchRequest` is the scenario's sentence and the model's fields; each reason of
+    `could_not_express` has the page's words, the route's own fixed words where it has them."""
+    found: list[str] = []
+    words = data["words"]
+    block = re.search(r"export const ASK_SENT = \{\s*AskToSearchRequest: \{ sent: \[([^\]]*)\], left: \[([^\]]*)\] \},?\s*\} as const;", words)
+    if block is None:
+        return ["patternsWords.ts declares no ASK_SENT for AskToSearchRequest"]
+    sent, left = names(block.group(1)), names(block.group(2))
+    parsed = model_fields(data["pattern_ask"], "AskToSearchRequest")
+    fields = parsed[0] if parsed else []
+    if sorted(sent + left) != sorted(fields) or set(sent) & set(left):
+        found.append(f"ASK_SENT {sent} and {left} are not AskToSearchRequest's fields {fields}")
+    said_sent, said_left = _sent_sentence(section_of(data["spec_08"]))
+    if sorted(said_sent) != sorted(sent) or sorted(said_left) != sorted(left):
+        found.append(f"the scenario's sent sentence says {said_sent} sent and {said_left} left out, the page sends {sent} and leaves out {left}")
+    reasons, details = _route_reasons(data["pattern_ask"])
+    if not reasons:
+        return [*found, "pattern_ask.py declares no Reason as the check reads it"]
+    table = re.search(r"export const COULD_NOT_EXPRESS = \{(.*?)\n\} as const;", words, flags=re.DOTALL)
+    held = dict(re.findall(r'^\s*(\w+): "([^"]*)",?$', table.group(1), flags=re.MULTILINE)) if table else {}
+    if sorted(held) != sorted(reasons):
+        found.append(f"the page words the reasons {sorted(held)}, the route has {sorted(reasons)}")
+    for reason, detail in details.items():
+        if reason in held and held[reason] != detail:
+            found.append(f"the page's words for {reason} are not the route's: {held[reason]!r}")
     return found
 
 
@@ -996,10 +1219,13 @@ def keyboard_problems(data: dict[str, Any]) -> list[str]:
     later_block = re.search(r"export const NOT_OFFERED_PATTERN_ACTIONS = \{(.*?)\} as const;", data["words"], flags=re.DOTALL)
     offered = names(offered_block.group(1)) if offered_block else []
     later = dict(re.findall(r'"([^"]+)": "([^"]+)"', later_block.group(1))) if later_block else {}
+    for action in ASK_OFFERED:
+        if action not in offered:
+            found.append(f"the ask's {action} is not offered: it is GA1f's own")
     if sorted(offered + list(later)) != sorted(ids) or len(offered) + len(later) != len(ids):
         found.append(f"the page's offered and not-offered ids {sorted(offered + list(later))} are not QUERY_BUILDER_ACTIONS {sorted(ids)}")
     if later != {**LATER, **NONE_HERE}:
-        found.append(f"the ids not offered are {later}, not the ask's as GA1f's and the fold as none here")
+        found.append(f"the ids not offered are {later}, not the engine's choice as a later part's and the fold as none here")
     for action in offered:
         count = len(re.findall(rf'registerCovered\("QUERY_BUILDER_ACTIONS", "{re.escape(action)}"\)', data["keyboard"]))
         if count != 1:
@@ -1019,6 +1245,7 @@ CHECKS = (
     census_problems,
     move_problems,
     keyboard_problems,
+    ask_problems,
 )
 
 
@@ -1036,8 +1263,9 @@ def test_every_scenario_has_a_page_test_and_back() -> None:
     assert KEYBOARD_TEST.is_file(), "PQ17 names keyboard/patterns.spec.ts, which is not a file"
     assert SCRIPTS_OFF_TEST.is_file(), "PQ17 names scripts-off/patterns.spec.ts, which is not a file"
     section = section_of(read(SPEC_08))
-    for name in ("keyboard/patterns.spec.ts", "scripts-off/patterns.spec.ts", "test_govuk_patterns_scenario.py", "QueryBuilderPanel.tsx"):
+    for name in ("keyboard/patterns.spec.ts", "scripts-off/patterns.spec.ts", "test_govuk_patterns_scenario.py", "QueryBuilderPanel.tsx", ASK_TEST_NAME, "RecordingModel"):
         assert name in section, name
+    assert ASK_TEST.is_file(), f"PQ24 on name {ASK_TEST_NAME}, which is not a file"
 
 
 def test_every_row_cites_words_that_are_in_the_source() -> None:
@@ -1070,6 +1298,10 @@ def test_the_moved_logic_is_the_package_s_alone() -> None:
 
 def test_the_offered_keyboard_ids_are_the_registry_s() -> None:
     assert keyboard_problems(inputs()) == []
+
+
+def test_the_ask_sends_its_question_alone_and_says_the_route_s_reasons() -> None:
+    assert ask_problems(inputs()) == []
 
 
 @pytest.fixture(scope="module")
@@ -1110,6 +1342,37 @@ def test_b19_s_count_is_the_first_pinned_endpoint_and_the_common_contacts(routes
     assert [n["id"] for n in run["subgraph"]["nodes"]] == ["n-desk-a", "n-dock", "n-haulage", "n-pallet"]
     assert real["run"]["analyst|open-orders"]["mode"] == "job"
     assert real["preview"]["analyst|orders"] == {"estimated_count": 10_000, "is_floor": True}
+
+
+def test_the_ask_route_refuses_in_the_fixture_s_order(routes_run: tuple[dict[str, Any], dict[str, Any], dict[str, Any]]) -> None:
+    """GA1f (PQ36): the real route's order, which the fixture keeps. The right before the case (no right and no such case is the
+    right's 403, naming `ask_model`), the right before the body, the case before the body; a Viewer may ask; a blank question, spaces
+    alone, 1,001 characters and an unknown key are each a 422; the model's answers the world refuses are each a typed
+    `could_not_express`, for its reason."""
+    _, real, refused = routes_run
+    ask = refused["ask"]
+    for name in ("no_right", "no_right_no_case", "engineer", "engineer_blank"):
+        assert ask[name]["status"] == 403, (name, ask[name])
+        assert ask[name]["body"]["detail"] == {"error": "right_required", "right": "ask_model"}, (name, ask[name])
+    for name in ("unshared", "elsewhere", "no_case", "no_case_blank"):
+        assert ask[name]["status"] == 404, (name, ask[name])
+    for name in ("blank", "spaces", "too_long", "unknown_key"):
+        assert ask[name]["status"] == 422, (name, ask[name])
+        assert "error" not in ask[name]["body"], (name, ask[name])
+    for name, reason in (("declined", "model_declined"), ("selected", "unresolved_reference"), ("sensitive", "condition_refused")):
+        assert ask[name]["status"] == 422 and ask[name]["body"]["error"] == "could_not_express" and ask[name]["body"]["reason"] == reason, (name, ask[name])
+    assert "viewer|lines" in real["ask"]
+
+
+def test_a_proposal_of_this_page_pins_nothing(routes_run: tuple[dict[str, Any], dict[str, Any], dict[str, Any]]) -> None:
+    """GA1f (PQ32, rule 3): the page sends no selection, so no proposal the real route makes for it pins a node; the count is the
+    preview's own, as the reader (the cleared reader's is one more: the hidden contact), and a floor at the preview's ceiling."""
+    _, real, _ = routes_run
+    for key, proposal in real["ask"].items():
+        assert all(n["node_id"] is None for n in proposal["pattern"]["nodes"]), key
+        assert (proposal["engine"], proposal["model"]) == ("local", "local-model"), key
+    assert real["ask"]["analyst|lines"]["estimated_count"] + 1 == real["ask"]["cleared|lines"]["estimated_count"]
+    assert (real["ask"]["analyst|orders"]["estimated_count"], real["ask"]["analyst|orders"]["is_floor"]) == (10_000, True)
 
 
 # ---------------------------------------------------------------------------------------------------- planted faults (rule 15)
@@ -1184,7 +1447,6 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/patterns"'), module_problems, "its path"),
     ("the page for both trees", _replace("page_module", 'trees: ["govuk"]', 'trees: ["default", "govuk"]'), module_problems, "GOV.UK tree alone"),
     ("the page answering GET alone", _replace("page_module", 'methods: ["GET", "POST"]', 'methods: ["GET"]'), module_problems, "GET and POST"),
-    ("the page asking the ask route", _replace("page_module", 'v1("investigations", caseId, "patterns", "preview")', 'v1("investigations", caseId, "patterns", "ask")'), module_problems, "asks the ask route"),
     ("the page left out of the table of pages", lambda d: d.update(page_list=d["page_list"].replace("patternsPage", "somethingElse")), module_problems, "does not hold the query builder page"),
     ("a field added to the preview", _model("PatternPreview", "    is_floor: bool\n", "    is_floor: bool\n    took_ms: int = 0\n"), census_problems, "PatternPreview.took_ms is neither"),
     ("a field added to a saved pattern", _model("SavedPattern", "    dataset_id: str | None = None\n", "    dataset_id: str | None = None\n    shared_with: list[str] = []\n"), census_problems, "SavedPattern.shared_with is neither"),
@@ -1200,8 +1462,24 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the index without the store", _replace("shared_index", 'export * from "./patterns/store";', ""), move_problems, "does not export patterns/store"),
     ("the panel importing the old path", _replace("panel", '} from "@ospreyflow/glass-shared";\n\nexport interface QueryBuilderPanelProps', '} from "@ospreyflow/glass-shared";\nimport { isPatternRunnable } from "./store";\n\nexport interface QueryBuilderPanelProps'), move_problems, "still imports ./store"),
     ("an offered id with no keyboard case", _replace("keyboard", 'registerCovered("QUERY_BUILDER_ACTIONS", "run-preview")', 'void ("run-preview")'), keyboard_problems, "proves run-preview 0 times"),
-    ("an ask id offered", _replace("words", '"ask-to-search-propose-pattern": "GA1f",', ""), keyboard_problems, "not QUERY_BUILDER_ACTIONS"),
-    ("an ask id given to this part", _replace("words", '"ask-to-search-propose-pattern": "GA1f"', '"ask-to-search-propose-pattern": "GG4i1"'), keyboard_problems, "the ask's as GA1f's"),
+    ("the engine's choice offered", _replace("words", '  "choose-the-ask-to-search-engine-by-keyboard": "a later part: choosing the engine",\n', ""), keyboard_problems, "not QUERY_BUILDER_ACTIONS"),
+    ("the engine's choice given to this part", _replace("words", '"choose-the-ask-to-search-engine-by-keyboard": "a later part: choosing the engine"', '"choose-the-ask-to-search-engine-by-keyboard": "GA1f"'), keyboard_problems, "the engine's choice as a later part's"),
+    ("the ask's propose not offered", _replace("words", '  "ask-to-search-propose-pattern",\n', ""), keyboard_problems, "ask-to-search-propose-pattern is not offered"),
+    ("the ask's propose with no keyboard case", _replace("keyboard", 'registerCovered("QUERY_BUILDER_ACTIONS", "ask-to-search-propose-pattern")', 'void ("ask-to-search-propose-pattern")'), keyboard_problems, "proves ask-to-search-propose-pattern 0 times"),
+    ("the restore with no keyboard case", _replace("keyboard", 'registerCovered("QUERY_BUILDER_ACTIONS", "restore-the-previous-pattern-after-ask")', 'void ("restore-the-previous-pattern-after-ask")'), keyboard_problems, "proves restore-the-previous-pattern-after-ask 0 times"),
+    ("an ask row naming the builder's page test", _in_section("| `patterns-ask.test.ts` | GOV.UK |\n| PQ25 |", "| `patterns.test.ts` | GOV.UK |\n| PQ25 |"), scenario_problems, "PQ24 names no page test"),
+    ("an ask row put before B19's", lambda d: d.update(spec_08=d["spec_08"].replace("### Ask to search, scripts off (slice GA1f)", "Ask to search, scripts off (slice GA1f)", 1)), scenario_problems, "not in their own part"),
+    ("a page test case titled for no ask row", _replace("ask_test", 'it("PQ27: ', 'it("PQ77: '), scenario_problems, "titled PQ77, which is no scenario"),
+    ("the ask's merge left out", _in_section("**Its merge waits for WS4b, through GG4i1**: it is", "It is"), prose_problems, "the ask's merge"),
+    ("GG4i1b not retired", _in_section("the id GG4i1b is retired", "the id GG4i1b is kept"), prose_problems, "GG4i1b retired"),
+    ("the selection sent", _replace("words", 'AskToSearchRequest: { sent: ["question"], left: ["selected_node_ids", "engine"] }', 'AskToSearchRequest: { sent: ["question", "selected_node_ids"], left: ["engine"] }'), ask_problems, "the scenario's sent sentence"),
+    ("a field added to the request the page sends", lambda d: d.update(pattern_ask=d["pattern_ask"].replace("    question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)\n", "    question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)\n    window: str | None = None\n", 1)), ask_problems, "are not AskToSearchRequest's fields"),
+    ("a reason worded otherwise than the route", _replace("words", '  no_pattern: "The model proposed no pattern.",', '  no_pattern: "Nothing came back.",'), ask_problems, "the page's words for no_pattern are not the route's"),
+    ("a reason the route added", lambda d: d.update(pattern_ask=d["pattern_ask"].replace('    "not_runnable",\n]', '    "not_runnable",\n    "too_vague",\n]', 1)), ask_problems, "the route has"),
+    ("a field added to the proposal", _model("PatternProposal", "    is_floor: bool\n    #: ADR-135 decision 4", "    is_floor: bool\n    prompt: str = \"\"\n    #: ADR-135 decision 4"), census_problems, "PatternProposal.prompt is neither"),
+    ("the ask sent from the builder's module", _replace("page_module", 'v1("investigations", caseId, "patterns", "preview")', 'v1("investigations", caseId, "patterns", "ask")'), module_problems, "asks the ask route itself"),
+    ("the ask sent without its own signal", _replace("ask_module", "deadline: deadline(ASK_DEADLINE_MS)", "deadline: undefined"), module_problems, "GA1b's own signal"),
+    ("the proposal counted on arrival", _replace("ask_module", 'v1("investigations", caseId, "patterns", "ask")', 'v1("investigations", caseId, "patterns", "ask"), v1("investigations", caseId, "patterns", "preview")'), module_problems, "counts or runs"),
     ("an id added to the registry", _replace("registry", '"save-pattern",\n', '"save-pattern",\n  "share-pattern",\n'), keyboard_problems, "not QUERY_BUILDER_ACTIONS"),
 ]
 
@@ -1255,6 +1533,27 @@ def _job_as_sync(data: dict[str, Any]) -> None:
     data["answers"]["run"]["analyst|open-orders"] = {"mode": "sync", "subgraph": {"nodes": [], "edges": []}, "matched_count": 0, "job_id": None}
 
 
+def _long_question_taken(data: dict[str, Any]) -> None:
+    """GA1f (PQ36, the brief's case 12): a fixture that accepts a question of 1,001 characters, as the route does not."""
+    data["refusals"]["ask"]["too_long"] = {"status": 200, "body": data["answers"]["ask"]["analyst|lines"]}
+
+
+def _ask_case_before_right(data: dict[str, Any]) -> None:
+    data["refusals"]["ask"]["no_right_no_case"] = data["refusals"]["ask"]["no_case"]
+
+
+def _could_not_express_softened(data: dict[str, Any]) -> None:
+    data["refusals"]["ask"]["declined"] = {"status": 500, "body": "Internal Server Error"}
+
+
+def _hidden_counted_in_a_proposal(data: dict[str, Any]) -> None:
+    data["answers"]["ask"]["analyst|lines"]["estimated_count"] += 1
+
+
+def _proposal_pinned(data: dict[str, Any]) -> None:
+    data["answers"]["ask"]["analyst|lines"]["pattern"]["nodes"][0]["node_id"] = "n-bonded"
+
+
 WORLD_PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], str]] = [
     ("a hidden contact counted by the fixture", _hidden_in_count, "preview answer for analyst|b19"),
     ("a hidden contact run by the fixture", _hidden_in_run, "run answer for analyst|b19"),
@@ -1262,6 +1561,11 @@ WORLD_PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], str]] = [
     ("the case's gate before the right", _order, "refusal no_right_no_case of preview"),
     ("another's pattern told apart", _others_said, "refusal others of load"),
     ("a job answered as an empty result", _job_as_sync, "run answer for analyst|open-orders"),
+    ("a question of 1,001 characters taken", _long_question_taken, "refusal too_long of ask"),
+    ("the ask's case before its right", _ask_case_before_right, "refusal no_right_no_case of ask"),
+    ("could_not_express answered as a fault", _could_not_express_softened, "refusal declined of ask"),
+    ("a hidden contact counted in a proposal", _hidden_counted_in_a_proposal, "ask answer for analyst|lines"),
+    ("a proposal pinning a hidden node", _proposal_pinned, "ask answer for analyst|lines"),
 ]
 
 

@@ -17,11 +17,17 @@ const WORLD = patternsWorld();
 export const CASE_ID = WORLD.case_id;
 export const BUILDER = `/cases/patterns?case=${CASE_ID}`;
 
-/** The empty builder's stops: the skip link, the layout's sign-out, the part's type and its button, the find's words and its button, each
- * saved pattern's *Load*, the way to start again, the way back to the case and the way back to Home. */
+/** The question the keyboard and scripts-off cases ask (slice GA1f): the world's own, whose proposal the real route made. */
+export const ASKED = (WORLD.asks["lines"] as { question: string }).question;
+
+/** The empty builder's stops: the skip link, the layout's sign-out, the ask's question and its button (slice GA1f: the analyst holds
+ * `ask_model`, so the form is offered above the pattern; GG4i1's list gained these two), the part's type and its button, the find's words
+ * and its button, each saved pattern's *Load*, the way to start again, the way back to the case and the way back to Home. */
 export const EMPTY_TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
+  "input: ",
+  "button: Propose a pattern",
   "select: EndpointPersonOrder",
   "button: Add the part",
   "input: ",
@@ -31,6 +37,26 @@ export const EMPTY_TAB_ORDER = [
   "a: Back to the case",
   "a: Back to Home",
 ];
+
+/** Tab through the builder once and say each stop as `helpServer.ts`'s `tabOrder` says it, stopping when focus leaves the page or comes back
+ * to a stop already seen. Told apart by the element, not by its words (slice GA1f): the ask's empty question and the find's empty words are
+ * both "input: ", which the shared walk, stopping at a name seen before, would take for the walk coming round again. */
+export async function patternTabOrder(page: Page): Promise<string[]> {
+  const seen: string[] = [];
+  for (let i = 0; i < 60; i += 1) {
+    await page.keyboard.press("Tab");
+    const stop = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body || el.hasAttribute("data-tab-walked")) return null;
+      el.setAttribute("data-tab-walked", "");
+      const label = el.getAttribute("aria-label") ?? el.textContent ?? "";
+      return `${el.tagName.toLowerCase()}: ${label.replace(/\s+/g, " ").trim()}`;
+    });
+    if (stop === null) break;
+    seen.push(stop);
+  }
+  return seen;
+}
 
 export async function withPatterns(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();

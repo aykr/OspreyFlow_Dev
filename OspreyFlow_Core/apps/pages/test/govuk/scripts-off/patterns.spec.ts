@@ -4,9 +4,9 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { EMPTY_TAB_ORDER, openBuilder, withPatterns } from "../patternsServer.js";
+import { ASKED, EMPTY_TAB_ORDER, openBuilder, patternTabOrder, withPatterns } from "../patternsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -34,7 +34,7 @@ test.describe("the query builder with scripts switched off", () => {
   test("PO1: the empty builder's stops come in the page's order with no script", async ({ page }) => {
     await withPatterns(assets, async (base) => {
       await openBuilder(page, base);
-      expect(await tabOrder(page)).toEqual(EMPTY_TAB_ORDER);
+      expect(await patternTabOrder(page)).toEqual(EMPTY_TAB_ORDER);
     });
   });
 
@@ -74,6 +74,24 @@ test.describe("the query builder with scripts switched off", () => {
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/patterns\\?case=c-northgate$`));
       await expect(page.getByRole("status")).toContainText("The 4 items are on the case's graph.");
       await expect(page.locator("#pattern-links dt")).toHaveText(["a to c", "b to c"]);
+    });
+  });
+
+  // *Ask to search* with no script (slice GA1f; scenario PQ35): the question is a plain form, its button pressed, and the proposal drawn
+  // into the forms with nothing run.
+  test("PO3: a question asked with no script by Propose a pattern, its proposal drawn and nothing run", async ({ page }) => {
+    await withPatterns(assets, async (base) => {
+      await openBuilder(page, base);
+      await tabTo(page, page.getByRole("textbox", { name: "Your question" }));
+      await page.keyboard.type(ASKED);
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Propose a pattern" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#pattern-proposed")).toContainText("Counted before anything runs: about 5 items.");
+      await expect(page.locator("#pattern-links dt")).toHaveText(["a to c", "b to c"]);
+      await expect(page.locator("#pattern-count")).toHaveCount(0);
+      await press(page, page.getByRole("button", { name: "Count the matches" }));
+      await expect(page.locator("#pattern-count")).toHaveText("About 5 items");
     });
   });
 });

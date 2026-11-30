@@ -23,6 +23,8 @@
  *  - a 401: the Studio's words, to sign in again;
  *  - the Conduit failing, not answering, or answering what the page cannot read: could not be read (a 502). The strictness read alone
  *    failing leaves the page drawn, its section saying so and offering no change, never a stop it did not read (rule 2);
+ *  - after an Ask & Chat answer's *Show all on graph* (slice GA1e): its banner, said once, how many of the answer's items are on the graph
+ *    and how many could not be shown, never which; the answer named in the address (`answer=`) is read by the module alone;
  *  - a change refused for the level (a Viewer's, a 403): the page's words, a 403; one that fails, or is answered with what the page cannot
  *    read: that nothing was changed, a 502.
  * The GOV.UK tree's alone. Its id is the `working-set` row's, whose route stays empty until I8.
@@ -139,12 +141,18 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // GG3h: the timeline's window, as the address gave it, for the module's lit read.
   const asked = drawn.window;
   const lit = asked === undefined ? undefined : { from: asked.from, to: asked.to, fromWords: dateWords(asked.from), toWords: dateWords(asked.to) };
+  // An Ask & Chat answer's items put on the graph (slice GA1e, `ask.ts`'s *Show all on graph*), said once, on this case's page alone; the
+  // answer named in the address is the module's to select, and nothing of it is read here.
+  const shown = req.session.answerShown;
+  const shownSays = req.method === "GET" && shown !== undefined && shown.caseId === caseId ? shown.says : undefined;
+  if (shownSays !== undefined) delete req.session.answerShown;
   const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(lit ? { window: lit } : {}) }).replace(/</g, "\\u003c");
   const title = `${drawn.error ? `${MATCH_WORDS.errorPrefix} ` : ""}${LIVE_WORDS.title(name)}`;
   const section = strictnessView(strictness);
   // The error's link: the first stop when the form is drawn, else the section itself.
   const errorHref = section["edits"] === true ? "#strictness-strict" : "#match-strictness";
-  const view = { kind: "live", heading: LIVE_WORDS.title(name), name, views, toCase, caseId, action: graphHref(caseId), banner, error: drawn.error, errorHref, strictness: section };
+  const spoken = [banner, shownSays].filter((part): part is string => part !== undefined).join(" ");
+  const view = { kind: "live", heading: LIVE_WORDS.title(name), name, views, toCase, caseId, action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, error: drawn.error, errorHref, strictness: section };
   res.status(drawn.status ?? 200).render("live-graph", context(title, view, { pageData, draws: true, overCap: OVER_CAP_WORDS }));
 }
 

@@ -226,3 +226,15 @@ part adds no failure to the baseline's 11 (before any change: 11 failed, 1,977 p
 - **graphify** is not on this account's PATH, so `graphify update .` was not run.
 - Known failures, not this part's: the two traversal probes; AQ1, CS35, CS61, GV3 and GV19 under load; and the 11 `tests/glass_trees`
   failures that came in with `away/GG2g4` (baseline run before any change: 11 failed, 1977 passed, 24 skipped).
+
+## Catch-up, 29 November 2026
+
+Reviewed by the ASK2 away review session (30 November 2026), which did not build this part, on branch `catchup/ask`. The branch is
+level with origin/main `d0027a2a4`, with `away/GA1e` merged in (`7433bf383`). This part's tip `f7ee6ab80` is an ancestor of the branch.
+Every test ran through `d246_ns.sh` at nice 19. The unit's results are in `ASK2_UNIT_REPORT.md`.
+
+- **Tests:** pages Vitest 1620 of 1621 passed (GW9, a port race, passed on the re-run). glass-shared 599 of 599, workspace 4028 of 4028.
+  lint, typecheck, `no_react_check`, `version_isolation_check` and ruff were clean. `tests/glass_trees` with the words and no-client
+  checks: 2242 passed, 24 skipped. GOV.UK Playwright (keyboard and scripts-off included): 288 passed. CSP `live-graph.spec.ts` passed.
+  CS61, GV3, GV19 and SP17 timed out under load (load average about 16) and pass file by file.
+- **Fixed:** the old path of `patterns/store.ts` joined the citation allowlist as history. `add-by-list.test.ts`'s GW57 conflict was resolved to main's cases. `spec/08` PQ23 loses the private tree's prefix.

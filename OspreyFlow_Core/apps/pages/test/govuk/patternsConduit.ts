@@ -15,17 +15,23 @@
  * What it refuses, in the real routes' order (`services/api/app.py`):
  *  - the router first, on the DECODED path: it models `GET /v1/me/rights`, `GET /v1/investigations`, `GET /v1/investigations/{id}`,
  *    `GET /v1/ontology`, `POST .../patterns/preview`, `POST .../patterns/run`, `POST .../patterns/save`, `GET .../patterns`,
- *    `GET .../patterns/{pattern_id}`, `POST .../search` and `POST .../working-set/add-by-ids`. Another method on one of them is 405;
- *    `POST .../patterns/ask`, any job read and every other path under a case is NOT modelled: 500, recorded; any other path is 404;
+ *    `GET .../patterns/{pattern_id}`, `POST .../search`, `POST .../working-set/add-by-ids` and (slice GA1f) `POST .../patterns/ask`.
+ *    Another method on one of them is 405; any job read and every other path under a case is NOT modelled: 500, recorded; any other
+ *    path is 404;
  *  - then who the bearer is: none is 401 `{"detail": "Not authenticated"}`; one it does not know is 401 with the resolver's reason;
- *  - then the route's right, `investigate`, for every route under a case but the case's own read: 403 `right_required`, before the
- *    case's gate, so no such case is not told apart from nothing without the right;
+ *  - then the route's right, `investigate`, for every route under a case but the case's own read and the ask; for the ask (slice GA1f)
+ *    `ask_model` alone: 403 `right_required`, before the case's gate, so no such case is not told apart from nothing without the right;
  *  - then the case's gate: no such case, another unit and no level are one 404; then the level: the save and the add are Editor, and a
  *    Viewer is the gate's 403 `{"detail": "editor needed"}`;
  *  - then the body: a node of more than 3 conditions, a find of no words or more than 200 characters (FastAPI's 422);
  *  - then the route's own: a condition the ontology refuses (422 `pattern_condition_refused`, by the first refused, nodes in order and
  *    properties by name, as `check_pattern_conditions`); an open second root (the adapter's bare `ValueError`: a 500); another's pattern
  *    id or a missing one (404 `pattern_not_found`); the add past the cap (409 `limit_exceeded`, when the test says the cap is reached).
+ * The ask (slice GA1f), as `POST .../patterns/ask` refuses, in its order, after the right and the case (a Viewer may ask): a key the body
+ * does not take (`extra="forbid"`, such as `_csrf`), an empty question, more than 1,000 characters (counted by code point, as the route
+ * counts) and spaces alone are its 422s; then the world's answer for that question (`asks`): a `PatternProposal` for the reader, or the
+ * typed `could_not_express` the real route made of the model's fixed answer. A selection or an engine sent, or a question the world never
+ * asked, is not modelled: 500. `slow` holds a route's answer back for a while, so a test can see the page wait for it.
  * A test can make any route fail or change its answer (`answers_over`, and `no_answer` for a route), say which items the Vault no longer
  * holds (`gone`, for the add), or count what it was asked (`calls`).
  */
@@ -66,6 +72,8 @@ export interface World {
   ontology: Json;
   nodes: { id: string; type: string; classification: string; properties: Json }[];
   patterns: Record<string, WirePattern>;
+  /** The questions the world asks (slice GA1f), each with the model's fixed answer the real route was run with. */
+  asks: Record<string, { question: string; model: unknown }>;
   saved: { id: string; pattern_id: string; version: number; name: string; owner: string; created_at: string; definition: string }[];
   answers: {
     case: Record<string, Json>;
@@ -78,8 +86,9 @@ export interface World {
     list: Record<string, Json>;
     load: Record<string, Json>;
     save: Record<string, Json>;
+    ask: Record<string, Json>;
   };
-  refusals: Record<"case" | "preview" | "run" | "search" | "save" | "load" | "list" | "add", Record<string, Canned>>;
+  refusals: Record<"case" | "preview" | "run" | "search" | "save" | "load" | "list" | "add" | "ask", Record<string, Canned>>;
 }
 
 /** A fresh copy of the world each time, so a test that changes a body changes no other test's. */
@@ -88,14 +97,15 @@ export const patternsWorld = (): World => JSON.parse(readFileSync(new URL("./pat
 /** The rights each role of the world holds, of those the page and the routes ask about (`rights_for` in `packages/schemas/rights.py`,
  * which `test_govuk_patterns_scenario.py` holds this to). */
 export const ROLE_RIGHTS: Record<string, string[]> = {
-  analyst: ["investigate"],
+  analyst: ["ask_model", "investigate"],
+  data_engineer: ["investigate"],
   reports_viewer: [],
 };
 
 /** The resolver's reason for a bearer it does not know: one of its own sentences, standing for all. */
 export const UNKNOWN_BEARER = "token is missing required claim: subject ('sub')";
 
-export type Route = "rights" | "listing" | "case" | "ontology" | "preview" | "run" | "save" | "list" | "load" | "search" | "add";
+export type Route = "rights" | "listing" | "case" | "ontology" | "preview" | "run" | "save" | "list" | "load" | "search" | "add" | "ask";
 
 export interface Call {
   method: string;
@@ -117,6 +127,10 @@ export interface PatternsConduitOptions {
   gone?: string[];
   /** The working set's cap is reached: a confirmed add is the route's 409. */
   capReached?: boolean;
+  /** A route whose answer is held back this many milliseconds (slice GA1f: the ask's long call). */
+  slow?: Partial<Record<Route, number>>;
+  /** A route that is never answered, as a model past every bound, until the fixture stops (slice GA1f: the ask's own deadline). */
+  silent?: Route[];
 }
 
 export interface PatternsConduit {
@@ -259,12 +273,13 @@ export async function patternsConduit(options: PatternsConduitOptions): Promise<
       else if (/^patterns\/[^/]+$/.test(rest) && rest !== "patterns/ask") {
         route = "load";
         patternId = rest.slice("patterns/".length);
-      } else if (rest === "search") route = "search";
+      } else if (rest === "patterns/ask") route = "ask";
+      else if (rest === "search") route = "search";
       else if (rest === "working-set/add-by-ids") route = "add";
       else return notModelled();
     }
     if (route === undefined) return send(404, { detail: "Not Found" });
-    const wanted: Record<Route, string> = { rights: "GET", listing: "GET", ontology: "GET", case: "GET", preview: "POST", run: "POST", save: "POST", list: "GET", load: "GET", search: "POST", add: "POST" };
+    const wanted: Record<Route, string> = { rights: "GET", listing: "GET", ontology: "GET", case: "GET", preview: "POST", run: "POST", save: "POST", list: "GET", load: "GET", search: "POST", add: "POST", ask: "POST" };
     if (method !== wanted[route]) return route === "case" || route === "list" || route === "load" ? notModelled() : send(405, { detail: "Method Not Allowed" });
     const header = req.headers["authorization"];
     const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
@@ -273,6 +288,13 @@ export async function patternsConduit(options: PatternsConduitOptions): Promise<
     const reader = key === undefined ? undefined : w.readers[key];
     if (key === undefined || reader === undefined) return send(401, { detail: UNKNOWN_BEARER });
     if (options.no_answer?.includes(route)) return void req.socket.destroy();
+    if (options.silent?.includes(route)) return;
+    const held = options.slow?.[route];
+    if (held !== undefined) return void setTimeout(() => decide(route as Route, key, reader), held);
+    decide(route, key, reader);
+
+    // What the route answers, now or after `slow`'s wait: the reader as resolved above.
+    function decide(route: Route, key: string, reader: WorldReader): void {
     const over = options.answers_over?.[route];
     if (over !== undefined) return sendCanned(over);
     const rights = [...new Set(reader.roles.flatMap((role) => ROLE_RIGHTS[role] ?? []))].sort();
@@ -281,8 +303,8 @@ export async function patternsConduit(options: PatternsConduitOptions): Promise<
     if (route === "ontology") return send(200, w.answers.ontology["analyst"]);
 
     const refusals = w.refusals[route as keyof World["refusals"]];
-    // The route's right, before the case's gate (the case's own read asks none).
-    if (route !== "case" && !rights.includes("investigate")) return sendCanned(refusals["no_right"] as Canned);
+    // The route's right, before the case's gate (the case's own read asks none; the ask asks `ask_model` alone).
+    if (route === "ask" ? !rights.includes("ask_model") : route !== "case" && !rights.includes("investigate")) return sendCanned(refusals["no_right"] as Canned);
     // The case's gate: no such case, another unit, no level: one 404; then the level.
     if (caseId !== w.case_id || reader.unit !== w.unit || reader.level === null) return sendCanned(refusals["no_case"] as Canned);
     if ((route === "save" || route === "add") && RANK[reader.level] < RANK.editor) return sendCanned(refusals["viewer"] as Canned);
@@ -306,6 +328,21 @@ export async function patternsConduit(options: PatternsConduitOptions): Promise<
       if (query.length > 200) return sendCanned(w.refusals.search["too_long"] as Canned);
       const found = w.answers.search[`${key}|${query}`];
       return found === undefined ? send(500, { detail: "the fixture Conduit holds no find for those words" }) : send(200, found);
+    }
+    if (route === "ask") {
+      // `extra="forbid"`: a key the request does not take, then the question's own bounds, then the model's answer for it.
+      if (Object.keys(body).some((k) => k !== "question" && k !== "selected_node_ids" && k !== "engine")) return sendCanned(w.refusals.ask["unknown_key"] as Canned);
+      const question = body["question"];
+      if (typeof question !== "string" || "selected_node_ids" in body || "engine" in body) return send(500, { detail: "the fixture Conduit models an ask of its question alone" });
+      if (question === "") return sendCanned(w.refusals.ask["blank"] as Canned);
+      if ([...question].length > 1000) return sendCanned(w.refusals.ask["too_long"] as Canned);
+      if (question.trim() === "") return sendCanned(w.refusals.ask["spaces"] as Canned);
+      const name = Object.keys(w.asks).find((k) => (w.asks[k] as { question: string }).question === question);
+      if (name === undefined) return send(500, { detail: "the fixture Conduit holds no answer for that question" });
+      const proposal = w.answers.ask[[key, name].join("|")];
+      if (proposal !== undefined) return send(200, proposal);
+      const refused = w.refusals.ask[name];
+      return refused === undefined ? send(500, { detail: "the fixture Conduit holds no answer for that reader" }) : sendCanned(refused);
     }
     if (route === "add") {
       const ids = body["node_ids"];
@@ -346,8 +383,9 @@ export async function patternsConduit(options: PatternsConduitOptions): Promise<
     // An open second root: the adapter's bare `ValueError`, which no handler maps (the route's 500).
     if (unpinnedSecondaryRoots(fromPatternQuery(normalised(pattern) as never)).length > 0) return send(500, "Internal Server Error");
     const known = patternKey(w, pattern);
-    const found = known === undefined ? undefined : w.answers[route][`${key}|${known}`];
+    const found = known === undefined ? undefined : w.answers[route as "preview" | "run"][`${key}|${known}`];
     return found === undefined ? send(500, { detail: "the fixture Conduit holds no answer for that pattern" }) : send(200, found);
+    }
   };
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

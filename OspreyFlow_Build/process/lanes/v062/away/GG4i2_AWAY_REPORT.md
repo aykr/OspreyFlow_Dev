@@ -226,3 +226,15 @@ swapped, and a job given as values.
 - **Q9:** the parity word in `GG4i2_PARITY_EXCEPTIONS.diff`, which applies after GG2e1's line.
 - **Q5 (b):** a job's result read; not built (GG4i1's finding).
 - **The merge waits for WS4b.**
+
+## Catch-up, 29 November 2026
+
+Reviewed by the ASK2 away review session (30 November 2026), which did not build this part, on branch `catchup/ask`. The branch is
+level with origin/main `d0027a2a4`, with `away/GA1e` merged in (`7433bf383`). This part's tip `a029f4d1f` is an ancestor of the branch.
+Every test ran through `d246_ns.sh` at nice 19. The unit's results are in `ASK2_UNIT_REPORT.md`.
+
+- **Tests:** pages Vitest 1620 of 1621 passed (GW9, a port race, passed on the re-run). glass-shared 599 of 599, workspace 4028 of 4028.
+  lint, typecheck, `no_react_check`, `version_isolation_check` and ruff were clean. `tests/glass_trees` with the words and no-client
+  checks: 2242 passed, 24 skipped. GOV.UK Playwright (keyboard and scripts-off included): 288 passed. CSP `live-graph.spec.ts` passed.
+  CS61, GV3, GV19 and SP17 timed out under load (load average about 16) and pass file by file.
+- **Fixed:** the old path of `strength/words.ts` joined the citation allowlist. `spec/08` MT4, MT5, MT20 and MT21 lose the private tree's prefix.

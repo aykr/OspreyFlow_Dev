@@ -89,6 +89,10 @@
 //                             a resolution group's explanation at the rendering boundary: the pairs both the answer and
 //                             this store hold, and a pair's basis in the React overlay's words (moved whole from the
 //                             workspace's `resolution/` folder, only its imports changed, slice GG4i3)
+//   questions/answerActions
+//                             an Ask & Chat answer's items and the saved view's name offered for them (`answerIds`,
+//                             `answerViewName`, moved from the workspace's `questions/AnswerActions.tsx` with no change of
+//                             behaviour, slice GA1e)
 //
 // What it must never import, as a value or as a type (I1, I13):
 //   react, react-dom, react/jsx-runtime        no React, so `pages` can use it (ADR-152 decision 1)
@@ -152,6 +156,7 @@ export { LinkTypeError, type LinkTypeErrorKind, send as sendLinkType } from "./l
 export * from "./linktypes/linkTypesApi";
 export * from "./linktypes/modelProposalsApi";
 export * from "./questions/graphFacts";
+export * from "./questions/answerActions";
 export {
   type AskScope,
   type Citation,

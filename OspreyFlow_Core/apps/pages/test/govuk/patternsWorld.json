@@ -56,6 +56,15 @@
     "analyst"
    ],
    "level": "editor"
+  },
+  "engineer": {
+   "id": "acct-engineer",
+   "unit": "northgate-unit",
+   "clearance": "OFFICIAL",
+   "roles": [
+    "data_engineer"
+   ],
+   "level": "editor"
   }
  },
  "ontology": {
@@ -461,6 +470,45 @@
    ],
    "edges": [],
    "limit": 1000
+  },
+  "ask-lines": {
+   "nodes": [
+    {
+     "var": "a",
+     "entity_type": "Endpoint",
+     "node_id": null,
+     "where": {
+      "name": "Northgate depot desk"
+     }
+    },
+    {
+     "var": "b",
+     "entity_type": "Endpoint",
+     "node_id": null,
+     "where": {
+      "name": "Harbour supplies desk"
+     }
+    },
+    {
+     "var": "c",
+     "entity_type": "Endpoint",
+     "node_id": null,
+     "where": {}
+    }
+   ],
+   "edges": [
+    {
+     "edge_type": "COMMUNICATED_WITH",
+     "from_var": "a",
+     "to_var": "c"
+    },
+    {
+     "edge_type": "COMMUNICATED_WITH",
+     "from_var": "b",
+     "to_var": "c"
+    }
+   ],
+   "limit": 1000
   }
  },
  "saved": [
@@ -508,6 +556,10 @@
    [
     "analyst",
     "person-orders"
+   ],
+   [
+    "analyst",
+    "ask-lines"
    ]
   ],
   "run": [
@@ -626,6 +678,28 @@
     "analyst",
     "b19"
    ]
+  ],
+  "ask": [
+   [
+    "analyst",
+    "lines"
+   ],
+   [
+    "cleared",
+    "lines"
+   ],
+   [
+    "viewer",
+    "lines"
+   ],
+   [
+    "analyst",
+    "orders"
+   ],
+   [
+    "analyst",
+    "long"
+   ]
   ]
  },
  "answers": {
@@ -693,7 +767,20 @@
     }
    ],
    "unshared": [],
-   "elsewhere": []
+   "elsewhere": [],
+   "engineer": [
+    {
+     "id": "c-northgate",
+     "name": "Northgate deliveries",
+     "level": "editor",
+     "created_at": "2026-11-01T09:00:00Z",
+     "created_by": "acct-analyst",
+     "domains": [],
+     "tab_hidden": false,
+     "datasets": [],
+     "dataset_ids": []
+    }
+   ]
   },
   "ontology": {
    "analyst": {
@@ -876,6 +963,10 @@
    },
    "analyst|person-orders": {
     "estimated_count": 2,
+    "is_floor": false
+   },
+   "analyst|ask-lines": {
+    "estimated_count": 5,
     "is_floor": false
    }
   },
@@ -3728,6 +3819,186 @@
     },
     "dataset_id": null
    }
+  },
+  "ask": {
+   "analyst|lines": {
+    "pattern": {
+     "nodes": [
+      {
+       "var": "a",
+       "entity_type": "Endpoint",
+       "node_id": null,
+       "where": {
+        "name": "Northgate depot desk"
+       }
+      },
+      {
+       "var": "b",
+       "entity_type": "Endpoint",
+       "node_id": null,
+       "where": {
+        "name": "Harbour supplies desk"
+       }
+      },
+      {
+       "var": "c",
+       "entity_type": "Endpoint",
+       "node_id": null,
+       "where": {}
+      }
+     ],
+     "edges": [
+      {
+       "edge_type": "COMMUNICATED_WITH",
+       "from_var": "a",
+       "to_var": "c"
+      },
+      {
+       "edge_type": "COMMUNICATED_WITH",
+       "from_var": "b",
+       "to_var": "c"
+      }
+     ],
+     "limit": 1000
+    },
+    "explanation": "Finds the lines that both desks called.",
+    "estimated_count": 5,
+    "is_floor": false,
+    "engine": "local",
+    "model": "local-model"
+   },
+   "cleared|lines": {
+    "pattern": {
+     "nodes": [
+      {
+       "var": "a",
+       "entity_type": "Endpoint",
+       "node_id": null,
+       "where": {
+        "name": "Northgate depot desk"
+       }
+      },
+      {
+       "var": "b",
+       "entity_type": "Endpoint",
+       "node_id": null,
+       "where": {
+        "name": "Harbour supplies desk"
+       }
+      },
+      {
+       "var": "c",
+       "entity_type": "Endpoint",
+       "node_id": null,
+       "where": {}
+      }
+     ],
+     "edges": [
+      {
+       "edge_type": "COMMUNICATED_WITH",
+       "from_var": "a",
+       "to_var": "c"
+      },
+      {
+       "edge_type": "COMMUNICATED_WITH",
+       "from_var": "b",
+       "to_var": "c"
+      }
+     ],
+     "limit": 1000
+    },
+    "explanation": "Finds the lines that both desks called.",
+    "estimated_count": 6,
+    "is_floor": false,
+    "engine": "local",
+    "model": "local-model"
+   },
+   "viewer|lines": {
+    "pattern": {
+     "nodes": [
+      {
+       "var": "a",
+       "entity_type": "Endpoint",
+       "node_id": null,
+       "where": {
+        "name": "Northgate depot desk"
+       }
+      },
+      {
+       "var": "b",
+       "entity_type": "Endpoint",
+       "node_id": null,
+       "where": {
+        "name": "Harbour supplies desk"
+       }
+      },
+      {
+       "var": "c",
+       "entity_type": "Endpoint",
+       "node_id": null,
+       "where": {}
+      }
+     ],
+     "edges": [
+      {
+       "edge_type": "COMMUNICATED_WITH",
+       "from_var": "a",
+       "to_var": "c"
+      },
+      {
+       "edge_type": "COMMUNICATED_WITH",
+       "from_var": "b",
+       "to_var": "c"
+      }
+     ],
+     "limit": 1000
+    },
+    "explanation": "Finds the lines that both desks called.",
+    "estimated_count": 5,
+    "is_floor": false,
+    "engine": "local",
+    "model": "local-model"
+   },
+   "analyst|orders": {
+    "pattern": {
+     "nodes": [
+      {
+       "var": "a",
+       "entity_type": "Order",
+       "node_id": null,
+       "where": {}
+      }
+     ],
+     "edges": [],
+     "limit": 1000
+    },
+    "explanation": "Finds every order.",
+    "estimated_count": 10000,
+    "is_floor": true,
+    "engine": "local",
+    "model": "local-model"
+   },
+   "analyst|long": {
+    "pattern": {
+     "nodes": [
+      {
+       "var": "a",
+       "entity_type": "Order",
+       "node_id": null,
+       "where": {
+        "status": "open"
+       }
+      }
+     ],
+     "edges": [],
+     "limit": 1000
+    },
+    "explanation": "Finds the open orders.",
+    "estimated_count": 1200,
+    "is_floor": false,
+    "engine": "local",
+    "model": "local-model"
+   }
   }
  },
  "refusals": {
@@ -4132,6 +4403,300 @@
       "promote_to_batch"
      ]
     }
+   }
+  },
+  "ask": {
+   "no_right": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "ask_model"
+     }
+    }
+   },
+   "no_right_no_case": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "ask_model"
+     }
+    }
+   },
+   "engineer": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "ask_model"
+     }
+    }
+   },
+   "engineer_blank": {
+    "status": 403,
+    "body": {
+     "detail": {
+      "error": "right_required",
+      "right": "ask_model"
+     }
+    }
+   },
+   "unshared": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "elsewhere": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "no_case": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "no_case_blank": {
+    "status": 404,
+    "body": {
+     "error": "investigation_not_found"
+    }
+   },
+   "blank": {
+    "status": 422,
+    "body": {
+     "detail": [
+      {
+       "type": "string_too_short",
+       "loc": [
+        "body",
+        "question"
+       ],
+       "msg": "String should have at least 1 character",
+       "input": "",
+       "ctx": {
+        "min_length": 1
+       }
+      }
+     ]
+    }
+   },
+   "spaces": {
+    "status": 422,
+    "body": {
+     "detail": [
+      {
+       "type": "value_error",
+       "loc": [
+        "body",
+        "question"
+       ],
+       "msg": "Value error, the question is blank",
+       "input": "   ",
+       "ctx": {
+        "error": {}
+       }
+      }
+     ]
+    }
+   },
+   "too_long": {
+    "status": 422,
+    "body": {
+     "detail": [
+      {
+       "type": "string_too_long",
+       "loc": [
+        "body",
+        "question"
+       ],
+       "msg": "String should have at most 1000 characters",
+       "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+       "ctx": {
+        "max_length": 1000
+       }
+      }
+     ]
+    }
+   },
+   "unknown_key": {
+    "status": 422,
+    "body": {
+     "detail": [
+      {
+       "type": "extra_forbidden",
+       "loc": [
+        "body",
+        "_csrf"
+       ],
+       "msg": "Extra inputs are not permitted",
+       "input": "t"
+      }
+     ]
+    }
+   },
+   "declined": {
+    "status": 422,
+    "body": {
+     "error": "could_not_express",
+     "reason": "model_declined",
+     "detail": "The question cannot be put in this case's vocabulary of types, links and properties."
+    }
+   },
+   "selected": {
+    "status": 422,
+    "body": {
+     "error": "could_not_express",
+     "reason": "unresolved_reference",
+     "detail": "The question refers to a selected item and none is selected that this case can use."
+    }
+   },
+   "sensitive": {
+    "status": 422,
+    "body": {
+     "error": "could_not_express",
+     "reason": "condition_refused",
+     "detail": "Endpoint.e164 is marked sensitivity: high, so a pattern cannot match on it"
+    }
+   }
+  }
+ },
+ "asks": {
+  "lines": {
+   "question": "Which lines called both the Northgate depot desk and the Harbour supplies desk?",
+   "model": {
+    "can_express": true,
+    "explanation": "Finds the lines that both desks called.",
+    "nodes": [
+     {
+      "var": "a",
+      "entity_type": "Endpoint",
+      "where": [
+       {
+        "property": "name",
+        "value": "Northgate depot desk"
+       }
+      ]
+     },
+     {
+      "var": "b",
+      "entity_type": "Endpoint",
+      "where": [
+       {
+        "property": "name",
+        "value": "Harbour supplies desk"
+       }
+      ]
+     },
+     {
+      "var": "c",
+      "entity_type": "Endpoint"
+     }
+    ],
+    "edges": [
+     {
+      "edge_type": "COMMUNICATED_WITH",
+      "from_var": "a",
+      "to_var": "c"
+     },
+     {
+      "edge_type": "COMMUNICATED_WITH",
+      "from_var": "b",
+      "to_var": "c"
+     }
+    ]
+   }
+  },
+  "orders": {
+   "question": "Show me every order.",
+   "model": {
+    "can_express": true,
+    "explanation": "Finds every order.",
+    "nodes": [
+     {
+      "var": "a",
+      "entity_type": "Order"
+     }
+    ],
+    "edges": []
+   }
+  },
+  "long": {
+   "question": "Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which orders are open? Which order",
+   "model": {
+    "can_express": true,
+    "explanation": "Finds the open orders.",
+    "nodes": [
+     {
+      "var": "a",
+      "entity_type": "Order",
+      "where": [
+       {
+        "property": "status",
+        "value": "open"
+       }
+      ]
+     }
+    ],
+    "edges": []
+   }
+  },
+  "declined": {
+   "question": "Who will place an order next month?",
+   "model": {
+    "can_express": false,
+    "explanation": "",
+    "nodes": [],
+    "edges": []
+   }
+  },
+  "selected": {
+   "question": "Who called the selected desk?",
+   "model": {
+    "can_express": true,
+    "explanation": "Finds the lines that called the selected desk.",
+    "nodes": [
+     {
+      "var": "a",
+      "entity_type": "Endpoint",
+      "reference": "$selected_1"
+     },
+     {
+      "var": "b",
+      "entity_type": "Endpoint"
+     }
+    ],
+    "edges": [
+     {
+      "edge_type": "COMMUNICATED_WITH",
+      "from_var": "b",
+      "to_var": "a"
+     }
+    ]
+   }
+  },
+  "sensitive": {
+   "question": "Which line has the number +440000000001?",
+   "model": {
+    "can_express": true,
+    "explanation": "Finds the line with that number.",
+    "nodes": [
+     {
+      "var": "a",
+      "entity_type": "Endpoint",
+      "where": [
+       {
+        "property": "e164",
+        "value": "+440000000001"
+       }
+      ]
+     }
+    ],
+    "edges": []
    }
   }
  }

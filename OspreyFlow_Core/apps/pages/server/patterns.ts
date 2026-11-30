@@ -9,7 +9,8 @@
  *   GET  /cases/patterns?case=<id>&pattern=<id>         the same, then one of the reader's saved patterns (`GET .../patterns/{id}`)
  *                                                       and one run of each pinned part alone, to name it as the reader may see it
  *   POST /cases/patterns?case=<id>                      a step (`step=`): add-part, find, pin, link, condition, uncondition, remove,
- *                                                       count, run, add or save; each form posts the whole pattern back (`pattern`)
+ *                                                       count, run, add or save; each form posts the whole pattern back (`pattern`);
+ *                                                       and (slice GA1f) ask, with `question`, and restore
  *
  * **A step writes nothing and answers `200` with the next state** (the brief's question 2 (a)): the pattern is in the page, in one hidden
  * field, and nowhere else between steps, so there is no store to clean up and the back button never lies. Only the add and the save
@@ -44,8 +45,18 @@
  *  - a read of the builder that fails or that the strict reader cannot draw from: could not be read (a 502); a step's call that fails:
  *    that it could not be done, nothing changed (a 502), with no part of a result.
  *
- * It is the GOV.UK tree's alone: a service started for the Default tree answers `/cases/patterns` as a path nothing serves. *Ask to
- * search* is not here (GA1f). Its id is the `query-builder` row's, whose route stays empty until GG4i4 merges (the row is GG4i's four).
+ * **Ask to search** (slice GA1f, the part GG4i1's brief called GG4i1b, retired; it merges after WS4b, through GG4i1). Offered, above the
+ * pattern, when the rights the builder already reads hold `ask_model` (no other call): *Ask in words*, a question and *Propose a pattern*.
+ * The step reads the frame, checks the question (empty, spaces alone, more than 1,000 characters: said, nothing sent), and hands it to
+ * `patternsAsk.ts`, which sends `{"question": …}` alone under GA1b's own 16-minute signal. The proposal is drawn into the builder's forms
+ * as if the person had drawn it, with who proposed it, the model's words and the route's count above it; **nothing runs** (rule 5): no
+ * count and no run is sent until the person presses *Count the matches* or *Run the pattern*. The proposal is a new pattern, so it carries
+ * no saved pattern's id, and what it replaced (with its id) is offered back once by *Restore the previous pattern* (step `restore`, which
+ * draws what it posts and asks nothing), as the panel offers it. The form's address ends `#pattern-heading`, so the page opens at the drawn
+ * pattern. The route's refusals are said as `patternsAsk.ts` says them, the question kept in its field and the pattern as it was.
+ *
+ * It is the GOV.UK tree's alone: a service started for the Default tree answers `/cases/patterns` as a path nothing serves. Its id is the
+ * `query-builder` row's, whose route stays empty until GG4i4 merges (the row is GG4i's four).
  */
 import type { Request, Response } from "express";
 
@@ -54,17 +65,20 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
+import { askToSearch } from "./patternsAsk.js";
 import { caseHref } from "./views/casesWords.js";
 import { caseNameOf } from "./views/liveGraphWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import {
   ADD_FORM_BUDGET,
+  ASK_WORDS,
   MAX_NAME,
   MAX_PARTS,
   MAX_QUERY,
   MAX_VALUE,
   PATTERNS_WORDS,
   STEPS,
+  asksModel,
   builderHref,
   capOf,
   conditionRefusedOf,
@@ -82,6 +96,7 @@ import {
   pinnedAlone,
   plain,
   previewOf,
+  questionProblem,
   resultCaption,
   runOf,
   savedOf,
@@ -90,7 +105,7 @@ import {
   wireOf,
   writesIn,
 } from "./views/patternsWords.js";
-import type { Item, Ontology, SavedRow } from "./views/patternsWords.js";
+import type { Item, Ontology, Proposed, SavedRow } from "./views/patternsWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import type { PatternBuilderState } from "@ospreyflow/glass-shared";
 
@@ -141,6 +156,8 @@ interface Frame {
   caseId: string;
   name: string;
   writes: boolean;
+  /** Whether the rights hold `ask_model` (slice GA1f): the ask's form is offered on it alone. */
+  asks: boolean;
   ontology: Ontology;
   saved: SavedRow[];
 }
@@ -154,6 +171,7 @@ async function frameOf(res: Response, conduit: Conduit, caseId: string): Promise
   const may = rights.status === 200 ? investigates(rights.json) : undefined;
   if (may === undefined) return void unreadable(res);
   if (!may) return void notFound(res);
+  const asks = asksModel(rights.json);
   const read = await ask(conduit, { path: v1("investigations", caseId) });
   if (read === undefined) return void unreadable(res);
   if (read.status === 401) return void ended(res);
@@ -176,7 +194,7 @@ async function frameOf(res: Response, conduit: Conduit, caseId: string): Promise
   if (refusedHere(patterns)) return void notFound(res);
   const saved = patterns.status === 200 ? savedRowsOf(patterns.json, caseId) : undefined;
   if (saved === undefined) return void unreadable(res);
-  return { caseId, name, writes, ontology, saved };
+  return { caseId, name, writes, asks, ontology, saved };
 }
 
 interface Drawn {
@@ -191,6 +209,10 @@ interface Drawn {
   job?: boolean;
   result?: Item[];
   typed?: Record<string, string>;
+  /** A proposal just drawn (slice GA1f): who proposed it, the model's words and the route's count, said above the pattern. */
+  proposed?: Omit<Proposed, "state">;
+  /** The pattern a proposal replaced, and its saved id, for *Restore the previous pattern*. */
+  previous?: { pattern: string; savedId: string | undefined };
 }
 
 /** The builder drawn from the frame and the state: every form carries the pattern, and the controls the reader may use. */
@@ -211,6 +233,7 @@ function draw(res: Response, frame: Frame, d: Drawn): void {
   }
   const errors = d.errors ?? [];
   res.status(d.status ?? 200).render("patterns", {
+    askWords: ASK_WORDS,
     title: `${errors.length > 0 || d.cap ? `${PATTERNS_WORDS.errorPrefix} ` : ""}${PATTERNS_WORDS.title(frame.name)}`,
     page: "patterns",
     words: PATTERNS_WORDS,
@@ -241,6 +264,9 @@ function draw(res: Response, frame: Frame, d: Drawn): void {
       writes: frame.writes,
       saved: frame.saved,
       typed: d.typed ?? {},
+      ask: frame.asks ? { action: `${builderHref(frame.caseId)}#pattern-heading` } : undefined,
+      proposed: d.proposed,
+      previous: d.previous,
       startAgain: builderHref(frame.caseId),
       toCase: caseHref(frame.caseId),
     },
@@ -304,6 +330,8 @@ const STEP_FIELDS: Record<string, readonly string[]> = {
   run: [],
   add: ["id"],
   save: ["name"],
+  ask: ["question"],
+  restore: [],
 };
 
 /** The form as posted: one of the page's steps, its own fields each once (the add's `id` repeated), the pattern and the saved pattern's
@@ -391,6 +419,11 @@ async function patternsPost(req: Request, res: Response): Promise<void> {
       if (part(fields["part"]) === undefined) return notFound(res);
       return draw(res, frame, { state: STEPS.removeElement(state, fields["part"] as string), ...keep });
     }
+    case "ask":
+      return askPost(req, res, conduit, frame, state, savedId, fields["question"] as string);
+    case "restore":
+      // What a proposal replaced, drawn again as it was posted: nothing is asked (slice GA1f).
+      return draw(res, frame, { state, ...keep });
     case "find": {
       const q = (fields["q"] as string).trim();
       if (q === "") return refuse(PATTERNS_WORDS.emptyFind, "#find-words", { q: fields["q"] as string });
@@ -405,6 +438,25 @@ async function patternsPost(req: Request, res: Response): Promise<void> {
     default:
       return countOrRun(res, conduit, frame, state, savedId, step === "run");
   }
+}
+
+/** *Ask to search* (slice GA1f): the question checked, then one ask (`patternsAsk.ts`), and the proposal drawn into the forms with nothing
+ * run, or the refusal said with the question and the pattern kept. */
+async function askPost(req: Request, res: Response, conduit: Conduit, frame: Frame, state: PatternBuilderState, savedId: string | undefined, typed: string): Promise<void> {
+  const kept = (status: number, text: string, field: boolean): void =>
+    draw(res, frame, { status, state, savedId, errors: [{ text, ...(field ? { href: "#ask-question" } : {}) }], typed: { question: typed } });
+  const problem = questionProblem(typed);
+  if (problem !== undefined) return kept(422, problem, true);
+  const question = typed.trim();
+  const asked = await askToSearch(req, conduit, frame.caseId, question);
+  if (asked.kind === "ended") return ended(res);
+  if (asked.kind === "not-found") return notFound(res);
+  if (asked.kind === "refused") return kept(asked.status, asked.text, asked.field);
+  const { state: proposal, ...said } = asked.proposed;
+  if (!fitsOntology(proposal, frame.ontology)) return kept(502, ASK_WORDS.undrawable, false);
+  // A new pattern: it takes no saved pattern's id; what it replaced is kept, to be restored, when there was one.
+  const previous = state.nodes.length > 0 || savedId !== undefined ? { pattern: JSON.stringify(state), savedId } : undefined;
+  draw(res, frame, { state: proposal, proposed: said, ...(previous ? { previous } : {}), typed: { question } });
 }
 
 /** A step's call that failed: the page has answered unless it is `"go"`. 401 ended; 403 and 404 the 404 page; anything else but a 200,

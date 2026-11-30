@@ -15,6 +15,7 @@
  */
 import {
   MAX_CONDITIONS,
+  MODEL_DEADLINE_WORDS,
   addCondition,
   addEdge,
   addVariableNode,
@@ -177,9 +178,12 @@ export const CENSUS = {
   AddedByIds: { drawn: ["not_shown"], checked: ["outcome"], left: [] },
   SearchPageResponse: { drawn: ["nodes", "results", "more"], checked: ["query"], left: ["source", "limited", "limited_reason", "total", "counts_exact", "groups", "filters", "page", "page_size"] },
   SearchResult: { drawn: ["node_ids", "type"], checked: [], left: ["match", "passage", "date", "datasets", "is_document"] },
+  PatternProposal: { drawn: ["pattern", "explanation", "estimated_count", "is_floor", "engine", "model"], checked: [], left: [] },
+  CouldNotExpressBody: { drawn: ["reason"], checked: ["error"], left: ["detail"] },
 } as const;
 
-/** The `QUERY_BUILDER_ACTIONS` ids the page offers, each proved by keys alone in `test/govuk/keyboard/patterns.spec.ts` (rule 13). */
+/** The `QUERY_BUILDER_ACTIONS` ids the page offers, each proved by keys alone in `test/govuk/keyboard/patterns.spec.ts` (rule 13). The
+ * ask's two are slice GA1f's. */
 export const OFFERED_PATTERN_ACTIONS = [
   "palette-add-variable-node",
   "pin-node-from-search",
@@ -191,16 +195,118 @@ export const OFFERED_PATTERN_ACTIONS = [
   "load-saved-pattern",
   "add-condition-to-pattern-node",
   "remove-condition-from-pattern-node",
+  "ask-to-search-propose-pattern",
+  "restore-the-previous-pattern-after-ask",
 ] as const;
 
-/** The ids the page does not offer, and whose they are: *Ask to search* is GA1f's (the brief's GG4i1b); the panel's fold has no
- * counterpart, since every part of this page is open. */
+/** The ids the page does not offer, and why: choosing the ask's engine is a later part's (as GA1b's question 4; the role's default is
+ * asked); the panel's fold has no counterpart, since every part of this page is open. */
 export const NOT_OFFERED_PATTERN_ACTIONS = {
   "open-a-folded-part-by-keyboard": "no part of this page folds",
-  "ask-to-search-propose-pattern": "GA1f",
-  "restore-the-previous-pattern-after-ask": "GA1f",
-  "choose-the-ask-to-search-engine-by-keyboard": "GA1f",
+  "choose-the-ask-to-search-engine-by-keyboard": "a later part: choosing the engine",
 } as const;
+
+// ------------------------------------------------------------------------------------------------ Ask to search (slice GA1f)
+
+/** The most a question holds: `AskToSearchRequest.question`'s `max_length` (`MAX_QUESTION_CHARS`), counted by code point as the route
+ * counts. */
+export const MAX_QUESTION = 1000;
+
+/** What the ask sends of its request model, and what it leaves out (the scenario's "Sent, by field name" sentence names the same). */
+export const ASK_SENT = {
+  AskToSearchRequest: { sent: ["question"], left: ["selected_node_ids", "engine"] },
+} as const;
+
+/** What the ask says. The question's two refusals are the Ask page's own words (`askWords.ts`), with this route's bound. */
+export const ASK_WORDS = {
+  heading: "Ask in words",
+  label: "Your question",
+  hint: `Ask about the case in a sentence, and the model proposes a pattern for it. Nothing runs until you count or run it. At most ${COUNT.format(MAX_QUESTION)} characters.`,
+  wait: "The model may take up to 15 minutes to answer. Keep this page open, and press Propose a pattern once.",
+  propose: "Propose a pattern",
+  explanation: (words: string): string => `In the model's words: “${words}”`,
+  counted: (said: string): string => `Counted before anything runs: ${said}.`,
+  about: (n: number): string => `about ${items(n)}`,
+  atLeast: (n: number): string => `at least ${items(n)}`,
+  localEngine: "this deployment's own model",
+  someModel: "the model",
+  proposedBy: (engine: string, model: string | null): string => `Proposed by ${engine}${model ? `, ${model}` : ""}, from your question. Check it before you run it.`,
+  restore: "Restore the previous pattern",
+  enterQuestion: "Enter your question",
+  tooLong: `Your question must be ${COUNT.format(MAX_QUESTION)} characters or fewer`,
+  needRight: "You need the right to ask the model to do this.",
+  couldNot: "Could not express the question as a pattern.",
+  noProposal: "No proposal came back from the server. Nothing was run, and the pattern is as it was. Try again in a few minutes.",
+  undrawable: "The model's proposal could not be drawn here. Nothing was run, and the pattern is as it was.",
+  notAsIs: "Your question could not be sent as it is. Nothing was run.",
+  deadline: MODEL_DEADLINE_WORDS,
+} as const;
+
+/** Each reason of the route's `could_not_express`, in words: the route's own fixed words (`_DETAIL` in `services/api/pattern_ask.py`),
+ * which `test_govuk_patterns_scenario.py` holds them to, and the page's own for `condition_refused`, whose route words are the condition
+ * check's. Never the model's words. One reason to a line. */
+export const COULD_NOT_EXPRESS = {
+  model_declined: "The question cannot be put in this case's vocabulary of types, links and properties.",
+  no_pattern: "The model proposed no pattern.",
+  malformed: "The model's answer was not a pattern the query builder can draw.",
+  repeated_variable: "The model's pattern named two nodes with the same variable.",
+  unknown_type: "The pattern names a type that is not in this case's vocabulary.",
+  unknown_link: "The pattern names a link type that is not in this case's vocabulary.",
+  unknown_variable: "The pattern joins a node that it does not draw.",
+  link_ends: "The pattern draws a link between types that the link does not join.",
+  condition_refused: "The pattern puts a condition on a property that a pattern cannot match on.",
+  unresolved_reference: "The question refers to a selected item and none is selected that this case can use.",
+  not_runnable: "The pattern joins separate parts with no known node to start from, so the query builder cannot run it.",
+} as const;
+
+/** What is wrong with a question before anything is sent: nothing but spaces, or more than the route takes (by code point). */
+export function questionProblem(question: string): string | undefined {
+  if (question.trim() === "") return ASK_WORDS.enterQuestion;
+  if ([...question.trim()].length > MAX_QUESTION) return ASK_WORDS.tooLong;
+  return undefined;
+}
+
+/** Whether `GET /v1/me/rights` holds `ask_model`, the ask route's right: the form is offered on it alone (the route is Viewer). */
+export function asksModel(body: unknown): boolean {
+  return isObject(body) && isTexts(body["rights"]) && body["rights"].includes("ask_model");
+}
+
+/** The route's typed refusal (`CouldNotExpressBody`), said for its reason; `undefined` for any other body. */
+export function couldNotSaid(body: unknown): string | undefined {
+  if (!isObject(body) || body["error"] !== "could_not_express") return undefined;
+  const reason = body["reason"];
+  const words = typeof reason === "string" && Object.prototype.hasOwnProperty.call(COULD_NOT_EXPRESS, reason) ? COULD_NOT_EXPRESS[reason as keyof typeof COULD_NOT_EXPRESS] : undefined;
+  return words === undefined ? ASK_WORDS.couldNot : `${ASK_WORDS.couldNot} ${words}`;
+}
+
+export interface Proposed {
+  state: PatternBuilderState;
+  by: string;
+  words: string;
+  count: string;
+}
+
+/** `PatternProposal` read strictly: the pattern as the builder's state (a pinned part not named, never by its id, as GG4i1 draws a part it
+ * has not named), who proposed it, its explanation and the count the route made. `undefined` when it is not one the page can draw. */
+export function proposalOf(body: unknown): Proposed | undefined {
+  if (!isObject(body) || !["pattern", "explanation", "estimated_count", "is_floor", "engine", "model"].every((k) => k in body)) return undefined;
+  const { explanation, estimated_count: count, is_floor: floor, engine, model } = body;
+  if (!isText(explanation) || !isCount(count) || typeof floor !== "boolean") return undefined;
+  if (!(engine === null || isText(engine)) || !(model === null || isText(model))) return undefined;
+  const definition = wireDefinition(body["pattern"]);
+  if (definition === undefined) return undefined;
+  const read = fromPatternQuery(definition);
+  // The panel's own label for a pinned part holds its id; the page names a part only by what the reader may see.
+  const state = patternOf(JSON.stringify({ ...read, nodes: read.nodes.map((n) => ({ ...n, pinnedLabel: null })) }));
+  if (state === undefined || state.nodes.length === 0) return undefined;
+  const label = engine === null ? ASK_WORDS.someModel : engine === "local" ? ASK_WORDS.localEngine : engine;
+  return {
+    state,
+    by: ASK_WORDS.proposedBy(label, model),
+    words: ASK_WORDS.explanation(explanation),
+    count: ASK_WORDS.counted(floor ? ASK_WORDS.atLeast(count) : ASK_WORDS.about(count)),
+  };
+}
 
 // ------------------------------------------------------------------------------------------------ small readers
 
