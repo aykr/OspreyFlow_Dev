@@ -28,6 +28,7 @@ export const PAGE_REGISTRIES: readonly string[] = [
   "LINK_EVENTS_ACTIONS",
   "LINK_NOTES_ACTIONS",
   "LINK_CHANGE_ACTIONS",
+  "READER_ACTIONS",
 ];
 
 export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
@@ -48,4 +49,9 @@ export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
   // GG3d2 offers a link's notes and its change on the live graph's inspector.
   ...Object.entries(NOT_OFFERED_LINK_NOTES_ACTIONS).map(([id, by]) => ({ registry: "LINK_NOTES_ACTIONS", id, by })),
   ...Object.entries(NOT_OFFERED_LINK_CHANGE_ACTIONS).map(([id, by]) => ({ registry: "LINK_CHANGE_ACTIONS", id, by })),
+  // The GOV.UK reader (slice GG3f1 proves `mark-an-entity-in-the-reader-by-keyboard`, GG3f2 the four of extraction and its findings).
+  // Opening and closing the reader from a canvas are the graph spine's, not yet a row of slices.tsv: unowned until it is.
+  { registry: "READER_ACTIONS", id: "enter-on-a-document-opens-it-to-read", by: "unowned" },
+  { registry: "READER_ACTIONS", id: "escape-closes-the-reader", by: "unowned" },
+  { registry: "READER_ACTIONS", id: "read-full-screen-from-a-documents-menu", by: "unowned" },
 ];

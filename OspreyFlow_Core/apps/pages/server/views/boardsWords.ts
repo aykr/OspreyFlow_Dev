@@ -289,7 +289,7 @@ function gradingOf(body: unknown): Grade | undefined {
 
 /** What the page keeps of an assertion: its label, its grade, and who asserted it (compared, never shown: BD32). Its source is checked and
  * not kept. */
-interface Assertion {
+export interface Assertion {
   label: string;
   grading: Grade;
   assertedBy: string;
@@ -330,14 +330,14 @@ function markingOf(body: unknown): string | undefined {
   return classification;
 }
 
-interface Element {
+export interface Element {
   id: string;
   type: string;
   marking: string;
   drawn: Assertion | undefined;
 }
 
-interface NodeRead extends Element {
+export interface NodeRead extends Element {
   properties: Json;
 }
 
@@ -351,7 +351,7 @@ function nodeOf(body: unknown): NodeRead | undefined {
   return { id, type, properties, marking, drawn: read.drawn };
 }
 
-interface EdgeRead extends Element {
+export interface EdgeRead extends Element {
   source: string;
   target: string;
 }
@@ -415,7 +415,7 @@ function each<T>(body: unknown, read: (row: unknown) => T | undefined): T[] | un
 const NAME_KEYS = ["name", "family_name", "value_normalised", "account_number", "title"] as const;
 
 /** What the board calls an item: a drawn one by the analyst's own label, a loaded one by its name (the React board's rule). */
-function itemLabel(node: NodeRead): string {
+export function itemLabel(node: NodeRead): string {
   if (node.drawn) return node.drawn.label;
   for (const key of NAME_KEYS) {
     const value = node.properties[key];
@@ -427,6 +427,12 @@ function itemLabel(node: NodeRead): string {
   }
   return `Unnamed ${node.type}`;
 }
+
+/** A node as the Conduit sends it (`Node`), read as strictly as a board's: the assessment page (slice AE1) reads a saved view's nodes by it. */
+export const readNode = (body: unknown): NodeRead | undefined => nodeOf(body);
+/** A link as the Conduit sends it (`Edge`), read as strictly as a board's: the assessment page's export (slice AE2) reads a saved view's links
+ * by it. */
+export const readEdge = (body: unknown): EdgeRead | undefined => edgeOf(body);
 
 /** What the board calls a link: a drawn one by its label, a loaded one by its type in words (the React board's rule). */
 function linkLabel(edge: EdgeRead): string {

@@ -1,0 +1,19 @@
+# AE3 question 1 (b), refreshed on main by the ASM1 catch-up review, 30 November 2026: the same two changed lines as
+# AE3_PARITY_LINE.diff (sha256 6c9cfc7d…, unchanged beside this file), now with trailing context. The original's hunk had none, so it
+# applied only at the end of the file, as e60d5f9 left it; main has since added `map-and-site-plans` after the line, and the original no
+# longer applies (git apply --check and patch both refuse it). Nothing in the sentence is changed. The day is still the owner's to write.
+# PARITY_EXCEPTIONS.yaml is the owner's file: nothing writes it but him.
+--- a/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
++++ b/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
+@@ -47,9 +47,9 @@
+     scope: "scripts off only"
+     agreed: "the owner, 20 November 2026"
+   - id: scripts-off-live-working-set
+-    reason: "The live working set reaches a page only through the delta stream, which needs a script. With scripts off the live graph page says so in words and links to each of the case's saved views, each of which is drawn as tables; every task of reading the graph can still be done there."
++    reason: "The live working set reaches a page only through the delta stream, which needs a script. With scripts off the live graph page says so in words and links to each of the case's saved views, each of which is drawn as tables; every task of reading the graph can still be done there. The chart, a picture of the live drawing, is exported from the live graph page with scripts on alone, so with scripts off there is no chart; a subgraph and the assessment as a report are still exported, with scripts off, from the case's assessment page."
+     scope: "scripts off only"
+-    agreed: "the owner, 26 November 2026 (GG2e question 2 (a)); these words approved on 28 November 2026"
++    agreed: "the owner, 26 November 2026 (GG2e question 2 (a)); these words approved on 28 November 2026; the chart's sentence ‹the day: the owner's› (AE3 question 1 (b))"
+   - id: map-and-site-plans
+     reason: "The heat layer and the hotspot histogram, one part of the map row (GG5c and GG5d2): they draw counts by a link's end, and the analytics end-leak fix (SE9m) that makes those counts safe comes in 0.7.1, so in 0.7.0 the GOV.UK tree has no hotspot view. The rest of the map and site plans stays a function. This line comes out in 0.7.1, in the change that adds the hotspot view."
+     scope: "part of a function"

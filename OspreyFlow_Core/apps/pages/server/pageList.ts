@@ -56,6 +56,8 @@ import { timelinePage } from "./timeline.js";
 import { riskPage } from "./risk.js";
 import { screeningLists } from "./screeningLists.js";
 import { studioConnect } from "./studioConnect.js";
+import { assessmentPage } from "./assessment.js";
+import { caseHistoryPage } from "./caseHistory.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -104,4 +106,6 @@ export const PAGES: readonly PageModule[] = [
   riskPage,
   screeningLists,
   studioConnect,
+  assessmentPage,
+  caseHistoryPage,
 ];

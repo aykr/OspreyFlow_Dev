@@ -8,6 +8,7 @@
  * query (rule 7). A body that is not the route's is "could not be read" (rule 2), never an empty list.
  */
 import { VIEWS_REQUIRED, viewHref } from "./caseViewsWords.js";
+import { ASSESSMENT_WORDS } from "./assessmentWords.js";
 import { SAVED_VIEW_WORDS } from "./savedViewWords.js";
 
 export const LIVE_WORDS = {
@@ -79,10 +80,38 @@ export const LIVE_WORDS = {
   byType: "Entity type",
   byCommunity: "Community",
   bubbles: "Bubbles",
+  // AE3: exporting the chart (the module's words are `CHART_WORDS` below; a blocked export and every refusal are AE2's).
+  exportChart: "Export the chart",
+  exportChartLede: "Exports a picture of the graph as it is drawn now, marked with its handling. Each export is recorded.",
+  exportSend: "Export",
+  justification: ASSESSMENT_WORDS.justification,
+  originatorReference: ASSESSMENT_WORDS.originatorReference,
+  overrideLede: ASSESSMENT_WORDS.overrideLede,
+  overrideButton: ASSESSMENT_WORDS.overrideButton,
   clearSays: "This takes them off the case's graph for everyone in the case. Nothing is deleted from the data.",
   unreadable: "This case could not be read just now. Nothing is shown. Try again in a few minutes.",
   toCase: "Back to this case",
+  // GR1e2: the way to the case's history page, where a step is restored (`server/caseHistory.ts`).
+  history: "History and restore",
   back: "Back to Home",
+} as const;
+
+/** The chart's words in the module (slice AE3): the template's, and AE2's for a blocked export, the override and every refusal. */
+export const CHART_WORDS = {
+  button: LIVE_WORDS.exportChart,
+  title: LIVE_WORDS.exportChart,
+  lede: LIVE_WORDS.exportChartLede,
+  send: LIVE_WORDS.exportSend,
+  exporting: "Exporting the chart…",
+  exported: (name: string): string => `The chart was exported as ${name}.`,
+  nothingToExport: "The graph holds nothing you may see, so there is nothing to export.",
+  notYours: "You cannot export from this case.",
+  blockedHard: ASSESSMENT_WORDS.blockedHard,
+  blockedSoft: ASSESSMENT_WORDS.blockedSoft,
+  overrideNotYours: ASSESSMENT_WORDS.overrideNotYours,
+  editorOnly: ASSESSMENT_WORDS.editorOnly,
+  refused: ASSESSMENT_WORDS.exportRefused,
+  failed: ASSESSMENT_WORDS.exportFailed,
 } as const;
 
 /** The words the graph module reads from the page's data block (decision 1: a module's words come from the page). */

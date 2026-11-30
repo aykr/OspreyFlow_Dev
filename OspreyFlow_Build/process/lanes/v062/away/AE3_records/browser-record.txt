@@ -1,0 +1,4 @@
+Version 1.64.1
+[11/12] test/govuk/chart-export.spec.ts:102:5 › exporting the chart from the live graph › AS35 (in the browser): a Viewer holding export is offered no Export the chart
+[12/12] test/govuk/chart-export.spec.ts:119:3 › exporting the chart from the live graph › AS36 (in the browser): the gate blocks: the items in AE2's words, no download, no picture
+  12 passed (31.3s)

@@ -53,3 +53,5 @@ routes:
   - /studio/pipelines/canvas
   - /studio/pipelines/map
   - /studio/pipelines/preview
+  - /cases/assessment
+  - /cases/history

@@ -1,6 +1,6 @@
 /**
- * The reader's cases, one case's page with its brief, its history and its saved views, and New case, a page of the GOV.UK tree (slices
- * GR1a, GR1e, GR1b and GR1d; ADR-152 decisions 1, 4, 5, 6, 7 and 12; ADR-099 Amendment 12 item 6; ADR-126; ADR-144; FUNCTIONS row
+ * The reader's cases, one case's page with its brief, its history and its saved views, New case, and a case's settings and access, a page
+ * of the GOV.UK tree (slices GR1a, GR1e, GR1b, GR1d, GR1f1 and GR1f3; ADR-152 decisions 1, 4, 5, 6, 7 and 12; ADR-099 Amendment 12 item 6; ADR-126; ADR-144; FUNCTIONS row
  * `cases-and-views`, its first four parts; scenario CS):
  *
  *   GET  /cases              the cases the reader holds a level on (`GET /v1/investigations`), as a table, then the person's rights
@@ -10,6 +10,12 @@
  *                            (whose views are the reader's own)
  *   GET  /cases?case=<id>&delete=<view>  the page that asks before a view is deleted: the case, its brief (the same gate as the
  *                            case's page: CS7), its views and `GET /v1/me`
+ *   GET  /cases?case=<id>&settings=1  the case's settings and access (slice GR1f1): the case (its gate, first), the list (the reader's
+ *                            level), `GET /v1/investigations/{id}/datasets`, `GET /v1/investigations/{id}/access`, then `GET /v1/me/rights`
+ *                            (slice GR1f3), each once, and `GET /v1/datasets` once when a change of what the case reads is offered; the
+ *                            access read's 403 (no right to share cases) is the reader's own level and nothing about anyone else
+ *   POST /cases              (`action` datasets, with `case` and `dataset`) the change of what the case reads (slice GR1f3): one
+ *                            `PUT /v1/investigations/{id}/datasets`, then a `303` back to the settings page
  *   GET  /cases?new=1        the New case form: the rights, then the unit's datasets (`GET /v1/datasets`)
  *   POST /cases?new=1        one `POST /v1/investigations`, then a `303` to the new case's page
  *   POST /cases              a saved views' form (`action` save, share or delete, with `case`, and `view` for a share or a delete):
@@ -60,6 +66,11 @@
  *    that does not hold the case: could not be read (a 502), with no table, no brief, no history, no view, no form and no part of one
  *    (rule 2).
  *
+ * **The settings page** (slice GR1f1; the owner's standing (a) on its draft) offers one change, what the case reads (slice GR1f3), to the
+ * case's Author holding the right to share cases; none of who can open the case (GR1f2's), its domain models (the Conduit refuses those
+ * through a case) or its name. Its access history, whose entries are account
+ * ids with no names, is left out until the Conduit names them.
+ *
  * It is the GOV.UK tree's alone for now: a service started for the Default tree answers `/cases` as a path nothing serves. GET and
  * POST are the only methods it answers, and it has no script. Its id is the `cases-and-views` row's, whose route stays empty until the
  * function is whole (settings, access and the history's own page are later slices').
@@ -67,6 +78,7 @@
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
+import { briefGet, briefPost, isBriefPost } from "./caseBrief.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
@@ -88,6 +100,18 @@ import {
   newCaseView,
 } from "./views/casesWords.js";
 import type { NewCaseFields } from "./views/casesWords.js";
+import {
+  DATASET_REFUSED_CODE,
+  HOME_CASE_KEPT,
+  SETTINGS_WORDS,
+  changeBody,
+  changeRadios,
+  holdsShareCase,
+  nowReadsOf,
+  refusalCode,
+  settingsHref,
+  settingsView,
+} from "./views/caseSettingsWords.js";
 import { VIEWS_WORDS, emptyForm, readSaveForm, viewsPart } from "./views/caseViewsWords.js";
 import type { SaveForm } from "./views/caseViewsWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
@@ -103,6 +127,8 @@ declare module "express-session" {
     caseMade?: { id: string; newDataset: boolean };
     /** The saved views' last write done, for the case it was done in (slice GR1d): said once, then forgotten. */
     casesDone?: { caseId: string; done: Done };
+    /** What a change of what a case reads did, for that case's settings page (slice GR1f3): said once, then forgotten. */
+    settingsDone?: { caseId: string; said: string };
   }
 }
 
@@ -112,7 +138,7 @@ interface Settings {
 }
 
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return { title, page: "cases", words: CASES_WORDS, viewsWords: VIEWS_WORDS, view, newCaseHref: NEW_CASE_HREF, ...extra };
+  return { title, page: "cases", words: CASES_WORDS, viewsWords: VIEWS_WORDS, settingsWords: SETTINGS_WORDS, view, newCaseHref: NEW_CASE_HREF, ...extra };
 }
 
 /** A call of the Conduit; `undefined` when it gave no answer. */
@@ -206,16 +232,20 @@ async function newCasePost(req: Request, res: Response): Promise<void> {
 
 // ------------------------------------------------------------------------------------------------ one case's page and its saved views
 
-/** The reads a case's page, or the page that asks before a delete, is drawn from: each made once and in the order given, the case's own
- * read first, so the Conduit's gate decides before anything else is asked. A refusal of a read marked `not-found` is the 404 page; of any
- * other read, like a failure, "could not be read". `undefined` once the page has answered. */
-async function readEach(res: Response, conduit: Conduit, title: string, reads: [string, "not-found" | "unreadable"][], unreadable: () => void): Promise<unknown[] | undefined> {
+/** How a read's refusal is answered: `not-found`, any refusal is the 404 page; `gone`, a 404 alone is (the case's gate, met again after
+ * the case's own read: slice GR1f1), any other refusal "could not be read"; `unreadable`, any refusal, like a failure, is "could not be
+ * read". */
+type Refusal = "not-found" | "gone" | "unreadable";
+
+/** The reads a case's page, the page that asks before a delete, or the settings page is drawn from: each made once and in the order
+ * given, the case's own read first, so the Conduit's gate decides before anything else is asked. `undefined` once the page has answered. */
+async function readEach(res: Response, conduit: Conduit, title: string, reads: [string, Refusal][], unreadable: () => void): Promise<unknown[] | undefined> {
   const bodies: unknown[] = [];
   for (const [path, refusal] of reads) {
     const reply = await ask(conduit, { path });
     if (reply === undefined || reply.status !== 200) {
       if (reply?.status === 401) ended(res, title, reply.json);
-      else if (reply !== undefined && refused(reply) && refusal === "not-found") notFound(res);
+      else if (reply !== undefined && refused(reply) && (refusal === "not-found" || (refusal === "gone" && reply.status === 404))) notFound(res);
       else unreadable();
       return undefined;
     }
@@ -297,6 +327,111 @@ async function drawAsking(res: Response, conduit: Conduit, caseId: string, viewI
   res.render("cases", context(title, { kind: "ask", name: row.name }, { caseId, viewId, caseHref: caseHref(caseId) }));
 }
 
+/** What the settings page is drawn again with after a change it did not make (slice GR1f3). */
+interface SettingsOver {
+  status: number;
+  /** The problem, said in the error summary; `choice` also beside the radios, linked from the summary. */
+  problem: { text: string; choice: boolean };
+  /** The dataset the reader chose, checked again in place of the one the case reads. */
+  chosen?: string;
+}
+
+/**
+ * A case's settings and access (slice GR1f1): the case's read (its gate), the list (the reader's level), its datasets, its access, then the
+ * rights (slice GR1f3), each once. The access read's 403 is a reader without the right to share cases, who may see the case: their own
+ * level is drawn and nothing about anyone else, never a failure. The Conduit sends the grants to the case's Author alone; this page draws
+ * them only when it sends them, and never another reader's answer: nothing is kept between renders.
+ *
+ * A change of what the case reads is offered to the case's Author holding the right to share cases (the React rule); `GET /v1/datasets`
+ * is then read once for its radios, and never otherwise. Rights that cannot be read offer nothing, and the Author is told so.
+ */
+async function drawSettings(req: Request, res: Response, conduit: Conduit, caseId: string, over?: SettingsOver): Promise<void> {
+  const title = SETTINGS_WORDS.title;
+  const unreadable = (): void => void res.status(502).render("cases", context(title, { kind: "unreadable-settings" }, { caseHref: caseHref(caseId) }));
+  const bodies = await readEach(
+    res,
+    conduit,
+    title,
+    [
+      [v1("investigations", caseId), "not-found"],
+      [v1("investigations"), "unreadable"],
+      [v1("investigations", caseId, "datasets"), "gone"],
+    ],
+    unreadable,
+  );
+  if (bodies === undefined) return;
+  const reply = await ask(conduit, { path: v1("investigations", caseId, "access") });
+  if (reply?.status === 401) return ended(res, title);
+  if (reply?.status === 404) return notFound(res);
+  if (reply === undefined || (reply.status !== 200 && reply.status !== 403)) return unreadable();
+  const [investigation, list, datasets] = bodies;
+  const view = settingsView(caseId, investigation, list, datasets, reply.status === 403 ? "refused" : reply.json);
+  if (view === undefined) return unreadable();
+  // Whether a change is offered: the rights, asked once the case's own reads are done. Rights that cannot be read offer nothing.
+  const rights = await ask(conduit, { path: v1("me", "rights") });
+  if (rights?.status === 401) return ended(res, title);
+  const holds = rights?.status === 200 ? holdsShareCase(rights.json) : undefined;
+  let change: { radios: ReturnType<typeof changeRadios> } | undefined;
+  if (view.author && holds === true) {
+    const offered = await ask(conduit, { path: v1("datasets") });
+    if (offered?.status === 401) return ended(res, title);
+    const radios = offered?.status === 200 ? changeRadios(offered.json, over?.chosen === undefined ? view.readIds : [over.chosen]) : undefined;
+    if (radios === undefined) return unreadable();
+    change = { radios };
+  }
+  // What a change did, said once, by its own case's settings page, and only when the page is drawn for a GET.
+  let notice: string | undefined;
+  const done = req.session.settingsDone;
+  if (over === undefined && done !== undefined && done.caseId === caseId) {
+    notice = done.said;
+    delete req.session.settingsDone;
+  }
+  res.status(over?.status ?? 200).render(
+    "cases",
+    context(over === undefined ? title : `${SETTINGS_WORDS.errorPrefix} ${title}`, view, {
+      caseId,
+      change,
+      rightsUnread: view.author && holds === undefined,
+      notice,
+      problem: over?.problem,
+    }),
+  );
+}
+
+/**
+ * A change of what a case reads (slice GR1f3): one `PUT`, its body built here (`changeBody`: the one id chosen, nothing else of the
+ * form), then a `303` back to the settings page, which says once what the case now reads, by the name the route's answer gives. No
+ * choice, or two, is said and nothing is sent; every refusal is said in the page's words, on the settings page drawn again from its own
+ * reads, so a refusal for a case the reader may not open is the 404 page of the case's own read.
+ */
+async function datasetsPost(req: Request, res: Response, body: Record<string, unknown>): Promise<void> {
+  const caseId = body["case"];
+  if (!plain(caseId)) return notFound(res);
+  const chosen = body["dataset"];
+  const writeFailed = (status = 502): void =>
+    void res.status(status).render("cases", context(SETTINGS_WORDS.title, { kind: "change-failed" }, { caseHref: settingsHref(caseId) }));
+  const conduit = await conduitAs(req, writeFailed);
+  if (conduit === undefined) return;
+  // One dataset, as a radio sends it: none, an empty one or two are said, and nothing is sent.
+  if (typeof chosen !== "string" || chosen === "") return drawSettings(req, res, conduit, caseId, { status: 422, problem: { text: SETTINGS_WORDS.chooseOne, choice: true } });
+  const reply = await ask(conduit, { method: "PUT", path: v1("investigations", caseId, "datasets"), json: changeBody(chosen) });
+  if (reply === undefined || reply.status >= 500) return writeFailed();
+  if (reply.status === 401) return ended(res, SETTINGS_WORDS.title);
+  if (reply.status === 200) {
+    const name = nowReadsOf(reply.json);
+    req.session.settingsDone = { caseId, said: name === undefined ? SETTINGS_WORDS.changed : SETTINGS_WORDS.nowReads(name) };
+    res.redirect(303, settingsHref(caseId));
+    return;
+  }
+  if (reply.status === 404) return notFound(res);
+  const code = refusalCode(reply.json);
+  const again = (status: number, text: string, choice: boolean): Promise<void> => drawSettings(req, res, conduit, caseId, { status, problem: { text, choice }, chosen });
+  if (reply.status === 403) return again(403, SETTINGS_WORDS.onlyAuthor, false);
+  if (reply.status === 409 && code === HOME_CASE_KEPT) return again(409, SETTINGS_WORDS.homeCase, false);
+  if (reply.status === 422 && code === DATASET_REFUSED_CODE) return again(422, SETTINGS_WORDS.refusedDataset, true);
+  return again(reply.status, SETTINGS_WORDS.nothingChanged, false);
+}
+
 /** A views' form's fields, each one string: a field sent twice (or any other shape) is not what the page's forms send. */
 function fieldsOf(req: Request): Record<string, string> | undefined {
   const body: unknown = req.body;
@@ -360,9 +495,14 @@ async function viewsPost(req: Request, res: Response): Promise<void> {
 // ------------------------------------------------------------------------------------------------ the page
 
 async function casesPost(req: Request, res: Response): Promise<void> {
-  // New case posts to its form's own address, the saved views' forms to the page with no query. Anything else is no write of this page.
+  // New case posts to its form's own address, the saved views' forms and the change of what a case reads to the page with no query.
+  // Anything else is no write of this page.
   if (req.query["new"] !== undefined) return req.query["new"] === "1" && req.query["case"] === undefined ? newCasePost(req, res) : notFound(res);
   if (Object.keys(req.query).length > 0) return notFound(res);
+  const body: unknown = req.body;
+  if (typeof body === "object" && body !== null && (body as Record<string, unknown>)["action"] === "datasets") return datasetsPost(req, res, body as Record<string, unknown>);
+  // The brief's forms (slice GR1g1): `caseBrief.ts`'s.
+  if (isBriefPost(body)) return briefPost(req, res);
   await viewsPost(req, res);
 }
 
@@ -370,8 +510,10 @@ async function casesGet(req: Request, res: Response): Promise<void> {
   const asked = req.query["new"];
   const wanted = req.query["case"];
   const deleting = req.query["delete"];
+  const settings = req.query["settings"];
+  const brief = req.query["brief"];
   // `new=1`, named once and alone, is the New case form; any other `new` is a page that is not there, and nothing is asked.
-  if (asked !== undefined) return asked === "1" && wanted === undefined && deleting === undefined ? newCaseGet(req, res) : notFound(res);
+  if (asked !== undefined) return asked === "1" && wanted === undefined && deleting === undefined && settings === undefined && brief === undefined ? newCaseGet(req, res) : notFound(res);
   const oneCase = wanted !== undefined;
   // A case named once, as a plain value: anything else is a page that is not there, and nothing is asked.
   // `.`, `..` and a value holding a slash are refused too: `v1` encodes each segment, but a dot segment is one the address's own parser
@@ -380,6 +522,13 @@ async function casesGet(req: Request, res: Response): Promise<void> {
   if (oneCase && !plain(wanted)) return notFound(res);
   // The view the asking page is for is a plain value too, and is asked for only within a case.
   if (deleting !== undefined && (!oneCase || !plain(deleting))) return notFound(res);
+  // `settings=1`, named once, within a case and with nothing else asked of it, is the case's settings page (slice GR1f1).
+  if (settings !== undefined && (settings !== "1" || !oneCase || deleting !== undefined)) return notFound(res);
+  // `brief=1`, named once, within a case and beside no other page of it, is the brief's page (slice GR1g1): `caseBrief.ts` checks the rest
+  // of its address (`change` or `remove`, a requirement's own page) and draws it. A `change` or `remove` without it is not there.
+  if (brief !== undefined && (brief !== "1" || !oneCase || deleting !== undefined || settings !== undefined)) return notFound(res);
+  if (brief === undefined && (req.query["change"] !== undefined || req.query["remove"] !== undefined)) return notFound(res);
+  if (brief === "1" && plain(wanted)) return briefGet(req, res, wanted);
   const title = oneCase ? CASES_WORDS.about : CASES_WORDS.listTitle;
   const unreadable = (status = 502): void => void res.status(status).render("cases", context(title, { kind: oneCase ? "unreadable-case" : "unreadable-list" }));
   const conduit = await conduitAs(req, unreadable);
@@ -399,6 +548,7 @@ async function casesGet(req: Request, res: Response): Promise<void> {
     return;
   }
 
+  if (settings === "1") return drawSettings(req, res, conduit, wanted);
   if (plain(deleting)) return drawAsking(res, conduit, wanted, deleting);
   await drawCase(req, res, conduit, wanted);
 }
