@@ -46,7 +46,7 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "published.test.ts"
-PART_TESTS: list[tuple[int, Path]] = []
+PART_TESTS: list[tuple[int, Path]] = [(13, PAGES / "test" / "govuk" / "published-export.test.ts")]
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "published.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "published.spec.ts"
 PAGE_MODULE = PAGES / "server" / "published.ts"
@@ -60,7 +60,7 @@ PAGE_TEST_NAME = "published.test.ts"
 PATH = "/reports/published"
 ROW = "reports-published"
 #: The rows of each part, in order: GR5a1's, then each later part's after them.
-EXPECTED_IDS = [f"PB{n}" for n in range(1, 13)]
+EXPECTED_IDS = [f"PB{n}" for n in range(1, 26)]
 ROW_NAME = "Reports: published packs, read and exported"
 ROW_SLICE = "GR6a1"
 #: The types the census walks.
@@ -178,7 +178,7 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("the fields left out", "**Left out, by field name**"),
         ("scripts off", "**Works with scripts off.**"),
         ("the order sent", "in the order sent, by its kind"),
-        ("read-only", "It is read-only."),
+        ("read-only but for its export", "It is read-only, but for Export PDF"),
         ("the refusal", "a 404 with the very same page as a path nothing serves"),
         ("the filtering rule", "filters nothing after the answer comes"),
         ("no id", "No id is drawn (rule 7)"),
@@ -233,8 +233,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     ids = [item.strip() for item in row["scenario"].split(",") if item.strip()]
     if ids != list(rows_of(section_of(data["spec_08"]))):
         found.append(f"the {ROW} row's scenario is {row['scenario']!r}, not the section's ids")
-    if row["route"] != "":
-        found.append(f"the {ROW} row has the route {row['route']!r}: the function is not whole until GR6a2, so its route stays empty")
+    if row["route"] != PATH:
+        found.append(f"the {ROW} row has the route {row['route']!r}: GR6a2 made the function whole, so its route is {PATH}")
     if row["name"] != ROW_NAME or row["slice"] != ROW_SLICE or row["status"] != "planned":
         found.append(f"the {ROW} row's name, slice or status has moved")
     if "apps/pages/server/published.ts" not in row["where"]:
@@ -252,7 +252,7 @@ def route_problems(data: dict[str, Any]) -> list[str]:
 def module_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for label, needle in (("its id", f'id: "{ROW}"'), ("its path", f'path: "{PATH}"'), ("the GOV.UK tree alone", 'trees: ["govuk"]'),
-                          ("GET alone", 'methods: ["GET"]')):  # fmt: skip
+                          ("GET and POST (GR6a2's Export PDF)", 'methods: ["GET", "POST"]')):  # fmt: skip
         if needle not in data["page_module"]:
             found.append(f"the page module does not name {label}: {needle!r}")
     if not re.search(r"^  publishedPage,$", data["page_list"], flags=re.MULTILINE) or 'import { publishedPage } from "./published.js";' not in data["page_list"]:
@@ -347,18 +347,18 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a row on the other tree", _in_section("| `published.test.ts` | GOV.UK |\n| PB2 ", "| `published.test.ts` | Default |\n| PB2 "), scenario_problems, "PB1 runs on"),
     ("words a source does not hold", _in_section('`apps/workspace/src/reports/PublishedTab.tsx` "Published packs"', '`apps/workspace/src/reports/PublishedTab.tsx` "Unpublished packs"'), citation_problems, "does not hold"),
     ("the refusal sentence left out", _in_section("a 404 with the very same page as a path nothing serves", "a refusal"), prose_problems, "the refusal"),
-    ("read-only left out", _in_section("It is read-only.", "It reads."), prose_problems, "read-only"),
+    ("read-only left out", _in_section("It is read-only, but for Export PDF", "It reads, and exports"), prose_problems, "read-only"),
     ("a left-out field the type does not have", _in_section("`PublishedPack.pack_id`", "`PublishedPack.colour`"), census_problems, "no field colour"),
     ("a left-out field of a type the census does not walk", _in_section("`PublishedPack.pack_id`", "`PackDraft.marking`"), census_problems, "not a type"),
     ("the page test's list not the scenario's", _replace("page_test", "const LEFT_OUT = [", 'const LEFT_OUT = ["PublishedPack.title", '), census_problems, "differ"),
     ("the row without its scenario", _row(scenario=""), function_problems, "scenario"),
-    ("the row routed before the function is whole", _row(route=PATH), function_problems, "stays empty"),
+    ("the row's route emptied once the function is whole", _row(route=""), function_problems, "made the function whole"),
     ("the row on another slice", _row(slice="GR3"), function_problems, "has moved"),
     ("the path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/published"'), module_problems, "its path"),
     ("the page for both trees", _replace("page_module", 'trees: ["govuk"]', 'trees: ["default", "govuk"]'), module_problems, "GOV.UK tree alone"),
-    ("the page answering POST", _replace("page_module", 'methods: ["GET"]', 'methods: ["GET", "POST"]'), module_problems, "GET alone"),
+    ("the page answering PUT", _replace("page_module", 'methods: ["GET", "POST"]', 'methods: ["GET", "POST", "PUT"]'), module_problems, "GET and POST"),
     ("the page under another row", _replace("page_module", f'id: "{ROW}"', 'id: "reports-figures"'), module_problems, "its id"),
     ("the page left out of the table of pages", _replace("page_list", "  publishedPage,\n", ""), module_problems, "does not hold the page"),
 ]

@@ -23,7 +23,7 @@ import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import type { Place } from "./views/alertMonitoringWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
-import { PUBLISHED_WORDS, publishedHref, readPublishedList, readPublishedPack } from "./views/publishedWords.js";
+import { EXPORT_WORDS, PUBLISHED_WORDS, publishedHref, readBlocked, readExport, readPublishedList, readPublishedPack } from "./views/publishedWords.js";
 import { placesFor, rightsOf } from "./views/reportsNav.js";
 import { refusalWords } from "./views/studioWords.js";
 
@@ -33,15 +33,15 @@ interface Settings {
 }
 
 function draw(res: Response, status: number, view: Record<string, unknown>, title: string = PUBLISHED_WORDS.title): void {
-  res.status(status).render("published", { title, page: "published", words: PUBLISHED_WORDS, view });
+  res.status(status).render("published", { title, page: "published", words: PUBLISHED_WORDS, exportWords: EXPORT_WORDS, view });
 }
 
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
 const unreadable = (res: Response, status = 502): void => draw(res, status, { kind: "unreadable" });
 
-async function ask(conduit: Conduit, path: string): Promise<Reply | undefined> {
+async function ask(conduit: Conduit, path: string, json?: unknown): Promise<Reply | undefined> {
   try {
-    return await conduit({ path });
+    return await conduit(json === undefined ? { path } : { method: "POST", path, json });
   } catch (error) {
     if (error instanceof ConduitUnreachable) return undefined;
     throw error;
@@ -50,9 +50,13 @@ async function ask(conduit: Conduit, path: string): Promise<Reply | undefined> {
 
 const servedPaths = (req: Request): ReadonlySet<string> => (req.app.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set();
 
-async function placesOf(req: Request, conduit: Conduit, caseId: string): Promise<Place[]> {
+async function rightsOf_(conduit: Conduit): Promise<ReadonlySet<string> | undefined> {
   const reply = await ask(conduit, v1("me", "rights"));
-  return placesFor(servedPaths(req), reply?.status === 200 ? rightsOf(reply.json) : undefined, caseId, "published");
+  return reply?.status === 200 ? rightsOf(reply.json) : undefined;
+}
+
+async function placesOf(req: Request, conduit: Conduit, caseId: string, rights?: ReadonlySet<string>): Promise<Place[]> {
+  return placesFor(servedPaths(req), rights ?? (await rightsOf_(conduit)), caseId, "published");
 }
 
 async function publishedGet(req: Request, res: Response): Promise<void> {
@@ -83,13 +87,96 @@ async function publishedGet(req: Request, res: Response): Promise<void> {
   }
   const version = readPublishedPack(reply.json);
   if (version === undefined) return unreadable(res);
-  draw(res, 200, { kind: "version", ...version, toList: publishedHref(caseId), places: await placesOf(req, conduit, caseId) }, version.title);
+  const rights = await rightsOf_(conduit);
+  // GR6a2: Export PDF drawn for a holder of `export` (not a gate: the route asks it, and an Editor's level).
+  draw(res, 200, { kind: "version", ...version, toList: publishedHref(caseId), places: await placesOf(req, conduit, caseId, rights),
+                   exportAction: rights?.has("export") === true ? publishedHref(caseId, packId) : undefined }, version.title);
+}
+
+// ------------------------------------------------------------------------------------------------ Export PDF (slice GR6a2)
+//
+// The export is the answer to the form's POST, drawn at once (Q1 (a)): it writes the export ledger, so no 303 sends the browser to a GET
+// that would export again, and the answer is not kept (`Cache-Control: no-store`). The page builds no PDF: it draws a print page, a cover
+// and one page per item, each marking at its top and foot, and the browser's Print saves it. An item that asks its originator first is the
+// route's 422, said in React's words; the override's fields are drawn only for a holder of `export_override` (`/v1/me/rights`), and an
+// override posted by anyone else is the route's own refusal (SE4b, `refuse_override_without_the_right`), answered as the unknown path's.
+
+function exportErrors(justification: string, reference: string): string[] {
+  const E = EXPORT_WORDS.errors;
+  const errors: string[] = [];
+  if (justification.trim() === "") errors.push(E.justification);
+  else if (justification.length > 2000) errors.push(E.justificationLong);
+  if (reference.trim() === "") errors.push(E.reference);
+  else if (reference.length > 200) errors.push(E.referenceLong);
+  return errors;
+}
+
+const textField = (body: unknown, name: string): string => {
+  const value = typeof body === "object" && body !== null ? (body as Record<string, unknown>)[name] : undefined;
+  return typeof value === "string" ? value : "";
+};
+
+async function exportPost(req: Request, res: Response): Promise<void> {
+  const caseId = identifier(req.query["case"]);
+  const packId = identifier(req.query["pack"]);
+  if (caseId === undefined || packId === undefined || textField(req.body, "action") !== "export") return notFound(res);
+  const overriding = textField(req.body, "override") === "1";
+  const justification = textField(req.body, "justification");
+  const reference = textField(req.body, "originator_reference");
+  const here = publishedHref(caseId, packId);
+  const blockedSent = (() => {
+    const value = typeof req.body === "object" && req.body !== null ? (req.body as Record<string, unknown>)["blocked"] : undefined;
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : typeof value === "string" ? [value] : [];
+  })();
+  if (overriding) {
+    const errors = exportErrors(justification, reference);
+    if (errors.length > 0) return drawExport(res, 400, { kind: "override", action: here, blocked: blockedSent, mayOverride: true, errors, justification, reference });
+  }
+  const settings = req.app.locals["studio"] as Settings;
+  const auth = req.session.auth;
+  if (!auth || !settings.forward) return unreadable(res, 503);
+  let conduit: Conduit;
+  try {
+    conduit = await conduitFor(settings.forward, auth, settings.log);
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    return unreadable(res);
+  }
+  const body = overriding ? { justification, originator_reference: reference } : {};
+  const sent = await ask(conduit, v1("investigations", caseId, "packs", packId, "export"), body);
+  if (sent === undefined || sent.status >= 500) return unreadable(res);
+  if (sent.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
+  if (sent.status === 200) {
+    const read = readExport(sent.json);
+    if (read === undefined) return unreadable(res);
+    res.set("Cache-Control", "no-store");
+    return drawExport(res, 200, { kind: "print", ...read, toPack: here }, read.title);
+  }
+  const answer = typeof sent.json === "object" && sent.json !== null ? (sent.json as Record<string, unknown>) : {};
+  if (sent.status === 422) {
+    const blocked = readBlocked(sent.json);
+    if (blocked === undefined) return unreadable(res);
+    const rights = await rightsOf_(conduit);
+    return drawExport(res, 422, { kind: "override", action: here, blocked, mayOverride: rights?.has("export_override") === true, errors: [] });
+  }
+  if (sent.status === 403 && answer["error"] === "export_refused") return drawExport(res, 403, { kind: "exportRefused", toPack: here });
+  const detail = answer["detail"];
+  if (sent.status === 403 && typeof detail === "string") return drawExport(res, 403, { kind: "exportLevel", toPack: here });
+  return notFound(res);
+}
+
+function drawExport(res: Response, status: number, view: Record<string, unknown>, title: string = PUBLISHED_WORDS.title): void {
+  res.status(status).render("published", { title, page: "published", words: PUBLISHED_WORDS, exportWords: EXPORT_WORDS, view });
+}
+
+async function publishedHandler(req: Request, res: Response): Promise<void> {
+  return req.method === "POST" ? exportPost(req, res) : publishedGet(req, res);
 }
 
 export const publishedPage: PageModule = {
   id: "reports-published",
   path: "/reports/published",
-  methods: ["GET"],
+  methods: ["GET", "POST"],
   trees: ["govuk"],
-  handler: publishedGet,
+  handler: publishedHandler,
 };

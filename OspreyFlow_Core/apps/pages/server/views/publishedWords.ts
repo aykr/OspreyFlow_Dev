@@ -10,6 +10,7 @@ import { WITHHELD_ITEMS_SENTENCE, formatDay } from "@ospreyflow/glass-shared";
 import { itemsOf } from "./packItemWords.js";
 import type { ItemView } from "./packItemWords.js";
 import { isDay, isList, isNumber, isObject, isText, optional } from "./packTrendsWords.js";
+import type { Fields } from "./packTrendsWords.js";
 
 export const PUBLISHED_WORDS = {
   title: "Published packs",
@@ -27,7 +28,64 @@ export const PUBLISHED_WORDS = {
   unreadable: "The published packs could not be read just now. Nothing is shown. Try again in a few minutes.",
 } as const;
 
-export const publishedHref = (caseId: string, packId?: string): string =>
+/** GR6a2: Export PDF, in React's words (`ExportControl.tsx`), said for a page that needs no script. */
+export const EXPORT_WORDS = {
+  exportPdf: "Export PDF",
+  ready: "The export is ready. Use your browser's Print to save it as a PDF.",
+  noReload: "Do not reload this page: that would export the pack again.",
+  cover: (by: string, day: string, level: string, entry: string): string => `Exported by ${by} on ${day}; handling level ${level}; OspreyFlow export ${entry}`,
+  version: (version: number, day: string, by: string): string => `Version ${version}, published on ${day} by ${by}.`,
+  needsOverride: "These items need a justification before they can be exported. Say why, and give the originator reference.",
+  someoneMayOverride: "Someone who may override must export this pack.",
+  justification: "Justification",
+  originatorReference: "Originator reference",
+  exportWithOverride: "Export with override",
+  refused: "Nothing in this pack can be exported by you.",
+  level: "Only an editor of this case can export a pack.",
+  errorTitle: "There is a problem",
+  errors: {
+    justification: "Say why it may be exported",
+    justificationLong: "The justification is at most 2,000 characters",
+    reference: "Give the originator reference",
+    referenceLong: "The originator reference is at most 200 characters",
+  },
+} as const;
+
+/** `POST …/packs/{id}/export`'s `PackExport`, strictly, as the print page draws it; `undefined` when it is not one. */
+export function readExport(body: unknown):
+  | { title: string; cover: string; version: string; level: string; withheld: boolean; items: ItemView[]; markings: string[] }
+  | undefined {
+  if (!isObject(body) || !isObject(body["mark"]) || !isText(body["title"]) || !isNumber(body["version"]) || !isDay(body["published_at"])) return undefined;
+  const mark = body["mark"];
+  if (!isText(mark["handling_level"]) || !isDay(mark["exported_at"]) || !isText(mark["exported_by"]) || !optional(mark, "exported_by_name", isText, true)) return undefined;
+  if (!isText(body["ledger_entry_id"]) || !isText(body["published_by"]) || !optional(body, "withheld", (v) => typeof v === "boolean", true)) return undefined;
+  const items = itemsOf(body);
+  if (items === undefined) return undefined;
+  const by = isText(mark["exported_by_name"]) ? mark["exported_by_name"] : PUBLISHED_WORDS.someone;
+  const publisher = isText(body["published_by_name"]) ? body["published_by_name"] : PUBLISHED_WORDS.someone;
+  return {
+    title: body["title"],
+    cover: EXPORT_WORDS.cover(by, formatDay(mark["exported_at"]), mark["handling_level"], body["ledger_entry_id"]),
+    version: EXPORT_WORDS.version(body["version"], formatDay(body["published_at"]), publisher),
+    level: mark["handling_level"],
+    withheld: body["withheld"] === true,
+    items: items.items,
+    markings: (body["items"] as Fields[]).map((i) => (isText(i["marking"]) ? i["marking"] : "")),
+  };
+}
+
+/** The 422 `override_required`'s blocked items, by their labels as the route sent them; `undefined` when it is not one. */
+export function readBlocked(body: unknown): string[] | undefined {
+  if (!isObject(body) || body["error"] !== "override_required" || !isList(body["blocked"])) return undefined;
+  const labels: string[] = [];
+  for (const b of body["blocked"]) {
+    if (!isObject(b) || !isText(b["label"])) return undefined;
+    labels.push(b["label"]);
+  }
+  return labels;
+}
+
+export const publishedHref =(caseId: string, packId?: string): string =>
   `/reports/published?case=${encodeURIComponent(caseId)}${packId === undefined ? "" : `&pack=${encodeURIComponent(packId)}`}`;
 
 const plainId = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value);

@@ -1676,3 +1676,40 @@ def test_the_form_check_fails_for_a_listing_of_a_case_the_reader_does_not_hold(m
                         ("analyst-set-proposer-3", ["analyst"], {strength_routes.CASE: "viewer", strength_routes.REFUSED_CASE: "viewer"}))  # fmt: skip
     planted = {**page_goldens.on_disk(STRENGTH), **page_goldens.compute(STRENGTH, only={"propose.set-proposer-3.json"})}
     assert any("does not hold" in p for p in form_problems(planted))
+
+
+# ------------------------------------------------------------------------------------------------ the pack export (slice GR6a2)
+#
+from tests.glass_trees.page_goldens import export_routes  # noqa: E402
+
+# * an override exported by a reader without `export_override` (SE4b, the owner's R-O4 (a); rule 4), or a refused export that still wrote
+#   the export ledger                                         -> `test_an_override_without_the_right_is_refused_and_writes_nothing`
+#   (red at its real call site: the reader given the right, `rights_for` as the route asks it)
+
+
+def export_problems(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+    byhand = [a for a in json.loads(answers["consult.export-no-override-2.json"])["answers"] if a["method"] == "POST"]
+    if not byhand or byhand[0]["status"] != 403 or '"right": "export_override"' not in json.dumps(byhand[0]["body"]):
+        found.append("an override by a reader without export_override is exported")
+    if export_routes.LEDGERS.get("consult.export-no-override-2.json") is not None and export_routes.LEDGERS["consult.export-no-override-2.json"].entries:
+        found.append("a refused override wrote the export ledger")
+    return found
+
+
+def test_an_override_without_the_right_is_refused_and_writes_nothing() -> None:
+    computed = page_goldens.compute(export_routes.ROUTE_ID, only={"consult.export-no-override-2.json"})
+    assert computed == {k: v for k, v in page_goldens.on_disk(export_routes.ROUTE_ID).items() if k in computed}
+    assert export_problems({**page_goldens.on_disk(export_routes.ROUTE_ID), **computed}) == []
+
+
+def test_the_export_check_fails_for_a_reader_given_the_override_right(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the reader holds `export_override` where the route asks for it (`app.rights_for`), so the override goes through."""
+    from schemas.rights import Right
+    from services.api import app as app_module
+
+    real = app_module.rights_for
+    monkeypatch.setattr(app_module, "rights_for", lambda roles: real(roles) | {Right.EXPORT_OVERRIDE})
+    planted = page_goldens.compute(export_routes.ROUTE_ID, only={"consult.export-no-override-2.json"})
+    problems = export_problems({**page_goldens.on_disk(export_routes.ROUTE_ID), **planted})
+    assert any("is exported" in p for p in problems) and any("wrote the export ledger" in p for p in problems), problems

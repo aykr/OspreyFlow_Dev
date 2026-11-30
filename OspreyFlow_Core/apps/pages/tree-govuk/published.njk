@@ -53,7 +53,82 @@
 {% else %}
 <p>{{ words.noItems }}</p>
 {% endfor %}
-<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% if view.exportAction %}<form method="post" action="{{ view.exportAction }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="export">
+<button type="submit" class="govuk-button">{{ exportWords.exportPdf }}</button>
+</form>
+{% endif %}<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% elif view.kind == "print" %}
+<p class="print__controls" role="status">{{ exportWords.ready }} {{ exportWords.noReload }}</p>
+<section class="print__page" aria-labelledby="print-cover">
+<p class="print__marking">{{ view.level }}</p>
+<h1 id="print-cover">{{ view.title }}</h1>
+<p>{{ view.version }}</p>
+<p>{{ view.cover }}</p>
+{% if view.withheld %}<p>{{ words.withheld }}</p>
+{% endif %}<p class="print__marking">{{ view.level }}</p>
+</section>
+{% for item in view.items %}{% set marking = view.markings[loop.index0] %}
+<section class="print__page" aria-labelledby="print-item-{{ loop.index }}">
+<p class="print__marking">{{ marking }}</p>
+<h2 id="print-item-{{ loop.index }}">{{ item.heading }}{% if item.tag %} <strong class="govuk-tag">{{ item.tag }}</strong>{% endif %}</h2>
+{% for line in item.lines %}<p>{{ line }}</p>
+{% endfor %}
+{% for list in item.lists %}<h3>{{ list.caption }}</h3>
+<ul>{% for entry in list.entries %}<li>{{ entry }}</li>{% endfor %}</ul>
+{% endfor %}
+{% if item.trend %}{% set trend = item.trend %}
+<p>{{ trend.period }}</p>
+<p>{{ trend.sentence }}</p>
+<svg class="pack-trend__chart" viewBox="0 0 {{ trend.chart.width }} {{ trend.chart.height }}" role="img" aria-labelledby="print-item-{{ loop.index }}-chart" focusable="false"><title id="print-item-{{ loop.index }}-chart">{{ trend.chart.label }}</title>{% for bar in trend.chart.bars %}<rect class="pack-trend__bar" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"></rect>{% endfor %}</svg>
+<table class="table">
+<caption class="caption">{{ trend.table.caption }}</caption>
+<thead>
+<tr>{% for column in trend.table.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for row in trend.table.rows %}<tr><th scope="row">{{ row.head }}</th>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+<p class="print__marking">{{ marking }}</p>
+</section>
+{% endfor %}
+<p class="print__controls"><a href="{{ view.toPack }}">{{ words.toList }}</a></p>
+{% elif view.kind == "override" %}
+{% if view.errors.length > 0 %}<div class="govuk-error-summary" role="alert" tabindex="-1">
+<h2 class="govuk-error-summary__title">{{ exportWords.errorTitle }}</h2>
+<ul class="govuk-error-summary__list">{% for e in view.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}<h1>{{ exportWords.exportPdf }}</h1>
+<p>{{ exportWords.needsOverride }}</p>
+<ul>{% for b in view.blocked %}<li>{{ b }}</li>{% endfor %}</ul>
+{% if view.mayOverride %}<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="export">
+<input type="hidden" name="override" value="1">
+{% for b in view.blocked %}<input type="hidden" name="blocked" value="{{ b }}">
+{% endfor %}<div class="govuk-form-group">
+<label class="govuk-label" for="export-justification">{{ exportWords.justification }}</label>
+<textarea class="govuk-textarea" id="export-justification" name="justification" rows="3" maxlength="2000">{{ view.justification }}</textarea>
+</div>
+<div class="govuk-form-group">
+<label class="govuk-label" for="export-reference">{{ exportWords.originatorReference }}</label>
+<input class="govuk-input" id="export-reference" name="originator_reference" type="text" maxlength="200" value="{{ view.reference }}">
+</div>
+<button type="submit" class="govuk-button">{{ exportWords.exportWithOverride }}</button>
+</form>
+{% else %}<p>{{ exportWords.someoneMayOverride }}</p>
+{% endif %}<p><a href="{{ view.action }}">{{ words.toList }}</a></p>
+{% elif view.kind == "exportRefused" %}
+<h1>{{ exportWords.exportPdf }}</h1>
+<p role="alert">{{ exportWords.refused }}</p>
+<p><a href="{{ view.toPack }}">{{ words.toList }}</a></p>
+{% elif view.kind == "exportLevel" %}
+<h1>{{ exportWords.exportPdf }}</h1>
+<p role="alert">{{ exportWords.level }}</p>
+<p><a href="{{ view.toPack }}">{{ words.toList }}</a></p>
 {% elif view.kind == "ended" %}
 <h1>{{ words.title }}</h1>
 <p role="alert">{{ view.ended }}</p>

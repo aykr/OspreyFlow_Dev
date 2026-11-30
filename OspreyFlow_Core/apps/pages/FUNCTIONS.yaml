@@ -365,8 +365,8 @@ functions:
     name: "Reports: published packs, read and exported"
     where: "apps/workspace/src/reports/PublishedTab.tsx; GOV.UK page apps/pages/server/published.ts"
     slice: "GR6a1"
-    scenario: "PB1, PB2, PB3, PB4, PB5, PB6, PB7, PB8, PB9, PB10, PB11, PB12"
-    route: ""
+    scenario: "PB1, PB2, PB3, PB4, PB5, PB6, PB7, PB8, PB9, PB10, PB11, PB12, PB13, PB14, PB15, PB16, PB17, PB18, PB19, PB20, PB21, PB22, PB23, PB24, PB25"
+    route: "/reports/published"
     status: "planned"
   # A row of its own (slice GR6b): one id is one page in a tree (`server/pages.ts`), and the Figures are `reports-figures` above. The page is the
   # whole of the function, read-only (running or pausing a feed is the Studio's), so the row carries its route.

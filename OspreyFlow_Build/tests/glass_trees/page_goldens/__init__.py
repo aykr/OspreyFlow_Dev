@@ -36,6 +36,7 @@ from . import (
     alert_work_route,
     case_list_route,
     data_feeds_route,
+    export_routes,
     figures_queue_route,
     held_routes,
     hotlists_routes,
@@ -71,7 +72,8 @@ ROUTES: dict[str, ModuleType] = {
                    rules_routes, rule_routes, held_routes, rule_draft_routes,
                    watches_routes, hotlists_routes,
                    strength_routes,
-                   trend_routes)
+                   trend_routes,
+                   export_routes)
 }
 
 
