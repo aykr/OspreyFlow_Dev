@@ -606,8 +606,11 @@ def _the(held: Any) -> Any:
     return provide
 
 
-def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: str) -> dict[str, Any]:
-    """Each golden's asks, sent to the app as its reader, over the stand-ins above (shared with the case list's route module)."""
+def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: str, extra: dict[Any, Any] | None = None,
+           store: type[Any] | None = None) -> dict[str, Any]:  # fmt: skip
+    """Each golden's asks, sent to the app as its reader, over the stand-ins above (shared with the case list's route module). `extra`
+    replaces any of them with a route module's own (RM2a1's rules routes: the names it adds, the reader's own hotlists); `store`, the
+    queue store's class, with one of its subclasses (RM2a2: the reads the rule audit makes of it)."""
     from fastapi.testclient import TestClient
     from services.api.app import (
         app,
@@ -639,6 +642,7 @@ def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: 
         get_audit: Audit, get_principal_names: Names, get_datasets: CaseDatasets, get_hotlists_store: Hotlists,
         get_identity_admin: People, get_working_set: NoWorkingSet,
     })  # fmt: skip
+    app.dependency_overrides.update(extra or {})
     # The team reads (`_leads_today`, `_team_names`, the alert-teams route) read the app's own custom-role store.
     monkeypatch.setattr(app.state, "custom_roles", Teams(), raising=False)
     # `_team_members_in_case` asks the app's people directory itself, not through a dependency.
@@ -649,13 +653,16 @@ def answer(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch, route_id: 
             reader = READERS[golden.reader]
             app.dependency_overrides[get_principal] = lambda who=reader.principal: who
             # One store for the whole golden, so a read after a write answers what the write left (RM1d1).
-            app.dependency_overrides[get_alerts_store] = _the(QueueStore())
+            app.dependency_overrides[get_alerts_store] = _the((store or QueueStore)())
             answers = []
             for ask in golden.asks:
                 response = client.request(ask.method, ask.path, params=ask.query, json=ask.json, headers={"Authorization": "Bearer golden"})
                 sent = {} if ask.json is None else {"json": ask.json}
+                # A body that is not JSON (RM2a2: a rule's BPMN file) keeps the media type it was sent as, as `report_route._answer` does.
+                media = response.headers.get("content-type", "")
+                typed = {} if media.startswith("application/json") else {"media_type": media}
                 answers.append({"method": ask.method, "path": ask.path, "query": dict(ask.query), **sent,
-                                "status": response.status_code, "body": _body(response)})  # fmt: skip
+                                "status": response.status_code, "body": _body(response), **typed})  # fmt: skip
             out[golden.name] = {
                 "route": route_id,
                 "world": golden.world,

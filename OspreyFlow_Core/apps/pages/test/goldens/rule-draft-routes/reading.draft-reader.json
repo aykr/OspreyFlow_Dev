@@ -1,0 +1,168 @@
+{
+  "answers": [
+    {
+      "body": [
+        {
+          "budget_ms": 5000,
+          "created_at": "2026-11-20T09:00:00Z",
+          "dataset_id": "ds-harbour",
+          "id": "rule-seeded",
+          "investigation_id": "case-drafting",
+          "just_me": false,
+          "name": "A rule saved before",
+          "owner_id": "robin-rules",
+          "params": {
+            "max_matches": 200,
+            "pattern_id": "pat-seeded",
+            "sentence": {
+              "conditions": [],
+              "frequency": null,
+              "on_hit": "load",
+              "relationship": null,
+              "runs": "post_commit",
+              "schedule": null,
+              "scope": "this_case",
+              "severity": "medium",
+              "strength": null,
+              "subject": "Person",
+              "team": "case",
+              "team_id": null
+            },
+            "typology": "sentence"
+          },
+          "pending_action": null,
+          "pending_asked_by": null,
+          "pending_by": null,
+          "pending_by_name": null,
+          "pending_make_live": false,
+          "pending_version": null,
+          "retired_at": null,
+          "status": "draft",
+          "trigger": "post_commit",
+          "version": 1
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/rules",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "action": "deploy",
+        "budget_ms": 5000,
+        "decided_at": null,
+        "decided_by": null,
+        "decided_by_name": null,
+        "name": "A rule saved before",
+        "params": {
+          "max_matches": 200,
+          "pattern_id": "pat-seeded",
+          "sentence": {
+            "conditions": [],
+            "frequency": null,
+            "on_hit": "load",
+            "relationship": null,
+            "runs": "post_commit",
+            "schedule": null,
+            "scope": "this_case",
+            "severity": "medium",
+            "strength": null,
+            "subject": "Person",
+            "team": "case",
+            "team_id": null
+          },
+          "typology": "sentence"
+        },
+        "proposed_at": "2026-11-20T09:00:00Z",
+        "proposed_by": "robin-rules",
+        "proposed_by_name": null,
+        "rule_id": "rule-seeded",
+        "status": "draft",
+        "tested_at": null,
+        "tested_by": null,
+        "tested_days": null,
+        "trigger": "post_commit",
+        "version": 1,
+        "words": null,
+        "would_raise": null
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/rules/rule-seeded/draft",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "error": "rule_not_found"
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/rules/rule-elsewhere/draft",
+      "query": {},
+      "status": 404
+    },
+    {
+      "body": {
+        "error": "rule_not_found"
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/rules/rule-none/draft",
+      "query": {},
+      "status": 404
+    },
+    {
+      "body": {
+        "action": "deploy",
+        "budget_ms": 5000,
+        "decided_at": null,
+        "decided_by": null,
+        "decided_by_name": null,
+        "name": "Another case's rule",
+        "params": {
+          "max_matches": 200,
+          "pattern_id": "pat-seeded",
+          "sentence": {
+            "conditions": [],
+            "frequency": null,
+            "on_hit": "load",
+            "relationship": null,
+            "runs": "post_commit",
+            "schedule": null,
+            "scope": "this_case",
+            "severity": "medium",
+            "strength": null,
+            "subject": "Person",
+            "team": "case",
+            "team_id": null
+          },
+          "typology": "sentence"
+        },
+        "proposed_at": "2026-11-20T09:00:00Z",
+        "proposed_by": "robin-rules",
+        "proposed_by_name": null,
+        "rule_id": "rule-elsewhere",
+        "status": "draft",
+        "tested_at": null,
+        "tested_by": null,
+        "tested_days": null,
+        "trigger": "post_commit",
+        "version": 1,
+        "words": null,
+        "would_raise": null
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting-elsewhere/rules/rule-elsewhere/draft",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-drafting": "author",
+    "case-drafting-elsewhere": "author"
+  },
+  "reader": "draft-reader",
+  "route": "rule-draft-routes",
+  "world": "reading",
+  "written_by": "python -m scripts.page_goldens --write rule-draft-routes"
+}

@@ -1,0 +1,73 @@
+{#- One rule of Rules and Monitoring, read-only, and *Changes*, the case's rule audit (slice RM2a2; scenario RU from RU14). The rule: its
+    name, what it looks for and when it runs as a description list, a change waiting for a second person, its versions as a numbered list,
+    a scheduled rule's schedule and runs, its standard files as download links with the sentence that a download is recorded, and the way
+    on. Opened from an alert this rule raised, an inset says so with the way back. Changes: the audit as a captioned table, the total said,
+    and Show more as a link to the next page. No id is drawn but in a link's address. The words are `server/views/ruleWords.ts`'s. No
+    script, no handler, no inline style. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if view.kind == "rule" %}
+{% if view.from %}<div class="govuk-inset-text">
+<p>{{ words.openedFrom(view.from.title) }}</p>
+<p><a href="{{ view.from.href }}">{{ words.backToAlert }}</a></p>
+</div>
+{% endif %}
+<h1>{{ view.rule.name }}</h1>
+{% if view.rule.pending %}<p>{{ view.rule.pending }}</p>
+{% endif %}
+<dl aria-label="{{ words.summaryCaption }}">
+{% for row in view.rule.rows %}<dt>{{ row.key }}</dt><dd>{{ row.value }}</dd>
+{% endfor %}</dl>
+<h2>{{ words.versionsTitle }}</h2>
+{% if view.versions.length > 0 %}<ol aria-label="{{ words.versionsLabel(view.rule.name) }}">
+{% for line in view.versions %}<li>{{ line }}</li>
+{% endfor %}</ol>
+{% else %}<p>{{ words.noVersions }}</p>
+{% endif %}
+{% if view.schedule %}
+<h2>{{ words.scheduleTitle }}</h2>
+<p>{{ view.schedule.schedule }}</p>
+{% if view.schedule.state %}<p>{{ view.schedule.state }}</p>{% endif %}
+{% if view.schedule.runs.length > 0 %}<ul aria-label="{{ words.runsLabel(view.rule.name) }}">
+{% for line in view.schedule.runs %}<li>{{ line }}</li>
+{% endfor %}</ul>
+{% else %}<p>{{ words.notRunYet }}</p>
+{% endif %}
+{% endif %}
+<h2>{{ words.filesTitle }}</h2>
+{% if view.files %}<p>{{ words.filesLede }}</p>
+<ul>
+{% for file in view.files %}<li><a href="{{ file.href }}">{{ file.text }}</a></li>
+{% endfor %}</ul>
+<p>{{ words.recorded }}</p>
+{% else %}<p>{{ words.noFiles }}</p>
+{% endif %}
+<ul>
+<li><a href="{{ view.alertsHref }}">{{ words.showAlerts }}</a></li>
+{% if view.changesHref %}<li><a href="{{ view.changesHref }}">{{ words.changesLink }}</a></li>
+{% endif %}{% if view.heldHref %}<li><a href="{{ view.heldHref }}">{{ words.heldLink }}</a></li>
+{% endif %}<li><a href="{{ view.rulesHref }}">{{ words.backToRules }}</a></li>
+</ul>
+{% elif view.kind == "changes" %}
+<h1>{{ words.changesTitle }}</h1>
+<p>{{ words.changesLede }}</p>
+<p>{{ view.showing }}</p>
+{% if view.rows.length > 0 %}<table class="table rule__audit">
+<caption class="caption">{{ words.auditCaption }}</caption>
+<thead>
+<tr>{% for column in words.auditColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for row in view.rows %}<tr><th scope="row">{{ row[0] }}</th><td>{{ row[1] }}</td><td>{{ row[2] }}</td><td>{{ row[3] }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+{% if view.more %}<p><a href="{{ view.more }}">{{ words.showMore }}</a></p>
+{% endif %}
+<p><a href="{{ view.rulesHref }}">{{ words.backToRules }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ view.ended }}</p>
+{% else %}
+<p role="alert">{{ view.message }}</p>
+{% endif %}
+{% endblock %}

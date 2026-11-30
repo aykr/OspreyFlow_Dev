@@ -1,0 +1,62 @@
+{
+  "answers": [
+    {
+      "body": {
+        "rights": [
+          "author_rules",
+          "read_alert_queue",
+          "triage_alerts"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "created_at": "2026-11-02T09:00:00Z",
+          "created_by": "analyst-official",
+          "dataset_ids": [
+            "harbour-extract"
+          ],
+          "datasets": [
+            "Harbour prison extract (synthetic)"
+          ],
+          "domains": [
+            "niem"
+          ],
+          "id": "case-held",
+          "level": "author",
+          "name": "Held rows review",
+          "tab_hidden": false
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "read_held_rows"
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-held/held-rows",
+      "query": {},
+      "status": 403
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-held": "author"
+  },
+  "reader": "held-no-right",
+  "route": "held-routes",
+  "world": "refused",
+  "written_by": "python -m scripts.page_goldens --write held-routes"
+}

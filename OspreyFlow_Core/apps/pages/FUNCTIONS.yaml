@@ -398,6 +398,16 @@ functions:
     scenario: "B14, AL1, AL2, AL3, AL4, AL5, AL6, AL7, AL8, AL9, AL10, AL11, AL12, AL13, AL14, AL15, AL16, AL17, AL18, AL19, AL20, AL21, AL22, AL23, AL24, AL25, AL26, AL27, AL28, AL29, AL30, AL31, AL32, AL33, AL34, AL35, AL36, AL37, AL38"
     route: ""
     status: "planned"
+  # Rules and Monitoring's own page (slice RM2a1, scenario RU): *What raises alerts* and the screening lists, then one rule and its changes
+  # (RM2a2), held rows (RM6) and the editor (RM2b1 to RM2b4), all at /rules, a row of its own since one row is one page in a tree. Its
+  # route stays empty until the editor's parts close the function.
+  - id: alert-rules
+    name: "Rules and Monitoring: what raises alerts, the rules, their editor, tests, changes and screening lists"
+    where: "apps/workspace/src/alerts/RulesPlace.tsx, apps/workspace/src/alerts/AlertSourcesPanel.tsx, apps/workspace/src/alerts/ListsPanel.tsx, apps/workspace/src/alerts/RuleChanges.tsx, apps/workspace/src/alerts/RuleAuditPanel.tsx, apps/workspace/src/alerts/HeldRowsPanel.tsx, apps/workspace/src/alerts/SentenceBuilder.tsx; GOV.UK page apps/pages/server/rules.ts, apps/pages/server/rule.ts, apps/pages/server/heldRows.ts, apps/pages/server/ruleDraft.ts"
+    slice: "RM1"
+    scenario: "RU1, RU2, RU3, RU4, RU5, RU6, RU7, RU8, RU9, RU10, RU11, RU12, RU13, RU14, RU15, RU16, RU17, RU18, RU19, RU20, RU21, RU22, RU23, RU24, RU25, RU26, RU27, RU28, RU29, RU30, RU31, RU32, RU33, RU34, RU35, RU36, RU37, RU38, RU39, RU40, RU41, RU42, RU43, RU44, RU45, RU46, RU47, RU48, RU49"
+    route: ""
+    status: "planned"
   # The plan has not yet named a build for this row. C9 and C11 (spec/08) are proposed, not owner-ruled.
   # Only the People list has a scenario so far (slice AD3a: AP1 to AP11, a read-only GOV.UK page at /admin/people). The row's route stays
   # empty: the function is complete only when every section has its page, and the page is in `tree-govuk/routes.yaml` as the first of them.

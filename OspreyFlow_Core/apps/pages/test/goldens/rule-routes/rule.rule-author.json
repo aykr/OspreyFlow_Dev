@@ -1,0 +1,792 @@
+{
+  "answers": [
+    {
+      "body": [
+        {
+          "budget_ms": 5000,
+          "created_at": "2026-11-02T09:00:00Z",
+          "dataset_id": "harbour-extract",
+          "id": "rulebook-sentence",
+          "investigation_id": "case-rulebook",
+          "just_me": false,
+          "name": "Older people paying companies",
+          "owner_id": "robin-rules",
+          "params": {
+            "max_matches": 200,
+            "pattern_id": "p-sentence",
+            "sentence": {
+              "conditions": [
+                {
+                  "op": "above",
+                  "property": "age",
+                  "value": 70.0
+                }
+              ],
+              "frequency": null,
+              "on_hit": "load",
+              "relationship": {
+                "kind": "linked",
+                "link_type": "PAID",
+                "other_type": "Organisation"
+              },
+              "runs": "post_commit",
+              "schedule": null,
+              "scope": "this_case",
+              "severity": "high",
+              "strength": null,
+              "subject": "Person",
+              "team": "case",
+              "team_id": null
+            },
+            "typology": "sentence"
+          },
+          "pending_action": null,
+          "pending_asked_by": null,
+          "pending_by": null,
+          "pending_by_name": null,
+          "pending_make_live": false,
+          "pending_version": null,
+          "retired_at": null,
+          "status": "active",
+          "trigger": "post_commit",
+          "version": 2
+        },
+        {
+          "budget_ms": 5000,
+          "created_at": "2026-11-02T09:00:00Z",
+          "dataset_id": null,
+          "id": "rulebook-scheduled",
+          "investigation_id": "case-rulebook",
+          "just_me": false,
+          "name": "Accounts checked each morning",
+          "owner_id": "robin-rules",
+          "params": {
+            "max_matches": 200,
+            "pattern_id": "p-scheduled",
+            "sentence": {
+              "conditions": [],
+              "frequency": null,
+              "on_hit": "load",
+              "relationship": null,
+              "runs": "schedule",
+              "schedule": {
+                "every": "daily",
+                "hour": 6,
+                "weekday": null
+              },
+              "scope": "this_case",
+              "severity": "medium",
+              "strength": null,
+              "subject": "Account",
+              "team": "case",
+              "team_id": null
+            },
+            "typology": "sentence"
+          },
+          "pending_action": null,
+          "pending_asked_by": null,
+          "pending_by": null,
+          "pending_by_name": null,
+          "pending_make_live": false,
+          "pending_version": null,
+          "retired_at": null,
+          "status": "active",
+          "trigger": "schedule",
+          "version": 1
+        },
+        {
+          "budget_ms": 5000,
+          "created_at": "2026-11-02T09:00:00Z",
+          "dataset_id": null,
+          "id": "rulebook-scheduled-draft",
+          "investigation_id": "case-rulebook",
+          "just_me": false,
+          "name": "A morning check not yet live",
+          "owner_id": "robin-rules",
+          "params": {
+            "max_matches": 200,
+            "pattern_id": "p-scheduled",
+            "sentence": {
+              "conditions": [],
+              "frequency": null,
+              "on_hit": "load",
+              "relationship": null,
+              "runs": "schedule",
+              "schedule": {
+                "every": "daily",
+                "hour": 6,
+                "weekday": null
+              },
+              "scope": "this_case",
+              "severity": "medium",
+              "strength": null,
+              "subject": "Account",
+              "team": "case",
+              "team_id": null
+            },
+            "typology": "sentence"
+          },
+          "pending_action": null,
+          "pending_asked_by": null,
+          "pending_by": null,
+          "pending_by_name": null,
+          "pending_make_live": false,
+          "pending_version": null,
+          "retired_at": null,
+          "status": "draft",
+          "trigger": "schedule",
+          "version": 1
+        },
+        {
+          "budget_ms": 5000,
+          "created_at": "2026-11-02T09:00:00Z",
+          "dataset_id": "harbour-extract",
+          "id": "rulebook-structuring",
+          "investigation_id": "case-rulebook",
+          "just_me": false,
+          "name": "Payments just under the limit",
+          "owner_id": "robin-rules",
+          "params": {
+            "minimum_count": 3,
+            "threshold": 10000.0,
+            "typology": "structuring",
+            "window_days": 7
+          },
+          "pending_action": null,
+          "pending_asked_by": null,
+          "pending_by": null,
+          "pending_by_name": null,
+          "pending_make_live": false,
+          "pending_version": null,
+          "retired_at": null,
+          "status": "active",
+          "trigger": "post_commit",
+          "version": 1
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "rights": [
+          "add_ingest_files",
+          "ask_model",
+          "confirm_inferred",
+          "create_case",
+          "decide_held_rows",
+          "deploy_rules",
+          "draw_on_boards",
+          "edit_graph",
+          "export",
+          "export_override",
+          "extract_files",
+          "investigate",
+          "keep_watches",
+          "manage_strength_influencers",
+          "promote_to_dataset",
+          "propose_link_type",
+          "propose_types",
+          "read_alert_queue",
+          "read_data_feeds",
+          "read_held_rows",
+          "read_reports",
+          "read_rule_audit",
+          "record_assessment",
+          "remove_case",
+          "resolve_entities",
+          "run_analysis",
+          "share_case",
+          "trace_ownership",
+          "triage_alerts"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "created_at": "2026-11-02T09:00:00Z",
+          "created_by": "analyst-official",
+          "dataset_ids": [
+            "harbour-extract"
+          ],
+          "datasets": [
+            "Harbour prison extract (synthetic)"
+          ],
+          "domains": [
+            "niem"
+          ],
+          "id": "case-rulebook",
+          "level": "author",
+          "name": "Rulebook",
+          "tab_hidden": false
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "action": "deploy",
+          "budget_ms": 5000,
+          "decided_at": null,
+          "decided_by": null,
+          "decided_by_name": null,
+          "name": "Older people paying companies",
+          "params": {
+            "max_matches": 200,
+            "pattern_id": "p-sentence",
+            "sentence": {
+              "conditions": [
+                {
+                  "op": "above",
+                  "property": "age",
+                  "value": 70.0
+                }
+              ],
+              "frequency": null,
+              "on_hit": "load",
+              "relationship": {
+                "kind": "linked",
+                "link_type": "PAID",
+                "other_type": "Organisation"
+              },
+              "runs": "post_commit",
+              "schedule": null,
+              "scope": "this_case",
+              "severity": "high",
+              "strength": null,
+              "subject": "Person",
+              "team": "case",
+              "team_id": null
+            },
+            "typology": "sentence"
+          },
+          "proposed_at": "2026-11-02T09:00:00Z",
+          "proposed_by": "robin-rules",
+          "proposed_by_name": "Robin Rulewright",
+          "rule_id": "rulebook-sentence",
+          "status": "applied",
+          "tested_at": null,
+          "tested_by": null,
+          "tested_days": null,
+          "trigger": "post_commit",
+          "version": 1,
+          "words": null,
+          "would_raise": null
+        },
+        {
+          "action": "change",
+          "budget_ms": 5000,
+          "decided_at": "2026-11-11T09:00:00Z",
+          "decided_by": "checker-rules",
+          "decided_by_name": "Chris Checker",
+          "name": "Older people paying companies",
+          "params": {
+            "max_matches": 200,
+            "pattern_id": "p-sentence",
+            "sentence": {
+              "conditions": [
+                {
+                  "op": "above",
+                  "property": "age",
+                  "value": 70.0
+                }
+              ],
+              "frequency": null,
+              "on_hit": "load",
+              "relationship": {
+                "kind": "linked",
+                "link_type": "PAID",
+                "other_type": "Organisation"
+              },
+              "runs": "post_commit",
+              "schedule": null,
+              "scope": "this_case",
+              "severity": "high",
+              "strength": null,
+              "subject": "Person",
+              "team": "case",
+              "team_id": null
+            },
+            "typology": "sentence"
+          },
+          "proposed_at": "2026-11-10T14:30:00Z",
+          "proposed_by": "robin-rules",
+          "proposed_by_name": "Robin Rulewright",
+          "rule_id": "rulebook-sentence",
+          "status": "approved",
+          "tested_at": null,
+          "tested_by": null,
+          "tested_days": null,
+          "trigger": "post_commit",
+          "version": 2,
+          "words": "Raised the age from 65 to 70",
+          "would_raise": null
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/rulebook-sentence/versions",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "action": "deploy",
+          "budget_ms": 5000,
+          "decided_at": null,
+          "decided_by": null,
+          "decided_by_name": null,
+          "name": "Accounts checked each morning",
+          "params": {
+            "max_matches": 200,
+            "pattern_id": "p-scheduled",
+            "sentence": {
+              "conditions": [],
+              "frequency": null,
+              "on_hit": "load",
+              "relationship": null,
+              "runs": "schedule",
+              "schedule": {
+                "every": "daily",
+                "hour": 6,
+                "weekday": null
+              },
+              "scope": "this_case",
+              "severity": "medium",
+              "strength": null,
+              "subject": "Account",
+              "team": "case",
+              "team_id": null
+            },
+            "typology": "sentence"
+          },
+          "proposed_at": "2026-11-02T09:00:00Z",
+          "proposed_by": "robin-rules",
+          "proposed_by_name": "Robin Rulewright",
+          "rule_id": "rulebook-scheduled",
+          "status": "applied",
+          "tested_at": null,
+          "tested_by": null,
+          "tested_days": null,
+          "trigger": "schedule",
+          "version": 1,
+          "words": null,
+          "would_raise": null
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/rulebook-scheduled/versions",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "next_run": "2026-11-24T06:00:00Z",
+        "rule_id": "rulebook-scheduled",
+        "runs": [
+          {
+            "alerts": 0,
+            "id": "run-2",
+            "outcome": "failed",
+            "ran_at": "2026-11-23T06:00:03Z",
+            "rule_id": "rulebook-scheduled",
+            "rule_version": 1,
+            "run_as": "robin-rules",
+            "slot": "2026-11-23T06:00:00Z",
+            "words": "Could not finish: the graph store did not answer in time."
+          },
+          {
+            "alerts": 2,
+            "id": "run-1",
+            "outcome": "ran",
+            "ran_at": "2026-11-22T06:00:04Z",
+            "rule_id": "rulebook-scheduled",
+            "rule_version": 1,
+            "run_as": "robin-rules",
+            "slot": "2026-11-22T06:00:00Z",
+            "words": "Ran and raised 2 alerts."
+          }
+        ],
+        "schedule": "every day at 06:00 (Europe/London)",
+        "state": "scheduled",
+        "words": null
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/rulebook-scheduled/runs",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "action": "deploy",
+          "budget_ms": 5000,
+          "decided_at": null,
+          "decided_by": null,
+          "decided_by_name": null,
+          "name": "A morning check not yet live",
+          "params": {
+            "max_matches": 200,
+            "pattern_id": "p-scheduled",
+            "sentence": {
+              "conditions": [],
+              "frequency": null,
+              "on_hit": "load",
+              "relationship": null,
+              "runs": "schedule",
+              "schedule": {
+                "every": "daily",
+                "hour": 6,
+                "weekday": null
+              },
+              "scope": "this_case",
+              "severity": "medium",
+              "strength": null,
+              "subject": "Account",
+              "team": "case",
+              "team_id": null
+            },
+            "typology": "sentence"
+          },
+          "proposed_at": "2026-11-02T09:00:00Z",
+          "proposed_by": "robin-rules",
+          "proposed_by_name": "Robin Rulewright",
+          "rule_id": "rulebook-scheduled-draft",
+          "status": "applied",
+          "tested_at": null,
+          "tested_by": null,
+          "tested_days": null,
+          "trigger": "schedule",
+          "version": 1,
+          "words": null,
+          "would_raise": null
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/rulebook-scheduled-draft/versions",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "next_run": null,
+        "rule_id": "rulebook-scheduled-draft",
+        "runs": [],
+        "schedule": "every day at 06:00 (Europe/London)",
+        "state": "draft",
+        "words": "A draft: it runs on this schedule once it is made live."
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/rulebook-scheduled-draft/runs",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "action": "deploy",
+          "budget_ms": 5000,
+          "decided_at": null,
+          "decided_by": null,
+          "decided_by_name": null,
+          "name": "Payments just under the limit",
+          "params": {
+            "minimum_count": 3,
+            "threshold": 10000.0,
+            "typology": "structuring",
+            "window_days": 7
+          },
+          "proposed_at": "2026-11-02T09:00:00Z",
+          "proposed_by": "robin-rules",
+          "proposed_by_name": "Robin Rulewright",
+          "rule_id": "rulebook-structuring",
+          "status": "applied",
+          "tested_at": null,
+          "tested_by": null,
+          "tested_days": null,
+          "trigger": "post_commit",
+          "version": 1,
+          "words": null,
+          "would_raise": null
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/rulebook-structuring/versions",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<bpmn:definitions xmlns:bpmn=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:bpmndi=\"http://www.omg.org/spec/BPMN/20100524/DI\" xmlns:dc=\"http://www.omg.org/spec/DD/20100524/DC\" xmlns:di=\"http://www.omg.org/spec/DD/20100524/DI\" xmlns:osprey=\"https://ospreyflow.org/schema/rule/1\" id=\"definitions\" targetNamespace=\"https://ospreyflow.org/rules\" exporter=\"OspreyFlow\" exporterVersion=\"1\"><bpmn:process id=\"rule\" name=\"Older people paying companies\" isExecutable=\"true\"><bpmn:extensionElements><osprey:rule dataset=\"harbour-extract\"/><osprey:when runs=\"post_commit\" onHit=\"load\"/></bpmn:extensionElements><bpmn:startEvent id=\"when\" name=\"As data loads, after commit\"><bpmn:outgoing>flow_1</bpmn:outgoing></bpmn:startEvent><bpmn:sequenceFlow id=\"flow_1\" sourceRef=\"when\" targetRef=\"if\"/><bpmn:businessRuleTask id=\"if\" name=\"If a Person meets the conditions\" implementation=\"https://www.omg.org/spec/DMN/20191111/MODEL/\" osprey:decisionRef=\"decision\"><bpmn:extensionElements><osprey:limits budgetMs=\"5000\" maxMatches=\"200\"/></bpmn:extensionElements><bpmn:incoming>flow_1</bpmn:incoming><bpmn:outgoing>flow_2</bpmn:outgoing></bpmn:businessRuleTask><bpmn:sequenceFlow id=\"flow_2\" sourceRef=\"if\" targetRef=\"then\"/><bpmn:endEvent id=\"then\" name=\"Raise a high alert\"><bpmn:extensionElements><osprey:raise severity=\"high\" team=\"case\" scope=\"this_case\"/></bpmn:extensionElements><bpmn:incoming>flow_2</bpmn:incoming></bpmn:endEvent></bpmn:process><bpmndi:BPMNDiagram id=\"diagram\"><bpmndi:BPMNPlane id=\"plane\" bpmnElement=\"rule\"><bpmndi:BPMNShape id=\"when_di\" bpmnElement=\"when\"><dc:Bounds x=\"100\" y=\"100\" width=\"36\" height=\"36\"/></bpmndi:BPMNShape><bpmndi:BPMNShape id=\"if_di\" bpmnElement=\"if\"><dc:Bounds x=\"190\" y=\"78\" width=\"120\" height=\"80\"/></bpmndi:BPMNShape><bpmndi:BPMNShape id=\"then_di\" bpmnElement=\"then\"><dc:Bounds x=\"364\" y=\"100\" width=\"36\" height=\"36\"/></bpmndi:BPMNShape><bpmndi:BPMNEdge id=\"flow_1_di\" bpmnElement=\"flow_1\"><di:waypoint x=\"136\" y=\"118\"/><di:waypoint x=\"190\" y=\"118\"/></bpmndi:BPMNEdge><bpmndi:BPMNEdge id=\"flow_2_di\" bpmnElement=\"flow_2\"><di:waypoint x=\"310\" y=\"118\"/><di:waypoint x=\"364\" y=\"118\"/></bpmndi:BPMNEdge></bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>\n",
+      "media_type": "application/xml",
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/rulebook-sentence/export.bpmn",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<dmn:definitions xmlns:dmn=\"https://www.omg.org/spec/DMN/20191111/MODEL/\" xmlns:osprey=\"https://ospreyflow.org/schema/rule/1\" id=\"definitions\" name=\"Older people paying companies\" namespace=\"https://ospreyflow.org/rules\" exporter=\"OspreyFlow\" exporterVersion=\"1\"><dmn:decision id=\"decision\" name=\"If\"><dmn:extensionElements><osprey:subject type=\"Person\"/><osprey:relationship kind=\"linked\" linkType=\"PAID\" otherType=\"Organisation\"/></dmn:extensionElements><dmn:decisionTable id=\"table\"><dmn:input id=\"input_1\" label=\"age\"><dmn:inputExpression id=\"input_1_expression\" typeRef=\"number\"><dmn:text>age</dmn:text></dmn:inputExpression></dmn:input><dmn:output id=\"output\" name=\"raise\" typeRef=\"boolean\"/><dmn:rule id=\"rule_1\"><dmn:inputEntry id=\"rule_1_input_1\"><dmn:text>&gt; 70.0</dmn:text></dmn:inputEntry><dmn:outputEntry id=\"rule_1_output\"><dmn:text>true</dmn:text></dmn:outputEntry></dmn:rule></dmn:decisionTable></dmn:decision></dmn:definitions>\n",
+      "media_type": "application/xml",
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/rulebook-sentence/export.dmn",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-21T09:00:00Z",
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-rulebook-raised",
+          "investigation_id": "case-rulebook",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-jordan"
+          ],
+          "routed_team": null,
+          "rule_id": "typology:rulebook-structuring",
+          "severity": null,
+          "status": "open",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "structuring",
+          "window": null,
+          "words": "Payments just under the limit from n-jordan"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": false,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-jordan",
+            "properties": {
+              "name": "Jordan Reed"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "Payments just under the limit from Jordan Reed",
+        "suppressed": false,
+        "team": null,
+        "team_name": null,
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/alert-queue/alert-rulebook-raised",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "alert": {
+          "alert_node_id": null,
+          "assignee": null,
+          "citations": [],
+          "close_proposed_at": null,
+          "close_proposed_by": null,
+          "created_at": "2026-11-21T09:00:00Z",
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "disposition": null,
+          "disposition_reason": null,
+          "edge_ids": [],
+          "event_ids": [],
+          "id": "alert-rulebook-other",
+          "investigation_id": "case-rulebook",
+          "mode": "full",
+          "owner_id": "deployer",
+          "referent_node_ids": [
+            "n-avery"
+          ],
+          "routed_team": null,
+          "rule_id": "typology:rulebook-sentence",
+          "severity": null,
+          "status": "open",
+          "suppress_reason": null,
+          "suppressed_by": null,
+          "suppressed_until": null,
+          "team": null,
+          "trigger": null,
+          "typology": "structuring",
+          "window": null,
+          "words": "An older person paying a company"
+        },
+        "assignee_name": null,
+        "audience": "case",
+        "close_proposed_by_name": null,
+        "edges": [],
+        "fired_on": null,
+        "hotlist": null,
+        "kind": "typology",
+        "lead": false,
+        "nodes": [
+          {
+            "audit": {
+              "created_at": "2026-11-01T00:00:00Z",
+              "created_by": "loader-1",
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "revision": 1,
+              "superseded_by": null,
+              "withdrawn_by_load": null
+            },
+            "datasets": [],
+            "handling": {
+              "action_code": null,
+              "classification": "OFFICIAL",
+              "handling_code": "P",
+              "legal_basis": null,
+              "originator": "unit-1",
+              "owning_unit": "unit-1",
+              "review_date": null,
+              "sanitisation_code": null
+            },
+            "id": "n-avery",
+            "properties": {
+              "name": "Avery Lane"
+            },
+            "provenance": {
+              "confirmed_by": null,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-01T00:00:00Z",
+              "last_confirmed": null,
+              "sources": [
+                {
+                  "document_id": "doc-1",
+                  "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "locator": "row 1"
+                }
+              ],
+              "sources_withheld": false,
+              "state": "asserted"
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "manually_linked": [],
+              "manually_split": [],
+              "resolution_run": null
+            },
+            "type": "Person"
+          }
+        ],
+        "severity": "medium",
+        "summary": "An older person paying a company",
+        "suppressed": false,
+        "team": null,
+        "team_name": null,
+        "transactions": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/alert-queue/alert-rulebook-other",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "error": "alert_not_found"
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/alert-queue/alert-rulebook-hidden",
+      "query": {},
+      "status": 404
+    },
+    {
+      "body": {
+        "error": "alert_not_found"
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/alert-queue/alert-rulebook-none",
+      "query": {},
+      "status": 404
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-rulebook": "author"
+  },
+  "reader": "rule-author",
+  "route": "rule-routes",
+  "world": "rule",
+  "written_by": "python -m scripts.page_goldens --write rule-routes"
+}

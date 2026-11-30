@@ -37,11 +37,15 @@ from . import (
     case_list_route,
     data_feeds_route,
     figures_queue_route,
+    held_routes,
     me_rights,
     me_route,
     pack_routes,
     report_feed,
     report_route,
+    rule_draft_routes,
+    rule_routes,
+    rules_routes,
 )
 from .shapes import Ask, Golden, Happen
 
@@ -59,7 +63,8 @@ __all__ = ["FIXED_NOW", "GOLDENS", "ROUTES", "Ask", "Golden", "Happen", "NoConne
 ROUTES: dict[str, ModuleType] = {
     module.ROUTE_ID: module
     for module in (report_route, report_feed, me_rights, figures_queue_route, alert_queue_route, case_list_route, alert_address_route,
-                   alert_explain_route, data_feeds_route, me_route, alert_work_route, pack_routes)
+                   alert_explain_route, data_feeds_route, me_route, alert_work_route, pack_routes,
+                   rules_routes, rule_routes, held_routes, rule_draft_routes)
 }
 
 

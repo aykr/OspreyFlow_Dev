@@ -1,0 +1,3323 @@
+{
+  "answers": [
+    {
+      "body": {
+        "entries": [
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T12:00:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:59:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:58:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:57:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:56:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:55:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:54:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:53:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:52:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:51:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:50:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:49:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:48:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:47:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:46:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:45:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:44:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:43:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:42:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:41:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:40:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:39:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:38:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:37:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:36:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:35:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:34:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:33:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:32:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:31:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:30:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:29:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:28:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:27:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:26:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:25:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:24:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:23:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:22:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:21:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:20:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:19:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:18:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:17:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:16:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:15:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:14:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:13:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:12:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:11:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:10:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:09:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:08:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:07:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:06:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:05:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:04:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:03:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:02:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:01:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T11:00:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:59:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:58:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:57:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:56:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:55:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:54:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:53:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:52:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:51:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:50:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:49:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:48:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:47:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:46:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:45:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:44:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:43:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:42:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:41:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:40:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:39:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:38:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:37:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:36:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:35:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:34:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:33:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:32:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:31:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:30:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:29:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:28:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:27:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:26:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:25:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:24:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:23:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:22:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:21:00Z",
+            "result_cardinality": 0
+          }
+        ],
+        "total": 340
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/audit",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "entries": [
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:20:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:19:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:18:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:17:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:16:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:15:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:14:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:13:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:12:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:11:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:10:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:09:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:08:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:07:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:06:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:05:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:04:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:03:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:02:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:01:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T10:00:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:59:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:58:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:57:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:56:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:55:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:54:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:53:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:52:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:51:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:50:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:49:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:48:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:47:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:46:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:45:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:44:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:43:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:42:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:41:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:40:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:39:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:38:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:37:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:36:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:35:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:34:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:33:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:32:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:31:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:30:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:29:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:28:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:27:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:26:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:25:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:24:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:23:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:22:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:21:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:20:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:19:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:18:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:17:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:16:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:15:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:14:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:13:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:12:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:11:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:10:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:09:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:08:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:07:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:06:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:05:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:04:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:03:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:02:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:01:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T09:00:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:59:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:58:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:57:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:56:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:55:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:54:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:53:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:52:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:51:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:50:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:49:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:48:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:47:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:46:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:45:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:44:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:43:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:42:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T08:41:00Z",
+            "result_cardinality": 0
+          }
+        ],
+        "total": 340
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/audit",
+      "query": {
+        "offset": "100"
+      },
+      "status": 200
+    },
+    {
+      "body": {
+        "entries": [
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T07:00:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:59:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:58:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:57:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:56:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:55:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:54:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:53:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:52:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:51:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:50:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:49:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:48:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:47:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:46:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:45:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:44:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:43:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:42:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:41:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:40:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:39:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:38:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:37:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:36:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:35:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:34:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:33:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:32:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:31:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:30:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:29:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:28:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:27:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:26:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:25:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:24:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_deployed",
+            "detail": {
+              "rule_id": "rulebook-sentence",
+              "words": "Older people paying companies"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:23:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rows_held",
+            "detail": {
+              "node_ids": [
+                "n-avery"
+              ],
+              "reason": "the rule overran its budget",
+              "rows": [
+                "row-1",
+                "row-2"
+              ],
+              "rule_id": "rulebook-structuring"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:22:00Z",
+            "result_cardinality": 0
+          },
+          {
+            "action": "rule_evaluated",
+            "detail": {
+              "findings": 0,
+              "rule_id": "rulebook-structuring",
+              "trigger": "post_commit"
+            },
+            "principal_id": "robin-rules",
+            "principal_name": "Robin Rulewright",
+            "recorded_at": "2026-11-22T06:21:00Z",
+            "result_cardinality": 0
+          }
+        ],
+        "total": 340
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rulebook/rules/audit",
+      "query": {
+        "offset": "300"
+      },
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-rulebook": "author"
+  },
+  "reader": "rule-author",
+  "route": "rule-routes",
+  "world": "changes",
+  "written_by": "python -m scripts.page_goldens --write rule-routes"
+}
