@@ -254,3 +254,22 @@ of its own: decision 9's "a slice that draws allows it by name" is what Q4 (a) d
 - **Where 2,000 places' readiness time goes.** Unprofiled.
 - **The figures were not taken under a lease** (no dev stack was used). Other load on the machine at the time is unknown, so they are
   indications, not measurements of the thing alone.
+
+## Catch-up, 29 November 2026
+
+Done on 30 November 2026 by EXT1's away review, on branch `catchup/extras`, **level with `origin/main` at `d0027a2a4`** (merge of slice
+GRAPH1b), with `catchup/map` (`ebc8ffd7a`) and every EXT1 tip merged in: `away/GG4g` `5be313b6e`, `away/GG4g2` `7def3477c`,
+`away/GG4e2` `6d747d4e7`, `away/GG2f1b` `723525cca`, `away/PL8c` `34fc19a34`, `away/GG5f` `7717b4332`. Every test ran through
+`~/osprey-d246/d246_ns.sh` at nice 19, with no container and no lease, after `npm ci` from the merged lockfile. The unit's report is
+`EXT1_UNIT_REPORT.md`.
+
+- `npm run typecheck` and `eslint apps/pages packages/glass-shared`: clean.
+- `npm test --workspace apps/pages`: 1,725 of 1,729. The 4 reds are not any part's: the two traversal probes (`foundation.test.ts`,
+  `assetsTraversal.test.ts`, red on a bare main in the namespace) and the 5 s timeouts under load in CS61 and GV19 (each green before).
+- The parts' GOV.UK browser specs (`keyboard/explore`, `scripts-off/explore`, `keyboard/cases`, `keyboard/live-graph`, `keyboard/board-module`,
+  `keyboard/boards`, `scripts-off/boards`, `keyboard/live-frame`, `keyboard/search`, `live-graph-expand`, `case-map-graph`, `case-map`,
+  `keyboard/case-map`, `site-plans`): 156 passed. The Default keyboard runner (`panel-frames.spec.ts`): 81 passed. `test/csp`
+  `map-module.spec.ts` and `map-module-empty-glyphs.spec.ts`, Chromium: 6 passed.
+- `OspreyFlow_Build/tests/glass_trees` (`-n 4 --dist loadgroup`): 2,168 passed, 24 skipped, 0 failed. The Sigma window gate is green
+  now that WS4b is on main.
+- Fixed for this part: main's GG5b1 Mac rows (MP20 and MP21 there) became MP92 and MP93, after this part's MP77 to MP91, and their two tests were renamed. `test_govuk_case_map_scenario.py` counts MP77 to MP91 as this part's and MP92 and MP93 as GG5b1's, with a check that holds those two last (shown red twice). `test_same_drawing_versions.py`'s `level()` keeps `apps/pages`'s own `@sigma/layer-maplibre`, as the real tree has it, so the five fixture tests that plant a Sigma or MapLibre difference no longer reach the workspace's hoisted copy. The real I20 check passes. **This part's frozen acceptance row in `slices.tsv` names `test/govuk/map-graph-layer.spec.ts`, which does not exist**: the spec is `case-map-graph.spec.ts`. That row is the owner's (EXT1's report, For the owner).

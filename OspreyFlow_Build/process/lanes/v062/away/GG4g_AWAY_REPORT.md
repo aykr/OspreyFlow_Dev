@@ -172,3 +172,22 @@ this part's.
   case's gate before the body) is read from how FastAPI solves dependencies, not measured against the running service.
 - Firefox and WebKit: the walks ran in Chromium only.
 - The React workspace was not run (it is untouched).
+
+## Catch-up, 29 November 2026
+
+Done on 30 November 2026 by EXT1's away review, on branch `catchup/extras`, **level with `origin/main` at `d0027a2a4`** (merge of slice
+GRAPH1b), with `catchup/map` (`ebc8ffd7a`) and every EXT1 tip merged in: `away/GG4g` `5be313b6e`, `away/GG4g2` `7def3477c`,
+`away/GG4e2` `6d747d4e7`, `away/GG2f1b` `723525cca`, `away/PL8c` `34fc19a34`, `away/GG5f` `7717b4332`. Every test ran through
+`~/osprey-d246/d246_ns.sh` at nice 19, with no container and no lease, after `npm ci` from the merged lockfile. The unit's report is
+`EXT1_UNIT_REPORT.md`.
+
+- `npm run typecheck` and `eslint apps/pages packages/glass-shared`: clean.
+- `npm test --workspace apps/pages`: 1,725 of 1,729. The 4 reds are not any part's: the two traversal probes (`foundation.test.ts`,
+  `assetsTraversal.test.ts`, red on a bare main in the namespace) and the 5 s timeouts under load in CS61 and GV19 (each green before).
+- The parts' GOV.UK browser specs (`keyboard/explore`, `scripts-off/explore`, `keyboard/cases`, `keyboard/live-graph`, `keyboard/board-module`,
+  `keyboard/boards`, `scripts-off/boards`, `keyboard/live-frame`, `keyboard/search`, `live-graph-expand`, `case-map-graph`, `case-map`,
+  `keyboard/case-map`, `site-plans`): 156 passed. The Default keyboard runner (`panel-frames.spec.ts`): 81 passed. `test/csp`
+  `map-module.spec.ts` and `map-module-empty-glyphs.spec.ts`, Chromium: 6 passed.
+- `OspreyFlow_Build/tests/glass_trees` (`-n 4 --dist loadgroup`): 2,168 passed, 24 skipped, 0 failed. The Sigma window gate is green
+  now that WS4b is on main.
+- Fixed for this part: `FUNCTIONS.yaml` now holds 56 rows (main's `site-plans`, this part's `find-connections`, GG4g2's `pathfinder`), and every pin of the count moved with it. The live working-set row keeps GW13 retired (GRAPH1b) and takes GW99 to GW125. `keyboard/panel-frames.spec.ts` imports `provedActions` once, and `keyboard/playwright.config.ts` sets `globalSetup` once. The merge had written the key twice, which strict TypeScript refuses.
