@@ -54,3 +54,7 @@ exceptions:
     reason: "The heat layer and the hotspot histogram, one part of the map row (GG5c and GG5d2): they draw counts by a link's end, and the analytics end-leak fix (SE9m) that makes those counts safe comes in 0.7.1, so in 0.7.0 the GOV.UK tree has no hotspot view. The rest of the map and site plans stays a function. This line comes out in 0.7.1, in the change that adds the hotspot view."
     scope: "part of a function"
     agreed: "the owner, 29 November 2026"
+  - id: studio-runs-external-orchestration
+    reason: "The job file, one part of the external orchestration row: ADR-141 Amendment 2 point 3 replaces the React screen's generated Airflow job, built per pipeline, with one neutral file for the whole dataset, which an outside tool runs. 0.7.0 offers no job file in either tree, by the owner's S-O1 (a) of 28 November 2026. The whole-dataset load itself is in 0.7.0, started by a person from the dataset map (LOAD1). The rest of the row (owned externally, the quota) stays a function."
+    scope: "part of a function"
+    agreed: "the owner, 28 November 2026"
