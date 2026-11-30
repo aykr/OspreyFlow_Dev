@@ -135,7 +135,10 @@ const goldens: GoldenConduit[] = [];
 afterEach(async () => {
   // A page that asked the golden Conduit for something the route was never asked is a page test over nothing: every miss a case
   // does not expect (and clear) fails it here.
-  const misses = goldens.flatMap((g) => g.misses.map((seen) => `${seen.method} ${seen.path}?${seen.query.toString()}`));
+  // The GOV.UK frame's own two reads (FRM1, `support/frameRead.ts`) are on every page and are no route's goldens: they are not misses.
+  const misses = goldens
+    .flatMap((g) => g.misses.map((seen) => `${seen.method} ${seen.path}?${seen.query.toString()}`))
+    .filter((miss) => !FRAME_MISSES.includes(miss));
   while (goldens.length > 0) await goldens.pop()?.stop();
   expect(misses, "asked of the golden Conduit and answered by no golden").toEqual([]);
 });
@@ -151,8 +154,14 @@ async function goldenVisitOn(conduit: GoldenConduit, reader: GoldenReader, tree:
   const token = conduit.tokens[reader] as string;
   const app = appFor(conduit, token, tree);
   const signed = await signIn(app);
+  // The sign-in's own Home render (FRM1's HM1 and the frame) is not the page's: neither its calls nor its misses are a case's.
+  conduit.calls.splice(0);
+  conduit.misses.splice(0);
   return { conduit, app, cookie: signed.cookie, csrf: signed.csrf, token, get: (path) => request(app).get(path).set("Cookie", signed.cookie) };
 }
+
+/** The frame's reads as a miss is written: the golden Conduit answers neither, and the frame draws without them. */
+const FRAME_MISSES: readonly string[] = FRAME_READS.map((read) => `${read}?`);
 
 async function visitOn(conduit: FakeReportConduit, reader: Reader, tree: "govuk" | "default" = "govuk"): Promise<Visit> {
   const app = appFor(conduit, reader.token, tree);
@@ -914,7 +923,9 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(v.conduit.calls.at(-1)?.path).toBe("/v1/investigations/x%2F..%2F..%2Fv1%2Freports%2Fdashboards/reports");
     expect(v.conduit.calls.some((c) => c.path === "/v1/reports/dashboards")).toBe(false);
     // The route was never asked that path, so no golden answers it: the Conduit's own 404, recorded as the one miss expected here.
-    expect(v.conduit.misses.map((seen) => seen.path)).toEqual(["/v1/investigations/x%2F..%2F..%2Fv1%2Freports%2Fdashboards/reports"]);
+    // The first visit's frame reads (FRM1) are no route's goldens and no case's misses.
+    const pageMisses = v.conduit.misses.map((seen) => `${seen.method} ${seen.path}`).filter((miss) => !(FRAME_READS as readonly string[]).includes(miss));
+    expect(pageMisses).toEqual(["GET /v1/investigations/x%2F..%2F..%2Fv1%2Freports%2Fdashboards/reports"]);
     v.conduit.misses.length = 0;
   });
 
