@@ -51,11 +51,14 @@ export interface SiteRecord {
   control_points: { px: number; py: number; lon: number; lat: number }[] | null;
   grid_rows: number | null;
   grid_cols: number | null;
+  /** ADR-010 Amendment 2: the site's marking; none for a site stored before the marking, read by anyone who may read the case. */
+  marking?: string;
 }
 
 export interface SitesConduitOptions {
   readers: SiteReader[];
-  cases: { id: string; owning_unit: string }[];
+  /** `ceiling`: the case's highest marking (ADR-010 Amendment 2), as the route's `boards.ceiling` reads it; none, the scheme's highest. */
+  cases: { id: string; owning_unit: string; ceiling?: string }[];
   sites: SiteRecord[];
   listRoute?: boolean;
   /** The basemap's archive, or none. */
@@ -208,6 +211,10 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
           if (marking === undefined || !CLASSIFICATIONS.includes(marking)) return send(res, 422, { error: "not_a_marking", detail: "a site plan needs a marking: choose one of this deployment's classifications" });
           const clearance = reader.clearance ?? "SECRET";
           if (CLASSIFICATIONS.indexOf(marking) > CLASSIFICATIONS.indexOf(clearance)) return send(res, 409, { error: "above_your_clearance", detail: `${marking} is above your own clearance, ${clearance}` });
+          // The case's ceiling, after the reader's clearance, as `refuse_site_marking` judges it.
+          const ceiling = options.cases.find((c) => c.id === caseId)?.ceiling ?? "SECRET";
+          if (CLASSIFICATIONS.indexOf(marking) > CLASSIFICATIONS.indexOf(ceiling))
+            return send(res, 409, { error: "above_the_ceiling", detail: `${marking} is above this case's ceiling, ${ceiling}: no site plan in this case may be marked above ${ceiling}` });
           const size = dimensions(image);
           if (size === undefined) return send(res, 422, { detail: UNSUPPORTED });
           made += 1;
@@ -223,7 +230,9 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
           if (!reading && !writing) return send(res, 405, { detail: "Method Not Allowed" });
           const right = reading ? "investigate" : "edit_graph";
           if (!reader.rights.includes(right)) return send(res, 403, { detail: { error: "right_required", right } });
-          const site = options.sites.find((s) => s.id === siteId && s.investigation_id === caseId && s.owning_unit === reader.unit);
+          // A site marked above the reader's clearance is not found, as one of another unit's is (`SiteNotFoundError`, ADR-010 Amendment 2).
+          const cleared = (s: SiteRecord): boolean => s.marking === undefined || CLASSIFICATIONS.indexOf(s.marking) <= CLASSIFICATIONS.indexOf(reader.clearance ?? "SECRET");
+          const site = options.sites.find((s) => s.id === siteId && s.investigation_id === caseId && s.owning_unit === reader.unit && cleared(s));
           const level = caseGate(caseId);
           if (site === undefined || level === "none") return send(res, 404, { detail: "site_not_found" });
           if (writing && level !== "editor") return send(res, 403, { detail: "editor_required" });

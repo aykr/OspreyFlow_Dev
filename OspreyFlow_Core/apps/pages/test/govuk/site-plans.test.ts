@@ -201,6 +201,15 @@ describe("site plans (scenario MP, GG5e1)", () => {
     expect(w.conduit.calls.filter((c) => c.method === "POST").length).toBe(2);
   });
 
+  it("MP49: a marking above this case's ceiling (the route's 409 above_the_ceiling) is said in words; the route's detail never", async () => {
+    const w = await world({ cases: [{ id: CASE, owning_unit: UNIT, ceiling: "OFFICIAL" }], readers: [{ clearance: "SECRET" }] });
+    const high = await upload(w, pngOf(800, 600), "yard.png", 0, true, "OFFICIAL-SENSITIVE");
+    expect(high.status).toBe(409);
+    expect(mainText(high.text)).toContain(SITE_WORDS.markingTooHigh);
+    expect(high.text).not.toContain("above this case's ceiling");
+    expect(w.conduit.calls.filter((c) => c.method === "POST").length).toBe(1);
+  });
+
   it("MP49: a reader whose markings cannot be read is not offered the upload, in words", async () => {
     const w = await world({ listRoute: true, answers: { "GET /v1/handling-scheme": { status: 503, body: {} } } });
     const list = await request(w.app).get(`/cases/sites?case=${CASE}`).set("Cookie", w.cookies[0] as string);
@@ -330,6 +339,23 @@ describe("site plans (scenario MP, GG5e1)", () => {
     const theirs = await getAs(w, SITE_PATH, 1);
     expect(mine.status).toBe(200);
     expect(theirs.status).toBe(404);
+  });
+
+  it("MP61: a reader below a site's marking is not shown it: its page and its picture are the same 404 as a site that does not exist", async () => {
+    const w = await world({ readers: [{ clearance: "OFFICIAL" }, { clearance: "SECRET" }], sites: [site({ marking: "SECRET" })] });
+    const nowhere = (await getAs(w, "/nothing-is-served-here")).text.replace(/nonce="[^"]*"/g, "");
+    const below = await getAs(w, SITE_PATH, 0);
+    expect(below.status).toBe(404);
+    expect(below.text.replace(/nonce="[^"]*"/g, "")).toBe(nowhere);
+    expect(below.text).not.toContain("North yard");
+    const missing = await getAs(w, "/v1/investigations/c-yard/sites/site-none/image", 0);
+    const image = await getAs(w, "/v1/investigations/c-yard/sites/site-yard/image", 0);
+    expect(image.status).toBe(404);
+    expect(image.status).toBe(missing.status);
+    expect(image.text).toBe(missing.text);
+    // The reader cleared for it is shown it, so the 404 is the marking's and not the fixture's.
+    expect((await getAs(w, SITE_PATH, 1)).status).toBe(200);
+    expect((await getAs(w, "/v1/investigations/c-yard/sites/site-yard/image", 1)).status).toBe(200);
   });
 
   it("MP62: a Viewer sees the plan and no form; a reader holding edit_graph gets the forms", async () => {
