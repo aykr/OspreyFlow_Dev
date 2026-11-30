@@ -66,7 +66,8 @@ ROUTES: dict[str, ModuleType] = {
     module.ROUTE_ID: module
     for module in (report_route, report_feed, me_rights, figures_queue_route, alert_queue_route, case_list_route, alert_address_route,
                    alert_explain_route, data_feeds_route, me_route, alert_work_route, pack_routes,
-                   rules_routes, rule_routes, held_routes, rule_draft_routes)
+                   rules_routes, rule_routes, held_routes, rule_draft_routes,
+                   watches_routes, hotlists_routes)
 }
 
 
