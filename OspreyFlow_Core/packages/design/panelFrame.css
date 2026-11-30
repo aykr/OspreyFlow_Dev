@@ -18,8 +18,10 @@
 /* A frame in a page that flows (slice PL8c, the live graph): as tall as what the page draws in it, the page's own scroll kept, and the
    side column held at the top of the window as the page scrolls past it, scrolling on its own when it is taller. */
 .panel-frames--flow { height: auto; }
-.panel-frames--flow .panel-frames__work { align-items: flex-start; }
-.panel-frames--flow .panel-frames__canvas { overflow: visible; }
+/* Sized by their content (`flex: none`), not grown from a zero basis: with `flex: 1 1 0` they gave the auto-height column no height,
+   so the frame stayed at its 480px floor and the live graph ran over the sections after the frame, taking their pointer events. */
+.panel-frames--flow .panel-frames__work { flex: none; align-items: flex-start; }
+.panel-frames--flow .panel-frames__canvas { flex: none; overflow: visible; }
 .panel-frames--flow .panel-frames__side { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; }
 /* The canvas's side: the row *Details* stands in, which does not scroll, and under it what the page draws, which does. */
 .panel-frames__main { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; }
