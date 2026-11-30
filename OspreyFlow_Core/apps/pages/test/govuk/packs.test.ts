@@ -465,7 +465,7 @@ describe("packs (the govuk tree)", () => {
     const stops = [...main.matchAll(/<(a|button|input)\b([^>]*)>([\s\S]*?)(?:<\/\1>|(?=<))/g)]
       .filter((m) => attr(m[2] as string, "type") !== "hidden")
       .map((m) => (m[1] === "a" ? `a: ${unescaped(textOf(m[3] as string)).trim()}` : m[1] === "input" ? `input: ${attr(m[2] as string, "name") ?? ""}` : `button: ${unescaped(textOf(m[3] as string)).trim()}`));
-    expect(stops).toEqual(["a: Figures", "a: Published", "a: Data feeds", "a: Estuary movements", "a: Quayside review", "input: title", "button: Create pack", "a: Back to Home"]);
+    expect(stops).toEqual(["a: Figures", "a: Trends", "a: Published", "a: Data feeds", "a: Estuary movements", "a: Quayside review", "input: title", "button: Create pack", "a: Back to Home"]);
     expect(main).not.toMatch(/tabindex="(-|[1-9])/);
     expect(read(PAGES_DIR, "test", "govuk", "keyboard", "packs.spec.ts")).toContain("Create pack");
   });

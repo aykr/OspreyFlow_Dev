@@ -40,6 +40,7 @@ import { publishedPage } from "./published.js";
 import { rulesPage } from "./rules.js";
 import { watchesPage } from "./watches.js";
 import { strengthPage } from "./strength.js";
+import { trendsPage } from "./trends.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -69,4 +70,5 @@ export const PAGES: readonly PageModule[] = [
   rulesPage,
   watchesPage,
   strengthPage,
+  trendsPage,
 ];

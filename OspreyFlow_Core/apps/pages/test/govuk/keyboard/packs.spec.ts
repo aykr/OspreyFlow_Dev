@@ -20,6 +20,7 @@ const LIST_STOPS = [
   "a: Skip to main content",
   "button: Sign out",
   "a: Figures",
+  "a: Trends",
   "a: Published",
   "a: Data feeds",
   "a: Estuary movements",

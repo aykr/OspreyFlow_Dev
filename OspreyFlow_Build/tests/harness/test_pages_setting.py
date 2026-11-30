@@ -2341,7 +2341,7 @@ def test_the_real_govuk_tree_routes_help_to_pages_and_not_the_home_page(shape: s
     path in the list, and no other, goes to `pages` beside the service's own (an alert's own
     address, `/alerts`, is the page service's since RM1c, under the owner's question O5's option (a): its page answers `/alerts/<id>` with a
     303; the alert queue's page is `/alert-queue`; Rules and Monitoring's address, `/rules`, is the page service's since RM2a1, under
-    O5 (a) too; Watches', `/watches`, since RM3a; Connection strength's, `/connection-strength`, since RM4a), `/` is not routed (the tree switch decides which tree
+    O5 (a) too; Watches', `/watches`, since RM3a; Connection strength's, `/connection-strength`, since RM4a; Trends', `/reports/trends`, since GR4d1), `/` is not routed (the tree switch decides which tree
     draws it, not the front proxy: ADR-152 decision 7), and the workspace stays. The Caddyfile's
     matcher (`_caddy_pages_paths`) is what `pages_paths` reads for both shapes this case runs on."""
     files = _render(shape, "govuk", **_on(shape))
@@ -2349,7 +2349,7 @@ def test_the_real_govuk_tree_routes_help_to_pages_and_not_the_home_page(shape: s
     from scripts import tree_parity
 
     listed = tree_parity._routes(tree_parity.ROUTE_LIST)
-    assert "/help" in listed and listed.count("/alerts") == 1 and listed.count("/rules") == 1 and listed.count("/watches") == 1 and listed.count("/connection-strength") == 1, listed
+    assert "/help" in listed and listed.count("/alerts") == 1 and listed.count("/rules") == 1 and listed.count("/watches") == 1 and listed.count("/connection-strength") == 1 and listed.count("/reports/trends") == 1, listed
     assert routed == OWN_PATHS | set(listed), routed
     assert "/" not in routed and has_a_workspace(shape, files)
     assert on_findings(shape, "govuk", files) == []

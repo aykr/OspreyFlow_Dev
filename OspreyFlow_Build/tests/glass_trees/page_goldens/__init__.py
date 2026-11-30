@@ -48,6 +48,7 @@ from . import (
     rule_routes,
     rules_routes,
     strength_routes,
+    trend_routes,
     watches_routes,
 )
 from .shapes import Ask, Golden, Happen
@@ -69,7 +70,8 @@ ROUTES: dict[str, ModuleType] = {
                    alert_explain_route, data_feeds_route, me_route, alert_work_route, pack_routes,
                    rules_routes, rule_routes, held_routes, rule_draft_routes,
                    watches_routes, hotlists_routes,
-                   strength_routes)
+                   strength_routes,
+                   trend_routes)
 }
 
 

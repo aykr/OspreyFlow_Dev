@@ -342,6 +342,15 @@ functions:
     scenario: "TS1, TS2, TS3, TS4, TS5, TS6, TS7, TS8, TS9, TS10, TS11, TS12, TS13, TS14, TS15, TS16, TS17, TS18, TS19, TS20, TS21, TS22, TS23, TS24, TS25, TS26, TS27, TS28, TS29, TS30, TS31, TS32"
     route: "/packs/trends"
     status: "planned"
+  # The Trends place (slice GR4d1; the reports and alerts briefs of 28 November 2026: one row is one page). GR4d1 reads, deletes and adds
+  # a saved trend to a pack; GR4d2 builds, previews and saves one, which makes the function whole: its route is written.
+  - id: reports-trends
+    name: "Reports: trends, built, previewed, saved, read and deleted"
+    where: "apps/workspace/src/reports/TrendsTab.tsx; GOV.UK page apps/pages/server/trends.ts"
+    slice: "GR4"
+    scenario: "TB1, TB2, TB3, TB4, TB5, TB6, TB7, TB8, TB9, TB10, TB11, TB12, TB13, TB14, TB15, TB16, TB17, TB18, TB19, TB20, TB21, TB22, TB23, TB24, TB25, TB26, TB27, TB28, TB29, TB30, TB31, TB32"
+    route: "/reports/trends"
+    status: "planned"
   # The Packs place (slice GR5a1; the reports and alerts briefs of 28 November 2026: one row is one page, so each new path is a row of
   # its own). Its route is written by GR5b, which makes the function whole.
   - id: reports-packs
