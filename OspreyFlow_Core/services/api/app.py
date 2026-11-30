@@ -4202,8 +4202,7 @@ async def _recipe_not_ready_for_profile_handler(
 #: ADR-152 X10 (ADR-140 Amendment 23 point 4): the words of the refusal of a pipeline that
 #: writes nothing.
 WRITES_NOTHING_WORDS = (
-    "This pipeline writes nothing: it must finish in at least one item or link of the domain "
-    "model."
+    "This pipeline writes nothing: it must finish in at least one item or link of the domain model."
 )
 
 

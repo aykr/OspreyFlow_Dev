@@ -166,14 +166,18 @@ async def run_verify(
         raise RecipeRuleError(
             ["This pipeline has staging steps, which Test runs only with the dataset's lists."]
         )
-    all_rows = [] if steps else (
-        _read_recipe_rows(draft)
-        if not locations
-        else [
-            row
-            for location in locations
-            for row in _read_recipe_rows(draft.model_copy(update={"source_location": location}))
-        ]
+    all_rows = (
+        []
+        if steps
+        else (
+            _read_recipe_rows(draft)
+            if not locations
+            else [
+                row
+                for location in locations
+                for row in _read_recipe_rows(draft.model_copy(update={"source_location": location}))
+            ]
+        )
     )
     sampled = all_rows[:DEFAULT_SAMPLE_SIZE]
     sample_is_whole_source = len(all_rows) <= DEFAULT_SAMPLE_SIZE
