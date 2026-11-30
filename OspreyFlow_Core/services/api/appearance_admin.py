@@ -432,7 +432,7 @@ class AppearanceAdmin:
         except (ValidationError, ValueError, OSError, yaml.YAMLError):
             return None  # a file that does not validate is replaced, as it is not served
 
-    async def _audited(
+    async def _audit_row(
         self,
         snapshot: Mapping[str, bytes | None],
         by: Principal | str,
@@ -468,7 +468,7 @@ class AppearanceAdmin:
                 {**settings.model_dump(), "logo": before.logo if before is not None else None}
             )
             await self._write(lambda: self._file.save(after))
-            await self._audited(
+            await self._audit_row(
                 snapshot, by, "appearance_changed", {"changed": _changed(old, settings)}
             )
             self._fresh()
@@ -491,7 +491,7 @@ class AppearanceAdmin:
 
             await self._write(write)
             previous = before.logo.sha256 if before is not None and before.logo else None
-            await self._audited(
+            await self._audit_row(
                 snapshot, by, "appearance_logo_changed",
                 {"kind": logo.kind, "sha256": logo.sha256, "previous_sha256": previous},
             )  # fmt: skip
@@ -513,7 +513,7 @@ class AppearanceAdmin:
                 self._file.remove_logos()
 
             await self._write(write)
-            await self._audited(
+            await self._audit_row(
                 snapshot, by, "appearance_logo_changed",
                 {"kind": None, "sha256": None, "previous_sha256": before.logo.sha256},
             )  # fmt: skip
@@ -529,7 +529,7 @@ class AppearanceAdmin:
                 return False
             before = self._read_under_lock()
             await self._write(self._file.remove_all)
-            await self._audited(
+            await self._audit_row(
                 snapshot, by, "appearance_reset",
                 {
                     "previous": themes_of(before).model_dump(mode="json") if before else None,
