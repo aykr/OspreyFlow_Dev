@@ -1,0 +1,19 @@
+== base at 41ed4f195, start 11:28:57, load 9.31 11.31 12.67
+-- test start 11:28:57 load 9.31 11.31 12.67
+   exit 1 end 11:31:22
+ Test Files  409 passed (409)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed | 2 passed (3)
+-- test:keyboard start 11:31:22 load 19.07 15.07 13.91
+   exit 1 end 11:44:20
+  3 failed
+  5 skipped
+  1511 passed (12.9m)
+-- test:a11y start 11:44:20 load 7.79 18.88 18.83
+   exit 0 end 12:11:22
+  1222 passed (27.0m)
+-- test:perf start 12:11:22 load 5.92 5.14 8.57
+   exit 1 end 12:12:39
+  1 failed
+  3 passed (1.3m)
+== end 12:12:39

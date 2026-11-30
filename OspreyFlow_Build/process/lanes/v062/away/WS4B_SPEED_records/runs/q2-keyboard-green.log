@@ -1,0 +1,19 @@
+== q2-keyboard-green: repo /home/ospreyflow_build/away-ws4b-speed, ca004c677 on away/WS4b-speed, 4 changed tracked files
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/probe_run.py
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts
+   changed:  M OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts
+   sigma 4.0.6  config keyboard/playwright.config.ts  specs: keyboard/canvas-reducer-passes.spec.ts  workers 1  env: none
+   start 06:26:17, load 2.23 4.07 7.60; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 297%; ; claude sessions: 2
+time="2026-11-27T06:26:17Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:26:17Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 3 tests using 1 worker
+
+  ✓  1 keyboard/canvas-reducer-passes.spec.ts:66:1 › the renderer holds the canvas's reducers as reading item state, in Sigma's own fields (3.4s)
+  ✓  2 keyboard/canvas-reducer-passes.spec.ts:77:1 › a pan re-runs the reducers only in Sigma's refresh on letting go, and the nodes' once more when the camera stops (7.5s)
+  ✓  3 keyboard/canvas-reducer-passes.spec.ts:101:1 › a label's side is decided again once the camera stops: a pan's glide to the right-hand edge puts it on the left (6.1s)
+
+  3 passed (18.5s)
+time="2026-11-27T06:26:36Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 06:26:36, load 2.00 3.90 7.47; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): none; claude sessions: 2

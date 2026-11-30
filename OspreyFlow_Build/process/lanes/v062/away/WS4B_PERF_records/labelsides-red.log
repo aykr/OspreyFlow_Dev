@@ -1,0 +1,112 @@
+time="2026-11-26T20:28:13Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T20:28:13Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "./src/testing/slowestReporter" without a file extension (vitest.config.ts:4:29). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 /home/ospreyflow_build/away-ws4b-perf/OspreyFlow_Core/apps/workspace
+
+ ❯ src/canvas/labelStyle.test.ts (13 tests | 3 failed) 76ms
+   ✓ label colours (2)
+     ✓ are the theme's primary text colour, for node labels and link labels 3ms
+     ✓ can be read against the canvas of each theme (WCAG AA, 4.5:1) 1ms
+   ✓ the box behind a hovered node's label (4)
+     ✓ is a dark surface with the theme's text on it, readable 1ms
+     ✓ is a light surface with the theme's text on it, readable 0ms
+     ✓ keeps Sigma 3's hover drawing's padding and shadow 0ms
+     ✓ follows the theme in force each time the renderer reads it (a change of theme is a refresh) 0ms
+   ✓ a node's label (ADR-097 step 2) (2)
+     ✓ is cut in the middle over 28 characters, in mono for a literal (DESIGN.md v0.3 §5a) 2ms
+     ✓ is in the UI face, and on the left of a node by the right-hand edge 1ms
+   ❯ a label's side, decided at each refresh (WS4b-perf) (5)
+     × measures a text in a face once, however many refreshes ask 11ms
+     × puts a label that starts past the right-hand edge on the left without measuring it 2ms
+     ✓ measures again once a face has finished loading 1ms
+     × stops listening for faces when the canvas is taken down 2ms
+     ✓ gives labelPlacement's answer for every text, face, place and canvas, the same text in two faces apart 48ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > measures a text in a face once, however many refreshes ask
+AssertionError: expected [ …(3) ] to deeply equal [ 'normal 11px Atkinson|Volkov, Anna' ]
+
+- Expected
++ Received
+
+  [
+    "normal 11px Atkinson|Volkov, Anna",
++   "normal 11px Atkinson|Volkov, Anna",
++   "normal 11px Atkinson|Volkov, Anna",
+  ]
+
+ ❯ src/canvas/labelStyle.test.ts:130:21
+    128|       expect(sides.sideOf({ x: 100, size: 10, text: "Volkov, Anna", fo…
+    129|     }
+    130|     expect(f.asked).toEqual([`${UI}|Volkov, Anna`]);
+       |                     ^
+    131|   });
+    132|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > puts a label that starts past the right-hand edge on the left without measuring it
+AssertionError: expected [ 'normal 11px Atkinson|Volkov, Anna' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "normal 11px Atkinson|Volkov, Anna",
++ ]
+
+ ❯ src/canvas/labelStyle.test.ts:138:21
+    136|     // The label would start at 395 + 4 + 3 = 402, past a 400-pixel ca…
+    137|     expect(sides.sideOf({ x: 395, size: 4, text: "Volkov, Anna", font:…
+    138|     expect(f.asked).toEqual([]);
+       |                     ^
+    139|   });
+    140|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > stops listening for faces when the canvas is taken down
+AssertionError: expected 'left' to be 'right' // Object.is equality
+
+Expected: "right"
+Received: "left"
+
+ ❯ src/canvas/labelStyle.test.ts:164:30
+    162|     fonts.loaded();
+    163|     // Disposed, the event no longer reaches it: the width measured be…
+    164|     expect(sides.sideOf(at)).toBe("right");
+       |                              ^
+    165|   });
+    166|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 10 passed (13)
+   Start at  20:28:13
+   Duration  666ms (transform 65%, import 20%, tests 14%, setup 1%, worker 1%)
+
+
+Slowest 13 tests:
+    48 ms  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > gives labelPlacement's answer for every text, face, place and canvas, the same text in two faces apart
+    11 ms  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > measures a text in a face once, however many refreshes ask
+     3 ms  src/canvas/labelStyle.test.ts > label colours > are the theme's primary text colour, for node labels and link labels
+     2 ms  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > stops listening for faces when the canvas is taken down
+     2 ms  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > puts a label that starts past the right-hand edge on the left without measuring it
+     2 ms  src/canvas/labelStyle.test.ts > a node's label (ADR-097 step 2) > is cut in the middle over 28 characters, in mono for a literal (DESIGN.md v0.3 §5a)
+     1 ms  src/canvas/labelStyle.test.ts > the box behind a hovered node's label > is a dark surface with the theme's text on it, readable
+     1 ms  src/canvas/labelStyle.test.ts > label colours > can be read against the canvas of each theme (WCAG AA, 4.5:1)
+     1 ms  src/canvas/labelStyle.test.ts > a node's label (ADR-097 step 2) > is in the UI face, and on the left of a node by the right-hand edge
+     1 ms  src/canvas/labelStyle.test.ts > a label's side, decided at each refresh (WS4b-perf) > measures again once a face has finished loading
+     0 ms  src/canvas/labelStyle.test.ts > the box behind a hovered node's label > keeps Sigma 3's hover drawing's padding and shadow
+     0 ms  src/canvas/labelStyle.test.ts > the box behind a hovered node's label > is a light surface with the theme's text on it, readable
+     0 ms  src/canvas/labelStyle.test.ts > the box behind a hovered node's label > follows the theme in force each time the renderer reads it (a change of theme is a refresh)
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.JGQGKu/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.JGQGKu/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.JGQGKu/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.JGQGKu/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.JGQGKu/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 sh -c cd apps/workspace && npx vitest run src/canvas/labelStyle.test.ts] exited: exit status 1
+time="2026-11-26T20:28:14Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1

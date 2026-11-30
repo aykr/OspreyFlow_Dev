@@ -1,0 +1,274 @@
+== canvas-compare at 8b30e47c6, source as b6b6e488d, start 22:22:20, load 2.05 2.37 2.92
+time="2026-11-26T22:22:20Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T22:22:20Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 12 tests using 1 worker
+
+[1/12] keyboard/canvas-compare.spec.ts:201:1 › the comparison's tolerance is within its ceiling
+[2/12] keyboard/canvas-compare.spec.ts:205:1 › every reference is the one the reference-making command recorded
+[3/12] keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links scene as its reference does
+keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links scene as its reference does
+canvas-compare links: 11997 of 540000 pixels differ by more than 16 (share 0.022217); 16775 differ at all
+
+  1) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links scene as its reference does 
+
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.0001
+    Received:    0.022216666666666666
+
+      228 |         `(share ${result.share.toFixed(6)}); ${exact.differing} differ at all`,
+      229 |     );
+    > 230 |     expect(result.share, `the share of pixels unlike the reference (tolerance ${tolerance.share})`).toBeLessThanOrEqual(tolerance.share);
+          |                                                                                                     ^
+      231 |   });
+      232 | }
+      233 |
+        at /home/ospreyflow_build/away-ws4b-perf/OspreyFlow_Core/apps/workspace/keyboard/canvas-compare.spec.ts:230:101
+
+    Error Context: test-results/canvas-compare-the-canvas--92ec5-scene-as-its-reference-does/error-context.md
+
+
+[4/12] keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links-zoomed-out scene as its reference does
+keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links-zoomed-out scene as its reference does
+canvas-compare links-zoomed-out: 4276 of 540000 pixels differ by more than 16 (share 0.007919); 5809 differ at all
+
+  2) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links-zoomed-out scene as its reference does 
+
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.0001
+    Received:    0.00791851851851852
+
+      228 |         `(share ${result.share.toFixed(6)}); ${exact.differing} differ at all`,
+      229 |     );
+    > 230 |     expect(result.share, `the share of pixels unlike the reference (tolerance ${tolerance.share})`).toBeLessThanOrEqual(tolerance.share);
+          |                                                                                                     ^
+      231 |   });
+      232 | }
+      233 |
+        at /home/ospreyflow_build/away-ws4b-perf/OspreyFlow_Core/apps/workspace/keyboard/canvas-compare.spec.ts:230:101
+
+    Error Context: test-results/canvas-compare-the-canvas--8bc1f-scene-as-its-reference-does/error-context.md
+
+
+[5/12] keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the nodes scene as its reference does
+keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the nodes scene as its reference does
+canvas-compare nodes: 3946 of 540000 pixels differ by more than 16 (share 0.007307); 4664 differ at all
+
+  3) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the nodes scene as its reference does 
+
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.0001
+    Received:    0.007307407407407407
+
+      228 |         `(share ${result.share.toFixed(6)}); ${exact.differing} differ at all`,
+      229 |     );
+    > 230 |     expect(result.share, `the share of pixels unlike the reference (tolerance ${tolerance.share})`).toBeLessThanOrEqual(tolerance.share);
+          |                                                                                                     ^
+      231 |   });
+      232 | }
+      233 |
+        at /home/ospreyflow_build/away-ws4b-perf/OspreyFlow_Core/apps/workspace/keyboard/canvas-compare.spec.ts:230:101
+
+    Error Context: test-results/canvas-compare-the-canvas--15140-scene-as-its-reference-does/error-context.md
+
+
+[6/12] keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the labels scene as its reference does
+keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the labels scene as its reference does
+canvas-compare labels: 3328 of 540000 pixels differ by more than 16 (share 0.006163); 4106 differ at all
+
+  4) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the labels scene as its reference does 
+
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.0001
+    Received:    0.006162962962962963
+
+      228 |         `(share ${result.share.toFixed(6)}); ${exact.differing} differ at all`,
+      229 |     );
+    > 230 |     expect(result.share, `the share of pixels unlike the reference (tolerance ${tolerance.share})`).toBeLessThanOrEqual(tolerance.share);
+          |                                                                                                     ^
+      231 |   });
+      232 | }
+      233 |
+        at /home/ospreyflow_build/away-ws4b-perf/OspreyFlow_Core/apps/workspace/keyboard/canvas-compare.spec.ts:230:101
+
+    Error Context: test-results/canvas-compare-the-canvas--69a60-scene-as-its-reference-does/error-context.md
+
+
+[7/12] keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the hover scene as its reference does
+keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the hover scene as its reference does
+canvas-compare hover: 3088 of 540000 pixels differ by more than 16 (share 0.005719); 5038 differ at all
+
+  5) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the hover scene as its reference does 
+
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.0001
+    Received:    0.005718518518518519
+
+      228 |         `(share ${result.share.toFixed(6)}); ${exact.differing} differ at all`,
+      229 |     );
+    > 230 |     expect(result.share, `the share of pixels unlike the reference (tolerance ${tolerance.share})`).toBeLessThanOrEqual(tolerance.share);
+          |                                                                                                     ^
+      231 |   });
+      232 | }
+      233 |
+        at /home/ospreyflow_build/away-ws4b-perf/OspreyFlow_Core/apps/workspace/keyboard/canvas-compare.spec.ts:230:101
+
+    Error Context: test-results/canvas-compare-the-canvas--48aec-scene-as-its-reference-does/error-context.md
+
+
+[8/12] keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-node scene as its reference does
+keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-node scene as its reference does
+canvas-compare selected-node: 1765 of 540000 pixels differ by more than 16 (share 0.003269); 2298 differ at all
+
+  6) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-node scene as its reference does 
+
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.0001
+    Received:    0.0032685185185185187
+
+      228 |         `(share ${result.share.toFixed(6)}); ${exact.differing} differ at all`,
+      229 |     );
+    > 230 |     expect(result.share, `the share of pixels unlike the reference (tolerance ${tolerance.share})`).toBeLessThanOrEqual(tolerance.share);
+          |                                                                                                     ^
+      231 |   });
+      232 | }
+      233 |
+        at /home/ospreyflow_build/away-ws4b-perf/OspreyFlow_Core/apps/workspace/keyboard/canvas-compare.spec.ts:230:101
+
+    Error Context: test-results/canvas-compare-the-canvas--d8080-scene-as-its-reference-does/error-context.md
+
+
+[9/12] keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-link scene as its reference does
+keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-link scene as its reference does
+canvas-compare selected-link: 2354 of 540000 pixels differ by more than 16 (share 0.004359); 3508 differ at all
+
+  7) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-link scene as its reference does 
+
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.0001
+    Received:    0.004359259259259259
+
+      228 |         `(share ${result.share.toFixed(6)}); ${exact.differing} differ at all`,
+      229 |     );
+    > 230 |     expect(result.share, `the share of pixels unlike the reference (tolerance ${tolerance.share})`).toBeLessThanOrEqual(tolerance.share);
+          |                                                                                                     ^
+      231 |   });
+      232 | }
+      233 |
+        at /home/ospreyflow_build/away-ws4b-perf/OspreyFlow_Core/apps/workspace/keyboard/canvas-compare.spec.ts:230:101
+
+    Error Context: test-results/canvas-compare-the-canvas--98945-scene-as-its-reference-does/error-context.md
+
+
+[10/12] keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the export scene as its reference does
+keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the export scene as its reference does
+canvas-compare export: 2463 of 540000 pixels differ by more than 16 (share 0.004561); 3031 differ at all
+
+  8) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the export scene as its reference does 
+
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.0001
+    Received:    0.004561111111111111
+
+      228 |         `(share ${result.share.toFixed(6)}); ${exact.differing} differ at all`,
+      229 |     );
+    > 230 |     expect(result.share, `the share of pixels unlike the reference (tolerance ${tolerance.share})`).toBeLessThanOrEqual(tolerance.share);
+          |                                                                                                     ^
+      231 |   });
+      232 | }
+      233 |
+        at /home/ospreyflow_build/away-ws4b-perf/OspreyFlow_Core/apps/workspace/keyboard/canvas-compare.spec.ts:230:101
+
+    Error Context: test-results/canvas-compare-the-canvas--d07cd-scene-as-its-reference-does/error-context.md
+
+
+[11/12] keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the communities scene as its reference does
+keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the communities scene as its reference does
+canvas-compare communities: 7158 of 540000 pixels differ by more than 16 (share 0.013256); 12843 differ at all
+
+  9) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the communities scene as its reference does 
+
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.0001
+    Received:    0.013255555555555555
+
+      228 |         `(share ${result.share.toFixed(6)}); ${exact.differing} differ at all`,
+      229 |     );
+    > 230 |     expect(result.share, `the share of pixels unlike the reference (tolerance ${tolerance.share})`).toBeLessThanOrEqual(tolerance.share);
+          |                                                                                                     ^
+      231 |   });
+      232 | }
+      233 |
+        at /home/ospreyflow_build/away-ws4b-perf/OspreyFlow_Core/apps/workspace/keyboard/canvas-compare.spec.ts:230:101
+
+    Error Context: test-results/canvas-compare-the-canvas--468c8-scene-as-its-reference-does/error-context.md
+
+
+[12/12] keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the map scene as its reference does
+keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the map scene as its reference does
+canvas-compare map: 5874 of 700000 pixels differ by more than 16 (share 0.008391); 9848 differ at all
+
+  10) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the map scene as its reference does ─
+
+    Error: the share of pixels unlike the reference (tolerance 0.0001)
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.0001
+    Received:    0.008391428571428572
+
+      228 |         `(share ${result.share.toFixed(6)}); ${exact.differing} differ at all`,
+      229 |     );
+    > 230 |     expect(result.share, `the share of pixels unlike the reference (tolerance ${tolerance.share})`).toBeLessThanOrEqual(tolerance.share);
+          |                                                                                                     ^
+      231 |   });
+      232 | }
+      233 |
+        at /home/ospreyflow_build/away-ws4b-perf/OspreyFlow_Core/apps/workspace/keyboard/canvas-compare.spec.ts:230:101
+
+    Error Context: test-results/canvas-compare-the-canvas--23a38-scene-as-its-reference-does/error-context.md
+
+
+  10 failed
+    keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links scene as its reference does ─
+    keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links-zoomed-out scene as its reference does 
+    keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the nodes scene as its reference does ─
+    keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the labels scene as its reference does 
+    keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the hover scene as its reference does ─
+    keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-node scene as its reference does 
+    keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-link scene as its reference does 
+    keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the export scene as its reference does 
+    keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the communities scene as its reference does 
+    keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the map scene as its reference does ───
+  2 passed (51.6s)
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.MzObRy/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.MzObRy/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.MzObRy/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.MzObRy/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.MzObRy/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 sh -c cd apps/workspace && npx playwright test --config keyboard/canvas-compare.config.ts --workers=1 --reporter=line] exited: exit status 1
+time="2026-11-26T22:23:13Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 22:23:13

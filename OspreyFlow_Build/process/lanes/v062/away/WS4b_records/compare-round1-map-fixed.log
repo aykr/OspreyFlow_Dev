@@ -1,0 +1,4 @@
+== r1-map2, dbadcbdad (tree 2 changed files), start 15:08:47, load 10.87 7.91 6.35
+exit 1
+canvas-compare map: 34431 of 700000 pixels differ by more than 16 (share 0.049187); 55685 differ at all
+  1 failed

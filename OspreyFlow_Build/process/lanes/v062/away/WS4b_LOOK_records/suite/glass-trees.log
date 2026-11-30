@@ -1,0 +1,184 @@
+== glass-trees at e6410d4e5, changed files outside the records 0, start 03:53:42, load 6.37 2.71 1.73, other test processes 0
+time="2026-11-27T03:53:42Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T03:53:42Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+........................................................................ [  5%]
+........................................................................ [ 10%]
+........................................................................ [ 15%]
+........................................................................ [ 20%]
+.............................................F.......................... [ 25%]
+............................................F........................... [ 30%]
+...............F........................................................ [ 35%]
+....F................................F.................................. [ 40%]
+.....F.................................................................. [ 45%]
+............F........................................................... [ 50%]
+.............F...............................F.......................... [ 55%]
+........................................................................ [ 60%]
+........................................................................ [ 65%]
+........................................................................ [ 70%]
+........................................................................ [ 75%]
+........................................................ss.ssssssssss... [ 80%]
+......s........s..........ss.ssssss...s.....s........................... [ 85%]
+........................................................................ [ 90%]
+........................................................................ [ 95%]
+........................................................................ [100%]
+=================================== FAILURES ===================================
+___________ test_every_import_of_a_moved_module_reaches_the_package ____________
+
+    def test_every_import_of_a_moved_module_reaches_the_package() -> None:
+        bad, importers = imports_not_reaching(ROOT, earlier.tracked())
+        assert importers >= 40, (
+            f"only {importers} file(s) under OspreyFlow_Core import a name of the six from {PACKAGE_NAME}: the walk found too few imports, or the importers were not repointed"
+        )
+>       assert bad == [], f"{len(bad)} import(s) do not reach the package by its name: {bad[:10]}"
+E       AssertionError: 1 import(s) do not reach the package by its name: ["OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"]
+E       assert ['OspreyFlow_...ot its name)'] == []
+E         
+E         Left contains one more item: "OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"
+E         Use -v to get more diff
+
+../OspreyFlow_Build/tests/glass_trees/test_glass_shared_admin_clients.py:735: AssertionError
+___________ test_every_import_of_a_moved_module_reaches_the_package ____________
+
+    def test_every_import_of_a_moved_module_reaches_the_package() -> None:
+        bad, importers = imports_not_reaching(ROOT, earlier.tracked())
+        assert importers >= 60, (
+            f"only {importers} file(s) under OspreyFlow_Core import a name of the twenty-five from {PACKAGE_NAME}: the walk found too few imports, or the importers were not repointed"
+        )
+>       assert bad == [], f"{len(bad)} import(s) do not reach the package by its name: {bad[:10]}"
+E       AssertionError: 1 import(s) do not reach the package by its name: ["OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"]
+E       assert ['OspreyFlow_...ot its name)'] == []
+E         
+E         Left contains one more item: "OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"
+E         Use -v to get more diff
+
+../OspreyFlow_Build/tests/glass_trees/test_glass_shared_canvas_logic.py:627: AssertionError
+___________ test_every_import_of_a_moved_module_reaches_the_package ____________
+
+    def test_every_import_of_a_moved_module_reaches_the_package() -> None:
+        bad, importers = imports_not_reaching(ROOT, earlier.tracked())
+        assert importers >= 40, (
+            f"only {importers} file(s) under OspreyFlow_Core import a name of the seven from {PACKAGE_NAME}: the walk found too few imports, or the importers were not repointed"
+        )
+>       assert bad == [], f"{len(bad)} import(s) do not reach the package by its name: {bad[:10]}"
+E       AssertionError: 1 import(s) do not reach the package by its name: ["OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"]
+E       assert ['OspreyFlow_...ot its name)'] == []
+E         
+E         Left contains one more item: "OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"
+E         Use -v to get more diff
+
+../OspreyFlow_Build/tests/glass_trees/test_glass_shared_case_clients.py:777: AssertionError
+___________ test_every_import_of_a_moved_client_reaches_the_package ____________
+
+    def test_every_import_of_a_moved_client_reaches_the_package() -> None:
+        bad, importers = imports_not_reaching(ROOT, earlier.tracked())
+        assert importers >= 40, (
+            f"only {importers} file(s) under OspreyFlow_Core import a client's name from {PACKAGE_NAME}: the walk found too few imports, or the importers were not repointed"
+        )
+>       assert bad == [], f"{len(bad)} import(s) do not reach the package by its name: {bad[:10]}"
+E       AssertionError: 1 import(s) do not reach the package by its name: ["OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"]
+E       assert ['OspreyFlow_...ot its name)'] == []
+E         
+E         Left contains one more item: "OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"
+E         Use -v to get more diff
+
+../OspreyFlow_Build/tests/glass_trees/test_glass_shared_clients.py:430: AssertionError
+___________ test_every_import_of_a_moved_module_reaches_the_package ____________
+
+    def test_every_import_of_a_moved_module_reaches_the_package() -> None:
+        bad, importers = imports_not_reaching(ROOT, tracked())
+        assert importers >= 120, (
+            f"only {importers} file(s) under apps/ import {PACKAGE_NAME}: the walk found too few imports, or the importers were not repointed"
+        )
+>       assert bad == [], f"{len(bad)} import(s) do not reach the package by its name: {bad[:10]}"
+E       AssertionError: 1 import(s) do not reach the package by its name: ["OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"]
+E       assert ['OspreyFlow_...ot its name)'] == []
+E         
+E         Left contains one more item: "OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"
+E         Use -v to get more diff
+
+../OspreyFlow_Build/tests/glass_trees/test_glass_shared_leaves.py:386: AssertionError
+___________ test_every_import_of_a_moved_client_reaches_the_package ____________
+
+    def test_every_import_of_a_moved_client_reaches_the_package() -> None:
+        bad, importers = imports_not_reaching(ROOT, earlier.tracked())
+        assert importers >= 50, (
+            f"only {importers} file(s) under OspreyFlow_Core import a client's name from {PACKAGE_NAME}: the walk found too few imports, or the importers were not repointed"
+        )
+>       assert bad == [], f"{len(bad)} import(s) do not reach the package by its name: {bad[:10]}"
+E       AssertionError: 1 import(s) do not reach the package by its name: ["OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"]
+E       assert ['OspreyFlow_...ot its name)'] == []
+E         
+E         Left contains one more item: "OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"
+E         Use -v to get more diff
+
+../OspreyFlow_Build/tests/glass_trees/test_glass_shared_link_clients.py:546: AssertionError
+___________ test_every_import_of_a_moved_client_reaches_the_package ____________
+
+    def test_every_import_of_a_moved_client_reaches_the_package() -> None:
+        bad, importers = imports_not_reaching(ROOT, earlier.tracked())
+        assert importers >= 30, (
+            f"only {importers} file(s) under OspreyFlow_Core import a client's name from {PACKAGE_NAME}: the walk found too few imports, or the importers were not repointed"
+        )
+>       assert bad == [], f"{len(bad)} import(s) do not reach the package by its name: {bad[:10]}"
+E       AssertionError: 1 import(s) do not reach the package by its name: ["OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"]
+E       assert ['OspreyFlow_...ot its name)'] == []
+E         
+E         Left contains one more item: "OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"
+E         Use -v to get more diff
+
+../OspreyFlow_Build/tests/glass_trees/test_glass_shared_plain_clients.py:512: AssertionError
+___________ test_every_import_of_a_moved_module_reaches_the_package ____________
+
+    def test_every_import_of_a_moved_module_reaches_the_package() -> None:
+        bad, importers = imports_not_reaching(ROOT, tracked())
+        assert importers >= 150, (
+            f"only {importers} file(s) under OspreyFlow_Core import {PACKAGE_NAME}: the walk found too few imports, or the importers were not repointed"
+        )
+>       assert bad == [], f"{len(bad)} import(s) do not reach the package by its name: {bad[:10]}"
+E       AssertionError: 1 import(s) do not reach the package by its name: ["OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"]
+E       assert ['OspreyFlow_...ot its name)'] == []
+E         
+E         Left contains one more item: "OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"
+E         Use -v to get more diff
+
+../OspreyFlow_Build/tests/glass_trees/test_glass_shared_plain_logic.py:629: AssertionError
+___________ test_every_import_of_a_moved_client_reaches_the_package ____________
+
+    def test_every_import_of_a_moved_client_reaches_the_package() -> None:
+        bad, importers = imports_not_reaching(ROOT, earlier.tracked())
+        assert importers >= 40, (
+            f"only {importers} file(s) under OspreyFlow_Core import a client's name from {PACKAGE_NAME}: the walk found too few imports, or the importers were not repointed"
+        )
+>       assert bad == [], f"{len(bad)} import(s) do not reach the package by its name: {bad[:10]}"
+E       AssertionError: 1 import(s) do not reach the package by its name: ["OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"]
+E       assert ['OspreyFlow_...ot its name)'] == []
+E         
+E         Left contains one more item: "OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts: ../../../packages/glass-shared/src/color/tokens (into the package's folder, not its name)"
+E         Use -v to get more diff
+
+../OspreyFlow_Build/tests/glass_trees/test_glass_shared_report_clients.py:468: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/glass_trees/test_functions_yaml.py::test_functions_with_no_scenario_are_flagged
+  /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Build/tests/glass_trees/test_functions_yaml.py:246: UserWarning: 18 functions have no spec/08 scenario (ADR-152 decision 12): studio-screening-lists, studio-pipeline-canvas, studio-preview, studio-checks, studio-runs-promotions, studio-runs-drawn-merge, studio-runs-external-orchestration, working-set, ask-chat, drawing-boards, matrix-ownership, reports-dashboards, needs-you, top-bar-home, govuk-frame, panel-frames, sign-in-session, signin-govuk-assets
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_admin_clients.py::test_every_import_of_a_moved_module_reaches_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_canvas_logic.py::test_every_import_of_a_moved_module_reaches_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_case_clients.py::test_every_import_of_a_moved_module_reaches_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_clients.py::test_every_import_of_a_moved_client_reaches_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_leaves.py::test_every_import_of_a_moved_module_reaches_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_link_clients.py::test_every_import_of_a_moved_client_reaches_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_plain_clients.py::test_every_import_of_a_moved_client_reaches_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_plain_logic.py::test_every_import_of_a_moved_module_reaches_the_package
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_glass_shared_report_clients.py::test_every_import_of_a_moved_client_reaches_the_package
+9 failed, 1407 passed, 24 skipped, 2 warnings in 276.27s (0:04:36)
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.TyJ63x/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.TyJ63x/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.TyJ63x/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.TyJ63x/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.TyJ63x/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=23 sh -c cd . && .venv/bin/python -m pytest -q ../OspreyFlow_Build/tests/glass_trees] exited: exit status 1
+time="2026-11-27T03:58:20Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 03:58:22

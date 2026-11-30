@@ -1,0 +1,33 @@
+== r-removewho: repo /home/ospreyflow_build/away-ws4b-speed, 994c82d7b on away/WS4b-speed, 12 changed tracked files
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/plant.py
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/probe_run.py
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/canvas-link-picking.spec.ts
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/harness.tsx
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/cameraMoves.test.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.test.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.test.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts
+   changed:  M OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts
+   sigma 4.0.6  config keyboard/playwright.config.ts  specs: keyboard/ws4bspeed-removewho.spec.ts  workers 1  env: WS4B_SPEED_EDITS=expose
+   start 07:54:04, load 17.14 14.99 13.48; test processes by folder:  2 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1670%; ; claude sessions: 2
+time="2026-11-27T07:54:04Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T07:54:04Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+probe removewho: hub label before "hub"
+probe removewho: hub label after ""
+probe removewho: refresh FULL at http://localhost:7385/src/canvas/GlassCanvas.tsx:675:21 < at Object.react_stack_bottom_frame < at runWithFiberInDEV < at commitHookEffectListMount
+probe removewho: refresh partial nodes 1 edges 0 at flush < at http://localhost:7385/src/canvas/reducerDependency.ts:26:91
+probe removewho: refresh FULL at Sigma.scheduleRefresh < at finish < at http://localhost:7385/src/canvas/GlassCanvas.tsx:1152:6 < at step
+probe removewho: refresh FULL at finish < at http://localhost:7385/src/canvas/GlassCanvas.tsx:1152:6 < at step
+probe removewho: refresh FULL at http://localhost:7385/@fs/home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts:9:37
+  ✓  1 keyboard/ws4bspeed-removewho.spec.ts:5:1 › probe: who refreshes on a remove delta (21.1s)
+
+  1 passed (22.7s)
+time="2026-11-27T07:54:28Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 07:54:28, load 15.25 14.73 13.43; test processes by folder:  2 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1216%; ospreyflow_build 104%; ; claude sessions: 2
+probe_run: edits ['expose']; probes ['ws4bspeed-removewho.spec.ts']; removed and restored by md5: True

@@ -1,0 +1,78 @@
+== plant community-links-not-in-the-export: src/canvas/GlassCanvas.tsx ee491971a3aba2b7851dccbe8358a1a0 -> de8c5800e89b20ab637d4f7ea3404a49
+    Error: of the 1376 pixels the community links draw on the canvas, those not inked in the export
+    Expected: 0
+    Received: 1132
+  1 failed
+  2 passed (18.6s)
+   src/canvas/GlassCanvas.tsx restored by md5: True
+== plant node-reducer-not-adopted: src/export/chartExport.ts 7a9cb0a09fde30ad2084ce7b0b108bf2 -> cd1ee4d73a424b755ce9be80870b3b9d
+  3 passed (18.5s)
+   src/export/chartExport.ts restored by md5: True
+== plant secondary-text: src/canvas/GlassCanvas.tsx ee491971a3aba2b7851dccbe8358a1a0 -> ba21dd656fc9dc12877816419f941a4d
+    Error: the colours inside the glyphs of the hovered node's link labels (the dark theme)
+    - Expected  - 1
+    + Received  + 1
+    -   "#e8eced",
+    +   "#c1c5c6",
+  1 failed
+  4 passed (25.7s)
+   src/canvas/GlassCanvas.tsx restored by md5: True
+== plant line-size-not-given: src/canvas/GlassCanvas.tsx ee491971a3aba2b7851dccbe8358a1a0 -> e256e4201fde391b96e357046f07ed31
+    Error: the label's mean distance from its line: hovered 9.53, selected 9.53
+    Expected: > 0.9
+    Received:   0
+  1 failed
+  4 passed (24.8s)
+   src/canvas/GlassCanvas.tsx restored by md5: True
+== plant line-size-not-scaled: src/canvas/linkLabelLayer.ts 73c13f3912232c7d148546ff4cf0afda -> 71843cbc5e1ed30881cb068fbc15fb7b
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[31m[1mAssertionError[22m: expected [ [ 'save' ], …(3) ] to deeply equal [ [ 'save' ], …(3) ][39m
+[32m- Expected[39m
+[31m+ Received[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+   src/canvas/linkLabelLayer.ts restored by md5: True
+== plant node-size-not-scaled: src/canvas/linkLabelLayer.ts 73c13f3912232c7d148546ff4cf0afda -> 9702fe0bd3e61ddd5e6034e918c73464
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[31m[1mAssertionError[22m: expected [ [ 'save' ], …(3) ] to deeply equal [ [ 'save' ], …(3) ][39m
+[32m- Expected[39m
+[31m+ Received[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+   src/canvas/linkLabelLayer.ts restored by md5: True
+== plant before-item-2-keyboard: src/canvas/sigmaSettings.ts e480ab62dc86780f717d52f081a1dc4e -> 647bdcafab3a94634f20f9084bcf75ed; src/canvas/GlassCanvas.tsx ee491971a3aba2b7851dccbe8358a1a0 -> d0a3dd5a1c15355aef744c59e403bea1
+    Error: locator.evaluate: Test timeout of 60000ms exceeded.
+      - waiting for locator('[data-canvas-layer="link-labels"]')
+    Error: locator.evaluate: Test timeout of 60000ms exceeded.
+      - waiting for locator('[data-canvas-layer="link-labels"]')
+    Error: locator.evaluate: Test timeout of 60000ms exceeded.
+      - waiting for locator('[data-canvas-layer="link-labels"]')
+    Error: locator.evaluate: Test timeout of 60000ms exceeded.
+      - waiting for locator('[data-canvas-layer="link-labels"]')
+    Error: locator.evaluate: Test timeout of 60000ms exceeded.
+      - waiting for locator('[data-canvas-layer="link-labels"]')
+  5 failed
+   src/canvas/sigmaSettings.ts restored by md5: True
+   src/canvas/GlassCanvas.tsx restored by md5: True
+== plant before-item-2-units: src/canvas/sigmaSettings.ts e480ab62dc86780f717d52f081a1dc4e -> 647bdcafab3a94634f20f9084bcf75ed
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[31m[1mAssertionError[22m: expected true to be false // Object.is equality[39m
+[32m- Expected[39m
+[31m+ Received[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+   src/canvas/sigmaSettings.ts restored by md5: True
+== plant node-reducer-not-adopted: src/export/chartExport.ts 7a9cb0a09fde30ad2084ce7b0b108bf2 -> cd1ee4d73a424b755ce9be80870b3b9d
+    Error: each node a tile with its label beside it in the export
+    - Expected  - 5
+    + Received  + 5
+    -     "inkBelowTheTile": false,
+    +     "inkBelowTheTile": true,
+    -     "inkBelowTheTile": false,
+    +     "inkBelowTheTile": true,
+    -     "inkBelowTheTile": false,
+    +     "inkBelowTheTile": true,
+    -     "inkBelowTheTile": false,
+    -     "label": true,
+    +     "inkBelowTheTile": true,
+    +     "label": false,
+  1 failed
+  2 passed (18.7s)
+   src/export/chartExport.ts restored by md5: True

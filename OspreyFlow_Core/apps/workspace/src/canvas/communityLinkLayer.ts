@@ -5,6 +5,8 @@
 // community's centre is worked out again only when a node has moved or the communities changed.
 import type Sigma from "sigma";
 
+import { markLayers } from "./canvasMarks";
+
 import { activePalette, communityLinkWidth, type CommunityLink } from "@ospreyflow/glass-shared";
 
 const LAYER = "communityLinks";
@@ -23,14 +25,24 @@ interface Graphish {
   removeListener(event: string, listener: () => void): unknown;
 }
 
-/** Puts the layer on `sigma` and returns what takes it off again. `state` is read at every draw. */
-export function attachCommunityLinkLayer(sigma: Sigma, state: () => CommunityLinkState): () => void {
+export interface CommunityLinkLayer {
+  /** Draws the links between communities as this layer would now, for `renderer` (the export's own, the same size and
+   * camera), onto `context` (in CSS pixels): the export holds every link the canvas draws (D281 item 1; WS4b-look). */
+  drawFor(context: CanvasRenderingContext2D, renderer: Pick<Sigma, "graphToViewport">): void;
+  /** Takes the layer off. */
+  detach(): void;
+}
+
+/** Puts the layer on `sigma`. `state` is read at every draw. */
+export function attachCommunityLinkLayer(sigma: Sigma, state: () => CommunityLinkState): CommunityLinkLayer {
   // Sigma gives a canvas it makes only `position: absolute`; this one covers the stage and lets the
-  // pointer through to the nodes and the stage beneath.
+  // pointer through to the nodes and the stage beneath. Sigma 3 put it between its nodes canvas and its labels
+  // canvas; Sigma 4 draws nodes and labels on one stage (slice WS4b), so it is over the stage, labels included.
   const canvas = sigma.createCanvas(LAYER, {
-    beforeLayer: "labels",
+    afterLayer: "stage",
     style: { top: "0", left: "0", width: "100%", height: "100%", pointerEvents: "none" },
   });
+  markLayers(sigma, { [LAYER]: canvas });
   const graph = sigma.getGraph() as unknown as Graphish;
 
   let centres: Map<number, { x: number; y: number }> | null = null;
@@ -71,6 +83,10 @@ export function attachCommunityLinkLayer(sigma: Sigma, state: () => CommunityLin
     if (!context) return;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
+    drawLinks(context, sigma);
+  };
+
+  const drawLinks = (context: CanvasRenderingContext2D, renderer: Pick<Sigma, "graphToViewport">) => {
     const { active, assignment, links } = state();
     if (!active || !assignment || links.length === 0) return;
     const at = centresOf(assignment);
@@ -81,8 +97,8 @@ export function attachCommunityLinkLayer(sigma: Sigma, state: () => CommunityLin
       const a = at.get(link.a);
       const b = at.get(link.b);
       if (!a || !b) continue;
-      const from = sigma.graphToViewport(a);
-      const to = sigma.graphToViewport(b);
+      const from = renderer.graphToViewport(a);
+      const to = renderer.graphToViewport(b);
       context.lineWidth = communityLinkWidth(link.count);
       context.beginPath();
       context.moveTo(from.x, from.y);
@@ -93,11 +109,14 @@ export function attachCommunityLinkLayer(sigma: Sigma, state: () => CommunityLin
   };
 
   sigma.on("afterRender", draw);
-  return () => {
-    sigma.removeListener("afterRender", draw);
-    for (const event of ["nodeAttributesUpdated", "eachNodeAttributesUpdated", "nodeAdded", "nodeDropped", "cleared"]) {
-      graph.removeListener(event, moved);
-    }
-    sigma.killLayer(LAYER);
+  return {
+    drawFor: drawLinks,
+    detach: () => {
+      sigma.removeListener("afterRender", draw);
+      for (const event of ["nodeAttributesUpdated", "eachNodeAttributesUpdated", "nodeAdded", "nodeDropped", "cleared"]) {
+        graph.removeListener(event, moved);
+      }
+      sigma.killLayer(LAYER);
+    },
   };
 }

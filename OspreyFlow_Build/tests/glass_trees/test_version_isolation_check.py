@@ -123,7 +123,7 @@ def test_the_real_tree_passes() -> None:
     assert code == 0, output
     assert output.rstrip().endswith("PASS")
     workspace = next(line for line in output.splitlines() if line.startswith("apps/workspace "))
-    assert "sigma@3." in workspace and "maplibre-gl@6." in workspace
+    assert "sigma@4." in workspace and "maplibre-gl@6." in workspace  # WS4b: the workspace on Sigma 4
     assert "packages/glass-shared (no drawing library)" in output
 
 

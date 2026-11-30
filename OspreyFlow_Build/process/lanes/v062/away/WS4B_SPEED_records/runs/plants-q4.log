@@ -1,0 +1,5 @@
+band-only [keyboard]: RED; red cases: ['✘  1 keyboard/canvas-link-picking.spec.ts:8:1 › on a small view the renderer picks links at every zoom band, as before (11.5s)']
+band-only [unit]: RED; red cases: ['× is on at every band for a working set whose links are always drawn one by one 7ms']
+band-only: OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.ts restored by md5: True
+never-synced [unit]: RED; red cases: ['× turns picking off zoomed out on a large view, and says Sigma has refreshed 5ms', '× turns it on from the neighbourhood band in 1ms']
+never-synced: OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.ts restored by md5: True

@@ -15,9 +15,10 @@ import written the package's way, and a name that the file took from the package
 
 **What stays, by the owner's rulings** (and is held here as it is): `communities`, `communityAssigner`, `communityWorker`,
 `labelChoices`, `iconChoices`; the five files that must be split (`iconImage`, `linkMenu`, `selectionActions`, `toolbarCompact`,
-`toolbarVisibility`: backlog row 17); the three that import a drawing library (`dottedEdgePrograms`, `communityLinkLayer`,
-`labelStyle`); `linkCollapse`, `nodeLabel` and `nodeAttributes` (they import a file that stays), and `entityPictures` (D3e's, which
-the workspace's binding keeps).
+`toolbarVisibility`: backlog row 17); `communityLinkLayer`, which imports a drawing library; `linkCollapse`, `nodeLabel`,
+`nodeAttributes` and `labelStyle` (they import a file that stays), and `entityPictures` (D3e's, which the workspace's binding keeps).
+WS4b (the move to Sigma 4) removed `dottedEdgePrograms` (Sigma 4 draws dotted and dashed links itself), and `labelStyle` no
+longer imports Sigma (its labels are Sigma 4's styles).
 
 **The browser globals the package may use.** The package may not name `window`, `document`, `sessionStorage` or `localStorage` (D3e's
 rule, read here on code and not on comments: `nodeVisual.ts` has a comment that says "document" glyph, and a move changes no word).
@@ -124,9 +125,8 @@ STAYS = {
     "canvas/selectionActions.ts": "must be split (file 013, 5; backlog row 17)",
     "canvas/toolbarCompact.ts": "must be split (file 013, 5; backlog row 17)",
     "canvas/toolbarVisibility.ts": "must be split (file 013, 5; backlog row 17)",
-    "canvas/dottedEdgePrograms.ts": "imports a drawing library",
     "canvas/communityLinkLayer.ts": "imports a drawing library",
-    "canvas/labelStyle.ts": "imports a drawing library",
+    "canvas/labelStyle.ts": "imports ./nodeLabel, which stays",
     "canvas/linkCollapse.ts": "imports ./communities, which stays",
     "canvas/nodeLabel.ts": "imports ./labelChoices, which stays",
     "canvas/nodeAttributes.ts": "imports ./iconChoices and ./labelChoices, which stay",

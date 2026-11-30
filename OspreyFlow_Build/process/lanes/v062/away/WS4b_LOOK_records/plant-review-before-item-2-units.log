@@ -1,0 +1,76 @@
+== plant-review-before-item-2-units at 5419a8561 (changed files outside the records: 1), start 04:44:12, load 2.61 2.89 3.15
+time="2026-11-27T04:44:12Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T04:44:12Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "./src/testing/slowestReporter" without a file extension (vitest.config.ts:4:29). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace[39m
+
+ [31m❯[39m src/canvas/linkLabelLayer.test.ts [2m([22m[2m14 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 13[2mms[22m[39m
+   [32m✓[39m drawStraightLinkLabel: Sigma 3.0.3's drawStraightEdgeLabel [2m(6)[22m
+     [32m✓[39m writes the label beside the middle of the stretch between the nodes' edges, half the line's size plus its own from it[32m 2[2mms[22m[39m
+     [32m✓[39m is in Sigma 3's face, at its size[32m 0[2mms[22m[39m
+     [32m✓[39m never writes a label upside down: a link drawn right to left is written left to right[32m 0[2mms[22m[39m
+     [32m✓[39m turns with the link[32m 0[2mms[22m[39m
+     [32m✓[39m cuts a label longer than the stretch with an ellipsis[32m 0[2mms[22m[39m
+     [32m✓[39m writes nothing when under four characters would be left, the nodes overlap, or there is no label[32m 0[2mms[22m[39m
+   [32m✓[39m linksToLabel: Sigma 3.0.3's edgeLabelsToDisplayFromNodes [2m(2)[22m
+     [32m✓[39m labels the links touching the node under the pointer[32m 0[2mms[22m[39m
+     [32m✓[39m labels a link both of whose nodes have their labels written, and no other[32m 0[2mms[22m[39m
+   [32m✓[39m drawLinkLabels: Sigma 3.0.3's renderEdgeLabels over Sigma 4's display data [2m(3)[22m
+     [32m✓[39m writes each listed link's label, from the edge reducer's text and size[32m 1[2mms[22m[39m
+     [32m✓[39m takes every size through the renderer's scale at the zoom in force, as Sigma 3 passed them[32m 0[2mms[22m[39m
+     [32m✓[39m writes nothing for a hidden link or a link with no label[32m 0[2mms[22m[39m
+   [32m✓[39m attachLinkLabelLayer [2m(2)[22m
+     [32m✓[39m keeps the node under the pointer from Sigma's events, as Sigma 3 kept its hoveredNode[32m 1[2mms[22m[39m
+     [32m✓[39m takes its listeners and its canvas away when the canvas is taken down[32m 0[2mms[22m[39m
+[31m   [31m×[31m Sigma 4 writes no link label of its own: the layer writes them, once[39m[32m 5[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/canvas/linkLabelLayer.test.ts[2m > [22mSigma 4 writes no link label of its own: the layer writes them, once
+[31m[1mAssertionError[22m: expected true to be false // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- false[39m
+[31m+ true[39m
+
+[36m [2m❯[22m src/canvas/linkLabelLayer.test.ts:[2m214:49[22m[39m
+    [90m212|[39m
+    [90m213|[39m it("Sigma 4 writes no link label of its own: the layer writes them, on…
+    [90m214|[39m   expect(GLASS_SIGMA_SETTINGS.renderEdgeLabels).toBe(false);
+    [90m   |[39m                                                 [31m^[39m
+    [90m215|[39m });
+    [90m216|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m13 passed[39m[22m[90m (14)[39m
+[2m   Start at [22m 04:44:13
+[2m   Duration [22m 147ms[2m (tests 36%, import 21%, transform 19%, setup 14%, worker 9%)[22m
+
+
+Slowest 14 tests:
+     5 ms  src/canvas/linkLabelLayer.test.ts > Sigma 4 writes no link label of its own: the layer writes them, once
+     2 ms  src/canvas/linkLabelLayer.test.ts > drawStraightLinkLabel: Sigma 3.0.3's drawStraightEdgeLabel > writes the label beside the middle of the stretch between the nodes' edges, half the line's size plus its own from it
+     1 ms  src/canvas/linkLabelLayer.test.ts > drawLinkLabels: Sigma 3.0.3's renderEdgeLabels over Sigma 4's display data > writes each listed link's label, from the edge reducer's text and size
+     1 ms  src/canvas/linkLabelLayer.test.ts > attachLinkLabelLayer > keeps the node under the pointer from Sigma's events, as Sigma 3 kept its hoveredNode
+     0 ms  src/canvas/linkLabelLayer.test.ts > drawStraightLinkLabel: Sigma 3.0.3's drawStraightEdgeLabel > turns with the link
+     0 ms  src/canvas/linkLabelLayer.test.ts > drawStraightLinkLabel: Sigma 3.0.3's drawStraightEdgeLabel > writes nothing when under four characters would be left, the nodes overlap, or there is no label
+     0 ms  src/canvas/linkLabelLayer.test.ts > drawLinkLabels: Sigma 3.0.3's renderEdgeLabels over Sigma 4's display data > takes every size through the renderer's scale at the zoom in force, as Sigma 3 passed them
+     0 ms  src/canvas/linkLabelLayer.test.ts > linksToLabel: Sigma 3.0.3's edgeLabelsToDisplayFromNodes > labels the links touching the node under the pointer
+     0 ms  src/canvas/linkLabelLayer.test.ts > drawStraightLinkLabel: Sigma 3.0.3's drawStraightEdgeLabel > is in Sigma 3's face, at its size
+     0 ms  src/canvas/linkLabelLayer.test.ts > drawStraightLinkLabel: Sigma 3.0.3's drawStraightEdgeLabel > cuts a label longer than the stretch with an ellipsis
+     0 ms  src/canvas/linkLabelLayer.test.ts > drawStraightLinkLabel: Sigma 3.0.3's drawStraightEdgeLabel > never writes a label upside down: a link drawn right to left is written left to right
+     0 ms  src/canvas/linkLabelLayer.test.ts > attachLinkLabelLayer > takes its listeners and its canvas away when the canvas is taken down
+     0 ms  src/canvas/linkLabelLayer.test.ts > drawLinkLabels: Sigma 3.0.3's renderEdgeLabels over Sigma 4's display data > writes nothing for a hidden link or a link with no label
+     0 ms  src/canvas/linkLabelLayer.test.ts > linksToLabel: Sigma 3.0.3's edgeLabelsToDisplayFromNodes > labels a link both of whose nodes have their labels written, and no other
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.BJg7n3/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.BJg7n3/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.BJg7n3/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.BJg7n3/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.BJg7n3/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 sh -c cd apps/workspace && npx vitest run src/canvas/linkLabelLayer.test.ts] exited: exit status 1
+time="2026-11-27T04:44:13Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 04:44:13

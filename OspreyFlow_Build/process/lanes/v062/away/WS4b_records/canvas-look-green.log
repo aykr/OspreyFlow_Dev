@@ -1,0 +1,27 @@
+== canvas-look5: keyboard/canvas-look.spec.ts, 8ab8537ee (tree 3 changed files), start 15:51:28, load 11.50 7.51 12.57
+time="2026-11-26T15:51:28Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T15:51:28Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 9 tests using 1 worker
+
+[1/9] keyboard/canvas-look.spec.ts:54:1 › a node is 14 pixels across at 100%
+[2/9] keyboard/canvas-look.spec.ts:67:1 › a click just beside a node selects it, and one well clear of it does not
+[3/9] keyboard/canvas-look.spec.ts:106:1 › a route's nodes are marked on the canvas with their degree from From
+[4/9] keyboard/canvas-look.spec.ts:120:1 › the canvas shows its 16px measurement grid behind the graph
+[5/9] keyboard/canvas-look.spec.ts:145:1 › the canvas's tools are one docked toolbar of labelled groups, with Show as one segmented control and no shadows
+[6/9] keyboard/canvas-look.spec.ts:174:1 › the toolbar's last change shows at desktop width and is hidden below 1100px
+[7/9] keyboard/canvas-look.spec.ts:240:1 › a link is still plainly drawn when the view is zoomed out to the overview
+keyboard/canvas-look.spec.ts:240:1 › a link is still plainly drawn when the view is zoomed out to the overview
+link contrast at the overview zoom: 268
+
+[8/9] keyboard/canvas-look.spec.ts:253:1 › links come back once a wheel zoom-out stops
+keyboard/canvas-look.spec.ts:253:1 › links come back once a wheel zoom-out stops
+link contrast after a wheel zoom-out: 256
+
+[9/9] keyboard/canvas-look.spec.ts:271:1 › links come back once a pinch zoom-out stops
+keyboard/canvas-look.spec.ts:271:1 › links come back once a pinch zoom-out stops
+link contrast after a pinch zoom-out: 256
+
+  9 passed (33.3s)
+time="2026-11-26T15:52:02Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 15:52:02

@@ -1,0 +1,91 @@
+== q2-keyboard-red-final: repo /home/ospreyflow_build/away-ws4b-speed, 939ece6a2 on away/WS4b-speed, 2 changed tracked files
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts
+   changed:  M OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts
+   sigma 4.0.6  config keyboard/playwright.config.ts  specs: keyboard/canvas-reducer-passes.spec.ts  workers 1  env: none
+   start 06:27:42, load 2.05 3.52 7.08; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 79%; ; claude sessions: 2
+time="2026-11-27T06:27:43Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:27:43Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 3 tests using 1 worker
+
+  ✘  1 keyboard/canvas-reducer-passes.spec.ts:66:1 › the renderer holds the canvas's reducers as reading item state, in Sigma's own fields (3.4s)
+  ✘  2 keyboard/canvas-reducer-passes.spec.ts:77:1 › a pan re-runs the reducers only in Sigma's refresh on letting go, and the nodes' once more when the camera stops (6.6s)
+  ✘  3 keyboard/canvas-reducer-passes.spec.ts:101:1 › a label's side is decided again once the camera stops: a pan's glide to the right-hand edge puts it on the left (6.1s)
+
+
+  1) keyboard/canvas-reducer-passes.spec.ts:66:1 › the renderer holds the canvas's reducers as reading item state, in Sigma's own fields 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 2
+
+      Object {
+    -   "edges": "item-state",
+    -   "nodes": "item-state",
+    +   "edges": "graph-state",
+    +   "nodes": "graph-state",
+      }
+
+      66 | test("the renderer holds the canvas's reducers as reading item state, in Sigma's own fields", async ({ page }) => {
+      67 |   await ready(page);
+    > 68 |   expect(await page.evaluate(() => window.__CANVAS__!.reducerDependencies())).toEqual({
+         |                                                                               ^
+      69 |     nodes: "item-state",
+      70 |     edges: "item-state",
+      71 |   });
+        at /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts:68:79
+
+    Error Context: test-results/canvas-reducer-passes-the--d2003-state-in-Sigma-s-own-fields/error-context.md
+
+  2) keyboard/canvas-reducer-passes.spec.ts:77:1 › a pan re-runs the reducers only in Sigma's refresh on letting go, and the nodes' once more when the camera stops 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 2
+
+      Object {
+    -   "edges": 4,
+    -   "nodes": 12,
+    +   "edges": 12,
+    +   "nodes": 18,
+      }
+
+      89 |   expect(await page.evaluate(() => window.__CANVAS__!.cameraState()), "the camera moved").not.toEqual(camera);
+      90 |   expect(before.size, "the view has links").toBeGreaterThan(0);
+    > 91 |   expect({ nodes: after.nodes - before.nodes, edges: after.edges - before.edges }).toEqual({
+         |                                                                                    ^
+      92 |     nodes: 2 * before.order,
+      93 |     edges: before.size,
+      94 |   });
+        at /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts:91:84
+
+    Error Context: test-results/canvas-reducer-passes-a-pa-365cf--more-when-the-camera-stops/error-context.md
+
+  3) keyboard/canvas-reducer-passes.spec.ts:101:1 › a label's side is decided again once the camera stops: a pan's glide to the right-hand edge puts it on the left 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "left"
+    Received: "right"
+
+      125 |   const x = (await page.evaluate((id) => window.__CANVAS__!.viewportPositionOf(id), node!.id))!.x;
+      126 |   expect(x, "the glide carried the node to the right-hand edge or past it").toBeGreaterThan(box.width - 15);
+    > 127 |   expect(await page.evaluate((id) => window.__CANVAS__!.labelSideOf(id), node!.id)).toBe("left");
+          |                                                                                     ^
+      128 | });
+      129 |
+        at /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts:127:85
+
+    Error Context: test-results/canvas-reducer-passes-a-la-0d411-nd-edge-puts-it-on-the-left/error-context.md
+
+  3 failed
+    keyboard/canvas-reducer-passes.spec.ts:66:1 › the renderer holds the canvas's reducers as reading item state, in Sigma's own fields 
+    keyboard/canvas-reducer-passes.spec.ts:77:1 › a pan re-runs the reducers only in Sigma's refresh on letting go, and the nodes' once more when the camera stops 
+    keyboard/canvas-reducer-passes.spec.ts:101:1 › a label's side is decided again once the camera stops: a pan's glide to the right-hand edge puts it on the left 
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.wkJhN2/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.wkJhN2/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.wkJhN2/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.wkJhN2/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.wkJhN2/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 sh -c cd apps/workspace && npx playwright test --config keyboard/playwright.config.ts keyboard/canvas-reducer-passes.spec.ts --workers=1 --reporter=list] exited: exit status 1
+time="2026-11-27T06:28:02Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 06:28:02, load 1.99 3.43 6.99; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): 10001 50%; osprey-early 290%; ospreyflow_build 106%; ; claude sessions: 2
+q2-keyboard-red-final: the two files taken from ca004c677 for this run, then restored to HEAD (git diff clean)

@@ -1,0 +1,32 @@
+
+> @ospreyflow/workspace@0.0.0 test:perf
+> playwright test --config perf/playwright.config.ts
+
+
+Running 4 tests using 2 workers
+
+perf profile: 10872 ms sampled; heaviest by self time:
+  3520 ms  (program) :0
+  1352 ms  (garbage collector) :0
+  863 ms  nodeReducer GlassCanvas.tsx:1289
+  673 ms  addNode sigma.esm-Bqlozw9M.js:1927
+  513 ms  process sigma.esm-Bqlozw9M.js:1589
+  473 ms  addEdge sigma.esm-Bqlozw9M.js:1962
+  432 ms  (idle) :0
+  345 ms  addEdge graphology.js:2433
+  313 ms  EdgeData.attachMulti graphology.js:296
+  286 ms  forEachEdge graphology.js:1258
+  243 ms  applyNodeDefaults sigma.esm-Bqlozw9M.js:1110
+  158 ms  extremities graphology.js:3290
+perf long frames: 4 in all, 3 after readyAt 4511 ms, 5698 ms long; script 5694 ms, rendering 2126 ms
+  at 1609 ms: 5033 ms (performWorkUntilDeadline react-dom_client.js?v=6c8314cc)
+  at 10206 ms: 344 ms (TimerHandler:setTimeout GlassCanvas.tsx)
+  at 10549 ms: 321 ms (TimerHandler:setTimeout GlassCanvas.tsx)
+perf first frame: 10888 ms in all; {"responseEnd":11,"domContentLoaded":1606,"readyAt":4511,"modules":173,"slowestModule":269}
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (11.0s)
+perf sweep: 2247.0 ms per frame over 8 frames in 17976 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (54.2s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (3ms)
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.3m)
+
+  4 passed (1.3m)

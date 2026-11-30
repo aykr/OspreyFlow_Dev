@@ -1,0 +1,42 @@
+== run 1 of 3, after-bubble-wait, ef8d31e13 (tree 0 changed files), start 12:56:49, load 7.75 9.74 8.31
+exit 0
+canvas-compare links: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare links-zoomed-out: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare nodes: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare labels: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare hover: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare selected-node: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare selected-link: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare export: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare communities: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare map: 0 of 700000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  12 passed (42.4s)
+   end 12:57:32, load 5.92 8.97 8.12
+== run 2 of 3, after-bubble-wait, ef8d31e13 (tree 0 changed files), start 12:57:32, load 5.92 8.97 8.12
+exit 0
+canvas-compare links: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare links-zoomed-out: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare nodes: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare labels: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare hover: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare selected-node: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare selected-link: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare export: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare communities: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare map: 0 of 700000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  12 passed (42.6s)
+   end 12:58:16, load 5.80 8.54 8.01
+== run 3 of 3, after-bubble-wait, ef8d31e13 (tree 0 changed files), start 12:58:16, load 5.80 8.54 8.01
+exit 0
+canvas-compare links: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare links-zoomed-out: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare nodes: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare labels: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare hover: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare selected-node: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare selected-link: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare export: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare communities: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare map: 0 of 700000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  12 passed (42.5s)
+   end 12:58:59, load 4.92 7.97 7.84

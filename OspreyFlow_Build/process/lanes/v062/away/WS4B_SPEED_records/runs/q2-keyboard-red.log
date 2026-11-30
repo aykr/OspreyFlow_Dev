@@ -1,0 +1,75 @@
+== q2-keyboard-red: repo /home/ospreyflow_build/away-ws4b-speed, c47c95159 on away/WS4b-speed, 4 changed tracked files
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/harness.tsx
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/cameraMoves.test.ts
+   changed:  M OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts
+   sigma 4.0.6  config keyboard/playwright.config.ts  specs: keyboard/canvas-reducer-passes.spec.ts  workers 1  env: none
+   start 06:18:07, load 5.11 10.80 11.14; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): none; claude sessions: 2
+time="2026-11-27T06:18:07Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:18:07Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 3 tests using 1 worker
+
+  ✘  1 keyboard/canvas-reducer-passes.spec.ts:57:1 › the renderer holds the canvas's reducers as reading item state, in Sigma's own fields (3.5s)
+  ✘  2 keyboard/canvas-reducer-passes.spec.ts:65:1 › a pan re-runs no link's reducer, and each node's once, when the camera stops (5.7s)
+  ✓  3 keyboard/canvas-reducer-passes.spec.ts:76:1 › a label's side is decided again once the camera stops: by the right-hand edge, on the left (4.6s)
+
+
+  1) keyboard/canvas-reducer-passes.spec.ts:57:1 › the renderer holds the canvas's reducers as reading item state, in Sigma's own fields 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 2
+
+      Object {
+    -   "edges": "item-state",
+    -   "nodes": "item-state",
+    +   "edges": "graph-state",
+    +   "nodes": "graph-state",
+      }
+
+      57 | test("the renderer holds the canvas's reducers as reading item state, in Sigma's own fields", async ({ page }) => {
+      58 |   await ready(page);
+    > 59 |   expect(await page.evaluate(() => window.__CANVAS__!.reducerDependencies())).toEqual({
+         |                                                                               ^
+      60 |     nodes: "item-state",
+      61 |     edges: "item-state",
+      62 |   });
+        at /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts:59:79
+
+    Error Context: test-results/canvas-reducer-passes-the--d2003-state-in-Sigma-s-own-fields/error-context.md
+
+  2) keyboard/canvas-reducer-passes.spec.ts:65:1 › a pan re-runs no link's reducer, and each node's once, when the camera stops 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 2
+
+      Object {
+    -   "edges": 0,
+    -   "nodes": 6,
+    +   "edges": 16,
+    +   "nodes": 25,
+      }
+
+      71 |   expect(await page.evaluate(() => window.__CANVAS__!.cameraState()), "the camera moved").not.toEqual(camera);
+      72 |   expect(before.size, "the view has links").toBeGreaterThan(0);
+    > 73 |   expect({ nodes: after.nodes - before.nodes, edges: after.edges - before.edges }).toEqual({ nodes: before.order, edges: 0 });
+         |                                                                                    ^
+      74 | });
+      75 |
+      76 | test("a label's side is decided again once the camera stops: by the right-hand edge, on the left", async ({ page }) => {
+        at /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts:73:84
+
+    Error Context: test-results/canvas-reducer-passes-a-pa-aef90--once-when-the-camera-stops/error-context.md
+
+  2 failed
+    keyboard/canvas-reducer-passes.spec.ts:57:1 › the renderer holds the canvas's reducers as reading item state, in Sigma's own fields 
+    keyboard/canvas-reducer-passes.spec.ts:65:1 › a pan re-runs no link's reducer, and each node's once, when the camera stops 
+  1 passed (16.2s)
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.edc3WS/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.edc3WS/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.edc3WS/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.edc3WS/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.edc3WS/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 sh -c cd apps/workspace && npx playwright test --config keyboard/playwright.config.ts keyboard/canvas-reducer-passes.spec.ts --workers=1 --reporter=list] exited: exit status 1
+time="2026-11-27T06:18:24Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 06:18:24, load 4.02 10.18 10.93; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): none; claude sessions: 2

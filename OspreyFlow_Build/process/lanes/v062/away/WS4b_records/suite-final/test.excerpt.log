@@ -1,0 +1,12 @@
+     ✓ offers no second try of a failed job once a view is open 2800ms
+ Test Files  410 passed (410)
+      Tests  3978 passed (3978)
+  2800 ms  src/App.batchExpand.test.tsx > an expansion the cap refused, run as a batch job (ADR-151) > offers no second try of a failed job once a view is open
+ ❯ src/matrix/MatrixView.budget.test.tsx (1 test | 1 failed) 4914ms
+ FAIL  src/matrix/MatrixView.budget.test.tsx > MatrixView at 50,000 nodes and 250,000 links > opens inside §5's first-frame budget, drawing one page of each table and saying so
+AssertionError: opened in 2591 ms: expected 2590.9543489999996 to be less than 2500
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 2 passed (3)
+   143 ms  src/canvas/settledAnchor.budget.test.ts > settledAnchors at the perf fixture's size > is linear in the links: the perf fixture's 50,000 nodes and 250,000 links take well under a second
+npm error Lifecycle script `test` failed with error:
+npm error command failed

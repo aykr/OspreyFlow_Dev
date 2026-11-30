@@ -1,0 +1,24 @@
+== q4-keyboard-green: repo /home/ospreyflow_build/away-ws4b-speed, c29a25df5 on away/WS4b-speed, 2 changed tracked files
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/probes/ws4bspeed-picking.spec.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.ts
+   sigma 4.0.6  config keyboard/playwright.config.ts  specs: keyboard/canvas-link-picking.spec.ts keyboard/link-selection.spec.ts keyboard/sigma-settings.spec.ts  workers 1  env: none
+   start 06:48:59, load 13.61 10.27 7.58; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1373%; ; claude sessions: 2
+time="2026-11-27T06:48:59Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:48:59Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 10 tests using 1 worker
+
+  ✓   1 keyboard/canvas-link-picking.spec.ts:8:1 › on a small view the renderer picks links at every zoom band, as before (1.9s)
+  ✓   2 keyboard/link-selection.spec.ts:32:1 › a click a few pixels off a link selects it (3.2s)
+  ✓   3 keyboard/link-selection.spec.ts:38:1 › a click on the link itself selects it (3.0s)
+  ✓   4 keyboard/link-selection.spec.ts:44:1 › a click well away from every link selects nothing (3.1s)
+  ✓   5 keyboard/link-selection.spec.ts:55:1 › the buttons over the canvas can be clicked with the mouse (1.4s)
+  ✓   6 keyboard/link-selection.spec.ts:73:1 › the large-expansion prompt's buttons can be clicked with the mouse (1.4s)
+  ✓   7 keyboard/link-selection.spec.ts:105:1 › the links are drawn once the layout has settled, without a click on the canvas (4.1s)
+  ✓   8 keyboard/link-selection.spec.ts:138:1 › node labels are drawn in a light colour on the dark theme (3.3s)
+  ✓   9 keyboard/sigma-settings.spec.ts:13:1 › the network canvas's renderer holds every setting the canvas gives it (1.2s)
+  ✓  10 keyboard/sigma-settings.spec.ts:21:1 › the Studio's graph preview's renderer holds every setting the preview gives it (712ms)
+
+  10 passed (25.2s)
+time="2026-11-27T06:49:26Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 06:49:26, load 12.67 10.34 7.67; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 553%; ; claude sessions: 2

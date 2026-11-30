@@ -22,6 +22,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { FIXTURE_FILE, SAMPLES, buildMapTilesFixture } from "./mapTilesFixture";
 import { FIXTURE_BEARER_TOKEN } from "./mapTilesToken";
+import { YARDS } from "./mapTilesYards";
+import { readPng } from "./pngPixels";
+import { BRASS_HEX } from "@ospreyflow/glass-shared";
 
 test.use({ viewport: { width: 1100, height: 800 } });
 
@@ -218,7 +221,7 @@ test("the Map view draws a vector basemap read through pmtiles:// on maplibre-gl
 
 test("where WebGL 2 is missing the Map view says so, not a blank panel", async ({ page }) => {
   // MapLibre 6 dropped WebGL 1; its `Map` throws `GPUInitializationError` without WebGL 2 (6.0.0 release
-  // notes). Sigma, which draws the graph over the map, still runs on WebGL 1, so the page keeps that.
+  // notes). Sigma 4, which draws the graph over the map, needs it too (WS4b; Sigma 3 ran on WebGL 1).
   await page.addInitScript(() => {
     for (const proto of [HTMLCanvasElement.prototype, OffscreenCanvas.prototype] as {
       getContext: (type: string, ...rest: unknown[]) => unknown;
@@ -238,4 +241,40 @@ test("where WebGL 2 is missing the Map view says so, not a blank panel", async (
   // Words that say what to do, not a stack trace.
   await expect(alert).toContainText("browser");
   await expect(alert).not.toContainText("GPUInitializationError");
+});
+
+// Each marker is drawn on its place (slice WS4b). `@sigma/layer-maplibre` 4.0.1 moves the map after the graph's camera only
+// on a render once the map has loaded, and the Map view eases its camera outward (`ratio * 1.25`) before then: the map
+// kept the view before the ease, and each marker was drawn up to 85 pixels from its place, the map at 1.25 times the
+// graph's scale (WS4b's probe). MapLibre's own projection of each place is where the marker's brass must be.
+test("each marker is drawn on its place on the map", async ({ page }) => {
+  await observe(page);
+  await page.goto(PAGE);
+  await expect.poll(() => page.evaluate(() => window.__MAP__?.loaded() ?? false), { timeout: 30_000 }).toBe(true);
+  await page.waitForTimeout(500);
+  const places = await page.evaluate(
+    (yards) =>
+      Object.fromEntries(
+        Object.entries(yards).map(([id, at]) => {
+          const p = window.__MAP__!.project([at.lng, at.lat]);
+          return [id, { x: p.x, y: p.y }];
+        }),
+      ),
+    YARDS,
+  );
+  const box = (await page.locator("canvas.maplibregl-canvas").boundingBox())!;
+  const pixels = readPng(await page.screenshot());
+  const scale = pixels.width / page.viewportSize()!.width;
+  const brass = [1, 3, 5].map((i) => parseInt(BRASS_HEX.slice(i, i + 2), 16));
+  const far: Record<string, number> = {};
+  for (const [id, at] of Object.entries(places)) {
+    const p = pixels.at(Math.round((box.x + at.x) * scale), Math.round((box.y + at.y) * scale));
+    far[id] = Math.max(...brass.map((c, k) => Math.abs(c - p[k]!)));
+  }
+  expect(far, "each place's pixel is the marker's brass (largest channel difference from it)").toEqual(
+    Object.fromEntries(Object.keys(YARDS).map((id) => [id, expect.any(Number)])),
+  );
+  for (const [id, difference] of Object.entries(far)) {
+    expect(difference, `${id}: the pixel at its place is not its marker`).toBeLessThanOrEqual(24);
+  }
 });

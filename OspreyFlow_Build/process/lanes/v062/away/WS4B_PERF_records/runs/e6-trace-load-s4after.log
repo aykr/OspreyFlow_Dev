@@ -1,0 +1,181 @@
+== e6-trace-load-s4after: repo /home/ospreyflow_build/away-ws4b-perf, d339a46bd on away/WS4b-perf, tree 9 changed files
+   changed: ?? OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/runs/e4-trace-demote+noedgeevents.log
+   changed: ?? OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/runs/e4-trace-demote+noedgelabels.log
+   changed: ?? OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/runs/e4-trace-demote+nolabels+noedgelabels+noedgeevents.log
+   changed: ?? OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/runs/e4-trace-demote+nolabels.log
+   changed: ?? OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/runs/e4-trace-demote.log
+   changed: ?? OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/runs/e5-trace-demote+fillonly.log
+   changed: ?? OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/runs/e5-trace-demote+pick8.log
+   changed: ?? OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/runs/e6-trace-load-s4after.log
+   changed: ?? OspreyFlow_Core/apps/workspace/perf/ws4bperf-trace.spec.ts
+   sigma 4.0.6  specs: perf/ws4bperf-trace.spec.ts  workers 1  env: WS4B_TRACE_PHASE=load
+   start 21:31:34, load 4.14 4.63 4.53; playwright/vite/chrome processes before: 0; claude sessions: 2
+time="2026-11-26T21:31:34Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T21:31:34Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 2 tests using 1 worker
+
+trace load: first frame 25180 ms; 134255 events
+  thread CrRendererMain: busy 24866 ms; heaviest names (total duration, nested included):
+      24865 ms  RunTask
+      24827 ms  ThreadControllerImpl::RunTask
+      18579 ms  ProxyMain::BeginMainFrame
+      15227 ms  ImplementationBase::WaitForCmd
+      15227 ms  CommandBufferHelper::Finish
+      15226 ms  CommandBufferProxyImpl::WaitForGetOffset
+      15098 ms  Commit
+      15097 ms  LayerTreeHost::DoUpdateLayers
+      15093 ms  GLES2::ReadPixels
+      8694 ms  v8.callFunction
+      8685 ms  FunctionCall
+      4766 ms  SimpleWatcher::OnHandleReady
+      4765 ms  MessagePort::Accept
+      3478 ms  WebFrameWidgetImpl::UpdateLifecycle
+      3475 ms  LocalFrameView::NotifyResizeObservers
+      1381 ms  AsyncTask Run
+      918 ms  HTMLDocumentParser::NotifyScriptLoaded
+      918 ms  HTMLParserScriptRunner::executeScriptsWaitingForParsing
+  thread CrGpuMain: busy 15287 ms; heaviest names (total duration, nested included):
+      15287 ms  RunTask
+      15286 ms  ThreadControllerImpl::RunTask
+      15280 ms  Scheduler::RunTask
+      15278 ms  GpuChannel::ExecuteDeferredRequest
+      15274 ms  GPUTask
+      15271 ms  WebGL
+      15271 ms  CommandBuffer::Flush
+      15270 ms  CommandBufferStub::OnAsyncFlush
+      15270 ms  CommandBufferService:PutChanged
+      6 ms  GLES2DecoderPassthroughImpl::DoLinkProgram
+      5 ms  GLContextEGL::MakeCurrent
+      5 ms  SharedImageStub::OnCreateSharedImageWithBuffer
+      4 ms  SharedImageStub::CreateSharedImage
+      3 ms  GpuChannel::CreateCommandBuffer
+      3 ms  GLES2CommandBufferStub::Initialize
+      2 ms  GLES2DecoderPassthroughImpl::Initialize
+      0 ms  CommandBufferStub::WaitForGetOffsetInRange
+      0 ms  Receive mojo message
+  thread ThreadPoolForegroundWorker: busy 1247 ms; heaviest names (total duration, nested included):
+      1247 ms  ThreadPool_RunTask
+      334 ms  V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL
+      219 ms  V8.GC_MC_BACKGROUND_MARKING
+      34 ms  V8.GC_BACKGROUND_UNPARK
+      29 ms  V8.GC_MC_BACKGROUND_SWEEPING
+      19 ms  SimpleWatcher::OnHandleReady
+      15 ms  TextResourceDecoder::Decode
+      13 ms  V8.GC_BACKGROUND_SAFEPOINT
+      12 ms  Receive mojo message
+      8 ms  V8.GC_MC_BACKGROUND_EVACUATE_COPY
+      7 ms  BackgroundJSStreamManager::RunScriptStreamingTask
+      7 ms  v8.parseOnBackground
+      4 ms  BackgroundProcessor::MaybeStartProcessingResponse
+      4 ms  TaskGraphRunner::RunTask
+      4 ms  RasterizerTaskImpl::RunOnWorkerThread
+      4 ms  RasterTask
+      4 ms  ZeroCopyRasterBuffer::Playback
+      4 ms  v8.parseOnBackgroundParsing
+  thread ThreadPoolForegroundWorker: busy 936 ms; heaviest names (total duration, nested included):
+      936 ms  ThreadPool_RunTask
+      331 ms  V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL
+      174 ms  V8.GC_MC_BACKGROUND_MARKING
+      115 ms  BackgroundJSStreamManager::RunScriptStreamingTask
+      114 ms  v8.parseOnBackground
+      102 ms  v8.parseOnBackgroundParsing
+      53 ms  V8.GC_MC_BACKGROUND_SWEEPING
+      11 ms  v8.parseOnBackgroundWaiting
+      11 ms  V8.GC_MC_BACKGROUND_EVACUATE_COPY
+      8 ms  V8.GC_BACKGROUND_SAFEPOINT
+      6 ms  V8.GC_BACKGROUND_UNPARK
+      4 ms  TaskGraphRunner::RunTask
+      4 ms  RasterizerTaskImpl::RunOnWorkerThread
+      4 ms  RasterTask
+      4 ms  ZeroCopyRasterBuffer::Playback
+      4 ms  V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS
+      3 ms  DisplayItemList::Raster
+      1 ms  SimpleWatcher::OnHandleReady
+  thread ThreadPoolForegroundWorker: busy 866 ms; heaviest names (total duration, nested included):
+      866 ms  ThreadPool_RunTask
+      342 ms  V8.GC_MC_BACKGROUND_MARKING
+      302 ms  V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL
+      53 ms  V8.GC_MC_BACKGROUND_SWEEPING
+      25 ms  BackgroundJSStreamManager::RunScriptStreamingTask
+      24 ms  v8.parseOnBackground
+      15 ms  v8.parseOnBackgroundParsing
+      9 ms  v8.parseOnBackgroundWaiting
+      8 ms  V8.GC_MC_BACKGROUND_EVACUATE_COPY
+      7 ms  V8.GC_BACKGROUND_UNPARK
+      4 ms  TaskGraphRunner::RunTask
+      4 ms  RasterizerTaskImpl::RunOnWorkerThread
+      4 ms  RasterTask
+      4 ms  ZeroCopyRasterBuffer::Playback
+      4 ms  SimpleWatcher::OnHandleReady
+      4 ms  DisplayItemList::Raster
+      3 ms  V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS
+      3 ms  TextResourceDecoder::Decode
+  thread ThreadPoolForegroundWorker: busy 762 ms; heaviest names (total duration, nested included):
+      762 ms  ThreadPool_RunTask
+      343 ms  V8.GC_MC_BACKGROUND_MARKING
+      296 ms  V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL
+      53 ms  V8.GC_MC_BACKGROUND_SWEEPING
+      31 ms  BackgroundJSStreamManager::RunScriptStreamingTask
+      31 ms  v8.parseOnBackground
+      23 ms  v8.parseOnBackgroundParsing
+      8 ms  V8.GC_MC_BACKGROUND_EVACUATE_COPY
+      7 ms  v8.parseOnBackgroundWaiting
+      5 ms  TaskGraphRunner::RunTask
+      5 ms  RasterizerTaskImpl::RunOnWorkerThread
+      5 ms  RasterTask
+      5 ms  ZeroCopyRasterBuffer::Playback
+      4 ms  DisplayItemList::Raster
+      3 ms  V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS
+      1 ms  TextResourceDecoder::Decode
+      1 ms  SimpleWatcher::OnHandleReady
+      0 ms  Receive mojo message
+  thread ThreadPoolForegroundWorker: busy 673 ms; heaviest names (total duration, nested included):
+      673 ms  ThreadPool_RunTask
+      345 ms  V8.GC_MC_BACKGROUND_MARKING
+      281 ms  V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL
+      24 ms  V8.GC_MC_BACKGROUND_SWEEPING
+      8 ms  V8.GC_MC_BACKGROUND_EVACUATE_COPY
+      3 ms  V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS
+      2 ms  BackgroundJSStreamManager::RunScriptStreamingTask
+      2 ms  v8.parseOnBackground
+      1 ms  v8.parseOnBackgroundParsing
+      1 ms  V8.GC_MC_CLEAR_STRING_TABLE
+      1 ms  v8.parseOnBackgroundWaiting
+      1 ms  TextResourceDecoder::Decode
+      0 ms  SimpleWatcher::OnHandleReady
+      0 ms  V8.GC_MC_CLEAR_EXTERNAL_STRING_TABLE
+      0 ms  Receive mojo message
+      0 ms  V8.GC_MC_CLEAR_SWEEP_EXTERNAL_POINTER_TABLE
+      0 ms  BackgroundProcessor::MaybeStartProcessingResponse
+      0 ms  ConcurrentMarking::RunMajor Finished
+  thread ThreadPoolForegroundWorker: busy 609 ms; heaviest names (total duration, nested included):
+      609 ms  ThreadPool_RunTask
+      343 ms  V8.GC_MC_BACKGROUND_MARKING
+      246 ms  V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL
+      9 ms  V8.GC_MC_BACKGROUND_EVACUATE_COPY
+      3 ms  V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS
+      2 ms  BackgroundJSStreamManager::RunScriptStreamingTask
+      2 ms  v8.parseOnBackground
+      2 ms  v8.parseOnBackgroundParsing
+      1 ms  V8.GC_MC_CLEAR_STRING_TABLE
+      1 ms  V8.GC_MC_BACKGROUND_SWEEPING
+      0 ms  v8.parseOnBackgroundWaiting
+      0 ms  SimpleWatcher::OnHandleReady
+      0 ms  TextResourceDecoder::Decode
+      0 ms  Receive mojo message
+      0 ms  ConcurrentMarking::RunMajor Finished
+      0 ms  BackgroundProcessor::MaybeStartProcessingResponse
+      0 ms  V8.GC_MC_CLEAR_SWEEP_TRUSTED_POINTER_TABLE
+      0 ms  Closed mojo endpoint
+  ✓  1 perf/ws4bperf-trace.spec.ts:18:1 › trace: what the first frame's native time is (26.8s)
+  -  2 perf/ws4bperf-trace.spec.ts:38:1 › trace: what the sweep's native time is
+
+  1 skipped
+  1 passed (28.3s)
+time="2026-11-26T21:32:03Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 21:32:03, load 5.82 4.95 4.63
+experiment none: 0 edits in no file; probe in
+perf_run exit 0
+restored by md5: True; probes removed: True
+tree after: 8 changed paths

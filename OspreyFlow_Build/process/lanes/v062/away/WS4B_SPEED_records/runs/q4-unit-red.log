@@ -1,0 +1,98 @@
+== q4-unit-red at 6d53c742d, 1 changed tracked files: OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx 
+   start 06:35:09, load 2.86 3.84 6.00; test processes by folder:  2 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 262%; ; claude sessions: 2
+   command: npx vitest run src/canvas/linkPicking.test.ts && (cd ../.. && npm run typecheck)
+time="2026-11-27T06:35:09Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:35:09Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "./src/testing/slowestReporter" without a file extension (vitest.config.ts:4:29). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace
+
+ ❯ src/canvas/linkPicking.test.ts (6 tests | 3 failed) 9ms
+   ❯ picksLinks (3)
+     × is off for a large working set zoomed out, where its links are not drawn one by one (ADR-119) 6ms
+     ✓ is on for a large working set from the neighbourhood band in 0ms
+     ✓ is on at every band for a working set whose links are always drawn one by one 0ms
+   ❯ syncLinkPicking (3)
+     × turns picking off zoomed out on a large view, and says Sigma has refreshed 1ms
+     × turns it on from the neighbourhood band in 1ms
+     ✓ leaves the setting alone when it is right already, so Sigma does not refresh for nothing 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/canvas/linkPicking.test.ts > picksLinks > is off for a large working set zoomed out, where its links are not drawn one by one (ADR-119)
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ src/canvas/linkPicking.test.ts:13:43
+     11| describe("picksLinks", () => {
+     12|   it("is off for a large working set zoomed out, where its links are n…
+     13|     expect(picksLinks("overview", LARGE)).toBe(false);
+       |                                           ^
+     14|     expect(picksLinks("structure", LARGE)).toBe(false);
+     15|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/canvas/linkPicking.test.ts > syncLinkPicking > turns picking off zoomed out on a large view, and says Sigma has refreshed
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/canvas/linkPicking.test.ts:46:43
+     44|   it("turns picking off zoomed out on a large view, and says Sigma has…
+     45|     const { sigma, set } = fakeRenderer(1, true);
+     46|     expect(syncLinkPicking(sigma, LARGE)).toBe(true);
+       |                                           ^
+     47|     expect(set).toEqual([false]);
+     48|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/canvas/linkPicking.test.ts > syncLinkPicking > turns it on from the neighbourhood band in
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/canvas/linkPicking.test.ts:52:43
+     50|   it("turns it on from the neighbourhood band in", () => {
+     51|     const { sigma, set } = fakeRenderer(0.3, false);
+     52|     expect(syncLinkPicking(sigma, LARGE)).toBe(true);
+       |                                           ^
+     53|     expect(set).toEqual([true]);
+     54|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 3 passed (6)
+   Start at  06:35:09
+   Duration  298ms (transform 48%, import 43%, tests 5%, setup 2%, worker 2%)
+
+
+Slowest 6 tests:
+     6 ms  src/canvas/linkPicking.test.ts > picksLinks > is off for a large working set zoomed out, where its links are not drawn one by one (ADR-119)
+     1 ms  src/canvas/linkPicking.test.ts > syncLinkPicking > turns picking off zoomed out on a large view, and says Sigma has refreshed
+     1 ms  src/canvas/linkPicking.test.ts > syncLinkPicking > turns it on from the neighbourhood band in
+     0 ms  src/canvas/linkPicking.test.ts > picksLinks > is on for a large working set from the neighbourhood band in
+     0 ms  src/canvas/linkPicking.test.ts > syncLinkPicking > leaves the setting alone when it is right already, so Sigma does not refresh for nothing
+     0 ms  src/canvas/linkPicking.test.ts > picksLinks > is on at every band for a working set whose links are always drawn one by one
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.rH6Wb2/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.rH6Wb2/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.rH6Wb2/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.rH6Wb2/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.rH6Wb2/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 sh -c cd apps/workspace && npx vitest run src/canvas/linkPicking.test.ts && (cd ../.. && npm run typecheck)] exited: exit status 1
+time="2026-11-27T06:35:10Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 06:35:10, load 2.86 3.84 6.00; test processes by folder:  2 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): 10001 100%; osprey-early 277%; ; claude sessions: 2

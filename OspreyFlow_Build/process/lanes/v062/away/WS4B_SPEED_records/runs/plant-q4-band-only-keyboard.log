@@ -1,0 +1,41 @@
+== plant-q4-band-only-keyboard: repo /home/ospreyflow_build/away-ws4b-speed, c29a25df5 on away/WS4b-speed, 3 changed tracked files
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/probes/ws4bspeed-picking.spec.ts
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/plant.py
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.ts
+   sigma 4.0.6  config keyboard/playwright.config.ts  specs: keyboard/canvas-link-picking.spec.ts  workers 1  env: none
+   start 06:49:36, load 12.27 10.33 7.70; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 557%; ; claude sessions: 2
+time="2026-11-27T06:49:36Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:49:36Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+  ✘  1 keyboard/canvas-link-picking.spec.ts:8:1 › on a small view the renderer picks links at every zoom band, as before (11.5s)
+
+
+  1) keyboard/canvas-link-picking.spec.ts:8:1 › on a small view the renderer picks links at every zoom band, as before 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+    Call Log:
+    - Timeout 10000ms exceeded while waiting on the predicate
+
+      14 |     await expect
+      15 |       .poll(() => page.evaluate(() => window.__CANVAS__!.rendererSettings()!.enableEdgeEvents), { timeout: 10_000 })
+    > 16 |       .toBe(true);
+         |        ^
+      17 |   }
+      18 | });
+      19 |
+        at /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace/keyboard/canvas-link-picking.spec.ts:16:8
+
+    Error Context: test-results/canvas-link-picking-on-a-s-a3638-t-every-zoom-band-as-before/error-context.md
+
+  1 failed
+    keyboard/canvas-link-picking.spec.ts:8:1 › on a small view the renderer picks links at every zoom band, as before 
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.rLe0JA/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.rLe0JA/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.rLe0JA/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.rLe0JA/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.rLe0JA/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 sh -c cd apps/workspace && npx playwright test --config keyboard/playwright.config.ts keyboard/canvas-link-picking.spec.ts --workers=1 --reporter=list] exited: exit status 1
+time="2026-11-27T06:49:51Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 06:49:51, load 11.94 10.34 7.75; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 557%; ospreyflow_build 105%; ; claude sessions: 2

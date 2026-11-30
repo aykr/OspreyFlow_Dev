@@ -1,0 +1,47 @@
+  ✓     3 keyboard/admin-sections-look.spec.ts:34:5 › Roles in the dark look: one h1, no level skipped beneath it, each below the h1 (2.9s)
+  ✓    15 keyboard/admin-sections-look.spec.ts:34:5 › Dashboard identities in the dark look: one h1, no level skipped beneath it, each below the h1 (2.0s)
+  ✓    18 keyboard/admin-models.spec.ts:62:1 › a passed check is cancelled by keyboard from the form (2.3s)
+  ✓    24 keyboard/admin-sections-look.spec.ts:34:5 › Datasets in the dark look: one h1, no level skipped beneath it, each below the h1 (1.9s)
+  ✓    29 keyboard/admin-sections-look.spec.ts:34:5 › System in the dark look: one h1, no level skipped beneath it, each below the h1 (2.1s)
+  ✓    37 keyboard/admin-sections-look.spec.ts:34:5 › Operations in the dark look: one h1, no level skipped beneath it, each below the h1 (2.0s)
+  ✓    43 keyboard/admin-sections-look.spec.ts:34:5 › Demo packs in the dark look: one h1, no level skipped beneath it, each below the h1 (1.7s)
+  ✓    52 keyboard/admin-sections-look.spec.ts:34:5 › Roles in the light look: one h1, no level skipped beneath it, each below the h1 (1.9s)
+  ✓    58 keyboard/admin-sections-look.spec.ts:34:5 › Dashboard identities in the light look: one h1, no level skipped beneath it, each below the h1 (1.8s)
+  ✓    66 keyboard/admin-sections-look.spec.ts:34:5 › Datasets in the light look: one h1, no level skipped beneath it, each below the h1 (1.7s)
+  ✓    73 keyboard/admin-sections-look.spec.ts:34:5 › System in the light look: one h1, no level skipped beneath it, each below the h1 (1.5s)
+  ✓    80 keyboard/admin-sections-look.spec.ts:34:5 › Operations in the light look: one h1, no level skipped beneath it, each below the h1 (1.8s)
+  ✓    86 keyboard/admin-sections-look.spec.ts:34:5 › Demo packs in the light look: one h1, no level skipped beneath it, each below the h1 (1.3s)
+  ✓    94 keyboard/admin-sections-look.spec.ts:34:5 › Roles in the govuk look: one h1, no level skipped beneath it, each below the h1 (2.0s)
+  ✓   102 keyboard/admin-sections-look.spec.ts:34:5 › Dashboard identities in the govuk look: one h1, no level skipped beneath it, each below the h1 (2.6s)
+  ✓   107 keyboard/admin-sections-look.spec.ts:34:5 › Datasets in the govuk look: one h1, no level skipped beneath it, each below the h1 (2.0s)
+  ✓   108 keyboard/batch-expansion.spec.ts:61:1 › a failed batch job is tried again by keyboard, and runs to its view (3.4s)
+  ✓   114 keyboard/admin-sections-look.spec.ts:34:5 › System in the govuk look: one h1, no level skipped beneath it, each below the h1 (1.9s)
+  ✓   119 keyboard/admin-sections-look.spec.ts:34:5 › Operations in the govuk look: one h1, no level skipped beneath it, each below the h1 (2.0s)
+  ✓   126 keyboard/admin-sections-look.spec.ts:34:5 › Demo packs in the govuk look: one h1, no level skipped beneath it, each below the h1 (1.6s)
+  ✓   157 keyboard/batch-expansion.spec.ts:113:5 › the batch job's panel, failed, has no automated WCAG 2.2 A or AA violation (dark) (3.1s)
+  ✓   149 keyboard/batch-expansion-app.spec.ts:136:5 › the batch job's panel in the App, failed, has no automated WCAG 2.2 A or AA violation (dark) (15.6s)
+  ✓   234 keyboard/batch-expansion.spec.ts:113:5 › the batch job's panel, failed, has no automated WCAG 2.2 A or AA violation (light) (4.0s)
+  ✓   270 keyboard/batch-expansion-app.spec.ts:136:5 › the batch job's panel in the App, failed, has no automated WCAG 2.2 A or AA violation (light) (16.0s)
+  ✓   322 keyboard/batch-expansion.spec.ts:113:5 › the batch job's panel, failed, has no automated WCAG 2.2 A or AA violation (govuk) (4.1s)
+  ✓   426 keyboard/batch-expansion-app.spec.ts:136:5 › the batch job's panel in the App, failed, has no automated WCAG 2.2 A or AA violation (govuk) (19.3s)
+  ✓   713 keyboard/keyboard.spec.ts:1191:1 › a failed path search announces an error, distinguishable from 'No path found', and Escape dismisses it by keyboard alone (4.9s)
+  ✓   720 keyboard/keyboard.spec.ts:1218:1 › a failed manual link announces an error and does not silently leave the analyst believing it was recorded — the priority fix (4.6s)
+  ✓   727 keyboard/keyboard.spec.ts:1255:1 › a failed expand announces an error instead of leaving the analyst to wonder why nothing happened (4.3s)
+  ✓   737 keyboard/keyboard.spec.ts:1282:1 › a failed explain-cluster announces an error rather than leaving the analyst to wonder why nothing happened (5.1s)
+  ✘   945 keyboard/refresh-sign-in.spec.ts:171:1 › a refresh with no session shows the Sign in screen with its own sentence, and the silent round is not repeated (13.6s)
+  ✘  1012 keyboard/refresh-sign-in.spec.ts:215:3 › Keycloak's login_required on the silent round falls to the Sign in screen, asked once (10.4s)
+  ✘  1053 keyboard/refresh-sign-in.spec.ts:215:3 › Keycloak's consent_required on the silent round falls to the Sign in screen, asked once (11.3s)
+  ✓  1302 keyboard/govuk-type-pass.spec.ts:62:5 › map-view-harness.html gazetteers=failed under GOV.UK: words in the page's face, sizes on its scale (3.3s)
+  ✓  1390 keyboard/keyboard.spec.ts:3298:1 › a link type whose count failed is shown, never folded into the types with no links (951ms)
+  ✓  1395 keyboard/govuk-type-pass.spec.ts:62:5 › models-harness.html open=add&check=passed under GOV.UK: words in the page's face, sizes on its scale (1.2s)
+  1) keyboard/refresh-sign-in.spec.ts:171:1 › a refresh with no session shows the Sign in screen with its own sentence, and the silent round is not repeated 
+    Error: expect(locator).toBeVisible() failed
+  2) keyboard/refresh-sign-in.spec.ts:215:3 › Keycloak's login_required on the silent round falls to the Sign in screen, asked once 
+    Error: expect(locator).toBeVisible() failed
+  3) keyboard/refresh-sign-in.spec.ts:215:3 › Keycloak's consent_required on the silent round falls to the Sign in screen, asked once 
+    Error: expect(locator).toBeVisible() failed
+  3 failed
+  5 skipped
+  1511 passed (12.9m)
+npm error Lifecycle script `test:keyboard` failed with error:
+npm error command failed

@@ -1,0 +1,23 @@
+== case 4: the canvas's hideEdgesOnMove at the top level
+typecheck errors with the plant: 0
+  1) keyboard/sigma-settings.spec.ts:13:1 › the network canvas's renderer holds every setting the canvas gives it 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 1
+  1 failed
+  1 passed (6.3s)
+  -   "hideEdgesOnMove": true,
+  +   "hideEdgesOnMove": false,
+  "itemSizesReference": "screen",
+== case 8: the Studio preview's itemSizesReference at the top level
+typecheck errors with the plant: 0
+  1) keyboard/sigma-settings.spec.ts:21:1 › the Studio's graph preview's renderer holds every setting the preview gives it 
+    Error: expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 1
+  1 failed
+  1 passed (5.1s)
+  -   "itemSizesReference": "screen",
+  +   "itemSizesReference": "positions",
+== restored; the spec again:
+  2 passed (5.0s)

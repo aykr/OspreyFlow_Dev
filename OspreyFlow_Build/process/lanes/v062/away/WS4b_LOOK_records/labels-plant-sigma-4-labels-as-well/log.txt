@@ -1,0 +1,5 @@
+== labels plant-sigma-4-labels-as-well at 0798b4688 (changed files outside the records, the probe included: 2), start 03:44:16, load 0.84 0.53 1.24, other test processes 0
+exit 0 end 03:44:29
+ws4b-look labels {"scene":"hover","link_label_layers":1,"mine_pixels":1017,"sigma3_pixels":892,"area_pixels":1976,"differing_by_more_than_16":13,"differing_at_all":14,"share_of_scene":0.000024074074074074074,"tolerance_share":0.0001,"within":true,"where":[[478,282],[477,283],[478,283],[441,297],[442,297],[440,298],[441,298],[442,298],[403,312],[404,312],[402,313],[403,313],[404,313]],"ends":{"c0":
+ws4b-look labels {"scene":"selected-link","link_label_layers":1,"mine_pixels":498,"sigma3_pixels":468,"area_pixels":1068,"differing_by_more_than_16":27,"differing_at_all":33,"share_of_scene":0.00005,"tolerance_share":0.0001,"within":true,"where":[[514,257],[515,257],[516,257],[517,257],[518,257],[519,257],[520,257],[521,257],[522,257],[515,260],[516,262],[517,265],[532,279],[523,280],[531,280],[53
+  2 passed (11.6s)

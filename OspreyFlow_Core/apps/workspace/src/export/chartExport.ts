@@ -26,6 +26,7 @@
 // function that is genuinely real-browser-only.
 import type { Attributes } from "graphology-types";
 import type Sigma from "sigma";
+import type { EdgeReducer, NodeReducer } from "sigma/types";
 
 import { embedPngTextChunks } from "./pngMark";
 import type { ExportMark } from "@ospreyflow/glass-shared";
@@ -58,19 +59,81 @@ export function chartWatermarkText(mark: ExportMark): string {
   return `${mark.osprey_mark} · ${mark.investigation_id} · ${mark.handling_level} · ${mark.exported_at}`;
 }
 
-/** The real capture path: `toBlob` (a live `Sigma` renderer → PNG bytes, `@sigma/export-image`'s
- * own job, not reimplemented here) → a visible watermark composited via `OffscreenCanvas` →
+/** What the canvas draws that `@sigma/export-image` 4 does not carry over to the renderer it draws the picture with
+ * (D281, item 1; slice WS4b-look). */
+export interface CanvasDrawing<
+  N extends Attributes = Attributes,
+  E extends Attributes = Attributes,
+  G extends Attributes = Attributes,
+> {
+  /** The canvas's reducers. `drawOnCanvas` makes its renderer from the canvas's primitives, styles and settings only,
+   * and the reducers are where every node's and link's layers, colour, pattern, size and label are chosen: without
+   * them the export drew no link at all (the owner's finding) and every node as Sigma's default disc. */
+  nodeReducer: NodeReducer<N, E, G>;
+  edgeReducer: EdgeReducer<N, E, G>;
+  /** Drawn over the stage on a 2D canvas of the picture's size, in CSS pixels, for `renderer` (the export's own): the
+   * canvas's own layers over the stage, such as its link labels (`linkLabelLayer.ts`). */
+  drawOver?: (context: CanvasRenderingContext2D, renderer: Sigma<N, E, G>) => void;
+}
+
+/** Gives `renderer` the canvas's reducers and draws it again. Sigma 4 takes reducers only when a renderer is made, and
+ * keeps them in fields its types call private; `@sigma/export-image` 4.0.0 makes its renderer without them and hands it
+ * to `withTempRenderer` before drawing its stage, so they are put there. The full refresh that follows re-runs both
+ * reducers over every item and draws (`refresh()` draws at once, unscheduled). Sigma's constructor also marks a
+ * renderer with reducers as depending on the graph's state, for its partial refreshes (`sigma.esm.js` 4321–4325);
+ * that is skipped here, and harmless, since this renderer is drawn once, fully, and taken down.
+ *
+ * The canvas's reducers read the live canvas (its camera's ratio, where a node is drawn, its width for a label's side).
+ * They answer for this renderer too only because `captureChartImage` asks for no other size or camera: the export is
+ * the canvas's own size, under its camera. A caller that passed `width`, `height` or `cameraState` would get reducers
+ * answering for the wrong view. */
+function adoptReducers<N extends Attributes, E extends Attributes, G extends Attributes>(
+  renderer: Sigma<N, E, G>,
+  drawing: CanvasDrawing<N, E, G>,
+): void {
+  const fields = renderer as unknown as { nodeReducer: unknown; edgeReducer: unknown };
+  fields.nodeReducer = drawing.nodeReducer;
+  fields.edgeReducer = drawing.edgeReducer;
+  renderer.refresh();
+}
+
+/** The real capture path: `drawOnCanvas` (a live `Sigma` renderer → its stage on a canvas, `@sigma/export-image`'s
+ * own job, not reimplemented here), with the canvas's reducers given to the renderer it draws with and the canvas's
+ * own layers drawn over it (`drawing`) → PNG bytes → a visible watermark composited via `OffscreenCanvas` →
  * `embedChartMark`'s own machine-readable metadata. Returns a `Blob` ready to download. */
 export async function captureChartImage<
   N extends Attributes = Attributes,
   E extends Attributes = Attributes,
   G extends Attributes = Attributes,
->(sigma: Sigma<N, E, G>, mark: ExportMark): Promise<Blob> {
-  const { toBlob } = await import("@sigma/export-image");
-  // `toBlob`'s own signature only cares about the generic `Sigma` (default `Attributes` type
+>(sigma: Sigma<N, E, G>, mark: ExportMark, drawing?: CanvasDrawing<N, E, G>): Promise<Blob> {
+  const { drawOnCanvas } = await import("@sigma/export-image");
+  let over: HTMLCanvasElement | null = null;
+  // `drawOnCanvas`'s own signature only cares about the generic `Sigma` (default `Attributes` type
   // params) — it never reads a caller's own node/edge attribute shape, so this cast is safe: it
   // widens, it does not lie about what the renderer actually holds.
-  const rawBlob = await toBlob(sigma as unknown as Sigma, { format: "png" });
+  const stage = await drawOnCanvas(sigma as unknown as Sigma, {
+    withTempRenderer: (generic) => {
+      if (!drawing) return;
+      const renderer = generic as unknown as Sigma<N, E, G>;
+      adoptReducers(renderer, drawing);
+      if (drawing.drawOver) {
+        const { width, height } = renderer.getDimensions();
+        const ratio = window.devicePixelRatio || 1;
+        over = document.createElement("canvas");
+        over.width = width * ratio;
+        over.height = height * ratio;
+        const context = over.getContext("2d");
+        if (context) {
+          context.scale(ratio, ratio);
+          drawing.drawOver(context, renderer);
+        }
+      }
+    },
+  });
+  if (over) stage.getContext("2d")?.drawImage(over, 0, 0);
+  const rawBlob = await new Promise<Blob>((resolve, reject) =>
+    stage.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("captureChartImage: no PNG from the canvas"))), "image/png"),
+  );
   const bitmap = await createImageBitmap(rawBlob);
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const ctx = canvas.getContext("2d");

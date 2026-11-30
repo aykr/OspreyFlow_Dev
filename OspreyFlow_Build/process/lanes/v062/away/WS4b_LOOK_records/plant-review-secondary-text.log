@@ -1,0 +1,48 @@
+== plant-review-secondary-text at 5419a8561 (changed files outside the records: 1), start 04:38:12, load 3.91 3.18 3.30
+   other test processes before the run: 3
+time="2026-11-27T04:38:12Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T04:38:12Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 5 tests using 1 worker
+
+[1/5] keyboard/link-labels.spec.ts:84:1 › the links of the node under the pointer are labelled beside their lines, below them, and no other link is
+[2/5] keyboard/link-labels.spec.ts:103:1 › the selected link is labelled beside its line, and no other link is
+[3/5] keyboard/link-labels.spec.ts:115:1 › the exported picture holds the selected link's label, beside its line
+[4/5] keyboard/link-labels.spec.ts:182:1 › a link's label is written in the theme's primary text
+  1) keyboard/link-labels.spec.ts:182:1 › a link's label is written in the theme's primary text ────
+
+    Error: the colours inside the glyphs of the hovered node's link labels (the dark theme)
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Array [
+    -   "#e8eced",
+    +   "#c1c5c6",
+      ]
+
+      185 |   await settle(page);
+      186 |   const colours = await solidColours(page, [...band(at.c0!, at.c1!, 1), ...band(at.c1!, at.c2!, 1)]);
+    > 187 |   expect(colours, "the colours inside the glyphs of the hovered node's link labels (the dark theme)").toEqual([paletteFor("dark").textPrimary]);
+          |                                                                                                       ^
+      188 | });
+      189 |
+      190 | test("the selected link's label sits further from its thicker line, by half the difference in size, as Sigma 3 placed it", async ({ page }) => {
+        at /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/link-labels.spec.ts:187:103
+
+    Error Context: test-results/link-labels-a-link-s-label-48e97-in-the-theme-s-primary-text/error-context.md
+
+
+[5/5] keyboard/link-labels.spec.ts:190:1 › the selected link's label sits further from its thicker line, by half the difference in size, as Sigma 3 placed it
+keyboard/link-labels.spec.ts:190:1 › the selected link's label sits further from its thicker line, by half the difference in size, as Sigma 3 placed it
+link-labels: the label's mean distance from its line, hovered 10.787 px, selected 12.252 px
+
+  1 failed
+    keyboard/link-labels.spec.ts:182:1 › a link's label is written in the theme's primary text ─────
+  4 passed (25.7s)
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.nSzNy3/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.nSzNy3/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.nSzNy3/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.nSzNy3/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.nSzNy3/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=23 sh -c cd apps/workspace && npx playwright test --config keyboard/playwright.config.ts --workers=1 --reporter=line link-labels.spec.ts] exited: exit status 1
+time="2026-11-27T04:38:38Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 04:38:39, load 4.26 3.34 3.35

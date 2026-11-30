@@ -1,0 +1,18 @@
+== link-labels-review at 7c87b3a5c (changed files outside the records: 6), start 04:35:23, load 2.57 2.93 3.28
+   other test processes before the run: 3
+time="2026-11-27T04:35:23Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T04:35:23Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 8 tests using 1 worker
+
+[1/8] keyboard/export-links.spec.ts:81:1 › the exported picture holds every link the canvas draws
+[2/8] keyboard/export-links.spec.ts:93:1 › the exported picture draws each node as the canvas does, with its label
+[3/8] keyboard/export-links.spec.ts:109:1 › the exported picture holds the links between communities the canvas draws
+[4/8] keyboard/link-labels.spec.ts:84:1 › the links of the node under the pointer are labelled beside their lines, below them, and no other link is
+[5/8] keyboard/link-labels.spec.ts:103:1 › the selected link is labelled beside its line, and no other link is
+[6/8] keyboard/link-labels.spec.ts:115:1 › the exported picture holds the selected link's label, beside its line
+[7/8] keyboard/link-labels.spec.ts:182:1 › a link's label is written in the theme's primary text
+[8/8] keyboard/link-labels.spec.ts:190:1 › the selected link's label sits further from its thicker line, by half the difference in size, as Sigma 3 placed it
+  8 passed (41.6s)
+time="2026-11-27T04:36:05Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 04:36:05, load 2.41 2.87 3.25

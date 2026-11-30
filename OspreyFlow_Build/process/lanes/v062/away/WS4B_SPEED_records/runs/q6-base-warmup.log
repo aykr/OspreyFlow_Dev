@@ -1,0 +1,106 @@
+== q6-base-warmup: repo /home/ospreyflow_build/away-ws4b-speed, d981ab883 on away/WS4b-speed, 4 changed tracked files
+   changed: M  OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx
+   changed: M  OspreyFlow_Core/apps/workspace/src/canvas/sigmaPrimitives.ts
+   changed: M  OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts
+   changed: M  OspreyFlow_Core/packages/glass-shared/src/canvas/chunkedTextureRefresh.ts
+   sigma 4.0.6  config perf/playwright.config.ts  specs: perf/perf.spec.ts perf/community-links.spec.ts  workers 1  env: none
+   start 08:43:07, load 21.63 10.47 8.56; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 602%; ospreyflow_build 103%; ; claude sessions: 2
+time="2026-11-27T08:43:07Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T08:43:07Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 4 tests using 1 worker
+
+  ✘  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (2.3m)
+perf profile: 32936 ms sampled; heaviest by self time:
+  17345 ms  (program) :0
+  4205 ms  _defineProperty edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:18
+  868 ms  (garbage collector) :0
+  647 ms  addEdgeToProgram sigma.esm-BprYQQCD.js:5976
+  604 ms  addEdge sigma.esm-BprYQQCD.js:5851
+  479 ms  (anonymous) sigma.esm-BprYQQCD.js:2491
+  464 ms  forEachEdge graphology.js:1258
+  337 ms  (anonymous) edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:39
+  335 ms  applyStyleRules sigma.esm-BprYQQCD.js:771
+  300 ms  set edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:6875
+  291 ms  EdgeData.attachMulti graphology.js:296
+  290 ms  addEdge graphology.js:2433
+perf long frames: 5 in all, 4 after readyAt 6459 ms, 14450 ms long; script 14447 ms, rendering 3822 ms
+  at 1227 ms: 9059 ms (performWorkUntilDeadline react-dom_client.js?v=8b30a265)
+  at 22406 ms: 4632 ms (TimerHandler:setTimeout @sigma_node-image.js?v=8b30a265)
+  at 21639 ms: 571 ms (TimerHandler:setTimeout GlassCanvas.tsx)
+  at 22211 ms: 188 ms (TimerHandler:setTimeout GlassCanvas.tsx)
+perf first frame: 32944 ms in all; {"responseEnd":4,"domContentLoaded":1223,"readyAt":6459,"modules":174,"slowestModule":65}
+  ✘  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (33.1s)
+perf sweep: 10294.8 ms per frame over 2 frames in 20590 ms
+  ✘  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (1.4m)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (7ms)
+
+
+  1) perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in 
+
+    Error: Timeout 30000ms exceeded while waiting on the predicate
+
+      49 |   // Zoomed in to the neighbourhood band: every link is drawn, and the layer is clear.
+      50 |   await page.evaluate(() => window.__CANVAS__?.zoomTo(0.3));
+    > 51 |   await expect.poll(() => page.evaluate(() => window.__CANVAS__?.linkDrawn("e1")), { timeout: 30_000 }).toBe(true);
+         |                                                                                                         ^
+      52 |   await expect.poll(() => communityInk(page), { timeout: 30_000 }).toBe(0);
+      53 |   await expect.poll(() => page.evaluate(() => window.__CANVAS__?.nodeDrawnAs("n1")), { timeout: 30_000 }).toBe("full");
+      54 | });
+        at /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace/perf/community-links.spec.ts:51:105
+
+    Error Context: test-results/community-links-a-large-wo-e711a-ities-drawn-until-zoomed-in/error-context.md
+
+  2) perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget 
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 30000
+    Received:   32944
+
+      72 |   // catches a real regression (a change that makes first render 10x
+      73 |   // slower), not a hardware-class difference.
+    > 74 |   expect(elapsedMs).toBeLessThan(30_000);
+         |                     ^
+      75 | });
+      76 |
+      77 | test("a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate", async ({ page }) => {
+        at /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace/perf/perf.spec.ts:74:21
+
+    Error Context: test-results/perf-50k-250k-fixture-reac-34615-e-CI-software-render-budget/error-context.md
+
+  3) perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate ─
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 3000
+    Received:   10294.75
+
+      176 |     `perf sweep: ${averageFrameMs.toFixed(1)} ms per frame over ${sweep.frames} frames in ${sweep.elapsedMs.toFixed(0)} ms`,
+      177 |   );
+    > 178 |   expect(averageFrameMs).toBeLessThan(3000);
+          |                          ^
+      179 | });
+      180 |
+      181 | test("the fixture itself is the documented 50k/250k shape", () => {
+        at /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace/perf/perf.spec.ts:178:26
+
+    Error Context: test-results/perf-a-sustained-pan-zoom--862d1-ropriate-minimum-frame-rate/error-context.md
+
+  3 failed
+    perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in 
+    perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget 
+    perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate ──
+  1 passed (4.3m)
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.BlPe9r/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.BlPe9r/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.BlPe9r/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.BlPe9r/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.BlPe9r/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 sh -c cd apps/workspace && npx playwright test --config perf/playwright.config.ts perf/perf.spec.ts perf/community-links.spec.ts --workers=1 --reporter=list] exited: exit status 1
+time="2026-11-27T08:47:28Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+   [during 08:43:37] load 18.05 10.64 8.68; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 615%; ospreyflow_build 488%; ; claude sessions: 2
+   [during 08:44:07] load 14.91 10.58 8.72; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 625%; ospreyflow_build 379%; ; claude sessions: 2
+   [during 08:44:37] load 14.17 10.83 8.87; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 860%; ospreyflow_build 284%; ; claude sessions: 2
+   [during 08:45:07] load 18.01 12.06 9.34; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 746%; ospreyflow_build 350%; ; claude sessions: 2
+   [during 08:45:37] load 15.76 12.14 9.46; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 824%; ospreyflow_build 165%; ; claude sessions: 2
+   [during 08:46:07] load 15.22 12.32 9.60; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 848%; ospreyflow_build 177%; ; claude sessions: 2
+   [during 08:46:38] load 14.43 12.42 9.72; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 805%; ospreyflow_build 314%; ; claude sessions: 2
+   [during 08:47:08] load 13.56 12.39 9.80; test processes by folder:  18 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 806%; ospreyflow_build 407%; ; claude sessions: 2
+exit 1 end 08:47:28, load 12.58 12.24 9.81; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): 10001 100%; osprey-early 806%; ; claude sessions: 2

@@ -1,0 +1,26 @@
+== f-picking: repo /home/ospreyflow_build/away-ws4b-speed, d981ab883 on away/WS4b-speed, 1 changed tracked files
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx
+   sigma 4.0.6  config perf/playwright.config.ts  specs: perf/ws4bspeed-picking.spec.ts  workers 1  env: WS4B_SPEED_EDITS=expose
+   start 08:03:54, load 16.85 15.76 14.23; test processes by folder:  15 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1199%; ospreyflow_build 128%; ; claude sessions: 2
+time="2026-11-27T08:03:54Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T08:03:54Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+probe picking: first frame 28903 ms; picking at load false
+probe picking: grouped and fitted, picking false, 73912 ms
+probe picking: at the neighbourhood band (0.3) true, 125181 ms
+probe picking: back at the structure band (1) false, 161237 ms
+probe picking: e0 chosen as the keyboard chooses, drawn zoomed out, 182954 ms
+  ✓  1 perf/ws4bspeed-picking.spec.ts:11:1 › probe: link picking on the budget fixture, by band (3.1m)
+
+  1 passed (3.1m)
+time="2026-11-27T08:07:00Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+   [during 08:04:24] load 16.16 15.65 14.24; test processes by folder:  18 away-ws4b-speed; 15 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1079%; ospreyflow_build 275%; ; claude sessions: 2
+   [during 08:04:55] load 16.17 15.74 14.32; test processes by folder:  18 away-ws4b-speed; 15 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1028%; ospreyflow_build 373%; ; claude sessions: 2
+   [during 08:05:25] load 19.39 16.54 14.63; test processes by folder:  18 away-ws4b-speed; 15 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1029%; ospreyflow_build 317%; ; claude sessions: 2
+   [during 08:05:55] load 22.31 17.54 15.02; test processes by folder:  18 away-ws4b-speed; 15 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 871%; ospreyflow_build 479%; ; claude sessions: 2
+   [during 08:06:25] load 24.01 18.44 15.41; test processes by folder:  18 away-ws4b-speed; 15 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 1120%; ospreyflow_build 415%; ; claude sessions: 2
+   [during 08:06:55] load 21.26 18.39 15.49; test processes by folder:  18 away-ws4b-speed; 8 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 565%; ospreyflow_build 400%; ; claude sessions: 2
+exit 0 end 08:07:00, load 21.40 18.47 15.53; test processes by folder:  4 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 168%; ; claude sessions: 2
+probe_run: edits ['expose']; probes ['ws4bspeed-picking.spec.ts']; removed and restored by md5: True

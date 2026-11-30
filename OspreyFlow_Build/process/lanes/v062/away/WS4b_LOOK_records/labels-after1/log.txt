@@ -1,0 +1,5 @@
+== labels after1 at 0798b4688 (changed files outside the records, the probe included: 1), start 03:42:38, load 0.40 0.41 1.29, other test processes 0
+exit 0 end 03:42:51
+ws4b-look labels {"scene":"hover","link_label_layers":1,"mine_pixels":1017,"sigma3_pixels":889,"area_pixels":1949,"differing_by_more_than_16":0,"differing_at_all":0,"share_of_scene":0,"tolerance_share":0.0001,"within":true}
+ws4b-look labels {"scene":"selected-link","link_label_layers":1,"mine_pixels":498,"sigma3_pixels":467,"area_pixels":1059,"differing_by_more_than_16":22,"differing_at_all":27,"share_of_scene":0.00004074074074074074,"tolerance_share":0.0001,"within":true}
+  2 passed (11.5s)

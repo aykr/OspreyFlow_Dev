@@ -1,0 +1,16 @@
+no-declaration [keyboard]: exit 0, green (not caught); red cases: ["✘  1 keyboard/canvas-reducer-passes.spec.ts:66:1 › the renderer holds the canvas's reducers as reading item state, in Sigma's own fields (3.4s)", "✘  2 keyboard/canvas-reducer-passes.spec.ts:77:1 › a pan re-runs the reducers only in Sigma's refresh on letting go, and the nodes' once more when the camera stops (7.6s)"]
+no-declaration [unit]: exit 0, green (not caught); red cases: ['× declares both reducers as reading item state where Sigma forced graph state 8ms']
+no-declaration: OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts restored by md5: True
+field-moved [keyboard]: exit 0, green (not caught); red cases: ["✘  1 keyboard/canvas-reducer-passes.spec.ts:66:1 › the renderer holds the canvas's reducers as reading item state, in Sigma's own fields (3.6s)", "✘  2 keyboard/canvas-reducer-passes.spec.ts:77:1 › a pan re-runs the reducers only in Sigma's refresh on letting go, and the nodes' once more when the camera stops (7.6s)"]
+field-moved: OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts restored by md5: True
+no-stop-refresh [keyboard]: exit 0, green (not caught); red cases: ["✘  2 keyboard/canvas-reducer-passes.spec.ts:77:1 › a pan re-runs the reducers only in Sigma's refresh on letting go, and the nodes' once more when the camera stops (6.6s)"]
+no-stop-refresh: OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx restored by md5: True
+no-idle-check [unit]: exit 0, green (not caught); red cases: ["× waits while an animation runs or Sigma's graph state is not idle (a pan held still, a drag) 6ms"]
+no-idle-check: OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts restored by md5: True
+no-endpoints [unit]: exit 0, green (not caught); red cases: ["× refreshes an added or dropped link's two ends, as Sigma's markNodesDirty does under graph state 6ms"]
+no-endpoints: OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts restored by md5: True
+detach-keeps-timer [unit]: exit 0, green (not caught); red cases: ['× stops listening when detached 9ms']
+detach-keeps-timer: OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts restored by md5: True
+no-stop-refresh [keyboard]: exit 0, green (not caught); red cases: ["✘  2 keyboard/canvas-reducer-passes.spec.ts:77:1 › a pan re-runs the reducers only in Sigma's refresh on letting go, and the nodes' once more when the camera stops (6.5s)", "✘  3 keyboard/canvas-reducer-passes.spec.ts:101:1 › a label's side is decided again once the camera stops: a pan's glide to the right-hand edge puts it on the left (6.2s)"]
+no-stop-refresh: OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx restored by md5: True
+NOTE (WS4b-speed): the lines above that say 'exit 0, green (not caught)' read the runner's own exit, which is its summary's (grep/tail), not the tests'; each plant's 'red cases' list is the result, and every one above lists the case meant to catch it. plant.py now reads red from the cases.

@@ -132,27 +132,27 @@ test("the links are drawn once the layout has settled, without a click on the ca
 });
 
 // Seen 3 October 2026 (owner, screenshot): in the dark theme the node labels were unreadable. Sigma
-// paints a label in black unless told otherwise, and the graph never told it. The labels are drawn
-// on their own 2D canvas, so their pixels can be read: the text drawn there must be light on the
-// dark theme, not black.
+// paints a label in black unless told otherwise, and the graph never told it. Sigma 3 drew labels on a
+// 2D canvas of their own, which this case read; Sigma 4 draws them on its WebGL stage (WS4b), so the case
+// reads the screen: in the strip where n0's label is drawn (either side of the node, the node itself left
+// out), there must be light ink.
 test("node labels are drawn in a light colour on the dark theme", async ({ page }) => {
   await page.goto("/keyboard/harness.html");
-  await settledPositions(page, "n0", "n1");
+  const { a } = await settledPositions(page, "n0", "n1");
   await page.waitForTimeout(500);
-  const ink = await page.evaluate(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>('[data-canvas-layer="labels"]');
-    if (!canvas) return null;
-    const data = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
-    let drawn = 0;
-    let brightness = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3]! < 200) continue; // only the solid middle of a letter, not its soft edge
-      drawn += 1;
-      brightness += (data[i]! + data[i + 1]! + data[i + 2]!) / 3;
+  const box = (await page.getByRole("application", { name: "Network canvas" }).boundingBox())!;
+  const pixels = readPng(await page.screenshot());
+  const scale = pixels.width / page.viewportSize()!.width;
+  let light = 0;
+  for (let dx = -140; dx <= 140; dx++) {
+    if (Math.abs(dx) < 12) continue; // the node's own tile
+    for (let dy = -7; dy <= 7; dy++) {
+      const x = Math.round((box.x + a.x + dx) * scale);
+      const y = Math.round((box.y + a.y + dy) * scale);
+      if (x < 0 || y < 0 || x >= pixels.width || y >= pixels.height) continue;
+      const p = pixels.at(x, y);
+      if ((p[0]! + p[1]! + p[2]!) / 3 > 180) light += 1;
     }
-    return { drawn, mean: drawn ? brightness / drawn : 0 };
-  });
-  expect(ink, "the label canvas exists").not.toBeNull();
-  expect(ink!.drawn, "some label text is drawn").toBeGreaterThan(20);
-  expect(ink!.mean, "and it is light, not black").toBeGreaterThan(180);
+  }
+  expect(light, "light label ink beside the node").toBeGreaterThan(20);
 });
