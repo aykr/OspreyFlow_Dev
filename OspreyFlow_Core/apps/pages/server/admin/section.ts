@@ -48,6 +48,12 @@ export interface AdminSection {
   get(req: Request, access: Access): Promise<SectionOutcome>;
   /** A section with no write leaves this out, and a POST to it is the page of a path nothing serves. */
   post?(req: Request, access: Access): Promise<SectionOutcome>;
+  /**
+   * The section reads a file upload itself (`multipart/form-data`, with `readUploadForm`, which checks the anti-forgery token as the
+   * form's first part): Admin › Themes' logo (slice AD4b). The anti-forgery check leaves a multipart body of `/admin` to the section,
+   * so the page refuses a multipart POST to any section that does not say this, before its handler, as an unchecked form.
+   */
+  upload?: true;
 }
 
 /** A section still coming: words with no link, offered to a holder of its right, as the React place shows it. */
