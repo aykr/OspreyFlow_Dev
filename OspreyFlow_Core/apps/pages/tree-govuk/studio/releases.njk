@@ -1,0 +1,110 @@
+{#- Studio › 5 Releases on the GOV.UK tree (slice GS3; scenario S, SR1 to SR16, SK1 to SK4, SO1 to SO3): the same view model as the
+    Default tree's `tree-default/studio/releases.njk` (`releasesGet` and `releasesPost` in `server/studio.ts`), drawn with GOV.UK
+    markup written by hand and `RELEASE_WORDS`. Export is a GET form with labelled inputs and a button, and its files a table of
+    download links; the import is three forms (read the folder, check, import), the first a multipart form whose first part is the
+    anti-forgery token, the others carrying the held folder's token in a hidden field, never an address. A problem is an error
+    summary. Complete without a script: `modules/studio-frame.ts` only reads the folder on choosing it and checks again on a tick. -#}
+{% extends "studio/frame.njk" %}
+{% from "studio/rights.njk" import gated %}
+{% macro plan(view) %}<div role="region" aria-label="What the import writes">
+{% if view.refused | length %}<div class="govuk-error-summary" role="alert">
+<h2 class="govuk-error-summary__title">Nothing was written, because:</h2>
+<div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list">
+{% for line in view.refused %}<li>{{ line }}</li>
+{% endfor %}</ul></div>
+</div>
+{% endif %}
+{% if view.lines | length %}<ul class="govuk-list govuk-list--bullet">{% for line in view.lines %}<li>{{ line }}</li>{% endfor %}</ul>
+{% endif %}
+{% for caption in view.captions %}<p class="govuk-body">{{ caption }}</p>
+{% endfor %}</div>{% endmacro %}
+{% block place %}
+{% if f.casesProblem %}
+{% elif not f.datasetId %}
+<p class="govuk-body">{{ release.noDataset }}</p>
+{% else %}
+<div class="studio-releases">
+<p class="govuk-body">{{ release.intro }}</p>
+{% if rel.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ rel.problem }}</p></div></div>
+{% endif %}
+<section aria-labelledby="release-export-title">
+<h2 class="govuk-heading-m" id="release-export-title">Export</h2>
+{% if not rel.mayExport %}<p class="govuk-body">{{ release.noExport }}</p>{% endif %}
+<form method="get" action="/studio/releases" novalidate>
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<div class="govuk-form-group">
+<label class="govuk-label" for="release-name">Release name</label>
+<input class="govuk-input govuk-input--width-20" id="release-name" name="name" type="text" value="{{ rel.name }}"{% if not rel.mayExport %} disabled{% endif %}>
+</div>
+<div class="govuk-form-group">
+<label class="govuk-label" for="release-version">Release version</label>
+<input class="govuk-input govuk-input--width-5" id="release-version" name="version" type="text" value="{{ rel.version }}"{% if not rel.mayExport %} disabled{% endif %}>
+</div>
+{{ gated("Export", rel.whyExport, "export", "export", "1") }}
+</form>
+{% if rel.exported %}
+<p class="govuk-body" role="status">{{ release.exported(rel.exported.count) }}{% if rel.exported.leftOut %}{{ release.leftOut(rel.exported.leftOut) }}{% endif %}</p>
+<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--s">The release's files</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row"><th scope="col" class="govuk-table__header">File</th></tr></thead>
+<tbody class="govuk-table__body">
+{% for file in rel.exported.files %}<tr class="govuk-table__row"><td class="govuk-table__cell"><a class="govuk-link" href="{{ file.href }}" download="{{ file.download }}">{{ file.path }}</a></td></tr>
+{% endfor %}</tbody>
+</table>
+<div class="govuk-inset-text">{{ rel.exported.cli }}</div>
+{% endif %}
+</section>
+<section aria-labelledby="release-import-title">
+<h2 class="govuk-heading-m" id="release-import-title">Import</h2>
+{% if not rel.mayImport %}<p class="govuk-body">{{ release.noImport }}</p>{% endif %}
+<form method="post" action="/studio/releases" enctype="multipart/form-data">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="action" value="upload">
+<div class="govuk-form-group">
+<label class="govuk-label" for="release-folder">The release's folder</label>
+{% if rel.whyImport %}<p id="why-import" class="govuk-hint" data-why-not>{{ rel.whyImport }}</p>
+{% endif %}<input class="govuk-file-upload" id="release-folder" type="file" name="folder" multiple webkitdirectory{% if not rel.mayImport %} disabled aria-describedby="why-import"{% endif %}>
+</div>
+<button type="submit" class="govuk-button govuk-button--secondary"{% if not rel.mayImport %} disabled aria-describedby="why-import"{% endif %}>Read the folder</button>
+</form>
+<p class="govuk-body">{{ release.checkFirst }}</p>
+{% if rel.staged %}<p class="govuk-body" role="status">{{ release.folderRead(rel.staged.count) }}</p>{% endif %}
+{% if not rel.written %}
+<form method="post" action="/studio/releases">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+{% if rel.token %}<input type="hidden" name="staged" value="{{ rel.token }}">
+{% endif %}{% if rel.check and rel.check.confirmed %}<input type="hidden" name="replace" value="1">
+{% endif %}{% if not rel.token %}<p class="govuk-hint" id="release-choose-first">{{ release.chooseFolder }}</p>
+{% endif %}<div class="govuk-button-group">
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="check"{% if not rel.token or not rel.mayImport %} disabled{% endif %}{% if not rel.mayImport %} aria-describedby="why-import"{% elif not rel.token %} aria-describedby="release-choose-first"{% endif %}>Check the release</button>
+<button type="submit" class="govuk-button" name="action" value="import"{% if not rel.clean or not rel.mayImport %} disabled{% endif %}{% if not rel.mayImport %} aria-describedby="why-import"{% endif %}>Import as drafts</button>
+</div>
+</form>
+{% endif %}
+{% if rel.check and rel.check.replacesOwn and not rel.written %}
+<form method="post" action="/studio/releases" id="studio-replace">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="staged" value="{{ rel.token }}">
+<div class="govuk-form-group">
+<div class="govuk-checkboxes govuk-checkboxes--small">
+<div class="govuk-checkboxes__item">
+<input class="govuk-checkboxes__input" id="release-replace" type="checkbox" name="replace" value="1" aria-describedby="release-replace-hint"{% if rel.check.confirmed %} checked{% endif %}{% if not rel.mayImport %} disabled{% endif %}>
+<label class="govuk-label govuk-checkboxes__label" for="release-replace">{{ release.replaceOwn }}</label>
+<p id="release-replace-hint" class="govuk-hint govuk-checkboxes__hint">{{ release.replaceOwnHint }}</p>
+</div>
+</div>
+</div>
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="{% if rel.check.confirmed %}check{% else %}replace{% endif %}">{% if rel.check.confirmed %}Check again{% else %}Check again, replacing my draft{% endif %}</button>
+</form>
+{% endif %}
+{% if rel.check and not rel.written %}{{ plan(rel.check.view) }}{% endif %}
+{% if rel.written %}{{ plan(rel.written) }}
+{% if not (rel.written.refused | length) %}<p class="govuk-body" role="status">{{ release.drafts }}</p>{% endif %}
+{% endif %}
+</section>
+</div>
+{% endif %}
+{% endblock %}

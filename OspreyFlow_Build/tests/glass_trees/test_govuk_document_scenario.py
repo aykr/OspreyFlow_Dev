@@ -347,11 +347,15 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
     if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
         found.append(f"the {ROW} row's name or where has moved: only its scenario is this slice's to fill")
-    # Which other rows carry a route is each of those pages' own scenario test's to say (a row is routed when its function is whole:
-    # Help's; trends shown together's since GR4b; the alert monitoring figures' is emptied from GR3c until GR3d). Pinning the whole
-    # list here broke this file each time another page's function closed or opened; what holds for every row is that Help keeps its.
-    if "/help" not in {r["route"] for r in data["functions"] if r.get("route")}:
-        found.append("no row has the route /help")
+    # A row carries a route once its function is complete, and that route is a path of the GOV.UK route list. Which rows are
+    # complete is each page's own test's to hold, so a row that closes edits nothing here (slice GS3 closed `studio-releases`;
+    # this check had named the routed rows).
+    listed = data.get("routes")
+    for routed_row in data["functions"]:
+        if routed_row.get("route") and listed is not None and routed_row["route"] not in listed:
+            found.append(f"the row {routed_row['id']} has the route {routed_row['route']!r}, which is not in the route list (I8)")
+    if not any(r.get("id") == "help" and r.get("route") == "/help" for r in data["functions"]):
+        found.append("the help row does not carry the route /help")
     return found
 
 

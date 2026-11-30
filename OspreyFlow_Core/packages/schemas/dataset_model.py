@@ -254,6 +254,31 @@ class DatasetModelView(BaseModel):
     draft: TargetModel | None = None
 
 
+class ModelVersionSummary(BaseModel):
+    """One version of a dataset's domain model as its history lists it (IS2c1; ADR-152 decision
+    11 row X6): a version made live, live now or previous, never a draft (the open one is
+    `GET …/model`'s; a discarded one leaves no trace)."""
+
+    version: int
+    state: TargetModelState
+    #: Each starter pack in force at that version, at its pinned version.
+    packs: dict[DomainPack, int] = Field(default_factory=dict)
+    #: The names of the extensions in force at that version (not retired in it).
+    extensions: list[str] = Field(default_factory=list)
+    made_live_by: PrincipalId | None = None
+    made_live_at: datetime | None = None
+    #: The version a revert copied into this one, when it was made by *Open a draft from this
+    #: version*.
+    reverted_from: int | None = None
+
+
+class ModelVersions(BaseModel):
+    """`GET /v1/datasets/{dataset_id}/model/versions` (IS2c1; X6): the versions made live, newest
+    first."""
+
+    versions: list[ModelVersionSummary] = Field(default_factory=list)
+
+
 class RevertModelInput(BaseModel):
     """`POST /v1/datasets/{dataset_id}/model/revert`: the earlier version to copy into a new draft
     (N+2, never a rewrite of it)."""
@@ -349,5 +374,7 @@ ALL_MODELS: tuple[type[BaseModel], ...] = (
     ImpactedCase,
     ModelImpact,
     MadeLive,
+    ModelVersionSummary,
+    ModelVersions,
     DrawnDatasetInput,
 )

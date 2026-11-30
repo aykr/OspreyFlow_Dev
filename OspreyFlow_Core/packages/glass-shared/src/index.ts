@@ -361,6 +361,12 @@ export * from "./canvas/valueIcons";
 export * from "./color/nodeVisual";
 export * from "./ontology/schema";
 export * from "./perf/fixture";
+// The pipeline editor's pure edits (slice IS4c1), ported from the workspace's `ingest/dag/` and shared by the GOV.UK tree's forms
+// and its drawn canvas: one namespace, so that none of its names meets another of this package's.
+export * as pipelineEdit from "./ingest/pipelineEdit";
+// The pipeline canvas's layout (slice IS4g1): React's `pipelineLayout`, ported, and the owner's drawing, `canvasLayout`.
+export * as pipelineCanvas from "./ingest/pipelineLayout";
+export * as suggestedMapping from "./ingest/suggestMapping";
 // The Matrix's rows and the default label (slice GG2d, moved from the workspace: I11).
 export * from "./canvas/defaultLabel";
 // The label choice's plain half (slice GG2h2, moved from the workspace: I11); each tree keeps its own browser store.

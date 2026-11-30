@@ -20,7 +20,8 @@
 #             with its slice's scenario passing on that tree (I8). A row with a route has a scenario
 #   status    planned | owner to rule | parity exception | built
 #             `built`: the Default tree's page for the function is built and its scenario passes (the owner's ruling of
-#             24 November 2026); its GOV.UK page is a later build, so its route stays empty.
+#             24 November 2026); its GOV.UK page is a later build, so its route stays empty until that page is built
+#             (then it is the page's path, as the dataset map's is since slice GS2).
 #
 # Checked by the developer repository's `tests/glass_trees/test_functions_yaml.py`.
 functions:
@@ -29,14 +30,14 @@ functions:
     where: "apps/workspace/src/ingest/studio/ModelTab.tsx (20, a placeholder: \"thin until phase 5\", :1), packages/glass-shared/src/ingest/studio/packs.ts"
     slice: "IS2"
     scenario: "MS1, MS2, MS3, MS4, MS5, MS6, MS7, MS8, MS9, MS10, MS11, MS12, MS13, MS14, MS15, MS16, MS17, MS18, MS19"
-    route: ""
+    route: "/studio/model"
     status: "planned"
   - id: studio-model-proposals
     name: "Studio: Model step, proposed link types"
     where: "apps/workspace/src/linktypes/ModelProposals.tsx, packages/glass-shared/src/linktypes/modelProposalsApi.ts, mounted apps/workspace/src/ingest/IngestStudio.tsx:20,219 (shares packages/glass-shared/src/linktypes/http.ts 53 and packages/glass-shared/src/linktypes/linkTypesApi.ts 171)"
     slice: "IS2"
-    scenario: "MS1, MS2, MS3, MS4, MS5, MS6, MS7, MS8, MS9, MS10, MS11, MS12, MS13, MS14, MS15, MS16, MS17, MS18, MS19"
-    route: ""
+    scenario: "MP1, MP2, MP3, MP4, MP5, MP6, MP7, MP8, MP9, MP10, MP11, MP12, MP13, MP14, MP15, MP16, MP17"
+    route: "/studio/model/proposals"
     status: "planned"
   # B11 names it by its wording only.
   - id: inspector-define-link-type
@@ -65,71 +66,74 @@ functions:
     name: "Studio: Sources (register, source page, governance)"
     where: "apps/workspace/src/ingest/studio/SourcesTab.tsx, useRegisteredSources.ts, apps/workspace/src/ingest/sources/ except ScreeningLists; uses apps/workspace/src/content/AddFiles.tsx"
     slice: "IS5b"
-    scenario: "B1, B2, B3, B13"
-    route: ""
+    scenario: "B1, B2, B3, B13, SN1, SN2, SN3, SN4, SN5, SN6, SN7, SN8, SN9, SN10, SN11, SN12, SN13, SN14, SN15, SN16, SN17, SN18, SN19, SN20, SN21, SN22, SN23, SN24, SN25, SN26, SN27, SN28, SN29, SN30, SN31, SN32, SN33, SN34, SN35, SN36, SN37, SN38, SN39, SN40, SN41, SN42, SN43, SN44, SN45, SN46"
+    route: "/studio/sources"
     status: "planned"
   # C2 (spec/08) is proposed, not owner-ruled, so it is not a scenario.
   - id: studio-screening-lists
     name: "Studio: screening lists"
     where: "apps/workspace/src/ingest/sources/ScreeningLists.tsx"
     slice: "IS5c"
-    scenario: ""
-    route: ""
+    scenario: "SL1, SL2, SL3, SL4, SL5, SL6, SL7, SL8, SL9, SL10, SL11, SL12, SL13, SL14, SL15, SL16, SL17, SL18, SL19, SL20, SL21, SL22, SL23, SL24, SL25"
+    route: "/studio/screening-lists"
     status: "planned"
   # In FUNCTIONS.yaml with an empty route, not an exception (the owner, 20 November 2026).
   - id: studio-dataset-map
     name: "Studio: dataset map"
-    where: "does not exist (no file; grep -ri \"dataset map\" apps/workspace/src/ finds only \"dataset maps\" in a ModelTab sentence)"
+    where: "does not exist (no file; grep -ri \"dataset map\" apps/workspace/src/ finds only \"dataset maps\" in a ModelTab sentence); the drawing (GOV.UK tree): apps/pages/server/views/datasetMapDrawing.ts and tree-govuk/studio/dataset-map-drawing.njk (DM1); the detail panel and its actions: apps/pages/server/views/datasetMapPanel.ts, through IS4e's pipelineActions.ts (DM2)"
     slice: "IS3"
-    scenario: "DM1, DM2, DM3, DM4, DM5, DM6, DM7, DM8, DM9, DM10, DM11, DM12, DM13, DM14, DM15, DM16, DM17, DM18, DM19, DM20, DM21, DM22, DM23, DM24"
-    route: ""
+    scenario: "DM1, DM2, DM3, DM4, DM5, DM6, DM7, DM8, DM9, DM10, DM11, DM12, DM13, DM14, DM15, DM16, DM17, DM18, DM19, DM20, DM21, DM22, DM23, DM24, DM25, DM26, DM27, DM28, DM29, DM30, DM31, DM32, DM33, DM34, DM35, DM36, DM37, DM38, DM39, DM40, DM41, DM42, DM43, DM44, DM45, DM46, DM47, DM48, DM49, DL35, DL36, DL37, DL38, DL39, DL40, DL41, DL42, DL43, DL44, DL45, DL46, DL47, DL48, DL49, DL50"
+    route: "/studio/dataset-map"
     status: "built"
   - id: studio-pipeline-canvas
     name: "Studio: pipeline editor canvas"
-    where: "apps/workspace/src/ingest/dag/PipelineCanvas.tsx (read-only, :1–4), pipelineLayout.ts, pipelineGraphEdit.ts"
+    where: "apps/workspace/src/ingest/dag/PipelineCanvas.tsx (read-only, :1–4), pipelineLayout.ts, pipelineGraphEdit.ts; pages: packages/glass-shared/src/ingest/pipelineLayout.ts, apps/pages/server/views/pipelineCanvasWords.ts and tree-govuk/studio/pipeline-canvas.njk (the canvas drawn by the server, read-only, GOV.UK tree: IS4g1); apps/pages/modules/pipeline-canvas.ts (the palette, boxes added, chosen and removed, through the editor's forms: IS4g2a; the dots, lines joined and removed through the line form: IS4g2b; items dropped and links drawn, and the canvas's own address, /studio/pipelines/canvas, which opens the editor: IS4g2c)"
     slice: "IS4"
-    scenario: ""
-    route: ""
+    scenario: "PC1, PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9, PC10, PC11, PC12, PC13, PC14, PC15, PC16, PC17, PC18, PC19, PC20, PC21, PC22, PC23, PC24, PC25, PC26, PC27, PC28, PC29, PC30, PC31, PC32, PC33, PC34, PC35, PC36, PC37, PC38, PC39, PC40, PC41, PC42, PC43, PC44"
+    route: "/studio/pipelines/canvas"
     status: "planned"
   # Slice IS4a built the first part, read-only, in both trees: a dataset's pipelines, and one pipeline's steps in order (scenario PP).
-  # The node's drawer and its preview, the editing steps, Test, Deploy and Show YAML are later slices, so the row stays "planned" and
-  # its route stays empty (the path is in `tree-govuk/routes.yaml`, as `/alert-queue` is).
+  # Slice IS4b added a step's drawer, read, on the GOV.UK tree (scenario PD), the first part of the editor chain (spec/09 §1.5).
+  # IS4b to IS4e built the rest on the GOV.UK tree (a step's drawer and preview, the definition, editing by form, Test and Deploy),
+  # so the GOV.UK tree is complete for it and the route is the page's path; the row stays "planned" because "built" is the Default
+  # tree's page, whose twin is owed for 0.7.5.
   - id: studio-pipelines-place
     name: "Studio: Pipelines place (home, guided list, node drawer, YAML, staging step, expert SQL and fuzzy-match drawers)"
-    where: "apps/workspace/src/ingest/dag/ except the canvas and NodePreview: PipelineStudio.tsx, GuidedSteps.tsx, NodeDrawer.tsx, StagingDrawer.tsx+stagePanels.tsx+stagingSteps.ts (948), ExpertStepDrawer.tsx (414), PipelineYaml.tsx, studioMode.ts; pages apps/pages/server/pipelines.ts (the list and a pipeline's steps, read-only, both trees)"
+    where: "apps/workspace/src/ingest/dag/ except the canvas and NodePreview: PipelineStudio.tsx, GuidedSteps.tsx, NodeDrawer.tsx, StagingDrawer.tsx+stagePanels.tsx+stagingSteps.ts (948), ExpertStepDrawer.tsx (414), PipelineYaml.tsx, studioMode.ts; pages apps/pages/server/pipelines.ts (the list and a pipeline's steps, read-only, both trees), apps/pages/server/views/pipelineWords.ts and tree-govuk/studio/pipeline-drawer.njk (a step's drawer, read, GOV.UK tree: IS4b), apps/pages/server/pipelineDefinition.ts (the definition, read and saved by form: IS4d), apps/pages/server/pipelineEditing.ts and pipelineEditor.ts (editing by form: IS4c1)"
     slice: "IS4"
-    scenario: "B13, PP1, PP2, PP3, PP4, PP5, PP6, PP7, PP8, PP9, PP10, PP11, PP12, PP13, PP14, PPK1, PPO1, PPK2, PPO2"
-    route: ""
+    scenario: "B13, PP1, PP2, PP3, PP4, PP5, PP6, PP7, PP8, PP9, PP10, PP11, PP12, PP13, PP14, PPK1, PPO1, PPK2, PPO2, PD1, PD2, PD3, PD4, PD5, PD6, PD7, PD8, PD9, PD10, PD11, PD12, PD13, PD14, PD27, PD28, PD29, PD30, PD31, PD32, PD33, PD34, PD35, PD36, PD37, PD38, PE1, PE2, PE3, PE4, PE5, PE6, PE7, PE8, PE9, PE10, PE11, PE12, PE13, PE14, PE15, PE16, PE17, PE18, PE19, PE20, PE21, PE22, PE23, PE24, PE25, PE26, PE27, PE28, PE29, PE30, PE31, PE32, PE33, PE34, PE35, PE36, PE37, PE38, PE39, PE40, PE41, PE42, PE43, PE44, PE45, PE46, PE47, PE48, PE49, PE50, PE51, PE52, PE53, PE54, PE55, PE56, PE57, PE58, PE59, PE60, PE61, PE62, PE63, PE64, PE65, PE66, PE67"
+    route: "/studio/pipelines"
     status: "planned"
-  # The plan has not yet named a build for this row; the inventory's own slice is kept.
+  # Slice PV1 set this row's build to IS4 (the editor chain's), with a step's preview as tables on the GOV.UK tree (scenario PD,
+  # PD15 to PD26); the graph preview drawn with Sigma is PV2's, so the row stays "planned" with no route.
   - id: studio-preview
     name: "Studio: preview at every step"
-    where: "apps/workspace/src/ingest/dag/NodePreview.tsx (exists today: ADR-140 decision 14, :1–4)"
-    slice: "R3 (F)"
-    scenario: ""
-    route: ""
+    where: "apps/workspace/src/ingest/dag/NodePreview.tsx (exists today: ADR-140 decision 14, :1–4); pages apps/pages/server/pipelinePreview.ts (a step's preview as tables, GOV.UK tree: PV1); the graph drawn with the graph module: apps/pages/modules/graph/preview-graph.page.ts, and the preview's own address, /studio/pipelines/preview (PV2)"
+    slice: "IS4"
+    scenario: "PD15, PD16, PD17, PD18, PD19, PD20, PD21, PD22, PD23, PD24, PD25, PD26, PD39, PD40, PD41, PD42, PD43, PD44, PD45, PD46"
+    route: "/studio/pipelines/preview"
     status: "planned"
   # B1 indirectly; B13 by the walk through the Studio.
   - id: studio-map-step
     name: "Studio: Map step (row template, field bindings, its own Sigma instance; the only dragging in the Studio)"
-    where: "apps/workspace/src/ingest/map/ (MapEditor, MapScreen, MapCanvas :1–4, ElementInspector, FieldBindingEditor, SourceFieldsPanel, …)"
-    slice: "none named"
-    scenario: "B1, B13"
-    route: ""
+    where: "apps/workspace/src/ingest/map/ (MapEditor, MapScreen, MapCanvas :1–4, ElementInspector, FieldBindingEditor, SourceFieldsPanel, …); pages: apps/pages/server/mapStep.ts and tree-govuk/studio/map-step.njk (the bindings by form in the GOV.UK editor: IS4m1a; the suggested mapping, from packages/glass-shared/src/ingest/suggestMapping.ts, and Preview handling: IS4m1b); the row template drawn with the graph module: apps/pages/modules/graph/map-template.page.ts (IS4m2a); a column bound by drag or by Choose and Bind here, and the Map step's own address, /studio/pipelines/map (IS4m2b)"
+    slice: "IS4"
+    scenario: "B1, B13, MF1, MF2, MF3, MF4, MF5, MF6, MF7, MF8, MF9, MF10, MF11, MF12, MF13, MF14, MF15, MF16, MF17, MF18, MF19, MF20, MF21, MF22, MF23, MF24, MF25, MF26, MF27, MF28, MF29, MF30, MF31, MF32, MF33, MF34, MF35, MF36, MF37"
+    route: "/studio/pipelines/map"
     status: "planned"
   - id: studio-connect
     name: "Studio: Connect (with Profile and Deduplicate)"
     where: "apps/workspace/src/ingest/ConnectScreen.tsx, ProfileScreen.tsx, DeduplicateControl.tsx, mounted from dag/NodeDrawer.tsx"
     slice: "IS5f"
-    scenario: "B1, B2, B3"
-    route: ""
+    scenario: "B1, B2, B3, CN1, CN2, CN3, CN4, CN5, CN6, CN7, CN8, CN9, CN10, CN11, CN12, CN13, CN14, CN15, CN16, CN17, CN18, CN19, CN20, CN21, CN22, CN23, CN24, CN25, CN26, CN27, CN28, CN29, CN30, CN31, CN32"
+    route: "/studio/connect"
     status: "planned"
   # C1 (spec/08) is proposed, not owner-ruled.
   - id: studio-verify
     name: "Studio: Verify"
     where: "apps/workspace/src/ingest/verify/"
     slice: "IS5g"
-    scenario: "B13"
+    scenario: "B13, VF1, VF2, VF3, VF4, VF5, VF6, VF7, VF8, VF9, VF10, VF11"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row. C1 and C3 (spec/08) are proposed, not owner-ruled.
@@ -137,50 +141,50 @@ functions:
     name: "Studio: Checks"
     where: "apps/workspace/src/ingest/checks/ChecksScreen.tsx"
     slice: "R3 (H)"
-    scenario: ""
-    route: ""
+    scenario: "CH1, CH2, CH3, CH4, CH5, CH6, CH7, CH8, CH9, CH10"
+    route: "/studio/load-rules"
     status: "planned"
   - id: studio-publish
     name: "Studio: Publish and schedule"
     where: "apps/workspace/src/ingest/publish/"
     slice: "IS5e"
-    scenario: "B13"
-    route: ""
+    scenario: "B13, PB1, PB2, PB3, PB4, PB5, PB6, PB7, PB8, PB9, PB10, PB11, PB12, PB13, PB14, PB15, PB16, PB17, PB18, PB19, PB20, PB21, PB22, PB23, PB24, PB25, PB26, PB27, PB28, PB29, PB30"
+    route: "/studio/publish"
     status: "planned"
   - id: studio-runs
     name: "Studio: Runs (grid, revert)"
     where: "apps/workspace/src/ingest/runs/RunsTab.tsx, runsGrid.ts"
     slice: "IS5d"
-    scenario: "B13"
-    route: ""
+    scenario: "B13, RN1, RN2, RN3, RN4, RN5, RN6, RN7, RN8, RN9, RN10, RN11, RN12, RN13, RN14, RN15, RN16, RN17"
+    route: "/studio/runs"
     status: "planned"
   - id: studio-runs-promotions
     name: "Studio: Runs, analyst promotions"
     where: "apps/workspace/src/ingest/runs/promotions.tsx, promotionsApi.ts"
     slice: "IS5d"
-    scenario: ""
-    route: ""
+    scenario: "RP1, RP2, RP3, RP4, RP5, RP6, RP7, RP8, RP9, RP10, RP11, RP12, RP13, RP14, RP15, RP16, RP17, RP18, RP19, RP20, RP21, RP22, RP23"
+    route: "/studio/runs/promotions"
     status: "planned"
   - id: studio-runs-drawn-merge
     name: "Studio: Runs, merge a drawn dataset"
     where: "apps/workspace/src/ingest/runs/drawnMerge.tsx, drawnMergeApi.ts"
     slice: "IS5d"
-    scenario: ""
-    route: ""
+    scenario: "DW1, DW2, DW3, DW4, DW5, DW6, DW7, DW8, DW9, DW10, DW11, DW12, DW13, DW14"
+    route: "/studio/runs/drawn-merge"
     status: "planned"
   - id: studio-runs-external-orchestration
     name: "Studio: Runs, external orchestration"
     where: "apps/workspace/src/ingest/runs/ExternalOrchestration.tsx"
     slice: "IS5d"
-    scenario: ""
-    route: ""
+    scenario: "XO1, XO2, XO3, XO4, XO5, XO6, XO7, XO8, XO9, XO10, XO11, XO12"
+    route: "/studio/runs/external"
     status: "planned"
   - id: studio-releases
     name: "Studio: Releases"
     where: "apps/workspace/src/ingest/releases/"
     slice: "IS5a"
     scenario: "SR1, SR2, SR3, SR4, SR5, SR6, SR7, SR8, SR9, SR10, SR11, SR12, SR13, SR14, SR15, SR16, SK1, SK2, SK3, SK4, SO1, SO2, SO3"
-    route: ""
+    route: "/studio/releases"
     status: "planned"
   # Plain shared code with no screen. A whole-function line in PARITY_EXCEPTIONS.yaml.
   - id: studio-api-helpers

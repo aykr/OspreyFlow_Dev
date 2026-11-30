@@ -1,0 +1,115 @@
+{#- Studio › Deploy, on the GOV.UK tree (slice IS5e1; scenario PB): with no pipeline chosen, the dataset's pipelines as links; with one,
+    its name and status tag, and its actions as forms posted with the anti-forgery token, the case, the pipeline and the action: a
+    draft's Deploy as vN and Deploy and run now, a deployed pipeline's Run now, each a real disabled button with the reason beside it
+    where the person lacks a right. An outcome is a notification banner; a problem is an error summary. Complete without a script. The
+    words are `server/views/publishWords.ts`'s; the form's address is the module's (`dv.action`). -#}
+{% extends "studio/frame.njk" %}
+{% from "studio/rights.njk" import gated %}
+{% block place %}
+{% if dv.kind == "none" %}{% if dv.problem %}<p class="govuk-body">{{ dv.problem }}</p>{% endif %}
+{% elif dv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ dv.problem }}</p>
+{% elif dv.kind == "unreadable" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ dv.problem }}</p></div></div>
+{% elif dv.kind == "pipelines" %}
+<h2 class="govuk-heading-l">{{ dw.heading }}</h2>
+{% if dv.pipelines | length %}<p class="govuk-body">{{ dw.choose }}</p>
+<ul class="govuk-list">{% for p in dv.pipelines %}<li><a class="govuk-link" href="{{ p.href }}">{{ p.text }}</a></li>{% endfor %}</ul>
+{% else %}<p class="govuk-body">{{ dw.noPipelines }}</p>
+{% endif %}
+{% else %}{% set d = dv.draft %}
+{% if dv.banner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="deploy-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="deploy-banner-title">{{ dw.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ dv.banner[0] }}</p>{% if dv.banner | length > 1 %}<ul class="govuk-list">{% for line in dv.banner.slice(1) %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}</div>
+</div>
+{% endif %}
+<p class="govuk-body"><a class="govuk-link" href="{{ dv.back }}">{{ dw.back }}</a></p>
+<h2 class="govuk-heading-l">{{ dw.heading }} <span class="govuk-caption-m">{{ d.label }}</span></h2>
+<p class="govuk-body"><strong class="govuk-tag">{{ dv.status }}</strong></p>
+{% if dv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ dv.problem }}</p></div></div>
+{% endif %}
+{% if d.status == "flagged" %}<div class="govuk-inset-text" role="status">{{ dw.flagged }}</div>
+{% endif %}
+{% if d.status != "draft" %}<p class="govuk-body">{{ dw.committed }}</p>
+{% endif %}
+{% if d.status == "draft" %}<form method="post" action="{{ dv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="pipeline" value="{{ dv.pipelineId }}">
+<div class="govuk-button-group">
+{{ gated(dw.deployAs(d.version), dv.why.deploy, "deploy", "action", "deploy") }}
+{{ gated(dw.deployAndRun, dv.why.deployRun, "deploy-run", "action", "deploy-run") }}
+</div>
+</form>
+<p class="govuk-body"><a class="govuk-link" href="{{ dv.test }}">{{ dw.testLink }}</a></p>
+{% elif d.status == "published" %}<p class="govuk-body">{{ dw.runReads }}</p>
+<form method="post" action="{{ dv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="pipeline" value="{{ dv.pipelineId }}">
+{{ gated(dw.runNow, dv.why.run, "run", "action", "run") }}
+</form>
+{% endif %}
+{% if d.status == "published" or d.status == "flagged" %}<form method="post" action="{{ dv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="pipeline" value="{{ dv.pipelineId }}">
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="reopen"{% if dv.why.reopen %} disabled aria-describedby="why-reopen"{% endif %}>{{ dw.reopen }}</button>
+{% if dv.why.reopen %}<p id="why-reopen" class="govuk-hint" data-why-not>{{ dv.why.reopen }}</p>{% endif %}
+</form>
+{% endif %}
+{% if dv.schedule %}{% set s = dv.schedule %}{% set sf = s.form %}
+<h3 class="govuk-heading-m">{{ sw.heading }}</h3>
+{% if s.owned %}<p class="govuk-body">{{ sw.ownedExternally }}</p>
+{% else %}
+{% if s.paused %}<p class="govuk-body" role="status">{{ s.paused }}</p>
+{% endif %}
+{% if s.owner %}<p class="govuk-body">{{ s.owner }}</p>
+{% endif %}
+{% if s.preview %}<div class="govuk-inset-text" role="status" aria-label="Schedule preview"><p class="govuk-body">{{ sw.runs(s.preview.words) }}</p><p class="govuk-body">{{ sw.nextFive }}</p><ol class="govuk-list govuk-list--number">{% for r in s.preview.runs %}<li>{{ r }}</li>{% endfor %}</ol></div>
+{% endif %}
+<form method="post" action="{{ dv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="pipeline" value="{{ dv.pipelineId }}">
+<input type="hidden" name="drawn" value="{{ sf.kind }}">
+<fieldset class="govuk-fieldset"{% if s.why.schedule %} disabled aria-describedby="why-schedule"{% endif %}>
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ sw.legend }}</legend>
+<div class="govuk-form-group"><div class="govuk-radios">
+{% for k in s.kinds %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="schedule-kind-{{ k.id }}" name="kind" type="radio" value="{{ k.id }}"{% if k.id == sf.kind %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="schedule-kind-{{ k.id }}">{{ k.label }}</label></div>
+{% endfor %}</div></div>
+{% if sf.kind == "hourly" %}<div class="govuk-form-group"><label class="govuk-label" for="schedule-minute">{{ sw.minute }}</label><input class="govuk-input govuk-input--width-2" id="schedule-minute" name="minute" type="text" inputmode="numeric" value="{{ sf.minute }}"></div>
+{% endif %}
+{% if sf.kind == "weekly" %}<div class="govuk-form-group"><label class="govuk-label" for="schedule-day">{{ sw.day }}</label><select class="govuk-select" id="schedule-day" name="day">{% for d2 in s.days %}<option value="{{ d2.value }}"{% if d2.value == sf.day %} selected{% endif %}>{{ d2.label }}</option>{% endfor %}</select></div>
+{% endif %}
+{% if sf.kind == "daily" or sf.kind == "weekdays" or sf.kind == "weekly" %}<div class="govuk-form-group"><label class="govuk-label" for="schedule-time">{{ sw.time }}</label><div id="schedule-time-hint" class="govuk-hint">{{ sw.timeHint }}</div><input class="govuk-input govuk-input--width-5" id="schedule-time" name="time" type="text" value="{{ sf.time }}" aria-describedby="schedule-time-hint"></div>
+{% endif %}
+{% if sf.kind == "cron" %}<div class="govuk-form-group"><label class="govuk-label" for="schedule-cron">{{ sw.cron }}</label><input class="govuk-input govuk-input--width-20" id="schedule-cron" name="cron" type="text" spellcheck="false" value="{{ sf.cron }}"></div>
+{% endif %}
+{% if sf.kind != "none" %}<div class="govuk-form-group"><label class="govuk-label" for="schedule-zone">{{ sw.zone }}</label><select class="govuk-select" id="schedule-zone" name="zone">{% for z in s.zones %}<option value="{{ z }}"{% if z == sf.zone %} selected{% endif %}>{{ z }}</option>{% endfor %}</select></div>
+{% endif %}
+<div class="govuk-form-group"><label class="govuk-label" for="schedule-watch">{{ sw.watch }}</label><div id="schedule-watch-hint" class="govuk-hint">{{ s.watchHint }}</div><input class="govuk-input" id="schedule-watch" name="watch" type="text" value="{{ sf.watch }}"{% if s.watchDisabled %} disabled{% endif %} aria-describedby="schedule-watch-hint" spellcheck="false"></div>
+<p class="govuk-body">{{ sw.unscheduledOk }}</p>
+</fieldset>
+{% if s.why.schedule %}<p id="why-schedule" class="govuk-hint" data-why-not>{{ s.why.schedule }}</p>
+{% endif %}
+<div class="govuk-button-group">
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="schedule-continue"{% if s.why.schedule %} disabled aria-describedby="why-schedule"{% endif %}>{{ sw.continue }}</button>
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="schedule-preview"{% if s.why.schedule %} disabled aria-describedby="why-schedule"{% endif %}>{{ sw.preview }}</button>
+{% if s.why.schedule %}<button type="submit" class="govuk-button" name="action" value="schedule" disabled aria-describedby="why-schedule">{{ sw.update }}</button>
+{% else %}{{ gated(sw.update, s.why.update, "schedule-update", "action", "schedule") }}
+{% endif %}
+</div>
+</form>
+{% if s.pause %}<form method="post" action="{{ dv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="pipeline" value="{{ dv.pipelineId }}">
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="{{ s.pause }}"{% if s.why.update %} disabled aria-describedby="why-pause"{% endif %}>{{ sw.pause if s.pause == "pause" else sw.resume }}</button>
+{% if s.why.update %}<p id="why-pause" class="govuk-hint" data-why-not>{{ s.why.update }}</p>{% endif %}
+</form>
+{% endif %}
+{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

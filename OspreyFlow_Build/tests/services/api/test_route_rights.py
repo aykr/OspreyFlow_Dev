@@ -41,6 +41,11 @@ ROUTE_RIGHTS = {
     "dataset_model_impact": "edit_target_model",
     "make_dataset_model_live": "edit_target_model",
     "revert_dataset_model": "edit_target_model",
+    # IS2c1: the model's versions (ADR-152 X6), behind the dataset's own gate as the model read is.
+    "read_dataset_model_versions": "edit_target_model",
+    # IS2c2: a dataset's own reference lists, made without a Make live (ADR-152 X6), and read, behind the dataset's gate.
+    "create_dataset_reference_list": "edit_target_model",
+    "read_dataset_reference_lists": "edit_target_model",
     # ADR-140 Amendment 9 decision 4: Studio › Releases, behind the dataset's own gate; export also
     # asks publish_pipelines, import edit_pipelines (each route names both).
     "export_dataset_release": "edit_target_model",
@@ -48,6 +53,12 @@ ROUTE_RIGHTS = {
     # IS6a: a dataset's run order, behind the dataset's own gate; read and save both need edit_pipelines.
     "read_dataset_run_order": "edit_pipelines",
     "save_dataset_run_order": "edit_pipelines",
+    # IS6b1 (ADR-141 Amendment 4 item 2): a whole-dataset load, started from a case with Run now's
+    # rights (run_pipelines; the Loader role is that right; the case at editor level).
+    "start_dataset_load": "run_pipelines",
+    # IS6b2 (Amendment 4 item 8): its report, read under the dataset's own gate with the dataset map's right.
+    "list_dataset_loads": "edit_pipelines",
+    "read_dataset_load": "edit_pipelines",
     # ADR-141 (phase 10): owned externally, the run API, the quota bar and Operations' figures.
     "read_pipeline_owned_externally": "schedule_pipelines",
     "mark_pipeline_owned_externally": "schedule_pipelines",

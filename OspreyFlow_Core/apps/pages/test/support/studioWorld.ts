@@ -2,9 +2,10 @@
  * The Studio pages' test world (slice IS5a): the real app with the real page list, an in-memory store, a fake Conduit that
  * refuses what the real one refuses, and a sign-in whose bearer is the fake's person's. Synthetic throughout (rule 9).
  */
-import type { PagesTree } from "../../server/config.js";
 import { PAGES } from "../../server/pageList.js";
+import type { PagesTree } from "../../server/config.js";
 import type { IdentityProvider } from "../../server/identity.js";
+import type { PageModule } from "../../server/pages.js";
 import type { MemorySessionStore, SessionStore } from "../../server/sessionStore.js";
 import { build } from "./build.js";
 import type { Built } from "./build.js";
@@ -76,7 +77,7 @@ export interface World extends Built {
 }
 
 export interface WorldOptions {
-  /** The tree the service serves (`OSPREY_PAGES_TREE`): the default tree when left out (slice IS4a: a page of both trees). */
+  /** The tree the service serves (`OSPREY_PAGES_TREE`): the Default tree when left out (slices IS4a and GS0: a page of both trees). */
   tree?: PagesTree;
   /** How long the sign-in lasts by the app's own clock, in seconds, when a test wants the session's end to be near. */
   sessionSeconds?: number;
@@ -85,10 +86,25 @@ export interface WorldOptions {
    * session store is given into this list, so a test can show that no folder reaches it (the deployment's Valkey saves to disk).
    */
   sessionStoreWrites?: string[];
+  /** The page list, when a test wants its own (a throw-away page beside the real ones): the real list when left out. */
+  pages?: readonly PageModule[];
+  /** Extra template folders, searched after the tree's. */
+  viewDirs?: readonly string[];
+  /**
+   * The fake Conduit to start, when a test wants routes `fakeConduit.ts` does not answer (slice PV1: the pipeline editor's own
+   * fake, `pipelineEditorConduit.ts`, which answers its routes and passes every other on to `fakeConduit`): `fakeConduit` when
+   * left out.
+   */
+  conduit?: (people: Person[]) => Promise<FakeConduit>;
+  /**
+   * The built assets' folder and names, when a test reads which module a page loads (slice IS4g2a): none when left out, so a
+   * page draws no module script, as on a service whose assets were never built.
+   */
+  assets?: { dir: string; manifest: Record<string, string> };
 }
 
 export async function world(me: Person = person(), others: Person[] = [], options: WorldOptions = {}): Promise<World> {
-  const conduit = await fakeConduit([me, ...others]);
+  const conduit = await (options.conduit ?? fakeConduit)([me, ...others]);
   const logs: string[] = [];
   const clock = testClock();
   const base = providerFor(me.token);
@@ -103,8 +119,10 @@ export async function world(me: Person = person(), others: Person[] = [], option
         };
   const built = build({
     clock,
-    pages: PAGES,
+    pages: options.pages ?? PAGES,
     ...(options.tree ? { tree: options.tree } : {}),
+    ...(options.viewDirs ? { viewDirs: options.viewDirs } : {}),
+    ...(options.assets ? { assets: options.assets } : {}),
     ...(options.sessionStoreWrites
       ? {
           stagedApart: true,

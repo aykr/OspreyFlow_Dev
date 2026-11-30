@@ -117,6 +117,112 @@ export const TYPOLOGY_LABELS: Record<string, string>;
  * the package's own type. */
 export const MODEL_DEADLINE_MS: number;
 export const MODEL_DEADLINE_WORDS: string;
+/**
+ * The pipeline editor's pure edits (`packages/glass-shared/src/ingest/pipelineEdit.ts`, slice IS4c1), for `server/pipelineEditing.ts`,
+ * which is bundled with the package as `helpWords.ts` is. Only what the service uses is declared; `test/govuk/pipeline-editing.test.ts`
+ * holds each declaration to the package's own type.
+ */
+export declare namespace pipelineEdit {
+  interface PipelineNode {
+    id: string;
+    kind: string;
+    label: string;
+    config?: Record<string, unknown>;
+  }
+  interface PipelineEdge {
+    source: string;
+    target: string;
+  }
+  interface PipelineGraph {
+    nodes?: PipelineNode[];
+    edges?: PipelineEdge[];
+  }
+  type StagingKind = "lookup" | "join" | "filter" | "derive" | "union" | "dedupe" | "sql" | "fuzzy_match";
+  const STAGING_KIND_NAMES: Record<StagingKind, string>;
+  const DERIVE_OPERATIONS: readonly ["concat", "split", "substring", "date_parse", "arithmetic", "case_when", "normalise"];
+  function addSourceChain(graph: PipelineGraph, label: string): PipelineGraph;
+  function addStagingStep(graph: PipelineGraph, kind: StagingKind, afterId: string | null): { graph: PipelineGraph; id: string };
+  function removeNode(graph: PipelineGraph, nodeId: string): PipelineGraph;
+  function removeStagingStep(graph: PipelineGraph, stepId: string): PipelineGraph;
+  function rewireStaging(graph: PipelineGraph): PipelineGraph;
+  function stepInputs(node: PipelineNode): string[];
+  function withNodeConfig(graph: PipelineGraph, nodeId: string, config: Record<string, unknown>): PipelineGraph;
+  function withStepRecord(graph: PipelineGraph, stepId: string, config: Record<string, unknown>, label?: string): PipelineGraph;
+  // The targets (slice IS4c3).
+  interface TemplateItem {
+    ref: string;
+    pole_class: string;
+    type: string;
+    match_on?: string | null;
+    on_match?: "reference" | "reference_only" | "create";
+    [key: string]: unknown;
+  }
+  interface TemplateLink {
+    type: string;
+    from: string;
+    to: string;
+    [key: string]: unknown;
+  }
+  interface RowTemplate {
+    entities: TemplateItem[];
+    edges: TemplateLink[];
+  }
+  interface EdgeTypeShape {
+    name: string;
+    from: readonly string[];
+    to: readonly string[];
+    system?: boolean;
+    basis?: "direct" | "probabilistic" | null;
+  }
+  function linkTypesBetween(edgeTypes: readonly EdgeTypeShape[], fromType: string, toType: string): EdgeTypeShape[];
+  function addItem(template: RowTemplate, type: string, poleClass: string): { template: RowTemplate; ref: string };
+  function addLink(template: RowTemplate, type: string, from: string, to: string): RowTemplate;
+  function renameItem(template: RowTemplate, ref: string, to: string): RowTemplate | null;
+  function withItem(template: RowTemplate, ref: string, fields: Partial<TemplateItem>): RowTemplate;
+  function removeItem(template: RowTemplate, ref: string): RowTemplate;
+  function removeLink(template: RowTemplate, index: number): RowTemplate;
+  function writesSomething(template: RowTemplate): boolean;
+}
+
+/** The suggested mapping's rule (`packages/glass-shared/src/ingest/suggestMapping.ts`, slice IS4m1b), for `mapStep.ts`. */
+export declare namespace suggestedMapping {
+  const SUGGESTION_THRESHOLD: number;
+  interface SuggestColumn {
+    name: string;
+    matches: { adapter: string; rate: number }[];
+  }
+  interface Suggestion {
+    field: string;
+    column: string;
+    adapter: string;
+    rate: number;
+  }
+  function suggestMapping(fields: readonly string[], columns: readonly SuggestColumn[], taken: ReadonlySet<string>, catalogue: readonly { name: string; arity: number; parts: readonly string[] }[]): Suggestion[];
+}
+
+/** The pipeline canvas's layout (`packages/glass-shared/src/ingest/pipelineLayout.ts`, slice IS4g1), for `views/pipelineCanvasWords.ts`. */
+export declare namespace pipelineCanvas {
+  interface LayoutGraph {
+    nodes?: { id: string; kind?: string }[];
+    edges?: { source: string; target: string }[];
+  }
+  interface CanvasBox {
+    key: string;
+    kind: "step" | "item" | "link" | "end";
+    id: string;
+    nodeKind: string;
+    column: number;
+    row: number;
+    expert: boolean;
+  }
+  interface CanvasLayout {
+    boxes: CanvasBox[];
+    lines: { from: string; to: string }[];
+    columns: number;
+    rows: number;
+  }
+  function canvasLayout(graph: LayoutGraph, template: { entities: { ref: string }[]; edges: { from: string; to: string }[] } | null): CanvasLayout;
+}
 
 /*
  * For the saved view page's Matrix (`server/views/matrixWords.ts` and `server/views/savedViewWords.ts`; slices GG2b and GG2d): the

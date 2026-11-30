@@ -1,0 +1,90 @@
+{#- Studio › the dataset map on the GOV.UK tree (slice GS2; scenario DM, DM1 to DM24): the same view model as the Default tree's
+    `tree-default/studio/dataset-map.njk` (`server/datasetMap.ts`), drawn with GOV.UK markup written by hand and `DATASET_MAP_WORDS`.
+    The pipelines are a GOV.UK table with a caption and header cells; the order form is a fieldset per pipeline with labelled tick
+    boxes, the anti-forgery token, the case, the dataset and the number of the order the page read; a problem is an error summary.
+    The "Runs after" column is drawn only when an order is stored (dm.drawsOrder), never an empty one. No line between pipelines, and
+    no word on what the order should be. The model is named in words, and is a link only where Model is a page of this tree (DM10:
+    `placeOnPage`, from the pages the tree serves, slice F1). Under the order, "Load this dataset" (slice IS6b3; scenario DL, DL35
+    to DL37): one form offered by right, carrying the number of the order drawn, and the link to the dataset's loads; no count of
+    what will run. Complete without a script. -#}
+{% extends "studio/frame.njk" %}
+{% macro problemSummary(text) %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ text }}</p></div></div>{% endmacro %}
+{% macro intro() %}{% if placeOnPage("model") %}{% for t in f.tabs %}{% if t.id == "model" %}<p class="govuk-body">{{ mapWords.introBeforeModel }}<a class="govuk-link" href="{{ t.href }}">{{ mapWords.modelPlace }}</a>.</p>
+{% endif %}{% endfor %}{% else %}<p class="govuk-body">{{ mapWords.intro }}</p>
+{% endif %}{% endmacro %}
+{% block place %}
+{% if problem %}{{ problemSummary(problem) }}
+{% endif %}
+{% if dm.kind == "table" %}
+<section class="studio-dataset-map" aria-labelledby="dataset-map-heading">
+<h2 class="govuk-heading-m" id="dataset-map-heading">{{ mapWords.heading }}</h2>
+{{ intro() }}
+{% if notice %}<div class="govuk-inset-text" role="status">{{ notice }}</div>{% endif %}
+{% if dm.orderProblem %}{{ problemSummary(dm.orderProblem) }}
+{% endif %}
+<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ dm.caption }}</caption>
+<thead class="govuk-table__head">
+<tr class="govuk-table__row">{% for column in dm.columns %}<th scope="col" class="govuk-table__header">{{ column }}</th>{% endfor %}
+</tr>
+</thead>
+<tbody class="govuk-table__body">
+{% for row in dm.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ row.name }}</th><td class="govuk-table__cell">{{ row.status }}</td><td class="govuk-table__cell">{{ row.version }}</td><td class="govuk-table__cell">{{ row.stages }}</td>{% if dm.drawsOrder %}<td class="govuk-table__cell">{{ row.runsAfter }}</td>{% endif %}
+</tr>
+{% endfor %}</tbody>
+</table>
+<p class="govuk-body">{{ mapWords.sorted }}</p>
+{% if dm.orderLine %}<p class="govuk-body">{{ dm.orderLine }}</p>{% endif %}
+{% if dm.form %}
+<section aria-labelledby="run-order-heading">
+<h3 class="govuk-heading-s" id="run-order-heading">{{ mapWords.orderHeading }}</h3>
+<p class="govuk-body">{{ mapWords.orderIntro }}</p>
+<form method="post" action="/studio/dataset-map">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
+<input type="hidden" name="expected_version" value="{{ dm.form.expected }}">
+{% for set in dm.form.fieldsets %}<div class="govuk-form-group">
+<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ set.legend }}</legend>
+<div class="govuk-checkboxes govuk-checkboxes--small">
+{% for choice in set.choices %}<div class="govuk-checkboxes__item">
+<input class="govuk-checkboxes__input" type="checkbox" id="{{ choice.id }}" name="link" value="{{ choice.value }}"{% if choice.checked %} checked{% endif %}>
+<label class="govuk-label govuk-checkboxes__label" for="{{ choice.id }}">{{ choice.label }}</label>
+</div>
+{% endfor %}</div>
+</fieldset>
+</div>
+{% endfor %}<button type="submit" class="govuk-button">{{ mapWords.save }}</button>
+</form>
+</section>
+{% endif %}
+<section aria-labelledby="dataset-load-heading">
+<h3 class="govuk-heading-s" id="dataset-load-heading">{{ loadWords.heading }}</h3>
+<p class="govuk-body">{{ loadWords.sentence }}</p>
+{% if dm.load.form %}<form method="post" action="/studio/dataset-map">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="load">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
+<input type="hidden" name="expected_order_version" value="{{ dm.load.form.expected }}">
+<button type="submit" class="govuk-button">{{ loadWords.button }}</button>
+</form>
+{% elif dm.load.noneDeployed %}<p class="govuk-body">{{ loadWords.noneDeployed }}</p>
+{% endif %}<p class="govuk-body"><a class="govuk-link" href="{{ dm.load.loadsHref }}">{{ loadWords.loadsLink }}</a></p>
+</section>
+</section>
+{#- The drawn map (slice DM1) stands after GS2's section, a section of its own: GS2's table and its form are as GS2 left them. -#}
+{% include "studio/dataset-map-drawing.njk" %}
+{% elif dm.kind == "empty" %}
+<section class="studio-dataset-map" aria-labelledby="dataset-map-heading">
+<h2 class="govuk-heading-m" id="dataset-map-heading">{{ mapWords.heading }}</h2>
+{{ intro() }}
+<p class="govuk-body">{{ mapWords.empty }}</p>
+</section>
+{% elif dm.kind == "refused" %}
+<p class="govuk-body" role="note">{{ mapWords.refused }}</p>
+{% elif dm.kind == "unreadable" %}
+{{ problemSummary(mapWords.unreadable) }}
+{% endif %}
+{% endblock %}
