@@ -1,0 +1,228 @@
+{
+  "answers": [
+    {
+      "body": {
+        "alerts_by_week": [
+          {
+            "count": 3,
+            "typology": "structuring",
+            "week_start": "2026-10-05"
+          },
+          {
+            "count": 1,
+            "typology": "structuring",
+            "week_start": "2026-11-02"
+          },
+          {
+            "count": 2,
+            "typology": "structuring",
+            "week_start": "2026-11-09"
+          },
+          {
+            "count": 1,
+            "typology": "structuring",
+            "week_start": "2026-11-16"
+          },
+          {
+            "count": 2,
+            "typology": "structuring",
+            "week_start": "2026-11-23"
+          }
+        ],
+        "alerts_total": 9,
+        "as_of": "2026-11-23",
+        "drawing": null,
+        "generated_at": "2026-11-23T09:00:00Z",
+        "held": {
+          "held": 2,
+          "rejected": 1,
+          "released": 5
+        },
+        "kyc": null,
+        "monitoring": {
+          "closed_by_outcome": [
+            {
+              "count": 1,
+              "label": "false_positive",
+              "typology": "",
+              "week_start": "2026-11-16"
+            }
+          ],
+          "hotlist_matches": [],
+          "open_by_source": [
+            {
+              "age": "7 to 30 days",
+              "count": 3,
+              "label": "typology",
+              "typology": "structuring"
+            },
+            {
+              "age": "over 30 days",
+              "count": 3,
+              "label": "typology",
+              "typology": "structuring"
+            },
+            {
+              "age": "under a day",
+              "count": 2,
+              "label": "typology",
+              "typology": "structuring"
+            }
+          ],
+          "raised_by_rule": [
+            {
+              "count": 3,
+              "label": "typology",
+              "typology": "structuring",
+              "week_start": "2026-10-05"
+            },
+            {
+              "count": 1,
+              "label": "typology",
+              "typology": "structuring",
+              "week_start": "2026-11-02"
+            },
+            {
+              "count": 2,
+              "label": "typology",
+              "typology": "structuring",
+              "week_start": "2026-11-09"
+            },
+            {
+              "count": 1,
+              "label": "typology",
+              "typology": "structuring",
+              "week_start": "2026-11-16"
+            },
+            {
+              "count": 2,
+              "label": "typology",
+              "typology": "structuring",
+              "week_start": "2026-11-23"
+            }
+          ],
+          "team": [
+            {
+              "closed": 1,
+              "label": "typology",
+              "mine": 2,
+              "not_of_interest": 1,
+              "older_than_week": 6,
+              "typology": "structuring",
+              "unassigned": 3
+            }
+          ],
+          "time_to_close": [
+            {
+              "label": "under a day",
+              "value": 0
+            },
+            {
+              "label": "1 to 7 days",
+              "value": 0
+            },
+            {
+              "label": "7 to 30 days",
+              "value": 1
+            },
+            {
+              "label": "over 30 days",
+              "value": 0
+            }
+          ]
+        },
+        "open_by_age": [
+          {
+            "label": "under a day",
+            "value": 2
+          },
+          {
+            "label": "1 to 7 days",
+            "value": 0
+          },
+          {
+            "label": "7 to 30 days",
+            "value": 3
+          },
+          {
+            "label": "over 30 days",
+            "value": 3
+          }
+        ],
+        "outcomes": [
+          {
+            "claimed": 5,
+            "closed": 0,
+            "duplicate": 0,
+            "false_positive": 1,
+            "no_further_action": 0,
+            "open": 3,
+            "referred": 0,
+            "true_positive": 0,
+            "typology": "structuring"
+          }
+        ],
+        "period_weeks": 12,
+        "pole": {
+          "classes": [
+            {
+              "pole_class": "person",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "object",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "location",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "event",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "organisation",
+              "total": 0,
+              "types": []
+            }
+          ],
+          "counted_at": "2026-11-23T09:00:00Z",
+          "links": 0,
+          "other": []
+        }
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-team/reports",
+      "query": {
+        "weeks": "12"
+      },
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-busy": "editor",
+    "case-cards": "editor",
+    "case-customers": "editor",
+    "case-keys": "editor",
+    "case-kyc": "editor",
+    "case-none-open": "editor",
+    "case-nothing-closed": "editor",
+    "case-old-closures": "editor",
+    "case-old-open": "editor",
+    "case-open-ages": "editor",
+    "case-other-kinds": "editor",
+    "case-quiet": "editor",
+    "case-team": "editor",
+    "case-wing": "editor"
+  },
+  "reader": "official-editor",
+  "route": "report-route",
+  "world": "team",
+  "written_by": "python -m scripts.page_goldens --write report-route"
+}

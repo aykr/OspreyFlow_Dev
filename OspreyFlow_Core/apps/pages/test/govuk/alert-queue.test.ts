@@ -4,10 +4,17 @@
  * B13, B14 and B20 says what a person who only reads the queue is shown). `tests/glass_trees/test_govuk_alert_queue_scenario.py` holds the
  * scenario, this file's case titles, the function row, the route list and the page's source in step.
  *
- * The Conduit here is `alertQueueConduit.ts`: a real server on a free port that refuses what the real queue route refuses (no bearer, the
- * right, the rows not offered, a case not held, the query's own checks) and leaves out an alert the reader's clearance does not cover. A page
- * is only as safe as the answer it is given, so each access case is made in both directions: what the Conduit sends is drawn whole, and what
- * it does not send is nowhere on the page.
+ * **The Conduit here answers with the real routes' own answers** (slice RM1b; the owner's GR3b ruling (a), 25 November 2026): the
+ * golden Conduit (`test/support/goldenConduit.ts`) serves what `GET /v1/investigations/{id}/alert-queue` and `GET /v1/investigations`
+ * answered when they were run in process over synthetic worlds (the build record's `tests/glass_trees/page_goldens/alert_queue_route.py`
+ * and `case_list_route.py`; `python -m scripts.page_goldens --write alert-queue-route case-list-route`), refusals and 422s included, and
+ * `tests/glass_trees/test_page_goldens.py` fails when a golden is not what the route answers now. So every row, case and refusal a case
+ * below reads is the route's, and no row is written here. Each reader is one of the worlds' (`official-analyst`, `secret-analyst`, ...),
+ * signed in with a bearer of its own.
+ *
+ * **A Conduit that is not the route** (`conduit.fault`): where a case needs a Conduit that fails, sends a body the route never sends, or does
+ * not leave out an alert it should, it says so in those words and sets the fault switch; a fault is never a golden, because no real route
+ * produces it (the brief's question 1 (a)). The rows such a case changes are the goldens' own rows, changed in one field.
  *
  * Which test fails if the invariant is broken (rule 12):
  *  - a row not drawn, drawn out of order, a field the page should not draw (an id, an entity, a citation), a second read   -> AQ1
@@ -23,6 +30,7 @@
  * Every planted fault is the real page (or the real Conduit's answer) with one thing changed, run through the same function that finds
  * nothing in the real one (AQ11, rule 15).
  */
+import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,14 +39,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Express } from "express";
 import { TYPOLOGY_LABELS, typologyLabel } from "@ospreyflow/glass-shared";
 
+import type { QueuedAlert } from "../../../../packages/schemas/generated/QueuedAlert.js";
 import { PAGES } from "../../server/pageList.js";
-import { typologyWords } from "../../server/views/alertQueueWords.js";
+import { queueRows, typologyWords } from "../../server/views/alertQueueWords.js";
 import { build } from "../support/build.js";
+import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
+import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
 import type { Signed } from "../support/http.js";
 import { textOf, providerFor } from "../support/studioWorld.js";
-import { aCase, aReader, aRow, queueConduit } from "./alertQueueConduit.js";
-import type { Held, QueueConduit, QueuedAlert, Reader } from "./alertQueueConduit.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...parts: string[]): string => {
@@ -46,7 +55,36 @@ const read = (...parts: string[]): string => {
   return existsSync(file) ? readFileSync(file, "utf8") : "";
 };
 
-// ------------------------------------------------------------------------------------------------ the world
+// ------------------------------------------------------------------------------------------------ the world (the routes' goldens)
+
+const QUEUE_ROUTE = "alert-queue-route";
+const CASE_LIST_ROUTE = "case-list-route";
+/** The worlds' readers (`alert_queue_route.READERS`): each golden names one, never a bearer. */
+const READERS = ["official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody", "filter-official", "filter-secret"] as const;
+type Who = (typeof READERS)[number];
+/** The worlds' cases, by id (`alert_queue_route.CASES`). */
+const WING = "case-wing";
+const HARBOUR = "case-harbour";
+const QUIET = "case-quiet";
+const WORDS_CASE = "case-words";
+const MANY = "case-many";
+const queuePath = (caseId: string): string => `/v1/investigations/${caseId}/alert-queue`;
+
+/** What the queue route answered a reader for a world (`query` as `status=all`), as the golden holds it. */
+const queueOf = (world: string, reader: Who, query = ""): QueuedAlert[] => goldenOf(QUEUE_ROUTE, world, reader, query).body as QueuedAlert[];
+const casesOf = (reader: Who): { id: string; name: string }[] => goldenOf(CASE_LIST_ROUTE, "cases", reader, "").body as { id: string; name: string }[];
+/** The one alert of `wing` only the SECRET reader may see (`alert_queue_route.HIDDEN_ALERT`), as the route sent it to them. */
+function hiddenRow(): QueuedAlert {
+  const row = queueOf("wing", "secret-analyst").find((r) => r.alert.id === "alert-wing-restricted");
+  if (!row) throw new Error("the secret reader's golden has lost the alert only they may see");
+  return row;
+}
+/** A golden row by its words. */
+function rowOf(rows: QueuedAlert[], summary: string): QueuedAlert {
+  const row = rows.find((r) => r.summary === summary);
+  if (!row) throw new Error(`no golden row says ${JSON.stringify(summary)}`);
+  return row;
+}
 
 const stops: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -54,7 +92,7 @@ afterEach(async () => {
 });
 
 interface Person {
-  reader: Reader;
+  token: string;
   app: Express;
   signed: Signed;
   logs: string[];
@@ -62,35 +100,47 @@ interface Person {
 }
 
 interface World {
-  conduit: QueueConduit;
+  conduit: GoldenConduit;
   /** Signs a reader in to a service of their own (their bearer is the one their sessions carry), for a tree. */
-  as(reader: Reader, tree?: "govuk" | "default"): Promise<Person>;
+  as(reader: Who | { token: string }, tree?: "govuk" | "default"): Promise<Person>;
 }
 
-async function world(readers: Reader[], alerts: Held[], options: { reach?: boolean } = {}): Promise<World> {
-  const conduit = await queueConduit({ readers, alerts, ...options });
+async function world(): Promise<World> {
+  const tokens = Object.fromEntries(READERS.map((r) => [r, `tok-${r}-${randomBytes(12).toString("hex")}`]));
+  const conduit = await goldenConduit([QUEUE_ROUTE, CASE_LIST_ROUTE], tokens);
   stops.push(() => conduit.stop());
   return {
     conduit,
     async as(reader, tree = "govuk") {
+      const token = typeof reader === "string" ? (conduit.tokens[reader] as string) : reader.token;
       const logs: string[] = [];
       const built = build({
         pages: PAGES,
         tree,
-        identityProvider: providerFor(reader.token, `sub-${reader.token}`),
+        identityProvider: providerFor(token, `sub-${token}`),
         forward: { conduitUrl: conduit.url, bodyMaxBytes: 1024 * 1024, uploadMaxBytes: 8 * 1024 * 1024, upstreamTimeoutSeconds: 5 },
         log: (message) => logs.push(message),
       });
       const signed = await signIn(built.app);
       const api = request(built.app);
-      return { reader, app: built.app, signed, logs, get: (path) => api.get(path).set("Cookie", signed.cookie) };
+      return { token, app: built.app, signed, logs, get: (path) => api.get(path).set("Cookie", signed.cookie) };
     },
   };
 }
 
-const held = (caseId: string, row: QueuedAlert, needs?: string): Held => ({ caseId, row, ...(needs === undefined ? {} : { needs }) });
 const queueUrl = (caseId: string): string => `/alert-queue?case=${encodeURIComponent(caseId)}`;
-const queueCalls = (conduit: QueueConduit): string[] => conduit.calls.filter((c) => /alert-queue$/.test(c.path)).map((c) => c.url);
+const queueCalls = (conduit: GoldenConduit): string[] => conduit.calls.filter((c) => /alert-queue$/.test(c.path)).map((c) => c.url);
+/**
+ * A golden row with one field changed (`alert.status`, `kind`): what a Conduit that is not the route might send. Named by its path, so no
+ * row is written here as an object of its own (`test_the_queue_page_reads_no_hand_written_rows`).
+ */
+function changed(row: QueuedAlert, path: string, value: unknown): QueuedAlert {
+  const copy = structuredClone(row) as unknown as Record<string, unknown>;
+  const parts = path.split(".");
+  const holder = parts.length === 2 ? (copy[parts[0] as string] as Record<string, unknown>) : copy;
+  holder[parts[parts.length - 1] as string] = value;
+  return copy as unknown as QueuedAlert;
+}
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
@@ -203,11 +253,15 @@ function scriptsOffProblems(html: string): string[] {
   return found;
 }
 
-/** The forms a page has, other than the layout's sign-out (AQ8). */
+/** The forms a page has, other than the layout's sign-out and the queue's own GET filter form (AQ8; RM1f: a GET to this page writes nothing). */
 function formProblems(html: string): string[] {
-  const forms = [...strip(html).matchAll(/<form\b([^>]*)>/g)].filter((m) => attr(m[1] as string, "action") !== "/session/sign-out");
+  const allowed = (tag: string): boolean =>
+    attr(tag, "action") === "/session/sign-out" || (attr(tag, "method") === "get" && attr(tag, "action") === "/alert-queue");
+  const forms = [...strip(html).matchAll(/<form\b([^>]*)>/g)].filter((m) => !allowed(m[1] as string));
   return forms.map((m) => `a form that is not the sign-out:${m[1] as string}`);
 }
+/** RM1f: the filter form's stops, in React's order (whose, how old, which, what kind, how severe), then Filter. */
+const FILTER_STOPS = ["select: ", "input: ", "select: ", "select: ", "select: ", "button: Filter"];
 
 /** A count the page states of its own (AQ7): a number of alerts, rows, results or cases anywhere but in the rows' own words. */
 function countProblems(html: string): string[] {
@@ -245,9 +299,14 @@ const NOWHERE = "/nothing-is-served-here";
 
 // ------------------------------------------------------------------------------------------------ the table
 
+/** The page with each row's own link to its alert taken out (RM1c): what is left must carry no id. */
+const withoutOwnLinks = (html: string, rows: QueuedAlert[]): string =>
+  rows.reduce((page, r) => page.split(`href="/alerts?alert=${encodeURIComponent(r.alert.id)}"`).join('href=""'), html);
+
 const COLUMNS = ["Alert", "Kind", "State", "When", "Case"];
+/** What a row rests on and the ids it carries: none is on the page. The alert's own id is not here: since RM1c it is written once, inside
+ * the row's link to the alert's own page, and `withoutOwnLinks` takes those links out before a page is searched. */
 const MARKER_FIELDS = (r: QueuedAlert): string[] => [
-  r.alert.id,
   r.alert.rule_id,
   r.alert.owner_id,
   ...(r.alert.referent_node_ids ?? []),
@@ -257,20 +316,15 @@ const MARKER_FIELDS = (r: QueuedAlert): string[] => [
   ...(r.alert.event_ids ?? []),
   r.alert.alert_node_id ?? "",
   ...(r.alert.citations ?? []).flatMap((c) => [c.words, ...(c.node_ids ?? [])]),
-];
+].filter((marker) => marker !== "");
 
 describe("the alert queue page (the govuk tree)", () => {
   it("AQ1: reads the case's queue once, as the person, and draws one row for each alert the Conduit sent, in the order sent, and nothing else of the alert", async () => {
-    const mine = aCase({ name: "Wing review" });
-    const reader = aReader({ cases: [mine] });
-    const rows = [
-      aRow({ summary: "Payments just under the limit from account A" }),
-      aRow({ summary: "A hotlisted number appears in a new seizure record", row: { kind: "hotlist", severity: "high" } }),
-      aRow({ summary: "Third finding, raised last", alert: { created_at: "2026-11-20T07:05:00Z" } }),
-    ];
-    const w = await world([reader], rows.map((r) => held(mine.id, r)));
-    const p = await w.as(reader);
-    const res = await p.get(queueUrl(mine.id));
+    const rows = queueOf("wing", "official-analyst");
+    expect(rows.length).toBeGreaterThan(1);
+    const w = await world();
+    const p = await w.as("official-analyst");
+    const res = await p.get(queueUrl(WING));
     expect(res.status).toBe(200);
     expect(res.type).toMatch(/html/);
     const grid = gridOf(res.text);
@@ -280,76 +334,87 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(grid?.caption).toBe("Open, claimed and closing alerts in Wing review");
     expect(grid?.rows.map((r) => r[0])).toEqual(rows.map((r) => r.summary));
     expect(grid?.rows.every((r) => r.length === COLUMNS.length && r[4] === "Wing review")).toBe(true);
-    // Nothing an alert rests on, and no id: every field the page does not draw is a marker, and none is in the page.
-    expect(leakProblems(res.text, rows.flatMap(MARKER_FIELDS))).toEqual([]);
+    // Nothing an alert rests on, and no id: every field the page does not draw is a marker, and none is in the page. (A typology alert's
+    // stored words name its entities by id; the route sends its summary with each named instead.)
+    expect(leakProblems(withoutOwnLinks(res.text, rows), rows.flatMap(MARKER_FIELDS).filter((m) => !rows.some((r) => r.summary === m)))).toEqual([]);
+    // Each row's alert words are a link to the alert's own page (RM1c), and its id is written nowhere else.
+    expect(focusable(mainOf(res.text)).filter((s) => s.href?.startsWith("/alerts?")).map((s) => s.href)).toEqual(rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`));
+    expect(leakProblems(withoutOwnLinks(res.text, rows), rows.map((r) => r.alert.id))).toEqual([]);
     // One read of the queue, with no filter, and one of the case list for the case's name: nothing else, and never a write.
-    expect(queueCalls(w.conduit)).toEqual([`/v1/investigations/${mine.id}/alert-queue`]);
-    expect(w.conduit.calls.map((c) => `${c.method} ${c.path}`).sort()).toEqual([`GET /v1/investigations`, `GET /v1/investigations/${mine.id}/alert-queue`]);
+    expect(queueCalls(w.conduit)).toEqual([queuePath(WING)]);
+    expect(w.conduit.calls.map((c) => `${c.method} ${c.path}`).sort()).toEqual([`GET /v1/investigations`, `GET ${queuePath(WING)}`]);
+    expect(w.conduit.misses).toEqual([]);
     const heading = headings(mainOf(res.text));
     expect(heading[0]).toEqual({ level: 1, text: "Alert queue" });
   });
 
   it("AQ1: a field the page does not draw changes nothing on it (the census of the row's own fields)", async () => {
-    const mine = aCase();
-    const reader = aReader({ cases: [mine] });
-    const whole = aRow({ row: { assignee_name: "Sam Example", kind: "hotlist" }, alert: { status: "claimed" } });
+    // Each of the route's own rows below, sent alone by a Conduit that is not the route, then again with each field it does not draw
+    // changed: a claimed typology alert held by a named person (its typology is its kind's words), and a hotlist alert.
+    const rows = queueOf("wing", "official-analyst");
+    const claimed = rowOf(rows, "Money moved on within the hour by Avery Lane");
+    const hotlist = rowOf(rows, "A hotlisted identifier appeared: Avery Lane");
+    expect([claimed.assignee_name, claimed.kind, hotlist.kind]).toEqual(["Sam Example", "typology", "hotlist"]);
     const DRAWN_ROW = new Set(["alert", "summary", "kind", "suppressed", "assignee_name"]);
-    const DRAWN_ALERT = new Set(["status", "created_at"]);
+    const w = await world();
+    const p = await w.as("official-analyst");
     const readPage = async (row: QueuedAlert): Promise<string> => {
-      const w = await world([reader], [held(mine.id, row)]);
-      const p = await w.as(reader);
-      const res = await p.get(queueUrl(mine.id));
+      w.conduit.fault = { path: queuePath(WING), body: [row] };
+      const res = await p.get(queueUrl(WING));
       expect(res.status).toBe(200);
       return sameFor(res.text, p.signed.csrf);
     };
-    const real = await readPage(whole);
-    for (const key of Object.keys(whole)) {
-      if (DRAWN_ROW.has(key)) continue;
-      const changed = structuredClone(whole) as Record<string, unknown>;
-      changed[key] = key === "summary" ? "x" : null;
-      expect(await readPage(changed as unknown as QueuedAlert), `the page draws the row's ${key}`).toBe(real);
-    }
-    for (const key of Object.keys(whole.alert)) {
-      if (DRAWN_ALERT.has(key)) continue;
-      const changed = structuredClone(whole);
-      (changed.alert as Record<string, unknown>)[key] = key === "id" ? "other-id" : null;
-      expect(await readPage(changed), `the page draws the alert's ${key}`).toBe(real);
+    for (const whole of [claimed, hotlist]) {
+      // The id is the address of the alert's own page (RM1c): drawn, inside its link alone.
+      const drawnAlert = new Set(["id", "status", "created_at", ...(whole.kind === "typology" ? ["typology"] : [])]);
+      const real = await readPage(whole);
+      for (const key of Object.keys(whole)) {
+        if (DRAWN_ROW.has(key)) continue;
+        const other = structuredClone(whole) as unknown as Record<string, unknown>;
+        other[key] = key === "summary" ? "x" : null;
+        expect(await readPage(other as unknown as QueuedAlert), `the page draws the ${whole.kind} row's ${key}`).toBe(real);
+      }
+      for (const key of Object.keys(whole.alert)) {
+        if (drawnAlert.has(key)) continue;
+        const other = structuredClone(whole);
+        (other.alert as unknown as Record<string, unknown>)[key] = key === "id" ? "other-id" : null;
+        expect(await readPage(other), `the page draws the ${whole.kind} alert's ${key}`).toBe(real);
+      }
     }
   });
 
   it("AQ2: says each kind, each state, a holder's name, a suppressed alert and the time in words, the React queue's words", async () => {
-    const mine = aCase({ name: "Wing review" });
-    const reader = aReader({ cases: [mine] });
-    const cases: [QueuedAlert, string[]][] = [
-      [aRow({ row: { kind: "typology" }, alert: { typology: "structuring" } }), ["Structuring", "Open", "24 November 2026, 09:15 UTC"]],
-      [aRow({ row: { kind: "typology" }, alert: { typology: "dormant_reactivated" } }), ["Dormant account reactivated", "Open", "24 November 2026, 09:15 UTC"]],
-      [aRow({ row: { kind: "typology" }, alert: { typology: null } }), ["Alert", "Open", "24 November 2026, 09:15 UTC"]],
-      [aRow({ row: { kind: "typology" }, alert: { typology: "a_typology_nobody_named" } }), ["Alert", "Open", "24 November 2026, 09:15 UTC"]],
-      [aRow({ row: { kind: "analyst" }, alert: { rule_id: "analyst:dataset:harbour-extract" } }), ["Dataset alert", "Open", "24 November 2026, 09:15 UTC"]],
-      [aRow({ row: { kind: "hotlist" } }), ["Hotlist", "Open", "24 November 2026, 09:15 UTC"]],
-      [aRow({ row: { kind: "monitor" }, alert: { status: "claimed", assignee: "who" }, summary: "Claimed with a name" }), ["Watched pattern", "Claimed", "24 November 2026, 09:15 UTC"]],
-      [aRow({ row: { kind: "analyst" }, alert: { status: "closing" } }), ["Raised by an analyst", "Closing", "24 November 2026, 09:15 UTC"]],
-      [aRow({ row: { kind: "drawn_watch" }, alert: { status: "closed" } }), ["A load met a drawn item", "Closed", "24 November 2026, 09:15 UTC"]],
-    ];
-    const named = aRow({ row: { assignee_name: "Sam Example" }, alert: { status: "claimed", assignee: "sam" }, summary: "Held by someone" });
-    const suppressed = aRow({ row: { suppressed: true }, alert: { suppressed_until: "2026-12-01T00:00:00Z", suppress_reason: "reason-marker" }, summary: "Suppressed one" });
-    const offset = aRow({ alert: { created_at: "2026-11-24T10:15:00+01:00" }, summary: "Written with an offset" });
-    const all = [...cases.map(([r]) => r), named, suppressed, offset];
-    const w = await world([reader], []);
-    // The queue is answered as given (closed and closing included): this case is about the words, not about which states the route sends.
-    w.conduit.fault = { on: "queue", body: all };
-    const res = await (await w.as(reader)).get(queueUrl(mine.id));
+    const rows = queueOf("words", "official-analyst");
+    const w = await world();
+    const res = await (await w.as("official-analyst")).get(queueUrl(WORDS_CASE));
     expect(res.status).toBe(200);
     const grid = gridOf(res.text);
-    cases.forEach(([row, [kind, state, when]], i) => {
-      expect(grid?.rows[i]?.slice(1, 4), row.summary).toEqual([kind, state, when]);
-    });
-    const after = cases.length;
-    expect(grid?.rows[after]?.[2]).toBe("Claimed by Sam Example");
-    expect(grid?.rows[after + 1]?.[2]).toBe("Open, suppressed");
+    const drawn = (summary: string): string[] | undefined => grid?.rows.find((r) => r[0] === summary)?.slice(1, 4);
+    const when = "20 November 2026, 09:15 UTC";
+    const expected: [string, string[]][] = [
+      ["A structuring finding", ["Structuring", "Open", when]],
+      ["A dormant account woke", ["Dormant account reactivated", "Open", when]],
+      ["A typology nobody named", ["Alert", "Open", when]],
+      ["A dataset alert: Jordan Reed", ["Dataset alert", "Open", when]],
+      ["A hotlisted identifier appeared: Avery Lane", ["Hotlist", "Open", when]],
+      // Claimed by someone the identity provider gives no name for: the state alone, never an id.
+      ["A watched pattern matched: Avery Lane", ["Watched pattern", "Claimed", when]],
+      ["Raised by hand: Avery Lane", ["Raised by an analyst", "Closing", when]],
+      ["Held by someone", ["Structuring", "Claimed by Sam Example", when]],
+      ["Suppressed one", ["Structuring", "Open, suppressed", when]],
+      // Raised at 10:15 an hour east of Greenwich: said in UTC.
+      ["Written with an offset", ["Structuring", "Open", when]],
+    ];
+    expect(grid?.rows.map((r) => r[0])).toEqual(rows.map((r) => r.summary));
+    for (const [summary, words] of expected) expect(drawn(summary), summary).toEqual(words);
     expect(res.text).not.toContain("reason-marker");
-    expect(grid?.rows[after + 2]?.[3]).toBe("24 November 2026, 09:15 UTC");
-    expect(res.text).toMatch(/<time datetime="2026-11-24T09:15:00\.000Z">24 November 2026, 09:15 UTC<\/time>/);
+    expect(res.text).not.toContain(">who<");
+    expect(res.text).toMatch(/<time datetime="2026-11-20T09:15:00\.000Z">20 November 2026, 09:15 UTC<\/time>/);
+    // A closed alert is sent when the route is asked for every state (`status=all`, which RM1f's filters will ask): its words, read from
+    // the route's own row by the words the page draws with.
+    const closed = queueOf("words", "official-analyst", "status=all").find((r) => r.alert.status === "closed");
+    expect(closed?.kind).toBe("drawn_watch");
+    expect(queueRows([closed])?.[0]).toMatchObject({ kind: "A load met a drawn item", state: "Closed", when });
   });
 
   it("AQ2: a typology alert is named by its typology exactly as the React queue names it (the shared table, every key of it)", () => {
@@ -362,55 +427,50 @@ describe("the alert queue page (the govuk tree)", () => {
   });
 
   it("AQ3: with no case lists the cases the Conduit sends as links to their queues, and reads no queue", async () => {
-    const one = aCase({ name: "Wing review" });
-    const two = aCase({ id: "case with / and ?", name: "Harbour & <quay> case" });
-    const reader = aReader({ cases: [one, two] });
-    const w = await world([reader], [held(one.id, aRow())]);
-    const p = await w.as(reader);
+    const cases = casesOf("official-analyst");
+    // The route's list holds a case whose id is no plain name and whose name holds markup: each link is still its own, escaped.
+    expect(cases.map((c) => c.id)).toContain("case with / and ?");
+    const w = await world();
+    const p = await w.as("official-analyst");
     for (const path of ["/alert-queue", "/alert-queue?case="]) {
       const res = await p.get(path);
       expect(res.status).toBe(200);
       const links = focusable(mainOf(res.text)).filter((s) => s.href?.startsWith("/alert-queue")).map((s) => [s.text, s.href]);
-      expect(links).toEqual([
-        ["Wing review", `/alert-queue?case=${encodeURIComponent(one.id)}`],
-        ["Harbour & <quay> case", `/alert-queue?case=${encodeURIComponent(two.id)}`],
-      ]);
+      expect(links).toEqual(cases.map((c) => [c.name, `/alert-queue?case=${encodeURIComponent(c.id)}`]));
       expect(res.text).not.toContain("<quay>");
       expect(gridOf(res.text)).toBeUndefined();
     }
     expect(queueCalls(w.conduit)).toEqual([]);
     // No case held: said in words, with no link. The list that could not be read: said, and no link and no table.
-    const nobody = aReader({ cases: [] });
-    const w2 = await world([nobody], []);
-    const empty = await (await w2.as(nobody)).get("/alert-queue");
+    expect(casesOf("nobody")).toEqual([]);
+    const empty = await (await w.as("nobody")).get("/alert-queue");
     expect(empty.status).toBe(200);
     expect(textOf(mainOf(empty.text))).toContain("You do not hold any case yet.");
     expect(focusable(mainOf(empty.text)).filter((s) => s.href?.startsWith("/alert-queue"))).toEqual([]);
-    w.conduit.fault = { on: "cases", status: 500 };
+    // A Conduit that is not the route: the case list failing, then a body that is not a list.
+    w.conduit.fault = { path: "/v1/investigations", status: 500 };
     const broken = await p.get("/alert-queue");
     expect(broken.status).toBe(502);
     expect(textOf(mainOf(broken.text))).toContain("The list of your cases could not be read. Try again in a few minutes.");
     expect(focusable(mainOf(broken.text)).filter((s) => s.href?.startsWith("/alert-queue?"))).toEqual([]);
-    w.conduit.fault = { on: "cases", body: { not: "a list" } };
+    w.conduit.fault = { path: "/v1/investigations", body: { not: "a list" } };
     expect((await p.get("/alert-queue")).status).toBe(502);
   });
 
   it("AQ3: a queue read still works when the case list cannot be, and says 'This case' for the case's name", async () => {
-    const mine = aCase({ name: "Wing review" });
-    const reader = aReader({ cases: [mine] });
-    const w = await world([reader], [held(mine.id, aRow({ summary: "A finding" }))]);
-    w.conduit.fault = { on: "cases", status: 503 };
-    const res = await (await w.as(reader)).get(queueUrl(mine.id));
+    const w = await world();
+    // A Conduit that is not the route: the case list unavailable while the queue is the route's own.
+    w.conduit.fault = { path: "/v1/investigations", status: 503 };
+    const res = await (await w.as("official-analyst")).get(queueUrl(WING));
     expect(res.status).toBe(200);
     expect(gridOf(res.text)?.rows[0]?.[4]).toBe("This case");
     expect(gridOf(res.text)?.caption).toBe("Open, claimed and closing alerts in this case");
   });
 
   it("AQ4: a queue with no alert says so in words and draws no table", async () => {
-    const mine = aCase();
-    const reader = aReader({ cases: [mine] });
-    const w = await world([reader], []);
-    const res = await (await w.as(reader)).get(queueUrl(mine.id));
+    expect(queueOf("quiet", "official-analyst")).toEqual([]);
+    const w = await world();
+    const res = await (await w.as("official-analyst")).get(queueUrl(QUIET));
     expect(res.status).toBe(200);
     expect(gridOf(res.text)).toBeUndefined();
     expect(textOf(mainOf(res.text))).toContain("There are no alerts for you to see in this case.");
@@ -418,19 +478,20 @@ describe("the alert queue page (the govuk tree)", () => {
   });
 
   it("AQ4: a queue that cannot be read says so, draws no table and no zero, and one bad row makes the whole queue unreadable", async () => {
-    const mine = aCase();
-    const reader = aReader({ cases: [mine] });
-    const good = aRow({ summary: "A good row" });
-    const w = await world([reader], []);
-    const p = await w.as(reader);
+    const words = queueOf("words", "official-analyst");
+    const good = rowOf(words, "A structuring finding");
+    const analyst = rowOf(words, "A dataset alert: Jordan Reed");
+    const w = await world();
+    const p = await w.as("official-analyst");
     const unreadable = async (why: string): Promise<void> => {
-      const res = await p.get(queueUrl(mine.id));
+      const res = await p.get(queueUrl(WORDS_CASE));
       expect(res.status, why).toBe(502);
       expect(gridOf(res.text), why).toBeUndefined();
       expect(textOf(mainOf(res.text)), why).toContain("The alert queue could not be read. Nothing has changed. Try again in a few minutes.");
       expect(textOf(mainOf(res.text)), why).not.toMatch(/no alerts/i);
-      expect(res.text, why).not.toContain("A good row");
+      expect(res.text, why).not.toContain(good.summary);
     };
+    // Each answer below is a Conduit that is not the route: none is a golden, and each row is a golden row with one thing changed.
     const answers: [string, unknown, number?][] = [
       ["the Conduit failing", { detail: "Internal Server Error" }, 500],
       ["the Conduit unavailable", { detail: "Service Unavailable" }, 503],
@@ -441,85 +502,75 @@ describe("the alert queue page (the govuk tree)", () => {
       ["a row that is null", [good, null]],
     ];
     for (const [why, body, status] of answers) {
-      w.conduit.fault = { on: "queue", body, ...(status === undefined ? {} : { status }) };
+      w.conduit.fault = { path: queuePath(WORDS_CASE), body, ...(status === undefined ? {} : { status }) };
       await unreadable(why);
     }
     // A row missing one of the fields it draws (the route always sends each), or wrong in it: never a guess, never a zero.
-    const without = (path: string): QueuedAlert => {
-      const row = structuredClone(good) as unknown as Record<string, unknown>;
+    const without = (row: QueuedAlert, path: string): QueuedAlert => {
+      const copy = structuredClone(row) as unknown as Record<string, unknown>;
       const parts = path.split(".");
-      const holder = parts.length === 2 ? (row[parts[0] as string] as Record<string, unknown>) : row;
+      const holder = parts.length === 2 ? (copy[parts[0] as string] as Record<string, unknown>) : copy;
       delete holder[parts[parts.length - 1] as string];
-      return row as unknown as QueuedAlert;
+      return copy as unknown as QueuedAlert;
     };
     for (const path of ["summary", "kind", "suppressed", "assignee_name", "alert", "alert.status", "alert.created_at"]) {
-      w.conduit.fault = { on: "queue", body: [good, without(path)] };
+      w.conduit.fault = { path: queuePath(WORDS_CASE), body: [good, without(good, path)] };
       await unreadable(`a row without ${path}`);
     }
     const wrong: [string, QueuedAlert][] = [
-      ["a state the route does not have", aRow({ alert: { status: "archived" as never } })],
-      ["a kind the route does not have", aRow({ row: { kind: "rumour" as never } })],
-      ["a time that is not one", aRow({ alert: { created_at: "last Tuesday" } })],
-      ["a summary that is not text", aRow({ row: { summary: 7 as never } })],
-      ["a suppressed mark that is not true or false", aRow({ row: { suppressed: "no" as never } })],
-      ["a holder's name that is neither text nor null", aRow({ row: { assignee_name: 3 as never } })],
-      ["a typology that is neither text nor null", aRow({ row: { kind: "typology" }, alert: { typology: 3 as never } })],
-      ["an analyst alert whose rule is not text", aRow({ row: { kind: "analyst" }, alert: { rule_id: 3 as never } })],
+      ["a state the route does not have", changed(good, "alert.status", "archived")],
+      ["a kind the route does not have", changed(good, "kind", "rumour")],
+      ["a time that is not one", changed(good, "alert.created_at", "last Tuesday")],
+      ["a summary that is not text", changed(good, "summary", 7)],
+      ["a suppressed mark that is not true or false", changed(good, "suppressed", "no")],
+      ["a holder's name that is neither text nor null", changed(good, "assignee_name", 3)],
+      ["a typology that is neither text nor null", changed(good, "alert.typology", 3)],
+      ["an analyst alert whose rule is not text", changed(analyst, "alert.rule_id", 3)],
+      // A typology alert without the typology the route always sends, and an analyst alert without its rule, are bodies that are not the route's.
+      ["a typology alert without a typology", without(good, "alert.typology")],
+      ["an analyst alert without a rule", without(analyst, "alert.rule_id")],
     ];
-    // A typology alert without the typology the route always sends, and an analyst alert without its rule, are bodies that are not the route's.
-    const noTypology = aRow({ row: { kind: "typology" } });
-    delete (noTypology.alert as unknown as Record<string, unknown>)["typology"];
-    wrong.push(["a typology alert without a typology", noTypology]);
-    const noRule = aRow({ row: { kind: "analyst" } });
-    delete (noRule.alert as unknown as Record<string, unknown>)["rule_id"];
-    wrong.push(["an analyst alert without a rule", noRule]);
     for (const [why, row] of wrong) {
-      w.conduit.fault = { on: "queue", body: [good, row] };
+      w.conduit.fault = { path: queuePath(WORDS_CASE), body: [good, row] };
       await unreadable(why);
     }
     // A Conduit that cannot be reached at all.
     await w.conduit.stop();
     w.conduit.fault = undefined;
-    const gone = await p.get(queueUrl(mine.id));
+    const gone = await p.get(queueUrl(WORDS_CASE));
     expect(gone.status).toBe(502);
     expect(gridOf(gone.text)).toBeUndefined();
     // Said in fixed words in the log, never a body: no summary, id or token.
-    expect(p.logs.join("\n")).not.toContain("A good row");
-    expect(p.logs.join("\n")).not.toContain(reader.token);
+    expect(p.logs.join("\n")).not.toContain(good.summary);
+    expect(p.logs.join("\n")).not.toContain(p.token);
   });
 
   it("AQ5: whatever the Conduit refuses is answered as a path nothing serves, with none of the Conduit's words", async () => {
-    const mine = aCase({ name: "Wing review" });
-    const theirs = aCase({ name: "Someone else's case" });
-    const alert = aRow({ summary: "Hidden finding" });
-    const strangers = aReader({ cases: [theirs] });
-    const noRight = aReader({ cases: [mine], rights: ["triage_alerts"] });
-    const countsOnly = aReader({ cases: [mine], rights: ["read_alert_queue"] });
-    const insufficient = aReader({ cases: [{ ...mine, level: "none" as never }] });
-    const ok = aReader({ cases: [mine] });
-    const w = await world([strangers, noRight, countsOnly, insufficient, ok], [held(mine.id, alert), held(theirs.id, aRow())]);
-    const nothing = await (await w.as(ok)).get(NOWHERE);
+    // Every refusal below is the route's own answer (the `refused` goldens). There is no level below Viewer (`AccessLevel`), so the route
+    // has no "level not enough" answer for this read: RM1a's fixture made one up, and no golden can be it.
+    const seen = queueOf("wing", "official-analyst").map((r) => r.summary);
+    const w = await world();
+    const nothing = await (await w.as("official-analyst")).get(NOWHERE);
     expect(nothing.status).toBe(404);
-    const refusals: [string, Reader, string][] = [
-      ["a case the person does not hold", strangers, mine.id],
-      ["a case that does not exist", ok, "no-such-case"],
-      ["the right to read the queue not held", noRight, mine.id],
-      ["the rows not offered to the person (the counts are what they may read)", countsOnly, mine.id],
-      ["a level in the case that is not enough", insufficient, mine.id],
-      ["a case id that is not a plain one", ok, "../me"],
-      ["a case id of two thousand characters", ok, "x".repeat(2000)],
+    const refusals: [string, Who, string][] = [
+      ["a case the person does not hold", "harbour-analyst", WING],
+      ["a case that does not exist", "official-analyst", "no-such-case"],
+      ["the right to read the queue not held", "no-right", WING],
+      ["the rows not offered to the person (the counts are what they may read)", "counts-only", WING],
+      ["a case id that is not a plain one", "official-analyst", "../me"],
+      ["a case id of two thousand characters", "official-analyst", "x".repeat(2000)],
       // `encodeURIComponent` leaves a dot segment as it is and the address is then resolved, so `.` would read
       // `/v1/investigations/alert-queue` (a case's own page, which writes an audit row) and `..` would read `/v1/alert-queue`.
-      ["a case id that is one dot", ok, "."],
-      ["a case id that is two dots", ok, ".."],
+      ["a case id that is one dot", "official-analyst", "."],
+      ["a case id that is two dots", "official-analyst", ".."],
       // The real Conduit decodes `%2F` to `/` before it routes: each of these would reach another route of it (a node's ownership read,
       // `explain_alert` which writes an audit row), as the person. A case id is a plain name, so none is asked about.
-      ["a case id holding a slash (X/ownership)", ok, `${mine.id}/ownership`],
-      ["a case id holding a slash (X/alert-queue)", ok, `${mine.id}/alert-queue`],
-      ["a case id holding a percent sign", ok, `${mine.id}%2Fownership`],
-      ["a case id starting with a dot", ok, ".hidden"],
-      ["a case id with a space", ok, "a case"],
-      ["a case id of exactly the longest length plus one", ok, "a".repeat(201)],
+      ["a case id holding a slash (X/ownership)", "official-analyst", `${WING}/ownership`],
+      ["a case id holding a slash (X/alert-queue)", "official-analyst", `${WING}/alert-queue`],
+      ["a case id holding a percent sign", "official-analyst", `${WING}%2Fownership`],
+      ["a case id starting with a dot", "official-analyst", ".hidden"],
+      ["a case id with a space", "official-analyst", "a case"],
+      ["a case id of exactly the longest length plus one", "official-analyst", "a".repeat(201)],
     ];
     for (const [why, who, id] of refusals) {
       const p = await w.as(who);
@@ -534,11 +585,13 @@ describe("the alert queue page (the govuk tree)", () => {
       // The same page, byte for byte but for the token and the nonce: nothing in it says what was refused or why.
       expect(sameFor(res.text, p.signed.csrf), why).toBe(sameFor((await p.get(NOWHERE)).text, p.signed.csrf));
       expect(res.text, why).not.toMatch(/right_required|read_alert_queue|queue_rows_not_offered|counts|investigation_not_found|insufficient|Viewer|Missing right|triage|rules/i);
-      expect(res.text, why).not.toContain("Hidden finding");
+      for (const summary of seen) expect(res.text, why).not.toContain(summary);
     }
+    // Each plain-named refusal was the route's own golden, never a request no golden answers.
+    expect(w.conduit.misses.map((m) => m.path)).toEqual([]);
     // The query string as a browser carries it, `%2F` for the slash (and an unencoded slash): the same refusal, and no call.
-    for (const raw of [`${mine.id}%2Fownership`, `${mine.id}%2Falert-queue`, `${mine.id}/ownership`, `${mine.id}/alert-queue`]) {
-      const p = await w.as(ok);
+    for (const raw of [`${WING}%2Fownership`, `${WING}%2Falert-queue`, `${WING}/ownership`, `${WING}/alert-queue`]) {
+      const p = await w.as("official-analyst");
       const callsBefore = w.conduit.calls.length;
       const res = await p.get(`/alert-queue?case=${raw}`);
       expect(res.status, raw).toBe(404);
@@ -547,116 +600,99 @@ describe("the alert queue page (the govuk tree)", () => {
     }
     // A request with no session learns nothing and is sent to sign-in; the Conduit is not asked.
     const before = w.conduit.calls.length;
-    const bare =await request((await w.as(ok)).app).get(queueUrl(mine.id));
+    const bare = await request((await w.as("official-analyst")).app).get(queueUrl(WING));
     expect(bare.status).toBe(302);
     expect(bare.headers["location"]).toBe("/session/sign-in");
     expect(w.conduit.calls.length).toBe(before);
     // The Conduit does not know the person's bearer at all (401): the same words, and nothing of the answer.
-    const unknown = aReader({ cases: [mine] });
-    const w2 = await world([ok], [held(mine.id, alert)]);
-    const lost = await (await w2.as(unknown)).get(queueUrl(mine.id));
+    const lost = await (await w.as({ token: "tok-nobody-knows-this-one" })).get(queueUrl(WING));
     expect(lost.status).toBe(404);
     expect(lost.text).not.toContain("Not authenticated");
   });
 
   it("AQ6: the call carries the person's bearer and nothing the browser sent, and two people at once each see only what the Conduit sends them", async () => {
-    const mine = aCase({ name: "Wing review" });
-    const other = aCase({ name: "Harbour case" });
-    const a = aReader({ cases: [mine] });
-    const b = aReader({ cases: [other] });
-    const w = await world([a, b], [held(mine.id, aRow({ summary: "A's finding" })), held(other.id, aRow({ summary: "B's finding" }))]);
-    const [pa, pb] = await Promise.all([w.as(a), w.as(b)]);
+    const mine = queueOf("wing", "official-analyst").map((r) => r.summary);
+    const theirs = queueOf("harbour", "harbour-analyst").map((r) => r.summary);
+    const w = await world();
+    const [pa, pb] = await Promise.all([w.as("official-analyst"), w.as("harbour-analyst")]);
     const [ra, rb] = await Promise.all([
-      pa.get(queueUrl(mine.id)).set("X-Probe", "probe-marker").set("Referer", "https://elsewhere.example/").set("Authorization", "Bearer browser-chosen"),
-      pb.get(queueUrl(other.id)).set("X-Probe", "probe-marker"),
+      pa.get(queueUrl(WING)).set("X-Probe", "probe-marker").set("Referer", "https://elsewhere.example/").set("Authorization", "Bearer browser-chosen"),
+      pb.get(queueUrl(HARBOUR)).set("X-Probe", "probe-marker"),
     ]);
     expect(ra.status).toBe(200);
     expect(rb.status).toBe(200);
-    expect(gridOf(ra.text)?.rows.map((r) => r[0])).toEqual(["A's finding"]);
-    expect(gridOf(rb.text)?.rows.map((r) => r[0])).toEqual(["B's finding"]);
-    expect(ra.text).not.toContain("B's finding");
-    expect(rb.text).not.toContain("A's finding");
+    expect(gridOf(ra.text)?.rows.map((r) => r[0])).toEqual(mine);
+    expect(gridOf(rb.text)?.rows.map((r) => r[0])).toEqual(theirs);
+    for (const summary of theirs) expect(ra.text).not.toContain(summary);
+    for (const summary of mine) expect(rb.text).not.toContain(summary);
     for (const call of w.conduit.calls) {
-      const who = call.headers["authorization"] === `Bearer ${a.token}` ? a : b;
+      const who = call.headers["authorization"] === `Bearer ${pa.token}` ? pa : pb;
       expect(headerProblems(call.headers, who.token), call.url).toEqual([]);
       expect(call.rawHeaders.join(" ")).not.toContain("probe-marker");
       expect(call.rawHeaders.join(" ")).not.toContain("browser-chosen");
       expect(call.query.toString()).toBe("");
     }
-    // A's session carrying B's case: the Conduit decides, and says no, as for a case that does not exist.
-    const crossed = await pa.get(queueUrl(other.id));
+    // A's session carrying B's case: the Conduit decides, and says no, as for a case that does not exist (the route's own 404).
+    const crossed = await pa.get(queueUrl(HARBOUR));
     expect(crossed.status).toBe(404);
-    expect(crossed.text).not.toContain("B's finding");
+    for (const summary of theirs) expect(crossed.text).not.toContain(summary);
     // The token is in no page, header or log.
-    expect(JSON.stringify(ra.headers) + ra.text + pa.logs.join("\n")).not.toContain(a.token);
+    expect(JSON.stringify(ra.headers) + ra.text + pa.logs.join("\n")).not.toContain(pa.token);
   });
 
   it("AQ7: an alert the Conduit left out is nowhere on the page, and the page is the same page as one where it never existed", async () => {
-    const mine = aCase({ name: "Wing review" });
-    const plain = aReader({ cases: [mine], cleared: [] });
-    const cleared = aReader({ cases: [mine], cleared: ["restricted"] });
-    const visibleA = aRow({ summary: "Visible A" });
-    const visibleB = aRow({ summary: "Visible B", alert: { created_at: "2026-11-23T10:00:00Z" } });
-    const hidden = aRow({ summary: "Restricted finding naming Harbour Quay", alert: { id: "alert-hidden-id" }, row: { kind: "hotlist", severity: "high" } });
-    const withHidden = await world([plain, cleared], [held(mine.id, visibleA), held(mine.id, hidden, "restricted"), held(mine.id, visibleB)]);
-    const without = await world([plain], [held(mine.id, visibleA), held(mine.id, visibleB)]);
-    const [pw, po, pc] = [await withHidden.as(plain), await without.as(plain), await withHidden.as(cleared)];
-    const seenWith = await pw.get(queueUrl(mine.id));
-    const seenWithout = await po.get(queueUrl(mine.id));
+    // The route leaves out of the OFFICIAL reader's queue the alert whose evidence needs SECRET, and does not count it; that its answer
+    // is byte for byte a world's where the alert never existed is `test_page_goldens.py`'s queue leak case, red with the graph read as
+    // one identity for every reader. Here: nothing of it reaches the page, and the reader cleared for it is drawn it.
+    const hidden = hiddenRow();
+    const w = await world();
+    const seenWith = await (await w.as("official-analyst")).get(queueUrl(WING));
     expect(seenWith.status).toBe(200);
-    // Nothing of it: not its words, id, kind, severity, nor a gap, a count or a note. The two pages are the same but for the token and nonce.
-    expect(leakProblems(seenWith.text, ["Restricted finding", "Harbour Quay", "alert-hidden-id", "restricted", "Hotlist"])).toEqual([]);
-    expect(sameFor(seenWith.text, pw.signed.csrf)).toBe(sameFor(seenWithout.text, po.signed.csrf));
+    // Nothing of it: not its words, id, kind, the entity it names, nor a gap, a count or a note.
+    expect(leakProblems(seenWith.text, [hidden.summary, "Restricted Holdings", hidden.alert.id, "Circular"])).toEqual([]);
     expect(countProblems(seenWith.text)).toEqual([]);
-    // The same of the case list: the cases a person holds are the Conduit's to say, and no number is added.
-    expect(sameFor((await pw.get("/alert-queue")).text, pw.signed.csrf)).toBe(sameFor((await po.get("/alert-queue")).text, po.signed.csrf));
+    expect(gridOf(seenWith.text)?.rows.map((r) => r[0])).toEqual(queueOf("wing", "official-analyst").map((r) => r.summary));
     // The reader who is cleared for it is sent it, and the page draws it.
-    const seenCleared = await pc.get(queueUrl(mine.id));
-    expect(gridOf(seenCleared.text)?.rows.map((r) => r[0])).toEqual(["Visible A", "Restricted finding naming Harbour Quay", "Visible B"]);
+    const seenCleared = await (await w.as("secret-analyst")).get(queueUrl(WING));
+    expect(gridOf(seenCleared.text)?.rows.map((r) => r[0])).toEqual(queueOf("wing", "secret-analyst").map((r) => r.summary));
+    expect(gridOf(seenCleared.text)?.rows.map((r) => r[0])).toContain(hidden.summary);
     expect(countProblems(seenCleared.text)).toEqual([]);
   });
 
   it("AQ7: the page filters nothing after retrieval: every row the Conduit sent is drawn, whatever it is, and no count is stated", async () => {
-    const mine = aCase({ name: "Wing review" });
-    const reader = aReader({ cases: [mine] });
-    const sent = [
-      aRow({ summary: "An open one" }),
-      aRow({ summary: "A closing one", alert: { status: "closing" } }),
-      aRow({ summary: "A suppressed one", row: { suppressed: true } }),
-      aRow({ summary: "A low severity one", row: { severity: "low" } }),
-      aRow({ summary: "An alert raised by someone else", alert: { owner_id: "someone-else" } }),
-      aRow({ summary: "A twin of the first", alert: { created_at: "2026-11-24T09:15:00Z" } }),
-      aRow({ summary: "A twin of the first", alert: { created_at: "2026-11-24T09:15:00Z" } }),
-    ];
-    // A Conduit that did NOT leave out an alert the reader may not see: the page is not the access control and keeps no filter of its own.
-    const unclear = aRow({ summary: "An alert the reader is not cleared for" });
-    const w = await world([reader], [...sent.map((r) => held(mine.id, r)), held(mine.id, unclear, "restricted")], { reach: false });
-    const res = await (await w.as(reader)).get(queueUrl(mine.id));
+    const w = await world();
+    const p = await w.as("official-analyst");
+    // A Conduit that is not the route: it did NOT leave out the alert the reader may not see (it sends the OFFICIAL reader the SECRET
+    // reader's answer, the hidden alert among it). The page is not the access control and keeps no filter of its own.
+    const unfiltered = queueOf("wing", "secret-analyst");
+    w.conduit.fault = { path: queuePath(WING), body: unfiltered };
+    const res = await p.get(queueUrl(WING));
     expect(res.status).toBe(200);
-    expect(gridOf(res.text)?.rows.map((r) => r[0])).toEqual([...sent.map((r) => r.summary), unclear.summary]);
+    expect(gridOf(res.text)?.rows.map((r) => r[0])).toEqual(unfiltered.map((r) => r.summary));
     expect(countProblems(res.text)).toEqual([]);
-    expect(textOf(res.text)).not.toMatch(/\b8\b/);
-    // And with a hundred and fifty alerts sent, none is cut: a bare slice near a limit is a defect (rule 2).
-    const many = Array.from({ length: 150 }, (_, i) => aRow({ summary: `Finding number ${i + 1}` }));
-    w.conduit.fault = { on: "queue", body: many };
-    const big = await (await w.as(reader)).get(queueUrl(mine.id));
+    expect(textOf(res.text)).not.toMatch(new RegExp(`\\b${unfiltered.length}\\b`));
+    // And a hundred and fifty alerts, as the route sends them: none is cut (a bare slice near a limit is a defect, rule 2).
+    w.conduit.fault = undefined;
+    const many = queueOf("many", "official-analyst");
+    expect(many.length).toBe(150);
+    const big = await p.get(queueUrl(MANY));
     expect(gridOf(big.text)?.rows.length).toBe(150);
-    expect(gridOf(big.text)?.rows[149]?.[0]).toBe("Finding number 150");
+    expect(gridOf(big.text)?.rows.map((r) => r[0])).toEqual(many.map((r) => r.summary));
+    expect(countProblems(big.text)).toEqual([]);
   });
 
-  it("AQ8: answers GET alone, has no form but sign-out and no control that acts, and calls the Conduit for two reads and nothing else", async () => {
-    const mine = aCase();
-    const reader = aReader({ cases: [mine] });
-    const w = await world([reader], [held(mine.id, aRow())]);
-    const p = await w.as(reader);
-    const res = await p.get(queueUrl(mine.id));
+  it("AQ8: answers GET alone, has no form but sign-out and the GET filter form, no control that acts, and calls the Conduit for two reads and nothing else", async () => {
+    const w = await world();
+    const p = await w.as("official-analyst");
+    const res = await p.get(queueUrl(WING));
     expect(formProblems(res.text)).toEqual([]);
-    expect(focusable(res.text).filter((s) => s.tag !== "a").map((s) => s.text)).toEqual(["Sign out"]);
+    // RM1f: the sign-out, and the GET filter form's fields and its Filter button, which read and write nothing.
+    expect(focusable(res.text).filter((s) => s.tag !== "a").map((s) => `${s.tag}: ${s.text}`)).toEqual(["button: Sign out", ...FILTER_STOPS]);
     expect(textOf(mainOf(res.text))).not.toMatch(/\b(close|claim|assign|suppress|approve|release|edit|delete|add a|new rule|new watch)\b/i);
     const before = w.conduit.calls.length;
     const api = request(p.app);
     for (const method of ["post", "put", "patch", "delete"] as const) {
-      const sent = await api[method](queueUrl(mine.id)).set("Cookie", p.signed.cookie).set("X-CSRF-Token", p.signed.csrf).type("form").send({ _csrf: p.signed.csrf });
+      const sent = await api[method](queueUrl(WING)).set("Cookie", p.signed.cookie).set("X-CSRF-Token", p.signed.csrf).type("form").send({ _csrf: p.signed.csrf });
       expect(sent.status, method).toBe(404);
     }
     expect(w.conduit.calls.length).toBe(before);
@@ -664,23 +700,21 @@ describe("the alert queue page (the govuk tree)", () => {
   });
 
   it("AQ9: is complete with scripts off, has the structure of the tree's pages, and its tab stops come in the page's order", async () => {
-    const mine = aCase({ name: "Wing review" });
-    const second = aCase({ name: "Harbour case" });
-    const reader = aReader({ cases: [mine, second] });
-    const w = await world([reader], [held(mine.id, aRow())]);
-    const p = await w.as(reader);
-    const queue = await p.get(queueUrl(mine.id));
+    const w = await world();
+    const p = await w.as("official-analyst");
+    const queue = await p.get(queueUrl(WING));
     const list = await p.get("/alert-queue");
-    const empty = await (await world([reader], [])).as(reader).then((q) => q.get(queueUrl(mine.id)));
+    const empty = await p.get(queueUrl(QUIET));
     for (const [name, page] of [["queue", queue], ["list", list], ["empty", empty]] as const) {
       expect(structureProblems(page.text), name).toEqual([]);
       expect(scriptsOffProblems(page.text), name).toEqual([]);
       expect(page.headers["content-security-policy"], name).not.toMatch(/unsafe-inline/);
     }
     const order = (html: string): string[] => focusable(html).map((s) => `${s.tag}: ${s.text}`);
-    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: All cases", "a: Back to Home"]);
-    expect(order(list.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Wing review", "a: Harbour case", "a: Back to Home"]);
-    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, "/alert-queue", "/"]);
+    const rows = queueOf("wing", "official-analyst");
+    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home"]);
+    expect(order(list.text)).toEqual(["a: Skip to main content", "button: Sign out", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home"]);
+    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/"]);
   });
 
   it("AQ10: the route is in the tree's list and in its table of pages, the govuk tree serves it and the default tree does not", async () => {
@@ -693,16 +727,13 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(govuk).toContainEqual(["alerts-rules-watches", "/alert-queue", ["GET"]]);
     expect(govuk.map((g) => g[1] as string).sort()).toEqual(listed);
     expect(PAGES.filter((page) => page.path === "/alert-queue").map((page) => page.trees)).toEqual([["govuk"]]);
-    // The row keeps an empty route: the function is complete only when its rules, watches and strength have pages too, and a row with a route
-    // is read as a function whose GOV.UK page exists (`tree_parity.py`).
-    expect(read("FUNCTIONS.yaml")).toMatch(/- id: alerts-rules-watches\n(?: {4}.*\n)*? {4}route: ""\n/);
-    expect(read("FUNCTIONS.yaml")).not.toMatch(/- id: alerts-rules-watches\n(?: {4}.*\n)*? {4}route: "\/alert-queue"/);
+    // RM1f: the row is narrowed to the queue and its filters, which this page now makes whole, so the row carries its route (a row with a
+    // route is read as a function whose GOV.UK page exists, `tree_parity.py`); the alert's page, the rules and the rest have rows of their own.
+    expect(read("FUNCTIONS.yaml")).toMatch(/- id: alerts-rules-watches\n(?: {4}.*\n)*? {4}route: "\/alert-queue"\n/);
     // The default tree answers it as a path nothing serves, signed in or not, and asks the Conduit nothing.
-    const mine = aCase();
-    const reader = aReader({ cases: [mine] });
-    const w = await world([reader], [held(mine.id, aRow())]);
-    const other = await w.as(reader, "default");
-    const here = await other.get(queueUrl(mine.id));
+    const w = await world();
+    const other = await w.as("official-analyst", "default");
+    const here = await other.get(queueUrl(WING));
     const nowhere = await other.get(NOWHERE);
     expect(here.status).toBe(404);
     expect(sameFor(here.text, other.signed.csrf)).toBe(sameFor(nowhere.text, other.signed.csrf));
@@ -732,23 +763,25 @@ describe("the alert queue page (the govuk tree)", () => {
   });
 
   it("AQ11: each check is red against the real page with one thing changed", async () => {
-    const mine = aCase({ name: "Wing review" });
-    const reader = aReader({ cases: [mine] });
-    const row = aRow({ summary: "A finding" });
-    const w = await world([reader], [held(mine.id, row)]);
-    const p = await w.as(reader);
-    const real = (await p.get(queueUrl(mine.id))).text;
+    const rows = queueOf("wing", "official-analyst");
+    const row = rows[0] as QueuedAlert;
+    const w = await world();
+    const p = await w.as("official-analyst");
+    const real = (await p.get(queueUrl(WING))).text;
     const nowhere = (await p.get(NOWHERE)).text;
     const refused = (await p.get(queueUrl("no-such-case"))).text;
     expect(refused).toContain("That page could not be found.");
+    const markers = MARKER_FIELDS(row).filter((m) => m !== row.summary);
+    const cleanOf = (html: string): string => withoutOwnLinks(html, rows);
     // The real page and the real Conduit call are clean under every check (so a finding below is the plant's).
     expect(structureProblems(real)).toEqual([]);
     expect(scriptsOffProblems(real)).toEqual([]);
     expect(formProblems(real)).toEqual([]);
     expect(countProblems(real)).toEqual([]);
-    expect(leakProblems(real, MARKER_FIELDS(row))).toEqual([]);
+    expect(leakProblems(cleanOf(real), markers)).toEqual([]);
     const seen = w.conduit.calls[w.conduit.calls.length - 1];
-    expect(headerProblems(seen?.headers ?? {}, reader.token)).toEqual([]);
+    expect(headerProblems(seen?.headers ?? {}, p.token)).toEqual([]);
+    const hidden = hiddenRow().alert.id;
     const plants: [string, string[], string][] = [
       ["no skip link", structureProblems(real.replace(/<a class="skip-link"[^>]*>[^<]*<\/a>/, "")), "first stop"],
       ["a second heading of the first level", structureProblems(real.replace("<table", "<h1>Again</h1><table")), "headings of the first level"],
@@ -761,17 +794,18 @@ describe("the alert queue page (the govuk tree)", () => {
       ["an inline style", scriptsOffProblems(real.replace("<table", '<table style="width:1px"')), "inline style"],
       ["a tab stop of 3", scriptsOffProblems(real.replace("<table", '<table tabindex="3"')), "tab stop of 3"],
       ["an address on another origin", scriptsOffProblems(real.replace("</head>", '<link rel="stylesheet" href="https://elsewhere.example/a.css"></head>')), "another origin"],
-      ["the queue in the data block", scriptsOffProblems(real.replace('{"page":"alert-queue"}', '{"page":"alert-queue","rows":["A finding"]}')), "data block holds more"],
+      ["the queue in the data block", scriptsOffProblems(real.replace('{"page":"alert-queue"}', `{"page":"alert-queue","rows":["${row.summary}"]}`)), "data block holds more"],
       ["a form that closes an alert", formProblems(real.replace("<table", '<form method="post" action="/alert-queue/close"><table')), "not the sign-out"],
+      ["the filter form posted (RM1f)", formProblems(real.replace('<form method="get" action="/alert-queue"', '<form method="post" action="/alert-queue"')), "not the sign-out"],
       ["a count written above the table", countProblems(real.replace("<table", "<p>4 alerts you can see.</p><table")), "number of alerts"],
       ["a count in the caption", countProblems(real.replace("</caption>", " (4)</caption>")), "brackets"],
       ["a total", countProblems(real.replace("<table", "<p>Showing 3 of 9</p><table")), "'of'"],
       ["a count in an attribute", countProblems(real.replace("<table", '<table aria-rowcount="4"')), "attribute"],
-      ["a hidden alert's id in the data block", leakProblems(real.replace('{"page":"alert-queue"}', '{"page":"alert-queue","hidden":"alert-hidden-id"}'), ["alert-hidden-id"]), "alert-hidden-id"],
-      ["an entity's id in the page", leakProblems(real.replace("<table", `<table data-node="${row.alert.referent_node_ids?.[0] ?? ""}"`), MARKER_FIELDS(row)), "node-id"],
-      ["a cookie sent on to the Conduit", headerProblems({ authorization: `Bearer ${reader.token}`, cookie: "session=1" }, reader.token), "cookie"],
-      ["another person's bearer", headerProblems({ authorization: "Bearer someone-else" }, reader.token), "own bearer"],
-      ["the browser's own bearer", headerProblems({ ...(seen?.headers ?? {}), authorization: "Bearer browser" }, reader.token), "own bearer"],
+      ["a hidden alert's id in the data block", leakProblems(real.replace('{"page":"alert-queue"}', `{"page":"alert-queue","hidden":"${hidden}"}`), [hidden]), hidden],
+      ["an entity's id in the page", leakProblems(cleanOf(real).replace("<table", `<table data-node="${row.alert.referent_node_ids?.[0] ?? ""}"`), markers), row.alert.referent_node_ids?.[0] ?? "no entity"],
+      ["a cookie sent on to the Conduit", headerProblems({ authorization: `Bearer ${p.token}`, cookie: "session=1" }, p.token), "cookie"],
+      ["another person's bearer", headerProblems({ authorization: "Bearer someone-else" }, p.token), "own bearer"],
+      ["the browser's own bearer", headerProblems({ ...(seen?.headers ?? {}), authorization: "Bearer browser" }, p.token), "own bearer"],
     ];
     for (const [label, found, expected] of plants) {
       expect(found.length, `${label}: the check found nothing`).toBeGreaterThan(0);

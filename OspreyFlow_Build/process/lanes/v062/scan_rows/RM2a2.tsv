@@ -1,0 +1,1 @@
+tests/glass_trees/test_govuk_rules_scenario.py	-	reads named files only (spec/08, FUNCTIONS.yaml, routes.yaml, pageList.ts, rules.ts, the rules page tests rules.test.ts and rule.test.ts and their keyboard and scripts-off cases, nine generated types, and the files the rows cite); plants in memory

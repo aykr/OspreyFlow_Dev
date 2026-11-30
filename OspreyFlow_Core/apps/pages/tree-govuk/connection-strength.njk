@@ -1,0 +1,145 @@
+{#- Connection strength (slice RM4a; scenario CN): the influencers in force as a captioned table in words, what is worked out and how,
+    then, for the case's Author, a POST form to switch influencers off in the case, choose the composition, and say why. A refusal is an
+    error summary. No id is drawn but in a checkbox's value. The words are `server/views/strengthWords.ts`'s. No script, no handler, no
+    inline style. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if view.kind == "page" %}
+{% if view.errors %}<div class="govuk-error-summary" role="alert" tabindex="-1">
+<h2 class="govuk-error-summary__title">{{ words.errorTitle }}</h2>
+<ul class="govuk-error-summary__list">{% for e in view.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+<h1>{{ words.title }}</h1>
+{% if view.done %}<p role="status">{{ view.done }}</p>
+{% endif %}
+<p>{{ words.lede }}</p>
+<h2>{{ words.inForce }}</h2>
+{% if view.influencers.length == 0 %}<p>{{ words.noInfluencers }}</p>
+{% else %}<table class="table strength__table">
+<caption class="caption">{{ words.caption }}</caption>
+<thead>
+<tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for i in view.influencers %}<tr><th scope="row">{{ i.label }}{% if i.note %} <span class="strength__note">{{ i.note }}</span>{% endif %}</th><td>{{ i.layer }}</td><td>{{ i.changes }}</td><td>{{ i.how }}</td><td>{{ i.when }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+{% for s in view.said %}<p>{{ s }}</p>
+{% endfor %}
+{% if view.canOverride %}<h2>{{ words.overrideTitle }}</h2>
+<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{% if view.choosable.length > 0 %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.switchOff }}</legend>
+{% for c in view.choosable %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="off-{{ loop.index }}" name="off" type="checkbox" value="{{ c.id }}"{% if c.checked %} checked{% endif %}><label class="govuk-label govuk-checkboxes__label" for="off-{{ loop.index }}">{{ c.label }}</label></div>
+{% endfor %}</fieldset>
+{% endif %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.compositionLegend }}</legend>
+{% for c in view.compositions %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="composition-{{ loop.index }}" name="composition" type="radio" value="{{ c.value }}"{% if c.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="composition-{{ loop.index }}">{{ c.label }}</label></div>
+{% endfor %}</fieldset>
+<div class="govuk-form-group">
+<label class="govuk-label" for="strength-why">{{ words.why }}</label>
+<textarea class="govuk-textarea" id="strength-why" name="why" rows="2" maxlength="500">{{ view.words }}</textarea>
+</div>
+<button type="submit" class="govuk-button">{{ words.save }}</button>
+</form>
+<p><a href="{{ view.addCase }}">{{ words.addToCase }}</a></p>
+{% endif %}
+{% if view.set %}<h2>{{ view.setWords.title }}</h2>
+{% if view.problem %}<p role="alert">{{ view.problem }}</p>
+{% endif %}<p>{{ view.setWords.lede }}</p>
+{% if view.set.noneApproved %}<p>{{ view.setWords.noneApproved }}</p>
+{% endif %}<p>{{ view.set.defaults }}</p>
+<p><a href="{{ view.addSet }}">{{ view.setWords.addToSet }}</a></p>
+{% if view.set.versions.length > 0 %}<ol class="strength__versions">
+{% for v in view.set.versions %}<li>{% for line in v.lines %}<p>{{ line }}</p>{% endfor %}{% if v.waiting and not v.own %}{% if view.confirmVersion == v.version %}<p>{{ view.setWords.confirmApprove(v.version) }}</p>
+<form method="post" action="{{ view.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="approve"><input type="hidden" name="version" value="{{ v.version }}"><input type="hidden" name="confirm" value="1"><button type="submit" class="govuk-button">{{ view.setWords.yesApprove }}</button></form>
+{% else %}<form method="post" action="{{ view.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="approve"><input type="hidden" name="version" value="{{ v.version }}"><button type="submit" class="govuk-button">{{ view.setWords.approve }}<span class="visually-hidden"> version {{ v.version }}</span></button></form>
+{% endif %}<form method="post" action="{{ view.action }}" novalidate><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="send-back"><input type="hidden" name="version" value="{{ v.version }}"><input type="hidden" name="confirm" value="1">
+<div class="govuk-form-group"><label class="govuk-label" for="send-back-{{ v.version }}">{{ view.setWords.why }}<span class="visually-hidden">: version {{ v.version }}</span></label><textarea class="govuk-textarea" id="send-back-{{ v.version }}" name="words" rows="2" maxlength="500"></textarea></div>
+<button type="submit" class="govuk-button govuk-button--secondary">{{ view.setWords.sendBack }}<span class="visually-hidden"> version {{ v.version }}</span></button></form>
+{% endif %}</li>
+{% endfor %}</ol>
+{% endif %}{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "form" %}
+{% if view.errors.length > 0 %}<div class="govuk-error-summary" role="alert" tabindex="-1">
+<h2 class="govuk-error-summary__title">{{ words.errorTitle }}</h2>
+<ul class="govuk-error-summary__list">{% for e in view.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+<span class="govuk-caption-l">{{ view.to }}</span>
+<h1>{{ form.title }}</h1>
+{% if view.step == "final" %}<form method="post" action="{{ view.postAction }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="add">
+{% else %}<form method="get" action="{{ view.path }}" novalidate>
+<input type="hidden" name="case" value="{{ view.caseId }}">
+{% endif %}<input type="hidden" name="add" value="{{ view.add }}">
+<input type="hidden" name="stage" value="{{ view.step }}">
+{% for c in view.carried %}<input type="hidden" name="{{ c[0] }}" value="{{ c[1] }}">
+{% endfor %}
+{% if view.step == "start" %}<div class="govuk-form-group">
+<label class="govuk-label" for="influencer-label">{{ form.label }}</label>
+<div class="govuk-hint" id="influencer-label-hint">{{ form.labelHint }}</div>
+<input class="govuk-input" id="influencer-label" name="label" type="text" maxlength="80" aria-describedby="influencer-label-hint" value="{{ view.label }}">
+</div>
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ form.when }}</legend>
+{% for w in view.whens %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="when-{{ loop.index }}" name="when" type="radio" value="{{ w.value }}"{% if w.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="when-{{ loop.index }}">{{ w.label }}</label></div>
+{% endfor %}</fieldset>
+<button type="submit" class="govuk-button">{{ form.next }}</button>
+{% elif view.step == "type" %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ form.type }}</legend>
+{% for t in view.types %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="type-{{ loop.index }}" name="type" type="radio" value="{{ t.value }}"{% if t.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="type-{{ loop.index }}">{{ t.label }}</label></div>
+{% endfor %}</fieldset>
+<button type="submit" class="govuk-button">{{ form.next }}</button>
+{% elif view.step == "property" %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ form.property }}</legend>
+{% for p in view.properties %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="property-{{ loop.index }}" name="property" type="radio" value="{{ p.value }}"{% if p.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="property-{{ loop.index }}">{{ p.label }}</label></div>
+{% endfor %}</fieldset>
+<button type="submit" class="govuk-button">{{ form.next }}</button>
+{% elif view.step == "detail" %}{% if view.record %}{% if view.enumerated %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ form.values }}</legend>
+{% for v in view.enumerated %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="value-{{ loop.index }}" name="values" type="checkbox" value="{{ v.value }}"{% if v.checked %} checked{% endif %}><label class="govuk-label govuk-checkboxes__label" for="value-{{ loop.index }}">{{ v.label }}</label></div>
+{% endfor %}</fieldset>
+{% else %}<div class="govuk-form-group">
+<label class="govuk-label" for="influencer-values">{{ form.valuesTyped }}</label>
+<textarea class="govuk-textarea" id="influencer-values" name="values" rows="4">{{ view.typedValues }}</textarea>
+</div>
+{% endif %}{% endif %}{% if view.dataset %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ form.datasets }}</legend>
+{% for d in view.datasets %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="dataset-{{ loop.index }}" name="datasets" type="checkbox" value="{{ d.value }}"{% if d.checked %} checked{% endif %}><label class="govuk-label govuk-checkboxes__label" for="dataset-{{ loop.index }}">{{ d.label }}</label></div>
+{% endfor %}</fieldset>
+{% endif %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ form.linkTypes }}</legend>
+{% for l in view.links %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="link-{{ loop.index }}" name="types" type="checkbox" value="{{ l.value }}"{% if l.checked %} checked{% endif %}><label class="govuk-label govuk-checkboxes__label" for="link-{{ loop.index }}">{{ l.label }}</label></div>
+{% endfor %}</fieldset>
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ form.how }}</legend>
+{% for c in view.changes %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="change-{{ loop.index }}" name="change" type="radio" value="{{ c.value }}"{% if c.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="change-{{ loop.index }}">{{ c.label }}</label></div>
+{% endfor %}</fieldset>
+<button type="submit" class="govuk-button">{{ form.next }}</button>
+{% else %}<h2>{{ view.rowsTitle }}</h2>
+<ul class="strength__new">
+{% for r in view.rows %}{% if r.refused %}<li class="strength__refused">{{ r.text }} <strong>{{ view.refusedWords }}</strong></li>{% else %}<li>{{ r.text }}</li>{% endif %}
+{% endfor %}</ul>
+{% if view.sizeLabel %}<div class="govuk-form-group">
+<label class="govuk-label" for="influencer-size">{{ view.sizeLabel }}</label>
+<input class="govuk-input" id="influencer-size" name="size" type="text" inputmode="decimal" value="{{ view.size }}">
+</div>
+{% endif %}{% if view.add == "set" %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ form.composition }}</legend>
+{% for c in view.compositions %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="composition-{{ loop.index }}" name="composition" type="radio" value="{{ c.value }}"{% if c.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="composition-{{ loop.index }}">{{ c.label }}</label></div>
+{% endfor %}</fieldset>
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ form.rarity }}</legend>
+{% for r in view.rarities %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="rarity-{{ loop.index }}" name="rarity" type="radio" value="{{ r.value }}"{% if r.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="rarity-{{ loop.index }}">{{ r.label }}</label></div>
+{% endfor %}</fieldset>
+<div class="govuk-form-group">
+<label class="govuk-label" for="influencer-words">{{ form.words }}</label>
+<textarea class="govuk-textarea" id="influencer-words" name="words" rows="2" maxlength="500">{{ view.wordsValue }}</textarea>
+</div>
+{% endif %}<button type="submit" class="govuk-button">{{ form.add }}</button>
+{% endif %}</form>
+<p><a href="{{ view.back }}">{{ form.back }}</a></p>
+{% elif view.kind == "level" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.level }}</p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ view.ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+{% endblock %}

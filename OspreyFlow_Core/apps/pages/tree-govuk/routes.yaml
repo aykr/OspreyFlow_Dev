@@ -23,4 +23,12 @@ routes:
   - /cases/graph
   - /cases/graph/batch
   - /cases/graph/add
+  - /reports/data-feeds
+  - /alerts
+  - /packs
+  - /reports/published
+  - /rules
+  - /watches
+  - /connection-strength
+  - /reports/trends
   - /cases/timeline

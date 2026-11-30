@@ -3,6 +3,7 @@
  * `reports-figures`; scenario AM):
  *
  *   GET  /reports?case=<case>[&weeks=<4, 12, 26 or 52>]   the case's alert monitoring figures, a table and a plain SVG chart of each
+ *   GET  /reports?case=<case>&weeks=<…>&format=csv       the same figures as the feed's CSV, as an attachment (slice GR3c)
  *
  * The page makes one call to the Conduit, `GET /v1/investigations/{id}/reports`, as the person (`conduit.ts`: their bearer, the case
  * encoded as one piece), and draws only what that call sends. **It has no access rule of its own** (rules 3 and 4): the Conduit
@@ -18,16 +19,34 @@
  * what was sent (rule 2).
  *
  * GET is the only method it answers, and it adds no action beyond links, so its keyboard case is the tab order through it.
+ *
+ * **GR3c.** A drawn page also asks `GET /v1/me/rights`, once, for two things that are presentation and never a gate: the Reports
+ * places (`views/reportsNav.ts`) and the *Download the figures (CSV)* link, drawn for a holder of `read_report_feed` (React's
+ * `canDownloadFeed`). The link is the page's own address with `format=csv`: that request makes one call,
+ * `GET /v1/investigations/{id}/reports/feed?weeks=…&format=csv`, as the person, and sends the route's CSV as it came, byte for byte,
+ * named as React names it. The feed route asks its own right and level: a refusal is the page's one 404, a report past its bound the
+ * page's words for it, and a body that is not the route's CSV the 502 page; the page never makes a CSV of its own.
+ *
+ * **GR3d.** `rule=<label>:<typology>` chooses one of the reader's own rule groups among the rows the route sent (the route is asked as
+ * before: the filter decides nothing about access); `from=<alert>`, a plain name, draws the inset and the way back to that alert's page;
+ * and a drawn page reads the queue's rows once (`GET /v1/investigations/{id}/alert-queue`, as React's `fetchNewestAlerts`) for the
+ * *Alerts* panel's five newest and the link to the whole queue. A 403 there (the rows are not offered to this reader) draws nothing of
+ * them; a failed read says so, and the figures stand.
  */
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
-import type { Reply } from "./conduit.js";
+import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { ALERT_MONITORING_WORDS, limitView, monitoringView, periodOf, readLimit, readReport } from "./views/alertMonitoringWords.js";
-import type { MonitoringView } from "./views/alertMonitoringWords.js";
+import { ALERT_MONITORING_WORDS, CSV_HEADER, csvName, limitView, monitoringView, periodOf, readLimit, readReport } from "./views/alertMonitoringWords.js";
+import type { MonitoringView, Place } from "./views/alertMonitoringWords.js";
+import { placesFor, rightsOf } from "./views/reportsNav.js";
+import { identifier } from "./plainName.js";
+import { queueRows } from "./views/alertQueueWords.js";
+import { newestRowsOf } from "./views/alertMonitoringWords.js";
+import type { Newest } from "./views/alertMonitoringWords.js";
 
 const MAX_ID_CHARS = 200;
 
@@ -53,6 +72,62 @@ function draw(res: Response, status: number, caseId: string, view: MonitoringVie
   res.status(status).render("alert-monitoring", { title: ALERT_MONITORING_WORDS.title, page: "alert-monitoring", words: ALERT_MONITORING_WORDS, caseId, view });
 }
 
+const placesOf = (req: Request, rights: ReadonlySet<string> | undefined, caseId: string): Place[] => placesFor(servedPaths(req), rights, caseId, "figures");
+
+/** The paths of the pages this service serves for its tree (`app.ts`), which decide the Reports places drawn. */
+const servedPaths = (req: Request): ReadonlySet<string> => (req.app.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set();
+
+/** The person's rights, once a render: `undefined` (no place but Figures, no link) when they cannot be read. */
+async function rightsFor(conduit: Conduit): Promise<ReadonlySet<string> | undefined> {
+  try {
+    const reply = await conduit({ path: v1("me", "rights") });
+    return reply.status === 200 ? rightsOf(reply.json) : undefined;
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    return undefined;
+  }
+}
+
+/** The queue's rows for the newest few, once a render: a 403 is said as nothing, anything else that is not the rows as a failed read. */
+async function newestFor(conduit: Conduit, caseId: string): Promise<Newest> {
+  try {
+    const reply = await conduit({ path: v1("investigations", caseId, "alert-queue") });
+    if (reply.status === 403) return { kind: "refused" };
+    const rows = reply.status === 200 ? newestRowsOf(reply.json, queueRows) : undefined;
+    return rows === undefined ? { kind: "unread" } : { kind: "rows", rows };
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    return { kind: "unread" };
+  }
+}
+
+/** The CSV branch: one feed read as the person, its body sent as it came, or one of the page's own answers. */
+async function sendCsv(res: Response, settings: Settings, conduit: Conduit, asked: string, weeks: number): Promise<void> {
+  let reply: Reply;
+  try {
+    reply = await conduit({ path: v1("investigations", asked, "reports", "feed"), query: { weeks, format: "csv" } });
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    unreadable(res);
+    return;
+  }
+  if (reply.status === 200 && reply.json === undefined && reply.text.split("\n")[0]?.replace(/\r$/, "") === CSV_HEADER) {
+    res.status(200);
+    res.set("Content-Type", "text/csv; charset=utf-8");
+    res.set("Content-Disposition", `attachment; filename="${csvName(weeks)}"`);
+    res.send(reply.text);
+    return;
+  }
+  if (reply.status === 409) {
+    const limit = readLimit(reply.json);
+    if (limit !== undefined) return draw(res, 409, asked, limitView(limit, asked, weeks));
+  }
+  // 404 (no level, no case) and 403 (no `read_report_feed`, or no `read_reports`): one page, nothing of what the Conduit said.
+  if (reply.status === 404 || reply.status === 403) return notFound(res);
+  if (reply.status === 200) settings.log("pages: reports: the Conduit's answer was not the figures' CSV (502)");
+  unreadable(res);
+}
+
 async function alertMonitoringGet(req: Request, res: Response): Promise<void> {
   const settings = req.app.locals["studio"] as Settings | undefined;
   const auth = req.session.auth;
@@ -68,8 +143,13 @@ async function alertMonitoringGet(req: Request, res: Response): Promise<void> {
   }
   const weeks = periodOf(one(req.query["weeks"]));
   let reply: Reply;
+  let conduit: Conduit;
   try {
-    const conduit = await conduitFor(settings.forward, auth, settings.log);
+    conduit = await conduitFor(settings.forward, auth, settings.log);
+    if (one(req.query["format"]) === "csv") {
+      await sendCsv(res, settings, conduit, asked, weeks);
+      return;
+    }
     reply = await conduit({ path: v1("investigations", asked, "reports"), query: { weeks } });
   } catch (error) {
     // The provider would not renew the token and the session is ended: the app answers with the sign-in redirect (`app.ts`).
@@ -85,7 +165,15 @@ async function alertMonitoringGet(req: Request, res: Response): Promise<void> {
       unreadable(res);
       return;
     }
-    draw(res, 200, asked, monitoringView(report, asked));
+    const rights = await rightsFor(conduit);
+    const newest = await newestFor(conduit, asked);
+    draw(res, 200, asked, monitoringView(report, asked, {
+      download: rights?.has("read_report_feed") === true,
+      places: placesOf(req, rights, asked),
+      rule: one(req.query["rule"]),
+      from: identifier(req.query["from"]) ?? null,
+      newest,
+    }));
     return;
   }
   if (reply.status === 409) {
@@ -94,7 +182,7 @@ async function alertMonitoringGet(req: Request, res: Response): Promise<void> {
       unreadable(res);
       return;
     }
-    draw(res, 409, asked, limitView(limit, asked, weeks));
+    draw(res, 409, asked, limitView(limit, asked, weeks, placesOf(req, await rightsFor(conduit), asked)));
     return;
   }
   // 404 (a case the person holds no level on is answered as one that is not there) and 403 (no `read_reports`, refused first): one page.

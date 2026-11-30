@@ -1,0 +1,41 @@
+{
+  "answers": [
+    {
+      "body": {
+        "error": "rule_dataset_fixed",
+        "message": "A rule's dataset is chosen first and never changed."
+      },
+      "json": {
+        "dataset_id": "ds-harbour-two",
+        "name": "Payments to new payees",
+        "sentence": {
+          "conditions": [],
+          "on_hit": "load",
+          "runs": "schedule",
+          "schedule": {
+            "every": "daily",
+            "hour": 7
+          },
+          "scope": "this_case",
+          "severity": "medium",
+          "subject": "Person",
+          "team": "team",
+          "team_id": "team-wing"
+        }
+      },
+      "method": "PUT",
+      "path": "/v1/investigations/case-drafting/rules/rule-seeded/draft",
+      "query": {},
+      "status": 409
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-drafting": "author",
+    "case-drafting-elsewhere": "author"
+  },
+  "reader": "draft-author",
+  "route": "rule-draft-routes",
+  "world": "refused-fixed",
+  "written_by": "python -m scripts.page_goldens --write rule-draft-routes"
+}
