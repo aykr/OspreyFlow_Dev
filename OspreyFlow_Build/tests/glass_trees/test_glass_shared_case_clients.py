@@ -1327,8 +1327,11 @@ def test_the_vitest_walkers_name_the_new_folders() -> None:
 
 
 def test_no_new_dependency_was_added_to_the_package() -> None:
-    """The package's manifest names the two packages it did before (the new files import none)."""
+    """The package's manifest names the two packages it did before (the new files import none), and
+    `graphology-communities-louvain`, which came later with the community logic (GG2g3; the owner's answer to Q-GRAPH1-4,
+    29 November 2026)."""
     manifest = json.loads(
         (CORE / "packages" / "glass-shared" / "package.json").read_text(encoding="utf-8")
     )
-    assert sorted(manifest.get("dependencies", {})) == ["graphology", "zustand"]
+    assert sorted(manifest.get("dependencies", {})) == ["graphology", "graphology-communities-louvain", "zustand"]
+    assert manifest["dependencies"]["graphology-communities-louvain"] == "^2.0.2"

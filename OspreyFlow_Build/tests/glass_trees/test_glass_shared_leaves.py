@@ -28,7 +28,9 @@ Which test fails if the invariant is broken (rule 12):
 * the workspace's registry-coverage test (and the harness's `actions.ts`, through which the harness reads the registry)
   not reading the registry from the package, or the workspace test no longer scanning its own folder's specs:
   `test_the_two_registry_coverage_tests_read_the_registry_from_the_package`;
-* the manifest listing more or less than `graphology` and `zustand` as dependencies, at the ranges the workspace uses,
+* the manifest listing more or less than `graphology`, `graphology-communities-louvain` and `zustand` as dependencies,
+  `graphology` and `zustand` at the ranges the workspace uses and Louvain (the package's alone since GG2g3; the owner's
+  answer to Q-GRAPH1-4, 29 November 2026) at `^2.0.2`,
   or a name from the React family anywhere, or a source file importing `zustand` other than through `zustand/vanilla`
   (whose main entry pulls React in): `test_the_manifest_lists_graphology_and_zustand_and_nothing_from_react`,
   `test_the_source_imports_zustand_only_through_vanilla`, `test_the_lint_rule_refuses_the_zustand_that_pulls_in_react` and
@@ -209,6 +211,7 @@ _REACT_FAMILY = re.compile(
 _ZUSTAND = re.compile(
     r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)["'](zustand(?:/[^"']*)?)["']"""
 )
+LOUVAIN_RANGE = "^2.0.2"
 
 
 def manifest_problems(
@@ -216,8 +219,13 @@ def manifest_problems(
 ) -> list[str]:
     problems = []
     dependencies = shared_manifest.get("dependencies", {})
-    if sorted(dependencies) != ["graphology", "zustand"]:
-        problems.append(f"dependencies are {sorted(dependencies)}, not ['graphology', 'zustand']")
+    names = ["graphology", "graphology-communities-louvain", "zustand"]
+    if sorted(dependencies) != names:
+        problems.append(f"dependencies are {sorted(dependencies)}, not {names}")
+    # The workspace declares no Louvain of its own, so its range is held here, not read from the workspace.
+    louvain = dependencies.get("graphology-communities-louvain")
+    if louvain != LOUVAIN_RANGE:
+        problems.append(f"graphology-communities-louvain is {louvain!r}, not {LOUVAIN_RANGE!r}")
     for name in ("graphology", "zustand"):
         wanted = workspace_manifest.get("dependencies", {}).get(name)
         if dependencies.get(name) != wanted:
@@ -508,9 +516,15 @@ def test_the_manifest_lists_graphology_and_zustand_and_nothing_from_react() -> N
 def test_a_manifest_that_lists_more_or_less_or_react_is_found() -> None:
     """Red for the check above: the real workspace's ranges, then a shared manifest planted in each of its failings."""
     workspace = {"dependencies": {"graphology": "^0.26.0", "zustand": "^5.0.2", "react": "^19.3.1"}}
-    good = {"dependencies": {"graphology": "^0.26.0", "zustand": "^5.0.2"}}
+    good = {"dependencies": {"graphology": "^0.26.0", "graphology-communities-louvain": "^2.0.2", "zustand": "^5.0.2"}}
     assert manifest_problems(good, workspace) == []
-    assert manifest_problems({"dependencies": {"graphology": "^0.26.0"}}, workspace)  # one short
+    assert manifest_problems({"dependencies": {"graphology": "^0.26.0"}}, workspace)  # two short
+    without = {k: v for k, v in good["dependencies"].items() if k != "graphology-communities-louvain"}
+    assert manifest_problems({"dependencies": without}, workspace)  # Louvain alone short
+    louvain_moved = {**good["dependencies"], "graphology-communities-louvain": "^2.0.1"}
+    assert manifest_problems({"dependencies": louvain_moved}, workspace) == [
+        "graphology-communities-louvain is '^2.0.1', not '^2.0.2'"
+    ]
     assert manifest_problems(
         {"dependencies": {**good["dependencies"], "immer": "^11.1.21"}}, workspace
     )  # one more
@@ -521,7 +535,7 @@ def test_a_manifest_that_lists_more_or_less_or_react_is_found() -> None:
         {**good, "devDependencies": {"@types/react": "^19.3.0"}}, workspace
     )  # React's types
     assert manifest_problems(
-        {"dependencies": {"graphology": "^0.25.0", "zustand": "^5.0.2"}}, workspace
+        {"dependencies": {**good["dependencies"], "graphology": "^0.25.0"}}, workspace
     )  # another range
 
 
