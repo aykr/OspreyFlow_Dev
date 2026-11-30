@@ -1,4 +1,4 @@
-State: RUNNING at 15:25Z: all three units merged (2d5ddea66); AE3 acceptance running, then the full gate
+State: RUNNING at 15:37Z: all three units in (2d5ddea66); waiting on the account memory (24.8 GB) before AE3's walks and the full gate
 
 # DOCS bundle report (30 November 2026)
 
@@ -30,7 +30,22 @@ Order: `catchup/docs` (DOC1: AE1, AE2, GR1g1, GR1g2, GG3f1, GG3f2, GR1e2, IS5g2;
      asset-traversal probes, red on bare main in this namespace, DOC1's backlog); the parts' walks 44 of 44; workspace
      `src/export` 34 of 34.
 
-(in progress)
+2. **`catchup/docs-f`** (`0f894f04f`): DOC2 (GR1f1, GR1f3; GR1f2 a stop report). Merged at `20efe8e95`. Its code was already in
+   through DOC1's `away/GG3f2`; it brought the three catch-up sections and DOC2's report. One conflict, spec/08: DOC2's side predates
+   Scenario DL, so main's kept. Tests (the tree unchanged in code since DOC1's run): `case-settings` and `case-datasets-change`
+   vitest green; the two asset probes pass with a `TMPDIR` that has no dot in its path (`$HOME/bdocstmp`), so they are the wrapper's
+   `.cache` folder, not a fault.
+3. **`catchup/assess3`** (`29bbd0892`): ASM1 (AE3, the chart exported from the live graph page). Merged at `2d5ddea66`. ASM1 had
+   already merged DOC1 and origin/main `8c645190e` with its own resolutions, so its 23 conflicted files were its older resolution
+   against the bundle's (main's STUDIO1 and this bundle's DOC1). Each conflict hunk was taken from the bundle; every non-conflicting
+   change of AE3's kept (spec/08 AS33 to AS42, the `assessment-export` row's route, the chart module, `@sigma/export-image` and its
+   allowance in `scripts/assets.mjs`, the glass-shared marks). Left out, as ASM1's merge fixes for a main that STUDIO1 has since
+   answered its own way: `routes.yaml` (the union listed thirteen routes twice; AE3 adds none), `pipelines.ts`'s place (main's
+   already names it), `publishConduit.ts`'s `holdsDraft` (its only caller was ASM1's fake hunk, not taken).
+   - Tests: `d246_env.sh` rerun for the new dependency; typecheck and lint clean; `chart-export`, `bundleRules`, the live graph and
+     assessment vitest files 90 of 90; glass-shared `src/export` 9 of 9.
+
+(walks and the full gate to follow)
 
 ## Reds and fixes
 
