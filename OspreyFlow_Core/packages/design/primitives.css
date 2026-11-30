@@ -945,6 +945,10 @@
    workspace's overlay: absolute there, it covered the whole viewport and took every pointer event from the graph and its controls
    (GRAPH2 review). */
 .matrix-view--in-flow { position: static; inset: auto; }
+/* The case map's box (the page service's case-map.njk): the map layer's map and Sigma's canvases are each placed in it, absolute
+   and inset 0; without it the layer's map fills the window while Sigma draws in the box, and every node is drawn away from its place
+   (GG5f, MP77). Here, not in the module, so the map pages' one CSSOM write stays their height (the pattern note). */
+.case-map__map { position: relative; }
 .matrix-view__heading { margin: 0 0 var(--sp-4); font-size: var(--fs-16); }
 .matrix-view__subheading { margin: var(--sp-16) 0 var(--sp-8); font-size: var(--fs-14); }
 .matrix-view__intro { margin: 0; max-width: 72ch; font-size: var(--fs-13); color: var(--text-secondary); }

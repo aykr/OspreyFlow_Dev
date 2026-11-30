@@ -85,9 +85,6 @@ const PAN_SHARE = 0.1;
 
 function setMapHeight(element: HTMLElement, pixels: number): void {
   element.style.height = `${pixels}px`;
-  // The box the layer's map and Sigma's canvases are placed in (each `position: absolute`, inset 0): without it the layer's map
-  // fills the window while Sigma draws in this box, and every node is drawn away from its place (measured: 120 px, MP77).
-  element.style.position = "relative";
 }
 
 function pageData(): PageData | undefined {
