@@ -1,4 +1,4 @@
-State: RUNNING (13:53 UTC: catchup/welcome merged at b48cd6be8; running WEL1's acceptance, then the gate)
+State: RUNNING (14:02 UTC: main and welcome merged, the reds found so far fixed; running the full gate, make -k ci)
 
 # ADMIN bundle report (bundling session on the server, 30 November 2026)
 
