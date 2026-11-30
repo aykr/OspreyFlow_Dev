@@ -1,0 +1,150 @@
+/**
+ * The dataset map's detail panel (slice DM2; ADR-140 Amendment 23 point 8; Amendment 22 item 7; `spec/09_INGEST_STUDIO.md` §1.2;
+ * Scenario DM, rows DM39 to DM49). Pure: what the map read, and the box chosen (`&chosen=<kind>:<id>`), in; the panel's facts, its
+ * links out and, for a pipeline, its actions, out. Nothing here is a call: the panel reads nothing the map did not.
+ *
+ *  - **a pipeline:** its status, version and stages in the Studio's words, what it reads and writes, what it runs after (only when
+ *    an order is stored, as the table's column), and its last run (the Studio frame's own runs read); *Open in the editor*; and its
+ *    actions, Test, Deploy as v{n} and Deploy and run now (the scenario's Load now), each offered by its right (IS4e's
+ *    `actionsView`), none for a pipeline that writes nothing. The map acts on the saved pipeline, and says so;
+ *  - **a source:** the pipelines that read it; *Open the source* for a reader who may read the dataset's sources (O13 (a));
+ *  - **a type:** its class, the pipelines that write it; *Open the domain model*.
+ *
+ * A box the map does not draw, whether it holds none or holds one hidden from the person, is the same one notice and no panel.
+ */
+import { actionsView } from "../pipelineActions.js";
+import type { ActionOutcome, ActionsView } from "../pipelineActions.js";
+import { TARGET_WORDS } from "../pipelineTargets.js";
+import type { DrawnPipeline, MapDrawing } from "./datasetMapDrawing.js";
+import { mapTableOf } from "./datasetMapDrawing.js";
+import type { MapRow } from "./datasetMapWords.js";
+
+export const PANEL_WORDS = {
+  heading: "Detail",
+  close: "Close",
+  notOnMap: "That is not on this dataset's map.",
+  saved: "Uses the saved pipeline: unsaved changes in the editor are not tested or deployed.",
+  openEditor: "Open in the editor",
+  openSource: "Open the source",
+  openModel: "Open the domain model",
+  status: "Status",
+  version: "Version",
+  stages: "Stages",
+  reads: "Reads",
+  writes: "Writes",
+  runsAfter: "Runs after",
+  lastRun: "Last run",
+  readBy: "Read by",
+  writtenBy: "Written by",
+  class: "Class",
+  kind: "Kind",
+  item: "An item of the domain model",
+  link: "A link of the domain model",
+  notRunYet: "Not run yet",
+  notDeployed: "Not deployed, so not run",
+  runsUnread: "Not shown to you",
+  lastRunWas: (outcome: string, at: string) => `${outcome}, ${at}`,
+  nothing: "Nothing",
+} as const;
+
+export interface PanelView {
+  kind: "pipeline" | "source" | "type" | "link";
+  key: string;
+  heading: string;
+  facts: { key: string; value: string }[];
+  /** The box's own place on the map, which Close goes back to. */
+  closeHref: string;
+  /** For a pipeline: its identifier, the editor's address, and its actions; for a source, whether its page may be linked. */
+  pipelineId: string | null;
+  editorHref: string | null;
+  actions: ActionsView | null;
+  mayOpenSource: boolean;
+  outcome: ActionOutcome | null;
+}
+
+const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const joined = (items: readonly string[]): string => (items.length === 0 ? PANEL_WORDS.nothing : items.join(", "));
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The box's key as the tail of the HTML id its box carries on the map (`box-<slug>`). */
+export const boxSlug = (key: string): string => key.replace(/[^A-Za-z0-9_-]/g, "-");
+
+/**
+ * The panel for the chosen box, `"notOnMap"` for a box the drawing does not hold (or holds hidden from this person: the same), or
+ * `null` when none is chosen.
+ */
+export function panelOf(
+  chosen: string | null,
+  at: {
+    pipelines: readonly DrawnPipeline[];
+    drawing: MapDrawing | "tooLarge" | null;
+    rows: readonly MapRow[];
+    drawsOrder: boolean;
+    runs: Record<string, { status: number; list: unknown[] | undefined }> | null;
+    rights: ReadonlySet<string> | null;
+    caseId: string;
+    here: string;
+  },
+): PanelView | "notOnMap" | null {
+  if (chosen === null) return null;
+  const drawn = at.drawing !== null && at.drawing !== "tooLarge" ? at.drawing.boxes.find((b) => b.key === chosen) : undefined;
+  if (drawn === undefined) return "notOnMap";
+  const kind = chosen.slice(0, chosen.indexOf(":"));
+  const id = chosen.slice(chosen.indexOf(":") + 1);
+  const table = mapTableOf(at.pipelines);
+  const base = { key: chosen, closeHref: `${at.here}#box-${boxSlug(chosen)}`, pipelineId: null, editorHref: null, actions: null, mayOpenSource: false, outcome: null };
+  const names = (pick: (p: DrawnPipeline) => boolean): string[] => at.pipelines.filter(pick).map((p) => text(p.label) || "Unnamed").sort((a, b) => a.localeCompare(b, "en-GB"));
+  if (kind === "pipeline") {
+    const p = at.pipelines.find((x) => text(x.recipe_id) === id);
+    const row = at.rows.find((r) => r.id === id);
+    if (p === undefined || row === undefined) return "notOnMap";
+    const t = table.find((r) => r.name === row.name);
+    const runs = at.runs?.[id];
+    const lastRun = !row.deployed
+      ? PANEL_WORDS.notDeployed
+      : runs === undefined || runs.list === undefined
+        ? PANEL_WORDS.runsUnread
+        : runs.list.length === 0
+          ? PANEL_WORDS.notRunYet
+          : ((r) => (isObject(r) ? PANEL_WORDS.lastRunWas(text(r["outcome"]), text(r["started_at"])) : PANEL_WORDS.runsUnread))(runs.list[0]);
+    const template = isObject(p.row_template) ? p.row_template : {};
+    const writesSomething = (Array.isArray(template["entities"]) && template["entities"].length > 0) || (Array.isArray(template["edges"]) && template["edges"].length > 0);
+    const version = Number(row.version.replace(/^v/, ""));
+    return {
+      ...base,
+      kind: "pipeline",
+      heading: row.name,
+      facts: [
+        { key: PANEL_WORDS.status, value: row.status },
+        { key: PANEL_WORDS.version, value: row.version },
+        { key: PANEL_WORDS.stages, value: row.stages },
+        { key: PANEL_WORDS.reads, value: joined(t?.reads ?? []) },
+        { key: PANEL_WORDS.writes, value: joined(t?.writes ?? []) },
+        ...(at.drawsOrder ? [{ key: PANEL_WORDS.runsAfter, value: row.runsAfter }] : []),
+        { key: PANEL_WORDS.lastRun, value: lastRun },
+      ],
+      pipelineId: id,
+      editorHref: `/studio/pipelines?${new URLSearchParams({ case: at.caseId, pipeline: id, view: "edit" }).toString()}#editor`,
+      actions: actionsView([...(at.rights ?? [])], Number.isInteger(version) ? version : 0, { changes: 0, writesNothing: writesSomething ? null : TARGET_WORDS.writesNothing }),
+    };
+  }
+  if (kind === "source") {
+    return {
+      ...base,
+      kind: "source",
+      heading: drawn.title.slice(drawn.title.indexOf(": ") + 2),
+      facts: [{ key: PANEL_WORDS.readBy, value: joined(names((p) => table.find((r) => r.name === (text(p.label) || "Unnamed"))?.reads.includes(id) === true)) }],
+      mayOpenSource: at.rights?.has("add_ingest_files") === true,
+    };
+  }
+  const writes = (p: DrawnPipeline): boolean => table.find((r) => r.name === (text(p.label) || "Unnamed"))?.writes.includes(id) === true;
+  return {
+    ...base,
+    kind: kind === "link" ? "link" : "type",
+    heading: id,
+    facts: [
+      kind === "link" ? { key: PANEL_WORDS.kind, value: PANEL_WORDS.link } : { key: PANEL_WORDS.class, value: drawn.lines[0] },
+      { key: PANEL_WORDS.writtenBy, value: joined(names(writes)) },
+    ],
+  };
+}

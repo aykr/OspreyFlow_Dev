@@ -77,8 +77,6 @@ export interface World extends Built {
 }
 
 export interface WorldOptions {
-  /** The tree the service serves (`OSPREY_PAGES_TREE`): the default tree when left out (slice IS4a: a page of both trees). */
-  tree?: PagesTree;
   /** How long the sign-in lasts by the app's own clock, in seconds, when a test wants the session's end to be near. */
   sessionSeconds?: number;
   /**
@@ -90,10 +88,21 @@ export interface WorldOptions {
   pages?: readonly PageModule[];
   /** Extra template folders, searched after the tree's. */
   viewDirs?: readonly string[];
+  /**
+   * The fake Conduit to start, when a test wants routes `fakeConduit.ts` does not answer (slice PV1: the pipeline editor's own
+   * fake, `pipelineEditorConduit.ts`, which answers its routes and passes every other on to `fakeConduit`): `fakeConduit` when
+   * left out.
+   */
+  conduit?: (people: Person[]) => Promise<FakeConduit>;
+  /**
+   * The built assets' folder and names, when a test reads which module a page loads (slice IS4g2a): none when left out, so a
+   * page draws no module script, as on a service whose assets were never built.
+   */
+  assets?: { dir: string; manifest: Record<string, string> };
 }
 
 export async function world(me: Person = person(), others: Person[] = [], options: WorldOptions = {}): Promise<World> {
-  const conduit = await fakeConduit([me, ...others]);
+  const conduit = await (options.conduit ?? fakeConduit)([me, ...others]);
   const logs: string[] = [];
   const clock = testClock();
   const base = providerFor(me.token);
@@ -111,6 +120,7 @@ export async function world(me: Person = person(), others: Person[] = [], option
     pages: options.pages ?? PAGES,
     ...(options.tree ? { tree: options.tree } : {}),
     ...(options.viewDirs ? { viewDirs: options.viewDirs } : {}),
+    ...(options.assets ? { assets: options.assets } : {}),
     ...(options.sessionStoreWrites
       ? {
           stagedApart: true,

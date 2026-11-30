@@ -52,7 +52,7 @@ import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } fro
 import type { AddressInfo } from "node:net";
 
 import { answerLoadRules } from "../govuk/loadRulesConduit.js";
-import { answerPublish } from "../govuk/publishConduit.js";
+import { answerPublish, seedOf } from "../govuk/publishConduit.js";
 import { answerPreview, answerSchedule } from "../govuk/scheduleConduit.js";
 import { answerPromotions } from "../govuk/promotionsConduit.js";
 import { answerDrawnMerge } from "../govuk/drawnMergeConduit.js";
@@ -409,23 +409,6 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       if (!(person.pipelines ?? []).some((r) => r["recipe_id"] === pipeline)) return json(res, 404, { error: "studio_recipe_not_found" });
       return json(res, 200, person.runs?.[pipeline] ?? []);
     }
-    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)$/.exec(path);
-    if (found && method === "GET") {
-      // One pipeline's own read (`get_studio_recipe_draft`), in the real order: the right, then the case, then the pipeline, which
-      // another unit's, one of a dataset the case does not read and one that does not exist are all 404.
-      if (!has("edit_pipelines")) return json(res, 403, { detail: "Missing right: edit_pipelines" });
-      const opened = visibleCase(decodeURIComponent(found[1] as string));
-      if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
-      const id = decodeURIComponent(found[2] as string);
-      const reach = new Set(opened.dataset_ids ?? []);
-      const versions = [...(person.pipelines ?? []), ...(person.writtenSinceList ?? [])]
-        .filter((r) => r["recipe_id"] === id && inUnit(r))
-        .filter((r) => r["dataset_id"] === undefined || r["dataset_id"] === null || reach.has(String(r["dataset_id"])))
-        .sort((a, b) => Number(b["version"] ?? 0) - Number(a["version"] ?? 0));
-      const latest = versions[0];
-      if (!latest || (person.recipesDenied ?? []).includes(id)) return json(res, 404, { detail: "Not Found" });
-      return json(res, 200, { ...latest, pipeline: latest["pipeline"] ?? canonicalChain(latest) });
-    }
     found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/checks$/.exec(path);
     // A pipeline's load rules, read and saved, in the real routes' order (slice CK1).
     if (
@@ -488,6 +471,24 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       })
     )
       return;
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)$/.exec(path);
+    if (found && method === "GET" && seedOf(person).drafts.length === 0) {
+      // (The merge of IS4a and IS5g1: a person seeded with publish drafts, `publishConduit.ts`, is answered by `answerPublish` below.)
+      // One pipeline's own read (`get_studio_recipe_draft`), in the real order: the right, then the case, then the pipeline, which
+      // another unit's, one of a dataset the case does not read and one that does not exist are all 404.
+      if (!has("edit_pipelines")) return json(res, 403, { detail: "Missing right: edit_pipelines" });
+      const opened = visibleCase(decodeURIComponent(found[1] as string));
+      if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
+      const id = decodeURIComponent(found[2] as string);
+      const reach = new Set(opened.dataset_ids ?? []);
+      const versions = [...(person.pipelines ?? []), ...(person.writtenSinceList ?? [])]
+        .filter((r) => r["recipe_id"] === id && inUnit(r))
+        .filter((r) => r["dataset_id"] === undefined || r["dataset_id"] === null || reach.has(String(r["dataset_id"])))
+        .sort((a, b) => Number(b["version"] ?? 0) - Number(a["version"] ?? 0));
+      const latest = versions[0];
+      if (!latest || (person.recipesDenied ?? []).includes(id)) return json(res, 404, { detail: "Not Found" });
+      return json(res, 200, { ...latest, pipeline: latest["pipeline"] ?? canonicalChain(latest) });
+    }
     found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)(?:\/(publish|run|versions))?$/.exec(path);
     // A pipeline's draft read, its deploy, its run (slice IS5e1) and its reopening as a new version (slice IS5e3), in the real routes' order.
     if (

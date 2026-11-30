@@ -68,6 +68,24 @@ GOVUK_PAGE_TEST_NAME = "govuk/dataset-map.test.ts"
 GOVUK_WALKS = [PAGES / "test" / "govuk" / "keyboard" / "studio-dataset-map.spec.ts",
                PAGES / "test" / "govuk" / "scripts-off" / "studio-dataset-map.spec.ts"]
 GOVUK_TEMPLATE = PAGES / "tree-govuk" / "studio" / "dataset-map.njk"
+#: The drawn map (slice DM1, rows DM25 to DM38): a GOV.UK page alone, its own test and the GOV.UK keyboard walk's DM37.
+DRAWN_TEST = PAGES / "test" / "govuk" / "dataset-map-drawn.test.ts"
+DRAWN_NAME = "govuk/dataset-map-drawn.test.ts"
+DRAWN_KEYBOARD = PAGES / "test" / "govuk" / "keyboard" / "studio-dataset-map.spec.ts"
+DRAWN_KEYBOARD_NAME = "govuk/keyboard/studio-dataset-map.spec.ts"
+#: The detail panel (slice DM2, rows DM39 to DM49): its own test, and the GOV.UK walks' DM48 and DM49.
+PANEL_TEST = PAGES / "test" / "govuk" / "dataset-map-panel.test.ts"
+PANEL_NAME = "govuk/dataset-map-panel.test.ts"
+DRAWN_SCRIPTS_OFF = PAGES / "test" / "govuk" / "scripts-off" / "studio-dataset-map.spec.ts"
+DRAWN_SCRIPTS_OFF_NAME = "govuk/scripts-off/studio-dataset-map.spec.ts"
+#: Each drawn row's one test: the GOV.UK tree's, since the Default tree's twin is owed for 0.7.5.
+DRAWN_ROWS: dict[str, str] = {
+    **{f"DM{n}": DRAWN_NAME for n in range(25, 39) if n != 37},
+    "DM37": DRAWN_KEYBOARD_NAME,
+    **{f"DM{n}": PANEL_NAME for n in range(39, 48)},
+    "DM48": DRAWN_KEYBOARD_NAME,
+    "DM49": DRAWN_SCRIPTS_OFF_NAME,
+}
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 #: The page's own path, the row's route since slice GS2.
 PATH = "/studio/dataset-map"
@@ -107,6 +125,33 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "a form that is not the page's own is refused before the Conduit is asked": ("DM22",),
     "an order that could not be read, or saved, is said and never drawn as none": ("DM23",),
     "nothing of a pipeline the reader may not see is named, counted or implied": ("DM24",),
+    # The drawn map (slice DM1; the owner's word of 29 November 2026), on the GOV.UK tree.
+    "drawn in three columns, sources to pipelines to types, no line back": ("DM25",),
+    "a type two pipelines write is one box": ("DM26",),
+    "a hidden pipeline adds no box, no line, no type and no count": ("DM27",),
+    "a table of the same beside it: nothing only drawn": ("DM28",),
+    "no line between two pipelines, order stored or not": ("DM29",),
+    "O13 (a): without add_ingest_files, the files as named, no sources read": ("DM30",),
+    "O13 (a): with it, the registered names, read once": ("DM31",),
+    "no pipeline: no figure": ("DM32",),
+    "past the cap: nothing drawn, said, the table whole": ("DM33",),
+    "every refusal is DM8's sentence, nothing drawn": ("DM34",),
+    "a failed read: the alert, no drawing": ("DM35",),
+    "tokens alone, no script, no style, no handler": ("DM36",),
+    "by keyboard: each box, column by column, Enter follows": ("DM37",),
+    "the Studio's words, never recipe": ("DM38",),
+    # The detail panel (slice DM2).
+    "a pipeline chosen: its facts and Open in the editor, no read of its own": ("DM39",),
+    "a type chosen: its class and the pipelines that write it, none hidden": ("DM40",),
+    "a source chosen: its pipelines; Open the source only with the right (O13 (a))": ("DM41",),
+    "Test on the map is IS4e's own action, its report in the panel": ("DM42",),
+    "a deploy refused in Deploy and run now sends no run": ("DM43",),
+    "a pipeline that writes nothing is offered no action": ("DM44",),
+    "a box not on the map, and a hidden one: the same notice, no panel": ("DM45",),
+    "every action by right; forged posts sent and refused; nothing done": ("DM46",),
+    "no anti-forgery token: refused, nothing sent": ("DM47",),
+    "by keyboard: the panel, its actions and Close": ("DM48",),
+    "with scripts off: the same": ("DM49",),
 }
 
 #: A row that is a duty of the page with no counterpart in a source says so, with a reason; no other row may.
@@ -123,6 +168,11 @@ GUARDED_CELL = re.compile(r"\{%\s*if\s+dm\.drawsOrder\s*%\}\s*<td(?: class=\"[^\
 GOVUK_KEY = "govuk/dataset-map.njk"
 #: Between the Default and the GOV.UK page tests in the one text `problems` is given.
 GOVUK_MARK = "\n/* ---- govuk/dataset-map.test.ts ---- */\n"
+#: And after them, the drawn map's test and the GOV.UK keyboard walk (slice DM1).
+DRAWN_MARK = "\n/* ---- govuk/dataset-map-drawn.test.ts ---- */\n"
+KEYBOARD_MARK = "\n/* ---- govuk/keyboard/studio-dataset-map.spec.ts ---- */\n"
+PANEL_MARK = "\n/* ---- govuk/dataset-map-panel.test.ts ---- */\n"
+SCRIPTS_OFF_MARK = "\n/* ---- govuk/scripts-off/studio-dataset-map.spec.ts ---- */\n"
 
 
 def norm(text: str) -> str:
@@ -189,11 +239,41 @@ def problems(
         return [f"spec/08 has no `{SECTION}` section with scenario rows"]
     # Since slice GS2 the page test is two files, the Default tree's and the GOV.UK tree's, joined as one text by `real()`
     # with a marker between them; each row names both and runs on both trees.
-    default_test, _, govuk_test = page_test.partition(GOVUK_MARK)
+    both, _, drawn_part = page_test.partition(DRAWN_MARK)
+    default_test, _, govuk_test = both.partition(GOVUK_MARK)
+    drawn_test, _, rest = drawn_part.partition(KEYBOARD_MARK)
+    keyboard_walk, _, rest = rest.partition(PANEL_MARK)
+    panel_test, _, scripts_off_walk = rest.partition(SCRIPTS_OFF_MARK)
     titled = titles_in(default_test)
     govuk_titled = titles_in(govuk_test)
+    drawn_titled = {
+        DRAWN_NAME: titles_in(drawn_test),
+        DRAWN_KEYBOARD_NAME: titles_in(keyboard_walk),
+        PANEL_NAME: titles_in(panel_test),
+        DRAWN_SCRIPTS_OFF_NAME: titles_in(scripts_off_walk),
+    }
     for sid, cells in rows.items():
         _, behaviour, source, page, tree = cells
+        if sid in DRAWN_ROWS:
+            # A drawn row (slice DM1) runs on the GOV.UK tree alone, and names its one test.
+            names = [part.strip("` ") for part in page.split(",") if part.strip("` ")]
+            if tree != "GOV.UK":
+                found.append(f"{sid} runs on {tree!r}, not on 'GOV.UK' (the drawn map is the GOV.UK tree's)")
+            if names != [DRAWN_ROWS[sid]]:
+                found.append(f"{sid} names the page tests {names!r}, not {[DRAWN_ROWS[sid]]!r}")
+            elif sid not in drawn_titled[DRAWN_ROWS[sid]]:
+                found.append(f"{sid} names {DRAWN_ROWS[sid]}, which has no test titled {sid}")
+            for path, quoted in cited(source):
+                text = sources.get(path)
+                if text is None:
+                    found.append(f"{sid} cites {path}, which is not a file this test reads")
+                    continue
+                for phrase in quoted:
+                    if norm(phrase) not in norm(text):
+                        found.append(f"{sid} cites {path} for {phrase!r}, which is not in it today")
+            if not cited(source):
+                found.append(f"{sid} cites no source")
+            continue
         if tree != "Default, GOV.UK":
             found.append(f"{sid} runs on {tree!r}, not on 'Default, GOV.UK'")
         if not behaviour:
@@ -225,12 +305,15 @@ def problems(
             for phrase in quoted:
                 if norm(phrase) not in norm(text):
                     found.append(f"{sid} cites {path} for {phrase!r}, which is not in it today")
+    for name, ids in drawn_titled.items():
+        for orphan in sorted({i for i in ids if i.startswith("DM") and int(i[2:]) >= 25} - set(rows)):
+            found.append(f"{name} has a test for {orphan}, which is no scenario of spec/08")
     for orphan in sorted(titled - set(rows)):
         found.append(f"{PAGE_TEST_NAME} has a test for {orphan}, which is no scenario of spec/08")
     for orphan in sorted(govuk_titled - set(rows)):
         found.append(f"{GOVUK_PAGE_TEST_NAME} has a test for {orphan}, which is no scenario of spec/08")
     for sid in rows:
-        if sid not in titled:
+        if sid not in titled and sid not in DRAWN_ROWS:
             found.append(f"{sid} has no page test")
     for line, ids in BRIEF.items():
         for sid in ids:
@@ -275,6 +358,16 @@ def problems(
             ("release export carries the order", "that a release carries the order"),
             ("24 November 2026", "the owner's rulings of 24 November 2026"),
             ("Scenario DM", "the scenario that tests it"),
+            # The drawn map (slice DM1).
+            ("The drawing", "that the map is drawn"),
+            ("29 November 2026", "the owner's word of 29 November 2026 that the map is drawn"),
+            ("20 November", "the ruling of 20 November it reverses"),
+            ("No line joins two pipelines", "that no line joins two pipelines (O12 (a))"),
+            ("add_ingest_files", "who sees the registered sources' names (O13 (a))"),
+            # The detail panel (slice DM2).
+            ("The detail panel", "that a chosen box opens its detail"),
+            ("Uses the saved pipeline", "that the map's actions use what is saved"),
+            ("Deploy and run now", "that Load now is a pipeline's Deploy and run now"),
         ):
             if need not in text:
                 found.append(f"spec/09 section 1.2 does not say {why} (looked for {need!r})")
@@ -340,8 +433,18 @@ def real() -> tuple[str, str, str, dict[str, str], list[dict[str, str]], dict[st
     words = {path.name: read(path) for path in (WORDS, TEMPLATE) if path.is_file()}
     if GOVUK_TEMPLATE.is_file():
         words[GOVUK_KEY] = read(GOVUK_TEMPLATE)
-    page_test = (read(PAGE_TEST) if PAGE_TEST.is_file() else "") + GOVUK_MARK + (
-        read(GOVUK_PAGE_TEST) if GOVUK_PAGE_TEST.is_file() else ""
+    page_test = (
+        (read(PAGE_TEST) if PAGE_TEST.is_file() else "")
+        + GOVUK_MARK
+        + (read(GOVUK_PAGE_TEST) if GOVUK_PAGE_TEST.is_file() else "")
+        + DRAWN_MARK
+        + (read(DRAWN_TEST) if DRAWN_TEST.is_file() else "")
+        + KEYBOARD_MARK
+        + (read(DRAWN_KEYBOARD) if DRAWN_KEYBOARD.is_file() else "")
+        + PANEL_MARK
+        + (read(PANEL_TEST) if PANEL_TEST.is_file() else "")
+        + SCRIPTS_OFF_MARK
+        + (read(DRAWN_SCRIPTS_OFF) if DRAWN_SCRIPTS_OFF.is_file() else "")
     )
     return spec_08, read(SPEC_09), page_test, sources, functions, words
 

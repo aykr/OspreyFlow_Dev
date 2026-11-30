@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { withStudio } from "../studioServer.js";
-import { MAP_PERSON, MAP_TAB_ORDER, mapTabOrder, openMap, proveTheMap, refuseTheCycle, setTheOrder } from "../studioDatasetMapWalk.js";
+import { MAP_PERSON, MAP_TAB_ORDER, PANEL_PERSON, drawnBoxesWalk, mapTabOrder, openMap, panelWalk, proveTheMap, refuseTheCycle, setTheOrder } from "../studioDatasetMapWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -47,5 +47,13 @@ test.describe("the dataset map on the GOV.UK tree by keyboard", () => {
       },
       MAP_PERSON,
     );
+  });
+
+  test("DM37: Tab reaches each box of the drawing, column by column, and Enter on one follows its link", async ({ page }) => {
+    await withStudio(assets, async (base) => drawnBoxesWalk(page, base), MAP_PERSON);
+  });
+
+  test("DM48: Enter on a box opens its panel, Tab reaches Test, Enter draws the outcome, Close returns to the box", async ({ page }) => {
+    await withStudio(assets, async (base) => panelWalk(page, base), PANEL_PERSON);
   });
 });

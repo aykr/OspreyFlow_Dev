@@ -20,7 +20,7 @@ import { csrfProtection } from "./csrf.js";
 import { forwarder, v1Gate } from "./forward.js";
 import { GLYPHS_PREFIX, glyphsHandler, mapGlyphFontstacks } from "./glyphs.js";
 import { PagesSessionStore } from "./expressStore.js";
-import { placesOf, registerPages, servedBy, uploadPathsOf } from "./pages.js";
+import { formLimitsOf, placesOf, registerPages, servedBy, uploadPathsOf } from "./pages.js";
 import type { PageModule, Places } from "./pages.js";
 import { securityHeaders } from "./headers.js";
 import { IdentityProviderRefused, IdentityProviderUnavailable, LogoutTokenRefused, isRefusalReason } from "./identity.js";
@@ -209,6 +209,8 @@ export function createApp(deps: AppDeps): Express {
   // checked list. The frame's tabs follow it; a place no page of this tree names opens the workspace.
   const places: Places = { studio: placesOf(deps.pages ?? [], tree, "studio"), admin: placesOf(deps.pages ?? [], tree, "admin") };
   app.locals["places"] = places;
+  // DM1: the tree this service draws, for a page whose reads differ by tree (the dataset map draws its lines on the GOV.UK tree).
+  app.locals["tree"] = tree;
   // IS2d: each page this tree serves, by its FUNCTIONS id, with its path, so a page links to another only where the tree has it.
   app.locals["pagePaths"] = new Map((deps.pages ?? []).filter((page) => servedBy(page, tree)).map((page) => [page.id, page.path]));
   app.disable("x-powered-by");
@@ -413,9 +415,13 @@ export function createApp(deps: AppDeps): Express {
   // page's question may be 2,000 characters (slice GA1b), and 2,000 of four bytes each are 24,000 bytes once a form encodes them
   // (`%F0%9F%93%A6` for one): a question the Conduit takes must not be refused here (`test/govuk/ask-post.test.ts`, AC21).
   const forms = express.urlencoded({ extended: false, limit: "32kb" });
+  // A page that sends a pipeline's definition or working copy as a field asks for more, up to 1 MiB (slice IS4d, `formBytes`).
+  const larger = new Map(
+    [...formLimitsOf((deps.pages ?? []).filter((page) => servedBy(page, tree)))].map(([path, bytes]) => [path, express.urlencoded({ extended: false, limit: bytes })]),
+  );
   app.use((req, res, next) => {
     if (isV1Path(rawPathOf(req))) next();
-    else forms(req, res, next);
+    else (larger.get(req.path) ?? forms)(req, res, next);
   });
   // The anti-forgery token, for a page's own script (a meta tag in the layout) and for its forms. No endpoint returns it.
   app.use((req, res, next) => {

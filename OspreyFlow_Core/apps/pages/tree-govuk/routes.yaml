@@ -23,6 +23,9 @@ routes:
   - /cases/graph
   - /cases/graph/batch
   - /cases/graph/add
+  - /cases/ask
+  - /studio/pipelines
+  - /cases/document
   - /studio
   - /studio/releases
   - /studio/dataset-map
@@ -39,3 +42,10 @@ routes:
   - /cases/timeline
   - /studio/screening-lists
   - /studio/connect
+  - /studio/pipelines/canvas
+  - /cases/views
+  - /cases/graph
+  - /cases/graph/batch
+  - /cases/graph/add
+  - /studio/pipelines/map
+  - /studio/pipelines/preview

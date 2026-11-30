@@ -689,7 +689,11 @@ class RecipeEntity(BaseModel):
     pole_class: str
     type: str
     match_on: str | None = None
-    on_match: Literal["reference", "create"] = "create"
+    #: `09_INGEST_STUDIO.md` §4, "Match on, and on match": `reference` is "use it, or create"
+    #: (match-or-create), `create` always makes a new item, and `reference_only` is "use it only"
+    #: (ADR-152 decision 11 row X4; ADR-140 Amendment 22 item 6): a row whose item is not found, as
+    #: the run's principal reads the graph, writes nothing and is held for a person with its reason.
+    on_match: Literal["reference", "reference_only", "create"] = "create"
     when: RecipeCondition | None = None
     properties: dict[str, FieldBinding] = Field(default_factory=dict)
     #: `09_INGEST_STUDIO.md` §4: "Provenance and handling... overridable per
@@ -1100,6 +1104,16 @@ class RunMetering(BaseModel):
     graph_writes: int
 
 
+class UnmatchedRow(BaseModel):
+    """IS4f (ADR-152 X4): a row held because its "use it only" item was not found. `reason`
+    names the type and the field, and the value only shape-masked; never whether a node exists
+    that the run's principal may not read (rule 3: a hidden node is a miss)."""
+
+    row_index: int
+    item: str
+    reason: str
+
+
 class LoadReport(BaseModel):
     load_id: str
     recipe_id: str
@@ -1180,6 +1194,17 @@ class LoadReport(BaseModel):
     #: and what the case's pre-commit rules did, in words — never a silent part-load (rule 2).
     rows_held: int = 0
     rule_notes: list[str] = Field(default_factory=list)
+    #: IS4f (ADR-152 X4): of `rows_held`, the rows held because an item set to "use it only"
+    #: (`on_match: reference_only`) was not found, counted by the item's `ref`. A count, withheld
+    #: with the others; the rows themselves are in the held-rows store, read through its filter.
+    held_by_item: dict[str, int] = Field(default_factory=dict)
+    #: IS4f: a release's words about the rows it could not load and left held (a "use it only"
+    #: item still not found, as the held run's own principal reads the graph), one per row.
+    release_notes: list[str] = Field(default_factory=list)
+    #: IS4f: each such row, its number, the item and the reason it is held with, for the load
+    #: path to hold (`studio_publish.load_with_rules`). Row words, for the store alone: left out
+    #: of every dump, so no view, report or route can carry it.
+    unmatched: SkipJsonSchema[list[UnmatchedRow]] = Field(default_factory=list, exclude=True)
     #: L3.6's carry (ADR-146 decision 4): how many drawn-watch alerts this load raised for the
     #: run's own principal, the only ones they may read (a drawn watch's alert is its owner's alone,
     #: so another owner's match is neither counted nor said: rules 3 and 7).
@@ -1296,6 +1321,10 @@ class LoadReportView(BaseModel):
     rejections: list[RejectionRecord] = Field(default_factory=list)
     rows_held: int = 0
     rule_notes: list[str] = Field(default_factory=list)
+    #: IS4f: of `rows_held`, those held because a "use it only" item was not found, by item.
+    held_by_item: dict[str, int] = Field(default_factory=dict)
+    #: IS4f: a release's words about the rows it left held, one per row.
+    release_notes: list[str] = Field(default_factory=list)
     #: L3.6's carry (ADR-146 decision 4): how many drawn-watch alerts this load raised for the
     #: run's own principal, the only ones they may read (a drawn watch's alert is its owner's alone,
     #: so another owner's match is neither counted nor said: rules 3 and 7).
@@ -1396,6 +1425,8 @@ class PipelineRunReport(BaseModel):
     #: The branches' held rows and rule notes, summed (ADR-109 ruling 1).
     rows_held: int = 0
     rule_notes: list[str] = Field(default_factory=list)
+    #: IS4f: the branches' rows held by a "use it only" item, summed by item.
+    held_by_item: dict[str, int] = Field(default_factory=dict)
     #: L3.6's carry (ADR-146 decision 4): how many drawn-watch alerts this load raised for the
     #: run's own principal, the only ones they may read (a drawn watch's alert is its owner's alone,
     #: so another owner's match is neither counted nor said: rules 3 and 7).
@@ -1439,6 +1470,8 @@ class PipelineRunReportView(BaseModel):
     rejections: list[RejectionRecord] = Field(default_factory=list)
     rows_held: int = 0
     rule_notes: list[str] = Field(default_factory=list)
+    #: IS4f: of `rows_held`, those held because a "use it only" item was not found, by item.
+    held_by_item: dict[str, int] = Field(default_factory=dict)
     #: L3.6's carry (ADR-146 decision 4): how many drawn-watch alerts this load raised for the
     #: run's own principal, the only ones they may read (a drawn watch's alert is its owner's alone,
     #: so another owner's match is neither counted nor said: rules 3 and 7).
@@ -1505,6 +1538,10 @@ class VerifyReport(BaseModel):
     #: ADR-127 decision 5: of the sample, the rows a run would skip because the case already kept
     #: their key. Judged exactly as the run judges, and nothing is written.
     rows_already_loaded: int = 0
+    #: IS4f (ADR-152 X4): of the sample, the rows a load would hold because an item set to "use it
+    #: only" is not found, as the person testing reads the graph, by the item's `ref`. Test holds
+    #: nothing: these are what a load would hold.
+    would_hold: dict[str, int] = Field(default_factory=dict)
     #: §3's own sample-size rule ("10,000 rows or the whole file, whichever
     #: is smaller"), restated here the same way `SourceProfile` states it —
     #: `False` means the source has more rows than this dry run covered.

@@ -14,7 +14,7 @@
 import type { Request, Response } from "express";
 
 import { ConduitUnreachable, v1 } from "./conduit.js";
-import type { Reply } from "./conduit.js";
+import type { Conduit, Reply } from "./conduit.js";
 import type { PageModule } from "./pages.js";
 import { context, loadFrame, one } from "./studio.js";
 import type { Frame } from "./studio.js";
@@ -115,6 +115,28 @@ async function verifyGet(req: Request, res: Response): Promise<void> {
   await show(req, res, frame, asked === undefined ? null : (plainId(one(asked)) ?? "\u0000"));
 }
 
+/**
+ * Test, the action itself (slice IS4e exports it, so that the pipeline editor's Test and this page's are one call): `POST …/verify`
+ * as the person, read as a report, or what refused it. Posted whatever a page guesses of the person's rights: the Conduit decides.
+ */
+export type Tested = { kind: "report"; report: Report } | { kind: "gate"; words: string; status: number } | { kind: "refused"; words: string; status: number };
+export async function testPipeline(conduit: Conduit, caseId: string, pipeline: string): Promise<Tested> {
+  let reply: Reply | undefined;
+  try {
+    reply = await conduit({ method: "POST", path: `${v1("investigations", caseId, "ingest", "recipes", pipeline)}/verify` });
+  } catch (error) {
+    if (!(error instanceof ConduitUnreachable)) throw error;
+  }
+  const report = reply?.status === 200 ? readReport(reply.json) : undefined;
+  if (report !== undefined) return { kind: "report", report };
+  const coded = reply !== undefined && reply.status >= 400 && reply.status < 500 ? refusalOfTest(reply.json) : null;
+  if (reply !== undefined && (reply.status === 401 || reply.status === 403 || reply.status === 404) && coded === null) {
+    return { kind: "gate", words: refusalWords(reply.status, undefined, VERIFY_WORDS.testWhat), status: reply.status };
+  }
+  if (coded !== null) return { kind: "refused", words: coded, status: (reply as Reply).status };
+  return { kind: "refused", words: refusalWords(502, undefined, VERIFY_WORDS.failed), status: 502 };
+}
+
 async function verifyPost(req: Request, res: Response): Promise<void> {
   const fields: Record<string, string> = {};
   for (const [key, value] of Object.entries((req.body ?? {}) as Record<string, unknown>)) if (typeof value === "string") fields[key] = value;
@@ -126,27 +148,16 @@ async function verifyPost(req: Request, res: Response): Promise<void> {
     return;
   }
   // Posted whatever the page guesses of the person's rights: the Conduit decides.
-  let reply: Reply | undefined;
-  try {
-    reply = await frame.conduit({ method: "POST", path: `${v1("investigations", frame.caseId, "ingest", "recipes", pipeline)}/verify` });
-  } catch (error) {
-    if (!(error instanceof ConduitUnreachable)) throw error;
-  }
-  const report = reply?.status === 200 ? readReport(reply.json) : undefined;
-  if (report !== undefined) {
-    await show(req, res, frame, pipeline, { report });
+  const tested = await testPipeline(frame.conduit, frame.caseId, pipeline);
+  if (tested.kind === "report") {
+    await show(req, res, frame, pipeline, { report: tested.report });
     return;
   }
-  const coded = reply !== undefined && reply.status >= 400 && reply.status < 500 ? refusalOfTest(reply.json) : null;
-  if (reply !== undefined && (reply.status === 401 || reply.status === 403 || reply.status === 404) && coded === null) {
-    render(req, res, frame, bare(frame, "refused", refusalWords(reply.status, undefined, VERIFY_WORDS.testWhat)), reply.status);
+  if (tested.kind === "gate") {
+    render(req, res, frame, bare(frame, "refused", tested.words), tested.status);
     return;
   }
-  if (coded !== null) {
-    await show(req, res, frame, pipeline, { problem: coded, status: (reply as Reply).status });
-    return;
-  }
-  await show(req, res, frame, pipeline, { problem: refusalWords(502, undefined, VERIFY_WORDS.failed), status: 502 });
+  await show(req, res, frame, pipeline, { problem: tested.words, status: tested.status });
 }
 
 export const studioVerify: PageModule = {

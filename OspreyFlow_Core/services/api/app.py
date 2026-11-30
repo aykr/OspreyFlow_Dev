@@ -86,7 +86,12 @@ from services.ingest.ceiling import AboveTheDeploymentCeiling, DeploymentCeiling
 from services.ingest.connectors import reads as connector_reads_module
 from services.ingest.connectors.geo.site_grid import site_grid_rows
 from services.ingest.connectors.reads import ConnectorRefused, ReadOverCap
-from services.ingest.engine import RowKeyDefinitionChanged, RowKeyRunInProgress, run_recipe
+from services.ingest.engine import (
+    USE_IT_ONLY_RULE_ID,
+    RowKeyDefinitionChanged,
+    RowKeyRunInProgress,
+    run_recipe,
+)
 from services.ingest.pipeline import (
     expert_steps_changed,
     pipeline_from_recipe,
@@ -152,6 +157,7 @@ from ports.model import ModelPort
 from ports.recognise import RecogniserRefusedError, RecogniserUnavailableError
 from principal_auth import (
     ROLE_LOOKUP_TIMEOUT_SECONDS,
+    PrincipalExchangeError,
     PrincipalLookupUnavailable,
     SigningKeysUnavailable,
     in_keys_thread,
@@ -995,7 +1001,12 @@ from .review import (
 )
 from .risk import NeighbourhoodTooLarge
 from .rule_evaluation import RULE_AUDIT_ACTIONS, RuleGate
-from .rule_holds import ReleaseRefused, readable_rule_audit, release_held_rows
+from .rule_holds import (
+    ReleaseRefused,
+    readable_rule_audit,
+    release_held_rows,
+    release_use_it_only_rows,
+)
 from .rule_schedule import RuleScheduleExecutor, runs_for_reader, schedule_view
 from .rule_sentences import (
     SentenceContext,
@@ -4125,6 +4136,29 @@ async def _recipe_not_ready_for_profile_handler(
 ) -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_409_CONFLICT, content={"error": "recipe_not_ready_for_profile"}
+    )
+
+
+#: ADR-152 X10 (ADR-140 Amendment 23 point 4): the words of the refusal of a pipeline that
+#: writes nothing.
+WRITES_NOTHING_WORDS = (
+    "This pipeline writes nothing: it must finish in at least one item or link of the domain "
+    "model."
+)
+
+
+def writes_nothing(recipe: StudioRecipeDraft) -> bool:
+    """A pipeline whose row template holds no item and no link writes nothing (ADR-152 X10).
+    A missing template is not this refusal's: it keeps its own (`row_template_missing` at
+    Test, `recipe_not_mapped` at Deploy)."""
+    template = recipe.row_template
+    return template is not None and not template.entities and not template.edges
+
+
+def writes_nothing_refusal() -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={"error": "pipeline_writes_nothing", "detail": WRITES_NOTHING_WORDS},
     )
 
 
@@ -14167,6 +14201,10 @@ async def verify_studio_recipe(
     material they could not otherwise see": an access-filtered miss reads
     as `None`, exactly like any other read, so it shows as "would create"
     rather than leaking that a higher-classification match exists."""
+    # ADR-152 X10 (ADR-140 Amendment 23 point 4; the owner's O3 (a)): a pipeline that writes
+    # nothing is refused before the dry run, so it is never marked verified; Deploy refuses it too.
+    if writes_nothing(recipe):
+        return writes_nothing_refusal()  # type: ignore[return-value]
     report, checked = await _studio_dry_run(
         investigation=investigation, recipe=recipe, principal=principal, scheme=scheme, graph=graph,
         ontology=ontology, recipe_runs=recipe_runs, typology_rules=typology_rules,
@@ -14405,6 +14443,10 @@ async def publish_studio_recipe(
                 "domain model, run Test, then deploy.",
             },
         )
+    # ADR-152 X10: a template with no item and no link writes nothing, whatever Test said of it
+    # before it was emptied.
+    if writes_nothing(recipe):
+        return writes_nothing_refusal()  # type: ignore[return-value]
     # ADR-120 D10, Amendment 1: the pins come from the live ontology, for the packs the recipe
     # names and the packs whose types it writes.
     check_before_publish(recipe, ontology)
@@ -17469,6 +17511,43 @@ async def release_held_rows_route(
     ]
     if any(h.status != "held" for h in held):
         raise ReleaseRefused("a named row was already released or rejected")
+    use_it_only = [h for h in held if h.rule_id == USE_IT_ONLY_RULE_ID]
+    if use_it_only:
+        if len(use_it_only) != len(held):
+            raise ReleaseRefused(
+                "rows held by a rule and rows held because an item used only if found was not "
+                "found are released separately: name one kind at a time"
+            )
+        return await _release_use_it_only(
+            held,
+            investigation_id=investigation.id,
+            recipe=recipe,
+            releaser=principal,
+            reason=body.reason,
+            graph=graph,
+            ontology=ontology,
+            analytics=analytics,
+            media=media,
+            repo_root=repo_root,
+            audit=audit,
+            valkey=valkey,
+            handling_scheme=handling_scheme,
+            alerts_store=alerts_store,
+            principal_resolver=principal_resolver,
+            typology_rules=typology_rules,
+            held_rows=held_rows,
+            screening_lists=screening_lists,
+            compute=compute,
+            kyc_expiries=kyc_expiries,
+            patterns_store=patterns_store,
+            recipe_runs=recipe_runs,
+            board_items=board_items,
+            datasets=datasets,
+            investigations=investigations,
+            influencers_store=influencers_store,
+            rule_lists=rule_lists,
+            rule_reach=rule_reach,
+        )
     rules = await _rule_gate(
         investigation.id,
         loader=principal,
@@ -17574,6 +17653,174 @@ async def release_held_rows_route(
         principal_resolver=principal_resolver, alerts_store=alerts_store, audit=audit,
     )  # fmt: skip
     return report_view(report, principal, handling_scheme)
+
+
+async def _held_runs_principal(
+    held: Sequence[HeldRow],
+    releaser: Principal,
+    recipe_runs: RecipeRunStore,
+    principal_resolver: PrincipalResolver,
+) -> Principal:
+    """IS4f, the owner's O4 (a) (29 November 2026): the principal the run that held these rows ran
+    as, resolved afresh (ADR-036: never cached), so its clearance is today's. The releaser's own
+    principal only when they are that same identity. Refused in words, nothing loaded, when the
+    run is not on record or its principal cannot be resolved: a release never falls back to running
+    as the releaser, whose clearance could find an item the run's could not."""
+    run_as = await recipe_runs.run_as_of_load(held[0].load_id)
+    if run_as is None:
+        raise ReleaseRefused(
+            "the run that held these rows is not on record, so they cannot be run again as it "
+            "ran; run the pipeline again over the source instead"
+        )
+    if run_as == releaser.id:
+        return releaser
+    try:
+        return await principal_resolver.resolve_for_owner_detailed(run_as)
+    except PrincipalExchangeError as refused:
+        raise ReleaseRefused(
+            "the identity the run that held these rows ran as cannot be resolved now, so they "
+            "cannot be run again as it ran; nothing was loaded"
+        ) from refused
+
+
+async def _release_use_it_only(
+    held: list[HeldRow],
+    *,
+    investigation_id: str,
+    recipe: StudioRecipeDraft,
+    releaser: Principal,
+    reason: str | None,
+    graph: GraphPort,
+    ontology: OntologySchema,
+    analytics: AnalyticsPort,
+    media: MediaStore,
+    repo_root: Path,
+    audit: AuditWriter,
+    valkey: Valkey,
+    handling_scheme: HandlingScheme,
+    alerts_store: AlertStore,
+    principal_resolver: PrincipalResolver,
+    typology_rules: TypologyRuleStore,
+    held_rows: HeldRowStore,
+    screening_lists: ScreeningListStore,
+    compute: ComputePort,
+    kyc_expiries: KycExpiryStore | None,
+    patterns_store: PatternStore,
+    recipe_runs: RecipeRunStore,
+    board_items: BoardItemStore,
+    datasets: DatasetStore,
+    investigations: InvestigationStore,
+    influencers_store: InfluencerStore | None,
+    rule_lists: Any,
+    rule_reach: Any,
+) -> LoadReportView:
+    """IS4f (ADR-140 Amendment 22 item 6, answer 19): rows held because a "use it only" item was
+    not found, released: run again against the version they were held under, as the held run's own
+    principal (O4 (a), `_held_runs_principal`). Each row whose item is found now is written and its
+    hold closed as released; each whose item is still not found stays held, said in words in the
+    answer (`release_notes`), and the same whether the item is missing or one only the releaser may
+    see. The case's rules judge the rows as for any load, failing closed (no person has judged
+    them: the release decides only whether to try again)."""
+    run_principal = await _held_runs_principal(held, releaser, recipe_runs, principal_resolver)
+    rules = await _rule_gate(
+        investigation_id,
+        loader=run_principal,
+        graph=graph,
+        analytics=analytics,
+        scheme=handling_scheme,
+        typology_rules=typology_rules,
+        held_rows=held_rows,
+        alerts_store=alerts_store,
+        audit=audit,
+        valkey=valkey,
+        principal_resolver=principal_resolver,
+        screening=screening_lists,
+        compute=compute,
+        expiries=kyc_expiries,
+        patterns=patterns_store,
+        recipe_id=recipe.recipe_id,
+        influencers=influencers_store,
+        rule_lists=rule_lists,
+        rule_reach=rule_reach,
+    )
+    assert recipe.git_path is not None
+    load_id = new_id()
+    released_from = released_from_of(held)
+    released_at = datetime.now(UTC)
+    run_id = await recipe_runs.start(
+        recipe_id=recipe.recipe_id,
+        recipe_version=recipe.version,
+        investigation_id=investigation_id,
+        trigger="release",
+        slot=None,
+        run_as=run_principal.id,
+        source=resolve_source_handling(recipe),
+        now=released_at,
+    )
+    sink = LedgerSink(
+        recipe_runs,
+        run_id,
+        created_by=run_principal.id,
+        investigation_id=investigation_id,
+        started_at=released_at,
+        released_from=released_from,
+    )
+    try:
+        report, still = await release_use_it_only_rows(
+            held,
+            load_published_recipe(recipe, repo_root),
+            run_principal,
+            graph=graph,
+            ontology=ontology,
+            analytics=analytics,
+            media=media,
+            rules=rules,
+            scheme=handling_scheme,
+            load_id=load_id,
+            sink=sink,
+        )
+    except Exception as error:
+        await recipe_runs.fail(
+            run_id,
+            failure=f"{type(error).__name__}: {error}"[:1000],
+            now=datetime.now(UTC),
+            markings=sink.markings,
+        )
+        raise
+    await recipe_runs.finish(run_id, report=report, now=datetime.now(UTC))
+    still_ids = {h.id for h in still}
+    written = [h for h in held if h.id not in still_ids]
+    decided = (
+        await held_rows.decide_for_reader(
+            [h.id for h in written], investigation_id, releaser, status="released", reason=reason
+        )
+        if written
+        else []
+    )
+    await audit.record(
+        principal=releaser,
+        action="rows_released",
+        investigation_id=investigation_id,
+        resolved_query={
+            "load_id": load_id,
+            "held_ids": [h.id for h in decided],
+            "rows": [h.row_index for h in decided],
+            "still_held": [h.row_index for h in still],
+            "run_as": run_principal.id,
+            "reason": reason,
+        },
+        result_cardinality=len(decided),
+    )
+    alerts = await run_drawn_watches_best_effort(
+        node_ids=touched_node_ids(report), dataset_id=recipe.dataset_id, principal=run_principal,
+        investigation_id=investigation_id, load_id=report.load_id, board_items=board_items,
+        datasets=datasets, investigations=investigations, graph=graph, ontology=ontology,
+        principal_resolver=principal_resolver, alerts_store=alerts_store, audit=audit,
+    )  # fmt: skip
+    # A drawn watch's alert is its owner's alone (rules 3 and 7): counted to the releaser only when
+    # the load ran as them.
+    report.drawn_watch_alerts = alerts if run_principal.id == releaser.id else 0
+    return report_view(report, releaser, handling_scheme)
 
 
 @app.post(

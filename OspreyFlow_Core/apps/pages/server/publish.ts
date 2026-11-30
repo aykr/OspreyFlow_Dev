@@ -333,6 +333,37 @@ function refusedWrite(reply: Reply | undefined, what: string, failed: string, is
   return { gate: false, words: isRun ? DEPLOY_WORDS.runUnconfirmed : refusalWords(502, undefined, failed), status: 502 };
 }
 
+/**
+ * Deploy, and Deploy and run now, the actions themselves (slice IS4e exports them, so that the pipeline editor's buttons and this
+ * page's are one call): the draft read as the person for the schedule it carries, `POST …/publish`, then, for Deploy and run now
+ * only once the deploy is answered, `POST …/run`. A run is never sent after a refused deploy.
+ */
+export type Deployed =
+  | { kind: "done"; lines: string[] }
+  | { kind: "gate"; words: string; status: number }
+  | { kind: "unread"; read: Reply | undefined }
+  | { kind: "refused"; words: string; status: number; banner?: string[] };
+export async function deployPipeline(conduit: Conduit, caseId: string, pipeline: string, andRun: boolean): Promise<Deployed> {
+  const base = v1("investigations", caseId, "ingest", "recipes", pipeline);
+  const read = await ask(conduit, { path: base });
+  const d = read?.status === 200 ? readDraft(read.json) : undefined;
+  if (d === undefined) return { kind: "unread", read };
+  const deployed = await ask(conduit, { method: "POST", path: `${base}/publish`, json: deployBody(d) });
+  if (deployed?.status !== 200) {
+    const said = refusedWrite(deployed, DEPLOY_WORDS.deployWhat, DEPLOY_WORDS.deployFailed);
+    if (said.gate) return { kind: "gate", words: said.words, status: said.status };
+    return { kind: "refused", words: andRun ? DEPLOY_WORDS.deployStopped(said.words) : said.words, status: said.status };
+  }
+  const version = readDraft(deployed.json)?.version ?? d.version;
+  if (!andRun) return { kind: "done", lines: [DEPLOY_WORDS.deployed(version)] };
+  // Deploy and run now: the run, only now that the deploy is answered.
+  const ran = await ask(conduit, { method: "POST", path: `${base}/run`, json: { source_location: null } });
+  if (ran?.status === 200) return { kind: "done", lines: [DEPLOY_WORDS.deployedThenRun(version), ...(outcomeOf(ran.json) ?? [DEPLOY_WORDS.unreadableReport])] };
+  const said = refusedWrite(ran, DEPLOY_WORDS.runWhat, DEPLOY_WORDS.runFailed, true);
+  // The deploy stands: its banner says so, and the run's refusal (or that it could not be confirmed) is the problem beside it.
+  return { kind: "refused", words: said.words, status: said.status, banner: [DEPLOY_WORDS.deployed(version)] };
+}
+
 async function deployPost(req: Request, res: Response): Promise<void> {
   const fields = fieldsOf(req);
   const frame = await loadFrame(req, res, { path: PATH, place: "pipelines", caseId: fields["case"] });
@@ -392,41 +423,21 @@ async function deployPost(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  // A deploy carries the schedule the draft holds, so the draft is read for it, as the person.
-  const read = await ask(frame.conduit, { path: base });
-  const d = read?.status === 200 ? readDraft(read.json) : undefined;
-  if (d === undefined) {
-    await showPipeline(req, res, frame, pipeline, { read });
+  // A deploy carries the schedule the draft holds, so the draft is read for it, as the person (the action is `deployPipeline`).
+  const outcome = await deployPipeline(frame.conduit, caseId, pipeline, action === "deploy-run");
+  if (outcome.kind === "done") {
+    done(outcome.lines);
     return;
   }
-  const deployed = await ask(frame.conduit, { method: "POST", path: `${base}/publish`, json: deployBody(d) });
-  if (deployed?.status !== 200) {
-    const said = refusedWrite(deployed, DEPLOY_WORDS.deployWhat, DEPLOY_WORDS.deployFailed);
-    if (said.gate) {
-      render(req, res, frame, bare(frame, "refused", said.words), said.status);
-      return;
-    }
-    await showPipeline(req, res, frame, pipeline, {
-      problem: action === "deploy-run" ? DEPLOY_WORDS.deployStopped(said.words) : said.words,
-      status: said.status,
-      read,
-    });
+  if (outcome.kind === "unread") {
+    await showPipeline(req, res, frame, pipeline, { read: outcome.read });
     return;
   }
-  const version = readDraft(deployed.json)?.version ?? d.version;
-  if (action === "deploy") {
-    done([DEPLOY_WORDS.deployed(version)]);
+  if (outcome.kind === "gate") {
+    render(req, res, frame, bare(frame, "refused", outcome.words), outcome.status);
     return;
   }
-  // Deploy and run now: the run, only now that the deploy is answered.
-  const ran = await run();
-  if (ran?.status === 200) {
-    done([DEPLOY_WORDS.deployedThenRun(version), ...(outcomeOf(ran.json) ?? [DEPLOY_WORDS.unreadableReport])]);
-    return;
-  }
-  const said = refusedWrite(ran, DEPLOY_WORDS.runWhat, DEPLOY_WORDS.runFailed, true);
-  // The deploy stands: its banner says so, and the run's refusal (or that it could not be confirmed) is the problem beside it.
-  await showPipeline(req, res, frame, pipeline, { problem: said.words, banner: [DEPLOY_WORDS.deployed(version)], status: said.status });
+  await showPipeline(req, res, frame, pipeline, { problem: outcome.words, status: outcome.status, ...(outcome.banner ? { banner: outcome.banner } : {}) });
 }
 
 /** A refused schedule write or preview: one sentence for the right, the case or the recipe; else the screen's or the Conduit's words. */

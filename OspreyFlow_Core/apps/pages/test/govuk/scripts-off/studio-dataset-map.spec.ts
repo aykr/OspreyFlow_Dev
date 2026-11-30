@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { withStudio } from "../studioServer.js";
-import { MAP_PERSON, MAP_TAB_ORDER, mapTabOrder, openMap, proveTheMap, refuseTheCycle, setTheOrder } from "../studioDatasetMapWalk.js";
+import { MAP_PERSON, MAP_TAB_ORDER, PANEL_PERSON, mapTabOrder, openMap, panelWalk, proveTheMap, refuseTheCycle, setTheOrder } from "../studioDatasetMapWalk.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -47,5 +47,9 @@ test.describe("the dataset map on the GOV.UK tree with scripts switched off", ()
       },
       MAP_PERSON,
     );
+  });
+
+  test("DM49: with scripts off, the panel opens from a box, Test draws its outcome, and Close returns to the box", async ({ page }) => {
+    await withStudio(assets, async (base) => panelWalk(page, base), PANEL_PERSON);
   });
 });

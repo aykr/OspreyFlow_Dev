@@ -71,7 +71,11 @@ function recipe(over: Record<string, unknown> = {}): Record<string, unknown> {
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The drawn map (slice DM1; the owner's word of 29 November 2026, reversing "lines as an enhancement") stands after GS2's section in
+// a section of its own, with its own test (`dataset-map-drawn.test.ts`, DM25 to DM38, where DM29 holds "no line between pipelines").
+// GS2's checks below are of GS2's own section, the table and the order, and read the page without it.
+const withoutDrawing = (html: string): string => html.replace(/<section class="dataset-map-drawn"[\s\S]*?<\/section>/g, "");
+const strip = (html: string): string => withoutDrawing(html).replace(/<!--[\s\S]*?-->/g, "");
 
 /** The Studio's place block: what this page draws beyond the frame. */
 function placeOf(html: string): string {
@@ -281,7 +285,7 @@ describe("the dataset map (Scenario DM)", () => {
     // "runs after" are the form's own legends, which set it.
     expect(textOf(tableOf(res.text) ? (/<table\b[\s\S]*?<\/table>/.exec(strip(res.text))?.[0] ?? "") : "")).not.toMatch(/runs? after|suggest|depends on|must run|run order|order of runs|nothing/i);
     expect(textOf(placeOf(res.text))).not.toMatch(/suggest|recommend|Run order version|none (?:is|has been) (?:stored|saved)/i);
-    expect(res.text).not.toMatch(/<(?:svg|canvas|line|polyline)\b/i);
+    expect(strip(res.text)).not.toMatch(/<(?:svg|canvas|line|polyline)\b/i);
     expect(tableProblems(res.text)).toEqual([]);
   });
 
@@ -589,7 +593,7 @@ describe("the dataset map (Scenario DM)", () => {
     expect(labels).not.toContain("Visits (not deployed)");
     // The order's column draws no line and no suggestion.
     expect(textOf(placeOf(res.text))).not.toMatch(/suggest|recommend/i);
-    expect(res.text).not.toMatch(/<(?:svg|canvas|line|polyline)\b/i);
+    expect(strip(res.text)).not.toMatch(/<(?:svg|canvas|line|polyline)\b/i);
   });
 
   it("DM16: an order with nothing to say about these pipelines draws no column, no sentence about none, and still the form", async () => {

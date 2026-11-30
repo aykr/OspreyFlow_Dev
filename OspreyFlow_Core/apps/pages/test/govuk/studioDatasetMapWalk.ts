@@ -45,6 +45,12 @@ export const MAP_TAB_ORDER = [
   "input: Visits",
   "input: Calls (not deployed)",
   "button: Save the run order",
+  // The drawn map (slice DM1), after GS2's section: each box a stop, column by column (named here by its text: the box's title,
+  // then its drawn words, which are hidden from assistive technology). Calls and Visits record no file for their sources.
+  "a: Source: File not recorded Source File not recorded",
+  "a: Source: File not recorded Source File not recorded",
+  "a: Pipeline: Calls (draft) Calls draft",
+  "a: Pipeline: Visits (deployed) Visits deployed",
 ];
 
 /** What the focused element is called: a control by its label, anything else by its text. */
@@ -122,4 +128,77 @@ export async function refuseTheCycle(page: Page, conduit: FakeConduit): Promise<
   await expect(page.getByRole("alert").filter({ hasText: "would run after itself" })).toContainText("“Calls”, “Visits”");
   await expect(box(page, "Visits", "Calls (not deployed)")).toBeChecked();
   expect(conduit.orders.get(DATASET)).toMatchObject({ version: 1, runs_after: { r2: ["r1"] } });
+}
+
+/**
+ * The drawn map by keyboard (slice DM1; scenario DM37; `CLAUDE.md` rule 13): Tab reaches each box of the drawing, column by column
+ * (the sources, then the pipelines, then the domain model's types), and Enter on a box follows its link to the map with it chosen.
+ */
+export async function drawnBoxesWalk(page: Page, base: string): Promise<void> {
+  await openMap(page, base);
+  await expect(page.locator("figure.dataset-map-drawing")).toBeVisible();
+  const reached: string[] = [];
+  for (let i = 0; i < 60; i += 1) {
+    await page.keyboard.press("Tab");
+    const key = await page.evaluate(() => document.activeElement?.getAttribute("data-key") ?? null);
+    if (key !== null) reached.push(key);
+    else if (reached.length > 0) break;
+  }
+  const drawn = await page.locator("figure.dataset-map-drawing [data-key]").evaluateAll((els) => els.map((e) => e.getAttribute("data-key") ?? ""));
+  expect(reached).toEqual(drawn);
+  const column = (key: string): number => (key.startsWith("source:") ? 0 : key.startsWith("pipeline:") ? 1 : 2);
+  expect(reached.map(column)).toEqual([...reached.map(column)].sort((a, b) => a - b));
+  // Enter on the first pipeline's box follows its link.
+  const first = page.locator("figure.dataset-map-drawing [data-key^='pipeline:']").first();
+  await first.focus();
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/[?&]chosen=pipeline%3A|[?&]chosen=pipeline:/);
+}
+
+/** A person for the panel's walk (slice DM2): "Supplier orders", a draft whose template writes an Organisation, and Test's right. */
+export const PANEL_PERSON: Partial<Person> = {
+  cases: [caseRow({ domains: [] })],
+  proposals: [],
+  rights: ["edit_pipelines", "verify_pipelines", "publish_pipelines", "run_pipelines", "edit_target_model", "accept_types"],
+  pipelines: [
+    {
+      recipe_id: "r-supplier-orders",
+      version: 2,
+      status: "draft",
+      label: "Supplier orders",
+      dataset_id: DATASET,
+      source_location: "orders.csv",
+      pipeline: graph(["source", "map", "load"]),
+      row_template: { entities: [{ ref: "org", type: "Organisation", pole_class: "Organisation", on_match: "create", properties: {} }], edges: [] },
+    },
+  ],
+};
+
+/**
+ * The detail panel by keyboard (slice DM2; scenarios DM48 and DM49): Enter on a pipeline's box opens its panel, which takes the
+ * focus; Tab reaches Test; Enter on it draws the outcome in the panel; Close takes the person back to the box.
+ */
+export async function panelWalk(page: Page, base: string): Promise<void> {
+  await openMap(page, base);
+  const box = page.locator("figure.dataset-map-drawing [data-key='pipeline:r-supplier-orders']");
+  for (let i = 0; i < 60 && !(await box.evaluate((b) => b === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+  await expect(box).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/chosen=pipeline:r-supplier-orders#detail$/);
+  const panel = page.getByRole("complementary", { name: "Supplier orders" });
+  await expect(panel).toBeVisible();
+  await expect(page.locator(":target")).toBeFocused();
+  const test = panel.getByRole("button", { name: "Test", exact: true });
+  for (let i = 0; i < 20 && !(await test.evaluate((b) => b === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+  await expect(test).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("complementary", { name: "Supplier orders" })).toContainText("What happened");
+  const close = page.getByRole("complementary", { name: "Supplier orders" }).getByRole("link", { name: "Close", exact: true });
+  for (let i = 0; i < 40 && !(await close.evaluate((b) => b === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("complementary", { name: "Supplier orders" })).toHaveCount(0);
+  await expect(page.locator(":target")).toBeFocused();
+  expect(await page.locator(":target").getAttribute("data-key")).toBe("pipeline:r-supplier-orders");
 }

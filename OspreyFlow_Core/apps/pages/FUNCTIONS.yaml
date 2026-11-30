@@ -80,43 +80,46 @@ functions:
   # In FUNCTIONS.yaml with an empty route, not an exception (the owner, 20 November 2026).
   - id: studio-dataset-map
     name: "Studio: dataset map"
-    where: "does not exist (no file; grep -ri \"dataset map\" apps/workspace/src/ finds only \"dataset maps\" in a ModelTab sentence)"
+    where: "does not exist (no file; grep -ri \"dataset map\" apps/workspace/src/ finds only \"dataset maps\" in a ModelTab sentence); the drawing (GOV.UK tree): apps/pages/server/views/datasetMapDrawing.ts and tree-govuk/studio/dataset-map-drawing.njk (DM1); the detail panel and its actions: apps/pages/server/views/datasetMapPanel.ts, through IS4e's pipelineActions.ts (DM2)"
     slice: "IS3"
-    scenario: "DM1, DM2, DM3, DM4, DM5, DM6, DM7, DM8, DM9, DM10, DM11, DM12, DM13, DM14, DM15, DM16, DM17, DM18, DM19, DM20, DM21, DM22, DM23, DM24"
+    scenario: "DM1, DM2, DM3, DM4, DM5, DM6, DM7, DM8, DM9, DM10, DM11, DM12, DM13, DM14, DM15, DM16, DM17, DM18, DM19, DM20, DM21, DM22, DM23, DM24, DM25, DM26, DM27, DM28, DM29, DM30, DM31, DM32, DM33, DM34, DM35, DM36, DM37, DM38, DM39, DM40, DM41, DM42, DM43, DM44, DM45, DM46, DM47, DM48, DM49"
     route: "/studio/dataset-map"
     status: "built"
   - id: studio-pipeline-canvas
     name: "Studio: pipeline editor canvas"
-    where: "apps/workspace/src/ingest/dag/PipelineCanvas.tsx (read-only, :1–4), pipelineLayout.ts, pipelineGraphEdit.ts"
+    where: "apps/workspace/src/ingest/dag/PipelineCanvas.tsx (read-only, :1–4), pipelineLayout.ts, pipelineGraphEdit.ts; pages: packages/glass-shared/src/ingest/pipelineLayout.ts, apps/pages/server/views/pipelineCanvasWords.ts and tree-govuk/studio/pipeline-canvas.njk (the canvas drawn by the server, read-only, GOV.UK tree: IS4g1); apps/pages/modules/pipeline-canvas.ts (the palette, boxes added, chosen and removed, through the editor's forms: IS4g2a; the dots, lines joined and removed through the line form: IS4g2b; items dropped and links drawn, and the canvas's own address, /studio/pipelines/canvas, which opens the editor: IS4g2c)"
     slice: "IS4"
-    scenario: ""
-    route: ""
+    scenario: "PC1, PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9, PC10, PC11, PC12, PC13, PC14, PC15, PC16, PC17, PC18, PC19, PC20, PC21, PC22, PC23, PC24, PC25, PC26, PC27, PC28, PC29, PC30, PC31, PC32, PC33, PC34, PC35, PC36, PC37, PC38, PC39, PC40, PC41, PC42, PC43, PC44"
+    route: "/studio/pipelines/canvas"
     status: "planned"
   # Slice IS4a built the first part, read-only, in both trees: a dataset's pipelines, and one pipeline's steps in order (scenario PP).
-  # The node's drawer and its preview, the editing steps, Test, Deploy and Show YAML are later slices, so the row stays "planned" and
-  # its route stays empty (the path is in `tree-govuk/routes.yaml`, as `/alert-queue` is).
+  # Slice IS4b added a step's drawer, read, on the GOV.UK tree (scenario PD), the first part of the editor chain (spec/09 §1.5).
+  # IS4b to IS4e built the rest on the GOV.UK tree (a step's drawer and preview, the definition, editing by form, Test and Deploy),
+  # so the GOV.UK tree is complete for it and the route is the page's path; the row stays "planned" because "built" is the Default
+  # tree's page, whose twin is owed for 0.7.5.
   - id: studio-pipelines-place
     name: "Studio: Pipelines place (home, guided list, node drawer, YAML, staging step, expert SQL and fuzzy-match drawers)"
-    where: "apps/workspace/src/ingest/dag/ except the canvas and NodePreview: PipelineStudio.tsx, GuidedSteps.tsx, NodeDrawer.tsx, StagingDrawer.tsx+stagePanels.tsx+stagingSteps.ts (948), ExpertStepDrawer.tsx (414), PipelineYaml.tsx, studioMode.ts; pages apps/pages/server/pipelines.ts (the list and a pipeline's steps, read-only, both trees)"
+    where: "apps/workspace/src/ingest/dag/ except the canvas and NodePreview: PipelineStudio.tsx, GuidedSteps.tsx, NodeDrawer.tsx, StagingDrawer.tsx+stagePanels.tsx+stagingSteps.ts (948), ExpertStepDrawer.tsx (414), PipelineYaml.tsx, studioMode.ts; pages apps/pages/server/pipelines.ts (the list and a pipeline's steps, read-only, both trees), apps/pages/server/views/pipelineWords.ts and tree-govuk/studio/pipeline-drawer.njk (a step's drawer, read, GOV.UK tree: IS4b), apps/pages/server/pipelineDefinition.ts (the definition, read and saved by form: IS4d), apps/pages/server/pipelineEditing.ts and pipelineEditor.ts (editing by form: IS4c1)"
     slice: "IS4"
-    scenario: "B13, PP1, PP2, PP3, PP4, PP5, PP6, PP7, PP8, PP9, PP10, PP11, PP12, PP13, PP14, PPK1, PPO1, PPK2, PPO2"
-    route: ""
+    scenario: "B13, PP1, PP2, PP3, PP4, PP5, PP6, PP7, PP8, PP9, PP10, PP11, PP12, PP13, PP14, PPK1, PPO1, PPK2, PPO2, PD1, PD2, PD3, PD4, PD5, PD6, PD7, PD8, PD9, PD10, PD11, PD12, PD13, PD14, PD27, PD28, PD29, PD30, PD31, PD32, PD33, PD34, PD35, PD36, PD37, PD38, PE1, PE2, PE3, PE4, PE5, PE6, PE7, PE8, PE9, PE10, PE11, PE12, PE13, PE14, PE15, PE16, PE17, PE18, PE19, PE20, PE21, PE22, PE23, PE24, PE25, PE26, PE27, PE28, PE29, PE30, PE31, PE32, PE33, PE34, PE35, PE36, PE37, PE38, PE39, PE40, PE41, PE42, PE43, PE44, PE45, PE46, PE47, PE48, PE49, PE50, PE51, PE52, PE53, PE54, PE55, PE56, PE57, PE58, PE59, PE60, PE61, PE62, PE63, PE64, PE65, PE66, PE67"
+    route: "/studio/pipelines"
     status: "planned"
-  # The plan has not yet named a build for this row; the inventory's own slice is kept.
+  # Slice PV1 set this row's build to IS4 (the editor chain's), with a step's preview as tables on the GOV.UK tree (scenario PD,
+  # PD15 to PD26); the graph preview drawn with Sigma is PV2's, so the row stays "planned" with no route.
   - id: studio-preview
     name: "Studio: preview at every step"
-    where: "apps/workspace/src/ingest/dag/NodePreview.tsx (exists today: ADR-140 decision 14, :1–4)"
-    slice: "R3 (F)"
-    scenario: ""
-    route: ""
+    where: "apps/workspace/src/ingest/dag/NodePreview.tsx (exists today: ADR-140 decision 14, :1–4); pages apps/pages/server/pipelinePreview.ts (a step's preview as tables, GOV.UK tree: PV1); the graph drawn with the graph module: apps/pages/modules/graph/preview-graph.page.ts, and the preview's own address, /studio/pipelines/preview (PV2)"
+    slice: "IS4"
+    scenario: "PD15, PD16, PD17, PD18, PD19, PD20, PD21, PD22, PD23, PD24, PD25, PD26, PD39, PD40, PD41, PD42, PD43, PD44, PD45, PD46"
+    route: "/studio/pipelines/preview"
     status: "planned"
   # B1 indirectly; B13 by the walk through the Studio.
   - id: studio-map-step
     name: "Studio: Map step (row template, field bindings, its own Sigma instance; the only dragging in the Studio)"
-    where: "apps/workspace/src/ingest/map/ (MapEditor, MapScreen, MapCanvas :1–4, ElementInspector, FieldBindingEditor, SourceFieldsPanel, …)"
-    slice: "none named"
-    scenario: "B1, B13"
-    route: ""
+    where: "apps/workspace/src/ingest/map/ (MapEditor, MapScreen, MapCanvas :1–4, ElementInspector, FieldBindingEditor, SourceFieldsPanel, …); pages: apps/pages/server/mapStep.ts and tree-govuk/studio/map-step.njk (the bindings by form in the GOV.UK editor: IS4m1a; the suggested mapping, from packages/glass-shared/src/ingest/suggestMapping.ts, and Preview handling: IS4m1b); the row template drawn with the graph module: apps/pages/modules/graph/map-template.page.ts (IS4m2a); a column bound by drag or by Choose and Bind here, and the Map step's own address, /studio/pipelines/map (IS4m2b)"
+    slice: "IS4"
+    scenario: "B1, B13, MF1, MF2, MF3, MF4, MF5, MF6, MF7, MF8, MF9, MF10, MF11, MF12, MF13, MF14, MF15, MF16, MF17, MF18, MF19, MF20, MF21, MF22, MF23, MF24, MF25, MF26, MF27, MF28, MF29, MF30, MF31, MF32, MF33, MF34, MF35, MF36, MF37"
+    route: "/studio/pipelines/map"
     status: "planned"
   - id: studio-connect
     name: "Studio: Connect (with Profile and Deduplicate)"

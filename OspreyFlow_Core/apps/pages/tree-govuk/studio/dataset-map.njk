@@ -58,6 +58,8 @@
 </section>
 {% endif %}
 </section>
+{#- The drawn map (slice DM1) stands after GS2's section, a section of its own: GS2's table and its form are as GS2 left them. -#}
+{% include "studio/dataset-map-drawing.njk" %}
 {% elif dm.kind == "empty" %}
 <section class="studio-dataset-map" aria-labelledby="dataset-map-heading">
 <h2 class="govuk-heading-m" id="dataset-map-heading">{{ mapWords.heading }}</h2>
