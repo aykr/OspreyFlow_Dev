@@ -22,3 +22,11 @@ the Build folder; the bundle's session fixed its four, and the row's checks run 
 ## The light verifier seat (the owner, 29 November 2026)
 
 **One question: does this unit break anything?** Report what would stop a merge, and list the rest for the backlog in one block.
+
+## The bundle's scan rows (the conductor, 30 November 2026, about 11:15)
+
+`process/lanes/v062/scan_rows/` is a protected path: a branch's change there is refused at the merge, and only the part's own file,
+written by the conductor on main, is applied. **Remove the bundle's ten row files from your branch** (`scan_rows/GR3b1.tsv` to
+`RM3a.tsv` and the rest it brought: `git rm` them, so the branch holds none of them, as main holds none). RULES1's one needed row,
+for `tests/glass_trees/test_page_goldens.py`, is on main now in `scan_rows/RULES1.tsv`; the merge applies it. The other rows were
+for tests that read named files and walk no folder, so the map needs none of them.
