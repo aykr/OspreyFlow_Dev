@@ -42,7 +42,7 @@
  */
 import { utcStampOf } from "@ospreyflow/glass-shared";
 
-import { boardPicture } from "./boardPicture.js";
+import { BOARD_SURFACE_HEIGHT, boardPicture } from "./boardPicture.js";
 import type { BoardPicture, Place } from "./boardPicture.js";
 import { caseBoardsHref, caseHref } from "./casesWords.js";
 
@@ -504,6 +504,20 @@ export interface BoardView {
   own: { here: string; confirm: string; share: boolean } | undefined;
   /** What may be drawn on it, when the route says the reader may draw on it (`may_draw`); otherwise `undefined` (slice GG4d). */
   draw: DrawView | undefined;
+  /** The board module's data (slice GG4e2), only when the reader may draw on it and it is drawn as a picture: each item's id and centre
+   * in the picture's order (the picture itself holds no id), the links by their ends' places in that order, the surface, and GG4d's
+   * link form. It is the page's data block, never text. */
+  module: BoardModuleData | undefined;
+}
+
+export interface BoardModuleData {
+  page: "board";
+  case: string;
+  board: string;
+  surface: { width: number; height: number };
+  items: { id: string; x: number; y: number }[];
+  links: { from: number; to: number }[];
+  linkForm: string | null;
 }
 
 /** A grade's parts, each the values the deployment's scheme allows (`grading_grades`), or `undefined` when the route sent none it can read. */
@@ -633,6 +647,26 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
       ],
     });
   }
+  const picture = boardPicture(
+    nodesRead.map((node) => ({ id: node.id, label: itemLabel(node), drawn: drawnIds.has(node.id) })),
+    edgesRead.map((edge) => ({ source: edge.source, target: edge.target, drawn: drawnIds.has(edge.id) })),
+    places,
+  );
+  // GG4e2: the module's data, for the board's creator alone and only for a picture. Its places are the picture's own centres, in its
+  // order; a link is drawn between two of them, as the picture draws it.
+  const order = new Map(nodesRead.map((node, i) => [node.id, i]));
+  const module: BoardModuleData | undefined =
+    may_draw && picture?.kind === "picture"
+      ? {
+          page: "board",
+          case: caseId,
+          board: boardId,
+          surface: { width: picture.width, height: BOARD_SURFACE_HEIGHT },
+          items: nodesRead.map((node, i) => ({ id: node.id, x: picture.items[i]?.x ?? 0, y: picture.items[i]?.y ?? 0 })),
+          links: edgesRead.flatMap((edge) => (order.has(edge.source) && order.has(edge.target) ? [{ from: order.get(edge.source) as number, to: order.get(edge.target) as number }] : [])),
+          linkForm: nodesRead.length > 1 ? linkHref(caseId, boardId) : null,
+        }
+      : undefined;
   return {
     kind: "board",
     name: read.name,
@@ -640,11 +674,7 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
     made: utcStampOf(read.created_at),
     withdrawn: missing > 0 ? BOARDS_WORDS.withdrawn(missing) : undefined,
     empty: nodesRead.length === 0 && edgesRead.length === 0,
-    picture: boardPicture(
-      nodesRead.map((node) => ({ id: node.id, label: itemLabel(node), drawn: drawnIds.has(node.id) })),
-      edgesRead.map((edge) => ({ source: edge.source, target: edge.target, drawn: drawnIds.has(edge.id) })),
-      places,
-    ),
+    picture,
     drawn: nodesRead
       .filter((node) => drawnIds.has(node.id))
       .map((node) => {
@@ -676,6 +706,7 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
           linkNames: Object.fromEntries(edgesRead.map((edge) => [edge.id, linkLabel(edge)])),
         }
       : undefined,
+    module,
   };
 }
 

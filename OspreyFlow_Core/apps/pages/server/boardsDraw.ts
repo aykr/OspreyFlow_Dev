@@ -6,6 +6,8 @@
  *   GET  /cases/boards?case=<id>&board=<id>&add=item                the case's node types as links (the board's own `node_types`)
  *   GET  /cases/boards?case=<id>&board=<id>&add=item&type=<type>    the type's form, with its required properties (`GET /v1/ontology`)
  *   GET  /cases/boards?case=<id>&board=<id>&add=link                the link form (the board's `link_types`, its items as the ends)
+ *   GET  …&add=link&source=<item>&target=<item>                     the same, both ends chosen (slice GG4e2: the board module's link
+ *                                                                   handle and its keys hand over here; nothing is sent until the form is)
  *   GET  /cases/boards?case=<id>&board=<id>&change=<item id>        the change form of one of the reader's own items
  *   GET  /cases/boards?case=<id>&board=<id>&withdraw=<item id>      the page that asks before a withdrawal
  *   POST /cases/boards?case=<id>&board=<id>   action=add-item      `POST .../boards/{board_id}/items`
@@ -54,19 +56,23 @@ export interface DrawContext {
   ended: () => void;
 }
 
-export type Drawing = { kind: "add" } | { kind: "add-type"; type: string } | { kind: "link" } | { kind: "change"; item: string } | { kind: "withdraw"; item: string };
+export type Drawing = { kind: "add" } | { kind: "add-type"; type: string } | { kind: "link"; source?: string; target?: string } | { kind: "change"; item: string } | { kind: "withdraw"; item: string };
 
 const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
 
 /** The drawing page a board's address asks for: `null` for none (the board itself, or GG4c's delete), `undefined` for an address that is
  * none of this page's (two pages' values at once, a value repeated or not plain, a `type` without `add=item`). */
 export function drawingAsked(query: Request["query"]): Drawing | null | undefined {
-  const { add, type, change, withdraw } = query;
+  const { add, type, change, withdraw, source, target } = query;
   const asked = [add, change, withdraw, query["delete"]].filter((value) => value !== undefined).length;
   if (asked > 1) return undefined;
+  // GG4e2: the link form's two ends, chosen by the board module; only with `add=link`, each once and plain.
+  if ((source !== undefined || target !== undefined) && add !== "link") return undefined;
+  for (const end of [source, target]) if (end !== undefined && !plain(end)) return undefined;
   if (add !== undefined) {
     if (add === "item") return type === undefined ? { kind: "add" } : plain(type) ? { kind: "add-type", type } : undefined;
-    return add === "link" && type === undefined ? { kind: "link" } : undefined;
+    if (add !== "link" || type !== undefined) return undefined;
+    return { kind: "link", ...(typeof source === "string" ? { source } : {}), ...(typeof target === "string" ? { target } : {}) };
   }
   if (type !== undefined) return undefined;
   if (change !== undefined) return plain(change) ? { kind: "change", item: change } : undefined;
@@ -285,7 +291,10 @@ export async function drawGet(ctx: DrawContext, view: BoardView, drawing: Drawin
   }
   if (drawing.kind === "link") {
     if (draw.linkHref === undefined) return ctx.notFound();
-    const form = linkForm(ctx, draw, {}, []);
+    // An end the board does not hold is left for the reader to choose, as if none were given.
+    const onBoard = (id: string | undefined): id is string => id !== undefined && draw.ends.some((e) => e.id === id);
+    const kept: Kept = { ...(onBoard(drawing.source) ? { source: drawing.source } : {}), ...(onBoard(drawing.target) ? { target: drawing.target } : {}) };
+    const form = linkForm(ctx, draw, kept, []);
     return ctx.render(form.title, form);
   }
   const own = draw.mine.find((m) => m.itemId === drawing.item);

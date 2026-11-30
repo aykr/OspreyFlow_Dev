@@ -159,6 +159,9 @@ export interface Canned {
 }
 
 export interface BoardsConduitOptions {
+  /** GG4e2: the layout route's answer in place of its own (after the gates and the body), and each body it was sent, as text. */
+  layout_answer?: Canned;
+  layout_calls?: string[];
   readers: Reader[];
   cases: Case[];
   boards: Board[];
@@ -678,6 +681,46 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
     // The path as the router sees it: decoded first (a `%2F` is a slash), as uvicorn gives it to Starlette.
     const path = decodeURIComponent(url.split("?")[0] ?? "");
     const method = req.method ?? "";
+    // Moving items (slice GG4e2): `PUT …/boards/{board}/layout`, `_DRAWS`, the case at Editor, then the body (`BoardMove`,
+    // `extra="forbid"`, at most 10,000 places, each a pair of numbers), then `own_board` (a board the reader cannot see is the board's
+    // 404, someone else's is `NOT_CREATOR`), then `boards.move`: only the places of items the board holds that the reader may see, kept
+    // over the board's layout key by key (`{**board.layout, **layout}`); 204 with no body. Nothing is audited (the route's own choice).
+    const layoutMatch = /^\/v1\/investigations\/([^/]+)\/boards\/([^/]+)\/layout$/.exec(path);
+    if (layoutMatch) {
+      if (method !== "PUT") return send(405, { detail: "Method Not Allowed" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return send(401, { detail: "Not authenticated" });
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+      for (const right of ["draw_on_boards", "investigate"]) if (!reader.rights.includes(right)) return send(403, rightRefusal(right));
+      const found = options.cases.find((c) => c.id === layoutMatch[1]);
+      if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return send(404, NOT_FOUND_CASE);
+      if (reader.viewerCases?.includes(found.id) === true) return send(403, LEVEL_REFUSAL);
+      let body: unknown;
+      try {
+        body = JSON.parse(sent);
+      } catch {
+        return send(422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+      }
+      const positions = typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>)["positions"] : undefined;
+      const extra = typeof body === "object" && body !== null ? Object.keys(body).filter((k) => k !== "positions") : [];
+      const pairs = typeof positions === "object" && positions !== null && !Array.isArray(positions) ? Object.entries(positions as Record<string, unknown>) : null;
+      if (extra.length > 0) return send(422, { detail: [{ type: "extra_forbidden", loc: ["body", extra[0]], msg: "Extra inputs are not permitted" }] });
+      if (pairs === null || pairs.length > 10_000 || pairs.some(([, v]) => typeof v !== "object" || v === null || Object.values(v as Record<string, unknown>).some((n) => typeof n !== "number"))) {
+        return send(422, { detail: [{ type: "dict_type", loc: ["body", "positions"], msg: "Input should be a valid dictionary" }] });
+      }
+      const board = options.boards.find((b) => b.id === layoutMatch[2]);
+      if (!board || board.case_id !== found.id || !(board.shared || board.created_by === reader.id)) return send(404, NOT_FOUND_BOARD);
+      if (board.created_by !== reader.id) return send(403, NOT_CREATOR);
+      options.layout_calls?.push(sent);
+      if (options.layout_answer) return send(options.layout_answer.status, options.layout_answer.body);
+      const shown = new Set((openedOf(board, reader, options, found.owning_unit) as { nodes: { id: string }[] }).nodes.map((n) => n.id));
+      const kept = Object.fromEntries(pairs.filter(([id]) => shown.has(id)).map(([id, v]) => [id, { x: Number((v as Record<string, unknown>)["x"] ?? 0), y: Number((v as Record<string, unknown>)["y"] ?? 0) }]));
+      board.layout = { ...(board.layout ?? {}), ...kept };
+      res.statusCode = 204;
+      return void res.end();
+    }
     // Drawing (slice GG4d) and the model: the router first, then who the bearer is, then the rights, the case's gate and the body.
     const drawMatch = /^\/v1\/investigations\/([^/]+)\/(?:boards\/([^/]+)\/(items|links)|board-items\/([^/]+)(\/withdraw)?)$/.exec(path);
     if (path === "/v1/ontology" || drawMatch) {

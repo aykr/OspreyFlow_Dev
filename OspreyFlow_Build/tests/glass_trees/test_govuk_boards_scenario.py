@@ -92,10 +92,13 @@ APP = CORE / "services" / "api" / "app.py"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "boards.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "boards.spec.ts"
 PICTURE_TEST = PAGES / "test" / "govuk" / "board-picture.test.ts"
+#: GG4e2: the board module, moving and the link handle (its keyboard cases are `keyboard/board-module.spec.ts`).
+MODULE_TEST = PAGES / "test" / "govuk" / "board-module.test.ts"
 #: The picture's files (slice GG4e1), by the name `inputs` gives each. One not there is read as empty, so the check says what is
 #: missing of it.
 PICTURE_FILES: dict[str, Path] = {
     "picture_test": PICTURE_TEST,
+    "module_test": MODULE_TEST,
     "policy_spec": PAGES / "test" / "csp" / "board-picture.spec.ts",
     "policy_config": PAGES / "test" / "csp" / "playwright.config.ts",
     "picture_module": PAGES / "server" / "views" / "boardPicture.ts",
@@ -132,13 +135,15 @@ SECTION = "## Scenario BD"
 ID = re.compile(r"^BD\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(BD\d+): """)
 PATH = "/cases/boards"
-EXPECTED_IDS = [f"BD{n}" for n in range(1, 56)]
+EXPECTED_IDS = [f"BD{n}" for n in range(1, 70)]
 
 
 def _test_file(row_id: str) -> str:
     n = int(row_id[2:])
     if n <= 31:
         return "boards.test.ts" if n <= 17 else "boards-write.test.ts"
+    if n >= 56:
+        return "board-module.test.ts"
     return "boards-draw.test.ts" if n <= 47 else "board-picture.test.ts"
 
 
@@ -217,6 +222,21 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "past 500 items: a sentence, no picture, the tables whole": ("BD53",),
     "the picture with scripts off, its name, no tab stop": ("BD54",),
     "each picture check red against the real page with one thing changed": ("BD55",),
+    # GG4e2's table.
+    "1 move by the arrow keys, one PUT after the pause": ("BD56",),
+    "2 move by pointer, sent on drop": ("BD57",),
+    "3 the PUT's body, that item alone": ("BD58",),
+    "4 a refused or failed move put back and said": ("BD59",),
+    "5 one PUT in flight, the last move stored": ("BD60",),
+    "6 no token: refused by the page service": ("BD61",),
+    "7 the handle opens the link form, both ends filled": ("BD62",),
+    "8 not the creator: no handle, no move, no stop": ("BD63",),
+    "9 scripts off unchanged": ("BD64",),
+    "10 no inline style": ("BD65",),
+    "11 a creator now a Viewer": ("BD66",),
+    "12 I7's coverage": ("BD67",),
+    "13 the not-yet-offered list": ("BD68",),
+    "14 no internal id": ("BD69",),
 }
 
 #: The words the owner ruled for the writes (26 November 2026): each in the page's words module and in the scenario.
@@ -441,6 +461,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         ("write_test", "boards-write.test.ts"),
         ("draw_test", "boards-draw.test.ts"),
         ("picture_test", "board-picture.test.ts"),
+        ("module_test", "board-module.test.ts"),
     ):
         titled = set(TITLE.findall(data[key]))
         proved = {r for r in rows if TEST_FILES.get(r) == name}
@@ -953,7 +974,11 @@ def picture_problems(data: dict[str, Any]) -> list[str]:
         found.append("the picture's stylesheet holds a literal colour")
     if ".board__line--drawn { stroke: var(--warning); stroke-width: 2; stroke-dasharray: 6 4; }" not in data["react_css"]:
         found.append("the React board no longer dashes a drawn link on var(--warning)")
-    if 'join(DESIGN, "primitives.css")' not in data["assets_build"]:
+    # The sheet is named alone (`join(DESIGN, "primitives.css")`) or, since PL8b, in the list of the design files the bundle imports, each
+    # joined to DESIGN (`["tokens.css", "primitives.css", "panelFrame.css"].map((name) => … join(DESIGN, name) …)`).
+    built = data["assets_build"]
+    listed = re.search(r'\[([^\]]*)\]\.map\(\(name\) => [^\n]*join\(DESIGN, name\)', built)
+    if 'join(DESIGN, "primitives.css")' not in built and not (listed and '"primitives.css"' in listed.group(1)):
         found.append("the pages' stylesheet is no longer built from the file that holds the picture's classes")
     if "securitypolicyviolation" not in data["policy_spec"] or "withBoards(" not in data["policy_spec"]:
         found.append("the policy spec does not run the boards page and record its refusals")
@@ -1470,7 +1495,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "the stylesheet not built",
-        _replace("assets_build", 'join(DESIGN, "primitives.css")', 'join(DESIGN, "other.css")'),
+        _replace("assets_build", '"tokens.css", "primitives.css", "panelFrame.css"', '"tokens.css", "other.css", "panelFrame.css"'),
         picture_problems,
         "no longer built from",
     ),
