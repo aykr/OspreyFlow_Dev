@@ -12,6 +12,7 @@
 // spine (GG2b's `CANVAS_ACTIONS`, GG2e2's `MATRIX_ACTIONS`) and GG4e2's `BOARD_ACTIONS`.
 
 import { NOT_OFFERED_LIVE_ACTIONS } from "../../../modules/graph/liveActions.js";
+import { NOT_OFFERED_INSPECTOR_ACTIONS, NOT_OFFERED_LINK_CHANGE_ACTIONS, NOT_OFFERED_LINK_EVENTS_ACTIONS, NOT_OFFERED_LINK_NOTES_ACTIONS } from "../../../modules/graph/liveInspector.js";
 
 export interface NotYetOffered {
   readonly registry: string;
@@ -23,6 +24,10 @@ export const PAGE_REGISTRIES: readonly string[] = [
   "CANVAS_ACTIONS",
   "MATRIX_ACTIONS",
   "TIMELINE_PLAYBACK_ACTIONS",
+  "INSPECTOR_ACTIONS",
+  "LINK_EVENTS_ACTIONS",
+  "LINK_NOTES_ACTIONS",
+  "LINK_CHANGE_ACTIONS",
   "READER_ACTIONS",
 ];
 
@@ -38,6 +43,12 @@ export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
   { registry: "TIMELINE_PLAYBACK_ACTIONS", id: "choose-the-weekend-by-keyboard", by: "GG3c" },
   { registry: "TIMELINE_PLAYBACK_ACTIONS", id: "tick-a-day-by-keyboard-sends-its-cells", by: "GG3c" },
   { registry: "TIMELINE_PLAYBACK_ACTIONS", id: "set-the-hours-by-keyboard-sends-them", by: "GG3c" },
+  // GG3d1 offers a part's fold and the events' pages on the live graph's inspector; the rest are the live page's own lists, read as they are.
+  ...Object.entries(NOT_OFFERED_INSPECTOR_ACTIONS).map(([id, by]) => ({ registry: "INSPECTOR_ACTIONS", id, by })),
+  ...Object.entries(NOT_OFFERED_LINK_EVENTS_ACTIONS).map(([id, by]) => ({ registry: "LINK_EVENTS_ACTIONS", id, by })),
+  // GG3d2 offers a link's notes and its change on the live graph's inspector.
+  ...Object.entries(NOT_OFFERED_LINK_NOTES_ACTIONS).map(([id, by]) => ({ registry: "LINK_NOTES_ACTIONS", id, by })),
+  ...Object.entries(NOT_OFFERED_LINK_CHANGE_ACTIONS).map(([id, by]) => ({ registry: "LINK_CHANGE_ACTIONS", id, by })),
   // The GOV.UK reader (slice GG3f1 proves `mark-an-entity-in-the-reader-by-keyboard`, GG3f2 the four of extraction and its findings).
   // Opening and closing the reader from a canvas are the graph spine's, not yet a row of slices.tsv: unowned until it is.
   { registry: "READER_ACTIONS", id: "enter-on-a-document-opens-it-to-read", by: "unowned" },

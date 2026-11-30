@@ -5,6 +5,7 @@
  * why and resumed, by keyboard"; `sources-connectors.spec.ts`'s *Refresh now*) rebuilt for the pages, on the GOV.UK service of
  * `studioServer.ts`. No mouse: every step is a key.
  */
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -48,7 +49,10 @@ export function sourcePagePerson(): Partial<Person> {
 /** The list's stops in its own order: the frame's (skip link, sign-out, switch, help, the places), then each source's name. */
 export const SOURCES_TAB_ORDER = [
   "a: Skip to main content",
+  // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
+  "a: Ingest Studio",
   "button: Sign out",
+  "a: Your account",
   "select: Dataset",
   "button: Switch dataset",
   "summary: Roles, teams and Authors",
@@ -63,6 +67,7 @@ export const SOURCES_TAB_ORDER = [
   "a: Screening lists",
   "a: Start a pipeline from a file",
   "a: Add files",
+  ...FOOTER_TAB_STOPS,
 ];
 
 /** Tab forward until the focused element is `name`. */
@@ -75,7 +80,7 @@ async function tabTo(page: Page, name: string): Promise<void> {
   expect(seen).toBe(name);
 }
 
-const banner = (page: Page) => page.locator(".govuk-notification-banner__content");
+const banner = (page: Page) => page.locator("main .govuk-notification-banner__content");
 
 /** From the frame, Tab to the Sources tab and press Enter: the page opens with the table, and its stops are in order. */
 export async function opensSourcesByKeyboard(page: Page, base: string): Promise<void> {

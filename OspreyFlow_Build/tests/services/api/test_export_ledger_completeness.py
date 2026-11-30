@@ -297,6 +297,7 @@ NOT_EXPORTS: dict[str, str] = {
     "get_map_local_source_route": "the deployment's own basemap file served to the map: "
     "reference data, no case",
     "read_guide_route": "a guide's PDF, the product's own documentation: no record of any case",
+    "get_appearance_logo_route": "the deployment's own logo, drawn on every page before sign-in (ADR-152 Amendment 6 point 5, AD4b): no case and no record",
     "build_basemap_route": "writes the basemap from the deployment's own map sources: it brings "
     "reference data in, sends nothing out (audited `geospatial_build_basemap`)",
     # Names that say release, feed or export and are not one.

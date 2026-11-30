@@ -70,7 +70,7 @@ async function world() {
   const withdraw = (item: string, board = BOARD) =>
     request(app).post(board).set("Cookie", cookie).type("form").send(new URLSearchParams({ _csrf: csrf, action: "withdraw", item }).toString());
   /** The notification banner's one sentence, as the board's next view says it. */
-  const banner = async (board = BOARD): Promise<string> => textOf(/<p class="govuk-notification-banner__heading">([\s\S]*?)<\/p>/.exec((await get(board)).text)?.[1] ?? "");
+  const banner = async (board = BOARD): Promise<string> => textOf(/<p class="govuk-notification-banner__heading">([\s\S]*?)<\/p>/.exec((await get(board)).text.split("<main")[1] ?? "")?.[1] ?? "");
   return { get, withdraw, banner };
 }
 

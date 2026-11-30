@@ -37,6 +37,8 @@ import { refusalWords } from "../../server/views/studioWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
+import { FOOTER_HREFS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
 import { bearer, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, accessOf, casesConduit, datasetOf, investigationOf, listingOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader } from "./casesConduit.js";
@@ -314,7 +316,7 @@ function scriptsOffProblems(html: string): string[] {
 }
 
 /** The settings page's stops: the skip link, the sign-out, back to the case, to the cases, Home. */
-const SETTINGS_STOPS = (id: string): string[] => ["#main", "Sign out", pageOf(id), PATH, "/"];
+const SETTINGS_STOPS = (id: string): string[] => ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", pageOf(id), PATH, "/", ...FOOTER_HREFS];
 function stopsProblems(html: string, expected: string[]): string[] {
   const got = focusable(html).map((s) => s.href ?? s.text);
   return JSON.stringify(got) === JSON.stringify(expected) ? [] : [`the stops are ${JSON.stringify(got)}, not ${JSON.stringify(expected)}`];
@@ -387,7 +389,7 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
     expect(res.status).toBe(200);
     expect(accessProblems(res.text, [`${SETTINGS_WORDS.yourLevel}: Editor`], undefined)).toEqual([]);
     for (const other of OTHERS) expect(mainText(res.text), other).not.toContain(other);
-    expect(w.conduit.calls.map((c) => c.headers["authorization"])).toEqual(FOUR("c-harbour").map(() => `Bearer ${e.token}`));
+    expect(w.conduit.calls.map((c) => c.headers["authorization"])).toEqual([...FOUR("c-harbour"), ...FRAME_READS].map(() => `Bearer ${e.token}`));
   });
 
   it("CS64: a Viewer whom the access read refuses (403) is shown their level from the list, no one else, and no failure", async () => {
@@ -399,7 +401,7 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
     const text = mainText(res.text);
     for (const word of ["could not", "share_case", "right", "permission", "403"]) expect(text, word).not.toContain(word);
     for (const other of OTHERS) expect(text, other).not.toContain(other);
-    expect(calls(w.conduit)).toEqual(FOUR("c-harbour"));
+    expect(calls(w.conduit)).toEqual([...FOUR("c-harbour"), ...FRAME_READS]);
   });
 
   it("CS65: each dataset by its name and its id as the shared package names it; a composite says so; nothing the census leaves out", async () => {
@@ -475,7 +477,7 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
     const s = await w.as("author");
     const res = await getAs(w, s, settingsOf("c-harbour"));
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual(OFFERED("c-harbour"));
+    expect(calls(w.conduit)).toEqual([...OFFERED("c-harbour"), ...FRAME_READS]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${s.token}`);
       expect(call.headers["cookie"]).toBeUndefined();
@@ -485,7 +487,8 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
     expect(casePage.status).toBe(200);
     expect(calls(w.conduit).filter((c) => /\/(datasets|access)$/.test(c))).toEqual([]);
     // The case page's six reads, and the rights GG3e's *Add a file* offer reads (merged with the cases stream on away/GG3f1).
-    expect(calls(w.conduit)).toHaveLength(7);
+    expect(calls(w.conduit)).toHaveLength(7 + FRAME_READS.length);
+    expect(calls(w.conduit).slice(7)).toEqual([...FRAME_READS]);
     expect(linkProblems(casePage.text, "c-harbour")).toEqual([]);
     expect(settingsHref("c-harbour")).toBe(settingsOf("c-harbour"));
     // Each read after the case's: a failure, no answer or a refusal (but the access read's 403) is could not be read, a 404 the 404 page,

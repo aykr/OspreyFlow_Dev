@@ -35,6 +35,7 @@ import { refusalWords } from "../../server/views/studioWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, textOf } from "../support/studioWorld.js";
 import { DATASET_REFUSED, NOT_FOUND_CASE, casesConduit, datasetOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader, UnitDataset } from "./casesConduit.js";
@@ -500,10 +501,10 @@ describe("changing what a case reads on the GOV.UK tree (GR1f3)", () => {
     const w = await world();
     const author = await w.as("author");
     await getAs(w, author, settingsOf("c-harbour"));
-    expect(calls(w.conduit)).toEqual([...FIVE("c-harbour"), "GET /v1/datasets"]);
+    expect(calls(w.conduit)).toEqual([...FIVE("c-harbour"), "GET /v1/datasets", ...FRAME_READS]);
     const editor = await w.as("editor");
     await getAs(w, editor, settingsOf("c-harbour"));
-    expect(calls(w.conduit)).toEqual(FIVE("c-harbour"));
+    expect(calls(w.conduit)).toEqual([...FIVE("c-harbour"), ...FRAME_READS]);
     // A failed or unreadable datasets read: could not be read, with no form.
     for (const answers of [{ datasets_answer: { status: 500, body: "boom" } }, { datasets_no_answer: true }, { datasets_answer: { status: 200, body: [{ id: "ds-logs" }] } }]) {
       const wf = await world(answers);

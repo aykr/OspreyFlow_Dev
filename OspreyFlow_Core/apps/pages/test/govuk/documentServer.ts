@@ -9,6 +9,8 @@
  * file"; the upload and the scheme go to the reader's fixture, which keeps the new document, and the person's own reads (`/v1/me`, its
  * rights, the cases) to the cases fixture, as the case page reads them.
  */
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { createServer, request as httpRequest } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -77,13 +79,13 @@ export const KEYBOARD_DOCUMENTS: Doc[] = [
 
 /** The stops of a document's page: the skip link, the layout's sign-out, the way back to the case, the way back to Home. */
 // A document with text links to the page that marks words in it (slice GG3f1), before the way back.
-export const DOCUMENT_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home"];
-/** A kept text's page has the file's link before the ways back. */
+export const DOCUMENT_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** A picture with no text: nothing to mark, so no link to mark words (slice GG3f1). */
-export const PHOTO_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Findings from this document", "a: Back to the case", "a: Back to Home"];
-export const KEPT_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Open the document's file", "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home"];
+export const PHOTO_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+/** A kept text's page has the file's link before the ways back. */
+export const KEPT_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: Open the document's file", "a: Mark words as an entity", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** A film's page has one stop more, the film's own controls, before the ways back. */
-export const FILM_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "video: A film from the document", "a: Findings from this document", "a: Back to the case", "a: Back to Home"];
+export const FILM_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "video: A film from the document", "a: Findings from this document", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withDocuments(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
@@ -169,16 +171,20 @@ export async function openDocument(page: Page, base: string, id: string): Promis
   await page.goto(`${base}${documentPath(id)}`);
 }
 
-/** The add form's stops (slice GG3e), in the page's own order: each input named by its id, since a field has no text of its own. */
+/** The add form's stops (slice GG3e), in the page's own order: each input named by its id, since a field has no text of its own. The
+ * frame (FRM1) draws the place the reader's rights open before the sign-out, the account link after it, and the footer's two links last. */
 export const ADD_TAB_ORDER = [
   "a: Skip to main content",
+  ...GLASS_PLACE_STOPS,
   "button: Sign out",
+  "a: Your account",
   "input#marking-1",
   "input#legal-basis",
   "input#file-to-add",
   "button: Add the file",
   "a: Back to the case",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];
 
 /** Tab through the whole page once: a link or a button by its words, a field by its id; until focus leaves the page or comes back. */

@@ -36,6 +36,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS, FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import type { Express } from "express";
 import { TYPOLOGY_LABELS, typologyLabel } from "@ospreyflow/glass-shared";
 
@@ -122,6 +124,8 @@ async function world(): Promise<World> {
         log: (message) => logs.push(message),
       });
       const signed = await signIn(built.app);
+      // The sign-in's own Home render (FRM1's HM1 and the frame) is not the page's: its calls are no case's.
+      conduit.calls.splice(0);
       const api = request(built.app);
       return { token, app: built.app, signed, logs, get: (path) => api.get(path).set("Cookie", signed.cookie) };
     },
@@ -342,7 +346,7 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(leakProblems(withoutOwnLinks(res.text, rows), rows.map((r) => r.alert.id))).toEqual([]);
     // One read of the queue, with no filter, and one of the case list for the case's name: nothing else, and never a write.
     expect(queueCalls(w.conduit)).toEqual([queuePath(WING)]);
-    expect(w.conduit.calls.map((c) => `${c.method} ${c.path}`).sort()).toEqual([`GET /v1/investigations`, `GET ${queuePath(WING)}`]);
+    expect(w.conduit.calls.map((c) => `${c.method} ${c.path}`).sort()).toEqual([`GET /v1/investigations`, `GET ${queuePath(WING)}`, ...FRAME_READS].sort());
     expect(w.conduit.misses).toEqual([]);
     const heading = headings(mainOf(res.text));
     expect(heading[0]).toEqual({ level: 1, text: "Alert queue" });
@@ -599,8 +603,9 @@ describe("the alert queue page (the govuk tree)", () => {
       expect(sameFor(res.text, p.signed.csrf), raw).toBe(sameFor((await p.get(NOWHERE)).text, p.signed.csrf));
     }
     // A request with no session learns nothing and is sent to sign-in; the Conduit is not asked.
+    const asOk = await w.as("official-analyst");
     const before = w.conduit.calls.length;
-    const bare = await request((await w.as("official-analyst")).app).get(queueUrl(WING));
+    const bare = await request(asOk.app).get(queueUrl(WING));
     expect(bare.status).toBe(302);
     expect(bare.headers["location"]).toBe("/session/sign-in");
     expect(w.conduit.calls.length).toBe(before);
@@ -712,9 +717,9 @@ describe("the alert queue page (the govuk tree)", () => {
     }
     const order = (html: string): string[] => focusable(html).map((s) => `${s.tag}: ${s.text}`);
     const rows = queueOf("wing", "official-analyst");
-    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home"]);
-    expect(order(list.text)).toEqual(["a: Skip to main content", "button: Sign out", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home"]);
-    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/"]);
+    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(order(list.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, "/account", ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/", ...FOOTER_HREFS]);
   });
 
   it("AQ10: the route is in the tree's list and in its table of pages, the govuk tree serves it and the default tree does not", async () => {

@@ -52,7 +52,7 @@ const edit = (what: string, id = "src-calls"): string => `/studio/sources?case=$
 const sourcePage = `/studio/sources?case=${CASE_ID}&source=src-calls`;
 const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\/div>\s*<\/main>/.exec(html)?.[1] ?? html;
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary__body">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
-const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "");
+const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const writes = (w: World) => w.conduit.calls.filter((c) => c.method === "PATCH" || (c.method === "PUT" && c.path.endsWith("/default-marking")));
 const checkedOf = (html: string, name: string): string | undefined => new RegExp(`name="${name}" type="radio" value="([^"]*)" checked`).exec(html)?.[1];
 const radiosOf = (html: string, name: string): string[] => [...html.matchAll(new RegExp(`name="${name}" type="radio" value="([^"]*)"`, "g"))].map((m) => m[1] as string);

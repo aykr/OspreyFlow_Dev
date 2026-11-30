@@ -24,6 +24,8 @@ import { CLOSING_REASONS } from "@ospreyflow/glass-shared";
 import type { AlertExplanation } from "../../../../packages/schemas/generated/AlertExplanation.js";
 import { PAGES } from "../../server/pageList.js";
 import { build } from "../support/build.js";
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -88,6 +90,9 @@ async function world(): Promise<{ conduit: GoldenConduit; as(reader: Who, tree?:
         log: (message) => logs.push(message),
       });
       const signed = await signIn(built.app);
+      // The sign-in's own Home render (FRM1: HM1 and the frame) is not the page's: neither its calls nor its misses are a case's.
+      conduit.calls.splice(0);
+      conduit.misses.splice(0);
       const api = request(built.app);
       return { token, app: built.app, signed, logs, get: (path) => api.get(path).set("Cookie", signed.cookie) };
     },
@@ -191,7 +196,7 @@ describe("an alert's own page (the govuk tree)", () => {
     // are drawn by them), and the case's members for the Give to form, which the route refuses a Viewer: GETs and nothing else.
     const calls = w.conduit.calls.map((c) => `${c.method} ${c.path}`);
     expect(calls[0]).toBe(`GET ${addressPath(CLAIMED)}`);
-    expect(calls.slice(1).sort()).toEqual([`GET /v1/investigations/case-wing/alert-assignees`, `GET /v1/investigations/case-wing/alert-queue/${CLAIMED}`, "GET /v1/me", "GET /v1/me/rights"]);
+    expect(calls.slice(1).sort()).toEqual([`GET /v1/investigations/case-wing/alert-assignees`, `GET /v1/investigations/case-wing/alert-queue/${CLAIMED}`, "GET /v1/me", "GET /v1/me/rights", ...FRAME_READS].sort());
     // The case's members are refused a Viewer (403, the route's own): that read is no golden, and the form is not drawn.
     expect(w.conduit.misses.map((m) => m.path)).toEqual(["/v1/investigations/case-wing/alert-assignees"]);
     // A Conduit that is not the route: the same explanation with no name for its holder. The page says "a member", never the id.
@@ -429,7 +434,9 @@ describe("an alert's own page (the govuk tree)", () => {
     }
     const real = (await p.get(pageUrl(CITING))).text;
     expect(focusable(real).filter((s) => s.tag === "a" || s.tag === "button").map((s) => `${s.tag}: ${s.text}`)).toEqual([
-      "a: Skip to main content", "button: Sign out", "button: Claim", "button: Close the alert", "a: See the trend", "a: Back to the queue", "a: Back to Home",
+      // The frame (FRM1): this reader's two places (HM2), the account link (SI2) and the footer's links, around the page's own.
+      "a: Skip to main content", "a: The Glass", "a: Rules and Monitoring", "button: Sign out", "a: Your account",
+      "button: Claim", "button: Close the alert", "a: See the trend", "a: Back to the queue", "a: Back to Home", ...FOOTER_TAB_STOPS,
     ]);
     // Each check is red against the real page with one thing changed.
     for (const [label, planted, expected] of [

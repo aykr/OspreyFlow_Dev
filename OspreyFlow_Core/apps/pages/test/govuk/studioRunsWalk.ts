@@ -82,6 +82,6 @@ export async function runNowFromRuns(page: Page, base: string, conduit: FakeCond
   await expect(page).toHaveURL(`${base}/studio/publish?case=${CASE_ID}&pipeline=r2`);
   await tabTo(page, "button: Run now");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".govuk-notification-banner__content")).toContainText("Ran: load load-7.");
+  await expect(page.locator("main .govuk-notification-banner__content")).toContainText("Ran: load load-7.");
   expect(conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/r2/run"))).toHaveLength(1);
 }

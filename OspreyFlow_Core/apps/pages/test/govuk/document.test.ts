@@ -38,6 +38,8 @@ import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -738,7 +740,7 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
   it("DR10: the Conduit is asked once per render, as the person, nothing of the browser's, no write, nothing unsigned", async () => {
     const w = await world();
     await getAs(w, pageOf(CASE, LEDGER.id)).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    expect(callProblems(calls(w.conduit), [`GET ${readerOf(CASE, LEDGER.id)}`])).toEqual([]);
+    expect(callProblems(calls(w.conduit), [`GET ${readerOf(CASE, LEDGER.id)}`, ...FRAME_READS])).toEqual([]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
@@ -896,12 +898,12 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
       expect(scriptsOffProblems(res.text), d.id).toEqual([]);
       expect(res.text).toMatch(/<script type="application\/json" id="page-data"[^>]*>\{"page":"document"\}<\/script>/);
     }
-    expect(stops((await getAs(w, pageOf(CASE, LEDGER.id))).text)).toEqual(["#main", "button: Sign out", mark(LEDGER.id), found(LEDGER.id), back, "/"]);
-    expect(stops((await getAs(w, pageOf(CASE, PHOTO.id))).text)).toEqual(["#main", "button: Sign out", found(PHOTO.id), back, "/"]);
-    expect(stops((await getAs(w, pageOf(CASE, FILM.id))).text)).toEqual(["#main", "button: Sign out", `video: ${DOCUMENT_WORDS.film}`, found(FILM.id), back, "/"]);
-    expect(stops((await getAs(w, pageOf(CASE, KEPT.id))).text)).toEqual(["#main", "button: Sign out", fileOf(CASE, KEPT.id), mark(KEPT.id), found(KEPT.id), back, "/"]);
+    expect(stops((await getAs(w, pageOf(CASE, LEDGER.id))).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "button: Sign out", "/account", mark(LEDGER.id), found(LEDGER.id), back, "/", ...FOOTER_HREFS]);
+    expect(stops((await getAs(w, pageOf(CASE, PHOTO.id))).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "button: Sign out", "/account", found(PHOTO.id), back, "/", ...FOOTER_HREFS]);
+    expect(stops((await getAs(w, pageOf(CASE, FILM.id))).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "button: Sign out", "/account", `video: ${DOCUMENT_WORDS.film}`, found(FILM.id), back, "/", ...FOOTER_HREFS]);
+    expect(stops((await getAs(w, pageOf(CASE, KEPT.id))).text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "button: Sign out", "/account", fileOf(CASE, KEPT.id), mark(KEPT.id), found(KEPT.id), back, "/", ...FOOTER_HREFS]);
     const ledger = (await getAs(w, pageOf(CASE, LEDGER.id))).text;
-    expect(focusable(ledger).map((s) => s.text).slice(2)).toEqual(["Mark words as an entity", "Findings from this document", DOCUMENT_WORDS.toCase, DOCUMENT_WORDS.back]);
+    expect(focusable(ledger).map((s) => s.text).slice(3 + GLASS_PLACE_HREFS.length)).toEqual(["Mark words as an entity", "Findings from this document", DOCUMENT_WORDS.toCase, DOCUMENT_WORDS.back, ...FOOTER_TEXTS]);
     expect(headings(mainOf(ledger)).map((h) => h.level)).toEqual([1, 2, 2]);
   });
 

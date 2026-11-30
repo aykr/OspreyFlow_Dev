@@ -29,8 +29,11 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { CONDUIT_DISABLED_DETAIL, DISABLED_ACCOUNT_WORDS } from "@ospreyflow/glass-shared";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -41,6 +44,7 @@ import type { GoldenConduit, GoldenReader, Seen } from "../support/goldenConduit
 import { request, signIn } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { SESSION_ENDED_WORDS } from "../../server/views/studioWords.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -90,11 +94,17 @@ interface GoldenVisit {
   get(path: string): ReturnType<ReturnType<typeof request>["get"]>;
 }
 
+/** The frame's reads as a miss is written: the golden Conduit answers neither, and the frame draws without them. */
+const FRAME_MISSES: readonly string[] = FRAME_READS.map((read) => `${read}?`);
+
 const goldens: GoldenConduit[] = [];
 afterEach(async () => {
   // A page that asked the golden Conduit for something the route was never asked is a page test over nothing: every miss a case
   // does not expect (and clear) fails it here.
-  const misses = goldens.flatMap((g) => g.misses.map((seen) => `${seen.method} ${seen.path}?${seen.query.toString()}`));
+  // The GOV.UK frame's own two reads (FRM1, `support/frameRead.ts`) are on every page and are no route's goldens: they are not misses.
+  const misses = goldens
+    .flatMap((g) => g.misses.map((seen) => `${seen.method} ${seen.path}?${seen.query.toString()}`))
+    .filter((miss) => !FRAME_MISSES.includes(miss));
   while (goldens.length > 0) await goldens.pop()?.stop();
   expect(misses, "asked of the golden Conduit and answered by no golden").toEqual([]);
 });
@@ -110,6 +120,9 @@ async function goldenVisitOn(conduit: GoldenConduit, reader: GoldenReader, tree:
   const token = conduit.tokens[reader] as string;
   const app = appFor(conduit, token, tree);
   const signed = await signIn(app);
+  // The sign-in's own Home render (FRM1's HM1 and the frame) is not the page's: neither its calls nor its misses are a case's.
+  conduit.calls.splice(0);
+  conduit.misses.splice(0);
   return { conduit, app, cookie: signed.cookie, csrf: signed.csrf, token, get: (path) => request(app).get(path).set("Cookie", signed.cookie) };
 }
 
@@ -723,6 +736,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
 
   it("AM6: an unsigned request is sent to sign-in and learns nothing of the page", async () => {
     const v = await goldenVisit("official-editor");
+    v.conduit.calls.splice(0);
     const res = await request(v.app).get(`/reports?case=${CASE}`);
     expect(res.status).toBe(302);
     expect(res.headers["location"]).toBe("/session/sign-in");
@@ -747,11 +761,21 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       expect(words(odd.text)).toContain(unreadable);
       expect(mainOf(odd.text)).not.toMatch(/<svg|<table/);
     }
-    // A refused bearer is no figure either, and the word the Conduit used is not shown.
+    // A refused bearer is no figure either, and the word the Conduit used is not shown: it is the ended-session page with its 401 and
+    // the shared words (slice SI2), never the 502 page (the frame catch-up, 29 November 2026).
     v.conduit.next = { status: 401, body: JSON.stringify({ detail: "Not authenticated" }) };
     const refused = await v.get(`/reports?case=${CASE}`);
-    expect(refused.status).toBe(502);
+    expect(refused.status).toBe(401);
     expect(refused.text).not.toContain("Not authenticated");
+    expect(words(refused.text)).toContain(SESSION_ENDED_WORDS);
+    expect(words(refused.text)).not.toContain(unreadable);
+    expect(mainOf(refused.text)).not.toMatch(/<svg|<table/);
+    expect(refused.text).toContain(`href="/session/sign-in?returnTo=${encodeURIComponent(`/reports?case=${CASE}`)}"`);
+    // A disabled account is said as one, by the Conduit's own exact words alone.
+    v.conduit.next = { status: 401, body: JSON.stringify({ detail: CONDUIT_DISABLED_DETAIL }) };
+    const disabled = await v.get(`/reports?case=${CASE}`);
+    expect(disabled.status).toBe(401);
+    expect(words(disabled.text)).toContain(DISABLED_ACCOUNT_WORDS);
     await v.conduit.stop();
     goldens.splice(goldens.indexOf(v.conduit), 1);
     const gone = await v.get(`/reports?case=${CASE}`);
@@ -771,7 +795,10 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     const stops = [...strip(res.text).matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => `${attr(m[2] as string, "href") ?? "button"} ${textOf(m[3] as string)}`);
     expect(stops).toEqual([
       "#main Skip to main content",
+      // The frame's place link for this reader (HM2), before the sign-out.
+      ...GLASS_PLACE_HREFS.map((href, i) => `${href} ${(GLASS_PLACE_STOPS[i] as string).replace(/^a: /, "")}`),
       "button Sign out",
+      "/account Your account",
       // GR6a1: the Published place, drawn for the Reports Viewer (who holds read_reports) once its page is served.
       `/reports/published?case=${CASE} Published`,
       // GR6b: the Reports places, Data feeds the one this reader's rights hold besides Figures (the page they are on).
@@ -791,6 +818,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       "/alerts?alert=a-4 Hotlists: Synthetic alert number 4",
       `/alert-queue?case=${CASE} See every alert in the queue`,
       "/ Back to Home",
+      ...FOOTER_TEXTS.map((text, i) => `${FOOTER_HREFS[i]} ${text}`),
     ]);
     expect(mainOf(res.text)).toContain('aria-current="page"');
     // The page adds no action beyond links but the rule filter (GR3d), a GET form that writes nothing: no other form, no textarea.
@@ -801,6 +829,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
 
   it("AM8: answers GET alone: a write with the anti-forgery token is a path nothing serves", async () => {
     const v = await goldenVisit("official-editor");
+    v.conduit.calls.splice(0);
     for (const method of ["post", "put", "patch", "delete"] as const) {
       const res = await request(v.app)[method](`/reports?case=${CASE}`).set("Cookie", v.cookie).type("form").send({ _csrf: v.csrf });
       expect(res.status, method).toBe(404);
@@ -814,7 +843,11 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(reportCalls(v.conduit)).toEqual([`GET /v1/investigations/${CASE}/reports?weeks=12`]);
     // GR3c: and the person's rights, once, for the Reports places and the download link; GR3d: and the queue's rows, once, for the
     // newest alerts; nothing else.
-    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${CASE}/reports`, "/v1/me/rights", `/v1/investigations/${CASE}/alert-queue`]);
+    expect(v.conduit.calls.map((c) => c.path)).toEqual([
+      `/v1/investigations/${CASE}/reports`, "/v1/me/rights", `/v1/investigations/${CASE}/alert-queue`,
+      // The GOV.UK frame's own two reads (FRM1: the places' rights, HM2; the marking scheme, SB2), after the page's.
+      ...FRAME_READS.map((read) => read.split(" ")[1]),
+    ]);
     expect(v.conduit.calls.some((c) => c.path.includes("dashboards"))).toBe(false);
     expect(v.conduit.calls.every((c) => c.authorization === `Bearer ${v.token}`)).toBe(true);
     const page = PAGES.find((p) => p.id === "reports-figures");
@@ -826,7 +859,9 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(v.conduit.calls.at(-1)?.path).toBe("/v1/investigations/x%2F..%2F..%2Fv1%2Freports%2Fdashboards/reports");
     expect(v.conduit.calls.some((c) => c.path === "/v1/reports/dashboards")).toBe(false);
     // The route was never asked that path, so no golden answers it: the Conduit's own 404, recorded as the one miss expected here.
-    expect(v.conduit.misses.map((seen) => seen.path)).toEqual(["/v1/investigations/x%2F..%2F..%2Fv1%2Freports%2Fdashboards/reports"]);
+    // The first visit's frame reads (FRM1) are no route's goldens and no case's misses.
+    const pageMisses = v.conduit.misses.map((seen) => `${seen.method} ${seen.path}`).filter((miss) => !(FRAME_READS as readonly string[]).includes(miss));
+    expect(pageMisses).toEqual(["GET /v1/investigations/x%2F..%2F..%2Fv1%2Freports%2Fdashboards/reports"]);
     v.conduit.misses.length = 0;
   });
 

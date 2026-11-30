@@ -34,6 +34,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { NOT_FOUND } from "../../server/views/notFoundWords.js";
 import { RULES_WORDS } from "../../server/views/rulesWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -81,6 +82,9 @@ async function visit(reader = "rules-official"): Promise<Visit> {
   goldens.push(conduit);
   const app = appFor(conduit, conduit.tokens[reader] as string);
   const signed = await signIn(app);
+  // The sign-in's own Home render (FRM1: HM1 and the frame) is not the page's: neither its calls nor its misses are a case's.
+  conduit.calls.splice(0);
+  conduit.misses.splice(0);
   return {
     conduit,
     csrf: signed.csrf,
@@ -187,7 +191,7 @@ describe("what raises alerts (the govuk tree)", () => {
     expect(draft?.slice(1)).toEqual(["someone", "Rule", "—", "someone", "Draft", "—", "Never", "0", "none closed"]);
     expect(hotlist?.slice(1)).toEqual(["Olu Official", "Watch", "harbour-extract", "Olu Official", "Live", "1 February 2027", "15 November 2026", "1", "none closed"]);
     expect(words(res.text)).toContain(RULES_WORDS.shown(5, 5));
-    expect(v.conduit.calls.map((c) => c.url)).toEqual([SOURCES, LISTS]);
+    expect(v.conduit.calls.map((c) => c.url)).toEqual([SOURCES, LISTS, ...FRAME_PATHS]);
     // Rule 15: the same page with its rows sorted by name is not the order sent.
     const sorted = [...firstCells(res.text)].sort();
     expect(sorted).not.toEqual(firstCells(res.text));
@@ -216,7 +220,7 @@ describe("what raises alerts (the govuk tree)", () => {
     const res = await v.get(page("&maker=rulewright"));
     expect(firstCells(res.text)).toEqual(["Payments just under the limit", "Payments split across the team's accounts"]);
     expect(words(res.text)).toContain(RULES_WORDS.shown(2, 5));
-    expect(v.conduit.calls.map((c) => c.url)).toEqual([SOURCES, LISTS]);
+    expect(v.conduit.calls.map((c) => c.url)).toEqual([SOURCES, LISTS, ...FRAME_PATHS]);
     // "someone" is the shown word of an unnamed maker, so it is matched; an id never is.
     expect(firstCells((await v.get(page("&maker=someone"))).text)).toEqual(["Money moved on within the hour"]);
     expect(firstCells((await v.get(page("&maker=nameless"))).text)).toEqual([]);

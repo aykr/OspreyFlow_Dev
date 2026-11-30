@@ -55,7 +55,20 @@ import { fileURLToPath } from "node:url";
 
 export const GOLDENS = join(dirname(fileURLToPath(import.meta.url)), "..", "goldens");
 
-export type GoldenReader = "official-editor" | "secret-editor" | "official-viewer" | "colleague" | "no-right" | "outsider" | "analyst" | "reports-reader" | "data-engineer";
+export type GoldenReader =
+  | "official-editor"
+  | "secret-editor"
+  | "official-viewer"
+  | "colleague"
+  | "no-right"
+  | "outsider"
+  | "analyst"
+  | "reports-reader"
+  | "data-engineer"
+  // Slice AD3b: the Admin › People list's readers.
+  | "administrator"
+  | "other-unit-administrator"
+  | "entra-administrator";
 
 export interface Seen {
   method: string;
@@ -197,8 +210,11 @@ const reply = (res: ServerResponse, status: number, body: unknown): void => {
  */
 const REQUEST_ORDER_ROUTES = new Set(["alert-work-route"]);
 
+/** The reads the GOV.UK shell makes around every page (the frame, and Home at sign-in), never a page's own route. */
+const SHELL_READS: ReadonlySet<string> = new Set(["/v1/me", "/v1/me/rights", "/v1/me/needs-you", "/v1/investigations", "/v1/handling-scheme"]);
+
 /** A server over one route's goldens, or several routes' (a page that reads the figures and the person's rights asks both). */
-export async function goldenConduit(routeIds: string | string[], tokens: Record<string, string>): Promise<GoldenConduit> {
+export async function goldenConduit(routeIds: string | readonly string[], tokens: Record<string, string>): Promise<GoldenConduit> {
   /** Each request's answers, with the golden file each is from and how many of that file's writes came before it. */
   const answers = new Map<string, { file: string; step: number; answer: Omit<GoldenAnswer, "writtenBy"> }[]>();
   const steps = new Map<string, number>();
@@ -262,9 +278,15 @@ export async function goldenConduit(routeIds: string | string[], tokens: Record<
       headers: req.headers, rawHeaders: req.rawHeaders,
     };
     const reported = method === "POST" && target.pathname === "/v1/session-events";
-    if (!reported) conduit.calls.push(seen);
     const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
     const reader = token === undefined ? undefined : readerOf.get(token);
+    if (!reported) conduit.calls.push(seen);
+    // The shell's own reads (the frame's rights and scheme on every render, slices HM2 and SB2; the sign-in's Home render, HM1 and NY1)
+    // are not the page's route: when no golden answers one, it is recorded as a call and answered as the Conduit answers a path it has
+    // no golden for, but is not a miss (the frame's own tests hold the frame). One a golden answers is answered as before.
+    if (reader !== undefined && method === "GET" && SHELL_READS.has(target.pathname) && !answers.has(keyOf(reader, method, target.pathname, target.searchParams))) {
+      return reply(res, 404, { detail: "Not Found" });
+    }
     if (reader === undefined) return reply(res, 401, { detail: "Not authenticated" });
     if (reported) {
       res.writeHead(204);

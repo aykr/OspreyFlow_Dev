@@ -136,6 +136,9 @@ RUN mkdir -p /run/osprey/model-settings && chown osprey:osprey /run/osprey/model
 # ADR-147 decision 1: the maps file's and the map key file's folder, made the same way.
 RUN mkdir -p /run/osprey/map-settings && chown osprey:osprey /run/osprey/map-settings \
     && chmod 700 /run/osprey/map-settings
+# ADR-152 Amendment 6 point 3: the appearance file's folder, the same way, for its own volume.
+RUN mkdir -p /run/osprey/appearance-settings && chown osprey:osprey /run/osprey/appearance-settings \
+    && chmod 700 /run/osprey/appearance-settings
 
 # ADR-145 Amendment 10: the guides Home links, served by `GET /v1/guides/{guide}` (`guides.py`) to
 # whoever's rights open the guide's place: the deployment's own PDFs, the version this image was

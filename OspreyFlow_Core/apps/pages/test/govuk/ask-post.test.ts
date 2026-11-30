@@ -42,6 +42,8 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
+import { FOOTER_HREFS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { askConduit, askWorld } from "./askConduit.js";
@@ -206,7 +208,7 @@ function formProblems(html: string, offered: boolean): string[] {
 
 /** The stops of the Editor's page, in order (AC30). */
 // The world's one pending proposal carries its two review buttons (slice GA1c), before the question's form.
-const EDITOR_STOPS = ["#main", "Sign out", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%", "textarea:question", W.check, W.ask, `/cases?case=${CASE}`, "/"];
+const EDITOR_STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%", "textarea:question", W.check, W.ask, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
 const stopProblems = (html: string): string[] => {
   const made = focusable(html).map((s) => s.href ?? s.text);
   return JSON.stringify(made) === JSON.stringify(EDITOR_STOPS) ? [] : [`the page's stops are ${JSON.stringify(made)}, not ${JSON.stringify(EDITOR_STOPS)}`];
@@ -357,7 +359,7 @@ describe("asking a question on a case's GOV.UK Ask & Chat page, scripts off (sce
     expect(made.map((c) => c.path)).toEqual([WILL_ROUTE]);
     expect(bodyProblems(made[0], WILL_ROUTE, QUESTION)).toEqual([]);
     // The page is drawn again from its reads, after the will-read.
-    expect(calls(w.conduit)).toEqual([`POST ${WILL_ROUTE}`, ...READS]);
+    expect(calls(w.conduit)).toEqual([`POST ${WILL_ROUTE}`, ...READS, ...FRAME_READS]);
     const text = mainText(res.text);
     for (const said of [W.willRead, W.answeredBy, W.unusable]) expect(text, said).toContain(said);
     // Above the form: what it would read comes before the question's field.

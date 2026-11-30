@@ -46,6 +46,8 @@ import { PLAY_WORDS, clockOver, dayOf, itemTimes, rangeOf, readFirstSeen, saidEv
 import type { Clock, FirstSeenAnswer } from "./livePlayback.js";
 import type { LiveQuery, LiveTable } from "./liveMatrix.js";
 import { cycle } from "./savedViewLogic.js";
+import { attachInspector } from "./liveInspector.js";
+import type { Selected } from "./liveInspector.js";
 
 interface PageData {
   page: string;
@@ -133,6 +135,61 @@ function start(): void {
   const labelOfId = (id: string): string | undefined => {
     const node = graph()?.hasNode(id) ? graph()?.getNodeAttribute(id, "data") : undefined;
     return node ? itemLabel(node) : undefined;
+  };
+  // GG3d1: the inspector, in PL8b's frame's `inspector` panel: the focused item, or the link L reached.
+  const inspectorBox = byId("inspector");
+  // GG3d2: a change selects the new link once its replace delta is in the store (it may come before the change's own answer, or after).
+  let relinkTo: string | null = null;
+  const relink = (): void => {
+    const g = graph();
+    if (relinkTo === null || !g?.hasEdge(relinkTo)) return;
+    link = relinkTo;
+    relinkTo = null;
+    inspect();
+  };
+  const inspector = inspectorBox
+    ? attachInspector({
+        caseId: data.case,
+        place: { caseId: data.case, ...(data.window ? { window: { from: data.window.from, to: data.window.to } } : {}) },
+        box: inspectorBox,
+        csrf,
+        changeSlot: byId("inspector-change-slot"),
+        said: byId("inspector-said"),
+        relink: (newId) => {
+          relinkTo = newId;
+          relink();
+        },
+      })
+    : null;
+  let edgeTypes: { name: string; label?: string | null; from: string[]; to: string[]; system?: boolean }[] = [];
+  const inspect = (): void => {
+    const g = graph();
+    if (!inspector || !g) return;
+    let selected: Selected = { kind: "none" };
+    if (link !== null && g.hasEdge(link)) {
+      const edge = g.getEdgeAttribute(link, "data");
+      const source = g.source(link);
+      const target = g.target(link);
+      selected = {
+        kind: "link",
+        id: link,
+        details: { type: edge.type, from: labelOfId(source) ?? "", to: labelOfId(target) ?? "", classification: edge.handling?.classification, interval: (edge as { interval?: { valid_from: string; valid_to?: string | null } | null }).interval ?? null, properties: (edge.properties ?? {}) as Record<string, unknown> },
+        source: g.hasNode(source) ? (g.getNodeAttribute(source, "data") as never) : undefined,
+        // GG3d2: the link as the store holds it, and its ends' types, for *Change this link*.
+        edge: { ...(edge as never as object), id: link } as never,
+        sourceType: g.hasNode(source) ? g.getNodeAttribute(source, "data").type : "",
+        targetType: g.hasNode(target) ? g.getNodeAttribute(target, "data").type : "",
+      };
+    } else if (focused !== null && g.hasNode(focused)) {
+      const node = g.getNodeAttribute(focused, "data");
+      const links: Record<string, number> = {};
+      for (const id of g.edges(focused)) {
+        const type = g.getEdgeAttribute(id, "data").type;
+        links[type] = (links[type] ?? 0) + 1;
+      }
+      selected = { kind: "node", id: focused, details: { type: node.type, classification: node.handling?.classification, properties: (node.properties ?? {}) as Record<string, unknown>, links } };
+    }
+    inspector.select(selected, edgeTypes);
   };
   const counts = (): void => {
     if (!handle) return;
@@ -299,6 +356,7 @@ function start(): void {
       canvas.setAttribute("data-focused-screen", `${Math.round(at.x)},${Math.round(at.y)}`);
     }
     drawBar();
+    inspect();
     // The canvas's selection carried to the Matrix (`canvas-selection-carried-to-the-matrix`).
     selection.fromCanvas(ring);
     markSelected();
@@ -1014,6 +1072,9 @@ function start(): void {
     .then((answer) => (answer.ok ? answer.json() : undefined))
     .then((body: unknown) => {
       entityTypes = entityTypesOf(body);
+      // GG3d1: the link types, for the inspector's shared-contacts asks (`contactTypes`) and its link type names.
+      const types = (body as { edge_types?: unknown } | undefined)?.edge_types;
+      edgeTypes = Array.isArray(types) ? types.filter((t): t is (typeof edgeTypes)[number] => typeof t === "object" && t !== null && typeof (t as { name?: unknown }).name === "string" && Array.isArray((t as { from?: unknown }).from) && Array.isArray((t as { to?: unknown }).to)) : [];
       if (labelsBox && !labelsBox.hidden) drawPickers();
       drawLegendIcons();
       show();
@@ -1245,6 +1306,8 @@ function start(): void {
     applyLit();
     askPlayback();
     if (playedOnce) drawClock(false);
+    // GG3d2: a change's new link, once its replace delta is in the store.
+    relink();
     // The selection and the bar follow the store (an item taken out leaves the selection: GG2g2).
     show();
   };
@@ -1332,6 +1395,7 @@ function start(): void {
         // A link L reached is hidden for this reader alone (GG2g1, `delete-hides-selected-link`): nothing is sent.
         hiddenLinks.add(link);
         link = null;
+        inspect();
         applyLegend();
         handle?.renderer.refresh();
       } else if (expansion.key(event)) {
@@ -1345,6 +1409,7 @@ function start(): void {
         const reached = own.find((e) => e.id === link);
         if (reached && announce) announce.textContent = linkSaid(reached, labelOfId(reached.source) ?? "", labelOfId(reached.target) ?? "");
         canvas.setAttribute("data-link", reached ? String(own.indexOf(reached) + 1) : "");
+        inspect();
       } else if (across && ctrl && event.shiftKey) {
         focused = cycle(g.nodes(), focused, back);
         link = null;

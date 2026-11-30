@@ -1,0 +1,79 @@
+/**
+ * The protective marking strip on every GOV.UK page (slice SB2; ADR-115 decision 2: "A surface with no case data … shows the
+ * deployment's configured marking; inside a case the strip shows the higher of that and the highest marking on screen … The strip is
+ * always shown: no 'none'"). The React strip is `apps/workspace/src/shell/ClassificationStrip.tsx`; the markup is F2's `markingStrip`
+ * macro (`tree-govuk/macros/marking.njk`), and the rule is F2's moved `screenMarking` (`packages/glass-shared`).
+ *
+ * - **The floor** is the deployment's marking (`OSPREY_PAGES_MARKING`, which the harness sets from `marking_floor`), the frame's
+ *   `markingFloor`. The layout draws it whenever nothing else is handed to it: the 404 page, every refusal and error, and any page
+ *   rendered without a read.
+ * - **Above the floor**: the classifications of the items the page itself draws, which the page module puts in its own view as
+ *   `view.markings` (question 3 (a)): never of items it withheld or was not sent, so the strip tells nothing of what is not shown. A page
+ *   with no case data puts none, and shows the floor.
+ * - **The order** is `GET /v1/handling-scheme`'s `classification`, lowest first, read once per render as the person, after the page has
+ *   decided and inside its render, as the places' rights are read (HM2): never for the 404 page or a refusal (question 1 (a)), so the
+ *   404 page is the same for every reader. A read that fails leaves the floor alone, said nowhere (question 2 (a)). A marking the
+ *   scheme does not know is shown as itself, ranked above all, so nothing is hidden.
+ *
+ * Nothing is read under the Default tree.
+ */
+import type { RequestHandler } from "express";
+
+import { screenMarking } from "@ospreyflow/glass-shared";
+
+import { conduitFor, v1 } from "./conduit.js";
+import type { ForwardSettings } from "./config.js";
+
+/** The marking the strip says for a page drawing `markings`, under this scheme order and floor; the floor alone with no order. */
+export function stripMarking(markings: readonly string[], order: readonly string[] | null, floor: string | null): string {
+  if (order === null) return floor ?? "";
+  return screenMarking(markings, order, floor);
+}
+
+function orderOf(body: unknown): string[] | null {
+  const order = (body as { classification?: unknown } | null)?.classification;
+  return Array.isArray(order) && order.length > 0 && order.every((m) => typeof m === "string" && m !== "") ? (order as string[]) : null;
+}
+
+/** The classifications a page's own view says it draws (`view.markings`), or none. */
+export function viewMarkings(view: unknown): string[] {
+  const markings = (view as { markings?: unknown } | null)?.markings;
+  return Array.isArray(markings) ? markings.filter((m): m is string => typeof m === "string" && m !== "") : [];
+}
+
+export interface MarkingSettings {
+  forward: ForwardSettings | undefined;
+  floor: string | null;
+}
+
+/** Wraps `res.render` for the GOV.UK tree, as `places.ts` does: a page's own render below 400 reads the scheme and hands the layout
+ * `frameMarking`. Every other render draws the floor (`frame.markingFloor`). */
+export function markingInFrame(settings: MarkingSettings): RequestHandler {
+  return (req, res, next) => {
+    const render = res.render.bind(res);
+    res.render = ((view: string, options?: object | ((err: Error, html: string) => void), callback?: (err: Error, html: string) => void) => {
+      const opts = typeof options === "function" ? {} : (options ?? {});
+      const cb = (typeof options === "function" ? options : callback) as ((err: Error, html: string) => void) | undefined;
+      const auth = req.session?.auth;
+      if (view === "error" || res.statusCode >= 400 || !auth || !settings.forward) {
+        render(view, opts as object, cb);
+        return;
+      }
+      const forward = settings.forward;
+      const markings = viewMarkings((opts as { view?: unknown }).view);
+      void (async () => {
+        let order: string[] | null = null;
+        try {
+          const conduit = await conduitFor(forward, auth);
+          const reply = await conduit({ path: v1("handling-scheme") });
+          if (reply.status === 200) order = orderOf(reply.json);
+        } catch {
+          // Unreachable, or the session could not be renewed: the floor alone. The page answers for itself.
+          order = null;
+        }
+        render(view, { ...(opts as object), frameMarking: stripMarking(markings, order, settings.floor) }, cb);
+      })().catch(next);
+    }) as typeof res.render;
+    next();
+  };
+}

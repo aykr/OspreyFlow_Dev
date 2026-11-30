@@ -3,6 +3,7 @@
  * stops, the table proved, the order set by keyboard and a cycle refused. The same tasks as the Default tree's walk
  * (`apps/pages/keyboard/studio-dataset-map.spec.ts`), on the GOV.UK service of `studioServer.ts`.
  */
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -31,7 +32,10 @@ export const MAP_PERSON: Partial<Person> = {
 /** The page's stops in its own order: the frame's (skip link, sign-out, switch, help, the places), then the form's. */
 export const MAP_TAB_ORDER = [
   "a: Skip to main content",
+  // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
+  "a: Ingest Studio",
   "button: Sign out",
+  "a: Your account",
   "select: Dataset",
   "button: Switch dataset",
   "summary: Roles, teams and Authors",
@@ -54,6 +58,7 @@ export const MAP_TAB_ORDER = [
   "a: Source: File not recorded Source File not recorded",
   "a: Pipeline: Calls (draft) Calls draft",
   "a: Pipeline: Visits (deployed) Visits deployed",
+  ...FOOTER_TAB_STOPS,
 ];
 
 /** What the focused element is called: a control by its label, anything else by its text. */

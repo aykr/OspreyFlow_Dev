@@ -42,7 +42,9 @@ ROUTES = "OspreyFlow_Core/apps/pages/tree-govuk/routes.yaml"
 PAGE_LIST = "OspreyFlow_Core/apps/pages/server/pageList.ts"
 STUDIO_WORDS = "OspreyFlow_Core/apps/pages/server/views/studioWords.ts"
 LEDGER = "OspreyFlow_Build/spec/ADR_RESERVATIONS.md"
-UNION = [LEDGER, ROUTES, PAGE_LIST]
+#: The Admin page's sections (slice AD3c): one module to a line, as the page list is, so union keeps two sections built side by side.
+SECTION_LIST = "OspreyFlow_Core/apps/pages/server/admin/sections.ts"
+UNION = [LEDGER, ROUTES, PAGE_LIST, SECTION_LIST]
 NOT_UNION = [
     "OspreyFlow_Build/spec/08_ACCEPTANCE_SCENARIOS.md",
     "OspreyFlow_Core/apps/pages/scripts/build.mjs",
@@ -52,6 +54,7 @@ NOT_UNION = [
 
 IMPORT = re.compile(r'^import \{ ([A-Za-z0-9_, ]+) \} from "(\./[A-Za-z0-9_/]+\.js)";$')
 PAGES_OPEN = "export const PAGES: readonly PageModule[] = ["
+SECTIONS_OPEN = "export const SECTIONS: readonly AdminSection[] = ["
 
 
 # --- the checks ---------------------------------------------------------------------------------------------------
@@ -80,9 +83,10 @@ def route_list_problems(text: str) -> list[str]:
     return found
 
 
-def page_list_problems(text: str) -> list[str]:
+def page_list_problems(text: str, opened: str = PAGES_OPEN, name: str = "PAGES") -> list[str]:
     """Each module imported once, each imported page listed once in `PAGES` one to a line, nothing else listed, and
-    no line of the file twice (what union could leave)."""
+    no line of the file twice (what union could leave). The Admin section list is read by the same rule
+    (`section_list_problems`)."""
     found: list[str] = []
     lines = text.splitlines()
     seen: dict[str, int] = {}
@@ -101,21 +105,26 @@ def page_list_problems(text: str) -> list[str]:
             imported += [n.strip() for n in m.group(1).split(",")]
             sources.append(m.group(2))
     found += [f"{s} is imported {sources.count(s)} times" for s in sorted(set(sources)) if sources.count(s) > 1]
-    if lines.count(PAGES_OPEN) != 1:
-        return [*found, "the page list has no `PAGES` opened on a line of its own"]
-    start = lines.index(PAGES_OPEN) + 1
+    if lines.count(opened) != 1:
+        return [*found, f"the list has no `{name}` opened on a line of its own"]
+    start = lines.index(opened) + 1
     end = lines.index("];", start) if "];" in lines[start:] else len(lines)
     listed = []
     for line in lines[start:end]:
         m = re.fullmatch(r"  ([A-Za-z0-9_]+),", line)
         if not m:
-            found.append(f"not one page to a line in PAGES: {line!r}")
+            found.append(f"not one page to a line in {name}: {line!r}")
         else:
             listed.append(m.group(1))
     # A page listed twice is a line there twice, said above.
-    found += [f"{n} is in PAGES and not imported" for n in listed if n not in imported]
-    found += [f"{n} is imported and not in PAGES" for n in imported if n not in listed]
+    found += [f"{n} is in {name} and not imported" for n in listed if n not in imported]
+    found += [f"{n} is imported and not in {name}" for n in imported if n not in listed]
     return found
+
+
+def section_list_problems(text: str) -> list[str]:
+    """The Admin sections (`server/admin/sections.ts`, slice AD3c), by the page list's rule."""
+    return page_list_problems(text, SECTIONS_OPEN, "SECTIONS")
 
 
 PLACES_OPEN = re.compile(r"^export const PLACES\b.*= \[$")
@@ -173,7 +182,7 @@ def _new_repo(tmp_path: Path) -> Path:
     repo.mkdir()
     _git(repo, "init", "-q", "-b", "main")
     _write(repo, ".gitattributes", _real(".gitattributes"))
-    for rel in (ROUTES, PAGE_LIST, STUDIO_WORDS):
+    for rel in (ROUTES, PAGE_LIST, STUDIO_WORDS, SECTION_LIST):
         _write(repo, rel, _real(rel))
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "base")
@@ -182,7 +191,8 @@ def _new_repo(tmp_path: Path) -> Path:
 
 def _branch(repo: Path, name: str, new_files: dict[str, str] | None = None, **edits: Callable[[str], str]) -> None:
     _git(repo, "checkout", "-q", "-b", name, "main")
-    for rel, edit in ((ROUTES, edits.get("routes")), (PAGE_LIST, edits.get("pages")), (STUDIO_WORDS, edits.get("words"))):
+    for rel, edit in ((ROUTES, edits.get("routes")), (PAGE_LIST, edits.get("pages")), (STUDIO_WORDS, edits.get("words")),
+                      (SECTION_LIST, edits.get("sections"))):
         if edit:
             _write(repo, rel, edit(_read(repo, rel)))
     for rel, text in (new_files or {}).items():
@@ -200,6 +210,19 @@ def _merge(repo: Path, branch: str) -> tuple[bool, list[str]]:
 def add_route(path: str) -> Callable[[str], str]:
     """What a page does to the route list: its path on a line of its own, at the end."""
     return lambda text: text.rstrip("\n") + f"\n  - {path}\n"
+
+
+def add_section(name: str, module: str) -> Callable[[str], str]:
+    """What an Admin section's part does to `sections.ts`: its import after the last import, its module at the end of `SECTIONS`."""
+
+    def edit(text: str) -> str:
+        lines = text.splitlines()
+        last = max(i for i, line in enumerate(lines) if line.startswith("import "))
+        lines.insert(last + 1, f'import {{ {name} }} from "./{module}.js";')
+        lines.insert(lines.index("];", lines.index(SECTIONS_OPEN)), f"  {name},")
+        return "\n".join(lines) + "\n"
+
+    return edit
 
 
 def add_page(name: str, module: str) -> Callable[[str], str]:
@@ -224,7 +247,7 @@ def add_page(name: str, module: str) -> Callable[[str], str]:
 # --- the attributes -----------------------------------------------------------------------------------------------
 
 
-def test_gitattributes_lists_the_two_page_lists_beside_the_reservations_table_and_says_why_the_rest_are_not() -> None:
+def test_gitattributes_lists_the_page_lists_beside_the_reservations_table_and_says_why_the_rest_are_not() -> None:
     text = _real(".gitattributes")
     entries = [line.split() for line in text.splitlines() if line.strip() and not line.startswith("#")]
     assert entries == [[rel, "merge=union"] for rel in UNION], entries
@@ -242,6 +265,40 @@ def test_the_real_route_list_passes_its_check() -> None:
 
 def test_the_real_page_list_passes_its_check() -> None:
     assert page_list_problems(_real(PAGE_LIST)) == []
+
+
+def test_the_real_section_list_passes_its_check() -> None:
+    assert section_list_problems(_real(SECTION_LIST)) == []
+
+
+@pytest.mark.parametrize("order", [("a", "b"), ("b", "a")], ids=["a-first", "b-first"])
+def test_two_admin_sections_added_side_by_side_merge_clean_in_either_order_and_keep_both(tmp_path: Path, order) -> None:
+    repo = _new_repo(tmp_path)
+    # Both sections are synthetic names no part builds: a real section's name is already in the list (Roles became one in slice AD3f1,
+    # Datasets in AD3h), and the line it would add is already there.
+    _branch(repo, "a", sections=add_section("samplea", "samplea"), new_files={
+        "OspreyFlow_Core/apps/pages/server/admin/samplea.ts": "export const samplea = {};\n"})
+    _branch(repo, "b", sections=add_section("sampleb", "sampleb"), new_files={
+        "OspreyFlow_Core/apps/pages/server/admin/sampleb.ts": "export const sampleb = {};\n"})
+    for branch in order:
+        clean, conflicted = _merge(repo, branch)
+        assert clean, f"merging {branch} conflicted in {conflicted}"
+    sections = _read(repo, SECTION_LIST)
+    assert "  samplea,\n" in sections and "  sampleb,\n" in sections, sections
+    assert section_list_problems(sections) == []
+
+
+@pytest.mark.parametrize("plant, said", [
+    (lambda t: t.replace("  people,\n", "  people,\n  people,\n"), "times"),
+    (lambda t: t.replace("  people,\n", ""), "imported and not in SECTIONS"),
+    (lambda t: t.replace('import { people } from "./people.js";\n', ""), "not imported"),
+    (lambda t: t.replace("  people,\n", "  people, roles,\n"), "one page to a line in SECTIONS"),
+], ids=["a-section-twice", "a-section-left-out", "a-section-not-imported", "two-on-a-line"])
+def test_the_section_list_check_is_red_for_each_thing_union_could_leave(plant, said) -> None:
+    text = _real(SECTION_LIST)
+    planted = plant(text)
+    assert planted != text, "the plant's anchor is not in the real section list"
+    assert any(said in p for p in section_list_problems(planted)), section_list_problems(planted)
 
 
 # --- two pages side by side ---------------------------------------------------------------------------------------
@@ -328,7 +385,7 @@ def test_the_route_list_check_is_red_for_each_thing_union_could_leave(plant, sai
     (lambda t: t.replace('import { help } from "./help.js";\n', ""), "not imported"),
     (lambda t: t.replace('import { help } from "./help.js";\n',
                          'import { help } from "./help.js";\nimport { helpAgain } from "./help.js";\n'), "imported 2 times"),
-    (lambda t: t.replace("  help,\n", "  help, adminPeople,\n"), "one page to a line"),
+    (lambda t: t.replace("  help,\n", "  help, admin,\n"), "one page to a line"),
 ], ids=["a-page-twice", "a-page-left-out", "a-page-not-imported", "a-module-imported-twice", "two-on-a-line"])
 def test_the_page_list_check_is_red_for_each_thing_union_could_leave(plant, said) -> None:
     text = _real(PAGE_LIST)

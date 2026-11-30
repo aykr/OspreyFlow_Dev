@@ -190,7 +190,8 @@ def test_the_real_tree_is_partial() -> None:
     # the routed rows).
     routed = [row for row in real_rows() if row["route"]]
     assert any(row["id"] == "help" for row in routed), routed
-    assert all(row["route"] in listed for row in routed), [row["route"] for row in routed if row["route"] not in listed]
+    # `/` is the service's own route, never listed (`routes.yaml`); the frame's Home rows (HM1, NY1) carry it.
+    assert all(row["route"] in listed or row["route"] == "/" for row in routed), [row["route"] for row in routed if row["route"] not in listed]
     assert len(routed) < len(real_rows())
 
 
@@ -317,8 +318,22 @@ def test_two_rows_on_one_route_are_refused_not_complete(tmp_path: Path) -> None:
 
 
 def test_the_real_rows_share_no_route() -> None:
-    routes = [row["route"] for row in real_rows() if row.get("route")]
+    """No two rows share a route but the borrowings the owner's P7 (a) names (`BORROWED_ROUTES`, slice SB1)."""
+    routes = [row["route"] for row in real_rows() if row.get("route") and row["id"] not in tree_parity.BORROWED_ROUTES.get(row["route"], ())]
     assert len(routes) == len(set(routes))
+
+
+def test_only_the_owners_borrowings_may_share_a_route(tmp_path: Path) -> None:
+    """P7 (a): the status bar may name `/help`, and Home's and Needs you's rows `/`; another row on `/help` is still refused."""
+    assert tree_parity.BORROWED_ROUTES == {"/help": frozenset({"status-bar"}), "/": frozenset({"top-bar-home", "needs-you"})}
+    allowed = Tree(tmp_path / "borrowed").write([{"id": "help", "route": "/help"}, {"id": "status-bar", "route": "/help"}], [], ["/help"])
+    assert allowed.state() == COMPLETE
+    refused = Tree(tmp_path / "refused").write([{"id": "help", "route": "/help"}, {"id": "admin", "route": "/help"}], [], ["/help"])
+    with pytest.raises(ValueError, match="one route belongs to one function"):
+        refused.state()
+    elsewhere = Tree(tmp_path / "elsewhere").write([{"id": "cases", "route": "/cases"}, {"id": "status-bar", "route": "/cases"}], [], ["/cases"])
+    with pytest.raises(ValueError, match="one route belongs to one function"):
+        elsewhere.state()
 
 
 def test_absent_files_are_partial(tmp_path: Path) -> None:

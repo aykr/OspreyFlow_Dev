@@ -23,6 +23,8 @@ import { casesConduit } from "./casesConduit.js";
 import { batchFixture, isBatchPath } from "./batchConduit.js";
 import type { BatchWorld, Recorded as BatchRecorded } from "./batchConduit.js";
 import { expandFixture } from "./expandConduit.js";
+import { inspectorFixture } from "./inspectorConduit.js";
+import type { InspectorWorld, Recorded as InspectorRecorded } from "./inspectorConduit.js";
 import { chartFixture, isChartPath } from "./chartConduit.js";
 import type { ChartCall, ChartMarking, ChartWorld, LedgerEntry } from "./chartConduit.js";
 import type { ExpandWorld, Level, Recorded } from "./expandConduit.js";
@@ -100,6 +102,10 @@ export interface LiveServer {
   /** The batch routes' fixture (`batchConduit.ts`, slice GG2f2): its calls, and its jobs, which a case moves on as the worker would. */
   batchCalls: BatchRecorded[];
   batchWorld: BatchWorld;
+  /** The inspector's four reads (`inspectorConduit.ts`, slice GG3d1): each call, with its bearer. */
+  inspectorCalls: InspectorRecorded[];
+  /** GG3d2: the inspector's writes, each with its body as sent. */
+  inspectorWrites: import("./inspectorConduit.js").Written[];
   /** The export routes' fixture (`chartConduit.ts`, slice AE3): its calls and its ledger. */
   chartCalls: ChartCall[];
   chartLedger: LedgerEntry[];
@@ -108,7 +114,7 @@ export interface LiveServer {
 export async function withLive(
   assets: Assets,
   run: (server: LiveServer) => Promise<void>,
-  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; world?: ExpandWorld; batch?: BatchWorld; chart?: Partial<ChartWorld>; clearance?: ChartMarking } = {},
+  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; world?: ExpandWorld; batch?: BatchWorld; inspector?: InspectorWorld; chart?: Partial<ChartWorld>; clearance?: ChartMarking } = {},
 ): Promise<void> {
   const readers = options.readers ?? 1;
   const tokens = Array.from({ length: readers }, () => bearer());
@@ -143,6 +149,13 @@ export async function withLive(
     readers: tokens.map((token) => ({ token, level: options.routeLevel ?? options.level ?? "viewer", rights: options.rights ?? ["investigate"] })),
     world: batchWorld,
   });
+  const inspector = inspectorFixture({
+    caseId: CASE,
+    readers: tokens.map((token) => ({ token, level: options.routeLevel ?? options.level ?? "viewer", rights: options.rights ?? ["investigate"] })),
+    world: options.inspector ?? { links: tokens.map(() => ({})) },
+    // GG3d2: a change's replace delta goes out on every open stream first, as `publish_delta` does.
+    push: (frame) => push(frame),
+  });
   // The export's gate reads each node's marking afresh from the store (AE3): the first snapshot's, unless the case says otherwise.
   const firstNodes = ((snapshots[0] as { nodes?: { id: string; handling?: { classification?: string } }[] } | undefined)?.nodes ?? []);
   const chart = chartFixture({
@@ -166,10 +179,14 @@ export async function withLive(
     batchCalls: batch.calls,
     caseCalls: http.calls,
     batchWorld,
+    inspectorCalls: inspector.calls,
+    inspectorWrites: inspector.writes,
     chartCalls: chart.calls,
     chartLedger: chart.ledger,
   };
   const front = createServer((req, res) => {
+    // The inspector's reads are the inspector fixture's (GG3d1).
+    if (inspector.handle(req, res)) return;
     // The batch and add-by-identifiers routes are the batch fixture's (GG2f2).
     if (isBatchPath(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
       const chunks: Buffer[] = [];

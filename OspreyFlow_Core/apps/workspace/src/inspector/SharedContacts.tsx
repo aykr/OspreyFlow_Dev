@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import type { EdgeTypeDef, Node } from "../../../../packages/schemas/generated";
 import { nodeLabel } from "../canvas/nodeAttributes";
-import { linkTypeName } from "@ospreyflow/glass-shared";
+import { contactTypes as sharedContactTypes, linkTypeName } from "@ospreyflow/glass-shared";
 import type { SharedContacts as Found } from "../../../../packages/schemas/generated";
 import type { WorkingSetDelta } from "@ospreyflow/glass-shared";
 
@@ -30,9 +30,9 @@ function nodeUrl(props: SharedContactsProps, path: string): string {
   return `${props.apiBaseUrl}/v1/investigations/${encodeURIComponent(props.investigationId)}/nodes/${encodeURIComponent(props.node.id)}/${path}`;
 }
 
-/** The link types this node can have contacts by: its own type at their start, not a system type. */
+/** The link types this node can have contacts by: its own type at their start, not a system type (the shared package's, GG3d1). */
 function contactTypes(node: Node, edgeTypes: readonly EdgeTypeDef[]): EdgeTypeDef[] {
-  return edgeTypes.filter((e) => !e.system && e.from.includes(node.type) && e.to.length > 0);
+  return sharedContactTypes(node.type, edgeTypes);
 }
 
 function ByType({ props, edgeType }: { props: SharedContactsProps; edgeType: EdgeTypeDef }) {

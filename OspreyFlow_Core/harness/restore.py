@@ -784,6 +784,51 @@ def restore_maps_file(compose_file: Path, maps_file: Path) -> None:
     )
 
 
+APPEARANCE_FOLDER = "/run/osprey/appearance-settings"
+APPEARANCE_LOGOS = ("appearance-logo.png", "appearance-logo.svg")
+
+
+def restore_appearance_files(compose_file: Path, files: list[Path]) -> None:
+    """The appearance file and the logo back into the Conduit's own volume (ADR-152 Amendment 6
+    point 3), each written `600` beside its place and renamed over it, so a Conduit reading them
+    never meets half a file; the logo first and the file last, and a logo of a kind the set does
+    not hold removed, so the file never names a logo that is not there."""
+    import base64
+
+    names = {path.name for path in files}
+    ordered = sorted(files, key=lambda path: path.name == "appearance.yaml")
+    for path in ordered:
+        name = path.name
+        _run(
+            _compose(compose_file)
+            + [
+                "exec",
+                "-T",
+                "api",
+                "sh",
+                "-c",
+                f"umask 077 && base64 -d > {APPEARANCE_FOLDER}/.{name}-restored"
+                f" && mv -f {APPEARANCE_FOLDER}/.{name}-restored {APPEARANCE_FOLDER}/{name}",
+            ],  # fmt: skip
+            item="appearance",
+            input=base64.b64encode(path.read_bytes()).decode("ascii"),
+        )
+    stale = [logo for logo in APPEARANCE_LOGOS if logo not in names]
+    if files and stale:
+        _run(
+            _compose(compose_file)
+            + [
+                "exec",
+                "-T",
+                "api",
+                "sh",
+                "-c",
+                "rm -f " + " ".join(f"{APPEARANCE_FOLDER}/{logo}" for logo in stale),
+            ],  # fmt: skip
+            item="appearance",
+        )
+
+
 def rebuild_search_index(compose_file: Path) -> None:
     """The search index rebuilt from the restored graph (ADR-114 Amendment 35 point 2; ADR-150
     decision 4): a set carries no index, so a deployment with an OpenSearch gets its index back from
@@ -864,6 +909,8 @@ def run_restore(
         restore_models_file(compose_file, models_file)
     for maps_file in by_item.get("maps", []):
         restore_maps_file(compose_file, maps_file)
+    if by_item.get("appearance", []):
+        restore_appearance_files(compose_file, by_item.get("appearance", []))
     # Last: the index is read from the graph and the texts, both restored above.
     rebuild_search_index(compose_file)
     return plan

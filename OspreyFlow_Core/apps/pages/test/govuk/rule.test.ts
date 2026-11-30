@@ -34,6 +34,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { NOT_FOUND } from "../../server/views/notFoundWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -87,6 +88,9 @@ async function visit(reader = "rule-author"): Promise<Visit> {
   goldens.push(conduit);
   const app = appFor(conduit, conduit.tokens[reader] as string);
   const signed = await signIn(app);
+  // The sign-in's own Home render (FRM1: HM1 and the frame) is not the page's: neither its calls nor its misses are a case's.
+  conduit.calls.splice(0);
+  conduit.misses.splice(0);
   return { conduit, csrf: signed.csrf, get: (path) => request(app).get(path).set("Cookie", signed.cookie) };
 }
 
@@ -197,7 +201,7 @@ describe("one rule's page and Changes on the GOV.UK tree", () => {
       "Version 2: changed by Robin Rulewright 10 November 2026, 14:30 UTC · approved by Chris Checker — Raised the age from 65 to 70",
     ]);
     // Read from the rule the list sent: no sentence route is asked (it reads a drawn pattern, not a rule).
-    expect(v.conduit.calls.map((c) => c.url)).toEqual([RULES, ME, "/v1/investigations", `${RULES}/${SENTENCE}/versions`]);
+    expect(v.conduit.calls.map((c) => c.url)).toEqual([RULES, ME, "/v1/investigations", `${RULES}/${SENTENCE}/versions`, ...FRAME_PATHS]);
     const template = await v.get(rulePage(STRUCTURING));
     expect(words(template.text)).toContain("3+ movements each under 10,000, summing past it, within 7 day(s)");
     for (const raw of ["threshold", "minimum_count", "window_days", "typology", "{"]) expect(words(template.text), raw).not.toContain(raw);
@@ -313,7 +317,7 @@ describe("one rule's page and Changes on the GOV.UK tree", () => {
     expect(words(last.text)).toContain("Showing 301 to 340 of 340 entries.");
     expect(auditRows(last.text)).toHaveLength(40);
     expect(linksOf(last.text).map((l) => l.text)).not.toContain("Show more");
-    expect(v.conduit.calls.map((c) => c.url)).toEqual([AUDIT, `${AUDIT}?offset=100`, `${AUDIT}?offset=300`]);
+    expect(v.conduit.calls.map((c) => c.url)).toEqual([AUDIT, ...FRAME_PATHS, `${AUDIT}?offset=100`, ...FRAME_PATHS, `${AUDIT}?offset=300`, ...FRAME_PATHS]);
   });
 
   it("RU21: access control, the audit read: an entry withheld from one reader is neither drawn nor counted for them", async () => {

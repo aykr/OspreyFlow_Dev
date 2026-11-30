@@ -66,7 +66,7 @@ export async function reviewAndApprove(page: Page, base: string, conduit: FakeCo
   await review(page, base);
   await tabTo(page, "button: Approve and commit");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".govuk-notification-banner__content")).toHaveText("Approved and committed: load promotion-wing-1.");
+  await expect(page.locator("main .govuk-notification-banner__content")).toHaveText("Approved and committed: load promotion-wing-1.");
   expect(decisions(conduit)).toEqual([{ approve: true }]);
 }
 
@@ -84,7 +84,7 @@ export async function rejectWithAReason(page: Page, base: string, conduit: FakeC
   await page.keyboard.type("Source note too thin");
   await tabTo(page, "button: Reject");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".govuk-notification-banner__content")).toHaveText("Rejected: load promotion-wing-1.");
+  await expect(page.locator("main .govuk-notification-banner__content")).toHaveText("Rejected: load promotion-wing-1.");
   expect(decisions(conduit)).toEqual([{ approve: false, reason: "Source note too thin" }]);
 }
 
@@ -119,7 +119,7 @@ export async function mergeALayer(page: Page, base: string, conduit: FakeConduit
   await expect(page.getByRole("heading", { name: /Merge Old wing review's layer into/ })).toBeVisible();
   await tabTo(page, "button: Merge");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".govuk-notification-banner__content")).toHaveText("Merged from Old wing review: Committed.");
+  await expect(page.locator("main .govuk-notification-banner__content")).toHaveText("Merged from Old wing review: Committed.");
   expect(layerWrites(conduit)).toEqual(["POST removed-cases/case-old/merge-sheet", "POST layer-merges/grant-1"]);
 }
 
@@ -131,7 +131,7 @@ export async function cancelALayerMerge(page: Page, base: string, conduit: FakeC
   await expect(page.getByRole("heading", { name: /Merge Old wing review's layer into/ })).toBeVisible();
   await tabTo(page, "button: Cancel");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".govuk-notification-banner__content")).toContainText("The merge was cancelled");
+  await expect(page.locator("main .govuk-notification-banner__content")).toContainText("The merge was cancelled");
   expect(layerWrites(conduit)).toEqual(["POST removed-cases/case-old/merge-sheet", "DELETE layer-merges/grant-1"]);
 }
 
@@ -143,6 +143,6 @@ export async function deleteALayer(page: Page, base: string, conduit: FakeCondui
   await expect(page.getByText(/Delete it\? Its items are withdrawn and kept in the audit\./)).toBeVisible();
   await tabTo(page, "button: Delete the layer");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".govuk-notification-banner__content")).toHaveText(`Old wing review: ${DELETED_WORDS}`);
+  await expect(page.locator("main .govuk-notification-banner__content")).toHaveText(`Old wing review: ${DELETED_WORDS}`);
   expect(layerWrites(conduit)).toEqual(["POST removed-cases/case-old/delete/dry-run", "DELETE removed-cases/case-old/layer"]);
 }

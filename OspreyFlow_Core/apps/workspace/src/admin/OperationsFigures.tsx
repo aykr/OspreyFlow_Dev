@@ -12,27 +12,10 @@ import type {
 
 type QuotaScope = RunQuota["scope"];
 import { Button, Input, Select } from "../design/primitives";
-import type { AdminApi } from "@ospreyflow/glass-shared";
+import { OPERATIONS_WORDS, TRIGGER_WORDS, type AdminApi } from "@ospreyflow/glass-shared";
 
-export const OPERATIONS_WORDS = {
-  withheld: "withheld",
-  withheldNote:
-    "A count is withheld where one of the day's runs wrote a marking you may not view; its outcome and time are shown.",
-  noRuns: "No run started in this window.",
-  noExternal: "No orchestrator triggered a run in this window.",
-  noQuota: "No quota is set, so no run is refused for its number.",
-  quotaRight:
-    "Setting a quota needs Administer system: it binds every unit's runs into a dataset.",
-} as const;
-
-const TRIGGER_WORDS: Record<string, string> = {
-  manual: "Run now",
-  schedule: "Schedule",
-  watch: "Folder watch",
-  release: "Release",
-  source_refresh: "Source refresh",
-  external: "External",
-};
+// The section's words are kept once in the shared package (slice AD3l); re-exported for the tests that read them here.
+export { OPERATIONS_WORDS };
 
 export async function operationsRuns(
   api: AdminApi,

@@ -2,7 +2,7 @@
 // canvas's top left, what the canvas holds, the case's latest history steps to pick up from — each
 // restored as the History drawer restores one (spec 03 §3.1's route) — and the keys worth knowing,
 // each one the Glass has. It reopens with `?` or the rail's Help; closing it is remembered per person.
-import { GUIDE_FOR_PLACE, type HistoryStepSummary, whenLabel, type WorkingSetDelta } from "@ospreyflow/glass-shared";
+import { GUIDE_FOR_PLACE, type HistoryStepSummary, whenLabel, type WorkingSetDelta, CANVAS_KEYS } from "@ospreyflow/glass-shared";
 import { useEffect, useRef, useState } from "react";
 
 
@@ -39,16 +39,8 @@ export function useHelpKey(open: () => void): void {
   }, [open]);
 }
 
-const KEYS: [string, string][] = [
-  ["/", "Search entities, identifiers, documents"],
-  ["←→", "Move between nodes on the canvas"],
-  ["Enter", "Expand the focused node by one hop"],
-  ["F", "Fit the graph to the window"],
-  // v0.6.1 glass-rows C (ADR-145 Amendment 19 decision 6; the owner's ruling of 16 November 2026): on the canvas.
-  ["T", "Hide or show the toolbar (on the graph)"],
-  ["Esc", "Clear the selection"],
-  ["?", "Open or close this panel"],
-];
+// The keys are kept in `packages/glass-shared` (slice WL1), for the GOV.UK tree's Help too.
+const KEYS = CANVAS_KEYS;
 
 export interface WorkspaceWelcomeProps {
   apiBaseUrl: string;

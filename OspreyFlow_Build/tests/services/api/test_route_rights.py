@@ -497,6 +497,15 @@ ROUTE_RIGHTS = {
     "models_admin_check_route": "manage_models",
     "models_admin_add_checked_route": "manage_models",
     "models_admin_cancel_check_route": "manage_models",
+    # ADR-152 Amendment 6 (AD4a1): Admin › Themes. The read answers with no sign-in at all (point
+    # 7; `test_principal_free_routes.py` tells it from a signed-in-only route); the change needs
+    # administer_system.
+    "get_appearance_route": None,
+    "put_appearance_route": "administer_system",
+    # AD4a2: the logo, read before sign-in as the appearance is; set and removed by administer_system.
+    "get_appearance_logo_route": None,
+    "put_appearance_logo_route": "administer_system",
+    "delete_appearance_logo_route": "administer_system",
     # ADR-147 (P3): Admin › Maps.
     "maps_admin_view_route": "manage_geospatial",
     "maps_admin_history_route": "manage_geospatial",
@@ -734,6 +743,8 @@ REFERENCE_CATALOGUES = frozenset({
     "get_yardstick_route", "get_grading_scheme_route", "list_connectors", "list_domain_packs",
     "list_transforms",
     "model_engines_route", "openapi_document_route", "liveness_route", "readiness_route",
+    # ADR-152 Amendment 6 point 7: how every page is drawn, told to everyone before sign-in.
+    "get_appearance_route", "get_appearance_logo_route",
 })  # fmt: skip
 #: Read routes that answer the caller's own principal as resolved (ADR-148 Amendment 8), never
 #: another person's.

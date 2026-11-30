@@ -3,6 +3,7 @@
  * live model the fake Conduit holds, the page's stops, the tables proved, a pin saved and the draft discarded, and a stale save. The
  * same tasks as the Default tree's walk (`apps/pages/keyboard/studio-model.spec.ts`), on the GOV.UK service of `studioServer.ts`.
  */
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -80,7 +81,10 @@ const PIN = (label: string): string => `input: Version of the ${label} pack (lea
 /** The page's stops in its own order. The tables are not among them: reading a table is not an action. */
 export const MODEL_TAB_ORDER: string[] = [
   "a: Skip to main content",
+  // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
+  "a: Ingest Studio",
   "button: Sign out",
+  "a: Your account",
   "select: Dataset",
   "button: Switch dataset",
   "summary: Roles, teams and Authors",
@@ -100,6 +104,7 @@ export const MODEL_TAB_ORDER: string[] = [
   "button: Discard draft",
   // Slice IS2c1: under the live model's table, the link to the version history.
   "a: See the version history",
+  ...FOOTER_TAB_STOPS,
 ];
 
 export async function openModel(page: Page, base: string): Promise<void> {

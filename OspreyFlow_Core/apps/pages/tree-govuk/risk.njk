@@ -1,0 +1,37 @@
+{#- A node's neighbourhood risk (slice GG3d3; scenario IN, rows IN34 to IN45). Drawn on the server, complete with scripts off: the score,
+    the rule in the answer's own words, and the contributions as a table, by name, never by id. The words are `server/views/riskWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if view.kind == "scored" %}
+<h1 class="govuk-heading-l">{{ words.title }}</h1>
+<p class="govuk-body">{{ view.of }}</p>
+<p class="govuk-body govuk-!-font-weight-bold">{{ view.score }}</p>
+<p class="govuk-body">{{ view.rule }}</p>
+<p class="govuk-inset-text">{{ words.yours }}</p>
+{% if view.rows.length %}
+<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ words.caption }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row"><th scope="col" class="govuk-table__header">{{ words.entity }}</th><th scope="col" class="govuk-table__header">{{ words.away }}</th><th scope="col" class="govuk-table__header">{{ words.contribution }}</th><th scope="col" class="govuk-table__header">{{ words.alerts }}</th></tr></thead>
+<tbody class="govuk-table__body">
+{% for row in view.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ row.name }}</th><td class="govuk-table__cell">{{ row.hops }}</td><td class="govuk-table__cell">{{ row.contribution }}</td><td class="govuk-table__cell">{{ row.summaries }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}
+<p class="govuk-body">{{ words.noAlerts }}</p>
+{% endif %}
+<p><a class="govuk-link" href="{{ view.again }}">{{ words.again }}</a></p>
+{% elif view.kind == "too-large" %}
+<h1 class="govuk-heading-l">{{ words.tooLargeTitle }}</h1>
+<p class="govuk-body">{{ view.said }}</p>
+{% elif view.kind == "needs-right" %}
+<h1 class="govuk-heading-l">{{ words.title }}</h1>
+<p class="govuk-body">{{ words.needsRight }}</p>
+{% elif view.kind == "ended" %}
+<h1 class="govuk-heading-l">{{ words.title }}</h1>
+<div class="govuk-error-summary" role="alert"><p>{{ view.ended }}</p></div>
+{% else %}
+<h1 class="govuk-heading-l">{{ words.title }}</h1>
+<p class="govuk-body">{{ words.unreadable }}</p>
+{% endif %}
+<p><a class="govuk-link" href="{{ view.back }}">{{ words.back }}</a></p>
+{% endblock %}
