@@ -125,6 +125,13 @@ The commands were run from `OspreyFlow_Core` with `REPO=/home/ospreyflow_build/a
 | `test_pages_foundation.py` | The colour literal `#999999` in the page module | The fill is now the `--text-secondary` token's value |
 | `test_doc_citations_check.py` | The GG2h2 paragraph of `spec/08` I edited cited `scripts/assets.mjs` | The citation is now `apps/pages/scripts/assets.mjs` |
 
+## Found later, from GG2h3's branch, and fixed here
+
+- **`tests/glass_trees/test_version_isolation_check.py`** pins what the real tree's bundles hold. It was red on this branch: the pages
+  line now carries `@sigma/node-image@4.0.2`, and I had not run the whole `glass_trees` folder before the report. GG2h3's merge checks
+  ran it and found the failure. The case now holds the new line, the workspace's own 4.0.2 beside it (I20: one version in both front
+  ends), and the pin in `apps/pages/package.json`. With the new case: 61 passed.
+
 ## What is still red, and is not this part's
 
 - **`test_doc_citations_check.py`**: `GG2h2_AWAY_REPORT.md:147` and `GRAPH2_UNIT_REPORT.md:119` cite `scripts/assets.mjs`. Both come
