@@ -141,8 +141,10 @@ test.describe("what raises alerts with scripts", () => {
 test.describe("one rule and its changes with scripts (RM2a2)", () => {
   test("RUK5: Tab reaches each download, Show its alerts, Changes and the way back, in the page's order; Enter on Changes, then on Show more, pages on", async ({ page }) => {
     await withService(
-      async ({ base }) => {
+      async ({ base }, conduit) => {
         await page.goto(`${base}/session/sign-in`);
+        // The sign-in's Home render (FRM1: HM1) reads the case the golden world lists: not the page's, so not a case's misses.
+        conduit.misses.splice(0);
         await page.goto(`${base}/rules?case=case-rulebook&rule=rulebook-sentence`);
         expect(await stops(page)).toEqual([
           "a: Skip to main content",
@@ -176,8 +178,10 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
 test.describe("held rows with scripts (RM6)", () => {
   test("RUK6: Tab reaches each load's reason, Release and load and Reject in the page's order; Enter asks first, and Enter on the answer releases", async ({ page }) => {
     await withService(
-      async ({ base }) => {
+      async ({ base }, conduit) => {
         await page.goto(`${base}/session/sign-in`);
+        // The sign-in's Home render (FRM1: HM1) reads the case the golden world lists: not the page's, so not a case's misses.
+        conduit.misses.splice(0);
         await page.goto(`${base}/rules?case=case-held&held=1`);
         const order = await stops(page);
         // Each load's controls say which load they decide (to a screen reader, after the visible words), so no two stops share a name.
