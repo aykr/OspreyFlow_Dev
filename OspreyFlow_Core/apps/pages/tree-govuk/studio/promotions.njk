@@ -1,0 +1,124 @@
+{#- Studio › Runs › Analyst promotions, on the GOV.UK tree (slice IS5d3a; scenario RP): every promotion into the dataset as a GOV.UK
+    table with React's columns, each with Review or Details as a link; a promotion's details (its items, the matches it proposes, what
+    was left out) with Approve and commit as a form, and Reject with a reason as a link to the reason's form. An outcome is a
+    notification banner; a problem is an error summary. Complete without a script. The words are `server/views/promotionsWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% block place %}
+{% if pv.kind == "none" %}{% if pv.problem %}<p class="govuk-body">{{ pv.problem }}</p>{% endif %}
+{% elif pv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ pv.problem }}</p>
+{% elif pv.kind == "unreadable" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ pv.problem }}</p></div></div>
+{% elif pv.kind == "list" %}
+{% if pv.banner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="promotions-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="promotions-banner-title">{{ pw.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ pv.banner[0] }}</p></div>
+</div>
+{% endif %}
+<p class="govuk-body"><a class="govuk-link" href="{{ pv.runs }}">{{ pw.backToRuns }}</a></p>
+<h2 class="govuk-heading-l">{{ pw.heading }}</h2>
+{% if pv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ pv.problem }}</p></div></div>
+{% endif %}
+<p class="govuk-body">{{ pw.intro }}</p>
+{% if pv.rows | length %}<table class="govuk-table">
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for h in pw.columns %}<th scope="col" class="govuk-table__header">{{ h }}</th>{% endfor %}<th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">{{ pw.actions }}</span></th></tr></thead>
+<tbody class="govuk-table__body">
+{% for r in pv.rows %}<tr class="govuk-table__row"><td class="govuk-table__cell"><code>{{ r.load }}</code>{% if r.layer %}{{ pw.layerMerge }}{% endif %}</td><td class="govuk-table__cell">{{ r.adds }}</td><td class="govuk-table__cell">{{ r.who }}</td><td class="govuk-table__cell">{{ r.caseName }}</td><td class="govuk-table__cell"><strong class="govuk-tag {{ r.tag }}">{{ r.status }}</strong>{{ r.by }}{{ r.because }}</td><td class="govuk-table__cell"><a class="govuk-link" href="{{ r.href }}">{{ r.action }}<span class="govuk-visually-hidden">{{ pw.forLoad(r.load) }}</span></a>{% if r.whyNot %}
+<p class="govuk-body-s">{{ r.whyNot }}</p>{% endif %}{% if r.revert %}
+<p class="govuk-body-s govuk-!-margin-bottom-1">{{ pw.revertLabel }}</p><pre class="studio-command"><code>{{ r.revert }}</code></pre>{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% else %}<p class="govuk-body">{{ pw.noneYet }}</p>
+{% endif %}
+{% if pv.layers %}<section class="studio-removed-layers" aria-labelledby="removed-layers-title">
+<h2 class="govuk-heading-m" id="removed-layers-title">{{ pw.layersHeading }}</h2>
+<p class="govuk-body">{{ pw.layersIntro }}</p>
+<table class="govuk-table">
+<thead class="govuk-table__head"><tr class="govuk-table__row"><th scope="col" class="govuk-table__header">{{ pw.layerCase }}</th><th scope="col" class="govuk-table__header">{{ pw.layerItems }}</th><th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">{{ pw.actions }}</span></th></tr></thead>
+<tbody class="govuk-table__body">
+{% for l in pv.layers.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ l.name }}</th><td class="govuk-table__cell">{{ l.count }}</td><td class="govuk-table__cell"><form method="post" action="{{ pv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="removed" value="{{ l.id }}">
+<div class="govuk-button-group">
+{% if l.mergeable %}<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="layer-open">{{ pw.mergeLayer }}<span class="govuk-visually-hidden">{{ pw.fromCase(l.name) }}</span></button>
+{% else %}<p class="govuk-body-s">{{ l.whyNot }}</p>
+{% endif %}{% if l.asking %}<p class="govuk-body">{{ l.asking }}</p>
+<button type="submit" class="govuk-button govuk-button--warning" name="action" value="layer-delete">{{ pw.deleteLayer }}</button>
+<a class="govuk-link" href="{{ pv.back }}">{{ pw.keepIt }}</a>
+{% else %}<button type="submit" class="govuk-button govuk-button--warning" name="action" value="layer-delete-ask">{{ pw.deleteAsk }}<span class="govuk-visually-hidden">{{ pw.deleteAskHidden(l.name) }}</span></button>
+{% endif %}</div>
+</form></td></tr>
+{% endfor %}</tbody>
+</table>
+</section>
+{% endif %}
+{% elif pv.kind == "layer" %}{% set s = pv.layerSheet %}
+<h2 class="govuk-heading-l">{{ s.heading }}</h2>
+{% if pv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ pv.problem }}</p></div></div>
+{% endif %}
+<p class="govuk-body-s">{{ pw.grantCaption }}</p>
+<form method="post" action="{{ pv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="grant" value="{{ s.grant }}">
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ pw.whatGoes }}</legend>
+<div class="govuk-checkboxes govuk-checkboxes--small">{% for it in s.items %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="{{ it.id }}" name="item" type="checkbox" value="{{ it.value }}"{% if it.why %} disabled aria-describedby="{{ it.id }}-why"{% elif it.checked %} checked{% endif %}>
+<label class="govuk-label govuk-checkboxes__label" for="{{ it.id }}">{{ it.label }}</label>
+{% if it.why %}<div id="{{ it.id }}-why" class="govuk-hint govuk-checkboxes__hint">{{ it.why }}</div>{% endif %}</div>
+{% endfor %}</div></fieldset></div>
+<dl class="govuk-summary-list govuk-summary-list--no-border">{% for c in s.checks %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ c.key }}</dt>
+<dd class="govuk-summary-list__value">{{ c.words }}</dd></div>{% endfor %}</dl>
+<p class="govuk-body-s">{{ s.recordedAs }}</p>
+<div class="govuk-button-group">
+<button type="submit" class="govuk-button" name="action" value="layer-merge">{{ s.mergeLabel }}</button>
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="layer-cancel">{{ pw.cancel }}</button>
+</div>
+</form>
+{% else %}{% set d = pv.details %}
+<p class="govuk-body"><a class="govuk-link" href="{{ pv.back }}">{{ pw.back }}</a></p>
+<h2 class="govuk-heading-l">{{ d.heading }}</h2>
+{% if pv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{% if d.reasonError %}<a href="#promotion-reject-reason">{{ pv.problem }}</a>{% else %}{{ pv.problem }}{% endif %}</p></div></div>
+{% endif %}
+{% if d.withheld %}<div class="govuk-inset-text" id="promotion-withheld">{{ pw.withheld }}</div>
+{% endif %}
+{% if d.items | length %}<dl class="govuk-summary-list">{% for i in d.items %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ i.label }}</dt>
+<dd class="govuk-summary-list__value">{{ i.line }}</dd></div>{% endfor %}</dl>
+{% endif %}
+{% if d.matches | length %}<h3 class="govuk-heading-s">{{ pw.matches }}</h3>
+<ul class="govuk-list">{% for m in d.matches %}<li>{{ m }}</li>{% endfor %}</ul>
+{% endif %}
+{% if d.leftOut | length %}<h3 class="govuk-heading-s">{{ pw.leftOut }}</h3>
+<dl class="govuk-summary-list">{% for l in d.leftOut %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ l.label }}</dt>
+<dd class="govuk-summary-list__value">{{ l.why }}</dd></div>{% endfor %}</dl>
+{% endif %}
+{% if d.whyNot %}<p class="govuk-body">{{ d.whyNot }}</p>
+{% endif %}
+{% if d.mayReview and not d.rejecting %}<form method="post" action="{{ pv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="promotion" value="{{ d.id }}">
+<div class="govuk-button-group">
+<button type="submit" class="govuk-button" name="action" value="approve"{% if d.withheld %} disabled aria-describedby="promotion-withheld"{% endif %}>{{ pw.approve }}</button>
+<a href="{{ d.rejectHref }}" role="button" draggable="false" class="govuk-button govuk-button--warning">{{ pw.rejectWithAReason }}</a>
+</div>
+</form>
+{% elif d.rejecting %}<form method="post" action="{{ pv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="promotion" value="{{ d.id }}">
+<input type="hidden" name="action" value="reject">
+<div class="govuk-form-group{% if d.reasonError %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="promotion-reject-reason">{{ pw.reasonLabel }}</label>
+{% if d.reasonError %}<p id="promotion-reject-reason-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ pv.problem }}</p>
+<textarea class="govuk-textarea govuk-textarea--error" id="promotion-reject-reason" name="reason" rows="4" aria-describedby="promotion-reject-reason-error">{{ d.reason }}</textarea>
+{% else %}<textarea class="govuk-textarea" id="promotion-reject-reason" name="reason" rows="4">{{ d.reason }}</textarea>
+{% endif %}</div>
+<div class="govuk-button-group">
+<button type="submit" class="govuk-button govuk-button--warning">{{ pw.reject }}</button>
+<a class="govuk-link" href="{{ d.keepHref }}">{{ pw.keepWaiting }}</a>
+</div>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

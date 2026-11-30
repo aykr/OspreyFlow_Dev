@@ -3,9 +3,10 @@
  * ADR-152 decisions 6 and 12; scenario PP). Both trees' pages read this one file. Nothing here is a page or a call: a word, or a
  * function from what the Conduit answered to what a template draws, so each is a test's to read.
  *
- * **What is drawn of a step is its kind and its name, and nothing else.** A step as the Conduit sends it also holds what it is set up
- * with (a source's file, a SQL step's text, the dataset a load writes), which the reader below never takes, so it cannot be drawn
- * (rule 7). Of the pipeline itself: its name, status and version.
+ * **What is drawn of a step in the row is its kind and its name, and nothing else.** A step as the Conduit sends it also holds what
+ * it is set up with (a source's file, a SQL step's text, the dataset a load writes), which the reader below never takes, so it cannot
+ * be drawn in the row (rule 7). Of the pipeline itself: its name, status and version. On the GOV.UK tree the chosen step's settings
+ * are said in its drawer (slice IS4b), which `pipelineWords.ts` reads from the same answer, for that one step alone.
  *
  * **The drawing.** The steps stand in one row, left to right, in the order the pipeline canvas lays them out (`stageIds`, which
  * `test/server/datasetMapLayout.test.ts` holds to the React canvas's `pipelineLayout`). Each step has a column of the same width, so
@@ -137,6 +138,8 @@ function readGraph(body: unknown): Graph | undefined {
 }
 
 export interface DrawnStep {
+  /** The step's id in the pipeline, which the GOV.UK tree's drawer is asked for by (slice IS4b); never drawn as words. */
+  id: string;
   number: number;
   heading: string;
   kind: string;
@@ -200,6 +203,7 @@ function drawingOf(graph: Graph): Drawing | null {
     steps: order.map((id, at) => {
       const node = nodes.get(id) as Graph["nodes"][number];
       return {
+        id,
         number: at + 1,
         heading: PIPELINES_WORDS.step(at + 1),
         kind: Object.hasOwn(KIND_NAMES, node.kind) ? (KIND_NAMES[node.kind] as string) : node.kind,

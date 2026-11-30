@@ -1,0 +1,78 @@
+{#- The Map step's bindings by form, in the GOV.UK pipeline editor (slice IS4m1a; spec/09 §4 and §1.5; Scenario MF). Included by
+    `pipeline-editor.njk` while the editor's working copy has it open (`ed.map`, from `server/mapStep.ts`). Every action is its own
+    POST form carrying the working copy, the template, the ignored columns, and the item or link open with the sample row (`map`,
+    `row`). A transform, a part and a column are each chosen from a list, never typed (rule 8); the only text typed is an ignored
+    column's note. A read refused is one sentence and draws nothing of the columns; a read that failed is an alert. No script, no
+    style, no handler. Every word is `server/mapStep.ts`'s `MAP_WORDS` (`mw`). -#}
+{% set mv = ed.map %}
+{% macro mapCarried(ed, mv) %}<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ caseId }}">
+<input type="hidden" name="pipeline" value="{{ pipelineId }}">
+<input type="hidden" name="working" value="{{ ed.working }}">
+<input type="hidden" name="base" value="{{ ed.base }}">
+<input type="hidden" name="changes" value="{{ ed.changes }}">
+<input type="hidden" name="template" value="{{ ed.targets.template }}">
+<input type="hidden" name="baseTemplate" value="{{ ed.targets.baseTemplate }}">
+<input type="hidden" name="unmapped" value="{{ ed.unmapped }}">
+<input type="hidden" name="map" value="{{ mv.map }}">
+<input type="hidden" name="row" value="{{ mv.row }}">
+{% if mv.held %}<input type="hidden" name="mheld" value="{{ mv.held }}">
+{% endif %}{% endmacro %}
+<section class="pipeline-map" id="map" tabindex="-1" aria-labelledby="map-heading">
+<h3 class="govuk-heading-m" id="map-heading">{{ mv.heading }}</h3>
+{% if mv.read == "refused" %}<p class="govuk-body">{{ mv.words }}</p>
+{% elif mv.read == "failed" %}<p class="govuk-body" role="alert">{{ mv.words }}</p>
+{% else %}{% if mv.drawn %}<div class="map-template" role="region" aria-labelledby="map-template-heading">
+<h4 class="govuk-heading-s" id="map-template-heading">{{ mw.drawnHeading }}</h4>
+<p class="govuk-body map-template__fallback">{{ mw.needsScripts }}</p>
+<div class="map-template__canvas" id="map-template-canvas" aria-label="{{ mw.canvasLabel(mv.row) }}" aria-describedby="map-template-said"></div>
+<p class="govuk-body map-template__said" id="map-template-said" aria-live="polite"></p>
+</div>
+{% endif %}<p class="govuk-body">{{ mw.lede }}</p>
+<p class="govuk-body govuk-!-font-weight-bold">{{ mv.unmappedLine }}</p>
+{% if mv.said %}<div class="govuk-inset-text" role="status">{{ mv.said }}</div>
+{% endif %}{% if mv.held %}<div class="govuk-inset-text map-step__held" role="status"><p class="govuk-body">{{ mv.heldWords }}</p><form method="post" action="/studio/pipelines" novalidate>{{ mapCarried(ed, mv) }}<button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" name="action" value="letgo">{{ mw.letGo }}</button></form></div>
+{% endif %}
+<h4 class="govuk-heading-s">{{ mw.columnsHeading }}</h4>
+<p class="govuk-body">{{ mv.rowLabel }}</p>
+{% if mv.masked %}<p class="govuk-body">{{ mw.masked }}</p>
+{% endif %}<div class="govuk-button-group">{% if mv.previous !== null %}<form method="post" action="/studio/pipelines" novalidate>{{ mapCarried(ed, mv) }}<button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button" name="action" value="maprow:{{ mv.previous }}"><span aria-hidden="true">◂ </span>{{ mw.previous }}</button></form>{% endif %}{% if mv.next !== null %}<form method="post" action="/studio/pipelines" novalidate>{{ mapCarried(ed, mv) }}<button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button" name="action" value="maprow:{{ mv.next }}">{{ mw.next }}<span aria-hidden="true"> ▸</span></button></form>{% endif %}</div>
+<table class="govuk-table pipeline-map__columns">
+<caption class="govuk-table__caption govuk-table__caption--s">{{ mw.columnsCaption }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for h in mw.columnHeads %}<th scope="col" class="govuk-table__header">{{ h }}</th>{% endfor %}<th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">{{ mw.ignore("") }}</span></th></tr></thead>
+<tbody class="govuk-table__body">
+{% for c in mv.columns %}<tr class="govuk-table__row{% if c.bound %} map-step__column--bound{% endif %}" data-column="{{ c.name }}"><td class="govuk-table__cell"><code>{{ c.name }}</code></td><td class="govuk-table__cell">{{ c.recognised }}</td><td class="govuk-table__cell">{{ c.value }}</td><td class="govuk-table__cell">{{ c.state }}</td><td class="govuk-table__cell">{% if c.chooseAction %}<form method="post" action="/studio/pipelines" novalidate>{{ mapCarried(ed, mv) }}<button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-1" data-module="govuk-button" name="action" value="{{ c.chooseAction }}">{{ c.chooseLabel }}</button></form>{% endif %}<form method="post" action="/studio/pipelines" novalidate>{{ mapCarried(ed, mv) }}{% if c.ignored %}<button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" name="action" value="{{ c.unignoreAction }}">{{ c.unignoreLabel }}</button>{% else %}<div class="govuk-form-group govuk-!-margin-bottom-1"><label class="govuk-label govuk-label--s" for="f-{{ c.noteName }}">{{ c.noteLabel }}</label><input class="govuk-input" id="f-{{ c.noteName }}" name="{{ c.noteName }}" type="text" maxlength="500"></div><button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" name="action" value="{{ c.ignoreAction }}">{{ c.ignoreLabel }}</button>{% endif %}</form></td></tr>
+{% endfor %}</tbody>
+</table>
+{% if mv.fields %}<table class="govuk-table pipeline-map__fields">
+<caption class="govuk-table__caption govuk-table__caption--s">{{ mw.fieldsCaption }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for h in mw.fieldHeads %}<th scope="col" class="govuk-table__header">{{ h }}</th>{% endfor %}<th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">{{ mw.bind }}</span></th></tr></thead>
+<tbody class="govuk-table__body">
+{% for f in mv.fields %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ f.name }}</th><td class="govuk-table__cell">{{ f.kind }}</td><td class="govuk-table__cell">{{ f.bound }}{% if f.suggestion %}<p class="govuk-body govuk-!-margin-top-2 govuk-!-margin-bottom-1"><strong class="govuk-tag govuk-tag--blue">{{ f.suggestion.words }}</strong></p><form method="post" action="/studio/pipelines" novalidate>{{ mapCarried(ed, mv) }}<input type="hidden" name="madapter" value="{{ f.suggestion.adapter }}"><input type="hidden" name="m_col1" value="{{ f.suggestion.column }}"><button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" name="action" value="{{ f.suggestion.action }}">{{ f.suggestion.label }}<span class="govuk-visually-hidden">{{ mw.useSuggestionFor(f.name) }}</span></button></form>{% endif %}</td><td class="govuk-table__cell"><form method="post" action="/studio/pipelines" novalidate>{{ mapCarried(ed, mv) }}<div class="govuk-button-group govuk-!-margin-bottom-0">{% if f.bindHere %}<button type="submit" class="govuk-button govuk-!-margin-bottom-0" data-module="govuk-button" name="action" value="{{ f.bindHere.action }}">{{ f.bindHere.label }}</button>{% endif %}<button type="submit" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" name="action" value="{{ f.bindAction }}">{{ f.bindLabel }}</button>{% if f.unbindAction %}<button type="submit" class="govuk-button govuk-button--warning govuk-!-margin-bottom-0" data-module="govuk-button" name="action" value="{{ f.unbindAction }}">{{ f.unbindLabel }}</button>{% endif %}</div></form></td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}{% set fe = mv.editor %}{% if fe %}<div class="pipeline-map__editor" id="map-field" tabindex="-1">
+<h4 class="govuk-heading-s">{{ fe.heading }}</h4>
+{% if fe.adaptersWords %}<p class="govuk-body">{{ fe.adaptersWords }}</p>
+{% elif fe.adapters %}<form method="post" action="/studio/pipelines" novalidate>{{ mapCarried(ed, mv) }}
+<div class="govuk-form-group"><label class="govuk-label" for="f-m_adapter">{{ mw.adapter }}</label><div class="govuk-hint" id="f-m_adapter-hint">{{ mw.adapterHint }}</div><select class="govuk-select" id="f-m_adapter" name="m_adapter" aria-describedby="f-m_adapter-hint">{% for a in fe.adapters %}<option value="{{ a.value }}"{% if a.selected %} selected{% endif %}>{{ a.label }}</option>{% endfor %}</select></div>
+<button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button" name="action" value="{{ fe.adapterAction }}">{{ mw.chooseAdapter }}</button>
+</form>
+{% endif %}{% if fe.adapter !== null %}<form method="post" action="/studio/pipelines" novalidate>{{ mapCarried(ed, mv) }}<input type="hidden" name="madapter" value="{{ fe.adapter }}">
+{% for col in fe.columns %}<div class="govuk-form-group"><label class="govuk-label" for="f-{{ col.name }}">{{ col.label }}</label><select class="govuk-select" id="f-{{ col.name }}" name="{{ col.name }}"><option value="">{{ ew.noneChosen }}</option>{% for o in col.options %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select></div>
+{% endfor %}{% if fe.parts %}<div class="govuk-form-group"><label class="govuk-label" for="f-m_part">{{ mw.part }}</label><div class="govuk-hint" id="f-m_part-hint">{{ mw.partHint }}</div><select class="govuk-select" id="f-m_part" name="m_part" aria-describedby="f-m_part-hint"><option value="">{{ ew.noneChosen }}</option>{% for p in fe.parts %}<option value="{{ p }}">{{ p }}</option>{% endfor %}</select></div>
+{% endif %}<button type="submit" class="govuk-button" data-module="govuk-button" name="action" value="{{ fe.bindAction }}">{{ mw.bind }}</button>
+</form>
+{% endif %}</div>
+{% endif %}{% if mv.time %}<form method="post" action="/studio/pipelines" novalidate>{{ mapCarried(ed, mv) }}
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ mw.timeHeading }}</legend><div class="govuk-radios govuk-radios--small">
+<div class="govuk-radios__item"><input class="govuk-radios__input" id="f-m_time-none" name="m_time" type="radio" value="none"><label class="govuk-label govuk-radios__label" for="f-m_time-none">{{ mw.timeNone }}</label></div>
+<div class="govuk-radios__item"><input class="govuk-radios__input" id="f-m_time-column" name="m_time" type="radio" value="column"{% if mv.time.choice == "column" %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="f-m_time-column">{{ mw.timeColumn }}</label></div>
+</div></fieldset></div>
+<div class="govuk-form-group"><label class="govuk-label" for="f-m_time_column">{{ mw.timeColumnLabel }}</label><select class="govuk-select" id="f-m_time_column" name="m_time_column"><option value="">{{ ew.noneChosen }}</option>{% for o in mv.time.options %}<option value="{{ o }}"{% if o == mv.time.column %} selected{% endif %}>{{ o }}</option>{% endfor %}</select></div>
+<button type="submit" class="govuk-button" data-module="govuk-button" name="action" value="time">{{ mw.setTime }}</button>
+</form>
+{% endif %}<form method="post" action="/studio/pipelines" novalidate>{{ mapCarried(ed, mv) }}<button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button" name="action" value="maphandling">{{ mw.previewHandling }}</button></form>
+{% if mv.handling %}<div class="govuk-inset-text" role="status">{{ mv.handling }}</div>
+{% endif %}{% endif %}<form method="post" action="/studio/pipelines" novalidate>{{ mapCarried(ed, mv) }}<button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button" name="action" value="mapclose">{{ mw.close }}</button></form>
+</section>

@@ -1,0 +1,36 @@
+{#- Studio › 2 Sources › a source's governance or default marking, edited by form on the GOV.UK tree (slice IS5b3; scenario SN23 to
+    SN32): the governance as `governance-fields.njk`'s fields, or the default marking as radios with "No default marking"; each posted
+    with the anti-forgery token, the case, the source and the action, its button a real disabled one with the reason beside it where
+    the person lacks a right the route needs. A problem is an error summary, the route's own words; after a race, what the person entered
+    is listed beside the form as stored. Complete without a script. The words are `server/views/sourceGovernanceWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% from "studio/rights.njk" import gated %}
+{% from "studio/governance-fields.njk" import governanceFields %}
+{% block place %}
+{% if ev.kind == "refused" %}
+<p class="govuk-body" role="note">{{ ev.problem[0] }}</p>
+{% elif ev.kind == "unreadable" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ ev.problem[0] }}</p></div></div>
+{% else %}
+<p class="govuk-body"><a class="govuk-link" href="{{ ev.back }}">{{ gw.cancel }}</a></p>
+<h2 class="govuk-heading-l">{% if ev.kind == "governance" %}{{ gw.editGovernance }}{% else %}{{ gw.defaultMarking }}{% endif %} <span class="govuk-caption-m">{{ ev.name }}</span></h2>
+{% if ev.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list">{% for p in ev.problem %}<li>{{ p }}</li>{% endfor %}</ul></div></div>
+{% endif %}
+{% if ev.yours | length %}<div class="govuk-inset-text"><p class="govuk-body">{{ gw.yours }}</p><ul class="govuk-list">{% for y in ev.yours %}<li>{{ y }}</li>{% endfor %}</ul></div>
+{% endif %}
+<form method="post" action="/studio/sources" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="source" value="{{ ev.sourceId }}">
+{% if ev.kind == "governance" %}{{ governanceFields(ev.form, ev.markings, ev.codes, gw) }}
+<p class="govuk-body">{{ gw.saveNote }}</p>
+{{ gated(gw.save, ev.why, "governance", "action", "governance") }}
+{% else %}<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ gw.defaultMarking }}</legend>
+<div class="govuk-radios govuk-radios--small">{% for m in ev.markings %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ m.id }}" name="default_marking" type="radio" value="{{ m.value }}"{% if m.checked %} checked{% endif %}>
+<label class="govuk-label govuk-radios__label" for="{{ m.id }}">{{ m.label }}</label></div>
+{% endfor %}</div></fieldset></div>
+{{ gated(gw.saveDefault, ev.why, "default-marking", "action", "default-marking") }}
+{% endif %}
+</form>
+{% endif %}
+{% endblock %}

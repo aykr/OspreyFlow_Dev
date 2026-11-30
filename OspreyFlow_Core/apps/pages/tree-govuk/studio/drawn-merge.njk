@@ -1,0 +1,88 @@
+{#- Studio › Runs › Merge into a dataset…, on the GOV.UK tree (slice IS5d4; scenario DW): the targets as radios, then the sheet as one
+    form: 1 Map the models (a select per drawn type, and each drawn property's place for one mapped onto another type), 2 Match (a box
+    per match, never ticked for the person), what goes (a box per item; an item that fails a check is disabled with every check it fails
+    beside it), the sheet's checks, 3 Dry run and 4 Merge, offered only after a dry run of the same choices. Complete without a script;
+    with scripts off a select's change is read by Read the matches again. The words are `server/views/drawnMergeWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% block place %}
+{% if mv.banner %}<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="drawn-merge-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="drawn-merge-banner-title">{{ mw.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ mv.banner[0] }}</p>{% if mv.banner | length > 1 %}<ul class="govuk-list">{% for line in mv.banner.slice(1) %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}</div>
+</div>
+{% endif %}
+{% if mv.kind == "none" %}{% if mv.problem %}<p class="govuk-body">{{ mv.problem }}</p>{% endif %}
+{% elif mv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ mv.problem }}</p>
+{% elif mv.kind == "unreadable" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ mv.problem }}</p></div></div>
+{% elif mv.kind == "choose" %}
+<h2 class="govuk-heading-l">{{ mw.heading }}</h2>
+{% if mv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ mv.problem }}</p></div></div>
+{% endif %}
+<p class="govuk-body">{{ mv.intro }}</p>
+{% if mv.noTarget %}<p class="govuk-body">{{ mw.noTarget }}</p>
+{% else %}<form method="post" action="{{ mv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ mw.mergeInto }}</legend>
+<div class="govuk-radios">{% for t in mv.targets %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ t.id }}" name="target" type="radio" value="{{ t.value }}"{% if t.checked %} checked{% endif %}>
+<label class="govuk-label govuk-radios__label" for="{{ t.id }}">{{ t.label }}</label></div>
+{% endfor %}</div></fieldset></div>
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="open">{{ mw.mapAndMatch }}</button>
+</form>
+{% endif %}
+{% else %}{% set s = mv.sheet %}
+<h2 class="govuk-heading-l" id="drawn-merge-sheet">{{ s.heading }}</h2>
+{% if mv.problem %}<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ mv.problem }}</p></div></div>
+{% endif %}
+<form method="post" action="{{ mv.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="target" value="{{ s.target }}">
+<h3 class="govuk-heading-m" id="drawn-merge-map">{{ mw.mapHeading }}</h3>
+<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--s">{{ mw.mapCaption }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row"><th scope="col" class="govuk-table__header">{{ mw.drawnType }}</th><th scope="col" class="govuk-table__header">{{ mw.goesInAs }}</th><th scope="col" class="govuk-table__header">{{ mw.itemsColumn }}</th></tr></thead>
+<tbody class="govuk-table__body">
+{% for r in s.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ r.header }}</th><td class="govuk-table__cell">
+<label class="govuk-label govuk-visually-hidden" for="{{ r.id }}">{{ r.label }}</label>
+<select class="govuk-select" id="{{ r.id }}" name="{{ r.field }}">{% for o in r.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select>
+{% if r.caption %}<p class="govuk-body-s">{{ r.caption }}</p>{% endif %}
+{% for p in r.places %}<div class="govuk-form-group"><label class="govuk-label" for="{{ p.id }}">{{ p.label }}</label>
+<select class="govuk-select" id="{{ p.id }}" name="{{ p.field }}">{% for o in p.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}</select></div>
+{% endfor %}</td><td class="govuk-table__cell">{{ r.items }}</td></tr>
+{% endfor %}</tbody>
+</table>
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="map">{{ mw.readAgain }}</button>
+<h3 class="govuk-heading-m" id="drawn-merge-match">{{ mw.matchHeading }}</h3>
+{% if s.noMatch %}<p class="govuk-body">{{ s.noMatch }}</p>
+{% else %}<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ mw.matchLegend }}</legend>
+<div class="govuk-checkboxes govuk-checkboxes--small">{% for m in s.matches %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="{{ m.id }}" name="match" type="checkbox" value="{{ m.value }}"{% if m.checked %} checked{% endif %}>
+<label class="govuk-label govuk-checkboxes__label" for="{{ m.id }}">{{ m.label }} <strong class="govuk-tag govuk-tag--grey">{{ mw.suggested }}</strong></label></div>
+{% endfor %}</div>
+{% if s.moreMatches %}<p class="govuk-body-s">{{ mw.moreMatches }}</p>{% endif %}
+</fieldset></div>
+{% endif %}
+{% if s.items | length %}<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ mw.whatGoes }}</legend>
+<div class="govuk-checkboxes govuk-checkboxes--small">{% for it in s.items %}<div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="{{ it.id }}" name="item" type="checkbox" value="{{ it.value }}"{% if it.why %} disabled aria-describedby="{{ it.id }}-why"{% elif it.checked %} checked{% endif %}>
+<label class="govuk-label govuk-checkboxes__label" for="{{ it.id }}">{{ it.label }}</label>
+{% if it.why %}<div id="{{ it.id }}-why" class="govuk-hint govuk-checkboxes__hint">{{ it.why }}</div>{% endif %}</div>
+{% endfor %}</div></fieldset></div>
+{% else %}<p class="govuk-body">{{ mw.nothingToGo }}</p>
+{% endif %}
+<dl class="govuk-summary-list govuk-summary-list--no-border">{% for c in s.checks %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ c.key }}</dt>
+<dd class="govuk-summary-list__value">{{ c.words }}</dd></div>{% endfor %}</dl>
+<p class="govuk-body-s">{{ s.recordedAs }}</p>
+<h3 class="govuk-heading-m" id="drawn-merge-dry-run">{{ mw.dryRunHeading }}</h3>
+{% if s.dry %}<div class="govuk-inset-text" role="status"><p class="govuk-body">{{ s.dry.words }}</p>{% if s.dry.leftOut | length %}<ul class="govuk-list">{% for l in s.dry.leftOut %}<li>{{ l }}</li>{% endfor %}</ul>{% endif %}{% if s.dry.notCarried | length %}<ul class="govuk-list" aria-label="Not carried">{% for n in s.dry.notCarried %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}</div>
+{% else %}<p class="govuk-body">{{ mw.noDryRun }}</p>
+{% endif %}
+<div class="govuk-button-group">
+<button type="submit" class="govuk-button govuk-button--secondary" name="action" value="dry-run">{{ mw.dryRun }}</button>
+<button type="submit" class="govuk-button" name="action" value="merge"{% if not s.mergeReady %} disabled aria-describedby="drawn-merge-waits"{% endif %}>{{ s.mergeLabel }}</button>
+<a class="govuk-link" href="{{ mv.cancel }}">{{ mw.cancel }}</a>
+</div>
+{% if not s.mergeReady %}<p class="govuk-body-s" id="drawn-merge-waits">{{ mw.waits }}</p>{% endif %}
+</form>
+{% endif %}
+{% endblock %}

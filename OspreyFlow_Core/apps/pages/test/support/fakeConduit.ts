@@ -41,7 +41,17 @@
  *    previous version) is 422 `run_order_refused` in one set of words whatever the reason, a cycle among the links is 422
  *    `run_order_cycle` naming the pipelines in it by label, and a number that is not the stored one is 409 `run_order_refused`
  *    (the store's words, "read it again"). A read shows only the links among the pipelines the person may see, and no entry left
- *    with none (the real `view_of`).
+ *    with none (the real `view_of`);
+ *  - a whole-dataset load (slices IS6b1 and IS6b2), in the order the real routes run. The start
+ *    (`POST /v1/investigations/{case}/datasets/{dataset}/loads`): `run_pipelines` first (403 `{"detail": {"error": "right_required"}}`),
+ *    then the case (404, as for one that does not exist; 403 at viewer level), then the dataset must be one the case reads (404
+ *    `{"detail": "not_found"}`, the same for one that does not exist), then the body (`expected_order_version`, a whole number of 0
+ *    or more and nothing else: FastAPI's 422, `detail` a list), then the stored order's number (409 `run_order_refused`, "read it
+ *    again before loading the dataset"), then any refusal a test plants (`nextLoadRefusal`: the one hidden-pipeline sentence, a
+ *    cycle, a load already running, as the real start answers them); then 202 `{load_id, status: "running"}`. The reads
+ *    (`GET /v1/datasets/{dataset}/loads` and `…/loads/{id}`): `edit_pipelines` first (403), then the dataset (404 `not_found`), then
+ *    `limit` (1 to 50, else 422) and `before` (a cursor the list gave, else 422); a load hidden from the reader (`hiddenFrom`) is not
+ *    in the list, moves no cursor, and by its id is the same 404 as one that does not exist.
  *
  * One thing it does that the real Conduit should never do, and only when a test asks: `planted` gives one path the answer the test
  * wrote, or no answer at all, in place of the rules above, after the bearer is checked. It shows what a page does with an answer it
@@ -50,6 +60,25 @@
 import { createServer } from "node:http";
 import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+
+import { answerLoadRules } from "../govuk/loadRulesConduit.js";
+import { answerPublish, seedOf } from "../govuk/publishConduit.js";
+import { answerPreview, answerSchedule } from "../govuk/scheduleConduit.js";
+import { answerPromotions } from "../govuk/promotionsConduit.js";
+import { answerDrawnMerge } from "../govuk/drawnMergeConduit.js";
+import { answerRemovedLayers } from "../govuk/removedLayersConduit.js";
+import { answerExternal } from "../govuk/externalConduit.js";
+import { answerVerify } from "../govuk/verifyConduit.js";
+import { answerSources } from "../govuk/studioSourcesConduit.js";
+import { SCHEME, answerGovernance } from "../govuk/sourceGovernanceConduit.js";
+import { answerRegister } from "../govuk/sourceRegisterConduit.js";
+import { answerLists } from "../govuk/screeningConduit.js";
+import { answerManage } from "../govuk/screeningManageConduit.js";
+import { answerConnect, connectWorldOf } from "../govuk/connectConduit.js";
+import { answerLists as answerModelLists, answerMakeLive, freshLists, freshMakeLive } from "./modelLiveConduit.js";
+import type { FakeLists, FakeMakeLive } from "./modelLiveConduit.js";
+import { answerProposals } from "./modelProposalsConduit.js";
+import type { FakeProposal } from "./modelProposalsConduit.js";
 
 export interface CaseRow {
   id: string;
@@ -113,6 +142,8 @@ export interface Person {
    * dataset's own gate and the rights (`refuse_loading_a_composite`, `services/api/app.py`).
    */
   datasetKind?: "composite" | "drawn";
+  /** The person's clearance as `GET /v1/me` answers it (slice IS5b3); OFFICIAL when not given. */
+  clearance?: string;
 }
 
 /** The words the real Conduit sends with those 409s, as `dataset_scope.py` and `app.py` word them (the composite named: past the gate). */
@@ -208,6 +239,32 @@ export function openedWords(iso: string): string {
   return `${two(at.getUTCDate())} ${MONTHS[at.getUTCMonth()] as string} ${at.getUTCFullYear()} at ${two(at.getUTCHours())}:${two(at.getUTCMinutes())} UTC`;
 }
 
+/** A load the fake holds: its dataset, the report the real read would answer, and the people it is hidden from (by token). */
+export interface FakeLoad {
+  dataset: string;
+  report: Record<string, unknown>;
+  hiddenFrom: Set<string>;
+}
+
+/** IS6b1's refusals of a start, as the real start answers them. */
+export const LOAD_REFUSALS = {
+  hidden: {
+    status: 409,
+    error: "dataset_load_refused",
+    detail: "This dataset cannot be loaded as a whole by you. Its run order depends on work you cannot start. Ask the people who manage the dataset.",
+  },
+  cycle: {
+    status: 422,
+    error: "run_order_cycle",
+    detail: "This order cannot be saved: each of these pipelines would run after itself, directly or through the others: “Deliveries”, “Orders”. Remove one of the links between them.",
+  },
+  running: {
+    status: 409,
+    error: "dataset_load_running",
+    detail: "This dataset is already being loaded: ash started a load of your unit's pipelines on 29 November 2026 at 09:00 UTC. Wait for it to finish, then load it again.",
+  },
+} as const;
+
 export interface Seen {
   method: string;
   /** The request target as it reached the fake. */
@@ -242,6 +299,16 @@ export interface FakeConduit {
   orders: Map<string, FakeOrder>;
   /** The next save of a run order answers 500, once (a failing store). */
   failNextOrderSave: boolean;
+  /** Each dataset's proposed link types (slice IS2d), which the proposals routes list and decide: a test seeds them and reads them back. */
+  proposals: Map<string, FakeProposal[]>;
+  /** *Make live* (slice IS2b): each dataset's impact seed, who already has owners, the teams, and each Make live carried out. */
+  makeLive: FakeMakeLive;
+  /** A dataset's own reference lists, its subscriptions and its files (slice IS2c2). */
+  lists: FakeLists;
+  /** Each whole-dataset load the fake holds, by id, in the order they were made (IS6b1, IS6b2). */
+  loads: Map<string, FakeLoad>;
+  /** The next start is refused so (IS6b1's refusals), once. */
+  nextLoadRefusal: { status: number; error: string; detail: string } | undefined;
   people: Map<string, Person>;
   stop(): Promise<void>;
 }
@@ -297,6 +364,11 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     nextOtherConflict: undefined,
     orders: new Map(),
     failNextOrderSave: false,
+    proposals: new Map(),
+    makeLive: freshMakeLive(),
+    lists: freshLists(),
+    loads: new Map(),
+    nextLoadRefusal: undefined,
     people: new Map(people.map((p) => [p.token, p])),
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
@@ -347,7 +419,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     const has = (...rights: string[]): boolean => rights.every((r) => person.rights.includes(r));
 
     if (path === "/v1/me" && method === "GET") {
-      return json(res, 200, { id: person.id ?? "analyst-1", clearance: "OFFICIAL", org_unit: "unit-1", roles: person.roles ?? [], receivable_handling_codes: [] });
+      return json(res, 200, { id: person.id ?? "analyst-1", clearance: person.clearance ?? "OFFICIAL", org_unit: "unit-1", roles: person.roles ?? [], receivable_handling_codes: [] });
     }
     if (path === "/v1/me/rights" && method === "GET") return json(res, 200, { rights: [...person.rights].sort() });
     if (path === "/v1/investigations" && method === "GET") return json(res, 200, person.cases);
@@ -380,11 +452,79 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/runs$/.exec(path);
     if (found && method === "GET") {
       if (!has("run_pipelines")) return json(res, 403, { detail: "Missing right: run_pipelines" });
-      if (!visibleCase(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
-      return json(res, 200, person.runs?.[decodeURIComponent(found[2] as string)] ?? []);
+      const opened = visibleCase(decodeURIComponent(found[1] as string));
+      if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
+      // The pipeline's own gate (`get_authorized_studio_recipe`): none, or another unit's, is refused alike (catch-up, 29 November 2026).
+      const pipeline = decodeURIComponent(found[2] as string);
+      if (!(person.pipelines ?? []).some((r) => r["recipe_id"] === pipeline)) return json(res, 404, { error: "studio_recipe_not_found" });
+      return json(res, 200, person.runs?.[pipeline] ?? []);
     }
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/checks$/.exec(path);
+    // A pipeline's load rules, read and saved, in the real routes' order (slice CK1).
+    if (
+      found &&
+      answerLoadRules(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    // A pipeline's Test, in the real route's order (slice IS5g1).
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/verify$/.exec(path);
+    if (
+      found &&
+      answerVerify(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    // A deployed pipeline's external orchestration and its dataset's quota, in the real routes' order (slice IS5d5).
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/(owned-externally|quota)$/.exec(path);
+    if (
+      found &&
+      answerExternal(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        route: found[3] as string,
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    // A deployed pipeline's schedule, its pause and resume, and the schedule's preview, in the real routes' order (slice IS5e2).
+    if (path === "/v1/ingest/schedule-preview" && answerPreview(res, method, body, has)) return;
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/schedule(?:\/(pause|resume))?$/.exec(path);
+    if (
+      found &&
+      answerSchedule(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        action: found[3] ?? "",
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
     found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)$/.exec(path);
-    if (found && method === "GET") {
+    if (found && method === "GET" && seedOf(person).drafts.length === 0 && connectWorldOf(person).drafts[decodeURIComponent(found[2] as string)] === undefined) {
+      // (The merge of IS4a and IS5g1: a person seeded with publish drafts, `publishConduit.ts`, is answered by `answerPublish` below;
+      // and of IS4a and IS5f1, EDIT1's catch-up of 30 November 2026: a Connect draft, `connectConduit.ts`, by `answerConnect`.)
       // One pipeline's own read (`get_studio_recipe_draft`), in the real order: the right, then the case, then the pipeline, which
       // another unit's, one of a dataset the case does not read and one that does not exist are all 404.
       if (!has("edit_pipelines")) return json(res, 403, { detail: "Missing right: edit_pipelines" });
@@ -400,12 +540,130 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       if (!latest || (person.recipesDenied ?? []).includes(id)) return json(res, 404, { detail: "Not Found" });
       return json(res, 200, { ...latest, pipeline: latest["pipeline"] ?? canonicalChain(latest) });
     }
-    found = /^\/v1\/datasets\/([^/]+)\/sources$/.exec(path);
-    if (found && method === "GET") {
-      if (!has("add_ingest_files")) return json(res, 403, { detail: "Missing right: add_ingest_files" });
-      if (!visibleDataset(decodeURIComponent(found[1] as string))) return json(res, 404, { detail: "Not Found" });
-      return json(res, 200, person.sources ?? []);
+    found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)(?:\/(publish|run|versions))?$/.exec(path);
+    // A pipeline's draft read, its deploy, its run (slice IS5e1) and its reopening as a new version (slice IS5e3), in the real routes' order.
+    if (
+      found &&
+      answerPublish(res, {
+        method,
+        caseId: decodeURIComponent(found[1] as string),
+        recipeId: decodeURIComponent(found[2] as string),
+        action: found[3] ?? "",
+        body,
+        person,
+        has,
+        visibleCase,
+      })
+    )
+      return;
+    // A dataset's removed cases' layers: the list, a merge through its grant, and a delete after its dry run (slice IS5d3b).
+    found =
+      /^\/v1\/datasets\/([^/]+)\/removed-cases(?:\/([^/]+)\/(merge-sheet|delete\/dry-run|layer))?$/.exec(path) ??
+      /^\/v1\/datasets\/([^/]+)\/(layer-merges)\/([^/]+)$/.exec(path);
+    if (found) {
+      const grant = found[2] === "layer-merges";
+      const step = grant ? "grant" : found[3] === undefined ? "list" : found[3] === "merge-sheet" ? "open" : found[3] === "layer" ? "delete" : "dry-run";
+      if (
+        answerRemovedLayers(res, {
+          method,
+          datasetId: decodeURIComponent(found[1] as string),
+          route: step,
+          caseId: grant || found[2] === undefined ? "" : decodeURIComponent(found[2]),
+          grantId: grant ? decodeURIComponent(found[3] as string) : "",
+          body,
+          person,
+          has,
+          visibleDataset,
+        })
+      )
+        return;
     }
+    // A drawn dataset's merge: its targets, its sheet, its dry run and the merge, in the real routes' order (slice IS5d4).
+    found = /^\/v1\/datasets\/([^/]+)\/(merge-targets|merge-sheet|merges\/dry-run|merges)$/.exec(path);
+    if (
+      found &&
+      answerDrawnMerge(res, {
+        method,
+        datasetId: decodeURIComponent(found[1] as string),
+        route: found[2] as string,
+        query: target.searchParams,
+        body,
+        person,
+        has,
+        visibleDataset,
+      })
+    )
+      return;
+    // A dataset's analyst promotions, a promotion's details and its decision, in the real routes' order (slice IS5d3a).
+    found = /^\/v1\/datasets\/([^/]+)\/promotions(?:\/([^/]+)(?:\/(decision))?)?$/.exec(path);
+    if (
+      found &&
+      answerPromotions(res, {
+        method,
+        datasetId: decodeURIComponent(found[1] as string),
+        promotionId: found[2] === undefined ? "" : decodeURIComponent(found[2]),
+        action: found[3] ?? "",
+        body,
+        person,
+        has,
+        visibleDataset,
+      })
+    )
+      return;
+    // The handling scheme (any signed-in person), and a source's governance edit and default marking, in the real routes' order (IS5b3).
+    if (path === "/v1/handling-scheme" && method === "GET") return json(res, 200, SCHEME);
+    found = /^\/v1\/datasets\/([^/]+)\/sources\/([^/]+)\/(governance|default-marking)$/.exec(path);
+    if (
+      found &&
+      answerGovernance(res, {
+        method,
+        dataset: decodeURIComponent(found[1] as string),
+        sourceId: decodeURIComponent(found[2] as string),
+        route: found[3] as string,
+        body,
+        person,
+        clearance: person.clearance ?? "OFFICIAL",
+        has,
+        visibleDataset,
+        compositeWords: COMPOSITE_WORDS,
+      })
+    )
+      return;
+    // Connect: the connectors, the case's files on the server, and a pipeline draft's own settings, in the real routes' order (IS5f1).
+    if (answerConnect(res, { method, path, body, query: target.searchParams, person, has, visibleCase: (id) => visibleCase(id) !== undefined && !(person.casesDenied ?? []).includes(id), compositeWords: COMPOSITE_WORDS })) return;
+    // The Model page's lists fake (IS2c2, below) answers three of the same real routes as IS5c2's and IS5b4's fakes, with the same
+    // refusals in the same order: a dataset seeded in it is answered by it, and every other by theirs.
+    const listsPath = /^\/v1\/datasets\/([^/]+)\/(?:reference-lists|source-files)/.exec(path);
+    const listsId = listsPath ? decodeURIComponent(listsPath[1] as string) : undefined;
+    if (listsId !== undefined && (fake.lists.own.has(listsId) || fake.lists.subscribed.has(listsId) || fake.lists.files.has(listsId))) {
+      const modelAsked = { path, method, body, personId: person.id, has: (right: string) => has(right), visibleDataset, composite: person.datasetKind === "composite", compositeWords: COMPOSITE_WORDS, proposals: fake.proposals, json };
+      if (answerModelLists(res, { ...modelAsked, models: fake.models, live: fake.makeLive, lists: fake.lists })) return;
+    }
+    // Managing the screening lists, and a dataset's own list rows, in the real routes' order (IS5c2).
+    if (answerManage(res, { method, path, body, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
+    // The screening lists and a dataset's subscriptions to them, in the real routes' order (IS5c1).
+    if (answerLists(res, { method, path, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
+    // Registering a source, and the connections and files its steps offer, in the real routes' order (IS5b4).
+    if (answerRegister(res, { method, path, body, person, has, visibleDataset, compositeWords: COMPOSITE_WORDS, drawnWords: DRAWN_WORDS })) return;
+    found = /^\/v1\/datasets\/([^/]+)\/sources((?:\/[^/]+)*)$/.exec(path);
+    // A dataset's sources and one source's reads and refresh, in the real routes' order (slices IS5b1 and IS5b2).
+    if (
+      found &&
+      answerSources(res, {
+        method,
+        rest: found[2] ?? "",
+        dataset: decodeURIComponent(found[1] as string),
+        body,
+        has,
+        visibleDataset,
+        datasetKind: person.datasetKind,
+        compositeWords: COMPOSITE_WORDS,
+        drawnWords: DRAWN_WORDS,
+        principalId: person.id ?? "analyst-1",
+        sources: person.sources,
+      })
+    )
+      return;
     found = /^\/v1\/datasets\/([^/]+)\/release$/.exec(path);
     if (found && method === "GET") {
       const dataset = decodeURIComponent(found[1] as string);
@@ -699,6 +957,126 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       const saved: FakeOrder = { version: now + 1, saved_by: person.id ?? "analyst-1", saved_at: new Date().toISOString(), runs_after: kept };
       fake.orders.set(dataset, saved);
       return json(res, 200, view(saved));
+    }
+    // The proposed link types (slice IS2d), refused in the real routes' order: `modelProposalsConduit.ts`.
+    const asked = {
+      path,
+      method,
+      body,
+      personId: person.id,
+      has: (right: string) => has(right),
+      visibleDataset,
+      composite: person.datasetKind === "composite",
+      compositeWords: COMPOSITE_WORDS,
+      proposals: fake.proposals,
+      json,
+    };
+    if (answerProposals(res, asked)) return;
+    // *Make live* (slice IS2b), refused in the real routes' order: `modelLiveConduit.ts`.
+    if (answerMakeLive(res, { ...asked, models: fake.models, live: fake.makeLive })) return;
+    // A dataset's reference lists (slice IS2c2), refused in the real routes' order: `modelLiveConduit.ts`.
+    if (answerModelLists(res, { ...asked, models: fake.models, live: fake.makeLive, lists: fake.lists })) return;
+    found = /^\/v1\/investigations\/([^/]+)\/datasets\/([^/]+)\/loads$/.exec(path);
+    if (found && method === "POST") {
+      if (!has("run_pipelines")) return json(res, 403, { detail: { error: "right_required", right: "run_pipelines" } });
+      // The real route's `NoLoadingInACompositeCase`, its next dependency (catch-up, 29 November 2026; rule 15).
+      if (person.datasetKind === "composite") return json(res, 409, { error: "composite_read_only", detail: COMPOSITE_WORDS });
+      if (person.datasetKind === "drawn") return json(res, 409, { error: "drawn_not_loaded", detail: DRAWN_WORDS });
+      const opened = visibleCase(decodeURIComponent(found[1] as string));
+      if (!opened || (person.casesDenied ?? []).includes(opened.id)) return json(res, 404, { detail: "Not Found" });
+      if (opened.level === "viewer") return json(res, 403, { detail: "this action needs the editor level on the case" });
+      const dataset = decodeURIComponent(found[2] as string);
+      if (!(opened.dataset_ids ?? []).includes(dataset) || (person.datasetsDenied ?? []).includes(dataset)) {
+        return json(res, 404, { detail: "not_found" });
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(body);
+      } catch {
+        return json(res, 422, { detail: [{ type: "json_invalid", loc: ["body"], msg: "JSON decode error" }] });
+      }
+      const given = (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : {}) as Record<string, unknown>;
+      const number = given["expected_order_version"];
+      if (Object.keys(given).some((k) => k !== "expected_order_version") || typeof number !== "number" || !Number.isInteger(number) || number < 0) {
+        return json(res, 422, { detail: [{ type: "int_type", loc: ["body", "expected_order_version"], msg: "Input should be a valid integer" }] });
+      }
+      const now = fake.orders.get(dataset)?.version ?? 0;
+      if (number !== now) {
+        return json(res, 409, {
+          error: "run_order_refused",
+          detail: `you meant version ${number} of the run order, but it is now version ${now}: read it again before loading the dataset`,
+        });
+      }
+      if (fake.nextLoadRefusal !== undefined) {
+        const refusal = fake.nextLoadRefusal;
+        fake.nextLoadRefusal = undefined;
+        return json(res, refusal.status, { error: refusal.error, detail: refusal.detail });
+      }
+      const loadId = `load-${fake.loads.size + 1}`;
+      fake.loads.set(loadId, {
+        dataset,
+        hiddenFrom: new Set(),
+        report: {
+          load_id: loadId,
+          dataset_id: dataset,
+          started_by: person.id ?? "analyst-1",
+          started_at: new Date().toISOString(),
+          finished_at: null,
+          order_version: now,
+          order_stored: now > 0,
+          order_words: now > 0 ? `The pipelines ran in version ${now} of the run order.` : "No run order was stored, so the pipelines ran one at a time by name.",
+          status: "running",
+          status_words: "Running",
+          ran: 0,
+          failed: 0,
+          not_run: 0,
+          summary_words: "0 ran, 0 failed, 0 not run",
+          where_it_stopped: [],
+          steps: [],
+        },
+      });
+      return json(res, 202, { load_id: loadId, status: "running" });
+    }
+    found = /^\/v1\/datasets\/([^/]+)\/loads(?:\/([^/]+))?$/.exec(path);
+    if (found && method === "GET") {
+      if (!has("edit_pipelines")) return json(res, 403, { detail: { error: "right_required", right: "edit_pipelines" } });
+      const dataset = decodeURIComponent(found[1] as string);
+      if (!visibleDataset(dataset)) return json(res, 404, { detail: "not_found" });
+      const mine = [...fake.loads.entries()].filter(([, l]) => l.dataset === dataset && !l.hiddenFrom.has(person.token));
+      const asked = found[2];
+      if (asked !== undefined) {
+        const held = mine.find(([id]) => id === decodeURIComponent(asked));
+        return held ? json(res, 200, held[1].report) : json(res, 404, { detail: "not_found" });
+      }
+      const limitRaw = target.searchParams.get("limit");
+      const limit = limitRaw === null ? 50 : Number(limitRaw);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+        return json(res, 422, { detail: [{ type: "less_than_equal", loc: ["query", "limit"], msg: "Input should be less than or equal to 50" }] });
+      }
+      const newest = mine.reverse();
+      const before = target.searchParams.get("before");
+      let from = 0;
+      if (before !== null) {
+        const at = /^c(\d+)$/.exec(before);
+        if (!at) return json(res, 422, { detail: "before is not a cursor this list gave: read the list again from its start" });
+        from = Number(at[1]);
+      }
+      const page = newest.slice(from, from + limit);
+      const line = ([, l]: [string, FakeLoad]): unknown => {
+        const r = l.report;
+        return {
+          load_id: r["load_id"],
+          started_by: r["started_by"],
+          started_at: r["started_at"],
+          finished_at: r["finished_at"],
+          status: r["status"],
+          status_words: r["status_words"],
+          ran: r["ran"],
+          failed: r["failed"],
+          not_run: r["not_run"],
+        };
+      };
+      return json(res, 200, { loads: page.map(line), next_before: newest.length > from + limit ? `c${from + limit}` : null });
     }
     return json(res, 404, { detail: "Not Found" });
   };

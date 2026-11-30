@@ -303,7 +303,8 @@ def test_the_run_route_and_the_release_route_hand_the_reader_to_the_view() -> No
         for n in ast.walk(tree)
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "report_view"
     ]
-    assert len(calls) == 2, "the run route and the release route"
+    # IS4f added the third: the release of a use-it-only hold, which re-runs as the held run's principal.
+    assert len(calls) == 3, "the run route, the release route and the use-it-only release"
     for call in calls:
         assert len(call.args) + len(call.keywords) == 3, ast.dump(call)
 
