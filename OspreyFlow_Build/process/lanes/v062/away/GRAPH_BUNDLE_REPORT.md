@@ -110,6 +110,17 @@ wherever the same lines differ.
    - `spec/06_DECISIONS.md` is unchanged from main. PIC1 kept it as main has it; ADR-152 decision 9's amendment for
      `@sigma/node-image` is the owner's to apply on main by hand, as PIC1's report says.
 
+7. **origin/main at 8c645190e** (RULES1, the one-worker page-test setting for macOS, STUDIO1's record), merged after the
+   restart of 30 November as 8b1353754. ASK2 (`catchup/ask` 1a52d9b7e) and PIC1 (`catchup/pics` 8f04142c6) were already in,
+   tips unchanged. Main's macOS one-worker setting is kept as main has it. Conflicts:
+   - **FUNCTIONS.yaml's row count**: main 61, the bundle 57; the merged file holds 65 (main's eight since its base, and
+     GG5e1, GG4g, GG4g2, GG4h). Each pin is now 65: `test_functions_yaml.py`, `test_tree_parity.py` (twice), the
+     admin-people, alert-queue, help, pack-trends and patterns scenario tests, `foundation.test.ts`.
+   - **The routed-rows pins**: main stopped pinning the whole list of routed rows in each scenario test (each page's own
+     test says its row). I took main's side in admin-people, alert-queue, boards, cases, document, help and pack-trends;
+     `test_tree_parity.py`'s one full list is main's ten and then `panel-frames` (PL8c).
+   - `glassShared.d.ts` and `primitives.css`: both sides, main's first.
+
 Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5c, GG5d2.
 
 ## Reds and fixes
@@ -138,6 +149,9 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
 - After BRD1, BD98 timed out once at 5,013 ms under load; alone it passes in 4.2 s.
 - After PIC1: a duplicate `packageOf` in `assets.mjs` and a duplicate `timelinePage` in `pageList.ts` and
   `routes.yaml`, fixed in the merge itself (see 6).
+- After the origin/main merge: `glassShared.d.ts` lost GG4g's comment opener in the merge (typecheck red). Fixed as
+  f61587388. `test_govuk_ownership_scenario.py` (ASK2, GG4h) still pinned the routed rows (six reds); it now holds only
+  that Help keeps its route, as main's tests do (ASK2 fix after f61587388).
 
 ## Skipped (this server cannot run them)
 
