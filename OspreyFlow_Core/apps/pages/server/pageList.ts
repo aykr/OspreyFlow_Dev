@@ -19,9 +19,11 @@ import { adminPeople } from "./adminPeople.js";
 import { alertMonitoring } from "./alertMonitoring.js";
 import { boardsPage } from "./boards.js";
 import { casesPage } from "./cases.js";
+import { dataFeeds } from "./dataFeeds.js";
 import { documentPage } from "./document.js";
 import { studioDatasetMap } from "./datasetMap.js";
 import { alertQueue } from "./alertQueue.js";
+import { alertPage } from "./alert.js";
 import { help } from "./help.js";
 import { loadRules } from "./loadRules.js";
 import { studioModel } from "./model.js";
@@ -44,6 +46,13 @@ import { liveGraphPage } from "./liveGraph.js";
 import { batchExpansionPage } from "./batchExpansion.js";
 import { addByListPage } from "./addByList.js";
 import { caseHistoryPage } from "./caseHistory.js";
+import { packsPage } from "./packs.js";
+import { publishedPage } from "./published.js";
+import { rulesPage } from "./rules.js";
+import { watchesPage } from "./watches.js";
+import { strengthPage } from "./strength.js";
+import { trendsPage } from "./trends.js";
+import { timelinePage } from "./timeline.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -77,4 +86,13 @@ export const PAGES: readonly PageModule[] = [
   batchExpansionPage,
   addByListPage,
   caseHistoryPage,
+  dataFeeds,
+  alertPage,
+  packsPage,
+  publishedPage,
+  rulesPage,
+  watchesPage,
+  strengthPage,
+  trendsPage,
+  timelinePage,
 ];

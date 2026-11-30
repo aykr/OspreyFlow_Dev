@@ -1,13 +1,21 @@
-{#- Trends shown together (slice GR4a; scenario TS): one pack's trend items, read-only, drawn on the server and whole without a script.
+{#- Trends shown together (slices GR4a and GR4b; scenario TS): one pack's trend items, drawn on the server and whole without a script.
     Each trend is a section under a second-level heading of its title, with its period, the day it was counted on, its marking and the
     sentence of its figures, then a chart and, after it, a table of the same figures. The chart is plain SVG with classes (the owner's
     ruling of 24 November 2026): its bars are `rect` elements placed by their own attributes, coloured by the stylesheet and never by a
     style or a fill; its text alternative is its `title`. The table has a caption, column headers (th, scope col) and a row header for
     each period (th, scope row). That some items are not shown is said once, before the trends, with no number and never which (I21).
-    Nothing here is a form, a button or a control, and nothing counts: the page draws what it is given. The words are
-    `server/views/packTrendsWords.ts`'s. The one link of the page's own is the way back. -#}
+    On the working pack (GR4b), each trend's section ends with a form of its moves, "Move 'title' up" and "Move 'title' down", the first
+    trend with no move up and the last with no move down: a POST to the page's own address with this session's anti-forgery token, the
+    trend's item id and the trends' ids in the order seen, as hidden fields that are never drawn. Nothing counts: the page draws what it
+    is given. The words are `server/views/packTrendsWords.ts`'s. The one link of the page's own is the way back. -#}
 {% extends "layout.njk" %}
 {% block content %}
+{% if changed %}
+<div class="govuk-notification-banner" role="alert" aria-labelledby="pack-trends-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="pack-trends-banner-title">{{ words.title }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ words.changed }}</p></div>
+</div>
+{% endif %}
 <h1>{{ words.title }}</h1>
 {% if view.kind == "trends" %}
 <p>{{ words.lede }}</p>
@@ -32,12 +40,27 @@
 {% for row in trend.table.rows %}<tr><th scope="row">{{ row.head }}</th>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>
 {% endfor %}</tbody>
 </table>
+{% if order %}
+<form method="post" action="{{ order.action }}" class="pack-trend__order">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="trend" value="{{ trend.id }}">
+<input type="hidden" name="seen" value="{{ order.seen }}">
+{% if not loop.first %}<button type="submit" class="btn" name="move" value="up">{{ words.moveUp(trend.title) }}</button>
+{% endif %}{% if not loop.last %}<button type="submit" class="btn" name="move" value="down">{{ words.moveDown(trend.title) }}</button>
+{% endif %}</form>
+{% endif %}
 </section>
 {% else %}
 <p>{{ words.noTrends }}</p>
 {% endfor %}
 {% elif view.kind == "ended" %}
 <p role="alert">{{ ended }}</p>
+{% elif view.kind == "refused" %}
+<p role="alert">{{ words.editorOnly }}</p>
+<p><a href="{{ back }}">{{ words.toTrends }}</a></p>
+{% elif view.kind == "order-failed" %}
+<p role="alert">{{ words.orderFailed }}</p>
+<p><a href="{{ back }}">{{ words.toTrends }}</a></p>
 {% else %}
 <p role="alert">{{ words.unreadable }}</p>
 {% endif %}

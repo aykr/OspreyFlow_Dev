@@ -38,3 +38,12 @@ routes:
   - /cases/graph/batch
   - /cases/graph/add
   - /cases/history
+  - /reports/data-feeds
+  - /alerts
+  - /packs
+  - /reports/published
+  - /rules
+  - /watches
+  - /connection-strength
+  - /reports/trends
+  - /cases/timeline

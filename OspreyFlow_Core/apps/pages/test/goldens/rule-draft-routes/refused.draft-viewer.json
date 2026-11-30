@@ -1,0 +1,117 @@
+{
+  "answers": [
+    {
+      "body": {
+        "detail": "author access is needed on this case; this account has viewer"
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/rules/datasets",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": [
+        {
+          "display_name": "Wing team",
+          "lead": false,
+          "member_count": 2,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-wing"
+        },
+        {
+          "display_name": "Desk team",
+          "lead": false,
+          "member_count": 0,
+          "member_names": {},
+          "members": [],
+          "role_id": "team-desk"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/alert-teams",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": "author access is needed on this case; this account has viewer"
+      },
+      "json": {
+        "dataset_id": "ds-harbour",
+        "name": "Payments to new payees",
+        "sentence": {
+          "conditions": [],
+          "on_hit": "load",
+          "runs": "schedule",
+          "schedule": {
+            "every": "daily",
+            "hour": 7
+          },
+          "scope": "this_case",
+          "severity": "medium",
+          "subject": "Person",
+          "team": "team",
+          "team_id": "team-wing"
+        }
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-drafting/rules/drafts",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "action": "deploy",
+        "budget_ms": 5000,
+        "decided_at": null,
+        "decided_by": null,
+        "decided_by_name": null,
+        "name": "A rule saved before",
+        "params": {
+          "max_matches": 200,
+          "pattern_id": "pat-seeded",
+          "sentence": {
+            "conditions": [],
+            "frequency": null,
+            "on_hit": "load",
+            "relationship": null,
+            "runs": "post_commit",
+            "schedule": null,
+            "scope": "this_case",
+            "severity": "medium",
+            "strength": null,
+            "subject": "Person",
+            "team": "case",
+            "team_id": null
+          },
+          "typology": "sentence"
+        },
+        "proposed_at": "2026-11-20T09:00:00Z",
+        "proposed_by": "robin-rules",
+        "proposed_by_name": null,
+        "rule_id": "rule-seeded",
+        "status": "draft",
+        "tested_at": null,
+        "tested_by": null,
+        "tested_days": null,
+        "trigger": "post_commit",
+        "version": 1,
+        "words": null,
+        "would_raise": null
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-drafting/rules/rule-seeded/draft",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-drafting": "viewer"
+  },
+  "reader": "draft-viewer",
+  "route": "rule-draft-routes",
+  "world": "refused",
+  "written_by": "python -m scripts.page_goldens --write rule-draft-routes"
+}

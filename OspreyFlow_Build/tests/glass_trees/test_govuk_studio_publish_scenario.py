@@ -54,7 +54,7 @@ PAGE_TESTS = {
 WALK = PAGES / "test" / "govuk" / "studioPublishWalk.ts"
 SCHEDULE_WALK = PAGES / "test" / "govuk" / "studioScheduleWalk.ts"
 
-SECTION = "## Scenario PB"
+SECTION = "## Scenario PB — Publish as"  # by its name: the Published packs' section (main's GR6a1) is a Scenario PB too
 ROW = "studio-publish"
 #: The page's own path, and since *Reopen for editing* (IS5e3) closed the row, the row's route.
 PATH = "/studio/publish"

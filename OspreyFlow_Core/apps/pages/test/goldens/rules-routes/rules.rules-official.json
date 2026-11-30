@@ -1,0 +1,188 @@
+{
+  "answers": [
+    {
+      "body": {
+        "sources": [
+          {
+            "alerts_30_days": 2,
+            "dataset_id": "harbour-extract",
+            "expires_on": null,
+            "id": "structuring-rules",
+            "kind": "rule",
+            "last_fired_at": "2026-11-21T09:00:00Z",
+            "maker": "robin-rules",
+            "maker_name": "Robin Rulewright",
+            "name": "Payments just under the limit",
+            "not_of_interest": 0.5,
+            "owner": "robin-rules",
+            "owner_name": "Robin Rulewright",
+            "rule_id": "typology:structuring-rules",
+            "source": "rule",
+            "state": "live",
+            "stopped_why": null,
+            "suppressed": [
+              {
+                "alert_id": "alert-rules-2",
+                "by": "nameless-rules",
+                "by_name": null,
+                "reason": "A known payroll run",
+                "until": "2026-11-30"
+              },
+              {
+                "alert_id": "alert-rules-1",
+                "by": "sam",
+                "by_name": "Sam Example",
+                "reason": "Waiting for the bank's reply",
+                "until": "2026-12-01"
+              }
+            ]
+          },
+          {
+            "alerts_30_days": 0,
+            "dataset_id": null,
+            "expires_on": null,
+            "id": "draft-rules",
+            "kind": "rule",
+            "last_fired_at": null,
+            "maker": "nameless-rules",
+            "maker_name": null,
+            "name": "Money moved on within the hour",
+            "not_of_interest": null,
+            "owner": "nameless-rules",
+            "owner_name": null,
+            "rule_id": "typology:draft-rules",
+            "source": "rule",
+            "state": "draft",
+            "stopped_why": null,
+            "suppressed": []
+          },
+          {
+            "alerts_30_days": 0,
+            "dataset_id": null,
+            "expires_on": null,
+            "id": "routed-rules",
+            "kind": "rule",
+            "last_fired_at": null,
+            "maker": "robin-rules",
+            "maker_name": "Robin Rulewright",
+            "name": "Payments split across the team's accounts",
+            "not_of_interest": null,
+            "owner": "team-wing",
+            "owner_name": "Wing team",
+            "rule_id": "typology:routed-rules",
+            "source": "rule",
+            "state": "live",
+            "stopped_why": null,
+            "suppressed": []
+          },
+          {
+            "alerts_30_days": 1,
+            "dataset_id": "harbour-extract",
+            "expires_on": "2027-02-01",
+            "id": "h-rules",
+            "kind": "hotlist",
+            "last_fired_at": "2026-11-15T12:00:00Z",
+            "maker": "analyst-rules-official",
+            "maker_name": "Olu Official",
+            "name": "Hotlist 07700 900789",
+            "not_of_interest": null,
+            "owner": "analyst-rules-official",
+            "owner_name": "Olu Official",
+            "rule_id": "hotlist:h-rules",
+            "source": "watch",
+            "state": "live",
+            "stopped_why": null,
+            "suppressed": []
+          },
+          {
+            "alerts_30_days": 0,
+            "dataset_id": null,
+            "expires_on": null,
+            "id": "m-rules-stopped",
+            "kind": "watched_pattern",
+            "last_fired_at": null,
+            "maker": "analyst-rules-official",
+            "maker_name": "Olu Official",
+            "name": "Watched pattern",
+            "not_of_interest": null,
+            "owner": "analyst-rules-official",
+            "owner_name": "Olu Official",
+            "rule_id": "monitor:m-rules-stopped",
+            "source": "watch",
+            "state": "stopped",
+            "stopped_why": "Its owner can no longer sign in to OspreyFlow.",
+            "suppressed": []
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rules/alert-sources",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "can_manage": false,
+        "lists": [
+          {
+            "attempted_at": "2026-11-20T06:00:00Z",
+            "closed_note": null,
+            "dataset": null,
+            "entries": 1250,
+            "failure": null,
+            "licence": "Public domain (US government work)",
+            "licence_confirmed": true,
+            "licence_note": null,
+            "list_name": "Synthetic sanctions list",
+            "location": "lists/synthetic-sdn.csv",
+            "next_refresh": "2026-11-24T06:00:00Z",
+            "schedule": {
+              "every": "daily",
+              "hour": 6,
+              "weekday": null
+            },
+            "schedule_owner": null,
+            "schedule_words": "every day at 06:00",
+            "source": "ofac_sdn",
+            "synthetic": true,
+            "updated_at": "2026-11-20T06:00:00Z",
+            "version": "2026-11-20"
+          },
+          {
+            "attempted_at": null,
+            "closed_note": null,
+            "dataset": null,
+            "entries": 0,
+            "failure": null,
+            "licence": "Synthetic, made for OspreyFlow",
+            "licence_confirmed": false,
+            "licence_note": "no open licence was found for the UN consolidated list, and the UN's general terms allow personal, non-commercial use only",
+            "list_name": "Synthetic UN list",
+            "location": "lists/synthetic-un.xml",
+            "next_refresh": null,
+            "schedule": null,
+            "schedule_owner": null,
+            "schedule_words": null,
+            "source": "un_consolidated",
+            "synthetic": true,
+            "updated_at": null,
+            "version": null
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/screening-lists",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-rules": "viewer",
+    "case-rules-empty": "viewer"
+  },
+  "reader": "rules-official",
+  "route": "rules-routes",
+  "world": "rules",
+  "written_by": "python -m scripts.page_goldens --write rules-routes"
+}

@@ -1,0 +1,721 @@
+{
+  "answers": [
+    {
+      "body": {
+        "rights": [
+          "accept_types",
+          "add_ingest_files",
+          "ask_model",
+          "confirm_inferred",
+          "create_case",
+          "decide_held_rows",
+          "deploy_rules",
+          "draw_on_boards",
+          "edit_graph",
+          "edit_pipelines",
+          "edit_target_model",
+          "export",
+          "export_override",
+          "extract_files",
+          "investigate",
+          "keep_watches",
+          "load_screening_lists",
+          "manage_strength_influencers",
+          "merge_datasets",
+          "operate_schedules",
+          "promote_to_dataset",
+          "propose_link_type",
+          "propose_types",
+          "publish_pipelines",
+          "read_alert_queue",
+          "read_data_feeds",
+          "read_held_rows",
+          "read_reports",
+          "read_rule_audit",
+          "record_assessment",
+          "remove_case",
+          "resolve_entities",
+          "revert_loads",
+          "review_promotions",
+          "run_analysis",
+          "run_pipelines",
+          "schedule_pipelines",
+          "share_case",
+          "trace_ownership",
+          "triage_alerts",
+          "verify_pipelines"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "created_at": "2026-11-02T09:00:00Z",
+          "created_by": "analyst-official",
+          "dataset_ids": [
+            "harbour-extract"
+          ],
+          "datasets": [
+            "Harbour prison extract (synthetic)"
+          ],
+          "domains": [
+            "niem"
+          ],
+          "id": "case-held",
+          "level": "author",
+          "name": "Held rows review",
+          "tab_hidden": false
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "decision_reason": null,
+          "handling": {
+            "action_code": null,
+            "classification": "OFFICIAL",
+            "handling_code": "P",
+            "legal_basis": null,
+            "originator": "unit-1",
+            "owning_unit": "unit-1",
+            "review_date": null,
+            "sanitisation_code": null
+          },
+          "held_at": "2026-11-22T07:30:00Z",
+          "id": "held-a-1",
+          "investigation_id": "case-held",
+          "load_id": "load-held-a",
+          "reason": "the rule overran its budget",
+          "recipe_id": "recipe-held-a",
+          "recipe_version": 3,
+          "row": {
+            "amount": "9500",
+            "payer": "Jordan Reed"
+          },
+          "row_index": 11,
+          "rule_id": "rule-held-structuring",
+          "source": "/var/lib/osprey/ingest/uploaded/harbour-payments.csv",
+          "status": "held"
+        },
+        {
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "decision_reason": null,
+          "handling": {
+            "action_code": null,
+            "classification": "OFFICIAL",
+            "handling_code": "P",
+            "legal_basis": null,
+            "originator": "unit-1",
+            "owning_unit": "unit-1",
+            "review_date": null,
+            "sanitisation_code": null
+          },
+          "held_at": "2026-11-22T07:30:00Z",
+          "id": "held-a-2",
+          "investigation_id": "case-held",
+          "load_id": "load-held-a",
+          "reason": "the rule overran its budget",
+          "recipe_id": "recipe-held-a",
+          "recipe_version": 3,
+          "row": {
+            "amount": "9400",
+            "payer": "Jordan Reed"
+          },
+          "row_index": 12,
+          "rule_id": "rule-held-structuring",
+          "source": "/var/lib/osprey/ingest/uploaded/harbour-payments.csv",
+          "status": "held"
+        },
+        {
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "decision_reason": null,
+          "handling": {
+            "action_code": null,
+            "classification": "OFFICIAL",
+            "handling_code": "P",
+            "legal_basis": null,
+            "originator": "unit-1",
+            "owning_unit": "unit-1",
+            "review_date": null,
+            "sanitisation_code": null
+          },
+          "held_at": "2026-11-22T08:15:00Z",
+          "id": "held-b-1",
+          "investigation_id": "case-held",
+          "load_id": "load-held-b",
+          "reason": "the rule could not read the amount",
+          "recipe_id": "recipe-held-b",
+          "recipe_version": 3,
+          "row": {
+            "amount": "9900",
+            "payer": "Avery Lane"
+          },
+          "row_index": 3,
+          "rule_id": "rule-held-structuring",
+          "source": "/var/lib/osprey/ingest/uploaded/harbour-payments-week-2.csv",
+          "status": "held"
+        },
+        {
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "decision_reason": null,
+          "handling": {
+            "action_code": null,
+            "classification": "OFFICIAL",
+            "handling_code": "P",
+            "legal_basis": null,
+            "originator": "unit-1",
+            "owning_unit": "unit-1",
+            "review_date": null,
+            "sanitisation_code": null
+          },
+          "held_at": "2026-11-22T09:00:00Z",
+          "id": "held-c-1",
+          "investigation_id": "case-held",
+          "load_id": "load-held-c",
+          "reason": "the rule overran its budget",
+          "recipe_id": "recipe-held-c",
+          "recipe_version": 3,
+          "row": {
+            "amount": "9000",
+            "payer": "Avery Lane"
+          },
+          "row_index": 7,
+          "rule_id": "rule-held-structuring",
+          "source": "/var/lib/osprey/ingest/uploaded/moorland-cash.csv",
+          "status": "held"
+        },
+        {
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "decision_reason": null,
+          "handling": {
+            "action_code": null,
+            "classification": "OFFICIAL",
+            "handling_code": "P",
+            "legal_basis": null,
+            "originator": "unit-1",
+            "owning_unit": "unit-1",
+            "review_date": null,
+            "sanitisation_code": null
+          },
+          "held_at": "2026-11-22T09:30:00Z",
+          "id": "held-d-1",
+          "investigation_id": "case-held",
+          "load_id": "load-held-d",
+          "reason": "the rule overran its budget",
+          "recipe_id": "recipe-held-d",
+          "recipe_version": 3,
+          "row": {
+            "amount": "9100",
+            "payer": "Jordan Reed"
+          },
+          "row_index": 2,
+          "rule_id": "rule-held-structuring",
+          "source": "/var/lib/osprey/ingest/uploaded/restricted-payments.csv",
+          "status": "held"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-held/held-rows",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "drawn_watch_alerts": 0,
+        "edges_created": 0,
+        "expert_steps": [],
+        "links_kept_an_occurrence": 0,
+        "load_id": "load-released",
+        "metering": null,
+        "nodes_created": 0,
+        "nodes_referenced": 0,
+        "recipe_id": "recipe-held-c",
+        "recipe_version": 3,
+        "refresh_notes": [],
+        "rejections": [],
+        "resolution_jobs": [],
+        "rows_already_loaded": 0,
+        "rows_below_watermark": 0,
+        "rows_deduplicated": 0,
+        "rows_held": 0,
+        "rows_left_in_place": 0,
+        "rows_read": 0,
+        "rows_withdrawn": 0,
+        "rows_without_watermark": 0,
+        "rule_notes": [],
+        "staging_steps": [],
+        "withheld": true
+      },
+      "json": {
+        "ids": [
+          "held-c-1"
+        ],
+        "reason": null
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-held/ingest/recipes/recipe-held-c/held-rows/release",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "rights": [
+          "accept_types",
+          "add_ingest_files",
+          "ask_model",
+          "confirm_inferred",
+          "create_case",
+          "decide_held_rows",
+          "deploy_rules",
+          "draw_on_boards",
+          "edit_graph",
+          "edit_pipelines",
+          "edit_target_model",
+          "export",
+          "export_override",
+          "extract_files",
+          "investigate",
+          "keep_watches",
+          "load_screening_lists",
+          "manage_strength_influencers",
+          "merge_datasets",
+          "operate_schedules",
+          "promote_to_dataset",
+          "propose_link_type",
+          "propose_types",
+          "publish_pipelines",
+          "read_alert_queue",
+          "read_data_feeds",
+          "read_held_rows",
+          "read_reports",
+          "read_rule_audit",
+          "record_assessment",
+          "remove_case",
+          "resolve_entities",
+          "revert_loads",
+          "review_promotions",
+          "run_analysis",
+          "run_pipelines",
+          "schedule_pipelines",
+          "share_case",
+          "trace_ownership",
+          "triage_alerts",
+          "verify_pipelines"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "created_at": "2026-11-02T09:00:00Z",
+          "created_by": "analyst-official",
+          "dataset_ids": [
+            "harbour-extract"
+          ],
+          "datasets": [
+            "Harbour prison extract (synthetic)"
+          ],
+          "domains": [
+            "niem"
+          ],
+          "id": "case-held",
+          "level": "author",
+          "name": "Held rows review",
+          "tab_hidden": false
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "decision_reason": null,
+          "handling": {
+            "action_code": null,
+            "classification": "OFFICIAL",
+            "handling_code": "P",
+            "legal_basis": null,
+            "originator": "unit-1",
+            "owning_unit": "unit-1",
+            "review_date": null,
+            "sanitisation_code": null
+          },
+          "held_at": "2026-11-22T07:30:00Z",
+          "id": "held-a-1",
+          "investigation_id": "case-held",
+          "load_id": "load-held-a",
+          "reason": "the rule overran its budget",
+          "recipe_id": "recipe-held-a",
+          "recipe_version": 3,
+          "row": {
+            "amount": "9500",
+            "payer": "Jordan Reed"
+          },
+          "row_index": 11,
+          "rule_id": "rule-held-structuring",
+          "source": "/var/lib/osprey/ingest/uploaded/harbour-payments.csv",
+          "status": "held"
+        },
+        {
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "decision_reason": null,
+          "handling": {
+            "action_code": null,
+            "classification": "OFFICIAL",
+            "handling_code": "P",
+            "legal_basis": null,
+            "originator": "unit-1",
+            "owning_unit": "unit-1",
+            "review_date": null,
+            "sanitisation_code": null
+          },
+          "held_at": "2026-11-22T07:30:00Z",
+          "id": "held-a-2",
+          "investigation_id": "case-held",
+          "load_id": "load-held-a",
+          "reason": "the rule overran its budget",
+          "recipe_id": "recipe-held-a",
+          "recipe_version": 3,
+          "row": {
+            "amount": "9400",
+            "payer": "Jordan Reed"
+          },
+          "row_index": 12,
+          "rule_id": "rule-held-structuring",
+          "source": "/var/lib/osprey/ingest/uploaded/harbour-payments.csv",
+          "status": "held"
+        },
+        {
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "decision_reason": null,
+          "handling": {
+            "action_code": null,
+            "classification": "OFFICIAL",
+            "handling_code": "P",
+            "legal_basis": null,
+            "originator": "unit-1",
+            "owning_unit": "unit-1",
+            "review_date": null,
+            "sanitisation_code": null
+          },
+          "held_at": "2026-11-22T08:15:00Z",
+          "id": "held-b-1",
+          "investigation_id": "case-held",
+          "load_id": "load-held-b",
+          "reason": "the rule could not read the amount",
+          "recipe_id": "recipe-held-b",
+          "recipe_version": 3,
+          "row": {
+            "amount": "9900",
+            "payer": "Avery Lane"
+          },
+          "row_index": 3,
+          "rule_id": "rule-held-structuring",
+          "source": "/var/lib/osprey/ingest/uploaded/harbour-payments-week-2.csv",
+          "status": "held"
+        },
+        {
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "decision_reason": null,
+          "handling": {
+            "action_code": null,
+            "classification": "OFFICIAL",
+            "handling_code": "P",
+            "legal_basis": null,
+            "originator": "unit-1",
+            "owning_unit": "unit-1",
+            "review_date": null,
+            "sanitisation_code": null
+          },
+          "held_at": "2026-11-22T09:30:00Z",
+          "id": "held-d-1",
+          "investigation_id": "case-held",
+          "load_id": "load-held-d",
+          "reason": "the rule overran its budget",
+          "recipe_id": "recipe-held-d",
+          "recipe_version": 3,
+          "row": {
+            "amount": "9100",
+            "payer": "Jordan Reed"
+          },
+          "row_index": 2,
+          "rule_id": "rule-held-structuring",
+          "source": "/var/lib/osprey/ingest/uploaded/restricted-payments.csv",
+          "status": "held"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-held/held-rows",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "detail": "This source is marked above your clearance, so you cannot load it. A loader cleared for its marking must run it.",
+        "error": "source_above_clearance"
+      },
+      "json": {
+        "ids": [
+          "held-d-1"
+        ],
+        "reason": null
+      },
+      "method": "POST",
+      "path": "/v1/investigations/case-held/ingest/recipes/recipe-held-d/held-rows/release",
+      "query": {},
+      "status": 403
+    },
+    {
+      "body": {
+        "rights": [
+          "accept_types",
+          "add_ingest_files",
+          "ask_model",
+          "confirm_inferred",
+          "create_case",
+          "decide_held_rows",
+          "deploy_rules",
+          "draw_on_boards",
+          "edit_graph",
+          "edit_pipelines",
+          "edit_target_model",
+          "export",
+          "export_override",
+          "extract_files",
+          "investigate",
+          "keep_watches",
+          "load_screening_lists",
+          "manage_strength_influencers",
+          "merge_datasets",
+          "operate_schedules",
+          "promote_to_dataset",
+          "propose_link_type",
+          "propose_types",
+          "publish_pipelines",
+          "read_alert_queue",
+          "read_data_feeds",
+          "read_held_rows",
+          "read_reports",
+          "read_rule_audit",
+          "record_assessment",
+          "remove_case",
+          "resolve_entities",
+          "revert_loads",
+          "review_promotions",
+          "run_analysis",
+          "run_pipelines",
+          "schedule_pipelines",
+          "share_case",
+          "trace_ownership",
+          "triage_alerts",
+          "verify_pipelines"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/me/rights",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "created_at": "2026-11-02T09:00:00Z",
+          "created_by": "analyst-official",
+          "dataset_ids": [
+            "harbour-extract"
+          ],
+          "datasets": [
+            "Harbour prison extract (synthetic)"
+          ],
+          "domains": [
+            "niem"
+          ],
+          "id": "case-held",
+          "level": "author",
+          "name": "Held rows review",
+          "tab_hidden": false
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": [
+        {
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "decision_reason": null,
+          "handling": {
+            "action_code": null,
+            "classification": "OFFICIAL",
+            "handling_code": "P",
+            "legal_basis": null,
+            "originator": "unit-1",
+            "owning_unit": "unit-1",
+            "review_date": null,
+            "sanitisation_code": null
+          },
+          "held_at": "2026-11-22T07:30:00Z",
+          "id": "held-a-1",
+          "investigation_id": "case-held",
+          "load_id": "load-held-a",
+          "reason": "the rule overran its budget",
+          "recipe_id": "recipe-held-a",
+          "recipe_version": 3,
+          "row": {
+            "amount": "9500",
+            "payer": "Jordan Reed"
+          },
+          "row_index": 11,
+          "rule_id": "rule-held-structuring",
+          "source": "/var/lib/osprey/ingest/uploaded/harbour-payments.csv",
+          "status": "held"
+        },
+        {
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "decision_reason": null,
+          "handling": {
+            "action_code": null,
+            "classification": "OFFICIAL",
+            "handling_code": "P",
+            "legal_basis": null,
+            "originator": "unit-1",
+            "owning_unit": "unit-1",
+            "review_date": null,
+            "sanitisation_code": null
+          },
+          "held_at": "2026-11-22T07:30:00Z",
+          "id": "held-a-2",
+          "investigation_id": "case-held",
+          "load_id": "load-held-a",
+          "reason": "the rule overran its budget",
+          "recipe_id": "recipe-held-a",
+          "recipe_version": 3,
+          "row": {
+            "amount": "9400",
+            "payer": "Jordan Reed"
+          },
+          "row_index": 12,
+          "rule_id": "rule-held-structuring",
+          "source": "/var/lib/osprey/ingest/uploaded/harbour-payments.csv",
+          "status": "held"
+        },
+        {
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "decision_reason": null,
+          "handling": {
+            "action_code": null,
+            "classification": "OFFICIAL",
+            "handling_code": "P",
+            "legal_basis": null,
+            "originator": "unit-1",
+            "owning_unit": "unit-1",
+            "review_date": null,
+            "sanitisation_code": null
+          },
+          "held_at": "2026-11-22T08:15:00Z",
+          "id": "held-b-1",
+          "investigation_id": "case-held",
+          "load_id": "load-held-b",
+          "reason": "the rule could not read the amount",
+          "recipe_id": "recipe-held-b",
+          "recipe_version": 3,
+          "row": {
+            "amount": "9900",
+            "payer": "Avery Lane"
+          },
+          "row_index": 3,
+          "rule_id": "rule-held-structuring",
+          "source": "/var/lib/osprey/ingest/uploaded/harbour-payments-week-2.csv",
+          "status": "held"
+        },
+        {
+          "dataset_id": "harbour-extract",
+          "decided_at": null,
+          "decided_by": null,
+          "decision_reason": null,
+          "handling": {
+            "action_code": null,
+            "classification": "OFFICIAL",
+            "handling_code": "P",
+            "legal_basis": null,
+            "originator": "unit-1",
+            "owning_unit": "unit-1",
+            "review_date": null,
+            "sanitisation_code": null
+          },
+          "held_at": "2026-11-22T09:30:00Z",
+          "id": "held-d-1",
+          "investigation_id": "case-held",
+          "load_id": "load-held-d",
+          "reason": "the rule overran its budget",
+          "recipe_id": "recipe-held-d",
+          "recipe_version": 3,
+          "row": {
+            "amount": "9100",
+            "payer": "Jordan Reed"
+          },
+          "row_index": 2,
+          "rule_id": "rule-held-structuring",
+          "source": "/var/lib/osprey/ingest/uploaded/restricted-payments.csv",
+          "status": "held"
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-held/held-rows",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "OFFICIAL",
+  "levels": {
+    "case-held": "author"
+  },
+  "reader": "held-author-2",
+  "route": "held-routes",
+  "world": "withheld",
+  "written_by": "python -m scripts.page_goldens --write held-routes"
+}

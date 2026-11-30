@@ -1,7 +1,7 @@
 """Scenario CH: load rules (the Checks step) as a page of the GOV.UK tree (slice CK1; ADR-152 decision 12, "each rebuilt screen's
 acceptance scenario is written first, run against today's React screen, then the page is built to pass it").
 
-`spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario CH", directly after Scenario C) holds one row per behaviour of the React load-rules
+`spec/08_ACCEPTANCE_SCENARIOS.md` ("Scenario CH", directly after the Published packs' Scenario PB since main's GR5a1 and GR6a1, which took the place after C) holds one row per behaviour of the React load-rules
 screen the page rebuilds. Each row names (a) the source it was read from, by path and by words that must be in that file today, and
 (b) the page's test that proves it, by id; every row runs on the GOV.UK tree. This file holds them in step:
 
@@ -138,8 +138,8 @@ def problems(data: dict[str, Any]) -> list[str]:
     rows = rows_of(data["spec"])
     if not rows:
         return [f"spec/08 has no `{SECTION}` section with scenario rows"]
-    if section_follows(data["spec"]) != "Scenario C":
-        found.append(f"Scenario CH follows {section_follows(data['spec'])!r}, not Scenario C")
+    if section_follows(data["spec"]) != "Scenario PB":
+        found.append(f"Scenario CH follows {section_follows(data['spec'])!r}, not Scenario PB")
     titled = {name: set(TITLE.findall(text)) for name, text in data["tests"].items()}
     for name in PAGE_TESTS:
         if name not in data["tests"]:
@@ -220,7 +220,7 @@ def route_problems(data: dict[str, Any]) -> list[str]:
 def test_there_is_a_scenario_ch_directly_after_c() -> None:
     spec = read(SPEC)
     assert SECTION in spec
-    assert section_follows(spec) == "Scenario C"
+    assert section_follows(spec) == "Scenario PB"
     assert len(rows_of(spec)) == len(BRIEF)
 
 
