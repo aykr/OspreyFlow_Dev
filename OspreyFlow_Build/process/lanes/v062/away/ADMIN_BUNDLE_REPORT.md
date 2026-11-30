@@ -1,4 +1,4 @@
-State: RUNNING (15:44 UTC: every unit in and the owner's checks done; the full gate waits for memory under 20 GB (22.1 GB))
+State: RUNNING (16:08 UTC: the full gate, make -k ci then make -k test, started 15:49)
 
 # ADMIN bundle report (bundling session on the server, 30 November 2026)
 
