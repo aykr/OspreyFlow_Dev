@@ -114,9 +114,7 @@ def authorise(
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        prog="python -m scripts.seed_enron", description=__doc__
-    )
+    parser = argparse.ArgumentParser(prog="python -m scripts.seed_enron", description=__doc__)
     parser.add_argument("--case-name", required=True)
     parser.add_argument("--grant", action="append", default=[], metavar="ACCOUNT=LEVEL")
     parser.add_argument("--attested-checkout", action="store_true")
@@ -241,9 +239,7 @@ async def _run(args: argparse.Namespace) -> int:
     client = ArcadeDBClient(ArcadeDBConfig.from_env(database))
     try:
         await client.create_database_if_absent()
-        graph = cast(
-            GraphPort, stamping(GraphArcadeDBAdapter(client, scheme), dataset=ENRON.id)
-        )
+        graph = cast(GraphPort, stamping(GraphArcadeDBAdapter(client, scheme), dataset=ENRON.id))
         await graph.apply_schema(ontology)
         if args.replace_graph:
             removed = await clear_seeded_graph(
@@ -351,9 +347,7 @@ def graph_plan(*, present: bool, replace_graph: bool, replace_links: bool, event
     return "refuse"
 
 
-def events_plan(
-    *, already_loaded: bool, replace_events: bool, replace_links: bool = False
-) -> str:
+def events_plan(*, already_loaded: bool, replace_events: bool, replace_links: bool = False) -> str:
     """What to do about a case's events: load them for the first time, replace them because the
     caller asked, `keep` them when only the links are being rewritten (the events are already
     right, and loading them again would double every count), or refuse because they are there and

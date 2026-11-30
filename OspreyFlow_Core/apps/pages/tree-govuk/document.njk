@@ -44,7 +44,9 @@
 {% else %}
 <p>{{ words.noMarks }}</p>
 {% endif %}
-<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+{% if view.pieces.length and markHref %}<p><a href="{{ markHref }}">{{ markLink }}</a></p>
+{% endif %}{% if findingsHref %}<p><a href="{{ findingsHref }}">{{ findingsLink }}</a></p>
+{% endif %}<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "add" %}
 <h1>{{ add.title }}</h1>

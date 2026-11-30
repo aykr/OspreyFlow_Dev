@@ -76,9 +76,7 @@ def write_contact_sheet(plan: pid_plan.Plan, out_dir: Path) -> Path:
         (out_dir / "pictures" / (key.replace(":", "_") + ".png")).read_bytes()
         for key in picture_sample(plan)
     ]
-    sheet.write_bytes(
-        pid_pictures.contact_sheet(pictures, columns=SHEET_COLUMNS, tile=SHEET_TILE)
-    )
+    sheet.write_bytes(pid_pictures.contact_sheet(pictures, columns=SHEET_COLUMNS, tile=SHEET_TILE))
     return sheet
 
 

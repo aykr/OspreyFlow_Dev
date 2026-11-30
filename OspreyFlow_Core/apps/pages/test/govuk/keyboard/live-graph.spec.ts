@@ -2,7 +2,7 @@
 // `CANVAS_ACTIONS` id the live page offers (`OFFERED_LIVE_ACTIONS`) and each `MATRIX_ACTIONS` id its live Matrix offers
 // (`OFFERED_LIVE_MATRIX_ACTIONS`), each proving its action end to end and calling `registerCovered` where it does, and a last case that
 // checks every offered id was proved (`assertAllCovered`). The ids it does not offer are `NOT_OFFERED_LIVE_ACTIONS`, each with the slice
-// that will. The page runs against the real proxy and a fixture stream (`liveGraphServer.ts`). No `page.mouse`, no `.click()`.
+// that will. Exporting the chart (slice AE3, scenario AS41) is proved by its own two cases. The page runs against the real proxy and a fixture stream (`liveGraphServer.ts`). No `page.mouse`, no `.click()`.
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
@@ -824,6 +824,58 @@ test("LP2: a case with no dated events says so, and Tab reaches no playback cont
 
 test("LP3: every playback action the live page offers was proved by a case above", () => {
   assertAllCovered("TIMELINE_PLAYBACK_ACTIONS", OFFERED_TIMELINE_PLAYBACK);
+});
+
+// Exporting the chart by keyboard alone (slice AE3; scenario AS41; rule 13): *Export the chart* reached by Tab, the export sent by Enter
+// and ending in its download; and a blocked export's override typed and sent by keys alone.
+test("AS41: Export the chart reached by Tab, sent by Enter, ending in its download", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, chartLedger }) => {
+      await live(page, base);
+      await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
+      const exportButton = page.getByRole("button", { name: "Export the chart" });
+      await expect(exportButton).toBeVisible();
+      await tabTo(page, exportButton);
+      await page.keyboard.press("Enter");
+      const send = page.getByRole("dialog", { name: "Export the chart" }).getByRole("button", { name: "Export", exact: true });
+      await expect(send).toBeFocused();
+      const arrived = page.waitForEvent("download");
+      await page.keyboard.press("Enter");
+      expect((await arrived).suggestedFilename()).toMatch(/^osprey-chart-k-harbour-.+\.png$/);
+      expect(chartLedger).toHaveLength(1);
+      // Escape puts the panel away and gives the focus back.
+      await page.keyboard.press("Escape");
+      await expect(exportButton).toBeFocused();
+    },
+    { snapshots: [LINE], level: "editor", rights: ["investigate", "export"] },
+  );
+});
+
+test("AS41: a chart an originator must sign off, the override typed and sent by keys alone", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, chartCalls, chartLedger }) => {
+      await live(page, base);
+      await expect(canvasOf(page)).toHaveAttribute("data-level", "editor");
+      await tabTo(page, page.getByRole("button", { name: "Export the chart" }));
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      const justification = page.getByLabel("Justification");
+      await expect(justification).toBeFocused();
+      await page.keyboard.type("Agreed with the originator by telephone.");
+      await page.keyboard.press("Tab");
+      await page.keyboard.type("ORIG-2026-114");
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Export with override" })).toBeFocused();
+      const arrived = page.waitForEvent("download");
+      await page.keyboard.press("Enter");
+      await arrived;
+      expect(chartLedger.map((l) => [l.justification_given, l.originator_reference_given])).toEqual([[true, true]]);
+      expect(JSON.parse(chartCalls.filter((c) => c.method === "POST").at(-1)?.body ?? "{}")).toMatchObject({ justification: "Agreed with the originator by telephone.", originator_reference: "ORIG-2026-114" });
+    },
+    { snapshots: [LINE], level: "editor", rights: ["investigate", "export", "export_override"], chart: { consult: ["b"] } },
+  );
 });
 
 test("LK14: every action the live page offers was proved by a case above", () => {

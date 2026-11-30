@@ -47,6 +47,8 @@ _DRAMA_PREFIXES = frozenset(
 def _is_drama_number(parsed: phonenumbers.PhoneNumber) -> bool:
     national = phonenumbers.national_significant_number(parsed)
     return parsed.country_code == 44 and len(national) == 10 and national[:7] in _DRAMA_PREFIXES
+
+
 _TRUNK_PARENTHESIS = re.compile(r"\(0\)")
 #: A trailing extension, the one place a letter belongs in a number (`01621926368x123`).
 _EXTENSION = re.compile(r"\s*(?:ext\.?|extension|x)\s*\d+\s*$", re.IGNORECASE)

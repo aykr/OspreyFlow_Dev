@@ -1,0 +1,32 @@
+d246: note: /home/ospreyflow_build/away-gr1e2-base/OspreyFlow_Core has no .venv yet (REPO=/home/ospreyflow_build/away-gr1e2-base bash d246_env.sh builds it)
+[31m     [31m×[31m VF12: the data block holds exactly what the tables count, re-keyed, in mountGraph's shape, with one region above the tables[39m[32m 110[2mms[22m[39m
+[31m     [31m×[31m VF15: read-only: the module asks the Conduit nothing and mounts no expansion, drag or write; only the reading actions are offered[39m[32m 1[2mms[22m[39m
+[31m     [31m×[31m VF16: access control (rule 4): a refused Test, without the right or for another unit's pipeline, draws no block and no graph; nothing is kept between renders[39m[32m 53[2mms[22m[39m
+[31m       [31m×[31m VF17: the production build holds Verify's page entry with Sigma in it, and a Studio module importing Sigma is refused[39m[32m 137[2mms[22m[39m
+[31m     [31m×[31m VF18: the graph is drawn only up to GG2a's measured gate, never in part; past it the region says so, with the tables[39m[32m 1[2mms[22m[39m
+[31m     [31m×[31m VF19: the row: studio-verify's route is /studio/verify, listed once, and the row names VF1 to VF19[39m[32m 3[2mms[22m[39m
+     [32m✓[39m VF1: the Test's counts in React's words, and Entities and Edges as tables with captions and headers[32m 157[2mms[22m[39m
+     [32m✓[39m VF2: the rejected rows are a table of cause, count and samples[32m 32[2mms[22m[39m
+     [32m✓[39m VF3: the alerts the sample would raise, an alert and a hold each in React's words, and the checks a dry run cannot judge[32m 26[2mms[22m[39m
+     [32m✓[39m VF4: none raised is React's sentence; and no rule at all is React's[32m 58[2mms[22m[39m
+     [32m✓[39m VF5: the Test runs only on the button's POST, never on a GET, a reload or a link[32m 88[2mms[22m[39m
+     [32m✓[39m VF6: each refusal the Test names by its code is React's sentence[32m 158[2mms[22m[39m
+     [32m✓[39m VF7: the Test is the person's: without the right, disabled with the reason and refused when posted; another unit's pipeline and none alike[32m 70[2mms[22m[39m
+[31m     [31m×[31m VF8: the dry run's nodes and edges reach the page only in the graph module's data block, re-keyed: no id in the page, nothing of a node in its words[39m[32m 22[2mms[22m[39m
+     [32m✓[39m VF9: the Test without its anti-forgery token is refused, and the Conduit is never asked[32m 8[2mms[22m[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 7 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m test/govuk/studio-verify-graph.test.ts[2m > [22mVerify's graph on the GOV.UK tree (Scenario VF, IS5g2)[2m > [22mVF12: the data block holds exactly what the tables count, re-keyed, in mountGraph's shape, with one region above the tables
+[41m[1m FAIL [22m[49m test/govuk/studio-verify-graph.test.ts[2m > [22mVerify's graph on the GOV.UK tree (Scenario VF, IS5g2)[2m > [22mVF15: read-only: the module asks the Conduit nothing and mounts no expansion, drag or write; only the reading actions are offered
+[41m[1m FAIL [22m[49m test/govuk/studio-verify-graph.test.ts[2m > [22mVerify's graph on the GOV.UK tree (Scenario VF, IS5g2)[2m > [22mVF16: access control (rule 4): a refused Test, without the right or for another unit's pipeline, draws no block and no graph; nothing is kept between renders
+[41m[1m FAIL [22m[49m test/govuk/studio-verify-graph.test.ts[2m > [22mVerify's graph on the GOV.UK tree (Scenario VF, IS5g2)[2m > [22mVF17: Sigma only with the graph module's page entries[2m > [22mVF17: the production build holds Verify's page entry with Sigma in it, and a Studio module importing Sigma is refused
+[41m[1m FAIL [22m[49m test/govuk/studio-verify-graph.test.ts[2m > [22mVerify's graph on the GOV.UK tree (Scenario VF, IS5g2)[2m > [22mVF18: the graph is drawn only up to GG2a's measured gate, never in part; past it the region says so, with the tables
+[41m[1m FAIL [22m[49m test/govuk/studio-verify-graph.test.ts[2m > [22mVerify's graph on the GOV.UK tree (Scenario VF, IS5g2)[2m > [22mVF19: the row: studio-verify's route is /studio/verify, listed once, and the row names VF1 to VF19
+[41m[1m FAIL [22m[49m test/govuk/studio-verify.test.ts[2m > [22mVerify on the GOV.UK tree, as tables (Scenario VF)[2m > [22mVF8: the dry run's nodes and edges reach the page only in the graph module's data block, re-keyed: no id in the page, nothing of a node in its words
+[2m Test Files [22m [1m[31m2 failed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m7 failed[39m[22m[2m | [22m[1m[32m8 passed[39m[22m[90m (15)[39m
+E       assert ["FUNCTIONS r...oses the row'] == []
+E         
+E         Left contains 2 more items, first extra item: "FUNCTIONS row studio-verify does not name ['VF12', 'VF13', 'VF14', 'VF15', 'VF16', 'VF17', 'VF18', 'VF19']"
+E         Use -v to get more diff
+FAILED ../OspreyFlow_Build/tests/glass_trees/test_govuk_studio_verify_scenario.py::test_the_real_inputs_have_no_problem
+1 failed, 13 passed in 3.93s

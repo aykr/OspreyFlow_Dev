@@ -60,4 +60,3 @@ def place_jar(jar: Path, tiles: Path) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(jar, target)
     return target
-

@@ -160,8 +160,12 @@ def stix_objects() -> list[dict[str, Any]]:
         }  # fmt: skip
         objects.append(
             _sdo(
-                "observed-data", f"{index}:{host}", first_observed=when, last_observed=when,
-                number_observed=1, object_refs=[source["id"], target["id"], traffic["id"]],
+                "observed-data",
+                f"{index}:{host}",
+                first_observed=when,
+                last_observed=when,
+                number_observed=1,
+                object_refs=[source["id"], target["id"], traffic["id"]],
             )  # fmt: skip
         )
         for sco in (source, target, traffic):
@@ -275,9 +279,11 @@ def graph() -> CyberGraph:
     for index, (host, server_index, when) in enumerate(OBSERVATIONS):
         observed = objects[stix_id("observed-data", f"{index}:{host}")]
         document = add(
-            _node("Document", observed["id"],
-                  {"title": f"Observed data: {host} to {SERVERS[server_index][1]}",
-                   "sent_at": when})  # fmt: skip
+            _node(
+                "Document",
+                observed["id"],
+                {"title": f"Observed data: {host} to {SERVERS[server_index][1]}", "sent_at": when},
+            )  # fmt: skip
         )
         victim_host = add(_endpoint(host, "ip"))
         server_address = add(_endpoint(SERVERS[server_index][1], "ip"))

@@ -2,7 +2,8 @@
     scripts, and the case's saved views as links to their own pages, each of which draws its view as tables. With scripts on, the graph
     module (`modules/graph/live-graph.page.ts`) hides the sentence, shows the canvas region, which stays hidden without it, and draws the
     case's working set from its live stream. With scripts on an Editor expands it (slice GG2f1a: the menu, the prompts and *Show links
-    among the view*, each filled by the module, which writes through the `/v1` forwarder); with scripts off nothing here writes. The words are `server/views/liveGraphWords.ts`'s. -#}
+    among the view*, each filled by the module, which writes through the `/v1` forwarder), and a holder of `export` at Editor is offered
+    *Export the chart* (slice AE3: a panel the module fills, the gate first, then the picture); with scripts off nothing here writes. The words are `server/views/liveGraphWords.ts`'s. -#}
 {% extends "layout.njk" %}
 {% block content %}
 {% if view.kind == "live" %}
@@ -44,6 +45,27 @@
 <button type="button" class="btn" data-action="zoom-in">{{ words.zoomIn }}</button>
 <button type="button" class="btn" data-action="zoom-out">{{ words.zoomOut }}</button>
 <button type="button" class="btn" data-action="fit">{{ words.fit }}</button>
+</div>
+<p class="live-graph__export"><button type="button" class="btn" data-action="export-chart" hidden>{{ words.exportChart }}</button></p>
+<div class="live-graph__prompt" id="live-graph-export" role="dialog" aria-modal="true" aria-labelledby="live-graph-export-heading" hidden>
+<h2 id="live-graph-export-heading">{{ words.exportChart }}</h2>
+<p>{{ words.exportChartLede }}</p>
+<div id="live-graph-export-problems" class="govuk-error-summary" role="alert" hidden><ul id="live-graph-export-problem-list"></ul></div>
+<div id="live-graph-export-blocked" hidden>
+<p id="live-graph-export-blocked-intro"></p>
+<ul id="live-graph-export-blocked-items"></ul>
+</div>
+<div id="live-graph-export-override" hidden>
+<p>{{ words.overrideLede }}</p>
+<label class="label" for="live-graph-export-justification">{{ words.justification }}</label>
+<textarea class="input" id="live-graph-export-justification" maxlength="2000" rows="3"></textarea>
+<label class="label" for="live-graph-export-reference">{{ words.originatorReference }}</label>
+<input class="input" id="live-graph-export-reference" type="text" maxlength="200">
+<button type="button" class="btn" data-action="export-override">{{ words.overrideButton }}</button>
+</div>
+<p id="live-graph-export-status" role="status" aria-live="polite"></p>
+<button type="button" class="btn" data-action="export-send">{{ words.exportSend }}</button>
+<button type="button" class="btn" data-action="export-cancel">{{ words.cancel }}</button>
 </div>
 <section class="live-graph__legend" id="live-graph-legend" data-position="top-right" aria-labelledby="live-graph-legend-heading">
 <h2 id="live-graph-legend-heading"><button type="button" class="btn" data-action="legend-fold" aria-expanded="true">{{ words.legend }}</button></h2>
@@ -150,6 +172,7 @@
 {% endfor %}</ul>
 {% else %}<p>{{ words.noViews }}</p>
 {% endif %}
+<p><a href="{{ view.history }}">{{ words.history }}</a></p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "ended" %}

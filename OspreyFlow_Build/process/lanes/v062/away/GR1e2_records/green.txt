@@ -1,0 +1,12 @@
+[2m Test Files [22m [1m[32m5 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[32m101 passed[39m[22m[90m (101)[39m
+PASS (326 resolved packages, 409 source files, 130 modules reached, 0 bundle files)
+packages/glass-shared (no drawing library)
+PASS
+> tsc --noEmit
+
+> eslint .
+
+FAILED ../OspreyFlow_Build/tests/test_doc_citations_check.py::test_the_repository_itself_is_clean
+1 failed, 958 passed, 2 warnings in 149.83s (0:02:29)
+All checks passed!

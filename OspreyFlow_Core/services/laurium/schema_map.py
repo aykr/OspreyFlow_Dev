@@ -111,9 +111,7 @@ def _type(prop: Any, name: str) -> Any:
         for key, sub in properties.items():
             inner = _type(sub, f"{name}.{key}")
             fields[key] = (inner, ...) if key in required else (inner | None, None)
-        return create_model(
-            _model_name(name), __config__=ConfigDict(extra="forbid"), **fields
-        )
+        return create_model(_model_name(name), __config__=ConfigDict(extra="forbid"), **fields)
     raise UnsupportedSchema(f"{name!r} has a type Laurium is not given: {kind!r}")
 
 

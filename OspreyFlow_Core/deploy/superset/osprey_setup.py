@@ -33,8 +33,7 @@ with app.app_context():
 
     reader = sm.find_role(READER) or sm.add_role(READER)
     reader.permissions = [
-        p for p in gamma.permissions
-        if is_reader_permission(p.permission.name, p.view_menu.name)
+        p for p in gamma.permissions if is_reader_permission(p.permission.name, p.view_menu.name)
     ]
     # Superset's own name for the schema permission — since 4.1 it includes the catalog
     # ("[db].[catalog].[schema]"); a name written by hand without it matched no chart.

@@ -64,9 +64,7 @@ def apply_transform(
         for part in raw_args.split(","):
             key, sep, val = part.partition("=")
             if not sep:
-                raise NormalisationError(
-                    "transform", spec, f"argument {part!r} is not `key=value`"
-                )
+                raise NormalisationError("transform", spec, f"argument {part!r} is not `key=value`")
             # An explicit argument here overrides the connector default set above.
             kwargs[key.strip()] = val.strip()
     # ADR-104: `part=` names which part of a structured result the binding takes. It is not the

@@ -1,0 +1,185 @@
+{#- A case's brief written by form (slice GR1g1; scenario CS's rows CS86 to CS100), drawn on the server and complete without a script. The
+    brief as the route sent it, in its order: its priority, then its requirements as an ordered list, each with its status in words; for
+    the case's Author holding the right to share cases, the forms: the priority's text box, each requirement's *Change* and *Remove* links
+    and its status button, and the add form (not drawn at twenty). A requirement is changed on its own page and removed after a page that
+    asks first. Every form is a POST to `/cases` with this session's anti-forgery token, the case and, for a requirement, its id in a
+    hidden field: an id is never words. The error summary and the notification banner are marked up as the GOV.UK Design System marks
+    them up. The words are `server/views/caseBriefWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% macro hidden(csrf, action, caseId) %}<input type="hidden" name="_csrf" value="{{ csrf }}">
+<input type="hidden" name="action" value="{{ action }}">
+<input type="hidden" name="case" value="{{ caseId }}">
+{% endmacro %}
+{% macro textBox(words, id, label, hint, value, problem) %}
+<div class="govuk-form-group{% if problem and problem.field == id %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="{{ id }}">{{ label }}</label>
+<p id="{{ id }}-hint" class="govuk-hint">{{ hint }}</p>
+{% if problem and problem.field == id %}<p id="{{ id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ problem.problem }}</p>
+{% endif %}<textarea class="govuk-textarea{% if problem and problem.field == id %} govuk-textarea--error{% endif %}" id="{{ id }}" name="text" rows="3" aria-describedby="{{ id }}-hint{% if problem and problem.field == id %} {{ id }}-error{% endif %}">{{ value }}</textarea>
+</div>
+{% endmacro %}
+{% block content %}
+{% if said %}
+<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="brief-banner-title">
+<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="brief-banner-title">{{ words.bannerTitle }}</h2></div>
+<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ said }}</p></div>
+</div>
+{% endif %}
+{% if problem %}
+<div class="govuk-error-summary">
+<div role="alert" tabindex="-1">
+<h2 class="govuk-error-summary__title">{{ words.errorTitle }}</h2>
+<div class="govuk-error-summary__body">
+<ul class="govuk-list govuk-error-summary__list"><li><a href="#{{ problem.field }}">{{ problem.problem }}</a></li></ul>
+</div>
+</div>
+</div>
+{% endif %}
+{% if view.kind == "page" %}
+<h1>{{ words.title }}</h1>
+<p>{{ view.name }}</p>
+<p>{{ words.lede }}</p>
+{% if not view.author %}<p>{% if view.rightsUnread %}{{ words.rightsUnread }}{% else %}{{ words.notAuthor }}{% endif %}</p>
+{% endif %}
+<h2 id="priority">{{ words.priorityHeading }}</h2>
+{% if view.author %}
+<form method="post" action="/cases" novalidate>
+{{ hidden(csrfToken, "brief-priority", caseId) }}
+{{ textBox(words, "brief-priority", words.priorityLabel, words.priorityHint, view.priorityTyped, problem) }}
+<button type="submit" class="btn btn--primary">{{ words.savePriority }}</button>
+</form>
+{% elif view.priority %}
+<p>{{ view.priority }}</p>
+{% endif %}
+<h2 id="brief-requirements">{{ words.requirementsHeading }}</h2>
+{% if view.requirements.length %}
+{% if view.author %}<p>{{ words.rule5 }}</p>
+{% endif %}<ol>
+{% for r in view.requirements %}<li><p>{{ r.text }}</p><p>{{ r.status }}</p>{% if r.answered %}<p>{{ r.answered }}</p>{% endif %}{% if view.author %}
+<p><a href="{{ r.changeHref }}">{{ words.change }}<span class="visually-hidden"> requirement {{ r.number }}</span></a></p>
+<p><a href="{{ r.removeHref }}">{{ words.remove }}<span class="visually-hidden"> requirement {{ r.number }}</span></a></p>
+<form method="post" action="/cases" novalidate>
+{{ hidden(csrfToken, "brief-status", caseId) }}<input type="hidden" name="requirement" value="{{ r.id }}">
+<input type="hidden" name="status" value="{% if r.answeredNow %}open{% else %}answered{% endif %}">
+<button type="submit" class="btn">{% if r.answeredNow %}{{ words.markOpen }}{% else %}{{ words.markAnswered }}{% endif %}<span class="visually-hidden">: requirement {{ r.number }}</span></button>
+</form>{% endif %}
+{% if r.things.length %}<p>{{ words.attached }}</p>
+<ul>{% for t in r.things %}<li>{{ t.said }}{% if view.author %}
+<form method="post" action="/cases" novalidate>
+{{ hidden(csrfToken, "brief-detach", caseId) }}<input type="hidden" name="requirement" value="{{ r.id }}">
+<input type="hidden" name="kind" value="{{ t.kind }}">
+<input type="hidden" name="attachment" value="{{ t.id }}">
+<button type="submit" class="btn">{{ words.takeOff }}<span class="visually-hidden">: {{ t.title }}</span></button>
+</form>{% endif %}</li>
+{% endfor %}</ul>
+{% endif %}{% if view.author %}{% if r.thingsFull %}<p>{{ words.fullAttachments }}</p>
+{% else %}<p><a href="{{ r.attachHref }}">{{ words.attach }}<span class="visually-hidden"> to requirement {{ r.number }}</span></a></p>
+{% endif %}{% endif %}</li>
+{% endfor %}</ol>
+{% else %}
+<p>{{ words.noRequirements }}</p>
+{% endif %}
+{% if view.author %}
+<h2 id="add">{{ words.addHeading }}</h2>
+{% if view.full %}
+<p>{{ words.full }}</p>
+{% else %}
+<form method="post" action="/cases" novalidate>
+{{ hidden(csrfToken, "brief-add", caseId) }}
+{{ textBox(words, "brief-add", words.requirementLabel, words.requirementHint, view.addTyped, problem) }}
+<button type="submit" class="btn btn--primary">{{ words.addButton }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% elif view.kind == "change" %}
+<h1>{{ words.changeTitle }}</h1>
+<p>{{ view.name }}</p>
+{% if view.author %}
+<form method="post" action="/cases" novalidate>
+{{ hidden(csrfToken, "brief-change", caseId) }}<input type="hidden" name="requirement" value="{{ view.target.id }}">
+{{ textBox(words, "brief-change", words.requirementLabel, words.requirementHint, view.target.typed, problem) }}
+<button type="submit" class="btn btn--primary">{{ words.changeButton }}</button>
+</form>
+{% else %}
+<p>{{ view.target.text }}</p>
+<p>{% if view.rightsUnread %}{{ words.rightsUnread }}{% else %}{{ words.notAuthor }}{% endif %}</p>
+{% endif %}
+<p><a href="{{ briefHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "remove" %}
+<h1>{{ words.removeTitle }}</h1>
+<p>{{ view.target.text }}</p>
+{% if view.author %}
+<p>{{ words.removeLede }}</p>
+<form method="post" action="/cases" novalidate>
+{{ hidden(csrfToken, "brief-remove", caseId) }}<input type="hidden" name="requirement" value="{{ view.target.id }}">
+<button type="submit" class="btn btn--warning">{{ words.removeButton }}</button>
+</form>
+{% else %}
+<p>{% if view.rightsUnread %}{{ words.rightsUnread }}{% else %}{{ words.notAuthor }}{% endif %}</p>
+{% endif %}
+<p><a href="{{ briefHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "attach" %}
+<h1>{{ words.attachTitle }}</h1>
+<p>{{ view.target.text }}</p>
+{% if not view.author %}
+<p>{% if view.rightsUnread %}{{ words.rightsUnread }}{% else %}{{ words.notAuthor }}{% endif %}</p>
+{% elif view.attach.full %}
+<p id="attach">{{ words.fullAttachments }}</p>
+{% else %}
+<p>{{ words.attachLede }}</p>
+<form method="get" action="/cases">
+<input type="hidden" name="case" value="{{ caseId }}">
+<input type="hidden" name="brief" value="1">
+<input type="hidden" name="attach" value="{{ view.target.id }}">
+<div class="govuk-form-group">
+<fieldset class="govuk-fieldset">
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ words.chooseKind }}</legend>
+<div class="govuk-radios">
+{% for k in view.attach.kinds %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ k.id }}" name="kind" type="radio" value="{{ k.value }}"{% if k.checked %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="{{ k.id }}">{{ k.label }}</label></div>
+{% endfor %}</div>
+</fieldset>
+</div>
+<button type="submit" class="btn">{{ words.continue }}</button>
+</form>
+{% if view.attach.kind %}
+{% if view.attach.unread %}
+<p role="alert" id="attach">{{ words.listUnread(view.attachPlural) }}</p>
+{% elif not view.attach.choices.length %}
+<p id="attach">{{ words.noThings(view.attachPlural) }}</p>
+{% else %}
+<form method="post" action="/cases" novalidate>
+{{ hidden(csrfToken, "brief-attach", caseId) }}<input type="hidden" name="requirement" value="{{ view.target.id }}">
+<input type="hidden" name="kind" value="{{ view.attach.kind }}">
+<div class="govuk-form-group{% if problem and problem.field == 'attach' %} govuk-form-group--error{% endif %}">
+<fieldset class="govuk-fieldset" id="attach">
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ words.chooseThing(view.attachPlural) }}</legend>
+{% if problem and problem.field == 'attach' %}<p id="attach-error" class="govuk-error-message">{{ words.errorPrefix }} {{ problem.problem }}</p>
+{% endif %}<div class="govuk-radios">
+{% for c in view.attach.choices %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ c.id }}" name="attachment" type="radio" value="{{ c.value }}"> <label class="govuk-label govuk-radios__label" for="{{ c.id }}">{{ c.label }}</label></div>
+{% endfor %}</div>
+</fieldset>
+</div>
+<button type="submit" class="btn btn--primary">{{ words.attachButton }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% endif %}
+<p><a href="{{ briefHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "not-author" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.notAuthor }}</p>
+<p><a href="{{ briefHref }}">{{ words.toBrief }}</a></p>
+{% elif view.kind == "write-failed" %}
+<h1>{{ words.writeFailedTitle }}</h1>
+<p role="alert">{{ words.writeFailed }}</p>
+<p><a href="{{ briefHref }}">{{ words.toBrief }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ ended }}</p>
+{% else %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

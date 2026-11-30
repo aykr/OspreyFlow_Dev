@@ -213,8 +213,10 @@ def _cmd_list(_args: argparse.Namespace) -> int:
         print("No real-data exceptions configured.")
         return 0
     for e in entries:
-        print(f"- {e.dataset}: {', '.join(e.approved_uses)} — added {e.added_date} by {e.added_by} "
-              f"for {e.device!r}")
+        print(
+            f"- {e.dataset}: {', '.join(e.approved_uses)} — added {e.added_date} by {e.added_by} "
+            f"for {e.device!r}"
+        )
         print(f"  justification: {e.justification}")
         print(f"  decision_record: {e.decision_record}")
         if e.revisit:

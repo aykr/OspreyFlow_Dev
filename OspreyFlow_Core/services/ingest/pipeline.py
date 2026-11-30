@@ -66,9 +66,7 @@ def pipeline_from_recipe(draft: StudioRecipeDraft) -> PipelineGraph:
         ),
     ]
     chain = ["domain", "source", "profile", "map", "load"]
-    edges = [
-        {"source": a, "target": b} for a, b in zip(chain, chain[1:], strict=False)
-    ]
+    edges = [{"source": a, "target": b} for a, b in zip(chain, chain[1:], strict=False)]
     return PipelineGraph.model_validate({"nodes": nodes, "edges": edges})
 
 
@@ -105,9 +103,7 @@ def pipeline_rule_violations(graph: PipelineGraph) -> list[str]:
     if len(roots) == 0:
         problems.append("the pipeline has no domain model; every pipeline starts from one")
     elif len(roots) > 1:
-        problems.append(
-            "the pipeline has more than one domain model; exactly one is its root"
-        )
+        problems.append("the pipeline has more than one domain model; exactly one is its root")
 
     # Kahn's algorithm: anything left over sits on a cycle.
     indegree = dict.fromkeys(known, 0)
@@ -132,9 +128,7 @@ def pipeline_rule_violations(graph: PipelineGraph) -> list[str]:
         for node in graph.nodes:
             reaches_load = _reaches(graph, node.id, PipelineNodeKind.LOAD)
             if node.kind is PipelineNodeKind.SOURCE and not reaches_load:
-                problems.append(
-                    f"source '{node.label}' reaches no load; its rows would go nowhere"
-                )
+                problems.append(f"source '{node.label}' reaches no load; its rows would go nowhere")
 
     for node in graph.nodes:
         if node.kind is PipelineNodeKind.DOMAIN_MODEL:
@@ -291,9 +285,7 @@ def pipeline_with_staging(graph: PipelineGraph, staging: Sequence[StagingStep]) 
     maps = [n.id for n in kept if n.kind is PipelineNodeKind.MAP]
     # With steps, Map reads only the last step's table: no source or profile feeds it directly
     # (the gate's own rule, `staging_graph_violations`).
-    feeders = {
-        n.id for n in kept if n.kind in (PipelineNodeKind.SOURCE, PipelineNodeKind.PROFILE)
-    }
+    feeders = {n.id for n in kept if n.kind in (PipelineNodeKind.SOURCE, PipelineNodeKind.PROFILE)}
     edges = [
         e
         for e in graph.edges

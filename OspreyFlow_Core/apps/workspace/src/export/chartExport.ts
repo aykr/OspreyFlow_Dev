@@ -28,36 +28,13 @@ import type { Attributes } from "graphology-types";
 import type Sigma from "sigma";
 import type { EdgeReducer, NodeReducer } from "sigma/types";
 
-import { embedPngTextChunks } from "./pngMark";
+import { chartWatermarkText, embedChartMark } from "@ospreyflow/glass-shared";
 import type { ExportMark } from "@ospreyflow/glass-shared";
 
-/** The mark's own fields, flattened to the string keyword/text pairs a PNG `tEXt` chunk can carry
- * — every `ExportMark` field, `resolution_threshold` stringified since PNG text chunks are text
- * only. */
-export function chartMarkFields(mark: ExportMark): Record<string, string> {
-  return {
-    osprey_mark: mark.osprey_mark,
-    investigation_id: mark.investigation_id,
-    exported_at: mark.exported_at,
-    resolution_threshold: String(mark.resolution_threshold),
-    handling_level: mark.handling_level,
-  };
-}
-
-/** Pure: embeds the mark's own fields into `pngBytes` as `tEXt` chunks
- * (`02_GLASS_FRONTEND.md` §10.3's "embedded machine-readable image metadata"). Throws if
- * `pngBytes` is not a real PNG — `embedPngTextChunks`'s own "fail loudly, never dropped silently"
- * posture, unchanged here. */
-export function embedChartMark(pngBytes: Uint8Array, mark: ExportMark): Uint8Array {
-  return embedPngTextChunks(pngBytes, chartMarkFields(mark));
-}
-
-/** The visible watermark text — one line, bottom-right, the same fields the embedded metadata
- * carries so a human reading the image and a system reading its metadata agree on what the mark
- * says (`02_GLASS_FRONTEND.md` §10.3's own "carrying the same fields"). */
-export function chartWatermarkText(mark: ExportMark): string {
-  return `${mark.osprey_mark} · ${mark.investigation_id} · ${mark.handling_level} · ${mark.exported_at}`;
-}
+// The pure half (`chartMarkFields`, `embedChartMark`, `chartWatermarkText`) moved to `packages/glass-shared/src/export/chartMark.ts`
+// (slice AE3), unchanged, so the GOV.UK live graph page marks its chart alike; it is re-exported here, so this file's callers and
+// `chartExport.test.ts` are unchanged.
+export { chartMarkFields, chartWatermarkText, embedChartMark } from "@ospreyflow/glass-shared";
 
 /** What the canvas draws that `@sigma/export-image` 4 does not carry over to the renderer it draws the picture with
  * (D281, item 1; slice WS4b-look). */
