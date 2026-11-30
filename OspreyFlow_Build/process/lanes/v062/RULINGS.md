@@ -3,6 +3,16 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 04:55 UTC: GRAPH1b merged; a retired part holds no seat; GRAPH2 and MAP1 cut (the conductor's record)
+
+- **GRAPH1b (the spine) merged** as `d0027a2a`, and was pushed.
+- **The owner applied `RETIRED_HOLDS_NO_SEAT.diff`** (da635878) as `73d0a8d8`: retired parts (CO3i, FRM1, GRAPH1) no longer hold builder seats.
+- **STU1:** the owner removed its refreeze line at 04:40; its clear-stop line of 29 November stands. STU1 runs on his 21:12 ruling, then STU2, MOD1, LOAD1 and ADM2.
+- **GRAPH2** (`catchup/graph2`: I7a, GG2h2, GG2f3, GG3h, GG3i; SE9l already merged) and **MAP1** (`catchup/map`: GG5b2, GG5d1, GG5e1, GG5e2; GG5c and GG5d2 for 0.7.1) are cut after GRAPH1b. GRAPH2's round 1 also moves `registryCoverage.test.ts`'s read of `slices.tsv` out of Core.
+- **GRAPH2's two owner items run as built to (a), for his confirmation in the morning:** fix 3's modifier rule in `packages/design/primitives.css` stays, and GG2h2's icons stay in the legend and the live region.
+- **MAP1 merges without GG5e1's sites diff,** which is the owner's: the sites list says "not available".
+- **DOC1 waits** until GRAPH2 and MAP1 are in. It carries GR1f1 to GR1f3, which are in no unit.
+
 ## 30 November 2026, about 02:40 UTC: FRM1 and GRAPH1 replaced (the conductor's record, for the owner's morning)
 
 - **Merged since 23:45:** WS4b (`b14c46f2`) and GG4e1 (`0e9df5a2`), each alone after their train split on GG4e1's scans; and GG5b1 (`a4321d41`), alone.
