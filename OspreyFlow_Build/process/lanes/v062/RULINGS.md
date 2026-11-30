@@ -3,6 +3,14 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 11:20 UTC: the owner away for an hour, three additions to his standing word (the owner, in chat)
+
+1. **As this morning:** each bundle is cut at READY and taken through its round, light seat, proof and merge as the seats and the port count allow. A red on `EADDRNOTAVAIL`, a 5,000 ms page-test timeout or a timing budget is rerun once without changing code. A finding that does not stop 0.7.0 installing, starting, upgrading or a part doing its job is a 0.7.1 backlog row, and the unit merges. A line only the owner can give goes at the top of this file as the exact printf.
+2. **The page-test setting:** a bundle cut before RULES1 is on main makes `f46be473`'s change first in its round 1 (`maxWorkers: 1` for the page tests on macOS only), then runs its checks. The identical change merges cleanly when RULES1 lands.
+3. **Security wording:** a light seat's finding that names a security or access rule goes straight to a round that fixes it, as for MAP1, with no wait for an accept line, which the line refuses. Each is noted here.
+4. **Old behaviour in locked tests:** before a bundle's round starts, its acceptance tests are searched for anything the owner has since ruled on (the Pipelines tab opening the workspace is the known one). The builder may change such an expected value to match the ruling, and which one is recorded.
+5. **RULES1 goes first,** through its light seat and proof; the free seat is for the first bundle that reads READY.
+
 ## 30 November 2026, about 11:00 UTC: one page-test worker on macOS (the owner, in chat)
 
 1. **RULES1's `f46be473` stays:** `maxWorkers: 1` for the page tests (`apps/pages/vitest.config.ts`) on macOS only; Linux and GitHub keep vitest's default. It replaces the owner's "no vitest change for now" of this morning, which was said before there was a measurement. Its builder measured the page suite failing on `EADDRNOTAVAIL` three times (184, 325 and 23 tests), then passing 1,977 of 1,977 in about 115 seconds with one worker.
