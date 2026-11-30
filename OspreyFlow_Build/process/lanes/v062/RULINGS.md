@@ -3,6 +3,13 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 07:00 UTC: the Mac's 16,384 local ports (the owner, in chat)
+
+1. **The reds of this morning's builder Stop runs that read `EADDRNOTAVAIL`, or a page test timing out at 5,000 ms, were the Mac running out of local ports, not the parts.** That covers GRAPH2, MAP1 and FRM1b, and any such red before now. FRM1b's builder measured 10,502 of 16,384 ports in `TIME_WAIT`. The owner has no sudo on this Mac, so the port range and its wait stay as they are.
+2. **No more than two heavy test runs at once** (a builder's Stop run or checks, a verifier's run, a proof), in the owner's merge order. **A proof runs with nothing else heavy beside it.**
+3. **Before a heavy run starts, the conductor counts the ports in `TIME_WAIT`** (`netstat -an | grep -c TIME_WAIT`) and starts none above about 6,000.
+4. **No run already going is stopped.** A red on `EADDRNOTAVAIL` or a 5,000 ms page-test timeout is rerun once without changing code, staggered as above.
+
 ## 30 November 2026, about 07:00 UTC: STU1's round 2, the Pipelines tab (the owner, in chat)
 
 1. **STU1: (a).** Round 2 fixes the GOV.UK Studio frame's "3 Pipelines" tab so it leads to the GOV.UK tree's own `/studio/pipelines` page: a GOV.UK place on `studioPipelinesGovuk` (`apps/pages/server/pipelines.ts`, beside the Default page's at line 163).
