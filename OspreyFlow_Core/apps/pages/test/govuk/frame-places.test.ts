@@ -136,7 +136,8 @@ describe("the places in the GOV.UK header", () => {
     // Planted: every place drawn whatever the rights (the rule given every right).
     const every = placeLinks(new Set(PLACES.flatMap((p) => [...p.rights, ...(p.needs ?? [])])), servedRoutes(TREE_GOVUK), null).map((l) => l.name);
     expect(every).not.toEqual(["The Glass", "Admin"]);
-    expect(every).toEqual(["The Glass", "Rules and Monitoring", "Admin"]);
+    // The Ingest Studio is a page of the tree since STUDIO1.
+    expect(every).toEqual(["The Glass", "Ingest Studio", "Rules and Monitoring", "Admin"]);
   });
 
   it("FR26: access control: with no rights there are no places and no banner, and the page's own content is what it was", async () => {
@@ -178,7 +179,8 @@ describe("the places in the GOV.UK header", () => {
     const res = await get(w, "/help");
     expect(res.status).toBe(200);
     expect(navOf(res.text)).toBeUndefined();
-    const without = await world([], { forward: undefined });
+    // The same Conduit with no rights (FR26: no places, no banner): the page's own content, the marking strip's scheme read alike.
+    const without = await world([]);
     expect(sameForAll(res.text)).toBe(sameForAll((await get(without, "/help")).text));
   });
 
@@ -202,14 +204,15 @@ describe("the places in the GOV.UK header", () => {
     expect(linksOf(pres.text).some(([, , current]) => current)).toBe(false);
   });
 
-  it("FR30: a place whose page the tree does not serve is not linked: the Ingest Studio, until /studio is in the route list", async () => {
-    expect(servedRoutes(TREE_GOVUK).has("/studio")).toBe(false);
+  it("FR30: a place whose page the tree does not serve is not linked: the Ingest Studio, linked since /studio is in the route list", async () => {
+    // STUDIO1 put /studio in the route list, so the Ingest Studio is linked.
+    expect(servedRoutes(TREE_GOVUK).has("/studio")).toBe(true);
     const w = await world(["edit_pipelines", "investigate"]);
-    expect(linksOf((await get(w, "/help")).text).map(([name]) => name)).toEqual(["The Glass"]);
-    // Planted: /studio in the list, and the Studio is linked.
-    const planted = plantedTree("routes.yaml", (t) => `${t.trimEnd()}\n  - /studio\n`);
+    expect(linksOf((await get(w, "/help")).text).map(([name, href]) => `${name} ${href}`)).toEqual(["The Glass /cases", "Ingest Studio /studio"]);
+    // Planted: /studio taken out of the list, and the Studio is not linked.
+    const planted = plantedTree("routes.yaml", (t) => t.replace(/^  - \/studio\n/m, ""));
     const p = await world(["edit_pipelines", "investigate"], { treeDir: planted });
-    expect(linksOf((await get(p, "/help")).text).map(([name, href]) => `${name} ${href}`)).toEqual(["The Glass /cases", "Ingest Studio /studio"]);
+    expect(linksOf((await get(p, "/help")).text).map(([name]) => name)).toEqual(["The Glass"]);
   });
 
   it("FR31: on a case's page the banner says the case's name from the page's own view, and nothing more is read for it", () => {

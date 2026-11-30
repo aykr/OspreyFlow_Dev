@@ -272,7 +272,8 @@ describe("a step's preview on the GOV.UK tree (Scenario PD, PV1)", () => {
     const w = await make({ rows: ROWS(40), graph: REPORT });
     for (const url of [preview("orders"), preview("filter_open"), preview("load")]) expect(notTestProblems((await w.get(url)).text), url).toEqual([]);
     const sent = w.conduit.calls.map((c) => `${c.method} ${c.path}`).filter((c) => !c.startsWith("GET /v1/investigations") || /\/(verify|publish|run)$/.test(c));
-    expect(sent.filter((c) => !/^GET \/v1\/me\/rights$/.test(c) && !/^POST .*\/(staging-preview|preview-graph)$/.test(c))).toEqual([]);
+    // The frame's two reads (FRM1: HM2, SB2) are each render's, not the preview's.
+    expect(sent.filter((c) => !/^GET \/v1\/(me\/rights|handling-scheme)$/.test(c) && !/^POST .*\/(staging-preview|preview-graph)$/.test(c))).toEqual([]);
     expect(w.conduit.calls.some((c) => /\/(verify|publish|run|pipeline|row-template)$/.test(c.path))).toBe(false);
   });
 
