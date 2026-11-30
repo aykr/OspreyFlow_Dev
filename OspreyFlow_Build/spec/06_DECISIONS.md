@@ -41098,6 +41098,11 @@ template and sign-in.
    - **If it meets the budget**, the React workspace moves to Sigma 4 at once, as its own slice, **WS4**. WS4
      is held to the React workspace's own whole suite, its budget and the canvas-look comparison. WS4 ports
      `GlassCanvas.tsx` and the version-bound files of decision 6 to Sigma 4.
+   - **Amendment (proposed for GG2h1, not applied): `@sigma/node-image` in the graph module.** The `pages` graph module
+     may also import `@sigma/node-image` at the version the React workspace resolves (4.0.x, which WS4b's port brings,
+     `^4.0.2`), for an entity's own picture (ADR-105) and a type's icon (ADR-079) drawn inside a node. It is added to
+     `apps/pages`' dependencies and to `DRAWING_MODULES.graph` (`apps/pages/scripts/assets.mjs`) by name, never as all of
+     `@sigma/*`, and held to one version in both front ends by I20. It merges after WS4b.
    - **R4's budget proof and WS4 come first.** No other page that draws with Sigma 4 merges until WS4 is in,
      the Studio's graph preview included. The rest of R4 may be written meanwhile, but it waits to merge.
    - **If it does not**, `pages` falls back to Sigma 3. Both front ends stay on Sigma 3, and the owner is told
