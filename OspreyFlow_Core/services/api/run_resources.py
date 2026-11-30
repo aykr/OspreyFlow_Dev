@@ -318,7 +318,9 @@ async def build_run_resources(config: ApiConfig) -> RunResources:
         config.postgres.dsn, claim_mapping, audit, handling_scheme
     )
     principal_resolver = PrincipalResolver(
-        config, claim_mapping=claim_mapping, role_source=people_store,
+        config,
+        claim_mapping=claim_mapping,
+        role_source=people_store,
         # ADR-148 Amendment 10: the dashboard identities, in the same store.
         dashboard_source=people_store,
     )

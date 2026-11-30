@@ -73,7 +73,5 @@ def scores_by_pair_label() -> dict[str, float | None]:
     out: dict[str, float | None] = {}
     for pair in pairs:
         ids = {pair.node_a.id, pair.node_b.id}
-        out[pair.label] = next(
-            (c.score for c in candidates if {c.node_a, c.node_b} == ids), None
-        )
+        out[pair.label] = next((c.score for c in candidates if {c.node_a, c.node_b} == ids), None)
     return out

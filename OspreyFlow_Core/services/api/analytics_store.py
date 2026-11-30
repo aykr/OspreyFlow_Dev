@@ -71,4 +71,3 @@ async def open_analytics(
         await create_tables(client)
         return AnalyticsClickHouseAdapter(client, handling_scheme), client.aclose
     raise UnknownAnalyticsEngine(engine)
-

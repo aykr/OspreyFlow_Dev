@@ -25,9 +25,7 @@ from schemas.domain import EdgeTypeDef, EntityTypeDef, PropertyDef, PropertyType
 from .errors import OntologyError
 
 
-def validate_properties(
-    type_def: EntityTypeDef | EdgeTypeDef, properties: dict[str, Any]
-) -> None:
+def validate_properties(type_def: EntityTypeDef | EdgeTypeDef, properties: dict[str, Any]) -> None:
     declared = {p.name: p for p in type_def.properties}
     identifiers = set(type_def.identifiers) if isinstance(type_def, EntityTypeDef) else set()
     known_keys = set(declared) | identifiers
@@ -94,9 +92,7 @@ def _parses_as(parser: Any, value: Any) -> bool:
     return True
 
 
-def validate_edge_endpoints(
-    edge_type: EdgeTypeDef, *, source_type: str, target_type: str
-) -> None:
+def validate_edge_endpoints(edge_type: EdgeTypeDef, *, source_type: str, target_type: str) -> None:
     for endpoint_type, declared, label in (
         (source_type, edge_type.from_types, "from"),
         (target_type, edge_type.to_types, "to"),

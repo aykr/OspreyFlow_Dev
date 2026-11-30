@@ -417,8 +417,6 @@ class PlaceSearchResponse(BaseModel):
     more: bool
 
 
-
-
 class CaseGazetteer(BaseModel):
     """A gazetteer a case's Author may add to the case, and whether it has (ADR-147 Amendment 2,
     the owner's ruling 6): adding it copies its places into the case's own dataset, so the case

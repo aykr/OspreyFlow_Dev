@@ -210,9 +210,7 @@ def _inject_system_edge_types(edge_types: list[EdgeTypeDef]) -> list[EdgeTypeDef
     return [*user_edges, *(_SYSTEM_EDGE_DEFS[name] for name in SYSTEM_EDGE_TYPES)]
 
 
-def _check_edge_endpoints(
-    entity_types: list[EntityTypeDef], edge_types: list[EdgeTypeDef]
-) -> None:
+def _check_edge_endpoints(entity_types: list[EntityTypeDef], edge_types: list[EdgeTypeDef]) -> None:
     known = {e.name for e in entity_types}
     for edge in edge_types:
         if edge.system:

@@ -401,9 +401,7 @@ class AthenaConnectionSettings(BaseModel):
     workgroup: str = Field(default="primary", pattern=ATHENA_NAME)
     catalog: str = Field(default="AwsDataCatalog", pattern=ATHENA_NAME)
     databases: list[Annotated[str, Field(pattern=r"^[a-z0-9_]{1,128}$")]] = Field(min_length=1)
-    results_location: str | None = Field(
-        default=None, max_length=1024, pattern=S3_LOCATION
-    )
+    results_location: str | None = Field(default=None, max_length=1024, pattern=S3_LOCATION)
 
     def host(self) -> str:
         return f"athena.{self.region}.amazonaws.com"

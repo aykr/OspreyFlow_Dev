@@ -160,12 +160,15 @@ def runs_for_reader(
     if team is None or team in reader_teams(reader):
         return list(runs)
     return [
-        r.model_copy(update={
-            "alerts": 0,
-            "words": f"{r.outcome.capitalize()}: its alerts go to its team, who alone see how "
-            "many it raised.",
-        })
-        if r.outcome in ("ran", "failed") else r
+        r.model_copy(
+            update={
+                "alerts": 0,
+                "words": f"{r.outcome.capitalize()}: its alerts go to its team, who alone see how "
+                "many it raised.",
+            }
+        )
+        if r.outcome in ("ran", "failed")
+        else r
         for r in runs
     ]
 

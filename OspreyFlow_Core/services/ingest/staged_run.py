@@ -102,9 +102,7 @@ def staging_rejection_record(rejection: StagingRejection) -> RejectionRecord:
     )
 
 
-def map_rejection_record(
-    record: RejectionRecord, table: StagedTable | str
-) -> RejectionRecord:
+def map_rejection_record(record: RejectionRecord, table: StagedTable | str) -> RejectionRecord:
     """A row Map refused in a staged run: its `row_index` is its position in the staged table Map
     read, so the reason names that table, never leaving it to be mistaken for a source row. Its
     `refs` name that row of the staged table, then each source row it came from (Amendment 12)."""
@@ -133,8 +131,12 @@ def expert_disclosures(steps: Sequence[StagingStep] | None) -> list[ExpertStepDi
         if isinstance(step, SqlStep):
             found.append(
                 ExpertStepDisclosure(
-                    step=step.id, kind="sql", label=step.label, summary=step.summary,
-                    select=step.select, reads=list(step.inputs),
+                    step=step.id,
+                    kind="sql",
+                    label=step.label,
+                    summary=step.summary,
+                    select=step.select,
+                    reads=list(step.inputs),
                 )  # fmt: skip
             )
         elif isinstance(step, FuzzyMatchStep):
@@ -145,8 +147,10 @@ def expert_disclosures(steps: Sequence[StagingStep] | None) -> list[ExpertStepDi
                     label=step.label,
                     reads=[step.left, step.right],
                     compares=[f"{c.left} ≈ {c.right} by {c.method}" for c in step.compare]
-                    + [f"only pairs agreeing on {b.method} of {b.left} and {b.right}"
-                       for b in step.block_on],  # fmt: skip
+                    + [
+                        f"only pairs agreeing on {b.method} of {b.left} and {b.right}"
+                        for b in step.block_on
+                    ],  # fmt: skip
                     threshold=step.threshold,
                     same_as=[step.same_as.left, step.same_as.right],
                 )

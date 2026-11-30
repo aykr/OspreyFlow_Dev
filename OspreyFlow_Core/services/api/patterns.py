@@ -107,9 +107,7 @@ async def run_pattern(
     count = await graph.match_count(pattern, principal, ceiling=pattern.limit)
     if count < pattern.limit:
         subgraph = await graph.match(pattern, principal)
-        return PatternRunAccepted(
-            mode="sync", subgraph=subgraph, matched_count=len(subgraph.nodes)
-        )
+        return PatternRunAccepted(mode="sync", subgraph=subgraph, matched_count=len(subgraph.nodes))
 
     job_id = await jobs.submit(
         JOB_TYPE_PATTERN_MATCH,

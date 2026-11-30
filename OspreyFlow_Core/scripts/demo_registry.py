@@ -177,7 +177,7 @@ REGISTRY: tuple[DemoManifest, ...] = (
         delivery=DELIVERY_DOWNLOAD,
         seed_module="scripts.seed_enron",
         paths=("OspreyFlow_Data/Enron_Mails",),
-        data_licence="None stated (CMU: \"a resource for researchers\"); real personal data",
+        data_licence='None stated (CMU: "a resource for researchers"); real personal data',
         attribution=(
             "Enron Email Dataset (May 7, 2015 version), prepared and distributed by William W. "
             "Cohen, Carnegie Mellon University; released by the US Federal Energy Regulatory "

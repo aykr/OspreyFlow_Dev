@@ -1568,7 +1568,11 @@ def _report_text(rng: random.Random, b: _Build, r: _Rep, number: int) -> str:
     names = _list_of([f"Prisoner {_who(b, p)}" for p in r.persons])
     landing = f"{r.landing} landing" if r.landing else r.label
     return head + rng.choice(_TEMPLATES[r.kind]).format(
-        s=s, names=names, item=rng.choice(_ITEMS), landing=landing, yard=r.label[-2:],
+        s=s,
+        names=names,
+        item=rng.choice(_ITEMS),
+        landing=landing,
+        yard=r.label[-2:],
         were="was" if len(r.persons) == 1 else "were",
     )
 
@@ -2517,11 +2521,7 @@ ENTITY_SHAPES: tuple[EntityShape, ...] = tuple(
         _unique(
             (
                 key_col,
-                *(
-                    col
-                    for p in sorted(props - {key})
-                    if (col := names.get(p, p)) is not None
-                ),
+                *(col for p in sorted(props - {key}) if (col := names.get(p, p)) is not None),
                 *extra,
                 *more,
                 *_handling_columns(file),

@@ -184,9 +184,7 @@ class ShareTotals:
             sums[dataset] = sums.get(dataset, 0) + pair_links(k)
 
 
-def share_value(
-    attribute: Attribute, kind: str, dataset: str | None, totals: ShareTotals
-) -> float:
+def share_value(attribute: Attribute, kind: str, dataset: str | None, totals: ShareTotals) -> float:
     """The client's `1 − N/ΣN` for one value, in one dataset (or across the case)."""
     return share_rarity(
         pair_links(df(attribute, kind, dataset)), totals.total(attribute.label, kind, dataset)

@@ -92,8 +92,7 @@ _ITEM_TYPES = ("mobile_phone", "tobacco", "blade", "synthetic_drugs", "alcohol")
 #: kept far enough apart that they are at least distinguishable, never
 #: intended to be binned by `geo_bins`.
 _YARD_COORDINATES: dict[str, tuple[float, float]] = {
-    yard: (51.5 + 0.0007 * i, -0.6 + 0.0009 * i)
-    for i, (yard, _count) in enumerate(_YARD_COUNTS)
+    yard: (51.5 + 0.0007 * i, -0.6 + 0.0009 * i) for i, (yard, _count) in enumerate(_YARD_COUNTS)
 }
 
 _WINDOW_START = date(2026, 1, 5)  # a Monday

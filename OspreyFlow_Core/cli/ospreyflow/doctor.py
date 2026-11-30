@@ -1002,9 +1002,7 @@ def backups_folder_of(config: Mapping[str, object], *, home: Path) -> Path:
     else `~/OspreyFlow/backups`. The placeholder is a folder named only on Small on a server of
     your own (no `external:`), where Amendment 33 always wrote one."""
     value = _section(config, "components", "storage").get("backups")
-    own_server = config.get("profile") == "small" and not any(
-        _section(config, "external").values()
-    )
+    own_server = config.get("profile") == "small" and not any(_section(config, "external").values())
     if value is None and own_server:
         # Left out on a server of your own: the schema's default, where Amendment 33 wrote.
         value = LEGACY_BACKUPS_PLACEHOLDER
@@ -1075,9 +1073,7 @@ def _human(size: int) -> str:
 def _sets_in(folder: Path) -> list[Path]:
     if not folder.is_dir():
         return []
-    return sorted(
-        c for c in folder.iterdir() if c.is_dir() and SET_NAME.match(c.name) is not None
-    )
+    return sorted(c for c in folder.iterdir() if c.is_dir() and SET_NAME.match(c.name) is not None)
 
 
 def _left_behind(where: Path, sets: Sequence[Path], destination: Path) -> Check:

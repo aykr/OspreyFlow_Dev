@@ -320,10 +320,7 @@ class InvestigationStore:
             return None
         held = [AccessLevel(v) for v in (row["grant_level"], row["unit_level"]) if v is not None]
         level = max(held, key=lambda held_level: held_level.rank) if held else None
-        fields = {
-            k: row[k]
-            for k in ("id", "name", "created_at", "created_by", "owning_unit")
-        }
+        fields = {k: row[k] for k in ("id", "name", "created_at", "created_by", "owning_unit")}
         fields.update(_domain_fields(row))
         return Investigation(**fields), level
 

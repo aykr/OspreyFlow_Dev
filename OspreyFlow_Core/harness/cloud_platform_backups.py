@@ -517,7 +517,10 @@ def add_backups(
     # The POC seed path's Job too (ADR-148 Amendment 14): it writes the graph and ClickHouse.
     seed = [{"name": values["seed"]["label"]}] if values.get("seed") else []
     found = backups_values(
-        config, platform, values["workloads"], values["environment"],
+        config,
+        platform,
+        values["workloads"],
+        values["environment"],
         [*(values.get("jobs") or []), *seed],
     )
     if found is None:

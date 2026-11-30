@@ -184,8 +184,11 @@ def make_bundle(
             })  # fmt: skip
         (root / "manifest.json").write_text(
             json.dumps(
-                {"images": manifest, "cosign": {"tar": "cosign.tar", "local": COSIGN_LOCAL},
-                 "platform": platform}
+                {
+                    "images": manifest,
+                    "cosign": {"tar": "cosign.tar", "local": COSIGN_LOCAL},
+                    "platform": platform,
+                }
             ),
             encoding="utf-8",
         )

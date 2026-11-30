@@ -114,9 +114,7 @@ class ClickHouseClient:
     async def aclose(self) -> None:
         await self._http.aclose()
 
-    async def _post(
-        self, body: str | bytes, query: dict[str, str], *, database: str | None
-    ) -> str:
+    async def _post(self, body: str | bytes, query: dict[str, str], *, database: str | None) -> str:
         params = {
             **({"database": database} if database else {}),
             "output_format_json_quote_64bit_integers": "0",

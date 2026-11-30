@@ -78,24 +78,43 @@ SAR_TEXT = (
 
 #: iban -> (institution, display name, branch geometry ref)
 ACCOUNTS: dict[str, tuple[str, str, str]] = {
-    "GB29 NWBK 6016 1331 9268 19":
-        ("NatWest", "Hale Logistics · NatWest …68 19", "ledger:branch-walsall"),
-    "GB94 BARC 2003 5538 2998 12":
-        ("Barclays", "Brightpath · Barclays …98 12", "ledger:branch-birmingham"),
-    "GB33 HBUK 4012 7612 3456 01":
-        ("HSBC", "Crescent · HSBC …56 01", "ledger:branch-london"),
-    "GB58 LOYD 3096 1700 7099 43":
-        ("Lloyds", "Carter · Lloyds …99 43", "ledger:branch-wolverhampton"),
-    "GB82 MONZ 0400 0412 8831 22":
-        ("Monzo", "Ruiz · Monzo …31 22", "ledger:branch-walsall"),
-    "GB21 SRLG 6083 0199 2204 87":
-        ("Starling", "Zelinsky · Starling …04 87", "ledger:branch-wolverhampton"),
-    "GB44 NWBK 6016 1331 7700 02":
-        ("NatWest", "Kesterton Freight · NatWest …00 02", "ledger:branch-walsall"),
-    "GB17 BARC 2003 5538 4411 09":
-        ("Barclays", "Midland Pallets · Barclays …11 09", "ledger:branch-birmingham"),
-    "GB63 HBUK 4012 7612 9902 44":
-        ("HSBC", "Arden Fuel Cards · HSBC …02 44", "ledger:branch-birmingham"),
+    "GB29 NWBK 6016 1331 9268 19": (
+        "NatWest",
+        "Hale Logistics · NatWest …68 19",
+        "ledger:branch-walsall",
+    ),
+    "GB94 BARC 2003 5538 2998 12": (
+        "Barclays",
+        "Brightpath · Barclays …98 12",
+        "ledger:branch-birmingham",
+    ),
+    "GB33 HBUK 4012 7612 3456 01": ("HSBC", "Crescent · HSBC …56 01", "ledger:branch-london"),
+    "GB58 LOYD 3096 1700 7099 43": (
+        "Lloyds",
+        "Carter · Lloyds …99 43",
+        "ledger:branch-wolverhampton",
+    ),
+    "GB82 MONZ 0400 0412 8831 22": ("Monzo", "Ruiz · Monzo …31 22", "ledger:branch-walsall"),
+    "GB21 SRLG 6083 0199 2204 87": (
+        "Starling",
+        "Zelinsky · Starling …04 87",
+        "ledger:branch-wolverhampton",
+    ),
+    "GB44 NWBK 6016 1331 7700 02": (
+        "NatWest",
+        "Kesterton Freight · NatWest …00 02",
+        "ledger:branch-walsall",
+    ),
+    "GB17 BARC 2003 5538 4411 09": (
+        "Barclays",
+        "Midland Pallets · Barclays …11 09",
+        "ledger:branch-birmingham",
+    ),
+    "GB63 HBUK 4012 7612 9902 44": (
+        "HSBC",
+        "Arden Fuel Cards · HSBC …02 44",
+        "ledger:branch-birmingham",
+    ),
 }
 
 HALE_BIZ = "GB29 NWBK 6016 1331 9268 19"
@@ -118,17 +137,27 @@ def _kyc(
 ) -> dict[str, str]:
     institution, name, branch = ACCOUNTS[iban]
     return {
-        "family_name": family, "given_names": given, "date_of_birth": dob, "iban": iban,
-        "institution": institution, "account_name": name, "branch_geometry_ref": branch,
-        "phone": phone, "email": email,
+        "family_name": family,
+        "given_names": given,
+        "date_of_birth": dob,
+        "iban": iban,
+        "institution": institution,
+        "account_name": name,
+        "branch_geometry_ref": branch,
+        "phone": phone,
+        "email": email,
     }
 
 
 def kyc_rows() -> list[dict[str, str]]:
     return [
         _kyc(
-            "Hale", "Marcus", "1981-03-07", HALE_BIZ,
-            "07700 900461", "m.hale@halelogistics.example.co.uk",
+            "Hale",
+            "Marcus",
+            "1981-03-07",
+            HALE_BIZ,
+            "07700 900461",
+            "m.hale@halelogistics.example.co.uk",
         ),
         _kyc("Carter", "Jamal", "1999-11-23", MULE_ACCOUNTS["Carter"]),
         _kyc("Ruiz", "Sofia", "2001-06-14", MULE_ACCOUNTS["Ruiz"]),
@@ -139,29 +168,80 @@ def kyc_rows() -> list[dict[str, str]]:
 
 
 def company_rows() -> list[dict[str, str]]:
-    def row(name: str, number: str, iban: str, office: str, office_ref: str,
-            owner: str = "", percent: str = "", given: str = "") -> dict[str, str]:
+    def row(
+        name: str,
+        number: str,
+        iban: str,
+        office: str,
+        office_ref: str,
+        owner: str = "",
+        percent: str = "",
+        given: str = "",
+    ) -> dict[str, str]:
         institution, account_name, branch = ACCOUNTS[iban]
         return {
-            "company_name": name, "company_number": number, "iban": iban,
-            "institution": institution, "account_name": account_name, "branch_geometry_ref": branch,
-            "office_name": office, "office_geometry_ref": office_ref,
-            "owner_family_name": owner, "owner_given_names": given, "owner_percent": percent,
+            "company_name": name,
+            "company_number": number,
+            "iban": iban,
+            "institution": institution,
+            "account_name": account_name,
+            "branch_geometry_ref": branch,
+            "office_name": office,
+            "office_geometry_ref": office_ref,
+            "owner_family_name": owner,
+            "owner_given_names": given,
+            "owner_percent": percent,
         }
 
     return [
-        row("Hale Logistics Ltd", "09418821", HALE_BIZ,
-            "Unit 6, Pleck Industrial Estate, Walsall", "ledger:pleck", "Hale", "100", "Marcus"),
-        row("Brightpath Consulting Ltd", "14092733", BRIGHTPATH_ACC,
-            "Suite 14, 83 Colmore Row, Birmingham", "ledger:colmore-row", "Petrov", "100", "Elena"),
-        row("Crescent Imports Ltd", "13550917", CRESCENT_ACC,
-            "Level 2, 71 Fenchurch Street, London", "ledger:fenchurch"),
-        row("Kesterton Freight Ltd", "08771204", TRADING_ACCOUNTS[0],
-            "Kesterton Yard, Darlaston Road, Walsall", "ledger:branch-walsall"),
-        row("Midland Pallets Ltd", "07012985", TRADING_ACCOUNTS[1],
-            "Bordesley Green Trading Estate, Birmingham", "ledger:branch-birmingham"),
-        row("Arden Fuel Cards Ltd", "10233471", TRADING_ACCOUNTS[2],
-            "Fort Dunlop, Birmingham", "ledger:branch-birmingham"),
+        row(
+            "Hale Logistics Ltd",
+            "09418821",
+            HALE_BIZ,
+            "Unit 6, Pleck Industrial Estate, Walsall",
+            "ledger:pleck",
+            "Hale",
+            "100",
+            "Marcus",
+        ),
+        row(
+            "Brightpath Consulting Ltd",
+            "14092733",
+            BRIGHTPATH_ACC,
+            "Suite 14, 83 Colmore Row, Birmingham",
+            "ledger:colmore-row",
+            "Petrov",
+            "100",
+            "Elena",
+        ),
+        row(
+            "Crescent Imports Ltd",
+            "13550917",
+            CRESCENT_ACC,
+            "Level 2, 71 Fenchurch Street, London",
+            "ledger:fenchurch",
+        ),
+        row(
+            "Kesterton Freight Ltd",
+            "08771204",
+            TRADING_ACCOUNTS[0],
+            "Kesterton Yard, Darlaston Road, Walsall",
+            "ledger:branch-walsall",
+        ),
+        row(
+            "Midland Pallets Ltd",
+            "07012985",
+            TRADING_ACCOUNTS[1],
+            "Bordesley Green Trading Estate, Birmingham",
+            "ledger:branch-birmingham",
+        ),
+        row(
+            "Arden Fuel Cards Ltd",
+            "10233471",
+            TRADING_ACCOUNTS[2],
+            "Fort Dunlop, Birmingham",
+            "ledger:branch-birmingham",
+        ),
     ]
 
 
@@ -171,11 +251,22 @@ def ownership_rows() -> list[dict[str, str]]:
     a circle. `link_kind` says which link each row writes: a person's or a company's, with a
     stated share or without (an empty percentage is never written as one)."""
 
-    def row(owned: str, link_kind: str, owner_company: str = "", owner_person: str = "",
-            percent: str = "", office: str = "", office_ref: str = "") -> dict[str, str]:
+    def row(
+        owned: str,
+        link_kind: str,
+        owner_company: str = "",
+        owner_person: str = "",
+        percent: str = "",
+        office: str = "",
+        office_ref: str = "",
+    ) -> dict[str, str]:
         return {
-            "owned_company": owned, "link_kind": link_kind, "owner_company": owner_company,
-            "owner_person": owner_person, "percent": percent, "office_name": office,
+            "owned_company": owned,
+            "link_kind": link_kind,
+            "owner_company": owner_company,
+            "owner_person": owner_person,
+            "percent": percent,
+            "office_name": office,
             "office_geometry_ref": office_ref,
         }
 
@@ -199,7 +290,15 @@ def ownership_rows() -> list[dict[str, str]]:
 #: Day of September -> how many sub-threshold deposits landed (sums to twenty-six; the gaps are
 #: the weekends the SAR's "eleven banking days" steps over).
 STRUCTURING_DAYS: list[tuple[int, int]] = [
-    (1, 2), (2, 3), (3, 3), (5, 3), (8, 3), (9, 3), (10, 3), (11, 3), (12, 3),
+    (1, 2),
+    (2, 3),
+    (3, 3),
+    (5, 3),
+    (8, 3),
+    (9, 3),
+    (10, 3),
+    (11, 3),
+    (12, 3),
 ]
 STRUCTURED_DEPOSITS = sum(count for _, count in STRUCTURING_DAYS)
 #: Rotating sub-threshold amounts; every one in the SAR's £9,400–£9,850 band.
@@ -213,37 +312,57 @@ def transaction_rows() -> list[dict[str, str]]:
     deposit_index = 0
     for day, count in STRUCTURING_DAYS:
         for n in range(count):
-            rows.append({
-                "payer_iban": mules[deposit_index % len(mules)],
-                "payee_iban": BRIGHTPATH_ACC,
-                "amount": _DEPOSIT_AMOUNTS[deposit_index % len(_DEPOSIT_AMOUNTS)],
-                "at": f"2026-09-{day:02d}T{9 + 2 * n:02d}:{12 + 7 * n:02d}:00Z",
-                "transaction_type": "CASH_IN",
-            })
+            rows.append(
+                {
+                    "payer_iban": mules[deposit_index % len(mules)],
+                    "payee_iban": BRIGHTPATH_ACC,
+                    "amount": _DEPOSIT_AMOUNTS[deposit_index % len(_DEPOSIT_AMOUNTS)],
+                    "at": f"2026-09-{day:02d}T{9 + 2 * n:02d}:{12 + 7 * n:02d}:00Z",
+                    "transaction_type": "CASH_IN",
+                }
+            )
             deposit_index += 1
     assert deposit_index == STRUCTURED_DEPOSITS
-    rows.append({
-        "payer_iban": BRIGHTPATH_ACC, "payee_iban": CRESCENT_ACC,
-        "amount": "84000", "at": "2026-09-13T16:20:00Z", "transaction_type": "TRANSFER",
-    })
-    rows.append({
-        "payer_iban": CRESCENT_ACC, "payee_iban": HALE_BIZ,
-        "amount": "82500", "at": "2026-09-14T09:10:00Z", "transaction_type": "TRANSFER",
-    })
+    rows.append(
+        {
+            "payer_iban": BRIGHTPATH_ACC,
+            "payee_iban": CRESCENT_ACC,
+            "amount": "84000",
+            "at": "2026-09-13T16:20:00Z",
+            "transaction_type": "TRANSFER",
+        }
+    )
+    rows.append(
+        {
+            "payer_iban": CRESCENT_ACC,
+            "payee_iban": HALE_BIZ,
+            "amount": "82500",
+            "at": "2026-09-14T09:10:00Z",
+            "transaction_type": "TRANSFER",
+        }
+    )
     # Ordinary trading, August into late September: clients pay Hale Logistics weekly; it pays
     # its suppliers — the background the drumbeat stands out of.
     for week, day in enumerate((3, 10, 17, 24, 31, 7, 21, 28)):
         month = 8 if week < 5 else 9
-        rows.append({
-            "payer_iban": TRADING_ACCOUNTS[week % 3], "payee_iban": HALE_BIZ,
-            "amount": str(11800 + 900 * (week % 4)),
-            "at": f"2026-{month:02d}-{day:02d}T11:05:00Z", "transaction_type": "PAYMENT",
-        })
-        rows.append({
-            "payer_iban": HALE_BIZ, "payee_iban": TRADING_ACCOUNTS[(week + 1) % 3],
-            "amount": str(3400 + 650 * (week % 5)),
-            "at": f"2026-{month:02d}-{day:02d}T15:40:00Z", "transaction_type": "PAYMENT",
-        })
+        rows.append(
+            {
+                "payer_iban": TRADING_ACCOUNTS[week % 3],
+                "payee_iban": HALE_BIZ,
+                "amount": str(11800 + 900 * (week % 4)),
+                "at": f"2026-{month:02d}-{day:02d}T11:05:00Z",
+                "transaction_type": "PAYMENT",
+            }
+        )
+        rows.append(
+            {
+                "payer_iban": HALE_BIZ,
+                "payee_iban": TRADING_ACCOUNTS[(week + 1) % 3],
+                "amount": str(3400 + 650 * (week % 5)),
+                "at": f"2026-{month:02d}-{day:02d}T15:40:00Z",
+                "transaction_type": "PAYMENT",
+            }
+        )
     rows.sort(key=lambda row: row["at"])
     return rows
 
@@ -255,8 +374,14 @@ def sar_rows() -> list[dict[str, str]]:
 def geometry_records() -> list[GeometryRecord]:
     return [
         GeometryRecord(
-            geometry_ref=ref, version=1, kind=GeometryKind.POINT,
-            lon=lon, lat=lat, source_crs="EPSG:4326", source_x=lon, source_y=lat,
+            geometry_ref=ref,
+            version=1,
+            kind=GeometryKind.POINT,
+            lon=lon,
+            lat=lat,
+            source_crs="EPSG:4326",
+            source_x=lon,
+            source_y=lat,
             handling=_HANDLING,
         )
         for ref, (lon, lat) in POINTS.items()
@@ -301,10 +426,16 @@ async def build_ledger_graph(
         tx = await graph.begin_transaction()
         try:
             report, recipe_events = await run_recipe(
-                recipe, rows, graph=graph, ontology=ontology, tx=tx, principal=principal,
+                recipe,
+                rows,
+                graph=graph,
+                ontology=ontology,
+                tx=tx,
+                principal=principal,
                 load_id=f"{load_id_prefix}-{recipe.id}",
                 investigation_scope=investigation_scope,
-                source=f"{SOURCE}:{recipe.id}", media=media,
+                source=f"{SOURCE}:{recipe.id}",
+                media=media,
             )
         except Exception:
             await graph.rollback_transaction(tx)
@@ -336,8 +467,14 @@ async def build_ledger_graph(
     tx = await graph.begin_transaction()
     try:
         report, _ = await run_recipe(
-            recipe, ownership_rows(), graph=graph, ontology=ontology, tx=tx, principal=principal,
-            load_id=f"{load_id_prefix}-{recipe.id}", investigation_scope=investigation_scope,
+            recipe,
+            ownership_rows(),
+            graph=graph,
+            ontology=ontology,
+            tx=tx,
+            principal=principal,
+            load_id=f"{load_id_prefix}-{recipe.id}",
+            investigation_scope=investigation_scope,
             source=f"{SOURCE}:{recipe.id}",
         )
     except Exception:
@@ -365,8 +502,13 @@ async def _direct_writes(graph: GraphPort, principal: Principal, load_id_prefix:
 
     def node(node_type: str, properties: dict[str, object]) -> NodeWrite:
         return NodeWrite(
-            id=new_node_id(), type=node_type, properties=properties, provenance=asserted,
-            handling=_HANDLING, created_by=principal.id, created_at=now,
+            id=new_node_id(),
+            type=node_type,
+            properties=properties,
+            provenance=asserted,
+            handling=_HANDLING,
+            created_by=principal.id,
+            created_at=now,
             load_id=f"{load_id_prefix}-direct",
         )
 
@@ -405,13 +547,24 @@ async def _direct_writes(graph: GraphPort, principal: Principal, load_id_prefix:
         hale_logistics = await need("Organisation", "name", "Hale Logistics Ltd")
         brightpath = await need("Organisation", "name", "Brightpath Consulting Ltd")
 
-        def edge(edge_type: str, source: str, target: str,
-                 properties: dict[str, object] | None = None,
-                 provenance: Provenance = asserted) -> EdgeWrite:
+        def edge(
+            edge_type: str,
+            source: str,
+            target: str,
+            properties: dict[str, object] | None = None,
+            provenance: Provenance = asserted,
+        ) -> EdgeWrite:
             return EdgeWrite(
-                id=new_edge_id(), type=edge_type, source=source, target=target,
-                properties=properties or {}, provenance=provenance, handling=_HANDLING,
-                created_by=principal.id, created_at=now, load_id=f"{load_id_prefix}-direct",
+                id=new_edge_id(),
+                type=edge_type,
+                source=source,
+                target=target,
+                properties=properties or {},
+                provenance=provenance,
+                handling=_HANDLING,
+                created_by=principal.id,
+                created_at=now,
+                load_id=f"{load_id_prefix}-direct",
             )
 
         inferred = Provenance(

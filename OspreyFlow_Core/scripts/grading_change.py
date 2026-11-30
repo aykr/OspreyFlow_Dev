@@ -185,9 +185,7 @@ async def run(
         say(str(stopped))
         return 2
     if dry_run:
-        say(
-            f"A dry run: nothing was written. To make this change, add --confirm {plan.token}"
-        )
+        say(f"A dry run: nothing was written. To make this change, add --confirm {plan.token}")
         return 0
     say(f"Changed {plan.written} item(s) to {plan.to_scheme}, each keeping its original grade.")
     return 0

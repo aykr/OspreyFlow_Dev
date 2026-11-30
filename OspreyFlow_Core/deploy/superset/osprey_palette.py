@@ -14,9 +14,7 @@ import json
 from collections.abc import Sequence
 
 
-def forget_stale_label_colours(
-    json_metadata: str | None, palette: Sequence[str]
-) -> str | None:
+def forget_stale_label_colours(json_metadata: str | None, palette: Sequence[str]) -> str | None:
     """The metadata with stale remembered colours dropped, or None when nothing changes."""
     try:
         metadata = json.loads(json_metadata or "{}")

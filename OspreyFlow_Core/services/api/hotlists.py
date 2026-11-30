@@ -88,9 +88,12 @@ def canonical_identifier(typed: str) -> tuple[str, bool]:
         return str(REGISTRY["account_ref"](text)), True
     if text and "@" in text:
         adapter = "email"
-    elif text and len(digits) in _AMBIGUOUS_DIGITS and not text.startswith("+") and text.replace(
-        " ", ""
-    ).replace("-", "").isdigit():
+    elif (
+        text
+        and len(digits) in _AMBIGUOUS_DIGITS
+        and not text.startswith("+")
+        and text.replace(" ", "").replace("-", "").isdigit()
+    ):
         return typed, False
     else:
         adapter = "msisdn"
@@ -280,8 +283,7 @@ class HotlistStore:
         reach, extra = reach_clause(principal, 3)
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(
-                f"SELECT {_COLUMNS} "
-                f"FROM hotlists WHERE id = $1 AND owner_id = $2{reach}",
+                f"SELECT {_COLUMNS} FROM hotlists WHERE id = $1 AND owner_id = $2{reach}",
                 hotlist_id,
                 principal.id,
                 *extra,
@@ -349,10 +351,7 @@ class HotlistStore:
         path for an analyst, only for the one system-level caller ADR-025's own precedent already
         established needs an unscoped population."""
         async with self._pool.acquire() as conn:
-            rows = await conn.fetch(
-                f"SELECT {_COLUMNS} "
-                "FROM hotlists"
-            )
+            rows = await conn.fetch(f"SELECT {_COLUMNS} FROM hotlists")
         return [_row_to_hotlist(row) for row in rows]
 
 

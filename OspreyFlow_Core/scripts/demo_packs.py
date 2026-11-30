@@ -248,8 +248,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  shows: {item.shows}")
         print(f"  delivery: {item.delivery}; size: {size}; licence: {item.licence}")
         if item.real_data:
-            print("  REAL personal data: never added by an install; `ospreyflow demo add "
-                  f"{item.id} --file <file>` shows what it is and asks first")
+            print(
+                "  REAL personal data: never added by an install; `ospreyflow demo add "
+                f"{item.id} --file <file>` shows what it is and asks first"
+            )
         if item.attribution:
             print(f"  attribution: {item.attribution}")
     return 0

@@ -194,9 +194,7 @@ def generate_cohort(
         _endpoint(eid, f"{_DRAMA_PREFIX}{(block + i) % 1000:03d}", "msisdn")
         for i, eid in enumerate(endpoint_ids)
     ]
-    edges = [
-        _edge("USES", pid, eid) for pid, eid in zip(person_ids, endpoint_ids, strict=True)
-    ]
+    edges = [_edge("USES", pid, eid) for pid, eid in zip(person_ids, endpoint_ids, strict=True)]
     edges += [_edge("COMMUNICATED_WITH", eid, shared_endpoint_id) for eid in endpoint_ids]
 
     return Cohort(
@@ -208,9 +206,7 @@ def generate_cohort(
     )
 
 
-def generate_handle_cohort(
-    *, prefix: str, count: int = 4, run_token: str | None = None
-) -> Cohort:
+def generate_handle_cohort(*, prefix: str, count: int = 4, run_token: str | None = None) -> Cohort:
     """**B7.** `count` `Person`s sharing one messaging-handle `Endpoint`
     (`endpoint_kind="handle"`) — B7's own literal, "a shared messaging handle is common to that
     cohort".
@@ -228,9 +224,7 @@ def generate_handle_cohort(
     nodes += [_person(pid, f"Cohort{prefix}", f"Member{i}") for i, pid in enumerate(person_ids)]
     edges = [_edge("USES", pid, handle_id) for pid in person_ids]
 
-    return Cohort(
-        nodes=nodes, edges=edges, person_ids=person_ids, shared_id=handle_id
-    )
+    return Cohort(nodes=nodes, edges=edges, person_ids=person_ids, shared_id=handle_id)
 
 
 @dataclass

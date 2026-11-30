@@ -97,8 +97,12 @@ def download_release(directory: Path) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--tiles-root", type=Path, required=True,
-                        help="the deployment's tiles folder (components.storage.tiles)")
+    parser.add_argument(
+        "--tiles-root",
+        type=Path,
+        required=True,
+        help="the deployment's tiles folder (components.storage.tiles)",
+    )
     parser.add_argument("--from-zip", type=Path, help="a release zip already downloaded")
     args = parser.parse_args(argv)
     with tempfile.TemporaryDirectory() as tmp:
