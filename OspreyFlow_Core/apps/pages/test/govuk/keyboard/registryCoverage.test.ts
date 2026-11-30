@@ -7,8 +7,9 @@
 //   (i)   some spec in this folder calls `assertAllCovered` for it;
 //   (ii)  every id of it is offered (a spec here proves it with `registerCovered`) or listed in `NOT_YET_OFFERED`, never both, never neither,
 //         and nothing names an id the registry does not declare;
-//   (iii) every part a listed id waits for is a row of `slices.tsv`, or the word `unowned` (which goes to the backlog);
-//   (iv)  every first argument the scan cannot read is said, with its file, never read as unasserted.
+//   (iii) every first argument the scan cannot read is said, with its file, never read as unasserted.
+// That each part a listed id waits for is a real one (or `unowned`) is checked against the build record's slice list, which the product
+// folder may not read, so the build record's own pytest holds it, over this table and the live page's list (slice GRAPH2).
 // The scan is `apps/registryScan.ts`, shared with the workspace's test, never copied. It reads source text and makes no request: there is
 // no read path here, so rule 4 has nothing to hold.
 //
@@ -29,7 +30,6 @@ import { NOT_YET_OFFERED, PAGE_REGISTRIES } from "./pageRegistries.js";
 import type { NotYetOffered } from "./pageRegistries.js";
 
 const KEYBOARD_DIR = dirname(fileURLToPath(import.meta.url));
-const SLICES_TSV = resolve(KEYBOARD_DIR, "../../../../../../OspreyFlow_Build/process/lanes/v062/slices.tsv");
 
 interface SpecText {
   readonly file: string;
@@ -41,7 +41,6 @@ interface Inputs {
   readonly notYetOffered: readonly NotYetOffered[];
   readonly specs: readonly SpecText[];
   readonly declared: readonly ActionRegistry[];
-  readonly sliceIds: ReadonlySet<string>;
 }
 
 /** Every fault the table and the folder's specs show together, each in words naming what is wrong; and every argument the scan could not read. */
@@ -96,10 +95,6 @@ function checkPageRegistries(inputs: Inputs): { problems: string[]; unread: stri
         problems.push(`${name}'s ${id} is neither offered (no spec proves it) nor listed as not yet offered`);
     }
   }
-  for (const row of inputs.notYetOffered) {
-    if (row.by !== "unowned" && !inputs.sliceIds.has(row.by))
-      problems.push(`${row.registry}'s ${row.id} waits for ${row.by}, which is not a row of slices.tsv and not "unowned"`);
-  }
   return { problems, unread, held: seen.size };
 }
 
@@ -107,16 +102,6 @@ function realSpecs(): SpecText[] {
   return readdirSync(KEYBOARD_DIR)
     .filter((file) => file.endsWith(".spec.ts"))
     .map((file) => ({ file, source: readFileSync(join(KEYBOARD_DIR, file), "utf8") }));
-}
-
-function realSliceIds(): Set<string> {
-  const ids = new Set<string>();
-  for (const line of readFileSync(SLICES_TSV, "utf8").split("\n")) {
-    if (line.startsWith("#") || line.trim() === "") continue;
-    const id = line.split("\t")[0];
-    if (id && id !== "id") ids.add(id);
-  }
-  return ids;
 }
 
 // A planted registry, so no case depends on what the real CANVAS_ACTIONS holds on the day: three ids, as a real one is declared.
@@ -135,7 +120,6 @@ const planted = (over: Partial<Inputs>): Inputs => ({
   notYetOffered: [{ registry: "CANVAS_ACTIONS", id: "fit-to-view-by-keyboard", by: "GG2b" }],
   specs: [{ file: "saved-view.spec.ts", source: SPINE_SHAPED_SPEC }],
   declared: [CANVAS],
-  sliceIds: new Set(["GG2b"]),
   ...over,
 });
 
@@ -181,15 +165,6 @@ describe("the planted tables and specs, through the check the real folder's case
   it("4. an id of a tabled registry neither offered nor listed is red, naming it", () => {
     const { problems } = checkPageRegistries(planted({ notYetOffered: [] }));
     expect(problems).toEqual(["CANVAS_ACTIONS's fit-to-view-by-keyboard is neither offered (no spec proves it) nor listed as not yet offered"]);
-  });
-
-  it("5. a listed id waiting for a part that is not a row of slices.tsv, and not unowned, is red; unowned passes", () => {
-    const named = (by: string) =>
-      checkPageRegistries(planted({ notYetOffered: [{ registry: "CANVAS_ACTIONS", id: "fit-to-view-by-keyboard", by }] })).problems;
-    expect(named("GG9z")).toEqual([
-      'CANVAS_ACTIONS\'s fit-to-view-by-keyboard waits for GG9z, which is not a row of slices.tsv and not "unowned"',
-    ]);
-    expect(named("unowned")).toEqual([]);
   });
 
   it("6. a first argument the scan cannot read is said, with its file, and the registry is not read as asserted", () => {
@@ -241,26 +216,18 @@ describe("the planted tables and specs, through the check the real folder's case
 });
 
 describe("the real table and the real folder", () => {
-  it("7. every tabled registry is asserted, every id of it offered or listed, every owner real, every argument read", () => {
+  it("7. every tabled registry is asserted, every id of it offered or listed, every argument read", () => {
     const result = checkPageRegistries({
       registries: PAGE_REGISTRIES,
       notYetOffered: NOT_YET_OFFERED,
       specs: realSpecs(),
       declared: ALL_REGISTRIES,
-      sliceIds: realSliceIds(),
     });
     expect(result.unread, "pass a registry's name, and each proved id, as a string literal or a once-declared string const").toEqual([]);
     expect(result.problems).toEqual([]);
     // Said, never trusted: on the day it was built this held none, so the planted cases above are what show it can fail.
     console.info(`test/govuk/keyboard: ${result.held} registr${result.held === 1 ? "y" : "ies"} held in pageRegistries.ts`);
     expect(result.held).toBe(PAGE_REGISTRIES.length);
-  });
-
-  it("slices.tsv is read: the ids it holds include this part's own stream's first and the graph spine's", () => {
-    // Without this, a path that moved would give an empty set, and case (iii) would refuse every owner but say nothing of why.
-    const ids = realSliceIds();
-    expect(ids.has("GG2b")).toBe(true);
-    expect(ids.size).toBeGreaterThan(50);
   });
 });
 

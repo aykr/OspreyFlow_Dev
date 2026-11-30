@@ -24,6 +24,7 @@ rule 4 has nothing to hold.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -34,15 +35,63 @@ TABLE = PAGES / "test" / "govuk" / "keyboard" / "pageRegistries.ts"
 LIVE = PAGES / "modules" / "graph" / "liveActions.ts"
 SLICES_TSV = ROOT / "OspreyFlow_Build" / "process" / "lanes" / "v062" / "slices.tsv"
 
+#: The one spread the table may hold: the live page's own list, which is read from its file below.
+LIVE_SPREAD = (
+    "...Object.entries(NOT_OFFERED_LIVE_ACTIONS).map(([id, by]) => "
+    '({ registry: "CANVAS_ACTIONS", id, by })),'
+)
+#: One entry to a line in each list, its parts string literals. Anything else is a fault, never skipped.
+OWNED_ROW = re.compile(r'\{ registry: "\w+", id: "(?P<id>[\w-]+)", by: "(?P<by>\w+)" \},')
+LIVE_ENTRY = re.compile(r'"(?P<id>[\w-]+)": "(?P<by>\w+)",')
+
 
 def slice_ids(text: str) -> set[str]:
     rows = (line for line in text.splitlines() if line.strip() and not line.startswith("#"))
     return {row.split("\t")[0] for row in rows} - {"", "id"}
 
 
+def _list_lines(text: str, name: str, close: str) -> list[str] | None:
+    """The lines inside `export const <name>: … = [` (or `{`), trailing and whole-line comments left out."""
+    found = re.search(
+        rf"^export const {name}:[^\n]*= [\[{{]\n(.*?)^{re.escape(close)};$", text, re.M | re.S
+    )
+    if found is None:
+        return None
+    lines = (re.sub(r"(^|\s)//.*$", "", line).strip() for line in found.group(1).splitlines())
+    return [line for line in lines if line]
+
+
 def owners(table: str, live: str) -> tuple[list[tuple[str, str]], list[str]]:
     """Each (action id, owner) the two lists hold, and each fault in reading them."""
-    return [], []
+    found: list[tuple[str, str]] = []
+    faults: list[str] = []
+
+    rows = _list_lines(table, "NOT_YET_OFFERED", "]")
+    if rows is None:
+        faults.append("NOT_YET_OFFERED is not in pageRegistries.ts")
+    else:
+        if LIVE_SPREAD not in rows:
+            faults.append("NOT_YET_OFFERED does not read NOT_OFFERED_LIVE_ACTIONS")
+        for line in rows:
+            if line == LIVE_SPREAD:
+                continue
+            row = OWNED_ROW.fullmatch(line)
+            if row is None:
+                faults.append(f"cannot read this line of NOT_YET_OFFERED: {line}")
+            else:
+                found.append((row["id"], row["by"]))
+
+    entries = _list_lines(live, "NOT_OFFERED_LIVE_ACTIONS", "}")
+    if entries is None:
+        faults.append("NOT_OFFERED_LIVE_ACTIONS is not in liveActions.ts")
+    else:
+        for line in entries:
+            entry = LIVE_ENTRY.fullmatch(line)
+            if entry is None:
+                faults.append(f"cannot read this line of NOT_OFFERED_LIVE_ACTIONS: {line}")
+            else:
+                found.append((entry["id"], entry["by"]))
+    return found, faults
 
 
 def owner_faults(table: str, live: str, ids: set[str]) -> list[str]:
@@ -82,7 +131,7 @@ def test_the_real_files_are_really_read() -> None:
     assert faults == []
     assert ("expand-from-a-row-by-keyboard", "GG2f1") in found, "a row of the table"
     assert ("match-strictness-by-keyboard", "GG4i3") in found, "a row of the live page's list"
-    assert {"GG2b", "I7a"} <= ids and len(ids) > 50
+    assert {"GG2b", "GRAPH2"} <= ids and len(ids) > 50
 
 
 @pytest.mark.parametrize("which", ["table", "live"])
