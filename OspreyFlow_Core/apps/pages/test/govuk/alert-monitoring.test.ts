@@ -369,11 +369,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(words(junk.text)).toContain("in the last 12 weeks");
     expect(reportCalls(v.conduit)).toEqual([
       `GET /v1/investigations/${CASE}/reports?weeks=4`,
-      ...FRAME_READS,
       `GET /v1/investigations/${CASE}/reports?weeks=12`,
-      ...FRAME_READS,
       `GET /v1/investigations/${CASE}/reports?weeks=12`,
-      ...FRAME_READS,
     ]);
   });
 
@@ -798,6 +795,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     const stops = [...strip(res.text).matchAll(/<(a|button)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map((m) => `${attr(m[2] as string, "href") ?? "button"} ${textOf(m[3] as string)}`);
     expect(stops).toEqual([
       "#main Skip to main content",
+      // The frame's place link for this reader (HM2), before the sign-out.
+      ...GLASS_PLACE_HREFS.map((href, i) => `${href} ${(GLASS_PLACE_STOPS[i] as string).replace(/^a: /, "")}`),
       "button Sign out",
       "/account Your account",
       // GR6a1: the Published place, drawn for the Reports Viewer (who holds read_reports) once its page is served.
@@ -844,7 +843,11 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(reportCalls(v.conduit)).toEqual([`GET /v1/investigations/${CASE}/reports?weeks=12`]);
     // GR3c: and the person's rights, once, for the Reports places and the download link; GR3d: and the queue's rows, once, for the
     // newest alerts; nothing else.
-    expect(v.conduit.calls.map((c) => c.path)).toEqual([`/v1/investigations/${CASE}/reports`, "/v1/me/rights", `/v1/investigations/${CASE}/alert-queue`]);
+    expect(v.conduit.calls.map((c) => c.path)).toEqual([
+      `/v1/investigations/${CASE}/reports`, "/v1/me/rights", `/v1/investigations/${CASE}/alert-queue`,
+      // The GOV.UK frame's own two reads (FRM1: the places' rights, HM2; the marking scheme, SB2), after the page's.
+      ...FRAME_READS.map((read) => read.split(" ")[1]),
+    ]);
     expect(v.conduit.calls.some((c) => c.path.includes("dashboards"))).toBe(false);
     expect(v.conduit.calls.every((c) => c.authorization === `Bearer ${v.token}`)).toBe(true);
     const page = PAGES.find((p) => p.id === "reports-figures");
