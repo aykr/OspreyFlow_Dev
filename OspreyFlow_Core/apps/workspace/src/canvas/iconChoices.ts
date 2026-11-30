@@ -6,56 +6,25 @@
 // in this browser only, never sent to the server and not part of the case. The canvas cannot read it
 // from a component's state, so it is a small store the canvas listens to.
 import {
-  glyphMarkup,
-  hasGlyph,
-  readableTextOn,
+  ICON_CHOICES_KEY,
   MAX_IMAGE_ICON_CHARS,
   isSafeImageDataUrl,
+  parseIconChoices,
+  resolveNodeIcon as resolveNodeIconFrom,
+  validIconChoice,
+  valueIconShownFor as valueIconShownFrom,
+  type IconChoice,
+  type IconChoices,
   type NodeIcon,
-  valueIconFor,
   type IconByValueRule,
   type ValueIcon,
 } from "@ospreyflow/glass-shared";
 import { entityPictureFor } from "./entityPictures";
 
-export const ICON_CHOICES_KEY = "ospreyflow.node-icons";
-
-/** What the analyst chose for a type. A type with no entry has no choice: the ontology's applies. */
-export type IconChoice =
-  | { kind: "glyph"; name: string }
-  | { kind: "none" }
-  | { kind: "image"; dataUrl: string };
-
-export type IconChoices = Readonly<Record<string, IconChoice>>;
-
-function validChoice(value: unknown): IconChoice | null {
-  if (typeof value !== "object" || value === null) return null;
-  const record = value as Record<string, unknown>;
-  if (record["kind"] === "none") return { kind: "none" };
-  if (record["kind"] === "glyph" && typeof record["name"] === "string" && hasGlyph(record["name"])) {
-    return { kind: "glyph", name: record["name"] };
-  }
-  if (record["kind"] === "image" && isSafeImageDataUrl(record["dataUrl"])) {
-    return { kind: "image", dataUrl: record["dataUrl"] };
-  }
-  return null;
-}
-
-function parse(raw: string | null): IconChoices {
-  if (raw === null) return {};
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
-    const out: Record<string, IconChoice> = {};
-    for (const [type, entry] of Object.entries(value)) {
-      const choice = validChoice(entry);
-      if (choice !== null) out[type] = choice;
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
+// The choice's form, its parse and the order a node's icon is chosen in are the shared package's (`canvas/iconChoice.ts`, slice GG2h1,
+// moved from here: I11); this file keeps the store and the canvas's listeners.
+export { ICON_CHOICES_KEY };
+export type { IconChoice, IconChoices };
 
 let cache: IconChoices | null = null;
 const listeners = new Set<() => void>();
@@ -77,7 +46,7 @@ function imageKeyFor(dataUrl: string): string {
 function load(): IconChoices {
   if (cache === null) {
     try {
-      cache = parse(localStorage.getItem(ICON_CHOICES_KEY));
+      cache = parseIconChoices(localStorage.getItem(ICON_CHOICES_KEY));
     } catch {
       // A private window or blocked site data: the choice then lasts for this page only.
       cache = {};
@@ -100,7 +69,7 @@ function same(a: IconChoice | undefined, b: IconChoice | null): boolean {
  * kept in this browser's storage: it still holds for this page when it was not (a full or blocked
  * store), and the caller says so. */
 export function setIconChoice(entityType: string, choice: IconChoice | null): boolean {
-  const wanted = choice === null ? null : validChoice(choice);
+  const wanted = choice === null ? null : validIconChoice(choice);
   if (choice !== null && wanted === null) return false;
   const before = load();
   if (same(before[entityType], wanted)) return true;
@@ -142,14 +111,7 @@ export function resolveNodeIcon(
   fillHex: string,
   valueIcon?: string | null,
 ): NodeIcon | null {
-  const choice = load()[entityType];
-  if (choice?.kind === "none") return null;
-  if (choice?.kind === "image") {
-    return { kind: "image", key: `${entityType}:${imageKeyFor(choice.dataUrl)}`, dataUrl: choice.dataUrl };
-  }
-  const name = choice?.kind === "glyph" ? choice.name : (valueIcon ?? ontologyIcon);
-  if (typeof name !== "string" || glyphMarkup(name, fillHex) === null) return null;
-  return { kind: "glyph", name, colourHex: readableTextOn(fillHex) };
+  return resolveNodeIconFrom(load(), entityType, ontologyIcon, fillHex, valueIcon, imageKeyFor);
 }
 
 /** The node's own picture, when it has one the canvas will draw. */
@@ -169,11 +131,7 @@ export function valueIconShownFor(
   rule: IconByValueRule | null | undefined,
   properties: Readonly<Record<string, unknown>> | undefined,
 ): ValueIcon | null {
-  const given = valueIconFor(rule, properties);
-  if (given === null) return null;
-  if (ownPictureOf(nodeId) !== undefined) return null;
-  if (load()[entityType] !== undefined) return null;
-  return given;
+  return valueIconShownFrom(load(), ownPictureOf(nodeId) !== undefined, entityType, rule, properties);
 }
 
 /** The icon to draw inside node `nodeId` (ADR-105): the entity's own picture, else what

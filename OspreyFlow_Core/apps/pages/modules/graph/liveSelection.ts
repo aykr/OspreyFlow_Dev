@@ -14,6 +14,9 @@ export const SELECTION_WORDS = {
   clear: "Clear",
   // GG3h: offered in the bar and the menu while the selection is what Select what is lit chose.
   undoLit: "Undo select what is lit",
+  // GG2h3: offered with exactly two selected, to a reader who may resolve entities (`liveResolution.ts`); each asks why first.
+  manualLink: "Link as the same",
+  manualSplit: "Mark as not the same",
 } as const;
 
 export const SELECT_WORDS = {

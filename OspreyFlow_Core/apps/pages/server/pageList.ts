@@ -29,11 +29,13 @@ import { studioPipelines, studioPipelinesGovuk } from "./pipelines.js";
 import { caseSearchPage } from "./search.js";
 import { studioFrame, studioReleases } from "./studio.js";
 import { askPage } from "./ask.js";
+import { ownershipPage } from "./ownership.js";
 import { savedViewPage } from "./savedView.js";
 import { liveGraphPage } from "./liveGraph.js";
 import { batchExpansionPage } from "./batchExpansion.js";
 import { addByListPage } from "./addByList.js";
 import { timelinePage } from "./timeline.js";
+import { patternsPage } from "./patterns.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -52,9 +54,11 @@ export const PAGES: readonly PageModule[] = [
   studioPipelines,
   studioPipelinesGovuk,
   documentPage,
+  ownershipPage,
   savedViewPage,
   liveGraphPage,
   batchExpansionPage,
   addByListPage,
   timelinePage,
+  patternsPage,
 ];

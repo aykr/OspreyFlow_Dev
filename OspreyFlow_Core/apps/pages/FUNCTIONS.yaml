@@ -201,7 +201,7 @@ functions:
     name: "Working set, delta stream, cap refusal, batch expansion (\"large sets\")"
     where: "apps/workspace/src/workingset/ (store and deltaClient: 713 plain; BatchExpansion, ViewOverCap: 675 React); apps/workspace/src/canvas/CapRefusalPrompt.tsx, LargeExpansionPrompt.tsx"
     slice: "GG2e1"
-    scenario: "GW1, GW2, GW3, GW4, GW5, GW6, GW7, GW8, GW9, GW10, GW11, GW12, GW14, GW15, GW16, GW17, GW18, GW19, GW20, GW21, GW22, GW23, GW24, GW25, GW26, GW27, GW28, GW29, GW30, GW31, GW32, GW33, GW34, GW35, GW36, GW37, GW38, GW39, GW40, GW41, GW63, GW64, GW65, GW66, GW67, GW68, GW69, GW70, GW71, GW72, GW73, GW74, GW75, GW76, GW77, GW78, GW79, GW80, GW81, GW82, GW83, GW84, GW85, GW86, GW87, GW88, GW89, GW90, GW91, GW92, GW93, GW94, GW95, GW96, GW97, GW98, GW99, GW100, GW101, GW102, GW103, GW104, GW105, GW106, GW107, GW108, GW109, GW110, GW111, GW112, GW113, GW114, GW115, GW116, GW117, GW118, GW119, GW120, GW121, GW122, GW123, GW124, GW125"
+    scenario: "GW1, GW2, GW3, GW4, GW5, GW6, GW7, GW8, GW9, GW10, GW11, GW12, GW14, GW15, GW16, GW17, GW18, GW19, GW20, GW21, GW22, GW23, GW24, GW25, GW26, GW27, GW28, GW29, GW30, GW31, GW32, GW33, GW34, GW35, GW36, GW37, GW38, GW39, GW40, GW41, GW63, GW64, GW65, GW66, GW67, GW68, GW69, GW70, GW71, GW72, GW73, GW74, GW75, GW76, GW77, GW78, GW79, GW80, GW81, GW82, GW83, GW84, GW85, GW86, GW87, GW88, GW89, GW90, GW91, GW92, GW93, GW94, GW95, GW96, GW97, GW98, GW99, GW100, GW101, GW102, GW103, GW104, GW105, GW106, GW107, GW108, GW109, GW110, GW111, GW112, GW113, GW114, GW115, GW116, GW117, GW118, GW119, GW120, GW121, GW122, GW123, GW124, GW125, GW126, GW127, GW128, GW129, GW130, GW131, GW132, GW133, GW134, GW135, GW136, GW137, GW138, GW139, GW140, GW141, GW142, GW143, GW144, GW145, GW146, GW147, GW148, GW149"
     route: ""
     status: "planned"
   # Slice GG2f2: the cap's third choice, a batch expansion started, followed and opened at /cases/graph/batch?case=…&job=…, a row of its
@@ -236,7 +236,7 @@ functions:
     name: "A saved view, drawn read-only, and its graph as tables"
     where: "apps/workspace/src/views/ (a saved view, opened on the canvas); GOV.UK page apps/pages/server/savedView.ts"
     slice: "GG2b"
-    scenario: "GV1, GV2, GV3, GV4, GV5, GV6, GV7, GV8, GV9, GV10, GV11, GV12, GV13, GV14, GV15, GV16, GV29, GV30, GV31, GV32, GV33, GV34, GV35, GV36, GV37, GV38, GV39, GV40, GV41"
+    scenario: "GV1, GV2, GV3, GV4, GV5, GV6, GV7, GV8, GV9, GV10, GV11, GV12, GV13, GV14, GV15, GV16, GV29, GV30, GV31, GV32, GV33, GV34, GV35, GV36, GV37, GV38, GV39, GV40, GV41, GV42, GV43, GV44, GV45, GV46, GV47"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -295,12 +295,22 @@ functions:
     route: ""
     status: "planned"
   # Slice GG2d (the owner, 26 November 2026: "The Matrix is GG2d's"): the Matrix on the saved view page, Scenario GV's rows GV17 to GV28.
-  # C5 (spec/08) is proposed, not owner-ruled. Ownership has no page yet (GG4h gives it a row of its own); the route stays empty.
+  # C5 (spec/08) is proposed, not owner-ruled. Narrowed to the Matrix by slice GG4h (its question 2 (a)): the Ownership view is the
+  # `ownership` row below. Both sides taken in the merge of away/GG2g4 into away/GG4i1.
   - id: matrix-ownership
-    name: "Matrix and Ownership views"
-    where: "apps/workspace/src/matrix/, apps/workspace/src/ownership/"
+    name: "Matrix view"
+    where: "apps/workspace/src/matrix/"
     slice: "GG2d"
     scenario: "GV17, GV18, GV19, GV20, GV21, GV22, GV23, GV24, GV25, GV26, GV27, GV28"
+    route: ""
+    status: "planned"
+  # Slice GG4h: the Ownership view as a GOV.UK page, read-only (scenario OW; C5 is the React place's). Its route stays empty until the
+  # function is whole: *Show the structure on the canvas* writes the working set, and comes with GG2f.
+  - id: ownership
+    name: "Ownership view: who owns or controls an entity, and its due diligence"
+    where: "apps/workspace/src/ownership/"
+    slice: "R6"
+    scenario: "C5, OW1, OW2, OW3, OW4, OW5, OW6, OW7, OW8, OW9, OW10, OW11, OW12, OW13, OW14, OW15, OW16, OW17, OW18, OW19, OW20, OW21"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.

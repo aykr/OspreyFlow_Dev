@@ -7,7 +7,7 @@
  *                            (`GET /v1/me/rights`): *New case* when they hold `create_case`
  *   GET  /cases?case=<id>    one case: `GET /v1/investigations/{id}`, then its brief, then its history, then the list (for the reader's
  *                            level and its datasets), then its saved views (`GET /v1/investigations/{id}/views`) and `GET /v1/me`
- *                            (whose views are the reader's own)
+ *                            (whose views are the reader's own), then `GET /v1/me/rights` (the Ownership page's link, slice GG4h)
  *   GET  /cases?case=<id>&delete=<view>  the page that asks before a view is deleted: the case, its brief (the same gate as the
  *                            case's page: CS7), its views and `GET /v1/me`
  *   GET  /cases?new=1        the New case form: the rights, then the unit's datasets (`GET /v1/datasets`)
@@ -91,6 +91,7 @@ import type { NewCaseFields } from "./views/casesWords.js";
 import { VIEWS_WORDS, emptyForm, readSaveForm, viewsPart } from "./views/caseViewsWords.js";
 import type { SaveForm } from "./views/caseViewsWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { OWNERSHIP_WORDS, mayTrace, ownershipHref } from "./views/ownershipWords.js";
 import { refusalWords, workspaceStudioHref } from "./views/studioWords.js";
 
 /** What a saved view's form did, said once on the case's page the reader is sent back to (the session's, never the address's: a link
@@ -251,12 +252,16 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
   // "Add a file" (slice GG3e, question 7 (a)): offered to a reader holding the right to extract files at the Editor level or above, as
   // the route's own right and gate are; asked once the case is the reader's to see, with the other reads. Rights that cannot be read
   // offer nothing.
-  const rights = await ask(conduit, { path: v1("me", "rights") });
-  if (rights?.status === 401) return ended(res, title);
   const view = caseView(caseId, investigation, brief, history, list);
   const part = viewsPart(caseId, views, me);
   if (view === undefined || part === undefined) return unreadable();
+  // Asked last, once the case's own reads are whole (slice GG4h's order), for both Add a file and the Ownership link.
+  const rights = await ask(conduit, { path: v1("me", "rights") });
+  if (rights?.status === 401) return ended(res, title);
   const addFile = rights?.status === 200 && mayAddFiles(rights.json) === true && levelAdds(list, caseId) === true ? addHref(caseId) : undefined;
+  // The same rights read (slice GG4h): the Ownership page is linked only for `trace_ownership`, the routes' own right. Rights that cannot
+  // be read link nothing, and the page says so; the routes still refuse whoever does not hold it.
+  const mayOwn = rights?.status === 200 ? mayTrace(rights.json) : undefined;
   const form = over.form ?? emptyForm();
   const failed = form.problems.length > 0 || over.pageProblem !== undefined;
   // The made case's banner: said once, by that case's page, and only when the page is drawn.
@@ -272,7 +277,19 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
   }
   res.status(over.status ?? 200).render(
     "cases",
-    context(failed ? `${VIEWS_WORDS.errorPrefix} ${view.name}` : view.name, view, { made, caseId, viewsPart: part, form, pageProblem: over.pageProblem, notice, addFile, addWords: ADD_WORDS }),
+    context(failed ? `${VIEWS_WORDS.errorPrefix} ${view.name}` : view.name, view, {
+      made,
+      caseId,
+      viewsPart: part,
+      form,
+      pageProblem: over.pageProblem,
+      notice,
+      addFile,
+      addWords: ADD_WORDS,
+      ownership: mayOwn === true ? ownershipHref(caseId) : undefined,
+      ownershipUnread: mayOwn === undefined,
+      ownershipWords: OWNERSHIP_WORDS,
+    }),
   );
 }
 

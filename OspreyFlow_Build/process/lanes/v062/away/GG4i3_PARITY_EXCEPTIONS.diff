@@ -1,0 +1,34 @@
+# GG4i3: the proposed word for the owner on the live graph page's explanation of a group shown as one, scripts off (the brief's
+# question 1 (a)). PARITY_EXCEPTIONS.yaml is the owner's file ("Each line is the owner's: his reason, and the day he agreed it", its
+# line 2), so this is a diff for him to approve and apply. The builder did not write it, and `apps/pages/PARITY_EXCEPTIONS.yaml` is
+# unchanged on away/GG4i3.
+#
+# Why a word is needed, and for what alone. The Match strictness form needs none: it is drawn by the server and posts with scripts off
+# (scenario RS17). The explanation does: it opens from an item selected on the live graph, whose working set reaches the page only through
+# the delta stream, so with scripts off no group is shown as one on that page and none can be explained there. GG2e1's line
+# (`slices/drafts_2026-11-28/GG2e1_PARITY_LINE.diff`, not yet applied on this branch) excuses the live working set because "every task of
+# reading the graph can still be done there", on the case's saved views drawn as tables; explaining why a group is shown as one is a task
+# of its own, which no scripts-off page does, so that line's condition is not met for it and the builder may not stretch it.
+#
+# What this diff proposes. It applies on top of GG2e1's line and GG4i2's sentence (`GG4i2_PARITY_EXCEPTIONS.diff`; apply both first) and
+# adds one sentence to the reason, naming the explanation and saying plainly that it is not offered with scripts off, while match
+# strictness is. It does NOT claim every task can be done: that is the owner's to judge. The alternative, a server-rendered explanation
+# page, needs the reader's own groups, which only the stream's snapshot carries (ADR-124 Amendment 19), so it would be an amendment, not
+# this part's.
+#
+# Tests that read this file: `tests/glass_trees/test_functions_yaml.py`, `test_tree_parity.py`, GG4i2's `test_govuk_metrics_scenario.py`
+# (`test_the_parity_line_is_left_to_the_owner`, red once a line naming the metrics panel is in the file) and this part's
+# `test_govuk_resolution_scenario.py` (`test_the_parity_line_is_left_to_the_owner`, red once a line naming the explanation, match
+# strictness or "shown as one" is in the file), so both tests change with the owner's commit: their first check becomes "the owner's line
+# is there".
+--- a/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
++++ b/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
+@@ -47,6 +47,6 @@
+     scope: "scripts off only"
+     agreed: "the owner, 20 November 2026"
+   - id: scripts-off-live-working-set
+-    reason: "The live working set reaches a page only through the delta stream, which needs a script. With scripts off the live graph page says so in words and links to each of the case's saved views, each of which is drawn as tables; every task of reading the graph can still be done there. The metrics panel of that page (ranking what is in view by a network measure, connection strength, rarity or Mentions, and the strength legend beside it) works on the same stream and is not offered with scripts off."
++    reason: "The live working set reaches a page only through the delta stream, which needs a script. With scripts off the live graph page says so in words and links to each of the case's saved views, each of which is drawn as tables; every task of reading the graph can still be done there. The metrics panel of that page (ranking what is in view by a network measure, connection strength, rarity or Mentions, and the strength legend beside it) works on the same stream and is not offered with scripts off. Why a group of items is shown as one (the explanation of a resolution group, each pair's basis and comparisons) opens from an item on that stream and is not offered with scripts off either; match strictness itself is read and changed by a form that works without scripts."
+     scope: "scripts off only"
+-    agreed: "the owner, 26 November 2026 (GG2e question 2 (a)); these words approved on 28 November 2026; the metrics panel's sentence on <the owner's date> (GG4i2 question 9)"
++    agreed: "the owner, 26 November 2026 (GG2e question 2 (a)); these words approved on 28 November 2026; the metrics panel's sentence on <the owner's date> (GG4i2 question 9); the explanation's sentence on <the owner's date> (GG4i3 question 1)"

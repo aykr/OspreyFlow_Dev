@@ -42,12 +42,14 @@ const DESIGN = join(CORE, "packages", "design");
 /** The drawing libraries a page module may import: none (ADR-152 decision 9). A drawing module's own list is `DRAWING_MODULES`. */
 export const ALLOWED_DRAWING = [];
 /**
- * Each drawing module (a folder of `modules/` with an `index.ts`) and the drawing libraries its bundles alone may import, by the
- * first segment of the import path. `graph` is the Sigma 4 module (slice GG2a: the owner's ruling 4(a), "only what the module
+ * Each drawing module (a folder of `modules/` with an `index.ts`) and the drawing libraries its bundles alone may import, by
+ * package name (`packageOf`). `graph` is the Sigma 4 module (slice GG2a: the owner's ruling 4(a), "only what the module
  * imports"): its own bundle is served only by `apps/pages/test/perf/`, and its page entries (`*.page.ts`, slice GG2b) are the
- * production build's.
+ * production build's. It also takes `@sigma/node-image`, by name and never the rest of `@sigma/*`, for an item's own picture and a
+ * type's icon drawn inside a node (slice GG2h1; ADR-152 decision 9's amendment, applied on the branch by the owner's ruling of
+ * 30 November 2026), at the version the React workspace resolves.
  */
-export const DRAWING_MODULES = { graph: ["sigma"], map: ["maplibre-gl"] };
+export const DRAWING_MODULES = { graph: ["sigma", "@sigma/node-image"], map: ["maplibre-gl"] };
 /**
  * A drawing module's worker: a file of the library's own, written beside the module unchanged, under a content-hashed `.js` name
  * (the asset handler serves no `.mjs`), so that the page names it on its own origin (`worker-src 'self'`). `map` is MapLibre's
@@ -195,6 +197,13 @@ function refuseIdentity(text, where) {
   }
 }
 
+/** The package a specifier names: its first segment, or its first two for a scoped one (`@sigma/node-image/x` is `@sigma/node-image`), so an
+ * allowance by name never admits the rest of its scope (ADR-152 decision 9's amendment for GG2h1). */
+export function packageOf(specifier) {
+  const parts = specifier.split("/");
+  return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
+}
+
 function rulesPlugin(allowedDrawing = ALLOWED_DRAWING) {
   return {
     name: "pages-rules",
@@ -206,7 +215,7 @@ function rulesPlugin(allowedDrawing = ALLOWED_DRAWING) {
             errors: [{ text: `${args.path} is imported by ${relative(CORE, args.importer)}: React is not allowed in a pages bundle (ADR-152 invariant I1, no React in apps/pages or packages/glass-shared)` }],
           };
         }
-        if (DRAWING.test(args.path) && !allowedDrawing.includes(args.path.split("/")[0])) {
+        if (DRAWING.test(args.path) && !allowedDrawing.includes(packageOf(args.path))) {
           return {
             errors: [{ text: `${args.path} is imported by ${relative(CORE, args.importer)}: a drawing library is not bundled until a slice that draws allows it by name in scripts/assets.mjs (ADR-152 decision 9)` }],
           };

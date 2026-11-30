@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { LinkStrength, StrengthInfluencer } from "../../../../packages/schemas/generated";
+import type { LinkStrength, StrengthInfluencer } from "../../../schemas/generated";
 import { andList, influencerWords, ruleWords, strengthExplanation, strengthValues, triggerWords } from "./words";
 
 // ADR-139 decisions 7 and 9: what an influencer does, and what a link's strength rests on, in words.

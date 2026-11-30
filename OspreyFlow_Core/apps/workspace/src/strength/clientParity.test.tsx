@@ -11,7 +11,7 @@ import { emptyDraft, toSentence, fromSentence, unfinished } from "../alerts/sent
 import { CanvasLegend } from "../canvas/CanvasLegend";
 import { PairShared, StrengthExplained } from "../inspector/StrengthExplained";
 import { StrengthPanel } from "./StrengthPanel";
-import { compositionWords, influencerWords, strengthExplanation, triggerWords } from "./words";
+import { compositionWords, influencerWords, strengthExplanation, triggerWords } from "@ospreyflow/glass-shared";
 
 afterEach(() => {
   cleanup();

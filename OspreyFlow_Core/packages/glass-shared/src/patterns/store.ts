@@ -1,7 +1,9 @@
 // The visual query builder's own pattern state — Phase 7 Stage 4, `01_DOMAIN_MODEL.md` §8.1 /
-// `06_DECISIONS.md` ADR-030. Pure state and derivation, no React: `QueryBuilderPanel.tsx` is the
-// only consumer, the same "logic separate from the component" split `metrics/hulls.ts` keeps from
-// `MetricsPanel.tsx`.
+// `06_DECISIONS.md` ADR-030. Pure state and derivation, no React, the same "logic separate from the
+// component" split `metrics/hulls.ts` keeps from `MetricsPanel.tsx`. Moved here unchanged from
+// `apps/workspace/src/patterns/` (slice GG4i1, I11), with its tests, so the React panel
+// (`QueryBuilderPanel.tsx`) and the GOV.UK query builder page (`apps/pages/server/patterns.ts`) run
+// the one logic: neither writes it again.
 //
 // **Root/pin validation mirrors `MatchBuilder._render_matched`'s own derivation
 // (`packages/adapters/graph_arcadedb/builders.py`) on purpose, not by coincidence** — ADR-030's
@@ -16,7 +18,7 @@ import type {
   PatternNode,
   PatternQuery,
   PropertyDef,
-} from "../../../../packages/schemas/generated";
+} from "../../../schemas/generated";
 
 /** ADR-121: the most conditions one node may carry (`PATTERN_WHERE_MAX` in `schemas/domain.py`). */
 export const MAX_CONDITIONS = 3;

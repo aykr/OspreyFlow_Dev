@@ -30,7 +30,7 @@ import {
   describeValueIcon,
   glyphImageUri,
 } from "@ospreyflow/glass-shared";
-import { andList, compositionWords, influencerWords, layerWords } from "../strength/words";
+import { andList, compositionWords, influencerWords, layerWords } from "@ospreyflow/glass-shared";
 import { TypeChip } from "../inspector/TypeChip";
 import type { EntityVisual } from "@ospreyflow/glass-shared";
 

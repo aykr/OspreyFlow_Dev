@@ -80,6 +80,15 @@
 //                             a drawing library
 //   analytics/eventsElsewhere where a case's events are when it holds none, in words, and the same as parts, so a page can
 //                             link each case named (GG3c: moved from the workspace whole, I11; the parts added beside it)
+//   strength/words, metrics/ranking
+//                             connection strength in words (the legend's composition and influencers, what a link's
+//                             strength rests on, each item's strongest link: moved whole from the workspace's
+//                             `strength/` folder, only its two imports changed, slice GG4i2) and the ranking's pure part
+//                             (the measures offered by right, the order, the pages of 20, the dropped ids, Mentions)
+//   resolution/explainView
+//                             a resolution group's explanation at the rendering boundary: the pairs both the answer and
+//                             this store hold, and a pair's basis in the React overlay's words (moved whole from the
+//                             workspace's `resolution/` folder, only its imports changed, slice GG4i3)
 //
 // What it must never import, as a value or as a type (I1, I13):
 //   react, react-dom, react/jsx-runtime        no React, so `pages` can use it (ADR-152 decision 1)
@@ -125,6 +134,8 @@ export * from "./alerts/names";
 export * from "./alerts/closingReasons";
 export * from "./alerts/api";
 export * from "./patterns/api";
+// The query builder's pattern state and its checks (slice GG4i1, moved from the workspace unchanged: I11).
+export * from "./patterns/store";
 export * from "./reports/api";
 export * from "./reports/caseHttp";
 export * from "./reports/dashboards";
@@ -232,11 +243,15 @@ export * from "./connections/connectionsApi";
 export * from "./explore/exploreApi";
 export * from "./map/providers";
 export * from "./metrics/api";
+export * from "./metrics/ranking";
 export * from "./ownership/api";
+export * from "./ownership/words";
 export * from "./search/addFromListApi";
 export * from "./site/api";
 export * from "./site/bilinear";
 export * from "./strength/api";
+export * from "./strength/words";
+export * from "./resolution/explainView";
 export * from "./watches/api";
 export * from "./time/utcStamp";
 export {
@@ -365,6 +380,8 @@ export * from "./perf/fixture";
 export * from "./canvas/defaultLabel";
 // The label choice's plain half (slice GG2h2, moved from the workspace: I11); each tree keeps its own browser store.
 export * from "./canvas/labelChoice";
+// The icon choice's plain half (slice GG2h1, moved from the workspace: I11); each tree keeps its own browser store.
+export * from "./canvas/iconChoice";
 // Select what is lit's plain half (slice GG3h, moved from the workspace: I11).
 export * from "./crossfilter/selectLit";
 // The playback clock's pure math (slice GG3i, moved from the workspace: I11).

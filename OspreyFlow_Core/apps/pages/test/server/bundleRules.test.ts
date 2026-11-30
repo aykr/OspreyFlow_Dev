@@ -68,8 +68,9 @@ describe("the bundle refuses a drawing library", () => {
 
   it("refuses by name: with the names on the allowance list the same import is not refused as a drawing library", async () => {
     const modulesDir = plant("allowed", 'import { NodeBorderProgram } from "@sigma/node-border";\ndocument.title = String(NodeBorderProgram);\n');
-    // The scoped package itself imports `sigma/rendering`, so a slice that draws names both, by the first path segment.
-    assets.ALLOWED_DRAWING.push("@sigma", "sigma");
+    // The scoped package itself imports `sigma/rendering`, so a slice that draws names both, each by its package's whole name (GG2h1:
+    // a scoped package is its first two segments, so an allowance never admits the rest of its scope).
+    assets.ALLOWED_DRAWING.push("@sigma/node-border", "sigma");
     try {
       let message = "";
       try {
@@ -94,10 +95,10 @@ describe("the bundle refuses a drawing library", () => {
  */
 describe("the budget page's bundle alone may carry Sigma", () => {
   it("names the two drawing modules, and for each only what it imports", () => {
-    expect(assets.DRAWING_MODULES).toEqual({ graph: ["sigma"], map: ["maplibre-gl"] });
+    expect(assets.DRAWING_MODULES).toEqual({ graph: ["sigma", "@sigma/node-image"], map: ["maplibre-gl"] });
     const source = readFileSync(GRAPH_MODULE, "utf8");
     const imported = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gms)].map((match) => match[1]);
-    expect(imported.sort()).toEqual(["graphology", "sigma"]);
+    expect(imported.sort()).toEqual(["@sigma/node-image", "graphology", "sigma", "sigma/rendering"]);
     const mapImports = [...readFileSync(MAP_MODULE, "utf8").matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gms)].map((match) => match[1]);
     expect([...new Set(mapImports)].sort()).toEqual(["maplibre-gl", "pmtiles"]);
   });

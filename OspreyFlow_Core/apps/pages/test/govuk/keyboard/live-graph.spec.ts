@@ -7,13 +7,14 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
-import { OFFERED_LIVE_ACTIONS, OFFERED_LIVE_MATRIX_ACTIONS } from "../../../modules/graph/liveActions.js";
+import { OFFERED_LINK_MENU_ACTIONS, OFFERED_LIVE_ACTIONS, OFFERED_LIVE_MATRIX_ACTIONS } from "../../../modules/graph/liveActions.js";
 import { OFFERED_TIMELINE_PLAYBACK } from "../../../modules/graph/livePlayback.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { limitOf } from "../expandConduit.js";
 import type { ExpandWorld, Recorded } from "../expandConduit.js";
 import { READY, edgeOf, nodeOf, openLive, withLive } from "../liveGraphServer.js";
+import { RESOLUTION_WORLD } from "../resolutionConduit.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -254,7 +255,8 @@ test.describe("the live Matrix by keyboard", () => {
 
   test("LM4: Enter on Sort links by connection strength asks once, with the page's anti-forgery token, and sorts; no figure last", run(async (page, base) => {
     const asked: { headers: Record<string, string>; body: unknown }[] = [];
-    await page.route("**/v1/investigations/*/connection-strength", async (route) => {
+    // A regular expression, not a glob: a glob's slash then star reads as a comment's opening to the coverage scan (`apps/registryScan.ts`).
+    await page.route(/\/v1\/investigations\/[^/]+\/connection-strength$/, async (route) => {
       asked.push({ headers: route.request().headers(), body: route.request().postDataJSON() });
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ links: [{ edge_id: "bc", edge_type: "MOORED_AT", base_weight: 1, strength: 0.8 }, { edge_id: "ab", edge_type: "OWNS", base_weight: 1, strength: 0.3 }], legend: {} }) });
     });
@@ -776,6 +778,89 @@ test("LT3: Undo select what is lit from the selection's menu, by the backslash, 
   registerCovered("CANVAS_ACTIONS", "undo-select-what-is-lit-from-the-selections-menu");
 }));
 
+// An entity's own picture and the Icons menu by keyboard (slice GG2h1; scenario GW138): Set picture… from the item's menu hands over to
+// the Picture part, whose controls are reached by Tab and sent by Enter; Icons opens by Enter, a type's picker chooses by an arrow key,
+// and a picture of the reader's own is chosen from the file control reached by Tab.
+const PICTURE_WORLD = {
+  seq: 1,
+  op: "snapshot",
+  withheld: false,
+  nodes: [nodeOf("pd", "Depot", { name: "Pier office" }), nodeOf("po", "Order", { name: "Order 4471" })],
+  edges: [edgeOf("pe", "pd", "po")],
+};
+const PICTURE_TYPES = [
+  { name: "Depot", pole_class: "location", identifiers: [], properties: [{ name: "name", type: "string" }] },
+  { name: "Order", pole_class: "object", identifiers: [], properties: [{ name: "name", type: "string" }] },
+];
+const PICTURE_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const pictureRun = (body: (page: Page, server: import("../liveGraphServer.js").LiveServer) => Promise<void>) => async ({ page }: { page: Page }) =>
+  withLive(
+    assets,
+    async (server) => {
+      await live(page, server.base);
+      await expect(canvasOf(page)).toHaveAttribute("data-pictures-read", /^[1-9]/);
+      await body(page, server);
+    },
+    {
+      snapshots: [PICTURE_WORLD],
+      world: { around: {}, entityTypes: PICTURE_TYPES, moreEdgeTypes: [{ name: "DEPICTS", from: ["Document"], to: ["Depot"], label: "Depicts" }] },
+      level: "editor",
+      rights: ["investigate", "edit_graph"],
+    },
+  );
+
+test("LI1: Set picture… from the item's menu by the backslash, End and Enter; the file, marking and legal basis by Tab; Set picture by Enter", pictureRun(async (page, server) => {
+  await tabTo(page, canvasOf(page));
+  await expect(label(page)).toHaveText("Pier office");
+  await page.keyboard.press("\\");
+  await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: "Set picture…" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const file = page.getByLabel("Picture file");
+  await expect(file).toBeFocused();
+  await file.setInputFiles({ name: "pier-office.png", mimeType: "image/png", buffer: PICTURE_PNG });
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Marking")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Legal basis")).toBeFocused();
+  await page.keyboard.type("Synthetic test");
+  await tabTo(page, page.getByRole("button", { name: "Set picture" }));
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#live-graph-picture-status")).toHaveText("The picture was set. Any earlier one is kept in the case.");
+  expect(server.pictureCalls.filter((c) => c.method === "PUT").map((c) => c.status)).toEqual([200]);
+  await expect(canvasOf(page)).toHaveAttribute("data-pictured-items", "1");
+  registerCovered("CANVAS_ACTIONS", "menu-item-set-picture");
+}));
+
+test("LI2: Icons by Tab and Enter, a type's picker by Tab, an arrow key chooses a drawing, Escape closes", pictureRun(async (page) => {
+  const button = page.getByRole("button", { name: "Icons" });
+  await tabTo(page, button);
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  const depot = page.getByRole("combobox", { name: "Draw each Depot with" });
+  await tabTo(page, depot);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(depot).toHaveValue(/^glyph:/);
+  await expect(canvasOf(page)).toHaveAttribute("data-icon-items", "1");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#live-graph-icons")).toBeHidden();
+  await expect(button).toBeFocused();
+  registerCovered("CANVAS_ACTIONS", "icons-menu-by-keyboard");
+}));
+
+test("LI3: a picture of the reader's own for a type, from the file control reached by Tab, drawn and said", pictureRun(async (page) => {
+  await tabTo(page, page.getByRole("button", { name: "Icons" }));
+  await page.keyboard.press("Enter");
+  const file = page.getByLabel("Or a picture of your own for each Order (png, jpeg, webp or gif, up to 5 MB)");
+  await tabTo(page, file);
+  await file.setInputFiles({ name: "order.png", mimeType: "image/png", buffer: PICTURE_PNG });
+  await expect(page.locator("#live-graph-icons-status")).toHaveText("Each Order is drawn with your own picture.");
+  await expect(canvasOf(page)).toHaveAttribute("data-icon-items", "1");
+  registerCovered("CANVAS_ACTIONS", "icon-picture-from-file");
+}));
+
 // Playback by keyboard (slice GG3i; scenario GW125): Play by Tab and Enter advances the clock; a case with no dated events says so,
 // and Tab reaches no Play.
 const PLAY_WORLD = {
@@ -824,6 +909,219 @@ test("LP2: a case with no dated events says so, and Tab reaches no playback cont
 
 test("LP3: every playback action the live page offers was proved by a case above", () => {
   assertAllCovered("TIMELINE_PLAYBACK_ACTIONS", OFFERED_TIMELINE_PLAYBACK);
+});
+
+// Match strictness and its explanation by keys alone (slice GG4i3; scenario RS16): the form, the item's menu entry and the panel's close,
+// over the resolution fixture (`resolutionConduit.ts`), whose snapshot is the reader's own at the case's threshold, as `sync` sends it.
+const RESOLUTION_RIGHTS = RESOLUTION_WORLD.answers.rights["analyst"]?.rights ?? [];
+const resolutionOptions = { level: "editor" as const, rightsByReader: [RESOLUTION_RIGHTS], rights: RESOLUTION_RIGHTS, resolution: { readers: ["analyst"] } };
+
+test("RS16a: the strictness form by keys alone: Tab to the setting, an arrow to Strict, Tab to the button and Enter", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, resolutionCalls }) => {
+      await live(page, base);
+      // The section is after the canvas region, so it is further than `tabTo`'s 60 stops.
+      const balanced = page.getByRole("radio", { name: "Balanced" });
+      for (let i = 0; i < 200 && !(await balanced.evaluate((element) => element === document.activeElement)); i += 1) await page.keyboard.press("Tab");
+      await expect(balanced).toBeFocused();
+      await page.keyboard.press("ArrowUp");
+      await expect(page.getByRole("radio", { name: "Strict" })).toBeChecked();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Change match strictness" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Match strictness is now Strict." })).toContainText("0 groups were shown as one, 1 was split, 3 items were affected.");
+      expect(resolutionCalls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([{ threshold: 0.99 }]);
+      registerCovered("CANVAS_ACTIONS", "match-strictness-by-keyboard");
+    },
+    resolutionOptions,
+  );
+});
+
+/** On the canvas, its first item (Dana Whitlock, in a group shown as one) focused, then the item's menu by `\` and its last entry by End. */
+async function explainByMenu(page: Page): Promise<void> {
+  await tabTo(page, canvasOf(page));
+  await expect(label(page)).toHaveText("Dana Whitlock");
+  await page.keyboard.press("\\");
+  await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: "Why are these shown as one?" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#live-explain")).toBeVisible();
+  await expect(page.locator("#live-explain-heading")).toBeFocused();
+  await expect(page.locator("#live-explain table.live-explain__pairs > tbody > tr")).toHaveCount(2);
+}
+
+test("RS16b: Why are these shown as one? from the item's menu by the backslash, End and Enter", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await explainByMenu(page);
+      registerCovered("CANVAS_ACTIONS", "menu-item-explain-cluster");
+    },
+    resolutionOptions,
+  );
+});
+
+test("RS16c: the explanation closed by Escape, and by Tab to its Close and Enter, the focus back on the canvas each time", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await explainByMenu(page);
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#live-explain")).toBeHidden();
+      await expect(canvasOf(page)).toBeFocused();
+      await page.keyboard.press("\\");
+      await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+      await page.keyboard.press("End");
+      await expect(page.getByRole("menuitem", { name: "Why are these shown as one?" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#live-explain-heading")).toBeFocused();
+      await tabTo(page, page.locator("#live-explain").getByRole("button", { name: "Close" }));
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#live-explain")).toBeHidden();
+      await expect(canvasOf(page)).toBeFocused();
+      registerCovered("CANVAS_ACTIONS", "overlay-dismiss-cluster-explain");
+    },
+    resolutionOptions,
+  );
+});
+
+// The manual same-as and split, and a same-as link's menu, by keys alone (slice GG2h3; scenario GW149): two items selected by Space, the
+// selection's menu or bar, a link reached by L and its menu by the backslash, the ContextMenu key or Shift+F10, the reason typed and sent
+// by Enter, refused when empty, and put away by Escape with nothing sent.
+const PAIR_WORLD = {
+  seq: 1,
+  op: "snapshot",
+  withheld: false,
+  nodes: [nodeOf("ra", "Person", { name: "Dana Whitlock" }), nodeOf("rb", "Person", { name: "D. Whitlock" }), nodeOf("rc", "Organisation", { name: "Northgate Supplies" })],
+  edges: [{ ...edgeOf("rs", "ra", "rb"), type: "SAME_AS" }, { ...edgeOf("rw", "ra", "rc"), type: "WORKS_FOR" }],
+};
+const pairRun = (body: (page: Page, server: import("../liveGraphServer.js").LiveServer) => Promise<void>) => async ({ page }: { page: Page }) =>
+  withLive(
+    assets,
+    async (server) => {
+      await live(page, server.base);
+      await body(page, server);
+    },
+    { snapshots: [PAIR_WORLD], level: "editor", rights: ["investigate", "resolve_entities"] },
+  );
+const reasonBox = (page: Page): Locator => page.getByLabel("Why? (required, kept with the change, up to 1,000 characters)");
+/** On the canvas at Dana Whitlock, then D. Whitlock added by Space: the two selected. */
+async function thePair(page: Page): Promise<void> {
+  await tabTo(page, canvasOf(page));
+  await expect(label(page)).toHaveText("Dana Whitlock");
+  await page.keyboard.press("Control+Shift+ArrowRight");
+  await expect(label(page)).toHaveText("D. Whitlock");
+  await page.keyboard.press(" ");
+  await expect(page.locator("#live-graph-selection-count")).toHaveText("2 selected");
+}
+/** On the canvas at Dana Whitlock, the same-as link reached by L. */
+async function theLink(page: Page): Promise<void> {
+  await tabTo(page, canvasOf(page));
+  await expect(label(page)).toHaveText("Dana Whitlock");
+  await page.keyboard.press("l");
+  await expect(said(page)).toHaveText(/^Same as, from Dana Whitlock to D\. Whitlock/);
+}
+async function linkMenuByBackslash(page: Page): Promise<void> {
+  await theLink(page);
+  await page.keyboard.press("\\");
+  await expect(page.locator("#live-graph-link-menu").getByRole("menuitem").first()).toBeFocused();
+}
+
+test("LR1: Link as the same from the selection's menu, by the backslash, the arrows and Enter; the reason typed and sent by Enter", pairRun(async (page, server) => {
+  await thePair(page);
+  await page.keyboard.press("\\");
+  await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+  for (let i = 0; i < 8 && !(await page.getByRole("menuitem", { name: "Link as the same" }).evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Link as the same" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(reasonBox(page)).toBeFocused();
+  await page.keyboard.type("Same passport number (synthetic)");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => server.manualCalls.map((c) => [c.route, c.body])).toEqual([["link", { node_a: "ra", node_b: "rb", reason: "Same passport number (synthetic)" }]]);
+  registerCovered("CANVAS_ACTIONS", "menu-item-manual-link");
+}));
+
+test("LR2: Mark as not the same from the selection's menu by End and Enter; the reason sent by Tab to the button and Enter", pairRun(async (page, server) => {
+  await thePair(page);
+  await page.keyboard.press("\\");
+  await page.keyboard.press("End");
+  for (let i = 0; i < 8 && !(await page.getByRole("menuitem", { name: "Mark as not the same" }).evaluate((e) => e === document.activeElement)); i += 1) await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("menuitem", { name: "Mark as not the same" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Different dates of birth (synthetic)");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#live-graph-resolve").getByRole("button", { name: "Mark as not the same" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => server.manualCalls.map((c) => c.route)).toEqual(["split"]);
+  registerCovered("CANVAS_ACTIONS", "menu-item-manual-split");
+}));
+
+test("LR3: the backslash on a same-as link reached by L opens its menu, focused on its first entry", pairRun(async (page) => {
+  await linkMenuByBackslash(page);
+  await expect(page.locator("#live-graph-link-menu").getByRole("menuitem")).toHaveText(["Confirm as the same", "Mark as not the same"]);
+  registerCovered("LINK_MENU_ACTIONS", "backslash-opens-the-menu-of-a-selected-same-as-link");
+}));
+
+test("LR4: the ContextMenu key and Shift+F10 open the same link's menu too", pairRun(async (page) => {
+  await theLink(page);
+  await page.keyboard.press("ContextMenu");
+  await expect(page.locator("#live-graph-link-menu").getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(canvasOf(page)).toBeFocused();
+  await expect(page.locator("#live-graph-link-menu")).toBeHidden();
+  await page.keyboard.press("Shift+F10");
+  await expect(page.locator("#live-graph-link-menu").getByRole("menuitem").first()).toBeFocused();
+  registerCovered("LINK_MENU_ACTIONS", "context-menu-key-and-shift-f10-open-a-selected-links-menu");
+}));
+
+test("LR5: Confirm as the same by Enter asks why, and Enter sends the reason with the link", pairRun(async (page, server) => {
+  await linkMenuByBackslash(page);
+  await page.keyboard.press("Enter");
+  await expect(reasonBox(page)).toBeFocused();
+  await page.keyboard.type("Same passport number (synthetic)");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => server.manualCalls.map((c) => [c.route, c.body["reason"]])).toEqual([["link", "Same passport number (synthetic)"]]);
+  registerCovered("LINK_MENU_ACTIONS", "confirm-asks-why-and-sends-the-reason");
+}));
+
+test("LR6: Mark as not the same by ArrowDown and Enter asks why, and Enter sends the reason with the split", pairRun(async (page, server) => {
+  await linkMenuByBackslash(page);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Mark as not the same" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Different dates of birth (synthetic)");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => server.manualCalls.map((c) => [c.route, c.body["reason"]])).toEqual([["split", "Different dates of birth (synthetic)"]]);
+  registerCovered("LINK_MENU_ACTIONS", "mark-not-same-asks-why-and-sends-the-reason");
+}));
+
+test("LR7: Enter with no reason says it is needed, keeps the box, and sends nothing", pairRun(async (page, server) => {
+  await linkMenuByBackslash(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#live-graph-resolve-problem")).toHaveText("Say why before linking.");
+  await expect(reasonBox(page)).toBeFocused();
+  expect(server.manualCalls).toEqual([]);
+  registerCovered("LINK_MENU_ACTIONS", "reason-is-required-before-confirming");
+}));
+
+test("LR8: Escape in the reason box puts it away, sends nothing, and gives the focus back to the canvas", pairRun(async (page, server) => {
+  await linkMenuByBackslash(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Same passport number (synthetic)");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#live-graph-resolve")).toBeHidden();
+  await expect(canvasOf(page)).toBeFocused();
+  expect(server.manualCalls).toEqual([]);
+  registerCovered("LINK_MENU_ACTIONS", "escape-cancels-the-reason-box-and-sends-nothing");
+}));
+
+test("LK15: every link-menu action the live page offers was proved by a case above", () => {
+  assertAllCovered("LINK_MENU_ACTIONS", OFFERED_LINK_MENU_ACTIONS);
 });
 
 test("LK14: every action the live page offers was proved by a case above", () => {
