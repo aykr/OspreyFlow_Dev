@@ -96,6 +96,9 @@ export const HELP_TAB_ORDER: string[] = [
   "a: Your level in a case",
   "a: Teams, leads and Authors",
   "a: What each right lets you do",
+  // Welcome's keys (slice WL1): the contents' link to them, then the user guide's link in their section.
+  "a: Keys worth knowing",
+  "a: Read the user guide (PDF)",
   "a: Back to Home",
   ...FOOTER_TAB_STOPS,
 ];
