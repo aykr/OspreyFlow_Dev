@@ -155,7 +155,9 @@ describe("the Map step's row template drawn (Scenario MF, rows MF19 to MF27)", (
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const path = join(dir, entry.name);
         if (entry.isDirectory()) {
-          if (["node_modules", "dist", "test"].includes(entry.name) || path === join(PAGES, "modules", "graph")) continue;
+          // The map module may import Sigma too since GG5f (the case map draws the graph over the map: `DRAWING_MODULES` in
+          // `apps/pages/scripts/assets.mjs`), so both drawing modules are left out of the walk.
+          if (["node_modules", "dist", "test"].includes(entry.name) || path === join(PAGES, "modules", "graph") || path === join(PAGES, "modules", "map")) continue;
           walk(path);
         } else if (/\.(ts|mjs|js)$/.test(entry.name) && /from\s+["']sigma["']|import\(\s*["']sigma["']\s*\)/.test(readFileSync(path, "utf8"))) found.push(path);
       }
