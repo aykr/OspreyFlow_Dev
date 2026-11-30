@@ -1,4 +1,4 @@
-State: RUNNING (15:14 UTC: origin/main 196be4600 merged as 5317c4717; the whole gate again)
+State: RUNNING (15:14 UTC: the whole gate after STUDIO1 (ci, test, page vitest, GOV.UK, keyboard), in sequence)
 
 # GRAPH bundle (bundle/graph), 30 November 2026
 
