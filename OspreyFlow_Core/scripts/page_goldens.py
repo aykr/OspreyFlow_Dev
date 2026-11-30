@@ -44,7 +44,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         from tests.glass_trees import page_goldens
     except ModuleNotFoundError:
-        parser.error("the goldens' registry is not importable: put the build record's folder on PYTHONPATH")
+        parser.error(
+            "the goldens' registry is not importable: put the build record's folder on PYTHONPATH"
+        )
 
     registered = sorted(page_goldens.ROUTES)
     routes = args.routes or registered
