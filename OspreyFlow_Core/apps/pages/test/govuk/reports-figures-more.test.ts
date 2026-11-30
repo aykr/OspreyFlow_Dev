@@ -397,7 +397,7 @@ describe("the Reports places (the govuk tree)", () => {
     const viewer = await visit("official-editor", { pages: LATER, conduit: analyst.conduit });
     expect(placesOf((await viewer.get(`/reports?case=${MAIN}`)).text)).toEqual(["current Figures", `/reports/published?case=${MAIN} Published`, `/reports/data-feeds?case=${MAIN} Data feeds`]);
     // A place with its right and no page is not drawn: the page list decides, not a fixed list.
-    const some = await visit("analyst", { pages: [feeds], conduit: analyst.conduit });
+    const some = await visit("analyst", { pages: PAGES.includes(feeds) ? [] : [feeds], conduit: analyst.conduit });
     expect(placesOf((await some.get(`/reports?case=${MAIN}`)).text)).toEqual([
       "current Figures",
       ...(PAGES.some((page) => page.path === "/packs") ? [`/packs?case=${MAIN} Packs`] : []),
