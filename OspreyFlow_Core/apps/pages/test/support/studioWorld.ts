@@ -4,6 +4,7 @@
  */
 import { PAGES } from "../../server/pageList.js";
 import type { IdentityProvider } from "../../server/identity.js";
+import type { PagesTree } from "../../server/config.js";
 import type { PageModule } from "../../server/pages.js";
 import type { MemorySessionStore, SessionStore } from "../../server/sessionStore.js";
 import { build } from "./build.js";

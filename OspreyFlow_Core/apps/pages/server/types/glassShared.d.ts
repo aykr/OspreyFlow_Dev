@@ -417,7 +417,7 @@ export function notYet(kind: ConnectionKind, name: string, datasets: string[], f
  */
 export interface ScheduleRunView {
   run_id: string;
-  trigger: "manual" | "schedule" | "watch" | "release" | "source_refresh" | "external";
+  trigger: "manual" | "schedule" | "watch" | "release" | "source_refresh" | "external" | "dataset_load";
   slot?: string | null;
   started_at: string;
   finished_at?: string | null;
