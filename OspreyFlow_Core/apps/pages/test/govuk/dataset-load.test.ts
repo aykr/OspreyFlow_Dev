@@ -56,7 +56,7 @@ afterEach(async () => {
 });
 
 const recipe = (id: string, label: string, status = "published"): Record<string, unknown> => ({
-  recipe_id: id, version: 1, status, label, dataset_id: DS, owning_unit: "north", created_by: "maker",
+  recipe_id: id, version: 1, status, label, dataset_id: DS, owning_unit: "unit-1", created_by: "maker",
   created_at: "2026-11-02T10:00:00Z", pipeline: { nodes: [{ id: "s", kind: "source" }, { id: "l", kind: "load" }], edges: [{ source: "s", target: "l" }] },
 });  // prettier-ignore
 
