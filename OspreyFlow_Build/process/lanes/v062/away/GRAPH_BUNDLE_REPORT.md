@@ -46,6 +46,69 @@ wherever the same lines differ.
    - **Tests**: `keyboard/live-graph.spec.ts` keeps main's LL, LT and LF cases, then RS16. `liveGraphServer.ts`
      carries the pathfinder fixture (GG4g2) beside the metrics, resolution and ask fixtures, with the options of both.
    - Before the gate: `npm run typecheck`, `npm run lint` and the page service's build are clean.
+   - The ASK2 gate was stopped part-way by the owner's change of plan (see 4); `make ci` had run, red only for a bare
+     citation in GA1e's report, fixed as d09463250 (ASK2).
+4. **MAP1, from `origin/base-MAP1` at 21fa69c13** (the owner's change of 30 November: MAP1 will not land on main by
+   itself, and the bundle carries the map as fitted on the Mac). Merged as 8d1986ac8. On lines where it differs from
+   what `catchup/extras` gave, base-MAP1's side was taken:
+   - `server/conduit.ts`: the Mac's multipart call with a deadline goes by `fetch` (EXT1's threw).
+   - spec/08: the sites diff named in the Mac's words.
+   - The Mac's MP64 `ControlOrMeta+A`, its pattern note and `setFrameSize.test.ts`, and its citations, all as committed
+     there.
+   - Two choices kept EXT1's side:
+     - `case-map.page.ts`'s header names GG5f's graph over the map, and already has the Mac's citation fix.
+     - **MP92/MP93:** the Mac's spec/08 keeps MAP1's round-two rows as duplicate ids MP20/MP21 "until a later release
+       renumbers one pair". EXT1 had already renumbered them MP92/MP93, with its tests renamed to match. Taking the
+       Mac's sentence would leave spec/08 describing ids its own table does not use. This is EXT1's Q-EXT1-2;
+       see "For the owner".
+   - The type file holds the same declarations on both sides, in a different order; I kept the bundle's.
+   - **The owner's three Mac-review findings on the map**, each shown red first, nothing else changed for them:
+     - **One** (598e46572): `server/sitePlans.ts`. The route's 422 `above_the_deployments_highest_marking` is now said
+       as a marking refusal (`SITE_WORDS.markingAboveDeployment`), not "Only a PNG or JPEG picture can be a site
+       plan". The fixture now refuses as `refuse_site_marking` does (after the clearance, before the case's ceiling).
+       MP49's new case was red on the picture's words, then green.
+     - **Two** (38155c7b8): `test/govuk/sitesConduit.ts`. Reading one site, and reading its image, refuses a site
+       marked above the reader's clearance with the same 404 as a missing site (`SiteNotFoundError`, ADR-010
+       Amendment 2). MP61's new case (a reader below the marking is not shown the site's page or its picture; one
+       cleared for it is) was red, 200, then green.
+     - **Three** (38155c7b8): the fixture models the case's ceiling (`cases[].ceiling`, 409 `above_the_ceiling`).
+       MP49's new case (the page says it in words, never the route's detail) was red, 303, before the fixture
+       modelled it. With the page's 409 branch planted out it was red, 502.
+5. **BRD1**, `catchup/boards` at 6352db9c2 (its `BRD1_UNIT_REPORT.md` is there). Merged as bb494881f.
+   - **Id collision:** EXT1's GG4e2 took BD56 to BD69 for the board module's rows, and BRD1 took BD56 to BD101 for
+     matches, pictures and promotion. BRD1's run unbroken, so **GG4e2's fourteen rows are now BD102 to BD115**,
+     everywhere GG4e2 names them: spec/08's rows, `board-module.test.ts`, `board-drag.spec.ts`,
+     `keyboard/board-module.spec.ts`, one comment in `keyboard/boards.spec.ts`, the two module headers, the
+     `drawing-boards` row of FUNCTIONS.yaml and `test_govuk_boards_scenario.py` (ids to BD115, `board-module.test.ts`
+     for 102 and up, GG4e2's table after BRD1's).
+   - `server/boards.ts`: BRD1's reads (matches, watches, me, pictures, promotions), then GG4e2's module data, given to
+     the render beside BRD1's parts.
+   - `server/conduit.ts`: the Mac's multipart body and BRD1's raw body (GG4f2) side by side; a raw body with a
+     deadline is sent as bytes.
+   - `boardsWords.ts`: BRD1's view fields, then GG4e2's module field and `BoardModuleData`.
+   - The append lists (`glassShared.d.ts`, `boardsServer.ts`): both sides.
+6. **PIC1**, `catchup/pics` at 8f04142c6 (its `PIC1_UNIT_REPORT.md` is there; it already carries ASK2 and GRAPH2,
+   merged and reviewed there). Merged as a36d33a75.
+   - **Id collision:** EXT1 holds GW126 to GW145 (GG2f1b's seeding, PL8c's frame), and PIC1 took GW126 to GW149
+     for GG2h1's pictures and GG2h3's same-as decisions. **PIC1's twenty-four rows are now GW146 to GW169**,
+     everywhere PIC1 names them: spec/08's rows, the `working-set` row of FUNCTIONS.yaml,
+     `test_govuk_live_graph_scenario.py` (its picture ids 146 to 159, resolution ids 160 to 169, its table and three
+     plants), `live-pictures.spec.ts`, `live-pictures.test.ts`, `live-resolution.spec.ts`, the two fixtures, four
+     module headers and `keyboard/live-graph.spec.ts`. No other scenario's ids collide (checked row by row against
+     main).
+   - `modules/graph/liveActions.ts`: the live page offers the paths (GG4g2), pictures (GG2h1), resolution (GG4i3) and
+     manual link and split (GG2h3) ids. The not-offered table lost the ids each side now offers.
+   - `server/cases.ts`: PIC1's reviewed order. The rights are read last, once, for both *Add a file* and Ownership;
+     the auto-merge had already moved the read there.
+   - `server/liveGraph.ts`: PIC1 carries the window as I did (`drawn.window`); one copy kept, plus PL8c's frame.
+   - `scripts/assets.mjs`: EXT1's allowance by package name (`drawingAllowed`, `bundledBy`) kept, and `graph` also
+     takes `@sigma/node-image` (GG2h1). `DRAWING_MODULES` is `{ graph: ["sigma", "@sigma/node-image"], map:
+     ["maplibre-gl", "sigma", "@sigma/layer-maplibre"] }`, and `bundleRules.test.ts` holds that. PIC1's second, identical
+     `packageOf` was removed (a duplicate declaration broke the build).
+   - `pageList.ts` and `tree-govuk/routes.yaml` each gained `timeline` twice, from the two sides' positions. The second
+     was removed (a duplicate identifier broke the typecheck). No other append list holds a double.
+   - `spec/06_DECISIONS.md` is unchanged from main. PIC1 kept it as main has it; ADR-152 decision 9's amendment for
+     `@sigma/node-image` is the owner's to apply on main by hand, as PIC1's report says.
 
 Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5c, GG5d2.
 
@@ -62,11 +125,19 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
   - Two rows no longer name a `process/` file.
   - The page service's `assets.mjs` and `build.mjs` are cited by their full path.
   - The access test held in the owner's unapplied GG5e1 diff is allowlisted, with its reason.
-- **Held for MAP1 on main, not fixed here:** after EXT1, `packages/glass-shared/src/layout/setFrameSize.test.ts`
-  ("the CSSOM writes the pattern note lists") is red. `apps/pages/modules/map/case-map.page.ts` and `site-plan.page.ts`
-  write `style.height` (and `style.position`), and the test excuses only the two graph modules' `setCanvasHeight`.
-  The maps still draw; this is the pattern note's rule. MAP1 is landing from the Mac with its own fixes, and I take
-  main's answer when it does.
+- After EXT1, `packages/glass-shared/src/layout/setFrameSize.test.ts` was red: the map modules wrote CSSOM the
+  pattern note did not list. base-MAP1 brought the Mac's answer (the map pages' `setMapHeight`, height only). GG5f's
+  `style.position = "relative"` inside it stayed red against that. Fixed as 6713ee13e (EXT1): the position is
+  `.case-map__map { position: relative; }` in `packages/design/primitives.css`. MP77 was red by 120 px with the rule
+  planted out, and green with it; all 11 graph-over-map cases pass.
+- After BRD1, `keyboard/registryCoverage.test.ts` case 7 was red: nearly every live-graph id read as "neither offered
+  nor listed". The spec's `page.route("**/v1/investigations/*/connection-strength", …)` string holds `/*`, which the
+  shared scan (`apps/registryScan.ts`'s `withoutComments`) reads as a comment's start, and it ate the file to the next
+  `*/`. Main's copy passed only because a `*/` came soon after; the ASK2 merge moved it further away. PIC1 had already
+  fixed it (5a8c7c761, a regular expression), and the PIC1 merge brought that in.
+- After BRD1, BD98 timed out once at 5,013 ms under load; alone it passes in 4.2 s.
+- After PIC1: a duplicate `packageOf` in `assets.mjs` and a duplicate `timelinePage` in `pageList.ts` and
+  `routes.yaml`, fixed in the merge itself (see 6).
 
 ## Skipped (this server cannot run them)
 
@@ -79,7 +150,26 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
 
 ## For the backlog
 
-(none yet)
+- `apps/registryScan.ts`'s `withoutComments` reads `/*` inside a string as a comment's start. Any spec with a glob
+  route (`"**/x/*/y"`) silently hides the proofs after it from the keyboard coverage test. PIC1 fixed the one case
+  by using a regular expression; the scan itself still has the fault.
+- The sites fixture's list route (`GET …/sites`) does not filter by a site's marking, as the real one does in its
+  `WHERE` (`services/api/sites.py`). Finding two asked for the reads of one site and its image only, so the list was
+  left alone.
+- Two units each took the next free scenario ids on their own branches (BD56 and up, GW126 and up). Two bundles
+  renumbered after the fact. A reservation of row ids per part, like the ADR reservations, would stop the collision
+  where it starts.
+
+## For the owner
+
+- **MP92/MP93 or MP20/MP21 (EXT1's Q-EXT1-2).** The bundle keeps EXT1's renumbering of MAP1's two round-two rows to
+  MP92 and MP93, with the tests renamed. (a), recommended: keep it; it is the "later renumbering" the Mac's own
+  sentence expects, and spec/08 then names each row once. (b): restore the Mac's duplicate ids, which would mean
+  renaming EXT1's tests back and two ids naming two rows each.
+- **The renumberings in this bundle:** GG4e2's BD56–BD69 are now BD102–BD115, and PIC1's GW126–GW149 are now
+  GW146–GW169. (a), recommended: keep them. (b): renumber the other side in each pair instead.
+- ADR-152 decision 9's amendment for `@sigma/node-image` (GG2h1) is in the code, but not in `spec/06_DECISIONS.md` on
+  main. PIC1's report leaves it for the owner's own hand, as before.
 
 ## Suggested acceptance tests for the conductor's row
 
