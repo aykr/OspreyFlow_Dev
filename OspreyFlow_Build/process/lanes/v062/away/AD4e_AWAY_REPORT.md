@@ -200,3 +200,20 @@ The run covered:
 
 The result: **3358 passed, 1 failed**. The one was `test_doc_citations_check.py`, red on three short paths in AD4c's report. They now
 cite in full (`docs(process)` on both branches), and the check is 10 of 10 again, with this report in place.
+
+## Catch-up, 29 November 2026
+
+(Run on 30 November 2026 by the THM2 away review session, branch `catchup/themes2`.)
+
+- **Level with `origin/main` at `06ed4e316`** (the merge of GRAPH2). This part's tip `199e80edc` was merged first, then
+  `catchup/inspect`, then `away/AD4c`'s last four commits, then `origin/main`.
+- **Tests run** (through `~/osprey-d246/d246_ns.sh`, nice 19, from `OspreyFlow_Core`):
+  - `test_appearance_wider_list.py`, `test_appearance_routes.py`, `test_appearance_admin.py`, `test_principal_free_routes.py` and
+    `test_place_routes.py`: green inside the Python run (3600 passed). The one red of `test_place_routes.py` was the stale record, fixed.
+  - `admin-themes.test.ts`, `frame-appearance.test.ts`, `frame.test.ts`: green inside the page run (2062 of 2063; the one was GW9 under
+    load, green alone).
+  - Playwright `keyboard/admin-themes.spec.ts` with `admin-index.spec.ts`: 5 passed (the index's order now has inspect's Datasets and
+    Connections between Roles and System, with the frame's stops).
+- **Fixed:** nothing of this part's own code. The merge fixes are in the unit report (`dabb662ab`, `c6ca91e3a`, `84a81d0e4`,
+  `1437397d7`).
+- **TH62, the sign-in sentence on the sign-in page, still waits for AD4c2,** which was not built.

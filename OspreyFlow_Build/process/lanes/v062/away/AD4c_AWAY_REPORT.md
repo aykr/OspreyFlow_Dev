@@ -232,3 +232,25 @@ All runs go through `~/osprey-d246/d246_ns.sh` at `nice -n 19`, from `OspreyFlow
 - The Playwright keyboard and scripts-off specs were not run for this part. Its change adds no stop, but GF1's and AD4b's specs, run
   inside the merged tree, were not re-run here either.
 - AD4c2 (the sign-in half) is not built; see the split above.
+
+## Catch-up, 29 November 2026
+
+(Run on 30 November 2026 by the THM2 away review session, branch `catchup/themes2`.)
+
+- **Level with `origin/main` at `06ed4e316`** (the merge of GRAPH2). Merged in: `away/AD4e` (which holds this part and `catchup/frame`),
+  then `catchup/inspect`, then this part's own last four commits (`a2a77e8a4`, its report and MP20's plant), then `origin/main`.
+- **Tests run** (through `~/osprey-d246/d246_ns.sh`, nice 19, from `OspreyFlow_Core`):
+  - `npm test --workspace apps/pages`: 2062 of 2063 passed. GW9 (`live-graph.test.ts`) failed once under load and passed alone, 13 of 13.
+    It is not this part's.
+  - `frame-appearance.test.ts`, `admin-themes.test.ts`, `frame.test.ts`, `forward.test.ts`: all inside that run, all green.
+  - `tests/glass_trees` whole, with the appearance, place-route, reference-render, Keycloak-theme, words and citation tests: 3600
+    passed, 3 failed, all three fixed (below) and re-run green (188 passed).
+  - `npm run typecheck`, `npm run lint`, `no_react_check.mjs`, `ruff check .`: clean. Playwright `keyboard/admin-themes.spec.ts` and
+    `admin-index.spec.ts`: 5 passed.
+- **Fixed** (none of it this part's code):
+  - `server/admin/sections.ts`: the union merge kept `roles` twice, so the page service did not build (`dabb662ab`).
+  - `placesByRole.json` again gives `administer_system` alone Admin and not the Glass. INS1's catch-up had regenerated it before this
+    part's `/v1/appearance` rule was there (`84a81d0e4`).
+  - Inspect's page pins take the frame's reads and stops, and the golden Conduit leaves the shell's reads out of its misses
+    (`c6ca91e3a`).
+- **AD4c2 was not built.** No branch or commit of it exists. See the unit report's "What 0.7.0 lacks without AD4c2".
