@@ -117,6 +117,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(onGovuk.map((t) => [t.label, t.href, t.opensModel])).toEqual([
       ["1 Model", `/_fixture/govuk-model?case=${CASE_ID}`, false],
       ["2 Sources", WORKSPACE, false],
+      // Pipelines is a page of both trees (main's `studioPipelinesGovuk`), so it is its own page on a GOV.UK app too.
       ["3 Pipelines", `/studio/pipelines?case=${CASE_ID}`, false],
       ["4 Runs", WORKSPACE, false],
       // Releases is a page of the Default tree only today (GS3 brings its GOV.UK twin), so on a GOV.UK app it is the workspace's.

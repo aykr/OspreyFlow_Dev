@@ -1,0 +1,23 @@
+{
+  "answers": [
+    {
+      "body": {
+        "administrator_sets": [
+          "clearance",
+          "org_unit"
+        ],
+        "kind": "entra"
+      },
+      "method": "GET",
+      "path": "/v1/admin/sign-in",
+      "query": {},
+      "status": 200
+    }
+  ],
+  "clearance": "SECRET",
+  "levels": {},
+  "reader": "entra-administrator",
+  "route": "admin-sign-in",
+  "world": "entra",
+  "written_by": "python -m scripts.page_goldens --write admin-sign-in"
+}

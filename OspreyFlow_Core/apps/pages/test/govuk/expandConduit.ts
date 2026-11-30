@@ -62,6 +62,13 @@ export interface ExpandWorld {
   expandAnswers?: ({ status: number; body: unknown } | null)[];
   /** `GET /v1/ontology` fails. */
   ontologyFails?: boolean;
+  /** The entity types `GET /v1/ontology` answers (GG2h2's labels and value icons); none unless a case gives them. */
+  entityTypes?: unknown[];
+  /** GG3h: when each link was first seen, by reader (their token's place, 0 first), as the adapter filters it for that reader; the route
+   * answers the links first seen in the filter's window, and their ends. */
+  firstSeen?: Record<string, string>[];
+  /** GG3h: the first-seen route answers after this many milliseconds (an answer in flight while the reader moves the selection). */
+  firstSeenDelay?: number;
   /** The items marked for suppression on this case (GG2g4); a mark and an unmark change it. */
   marked?: string[];
   /** A mark answers 404 `node_not_found`, as for an item the reader may no longer see (GG2g4). */
@@ -114,10 +121,11 @@ export function expandFixture(options: {
         return true;
       };
       const isOntology = path === "/v1/ontology";
+      const isFirstSeen = path === "/v1/analytics/first-seen";
       const at = AT_ROUTE.exec(path);
       const marksRoute = MARKS.exec(path);
       const markRoute = MARK.exec(path);
-      if (!isOntology && !at && !marksRoute && !markRoute) return false;
+      if (!isOntology && !isFirstSeen && !at && !marksRoute && !markRoute) return false;
       const header = String(req.headers["authorization"] ?? "");
       const token = header.startsWith("Bearer ") ? header.slice(7) : "";
       let body: unknown = null;
@@ -161,7 +169,28 @@ export function expandFixture(options: {
       if (token === "") return send(401, { detail: "Not authenticated" });
       const reader = options.readers.find((r) => r.token === token);
       if (!reader) return send(401, { detail: "token is missing required claim: subject ('sub')" });
-      if (isOntology) return world.ontologyFails ? send(500, { detail: "Internal Server Error" }) : send(200, { version: 1, entity_types: [], edge_types: EDGE_TYPES });
+      if (isOntology) return world.ontologyFails ? send(500, { detail: "Internal Server Error" }) : send(200, { version: 1, entity_types: world.entityTypes ?? [], edge_types: EDGE_TYPES });
+      // GG3h: `POST /v1/analytics/first-seen`, in the route's order: the right, then the body (`FirstSeenRequest`: a filter with a case;
+      // a window of two date-times, its end optional), then the case's gate (`_case_event_filter`), then the reader's own answer.
+      if (isFirstSeen) {
+        if (!(reader.rights ?? ["investigate"]).includes("investigate")) return send(403, RIGHT_REQUIRED);
+        const filter = typeof body === "object" && body !== null ? ((body as Record<string, unknown>)["filter"] as Record<string, unknown> | undefined) : undefined;
+        if (!filter || typeof filter["investigation_scope"] !== "string") return send(422, { detail: [{ msg: "Field required", loc: ["body", "filter", "investigation_scope"] }] });
+        const win = filter["window"] as { valid_from?: unknown; valid_to?: unknown } | null | undefined;
+        const isTime = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v)) && /T/.test(v);
+        if (win !== undefined && win !== null && (!isTime(win.valid_from) || !(win.valid_to === null || win.valid_to === undefined || isTime(win.valid_to)))) return send(422, { detail: [{ msg: "Input should be a valid datetime", loc: ["body", "filter", "window"] }] });
+        if (filter["investigation_scope"] !== options.caseId) return send(404, NOT_FOUND_CASE);
+        const from = win ? Date.parse(win.valid_from as string) : Number.NEGATIVE_INFINITY;
+        const to = win && typeof win.valid_to === "string" ? Date.parse(win.valid_to) : Number.POSITIVE_INFINITY;
+        const mine = world.firstSeen?.[options.readers.indexOf(reader)] ?? world.firstSeen?.[0] ?? {};
+        const edges = Object.fromEntries(Object.entries(mine).filter(([, at]) => Date.parse(at) >= from && Date.parse(at) <= to));
+        const answer = (): true => send(200, { nodes: {}, edges });
+        if (world.firstSeenDelay) {
+          setTimeout(answer, world.firstSeenDelay);
+          return true;
+        }
+        return answer();
+      }
       if (!(reader.rights ?? ["investigate"]).includes("investigate")) return send(403, RIGHT_REQUIRED);
       const [, caseId, route] = at as RegExpExecArray;
       if (caseId !== options.caseId || reader.level === undefined) return send(404, NOT_FOUND_CASE);

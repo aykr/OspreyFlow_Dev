@@ -8,6 +8,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
 import { OFFERED_LIVE_ACTIONS, OFFERED_LIVE_MATRIX_ACTIONS } from "../../../modules/graph/liveActions.js";
+import { OFFERED_TIMELINE_PLAYBACK } from "../../../modules/graph/livePlayback.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { limitOf } from "../expandConduit.js";
@@ -653,6 +654,176 @@ test("LM5: Mark for suppression from the item's menu by End and Enter, the reaso
     },
     { snapshots: [LINE], level: "editor", rights: ["investigate", "edit_graph"], world: { around: {} } },
   );
+});
+
+// The Labels menu and the legend's value icons by keyboard (slice GG2h2; scenario GW108): Tab to Labels, Enter opens it, Tab reaches a
+// type's native picker and an arrow key chooses, the canvas's names change and Escape closes it; the legend's value-icon lines reached by
+// Tab, folded and opened by Enter, and the focused item's icon said.
+const LABEL_TYPES = [{ name: "Person", pole_class: "person", identifiers: [], properties: [{ name: "family_name", type: "string" }, { name: "given_names", type: "string" }] }];
+test("LL1: Labels by Tab and Enter, a type's picker by Tab, an arrow key chooses, the names change, Escape closes", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      const button = page.getByRole("button", { name: "Labels" });
+      await tabTo(page, button);
+      await page.keyboard.press("Enter");
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      const person = page.getByRole("combobox", { name: "Name each Person by" });
+      await tabTo(page, person);
+      await page.keyboard.press("ArrowDown");
+      await expect(person).toHaveValue("family_name");
+      await expect(page.locator("#live-matrix-entities-grid tbody th").filter({ hasText: /^Hale$/ })).toHaveCount(1);
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#live-graph-labels")).toBeHidden();
+      await expect(button).toBeFocused();
+      await tabTo(page, canvasOf(page));
+      await expect(label(page)).toHaveText("Hale");
+      registerCovered("CANVAS_ACTIONS", "labels-menu-by-keyboard");
+    },
+    { snapshots: [LINE], world: { around: {}, entityTypes: LABEL_TYPES } },
+  );
+});
+
+const ICON_WORLD = {
+  seq: 1,
+  op: "snapshot",
+  withheld: false,
+  nodes: [nodeOf("v", "Delivery", { name: "Order 7 delivery", status: "late" }), nodeOf("w", "Delivery", { name: "Order 8 delivery", status: "booked" })],
+  edges: [edgeOf("vw", "v", "w")],
+};
+const ICON_TYPES = [{ name: "Delivery", pole_class: "event", identifiers: [], properties: [{ name: "status", type: "enum", values: ["booked", "late"] }], icon_by_value: { property: "status", icons: { late: "flag" } } }];
+test("LL2: the legend's value-icon line reached by Tab, folded and opened by Enter, and the focused item's icon said", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      const fold = page.getByRole("button", { name: "Legend", exact: true });
+      await tabTo(page, fold);
+      const icons = page.getByRole("list", { name: "Icons by value" });
+      await expect(icons.getByRole("listitem")).toHaveText(["Flag: Delivery, status late"]);
+      await page.keyboard.press("Enter");
+      await expect(icons).toBeHidden();
+      await page.keyboard.press("Enter");
+      await expect(icons.getByRole("listitem")).toHaveText(["Flag: Delivery, status late"]);
+      await tabTo(page, canvasOf(page));
+      await expect(said(page)).toHaveText("Order 7 delivery, Delivery, 1 link, Flag (status late)");
+      registerCovered("CANVAS_ACTIONS", "legend-says-which-value-icon-means-what-by-keyboard");
+    },
+    { snapshots: [ICON_WORLD], world: { around: {}, entityTypes: ICON_TYPES } },
+  );
+});
+
+// What is lit by keyboard (slice GG3h; scenario GW118): Select what is lit by Tab and Enter, the lit items saved as a view from the bar,
+// Undo from the bar and from the selection's menu.
+const LIT_WORLD = {
+  seq: 1,
+  op: "snapshot",
+  withheld: false,
+  nodes: [nodeOf("ls", "Supplier", { name: "Northgate Supplies" }), nodeOf("lo", "Order", { name: "Order 4471" }), nodeOf("ld", "Delivery", { name: "Delivery 9" })],
+  edges: [edgeOf("le1", "ls", "lo"), edgeOf("le2", "lo", "ld")],
+};
+const LIT_SEEN = [{ le1: "2026-03-05T10:00:00Z", le2: "2026-04-20T09:00:00Z" }];
+const LIT_PATH = "/cases/graph?case=k-harbour&from=2026-03-03&to=2026-03-09";
+const litRun = (body: (page: Page, writes: Recorded[]) => Promise<void>) => async ({ page }: { page: Page }) =>
+  withLive(
+    assets,
+    async ({ base, writes }) => {
+      await openLive(page, base, LIT_PATH);
+      await expect(page.locator(READY)).toHaveCount(1);
+      await expect(canvasOf(page)).toHaveAttribute("data-lit-items", "2");
+      await body(page, writes);
+    },
+    { snapshots: [LIT_WORLD], level: "editor", world: { around: {}, firstSeen: LIT_SEEN } as ExpandWorld },
+  );
+const litSelected = (page: Page): Locator => page.locator("#live-graph-selection-count");
+
+test("LT1: Select what is lit by Tab and Enter, then Save as a view from the bar by Tab and Enter", litRun(async (page) => {
+  await tabTo(page, page.getByRole("button", { name: "Select what is lit" }));
+  await page.keyboard.press("Enter");
+  await expect(litSelected(page)).toHaveText("2 selected");
+  await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Save as a view" }));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#live-graph-save-status")).toContainText("Saved as a view: Selection of 2 nodes");
+  registerCovered("CANVAS_ACTIONS", "select-what-is-lit-then-save-as-a-view-by-keyboard");
+}));
+
+test("LT2: Undo select what is lit from the bar by Tab and Enter", litRun(async (page) => {
+  await tabTo(page, canvasOf(page));
+  await expect(litSelected(page)).toHaveText("1 selected");
+  await tabTo(page, page.getByRole("button", { name: "Select what is lit" }));
+  await page.keyboard.press("Enter");
+  await expect(litSelected(page)).toHaveText("2 selected");
+  await tabTo(page, page.locator("#live-graph-selection").getByRole("button", { name: "Undo select what is lit" }));
+  await page.keyboard.press("Enter");
+  await expect(litSelected(page)).toHaveText("1 selected");
+  registerCovered("CANVAS_ACTIONS", "undo-select-what-is-lit-by-keyboard");
+}));
+
+test("LT3: Undo select what is lit from the selection's menu, by the backslash, End and Enter", litRun(async (page) => {
+  await tabTo(page, canvasOf(page));
+  await tabTo(page, page.getByRole("button", { name: "Select what is lit" }));
+  await page.keyboard.press("Enter");
+  await expect(litSelected(page)).toHaveText("2 selected");
+  await tabTo(page, canvasOf(page));
+  await page.keyboard.press("\\");
+  await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: "Undo select what is lit" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(litSelected(page)).toHaveText("1 selected");
+  registerCovered("CANVAS_ACTIONS", "undo-select-what-is-lit-from-the-selections-menu");
+}));
+
+// Playback by keyboard (slice GG3i; scenario GW125): Play by Tab and Enter advances the clock; a case with no dated events says so,
+// and Tab reaches no Play.
+const PLAY_WORLD = {
+  seq: 1,
+  op: "snapshot",
+  withheld: false,
+  nodes: [nodeOf("ps", "Supplier", { name: "Northgate Supplies" }), nodeOf("po", "Order", { name: "Order 4471" })],
+  edges: [edgeOf("pe", "ps", "po")],
+};
+test("LP1: Play by Tab and Enter advances the clock, and Enter again pauses it", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await openLive(page, base, "/cases/graph?case=k-harbour&from=2026-03-01&to=2026-03-31");
+      await expect(page.locator(READY)).toHaveCount(1);
+      await expect(canvasOf(page)).toHaveAttribute("data-playback", "ready");
+      const play = page.getByRole("button", { name: "Play" });
+      await tabTo(page, play);
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("button", { name: "Pause" })).toHaveAttribute("aria-pressed", "true");
+      await expect.poll(async () => Date.parse((await canvasOf(page).getAttribute("data-playback-at")) ?? "0")).toBeGreaterThan(Date.parse("2026-03-01T00:00:00Z"));
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("button", { name: "Play" })).toHaveAttribute("aria-pressed", "false");
+      registerCovered("TIMELINE_PLAYBACK_ACTIONS", "toggle-playback-advances-the-clock");
+    },
+    { snapshots: [PLAY_WORLD], world: { around: {}, firstSeen: [{ pe: "2026-03-05T09:00:00Z" }] } as ExpandWorld },
+  );
+});
+
+test("LP2: a case with no dated events says so, and Tab reaches no playback control", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base }) => {
+      await live(page, base);
+      await expect(canvasOf(page)).toHaveAttribute("data-playback", "none");
+      await expect(page.locator("#live-graph-playback-none")).toHaveText("This case has no dated events, so there is nothing to play.");
+      for (let i = 0; i < 80; i += 1) {
+        await page.keyboard.press("Tab");
+        expect(await page.evaluate(() => document.activeElement?.closest("#live-graph-playback") === null)).toBe(true);
+      }
+      registerCovered("TIMELINE_PLAYBACK_ACTIONS", "no-dated-events-says-so-and-offers-no-brush-or-playback");
+    },
+    { snapshots: [PLAY_WORLD], world: { around: {}, firstSeen: [{}] } as ExpandWorld },
+  );
+});
+
+test("LP3: every playback action the live page offers was proved by a case above", () => {
+  assertAllCovered("TIMELINE_PLAYBACK_ACTIONS", OFFERED_TIMELINE_PLAYBACK);
 });
 
 test("LK14: every action the live page offers was proved by a case above", () => {

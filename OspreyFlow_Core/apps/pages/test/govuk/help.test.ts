@@ -662,7 +662,7 @@ describe("each check above is red against the real page or file with one thing c
     expect(moved).not.toBe(functionsText);
     expect(routeListProblems(listText, PAGES, moved).join("\n")).toMatch(/row help of FUNCTIONS.yaml has route "\/helps"/);
     // A row given a route that is not its page's path (whether a row may carry its route yet is its page's own scenario test's).
-    const routedElsewhere = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    route: )""/, '$1"/admins"');
+    const routedElsewhere = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    route: )"\/admin"/, '$1"/admins"');
     expect(routedElsewhere).not.toBe(functionsText);
     expect(routeListProblems(listText, PAGES, routedElsewhere).join("\n")).toMatch(/row admin of FUNCTIONS.yaml has route "\/admins", not "" or "\/admin"/);
     const unclaimed: PageModule = { ...help, id: "welcome", path: "/welcome", trees: ["govuk"] };

@@ -63,7 +63,7 @@ test.describe("Admin › Grading scheme with scripts switched off", () => {
       await page.goto(`${base}/admin?section=grading-scheme`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Grading scheme");
       await expect(page.getByRole("table", { name: "The grades of 5x5x5", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: System", "a: Grading scheme", "a: Demo packs", "a: Back to Home"]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Datasets", "a: Connections", "a: System", "a: Grading scheme", "a: Demo packs", "a: Back to Home"]);
       await page.getByRole("link", { name: "Grading scheme", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=grading-scheme$`));

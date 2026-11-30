@@ -205,6 +205,104 @@ export interface IdentifierCounts {
   records?: number;
 }
 export function countSentence(counts: IdentifierCounts): string;
+/*
+ * The invite's offer (slice AD3d): `packages/glass-shared/src/admin/roleOffer.ts`, moved out of the React `admin/sections/People.tsx`,
+ * and `admin/inviter.ts`'s two functions. `test/govuk/admin-people-invite.test.ts` holds each to the package's own type.
+ */
+export const ROLES: { id: string; label: string }[];
+/** The Super user preset (slice AD3e1): three roles given together, never one. */
+export const SUPER_USER: string[];
+export const WITHHELD_RULE: string;
+export interface RoleOfferContext {
+  custom: readonly { id: string; rights: readonly string[] }[];
+  builtIn: Record<string, readonly string[]>;
+  giver?: ReadonlySet<string> | null;
+}
+export function withheldRights(roles: Iterable<string>, held: Iterable<string>, ctx: RoleOfferContext): string[];
+export function withheldWords(label: string, rights: string[]): string;
+export interface Inviter {
+  clearance: string;
+  codes: string[];
+}
+export function givableLevels(levels: string[], inviter: Inviter): string[];
+export function givableCodes(codes: string[], inviter: Inviter): string[];
+
+/*
+ * A person's account in words (slice AD3e2): `packages/glass-shared/src/admin/personWords.ts`, moved out of the React
+ * `admin/sections/People.tsx`. `test/govuk/admin-person-lifecycle.test.ts` holds each to the package's own type.
+ */
+export function removalWords(person: { name?: string | null; username: string }): string;
+export function clearsMarking(levels: string[], clearance: string | null | undefined, marking: string): boolean;
+
+/*
+ * Admin › Roles (slice AD3f1): the administration rights only their holder may give (`admin/roleOffer.ts`) and the rights grouped by the
+ * places they work in (`admin/roleGroups.ts`, moved out of the React `admin/sections/Roles.tsx`). `test/govuk/admin-roles.test.ts`
+ * holds each to the package's own type.
+ */
+export const ADMINISTRATION_RIGHTS: readonly string[];
+export function groupsFor(all: string[]): { label: string; rights: string[] }[];
+
+/*
+ * Admin › Datasets' layer words (slice AD3j): `packages/glass-shared/src/admin/layerWords.ts`, moved out of the React
+ * `admin/sections/Datasets.tsx`. `test/govuk/admin-dataset-cases.test.ts` holds each to the package's own type.
+ */
+export function sizeWords(bytes: number): string;
+export function doneWhere(action: "merge" | "delete"): string;
+
+/*
+ * Admin › Connections' words (slice AD3k1): `packages/glass-shared/src/admin/connectionWords.ts`, moved out of the React
+ * `admin/sections/Connections.tsx`. The connection is `Connection`'s shape as far as these read it. `test/govuk/admin-connections.test.ts`
+ * holds each to the package's own type.
+ */
+export type ConnectionKind = "files" | "sql" | "api" | "json" | "s3" | "athena";
+export const CONNECTION_KINDS: { id: ConnectionKind; label: string }[];
+export interface ConnectionShape {
+  kind: ConnectionKind;
+  settings?:
+    | { kind: "sql"; host: string; port?: number; database: string; secret: string }
+    | { kind: "api"; base_url: string; secret?: string | null }
+    | { kind: "json" }
+    | { kind: "s3"; region: string; bucket: string; prefix?: string }
+    | { kind: "athena"; region: string; workgroup?: string; catalog?: string; databases: string[] }
+    | null;
+}
+export function connectionWhere(c: ConnectionShape): string;
+export function connectionSecretOf(c: ConnectionShape): string;
+
+/*
+ * Naming a connection (slice AD3k2): `packages/glass-shared/src/admin/connectionForm.ts`, moved out of the React
+ * `admin/sections/Connections.tsx`. The body is `ConnectionInput`'s shape as far as the service sends it. `test/govuk/admin-connections-new.test.ts`
+ * holds each to the package's own type.
+ */
+export const CLOUD_ROLE_TIP: string;
+export const SECRET_NAME: RegExp;
+export const SECRET_TIP: string;
+export const REACH_TIP: string;
+export interface ConnectionFields {
+  host: string;
+  port: string;
+  database: string;
+  user: string;
+  secret: string;
+  tls: "verify-full" | "require";
+  schemas: string;
+  ca: string;
+  baseUrl: string;
+  auth: "none" | "bearer";
+  pagination: "none" | "page" | "next_link";
+  pageParam: string;
+  nextAt: string;
+  region: string;
+  bucket: string;
+  prefix: string;
+  workgroup: string;
+  catalog: string;
+  databases: string;
+  resultsLocation: string;
+}
+export const EMPTY_CONNECTION_FIELDS: ConnectionFields;
+export function connectionBody(kind: ConnectionKind, name: string, datasets: string[], f: ConnectionFields): { kind?: string; name: string; datasets?: string[]; settings?: unknown };
+export function notYet(kind: ConnectionKind, name: string, datasets: string[], f: ConnectionFields): string | null;
 
 /*
  * Admin › Operations' words (slice AD3l): `packages/glass-shared/src/admin/operationsWords.ts`, the run ledger's words moved out of the
@@ -254,8 +352,8 @@ export function runInWords(run: ScheduleRunView): string;
 export function triggerInWords(run: ScheduleRunView): string;
 
 /*
- * Admin › System's words (slice AD3n): `packages/glass-shared/src/admin/systemWords.ts`, moved out of the React workspace's System
- * section, with the update notice's words. The three shapes are the generated types' fields.
+ * Admin › System's words (slice AD3n): `packages/glass-shared/src/admin/systemWords.ts`, moved out of the React
+ * `admin/sections/System.tsx`, and the update notice's words (`packages/glass-shared/src/admin/updateNotice.ts`). The three shapes are the generated types' fields.
  * `test/govuk/admin-system.test.ts` holds each to the package's own type.
  */
 export interface EngineStatus {
@@ -370,42 +468,158 @@ export function entryWords(entry: AuditEntryShape): string;
 export function auditQueryOf(form: AuditForm, offset: number): AuditQuery;
 
 /*
- * The invite's offer (slice AD3d): `packages/glass-shared/src/admin/roleOffer.ts`, moved out of the React `admin/sections/People.tsx`,
- * and `admin/inviter.ts`'s two functions. `test/govuk/admin-people-invite.test.ts` holds each to the package's own type.
+ * Admin › Dashboard identities' words (slice AD3g): `packages/glass-shared/src/admin/dashboardWords.ts`, moved out of the React
+ * `admin/sections/Dashboards.tsx`. The identity is `DashboardIdentity`'s shape as far as `feedFreshness` reads it.
+ * `test/govuk/admin-dashboards.test.ts` holds each to the package's own type.
  */
-export const ROLES: { id: string; label: string }[];
-/** The Super user preset (slice AD3e1): three roles given together, never one. */
-export const SUPER_USER: string[];
-export const WITHHELD_RULE: string;
-export interface RoleOfferContext {
-  custom: readonly { id: string; rights: readonly string[] }[];
-  builtIn: Record<string, readonly string[]>;
-  giver?: ReadonlySet<string> | null;
+export const ENTRA_DASHBOARD_ROLE: string;
+export function entraRegistered(applicationId: string): string;
+export interface DashboardFreshnessShape {
+  last_pulled?: string | null;
+  last_failure?: string | null;
+  failed_at?: string | null;
+  cases_pulled?: number;
 }
-export function withheldRights(roles: Iterable<string>, held: Iterable<string>, ctx: RoleOfferContext): string[];
-export function withheldWords(label: string, rights: string[]): string;
-export interface Inviter {
-  clearance: string;
-  codes: string[];
-}
-export function givableLevels(levels: string[], inviter: Inviter): string[];
-export function givableCodes(codes: string[], inviter: Inviter): string[];
+export function feedFreshness(d: DashboardFreshnessShape): { text: string; failing: boolean };
 
 /*
- * A person's account in words (slice AD3e2): `packages/glass-shared/src/admin/personWords.ts`, moved out of the React
- * `admin/sections/People.tsx`. `test/govuk/admin-person-lifecycle.test.ts` holds each to the package's own type.
+ * For *Save a smaller view* (`server/viewOverCap.ts`; slice GG2f3): the body `POST …/views` takes, in the route's own names, from
+ * `packages/glass-shared/src/views/viewsApi.ts`, so the page sends the filter as the workspace does. `test/govuk/view-over-cap.test.ts`
+ * holds the body sent to the fixture's refusals.
  */
-export function removalWords(person: { name?: string | null; username: string }): string;
-export function clearsMarking(levels: string[], clearance: string | null | undefined, marking: string): boolean;
+export interface ViewToSave {
+  name: string;
+  nodeIds?: string[];
+  filter?: { entityTypes?: string[]; validFrom?: string; validTo?: string };
+  layout?: Record<string, { x: number; y: number }>;
+  window?: { validFrom: string; validTo: string | null } | null;
+  threshold?: number | null;
+}
+export function viewBody(view: ViewToSave): Record<string, unknown>;
 
 /*
- * Admin › Roles (slice AD3f1): the administration rights only their holder may give (`admin/roleOffer.ts`) and the rights grouped by the
- * places they work in (`admin/roleGroups.ts`, moved out of the React `admin/sections/Roles.tsx`). `test/govuk/admin-roles.test.ts`
- * holds each to the package's own type.
+ * For the timeline page (`server/timeline.ts` and `server/views/timelineWords.ts`; slice GG3c): where a case's events are when it holds
+ * none, as the fixed words and each case named (`packages/glass-shared/src/analytics/eventsElsewhere.ts`). The route's `CaseEvents` is
+ * written out here, not imported, as `TrendFigures` above is. `test/govuk/timeline.test.ts` holds both to the package's own types.
  */
-export const ADMINISTRATION_RIGHTS: readonly string[];
-export function groupsFor(all: string[]): { label: string; rights: string[] }[];
+export type EventsElsewhereParts = { lead: string; cases: { investigation_id: string; name: string; after: string }[] };
+export function eventsElsewhereParts(found: { has_events: boolean; held_by?: { investigation_id: string; name?: string | null }[] } | null): EventsElsewhereParts | null;
 
+/*
+ * For the live graph's inspector (`server/views/inspectorWords.ts`; slice GG3d1): the panel's one view model
+ * (`packages/glass-shared/src/inspector/inspectorView.ts`), which the page's module draws too, so the server's drawing and the module's
+ * hold the same words. The parts the server reads are declared; `test/govuk/inspector.test.ts` holds each to the package's own type.
+ */
+export type InspectorAnswer<T> = { kind: "ok"; body: T } | { kind: "not-found" } | { kind: "refused" } | { kind: "unreadable" } | { kind: "waiting" };
+export interface InspectorFact {
+  term: string;
+  value: string;
+}
+export interface InspectorItem {
+  text: string;
+  lines: string[];
+  link?: { href: string; words: string; name: string };
+  links?: { href: string; words: string; name: string }[];
+}
+export interface InspectorForm {
+  id: "add-note" | "change-note" | "remove-note";
+  title: string;
+  action: string;
+  hidden: { name: string; value: string }[];
+  textarea?: { name: string; id: string; label: string; hint: string; value: string };
+  says: string[];
+  error?: string;
+  submit: string;
+  cancel?: { href: string; words: string };
+}
+export interface InspectorAction {
+  kind: "events" | "contacts" | "change-link";
+  words: string;
+  href: string;
+  offset?: number;
+  edgeType?: string;
+  limit?: number;
+}
+export interface InspectorPart {
+  id: "details" | "links" | "contacts" | "history" | "events" | "notes" | "risk" | "left-out";
+  title: string;
+  facts: InspectorFact[];
+  says: string[];
+  items: InspectorItem[];
+  actions: InspectorAction[];
+  groups: { title: string; says: string[]; items: InspectorItem[]; actions: InspectorAction[] }[];
+  forms: InspectorForm[];
+}
+export interface InspectorView {
+  heading: string;
+  parts: InspectorPart[];
+}
+export interface InspectorPlace {
+  caseId: string;
+  window?: { from: string; to: string };
+}
+export type InspectorSnapshot = {
+  type: string;
+  properties: Record<string, unknown>;
+  interval: { valid_from: string; valid_to: string | null } | null;
+  occurrences: number;
+  // The generated `Handling`, written out as `TrendFigures` is above.
+  handling?: {
+    classification: string;
+    handling_code: string;
+    action_code?: string | null;
+    sanitisation_code?: string | null;
+    originator: string;
+    owning_unit: string;
+    review_date?: string | null;
+    legal_basis?: string | null;
+    [k: string]: unknown;
+  };
+};
+export type InspectorHistory = {
+  changes: { id: string; investigation_id: string; edge_id: string; previous_edge_id: string; changed_by: string; changed_at: string; reason: string; before: InspectorSnapshot; after: InspectorSnapshot }[];
+  truncated: boolean;
+};
+export type InspectorEventPage = { total: number; offset: number; limit: number; events: { event_id: string; edge_type: string; occurred_at: string; properties: Record<string, unknown> }[] };
+export type InspectorNote = { id: string; body: string; created_at: string; edited_at: string | null; mine: boolean };
+export interface NotesWrite {
+  may: boolean;
+  editing?: string;
+  editingKept?: boolean;
+  removing?: string;
+  kept?: string;
+  error?: string;
+  said?: string;
+}
+/** GG3d2: a note's write, in words (`packages/glass-shared/src/inspector/inspectorWrite.ts`). */
+export const NOTE_WORDS: { readonly added: string; readonly changed: string; readonly removed: string; readonly notYours: string };
+export type NoteRefusal = { kind: "invalid"; says: string } | { kind: "not-yours"; says: string } | { kind: "not-found" } | { kind: "refused" } | { kind: "failed" };
+export function noteRefusalOf(status: number, json: unknown): NoteRefusal;
+export type InspectorContacts = { contacts: { node: { type: string; properties: Record<string, unknown> }; shared: number }[]; total: number };
+export const CONTACTS_FIRST: number;
+export const CONTACTS_MAX: number;
+export const INSPECTOR_WORDS: { readonly panel: string; readonly nothing: string };
+export function inspectorAnswerOf<T>(status: number, json: unknown, parse: (body: unknown) => T | undefined): InspectorAnswer<T>;
+export function linkHistoryOf(body: unknown): InspectorHistory | undefined;
+export function linkEventsOf(body: unknown): InspectorEventPage | undefined;
+export function linkNotesOf(body: unknown): InspectorNote[] | undefined;
+export function sharedContactsOf(body: unknown): InspectorContacts | undefined;
+export function linkInspection(input: {
+  place: InspectorPlace;
+  linkId: string;
+  noun: "emails" | "messages" | "events";
+  history: InspectorAnswer<InspectorHistory>;
+  events: InspectorAnswer<InspectorEventPage>;
+  notes: InspectorAnswer<InspectorNote[]>;
+  notesWrite?: NotesWrite;
+}): InspectorView;
+export function nodeInspection(input: {
+  place: InspectorPlace;
+  nodeId: string;
+  asks: readonly { edgeType: string; limit: number; answer: InspectorAnswer<InspectorContacts> }[];
+  risk?: { may: boolean } | { unread: true };
+}): InspectorView;
+export function eventsNounOfPage(page: InspectorEventPage): "emails" | "messages" | "events";
 // The sign-in refusals said in words (slice SI2): `packages/glass-shared/src/auth/refusals.ts`, for every page's Conduit 401.
 // `test/govuk/session-words.test.ts` holds each to the package's own type.
 export const CONDUIT_DISABLED_DETAIL: string;

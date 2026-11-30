@@ -34,6 +34,8 @@ export interface Reader {
   /** The cases the reader holds a level on (any level: the route stands behind the Viewer level). */
   cases: string[];
   clearance: Marking;
+  /** GG3d3: the reader's rights (`GET /v1/me/rights`), sorted as the route sends them; none unless a case gives them. */
+  rights?: string[];
 }
 
 export interface Case {
@@ -75,6 +77,8 @@ export interface Call {
   method: string;
   url: string;
   headers: IncomingHttpHeaders;
+  /** The body as sent (GG3i: the first-seen read's filter). */
+  body?: string;
 }
 
 export interface Canned {
@@ -92,6 +96,12 @@ export interface SavedViewConduitOptions {
   capEdges?: number;
   answer?: Canned;
   no_answer?: boolean;
+  /** GG3i: when each item was first seen (by item id), as the adapter answers it for a reader who may see the item. */
+  firstSeen?: Record<string, string>;
+  /** GG3d3: the rights route's answer in place of the reader's own (a failure). */
+  rightsAnswer?: Canned;
+  /** GG3i: the first-seen route's answer in place of the store's own (a refusal or a failure). */
+  firstSeenAnswer?: Canned;
 }
 
 export interface SavedViewConduit {
@@ -195,16 +205,60 @@ export async function savedViewConduit(options: SavedViewConduitOptions): Promis
   const calls: Call[] = [];
   const server: Server = createServer((req, res) => {
     const url = req.url ?? "/";
-    calls.push({ method: req.method ?? "", url, headers: req.headers });
+    const call: Call = { method: req.method ?? "", url, headers: req.headers };
+    calls.push(call);
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
     const send = (status: number, body: unknown): void => {
       res.statusCode = status;
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify(body));
     };
-    req.resume();
     req.on("end", () => {
       const path = decodeURIComponent(url.split("?")[0] ?? "");
       const method = req.method ?? "";
+      const sent = Buffer.concat(chunks).toString("utf8");
+      if (sent !== "") call.body = sent;
+      // GG3i: `POST /v1/analytics/first-seen`, in the route's order: the bearer, the body (a filter with a case), the case's gate
+      // (`_case_event_filter`), then the reader's own answer: the items named in `node_ids` that the reader may see, and when.
+      // GG3d3: `GET /v1/me/rights`, the bearer first, then the reader's own rights (whether to offer each item's risk link).
+      if (path === "/v1/me/rights") {
+        if (method !== "GET") return send(405, { detail: "Method Not Allowed" });
+        const header = req.headers["authorization"];
+        const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+        const reader = options.readers.find((r) => r.token === token);
+        if (!reader) return send(401, { detail: "Not authenticated" });
+        if (options.rightsAnswer) return send(options.rightsAnswer.status, options.rightsAnswer.body);
+        return send(200, { rights: [...(reader.rights ?? [])].sort() });
+      }
+      if (path === "/v1/analytics/first-seen") {
+        if (method !== "POST") return send(405, { detail: "Method Not Allowed" });
+        const header = req.headers["authorization"];
+        const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+        const reader = options.readers.find((r) => r.token === token);
+        if (!reader) return send(401, { detail: "Not authenticated" });
+        if (options.firstSeenAnswer) return send(options.firstSeenAnswer.status, options.firstSeenAnswer.body);
+        let given: { filter?: { investigation_scope?: unknown; node_ids?: unknown } };
+        try {
+          given = JSON.parse(sent) as typeof given;
+        } catch {
+          return send(422, { detail: [{ type: "json_invalid" }] });
+        }
+        const caseId = given.filter?.investigation_scope;
+        if (typeof caseId !== "string") return send(422, { detail: [{ msg: "Field required", loc: ["body", "filter", "investigation_scope"] }] });
+        const found = options.cases.find((c) => c.id === caseId);
+        if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(caseId)) return send(404, NOT_FOUND_CASE);
+        const asked = Array.isArray(given.filter?.node_ids) ? (given.filter?.node_ids as string[]) : [];
+        const byId = new Map(options.items.map((item) => [item.id, item]));
+        const nodes = Object.fromEntries(
+          asked.flatMap((id) => {
+            const item = byId.get(id);
+            const at = options.firstSeen?.[id];
+            return item && at && clears(reader, item.marking) ? [[id, at]] : [];
+          }),
+        );
+        return send(200, { nodes, edges: {} });
+      }
       const route = /^\/v1\/investigations\/([^/]+)\/views\/([^/]+)$/.exec(path);
       if (!route) {
         if (/^\/v1\/investigations\/[^/]+(\/.*)?$/.test(path)) return send(500, { detail: "the fixture Conduit does not model this route of a case" });

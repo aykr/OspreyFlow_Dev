@@ -90,8 +90,11 @@ export async function conduitFor(
       headers["Content-Type"] = call.bytes.type;
       body = new Blob([new Uint8Array(call.bytes.data)]);
     }
-    // A call that waits for a model sends JSON, never bytes (no caller has both).
-    if (call.deadline !== undefined && !(body instanceof Blob)) return waiting(url, call.method ?? "GET", headers, body, call.deadline, log);
+    // The deadline path writes with `http.request`, so a file goes as its own bytes there, not as the Blob `fetch` takes.
+    if (call.deadline !== undefined) {
+      const raw = call.bytes !== undefined ? call.bytes.data : typeof body === "string" ? body : undefined;
+      return waiting(url, call.method ?? "GET", headers, raw, call.deadline, log);
+    }
     let response: Response;
     try {
       response = await fetch(url, {
@@ -133,7 +136,7 @@ const parsed = (text: string): unknown => {
 };
 
 /** A call that waits for a model: no agent, no socket timeout, no headers timeout; only `deadline` ends it before the answer. */
-function waiting(url: URL, method: string, headers: Record<string, string>, body: string | undefined, deadline: AbortSignal, log: (message: string) => void): Promise<Reply> {
+function waiting(url: URL, method: string, headers: Record<string, string>, body: string | Buffer | undefined, deadline: AbortSignal, log: (message: string) => void): Promise<Reply> {
   return new Promise<Reply>((resolve, reject) => {
     const deadlineReached = (): void => log("pages: studio: the Conduit gave no answer within the call's own deadline");
     if (deadline.aborted) {
@@ -167,7 +170,8 @@ function waiting(url: URL, method: string, headers: Record<string, string>, body
         const status = answer.statusCode ?? 502;
         const text = Buffer.concat(chunks).toString("utf8");
         if (status >= 500) log(`pages: studio: the Conduit answered ${status}`);
-        resolve({ status, json: parsed(text), text });
+        const type = String(answer.headers["content-type"] ?? "").split(";")[0]?.trim().toLowerCase();
+        resolve({ status, json: parsed(text), text, ...(type ? { type } : {}) });
       });
     });
     function onAbort(): void {

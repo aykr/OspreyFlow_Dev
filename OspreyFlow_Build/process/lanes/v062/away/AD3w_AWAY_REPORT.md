@@ -97,3 +97,17 @@ None.
 - No real Conduit was run.
 - `graphify update .`, which CLAUDE.md asks for after code changes, could not run: `graphify` is not installed on this account.
 - The `admin` row's route is still empty, as the drafts intend: AD3g, the last section's part, writes it.
+
+## Catch-up, 29 November 2026
+
+- **Level with** origin/main at `7a256e323`, on branch `catchup/admin2`. `catchup/admin` (`673720426`), `away/AD3w`,
+  `away/AD3k2` and `away/AD3g` are merged in. Reviewed in `ADM2_UNIT_REPORT.md`.
+- **Tests run** through `d246_ns.sh` at nice 19, from `OspreyFlow_Core`:
+  - `npm test --workspace apps/pages`: 86 of 90 files passed. The four failures are the two known traversal probes and
+    two 5-second timeouts under the full suite (AQ1, CS61). Both of those files pass alone (40 of 40);
+  - `npm test --workspace packages/glass-shared`: 7 of 7 files;
+  - `npm run typecheck`: green. `npm run build --workspace apps/pages`: green;
+  - `pytest OspreyFlow_Build/tests/glass_trees`: 2081 passed, 24 skipped;
+  - the admin keyboard and scripts-off specs (`test/govuk/playwright.config.ts`, `keyboard/admin-`,
+    `scripts-off/admin-`): 95 passed after the fix in `2a09d70ee`, 4 failed before it.
+- **Fixed:** DP6's and GD6's tab orders (keyboard and scripts-off) did not include Datasets and Connections once both lines were merged (4 failed). Corrected in `2a09d70ee`; 95 passed after.

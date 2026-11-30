@@ -12,7 +12,7 @@ This file holds the document, the page test, the `admin` function row, the route
 * a scenario that does not say what the page is, who may see it, that
   the side navigation is never the control, and that it works with
   scripts off                                                         -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
-* the `admin` row without AX's ids after AP's, or given a route        -> `test_the_admin_row_carries_both_scenarios_and_no_route`
+* the `admin` row without AX's ids after AP's, or not at /admin       -> `test_the_admin_row_carries_both_scenarios_and_no_route`
 * `/admin` not in the route list once, or the old `/admin/people` left -> `test_the_route_list_holds_admin_once_and_not_the_old_address`
 * AX15 saying a `DELETE` on the rows path is 405 while the real
   Conduit has a parametrised `DELETE /v1/admin/people/{user_id}`,
@@ -195,11 +195,12 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         return ["the admin row is missing"]
     ids = [i.strip() for i in admin["scenario"].split(",") if i.strip()]
     found: list[str] = []
-    # AP's ids, then AX's; the later sections' scenarios follow (Roles' AR since slice AD3f1, held in step by its own test).
+    # AP's ids, then AX's; each later section's scenario follows (Roles' AR since slice AD3f1, AD3l's OP on), each held in step by its own test.
     if ids[: len(AP_IDS) + len(EXPECTED_IDS)] != AP_IDS + EXPECTED_IDS:
         found.append(f"the admin row's scenario is {admin['scenario']!r}, not AP's ids then AX's")
-    if admin["route"] != "":
-        found.append(f"the admin row has the route {admin['route']!r}: it stays empty until the last section's part")
+    # Slice AD3g, the last section's part, closed the row: its route is the Admin page's.
+    if admin["route"] != "/admin":
+        found.append(f"the admin row has the route {admin['route']!r}, not /admin: slice AD3g closed it")
     return found
 
 
@@ -252,6 +253,8 @@ def section_table_problems(data: dict[str, Any]) -> list[str]:
     found += [f"two Admin sections claim the id {i!r}" for i in sorted({i for i in every if every.count(i) > 1})]
     if "people" not in seen:
         found.append("People is not a listed section")
+    # The row closes (slice AD3g): every section of the React place but the coming ones is a section here, listed in `sections.ts`.
+    found += [f"the React place's section {i!r} has no page here: the admin row cannot close" for i, r in react.items() if "coming" not in r and i not in seen]
     return found
 
 
@@ -352,7 +355,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the offer called the control", _replace("spec_08", "**That offer is never the control**", "**That offer is the control**"), prose_problems, "not the control"),
     ("words a source does not hold", _replace("spec_08", '`apps/workspace/src/admin/sections.json` "Approval rights"', '`apps/workspace/src/admin/sections.json` "Approval duties"'), citation_problems, "does not hold"),
     ("the admin row without AX", _admin(scenario=", ".join(AP_IDS)), function_problems, "AP's ids then AX's"),
-    ("the admin row routed", _admin(route="/admin"), function_problems, "stays empty"),
+    ("the admin row left unrouted", _admin(route=""), function_problems, "slice AD3g closed it"),
     ("/admin left out of the route list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the old address kept", lambda d: d["routes"].append("/admin/people"), route_problems, "old address"),
     ("a section relabelled", _in_section("people", 'label: "People and roles"', 'label: "People"'), section_table_problems, "the label"),
@@ -366,6 +369,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("AX15 back to its 405", _replace("spec_08", "reaches the person's removal", "is 405; it reaches the person's removal"), rows_delete_problems, "is 405"),
     ("the real route's DELETE gone", _replace("app", '@app.delete(\n    "/v1/admin/people/{user_id}"', '@app.post(\n    "/v1/admin/people/{user_id}"'), rows_delete_problems, "re-probe"),
     ("a coming section dropped", _replace("coming", 'id: "uploads"', 'id: "people"'), section_table_problems, "two Admin sections claim"),
+    ("a section of the React place not listed (the planted twin)", lambda d: d["sections"].pop("dashboards"), section_table_problems, "'dashboards' has no page here"),
 ]
 
 

@@ -63,6 +63,7 @@ PAGE_TESTS = {
     / "studio-releases.spec.ts",
 }
 
+#: The heading with its dash: Scenario SY (Admin › System, slice AD3n) also begins "## Scenario S", and sits earlier in the file.
 SECTION = "## Scenario S —"
 ID = re.compile(r"^(SF\d+|SR\d+|SK\d+|SO\d+)$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')((?:SF|SR|SK|SO)\d+): """)

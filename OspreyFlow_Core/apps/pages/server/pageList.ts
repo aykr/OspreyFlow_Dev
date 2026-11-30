@@ -35,6 +35,8 @@ import { batchExpansionPage } from "./batchExpansion.js";
 import { addByListPage } from "./addByList.js";
 import { statementsPage } from "./statements.js";
 import { accountPage } from "./account.js";
+import { timelinePage } from "./timeline.js";
+import { riskPage } from "./risk.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -59,4 +61,6 @@ export const PAGES: readonly PageModule[] = [
   addByListPage,
   statementsPage,
   accountPage,
+  timelinePage,
+  riskPage,
 ];

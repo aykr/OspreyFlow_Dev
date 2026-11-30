@@ -118,7 +118,7 @@ describe("the live graph's read-only actions and live Matrix (scenario GW, GG2e2
     expect(spec).toContain('assertAllCovered("MATRIX_ACTIONS", OFFERED_LIVE_MATRIX_ACTIONS)');
     // Every canvas id is offered here or named with the slice that will offer it; nothing is left unaccounted for.
     expect([...OFFERED_LIVE_ACTIONS, ...Object.keys(NOT_OFFERED_LIVE_ACTIONS)].sort()).toEqual([...CANVAS_ACTIONS].sort());
-    for (const slice of Object.values(NOT_OFFERED_LIVE_ACTIONS)) expect(slice).toMatch(/^(GG2f1|GG2f2|GG2g[1-4]|GG3d1|GG4i2|GG4i3|later)$/);
+    for (const slice of Object.values(NOT_OFFERED_LIVE_ACTIONS)) expect(slice).toMatch(/^(GG2f1|GG2f2|GG2g[1-4]|GG3d1|GG4i2|GG4i3|unowned)$/); // `unowned` in place of `later` from GG2h2: I7a's table takes it
     expect(OFFERED_LIVE_MATRIX_ACTIONS).toEqual(["selection-carried-to-the-canvas", "canvas-selection-carried-to-the-matrix", "show-a-row-on-the-graph-by-keyboard", "sort-links-by-strength-and-rarity-by-keyboard"]);
     for (const id of OFFERED_LIVE_MATRIX_ACTIONS) expect(MATRIX_ACTIONS as readonly string[]).toContain(id);
   });

@@ -16,12 +16,12 @@
  *  - a call that carries the browser's headers, a route other than the two, a query, a write, an unsigned read       -> AP7
  *  - a form, a control, a script, a handler, an inline style, a stop out of order                                     -> AP8
  *  - an American spelling, a sentence of roles.ts written again, the session's words not the Studio's                  -> AP9
- *  - the page in the Default tree, left out of the route list, or the `admin` row given a route while incomplete      -> AP10
+ *  - the page in the Default tree, left out of the route list, or the `admin` row not at /admin (slice AD3g closed it) -> AP10
  * Every planted fault is the real page (or the real file) with one thing changed, run through the same function that finds nothing in
  * the real one (AP11, rule 15).
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, request as forwardTo } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -42,8 +42,10 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
+import type { GoldenConduit } from "../support/goldenConduit.js";
 import { BUILT_IN, MANAGE_PEOPLE, REFUSAL, account, adminConduit } from "./adminPeopleConduit.js";
-import type { Account, AdminConduit, AdminConduitOptions } from "./adminPeopleConduit.js";
+import type { Account, AdminConduit, AdminConduitOptions, Call } from "./adminPeopleConduit.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
@@ -57,10 +59,59 @@ const NOWHERE = "/nothing-is-served-here";
 
 // ------------------------------------------------------------------------------------------------ the world
 
-const conduits: AdminConduit[] = [];
+const conduits: { stop(): Promise<void> }[] = [];
+/** The golden Conduits of this file's worlds: a request no golden answers is a miss, and a case that leaves one fails (GR3b1's rule). */
+const goldens: GoldenConduit[] = [];
 afterEach(async () => {
+  const missed = goldens.splice(0).flatMap((g) => g.misses.map((m) => `${m.method} ${m.path}?${m.query.toString()}`));
   while (conduits.length > 0) await conduits.pop()?.stop();
+  expect(missed, "a request no golden answers").toEqual([]);
 });
+
+/**
+ * Slice AD3b: the list's three reads (`GET /v1/admin/people`, `/roles` and `/sign-in`) are answered by the routes' own goldens, written
+ * by the routes run in process over this file's world (`OspreyFlow_Build/tests/glass_trees/page_goldens/admin_world.py`: `PEOPLE` and
+ * `CUSTOM` below, on Keycloak) and held to the routes by `tests/glass_trees/test_page_goldens.py`. A world is served them whenever it is
+ * that world: the default people and custom roles, the default sign-in, and no answer planted; the reader is the goldens'
+ * `administrator` when they hold the right and `no-right` when they do not (the route's 403 is the same for every reader without it).
+ * Every other read the page makes (the rows without an Author, the organisation arrivals, the reader's rights) is still the hand
+ * fixture's, `adminPeopleConduit.ts`, until a part goldens it; so is any world a golden does not hold (other people, a failing or odd
+ * answer, an unknown bearer, an address nothing listens at).
+ */
+const GOLDEN_ROUTES = ["admin-people", "admin-roles", "admin-sign-in"] as const;
+const GOLDEN_READERS = ["administrator", "other-unit-administrator", "no-right", "entra-administrator"] as const;
+const GOLDEN_PATHS = new Set(["/v1/admin/people", "/v1/admin/roles", "/v1/admin/sign-in"]);
+
+/** Whether a world is the goldens' own: nothing but the reader's rights and the tree chosen. */
+const goldenServes = (options: WorldOptions): boolean => Object.keys(options).every((key) => key === "rights" || key === "tree");
+
+/** The page service's Conduit for a golden world: the three reads to the goldens, everything else to the hand fixture, each recorded in
+ * the order the page asked, as a hand fixture records them. */
+async function frontOf(golden: GoldenConduit, hand: AdminConduit): Promise<AdminConduit> {
+  const calls: Call[] = [];
+  const server = createServer((req, res) => {
+    const url = req.url ?? "/";
+    calls.push({ method: req.method ?? "", url, headers: req.headers });
+    const path = url.split("?")[0] ?? "";
+    const to = new URL(req.method === "GET" && GOLDEN_PATHS.has(path) ? golden.url : hand.url);
+    const onward = forwardTo({ host: to.hostname, port: to.port, path: url, method: req.method, headers: req.headers }, (answer) => {
+      res.writeHead(answer.statusCode ?? 502, answer.headers);
+      answer.pipe(res);
+    });
+    req.pipe(onward);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    calls,
+    stop: async () => {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await golden.stop();
+      await hand.stop();
+    },
+  };
+}
 
 /** Four synthetic people, with no digit in any name (a test of AP6 looks for a count). */
 const PEOPLE: Account[] = [
@@ -74,6 +125,8 @@ const CUSTOM = [{ id: "night-desk", name: "Night desk" }];
 interface World {
   app: Express;
   conduit: AdminConduit;
+  /** The routes' goldens, when this world is theirs (slice AD3b). */
+  golden?: GoldenConduit;
   token: string;
   cookie: string;
   csrf: string;
@@ -90,6 +143,7 @@ interface WorldOptions extends Partial<Omit<AdminConduitOptions, "readers">> {
 }
 
 async function world(options: WorldOptions = {}): Promise<World> {
+  if (goldenServes(options)) return goldenWorld(options);
   const token = bearer();
   const conduit = await adminConduit({
     readers: options.unknownBearer === true ? [] : [{ token, rights: options.rights ?? [MANAGE_PEOPLE] }],
@@ -115,6 +169,33 @@ async function world(options: WorldOptions = {}): Promise<World> {
   // What the sign-in itself sent the Conduit (the session-events record) is not the page's: the calls a test reads are the page's.
   conduit.calls.splice(0);
   return { app, conduit, token, cookie, csrf: csrfFromPage(home.text) };
+}
+
+/** A world whose list is served by the routes' goldens (above). */
+async function goldenWorld(options: WorldOptions): Promise<World> {
+  const tokens = Object.fromEntries(GOLDEN_READERS.map((reader) => [reader, bearer()]));
+  const rights = options.rights ?? [MANAGE_PEOPLE];
+  const token = tokens[rights.includes(MANAGE_PEOPLE) ? "administrator" : "no-right"] as string;
+  const golden = await goldenConduit(GOLDEN_ROUTES, tokens);
+  goldens.push(golden);
+  const hand = await adminConduit({ readers: [{ token, rights }], people: PEOPLE, custom: CUSTOM });
+  const conduit = await frontOf(golden, hand);
+  conduits.push(conduit);
+  const app = createApp({
+    store: new MemorySessionStore({ clock: testClock() }),
+    identityProvider: providerFor(token),
+    sessionSecret: generateSecret(48),
+    pages: PAGES,
+    tree: options.tree ?? "govuk",
+    forward: { conduitUrl: conduit.url, bodyMaxBytes: 1024, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+  });
+  const res = await request(app).get("/session/sign-in");
+  if (res.status !== 302) throw new Error(`sign-in answered ${res.status}`);
+  const cookie = cookieFrom(res);
+  const home = await request(app).get("/").set("Cookie", cookie);
+  conduit.calls.splice(0);
+  golden.calls.splice(0);
+  return { app, conduit, golden, token, cookie, csrf: csrfFromPage(home.text) };
 }
 
 const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
@@ -322,7 +403,9 @@ const LONG: Account[] = Array.from({ length: LONG_SIZE }, (_, i) =>
     roles: i % 5 === 0 ? [] : ["analyst"],
   }),
 );
-const CATALOGUE = { built_in: BUILT_IN.map((role) => ({ ...role, rights: [], gives: [] })), custom: [] };
+/** The roles catalogue as the roles route itself answered it (its golden, slice AD3b): never a copy of its labels. */
+const ROUTES_CATALOGUE = goldenOf("admin-roles", "main", "administrator", "").body as { built_in: { id: string; label: string }[]; custom: unknown[] };
+const CATALOGUE = { built_in: ROUTES_CATALOGUE.built_in, custom: [] };
 
 /** What the page draws for a person: the name, or the username when the name is blank (the view's own rule). */
 const drawnName = (p: Account): string => (p.name.trim() === "" ? p.username : p.name);
@@ -378,6 +461,10 @@ describe("the People list (the govuk tree)", () => {
     expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "Admin: People" });
     expect(/<title>Admin: People · OspreyFlow<\/title>/.test(res.text)).toBe(true);
     expect(structureProblems(res.text)).toEqual([]);
+    // Slice AD3b: the list's three reads were the routes' own goldens, as this person, and nothing of the list was the hand fixture's.
+    expect(w.golden?.calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in"]);
+    expect(w.golden?.calls.every((c) => c.authorization === `Bearer ${w.token}`)).toBe(true);
+    expect(goldenOf("admin-people", "main", "administrator", "").writtenBy).toBe("python -m scripts.page_goldens --write admin-people");
   });
 
   it("AP2: says each role in words: a built-in role by its label, a custom role by its name, a single right by its name, an older grant as such", async () => {
@@ -396,7 +483,10 @@ describe("the People list (the govuk tree)", () => {
       ["Reports Viewer", "Rule author"],
     ]);
     expect(identifierProblems(res.text)).toEqual([]);
-    expect(BUILT_IN.map((r) => r.label)).toContain("Analyst");
+    // The hand fixture serves this world (its people are not the goldens'), so its copy of the labels is held to the route's own: each
+    // label it gives is the one the roles route answers for that id (slice AD3b), so the copy cannot say other than the route.
+    const routes = new Map(ROUTES_CATALOGUE.built_in.map((role) => [role.id, role.label]));
+    expect(BUILT_IN.map((r) => [r.id, routes.get(r.id)])).toEqual(BUILT_IN.map((r) => [r.id, r.label]));
   });
 
   it("AP3: says each person's state in words: Enabled, Disabled, or Invited, and the organisation's sign-in beside it", async () => {
@@ -645,7 +735,8 @@ function listProblems(routesText: string, functionsText: string): string[] {
   const wanted = Array.from({ length: 11 }, (_, i) => `AP${i + 1}`);
   // Scenario AX's ids follow AP's (slice AD3c): this scenario's are the row's first.
   if (ids.slice(0, wanted.length).join() !== wanted.join()) found.push(`the admin row's scenario is ${JSON.stringify(row.scenario)}, not ${wanted.join(", ")}`);
-  if (row.route !== "") found.push(`the admin row has the route ${JSON.stringify(row.route)} while the function is not complete`);
+  // Slice AD3g, the last section's part, closed the row: its route is the Admin page's.
+  if (row.route !== ROUTE) found.push(`the admin row has the route ${JSON.stringify(row.route)}, not ${ROUTE}: slice AD3g closed it`);
   return found;
 }
 
@@ -799,9 +890,9 @@ describe("each check above is red against the real page, file or fixture with on
     const functionsText = read(PAGES_DIR, "FUNCTIONS.yaml");
     expect(listProblems(routesText, functionsText)).toEqual([]);
     expect(listProblems("routes:\n  - /help\n", functionsText).join("\n")).toMatch(/is not in the route list/);
-    const routed = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    route: )""/, `$1"${ROUTE}"`);
-    expect(routed).not.toBe(functionsText);
-    expect(listProblems(routesText, routed).join("\n")).toMatch(/while the function is not complete/);
+    const unrouted = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    route: )"\/admin"/, '$1""');
+    expect(unrouted).not.toBe(functionsText);
+    expect(listProblems(routesText, unrouted).join("\n")).toMatch(/slice AD3g closed it/);
     const unwritten = functionsText.replace(/(- id: admin\n(?:    .*\n)*?    scenario: )"[^"]*"/, '$1""');
     expect(unwritten).not.toBe(functionsText);
     expect(listProblems(routesText, unwritten).join("\n")).toMatch(/scenario is ""/);

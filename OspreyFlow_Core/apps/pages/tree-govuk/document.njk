@@ -4,11 +4,15 @@
     text with each marked passage a mark element and each line break a br, written on one line so the template adds no space to the
     text; and the marked words as a table with a caption, column headers (th, scope col) and a row header for each span's words (or
     the words that say a span's place is not in the text). Nothing here is a form, a button or a control of the page's own, and
-    nothing counts: the page draws what it is given, in the order given. The words are `server/views/documentWords.ts`'s. -#}
+    nothing counts: the page draws what it is given, in the order given. The words are `server/views/documentWords.ts`'s.
+    Adding a file (slice GG3e) is the same page's other view: a form posted as multipart/form-data to the page's own address, its
+    anti-forgery token the FIRST field, then the markings (radios, none chosen unless kept from a post), the legal basis and the file, so
+    every field comes before the file; an error summary above it on a refusal, each line a link to its field. -#}
 {% extends "layout.njk" %}
 {% block content %}
 {% if view.kind == "document" %}
 <h1>{{ view.title }}</h1>
+{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
 {% if view.sent %}<p>{{ view.sent }}</p>{% endif %}
 {% if view.file %}
 <h2>{{ words.fileHeading }}</h2>
@@ -40,6 +44,37 @@
 {% else %}
 <p>{{ words.noMarks }}</p>
 {% endif %}
+<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "add" %}
+<h1>{{ add.title }}</h1>
+{% if view.problems.length %}<div role="alert" tabindex="-1" aria-labelledby="problem-title"><h2 id="problem-title">{{ add.problemTitle }}</h2><ul>{% for p in view.problems %}<li><a href="{{ p.href }}">{{ p.text }}</a></li>{% endfor %}</ul></div>
+{% endif %}{% if noMarkings %}<p>{{ add.noMarkings }}</p>
+{% else %}<p>{{ add.intro }}</p>
+<form method="post" action="{{ view.action }}" enctype="multipart/form-data">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<fieldset aria-describedby="marking-hint">
+<legend>{{ add.markingLegend }}</legend>
+<p id="marking-hint">{{ add.markingHint }}</p>
+{% for m in view.markings %}<div><input type="radio" id="{{ m.id }}" name="classification" value="{{ m.value }}"{% if m.checked %} checked{% endif %}> <label for="{{ m.id }}">{{ m.value }}</label></div>
+{% endfor %}</fieldset>
+<div>
+<label for="legal-basis">{{ add.legalLabel }}</label>
+<p id="legal-basis-hint">{{ add.legalHint }}</p>
+<input type="text" id="legal-basis" name="legal_basis" value="{{ view.legal }}" aria-describedby="legal-basis-hint">
+</div>
+<div>
+<label for="file-to-add">{{ add.fileLabel }}</label>
+<p id="file-to-add-hint">{{ add.fileHint }}</p>
+<input type="file" id="file-to-add" name="file" aria-describedby="file-to-add-hint">
+</div>
+<button type="submit" class="btn btn--primary">{{ add.send }}</button>
+</form>
+{% endif %}<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "add-unreadable" or view.kind == "add-failed" %}
+<h1>{{ title }}</h1>
+<p role="alert">{% if failed %}{{ failed }}{% elif view.kind == "add-failed" %}{{ addWords.nothingAdded }}{% else %}{{ addWords.unreadable }}{% endif %}</p>
 <p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "ended" %}

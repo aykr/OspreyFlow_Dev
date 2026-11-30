@@ -7,7 +7,7 @@ This file holds the document, the page test, the `admin` function row, the route
 * a row whose cited words are not in the file it cites               -> `test_every_row_cites_words_that_are_in_the_source`
 * a scenario that does not say what the page is, who may see it, that
   it works with scripts off, that nothing is cut, or who is shown           -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
-* the `admin` row without AU's ids after GD's, or given a route       -> `test_the_admin_row_carries_the_ids_and_no_route`
+* the `admin` row without AU's ids after GD's, or not at /admin      -> `test_the_admin_row_carries_the_ids_and_no_route`
 * the section not listed, not the React place's, given a write, or
   drawing an entry by its own walk                                    -> `test_the_section_is_listed_and_adds_no_rule`
 
@@ -48,7 +48,7 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AU\d+): """)
 PAGE_TEST_NAME = "admin-audit.test.ts"
 EXPECTED_IDS = [f"AU{n}" for n in range(1, 13)]
 #: The ids before AU's in the `admin` row: AP's, AX's, OP's, SY's, MO's, MG's and GD's.
-BEFORE = [f"AP{n}" for n in range(1, 65)] + [f"AX{n}" for n in range(1, 16)] + [f"AR{n}" for n in range(1, 23)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)] + [f"MG{n}" for n in range(1, 33)] + [f"GD{n}" for n in range(1, 7)]
+BEFORE = [f"AP{n}" for n in range(1, 65)] + [f"AX{n}" for n in range(1, 16)] + [f"AR{n}" for n in range(1, 23)] + [f"DS{n}" for n in range(1, 33)] + [f"CX{n}" for n in range(1, 22)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)] + [f"MG{n}" for n in range(1, 33)] + [f"GD{n}" for n in range(1, 7)]
 
 
 def read(path: Path) -> str:
@@ -152,8 +152,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     if ids[: len(BEFORE) + len(EXPECTED_IDS)] != BEFORE + EXPECTED_IDS:
         found.append(f"the admin row's scenario is {admin['scenario']!r}, not AP's, AX's, OP's, SY's, MO's, MG's, GD's, then AU's ids")
-    if admin["route"] != "":
-        found.append(f"the admin row has the route {admin['route']!r}: it stays empty until the last section's part")
+    # Slice AD3g, the last section's part, closed the row: its route is the Admin page's.
+    if admin["route"] != "/admin":
+        found.append(f"the admin row has the route {admin['route']!r}, not /admin: slice AD3g closed it")
     if data["routes"].count("/admin") != 1:
         found.append("the route list does not hold /admin once")
     return found
@@ -232,7 +233,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the principal not said", _replace("spec_08", "**read under the reader's own principal**", "read"), prose_problems, "own principal"),
     ("words a source does not hold", _replace("spec_08", '"is not a kind of this record"', '"is no kind at all"'), citation_problems, "does not hold"),
     ("the admin row without AU", _admin(scenario=", ".join(BEFORE)), function_problems, "then AU's ids"),
-    ("the admin row routed", _admin(route="/admin"), function_problems, "stays empty"),
+    ("the admin row left unrouted", _admin(route=""), function_problems, "slice AD3g closed it"),
     ("the section left out of the list", _replace("sections", "  audit,\n", ""), section_problems, "does not hold Audit"),
     ("the section given a write", _replace("module", "  get: auditGet,", "  get: auditGet,\n  post: auditGet,"), section_problems, "has a write"),
     ("an entry walked by the page", _replace("words", "entryWords(entry)", "Object.entries(entry).join()"), section_problems, "other than by React's entryWords"),

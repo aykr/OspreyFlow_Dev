@@ -238,7 +238,9 @@ describe("the saved view page (scenario GV)", () => {
     const w = await world();
     const res = await getAs(w, viewPath("v-small"));
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([viewCall("v-small"), ...FRAME_READS]);
+    // GG3i: the view's read, then the First seen table's one read of its items.
+    // GG3d3: then the reader's rights, for each item row's risk link (offered to a holder of trace_ownership alone); then the frame's.
+    expect(calls(w.conduit)).toEqual([viewCall("v-small"), "POST /v1/analytics/first-seen", "GET /v1/me/rights", ...FRAME_READS]);
     const nonce = /'nonce-([^']+)'/.exec(String(res.headers["content-security-policy"]))?.[1];
     expect(nonce).toBeDefined();
     const scripts = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1] as string);
@@ -249,7 +251,7 @@ describe("the saved view page (scenario GV)", () => {
     expect(data).toMatchObject({ page: "saved-view", case: CASE, view: "v-small", words: MODULE_WORDS });
     // The canvas region is hidden until the module draws; the Matrix (GG2d) holds the same answer below it.
     expect(res.text).toMatch(/<div class="saved-view__graph" id="saved-view-graph" hidden>/);
-    expect(res.text).toMatch(/<section class="matrix-view" aria-labelledby="matrix-heading">/);
+    expect(res.text).toMatch(/<section class="matrix-view matrix-view--in-flow" aria-labelledby="matrix-heading">/);
     expect(tableRows(res.text, ENTITIES)).toHaveLength(40);
     expect(tableRows(res.text, LINKS)).toHaveLength(60);
     expect(captionOf(res.text, ENTITIES)).toContain("Rows 1 to 40 of 40.");
@@ -334,8 +336,16 @@ describe("the saved view page (scenario GV)", () => {
     expect(captionOf(casey.text, ENTITIES)).toBe("Entities in this view, 3. Sorted by name, A to Z. Rows 1 to 3 of 3.");
     expect(captionOf(casey.text, LINKS)).toBe("Links in this view, 1. Sorted by link, A to Z. Rows 1 to 1 of 1.");
     expect(dataBlockOf(casey.text)).toBe(dataBlockOf(alex.text));
-    // Each read was made with the reader's own token, once per render: the view's, then the frame's two (slices HM2 and SB2).
-    expect(w.conduit.calls.map((c) => c.headers["authorization"])).toEqual([0, 1, 0].flatMap((i) => [1, 2, 3].map(() => `Bearer ${w.readers[i]!.token}`)));
+    // Each read was made with the reader's own token, once per render.
+    // GG3d3: the view's reads alone here; each render's rights read is held to its own reader below.
+    const views = w.conduit.calls.filter((c) => c.method === "GET" && c.url.includes("/views/"));
+    expect(views.map((c) => c.headers["authorization"])).toEqual([`Bearer ${w.readers[0]!.token}`, `Bearer ${w.readers[1]!.token}`, `Bearer ${w.readers[0]!.token}`]);
+    // GG3i: each render's First seen read is made as the same reader as its view's read, never another's (rule 4).
+    const reads = w.conduit.calls.map((c) => `${c.method} ${String(c.headers["authorization"])}`);
+    for (let i = 0; i < reads.length; i += 1) if (reads[i]?.startsWith("POST")) expect(reads[i]?.slice(5)).toBe(reads[i - 1]?.slice(4));
+    // GG3d3: each render's rights read is made as the same reader as its view's read, never another's (rule 4).
+    const all = w.conduit.calls.map((c) => [c.url, String(c.headers["authorization"])] as const);
+    for (let i = 0; i < all.length; i += 1) if (all[i]?.[0] === "/v1/me/rights") expect(all[i]?.[1]).toBe(all.slice(0, i).reverse().find(([url]) => url.includes("/views/"))?.[1]);
   });
 
   it("GV5: a view past the cap: the figure and the three options in words; no canvas, no module, no table", async () => {
@@ -602,7 +612,8 @@ describe("the saved view page (scenario GV)", () => {
     const routes = (read(PAGES_DIR, "tree-govuk", "routes.yaml").match(/^\s*-\s*(\S+)\s*$/gm) ?? []).map((line) => line.replace(/^\s*-\s*/, "").trim());
     expect(routes.filter((route) => route === PATH)).toHaveLength(1);
     const page = PAGES.find((p) => p.path === PATH);
-    expect(page).toMatchObject({ id: "saved-view", methods: ["GET"], trees: ["govuk"] });
+    // GET, and the POST of *Save a smaller view* (slice GG2f3), on the same path.
+    expect(page).toMatchObject({ id: "saved-view", methods: ["GET", "POST"], trees: ["govuk"] });
     const w = await world({ tree: "default" });
     const res = await getAs(w, viewPath("v-small"));
     expect(res.status).toBe(404);

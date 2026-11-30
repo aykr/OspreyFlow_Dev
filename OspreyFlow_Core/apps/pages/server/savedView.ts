@@ -38,7 +38,11 @@ import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { caseHref } from "./views/casesWords.js";
+import { ontologyTypes, smallerForm, viewOverCapPost } from "./viewOverCap.js";
+import { OVER_CAP_WORDS } from "./views/viewOverCapWords.js";
+import { FIRST_SEEN_WORDS, firstSeenFilter, firstSeenNodesOf, firstSeenRows } from "./views/firstSeenWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { RISK_WORDS, riskLink } from "./views/riskWords.js";
 import { DEFAULT_QUERY, ENTITY_SORTS, LINK_SORTS, MATRIX_WORDS, ORDERS, matrixView } from "./views/matrixWords.js";
 import type { MatrixQuery } from "./views/matrixWords.js";
 import { MODULE_WORDS, SAVED_VIEW_WORDS, limitView, readOpened } from "./views/savedViewWords.js";
@@ -122,7 +126,10 @@ async function savedViewGet(req: Request, res: Response): Promise<void> {
   if (reply.status === 409 && typeof reply.json === "object" && reply.json !== null && (reply.json as Record<string, unknown>)["error"] === "limit_exceeded") {
     const limit = limitView(reply.json);
     if (limit === undefined) return unreadable();
-    res.status(409).render("saved-view", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase }));
+    // GG2f3: Save a smaller view, as a form of the ontology's types (read as the person, never the case's contents), and Try again.
+    const capKind = (reply.json as Record<string, unknown>)["cap_kind"] as string;
+    const form = smallerForm(caseId, capKind, `view:${viewId}`, await ontologyTypes(conduit));
+    res.status(409).render("saved-view", context(SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, toCase, form }, { overCap: OVER_CAP_WORDS }));
     return;
   }
   if (refused(reply)) return notFound(res);
@@ -130,14 +137,46 @@ async function savedViewGet(req: Request, res: Response): Promise<void> {
   if (opened === undefined) return unreadable();
   const matrix = matrixView(caseId, viewId, opened, query);
   if (matrix === undefined) return notFound(res);
-  const view = { kind: "view", name: opened.name, missing: opened.missing > 0 ? SAVED_VIEW_WORDS.missing(opened.missing) : undefined, matrix, toCase };
-  res.render("saved-view", context(opened.name, view, { pageData: pageData(caseId, viewId), draws: true, matrixWords: MATRIX_WORDS }));
+  // GG3i: the First seen table, from one read of the view's own items as the person; a read refused or failing is said, the page stands.
+  let firstSeen: { rows?: ReturnType<typeof firstSeenRows>; said?: string } | undefined;
+  if (opened.nodes.length > 0) {
+    let read: Reply | undefined;
+    try {
+      read = await conduit({ method: "POST", path: v1("analytics", "first-seen"), json: firstSeenFilter(caseId, opened.nodes) });
+    } catch (error) {
+      if (!(error instanceof ConduitUnreachable)) throw error;
+    }
+    const seen = read?.status === 200 ? firstSeenNodesOf(read.json) : undefined;
+    firstSeen = seen !== undefined ? { rows: firstSeenRows(opened.nodes, seen) } : { said: read?.status === 403 ? FIRST_SEEN_WORDS.refused : FIRST_SEEN_WORDS.failed };
+  }
+  // GG3d3: each item row's link to its neighbourhood risk, for a holder of `trace_ownership` alone (`GET /v1/me/rights`, as the person;
+  // the owner's R1 (a): the route decides, and the page only hides the link from a reader it would refuse). A read that fails offers none.
+  let rights: Reply | undefined;
+  try {
+    rights = await conduit({ path: v1("me", "rights") });
+  } catch (error) {
+    if (!(error instanceof ConduitUnreachable)) throw error;
+  }
+  const held = rights?.status === 200 ? (rights.json as { rights?: unknown } | null)?.rights : undefined;
+  if (Array.isArray(held) && held.includes("trace_ownership") && matrix.entities) {
+    matrix.entities = {
+      ...matrix.entities,
+      riskHead: RISK_WORDS.title,
+      rows: matrix.entities.rows.map((row) => {
+        const node = opened.nodes[Number(row.dataId.slice(1))];
+        return node ? { ...row, risk: riskLink(caseId, node.id, node.label) } : row;
+      }),
+    };
+  }
+  const view = { kind: "view", name: opened.name, missing: opened.missing > 0 ? SAVED_VIEW_WORDS.missing(opened.missing) : undefined, matrix, toCase, firstSeen };
+  res.render("saved-view", context(opened.name, view, { pageData: pageData(caseId, viewId), draws: true, matrixWords: MATRIX_WORDS, firstSeenWords: FIRST_SEEN_WORDS }));
 }
 
 export const savedViewPage: PageModule = {
   id: "saved-view",
   path: "/cases/views",
-  methods: ["GET"],
+  methods: ["GET", "POST"],
   trees: ["govuk"],
-  handler: savedViewGet,
+  // GG2f3: the POST is *Save a smaller view*'s, from this page's 409 and the live graph's over-cap state (`viewOverCap.ts`).
+  handler: (req, res, next) => void (req.method === "POST" ? viewOverCapPost(req, res) : savedViewGet(req, res)).catch(next),
 };

@@ -24,6 +24,11 @@
 //   admin/personWords        `removalWords` and `clearsMarking`, a person's account in words (slice AD3e2)
 //   admin/roleOffer          the role-offer rule: `ROLES`, `rightsOf`, `withheldRights`, `withheldWords` (slice AD3d)
 //   admin/roleGroups         the rights grouped by the places they work in: `RIGHT_GROUPS`, `groupsFor` (slice AD3f1)
+//   admin/layerWords         a layer's size in words and where its merge or delete is done: `sizeWords`, `doneWhere` (slice AD3j)
+//   admin/connectionWords    a connection's kinds, where it reads and its secret's name: `CONNECTION_KINDS`, `connectionWhere`,
+//                             `connectionSecretOf` (slice AD3k1)
+//   admin/connectionForm     naming a connection: its fields, `connectionBody` and `notYet`, the secret's name only (slice AD3k2)
+//   admin/dashboardWords     a dashboard's figures' freshness and the Entra ID words: `feedFreshness`, `entraRegistered` (slice AD3g)
 //   admin/inviter             what an inviter may give: the types and `givableLevels`, `givableCodes` (the context and
 //                             `useInviter` stay in the workspace)
 //   ingest/api, ingest/sources/api, ingest/releases/releasesApi
@@ -88,6 +93,8 @@
 //                             import; the files that stay in the workspace's `canvas/` are the community files, the two
 //                             that keep a choice in the browser, the five that need splitting and the three that import
 //                             a drawing library
+//   analytics/eventsElsewhere where a case's events are when it holds none, in words, and the same as parts, so a page can
+//                             link each case named (GG3c: moved from the workspace whole, I11; the parts added beside it)
 //
 // What it must never import, as a value or as a type (I1, I13):
 //   react, react-dom, react/jsx-runtime        no React, so `pages` can use it (ADR-152 decision 1)
@@ -123,6 +130,10 @@ export * from "./admin/inviter";
 export * from "./admin/roleOffer";
 export * from "./admin/roleGroups";
 export * from "./admin/personWords";
+export * from "./admin/layerWords";
+export * from "./admin/connectionWords";
+export * from "./admin/connectionForm";
+export * from "./admin/dashboardWords";
 export * from "./ingest/api";
 export * from "./ingest/sources/api";
 export * from "./ingest/releases/releasesApi";
@@ -155,6 +166,17 @@ export * from "./inspector/emailDocuments";
 export * from "./inspector/linkChangeApi";
 export * from "./inspector/linkEventsApi";
 export * from "./inspector/linkNotesApi";
+// The inspector's words and pure helpers, shared with the GOV.UK live graph (slice GG3d1; I11): moved from the workspace's
+// `src/inspector/` (`describeChange`, `intervalText`, `propertyNames`, `contactTypes`), and the panel's view model.
+export * from "./inspector/describeChange";
+export * from "./inspector/intervalText";
+export * from "./inspector/propertyNames";
+export * from "./inspector/contactTypes";
+export * from "./inspector/inspectorView";
+// The inspector's writes (slice GG3d2): their words, and the change form's arithmetic moved from the workspace (I11).
+export * from "./inspector/inspectorWrite";
+export * from "./inspector/linkChangeForm";
+export * from "./inspector/linkHandling";
 export { LinkTypeError, type LinkTypeErrorKind, send as sendLinkType } from "./linktypes/http";
 export * from "./linktypes/linkTypesApi";
 export * from "./linktypes/modelProposalsApi";
@@ -198,6 +220,7 @@ export {
   startingTicks,
 } from "./boards/promotionsApi";
 export * from "./analytics/api";
+export * from "./analytics/eventsElsewhere";
 export {
   getYardstick,
   listAssumptions,
@@ -382,4 +405,10 @@ export * from "./ontology/schema";
 export * from "./perf/fixture";
 // The Matrix's rows and the default label (slice GG2d, moved from the workspace: I11).
 export * from "./canvas/defaultLabel";
+// The label choice's plain half (slice GG2h2, moved from the workspace: I11); each tree keeps its own browser store.
+export * from "./canvas/labelChoice";
+// Select what is lit's plain half (slice GG3h, moved from the workspace: I11).
+export * from "./crossfilter/selectLit";
+// The playback clock's pure math (slice GG3i, moved from the workspace: I11).
+export * from "./playback/clock";
 export * from "./matrix/matrixRows";

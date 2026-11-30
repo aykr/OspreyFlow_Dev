@@ -6,7 +6,7 @@ This file holds the document, the page test, the `admin` function row, the secti
 * a GOV.UK row with no page test, or a page test with no row           -> `test_every_scenario_has_a_page_test_and_back`
 * a row whose cited words are not in the file it cites                 -> `test_every_row_cites_words_that_are_in_the_source`
 * the scenario not saying what the page is, who may see it, scripts off -> `test_the_scenario_says_what_it_shows_who_sees_it_and_scripts_off`
-* the `admin` row without TH's GOV.UK ids after DP's, or given a route  -> `test_the_admin_row_carries_the_ids_and_no_route`
+* the `admin` row without TH's GOV.UK ids after DI's, or not at /admin      -> `test_the_admin_row_carries_the_ids_and_no_route`
 * the section not listed, or out of its group, place or right          -> `test_the_section_is_listed_in_its_place`
 * **the fixture's logo answers not the real check's** (a fixture that
   accepted what the real route refuses would hide the fault, rule 15)  -> `test_the_shared_logo_files_answer_as_the_real_check_does`
@@ -51,7 +51,8 @@ KEYBOARD_ONLY = {"TH39"}
 #: AD4b's TH27 to TH40, then AD4e's form (TH60).
 EXPECTED_IDS = [f"TH{n}" for n in range(27, 41)] + ["TH60"]
 #: What the admin row holds before TH's GOV.UK ids: every section's scenario so far, ending with DP's (slice AD3w).
-LAST_BEFORE = [f"DP{n}" for n in range(1, 7)]
+#: The ids TH's follow: DI's, the part that closed the row (slice AD3g), which merged beside this one (INS1 catch-up, 30 November 2026).
+LAST_BEFORE = [f"DI{n}" for n in range(1, 12)]
 
 
 def read(path: Path) -> str:
@@ -157,9 +158,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     at = ids.index(LAST_BEFORE[-1]) + 1 if LAST_BEFORE[-1] in ids else -1
     if at < 0 or ids[at : at + len(EXPECTED_IDS)] != EXPECTED_IDS:
-        found.append(f"the admin row's scenario does not hold TH's GOV.UK ids after DP's: {admin['scenario']!r}")
-    if admin["route"] != "":
-        found.append(f"the admin row has the route {admin['route']!r}: it stays empty until the last section's part")
+        found.append(f"the admin row's scenario does not hold TH's GOV.UK ids after DI's: {admin['scenario']!r}")
+    if admin["route"] != "/admin":
+        found.append(f"the admin row's route is {admin['route']!r}, not /admin: slice AD3g closed the row")
     if data["routes"].count("/admin") != 1:
         found.append("the route list does not hold /admin once")
     return found
@@ -288,8 +289,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a row on the other tree", _replace("spec_08", "| `admin-themes.test.ts` | GOV.UK |\n| TH28", "| `admin-themes.test.ts` | Default |\n| TH28"), scenario_problems, "runs on"),
     ("who may see it unsaid", _replace("spec_08", "**Who may see it.**", "**Who.**"), prose_problems, "who may see it"),
     ("words a source does not hold", _replace("spec_08", '`apps/pages/server/views/adminThemesWords.ts` "Remove the logo? The header shows the names only."', '`apps/pages/server/views/adminThemesWords.ts` "Remove the logo now."'), citation_problems, "does not hold"),
-    ("the admin row without TH", _without_th, function_problems, "after DP's"),
-    ("the admin row routed", _admin(route="/admin"), function_problems, "stays empty"),
+    ("the admin row without TH", _without_th, function_problems, "after DI's"),
+    ("the admin row unrouted", _admin(route=""), function_problems, "not /admin"),
     ("Themes left out of the list", _replace("sections", "  themes,\n", ""), section_problems, "does not hold Themes"),
     ("Themes offered on another right", _replace("module", 'right: "administer_system"', 'right: "manage_people"'), section_problems, "its right"),
     ("Themes put before Maps", _replace("module", "order: 5", "order: 3"), section_problems, "its order"),

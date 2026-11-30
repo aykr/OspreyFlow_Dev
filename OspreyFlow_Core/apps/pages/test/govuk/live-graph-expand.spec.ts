@@ -58,7 +58,8 @@ const prompt = (page: Page): Locator => page.locator("#live-graph-prompt");
 const menu = (page: Page): Locator => page.locator("#live-graph-menu");
 const notice = (page: Page): Locator => page.locator("#live-graph-notice");
 const drawn = (page: Page): Locator => page.locator("#graph");
-const paths = (writes: Recorded[]): string[] => writes.filter((w) => w.method === "POST").map((w) => w.path.replace(`/v1/investigations/${CASE}/`, ""));
+// The first-seen read (GG3h, GG3i) is a read the page makes on its first draw, not a write: it is left out here (GRAPH2 review).
+const paths = (writes: Recorded[]): string[] => writes.filter((w) => w.method === "POST" && w.path !== "/v1/analytics/first-seen").map((w) => w.path.replace(`/v1/investigations/${CASE}/`, ""));
 
 function run(world: ExpandWorld, body: (page: Page, server: LiveServer) => Promise<void>, level: Level = "editor", snapshot: unknown = LINE) {
   return async ({ page }: { page: Page }) => {
@@ -85,7 +86,7 @@ test.describe("expanding the live graph", () => {
     await page.keyboard.press("Enter");
     await expect(drawn(page)).toHaveAttribute("data-drawn-items", "18");
     expect(paths(server.writes)).toEqual(["expand/preview", "expand"]);
-    const [preview, expand] = server.writes.filter((w) => w.method === "POST");
+    const [preview, expand] = server.writes.filter((w) => w.method === "POST" && w.path !== "/v1/analytics/first-seen");
     expect(preview!.body).toEqual({ request: { node_ids: ["a"], depth: 1 } });
     expect(expand!.body).toEqual({ request: { node_ids: ["a"], depth: 1 } });
     // Drawn once: the response's own delta is never applied as well (the store counts each item once).

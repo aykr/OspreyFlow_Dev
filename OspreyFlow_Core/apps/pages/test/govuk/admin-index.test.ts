@@ -368,9 +368,9 @@ describe("People inside the side navigation", () => {
     const nav = navOf(res.text);
     expect(nav?.label).toBe("Admin sections");
     expect(nav?.groups).toEqual(expectedNav([MANAGE_PEOPLE, ADMINISTER_SYSTEM], BUILT, "people"));
-    // People, then System (Running, slice AD3n), then the coming sections (Policies): the React place's order of groups.
-    // Demo packs (slice AD3w) is the last group, as React orders the groups.
-    expect(nav?.groups.map((g) => g.heading)).toEqual(["People", "Running", "Policies", "Demo packs"]);
+    // Since slice AD3h, Datasets and Connections are the Data group's; System (Running, slice AD3n), then the coming sections and the
+    // Grading scheme (Policies), then Demo packs (slice AD3w), the last group: the React place's order of groups.
+    expect(nav?.groups.map((g) => g.heading)).toEqual(["People", "Data", "Running", "Policies", "Demo packs"]);
     // The order is each section's group and place: the table read backwards gives the same menu.
     const forwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], "people");
     const backwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], "people", [...SECTIONS].reverse());
