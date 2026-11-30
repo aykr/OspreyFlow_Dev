@@ -127,9 +127,9 @@ async function drawPage(req: Request, res: Response, caseId: string, conduit: Co
   if (read === undefined) return;
   const set = await readSet(conduit);
   const done = typeof req.query["done"] === "string" ? req.query["done"] : undefined;
-  const problem = typeof req.query["problem"] === "string" ? SET_WORDS.problems[req.query["problem"]] : undefined;
+  const problem = typeof req.query["problem"] === "string" && Object.hasOwn(SET_WORDS.problems, req.query["problem"]) ? SET_WORDS.problems[req.query["problem"]] : undefined;
   drawCase(res, status, caseId, read, {
-    done: done === "saved" ? STRENGTH_WORDS.saved : done !== undefined ? SET_WORDS.done[done] : undefined,
+    done: done === "saved" ? STRENGTH_WORDS.saved : done !== undefined && Object.hasOwn(SET_WORDS.done, done) ? SET_WORDS.done[done] : undefined,
     problem,
     set: set ?? undefined,
     setWords: SET_WORDS,

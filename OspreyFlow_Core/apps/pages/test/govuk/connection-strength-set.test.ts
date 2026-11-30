@@ -98,6 +98,11 @@ describe("the installation set on the GOV.UK connection strength page", () => {
     const v = await visit("set-checker");
     const res = await v.get(PAGE);
     const versions = versionsOf(res.text);
+    // Catch-up, 29 November 2026: a word in the address that names no message of the page's (an object's own key) draws nothing.
+    for (const key of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      const junk = mainOf((await v.get(`${PAGE}&problem=${key}&done=${key}`)).text);
+      for (const bad of ["native code", "[object Object]", "function"]) expect(junk, `${key}: ${bad}`).not.toContain(bad);
+    }
     expect(versions[0]).toContain("Version 3: waiting for a second person. Proposed by Morgan Manager: Cash payments weigh more still.");
     expect(versions[0]).toContain("Paid in cash: multiplies the score by 2 on PAID");
     expect(versions[1]).toContain("Version 2: in force. Proposed by Morgan Manager: Cash payments weigh more. Approved by Quinn Approver.");
