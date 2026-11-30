@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { HANDOFF_STORAGE_KEY } from "./launcherHandoff";
 import { LAST_GLASS_VIEW_KEY } from "../shell/placeMemory";
-import type { PlaceId } from "../shell/places";
+import type { PlaceId } from "@ospreyflow/glass-shared";
 import { ADDRESS_NOTE_KEY } from "../shell/router";
 import { REFRESH_PLACE_KEY, forgetPlace, keepPlace, keptPlace, placeAtLoad, placeOnScreen, restorePlace, type Place } from "./refreshPlace";
 

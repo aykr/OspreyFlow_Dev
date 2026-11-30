@@ -55,6 +55,7 @@ import { testClock } from "../support/clock.js";
 import { budgetPageProblems } from "../support/budgetPage.js";
 import type { Served } from "../support/budgetPage.js";
 import { cookieFrom, request } from "../support/http.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -238,7 +239,7 @@ describe("the saved view page (scenario GV)", () => {
     const res = await getAs(w, viewPath("v-small"));
     expect(res.status).toBe(200);
     // GG3i: the view's read, then the First seen table's one read of its items.
-    expect(calls(w.conduit)).toEqual([viewCall("v-small"), "POST /v1/analytics/first-seen"]);
+    expect(calls(w.conduit)).toEqual([viewCall("v-small"), "POST /v1/analytics/first-seen", ...FRAME_READS]);
     const nonce = /'nonce-([^']+)'/.exec(String(res.headers["content-security-policy"]))?.[1];
     expect(nonce).toBeDefined();
     const scripts = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1] as string);
@@ -318,6 +319,7 @@ describe("the saved view page (scenario GV)", () => {
       expect(res.status, extra).toBe(404);
       expect(withoutNonce(res.text), extra).toBe(nowhere);
     }
+    // Over forty pages, each with the frame's two reads: past 5 s on a loaded machine (as CS61 was).
   }, 30_000);
 
   it("GV4: two readers of different clearance each see only what the route sent them, keyed by the session, with no count beyond their rows", async () => {
@@ -334,9 +336,9 @@ describe("the saved view page (scenario GV)", () => {
     expect(captionOf(casey.text, ENTITIES)).toBe("Entities in this view, 3. Sorted by name, A to Z. Rows 1 to 3 of 3.");
     expect(captionOf(casey.text, LINKS)).toBe("Links in this view, 1. Sorted by link, A to Z. Rows 1 to 1 of 1.");
     expect(dataBlockOf(casey.text)).toBe(dataBlockOf(alex.text));
-    // Each read was made with the reader's own token, once per render.
-    const views = w.conduit.calls.filter((c) => c.method === "GET");
-    expect(views.map((c) => c.headers["authorization"])).toEqual([`Bearer ${w.readers[0]!.token}`, `Bearer ${w.readers[1]!.token}`, `Bearer ${w.readers[0]!.token}`]);
+    // Each read was made with the reader's own token: in each render the view's one, the First seen read (GG3i), then the frame's two.
+    const renders = [w.readers[0]!, w.readers[1]!, w.readers[0]!];
+    expect(w.conduit.calls.map((c) => c.headers["authorization"])).toEqual(renders.flatMap((r) => Array<string>(2 + FRAME_READS.length).fill(`Bearer ${r.token}`)));
     // GG3i: each render's First seen read is made as the same reader as its view's read, never another's (rule 4).
     const reads = w.conduit.calls.map((c) => `${c.method} ${String(c.headers["authorization"])}`);
     for (let i = 0; i < reads.length; i += 1) if (reads[i]?.startsWith("POST")) expect(reads[i]?.slice(5)).toBe(reads[i - 1]?.slice(4));

@@ -17,7 +17,7 @@ import {
   ROLE_WORDS,
   rolesHolding,
 } from "@ospreyflow/glass-shared";
-import { placesFor } from "../shell/places";
+import { placesFor } from "@ospreyflow/glass-shared";
 
 export interface CanDo {
   right: string;

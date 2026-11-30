@@ -12,6 +12,7 @@
  *
  * Rights are named, never their identifiers; the roles that hold a right are not named at all (see `whyNot`).
  */
+import { DISABLED_ACCOUNT_WORDS, actionableAnswerWords, isDisabledAnswer } from "@ospreyflow/glass-shared";
 
 export type StudioPlace = "model" | "sources" | "pipelines" | "runs" | "releases";
 
@@ -65,13 +66,18 @@ export const STUDIO_WORDS = {
   },
 } as const;
 
-/** The places in order, with the labels the screens use. A place with no `path` is not on the pages yet. */
-export const PLACES: readonly { id: StudioPlace; label: string; path: string | null }[] = [
-  { id: "model", label: "1 Model", path: "/studio/model" },
-  { id: "sources", label: "2 Sources", path: null },
-  { id: "pipelines", label: "3 Pipelines", path: "/studio/pipelines" },
-  { id: "runs", label: "4 Runs", path: null },
-  { id: "releases", label: "5 Releases", path: "/studio/releases" },
+/**
+ * The places in order, with the labels the screens use: ids and labels only, which no page edits (slice F1). Which page a
+ * place is, in a tree, is said on that page's own module (`place` in `pages.ts`), and the frame reads it from the pages its tree
+ * serves; a place no page of the tree names opens the Studio in the workspace. `test_page_lists_merge.py` holds this list to
+ * one place, its id and its label, to a line.
+ */
+export const PLACES: readonly { id: StudioPlace; label: string }[] = [
+  { id: "model", label: "1 Model" },
+  { id: "sources", label: "2 Sources" },
+  { id: "pipelines", label: "3 Pipelines" },
+  { id: "runs", label: "4 Runs" },
+  { id: "releases", label: "5 Releases" },
 ];
 
 /** The Needs-you words the Studio uses (`packages/glass-shared/src/admin/needsYou/needsYouApi.ts`, `NEEDS_YOU_WORDS`). */
@@ -91,9 +97,9 @@ export function workspaceStudioHref(caseId: string): string {
   return `/?investigation=${encodeURIComponent(caseId)}&from=case&view=ingest`;
 }
 
-/** The address of a place, for a case. */
-export function placeHref(place: { path: string | null }, caseId: string): string {
-  return place.path === null ? workspaceStudioHref(caseId) : `${place.path}?case=${encodeURIComponent(caseId)}`;
+/** The address of a place, for a case: the path of the page that is the place in this tree, or the workspace's Studio when none is (`undefined`). */
+export function placeHref(path: string | undefined, caseId: string): string {
+  return path === undefined ? workspaceStudioHref(caseId) : `${path}?case=${encodeURIComponent(caseId)}`;
 }
 
 // -------------------------------------------------------------------------------------------- datasets and the case
@@ -317,8 +323,16 @@ export function planView(plan: Plan, dryRun: boolean): PlanView {
  * and a 404 is never shown (the 403's names the right, and the 404's is the same as for a dataset that does not exist). Only a
  * Conduit that failed (5xx, or an answer the page could not read) is worded as a fault to try again; a 4xx never is.
  */
+/** A page's Conduit 401 that is neither the disabled nor an actionable refusal: the words every page said before slice SI2. */
+export const SESSION_ENDED_WORDS = "Your session has ended, or your access could not be checked. Sign in again.";
+
 export function refusalWords(status: number, body: unknown, what: string): string {
-  if (status === 401) return "Your session has ended, or your access could not be checked. Sign in again.";
+  // A 401 (slice SI2): the disabled words only on the Conduit's own exact words, an actionable refusal by its own words, and every
+  // other 401 as before. None is guessed from the status alone (`packages/glass-shared/src/auth/refusals.ts`).
+  if (isDisabledAnswer(status, body)) return DISABLED_ACCOUNT_WORDS;
+  const actionable = actionableAnswerWords(status, body);
+  if (actionable !== null) return actionable;
+  if (status === 401) return SESSION_ENDED_WORDS;
   if (status === 403 || status === 404) {
     return `${what} is not available to you: it needs rights you do not hold, or the dataset is not one of yours.`;
   }

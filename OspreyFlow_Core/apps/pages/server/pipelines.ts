@@ -159,7 +159,8 @@ async function studioPipelinesGet(req: Request, res: Response): Promise<void> {
   );
 }
 
-export const studioPipelines: PageModule = { ...PAGE, handler: studioPipelinesGet };
+/** The Default tree's 3 Pipelines place: the path `PLACES` held here before a page named its own place (slices IS4a and F1). */
+export const studioPipelines: PageModule = { ...PAGE, place: { area: "studio", id: "pipelines" }, handler: studioPipelinesGet };
 
 // ------------------------------------------------------------------------------------------------- the GOV.UK tree
 

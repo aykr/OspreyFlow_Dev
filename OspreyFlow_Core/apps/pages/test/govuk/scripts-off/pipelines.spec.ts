@@ -3,6 +3,7 @@
 // needs no script. `../keyboard/pipelines.spec.ts` is the same walk with scripts on.
 import { expect, test } from "@playwright/test";
 
+import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { CASE, startPipelinesService } from "../pipelinesServer.js";
@@ -27,6 +28,7 @@ test.describe("the Pipelines page with scripts switched off", () => {
       expect(await tabOrder(page)).toEqual([
         "a: Skip to main content",
         "button: Sign out",
+        "a: Your account",
         "a: To change one, open the Studio in the workspace",
         "a: Step 1 Source Gate log",
         "a: Step 2 Source Officer list",
@@ -35,6 +37,7 @@ test.describe("the Pipelines page with scripts switched off", () => {
         "a: All pipelines of this dataset",
         "a: All cases",
         "a: Back to Home",
+        ...FOOTER_TAB_STOPS,
       ]);
       await page.getByRole("link", { name: "Step 4 Load Load" }).focus();
       await page.keyboard.press("Enter");

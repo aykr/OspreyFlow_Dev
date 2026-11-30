@@ -132,7 +132,7 @@ export const notFound = (res: Response): void => void res.status(404).render("er
 /** A case's id, or a view's, as a plain value, named once: not empty, no dot segment, no slash. */
 export const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
 
-const ended = (res: Response, title: string): void => void res.status(401).render("cases", context(title, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
+const ended = (res: Response, title: string, body?: unknown): void => void res.status(401).render("cases", context(title, { kind: "ended" }, { ended: refusalWords(401, body, "") }));
 const cannot = (res: Response): void => void res.status(403).render("cases", context(CASES_WORDS.cannot, { kind: "cannot" }));
 
 /** The Conduit, asked as the person; `undefined` when the page has already answered that it cannot ask it. */
@@ -161,7 +161,7 @@ async function drawForm(res: Response, conduit: Conduit, fields: NewCaseFields, 
   const title = refused ? `${CASES_WORDS.errorPrefix} ${CASES_WORDS.newCase}` : CASES_WORDS.newCase;
   const datasets = await ask(conduit, { path: v1("datasets") });
   if (datasets === undefined) return unreadable();
-  if (datasets.status === 401) return ended(res, CASES_WORDS.newCase);
+  if (datasets.status === 401) return ended(res, CASES_WORDS.newCase, datasets.json);
   const offered = datasets.status === 200 ? datasetsOf(datasets.json) : undefined;
   if (offered === undefined) return unreadable();
   res.status(refused ? 422 : 200).render("cases", context(title, newCaseView(offered, fields, refused)));
@@ -174,7 +174,7 @@ async function newCaseGet(req: Request, res: Response): Promise<void> {
   // The rights first: the form is offered to whoever may make a case, and the unit's datasets are asked only then.
   const rights = await ask(conduit, { path: v1("me", "rights") });
   if (rights === undefined) return unreadable();
-  if (rights.status === 401) return ended(res, CASES_WORDS.newCase);
+  if (rights.status === 401) return ended(res, CASES_WORDS.newCase, rights.json);
   const may = rights.status === 200 ? mayMakeCases(rights.json) : undefined;
   if (may === undefined) return unreadable();
   if (!may) return cannot(res);
@@ -190,7 +190,7 @@ async function newCasePost(req: Request, res: Response): Promise<void> {
   // The route judges the post, the right first: of the form, only the create's own fields go on.
   const reply = await ask(conduit, { method: "POST", path: v1("investigations"), json: createCaseBody(fields) });
   if (reply === undefined) return notMade();
-  if (reply.status === 401) return ended(res, CASES_WORDS.newCase);
+  if (reply.status === 401) return ended(res, CASES_WORDS.newCase, reply.json);
   if (reply.status === 403) return cannot(res);
   if (reply.status === 422 && isDatasetRefusal(reply.json)) return drawForm(res, conduit, fields, true, () => notMade());
   if (reply.status !== 201) return notMade();
@@ -214,7 +214,7 @@ async function readEach(res: Response, conduit: Conduit, title: string, reads: [
   for (const [path, refusal] of reads) {
     const reply = await ask(conduit, { path });
     if (reply === undefined || reply.status !== 200) {
-      if (reply?.status === 401) ended(res, title);
+      if (reply?.status === 401) ended(res, title, reply.json);
       else if (reply !== undefined && refused(reply) && refusal === "not-found") notFound(res);
       else unreadable();
       return undefined;
@@ -342,7 +342,7 @@ async function viewsPost(req: Request, res: Response): Promise<void> {
   }
   const reply = await ask(conduit, call);
   if (reply === undefined || reply.status >= 500) return writeFailed();
-  if (reply.status === 401) return ended(res, CASES_WORDS.about);
+  if (reply.status === 401) return ended(res, CASES_WORDS.about, reply.json);
   if (reply.status >= 200 && reply.status < 300) {
     req.session.casesDone = { caseId, done: WRITES[action] };
     res.redirect(303, caseHref(caseId));
@@ -388,12 +388,12 @@ async function casesGet(req: Request, res: Response): Promise<void> {
   if (!plain(wanted)) {
     const list = await ask(conduit, { path: v1("investigations") });
     if (list === undefined) return unreadable();
-    if (list.status === 401) return ended(res, title);
+    if (list.status === 401) return ended(res, title, list.json);
     const view = list.status === 200 ? listView(list.json) : undefined;
     if (view === undefined) return unreadable();
     // Asked once the list is read. Rights that cannot be read offer nothing, and the page says so.
     const rights = await ask(conduit, { path: v1("me", "rights") });
-    if (rights?.status === 401) return ended(res, title);
+    if (rights?.status === 401) return ended(res, title, rights.json);
     const may = rights?.status === 200 ? mayMakeCases(rights.json) : undefined;
     res.render("cases", context(title, view, { offerNewCase: may === true, rightsUnread: may === undefined }));
     return;

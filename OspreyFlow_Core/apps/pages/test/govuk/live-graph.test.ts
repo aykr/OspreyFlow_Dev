@@ -27,6 +27,7 @@ import { startLive } from "../../modules/graph/liveLogic.js";
 import type { LiveState, SocketLike } from "../../modules/graph/liveLogic.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -180,7 +181,7 @@ describe("the live graph page (scenario GW)", () => {
     const w = await world();
     const res = await getAs(w, `${PATH}?case=${CASE}`);
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`]);
+    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, ...FRAME_READS]);
     const data = JSON.parse(dataBlockOf(res.text)) as Record<string, unknown>;
     expect(Object.keys(data).sort()).toEqual(["case", "page", "words"]);
     expect(data).toMatchObject({ page: "live-graph", case: CASE, words: LIVE_MODULE_WORDS });

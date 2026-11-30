@@ -9,7 +9,7 @@ import { applyBrand, PLACES_BY_ROLE as BY_ROLE } from "@ospreyflow/glass-shared"
 import { GovukHeader } from "../brand/govuk/GovukHeader";
 import { ContextBanner, crossLinkFor } from "./ContextBanner";
 import { PlaceSwitcher } from "./PlaceSwitcher";
-import { PLACES, placesFor } from "./places";
+import { PLACES, placesFor } from "@ospreyflow/glass-shared";
 
 afterEach(() => {
   cleanup();

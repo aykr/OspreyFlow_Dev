@@ -42,6 +42,8 @@ import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import { DOMAIN_PACKS, LEVEL_WORDS, POLE_LABEL, utcStampOf } from "@ospreyflow/glass-shared";
 
@@ -431,6 +433,8 @@ const caseCalls = (id: string): string[] => [
   "GET /v1/me",
   // Whether "Add a file" is offered (slice GG3e).
   "GET /v1/me/rights",
+  // The frame's rights read for the places in the header, inside the render and so after the page's own (slice HM2).
+  ...FRAME_READS,
 ];
 const callProblems = (made: string[], want: string[]): string[] => (JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page asked ${JSON.stringify(made)}, not ${JSON.stringify(want)}`]);
 
@@ -650,8 +654,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
   it("CS8: the Conduit is asked as the person, the case exactly once per render, nothing of the browser's, no write, nothing unsigned", async () => {
     const w = await world();
     await getAs(w, PATH).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    // The list, then the rights that say whether New case is offered (slice GR1b).
-    expect(calls(w.conduit)).toEqual(["GET /v1/investigations", "GET /v1/me/rights"]);
+    // The list, then the rights that say whether New case is offered (slice GR1b), then the frame's rights read (slice HM2).
+    expect(calls(w.conduit)).toEqual(["GET /v1/investigations", "GET /v1/me/rights", ...FRAME_READS]);
     w.conduit.calls.splice(0);
     await getAs(w, pageOf("c-harbour")).set("Origin", "http://example.invalid");
     expect(callProblems(calls(w.conduit), caseCalls("c-harbour"))).toEqual([]);
@@ -788,9 +792,9 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     expect(one.text).toContain('<h2 id="saved-views">Saved views</h2>');
     expect(structureProblems(withoutViews(one.text))).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
-    expect(hrefs(list.text)).toEqual(["#main", "Sign out", ...MINE.map(pageOf), "/"]);
-    expect(hrefs(withoutViews(one.text))).toEqual(["#main", "Sign out", ...CONTENTS, "/cases/boards?case=c-harbour", "/cases/timeline?case=c-harbour", PATH, "/"]);
-    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(2)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.timeline, CASES_WORDS.toCases, CASES_WORDS.back]);
+    expect(hrefs(list.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...MINE.map(pageOf), "/", ...FOOTER_HREFS]);
+    expect(hrefs(withoutViews(one.text))).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...CONTENTS, "/cases/boards?case=c-harbour", "/cases/timeline?case=c-harbour", PATH, "/", ...FOOTER_HREFS]);
+    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(3 + GLASS_PLACE_HREFS.length)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.timeline, CASES_WORDS.toCases, CASES_WORDS.back, ...FOOTER_TEXTS]);
     expect(headings(mainOf(withoutViews(one.text))).map((h) => h.level)).toEqual([1, 2, 2, 2, 3, 3, 2]);
     // The cut takes the views' part alone: the page without it is still the page, and the cut is not empty.
     expect(withoutViews(one.text)).not.toBe(one.text);
@@ -1058,7 +1062,9 @@ const idProblems = (html: string): string[] => STEP_IDS.filter((id) => html.incl
 
 /** The contents (CS25): the stops after the sign-out are the four parts' links, each to an element of the main landmark. */
 function contentsProblems(html: string): string[] {
-  const stops = focusable(html).slice(2, 2 + CONTENTS.length);
+  // After the sign-out and the account link (slice SI1).
+  const after = focusable(html).findIndex((s) => s.text === "Your account") + 1;
+  const stops = focusable(html).slice(after, after + CONTENTS.length);
   const found: string[] = [];
   if (JSON.stringify(stops.map((s) => s.href)) !== JSON.stringify(CONTENTS)) found.push(`the stops after the sign-out are ${JSON.stringify(stops.map((s) => s.href))}, not the contents`);
   if (JSON.stringify(stops.map((s) => s.text)) !== JSON.stringify(CONTENTS_TEXT)) found.push(`the contents say ${JSON.stringify(stops.map((s) => s.text))}`);
@@ -1169,8 +1175,8 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
     expect(calls(w.conduit).filter((c) => c.endsWith("/history"))).toEqual(["GET /v1/investigations/c-harbour/history"]);
     w.conduit.calls.splice(0);
     await getAs(w, PATH);
-    // The list, then the rights that say whether New case is offered (slice GR1b): no history.
-    expect(calls(w.conduit)).toEqual(["GET /v1/investigations", "GET /v1/me/rights"]);
+    // The list, then the rights that say whether New case is offered (slice GR1b), then the frame's (slice HM2): no history.
+    expect(calls(w.conduit)).toEqual(["GET /v1/investigations", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("CS23: a history that is not a list, or a step missing or misshaping any field, is the case's could-not-be-read page, never a default", async () => {
@@ -1201,7 +1207,7 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
       expect(failedHistoryProblems(res.text), JSON.stringify(options)).toEqual([]);
       // A refused status asks nothing more; a 200 that is not a list of steps is found by the reader, after the one read of the list.
       const text = options.history_answer?.status === 200;
-      expect(calls(w.conduit), JSON.stringify(options)).toEqual(text ? caseCalls("c-harbour") : caseCalls("c-harbour").slice(0, 3));
+      expect(calls(w.conduit), JSON.stringify(options)).toEqual(text ? caseCalls("c-harbour").slice(0, -FRAME_READS.length) : caseCalls("c-harbour").slice(0, 3));
     }
     const w = await world({ history_answer: { status: 401, body: { detail: "Not authenticated" } } });
     const res = await getAs(w, pageOf("c-harbour"));

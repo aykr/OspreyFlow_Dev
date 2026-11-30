@@ -15,7 +15,7 @@
  * leave (a page listed or imported twice, one listed and not imported), and the type check holds the rest.
  */
 import type { PageModule } from "./pages.js";
-import { adminPeople } from "./adminPeople.js";
+import { admin } from "./admin/page.js";
 import { alertMonitoring } from "./alertMonitoring.js";
 import { boardsPage } from "./boards.js";
 import { casesPage } from "./cases.js";
@@ -33,6 +33,8 @@ import { savedViewPage } from "./savedView.js";
 import { liveGraphPage } from "./liveGraph.js";
 import { batchExpansionPage } from "./batchExpansion.js";
 import { addByListPage } from "./addByList.js";
+import { statementsPage } from "./statements.js";
+import { accountPage } from "./account.js";
 import { timelinePage } from "./timeline.js";
 
 export const PAGES: readonly PageModule[] = [
@@ -41,7 +43,7 @@ export const PAGES: readonly PageModule[] = [
   studioDatasetMap,
   studioModel,
   help,
-  adminPeople,
+  admin,
   alertMonitoring,
   packTrends,
   casesPage,
@@ -56,5 +58,7 @@ export const PAGES: readonly PageModule[] = [
   liveGraphPage,
   batchExpansionPage,
   addByListPage,
+  statementsPage,
+  accountPage,
   timelinePage,
 ];

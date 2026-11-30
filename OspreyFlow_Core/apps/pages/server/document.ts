@@ -103,7 +103,7 @@ async function documentGet(req: Request, res: Response): Promise<void> {
   if (!plain(caseId) || !plain(documentId)) return notFound(res);
   const title = DOCUMENT_WORDS.about;
   const unreadable = (status = 502): void => void res.status(status).render("document", context(title, { kind: "unreadable", caseHref: caseHref(caseId) }));
-  const ended = (): void => void res.status(401).render("document", context(title, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
+  const ended = (body?: unknown): void => void res.status(401).render("document", context(title, { kind: "ended" }, { ended: refusalWords(401, body, "") }));
 
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
@@ -119,7 +119,7 @@ async function documentGet(req: Request, res: Response): Promise<void> {
 
   const reply = await ask(conduit, v1("investigations", caseId, "documents", documentId, "reader"));
   if (reply === undefined) return unreadable();
-  if (reply.status === 401) return ended();
+  if (reply.status === 401) return ended(reply.json);
   if (refused(reply)) return notFound(res);
   const view = reply.status === 200 ? documentView(caseId, documentId, reply.json) : undefined;
   if (view === undefined) return unreadable();

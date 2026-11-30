@@ -6,7 +6,7 @@
 // What the page is made of is the real thing, not a copy of it: `packages/design/tokens.css`; the GOV.UK Frontend
 // stylesheet and fonts as `apps/workspace/scripts/sync_govuk_assets.mjs` writes them, run here once with the switch off (a
 // default build) and once with it on; the page's marks from `applyBrand` in `packages/glass-shared`, bundled; and the header
-// and footer from `harness/govuk_chrome.js`, the sign-in page's own script. The browser is told the page is at a gov.uk
+// and footer from `packages/themes/govuk/govuk_chrome.js`, the sign-in page's own script (moved there by slice SA1). The browser is told the page is at a gov.uk
 // address or not by request interception (no network is used), so `window.location.hostname` is the real thing the code reads.
 //
 // What is read: every element's computed font family (the rule's own words: "no `GDS Transport` in any computed font"), the
@@ -22,6 +22,12 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+
+import { buildIdentity } from "../../scripts/identity.mjs";
+import { MemorySessionStore } from "../../server/sessionStore.js";
+import { main } from "../../server/start.js";
+import { generateSecret } from "../support/secret.js";
+import { buildScratchAssets } from "./helpServer.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CORE = resolve(HERE, "..", "..", "..", "..");
@@ -96,7 +102,7 @@ async function visit(page: Page, origin: string, assets: string, brand: "govuk" 
     if (url.pathname === "/") return send(page_, "x.html").then(() => undefined);
     if (url.pathname === "/tokens.css") return send(readFileSync(join(CORE, "packages", "design", "tokens.css")), "x.css");
     if (url.pathname === "/brand.js") return send(brandScript, "x.js");
-    if (url.pathname === "/govuk_chrome.js") return send(readFileSync(join(CORE, "harness", "govuk_chrome.js")), "x.js");
+    if (url.pathname === "/govuk_chrome.js") return send(readFileSync(join(CORE, "packages", "themes", "govuk", "govuk_chrome.js")), "x.js");
     const file = join(assets, url.pathname);
     if (url.pathname.startsWith("/assets/govuk/") && existsSync(file)) return send(readFileSync(file), file);
     return route.fulfill({ status: 404, body: "" });
@@ -116,6 +122,9 @@ async function visit(page: Page, origin: string, assets: string, brand: "govuk" 
 
 const namesGdsTransport = (v: Visit) => v.families.some((f) => f.includes("GDS Transport"));
 const askedForAFace = (v: Visit) => v.requested.some((p) => /\/fonts\/|\.woff2?$/.test(p));
+/** On the GOV.UK tree the service's own stylesheet loads its OFL faces (`packages/design/fonts.json`), so a request for a face is
+ * GDS Transport's only when it is one of the package's files or under the identity's folder. */
+const askedForAGdsFace = (v: Visit) => v.requested.some((p) => /govuk-identity|\/(light|bold)-[0-9a-f]{10}-v\d+\.woff2?$/.test(p));
 
 test.describe("the GOV.UK identity, in a browser (I9)", () => {
   for (const [name, origin] of [["on a gov.uk address", GOV_UK], ["off gov.uk", ELSEWHERE]] as const) {
@@ -164,5 +173,158 @@ test.describe("the GOV.UK identity, in a browser (I9)", () => {
     expect(v.logotype).toBe(0);
     expect(v.crown).toBe(0);
     expect(namesGdsTransport(v)).toBe(false);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ the GOV.UK tree (slice GF2)
+//
+// The same five cases against the tree's own layout (`tree-govuk/layout.njk`), served by the real page service started here, on a
+// free port: its real assets and, for a switch-on build, the identity's folder as `apps/pages/scripts/identity.mjs` writes it into a scratch
+// output. The browser is shown a gov.uk address or not by request interception, each request carried to the service as it is (with
+// the front proxy's word that it came over TLS). The service's own public origin, not the browser's address, is what the crown is
+// decided by; the two are set to agree here, as a deployment's are.
+
+/** Off gov.uk for the tree's cases. (Chromium refused `other.example.test` here before the route was asked, ERR_NAME_NOT_RESOLVED,
+ * for a path other than `/`; a name under `example.com`, reserved by RFC 2606, is answered by the route like any other.) */
+const ELSEWHERE_TREE = "https://pages.example.com";
+
+interface Served {
+  base: string;
+  stop(): Promise<void>;
+}
+
+async function serveTree(origin: string, identity: boolean, withBuild: boolean, tree: "govuk" | "default" = "govuk"): Promise<Served> {
+  const assets = await buildScratchAssets();
+  const identityDir = withBuild ? buildIdentity(mkdtempSync(join(tmpdir(), "ospreyflow-pages-gf2-"))) : undefined;
+  const started = await main(
+    {
+      OSPREY_PAGES_PORT: "0",
+      OSPREY_PAGES_SESSION_SECRET: generateSecret(48),
+      OSPREY_PAGES_TREE: tree,
+      OSPREY_PAGES_PUBLIC_ORIGIN: origin,
+      OSPREY_PAGES_ORGANISATION: "A department",
+      OSPREY_PAGES_SERVICE_NAME: "Test service",
+      ...(identity ? { OSPREY_PAGES_GOVUK_IDENTITY: "1" } : {}),
+    },
+    { log: () => undefined, error: () => undefined, exit: () => undefined },
+    {
+      store: new MemorySessionStore(),
+      host: "127.0.0.1",
+      assets,
+      ...(identityDir ? { identityDir } : {}),
+      identityProvider: {
+        async signIn() {
+          return { subject: "sub-gf2", displayName: "Alex Example", accessToken: "not-used", refreshToken: "not-used", idpSessionExpiresAt: Date.now() + 3_600_000 };
+        },
+      },
+    },
+  );
+  if (!started) throw new Error("the pages server did not start");
+  return { base: `http://127.0.0.1:${started.port}`, stop: () => started.stop() };
+}
+
+async function visitTree(page: Page, origin: string, served: Served, path = "/help"): Promise<Visit> {
+  const requested: string[] = [];
+  // Signed in by this process, through the service's real route; the session cookie is then the browser's for the page's address.
+  // The browser never follows a redirect here: a redirect the route answers is followed by the browser's own network, past the route.
+  const signIn = await fetch(`${served.base}/session/sign-in`, { headers: { "x-forwarded-proto": "https" }, redirect: "manual" });
+  const session = (signIn.headers.getSetCookie()[0] ?? "").split(";")[0] ?? "";
+  const [cookieName, ...cookieValue] = session.split("=");
+  if (!cookieName || cookieValue.length === 0) throw new Error(`sign-in set no cookie (${signIn.status})`);
+  await page.context().addCookies([{ name: cookieName, value: cookieValue.join("="), url: origin, secure: true, httpOnly: true }]);
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    requested.push(url.pathname);
+    // Carried by this process's own fetch to the service on loopback, never by the browser's network: nothing leaves the machine.
+    const asked = route.request();
+    const headers: Record<string, string> = { ...(await asked.allHeaders()), "x-forwarded-proto": "https", host: url.host };
+    const got = await fetch(`${served.base}${url.pathname}${url.search}`, { method: asked.method(), headers, redirect: "manual" });
+    if (got.status >= 300 && got.status < 400) throw new Error(`${url.pathname} answered a redirect, which this visit does not follow`);
+    const out: Record<string, string> = {};
+    got.headers.forEach((value, key) => {
+      if (key !== "set-cookie" && key !== "content-encoding" && key !== "content-length") out[key] = value;
+    });
+    await route.fulfill({ status: got.status, headers: out, body: Buffer.from(await got.arrayBuffer()) });
+  });
+  await page.goto(`${origin}${path}`);
+  await page.evaluate("document.fonts.ready");
+  const seen = (await page.evaluate(`({
+    families: [...new Set(Array.from(document.querySelectorAll("*")).map((el) => getComputedStyle(el).fontFamily))],
+    logotype: document.querySelectorAll(".govuk-header__logotype").length,
+    crown: document.querySelectorAll('circle[cx="20"][cy="17.6"]').length,
+    headerText: (document.querySelector("header") || { textContent: "" }).textContent.trim(),
+  })`)) as Pick<Visit, "families" | "logotype" | "crown" | "headerText">;
+  return { requested, ...seen };
+}
+
+test.describe("the GOV.UK identity on the GOV.UK tree, in a browser (I9, slice GF2)", () => {
+  for (const [name, origin] of [["on a gov.uk address", GOV_UK], ["off gov.uk", ELSEWHERE_TREE]] as const) {
+    test(`the tree, switch off, ${name}: no logotype, no crown, no GDS Transport in any computed font, no request for a face`, async ({ page }) => {
+      const served = await serveTree(origin, false, false);
+      try {
+        const v = await visitTree(page, origin, served);
+        expect(v.logotype).toBe(0);
+        expect(v.crown).toBe(0);
+        expect(namesGdsTransport(v)).toBe(false);
+        expect(askedForAGdsFace(v)).toBe(false);
+        expect(v.headerText).toContain("A department");
+        expect(v.headerText).toContain("Test service");
+      } finally {
+        await served.stop();
+      }
+    });
+  }
+
+  test("the tree, switch on, off gov.uk: the logotype, no crown and no GDS Transport", async ({ page }) => {
+    const served = await serveTree(ELSEWHERE_TREE, true, true);
+    try {
+      const v = await visitTree(page, ELSEWHERE_TREE, served);
+      expect(v.logotype).toBe(1);
+      expect(v.crown).toBe(0);
+      expect(namesGdsTransport(v)).toBe(false);
+      expect(askedForAGdsFace(v)).toBe(false);
+    } finally {
+      await served.stop();
+    }
+  });
+
+  test("the tree, switch on, on a gov.uk address: the logotype, the crown and GDS Transport, loaded", async ({ page }) => {
+    const served = await serveTree(GOV_UK, true, true);
+    try {
+      const v = await visitTree(page, GOV_UK, served);
+      expect(v.logotype).toBe(1);
+      expect(v.crown).toBeGreaterThan(0);
+      expect(namesGdsTransport(v)).toBe(true);
+      expect(await page.evaluate(`document.fonts.check('19px "GDS Transport"')`)).toBe(true);
+      expect(await page.evaluate(`getComputedStyle(document.body).fontFamily`)).toContain("GDS Transport");
+      expect(askedForAGdsFace(v)).toBe(true);
+    } finally {
+      await served.stop();
+    }
+  });
+
+  test("the tree, a build that holds the face with the switch off at run time, on gov.uk: none of it drawn", async ({ page }) => {
+    const served = await serveTree(GOV_UK, false, true);
+    try {
+      const v = await visitTree(page, GOV_UK, served);
+      expect(v.logotype).toBe(0);
+      expect(v.crown).toBe(0);
+      expect(namesGdsTransport(v)).toBe(false);
+      expect(askedForAGdsFace(v)).toBe(false);
+    } finally {
+      await served.stop();
+    }
+  });
+
+  test("the Default tree, the switch on and a build that holds the face, on gov.uk: none of it drawn", async ({ page }) => {
+    const served = await serveTree(GOV_UK, true, true, "default");
+    try {
+      const v = await visitTree(page, GOV_UK, served, "/");
+      expect(v.logotype).toBe(0);
+      expect(v.crown).toBe(0);
+      expect(namesGdsTransport(v)).toBe(false);
+    } finally {
+      await served.stop();
+    }
   });
 });
