@@ -1859,8 +1859,16 @@ gate's refusals in the gate's own words. A source table is named by its source n
 editor of a staged pipeline maps the last step's table, its columns the profile of that table.
 
 **A dataset's reference lists.** A Lookup reads the lists kept for its dataset whose ids the dataset's
-live domain model names, each at the highest version kept, read from the list's version file below;
-a list with no rows kept is refused in words. Until L1.6 builds import, rows are put there by
+live domain model names, or that the dataset created without a *Make live*, each at the highest
+version kept, read from the list's version file below; a list with no rows kept is refused in words.
+**A list is created without a Make live** (ADR-152 decision 11 row X6, S20; ADR-140 Amendment 22
+item 4; IS2c2): `POST /v1/datasets/{dataset_id}/reference-lists` with its name and key column,
+behind `edit_target_model`, the dataset's gate and the composite refusal, makes no new model
+version; the record is kept with the dataset (`dataset_own_lists`), one name once in a dataset, and
+from then on the list is one of the dataset's own, for its imports' check, its rules' lists and its
+Lookups alike (`list_connector.own_list_ids`). Its rows come from one of the dataset's own files in
+the ingest folder, by the import route, never an upload (the owner's O9 (a), 29 November 2026); its
+first import takes its name and key column from the record. Until L1.6 builds import, rows are put there by
 `python -m services.ingest.reference_list_import` from a synthetic test fixture only.
 
 **The staging steps in the recipe** (`schemas/staging.py`). A recipe's `staging:` is a list of steps.

@@ -254,11 +254,14 @@
    ],
    "places": [],
    "answered_hidden": [
+    "create_dataset_reference_list",
     "dataset_model_impact",
     "discard_dataset_model_draft",
     "make_dataset_model_live",
     "open_dataset_model_draft",
     "read_dataset_model",
+    "read_dataset_model_versions",
+    "read_dataset_reference_lists",
     "revert_dataset_model",
     "save_dataset_model_draft"
    ]

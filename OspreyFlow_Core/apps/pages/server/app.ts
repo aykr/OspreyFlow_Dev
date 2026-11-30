@@ -212,6 +212,8 @@ export function createApp(deps: AppDeps): Express {
   // DM1: the tree this service draws, for a page whose reads differ by tree (the dataset map draws its lines on the GOV.UK tree).
   app.locals["tree"] = tree;
   // IS2d: each page this tree serves, by its FUNCTIONS id, with its path, so a page links to another only where the tree has it.
+  // IS2b: the tree this app serves, for a page module both trees share whose view one tree alone draws (the Model page's Make live).
+  app.locals["tree"] = tree;
   app.locals["pagePaths"] = new Map((deps.pages ?? []).filter((page) => servedBy(page, tree)).map((page) => [page.id, page.path]));
   app.disable("x-powered-by");
   app.disable("etag");

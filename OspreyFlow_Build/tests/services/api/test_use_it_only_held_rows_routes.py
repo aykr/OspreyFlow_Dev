@@ -25,13 +25,13 @@ What a mistake would do, and the case that catches it:
 - release or reject without `decide_held_rows`, or release without the Loader role:
   `test_release_and_reject_need_the_right_and_release_the_loader_role`;
 - the held-rows list filtered after the query, so a row above the reader is counted or shown
-  (rule 3): `test_a_held_row_shows_nothing_its_reader_may_not_read` (live).
+  (rule 3): `test_a_held_row_shows_nothing_its_reader_may_not_read` (live, in
+  `tests/ingest/test_use_it_only.py`, whose folder CI's live-service job runs).
 
 Synthetic suppliers and their contacts only."""
 
 from __future__ import annotations
 
-import asyncio
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
@@ -347,44 +347,6 @@ async def test_release_and_reject_need_the_right_and_release_the_loader_role() -
     assert "You may not" in str(refused.value.detail), "refused in words"
 
 
-def test_a_held_row_shows_nothing_its_reader_may_not_read() -> None:
-    """X4's first test, live against the store (Postgres): a use-it-only row held at SECRET is
-    neither listed nor counted for an OFFICIAL reader, and a decision on it is refused as not
-    found; a SECRET reader of the same case sees it with its reason."""
-    from services.api.config import PostgresConfig
-    from services.api.held_rows import HeldRowStore
-
-    from conduit_common.identity import new_id
-    from ontology.handling import load_uk_le_scheme
-
-    async def run() -> None:
-        store = await HeldRowStore.connect(PostgresConfig.from_env().dsn, load_uk_le_scheme())
-        case = f"case-{new_id()}"
-        try:
-            graph = HiddenGraph(ONTOLOGY)
-            (row,) = await _held_by_a_run(graph)
-            secret = row.model_copy(update={
-                "investigation_id": case,
-                "handling": row.handling.model_copy(update={"classification": "SECRET"}),
-            })  # fmt: skip
-            await store.hold([secret])
-            low = Principal(id="reader-low", clearance="OFFICIAL", org_unit="unit-1")
-            high = Principal(id="reader-high", clearance="SECRET", org_unit="unit-1")
-            assert await store.list_authorized(case, low) == []
-            assert await store.left_out_for(case, low) is True, "a yes or no, never a count"
-            with pytest.raises(HeldRowNotFoundError):
-                await store.get_authorized(secret.id, case, low)
-            with pytest.raises(HeldRowNotFoundError):
-                await store.decide_for_reader([secret.id], case, low, status="rejected",
-                                              reason="no")  # fmt: skip
-            (seen,) = await store.list_authorized(case, high)
-            assert (seen.rule_id, seen.reason) == (USE_IT_ONLY_RULE_ID, secret.reason)
-        finally:
-            await store.close()
-
-    asyncio.run(run())
-
-
 def test_a_release_says_which_rows_it_left_held_even_where_its_counts_are_withheld() -> None:
     from services.api.load_records import report_view
 
@@ -405,3 +367,37 @@ def _marking(classification: str) -> Any:
     from schemas.domain import Handling
 
     return Handling(**{**OFFICIAL, "classification": classification})
+
+
+TALL_LOADER = Principal(id="loader-2", clearance="SECRET", org_unit="unit-1")
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="open, holds IS4f (catch-up 29 November 2026): a re-run as a more-cleared run's principal "
+    "tells a less-cleared releaser that an item it may not see exists; the owner's question R1",
+)
+async def test_a_release_tells_its_releaser_nothing_of_an_item_only_the_run_may_see(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Catch-up review, 29 November 2026 (rule 3): the converse of the case above. The run that
+    held the row ran as a SECRET identity; the person releasing it is OFFICIAL. A supplier loaded
+    since at SECRET is found by the re-run (O4 (a)), so the row is written and its hold closed. The
+    OFFICIAL releaser, who may not see that supplier, must not be able to tell this release from
+    one where no such supplier exists: not by the hold's status, nor by the answer's words."""
+
+    async def outcome(hidden: bool) -> tuple[str, list[str]]:
+        graph = HiddenGraph(ONTOLOGY)
+        held = Held(await _held_by_a_run(graph))
+        if hidden:
+            await _seed(graph, "SUP-0042", marking="SECRET")
+        answer = await _release(
+            monkeypatch, graph, held, REVIEWER,
+            runs=Runs({"load-1": TALL_LOADER.id}), owners=Owners({TALL_LOADER.id: TALL_LOADER}),
+        )  # fmt: skip
+        (row,) = held.rows.values()
+        return row.status, list(answer.release_notes)
+
+    assert await outcome(hidden=True) == await outcome(hidden=False), (
+        "the releaser learnt that an item it may not see exists"
+    )

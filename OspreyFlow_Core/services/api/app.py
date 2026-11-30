@@ -269,6 +269,8 @@ from schemas.dataset_model import (
     MadeLive,
     MakeLiveInput,
     ModelImpact,
+    ModelVersions,
+    ModelVersionSummary,
     ReferenceList,
     RevertModelInput,
     TargetModel,
@@ -374,7 +376,10 @@ from schemas.ingest import (
     VerifyReport,
 )
 from schemas.list_connector import (
+    DatasetOwnList,
     DatasetOwnListImportInput,
+    DatasetOwnListInput,
+    DatasetOwnListView,
     DatasetSubscriptions,
     DeploymentList,
     DeploymentListInput,
@@ -883,10 +888,13 @@ from .list_connector import (
     ListRows,
     ListStore,
     ParquetListRows,
+    already_named,
     check_list_location,
+    created_lists,
     import_list,
     import_own_list,
     offered_lists,
+    own_list_ids,
 )
 from .list_schedule import ListRefreshExecutor, ListScheduleRefused, check_list_schedule
 from .list_schedule import owner_refusal_words as list_owner_refusal_words
@@ -11359,11 +11367,12 @@ async def unsubscribe_dataset_from_list(
 
 
 async def _own_lists(
-    dataset_id: str, models: TargetModelStore, rows_kept: ListRows
+    dataset_id: str, models: TargetModelStore, rows_kept: ListRows, lists: ListStore
 ) -> list[ReferenceList]:
     """The dataset's own lists with rows kept, whose ids its live domain model names (Amendment
-    12): each at the highest version kept. One reading, shared with the rule editor's."""
-    return await rule_editor.own_lists(dataset_id, models, rows_kept)
+    12) or that it created without a Make live (IS2c2): each at the highest version kept. One
+    reading, shared with the rule editor's."""
+    return await rule_editor.own_lists(dataset_id, models, rows_kept, lists)
 
 
 @app.get(
@@ -11380,12 +11389,101 @@ async def offered_reference_lists(
 ) -> list[OfferedList]:
     """The lists this dataset's rules and Lookups are offered: its own, and the deployment-wide
     lists it subscribes to, exactly as the save gate reads them. Never another dataset's."""
-    own = await _own_lists(dataset_id, models, rows_kept)
+    own = await _own_lists(dataset_id, models, rows_kept, lists)
     found = await offered_lists(dataset_id, store=lists, own=own)
     await audit.record(principal=principal, action="offered_reference_lists",
                        investigation_id=None, resolved_query={"dataset_id": dataset_id},
                        result_cardinality=len(found))  # fmt: skip
     return found
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/reference-lists",
+    # As `_EDITS_THE_MODEL` (defined below, with the model's own routes).
+    dependencies=[Depends(require_right(Right.EDIT_TARGET_MODEL))],
+)
+async def read_dataset_reference_lists(
+    dataset_id: StudioDatasetDep,
+    principal: PrincipalDep,
+    lists: ListStoreDep,
+    rows_kept: ListRowsDep,
+    models: TargetModelsDep,
+    audit: AuditDep,
+) -> list[DatasetOwnListView]:
+    """IS2c2 (ADR-152 X6): the dataset's own reference lists, each created without a Make live or
+    named by its live domain model, with its key column and the highest version of its rows kept
+    (none before its first rows). Behind the right and the dataset's own gate that change the
+    model, never another dataset's. Audited as a read."""
+    live = await models.live(dataset_id)
+    named = await own_list_ids(dataset_id, live.reference_lists if live is not None else [], lists)
+    kept = {r.id: r for r in rows_kept.kept(dataset_id) if r.id in named}
+    created = {r.id: r for r in await created_lists(lists, dataset_id)}
+    found = [
+        DatasetOwnListView(
+            id=list_id,
+            name=(kept[list_id].name if list_id in kept else created[list_id].name),
+            key_column=(
+                kept[list_id].key_column if list_id in kept else created[list_id].key_column
+            ),
+            version=kept[list_id].version if list_id in kept else None,
+        )
+        for list_id in named
+        if list_id in kept or list_id in created
+    ]
+    found.sort(key=lambda r: r.name.casefold())
+    await audit.record(principal=principal, action="read_reference_lists",
+                       investigation_id=None, resolved_query={"dataset_id": dataset_id},
+                       result_cardinality=len(found))  # fmt: skip
+    return found
+
+
+@app.post(
+    "/v1/datasets/{dataset_id}/reference-lists",
+    status_code=status.HTTP_201_CREATED,
+    # As `_CHANGES_THE_MODEL` (defined below, with the model's own routes).
+    dependencies=[
+        Depends(require_right(Right.EDIT_TARGET_MODEL)),
+        Depends(refuse_changing_a_composites_model),
+    ],
+)
+async def create_dataset_reference_list(
+    dataset_id: StudioDatasetDep,
+    body: DatasetOwnListInput,
+    principal: PrincipalDep,
+    lists: ListStoreDep,
+    rows_kept: ListRowsDep,
+    audit: AuditDep,
+) -> DatasetOwnList:
+    """IS2c2 (ADR-152 decision 11 row X6, S20; ADR-140 Amendment 22 item 4): a reference list of
+    the dataset's own, created without a *Make live*: no new model version is made. From then on
+    it is one of the dataset's own lists, which its imports and its Lookups read as they read a
+    list its live domain model names. Its rows come from one of the dataset's own files in the
+    ingest folder, by the import route (the owner's O9 (a): no upload). A name the dataset
+    already has, made or kept, is refused in words. Behind `edit_target_model`, the dataset's own
+    gate and the composite refusal, as every change to the model is. Audited."""
+    name, key_column = body.name.strip(), body.key_column.strip()
+    if not name or not key_column:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"error": "list_refused", "detail": "a list needs a name and a key column"},
+        )
+    if any(r.name.casefold() == name.casefold() for r in rows_kept.kept(dataset_id)):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"error": "list_refused", "detail": already_named(name)},
+        )
+    try:
+        made = await lists.create_own(dataset_id, name, key_column, principal.id)
+    except ListConnectorRefused as refused:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"error": "list_refused", "detail": str(refused)},
+        ) from refused
+    await audit.record(principal=principal, action="create_reference_list",
+                       investigation_id=None,
+                       resolved_query={"dataset_id": dataset_id, "list_id": made.id},
+                       result_cardinality=1)  # fmt: skip
+    return made
 
 
 @app.post(
@@ -11400,6 +11498,7 @@ async def import_dataset_own_list(
     principal: SourceAuthorDep,
     rows_kept: ListRowsDep,
     models: TargetModelsDep,
+    lists: ListStoreDep,
     audit: AuditDep,
 ) -> ListImport:
     """A dataset's own reference list's rows, from one of the dataset's own files: a new version
@@ -11416,6 +11515,13 @@ async def import_dataset_own_list(
             },
         )
     live = await models.live(dataset_id)
+    # IS2c2 (ADR-152 X6): a list the dataset created without a Make live is one of its own, and its
+    # first import takes its name and key column from that list's record when they are not sent.
+    created = {r.id: r for r in await created_lists(lists, dataset_id)}
+    named = await own_list_ids(dataset_id, live.reference_lists if live is not None else [], lists)
+    record = created.get(list_id)
+    name = body.name or (record.name if record is not None else None)
+    key_column = body.key_column or (record.key_column if record is not None else None)
     try:
         # Sized before it is read, so a file past the cap is never read whole (rule 2).
         if Path(body.location).stat().st_size > connector_reads_module.MAX_BYTES:
@@ -11425,8 +11531,7 @@ async def import_dataset_own_list(
             )
         reference, outcome = import_own_list(
             dataset_id, list_id, Path(body.location).read_bytes(), rows_kept=rows_kept,
-            named=live.reference_lists if live is not None else [],
-            name=body.name, key_column=body.key_column,
+            named=named, name=name, key_column=key_column,
         )  # fmt: skip
     except ListConnectorRefused as refused:
         raise HTTPException(
@@ -12127,6 +12232,38 @@ async def read_dataset_model(
     """The live version and the open draft; both `None` for a dataset with no model yet."""
     live, draft = await models.live(dataset_id), await models.draft(dataset_id)
     return DatasetModelView(live=live, draft=draft)
+
+
+@app.get("/v1/datasets/{dataset_id}/model/versions", dependencies=_EDITS_THE_MODEL)
+async def read_dataset_model_versions(
+    dataset_id: StudioDatasetDep, principal: PrincipalDep, models: TargetModelsDep, audit: AuditDep
+) -> ModelVersions:
+    """IS2c1 (ADR-152 decision 11 row X6): the versions of the dataset's domain model that were
+    made live, newest first, behind the right and the dataset's own gate as the model read is. A
+    draft is never a version: the open one is `GET …/model`'s, and a discarded one leaves no trace
+    (filtered here by state, whatever the store holds). Audited as a read."""
+    made = [m for m in await models.versions(dataset_id) if m.state in ("live", "previous")]
+    listed = [
+        ModelVersionSummary(
+            version=m.version,
+            state=m.state,
+            packs=m.packs,
+            extensions=[
+                e.name for e in m.extensions if e.retired_in is None or e.retired_in > m.version
+            ],
+            made_live_by=m.made_live_by,
+            made_live_at=m.made_live_at,
+            reverted_from=m.reverted_from,
+        )
+        for m in sorted(made, key=lambda m: m.version, reverse=True)
+    ]
+    await audit.record(
+        principal=principal,
+        action="read_model_versions",
+        resolved_query={"dataset_id": dataset_id},
+        result_cardinality=len(listed),
+    )
+    return ModelVersions(versions=listed)
 
 
 @app.post(

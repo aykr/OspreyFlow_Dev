@@ -89,11 +89,17 @@ export const MODEL_TAB_ORDER: string[] = [
   "a: 3 Pipelines",
   "a: 4 Runs",
   "a: 5 Releases",
+  // Slice IS2c2: under the page's opening words, the link to the dataset's reference lists.
+  "a: Reference lists",
+  // Slice IS2b: under the draft's table, the link to make the draft live.
+  "a: Make this draft live",
   PIN("Financial fraud and AML (FIBO)"),
   PIN("Crime case analysis (NIEM)"),
   PIN("Cyber threat analytics (STIX 2.1)"),
   "button: Save draft",
   "button: Discard draft",
+  // Slice IS2c1: under the live model's table, the link to the version history.
+  "a: See the version history",
 ];
 
 export async function openModel(page: Page, base: string): Promise<void> {
@@ -112,6 +118,8 @@ export async function proveTheTables(page: Page): Promise<void> {
 /** A pin typed and saved, then the draft discarded, by keyboard alone: the Conduit carries out what the keys asked for. */
 export async function saveThenDiscard(page: Page, conduit: FakeConduit): Promise<void> {
   await page.getByRole("link", { name: "5 Releases" }).focus();
+  await page.keyboard.press("Tab"); // Reference lists (slice IS2c2)
+  await page.keyboard.press("Tab"); // Make this draft live (slice IS2b)
   await page.keyboard.press("Tab"); // FIBO
   await page.keyboard.press("Tab"); // NIEM
   expect(await focusedName(page)).toBe(PIN("Crime case analysis (NIEM)"));
@@ -147,6 +155,8 @@ export async function staleSave(page: Page, conduit: FakeConduit): Promise<void>
   const current = conduit.models.get(DATASET);
   if (!current) throw new Error("no model seeded");
   await page.getByRole("link", { name: "5 Releases" }).focus();
+  await page.keyboard.press("Tab"); // Reference lists (slice IS2c2)
+  await page.keyboard.press("Tab"); // Make this draft live (slice IS2b)
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab"); // NIEM
   await page.keyboard.press("ControlOrMeta+A");
