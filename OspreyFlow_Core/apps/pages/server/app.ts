@@ -210,8 +210,9 @@ export function createApp(deps: AppDeps): Express {
   // checked list. The frame's tabs follow it; a place no page of this tree names opens the workspace.
   const places: Places = { studio: placesOf(deps.pages ?? [], tree, "studio"), admin: placesOf(deps.pages ?? [], tree, "admin") };
   app.locals["places"] = places;
-  // IS2d: each page this tree serves, by its FUNCTIONS id, with its path, so a page links to another only where the tree has it.
-  app.locals["pagePaths"] = new Map((deps.pages ?? []).filter((page) => servedBy(page, tree)).map((page) => [page.id, page.path]));
+  // IS2d: each page this tree serves, by its FUNCTIONS id, with its path, so a page links to another only where the tree has it
+  // (its own key: `pagePaths` is the set of served paths the Reports and Rules places read, GR3c).
+  app.locals["pagePathsById"] = new Map((deps.pages ?? []).filter((page) => servedBy(page, tree)).map((page) => [page.id, page.path]));
   app.disable("x-powered-by");
   app.disable("etag");
   // The front proxy terminates TLS and says so in `X-Forwarded-Proto`; `express-session` sends a `Secure`

@@ -64,7 +64,7 @@ const placesOfApp = (req: Request): ReadonlyMap<string, string> =>
 
 /** The path of the page with this FUNCTIONS id in this app's tree, or `undefined` when the tree has no such page (slice IS2d). */
 export const pagePathOf = (req: Request, id: string): string | undefined =>
-  (req.app.locals["pagePaths"] as ReadonlyMap<string, string> | undefined)?.get(id);
+  (req.app.locals["pagePathsById"] as ReadonlyMap<string, string> | undefined)?.get(id);
 
 /** A query or form value that is one string, else undefined: an array or an object is not what a page's own form sends. */
 export function one(value: unknown): string | undefined {
