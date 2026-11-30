@@ -776,6 +776,89 @@ test("LT3: Undo select what is lit from the selection's menu, by the backslash, 
   registerCovered("CANVAS_ACTIONS", "undo-select-what-is-lit-from-the-selections-menu");
 }));
 
+// An entity's own picture and the Icons menu by keyboard (slice GG2h1; scenario GW138): Set picture… from the item's menu hands over to
+// the Picture part, whose controls are reached by Tab and sent by Enter; Icons opens by Enter, a type's picker chooses by an arrow key,
+// and a picture of the reader's own is chosen from the file control reached by Tab.
+const PICTURE_WORLD = {
+  seq: 1,
+  op: "snapshot",
+  withheld: false,
+  nodes: [nodeOf("pd", "Depot", { name: "Pier office" }), nodeOf("po", "Order", { name: "Order 4471" })],
+  edges: [edgeOf("pe", "pd", "po")],
+};
+const PICTURE_TYPES = [
+  { name: "Depot", pole_class: "location", identifiers: [], properties: [{ name: "name", type: "string" }] },
+  { name: "Order", pole_class: "object", identifiers: [], properties: [{ name: "name", type: "string" }] },
+];
+const PICTURE_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const pictureRun = (body: (page: Page, server: import("../liveGraphServer.js").LiveServer) => Promise<void>) => async ({ page }: { page: Page }) =>
+  withLive(
+    assets,
+    async (server) => {
+      await live(page, server.base);
+      await expect(canvasOf(page)).toHaveAttribute("data-pictures-read", /^[1-9]/);
+      await body(page, server);
+    },
+    {
+      snapshots: [PICTURE_WORLD],
+      world: { around: {}, entityTypes: PICTURE_TYPES, moreEdgeTypes: [{ name: "DEPICTS", from: ["Document"], to: ["Depot"], label: "Depicts" }] },
+      level: "editor",
+      rights: ["investigate", "edit_graph"],
+    },
+  );
+
+test("LX1: Set picture… from the item's menu by the backslash, End and Enter; the file, marking and legal basis by Tab; Set picture by Enter", pictureRun(async (page, server) => {
+  await tabTo(page, canvasOf(page));
+  await expect(label(page)).toHaveText("Pier office");
+  await page.keyboard.press("\\");
+  await expect(page.getByRole("menu").getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("menuitem", { name: "Set picture…" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const file = page.getByLabel("Picture file");
+  await expect(file).toBeFocused();
+  await file.setInputFiles({ name: "pier-office.png", mimeType: "image/png", buffer: PICTURE_PNG });
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Marking")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Legal basis")).toBeFocused();
+  await page.keyboard.type("Synthetic test");
+  await tabTo(page, page.getByRole("button", { name: "Set picture" }));
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#live-graph-picture-status")).toHaveText("The picture was set. Any earlier one is kept in the case.");
+  expect(server.pictureCalls.filter((c) => c.method === "PUT").map((c) => c.status)).toEqual([200]);
+  await expect(canvasOf(page)).toHaveAttribute("data-pictured-items", "1");
+  registerCovered("CANVAS_ACTIONS", "menu-item-set-picture");
+}));
+
+test("LX2: Icons by Tab and Enter, a type's picker by Tab, an arrow key chooses a drawing, Escape closes", pictureRun(async (page) => {
+  const button = page.getByRole("button", { name: "Icons" });
+  await tabTo(page, button);
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  const depot = page.getByRole("combobox", { name: "Draw each Depot with" });
+  await tabTo(page, depot);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(depot).toHaveValue(/^glyph:/);
+  await expect(canvasOf(page)).toHaveAttribute("data-icon-items", "1");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#live-graph-icons")).toBeHidden();
+  await expect(button).toBeFocused();
+  registerCovered("CANVAS_ACTIONS", "icons-menu-by-keyboard");
+}));
+
+test("LX3: a picture of the reader's own for a type, from the file control reached by Tab, drawn and said", pictureRun(async (page) => {
+  await tabTo(page, page.getByRole("button", { name: "Icons" }));
+  await page.keyboard.press("Enter");
+  const file = page.getByLabel("Or a picture of your own for each Order (png, jpeg, webp or gif, up to 5 MB)");
+  await tabTo(page, file);
+  await file.setInputFiles({ name: "order.png", mimeType: "image/png", buffer: PICTURE_PNG });
+  await expect(page.locator("#live-graph-icons-status")).toHaveText("Each Order is drawn with your own picture.");
+  await expect(canvasOf(page)).toHaveAttribute("data-icon-items", "1");
+  registerCovered("CANVAS_ACTIONS", "icon-picture-from-file");
+}));
+
 // Playback by keyboard (slice GG3i; scenario GW125): Play by Tab and Enter advances the clock; a case with no dated events says so,
 // and Tab reaches no Play.
 const PLAY_WORLD = {
