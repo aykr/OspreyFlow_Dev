@@ -173,9 +173,7 @@ def _decode(data: bytes) -> tuple[int, int, list[bytes]]:
     return width, height, lines
 
 
-def contact_sheet(
-    pictures: Sequence[bytes], *, columns: int = 6, tile: int = 128
-) -> bytes:
+def contact_sheet(pictures: Sequence[bytes], *, columns: int = 6, tile: int = 128) -> bytes:
     """The pictures tiled in a grid, each shrunk to `tile` pixels square by taking every n-th
     pixel, left to right and top to bottom; a short last row is left grey."""
     if not pictures:

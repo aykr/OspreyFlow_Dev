@@ -197,4 +197,3 @@ class ComputeRustworkxAdapter:
     async def propagate(self, req: PropagationRequest) -> PropagationResult:
         """ADR-109 phase E — `propagation.py` has the walk and its fixed order."""
         return propagate(req)
-

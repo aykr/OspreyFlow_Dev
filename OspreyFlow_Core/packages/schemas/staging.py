@@ -376,7 +376,13 @@ EXPERT_KINDS: frozenset[str] = frozenset({"sql", "fuzzy_match"})
 
 
 StagingStep = Annotated[
-    LookupStep | JoinStep | FilterStep | DeriveStep | UnionStep | DedupeStep | SqlStep
+    LookupStep
+    | JoinStep
+    | FilterStep
+    | DeriveStep
+    | UnionStep
+    | DedupeStep
+    | SqlStep
     | FuzzyMatchStep,
     Field(discriminator="kind"),
 ]

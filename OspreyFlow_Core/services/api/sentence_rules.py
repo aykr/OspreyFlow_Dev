@@ -205,9 +205,7 @@ async def _context(
             entries[subject] = await gate.screening.entries(
                 subject, cleared=ListClearance.of(deployer, gate.scheme)
             )
-    influencers, exclude, settings = await strength_context(
-        gate.influencers, gate.investigation_id
-    )
+    influencers, exclude, settings = await strength_context(gate.influencers, gate.investigation_id)
     ctx = SentenceContext(
         graph=gate.graph,
         analytics=gate.analytics,

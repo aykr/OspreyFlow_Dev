@@ -88,8 +88,12 @@ async def record_units_from(conn: asyncpg.Connection, *, added_now: bool) -> Non
         )
     if await conn.fetchval("SELECT 1 FROM audit_log_units_from") is not None:
         return
-    since = None if added_now else await conn.fetchval(
-        "SELECT min(recorded_at) FROM audit_log WHERE org_unit IS NOT NULL"
+    since = (
+        None
+        if added_now
+        else await conn.fetchval(
+            "SELECT min(recorded_at) FROM audit_log WHERE org_unit IS NOT NULL"
+        )
     )
     await conn.execute(
         "INSERT INTO audit_log_units_from (recorded_from) VALUES (coalesce($1, now())) "

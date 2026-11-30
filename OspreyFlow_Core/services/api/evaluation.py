@@ -87,6 +87,7 @@ LOCK_TTL_SECONDS = 5 * 60
 #: caller's own population size, not by this constant.
 MAX_TOUCHED_NODES_PER_EVALUATION = 200
 
+
 def touched_chunks(node_ids: list[str]) -> Iterator[list[str]]:
     """An entry's node ids in chunks of `MAX_TOUCHED_NODES_PER_EVALUATION`, until all are given
     (ADR-127 decision 7(a): the cap is a cost bound per read, not a cut of the entry)."""
@@ -148,7 +149,6 @@ def watched_values(properties: Mapping[str, object]) -> set[str]:
 
 
 _log = logging.getLogger(__name__)
-
 
 
 async def _within_its_dataset(

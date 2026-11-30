@@ -249,6 +249,7 @@ def _values(fields: Sequence[str], then: str = "") -> str:
         return f"{listed} {'are' if _many(fields) else 'is'} {then}"
     return f"{listed} {'come' if _many(fields) else 'comes'}"
 
+
 #: ADR-148 Amendment 15: the values a claim mapping may source from the administrator, by the name
 #: `ClaimMapping` gives each, and the store's column holding what the administrator set.
 ADMINISTRATOR_FIELDS = {"clearance": "admin_clearance", "org_unit": "admin_org_unit",
@@ -313,10 +314,12 @@ def _person(
         # (`people_managers`, every route's as well as the seed's).
         signed_in=row["first_seen"] is not None and _all_set(row, by_administrator),
         access_read_at=(
-        None if every_value_set_here
-        else _NEVER if not _all_set(row, by_administrator)
-        else (row["access_read_at"] or _NEVER)
-    ),
+            None
+            if every_value_set_here
+            else _NEVER
+            if not _all_set(row, by_administrator)
+            else (row["access_read_at"] or _NEVER)
+        ),
         guest=bool(row.get("guest")),
     )
 
@@ -865,8 +868,12 @@ class EntraPeopleStore:
                 await audit.record(
                     principal=by,
                     action="set_person_access",
-                    resolved_query={"user_id": oid, "by_administrator": sorted(sets),
-                                    "before": _held(before), "after": _held(after)},  # fmt: skip
+                    resolved_query={
+                        "user_id": oid,
+                        "by_administrator": sorted(sets),
+                        "before": _held(before),
+                        "after": _held(after),
+                    },  # fmt: skip
                     result_cardinality=1,
                     conn=conn,
                 )

@@ -356,9 +356,7 @@ async def _plan_items(
     for item in l38:
         if item.investigation_id is not None:
             case_of[(item.kind, item.id)] = item.investigation_id
-    l38 = [
-        i.model_copy(update={"needs_clearance": marking_of.get((i.kind, i.id))}) for i in l38
-    ]
+    l38 = [i.model_copy(update={"needs_clearance": marking_of.get((i.kind, i.id))}) for i in l38]
     items.extend(l38)
     elsewhere = int(await conn.fetchval(_ELSEWHERE_SQL, person, admin_unit) or 0)
     return _Plan(items=items, case_of=case_of, elsewhere=elsewhere, marking_of=marking_of,
@@ -536,8 +534,7 @@ def markings_hold(
         ):
             raise DisableRefused(
                 "recipient_refused",
-                f"{item.label}: {to} is not cleared to the marking it needs; "
-                "choose someone who is",
+                f"{item.label}: {to} is not cleared to the marking it needs; choose someone who is",
                 [item],
             )
 
@@ -831,11 +828,17 @@ class AdminPeopleStore:
                         item.id if item.kind in ("case_author", "home_case_author") else None
                     ),
                     resolved_query={
-                        "from": person, "to": to, "kind": item.kind, "id": item.id,
+                        "from": person,
+                        "to": to,
+                        "kind": item.kind,
+                        "id": item.id,
                         # A list's marking as it was moved, which the audit's read admits its
                         # reader by, beside the list's now (`audit_section._lists_clause`).
-                        **_list_marking_words(plan.list_marking_of.get(item.id)
-                                              if item.kind == "list_schedule" else None),
+                        **_list_marking_words(
+                            plan.list_marking_of.get(item.id)
+                            if item.kind == "list_schedule"
+                            else None
+                        ),
                     },  # fmt: skip
                     conn=conn,
                 )

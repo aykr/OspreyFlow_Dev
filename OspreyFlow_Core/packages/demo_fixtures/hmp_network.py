@@ -139,14 +139,44 @@ SHARED_ACCOUNT = "account:SYN-40001"
 SECRET_CONFLICT = (P, 11)
 
 _VISITOR_FAMILY = (
-    "ASHWORTH", "BRANNIGAN", "CHAUDHRY", "DUNMORE", "ELLISON", "FAIRCLOUGH", "GALLAGHER",
-    "HUSSAIN", "IKEDA", "JANKOWSKA", "KILBRIDE", "LOVELL", "MORCOMBE", "NWOSU", "OGDEN",
-    "PRENDERGAST", "QUAYLE", "ROWNTREE", "STACEY", "THORNBURY", "UMEH", "VARGA", "WINTERTON",
+    "ASHWORTH",
+    "BRANNIGAN",
+    "CHAUDHRY",
+    "DUNMORE",
+    "ELLISON",
+    "FAIRCLOUGH",
+    "GALLAGHER",
+    "HUSSAIN",
+    "IKEDA",
+    "JANKOWSKA",
+    "KILBRIDE",
+    "LOVELL",
+    "MORCOMBE",
+    "NWOSU",
+    "OGDEN",
+    "PRENDERGAST",
+    "QUAYLE",
+    "ROWNTREE",
+    "STACEY",
+    "THORNBURY",
+    "UMEH",
+    "VARGA",
+    "WINTERTON",
     "YARDLEY",
 )
 _VISITOR_GIVEN = (
-    "Dean", "Kerry", "Shane", "Leanne", "Jordan", "Tasha", "Reece", "Jodie", "Kyle", "Shona",
-    "Wayne", "Carly",
+    "Dean",
+    "Kerry",
+    "Shane",
+    "Leanne",
+    "Jordan",
+    "Tasha",
+    "Reece",
+    "Jodie",
+    "Kyle",
+    "Shona",
+    "Wayne",
+    "Carly",
 )
 
 
@@ -171,9 +201,7 @@ def plan_network(seed: int = 117) -> NetworkPlan:
     visitor_towns: dict[str, str] = {}
     for n in range(24):
         key = f"visitor:{n}"
-        town = (
-            "Birmingham" if n == 0 else "Luton" if n == 1 else rng.choice(sorted(TOWNS))
-        )
+        town = "Birmingham" if n == 0 else "Luton" if n == 1 else rng.choice(sorted(TOWNS))
         visitor_towns[key] = town
         plan.homes[key] = town
         plan.nodes.append(
@@ -184,8 +212,9 @@ def plan_network(seed: int = 117) -> NetworkPlan:
                     "nino": f"QQ{100000 + n * 137:06d}{'ABCD'[n % 4]}",
                     "family_name": _VISITOR_FAMILY[n],
                     "given_names": _VISITOR_GIVEN[n % len(_VISITOR_GIVEN)],
-                    "date_of_birth": date(1968 + (n * 5) % 35, 1 + n % 12, 1 + (n * 3) % 27)
-                    .isoformat(),
+                    "date_of_birth": date(
+                        1968 + (n * 5) % 35, 1 + n % 12, 1 + (n * 3) % 27
+                    ).isoformat(),
                 },
             )
         )
@@ -227,9 +256,7 @@ def plan_network(seed: int = 117) -> NetworkPlan:
         plan.edges.append(EdgeSpec("USES", prisoner(index), node_key))
         return node_key
 
-    def calls(
-        caller: str, callee: str, town: str, count: int, *, surge: bool = False
-    ) -> EdgeSpec:
+    def calls(caller: str, callee: str, town: str, count: int, *, surge: bool = False) -> EdgeSpec:
         """`count` calls spread over the network's span; with `surge`, two in three of them in
         the weeks before the finds."""
         quiet_days = _days(NETWORK_START, SURGE_START - timedelta(days=1))
@@ -304,8 +331,12 @@ def plan_network(seed: int = 117) -> NetworkPlan:
     visits(PAYER, R[3], "video", 3)
     visits("visitor:3", SECOND, "in_person", 6)
     for n, index in enumerate(general[:30]):
-        visits(f"visitor:{4 + n % 20}", index, "video" if n % 3 == 0 else "in_person",
-               rng.randint(1, 5))
+        visits(
+            f"visitor:{4 + n % 20}",
+            index,
+            "video" if n % 3 == 0 else "in_person",
+            rng.randint(1, 5),
+        )
 
     # --- money --------------------------------------------------------------------------
     def account(holder: str, number: str, *, institution: str, name: str) -> str:
@@ -328,7 +359,9 @@ def plan_network(seed: int = 117) -> NetworkPlan:
     def private_cash(index: int) -> str:
         number = prison_number_for_index(index)
         return account(
-            prisoner(index), f"PC-{number}", institution="HMP Hollywood private cash",
+            prisoner(index),
+            f"PC-{number}",
+            institution="HMP Hollywood private cash",
             name=f"Private cash {number}",
         )
 
@@ -365,7 +398,9 @@ def plan_network(seed: int = 117) -> NetworkPlan:
     for n, index in enumerate(general[:12]):
         family_key = f"visitor:{4 + n}"
         family_account = account(
-            family_key, f"SYN-{40100 + n}", institution="Fictional Bank",
+            family_key,
+            f"SYN-{40100 + n}",
+            institution="Fictional Bank",
             name=f"{_VISITOR_FAMILY[4 + n].title()} current",
         )
         payments(family_account, private_cash(index), visitor_towns[family_key], rng.randint(1, 4))
@@ -398,7 +433,9 @@ def plan_network(seed: int = 117) -> NetworkPlan:
         cellshare(a, b, rng.choice(_days(date(2024, 1, 1), NETWORK_END)), rng.randint(2, 10))
 
     for a, b, case in (
-        (P, R[0], "CASE-2022-0441"), (P, R[1], "CASE-2022-0441"), (R[0], R[1], "CASE-2022-0441"),
+        (P, R[0], "CASE-2022-0441"),
+        (P, R[1], "CASE-2022-0441"),
+        (R[0], R[1], "CASE-2022-0441"),
         (R[6], R[7], "CASE-2023-1187"),
     ):
         plan.edges.append(EdgeSpec("CO_DEFENDANT_OF", prisoner(a), prisoner(b), {"case_ref": case}))
@@ -432,9 +469,18 @@ def plan_network(seed: int = 117) -> NetworkPlan:
 
     # --- incidents and who was involved -----------------------------------------------
     finds = (
-        ("mobile phone", R[1]), ("mobile phone", R[3]), ("SIM card", R[3]), ("spice", R[5]),
-        ("mobile phone", R[0]), ("spice", R[1]), ("cannabis", R[6]), ("mobile phone", R[5]),
-        ("spice", R[2]), ("SIM card", R[0]), ("improvised weapon", R[7]), ("mobile phone", R[4]),
+        ("mobile phone", R[1]),
+        ("mobile phone", R[3]),
+        ("SIM card", R[3]),
+        ("spice", R[5]),
+        ("mobile phone", R[0]),
+        ("spice", R[1]),
+        ("cannabis", R[6]),
+        ("mobile phone", R[5]),
+        ("spice", R[2]),
+        ("SIM card", R[0]),
+        ("improvised weapon", R[7]),
+        ("mobile phone", R[4]),
     )
     incident_days = _days(date(2026, 1, 5), NETWORK_END)
     yards = "ABCDEFGHIJ"
@@ -478,8 +524,16 @@ def plan_network(seed: int = 117) -> NetworkPlan:
         if item in {"mobile phone", "SIM card"}:
             roles.append((P, "suspected owner"))
         incident("find", f"Find: {item}", item, roles)
-    assaults = ((P, 10), (R[7], 12), (R[2], general[20]), (R[6], general[21]), (P, general[22]),
-                (R[0], general[23]), (general[24], general[25]), (general[26], general[27]))
+    assaults = (
+        (P, 10),
+        (R[7], 12),
+        (R[2], general[20]),
+        (R[6], general[21]),
+        (P, general[22]),
+        (R[0], general[23]),
+        (general[24], general[25]),
+        (general[26], general[27]),
+    )
     for assailant, victim in assaults:
         incident("assault", "Assault", None, [(assailant, "assailant"), (victim, "victim")])
     for n in range(6):
@@ -636,8 +690,15 @@ def geometry_records() -> list[GeometryRecord]:
     points.update({town_ref(town): point for town, point in TOWNS.items()})
     return [
         GeometryRecord(
-            geometry_ref=ref, version=1, kind=GeometryKind.POINT, lat=lat, lon=lon,
-            source_crs="EPSG:4326", source_x=lon, source_y=lat, handling=_handling(),
+            geometry_ref=ref,
+            version=1,
+            kind=GeometryKind.POINT,
+            lat=lat,
+            lon=lon,
+            source_crs="EPSG:4326",
+            source_x=lon,
+            source_y=lat,
+            handling=_handling(),
         )
         for ref, (lat, lon) in points.items()
     ]
@@ -676,10 +737,14 @@ async def write_hmp_places(
 
     def location(site: str, name: str, ref: str) -> NodeWrite:
         return NodeWrite(
-            id=new_node_id(), type="Location",
+            id=new_node_id(),
+            type="Location",
             properties={"site_ref": site, "name": name, "geometry_ref": ref},
-            provenance=_provenance(f"place:{site}"), handling=_handling(),
-            created_by=principal.id, created_at=now, load_id="load-hmp-places",
+            provenance=_provenance(f"place:{site}"),
+            handling=_handling(),
+            created_by=principal.id,
+            created_at=now,
+            load_id="load-hmp-places",
         )
 
     places = [location(PRISON_SITE, "HMP Hollywood", PRISON_REF)] + [
@@ -716,11 +781,16 @@ async def write_hmp_places(
             continue
         residencies.append(
             EdgeWrite(
-                id=new_edge_id(), type="PRESENT_AT", source=visitor.id,
+                id=new_edge_id(),
+                type="PRESENT_AT",
+                source=visitor.id,
                 target=town_ids[plan.homes[node.key]],
                 interval=Interval(valid_from=start, valid_to=end),
-                provenance=_provenance(f"home:{node.key}"), handling=_handling(),
-                created_by=principal.id, created_at=now, load_id="load-hmp-places",
+                provenance=_provenance(f"home:{node.key}"),
+                handling=_handling(),
+                created_by=principal.id,
+                created_at=now,
+                load_id="load-hmp-places",
             )
         )
 
@@ -754,7 +824,13 @@ def _with_place(node: Any, ref: str, now: datetime, principal: Principal) -> Nod
     """The stored node again, with its point: the same id, every property it had, its own
     provenance (so the write is no lower than what is stored), handling and datasets."""
     return NodeWrite(
-        id=node.id, type=node.type, properties={**node.properties, "geometry_ref": ref},
-        provenance=node.provenance, handling=node.handling, created_by=principal.id,
-        created_at=now, load_id="load-hmp-places", datasets=list(node.datasets),
+        id=node.id,
+        type=node.type,
+        properties={**node.properties, "geometry_ref": ref},
+        provenance=node.provenance,
+        handling=node.handling,
+        created_by=principal.id,
+        created_at=now,
+        load_id="load-hmp-places",
+        datasets=list(node.datasets),
     )

@@ -162,5 +162,9 @@ def read_osm_pbf(path: str) -> Iterator[OsmNode]:
             for field_number, _wt, value in iter_fields(group):
                 if field_number == 2:  # PrimitiveGroup.dense
                     yield from _dense_nodes(
-                        value, strings, granularity, lat_offset, lon_offset  # type: ignore[arg-type]
+                        value,
+                        strings,
+                        granularity,
+                        lat_offset,
+                        lon_offset,  # type: ignore[arg-type]
                     )

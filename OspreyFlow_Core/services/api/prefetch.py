@@ -120,8 +120,12 @@ async def prefetch_area(
 
     min_lon, min_lat, max_lon, max_lat = _bbox_from_wkb(record.geometry_wkb)
 
-    fetch = fetch_tile if http_get is None else (
-        lambda url: fetch_tile(url, http_get=http_get)  # noqa: E731
+    fetch = (
+        fetch_tile
+        if http_get is None
+        else (
+            lambda url: fetch_tile(url, http_get=http_get)  # noqa: E731
+        )
     )
 
     tiles_fetched = 0
@@ -130,9 +134,12 @@ async def prefetch_area(
         x_min, x_max, y_min, y_max = tile_range_for_bbox(min_lon, min_lat, max_lon, max_lat, zoom)
         for x, y in tiles_in_range(x_min, x_max, y_min, y_max):
             cache_key = cache_key_for(provider.id, zoom, x, y)
-            if read_cached_tile(
-                storage=storage, object_key=cache_key, ttl_days=provider.cache.ttl_days
-            ) is not None:
+            if (
+                read_cached_tile(
+                    storage=storage, object_key=cache_key, ttl_days=provider.cache.ttl_days
+                )
+                is not None
+            ):
                 tiles_already_cached += 1
                 continue
             url = build_upstream_url(provider, zoom, x, y, key=key)
@@ -182,7 +189,11 @@ async def prefetch_all(
         for geometry_ref in provider.cache.prefetch_areas:
             reports.append(
                 await prefetch_area(
-                    provider, geometry_ref, principal, analytics, storage=storage,
+                    provider,
+                    geometry_ref,
+                    principal,
+                    analytics,
+                    storage=storage,
                     key=key_for(provider.id),
                 )  # fmt: skip
             )
@@ -215,9 +226,7 @@ async def _run(args: argparse.Namespace) -> int:
     # the scheme's own highest declared classification, not a value this
     # module invents — `evaluate_handling` raises for a clearance the
     # active scheme does not declare at all.
-    principal = Principal(
-        id="prefetch-job", clearance=scheme.classification[-1], org_unit="system"
-    )
+    principal = Principal(id="prefetch-job", clearance=scheme.classification[-1], org_unit="system")
 
     # The Conduit's own store (`analytics_store.py`), so a pre-warm writes where the Conduit reads.
     analytics, close = await open_analytics(

@@ -123,4 +123,3 @@ class ComputeGraphologyTier1Adapter:
         """ADR-109 phase E: the harness's `propagate`, the same walk and order as Tier 2's."""
         result = await _call_harness("propagate", req.model_dump(mode="json"))
         return PropagationResult.model_validate(result)
-

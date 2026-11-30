@@ -30,6 +30,14 @@ def frame(lit: int) -> Image.Image:
 
 
 frames = [frame(i) for i in range(len(FACES))]
-frames[0].save("loading.gif", save_all=True, append_images=frames[1:], duration=140, loop=0,
-               disposal=2, transparency=0, optimize=False)
+frames[0].save(
+    "loading.gif",
+    save_all=True,
+    append_images=frames[1:],
+    duration=140,
+    loop=0,
+    disposal=2,
+    transparency=0,
+    optimize=False,
+)
 print("wrote loading.gif")

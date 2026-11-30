@@ -121,17 +121,9 @@ def diff_clusters(before: dict[NodeId, ClusterId], after: dict[NodeId, ClusterId
     # A "merge" is a before-cluster whose members ended up split across >1 after-cluster having
     # instead landed together — counted the other direction: an after-cluster with members drawn
     # from >1 distinct before-cluster is one merge event.
-    merged = sum(
-        1
-        for members in groups_after.values()
-        if len({before[m] for m in members}) > 1
-    )
+    merged = sum(1 for members in groups_after.values() if len({before[m] for m in members}) > 1)
     # A "split" is symmetric: a before-cluster whose members landed in >1 distinct after-cluster.
-    split = sum(
-        1
-        for members in groups_before.values()
-        if len({after[m] for m in members}) > 1
-    )
+    split = sum(1 for members in groups_before.values() if len({after[m] for m in members}) > 1)
 
     return ClusterDelta(
         merged=merged,

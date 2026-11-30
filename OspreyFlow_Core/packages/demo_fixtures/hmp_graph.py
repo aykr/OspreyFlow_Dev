@@ -90,7 +90,10 @@ _HANDLING = Handling(
 #: Dated before `hmp.py`'s `_WINDOW_START` (2026-01-05) — A10/A11's "the
 #: second has prior events outside the current window."
 _PRIOR_PERIOD_DATES: tuple[date, ...] = (
-    date(2025, 12, 10), date(2025, 12, 17), date(2025, 12, 22), date(2025, 12, 29),
+    date(2025, 12, 10),
+    date(2025, 12, 17),
+    date(2025, 12, 22),
+    date(2025, 12, 29),
 )
 #: A non-hotspot yard — the prior events are about continuity, not the
 #: hotspot finding.
@@ -114,7 +117,9 @@ def _source_ref(label: str) -> SourceRef:
 
 def _provenance(label: str) -> Provenance:
     return Provenance(
-        state=ProvenanceState.ASSERTED, sources=[_source_ref(label)], first_seen=datetime.now(UTC),
+        state=ProvenanceState.ASSERTED,
+        sources=[_source_ref(label)],
+        first_seen=datetime.now(UTC),
     )
 
 
@@ -164,9 +169,15 @@ async def _run_structural_recipes(
             tx = await graph.begin_transaction()
             try:
                 report, _events = await run_recipe(
-                    recipe, chunk, graph=graph, ontology=ontology, tx=tx, principal=principal,
+                    recipe,
+                    chunk,
+                    graph=graph,
+                    ontology=ontology,
+                    tx=tx,
+                    principal=principal,
                     load_id=f"{load_id_prefix}-{recipe.id}-{chunk_index}",
-                    investigation_scope=investigation_scope, source=f"{source}:chunk-{chunk_index}",
+                    investigation_scope=investigation_scope,
+                    source=f"{source}:chunk-{chunk_index}",
                 )
             except Exception:
                 await graph.rollback_transaction(tx)
@@ -185,7 +196,8 @@ def _chunked(rows: list[dict[str, str]], size: int) -> list[list[dict[str, str]]
 
 
 async def _upsert_edges_in_chunks(
-    graph: GraphPort, writes: list[EdgeWrite],
+    graph: GraphPort,
+    writes: list[EdgeWrite],
 ) -> list[EdgeId]:
     """`_run_structural_recipes`'s docstring explains why: keep every
     single transaction's write volume down. Returns ids in the same order
@@ -216,6 +228,7 @@ async def _lookup_yard_ids(graph: GraphPort, principal: Principal) -> dict[str, 
 async def lookup_person_ids(graph: GraphPort, principal: Principal) -> dict[str, NodeId]:
     """Prison number to node id for the whole population; public, since a seed run against a
     store that already has the population finds it again rather than writing it twice."""
+
     async def _one(prison_number: str) -> tuple[str, NodeId]:
         node = await graph.find_node("Person", "prison_number", prison_number, principal)
         assert node is not None, f"{prison_number} was not created by hmp_persons_recipe.yaml"
@@ -239,11 +252,13 @@ def _assign_incident_persons(events: list[EventRecord]) -> list[int]:
     general_pool = [i for i in range(TOTAL_PERSONS) if i not in excluded]
 
     hotspot_peak_positions = [
-        i for i, e in enumerate(events)
+        i
+        for i, e in enumerate(events)
         if e.properties["yard"] in HOTSPOT_YARDS and e.occurred_at.hour in PEAK_HOURS
     ]
     hotspot_only_positions = [
-        i for i, e in enumerate(events)
+        i
+        for i, e in enumerate(events)
         if e.properties["yard"] in HOTSPOT_YARDS and e.occurred_at.hour not in PEAK_HOURS
     ]
     hotspot_positions = set(hotspot_peak_positions) | set(hotspot_only_positions)
@@ -296,7 +311,10 @@ def _prior_period_events(investigation_scope: str = INVESTIGATION_SCOPE) -> list
 
 
 async def build_hmp_graph(
-    *, graph: GraphPort, ontology: OntologySchema, principal: Principal,
+    *,
+    graph: GraphPort,
+    ontology: OntologySchema,
+    principal: Principal,
     load_id_prefix: str = "load-hmp",
     investigation_scope: str = INVESTIGATION_SCOPE,
 ) -> HmpGraphResult:
@@ -314,7 +332,10 @@ async def build_hmp_graph(
     since `EventFilter.investigation_scope` is what every analytics query
     actually filters on."""
     await _run_structural_recipes(
-        graph=graph, ontology=ontology, principal=principal, load_id_prefix=load_id_prefix,
+        graph=graph,
+        ontology=ontology,
+        principal=principal,
+        load_id_prefix=load_id_prefix,
         investigation_scope=investigation_scope,
     )
     yard_ids = await _lookup_yard_ids(graph, principal)

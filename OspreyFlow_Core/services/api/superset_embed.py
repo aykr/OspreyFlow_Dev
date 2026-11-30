@@ -68,9 +68,7 @@ def identity_for(slug: str, identities: Sequence[DashboardIdentity]) -> Dashboar
             d
             for d in identities
             if (
-                d.name == slug
-                if d.name is not None
-                else d.client_id == f"{DASHBOARD_PREFIX}{slug}"
+                d.name == slug if d.name is not None else d.client_id == f"{DASHBOARD_PREFIX}{slug}"
             )
         ),
         None,

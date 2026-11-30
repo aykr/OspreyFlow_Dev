@@ -160,8 +160,7 @@ def starter_rows() -> list[dict[str, Any]]:
                 "name": name,
                 "theme": starter.theme,
                 "domain": starter.domain.id,
-                "label": f"{starters.THEMES[starter.theme].split(',')[0]} — "
-                f"{starter.domain.label}",
+                "label": f"{starters.THEMES[starter.theme].split(',')[0]} — {starter.domain.label}",
                 "demo_packs": list(starter.domain.demo_packs),
                 "case_domains": list(starter.domain.case_domains),
                 "demo_accounts": starter.domain.demo_accounts,

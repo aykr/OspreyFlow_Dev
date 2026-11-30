@@ -123,7 +123,6 @@ COHORT_ABSENT_AT = 9
 COHORT_MADE_UP_AT = 22
 
 
-
 class SeedStage(NamedTuple):
     """One load of the seed: a source file, the recipe that reads it and the moment it loads at
     (`pid_plan.Moment`: "seed" before the analyst begins, "chapter4" and "chapter9" live)."""
@@ -431,9 +430,7 @@ def _plan_calls(plan: Plan) -> _CallPlan:
     return _CallPlan(total, forms, exact, sequence, dict(after))
 
 
-def _call_rows(
-    ctx: _Context, header: list[str], planted: dict[str, Any]
-) -> Iterator[list[str]]:
+def _call_rows(ctx: _Context, header: list[str], planted: dict[str, Any]) -> Iterator[list[str]]:
     plan = ctx.plan
     calls = _plan_calls(plan)
     column = {name: i for i, name in enumerate(header)}

@@ -209,7 +209,7 @@ SentenceFrequency = Annotated[
 
 
 class StrengthReaches(BaseModel):
-    """"When the connection strength between the subject and something it is linked to (by a
+    """ "When the connection strength between the subject and something it is linked to (by a
     declared link type, or any; to a declared type, or anything) reaches X": the link's stored
     weight with the influencers in force, as the rule's author may see it (rule 3).
 
@@ -231,7 +231,7 @@ class StrengthReaches(BaseModel):
 
 
 class RarityReaches(BaseModel):
-    """"When the shared-attribute rarity between the subject and another of its type reaches X":
+    """ "When the shared-attribute rarity between the subject and another of its type reaches X":
     worked out over what the rule's author may see, per dataset or across the case's datasets."""
 
     kind: Literal["shared_attribute_rarity"] = "shared_attribute_rarity"
