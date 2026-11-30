@@ -161,9 +161,7 @@ def _refuse_what_it_holds(element: Element) -> None:
     if name in _ANIMATIONS:
         target = _local(element.attrib.get("attributeName", "")).strip()
         if target.lower() == "href" or target.lower().startswith("on"):
-            raise LogoRefused(
-                f"The logo holds an animation that sets {target}, which is refused."
-            )
+            raise LogoRefused(f"The logo holds an animation that sets {target}, which is refused.")
 
 
 def _pixels(value: str) -> float:

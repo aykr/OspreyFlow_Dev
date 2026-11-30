@@ -802,7 +802,11 @@ def restore_appearance_files(compose_file: Path, files: list[Path]) -> None:
         _run(
             _compose(compose_file)
             + [
-                "exec", "-T", "api", "sh", "-c",
+                "exec",
+                "-T",
+                "api",
+                "sh",
+                "-c",
                 f"umask 077 && base64 -d > {APPEARANCE_FOLDER}/.{name}-restored"
                 f" && mv -f {APPEARANCE_FOLDER}/.{name}-restored {APPEARANCE_FOLDER}/{name}",
             ],  # fmt: skip
@@ -813,8 +817,14 @@ def restore_appearance_files(compose_file: Path, files: list[Path]) -> None:
     if files and stale:
         _run(
             _compose(compose_file)
-            + ["exec", "-T", "api", "sh", "-c",
-               "rm -f " + " ".join(f"{APPEARANCE_FOLDER}/{logo}" for logo in stale)],  # fmt: skip
+            + [
+                "exec",
+                "-T",
+                "api",
+                "sh",
+                "-c",
+                "rm -f " + " ".join(f"{APPEARANCE_FOLDER}/{logo}" for logo in stale),
+            ],  # fmt: skip
             item="appearance",
         )
 
