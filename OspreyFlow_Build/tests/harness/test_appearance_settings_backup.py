@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import stat
 import subprocess
 from pathlib import Path
@@ -90,6 +91,59 @@ def test_the_appearance_file_and_the_logo_come_back_byte_for_byte_from_a_backup(
                             audit=InMemoryAudit())  # fmt: skip
     assert admin.in_force().service_name == "Order tracking"
     assert admin.logo() is not None and admin.logo().data == LOGO  # type: ignore[union-attr]
+
+
+def _a_base64(folder: Path, body: str) -> str:
+    """A `base64` first on the PATH, so that its refusals are the same on every machine."""
+    folder.mkdir()
+    shim = folder / "base64"
+    shim.write_text(f"#!/bin/sh\n{body}\n")
+    shim.chmod(0o755)
+    return f"{folder}{os.pathsep}{os.environ['PATH']}"
+
+
+def _through_the_real_runner(volume: Path):  # type: ignore[no-untyped-def]
+    """The command, run for real, through the backup's own runner: a non-zero exit is refused as
+    the real one refuses it (`BackupFailed`), not by this test."""
+    real = backup._run
+
+    def run(command: list[str], *, item: str, **_kw: object) -> str:
+        return real(["sh", "-c", command[-1].replace(IN_CONDUIT, str(volume))], item=item)
+
+    return run
+
+
+def test_the_files_come_back_where_base64_takes_no_file_name_as_an_argument(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TH24: BSD's `base64` refuses a file named as an argument (exit 64, nothing printed); GNU's
+    takes one. Both read standard input."""
+    source = tmp_path / "source-volume"
+    _volume(source)
+    real = shutil.which("base64")
+    assert real
+    refuses = f'[ "$#" -eq 0 ] || {{ echo "base64: invalid argument $1" >&2; exit 64; }}\n{real}'
+    monkeypatch.setenv("PATH", _a_base64(tmp_path / "bin", refuses))
+    monkeypatch.setattr(backup, "_run", _through_the_real_runner(source))
+    taken = backup.backup_appearance_files(_env(tmp_path / "dep", SALT_HERE), tmp_path / "set")
+    assert sorted(path.name for path in taken) == ["appearance-logo.png", "appearance.yaml"]
+    for path in taken:
+        assert path.read_bytes() == (source / path.name).read_bytes(), path.name
+
+
+def test_a_file_that_cannot_be_read_fails_the_backup_and_is_never_written_empty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TH24: a failed read is a failed backup. A pipe's status is its last command's, so a
+    refusing `base64` used to leave an empty file in a set that said it was whole."""
+    source = tmp_path / "source-volume"
+    _volume(source)
+    fails = 'echo "base64: cannot read" >&2\nexit 1'
+    monkeypatch.setenv("PATH", _a_base64(tmp_path / "bin", fails))
+    monkeypatch.setattr(backup, "_run", _through_the_real_runner(source))
+    with pytest.raises(backup.BackupFailed, match="appearance"):
+        backup.backup_appearance_files(_env(tmp_path / "dep", SALT_HERE), tmp_path / "set")
+    assert not (tmp_path / "set").exists()
 
 
 def test_a_fresh_deployment_backs_up_no_appearance_and_says_so(
