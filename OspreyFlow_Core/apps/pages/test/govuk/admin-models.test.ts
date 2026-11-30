@@ -24,6 +24,7 @@ import { MANAGE_MODELS, USAGE_FAILURE, historyBody, modelsConduit, usageBody, vi
 import type { ModelsConduit, ModelsConduitOptions } from "./adminModelsConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import type * as Stub from "../../server/types/glassShared.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 type Conforms<R, S> = R extends S ? true : never;
 export const STUB_CONFORMS_TO_THE_PACKAGE: [
@@ -196,7 +197,7 @@ describe("Admin › Models (the govuk tree)", () => {
   it("MO8: the reads are the view, the usage and the history, once each, then the rights; a failure is 502 with nothing drawn", async () => {
     const w = await world();
     const res = await getAs(w, SECTION);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/models", "GET /v1/admin/models/usage", "GET /v1/admin/models/history", "GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/models", "GET /v1/admin/models/usage", "GET /v1/admin/models/history", "GET /v1/me/rights", ...FRAME_READS]);
     expect(strip(res.text)).not.toMatch(/<script\b(?![^>]*application\/json)|\son[a-z]+=|\sstyle=/);
     for (const answers of [{ view: { status: 500, body: {} } }, { view: { status: 200, body: { engines: "x" } } }, { history: { status: 200, body: { entries: [{ at: 1 }] } } }]) {
       const failed = await getAs(await world({ answers }), SECTION);

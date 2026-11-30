@@ -25,6 +25,7 @@ import { ADMINISTER_SYSTEM, RAW_FAILURE, statusBody, systemConduit } from "./adm
 import type { SystemConduit, SystemConduitOptions } from "./adminSystemConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import type * as Stub from "../../server/types/glassShared.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`: each declaration this section uses, held to the package's own.
 type Conforms<R, S> = R extends S ? true : never;
@@ -176,7 +177,7 @@ describe("Admin › System (the govuk tree)", () => {
   it("SY9: one render reads the status, then the setting, then the rights; Ask again is a link; the form is plain", async () => {
     const w = await world();
     const res = await getAs(w, SECTION);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/system", "GET /v1/admin/settings/dataset-owners", "GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/system", "GET /v1/admin/settings/dataset-owners", "GET /v1/me/rights", ...FRAME_READS]);
     expect(mainOf(res.text)).toMatch(/<a href="\/admin\?section=system">Ask again<\/a>/);
     const forms = [...mainOf(res.text).matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)];
     expect(forms.length).toBe(1);

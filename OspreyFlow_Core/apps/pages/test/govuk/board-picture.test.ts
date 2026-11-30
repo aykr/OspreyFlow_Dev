@@ -43,6 +43,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { boardsConduit, openedOf } from "./boardsConduit.js";
 import type { Board, BoardsConduit, BoardsConduitOptions, Item, Link, Marking, Reader } from "./boardsConduit.js";
 import type * as BoardPictureModule from "../../server/views/boardPicture.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 /** Case 10's fault, off unless BD55 turns it on: the view model reads the layout's keys rather than the items the route sent. It stands
  * at the view model's one real call (`boardView`'s, which the served page goes through); off, every call is the real one, unchanged. */
@@ -360,7 +361,7 @@ const tableRows = (html: string, caption: string): number => {
 };
 
 /** The one call a board's render makes: its read, and nothing written. */
-const boardCalls = (made: string[]): string[] => (JSON.stringify(made) === JSON.stringify([`GET /v1/investigations/${CASE}/boards/b-picture`]) ? [] : [`the page asked ${JSON.stringify(made)}, not the board's one read`]);
+const boardCalls = (made: string[]): string[] => (JSON.stringify(made) === JSON.stringify([`GET /v1/investigations/${CASE}/boards/b-picture`, ...FRAME_READS]) ? [] : [`the page asked ${JSON.stringify(made)}, not the board's one read`]);
 
 /** A board of `count` loaded references and no stored place, as a board made from a selection is. */
 function selection(count: number): WorldOf {
@@ -606,7 +607,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     expect(sheetProblems(css.replace("stroke: var(--warning)", "stroke: var(--amber)"), TOKENS()).join()).toContain("not a token");
     expect(sheetProblems(css.replaceAll("stroke-dasharray: 6 4", "stroke-dasharray: none"), TOKENS()).join()).toContain("is not dashed");
     // 6: a write of the layout on a render.
-    const made = [`GET /v1/investigations/${CASE}/boards/b-picture`];
+    const made = [`GET /v1/investigations/${CASE}/boards/b-picture`, ...FRAME_READS];
     expect(boardCalls(made)).toEqual([]);
     expect(boardCalls([...made, `PUT /v1/investigations/${CASE}/boards/b-picture/layout`]).join()).toContain("/layout");
     // 7: the first 500 of 501 drawn.

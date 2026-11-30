@@ -26,6 +26,7 @@ import { textOf } from "../support/studioWorld.js";
 import { PREFETCH_RUNNING, mapRefused } from "./adminMapsConduit.js";
 import type { MapsConduit } from "./adminMapsConduit.js";
 import { NOWHERE, SECTION, calls, formsOf, getAs, inputNamed, mainOf, mapsWorld, notFoundProblems, postAs, strip, writes } from "./adminMapsWorld.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 const NEW_AREA = `${SECTION}&area=new`;
 const REMOVE_DEPOT = `${SECTION}&area=Depot%20north&action=remove`;
@@ -61,7 +62,7 @@ describe("Admin › Maps, prefetch areas, the schedule, prefetch and verify (the
       w.conduit.calls.splice(0);
       const res = await getAs(w, path);
       expect(res.status, path).toBe(200);
-      expect(calls(w.conduit), path).toEqual(["GET /v1/admin/maps", "GET /v1/me/rights"]);
+      expect(calls(w.conduit), path).toEqual(["GET /v1/admin/maps", "GET /v1/me/rights", ...FRAME_READS]);
     }
     // Only the providers the Conduit fetches and keeps are offered for an area.
     const form = await getAs(w, NEW_AREA);

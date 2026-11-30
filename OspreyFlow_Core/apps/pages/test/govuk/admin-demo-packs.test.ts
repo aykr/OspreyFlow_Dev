@@ -24,6 +24,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, demoPacksConduit, packsBody } from "./adminDemoPacksConduit.js";
 import type { Canned, DemoPacksConduit } from "./adminDemoPacksConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 const SECTION = "/admin?section=demo-packs";
 const NOWHERE = "/nothing-is-served-here";
@@ -70,7 +71,7 @@ describe("Admin › Demo packs (the govuk tree)", () => {
     const w = await world();
     const res = await getAs(w, SECTION);
     expect(res.status).toBe(200);
-    expect(w.conduit.calls).toEqual(["GET /v1/admin/demo-packs", "GET /v1/me/rights"]);
+    expect(w.conduit.calls).toEqual(["GET /v1/admin/demo-packs", "GET /v1/me/rights", ...FRAME_READS]);
     const cards = cardsOf(res.text);
     expect(cards.length).toBe(2);
     const codes = [...mainOf(res.text).matchAll(/<code>([\s\S]*?)<\/code>/g)].map((m) => textOf(m[1] as string));

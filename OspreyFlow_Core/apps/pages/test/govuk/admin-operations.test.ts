@@ -29,6 +29,7 @@ import { OPERATE_SCHEDULES, operationsConduit, rollupBody, runView, scheduleBody
 import type { OperationsConduit, OperationsConduitOptions } from "./adminOperationsConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import type * as Stub from "../../server/types/glassShared.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`: each declaration this section uses, held to the package's own.
 type Conforms<R, S> = R extends S ? true : never;
@@ -242,10 +243,10 @@ describe("Admin › Operations (the govuk tree)", () => {
   it("OP10: one render asks the ageing, the runs and the schedules once each, in order, then the rights; a schedule's runs ask the schedules then its runs", async () => {
     const w = await world();
     expect((await getAs(w, SECTION)).status).toBe(200);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/operations/ageing", "GET /v1/admin/operations/runs?days=7", "GET /v1/admin/schedules", "GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/operations/ageing", "GET /v1/admin/operations/runs?days=7", "GET /v1/admin/schedules", "GET /v1/me/rights", ...FRAME_READS]);
     const v = await world();
     expect((await getAs(v, RUNS_OF)).status).toBe(200);
-    expect(calls(v.conduit)).toEqual(["GET /v1/admin/schedules", "GET /v1/admin/schedules/pl-harbour/runs", "GET /v1/me/rights"]);
+    expect(calls(v.conduit)).toEqual(["GET /v1/admin/schedules", "GET /v1/admin/schedules/pl-harbour/runs", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("OP11: no form but the window's GET form and the sign-out, no write control, no script; the schedules with their runs links and no owner", async () => {

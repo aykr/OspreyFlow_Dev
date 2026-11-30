@@ -93,7 +93,7 @@ describe("Admin › Operations, the actions (the govuk tree)", () => {
     expect(form?.method).toBe("post");
     expect(form?.fields).toEqual(["_csrf", "action", "schedule", "cron", "timezone"]);
     expect(mainOf(res.text)).toContain('value="0 6 * * 1-5"');
-    expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/schedules", "/v1/me/rights"]);
+    expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/schedules", "/v1/me/rights", "/v1/me/rights", "/v1/handling-scheme"]);
     const refusedWorld = await world({ rights: ["manage_people"] });
     expect(notFoundProblems(await getAs(refusedWorld, CHANGE), await getAs(refusedWorld, NOWHERE))).toEqual([]);
     expect(notFoundProblems(await getAs(w, `${SECTION}&schedule=pl-unknown&change=1`), await getAs(w, NOWHERE))).toEqual([]);

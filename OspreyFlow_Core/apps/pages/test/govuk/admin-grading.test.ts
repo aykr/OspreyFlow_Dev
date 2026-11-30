@@ -25,6 +25,7 @@ import { ADMINISTER_SYSTEM, gradingConduit, schemeBody } from "./adminGradingCon
 import type { Canned, GradingConduit } from "./adminGradingConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import type * as Stub from "../../server/types/glassShared.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 type Conforms<R, S> = R extends S ? true : never;
 export const STUB_CONFORMS_TO_THE_PACKAGE: [Conforms<typeof Real.GRADING_COMMAND, typeof Stub.GRADING_COMMAND>, Conforms<typeof Real.GRADING_PARTS, typeof Stub.GRADING_PARTS>] = [true, true];
@@ -88,7 +89,7 @@ describe("Admin › Grading scheme (the govuk tree)", () => {
       ["Handling", "P, C, H, M, L"],
     ]);
     expect(textOf(mainOf(res.text))).toContain(ADMIN_GRADING_WORDS.lede("5x5x5"));
-    expect(w.conduit.calls).toEqual(["GET /v1/grading-scheme", "GET /v1/me/rights"]);
+    expect(w.conduit.calls).toEqual(["GET /v1/grading-scheme", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("GD2: the command is the exact text in a code element, with no button", async () => {

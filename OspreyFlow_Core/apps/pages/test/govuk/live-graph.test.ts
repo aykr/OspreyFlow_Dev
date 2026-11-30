@@ -32,6 +32,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, casesConduit } from "./casesConduit.js";
 import type { Case, CasesConduit, Reader, View } from "./casesConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
@@ -180,7 +181,7 @@ describe("the live graph page (scenario GW)", () => {
     const w = await world();
     const res = await getAs(w, `${PATH}?case=${CASE}`);
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`]);
+    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, ...FRAME_READS]);
     const data = JSON.parse(dataBlockOf(res.text)) as Record<string, unknown>;
     expect(Object.keys(data).sort()).toEqual(["case", "page", "words"]);
     expect(data).toMatchObject({ page: "live-graph", case: CASE, words: LIVE_MODULE_WORDS });

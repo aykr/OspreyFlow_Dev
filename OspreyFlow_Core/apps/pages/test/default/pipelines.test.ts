@@ -425,6 +425,9 @@ describe("one pipeline's page", () => {
           "/v1/investigations",
           `/v1/investigations/${CASE_ID}/ingest/recipe-registry`,
           `/v1/investigations/${CASE_ID}/ingest/recipes/r-visits`,
+          // The frame's two reads, after the page has decided (slices HM2 and SB2).
+          "/v1/me/rights",
+          "/v1/handling-scheme",
         ]);
       }
     });

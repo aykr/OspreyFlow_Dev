@@ -30,6 +30,7 @@ import { textOf } from "../support/studioWorld.js";
 import { CHECK_PASSED, CHECK_TOO_OLD, movedWithNoKey, refusedBy, viewBody } from "./adminModelsConduit.js";
 import type { Call, ModelsConduit } from "./adminModelsConduit.js";
 import { KEY, NOWHERE, SECTION, calls, formsOf, getAs, inputNamed, keyFoundIn, mainOf, modelsWorld, notFoundProblems, postAs, strip, writes } from "./adminModelsWorld.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 const BETA = `${SECTION}&engine=pr-beta`;
 const EDIT_BETA = `${BETA}&edit=1`;
@@ -80,7 +81,7 @@ describe("Admin › Models, an engine edited and a new engine added (the govuk t
     const w = await world();
     const res = await getAs(w, EDIT_BETA);
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/models", "GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/models", "GET /v1/me/rights", ...FRAME_READS]);
     const form = formsOf(res.text).find((f) => f.action === EDIT_BETA);
     expect(form?.method).toBe("post");
     expect(form?.fields).toEqual(["_csrf", "label", "role_extraction", "role_vision", "role_transcription", "api_base", "key", "privacy_contract", "contract_reference"]);

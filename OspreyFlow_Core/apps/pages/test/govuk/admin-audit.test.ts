@@ -32,6 +32,7 @@ import { MANAGE_MODELS, READ_AUDIT, READ_RULE_AUDIT, STREAM_NOTE, auditConduit, 
 import type { AuditConduit, Canned, Reader } from "./adminAuditConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
 import type * as Stub from "../../server/types/glassShared.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 type Conforms<R, S> = R extends S ? true : never;
 export const STUB_CONFORMS_TO_THE_PACKAGE: [
@@ -213,7 +214,7 @@ describe("Admin › Audit (the govuk tree)", () => {
   it("AU11: one page is one read of the record, then the rights", async () => {
     const w = await world();
     await getAs(w, SECTION);
-    expect(w.conduit.calls).toEqual(["GET /v1/admin/audit?offset=0&limit=50", "GET /v1/me/rights"]);
+    expect(w.conduit.calls).toEqual(["GET /v1/admin/audit?offset=0&limit=50", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("AU12: the filters are a plain GET form with a submit button, and paging is links: no script, no handler, no inline style", async () => {

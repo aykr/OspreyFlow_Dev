@@ -50,7 +50,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { FOOTER_HREFS } from "../support/footerStops.js";
-import { FRAME_READS } from "../support/frameRead.js";
+import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { UNKNOWN_BEARER, askConduit, askWorld } from "./askConduit.js";
 import type { Answer, AskConduit, AskConduitOptions, World } from "./askConduit.js";
@@ -222,7 +222,7 @@ function structureProblems(html: string): string[] {
 
 /** The page's stops, in order: the skip link, the frame's sign-out and account link, the way back to the case, the way back to Home,
  * the frame's footer (AC13). */
-const STOPS = ["#main", "Sign out", "/account", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
+const STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
 const stopProblems = (html: string): string[] => {
   const made = focusable(html).map((s) => s.href ?? s.text);
   return JSON.stringify(made) === JSON.stringify(STOPS) ? [] : [`the page's stops are ${JSON.stringify(made)}, not ${JSON.stringify(STOPS)}`];
@@ -753,7 +753,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     const res = await pageAs("junior");
     expect(structureProblems(res.text)).toEqual([]);
     expect(stopProblems(res.text)).toEqual([]);
-    expect(focusable(res.text).map((s) => s.text).slice(3, -FOOTER_HREFS.length)).toEqual(["Back to the case", "Back to Home"]);
+    expect(focusable(res.text).map((s) => s.text).slice(4, -FOOTER_HREFS.length)).toEqual(["Back to the case", "Back to Home"]);
   });
 
   it("AC14: with scripts off the page is whole: no script but the data block, no handler, no inline style, nothing folded away", async () => {
