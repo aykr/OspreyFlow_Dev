@@ -226,6 +226,14 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
   layout only. (b): this bundle carries that commit.
 - **Scan-row files (change three):** the branch holds none that main does not (`process/lanes/v062/scan_rows/` matches
   origin/main), so none was taken out.
+- **Tests that walk a folder (the owner's check three).** No test new to main walks a folder. The `ast.walk` calls in
+  `test_govuk_case_map_scenario.py`, `test_govuk_ownership_scenario.py` and `test_govuk_patterns_scenario.py` walk a parsed
+  source file, not a folder. The map tests' `mkdirSync`/`rmSync(…, { recursive: true })` make and remove their own scratch
+  folders. One changed test (not new) walks a folder: `apps/pages/test/server/bundleRules.test.ts` reads every `.js` file
+  of its own scratch build output (`readdirSync(outDir, { recursive: true })`), as it does on main.
+- **Protected files (check one):** the branch changes none of the files and folders the merge refuses (the Core
+  Makefile, `.github/`, `osprey.yaml`, Core's `data/`, `.claude/`, the slice line's scripts, `dial.yaml`, `accounts.yaml`,
+  `live_step.yaml`, `resume.tsv`, `standing.tsv`, `scan_rows/`, `scan_map.tsv`), by `git diff --name-only origin/main`.
 
 ## Suggested acceptance tests for the conductor's row
 
