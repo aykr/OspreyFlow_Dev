@@ -3,6 +3,20 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 29 November 2026, about 23:45 UTC: the night, continued (the conductor's record, for the owner's morning)
+
+- **Merged tonight since 21:30:** AD1c (`e4a69547`), PL8b (`923d41ae`), CO3n (`766ddfda`), GA1U (`5b5997b2`: GA1b, GA1c and GA1d), and SE9l (`6e973f18`).
+- **In the proof at 23:38:** WS4b (round 7, with CO3n taken in) and GG4e1 (round 3, its board picture inside PL8b's frame).
+  - **Both merged, each alone** (the train split on GG4e1's scans): WS4b `b14c46f2`, GG4e1 `0e9df5a2`. The mid-merge records commit did not refuse the landing.
+- **The conductor's error:** a records commit (`6884c14`, FRM1's build id moved to AD3, since the plan has no frame build id) was made while that train held the merge lock. The guard rightly refused to undo it. If the train's landing is refused for it, the train is rerun once.
+- **STU1** is still held by the owner's unused `refreeze` line. The line freezes only the row's file list and commands, so there is nothing to refreeze. **The owner removes the line, then `clear-stop`.**
+- **New unit reports since 20:00:**
+  - **FRM1** (`catchup/frame`, the frame, 14 parts) waits for nothing. It is cut under AD3 and building round 1.
+  - **GRAPH2** (`catchup/graph2`): GRAPH2a (I7a, SE9l) and GRAPH2b (GG2h2, GG2f3, GG3h, GG3i), after GRAPH1.
+  - **DOC1** (`catchup/docs`): DOC1a after the parts `away/GG3f2` carries; DOC1b after GRAPH1, and its GG3j after the dossier fix.
+  - **MAP1** (`catchup/map`): after GRAPH1, and the owner's word on GG5e1's sites diff.
+- **GG5b1's verifier found a gap in a test:** nothing runs the glyph route as the image does (`dist/fonts.json`). The line sent it to round 2, which runs.
+
 ## 29 November 2026, about 21:12 UTC: STU1's refreeze; GRAPH1's guards (the owner, in chat)
 
 1. **STU1: the builder's (a).** `places.test.ts` P1, P2 and P7 are refrozen to match main: the Pipelines tab opens `/studio/pipelines`, as IS4a made it.
