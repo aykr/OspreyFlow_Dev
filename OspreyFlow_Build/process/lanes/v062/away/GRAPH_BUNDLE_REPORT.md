@@ -1,4 +1,4 @@
-State: RUNNING (15:32 UTC: the one full gate after STUDIO1, in sequence)
+State: RUNNING (15:50 UTC: the one full gate after STUDIO1; make ci done (container targets only), make test and the page suites running)
 
 # GRAPH bundle (bundle/graph), 30 November 2026
 
