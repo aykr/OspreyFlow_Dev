@@ -3,6 +3,17 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 17:05 UTC: FOR THE OWNER'S HAND: retire MAP1 (the conductor)
+
+- **GRAPH3, the graph bundle, is cut** (records `43b28e4d`), and ASK2 and EXT1 are retired as replaced by it. **MAP1 is not:** the line refuses the conductor's own word on a part whose open findings name a security rule (its rows 81 to 83, which GRAPH3's session fixed). Retiring it takes the owner's line:
+
+  ```
+  printf 'MAP1\tretire\t2026-11-30\n' >> OspreyFlow_Build/process/lanes/v062/resume.tsv
+  ```
+
+- **Until then MAP1 holds one of the dial's four builder seats.** ADMIN1, DOCS1 and GRAPH3 can still all start (with MAP1 that is four), so nothing is blocked now.
+- **Also retired, as replaced:** FRM1b, ADM2 and INS1 by ADMIN1, and DOC1b by DOCS1.
+
 ## 30 November 2026, 16:37 UTC: FOR THE OWNER: the documents bundle's State line is 37 minutes old (the conductor)
 
 - **`bundle/docs` last wrote its State line at 16:00 UTC** ("make -k ci green but for the server skips (after fixes 2 to 4); make test running"), and its branch's last commit is 16:00: past the owner's 30-minute rule.
