@@ -1028,3 +1028,7 @@
 .board-picture__item { fill: var(--surface-panel); stroke: var(--border-strong); stroke-width: 1; }
 .board-picture__item--drawn { stroke: var(--warning); stroke-width: 2; stroke-dasharray: 6 4; }
 .board-picture__label { fill: var(--text-primary); font-size: var(--fs-11); text-anchor: middle; dominant-baseline: central; }
+.board-picture__item--movable { cursor: move; }
+.board-picture__item--from { stroke: var(--focus); stroke-width: 3; stroke-dasharray: 2 2; }
+.board-picture__handle { fill: var(--surface-panel); stroke: var(--border-strong); stroke-width: 1.5; cursor: crosshair; }
+.board-picture--dragging { cursor: grabbing; }

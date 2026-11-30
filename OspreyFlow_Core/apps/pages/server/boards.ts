@@ -209,7 +209,9 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
   const said = req.session.boardSaid;
   const saying = said !== undefined && said.board === `${caseId}\n${boardId as string}` ? said.words : undefined;
   if (saying !== undefined) delete req.session.boardSaid;
-  res.render("boards", context(view.name, { ...view, ...back }, { said: saying }));
+  // GG4e2: the board module, with its data, for the board's creator alone and only for a picture (`view.module`).
+  const moduled = view.module ? { pageData: JSON.stringify(view.module).replace(/</g, "\\u003c"), moves: true } : {};
+  res.render("boards", context(view.name, { ...view, ...back }, { said: saying, ...moduled }));
 }
 
 /** A field of the posted form, when it was sent once. */

@@ -201,7 +201,7 @@ functions:
     name: "Working set, delta stream, cap refusal, batch expansion (\"large sets\")"
     where: "apps/workspace/src/workingset/ (store and deltaClient: 713 plain; BatchExpansion, ViewOverCap: 675 React); apps/workspace/src/canvas/CapRefusalPrompt.tsx, LargeExpansionPrompt.tsx"
     slice: "GG2e1"
-    scenario: "GW1, GW2, GW3, GW4, GW5, GW6, GW7, GW8, GW9, GW10, GW11, GW12, GW14, GW15, GW16, GW17, GW18, GW19, GW20, GW21, GW22, GW23, GW24, GW25, GW26, GW27, GW28, GW29, GW30, GW31, GW32, GW33, GW34, GW35, GW36, GW37, GW38, GW39, GW40, GW41, GW63, GW64, GW65, GW66, GW67, GW68, GW69, GW70, GW71, GW72, GW73, GW74, GW75, GW76, GW77, GW78, GW79, GW80, GW81, GW82, GW83, GW84, GW85, GW86, GW87, GW88, GW89, GW90, GW91, GW92, GW93, GW94, GW95, GW96, GW97, GW98, GW99, GW100, GW101, GW102, GW103, GW104, GW105, GW106, GW107, GW108, GW109, GW110, GW111, GW112, GW113, GW114, GW115, GW116, GW117, GW118, GW119, GW120, GW121, GW122, GW123, GW124, GW125"
+    scenario: "GW1, GW2, GW3, GW4, GW5, GW6, GW7, GW8, GW9, GW10, GW11, GW12, GW14, GW15, GW16, GW17, GW18, GW19, GW20, GW21, GW22, GW23, GW24, GW25, GW26, GW27, GW28, GW29, GW30, GW31, GW32, GW33, GW34, GW35, GW36, GW37, GW38, GW39, GW40, GW41, GW63, GW64, GW65, GW66, GW67, GW68, GW69, GW70, GW71, GW72, GW73, GW74, GW75, GW76, GW77, GW78, GW79, GW80, GW81, GW82, GW83, GW84, GW85, GW86, GW87, GW88, GW89, GW90, GW91, GW92, GW93, GW94, GW95, GW96, GW97, GW98, GW99, GW100, GW101, GW102, GW103, GW104, GW105, GW106, GW107, GW108, GW109, GW110, GW111, GW112, GW113, GW114, GW115, GW116, GW117, GW118, GW119, GW120, GW121, GW122, GW123, GW124, GW125, GW126, GW127, GW128, GW129, GW130, GW131, GW132, GW133, GW134, GW135, GW136"
     route: ""
     status: "planned"
   # Slice GG2f2: the cap's third choice, a batch expansion started, followed and opened at /cases/graph/batch?case=…&job=…, a row of its
@@ -252,7 +252,7 @@ functions:
     name: "Search and the results page"
     where: "apps/workspace/src/search/"
     slice: "R5"
-    scenario: "B4, SP1, SP2, SP3, SP4, SP5, SP6, SP7, SP8, SP9, SP10, SP11, SP12, SP13, SP14, SP15, SP16, SP17"
+    scenario: "B4, SP1, SP2, SP3, SP4, SP5, SP6, SP7, SP8, SP9, SP10, SP11, SP12, SP13, SP14, SP15, SP16, SP17, SP18"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
@@ -282,16 +282,34 @@ functions:
   # The plan has not yet named a build for this row; the inventory's own slice is kept.
   - id: graph-extras
     name: "Graph extras: Explore panel, find connections (layouts, menus, icons, labels, zoom are inside `W/canvas/`)"
-    where: "apps/workspace/src/explore/, apps/workspace/src/connections/"
+    where: "apps/workspace/src/explore/"
     slice: "R6"
-    scenario: "A9, B21"
+    scenario: "A9, EX1, EX2, EX3, EX4, EX5, EX6, EX7, EX8, EX9, EX15, EX16, EX17, EX18, EX19, EX20, EX21, EX22"
+    route: ""
+    status: "planned"
+  # GG4g question 2 (a): Find connections is its own page, so its own row, as GR4a's board page was given its own; split from
+  # graph-extras, which keeps the Explore panel. Its route stays empty until the function is whole (a route put on the graph, later).
+  # Slice GG4g2: the pathfinder (B21) as a page of its own at /cases/paths?case=…, one page one row (as GG2f2's pages). The live graph's
+  # Find paths… is its other half. Its route stays empty until the function is whole (a route's items put on the graph, later).
+  - id: pathfinder
+    name: "The pathfinder: the shortest routes between two items"
+    where: "apps/workspace/src/canvas/PathfinderOverlay.tsx, apps/workspace/src/canvas/PathfinderErrorOverlay.tsx"
+    slice: "GG4g2"
+    scenario: "B21, EX23, EX24, EX25, EX26, EX27, EX28, EX29, EX30, EX31, EX32, EX33, EX34, EX35, EX36"
+    route: ""
+    status: "planned"
+  - id: find-connections
+    name: "Find connections"
+    where: "apps/workspace/src/connections/"
+    slice: "GG4g"
+    scenario: "EX10, EX11, EX12, EX13, EX14, EX15, EX16, EX17, EX18, EX19, EX20, EX21, EX22"
     route: ""
     status: "planned"
   - id: drawing-boards
     name: "Drawing boards (and a watch or alert drawn from them)"
     where: "apps/workspace/src/boards/"
     slice: "GG4"
-    scenario: "BD1, BD2, BD3, BD4, BD5, BD6, BD7, BD8, BD9, BD10, BD11, BD12, BD13, BD14, BD15, BD16, BD17, BD18, BD19, BD20, BD21, BD22, BD23, BD24, BD25, BD26, BD27, BD28, BD29, BD30, BD31, BD32, BD33, BD34, BD35, BD36, BD37, BD38, BD39, BD40, BD41, BD42, BD43, BD44, BD45, BD46, BD47, BD48, BD49, BD50, BD51, BD52, BD53, BD54, BD55"
+    scenario: "BD1, BD2, BD3, BD4, BD5, BD6, BD7, BD8, BD9, BD10, BD11, BD12, BD13, BD14, BD15, BD16, BD17, BD18, BD19, BD20, BD21, BD22, BD23, BD24, BD25, BD26, BD27, BD28, BD29, BD30, BD31, BD32, BD33, BD34, BD35, BD36, BD37, BD38, BD39, BD40, BD41, BD42, BD43, BD44, BD45, BD46, BD47, BD48, BD49, BD50, BD51, BD52, BD53, BD54, BD55, BD56, BD57, BD58, BD59, BD60, BD61, BD62, BD63, BD64, BD65, BD66, BD67, BD68, BD69"
     route: ""
     status: "planned"
   # Slice GG2d (the owner, 26 November 2026: "The Matrix is GG2d's"): the Matrix on the saved view page, Scenario GV's rows GV17 to GV28.
@@ -414,18 +432,27 @@ functions:
     route: ""
     status: "owner to rule"
   # A function, built as PL8 (the owner, 20 November 2026): not an exception, whatever Amendment 1's earlier wording said.
+  # PL8c (the owner's F1 (a) and F2 (a), 29 November 2026): the third PL8 slice mounts the frame on the live graph, the first product
+  # page with panels, and the row closes there: its route is the live graph's.
   - id: panel-frames
     name: "Panel frames (move or hide the side and bottom panels)"
     where: "apps/workspace/src/layout/"
     slice: "PL8"
-    scenario: ""
-    route: ""
+    scenario: "GW137, GW138, GW139, GW140, GW141, GW142, GW143, GW144, GW145"
+    route: "/cases/graph"
     status: "planned"
   - id: map-and-site-plans
     name: "Map and site plans (heat layer, hotspot histogram, boundary filter, gazetteers, site calibration)"
-    where: "apps/workspace/src/map/, apps/workspace/src/site/"
-    slice: "GG5"
-    scenario: "A1, A2, A3, B17"
+    where: "apps/workspace/src/map/, apps/workspace/src/site/; GOV.UK page apps/pages/server/caseMap.ts (a saved view's places on a case map)"
+    slice: "GG5, GG5b2, GG5d1"
+    scenario: "A1, A2, A3, B17, MP20, MP21, MP22, MP23, MP24, MP25, MP26, MP27, MP28, MP29, MP30, MP31, MP32, MP33, MP34, MP35, MP36, MP37, MP38, MP39, MP40, MP41, MP42, MP43, MP44, MP45, MP46, MP47, MP48, MP77, MP78, MP79, MP80, MP81, MP82, MP83, MP84, MP85, MP86, MP87, MP88, MP89, MP90, MP91"
+    route: ""
+    status: "planned"
+  - id: site-plans
+    name: "Site plans (uploaded, calibrated by four control points, given a grid, viewed over the map)"
+    where: "apps/workspace/src/site/ (the calibration wizard); GOV.UK page apps/pages/server/sitePlans.ts"
+    slice: "GG5e1, GG5e2"
+    scenario: "MP49, MP50, MP51, MP52, MP53, MP54, MP55, MP56, MP57, MP58, MP59, MP60, MP61, MP62, MP63, MP64, MP65, MP66, MP67, MP68, MP69, MP70, MP71, MP72, MP73, MP74, MP75, MP76"
     route: ""
     status: "planned"
   - id: sign-in-session

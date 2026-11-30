@@ -12,6 +12,7 @@
 //   map/contrast              the WCAG contrast ratio of two colours
 //   map/conduitRequest        which of MapLibre's tile reads carry the bearer token (a request transform: it
 //                             imports nothing from the map library)
+//   map/mapSigmaSettings      the one set of Sigma settings a graph drawn over a map is made with (GG5f: WS4b's values)
 //   theme/theme, brand/brand  light and dark, and the deployment's brand (ADR-070, ADR-132): the choice, its cookie,
 //                             what a canvas asks to draw again (PL4 slice D1; the toggle button stays in the workspace)
 //   color/palette, tokens, oklab, nodeGlyphs
@@ -97,6 +98,7 @@ export * from "./workingset/deltaClient";
 export * from "./color/textContrast";
 export * from "./map/contrast";
 export * from "./map/conduitRequest";
+export * from "./map/mapSigmaSettings";
 export * from "./theme/theme";
 export * from "./brand/brand";
 export * from "./welcome/statement";
@@ -231,11 +233,16 @@ export {
 export * from "./connections/connectionsApi";
 export * from "./explore/exploreApi";
 export * from "./map/providers";
+// The map's plain geometry steps (slice GG5b2): placeable types, a node's reference, the references of a set of nodes, a polygon's
+// centroid and the coordinates the references resolve to, moved from the workspace's `map/geometries.ts`.
+export * from "./map/geometries";
 export * from "./metrics/api";
 export * from "./ownership/api";
 export * from "./search/addFromListApi";
 export * from "./site/api";
 export * from "./site/bilinear";
+// A site plan's own bearing, and "mirrored" (slice GG5e2).
+export * from "./site/planBearing";
 export * from "./strength/api";
 export * from "./watches/api";
 export * from "./time/utcStamp";

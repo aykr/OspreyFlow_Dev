@@ -10,7 +10,8 @@
       {% endcall %}
       {% block scripts %}<script type="module" src="{{ asset('modules/panel-frame.ts') }}" nonce="{{ cspNonce }}"></script>{% endblock %}
 
-    `frame` is `{ side: { name, panels: [{ id, title }] }, timeline?: { title }, details?: boolean }`. A `part` is `main`, a
+    `frame` is `{ side: { name, panels: [{ id, title }] }, timeline?: { title }, details?: boolean, flow?: boolean }`. With `flow`
+    (slice PL8c, the live graph) the frame is as tall as what the page draws in it and the page scrolls, the side column held in view. A `part` is `main`, a
     panel's id, or `timeline`. The timeline region and the Details place are drawn only when the page passes them. A panel's
     id is one of the workspace's four (`layout/panelOrder.ts`): they are drawn in that order, whatever order the page passes
     them in, and any other id fails the render, so a panel is never left out in silence.
@@ -25,7 +26,7 @@
 {%- if not (passed.id in ids) -%}{{ panel_frame_refuses_an_id_outside_the_workspaces_four() }}{%- endif -%}
 {%- endfor -%}
 {%- set sideName = frame.side.name %}
-<div class="panel-frames{% if frame.details %} panel-frames--details{% endif %}" data-panel-frames data-button-class="govuk-button govuk-button--secondary" data-fold-class="govuk-button govuk-button--secondary side-panel-header__toggle">
+<div class="panel-frames{% if frame.details %} panel-frames--details{% endif %}{% if frame.flow %} panel-frames--flow{% endif %}" data-panel-frames data-button-class="govuk-button govuk-button--secondary" data-fold-class="govuk-button govuk-button--secondary side-panel-header__toggle">
 <div class="panel-frames__work">
 <div class="panel-frames__main">
 {% if frame.details %}<div class="panel-frames__toolbar" data-panel-controls="details" data-label-details="Details" data-name-details="Details"></div>

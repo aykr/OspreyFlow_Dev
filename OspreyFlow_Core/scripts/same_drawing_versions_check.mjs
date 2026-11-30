@@ -18,7 +18,10 @@
 //   * the two front ends reaching different versions of one library, with no entry in the window naming exactly that
 //     package and those two versions with a valid day it opened; and an entry the tree no longer bears out (the
 //     versions moved, or the difference closed), since a window that outlives its difference is no longer short;
-//   * with --release, any entry at all.
+//   * with --release, any entry at all;
+//   * a plugin that binds to the renderer (`BOUND`: `@sigma/layer-maplibre`, slice GG5f) reaching another copy of a
+//     library it binds to than the front end's own, even at the same version: the bundle would then hold two renderers,
+//     and the layer would draw with the one the page never made.
 // A lockfile, front end or window file that cannot be read is a failure: a check with nothing to compare must not pass.
 // So is a window file that names one library twice: only one of the two could be held against the tree.
 import { existsSync, readFileSync } from "node:fs";
@@ -34,6 +37,8 @@ export const FRONT_ENDS = ["apps/workspace", "apps/pages"];
 export const WINDOW_FILE = "apps/pages/VERSION_WINDOW.yaml";
 const DRAWING = /^(sigma|@sigma\/[^/]+|maplibre-gl|graphology)$/;
 const ENTRY_KEYS = ["package", "apps/workspace", "apps/pages", "opened"];
+/** Each plugin that binds to a drawing library's own instances, and the libraries it binds to (slice GG5f). */
+export const BOUND = { "@sigma/layer-maplibre": ["sigma", "maplibre-gl"] };
 
 const failures = [];
 
@@ -172,6 +177,20 @@ function main() {
   for (const problem of window.problems) failures.push(`${WINDOW_FILE}: ${problem}`);
   if (failures.length) return;
 
+  // A bound plugin's libraries are the front end's own copies, not only the same versions.
+  for (const front of FRONT_ENDS) {
+    for (const [plugin, libraries] of Object.entries(BOUND)) {
+      const hit = resolveName(packages, front, plugin);
+      if (!hit) continue;
+      for (const library of libraries) {
+        const own = resolveName(packages, front, library);
+        const its = resolveName(packages, hit.key, library);
+        if (own && its && own.key !== its.key) {
+          failures.push(`${front}'s ${plugin} binds to ${library} at ${its.key}, not ${front}'s own ${own.key}: two copies of ${library} in one bundle`);
+        }
+      }
+    }
+  }
   // Inside one front end: one version of each.
   const single = {};
   for (const front of FRONT_ENDS) {

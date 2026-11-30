@@ -4,10 +4,13 @@
     case's working set from its live stream. With scripts on an Editor expands it (slice GG2f1a: the menu, the prompts and *Show links
     among the view*, each filled by the module, which writes through the `/v1` forwarder); with scripts off nothing here writes. The words are `server/views/liveGraphWords.ts`'s. -#}
 {% extends "layout.njk" %}
+{% from "panel-frame.njk" import panelFrame %}
 {% block content %}
 {% if view.kind == "live" %}
 <h1>{{ title }}</h1>
 <p>{{ words.lede }}</p>
+{#- PL8c: PL8b's frame, the live graph in its main area and the side column's four panels, each filled through `livePanels.ts` alone. -#}
+{% call(part) panelFrame(frame) %}{% if part == "main" %}
 <div class="live-graph__graph" id="live-graph" data-groups-worker="{{ assetIfBuilt('modules/communities-worker.ts') }}" hidden>
 <p class="live-graph__status" id="live-graph-status" role="status" aria-live="polite">{{ words.connecting }}</p>
 {#- GG2f3: the case past the cap. Shown by the module on the stream's over-cap frame, never with scripts off (the page cannot know). The
@@ -94,6 +97,28 @@
 <button type="button" class="btn" data-action="mark-send" disabled>{{ words.markSend }}</button>
 <button type="button" class="btn" data-action="mark-cancel">{{ words.cancel }}</button>
 </div>
+<div class="live-graph__prompt" id="live-graph-paths" role="dialog" aria-modal="true" aria-labelledby="live-graph-paths-heading" hidden>
+<h2 id="live-graph-paths-heading">{{ words.pathsTitle }}</h2>
+<p id="live-graph-paths-from"></p>
+<label class="label" for="live-graph-paths-to">{{ words.pathsTo }}</label>
+<select id="live-graph-paths-to" aria-label="{{ words.pathsTo }}"></select>
+<button type="button" class="btn" data-action="paths-send">{{ words.pathsSend }}</button>
+<button type="button" class="btn" data-action="paths-cancel">{{ words.cancel }}</button>
+</div>
+<div class="live-graph__prompt" id="live-graph-paths-result" role="dialog" aria-labelledby="live-graph-paths-result-heading" hidden>
+<h2 id="live-graph-paths-result-heading">{{ words.pathsRoutes }}</h2>
+<p id="live-graph-paths-said" role="status" aria-live="polite"></p>
+<p id="live-graph-paths-missing" hidden></p>
+<p id="live-graph-paths-table" hidden><a href="" data-action="paths-table">{{ words.pathsAsTable }}</a></p>
+<button type="button" class="btn" data-action="paths-previous">{{ words.pathsPrevious }}</button>
+<button type="button" class="btn" data-action="paths-next">{{ words.pathsNext }}</button>
+<button type="button" class="btn" data-action="paths-close">{{ words.pathsClose }}</button>
+</div>
+<div class="live-graph__prompt" id="live-graph-paths-error" role="alertdialog" aria-labelledby="live-graph-paths-error-heading" aria-describedby="live-graph-paths-error-said" hidden>
+<h2 id="live-graph-paths-error-heading">{{ words.pathsErrorTitle }}</h2>
+<p id="live-graph-paths-error-said"></p>
+<button type="button" class="btn" data-action="paths-error-close">{{ words.pathsClose }}</button>
+</div>
 <div class="live-graph__arrange" role="group" aria-label="{{ words.arrange }}">
 <label class="label" for="live-graph-layout">{{ words.layout }}</label>
 <select id="live-graph-layout" aria-label="{{ words.layout }}"></select>
@@ -143,6 +168,8 @@
 <div id="live-matrix-links"></div>
 </section>
 </div>
+{% else %}<p>{{ slots[part] or panelWords.empty }}</p>
+{% endif %}{% endcall %}
 <p id="live-graph-scripts-off">{{ words.needsScripts }}</p>
 <h2>{{ words.viewsCaption }}</h2>
 {% if view.views.length %}<ul class="live-graph__views">
@@ -163,4 +190,4 @@
 {% endif %}
 {% endblock %}
 {% block page_data %}{% if draws %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
-{% block scripts %}{% if draws %}{% set graph = assetIfBuilt('modules/graph/live-graph.page.ts') %}{% if graph %}<script type="module" src="{{ graph }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}{% endblock %}
+{% block scripts %}{% if draws %}{% set graph = assetIfBuilt('modules/graph/live-graph.page.ts') %}{% if graph %}<script type="module" src="{{ graph }}" nonce="{{ cspNonce }}"></script>{% endif %}{% set frameModule = assetIfBuilt('modules/panel-frame.ts') %}{% if frameModule %}<script type="module" src="{{ frameModule }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}{% endblock %}

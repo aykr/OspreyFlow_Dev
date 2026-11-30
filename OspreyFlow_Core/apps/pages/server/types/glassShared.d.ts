@@ -198,6 +198,25 @@ export interface IdentifierCounts {
 }
 export function countSentence(counts: IdentifierCounts): string;
 
+/** The map's plain geometry steps (`packages/glass-shared/src/map/geometries.ts`, slice GG5b2), for the case map's words
+ * (`server/views/caseMapWords.ts`), bundled with the package as `helpWords.ts` is. `test/govuk/case-map.test.ts` holds these to the
+ * package's own types (MP33). */
+export function placeableTypes(schema: { entity_types: readonly { name: string; properties?: readonly { name: string }[] | null }[] } | null): ReadonlySet<string>;
+export function locationGeometryRefs(nodes: readonly { id: string; type: string; properties: { [k: string]: unknown } }[], placeable?: ReadonlySet<string>): Map<string, string>;
+export function coordinatesFrom(
+  refsByNode: ReadonlyMap<string, string>,
+  records: readonly { geometry_ref: string; lat?: number | null; lon?: number | null; geometry_wkb?: string | null }[],
+): Map<string, { lat: number; lng: number }>;
+
+/** How close a found place is shown (`packages/glass-shared/src/map/geometries.ts`, slice GG5d1), for the case map (`server/caseMap.ts`). */
+export const PLACE_ZOOM: number;
+
+/** The site plan's shape check (`packages/glass-shared/src/site/bilinear.ts`, the workspace's own), for the site plans page's words
+ * (`server/views/sitePlansWords.ts`, slice GG5e1). */
+export function formsASimpleQuadrilateral(points: readonly { lon: number; lat: number }[]): boolean;
+
+/** A site plan's own bearing (`packages/glass-shared/src/site/planBearing.ts`, slice GG5e2), for the site plans page's words. */
+export function planBearing(points: readonly { lon: number; lat: number }[]): { bearing: number } | "mirrored" | undefined;
 /*
  * For *Save a smaller view* (`server/viewOverCap.ts`; slice GG2f3): the body `POST …/views` takes, in the route's own names, from
  * `packages/glass-shared/src/views/viewsApi.ts`, so the page sends the filter as the workspace does. `test/govuk/view-over-cap.test.ts`
@@ -220,3 +239,24 @@ export function viewBody(view: ViewToSave): Record<string, unknown>;
  */
 export type EventsElsewhereParts = { lead: string; cases: { investigation_id: string; name: string; after: string }[] };
 export function eventsElsewhereParts(found: { has_events: boolean; held_by?: { investigation_id: string; name?: string | null }[] } | null): EventsElsewhereParts | null;
+
+/*
+ * For the Explore and Find connections pages' words (`server/views/exploreWords.ts`; slice GG4g): a link's type by its name in sentence
+ * case and its count by what it counts (`packages/glass-shared/src/canvas/linkLabel.ts`), and what an email link's count is called
+ * (`packages/glass-shared/src/inspector/linkEventsApi.ts`). `test/govuk/explore.test.ts` holds these to the package's own types.
+ */
+export interface NamedType {
+  name: string;
+  label?: string | null;
+}
+export function linkTypeName(type: string, types: readonly NamedType[]): string;
+export type EventsNoun = "emails" | "messages" | "events";
+export function linkCaption(typeName: string, count: number, noun: EventsNoun): string;
+export function eventsNoun(edgeType: string, source: { type: string; properties?: { [k: string]: unknown } } | undefined): EventsNoun;
+
+/*
+ * For the live graph's side column (`server/views/livePanels.ts`; slice PL8c): the workspace's four side panels in their order
+ * (`packages/glass-shared/src/layout/panelOrder.ts`). `test/govuk/live-frame.test.ts` holds these to the package's own types.
+ */
+export const SIDE_PANEL_IDS: readonly ["inspector", "metrics", "query-builder", "connections"];
+export type SidePanelId = (typeof SIDE_PANEL_IDS)[number];

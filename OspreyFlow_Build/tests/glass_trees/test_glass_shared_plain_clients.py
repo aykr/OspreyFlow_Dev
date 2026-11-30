@@ -177,6 +177,8 @@ _SEGMENT_FORM = re.compile(
     r"""|strength["']\s*[,/]\s*["']api|watches["']\s*[,/]\s*["']api)(?:\.ts)?["']"""
 )
 _PACKAGE_SEGMENTS = re.compile(r"""["']glass-shared["']\s*[,/]\s*["']src["']\s*[,/]\s*$""")
+#: The page service's address of a Conduit route written apart, `v1("map", "providers")`: the route, not a file (MAP1 review).
+_ROUTE_CALL = re.compile(r"""\bv1\(\s*$""")
 
 
 def old_path_mentions(root: Path, rels: Iterable[str]) -> list[tuple[str, int, str]]:
@@ -193,6 +195,8 @@ def old_path_mentions(root: Path, rels: Iterable[str]) -> list[tuple[str, int, s
             for hit in form.finditer(text):
                 if form is _SEGMENT_FORM and _PACKAGE_SEGMENTS.search(text[: hit.start()]):
                     continue  # `"glass-shared", "src", "site", "api"` is the new place written apart
+                if form is _SEGMENT_FORM and _ROUTE_CALL.search(text[: hit.start()]):
+                    continue  # `v1("map", "providers")` is the Conduit's `/v1/map/providers`, not a file
                 line = text.count("\n", 0, hit.start()) + 1
                 found.append((rel, line, text.splitlines()[line - 1].strip()))
     return sorted(set(found))
@@ -481,6 +485,15 @@ def test_the_move_changed_no_line_but_the_imports() -> None:
             )
             == []
         ), f"{new} changed in more than its import lines"
+
+
+def test_a_route_call_is_not_an_old_path_and_a_path_written_apart_still_is(tmp_path: Path) -> None:
+    """MAP1 review: the page service names the Conduit's `/v1/map/providers` as `v1("map", "providers")`; that is a route. The same
+    segments written apart as a path are still an old path."""
+    (tmp_path / "route.ts").write_text('const reply = await ask(conduit, { path: v1("map", "providers") });\n', encoding="utf-8")
+    (tmp_path / "path.ts").write_text('const file = join(HERE, "src", "map", "providers");\n', encoding="utf-8")
+    assert old_path_mentions(tmp_path, ["route.ts"]) == []
+    assert [rel for rel, _, _ in old_path_mentions(tmp_path, ["path.ts"])] == ["path.ts"]
 
 
 def test_no_tracked_file_names_an_old_path() -> None:

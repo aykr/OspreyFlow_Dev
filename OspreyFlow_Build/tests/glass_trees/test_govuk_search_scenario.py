@@ -92,7 +92,7 @@ ID = re.compile(r"^SP\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(SP\d+): """)
 PAGE_TEST_NAME = "search.test.ts"
 PATH = "/cases/search"
-EXPECTED_IDS = [f"SP{n}" for n in range(1, 18)]
+EXPECTED_IDS = [f"SP{n}" for n in range(1, 19)]
 JOURNEYS = ["B4"]
 ROW = "search"
 ROW_NAME = "Search and the results page"
@@ -134,6 +134,8 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the field census": ("SP15",),
     "the trees, the lists and the words": ("SP16",),
     "each check red against the real page with one thing changed": ("SP17",),
+    # GG2f1b: the form on each hit for an Editor.
+    "Add to the case's graph on each hit, for an Editor": ("SP18",),
 }
 
 
@@ -401,7 +403,8 @@ def module_problems(data: dict[str, Any]) -> list[str]:
         ("its id", f'id: "{ROW}"'),
         ("its path", f'path: "{PATH}"'),
         ("the GOV.UK tree alone", 'trees: ["govuk"]'),
-        ("GET alone", 'methods: ["GET"]'),
+        # GG2f1b: GET, and POST for each hit's Add to the case's graph (`graphSeed.ts`).
+        ("GET and POST", 'methods: ["GET", "POST"]'),
     ):
         if needle not in text:
             found.append(f"the page module does not name {label}: {needle!r}")
@@ -685,7 +688,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the search path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/search"'), module_problems, "its path"),
     ("the page for both trees", _replace("page_module", 'trees: ["govuk"]', 'trees: ["default", "govuk"]'), module_problems, "GOV.UK tree alone"),
-    ("the page answering POST", _replace("page_module", 'methods: ["GET"]', 'methods: ["GET", "POST"]'), module_problems, "GET alone"),
+    ("the page answering PUT too", _replace("page_module", 'methods: ["GET", "POST"]', 'methods: ["GET", "POST", "PUT"]'), module_problems, "GET and POST"),
     ("the page under another row", _replace("page_module", f'id: "{ROW}"', 'id: "cases-and-views"'), module_problems, "its id"),
     (
         "the page left out of the table of pages",

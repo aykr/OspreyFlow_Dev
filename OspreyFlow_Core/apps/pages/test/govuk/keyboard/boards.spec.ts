@@ -7,6 +7,8 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
+import { OFFERED_BOARD_ACTIONS } from "../../../modules/board/move.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { BOARD_TAB_ORDER, CONFIRM_TAB_ORDER, DRAWS, DRAW_BOARD_TAB_ORDER, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, QUAY_PATH, openBoards, withBoards } from "../boardsServer.js";
@@ -53,9 +55,11 @@ test.describe("the boards page with scripts", () => {
       // The board's picture (GG4e1; scenario BD54) is one image above the tables: no stop of its own, and no action to reach.
       await expect(page.getByRole("img", { name: "A picture of the board; the same items and links are in the tables below" })).toBeVisible();
       expect(await tabOrder(page)).toEqual(BOARD_TAB_ORDER);
+      registerCovered("BOARD_ACTIONS", "open-a-board-from-the-boards-list-by-keyboard");
       await page.getByRole("link", { name: "Back to this case's boards" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour$`));
+      registerCovered("BOARD_ACTIONS", "go-back-to-the-boards-by-keyboard");
       await page.getByRole("link", { name: "Back to this case" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
@@ -105,6 +109,7 @@ test.describe("the boards page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=b-made-1$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Supply routes");
+      registerCovered("BOARD_ACTIONS", "make-a-blank-board-by-keyboard");
     }, DRAWS);
   });
 
@@ -119,6 +124,7 @@ test.describe("the boards page with scripts", () => {
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=k-empty$`));
       await expect(page.getByRole("definition").first()).toHaveText("Shared with the case");
       await expect(page.getByRole("button", { name: "Share with the case" })).toHaveCount(0);
+      registerCovered("BOARD_ACTIONS", "share-a-board-with-the-case-by-keyboard");
     }, DRAWS);
   });
 
@@ -233,4 +239,10 @@ test.describe("the boards page with scripts", () => {
       await expect(page.getByRole("table", { name: "Drawn items on this board" })).toHaveCount(0);
     }, DRAWS);
   });
+});
+
+// I7 on the board page (slice GG4e2; scenario BD67): every `BOARD_ACTIONS` id the page offers was proved by a case, here or in
+// `board-module.spec.ts` (which runs before this file). The ids it does not offer are tabled in `pageRegistries.ts`.
+test("BK11: every board action the page offers was proved by a case above", () => {
+  assertAllCovered("BOARD_ACTIONS", OFFERED_BOARD_ACTIONS);
 });

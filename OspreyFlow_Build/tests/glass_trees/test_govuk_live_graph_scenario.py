@@ -56,6 +56,10 @@ LABELS_SPEC = PAGES / "test" / "govuk" / "live-labels.spec.ts"
 OVERCAP_SPEC = PAGES / "test" / "govuk" / "live-graph-over-cap.spec.ts"
 LIT_SPEC = PAGES / "test" / "govuk" / "live-lit.spec.ts"
 PLAY_SPEC = PAGES / "test" / "govuk" / "live-playback.spec.ts"
+#: GG2f1b: Add to the case's graph on a search hit, the page's server half.
+SEED_TEST = PAGES / "test" / "govuk" / "graph-seed.test.ts"
+#: PL8c: the panel frame on the live page, its server half.
+FRAME_TEST = PAGES / "test" / "govuk" / "live-frame.test.ts"
 BROWSER_TESTS = [
     PAGES / "test" / "govuk" / "live-graph.spec.ts",
     PAGES / "test" / "govuk" / "scripts-off" / "live-graph.spec.ts",
@@ -93,6 +97,8 @@ LABELS_NAME = "live-labels.spec.ts"
 OVERCAP_NAME = "live-graph-over-cap.spec.ts"
 LIT_NAME = "live-lit.spec.ts"
 PLAY_NAME = "live-playback.spec.ts"
+SEED_NAME = "graph-seed.test.ts"
+FRAME_NAME = "live-frame.test.ts"
 PATH = "/cases/graph"
 #: GG2e1's rows, then GG2e2's (the read-only actions and the live Matrix), then GG2f1a's (the expansion), each naming its own slice's
 #: page test.
@@ -116,9 +122,13 @@ OVERCAP_IDS = [f"GW{n}" for n in range(109, 112)]
 LIT_IDS = [f"GW{n}" for n in range(112, 119)]
 #: GG3i's: playback.
 PLAY_IDS = [f"GW{n}" for n in range(119, 126)]
-EXPECTED_IDS = PAGE_IDS + ACTION_IDS + EXPAND_IDS + BATCH_IDS + ADD_IDS + BATCH_SPEC_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS
+#: GG2f1b's: seeding from a search hit.
+SEED_IDS = [f"GW{n}" for n in range(126, 137)]
+#: PL8c's: the panel frame on the live page (the `panel-frames` row's, the owner's F2 (a)).
+FRAME_IDS = [f"GW{n}" for n in range(137, 146)]
+EXPECTED_IDS = PAGE_IDS + ACTION_IDS + EXPAND_IDS + BATCH_IDS + ADD_IDS + BATCH_SPEC_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS + SEED_IDS + FRAME_IDS
 #: The ids each row of FUNCTIONS.yaml carries: one page, one row (GG2f2's two pages have rows of their own).
-ROW_IDS = {"working-set": PAGE_IDS + ACTION_IDS + EXPAND_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS, "working-set-batch": BATCH_IDS + BATCH_SPEC_IDS, "working-set-add": ADD_IDS}
+ROW_IDS = {"working-set": PAGE_IDS + ACTION_IDS + EXPAND_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS + SEED_IDS, "working-set-batch": BATCH_IDS + BATCH_SPEC_IDS, "working-set-add": ADD_IDS, "panel-frames": FRAME_IDS}
 #: GG2f2's two pages: their paths and their modules.
 GG2F2_PAGES = {"/cases/graph/batch": ("working-set-batch", "batchExpansion.ts", "batchExpansionPage", '["GET", "POST"]'), "/cases/graph/add": ("working-set-add", "addByList.ts", "addByListPage", '["GET", "POST"]')}
 ROW = "working-set"
@@ -249,6 +259,28 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the day said at most once a second": ("GW123",),
     "no dated events: said, no playback": ("GW124",),
     "the playback ids offered and proved; the others listed": ("GW125",),
+    # GG2f1b's table.
+    "seed 1 an Editor adds a hit, scripts off": ("GW126",),
+    "seed 2 scripts on, the node from the stream once": ("GW127",),
+    "seed 3 not_shown said": ("GW128",),
+    "seed 4 a Viewer: no form, the 403 said": ("GW129",),
+    "seed 5 the case's refusals": ("GW130",),
+    "seed 6 a hand-made id sent as given": ("GW131",),
+    "seed 7 the cap's refusal for an add": ("GW132",),
+    "seed 8 a 409 not the cap's": ("GW133",),
+    "seed 9 no internal id": ("GW134",),
+    "seed 10 the fixture refuses as the route": ("GW135",),
+    "seed 11 keyboard": ("GW136",),
+    # PL8c's table.
+    "frame 1 four named slots, scripts on": ("GW137",),
+    "frame 2 scripts off, no control": ("GW138",),
+    "frame 3 a slot filled through the list": ("GW139",),
+    "frame 4 two fillers refused": ("GW140",),
+    "frame 5 frame-scroll": ("GW141",),
+    "frame 6 the panel actions by keys": ("GW142",),
+    "frame 7 a stored order read as the store reads it": ("GW143",),
+    "frame 8 no request of its own": ("GW144",),
+    "frame 9 no style attribute": ("GW145",),
 }
 
 
@@ -313,6 +345,8 @@ def inputs() -> dict[str, Any]:
         "overcap_spec": read(OVERCAP_SPEC),
         "lit_spec": read(LIT_SPEC),
         "play_spec": read(PLAY_SPEC),
+        "seed_test": read(SEED_TEST) if SEED_TEST.is_file() else "",
+        "frame_test": read(FRAME_TEST) if FRAME_TEST.is_file() else "",
         "pages": {path: read(PAGES / "server" / module) for path, (_, module, _, _) in GG2F2_PAGES.items()},
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
@@ -346,6 +380,8 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             else OVERCAP_NAME if row_id in OVERCAP_IDS
             else LIT_NAME if row_id in LIT_IDS
             else PLAY_NAME if row_id in PLAY_IDS
+            else SEED_NAME if row_id in SEED_IDS
+            else FRAME_NAME if row_id in FRAME_IDS
             else PAGE_TEST_NAME
         )
         if own not in page_test:
@@ -371,6 +407,8 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         (OVERCAP_NAME, "overcap_spec", OVERCAP_IDS),
         (LIT_NAME, "lit_spec", LIT_IDS),
         (PLAY_NAME, "play_spec", PLAY_IDS),
+        (SEED_NAME, "seed_test", SEED_IDS),
+        (FRAME_NAME, "frame_test", FRAME_IDS),
     ):
         named = set(TITLE.findall(data[key]))
         for row_id in sorted(set(ids) & set(rows) - named):

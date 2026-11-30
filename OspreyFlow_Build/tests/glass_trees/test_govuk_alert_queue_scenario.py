@@ -235,10 +235,11 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     routed = {r["id"]: r["route"] for r in data["functions"] if r.get("route")}
     # Help's row (GR2a) and the alert monitoring row (GR3a, `/reports`) carry the routes on the line; the Admin People list's, trends shown
     # together's and this queue's do not, because each is one section of a function that is not complete.
-    if routed != {"help": "/help", "reports-figures": "/reports"}:
+    # PL8c's panel frame closes on the live graph, so `panel-frames` carries `/cases/graph` (the owner's F2 (a), 29 November 2026).
+    if routed != {"help": "/help", "reports-figures": "/reports", "panel-frames": "/cases/graph"}:
         found.append(f"the rows that have a route are {routed!r}, not Help's and the alert monitoring page's")
-    if len(data["functions"]) != 53:
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 53: this slice adds none (50 at this slice; GG2b added saved-view and GG2f2 working-set-batch and working-set-add since)")
+    if len(data["functions"]) != 56:
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 56: this slice adds none (50 at this slice; GG2b added saved-view, GG2f2 working-set-batch and working-set-add, GG5e1 site-plans, GG4g find-connections and GG4g2 pathfinder since)")
     return found
 
 

@@ -1,5 +1,11 @@
 export const ALLOWED_DRAWING: string[];
 export const DRAWING_MODULES: Record<string, string[]>;
+/** The package an import path names: its first segment, or its first two when scoped (slice GG5f). */
+export function packageOf(path: string): string;
+/** Whether a bundle whose allowance is `allowed` may import `path`, by its package's whole name (slice GG5f). */
+export function drawingAllowed(path: string, allowed: readonly string[]): boolean;
+/** The allowed package whose own declared dependency `path` is, when `importer` lies inside it; otherwise `undefined` (slice GG5f). */
+export function bundledBy(importer: string, path: string, allowed: readonly string[]): string | undefined;
 export const DRAWING_WORKERS: Record<string, { package: string; file: string; stem: string }>;
 
 export interface FontEntry {

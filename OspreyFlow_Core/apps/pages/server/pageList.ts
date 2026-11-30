@@ -33,7 +33,12 @@ import { savedViewPage } from "./savedView.js";
 import { liveGraphPage } from "./liveGraph.js";
 import { batchExpansionPage } from "./batchExpansion.js";
 import { addByListPage } from "./addByList.js";
+import { caseMapPage } from "./caseMap.js";
+import { sitePlansPage } from "./sitePlans.js";
 import { timelinePage } from "./timeline.js";
+import { explorePage } from "./explore.js";
+import { connectionsPage } from "./connections.js";
+import { pathsPage } from "./paths.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -56,5 +61,10 @@ export const PAGES: readonly PageModule[] = [
   liveGraphPage,
   batchExpansionPage,
   addByListPage,
+  caseMapPage,
+  sitePlansPage,
   timelinePage,
+  explorePage,
+  connectionsPage,
+  pathsPage,
 ];

@@ -3,7 +3,7 @@
 Amendment 1 says the GOV.UK tree is *complete* when every row of `FUNCTIONS.yaml` has its page, less the
 owner-agreed lines of `PARITY_EXCEPTIONS.yaml`. It names no schema; the owner accepted these columns.
 
-  FUNCTIONS.yaml            functions: one row per function, 53 in all (the 46 rows of the front-end
+  FUNCTIONS.yaml            functions: one row per function, 56 in all (GG5e1 added `site-plans`, GG4g `find-connections`, GG4g2 `pathfinder`; the 46 rows of the front-end
                             inventory, part B, the sign-in page's GOV.UK assets, the three rows the
                             owner's rulings of 24 November 2026 added by splitting two: `top-bar-home-help`
                             into `top-bar-home` and `help`, and `reports` into `reports-figures` and
@@ -71,7 +71,7 @@ SCRIPTS_OFF_REQUIRED = ("scripts-off-resize", "scripts-off-reorder", "scripts-of
 SCRIPTS_OFF_CLASS = (*SCRIPTS_OFF_REQUIRED, "scripts-off-live-working-set")
 
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-EXPECTED_FUNCTIONS = 53
+EXPECTED_FUNCTIONS = 56  # GG5e1: site-plans; GG4g: find-connections; GG4g2: pathfinder
 
 # Functions with no spec/08 scenario today (ADR-152 decision 12: each gets one before its page is built).
 # The list may only shrink: a new function with none fails the test. A slice that writes a scenario removes
@@ -89,7 +89,6 @@ KNOWN_WITHOUT_SCENARIO = {
     "needs-you",
     "top-bar-home",
     "govuk-frame",
-    "panel-frames",
     "sign-in-session",
     "signin-govuk-assets",
 }
@@ -230,8 +229,9 @@ def test_the_owners_rulings_of_20_november_are_in_the_files() -> None:
     rows = {row["id"]: row for row in functions_doc["functions"]}
     lines = exceptions_doc["exceptions"]
 
-    # Panel frames (517) and the Studio dataset map (482) are functions with an empty route, not exceptions.
-    assert rows["panel-frames"]["route"] == "" and rows["panel-frames"]["slice"] == "PL8"
+    # Panel frames (517) and the Studio dataset map (482) are functions, not exceptions. Panel frames' route is the live graph's since
+    # PL8c (the owner's F2 (a) of 29 November 2026: the row closes on the first product page with panels); the map's stays empty.
+    assert rows["panel-frames"]["route"] == "/cases/graph" and rows["panel-frames"]["slice"] == "PL8"
     assert rows["studio-dataset-map"]["route"] == "" and rows["studio-dataset-map"]["slice"] == "IS3"
     excepted = {line["id"] for line in lines}
     assert "panel-frames" not in excepted and "studio-dataset-map" not in excepted
