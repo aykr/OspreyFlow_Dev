@@ -1,4 +1,4 @@
-State: RUNNING (14:38 UTC: GOV.UK suite red in RS20 and RS5 (the canvas over the strictness form); fixing)
+State: RUNNING (14:46 UTC: RS20 fixed (9a7f13b41); make -k ci again, then the whole GOV.UK suite)
 
 # GRAPH bundle (bundle/graph), 30 November 2026
 
@@ -152,6 +152,20 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
 - After the origin/main merge: `glassShared.d.ts` lost GG4g's comment opener in the merge (typecheck red). Fixed as
   f61587388. `test_govuk_ownership_scenario.py` (ASK2, GG4h) still pinned the routed rows (six reds); it now holds only
   that Help keeps its route, as main's tests do (ASK2 fix after f61587388).
+- After the origin/main merge, `make test`: `test_guides_no_client_words.py` and `test_user_guide_ask_items.py` read
+  `apps/workspace/src/strength/words.ts` and `questions/AnswerActions.tsx`, whose words ASK2 (GG4i2, GA1e) moved to
+  `packages/glass-shared` (`strength/words.ts`, `questions/answerActions.ts`). Each now reads the shared file. Fixed as
+  49e01370f (ASK2).
+- **The GOV.UK browser suite, RS20 and RS5 (ASK2's GG4i3 on EXT1's PL8c frame), red on every run.** A mouse could not
+  press Match strictness: the live graph ran out of PL8c's flow frame and over every section after it, and the canvas's
+  `sigma-mouse` layer took the click. In a flow frame the work area and the canvas kept `flex: 1 1 0; min-height: 0`, so
+  the frame stayed at its 480 px floor while the graph inside was 1,806 px tall (measured in the browser). Fixed as
+  9a7f13b41 (EXT1) in `packages/design/panelFrame.css`: a flow frame's work area and canvas are `flex: none`, so they take
+  their content's height (the frame is now 1,808 px, and Match strictness starts below it). RS20 went from red to green
+  on the change alone. RS5 then passed alone and in its file, red once more only in a 238-case batch under load. The
+  frame's own keyboard spec passes (58).
+- Load flakes seen once and green alone: PK8 and PK9 (`keyboard/patterns.spec.ts`), AC9 (`ask.test.ts`), CS38
+  (`cases-new.test.ts`).
 
 ## Skipped (this server cannot run them)
 
@@ -161,6 +175,11 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
 - `tests/test_stack_lease.py::test_a_local_stack_never_reaches_the_server`: D246 sets `DOCKER_HOST` to its refusing
   socket, so the "host=local" assertion cannot hold here.
 - The timing budgets and the darwin-only snapshots.
+- In `make test`, the tests that run a container: `test_page_addresses_caddy.py` (40 errors), `test_gateway_token_reader_role.py`'s
+  pinned-image case, `test_stack_lease.py`'s local-stack case.
+- The page service's two traversal probes (`assetsTraversal.test.ts`, `foundation.test.ts`'s *probe is red*): red in the test
+  namespace on every branch and on main (the RULES and ADMIN bundles say the same).
+- harness-a11y needs `OSPREY_PORTS_SLOT` in a worktree; run with slot 23 inside the namespace, 34 passed.
 
 ## For the backlog
 
