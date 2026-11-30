@@ -52,7 +52,8 @@ WORDS = PAGES / "server" / "views" / "caseMapWords.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 ANALYTICS = CORE / "packages" / "schemas" / "analytics.py"
 
-SECTION = "## Scenario MP"
+# The case map's own heading in full: since STUDIO1, spec/08 also has the proposed link types' "Scenario MP" (IS2d), and before this one.
+SECTION = "## Scenario MP — A case's map"
 PARAGRAPH = "**The case map (slice GG5b2"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|'|`)(MP\d+): """)
 PATH = "/cases/map"
