@@ -1,4 +1,4 @@
-State: RUNNING (committing)
+State: READY at 572c72372, level with origin/main 06ed4e316
 
 # The RULES bundle (`bundle/rules`), 30 November 2026
 
