@@ -1,4 +1,4 @@
-State: RUNNING (14:02 UTC: make -k ci green bar the container targets; running make -k test, 3 workers)
+State: RUNNING (14:20 UTC: make ci and make test green bar skips, two guide tests fixed; running the GOV.UK browser suite)
 
 # GRAPH bundle (bundle/graph), 30 November 2026
 
