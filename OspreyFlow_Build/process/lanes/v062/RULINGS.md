@@ -3,6 +3,13 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, 16:16 UTC: FOR THE OWNER: the Admin bundle's session looks dead (the conductor)
+
+- **`bundle/admin`'s State line has not moved since 15:44 UTC** (32 minutes, past the owner's 30-minute rule). Its branch's last commit is also 15:44. The line read: "every unit in and the owner's checks done; the full gate waits for memory under 20 GB (22.1 GB)".
+- It may be still alive and only waiting for memory without writing its line, or it may have been stopped. Only the server can tell. **The owner's hand: check the session on the build account, and restart it if it is gone.**
+- **The other two are alive:** graph wrote at 15:50 (`make test` running in its full gate), and documents at 16:00 (`make -k ci` green but for the server's skips, `make test` running).
+- **The Mac is idle,** with nothing to cut until a bundle reads READY.
+
 ## 30 November 2026, about 14:00 UTC: 0.7.0 is the baseline, a fresh install (the owner, in chat)
 
 1. **Future releases upgrade from 0.7.0; nothing upgrades from 0.6.x.** Nothing is installed at a client, so 0.7.0 is a fresh install with no backward compatibility.
