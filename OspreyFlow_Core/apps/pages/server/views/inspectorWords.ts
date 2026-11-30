@@ -17,7 +17,9 @@ export {
   linkHistoryOf,
   linkInspection,
   linkNotesOf,
+  NOTE_WORDS,
   nodeInspection,
+  noteRefusalOf,
   sharedContactsOf,
 } from "@ospreyflow/glass-shared";
 export type { InspectorAnswer, InspectorView } from "@ospreyflow/glass-shared";

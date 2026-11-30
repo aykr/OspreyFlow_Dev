@@ -173,6 +173,10 @@ export * from "./inspector/intervalText";
 export * from "./inspector/propertyNames";
 export * from "./inspector/contactTypes";
 export * from "./inspector/inspectorView";
+// The inspector's writes (slice GG3d2): their words, and the change form's arithmetic moved from the workspace (I11).
+export * from "./inspector/inspectorWrite";
+export * from "./inspector/linkChangeForm";
+export * from "./inspector/linkHandling";
 export { LinkTypeError, type LinkTypeErrorKind, send as sendLinkType } from "./linktypes/http";
 export * from "./linktypes/linkTypesApi";
 export * from "./linktypes/modelProposalsApi";

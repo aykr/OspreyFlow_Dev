@@ -11,7 +11,7 @@
 // spine (GG2b's `CANVAS_ACTIONS`, GG2e2's `MATRIX_ACTIONS`) and GG4e2's `BOARD_ACTIONS`.
 
 import { NOT_OFFERED_LIVE_ACTIONS } from "../../../modules/graph/liveActions.js";
-import { NOT_OFFERED_INSPECTOR_ACTIONS, NOT_OFFERED_LINK_EVENTS_ACTIONS } from "../../../modules/graph/liveInspector.js";
+import { NOT_OFFERED_INSPECTOR_ACTIONS, NOT_OFFERED_LINK_CHANGE_ACTIONS, NOT_OFFERED_LINK_EVENTS_ACTIONS, NOT_OFFERED_LINK_NOTES_ACTIONS } from "../../../modules/graph/liveInspector.js";
 
 export interface NotYetOffered {
   readonly registry: string;
@@ -25,6 +25,8 @@ export const PAGE_REGISTRIES: readonly string[] = [
   "TIMELINE_PLAYBACK_ACTIONS",
   "INSPECTOR_ACTIONS",
   "LINK_EVENTS_ACTIONS",
+  "LINK_NOTES_ACTIONS",
+  "LINK_CHANGE_ACTIONS",
 ];
 
 export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
@@ -42,4 +44,7 @@ export const NOT_YET_OFFERED: readonly NotYetOffered[] = [
   // GG3d1 offers a part's fold and the events' pages on the live graph's inspector; the rest are the live page's own lists, read as they are.
   ...Object.entries(NOT_OFFERED_INSPECTOR_ACTIONS).map(([id, by]) => ({ registry: "INSPECTOR_ACTIONS", id, by })),
   ...Object.entries(NOT_OFFERED_LINK_EVENTS_ACTIONS).map(([id, by]) => ({ registry: "LINK_EVENTS_ACTIONS", id, by })),
+  // GG3d2 offers a link's notes and its change on the live graph's inspector.
+  ...Object.entries(NOT_OFFERED_LINK_NOTES_ACTIONS).map(([id, by]) => ({ registry: "LINK_NOTES_ACTIONS", id, by })),
+  ...Object.entries(NOT_OFFERED_LINK_CHANGE_ACTIONS).map(([id, by]) => ({ registry: "LINK_CHANGE_ACTIONS", id, by })),
 ];

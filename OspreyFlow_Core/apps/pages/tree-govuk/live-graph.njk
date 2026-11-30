@@ -151,7 +151,7 @@
 </div>
 <p id="live-graph-scripts-off">{{ words.needsScripts }}</p>
 {% elif part == "inspector" %}
-{{ drawInspector(inspector, inspectorWords) }}
+{{ drawInspector(inspector, inspectorWords, csrfToken) }}
 {% endif %}
 {% endcall %}
 <h2>{{ words.viewsCaption }}</h2>

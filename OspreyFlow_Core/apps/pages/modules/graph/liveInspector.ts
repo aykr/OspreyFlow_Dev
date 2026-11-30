@@ -20,8 +20,11 @@ import {
   nodeInspection,
   sharedContactsOf,
 } from "@ospreyflow/glass-shared";
+import { CHANGE_WORDS, initialDraft } from "@ospreyflow/glass-shared";
+import { changeable, openChange } from "./liveLinkChange.js";
 import type {
   ContactTypeLike,
+  InspectorForm,
   ContactsAsk,
   InspectorAction,
   InspectorAnswer,
@@ -34,22 +37,34 @@ import type {
 } from "@ospreyflow/glass-shared";
 
 /** The registry ids the inspector offers on the live page (rule 13), each proved in `test/govuk/keyboard/inspector.spec.ts`. */
-export const OFFERED_INSPECTOR_ACTIONS = ["a-part-opens-and-folds-by-keyboard"] as const;
+export const OFFERED_INSPECTOR_ACTIONS = ["a-part-opens-and-folds-by-keyboard", "opening-change-this-link-opens-the-form", "lower-a-links-handling-with-a-confirmation-by-keyboard"] as const;
 export const OFFERED_LINK_EVENTS_ACTIONS = ["events-list-newest-first-and-show-more-by-keyboard"] as const;
+/** GG3d2: a link's notes, as server forms the module also draws, and a link's change. */
+export const OFFERED_LINK_NOTES_ACTIONS = ["ctrl-enter-adds-a-note", "add-note-button-by-keyboard", "edit-own-note-and-save-by-keyboard", "delete-own-note-by-keyboard-after-confirming", "cancel-a-delete-by-keyboard"] as const;
+export const OFFERED_LINK_CHANGE_ACTIONS = ["enter-on-change-this-link-opens-the-form-at-the-type", "change-the-type-and-save-with-ctrl-enter", "save-needs-a-reason", "escape-closes-the-form-and-changes-nothing", "choose-what-stands-behind-the-link-before-saving"] as const;
 
 /** The ids of the two registries the live page does not offer, each with the part that will (I7a's table reads these). */
 export const NOT_OFFERED_INSPECTOR_ACTIONS: Readonly<Record<string, string>> = {
-  "opening-change-this-link-opens-the-form": "GG3d2",
-  "a-menu-hand-over-opens-its-part": "GG3d2",
+  // The live page's link menu is GG2f1's: a hand-over from it into a part of the inspector is its own.
+  "a-menu-hand-over-opens-its-part": "GG2f1",
   // The ask is offered and proved by keys here (IK3); the id's second half, adding the pair to the graph, is GG2f's.
   "ask-who-shares-contacts-and-add-a-pair-by-keyboard": "GG2f1",
-  "lower-a-links-handling-with-a-confirmation-by-keyboard": "GG3d2",
   "set-an-entitys-own-picture-by-keyboard": "GG4f1",
   "remove-an-entitys-own-picture-by-keyboard": "GG4f1",
   "score-a-neighbourhoods-risk-by-keyboard": "GG4h",
   "expand-a-node-from-the-inspector-by-keyboard": "GG2f1",
   "explain-a-links-strength-by-keyboard": "GG4i1",
   "read-a-links-raw-sum-under-rarity-plus-adds-by-keyboard": "GG4i1",
+};
+/** GG3d2: a note's edit is a page of its own (`&change-note=`), so Escape has no edit to cancel in place: no part offers it yet. */
+export const NOT_OFFERED_LINK_NOTES_ACTIONS: Readonly<Record<string, string>> = {
+  "escape-cancels-an-edit-and-returns-focus": "unowned",
+};
+export const NOT_OFFERED_LINK_CHANGE_ACTIONS: Readonly<Record<string, string>> = {
+  // The live page's link menu is GG2f1's.
+  "opened-by-the-link-menu-lands-on-the-type": "GG2f1",
+  // *Define a new type…* (ADR-090) is IS2b1's, which is not yet a row of the line.
+  "define-a-new-type-by-keyboard-and-it-is-chosen": "unowned",
 };
 export const NOT_OFFERED_LINK_EVENTS_ACTIONS: Readonly<Record<string, string>> = {
   "enter-on-an-email-opens-it-and-back-returns": "GG3d2",
@@ -82,7 +97,7 @@ export const contactsUrl = (caseId: string, nodeId: string, edgeType: string, li
 /** What the page tells the inspector about the selection, from its store. */
 export type Selected =
   | { kind: "none" }
-  | { kind: "link"; id: string; details: InspectorLinkDetails; source: Parameters<typeof eventsNoun>[1] }
+  | { kind: "link"; id: string; details: InspectorLinkDetails; source: Parameters<typeof eventsNoun>[1]; edge?: Parameters<typeof initialDraft>[0] & { id: string; provenance?: { drawn?: unknown } | null }; sourceType?: string; targetType?: string }
   | { kind: "node"; id: string; details: InspectorNodeDetails };
 
 export interface InspectorOptions {
@@ -90,6 +105,14 @@ export interface InspectorOptions {
   place: InspectorPlace;
   box: HTMLElement;
   fetcher?: Fetcher;
+  /** GG3d2: the page's anti-forgery token, for the note forms the module draws and the change it sends. */
+  csrf?: string;
+  /** GG3d2: where the change form opens, beside the box (a redraw of the box never touches it). */
+  changeSlot?: HTMLElement | null;
+  /** GG3d2: where a write's outcome is said. */
+  said?: HTMLElement | null;
+  /** GG3d2: the change is done; the page selects the new link once its replace delta is in the store. */
+  relink?: (newId: string) => void;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
@@ -101,7 +124,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
 
 /** Draws a view into the box, in the template's structure; each action a button that calls `act`. Each part keeps the open or folded
  * state the reader gave it while the same selection is shown. */
-export function drawInspection(box: HTMLElement, view: InspectorView | null, act: (action: InspectorAction) => void, folded: ReadonlySet<string> = new Set()): void {
+export function drawInspection(box: HTMLElement, view: InspectorView | null, act: (action: InspectorAction) => void, folded: ReadonlySet<string> = new Set(), csrf = ""): void {
   const heading = el("p", "govuk-body inspector__heading", view ? view.heading : INSPECTOR_WORDS.nothing);
   heading.id = "inspector-heading";
   const items = (list: readonly InspectorItem[]): HTMLElement[] => {
@@ -114,6 +137,12 @@ export function drawInspection(box: HTMLElement, view: InspectorView | null, act
         const a = el("a", "govuk-link", item.link.words);
         a.href = item.link.href;
         a.setAttribute("aria-label", item.link.name);
+        li.append(document.createTextNode(" "), a);
+      }
+      for (const more of item.links ?? []) {
+        const a = el("a", "govuk-link", more.words);
+        a.href = more.href;
+        a.setAttribute("aria-label", more.name);
         li.append(document.createTextNode(" "), a);
       }
       ul.append(li);
@@ -157,15 +186,105 @@ export function drawInspection(box: HTMLElement, view: InspectorView | null, act
       body.append(g);
     }
     body.append(...actions(part.actions));
+    // GG3d2: the notes' server forms, as the template draws them, with the page's token.
+    for (const form of part.forms) body.append(noteForm(form, csrf));
     details.append(summary, body);
     return details;
   });
   box.replaceChildren(heading, ...parts);
 }
 
+/** A note's server form, in the template's structure (`tree-govuk/inspector.njk`'s `inspectorForm`). */
+function noteForm(f: InspectorForm, csrf: string): HTMLFormElement {
+  const form = el("form", "inspector__form");
+  form.method = "post";
+  form.action = f.action;
+  form.noValidate = true;
+  form.setAttribute("data-inspector-form", f.id);
+  const hidden = (name: string, value: string): HTMLInputElement => {
+    const input = el("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value;
+    return input;
+  };
+  form.append(hidden("_csrf", csrf), ...f.hidden.map((h) => hidden(h.name, h.value)), el("h3", "govuk-heading-s", f.title));
+  if (f.error) {
+    const summary = el("div", "govuk-error-summary");
+    summary.setAttribute("role", "alert");
+    summary.append(el("p", "govuk-body govuk-error-summary__body", f.error));
+    form.append(summary);
+  }
+  form.append(...f.says.map((line) => el("p", "govuk-body inspector__says", line)));
+  if (f.textarea) {
+    const group = el("div", f.error ? "govuk-form-group govuk-form-group--error" : "govuk-form-group");
+    const label = el("label", "govuk-label", f.textarea.label);
+    label.htmlFor = f.textarea.id;
+    const hint = el("div", "govuk-hint", f.textarea.hint);
+    hint.id = f.textarea.id + "-hint";
+    const area = el("textarea", "govuk-textarea");
+    area.id = f.textarea.id;
+    area.name = f.textarea.name;
+    area.rows = 4;
+    area.setAttribute("aria-describedby", hint.id);
+    area.value = f.textarea.value;
+    group.append(label, hint, area);
+    form.append(group);
+  }
+  const p = el("p");
+  const submit = el("button", "govuk-button", f.submit);
+  submit.type = "submit";
+  p.append(submit);
+  if (f.cancel) {
+    const a = el("a", "govuk-link", f.cancel.words);
+    a.href = f.cancel.href;
+    p.append(document.createTextNode(" "), a);
+  }
+  form.append(p);
+  return form;
+}
+
+/** GG3d2: whether the reader may write here, read once as the person: an Editor or Author of the case (the case list's `level`) holding
+ * `edit_graph` (`GET /v1/me/rights`). A read that fails offers nothing; the route decides all the same. */
+export async function readWriting(caseId: string, fetcher: Fetcher = (u, i) => fetch(u, i)): Promise<{ may: boolean; author: boolean }> {
+  const json = async (url: string): Promise<unknown> => {
+    try {
+      const answer = await fetcher(url, { credentials: "same-origin", headers: { Accept: "application/json" } });
+      return answer.ok ? await answer.json() : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const [listed, rights] = await Promise.all([json("/v1/investigations"), json("/v1/me/rights")]);
+  const row = Array.isArray(listed) ? (listed as unknown[]).find((r) => typeof r === "object" && r !== null && (r as Record<string, unknown>)["id"] === caseId) : undefined;
+  const level = (row as Record<string, unknown> | undefined)?.["level"];
+  const held = (rights as { rights?: unknown } | undefined)?.rights;
+  const may = (level === "editor" || level === "author") && Array.isArray(held) && held.includes("edit_graph");
+  return { may, author: may && level === "author" };
+}
+
 /** The inspector's state for one page: the selection shown, its answers, and the guard. */
 export function attachInspector(options: InspectorOptions): { select(selected: Selected, types: readonly (ContactTypeLike & { label?: string | null })[]): void } {
   const { caseId, place, box } = options;
+  const csrf = options.csrf ?? "";
+  // GG3d2: who may write, read once; the panel is drawn again when it is known.
+  let writing = { may: false, author: false };
+  void readWriting(caseId, options.fetcher).then((known) => {
+    writing = known;
+    // Until the reader selects something, what the server drew for the address stays.
+    if (current.kind !== "none") draw();
+  });
+  let closeChange: (() => void) | null = null;
+  // The change's sentence stays while the new link it made is selected, and goes with any other selection.
+  let relinking = false;
+  // Ctrl+Enter in a note's box sends its form (`ctrl-enter-adds-a-note`), whichever drew it: the server or this module.
+  box.addEventListener("keydown", (event) => {
+    const target = event.target as HTMLElement | null;
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && target instanceof HTMLTextAreaElement && target.form?.hasAttribute("data-inspector-form")) {
+      event.preventDefault();
+      target.form.requestSubmit();
+    }
+  });
   let shownKey = "";
   let controller: AbortController | null = null;
   let generation = 0;
@@ -197,6 +316,8 @@ export function attachInspector(options: InspectorOptions): { select(selected: S
         history: history as never,
         events,
         notes: notes as never,
+        notesWrite: { may: writing.may },
+        changeOffered: writing.may && current.edge !== undefined && changeable(current.edge),
       });
     return nodeInspection({ place, nodeId: current.id, details: current.details, contactTypes: contactTypes(current.details.type, edgeTypes), types: edgeTypes, asks });
   };
@@ -211,7 +332,7 @@ export function attachInspector(options: InspectorOptions): { select(selected: S
     // Where the reader is in the panel, found again in the new drawing: the same part, the same kind of control, the same words.
     const at = box.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
     const was = at ? { part: at.closest("[data-part]")?.getAttribute("data-part") ?? "", tag: at.tagName, words: at.textContent ?? "" } : null;
-    drawInspection(box, next, act, folded);
+    drawInspection(box, next, act, folded, csrf);
     if (was && focusedWords === null) {
       const within = was.part ? `[data-part="${was.part}"] ` : "";
       const same = Array.from(box.querySelectorAll<HTMLElement>(within + was.tag)).find((e) => e.textContent === was.words);
@@ -235,6 +356,28 @@ export function attachInspector(options: InspectorOptions): { select(selected: S
     });
   };
   function act(action: InspectorAction): void {
+    if (current.kind === "link" && action.kind === "change-link" && current.edge && options.changeSlot) {
+      const shown = current;
+      const edge = current.edge;
+      void openChange({
+        caseId,
+        csrf,
+        slot: options.changeSlot,
+        edge,
+        sourceType: shown.sourceType ?? "",
+        targetType: shown.targetType ?? "",
+        author: writing.author,
+        opener: () => box.querySelector<HTMLElement>('button[data-inspector-action="change-link"]'),
+        done: (newId) => {
+          closeChange = null;
+          if (options.said) options.said.textContent = CHANGE_WORDS.changed;
+          relinking = true;
+          options.relink?.(newId);
+        },
+        fetcher: options.fetcher,
+      }).then((close) => void (closeChange = close));
+      return;
+    }
     if (current.kind === "link" && action.kind === "events" && action.offset !== undefined) {
       events = { kind: "waiting" };
       focusAfter = action.words;
@@ -263,8 +406,15 @@ export function attachInspector(options: InspectorOptions): { select(selected: S
       if (key === "" && shownKey === "") return;
       current = selected;
       if (key === shownKey) return draw();
-      // A new selection: the reads of the one before are aborted and their answers dropped; nothing of theirs is kept.
+      // A new selection: the reads of the one before are aborted and their answers dropped; nothing of theirs is kept. An open change
+      // form is of the link it was opened on, so it closes too.
       shownKey = key;
+      if (closeChange) {
+        options.changeSlot?.replaceChildren();
+        closeChange = null;
+      }
+      if (!relinking && options.said) options.said.textContent = "";
+      relinking = false;
       generation += 1;
       controller?.abort();
       controller = null;

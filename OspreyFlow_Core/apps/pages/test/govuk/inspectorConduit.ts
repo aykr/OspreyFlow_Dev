@@ -89,7 +89,41 @@ export interface LinkWorld {
   /** How many events stand behind the link (each made by `eventOf`). */
   events?: number;
   notes?: ReturnType<typeof noteOf>[];
+  /** GG3d2: the link as the store holds it, for its change (`LinkChangeRequest` is checked against it). */
+  edge?: LinkEdge;
 }
+
+/** The part of a link its change reads: its type, its ends' types, what it records, and how it is marked. */
+export interface LinkEdge {
+  type: string;
+  source: string;
+  target: string;
+  sourceType: string;
+  targetType: string;
+  properties: Record<string, unknown>;
+  interval: { valid_from: string; valid_to: string | null } | null;
+  occurrences: number;
+  classification: string;
+  /** Drawn on a board (ADR-143 C15): refused here, changed on its board. */
+  drawn?: boolean;
+}
+
+/** The deployment's scheme, lowest first (`GET /v1/handling-scheme`). */
+export const SCHEME = {
+  name: "synthetic",
+  classification: ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"],
+  handling_codes: { P: { label: "Permitted", dissemination: "permitted" } },
+  action_codes: {},
+  sanitisation_codes: {},
+};
+
+/** The case's link types (`GET …/link-types`'s `types[].definition`), each with its properties and basis. */
+export const CASE_LINK_TYPES = [
+  { name: "SUPPLIES", from: ["Organisation"], to: ["Organisation", "Location"], label: "Supplies", basis: "direct", properties: [{ name: "quantity", type: "integer", required: false }] },
+  { name: "DELIVERS_TO", from: ["Organisation", "Vehicle"], to: ["Location", "Organisation"], label: "Delivers to", basis: "probabilistic", properties: [] },
+  { name: "OWNS", from: ["Person", "Organisation"], to: ["Vessel", "Vehicle"], label: "Owns", basis: "direct", properties: [] },
+  { name: "SAME_AS", from: ["*"], to: ["*"], label: "Same as", basis: "probabilistic", properties: [] },
+];
 
 export interface InspectorWorld {
   /** Each reader's own working set's links, by their token's place: a link not here answers `link_not_found` to that reader. */
@@ -100,6 +134,16 @@ export interface InspectorWorld {
   delays?: { path: string; ms: number }[];
   /** A read whose path holds this text answers with this status and body in place of its own. */
   answers?: { path: string; status: number; body: unknown }[];
+  /** GG3d2: the case reads a composite (`composite_read_only` on every change). */
+  composite?: boolean;
+}
+
+/** GG3d2: the writes, each with its body as sent. */
+export interface Written {
+  method: string;
+  path: string;
+  token: string;
+  body: unknown;
 }
 
 export interface Recorded {
@@ -121,11 +165,151 @@ const intIn = (value: string | undefined, low: number, high: number, fallback: n
   return n >= low && n <= high ? n : null;
 };
 
-export function inspectorFixture(options: { caseId: string; readers: InspectorReader[]; world: InspectorWorld }): { calls: Recorded[]; handle: (req: IncomingMessage, res: ServerResponse) => boolean } {
+const NOTES = /^\/v1\/investigations\/([^/]+)\/links\/([^/]+)\/notes(?:\/([^/]+))?$/;
+const CHANGE = /^\/v1\/investigations\/([^/]+)\/links\/([^/]+)\/change$/;
+const LINK_TYPES = /^\/v1\/investigations\/([^/]+)\/link-types$/;
+const RANK: Record<Level, number> = { viewer: 1, editor: 2, author: 3 };
+const CHANGE_KEYS = new Set(["reason", "type", "properties", "interval", "occurrences", "basis", "handling", "confirm_lower"]);
+const MAX_NOTE = 4000;
+const MAX_REASON = 1000;
+
+/**
+ * GG3d2's writes and the change form's two reads, **in the order the service checks** (`services/api/app.py`, `link_notes.py`,
+ * `link_changes.py`): the bearer, the route's right (`edit_graph`: 403 `right_required`), the case's gate (no level: 404; below Editor:
+ * 403), the body (pydantic first, then the service), then the link (`link_not_found`), then for a note: `note_not_found`, then
+ * `note_not_yours`; for a change: `drawn_on_its_board` (409), `composite_read_only` (409), the reason (`invalid_link_change`, 422), a
+ * same-as link (`resolution_link`, 422), a type the ends do not allow (`invalid_link_change`), `nothing_changed` (422), and a lower
+ * marking: `lowering_needs_author` (403) for anyone but the Author, then `confirm_lower_handling` (409) without the confirmation.
+ */
+function writeAnswer(
+  options: { caseId: string; readers: InspectorReader[]; world: InspectorWorld; push?: (frame: Record<string, unknown>) => void },
+  method: string,
+  path: string,
+  token: string,
+  body: unknown,
+): [number, unknown] {
+  const place = options.readers.findIndex((r) => r.token === token);
+  const reader = options.readers[place];
+  if (!reader) return [401, { detail: "Not authenticated" }];
+  const linkTypes = LINK_TYPES.exec(path);
+  if (path === "/v1/handling-scheme") return method === "GET" ? [200, SCHEME] : [405, { detail: "Method Not Allowed" }];
+  if (linkTypes) {
+    if (method !== "GET") return [405, { detail: "Method Not Allowed" }];
+    if (!(reader.rights ?? ["investigate"]).includes("investigate")) return [403, RIGHT_REQUIRED];
+    if (linkTypes[1] !== options.caseId || reader.level === undefined) return [404, NOT_FOUND_CASE];
+    return [200, { types: CASE_LINK_TYPES.map((definition) => ({ definition, proposal_id: null })) }];
+  }
+  const notes = NOTES.exec(path);
+  const change = CHANGE.exec(path);
+  const allowed = notes ? (notes[3] === undefined ? ["POST"] : ["PUT", "DELETE"]) : ["POST"];
+  if (!allowed.includes(method)) return [405, { detail: "Method Not Allowed" }];
+  if (!(reader.rights ?? ["investigate"]).includes("edit_graph")) return [403, { detail: { error: "right_required", right: "edit_graph" } }];
+  const caseId = (notes ?? change)?.[1];
+  if (caseId !== options.caseId || reader.level === undefined) return [404, NOT_FOUND_CASE];
+  if (RANK[reader.level] < RANK.editor) return [403, { detail: "This needs Editor access to the case." }];
+  const links = options.world.links[place] ?? {};
+  const linkId = (notes ?? change)?.[2] as string;
+  const record = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
+  if (notes) {
+    const noteId = notes[3];
+    if (method !== "DELETE") {
+      if (typeof record["body"] !== "string") return [422, { detail: [{ loc: ["body", "body"], msg: "Field required" }] }];
+      const text = (record["body"] as string).trim();
+      if (text === "") return [422, { error: "invalid_note", detail: "A note cannot be empty." }];
+      if (text.length > MAX_NOTE) return [422, { error: "invalid_note", detail: `A note can be at most ${MAX_NOTE} characters.` }];
+    }
+    const link = links[linkId];
+    if (!link) return [404, LINK_NOT_FOUND];
+    link.notes ??= [];
+    if (noteId === undefined) {
+      const made = { ...noteOf(`note-${link.notes.length + 1}-${Date.now()}`, (record["body"] as string).trim(), true, null), edge_id: linkId, created_at: "2026-03-12T10:00:00Z" };
+      link.notes.unshift(made);
+      return [201, made];
+    }
+    const note = link.notes.find((n) => n.id === noteId);
+    if (!note) return [404, { error: "note_not_found" }];
+    if (!note.mine) return [403, { error: "note_not_yours", detail: "Only the person who wrote a note can change or remove it." }];
+    if (method === "DELETE") {
+      link.notes = link.notes.filter((n) => n.id !== noteId);
+      return [204, null];
+    }
+    note.body = (record["body"] as string).trim();
+    note.edited_at = "2026-03-12T11:00:00Z";
+    return [200, note];
+  }
+  // A change. `LinkChangeRequest` forbids a key it does not have, and requires `reason`.
+  if (Object.keys(record).some((key) => !CHANGE_KEYS.has(key)) || typeof record["reason"] !== "string") return [422, { detail: [{ loc: ["body"], msg: "invalid" }] }];
+  const link = links[linkId];
+  if (!link || !link.edge) return [404, LINK_NOT_FOUND];
+  const edge = link.edge;
+  if (edge.drawn) return [409, { error: "drawn_on_its_board", detail: "This was drawn on a board: only the person who drew it changes or withdraws it, there (Edit on board)." }];
+  if (options.world.composite) return [409, { error: "composite_read_only", detail: "This case reads a combined dataset, which cannot be changed yet. Nothing was written." }];
+  const reason = (record["reason"] as string).trim();
+  if (reason === "" || reason.length > MAX_REASON) return [422, { error: "invalid_link_change", detail: reason === "" ? "Say why the link is being changed." : `A reason can be at most ${MAX_REASON} characters.` }];
+  if (edge.type === "SAME_AS" || edge.type === "NOT_SAME_AS") return [422, { error: "resolution_link", detail: "Same-as links are confirmed or marked, not edited." }];
+  const type = typeof record["type"] === "string" ? (record["type"] as string) : edge.type;
+  const def = CASE_LINK_TYPES.find((t) => t.name === type);
+  if (!def || def.name === "SAME_AS" || !def.from.includes(edge.sourceType) || !def.to.includes(edge.targetType)) return [422, { error: "invalid_link_change", detail: `A link from ${edge.sourceType} to ${edge.targetType} cannot be ${type}.` }];
+  const handling = record["handling"] as { classification?: string } | undefined;
+  const wanted = handling?.classification ?? edge.classification;
+  const changed =
+    type !== edge.type ||
+    ("properties" in record && JSON.stringify(record["properties"]) !== JSON.stringify(edge.properties)) ||
+    ("interval" in record && JSON.stringify(record["interval"]) !== JSON.stringify(edge.interval)) ||
+    ("occurrences" in record && record["occurrences"] !== edge.occurrences) ||
+    "basis" in record ||
+    wanted !== edge.classification;
+  if (!changed) return [422, { error: "nothing_changed", detail: "Nothing about the link would change." }];
+  if (SCHEME.classification.indexOf(wanted) < SCHEME.classification.indexOf(edge.classification)) {
+    if (reader.level !== "author") return [403, { error: "lowering_needs_author", detail: "Lowering a link's handling needs Author access." }];
+    if (record["confirm_lower"] !== true) return [409, { error: "confirm_lower_handling", detail: "Confirm that you mean to lower the handling." }];
+  }
+  // Done: a new link replaces the old in the working set, with the old one's notes and the change in its history.
+  const newId = `${linkId}-v${(link.history?.length ?? 0) + 2}`;
+  const after = { type, properties: (record["properties"] as Record<string, unknown> | undefined) ?? edge.properties, interval: "interval" in record ? (record["interval"] as LinkEdge["interval"]) : edge.interval, occurrences: (record["occurrences"] as number | undefined) ?? edge.occurrences };
+  const entry = { id: `chg-${newId}`, investigation_id: options.caseId, edge_id: newId, previous_edge_id: linkId, changed_by: "acct-reader", changed_at: "2026-03-12T12:00:00Z", reason, before: { type: edge.type, properties: edge.properties, interval: edge.interval, occurrences: edge.occurrences }, after };
+  const moved: LinkWorld = { ...link, history: [entry as never, ...(link.history ?? [])], edge: { ...edge, ...after, classification: wanted } };
+  delete links[linkId];
+  links[newId] = moved;
+  const at = "2026-03-12T12:00:00Z";
+  const newEdge = { id: newId, type, source: edge.source, target: edge.target, properties: after.properties, interval: after.interval, occurrences: after.occurrences, provenance: { state: "asserted", sources: [], first_seen: at }, handling: { classification: wanted, handling_code: "P", originator: "u", owning_unit: "u" }, audit: { created_at: at, created_by: "acct-reader" } };
+  options.push?.({ op: "replace_edge", old_edge_id: linkId, edge: newEdge });
+  return [200, { edge: newEdge, delta: { op: "replace_edge", old_edge_id: linkId, edge: newEdge }, change: entry }];
+}
+
+const isWritePath = (method: string, path: string): boolean =>
+  path === "/v1/handling-scheme" || LINK_TYPES.test(path) || CHANGE.test(path) || (NOTES.test(path) && method !== "GET");
+
+export function inspectorFixture(options: { caseId: string; readers: InspectorReader[]; world: InspectorWorld; push?: (frame: Record<string, unknown>) => void }): {
+  calls: Recorded[];
+  writes: Written[];
+  handle: (req: IncomingMessage, res: ServerResponse) => boolean;
+} {
   const calls: Recorded[] = [];
+  const writes: Written[] = [];
   const handle = (req: IncomingMessage, res: ServerResponse): boolean => {
     const url = new URL(req.url ?? "/", "http://fixture");
     const path = decodeURIComponent(url.pathname);
+    if (isWritePath(req.method ?? "", path)) {
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => {
+        const text = Buffer.concat(chunks).toString("utf8");
+        let body: unknown = null;
+        try {
+          body = text === "" ? null : JSON.parse(text);
+        } catch {
+          body = text;
+        }
+        const header = String(req.headers["authorization"] ?? "");
+        const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+        if (req.method !== "GET") writes.push({ method: req.method ?? "", path, token, body });
+        const [status, answer] = writeAnswer(options, req.method ?? "", path, token, body);
+        res.writeHead(status, status === 204 ? {} : { "Content-Type": "application/json" });
+        res.end(status === 204 ? undefined : JSON.stringify(answer));
+      });
+      return true;
+    }
     const route = ROUTE.exec(path);
     if (!route) return false;
     const header = String(req.headers["authorization"] ?? "");
@@ -174,5 +358,5 @@ export function inspectorFixture(options: { caseId: string; readers: InspectorRe
     const all = options.world.contacts?.[place]?.[nodeId as string]?.[edgeType] ?? [];
     return void send(200, { contacts: all.slice(0, limit), total: all.length }), true;
   };
-  return { calls, handle };
+  return { calls, writes, handle };
 }

@@ -102,6 +102,8 @@ export interface LiveServer {
   batchWorld: BatchWorld;
   /** The inspector's four reads (`inspectorConduit.ts`, slice GG3d1): each call, with its bearer. */
   inspectorCalls: InspectorRecorded[];
+  /** GG3d2: the inspector's writes, each with its body as sent. */
+  inspectorWrites: import("./inspectorConduit.js").Written[];
 }
 
 export async function withLive(
@@ -146,6 +148,8 @@ export async function withLive(
     caseId: CASE,
     readers: tokens.map((token) => ({ token, level: options.routeLevel ?? options.level ?? "viewer", rights: options.rights ?? ["investigate"] })),
     world: options.inspector ?? { links: tokens.map(() => ({})) },
+    // GG3d2: a change's replace delta goes out on every open stream first, as `publish_delta` does.
+    push: (frame) => push(frame),
   });
   const state: LiveServer = {
     base: "",
@@ -164,6 +168,7 @@ export async function withLive(
     caseCalls: http.calls,
     batchWorld,
     inspectorCalls: inspector.calls,
+    inspectorWrites: inspector.writes,
   };
   const front = createServer((req, res) => {
     // The inspector's reads are the inspector fixture's (GG3d1).

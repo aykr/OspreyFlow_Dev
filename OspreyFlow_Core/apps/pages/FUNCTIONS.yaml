@@ -239,13 +239,13 @@ functions:
     scenario: "GV1, GV2, GV3, GV4, GV5, GV6, GV7, GV8, GV9, GV10, GV11, GV12, GV13, GV14, GV15, GV16, GV29, GV30, GV31, GV32, GV33, GV34, GV35, GV36, GV37, GV38, GV39, GV40, GV41"
     route: ""
     status: "planned"
-  # Slice GG3d1: the inspector's reads, a side panel of GG2e's live graph page (PL8b's frame's `inspector` panel); scenario IN. Its route
+  # Slices GG3d1 and GG3d2: the inspector's reads, then a link's notes as forms and its change by the module, a side panel of GG2e's live graph page (PL8b's frame's `inspector` panel); scenario IN. Its route
   # stays empty: the page is the working set's, and the function is not complete (GG3d2's changes, GG4h's risk and the rest are to come).
   - id: inspector
     name: "Inspector (link change, notes, events, risk)"
     where: "apps/workspace/src/inspector/; GOV.UK panel apps/pages/modules/graph/liveInspector.ts, apps/pages/tree-govuk/inspector.njk"
     slice: "GG3d1"
-    scenario: "B11, IN1, IN2, IN3, IN4, IN5, IN6, IN7, IN8, IN9, IN10, IN11, IN12, IN13, IN14, IN15, IN16"
+    scenario: "B11, IN1, IN2, IN3, IN4, IN5, IN6, IN7, IN8, IN9, IN10, IN11, IN12, IN13, IN14, IN15, IN16, IN17, IN18, IN19, IN20, IN21, IN22, IN23, IN24, IN25, IN26, IN27, IN28, IN29, IN30, IN31, IN32, IN33"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.

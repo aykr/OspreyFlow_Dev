@@ -133,7 +133,29 @@ function start(): void {
   };
   // GG3d1: the inspector, in PL8b's frame's `inspector` panel: the focused item, or the link L reached.
   const inspectorBox = byId("inspector");
-  const inspector = inspectorBox ? attachInspector({ caseId: data.case, place: { caseId: data.case, ...(data.window ? { window: { from: data.window.from, to: data.window.to } } : {}) }, box: inspectorBox }) : null;
+  // GG3d2: a change selects the new link once its replace delta is in the store (it may come before the change's own answer, or after).
+  let relinkTo: string | null = null;
+  const relink = (): void => {
+    const g = graph();
+    if (relinkTo === null || !g?.hasEdge(relinkTo)) return;
+    link = relinkTo;
+    relinkTo = null;
+    inspect();
+  };
+  const inspector = inspectorBox
+    ? attachInspector({
+        caseId: data.case,
+        place: { caseId: data.case, ...(data.window ? { window: { from: data.window.from, to: data.window.to } } : {}) },
+        box: inspectorBox,
+        csrf,
+        changeSlot: byId("inspector-change-slot"),
+        said: byId("inspector-said"),
+        relink: (newId) => {
+          relinkTo = newId;
+          relink();
+        },
+      })
+    : null;
   let edgeTypes: { name: string; label?: string | null; from: string[]; to: string[]; system?: boolean }[] = [];
   const inspect = (): void => {
     const g = graph();
@@ -148,6 +170,10 @@ function start(): void {
         id: link,
         details: { type: edge.type, from: labelOfId(source) ?? "", to: labelOfId(target) ?? "", classification: edge.handling?.classification, interval: (edge as { interval?: { valid_from: string; valid_to?: string | null } | null }).interval ?? null, properties: (edge.properties ?? {}) as Record<string, unknown> },
         source: g.hasNode(source) ? (g.getNodeAttribute(source, "data") as never) : undefined,
+        // GG3d2: the link as the store holds it, and its ends' types, for *Change this link*.
+        edge: { ...(edge as never as object), id: link } as never,
+        sourceType: g.hasNode(source) ? g.getNodeAttribute(source, "data").type : "",
+        targetType: g.hasNode(target) ? g.getNodeAttribute(target, "data").type : "",
       };
     } else if (focused !== null && g.hasNode(focused)) {
       const node = g.getNodeAttribute(focused, "data");
@@ -1151,6 +1177,8 @@ function start(): void {
     applyLit();
     askPlayback();
     if (playedOnce) drawClock(false);
+    // GG3d2: a change's new link, once its replace delta is in the store.
+    relink();
     // The selection and the bar follow the store (an item taken out leaves the selection: GG2g2).
     show();
   };

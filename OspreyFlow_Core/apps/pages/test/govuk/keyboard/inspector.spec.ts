@@ -8,11 +8,11 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
-import { OFFERED_INSPECTOR_ACTIONS, OFFERED_LINK_EVENTS_ACTIONS } from "../../../modules/graph/liveInspector.js";
+import { OFFERED_INSPECTOR_ACTIONS, OFFERED_LINK_CHANGE_ACTIONS, OFFERED_LINK_EVENTS_ACTIONS, OFFERED_LINK_NOTES_ACTIONS } from "../../../modules/graph/liveInspector.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { READY, openLive, withLive } from "../liveGraphServer.js";
-import { DEPOT, DEPOT_WORLD } from "../inspectorWorld.js";
+import { LIVE_PATH, READY, openLive, withLive } from "../liveGraphServer.js";
+import { DEPOT, DEPOT_WORLD, DEPOT_WRITE, SAID, writeWorld } from "../inspectorWorld.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -104,7 +104,210 @@ test("IK3 (IN16): who shares an item's contacts is asked by keyboard, by one lin
   );
 });
 
-test("IK4 (IN16): every inspector and link events action the live page offers was proved by a case above", () => {
+
+// ------------------------------------------------------------------------------------------------ GG3d2: the notes and the link's change
+
+const WRITER = ["investigate", "edit_graph"];
+const notes = (page: Page): Locator => page.locator('#inspector [data-part="notes"]');
+const changeForm = (page: Page): Locator => page.locator("#inspector-change");
+
+/** The server's drawing of the supplier's link, with its note forms; the module loaded. */
+async function onNotes(page: Page, base: string, extra = ""): Promise<void> {
+  await openLive(page, base, `${LIVE_PATH}&link=link-s1${extra}`);
+  await expect(page.locator(READY)).toHaveCount(1);
+  // Tab starts from the notes part's own heading, as the canvas's cases start from the canvas: what is proved is the part's own order.
+  await notes(page).locator("summary").focus();
+}
+
+test("IK5 (IN33): a note added by the button, and another by Ctrl+Enter in the box", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, inspectorWrites }) => {
+      await onNotes(page, base);
+      const box = notes(page).getByLabel("Your note", { exact: true });
+      await tabTo(page, box);
+      await page.keyboard.type("The van was seen at the north gate.");
+      await page.keyboard.press("Tab");
+      await expect(notes(page).getByRole("button", { name: "Add the note" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(notes(page)).toContainText("The note was added.");
+      await expect(notes(page)).toContainText("The van was seen at the north gate.");
+      registerCovered("LINK_NOTES_ACTIONS", "add-note-button-by-keyboard");
+      await notes(page).locator("summary").focus();
+      await tabTo(page, notes(page).getByLabel("Your note", { exact: true }));
+      await page.keyboard.type("Second delivery late.");
+      await page.keyboard.press("Control+Enter");
+      await expect(notes(page)).toContainText("Second delivery late.");
+      expect(inspectorWrites.map((w) => w.body)).toEqual([{ body: "The van was seen at the north gate." }, { body: "Second delivery late." }]);
+      registerCovered("LINK_NOTES_ACTIONS", "ctrl-enter-adds-a-note");
+    },
+    { snapshots: [DEPOT_WRITE], inspector: writeWorld(), level: "editor", rights: WRITER },
+  );
+});
+
+test("IK6 (IN33): one's own note changed and saved by keyboard", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, inspectorWrites }) => {
+      await onNotes(page, base);
+      await tabTo(page, notes(page).getByRole("link", { name: /^Change your note/ }));
+      await page.keyboard.press("Enter");
+      const box = notes(page).getByLabel("Your note", { exact: true });
+      await expect(box).toHaveValue("Delivery came late twice.");
+      await notes(page).locator("summary").focus();
+      await tabTo(page, box);
+      await page.keyboard.press("Control+A");
+      await page.keyboard.type("Delivery came late three times.");
+      await tabTo(page, notes(page).getByRole("button", { name: "Save the note" }));
+      await page.keyboard.press("Enter");
+      await expect(notes(page)).toContainText("The note was changed.");
+      await expect(notes(page)).toContainText("Delivery came late three times.");
+      expect(inspectorWrites.map((w) => [w.method, w.body])).toEqual([["PUT", { body: "Delivery came late three times." }]]);
+      registerCovered("LINK_NOTES_ACTIONS", "edit-own-note-and-save-by-keyboard");
+    },
+    { snapshots: [DEPOT_WRITE], inspector: writeWorld(), level: "editor", rights: WRITER },
+  );
+});
+
+test("IK7 (IN33): a remove cancelled by keyboard sends nothing; one confirmed removes the note", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, inspectorWrites }) => {
+      await onNotes(page, base);
+      await tabTo(page, notes(page).getByRole("link", { name: /^Remove your note/ }));
+      await page.keyboard.press("Enter");
+      await expect(notes(page)).toContainText("Remove this note? It cannot be put back.");
+      await notes(page).locator("summary").focus();
+      await tabTo(page, notes(page).getByRole("link", { name: "Cancel" }));
+      await page.keyboard.press("Enter");
+      await expect(notes(page)).not.toContainText("Remove this note?");
+      await expect(notes(page)).toContainText("Delivery came late twice.");
+      expect(inspectorWrites).toEqual([]);
+      registerCovered("LINK_NOTES_ACTIONS", "cancel-a-delete-by-keyboard");
+      await notes(page).locator("summary").focus();
+      await tabTo(page, notes(page).getByRole("link", { name: /^Remove your note/ }));
+      await page.keyboard.press("Enter");
+      await notes(page).locator("summary").focus();
+      await tabTo(page, notes(page).getByRole("button", { name: "Remove the note" }));
+      await page.keyboard.press("Enter");
+      await expect(notes(page)).toContainText("The note was removed.");
+      await expect(notes(page)).not.toContainText("Delivery came late twice.");
+      expect(inspectorWrites.map((w) => w.method)).toEqual(["DELETE"]);
+      registerCovered("LINK_NOTES_ACTIONS", "delete-own-note-by-keyboard-after-confirming");
+    },
+    { snapshots: [DEPOT_WRITE], inspector: writeWorld(), level: "editor", rights: WRITER },
+  );
+});
+
+/** The live page, the supplier focused, L to its first link, and Tab to *Change this link*. */
+async function toChange(page: Page, base: string, said: string = SAID.supplies): Promise<void> {
+  await live(page, base);
+  for (let i = 0; i < 8 && (await page.locator("#live-graph-announce").textContent()) !== said; i += 1) await page.keyboard.press("l");
+  await expect(page.locator("#live-graph-announce")).toHaveText(said);
+  await expect(page.locator("#inspector")).toHaveAttribute("data-inspector-shown", "link");
+  await tabTo(page, page.locator("#inspector").getByRole("button", { name: "Change this link" }));
+}
+
+test("IK8 (IN33): Enter on Change this link opens the form at the type; Escape closes it and changes nothing", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, inspectorWrites }) => {
+      await toChange(page, base);
+      await page.keyboard.press("Enter");
+      await expect(changeForm(page).getByLabel("Type")).toBeFocused();
+      registerCovered("INSPECTOR_ACTIONS", "opening-change-this-link-opens-the-form");
+      registerCovered("LINK_CHANGE_ACTIONS", "enter-on-change-this-link-opens-the-form-at-the-type");
+      await page.keyboard.press("Escape");
+      await expect(changeForm(page)).toHaveCount(0);
+      await expect(page.locator("#inspector").getByRole("button", { name: "Change this link" })).toBeFocused();
+      expect(inspectorWrites).toEqual([]);
+      registerCovered("LINK_CHANGE_ACTIONS", "escape-closes-the-form-and-changes-nothing");
+    },
+    { snapshots: [DEPOT_WRITE], inspector: writeWorld(), level: "editor", rights: WRITER },
+  );
+});
+
+test("IK9 (IN33): a save with no reason is refused and lands on the reason; the type changed and saved with Ctrl+Enter", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, inspectorWrites }) => {
+      await toChange(page, base);
+      await page.keyboard.press("Enter");
+      await expect(changeForm(page).getByLabel("Type")).toBeFocused();
+      await page.keyboard.press("Control+Enter");
+      await expect(changeForm(page).getByRole("alert")).toHaveText("Nothing would change, so nothing was saved.");
+      await page.keyboard.press("ArrowDown");
+      await expect(changeForm(page).getByLabel("Type")).toHaveValue("DELIVERS_TO");
+      await page.keyboard.press("Control+Enter");
+      await expect(changeForm(page).getByRole("alert")).toHaveText("Say why the link is being changed.");
+      await expect(changeForm(page).getByLabel("Why you are changing it")).toBeFocused();
+      expect(inspectorWrites).toEqual([]);
+      registerCovered("LINK_CHANGE_ACTIONS", "save-needs-a-reason");
+      await page.keyboard.type("Delivered, not supplied");
+      await page.keyboard.press("Control+Enter");
+      await expect(page.locator("#inspector-said")).toHaveText("The link was changed. Its notes moved with it.");
+      expect(inspectorWrites.map((w) => w.body)).toEqual([{ reason: "Delivered, not supplied", type: "DELIVERS_TO", properties: {} }]);
+      registerCovered("LINK_CHANGE_ACTIONS", "change-the-type-and-save-with-ctrl-enter");
+    },
+    { snapshots: [DEPOT_WRITE], inspector: writeWorld(), level: "editor", rights: WRITER },
+  );
+});
+
+test("IK10 (IN33): what stands behind the link is asked before saving, and chosen by keyboard", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, inspectorWrites }) => {
+      await toChange(page, base, SAID.direct);
+      await page.keyboard.press("Enter");
+      await expect(changeForm(page).getByLabel("Type")).toBeFocused();
+      await tabTo(page, changeForm(page).getByLabel("Records behind it"));
+      await page.keyboard.press("Control+A");
+      await page.keyboard.type("2");
+      await tabTo(page, changeForm(page).getByLabel("Why you are changing it"));
+      await page.keyboard.type("Two deliveries");
+      await page.keyboard.press("Control+Enter");
+      await expect(changeForm(page).getByRole("alert")).toHaveText("Say what stands behind the link: Direct or Probabilistic.");
+      expect(inspectorWrites).toEqual([]);
+      await tabTo(page, changeForm(page).getByLabel("Direct"));
+      await page.keyboard.press("Space");
+      await expect(changeForm(page).getByLabel("Direct")).toBeChecked();
+      await page.keyboard.press("Control+Enter");
+      await expect(page.locator("#inspector-said")).toHaveText("The link was changed. Its notes moved with it.");
+      expect(inspectorWrites.map((w) => w.body)).toEqual([{ reason: "Two deliveries", occurrences: 2 }]);
+      registerCovered("LINK_CHANGE_ACTIONS", "choose-what-stands-behind-the-link-before-saving");
+    },
+    { snapshots: [DEPOT_WRITE], inspector: writeWorld(), level: "editor", rights: WRITER },
+  );
+});
+
+test("IK11 (IN33): the Author lowers the marking by keyboard, after its confirmation", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, inspectorWrites }) => {
+      await toChange(page, base);
+      await page.keyboard.press("Enter");
+      await expect(changeForm(page).getByLabel("Type")).toBeFocused();
+      await tabTo(page, changeForm(page).getByLabel("Marking"));
+      await page.keyboard.press("ArrowUp");
+      await expect(changeForm(page).getByLabel("Marking")).toHaveValue("OFFICIAL");
+      await tabTo(page, changeForm(page).getByLabel("Why you are changing it"));
+      await page.keyboard.type("Released to the depot");
+      await page.keyboard.press("Control+Enter");
+      const confirm = changeForm(page).getByRole("button", { name: "Lower the marking and save" });
+      await expect(confirm).toBeFocused();
+      expect(inspectorWrites).toEqual([]);
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#inspector-said")).toHaveText("The link was changed. Its notes moved with it.");
+      expect((inspectorWrites[0]?.body as Record<string, unknown>)["confirm_lower"]).toBe(true);
+      registerCovered("INSPECTOR_ACTIONS", "lower-a-links-handling-with-a-confirmation-by-keyboard");
+    },
+    { snapshots: [DEPOT_WRITE], inspector: writeWorld(), level: "author", rights: WRITER },
+  );
+});
+
+test("IK4 (IN16, IN33): every inspector, link events, notes and link change action the live page offers was proved by a case above", () => {
   assertAllCovered("INSPECTOR_ACTIONS", OFFERED_INSPECTOR_ACTIONS);
   assertAllCovered("LINK_EVENTS_ACTIONS", OFFERED_LINK_EVENTS_ACTIONS);
+  assertAllCovered("LINK_NOTES_ACTIONS", OFFERED_LINK_NOTES_ACTIONS);
+  assertAllCovered("LINK_CHANGE_ACTIONS", OFFERED_LINK_CHANGE_ACTIONS);
 });
