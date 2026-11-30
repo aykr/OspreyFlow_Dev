@@ -7,7 +7,7 @@ the owner's word D295, 28 November 2026).
 **There is no React-first proof** (decision 12 asks for one only "where one exists"): the React boards are a place of buttons and a
 drawing surface, and the `drawing-boards` row has no journey. The scenario is written first, from those screens, the Conduit's own routes
 and the ADR's text, and the page tests (`apps/pages/test/govuk/boards.test.ts` for BD1 to BD17, `boards-write.test.ts` for BD18 to BD31,
-`boards-draw.test.ts` for BD32 to BD47, `board-picture.test.ts` for BD48 onward, with the browser's half in `apps/pages/test/csp/board-picture.spec.ts`) are the proof.
+`boards-draw.test.ts` for BD32 to BD47, `board-picture.test.ts` for BD48 to BD55, `boards-matches.test.ts` for BD56 to BD70, `boards-pictures.test.ts` for BD71 to BD85, `boards-promote.test.ts` for BD86 to BD101, `board-module.test.ts` for BD102 to BD115, with the browser's half in `apps/pages/test/csp/board-picture.spec.ts`) are the proof.
 
 This file holds the document, the page test, the `drawing-boards` row, the route list, the page module and the field census in step:
 
@@ -88,6 +88,11 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "boards.test.ts"
 WRITE_TEST = PAGES / "test" / "govuk" / "boards-write.test.ts"
 DRAW_TEST = PAGES / "test" / "govuk" / "boards-draw.test.ts"
+MATCHES_TEST = PAGES / "test" / "govuk" / "boards-matches.test.ts"
+PICTURES_TEST = PAGES / "test" / "govuk" / "boards-pictures.test.ts"
+PROMOTE_TEST = PAGES / "test" / "govuk" / "boards-promote.test.ts"
+PROMOTIONS = CORE / "packages" / "schemas" / "promotions.py"
+RIGHTS = CORE / "packages" / "schemas" / "rights.py"
 APP = CORE / "services" / "api" / "app.py"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "boards.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "boards.spec.ts"
@@ -135,16 +140,22 @@ SECTION = "## Scenario BD"
 ID = re.compile(r"^BD\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(BD\d+): """)
 PATH = "/cases/boards"
-EXPECTED_IDS = [f"BD{n}" for n in range(1, 70)]
+EXPECTED_IDS = [f"BD{n}" for n in range(1, 116)]
 
 
 def _test_file(row_id: str) -> str:
     n = int(row_id[2:])
     if n <= 31:
         return "boards.test.ts" if n <= 17 else "boards-write.test.ts"
-    if n >= 56:
+    if n >= 102:
         return "board-module.test.ts"
-    return "boards-draw.test.ts" if n <= 47 else "board-picture.test.ts"
+    if n <= 47:
+        return "boards-draw.test.ts"
+    if n <= 55:
+        return "board-picture.test.ts"
+    if n <= 70:
+        return "boards-matches.test.ts"
+    return "boards-pictures.test.ts" if n <= 85 else "boards-promote.test.ts"
 
 
 #: Which page test proves each row: GG4a's rows in its file, GG4c's (the writes) in theirs, GG4d's (drawing) in theirs, GG4e1's (the picture) in theirs.
@@ -164,6 +175,17 @@ MODELS: dict[str, Path] = {
     "Grading": DOMAIN,
     "Handling": DOMAIN,
     "LimitExceeded": WORKING_SET,
+    # Slice GG4f1: the matches, the drawn watches and the person's own id (`MATCH_CENSUS` in `boardsWords.ts`).
+    "MatchSuggestions": BOARDS,
+    "MatchSuggestion": BOARDS,
+    "DrawnWatch": BOARDS,
+    "MeResponse": RIGHTS,
+    # Slice GG4f3: the promotion sheet and the board's promotions (`PROMOTION_CENSUS` in `boardsWords.ts`).
+    "PromotionSheet": PROMOTIONS,
+    "SheetItem": PROMOTIONS,
+    "PromotionCheck": PROMOTIONS,
+    "Promotion": PROMOTIONS,
+    "LeftOut": PROMOTIONS,
 }
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
@@ -222,21 +244,67 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "past 500 items: a sentence, no picture, the tables whole": ("BD53",),
     "the picture with scripts off, its name, no tab stop": ("BD54",),
     "each picture check red against the real page with one thing changed": ("BD55",),
-    # GG4e2's table.
-    "1 move by the arrow keys, one PUT after the pause": ("BD56",),
-    "2 move by pointer, sent on drop": ("BD57",),
-    "3 the PUT's body, that item alone": ("BD58",),
-    "4 a refused or failed move put back and said": ("BD59",),
-    "5 one PUT in flight, the last move stored": ("BD60",),
-    "6 no token: refused by the page service": ("BD61",),
-    "7 the handle opens the link form, both ends filled": ("BD62",),
-    "8 not the creator: no handle, no move, no stop": ("BD63",),
-    "9 scripts off unchanged": ("BD64",),
-    "10 no inline style": ("BD65",),
-    "11 a creator now a Viewer": ("BD66",),
-    "12 I7's coverage": ("BD67",),
-    "13 the not-yet-offered list": ("BD68",),
-    "14 no internal id": ("BD69",),
+    "a suggestion said with its tag, the loaded item by its name alone": ("BD56",),
+    "more than are shown, said": ("BD57",),
+    "no suggestion, said": ("BD58",),
+    "Same, asked first, one post": ("BD59",),
+    "Not the same, a boolean": ("BD60",),
+    "the decisions on may_draw alone": ("BD61",),
+    "a decision by hand: a missing board": ("BD62",),
+    "a decision's marking refused in words": ("BD63",),
+    "a decision's anti-forgery token": ("BD64",),
+    "the watched column, the owner by the reader's own id": ("BD65",),
+    "one read of each per render; a part that fails says so": ("BD66",),
+    "the matches' strict reader and census": ("BD67",),
+    "the decisions by keyboard and with scripts off": ("BD68",),
+    "the fixture refuses the matches as the routes do": ("BD69",),
+    "each match check red with one thing changed": ("BD70",),
+    "the pictures shown through the forwarder, by node": ("BD71",),
+    "no picture: no sign of one": ("BD72",),
+    "an upload: one PUT of the bytes raw": ("BD73",),
+    "the upload's anti-forgery token first": ("BD74",),
+    "the page's own checks before an upload or a choice": ("BD75",),
+    "the route's upload refusals in words": ("BD76",),
+    "a choice of the board's own image Documents": ("BD77",),
+    "another's board or item: a missing board": ("BD78",),
+    "no picture read on the server": ("BD79",),
+    "the pictures' strict reader": ("BD80",),
+    "the Conduit client's raw body": ("BD81",),
+    "the pictures by keyboard and with scripts off": ("BD82",),
+    "the fixture refuses the pictures as the routes do": ("BD83",),
+    "a failed picture write": ("BD84",),
+    "each picture check red with one thing changed": ("BD85",),
+    "Promote offered on may_promote alone": ("BD86",),
+    "the sheet: ticks, problems, what follows, the checks": ("BD87",),
+    "a promotion: one post of the ticked ids": ("BD88",),
+    "sent for review, by the answer's status": ("BD89",),
+    "what was left out, every one": ("BD90",),
+    "a refused sheet: the route's words, no button": ("BD91",),
+    "a failed check on the post: the route's words, the ticks kept": ("BD92",),
+    "the warnings, and a Same going": ("BD93",),
+    "more than 500 said before sending": ("BD94",),
+    "the board's promotions, with no name or command": ("BD95",),
+    "the deployment's highest marking never named": ("BD96",),
+    "another's sheet, or a level too low: a missing board": ("BD97",),
+    "promotion's anti-forgery token and strict reader": ("BD98",),
+    "the sheet by keyboard and with scripts off": ("BD99",),
+    "the fixture refuses promotion as the routes do": ("BD100",),
+    "each promotion check red with one thing changed": ("BD101",),
+    # GG4e2's table (BD56 to BD69 when it was built; renumbered after BRD1's in the GRAPH bundle).
+    "1 move by the arrow keys, one PUT after the pause": ("BD102",),
+    "2 move by pointer, sent on drop": ("BD103",),
+    "3 the PUT's body, that item alone": ("BD104",),
+    "4 a refused or failed move put back and said": ("BD105",),
+    "5 one PUT in flight, the last move stored": ("BD106",),
+    "6 no token: refused by the page service": ("BD107",),
+    "7 the handle opens the link form, both ends filled": ("BD108",),
+    "8 not the creator: no handle, no move, no stop": ("BD109",),
+    "9 scripts off unchanged": ("BD110",),
+    "10 no inline style": ("BD111",),
+    "11 a creator now a Viewer": ("BD112",),
+    "12 I7's coverage": ("BD113",),
+    "13 the not-yet-offered list": ("BD114",),
+    "14 no internal id": ("BD115",),
 }
 
 #: The words the owner ruled for the writes (26 November 2026): each in the page's words module and in the scenario.
@@ -258,6 +326,24 @@ DRAWING_WORDS = (
     "added to the board, with a watch for it.",
     "That type is not in this case's model",
     "You cannot mark it higher than your own clearance",
+    # The watches and the matches (slice GG4f1).
+    "Suggested, not yet decided",
+    "More looked alike than are shown here.",
+    "Nothing drawn here looks like a loaded item.",
+    "Yes: you are alerted when a load looks like it",
+    "Nothing is merged and neither item is changed.",
+    # The pictures (slice GG4f2).
+    "Picture added to",
+    "That file is larger than the upload limit.",
+    "No pictures on this board to choose from.",
+    "It is marked at least as the picture already is.",
+    "Pictures cannot be stored here.",
+    # Promotion (slice GG4f3); the deployment's highest marking named nowhere (the owner's ruling on GG4f3's question 8b).
+    "above the highest marking this deployment holds",
+    "Goes with its items",
+    "Nothing has been promoted from this board yet.",
+    "You can promote up to 500 items at once. Untick some and promote the rest after.",
+    "A Same that goes into the dataset is read by every case that reads it.",
 )
 #: The write routes, each with whether it asks `own_board` (the board's creator): what the fixture's order of refusals copies.
 WRITE_ROUTES: dict[str, bool] = {"make_board": False, "share_board": True, "delete_board": True}
@@ -343,11 +429,14 @@ def names(listed: str) -> list[str]:
 
 
 def census_of(words: str) -> dict[str, tuple[list[str], list[str], list[str]]]:
-    """`{model: (drawn, checked, left out)}` as the page's words module declares them (`CENSUS` in `boardsWords.ts`)."""
-    block = re.search(r"export const CENSUS = \{(.*?)\n\} as const;", words, flags=re.DOTALL)
-    if block is None:
-        return {}
-    return {m.group(1): (names(m.group(2)), names(m.group(3)), names(m.group(4))) for m in CENSUS_LINE.finditer(block.group(1))}
+    """`{model: (drawn, checked, left out)}` as the page's words module declares them (`CENSUS` in `boardsWords.ts`, and the matches'
+    `MATCH_CENSUS`, slice GG4f1)."""
+    out: dict[str, tuple[list[str], list[str], list[str]]] = {}
+    for name in ("CENSUS", "MATCH_CENSUS", "PROMOTION_CENSUS"):
+        block = re.search(rf"export const {name} = \{{(.*?)\n\}} as const;", words, flags=re.DOTALL)
+        if block is not None:
+            out |= {m.group(1): (names(m.group(2)), names(m.group(3)), names(m.group(4))) for m in CENSUS_LINE.finditer(block.group(1))}
+    return out
 
 
 def checked_sentence(section: str) -> dict[str, list[str]]:
@@ -415,6 +504,9 @@ def inputs() -> dict[str, Any]:
         "page_test": read(PAGE_TEST),
         "write_test": read(WRITE_TEST),
         "draw_test": read(DRAW_TEST) if DRAW_TEST.is_file() else "",
+        "matches_test": read(MATCHES_TEST) if MATCHES_TEST.is_file() else "",
+        "pictures_test": read(PICTURES_TEST) if PICTURES_TEST.is_file() else "",
+        "promote_test": read(PROMOTE_TEST) if PROMOTE_TEST.is_file() else "",
         "draw_module": read(DRAW_MODULE) if DRAW_MODULE.is_file() else "",
         "app": read(APP),
         "page_module": read(PAGE_MODULE),
@@ -456,13 +548,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    for key, name in (
-        ("page_test", "boards.test.ts"),
-        ("write_test", "boards-write.test.ts"),
-        ("draw_test", "boards-draw.test.ts"),
-        ("picture_test", "board-picture.test.ts"),
-        ("module_test", "board-module.test.ts"),
-    ):
+    for key, name in (("page_test", "boards.test.ts"), ("write_test", "boards-write.test.ts"), ("draw_test", "boards-draw.test.ts"), ("picture_test", "board-picture.test.ts"), ("matches_test", "boards-matches.test.ts"), ("pictures_test", "boards-pictures.test.ts"), ("promote_test", "boards-promote.test.ts"), ("module_test", "board-module.test.ts")):
         titled = set(TITLE.findall(data[key]))
         proved = {r for r in rows if TEST_FILES.get(r) == name}
         for row_id in sorted(proved - titled):
@@ -781,7 +867,8 @@ def drawing_read_problems(data: dict[str, Any]) -> list[str]:
 #: The two tables that held a source on the away branch, each with the columns it has until GG4b (the owner's ruling of 26 November
 #: 2026): the page's list in `boardsWords.ts`, and the scenario row that names them.
 NO_SOURCE_COLUMNS: dict[str, tuple[str, list[str]]] = {
-    "drawnColumns": ("BD3", ["Item", "Type", "Marking", "Grading"]),
+    # Slice GG4f1 adds whether an item is watched: a fact of the watch, never a source.
+    "drawnColumns": ("BD3", ["Item", "Type", "Marking", "Grading", "Watched"]),
     "linkColumns": ("BD4", ["Link", "Type", "From", "To", "Drawn or loaded", "Marking", "Grading"]),
 }
 SOURCE_FIELDS = ("source_note", "source_document")
@@ -931,7 +1018,7 @@ def picture_problems(data: dict[str, Any]) -> list[str]:
         ("the grid", "columns 160 units apart and rows 120 apart"),
         ("the taller surface", "grows taller"),
         ("the limit", "past 500 items"),
-        ("that nothing is written", "nothing is written"),
+        ("that nothing is written", "nothing is written to its layout"),
         ("the policy spec", "csp/board-picture.spec.ts"),
         ("this file", "test_govuk_boards_scenario.py"),
     ):
@@ -1244,7 +1331,21 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         write_problems,
         "_Asserted no longer forbids an extra field",
     ),
-    ("a drawing test retitled", _replace("draw_test", 'it("BD40: ', 'it("BD49: '), scenario_problems, "titled BD40"),
+    ("a drawing test retitled", _replace("draw_test", 'it("BD40: ', 'it("BD99: '), scenario_problems, "titled BD40"),
+    ("a match test retitled", _replace("matches_test", 'it("BD59: ', 'it("BD99: '), scenario_problems, "titled BD59"),
+    ("a picture test retitled", _replace("pictures_test", 'it("BD73: ', 'it("BD99: '), scenario_problems, "titled BD73"),
+    ("a promotion test retitled", _replace("promote_test", 'it("BD88: ', 'it("BD99: '), scenario_problems, "titled BD88"),
+    ("the promotions' census without a proposer's name", _replace("words", '"proposed_by_name", ', ""), census_problems, "Promotion.proposed_by_name is neither drawn"),
+    (
+        "the deployment's words changed",
+        # Every place the words are, so none is left to pass the check.
+        lambda d: d.__setitem__("words", d["words"].replace("above the highest marking this deployment holds", "above OFFICIAL")),
+        write_problems,
+        "above the highest marking this deployment holds",
+    ),
+    ("the size's words changed", _replace("words", "That file is larger than the upload limit.", "Too big."), write_problems, "larger than the upload limit"),
+    ("the matches' census without a watch's owner", _replace("words", 'DrawnWatch: { drawn: ["element_id", "owner"]', 'DrawnWatch: { drawn: ["element_id"]'), census_problems, "DrawnWatch.owner is neither drawn"),
+    ("the tag's words changed", _replace("words", "Suggested, not yet decided", "Suggested"), write_problems, "Suggested, not yet decided"),
     ("the drawing module passing the form", _replace("draw_module", "json: itemBody(", "json: req.body, x: itemBody("), write_problems, "passes a form through"),
     ("the withdrawal's words changed", _replace("words", "Nothing is deleted.", "Nothing is kept."), write_problems, "drawing words"),
     ("the drawing paragraph left out", _in_section("**Drawing on a board**", "Drawing"), prose_problems, "drawing"),
@@ -1321,7 +1422,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "a census name for no field",
-        _replace("words", '"grading_grades", "may_promote"]', '"grading_grades", "may_promote", "may_share"]'),
+        _replace("words", '"may_draw", "may_promote"]', '"may_draw", "may_promote", "may_share"]'),
         census_problems,
         "BoardOpened.may_share, which the model does not have",
     ),
@@ -1412,7 +1513,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "the drawn table's source column back",
-        _replace("words", 'drawnColumns: ["Item", "Type", "Marking", "Grading"],', 'drawnColumns: ["Item", "Type", "Marking", "Grading", "Source note"],'),
+        _replace("words", 'drawnColumns: ["Item", "Type", "Marking", "Grading", "Watched"],', 'drawnColumns: ["Item", "Type", "Marking", "Grading", "Watched", "Source note"],'),
         source_problems,
         "the page's drawnColumns",
     ),
@@ -1436,7 +1537,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "the scenario's drawn columns ending in a source",
-        _in_section("columns Item, Type, Marking, Grading;", "columns Item, Type, Marking, Grading, Source note;"),
+        _in_section("columns Item, Type, Marking, Grading, Watched;", "columns Item, Type, Marking, Grading, Watched, Source note;"),
         source_problems,
         "BD3 does not say",
     ),
@@ -1504,7 +1605,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the name's words changed", _replace("words", f'"{PICTURE_NAME}"', '"A picture of the board"'), picture_problems, "picture's words"),
     (
         "nothing written left unsaid",
-        _in_section("nothing is written", "no place is saved"),
+        _in_section("nothing is written to its layout", "no place is saved"),
         picture_problems,
         "that nothing is written",
     ),
@@ -1554,7 +1655,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "drawing reading a field the scenario does not name",
-        _replace("words", "taken: placesOf(layout as Json),", "taken: placesOf(layout as Json), promote: may_promote,"),
+        _replace("words", "taken: placesOf(layout as Json),", "taken: placesOf(layout as Json), ceiling: ceiling,"),
         drawing_read_problems,
         "drawing reads",
     ),
