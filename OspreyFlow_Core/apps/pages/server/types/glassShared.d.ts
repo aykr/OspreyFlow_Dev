@@ -299,6 +299,8 @@ export function alertStatusSentence(alert: AlertSnapshot): string;
 export function alertMatchSentence(alert: AlertSnapshot): string;
 export function alertEntityWords(entity: AlertEntitySnapshot): string;
 export function alertEvidence(alert: AlertSnapshot): string[];
+
+/*
  * For the Explore and Find connections pages' words (`server/views/exploreWords.ts`; slice GG4g): a link's type by its name in sentence
  * case and its count by what it counts (`packages/glass-shared/src/canvas/linkLabel.ts`), and what an email link's count is called
  * (`packages/glass-shared/src/inspector/linkEventsApi.ts`). `test/govuk/explore.test.ts` holds these to the package's own types.
