@@ -305,7 +305,7 @@ export function summariseHome(input: HomeInputs): HomeSummary;
 export function whenLabel(iso: string, now: Date): string;
 // Needs your attention on Home (slice NY1): the React control's words, `packages/glass-shared/src/admin/needsYou/needsYouApi.ts`.
 export const NEEDS_YOU_WORDS: { proposals: (n: number, dataset: string) => string; moreNotices: (n: number) => string };
-// Welcome's keys on Help (slice WL1): `packages/glass-shared/src/welcome/statement.ts`, and the guide's words (`home/guides.ts`).
+// Welcome's keys on Help (slice WL1): `packages/glass-shared/src/welcome/statement.ts`, and the guide's words (`packages/glass-shared/src/home/guides.ts`).
 export const CANVAS_KEYS: readonly (readonly [string, string])[];
 export const CANVAS_KEYS_HEADING: string;
 export const GUIDE_FOR_PLACE: Partial<Record<PlaceId, { id: string; words: string }>>;
