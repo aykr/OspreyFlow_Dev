@@ -707,3 +707,7 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 - **81.** `apps/pages/server/sitePlans.ts:296`: an upload marked above the deployment's highest marking (422 `above_the_deployments_highest_marking`) is told "Only a PNG or JPEG picture can be a site plan" instead of a marking refusal. The fixture never sends that refusal.
 - **82.** `apps/pages/test/govuk/sitesConduit.ts:226`: the fixture's site read does not refuse a site marked above the reader's clearance, as the real Conduit does (ADR-010 Amendment 2). No test shows the page hides such a site. **An access gap: a known issue in 0.7.0's release notes.**
 - **83.** `apps/pages/test/govuk/sitesConduit.ts:210`: the fixture has no case ceiling, so the page's handling of 409 `above_the_ceiling` is never exercised.
+
+### New row 84 (30 November 2026, the owner's scope decision, for 0.7.1)
+
+- **84.** Set 0.7.0 as the upgrade baseline, and remove the 0.6.x-only upgrade steps and their tests. The general machinery (the version stamp, the step runner, the migrations framework) stays. Not started before 0.7.0; no product code changes for this before then.

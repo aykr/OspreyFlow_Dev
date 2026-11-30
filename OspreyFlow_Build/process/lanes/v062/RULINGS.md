@@ -3,6 +3,14 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 14:00 UTC: 0.7.0 is the baseline, a fresh install (the owner, in chat)
+
+1. **Future releases upgrade from 0.7.0; nothing upgrades from 0.6.x.** Nothing is installed at a client, so 0.7.0 is a fresh install with no backward compatibility.
+2. **RL2 item 4, the upgrade test from 0.6.1, is dropped,** and is not run. RL2 item 5g has the release notes say it plainly.
+3. **What holds a unit now reads:** only what stops 0.7.0 installing or starting, or a part doing its job. A finding that matters only for upgrading from 0.6.x is neither a hold nor a backlog row: it is dropped.
+4. **No product code changes for this before 0.7.0.** The general upgrade machinery stays, because 0.7.1 needs it. The 0.6.x-specific steps stay in place, unused.
+5. **Backlog row 84 (0.7.1):** set 0.7.0 as the baseline, and remove the 0.6.x-only steps and their tests. Not started.
+
 ## 30 November 2026, about 11:20 UTC: the owner away for an hour, three additions to his standing word (the owner, in chat)
 
 1. **As this morning:** each bundle is cut at READY and taken through its round, light seat, proof and merge as the seats and the port count allow. A red on `EADDRNOTAVAIL`, a 5,000 ms page-test timeout or a timing budget is rerun once without changing code. A finding that does not stop 0.7.0 installing, starting, upgrading or a part doing its job is a 0.7.1 backlog row, and the unit merges. A line only the owner can give goes at the top of this file as the exact printf.
