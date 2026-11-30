@@ -414,8 +414,7 @@ def _drop(key: str, row_id: str) -> Callable[[dict[str, Any]], None]:
 PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, Any]], list[str]], str]] = [
     ("a scenario row removed", _without_row("HP4"), scenario_problems, "no scenario HP4"),
     ("a page test case with no scenario row", _without_row("HP9"), scenario_problems, "titled HP9"),
-    # Anchored on Help's own page test: a section before HP's (Scenario MP, slice IS2d) has GOV.UK rows of its own.
-    ("a row run on the other tree", _replace("spec_08", "| `help.test.ts` | GOV.UK |", "| `help.test.ts` | Default |"), scenario_problems, "GOV.UK tree's"),
+    ("a row run on the other tree", _replace_in_section("| GOV.UK |", "| Default |"), scenario_problems, "GOV.UK tree's"),
     ("the session sentence left out", _replace("spec_08", "needs no sign-in beyond the session", "needs a session"), scenario_problems, "beyond the session"),
     ("words a source does not hold", _replace("spec_08", 'roles.ts` "Roles, teams and Authors"', 'roles.ts` "Roles, teams and Writers"'), citation_problems, "does not hold"),
     ("the switch left out of spec/02", _replace("spec_02", "OSPREY_PAGES_TREE", "THE_TREE_SETTING"), spec_02_problems, "OSPREY_PAGES_TREE"),

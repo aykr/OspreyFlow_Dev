@@ -69,7 +69,6 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(tabs.map((t) => [t.label, t.href])).toEqual([
       ["1 Model", `/studio/model?case=${CASE_ID}`],
       ["2 Sources", WORKSPACE],
-      // Pipelines is a page of both trees since slice IS4a.
       ["3 Pipelines", `/studio/pipelines?case=${CASE_ID}`],
       ["4 Runs", WORKSPACE],
       ["5 Releases", `/studio/releases?case=${CASE_ID}`],
@@ -117,7 +116,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
       ["1 Model", `/_fixture/govuk-model?case=${CASE_ID}`, false],
       // Sources is a page of the GOV.UK tree since IS5b1.
       ["2 Sources", `/studio/sources?case=${CASE_ID}`, false],
-      // Pipelines is a page of the GOV.UK tree since IS4a.
+      // Pipelines is a page of the GOV.UK tree since IS4a, and its tab since the owner's ruling of 30 November 2026.
       ["3 Pipelines", `/studio/pipelines?case=${CASE_ID}`, false],
       // Runs is a page of the GOV.UK tree since IS5d1.
       ["4 Runs", `/studio/runs?case=${CASE_ID}`, false],

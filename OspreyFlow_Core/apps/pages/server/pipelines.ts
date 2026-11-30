@@ -7,8 +7,8 @@
  *   GET  /studio/pipelines                                   GOV.UK tree: the cases the person holds, each a link to its pipelines
  *
  * On the Default tree the page stands in the Studio's frame (its dataset switch, readiness strip and five places). The GOV.UK tree
- * has no Studio frame yet, so its page stands on its own, as that tree's other pages do, and the case is chosen on it: its dataset is
- * the one the case loads into, as the frame's is.
+ * has the Studio frame too (slice GS0), and its 3 Pipelines place links to this page. The page itself still stands on its own there,
+ * as that tree's other pages do, and the case is chosen on it: its dataset is the one the case loads into, as the frame's is.
  *
  * **Access control is the Conduit's, and this page adds none and takes none away** (rules 3, 4 and 7). Every read is made as the
  * person (`conduit.ts`: their bearer and nothing the browser sent): the case's list of pipelines (`.../ingest/recipe-registry`) and

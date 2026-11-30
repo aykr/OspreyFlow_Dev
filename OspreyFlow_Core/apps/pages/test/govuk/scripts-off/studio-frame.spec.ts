@@ -29,7 +29,9 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
       await page.getByLabel("Dataset", { exact: true }).focus();
-      await page.keyboard.press("ArrowDown");
+      // The other dataset by type-ahead ("S": Second dataset), which picks on a closed select on every platform. ArrowDown
+      // does not: on macOS it opens the list and the value stays.
+      await page.keyboard.type("S");
       // Nothing happens on its own with no script: the page is still the open case's.
       expect(page.url()).toBe(`${base}/studio?case=${CASE_ID}`);
       await page.getByRole("button", { name: "Switch dataset" }).focus();

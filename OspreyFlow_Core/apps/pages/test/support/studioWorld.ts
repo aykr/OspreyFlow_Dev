@@ -3,7 +3,6 @@
  * refuses what the real one refuses, and a sign-in whose bearer is the fake's person's. Synthetic throughout (rule 9).
  */
 import { PAGES } from "../../server/pageList.js";
-import type { PagesTree } from "../../server/config.js";
 import type { IdentityProvider } from "../../server/identity.js";
 import type { PageModule } from "../../server/pages.js";
 import type { MemorySessionStore, SessionStore } from "../../server/sessionStore.js";

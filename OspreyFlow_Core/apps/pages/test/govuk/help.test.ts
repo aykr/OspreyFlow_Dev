@@ -518,9 +518,9 @@ describe("OSPREY_PAGES_TREE decides which tree serves every route, `/` included"
     // The paths of the pages the GOV.UK tree does not serve, read from the list. Since slice GS1 every page names the GOV.UK tree, so
     // the list is empty and HP7's last case (a page left to the Default tree is 404 on a GOV.UK app) carries this half; the next
     // Default-only page is tested here with no edit.
-    // A Default page whose GOV.UK twin serves the same path (slice IS4a's Pipelines page) is not one of them.
-    const servesGovuk = (p: PageModule) => (p.trees ?? ["default"]).includes("govuk");
-    const defaultOnly = PAGES.filter((p) => !servesGovuk(p) && !PAGES.some((o) => o.path === p.path && servesGovuk(o))).map((p) => p.path);
+    // A Default module with a GOV.UK twin on the same path (slice IS4a) is a path the tree serves.
+    const served = new Set(PAGES.filter((p) => (p.trees ?? ["default"]).includes("govuk")).map((p) => p.path));
+    const defaultOnly = PAGES.filter((p) => !served.has(p.path)).map((p) => p.path);
     for (const path of defaultOnly) {
       for (const signed of [true, false]) {
         const there = await unknown(path, signed);
@@ -548,20 +548,20 @@ function listedRoutes(text: string): string[] {
   return lines.slice(1).map((l) => /^\s+-\s+"?(\/[^"\s]*)"?\s*$/.exec(l)?.[1] ?? `NOT A ROUTE: ${l}`);
 }
 
-/** HP7's table: a listed page names `govuk` (alone, or with `default`); every other page names `default` alone. */
+/**
+ * HP7's table: a listed page's module names `govuk` (alone, or with `default`), or is the Default tree's twin of one that names
+ * `govuk` alone (the same id and path: `pages.ts`; the first is the Studio's Pipelines page, slice IS4a); every other page names
+ * `default` alone.
+ */
 function treeTableProblems(pages: readonly PageModule[], listed: readonly string[]): string[] {
   const found: string[] = [];
   for (const page of pages) {
     const trees = [...(page.trees ?? ["default"])].sort();
-    // A listed path's module names the GOV.UK tree (alone or with the Default tree), or is the Default tree's twin of one that
-    // names it alone (the same id and path: `pages.ts`; the first is the Studio's Pipelines page, slice IS4a). An unlisted path
-    // is the Default tree's alone.
-    const twin =
-      JSON.stringify(trees) === '["default"]' &&
-      pages.some((other) => other !== page && other.path === page.path && other.id === page.id && (other.trees ?? ["default"]).join() === "govuk");
+    const twin = pages.some((other) => other.path === page.path && other.id === page.id && (other.trees ?? ["default"]).join() === "govuk");
+    const named = JSON.stringify(trees);
     const ok = listed.includes(page.path)
-      ? JSON.stringify(trees) === '["govuk"]' || JSON.stringify(trees) === '["default","govuk"]' || twin
-      : JSON.stringify(trees) === '["default"]';
+      ? named === '["govuk"]' || (named === '["default","govuk"]' && !twin) || (named === '["default"]' && twin)
+      : named === '["default"]';
     if (!ok) found.push(`${page.id} is ${listed.includes(page.path) ? "listed" : "not listed"} for the GOV.UK tree and names ${JSON.stringify(page.trees ?? ["default"])}`);
   }
   return found;
