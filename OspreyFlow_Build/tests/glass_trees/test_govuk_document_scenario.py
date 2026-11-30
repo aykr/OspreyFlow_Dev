@@ -352,7 +352,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     # this check had named the routed rows).
     listed = data.get("routes")
     for routed_row in data["functions"]:
-        if routed_row.get("route") and listed is not None and routed_row["route"] not in listed:
+        # `/` is the service's own route, never in the list (`routes.yaml`): the frame's Home rows (HM1, NY1) carry it.
+        if routed_row.get("route") and routed_row["route"] != "/" and listed is not None and routed_row["route"] not in listed:
             found.append(f"the row {routed_row['id']} has the route {routed_row['route']!r}, which is not in the route list (I8)")
     if not any(r.get("id") == "help" and r.get("route") == "/help" for r in data["functions"]):
         found.append("the help row does not carry the route /help")

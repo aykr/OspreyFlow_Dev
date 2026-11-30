@@ -190,7 +190,8 @@ def test_the_real_tree_is_partial() -> None:
     # the routed rows).
     routed = [row for row in real_rows() if row["route"]]
     assert any(row["id"] == "help" for row in routed), routed
-    assert all(row["route"] in listed for row in routed), [row["route"] for row in routed if row["route"] not in listed]
+    # `/` is the service's own route, never listed (`routes.yaml`); the frame's Home rows (HM1, NY1) carry it.
+    assert all(row["route"] in listed or row["route"] == "/" for row in routed), [row["route"] for row in routed if row["route"] not in listed]
     assert len(routed) < len(real_rows())
 
 
