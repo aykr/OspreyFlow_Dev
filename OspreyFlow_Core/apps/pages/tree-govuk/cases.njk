@@ -60,7 +60,11 @@
 <dt>{{ words.made }}</dt><dd>{{ view.made }}</dd>
 </dl>
 <p><a href="{{ view.boards }}">{{ words.boards }}</a></p>
-<h2 id="brief">{{ words.brief }}</h2>
+<p><a href="{{ view.timeline }}">{{ words.timeline }}</a></p>
+<p><a href="{{ view.explore }}">{{ words.explore }}</a></p>
+<p><a href="{{ view.connections }}">{{ words.connections }}</a></p>
+{% if addFile %}<p><a href="{{ addFile }}">{{ addWords.link }}</a></p>
+{% endif %}<h2 id="brief">{{ words.brief }}</h2>
 {% if view.brief.kind == "none" %}
 <p>{{ words.noBrief }}</p>
 {% else %}

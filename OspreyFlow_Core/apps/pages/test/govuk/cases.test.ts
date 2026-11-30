@@ -429,6 +429,8 @@ const caseCalls = (id: string): string[] => [
   "GET /v1/investigations",
   `GET /v1/investigations/${encodeURIComponent(id)}/views`,
   "GET /v1/me",
+  // Whether "Add a file" is offered (slice GG3e).
+  "GET /v1/me/rights",
 ];
 const callProblems = (made: string[], want: string[]): string[] => (JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page asked ${JSON.stringify(made)}, not ${JSON.stringify(want)}`]);
 
@@ -787,8 +789,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     expect(structureProblems(withoutViews(one.text))).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
     expect(hrefs(list.text)).toEqual(["#main", "Sign out", ...MINE.map(pageOf), "/"]);
-    expect(hrefs(withoutViews(one.text))).toEqual(["#main", "Sign out", ...CONTENTS, "/cases/boards?case=c-harbour", PATH, "/"]);
-    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(2)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.toCases, CASES_WORDS.back]);
+    expect(hrefs(withoutViews(one.text))).toEqual(["#main", "Sign out", ...CONTENTS, "/cases/boards?case=c-harbour", "/cases/timeline?case=c-harbour", "/cases/explore?case=c-harbour", "/cases/connections?case=c-harbour", PATH, "/"]);
+    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(2)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.timeline, CASES_WORDS.explore, CASES_WORDS.connections, CASES_WORDS.toCases, CASES_WORDS.back]);
     expect(headings(mainOf(withoutViews(one.text))).map((h) => h.level)).toEqual([1, 2, 2, 2, 3, 3, 2]);
     // The cut takes the views' part alone: the page without it is still the page, and the cut is not empty.
     expect(withoutViews(one.text)).not.toBe(one.text);

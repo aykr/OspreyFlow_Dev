@@ -25,3 +25,6 @@ routes:
   - /cases/graph/add
   - /cases/map
   - /cases/sites
+  - /cases/timeline
+  - /cases/explore
+  - /cases/connections

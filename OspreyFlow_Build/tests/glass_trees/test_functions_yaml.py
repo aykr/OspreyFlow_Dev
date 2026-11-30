@@ -3,7 +3,7 @@
 Amendment 1 says the GOV.UK tree is *complete* when every row of `FUNCTIONS.yaml` has its page, less the
 owner-agreed lines of `PARITY_EXCEPTIONS.yaml`. It names no schema; the owner accepted these columns.
 
-  FUNCTIONS.yaml            functions: one row per function, 54 in all (GG5e1 added `site-plans`; the 46 rows of the front-end
+  FUNCTIONS.yaml            functions: one row per function, 55 in all (GG5e1 added `site-plans`, GG4g `find-connections`; the 46 rows of the front-end
                             inventory, part B, the sign-in page's GOV.UK assets, the three rows the
                             owner's rulings of 24 November 2026 added by splitting two: `top-bar-home-help`
                             into `top-bar-home` and `help`, and `reports` into `reports-figures` and
@@ -71,7 +71,7 @@ SCRIPTS_OFF_REQUIRED = ("scripts-off-resize", "scripts-off-reorder", "scripts-of
 SCRIPTS_OFF_CLASS = (*SCRIPTS_OFF_REQUIRED, "scripts-off-live-working-set")
 
 SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-EXPECTED_FUNCTIONS = 54  # GG5e1: site-plans
+EXPECTED_FUNCTIONS = 55  # GG5e1: site-plans; GG4g: find-connections
 
 # Functions with no spec/08 scenario today (ADR-152 decision 12: each gets one before its page is built).
 # The list may only shrink: a new function with none fails the test. A slice that writes a scenario removes

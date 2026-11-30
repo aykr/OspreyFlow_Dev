@@ -35,6 +35,9 @@ import { batchExpansionPage } from "./batchExpansion.js";
 import { addByListPage } from "./addByList.js";
 import { caseMapPage } from "./caseMap.js";
 import { sitePlansPage } from "./sitePlans.js";
+import { timelinePage } from "./timeline.js";
+import { explorePage } from "./explore.js";
+import { connectionsPage } from "./connections.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -59,4 +62,7 @@ export const PAGES: readonly PageModule[] = [
   addByListPage,
   caseMapPage,
   sitePlansPage,
+  timelinePage,
+  explorePage,
+  connectionsPage,
 ];

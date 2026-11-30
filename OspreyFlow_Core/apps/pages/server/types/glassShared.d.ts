@@ -217,3 +217,39 @@ export function formsASimpleQuadrilateral(points: readonly { lon: number; lat: n
 
 /** A site plan's own bearing (`packages/glass-shared/src/site/planBearing.ts`, slice GG5e2), for the site plans page's words. */
 export function planBearing(points: readonly { lon: number; lat: number }[]): { bearing: number } | "mirrored" | undefined;
+/*
+ * For *Save a smaller view* (`server/viewOverCap.ts`; slice GG2f3): the body `POST …/views` takes, in the route's own names, from
+ * `packages/glass-shared/src/views/viewsApi.ts`, so the page sends the filter as the workspace does. `test/govuk/view-over-cap.test.ts`
+ * holds the body sent to the fixture's refusals.
+ */
+export interface ViewToSave {
+  name: string;
+  nodeIds?: string[];
+  filter?: { entityTypes?: string[]; validFrom?: string; validTo?: string };
+  layout?: Record<string, { x: number; y: number }>;
+  window?: { validFrom: string; validTo: string | null } | null;
+  threshold?: number | null;
+}
+export function viewBody(view: ViewToSave): Record<string, unknown>;
+
+/*
+ * For the timeline page (`server/timeline.ts` and `server/views/timelineWords.ts`; slice GG3c): where a case's events are when it holds
+ * none, as the fixed words and each case named (`packages/glass-shared/src/analytics/eventsElsewhere.ts`). The route's `CaseEvents` is
+ * written out here, not imported, as `TrendFigures` above is. `test/govuk/timeline.test.ts` holds both to the package's own types.
+ */
+export type EventsElsewhereParts = { lead: string; cases: { investigation_id: string; name: string; after: string }[] };
+export function eventsElsewhereParts(found: { has_events: boolean; held_by?: { investigation_id: string; name?: string | null }[] } | null): EventsElsewhereParts | null;
+
+/*
+ * For the Explore and Find connections pages' words (`server/views/exploreWords.ts`; slice GG4g): a link's type by its name in sentence
+ * case and its count by what it counts (`packages/glass-shared/src/canvas/linkLabel.ts`), and what an email link's count is called
+ * (`packages/glass-shared/src/inspector/linkEventsApi.ts`). `test/govuk/explore.test.ts` holds these to the package's own types.
+ */
+export interface NamedType {
+  name: string;
+  label?: string | null;
+}
+export function linkTypeName(type: string, types: readonly NamedType[]): string;
+export type EventsNoun = "emails" | "messages" | "events";
+export function linkCaption(typeName: string, count: number, noun: EventsNoun): string;
+export function eventsNoun(edgeType: string, source: { type: string; properties?: { [k: string]: unknown } } | undefined): EventsNoun;
