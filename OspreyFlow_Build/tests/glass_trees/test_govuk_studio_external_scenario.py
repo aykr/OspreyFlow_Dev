@@ -315,10 +315,11 @@ def test_the_function_row_without_the_ids_or_with_a_route_is_caught() -> None:
     data = planted()
     for row in data["functions"]:
         if row["id"] == ROW:
-            row["route"] = PATH
+            # The row's route is the page's own path since IS5d5's route line; the empty route it had before is the fault.
+            row["route"] = ""
             row["scenario"] = ""
     found = problems(data)
-    assert any(f"{ROW} has the route '{PATH}'" in p for p in found)
+    assert any(f"{ROW} has the route '', not '{PATH}'" in p for p in found)
     assert any(f"{ROW} does not name ['XO1', 'XO10'" in p for p in found)
 
 
