@@ -66,13 +66,13 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(tabs.map((t) => [t.label, t.href])).toEqual([
       ["1 Model", `/studio/model?case=${CASE_ID}`],
       ["2 Sources", WORKSPACE],
-      ["3 Pipelines", WORKSPACE],
+      ["3 Pipelines", `/studio/pipelines?case=${CASE_ID}`],
       ["4 Runs", WORKSPACE],
       ["5 Releases", `/studio/releases?case=${CASE_ID}`],
     ]);
     expect(tabs.some((t) => t.opensModel)).toBe(false);
     // The real pages say the places themselves.
-    expect(placesOf(PAGES, "default", "studio")).toEqual(new Map([["model", "/studio/model"], ["releases", "/studio/releases"]]));
+    expect(placesOf(PAGES, "default", "studio")).toEqual(new Map([["model", "/studio/model"], ["pipelines", "/studio/pipelines"], ["releases", "/studio/releases"]]));
     expect(placesOf(PAGES, "govuk", "admin")).toEqual(new Map([["people", "/admin/people"]]));
   });
 
@@ -91,7 +91,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(tabs.map((t) => t.href)).toEqual([
       `/studio/model?case=${CASE_ID}`,
       `/_fixture/place?case=${CASE_ID}`,
-      WORKSPACE,
+      `/studio/pipelines?case=${CASE_ID}`,
       WORKSPACE,
       `/studio/releases?case=${CASE_ID}`,
     ]);
@@ -185,7 +185,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(tabsOf(none.text).map((t) => t.href)).toEqual([
       `/studio/model?case=${CASE_ID}`,
       WORKSPACE,
-      WORKSPACE,
+      `/studio/pipelines?case=${CASE_ID}`,
       WORKSPACE,
       `/studio/releases?case=${CASE_ID}`,
     ]);
