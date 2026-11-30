@@ -759,8 +759,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     elif matrix["name"] != MATRIX_NAME or matrix["where"] != MATRIX_WHERE:
         found.append(f"the {MATRIX_ROW} row is not narrowed to the Matrix: {matrix['name']!r}, {matrix['where']!r}")
     routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # Since PL8c the panel frames' row carries the live graph's route too (the owner's F2 (a) of 29 November 2026).
+    if routed != ["/cases/graph", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /cases/graph, /help and /reports")
     return found
 
 
