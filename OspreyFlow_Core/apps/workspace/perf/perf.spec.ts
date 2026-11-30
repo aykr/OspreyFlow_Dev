@@ -72,7 +72,10 @@ test("50k/250k fixture reaches a first interactive frame within the CI software-
   // software-rendered proxy budget is deliberately much looser — this
   // catches a real regression (a change that makes first render 10x
   // slower), not a hardware-class difference.
-  expect(elapsedMs).toBeLessThan(30_000);
+  // 45 s from 0.7.0 (the owner, 30 November 2026): Sigma 4 (WS4b) doubles the software-rendered first frame, measured
+  // A/B on the same machine (5.0 s to 10.7 s; CI about 15 s to 33 s), all of it the edge upload after the page is ready.
+  // Moving that upload after the first frame is backlog row 85 (0.7.1). The real-hardware budget (§5, 2.5 s) is unchanged.
+  expect(elapsedMs).toBeLessThan(45_000);
 });
 
 test("a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate", async ({ page }) => {
