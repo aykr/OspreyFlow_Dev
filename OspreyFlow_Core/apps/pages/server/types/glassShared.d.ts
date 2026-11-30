@@ -503,3 +503,87 @@ export function viewBody(view: ViewToSave): Record<string, unknown>;
  */
 export type EventsElsewhereParts = { lead: string; cases: { investigation_id: string; name: string; after: string }[] };
 export function eventsElsewhereParts(found: { has_events: boolean; held_by?: { investigation_id: string; name?: string | null }[] } | null): EventsElsewhereParts | null;
+
+/*
+ * For the live graph's inspector (`server/views/inspectorWords.ts`; slice GG3d1): the panel's one view model
+ * (`packages/glass-shared/src/inspector/inspectorView.ts`), which the page's module draws too, so the server's drawing and the module's
+ * hold the same words. The parts the server reads are declared; `test/govuk/inspector.test.ts` holds each to the package's own type.
+ */
+export type InspectorAnswer<T> = { kind: "ok"; body: T } | { kind: "not-found" } | { kind: "refused" } | { kind: "unreadable" } | { kind: "waiting" };
+export interface InspectorFact {
+  term: string;
+  value: string;
+}
+export interface InspectorItem {
+  text: string;
+  lines: string[];
+  link?: { href: string; words: string; name: string };
+}
+export interface InspectorAction {
+  kind: "events" | "contacts";
+  words: string;
+  href: string;
+  offset?: number;
+  edgeType?: string;
+  limit?: number;
+}
+export interface InspectorPart {
+  id: "details" | "links" | "contacts" | "history" | "events" | "notes" | "left-out";
+  title: string;
+  facts: InspectorFact[];
+  says: string[];
+  items: InspectorItem[];
+  actions: InspectorAction[];
+  groups: { title: string; says: string[]; items: InspectorItem[]; actions: InspectorAction[] }[];
+}
+export interface InspectorView {
+  heading: string;
+  parts: InspectorPart[];
+}
+export interface InspectorPlace {
+  caseId: string;
+  window?: { from: string; to: string };
+}
+export type InspectorSnapshot = {
+  type: string;
+  properties: Record<string, unknown>;
+  interval: { valid_from: string; valid_to: string | null } | null;
+  occurrences: number;
+  // The generated `Handling`, written out as `TrendFigures` is above.
+  handling?: {
+    classification: string;
+    handling_code: string;
+    action_code?: string | null;
+    sanitisation_code?: string | null;
+    originator: string;
+    owning_unit: string;
+    review_date?: string | null;
+    legal_basis?: string | null;
+    [k: string]: unknown;
+  };
+};
+export type InspectorHistory = {
+  changes: { id: string; investigation_id: string; edge_id: string; previous_edge_id: string; changed_by: string; changed_at: string; reason: string; before: InspectorSnapshot; after: InspectorSnapshot }[];
+  truncated: boolean;
+};
+export type InspectorEventPage = { total: number; offset: number; limit: number; events: { event_id: string; edge_type: string; occurred_at: string; properties: Record<string, unknown> }[] };
+export type InspectorNote = { body: string; created_at: string; edited_at: string | null; mine: boolean };
+export type InspectorContacts = { contacts: { node: { type: string; properties: Record<string, unknown> }; shared: number }[]; total: number };
+export const CONTACTS_FIRST: number;
+export const CONTACTS_MAX: number;
+export const INSPECTOR_WORDS: { readonly panel: string; readonly nothing: string };
+export function inspectorAnswerOf<T>(status: number, json: unknown, parse: (body: unknown) => T | undefined): InspectorAnswer<T>;
+export function linkHistoryOf(body: unknown): InspectorHistory | undefined;
+export function linkEventsOf(body: unknown): InspectorEventPage | undefined;
+export function linkNotesOf(body: unknown): InspectorNote[] | undefined;
+export function sharedContactsOf(body: unknown): InspectorContacts | undefined;
+export function linkInspection(input: {
+  place: InspectorPlace;
+  linkId: string;
+  noun: "emails" | "messages" | "events";
+  history: InspectorAnswer<InspectorHistory>;
+  events: InspectorAnswer<InspectorEventPage>;
+  notes: InspectorAnswer<InspectorNote[]>;
+}): InspectorView;
+export function nodeInspection(input: { place: InspectorPlace; nodeId: string; asks: readonly { edgeType: string; limit: number; answer: InspectorAnswer<InspectorContacts> }[] }): InspectorView;
+export function eventsNounOfPage(page: InspectorEventPage): "emails" | "messages" | "events";

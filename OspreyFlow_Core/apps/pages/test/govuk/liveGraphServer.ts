@@ -23,6 +23,8 @@ import { casesConduit } from "./casesConduit.js";
 import { batchFixture, isBatchPath } from "./batchConduit.js";
 import type { BatchWorld, Recorded as BatchRecorded } from "./batchConduit.js";
 import { expandFixture } from "./expandConduit.js";
+import { inspectorFixture } from "./inspectorConduit.js";
+import type { InspectorWorld, Recorded as InspectorRecorded } from "./inspectorConduit.js";
 import type { ExpandWorld, Level, Recorded } from "./expandConduit.js";
 import type { Case, View } from "./casesConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
@@ -98,12 +100,14 @@ export interface LiveServer {
   /** The batch routes' fixture (`batchConduit.ts`, slice GG2f2): its calls, and its jobs, which a case moves on as the worker would. */
   batchCalls: BatchRecorded[];
   batchWorld: BatchWorld;
+  /** The inspector's four reads (`inspectorConduit.ts`, slice GG3d1): each call, with its bearer. */
+  inspectorCalls: InspectorRecorded[];
 }
 
 export async function withLive(
   assets: Assets,
   run: (server: LiveServer) => Promise<void>,
-  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; world?: ExpandWorld; batch?: BatchWorld } = {},
+  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; world?: ExpandWorld; batch?: BatchWorld; inspector?: InspectorWorld } = {},
 ): Promise<void> {
   const readers = options.readers ?? 1;
   const tokens = Array.from({ length: readers }, () => bearer());
@@ -138,6 +142,11 @@ export async function withLive(
     readers: tokens.map((token) => ({ token, level: options.routeLevel ?? options.level ?? "viewer", rights: options.rights ?? ["investigate"] })),
     world: batchWorld,
   });
+  const inspector = inspectorFixture({
+    caseId: CASE,
+    readers: tokens.map((token) => ({ token, level: options.routeLevel ?? options.level ?? "viewer", rights: options.rights ?? ["investigate"] })),
+    world: options.inspector ?? { links: tokens.map(() => ({})) },
+  });
   const state: LiveServer = {
     base: "",
     streams: [],
@@ -154,8 +163,11 @@ export async function withLive(
     batchCalls: batch.calls,
     caseCalls: http.calls,
     batchWorld,
+    inspectorCalls: inspector.calls,
   };
   const front = createServer((req, res) => {
+    // The inspector's reads are the inspector fixture's (GG3d1).
+    if (inspector.handle(req, res)) return;
     // The batch and add-by-identifiers routes are the batch fixture's (GG2f2).
     if (isBatchPath(decodeURIComponent((req.url ?? "").split("?")[0] ?? ""))) {
       const chunks: Buffer[] = [];

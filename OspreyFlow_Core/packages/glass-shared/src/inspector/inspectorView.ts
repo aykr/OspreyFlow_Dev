@@ -1,0 +1,546 @@
+// The inspector on the GOV.UK live graph, as words (slice GG3d1; scenario IN; ADR-152 decision 3): one pure view model of the parts a
+// selected item or link shows, built from the store's item or link (when the caller has the store) and the Conduit's answers to the
+// four id reads, drawn by the page's module with `textContent` and by the server's template from the same function, so the two never
+// drift (GG3d1 question 3 (a)). It reads nothing and draws nothing itself.
+//
+// What it says, and what it never says (rule 7): no graph id, no account id (`changed_by`, a note's `author`), no `author_name` (the
+// ruling of 26 November 2026: who made a change or a note is left out for 0.7.0, GG3d1 question 7 (a)), no event's `source_id`,
+// `target_id`, `edge_id` or `load_id`, and no count the route did not send (rule 2: every cut is said with the route's own total).
+//
+// The four reads (`services/api/app.py`), each Viewer-gated on the case and each answering a link the reader may not see as one that
+// does not exist (`link_not_found`, 404): a link's history, its events a page at a time, its notes, and who shares a node's contacts.
+import { namedLabel } from "../canvas/defaultLabel";
+import { linkTypeName } from "../canvas/linkLabel";
+import type { NamedType } from "../canvas/linkLabel";
+import { describeChange } from "./describeChange";
+import { intervalText } from "./intervalText";
+import type { LinkChangeRecord, LinkHistory, LinkSnapshot } from "./linkChangeApi";
+import { nounWords } from "./linkEventsApi";
+import type { EventsNoun } from "./linkEventsApi";
+import { isInternalReference, propertyLabel } from "./propertyNames";
+
+const COUNT = new Intl.NumberFormat("en-GB");
+const n = (value: number): string => COUNT.format(value);
+
+/** The events route's own page and ceiling (`list_link_events_route`: 50 by default, at most 200). */
+export const INSPECTOR_EVENTS_PAGE = 50;
+export const INSPECTOR_EVENTS_MAX = 200;
+/** Shared contacts' first ask and its ceiling (`shared_contacts_route`: 10 by default, at most `EXPLORE_MAX_PAGE`, 50). */
+export const CONTACTS_FIRST = 10;
+export const CONTACTS_MAX = 50;
+export const CONTACTS_STEP = 10;
+
+/** Every word the inspector says, in one place: the server's template and the module both say these and nothing else. */
+export const INSPECTOR_WORDS = {
+  panel: "Inspector",
+  nothing: "Select an item or a link on the graph to see it here.",
+  details: "Details",
+  history: "History",
+  notes: "Notes",
+  contacts: "Who shares its contacts",
+  links: "Its links in the case's graph",
+  leftOutTitle: "Left out for now",
+  linkHeading: "The selected link",
+  itemHeading: "The selected item",
+  leftOut: "Left out of this panel for now: neighbourhood risk, a link's strength explained, judgements and an item's own picture.",
+  type: "Type",
+  marking: "Marking",
+  from: "From",
+  to: "To",
+  dates: "Dates",
+  noName: (type: string): string => `A ${type} with no name`,
+  linkDetailsElsewhere: "This link's details are on the live graph.",
+  itemDetailsElsewhere: "This item's details and links are on the live graph.",
+  contactsElsewhere: "Who shares this item's contacts is asked on the live graph, one link type at a time.",
+  notInGraph: "This link is not in the case's graph.",
+  unreadable: (part: string): string => `${part} could not be read.`,
+  waiting: "Reading…",
+  noChanges: "This link has not been changed.",
+  truncated: "Older changes are not listed.",
+  changeAt: (when: string, reason: string): string => `${when}: ${reason}`,
+  noEvents: (noun: string): string => `No ${noun} are recorded behind this link.`,
+  eventsRange: (title: string, from: number, to: number, total: number): string => `${title} ${n(from)} to ${n(to)} of ${n(total)}`,
+  newer: "Newer",
+  older: "Older",
+  read: "Read",
+  readThe: (one: string, subject: string): string => `Read the ${one}: ${subject}`,
+  noSubject: "(no subject)",
+  noNotes: "There are no notes on this link.",
+  yours: "yours",
+  edited: (when: string): string => `edited ${when}`,
+  noContactTypes: "This item's type has no link type to share contacts by.",
+  askContacts: (typeName: string): string => `Ask who shares contacts by ${typeName}`,
+  contactsBy: (typeName: string): string => `By ${typeName}`,
+  nobodyShares: "Nobody shares at least two of its contacts.",
+  allShown: (total: number): string => `${n(total)} ${total === 1 ? "shares" : "share"} at least two contacts; all are shown.`,
+  mostShown: (total: number, shown: number): string => `${n(total)} share at least two contacts; the ${n(shown)} most are shown.`,
+  maxShown: (shown: number, total: number): string => `The ${n(shown)} most are shown of ${n(total)}.`,
+  showMore: "Show more",
+  shares: (count: number): string => `shares ${n(count)} ${count === 1 ? "contact" : "contacts"}`,
+  linkCount: (typeName: string, count: number): string => `${typeName}: ${n(count)}`,
+  noLinks: "It has no links in the case's graph.",
+} as const;
+
+// ------------------------------------------------------------------------------------------------ the answers, read strictly
+
+/** One read's outcome, as both callers hold it. */
+export type InspectorAnswer<T> =
+  | { kind: "ok"; body: T }
+  /** The one 404 `link_not_found`: a link the reader may not see, or one not in the case's working set. */
+  | { kind: "not-found" }
+  /** A 403 (no `INVESTIGATE`): the server draws the 404 page, the module says "could not be read". */
+  | { kind: "refused" }
+  | { kind: "unreadable" }
+  | { kind: "waiting" };
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isText = (value: unknown): value is string => typeof value === "string";
+const isWhen = (value: unknown): value is string => typeof value === "string" && !Number.isNaN(Date.parse(value));
+const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+/** A route's answer: its body when the status is 200 and the body is the type, `not-found` for the one `link_not_found`. */
+export function inspectorAnswerOf<T>(status: number, json: unknown, parse: (body: unknown) => T | undefined): InspectorAnswer<T> {
+  if (status === 200) {
+    const body = parse(json);
+    return body === undefined ? { kind: "unreadable" } : { kind: "ok", body };
+  }
+  if (status === 404 && isObject(json) && json["error"] === "link_not_found") return { kind: "not-found" };
+  if (status === 403) return { kind: "refused" };
+  return { kind: "unreadable" };
+}
+
+function snapshotOf(value: unknown): LinkSnapshot | undefined {
+  if (!isObject(value) || !isText(value["type"]) || !isObject(value["properties"]) || !isCount(value["occurrences"])) return undefined;
+  const interval = value["interval"];
+  if (interval !== null && !(isObject(interval) && isText(interval["valid_from"]) && (interval["valid_to"] === null || interval["valid_to"] === undefined || isText(interval["valid_to"])))) return undefined;
+  const handling = value["handling"];
+  if (handling !== undefined && handling !== null && !(isObject(handling) && isText(handling["classification"]))) return undefined;
+  return value as unknown as LinkSnapshot;
+}
+
+/** `LinkHistoryResponse` (`services/api/link_changes.py`): every required field present and of its type, or nothing. */
+export function linkHistoryOf(body: unknown): LinkHistory | undefined {
+  if (!isObject(body) || !Array.isArray(body["changes"]) || typeof body["truncated"] !== "boolean") return undefined;
+  const changes: LinkChangeRecord[] = [];
+  for (const change of body["changes"] as unknown[]) {
+    if (!isObject(change)) return undefined;
+    for (const key of ["id", "investigation_id", "edge_id", "previous_edge_id", "changed_by", "reason"]) if (!isText(change[key])) return undefined;
+    if (!isWhen(change["changed_at"]) || !snapshotOf(change["before"]) || !snapshotOf(change["after"])) return undefined;
+    changes.push(change as unknown as LinkChangeRecord);
+  }
+  return { changes, truncated: body["truncated"] as boolean };
+}
+
+/** The part of an `EventRecord` the inspector reads. */
+export interface InspectorEvent {
+  event_id: string;
+  edge_type: string;
+  occurred_at: string;
+  properties: Record<string, unknown>;
+}
+
+export interface InspectorEventPage {
+  total: number;
+  offset: number;
+  limit: number;
+  events: InspectorEvent[];
+}
+
+/** `LinkEventListResponse` (`services/api/link_events.py`): `total`, `offset`, `limit`, `events`, each event's required fields. */
+export function linkEventsOf(body: unknown): InspectorEventPage | undefined {
+  if (!isObject(body) || !isCount(body["total"]) || !isCount(body["offset"]) || !isCount(body["limit"]) || !Array.isArray(body["events"])) return undefined;
+  const events: InspectorEvent[] = [];
+  for (const event of body["events"] as unknown[]) {
+    if (!isObject(event)) return undefined;
+    for (const key of ["event_id", "edge_id", "edge_type", "source_id", "target_id", "investigation_scope"]) if (!isText(event[key])) return undefined;
+    if (!isWhen(event["occurred_at"]) || !isObject(event["handling"])) return undefined;
+    if (event["properties"] !== undefined && !isObject(event["properties"])) return undefined;
+    events.push({ event_id: event["event_id"] as string, edge_type: event["edge_type"] as string, occurred_at: event["occurred_at"] as string, properties: (event["properties"] as Record<string, unknown> | undefined) ?? {} });
+  }
+  return { total: body["total"] as number, offset: body["offset"] as number, limit: body["limit"] as number, events };
+}
+
+/** The part of a `LinkNote` the inspector reads: never `author` or `author_name`. */
+export interface InspectorNote {
+  body: string;
+  created_at: string;
+  edited_at: string | null;
+  mine: boolean;
+}
+
+/** `LinkNoteListResponse` (`packages/schemas/domain.py`): `notes`, each note's required fields. */
+export function linkNotesOf(body: unknown): InspectorNote[] | undefined {
+  if (!isObject(body) || !Array.isArray(body["notes"])) return undefined;
+  const notes: InspectorNote[] = [];
+  for (const note of body["notes"] as unknown[]) {
+    if (!isObject(note)) return undefined;
+    for (const key of ["id", "investigation_id", "edge_id", "author", "body"]) if (!isText(note[key])) return undefined;
+    if (!isWhen(note["created_at"])) return undefined;
+    const edited = note["edited_at"];
+    if (edited !== undefined && edited !== null && !isWhen(edited)) return undefined;
+    if (note["mine"] !== undefined && typeof note["mine"] !== "boolean") return undefined;
+    notes.push({ body: note["body"] as string, created_at: note["created_at"] as string, edited_at: (edited as string | null | undefined) ?? null, mine: note["mine"] === true });
+  }
+  return notes;
+}
+
+/** The part of a shared contact the inspector reads: the other node, named, and how many contacts it shares. */
+export interface InspectorContact {
+  node: { type: string; properties: Record<string, unknown> };
+  shared: number;
+}
+
+export interface InspectorContacts {
+  contacts: InspectorContact[];
+  total: number;
+}
+
+/** `SharedContacts` (`packages/schemas/explore.py`): `contacts` and `total`, each contact's `node` (its type) and `shared`. */
+export function sharedContactsOf(body: unknown): InspectorContacts | undefined {
+  if (!isObject(body) || !Array.isArray(body["contacts"]) || !isCount(body["total"])) return undefined;
+  const contacts: InspectorContact[] = [];
+  for (const contact of body["contacts"] as unknown[]) {
+    if (!isObject(contact) || !isCount(contact["shared"]) || !isObject(contact["node"])) return undefined;
+    const node = contact["node"];
+    if (!isText(node["id"]) || !isText(node["type"]) || (node["properties"] !== undefined && !isObject(node["properties"]))) return undefined;
+    contacts.push({ node: { type: node["type"], properties: (node["properties"] as Record<string, unknown> | undefined) ?? {} }, shared: contact["shared"] as number });
+  }
+  return { contacts, total: body["total"] as number };
+}
+
+/** The events' noun where the caller holds no source node to ask (`eventsNoun` reads its `endpoint_kind`): the server, which cannot
+ * read a node by id. Read from the page itself: links of communication whose events carry a subject are emails, those with text but no
+ * subject messages, anything else events. The module, which has the store, asks `eventsNoun` instead. */
+export function eventsNounOfPage(page: InspectorEventPage): EventsNoun {
+  const said = page.events.filter((e) => e.edge_type === "COMMUNICATED_WITH");
+  if (said.length === 0 || said.length !== page.events.length) return "events";
+  if (said.some((e) => typeof e.properties["subject"] === "string")) return "emails";
+  return said.some((e) => typeof (e.properties["body"] ?? e.properties["text"]) === "string") ? "messages" : "events";
+}
+
+// ------------------------------------------------------------------------------------------------ the view model
+
+export interface InspectorFact {
+  term: string;
+  value: string;
+}
+
+export interface InspectorItem {
+  text: string;
+  /** Lines under the item (a change's lines in words). */
+  lines: string[];
+  /** A link from the item (an email to GG3b's reader), with its words and its full name. */
+  link?: { href: string; words: string; name: string };
+}
+
+/** An action of the panel: a button of the module, a link of the server's page, the same words either way. */
+export interface InspectorAction {
+  /** What the module does: page the events, or ask who shares contacts. */
+  kind: "events" | "contacts";
+  words: string;
+  /** The server's address for the same (GG3d1 question 3 (a)): the live page with `&link=`/`&node=` and the ask. */
+  href: string;
+  /** The events' offset, or the contacts' link type and limit. */
+  offset?: number;
+  edgeType?: string;
+  limit?: number;
+}
+
+export interface InspectorPart {
+  id: "details" | "links" | "contacts" | "history" | "events" | "notes" | "left-out";
+  title: string;
+  facts: InspectorFact[];
+  says: string[];
+  items: InspectorItem[];
+  actions: InspectorAction[];
+  /** Sub-parts (each shared-contacts ask by its link type). */
+  groups: { title: string; says: string[]; items: InspectorItem[]; actions: InspectorAction[] }[];
+}
+
+export interface InspectorView {
+  heading: string;
+  parts: InspectorPart[];
+}
+
+const part = (id: InspectorPart["id"], title: string, fill: Partial<Omit<InspectorPart, "id" | "title">> = {}): InspectorPart => ({
+  id,
+  title,
+  facts: fill.facts ?? [],
+  says: fill.says ?? [],
+  items: fill.items ?? [],
+  actions: fill.actions ?? [],
+  groups: fill.groups ?? [],
+});
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** A time as the panel says it, in UTC: "10 March 2026, 09:05 UTC". */
+export function inspectorWhen(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso;
+  const two = (v: number): string => String(v).padStart(2, "0");
+  return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}, ${two(at.getUTCHours())}:${two(at.getUTCMinutes())} UTC`;
+}
+
+/** A property's value as the panel says it. */
+function said(value: unknown): string {
+  if (value === undefined || value === null || value === "") return "(none)";
+  if (Array.isArray(value)) return value.map((v) => said(v)).join(", ");
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+/** A node's properties as facts: by what a person reads, internal references left out (`propertyNames.ts`). */
+export function propertyFacts(properties: Record<string, unknown>): InspectorFact[] {
+  return Object.keys(properties)
+    .filter((key) => !isInternalReference(key))
+    .sort()
+    .map((key) => ({ term: propertyLabel(key), value: said(properties[key]) }));
+}
+
+/** What a node is called in the panel: its default label, else "A Person with no name", never its id. */
+export function inspectorName(node: { type: string; properties?: Record<string, unknown> }): string {
+  return namedLabel({ type: node.type, properties: node.properties ?? {} } as never) ?? INSPECTOR_WORDS.noName(node.type);
+}
+
+/** Where the server's page shows this selection (GG3d1 question 3 (a)); the module's buttons carry the same address. */
+export interface InspectorPlace {
+  caseId: string;
+  /** The live page's window, carried on every address the panel makes. */
+  window?: { from: string; to: string };
+}
+
+const base = (place: InspectorPlace): string =>
+  `/cases/graph?case=${encodeURIComponent(place.caseId)}${place.window ? `&from=${encodeURIComponent(place.window.from)}&to=${encodeURIComponent(place.window.to)}` : ""}`;
+export const linkHref = (place: InspectorPlace, linkId: string, events?: number): string =>
+  `${base(place)}&link=${encodeURIComponent(linkId)}${events !== undefined && events > 0 ? `&events=${events}` : ""}`;
+export const nodeHref = (place: InspectorPlace, nodeId: string, contacts?: { edgeType: string; limit: number }): string =>
+  `${base(place)}&node=${encodeURIComponent(nodeId)}${contacts ? `&contacts=${encodeURIComponent(contacts.edgeType)}${contacts.limit !== CONTACTS_FIRST ? `&limit=${contacts.limit}` : ""}` : ""}`;
+
+/** GG3b's reader for an email's Document (`emailDocumentId`, `packages/glass-shared/src/reader/readerApi.ts`). */
+export const readerHref = (caseId: string, eventId: string): string =>
+  `/cases/document?case=${encodeURIComponent(caseId)}&document=${encodeURIComponent(`email:${eventId}`)}`;
+
+function failed(answer: InspectorAnswer<unknown>, title: string): string[] | null {
+  if (answer.kind === "not-found") return [INSPECTOR_WORDS.notInGraph];
+  if (answer.kind === "refused" || answer.kind === "unreadable") return [INSPECTOR_WORDS.unreadable(title)];
+  if (answer.kind === "waiting") return [INSPECTOR_WORDS.waiting];
+  return null;
+}
+
+/** An event's subject: its own, a message's first words, or "(no subject)". */
+function subjectOf(event: InspectorEvent): string {
+  const subject = event.properties["subject"];
+  if (typeof subject === "string" && subject.trim() !== "") return subject;
+  const body = event.properties["body"] ?? event.properties["text"];
+  if (typeof body === "string" && body.trim() !== "") {
+    const words = body.trim().split(/\s+/);
+    return words.length > 8 ? `${words.slice(0, 8).join(" ")}…` : words.join(" ");
+  }
+  return INSPECTOR_WORDS.noSubject;
+}
+
+/** A link the caller holds in its store: its type, ends and marking, and its own properties. */
+export interface InspectorLinkDetails {
+  type: string;
+  from: string;
+  to: string;
+  classification?: string;
+  interval?: { valid_from: string; valid_to?: string | null } | null;
+  properties: Record<string, unknown>;
+}
+
+export interface LinkInspection {
+  place: InspectorPlace;
+  linkId: string;
+  /** `undefined` on the server, which cannot read a link by id (GG3d1 question 4 (a)). */
+  details?: InspectorLinkDetails;
+  /** The link's events' noun (`eventsNoun`, from its source's `endpoint_kind`); "events" where the caller cannot tell. */
+  noun: EventsNoun;
+  types?: readonly NamedType[];
+  history: InspectorAnswer<LinkHistory>;
+  events: InspectorAnswer<InspectorEventPage>;
+  notes: InspectorAnswer<InspectorNote[]>;
+}
+
+/** The parts of a selected link: details, history, events and notes, and what is left out. */
+export function linkInspection(input: LinkInspection): InspectorView {
+  const { place, linkId, details } = input;
+  const typeName = details ? linkTypeName(details.type, input.types ?? []) : "";
+  const parts: InspectorPart[] = [];
+  parts.push(
+    details
+      ? part("details", INSPECTOR_WORDS.details, {
+          facts: [
+            { term: INSPECTOR_WORDS.type, value: typeName },
+            { term: INSPECTOR_WORDS.from, value: details.from },
+            { term: INSPECTOR_WORDS.to, value: details.to },
+            ...(details.classification ? [{ term: INSPECTOR_WORDS.marking, value: details.classification }] : []),
+            ...(details.interval ? [{ term: INSPECTOR_WORDS.dates, value: intervalText(details.interval, { dateOnly: true }) }] : []),
+            ...propertyFacts(details.properties),
+          ],
+        })
+      : part("details", INSPECTOR_WORDS.details, { says: [INSPECTOR_WORDS.linkDetailsElsewhere] }),
+  );
+
+  // History: newest first, as the route sends it; when and why, and what changed in words; never who.
+  const history = failed(input.history, INSPECTOR_WORDS.history);
+  if (history) parts.push(part("history", INSPECTOR_WORDS.history, { says: history }));
+  else if (input.history.kind === "ok") {
+    const { changes, truncated } = input.history.body;
+    parts.push(
+      part("history", INSPECTOR_WORDS.history, {
+        says: [...(changes.length === 0 ? [INSPECTOR_WORDS.noChanges] : []), ...(truncated ? [INSPECTOR_WORDS.truncated] : [])],
+        items: changes.map((change) => ({ text: INSPECTOR_WORDS.changeAt(inspectorWhen(change.changed_at), change.reason), lines: describeChange(change) })),
+      }),
+    );
+  }
+
+  // Events: a page of 50, newest first, "Emails 1 to 50 of 312", Newer and Older, an email's Read to GG3b's reader.
+  const words = nounWords(input.noun);
+  const events = failed(input.events, words.title);
+  if (events) parts.push(part("events", words.title, { says: events }));
+  else if (input.events.kind === "ok") {
+    const page = input.events.body;
+    const shown = page.events.length;
+    const actions: InspectorAction[] = [];
+    if (page.offset > 0) {
+      const to = Math.max(0, page.offset - INSPECTOR_EVENTS_PAGE);
+      actions.push({ kind: "events", words: INSPECTOR_WORDS.newer, href: linkHref(place, linkId, to), offset: to });
+    }
+    if (page.offset + shown < page.total && shown > 0) {
+      const to = page.offset + shown;
+      actions.push({ kind: "events", words: INSPECTOR_WORDS.older, href: linkHref(place, linkId, to), offset: to });
+    }
+    parts.push(
+      part("events", words.title, {
+        says: page.total === 0 || shown === 0 ? [page.total === 0 ? INSPECTOR_WORDS.noEvents(input.noun) : INSPECTOR_WORDS.eventsRange(words.title, page.offset, page.offset, page.total)] : [INSPECTOR_WORDS.eventsRange(words.title, page.offset + 1, page.offset + shown, page.total)],
+        items: page.events.map((event) => {
+          const subject = subjectOf(event);
+          return {
+            text: `${subject}, ${inspectorWhen(event.occurred_at)}`,
+            lines: [],
+            ...(input.noun === "emails" ? { link: { href: readerHref(place.caseId, event.event_id), words: INSPECTOR_WORDS.read, name: INSPECTOR_WORDS.readThe(words.one, subject) } } : {}),
+          };
+        }),
+        actions,
+      }),
+    );
+  }
+
+  // Notes: newest first; a note's time, "edited" with its time, and "yours" for the reader's own; no author.
+  const notes = failed(input.notes, INSPECTOR_WORDS.notes);
+  if (notes) parts.push(part("notes", INSPECTOR_WORDS.notes, { says: notes }));
+  else if (input.notes.kind === "ok") {
+    const list = input.notes.body;
+    parts.push(
+      part("notes", INSPECTOR_WORDS.notes, {
+        says: list.length === 0 ? [INSPECTOR_WORDS.noNotes] : [],
+        items: list.map((note) => ({
+          text: note.body,
+          lines: [[inspectorWhen(note.created_at), ...(note.edited_at ? [INSPECTOR_WORDS.edited(inspectorWhen(note.edited_at))] : []), ...(note.mine ? [INSPECTOR_WORDS.yours] : [])].join(", ")],
+        })),
+      }),
+    );
+  }
+  parts.push(part("left-out", INSPECTOR_WORDS.leftOutTitle, { says: [INSPECTOR_WORDS.leftOut] }));
+  return { heading: details ? `${typeName}, from ${details.from} to ${details.to}` : INSPECTOR_WORDS.linkHeading, parts };
+}
+
+/** A node the caller holds in its store. */
+export interface InspectorNodeDetails {
+  type: string;
+  classification?: string;
+  properties: Record<string, unknown>;
+  /** Its links in the working set, by type name. */
+  links: Record<string, number>;
+}
+
+/** One shared-contacts ask: its link type, the limit asked, and the answer. */
+export interface ContactsAsk {
+  edgeType: string;
+  limit: number;
+  answer: InspectorAnswer<InspectorContacts>;
+}
+
+export interface NodeInspection {
+  place: InspectorPlace;
+  nodeId: string;
+  /** `undefined` on the server, which cannot read a node by id. */
+  details?: InspectorNodeDetails;
+  /** The link types its type can start (`contactTypes`); `undefined` where the caller does not know its type. */
+  contactTypes?: readonly NamedType[];
+  types?: readonly NamedType[];
+  /** The asks made so far, each by its link type. */
+  asks: readonly ContactsAsk[];
+}
+
+/** The parts of a selected item: details, its links by type, who shares its contacts, and what is left out. */
+export function nodeInspection(input: NodeInspection): InspectorView {
+  const { place, nodeId, details } = input;
+  const parts: InspectorPart[] = [];
+  const name = details ? inspectorName(details) : "";
+  if (details) {
+    parts.push(
+      part("details", INSPECTOR_WORDS.details, {
+        facts: [
+          { term: INSPECTOR_WORDS.type, value: details.type },
+          ...(details.classification ? [{ term: INSPECTOR_WORDS.marking, value: details.classification }] : []),
+          ...propertyFacts(details.properties),
+        ],
+      }),
+    );
+    const byType = Object.entries(details.links).sort(([a], [b]) => a.localeCompare(b));
+    parts.push(
+      part("links", INSPECTOR_WORDS.links, {
+        says: byType.length === 0 ? [INSPECTOR_WORDS.noLinks] : [],
+        items: byType.map(([type, count]) => ({ text: INSPECTOR_WORDS.linkCount(linkTypeName(type, input.types ?? []), count), lines: [] })),
+      }),
+    );
+  } else parts.push(part("details", INSPECTOR_WORDS.details, { says: [INSPECTOR_WORDS.itemDetailsElsewhere] }));
+
+  // Who shares its contacts: one ask per link type its type can start, each read only when asked; every cut said with the total.
+  const types = input.contactTypes ?? [];
+  const asked = new Map(input.asks.map((ask) => [ask.edgeType, ask]));
+  const listed = input.contactTypes === undefined ? [...asked.keys()].map((name) => ({ name })) : types;
+  const groups = listed.map((type) => {
+    const typeName = linkTypeName(type.name, input.types ?? types);
+    const ask = asked.get(type.name);
+    if (!ask) return { title: INSPECTOR_WORDS.contactsBy(typeName), says: [], items: [], actions: [{ kind: "contacts" as const, words: INSPECTOR_WORDS.askContacts(typeName), href: nodeHref(place, nodeId, { edgeType: type.name, limit: CONTACTS_FIRST }), edgeType: type.name, limit: CONTACTS_FIRST }] };
+    const gone = failed(ask.answer as InspectorAnswer<unknown>, INSPECTOR_WORDS.contactsBy(typeName));
+    if (gone || ask.answer.kind !== "ok") return { title: INSPECTOR_WORDS.contactsBy(typeName), says: gone ?? [], items: [], actions: [] };
+    const { contacts, total } = ask.answer.body;
+    const shown = contacts.length;
+    const more = Math.min(CONTACTS_MAX, ask.limit + CONTACTS_STEP);
+    const says = total === 0 ? [INSPECTOR_WORDS.nobodyShares] : shown >= total ? [INSPECTOR_WORDS.allShown(total)] : ask.limit >= CONTACTS_MAX ? [INSPECTOR_WORDS.mostShown(total, shown), INSPECTOR_WORDS.maxShown(shown, total)] : [INSPECTOR_WORDS.mostShown(total, shown)];
+    return {
+      title: INSPECTOR_WORDS.contactsBy(typeName),
+      says,
+      items: contacts.map((contact) => ({ text: `${inspectorName(contact.node)}, ${INSPECTOR_WORDS.shares(contact.shared)}`, lines: [] })),
+      actions: shown < total && ask.limit < CONTACTS_MAX ? [{ kind: "contacts" as const, words: INSPECTOR_WORDS.showMore, href: nodeHref(place, nodeId, { edgeType: type.name, limit: more }), edgeType: type.name, limit: more }] : [],
+    };
+  });
+  parts.push(
+    part("contacts", INSPECTOR_WORDS.contacts, {
+      says: input.contactTypes === undefined ? (groups.length === 0 ? [INSPECTOR_WORDS.contactsElsewhere] : []) : types.length === 0 ? [INSPECTOR_WORDS.noContactTypes] : [],
+      groups,
+    }),
+  );
+  parts.push(part("left-out", INSPECTOR_WORDS.leftOutTitle, { says: [INSPECTOR_WORDS.leftOut] }));
+  return { heading: details ? `${name}, ${details.type}` : INSPECTOR_WORDS.itemHeading, parts };
+}
+
+/** The panel with nothing selected. */
+export function emptyInspection(): InspectorView {
+  return { heading: INSPECTOR_WORDS.panel, parts: [] };
+}
+
+/** Every word the view holds, in reading order: the parity of the module's drawing and the server's (GG3d1 case 13). */
+export function inspectionText(view: InspectorView): string[] {
+  const out: string[] = [view.heading];
+  const item = (i: InspectorItem): string[] => [i.text, ...i.lines, ...(i.link ? [i.link.words] : [])];
+  for (const p of view.parts) {
+    out.push(p.title, ...p.says, ...p.facts.flatMap((f) => [f.term, f.value]), ...p.items.flatMap(item), ...p.actions.map((a) => a.words));
+    for (const g of p.groups) out.push(g.title, ...g.says, ...g.items.flatMap(item), ...g.actions.map((a) => a.words));
+  }
+  return out;
+}

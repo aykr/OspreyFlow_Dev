@@ -166,6 +166,13 @@ export * from "./inspector/emailDocuments";
 export * from "./inspector/linkChangeApi";
 export * from "./inspector/linkEventsApi";
 export * from "./inspector/linkNotesApi";
+// The inspector's words and pure helpers, shared with the GOV.UK live graph (slice GG3d1; I11): moved from the workspace's
+// `src/inspector/` (`describeChange`, `intervalText`, `propertyNames`, `contactTypes`), and the panel's view model.
+export * from "./inspector/describeChange";
+export * from "./inspector/intervalText";
+export * from "./inspector/propertyNames";
+export * from "./inspector/contactTypes";
+export * from "./inspector/inspectorView";
 export { LinkTypeError, type LinkTypeErrorKind, send as sendLinkType } from "./linktypes/http";
 export * from "./linktypes/linkTypesApi";
 export * from "./linktypes/modelProposalsApi";

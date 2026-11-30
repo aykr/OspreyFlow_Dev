@@ -7,6 +7,10 @@ import { defineConfig } from "@playwright/test";
 // itself, with a fake Conduit, the real assets built to a scratch folder, and the in-memory store. No port is fixed: each
 // case starts its own server on a free one, and no deployment, stack or Valkey is touched.
 export default defineConfig({
+  // The run's folder for keyboard proofs (`apps/provedActions.ts`, slice I7a): PL8b's `panel-frames.spec.ts` proves
+  // `PANEL_FRAME_ACTIONS` with `registerCovered` and `assertAllCovered`, which moved out of the shared package (CO3e) while PL8b was
+  // built beside it; named here when the two met (GG3d1's base, 29 November 2026).
+  globalSetup: "../../provedActions.ts",
   testDir: ".",
   testMatch: /.*\.spec\.ts$/,
   // A new folder for this run's keyboard proofs, shared by its workers, so that a worker replaced
