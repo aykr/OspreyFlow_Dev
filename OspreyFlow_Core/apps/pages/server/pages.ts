@@ -51,7 +51,15 @@ export interface PageModule {
   upload?: boolean;
   /** The Studio place or Admin section the page is, when it is one (slice F1): the frame's tabs follow it in this page's trees. */
   place?: PagePlace;
+  /**
+   * The most bytes a url-encoded form POSTed to this page may hold, when the page needs more than every other page's 16 kB
+   * (slice IS4d: a pipeline's definition and its working copy are sent as form fields). At most `MAX_FORM_BYTES`; needs POST.
+   */
+  formBytes?: number;
 }
+
+/** The most a page may ask for its forms (`formBytes`): a pipeline's definition, twice, url-encoded, fits well inside it. */
+export const MAX_FORM_BYTES = 1024 * 1024;
 
 /** A page list that cannot be served: the message says which page and what is wrong, in words. */
 export class PageRegistrationError extends Error {
@@ -207,6 +215,19 @@ export function placesOf(pages: readonly PageModule[], tree: PagesTree, area: Pl
 /** The paths of the pages that take a file upload: the anti-forgery check leaves a multipart body there to the page's own reader. */
 export function uploadPathsOf(pages: readonly PageModule[]): ReadonlySet<string> {
   return new Set(pages.filter((page) => page.upload === true).map((page) => page.path));
+}
+
+/** The paths whose pages ask for a larger form (`formBytes`), each with its limit; a value past `MAX_FORM_BYTES` is refused at start. */
+export function formLimitsOf(pages: readonly PageModule[]): ReadonlyMap<string, number> {
+  const limits = new Map<string, number>();
+  for (const page of pages) {
+    if (page.formBytes === undefined) continue;
+    if (!Number.isInteger(page.formBytes) || page.formBytes <= 0 || page.formBytes > MAX_FORM_BYTES || !page.methods.includes("POST")) {
+      throw new PageRegistrationError(`${page.id} at ${page.path} asks for forms of ${String(page.formBytes)} bytes: at most ${MAX_FORM_BYTES}, and only with POST.`);
+    }
+    limits.set(page.path, page.formBytes);
+  }
+  return limits;
 }
 
 /** Sends a request with no session to sign-in, as the home page does, before the page's handler is reached. */

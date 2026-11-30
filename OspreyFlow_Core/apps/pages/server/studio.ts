@@ -41,6 +41,7 @@ import {
   releaseName,
   rightName,
   stripItems,
+  stripRows,
   studioDatasets,
   whyNot,
   workspaceStudioHref,
@@ -60,6 +61,10 @@ const studioOf = (req: Request): Studio => req.app.locals["studio"] as Studio;
 /** The Studio places the pages of this app's tree name, by id, with each page's path (slice F1; `createApp` keeps them). */
 const placesOfApp = (req: Request): ReadonlyMap<string, string> =>
   (req.app.locals["places"] as Places | undefined)?.studio ?? new Map<string, string>();
+
+/** The path of the page with this FUNCTIONS id in this app's tree, or `undefined` when the tree has no such page (slice IS2d). */
+export const pagePathOf = (req: Request, id: string): string | undefined =>
+  (req.app.locals["pagePathsById"] as ReadonlyMap<string, string> | undefined)?.get(id);
 
 /** A query or form value that is one string, else undefined: an array or an object is not what a page's own form sends. */
 export function one(value: unknown): string | undefined {
@@ -96,6 +101,11 @@ export interface Frame {
   proposed: number;
   needsUnread: boolean;
   strip: string[] | null;
+  /**
+   * The dataset's registered sources as the strip's own read answered them (slice DM1): their names by their files, for the dataset
+   * map's drawing to name each file it draws; `null` when the read was refused or failed. No page reads the sources twice.
+   */
+  sourceNames: ReadonlyMap<string, string> | null;
   /** The pipelines read that did not work: a refusal says it is refused (a note, not an alert: it is the person's rights, not a fault), a failing Conduit says to try again (an alert); null when read. */
   pipelinesProblem: { words: string; refused: boolean } | null;
   /**
@@ -103,6 +113,11 @@ export interface Frame {
    * IS3): its status, and its list when it was read (200 and a list). `null` until the strip has been read.
    */
   registry: { status: number; list: Pipeline[] | undefined } | null;
+  /**
+   * Each deployed pipeline's runs as the strip read them, kept for the Runs place (slice IS5d1), so that no page reads them twice: by
+   * recipe id, the Conduit's status and its list when it was read (200 and a list). `null` until the strip has been read.
+   */
+  runsByPipeline: Record<string, { status: number; list: unknown[] | undefined }> | null;
   /** `opensModel` is the dataset the workspace is asked to open Model on when the link is followed (the Model place only). */
   tabs: { id: string; label: string; href: string; current: boolean; opensModel: string | null }[];
   reminder: { text: string; tip: string; href: string; opensModel: string | null } | null;
@@ -186,8 +201,10 @@ export async function loadFrame(
     proposed: 0,
     needsUnread: false,
     strip: null,
+    sourceNames: null,
     pipelinesProblem: null,
     registry: null,
+    runsByPipeline: null,
     tabs: [],
     reminder: null,
   };
@@ -266,13 +283,14 @@ export async function loadFrame(
   }));
   const model = PLACES[0];
   if (frame.proposed > 0 && frame.place !== "model" && model) {
+    // The proposed link types are decided on their own page where this tree has it (the GOV.UK tree since slice IS2d); elsewhere in the
+    // workspace's Model tab, which the reminder asks to open on Model (owner's ruling, 20 November: the Needs-you jump is rebuilt).
+    const proposals = pagePathOf(req, "studio-model-proposals");
     frame.reminder = {
       text: NEEDS_YOU_WORDS.reminder(frame.proposed),
       tip: NEEDS_YOU_WORDS.reminderTip,
-      // The proposed link types are decided in the workspace's Model tab until the proposals are a page of this service (a later
-      // slice), so the reminder goes there and asks it to open on Model (owner's ruling, 20 November: the Needs-you jump is rebuilt).
-      href: workspaceStudioHref(caseId),
-      opensModel: frame.datasetId,
+      href: proposals === undefined ? workspaceStudioHref(caseId) : `${proposals}?case=${encodeURIComponent(caseId)}`,
+      opensModel: proposals === undefined ? frame.datasetId : null,
     };
   }
   return frame;
@@ -287,7 +305,15 @@ async function readStrip(frame: Frame, conduit: Conduit, caseId: string, dataset
   const registry = asList(registryReply.json) as Pipeline[] | undefined;
   frame.registry = { status: registryReply.status, list: registry };
   const sources = (asList(sourcesReply.json) as Source[] | undefined) ?? "unreadable";
+  if (sourcesReply.status === 200 && Array.isArray(sources)) {
+    const names = new Map<string, string>();
+    for (const s of sources as { location?: unknown; name?: unknown }[]) {
+      if (typeof s.location === "string" && typeof s.name === "string" && s.name !== "") names.set(s.location, s.name);
+    }
+    frame.sourceNames = names;
+  }
   const runs: Record<string, Run[]> = {};
+  const runsByPipeline: Record<string, { status: number; list: unknown[] | undefined }> = {};
   let runsUnread = false;
   let pipelines: Pipeline[] | "unreadable" = "unreadable";
   if (registry !== undefined) {
@@ -295,7 +321,9 @@ async function readStrip(frame: Frame, conduit: Conduit, caseId: string, dataset
     const deployed = pipelines.filter(isDeployed);
     await Promise.all(
       deployed.map(async (p) => {
-        const found = asList((await readWithStatus(conduit, v1("investigations", caseId, "ingest", "recipes", String(p.recipe_id), "runs"))).json);
+        const answered = await readWithStatus(conduit, v1("investigations", caseId, "ingest", "recipes", String(p.recipe_id), "runs"));
+        const found = asList(answered.json);
+        runsByPipeline[String(p.recipe_id)] = { status: answered.status, list: found };
         // A pipeline whose runs the person may not read, or that could not be read, is not shown as never run.
         if (found !== undefined) runs[String(p.recipe_id)] = found as Run[];
         else runsUnread = true;
@@ -310,6 +338,7 @@ async function readStrip(frame: Frame, conduit: Conduit, caseId: string, dataset
       : refused(registryReply.status)
         ? { words: refusalWords(registryReply.status, undefined, "Reading the pipelines"), refused: true }
         : { words: STUDIO_WORDS.pipelinesUnreadable, refused: false };
+  frame.runsByPipeline = runsByPipeline;
   frame.strip = stripItems({ packs: frame.servingCase?.domains, pipelines, sources, runs, runsUnread });
 }
 
@@ -323,6 +352,15 @@ export function context(req: Request, frame: Frame, extra: Record<string, unknow
     words: STUDIO_WORDS,
     needsWords: NEEDS_YOU_WORDS,
     release: RELEASE_WORDS,
+    // The GOV.UK tree draws the strip as a summary list (slice GS0); the Default tree's list reads `f.strip` as it is.
+    stripRows,
+    // Whether a Studio place is a page of this app's tree (slice F1's places): a GOV.UK page links to a place only when it is (GS2's DM10).
+    placeOnPage: (id: string): boolean => placesOfApp(req).has(id),
+    // The address of another page of this tree on the same case, or null where the tree has no such page (slice IS2d's links in).
+    pageHref: (id: string): string | null => {
+      const found = pagePathOf(req, id);
+      return found === undefined || frame.caseId === null ? null : `${found}?case=${encodeURIComponent(frame.caseId)}`;
+    },
     f: frame,
     help: {
       rolesRead: frame.roles !== null,
@@ -339,6 +377,8 @@ export const studioFrame: PageModule = {
   id: "studio-frame",
   path: "/studio",
   methods: ["GET"],
+  // Both trees (slice GS0): one handler, so one set of reads and refusals; each tree draws `studio/index` with its own templates.
+  trees: ["default", "govuk"],
   handler: async (req, res) => {
     const frame = await loadFrame(req, res, {
       path: "/studio",
@@ -739,6 +779,8 @@ export const studioReleases: PageModule = {
   path: "/studio/releases",
   methods: ["GET", "POST"],
   upload: true,
+  // Both trees (slice GS3): one handler, so one set of reads, writes and refusals; each tree draws `studio/releases` itself.
+  trees: ["default", "govuk"],
   place: { area: "studio", id: "releases" },
   handler: async (req, res) => {
     if (req.method === "POST") await releasesPost(req, res);

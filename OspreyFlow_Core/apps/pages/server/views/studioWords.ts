@@ -50,6 +50,8 @@ export const STUDIO_WORDS = {
   working: (caseName: string, datasetName: string) =>
     `Working through the case “${caseName}”: what loads here goes into ${datasetName}.`,
   stripLabel: "Where this dataset stands",
+  /** The title of a GOV.UK error summary on the Studio's pages (slice GS0). */
+  problemTitle: "There is a problem",
   placesLabel: "Ingest Studio places",
   needsYouCame: (proposed: number, datasetName: string) =>
     proposed > 0
@@ -212,6 +214,20 @@ export function stripItems(input: {
       : `${list.length} ${list.length === 1 ? "pipeline" : "pipelines"}${untested ? ` · ${untested} untested` : ""}`,
     input.runsUnread ? "last run could not be read" : lastRunInWords(input.runs),
   ];
+}
+
+/** What each of the strip's four items is about, for a tree that draws the strip as a summary list (the GOV.UK tree: slice GS0). */
+export const STRIP_KEYS = ["Model", "Sources", "Pipelines", "Last run"] as const;
+
+/**
+ * The strip's items as a summary list's rows: each item's subject as the key and the item's own words as the value. The model's
+ * item says "Model: …", and the key says it once, so the value leaves the prefix off; the words are otherwise `stripItems`' own.
+ */
+export function stripRows(items: readonly string[]): { key: string; value: string }[] {
+  return items.map((item, i) => {
+    const key = STRIP_KEYS[i] ?? "";
+    return { key, value: i === 0 ? item.replace(/^Model: /, "") : item };
+  });
 }
 
 // -------------------------------------------------------------------------------------------------- the rights gate

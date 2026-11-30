@@ -55,7 +55,7 @@ PAGE_MODULE = PAGES / "server" / "strength.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 GENERATED = CORE / "packages" / "schemas" / "generated"
 
-SECTION = "## Scenario CN "
+SECTION = "## Scenario CN — Connection strength"  # its own title: Connect (IS5f1) is "Scenario CN" too, and comes first
 ID = re.compile(r"^CN\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(CN\d+): """)
 PAGE_TEST_NAME = "connection-strength.test.ts"

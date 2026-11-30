@@ -86,7 +86,12 @@ from services.ingest.ceiling import AboveTheDeploymentCeiling, DeploymentCeiling
 from services.ingest.connectors import reads as connector_reads_module
 from services.ingest.connectors.geo.site_grid import site_grid_rows
 from services.ingest.connectors.reads import ConnectorRefused, ReadOverCap
-from services.ingest.engine import RowKeyDefinitionChanged, RowKeyRunInProgress, run_recipe
+from services.ingest.engine import (
+    USE_IT_ONLY_RULE_ID,
+    RowKeyDefinitionChanged,
+    RowKeyRunInProgress,
+    run_recipe,
+)
 from services.ingest.pipeline import (
     expert_steps_changed,
     pipeline_from_recipe,
@@ -152,6 +157,7 @@ from ports.model import ModelPort
 from ports.recognise import RecogniserRefusedError, RecogniserUnavailableError
 from principal_auth import (
     ROLE_LOOKUP_TIMEOUT_SECONDS,
+    PrincipalExchangeError,
     PrincipalLookupUnavailable,
     SigningKeysUnavailable,
     in_keys_thread,
@@ -255,6 +261,13 @@ from schemas.boards import (
 )
 from schemas.case_views import CaseView, CaseViewInput, CaseViewOpened
 from schemas.compute import OwnershipTooComplex, OwnershipView
+from schemas.dataset_load import (
+    MAX_LOADS_A_PAGE,
+    DatasetLoadList,
+    DatasetLoadReport,
+    DatasetLoadStart,
+    DatasetLoadStarted,
+)
 from schemas.dataset_model import (
     DatasetModelView,
     DatasetOwners,
@@ -264,6 +277,8 @@ from schemas.dataset_model import (
     MadeLive,
     MakeLiveInput,
     ModelImpact,
+    ModelVersions,
+    ModelVersionSummary,
     ReferenceList,
     RevertModelInput,
     TargetModel,
@@ -369,7 +384,10 @@ from schemas.ingest import (
     VerifyReport,
 )
 from schemas.list_connector import (
+    DatasetOwnList,
     DatasetOwnListImportInput,
+    DatasetOwnListInput,
+    DatasetOwnListView,
     DatasetSubscriptions,
     DeploymentList,
     DeploymentListInput,
@@ -670,6 +688,22 @@ from .custom_roles import (
     leaves_no_people_manager,
     role_refusal,
 )
+from .dataset_loads import (
+    HEARTBEAT_BOUND,
+    CursorRefused,
+    DatasetLoad,
+    DatasetLoadRefused,
+    DatasetLoadStore,
+    InMemoryDatasetLoadStore,
+    PostgresDatasetLoadStore,
+    counts_of,
+    may_read,
+    page_of,
+    plan_a_load,
+    report_for,
+    run_the_load,
+    summary_of,
+)
 from .dataset_run_order import (
     InMemoryRunOrderStore,
     PostgresRunOrderStore,
@@ -880,10 +914,13 @@ from .list_connector import (
     ListRows,
     ListStore,
     ParquetListRows,
+    already_named,
     check_list_location,
+    created_lists,
     import_list,
     import_own_list,
     offered_lists,
+    own_list_ids,
 )
 from .list_schedule import ListRefreshExecutor, ListScheduleRefused, check_list_schedule
 from .list_schedule import owner_refusal_words as list_owner_refusal_words
@@ -998,7 +1035,12 @@ from .review import (
 )
 from .risk import NeighbourhoodTooLarge
 from .rule_evaluation import RULE_AUDIT_ACTIONS, RuleGate
-from .rule_holds import ReleaseRefused, readable_rule_audit, release_held_rows
+from .rule_holds import (
+    ReleaseRefused,
+    readable_rule_audit,
+    release_held_rows,
+    release_use_it_only_rows,
+)
 from .rule_schedule import RuleScheduleExecutor, runs_for_reader, schedule_view
 from .rule_sentences import (
     SentenceContext,
@@ -1019,9 +1061,9 @@ from .run_quotas import QuotaRefused, QuotaStore, day_start
 from .run_resources import RECIPES_REPO_ROOT, build_run_resources
 from .run_source import (
     SourceChangedSinceVerifyError,
-    changed_since_verify,
     files_a_run_reads,
     identify,
+    refuse_files_changed_since_test,
 )
 from .scheduler import (
     DEFAULT_TIMEZONE,
@@ -1332,6 +1374,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     case_view_store = await PostgresCaseViewStore.connect(config.postgres.dsn)
     # IS6a: each dataset's run order (the pipelines' "runs after" links), versioned.
     run_order_store = await PostgresRunOrderStore.connect(config.postgres.dsn)
+    # IS6b1: each whole-dataset load a person started, with its steps (ADR-141 Amendment 4).
+    dataset_load_store = await PostgresDatasetLoadStore.connect(config.postgres.dsn)
     # ADR-143 decisions 4 and 5: what each board holds, by id, and the watches drawing sets.
     board_item_store = await PostgresBoardItemStore.connect(config.postgres.dsn)
     promotion_store = await PostgresPromotionStore.connect(config.postgres.dsn)
@@ -1438,6 +1482,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     # The external runs going on in the background, held so none is collected mid-run.
     app.state.external_runs = set()
+    # IS6b1: the whole-dataset loads going on in the background, held so none is collected mid-run.
+    app.state.dataset_load_tasks = set()
     app.state.judgements_store = judgements_store
     app.state.link_notes = LinkNoteService(link_notes_store, app.state.working_set)
     # ADR-128 decision 3, rule 3: an attachment is shown to a reader only with the title its own
@@ -1545,6 +1591,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.target_models = target_model_store
     app.state.case_views = case_view_store
     app.state.run_orders = run_order_store
+    app.state.dataset_loads = dataset_load_store
     app.state.board_items = board_item_store
     app.state.promotions = promotion_store
     app.state.extraction_candidates = extraction_candidates
@@ -1763,6 +1810,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.case_views = None
         await run_order_store.close()
         app.state.run_orders = None
+        await dataset_load_store.close()
+        app.state.dataset_loads = None
         await board_item_store.close()
         app.state.board_items = None
         await promotion_store.close()
@@ -1961,6 +2010,19 @@ def get_run_orders(request: Request) -> RunOrderStore:
 
 
 RunOrdersDep = Annotated[RunOrderStore, Depends(get_run_orders)]
+
+
+def get_dataset_loads(request: Request) -> DatasetLoadStore:
+    """IS6b1. The lifespan sets the Postgres store; a test app with no lifespan gets an in-memory
+    one."""
+    store = getattr(request.app.state, "dataset_loads", None)
+    if store is None:
+        store = InMemoryDatasetLoadStore()
+        request.app.state.dataset_loads = store
+    return store
+
+
+DatasetLoadsDep = Annotated[DatasetLoadStore, Depends(get_dataset_loads)]
 
 
 async def _rules_on_list_refresh(state: Any, done: ListImport, owner: str) -> None:
@@ -3878,6 +3940,15 @@ async def _run_order_refused_handler(request: Request, exc: RunOrderRefused) -> 
     return JSONResponse(status_code=exc.status, content={"error": exc.error, "detail": str(exc)})
 
 
+@app.exception_handler(DatasetLoadRefused)
+async def _dataset_load_refused_handler(request: Request, exc: DatasetLoadRefused) -> JSONResponse:
+    """A whole-dataset load's start refused in words, before anything ran and with no load
+    recorded (IS6b1): an order that moved on, an order through a pipeline the starter cannot see
+    (the one sentence), a cycle among their own (naming them), a load of their unit's already
+    running."""
+    return JSONResponse(status_code=exc.status, content={"error": exc.error, "detail": str(exc)})
+
+
 @app.exception_handler(ReadOnlyLayerError)
 async def _read_only_layer_handler(request: Request, exc: ReadOnlyLayerError) -> JSONResponse:
     """ADR-144 Amendment 1 decision 2: an unconverted case reads its original's layer, writes none;
@@ -4137,6 +4208,28 @@ async def _recipe_not_ready_for_profile_handler(
 ) -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_409_CONFLICT, content={"error": "recipe_not_ready_for_profile"}
+    )
+
+
+#: ADR-152 X10 (ADR-140 Amendment 23 point 4): the words of the refusal of a pipeline that
+#: writes nothing.
+WRITES_NOTHING_WORDS = (
+    "This pipeline writes nothing: it must finish in at least one item or link of the domain model."
+)
+
+
+def writes_nothing(recipe: StudioRecipeDraft) -> bool:
+    """A pipeline whose row template holds no item and no link writes nothing (ADR-152 X10).
+    A missing template is not this refusal's: it keeps its own (`row_template_missing` at
+    Test, `recipe_not_mapped` at Deploy)."""
+    template = recipe.row_template
+    return template is not None and not template.entities and not template.edges
+
+
+def writes_nothing_refusal() -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={"error": "pipeline_writes_nothing", "detail": WRITES_NOTHING_WORDS},
     )
 
 
@@ -11479,11 +11572,12 @@ async def unsubscribe_dataset_from_list(
 
 
 async def _own_lists(
-    dataset_id: str, models: TargetModelStore, rows_kept: ListRows
+    dataset_id: str, models: TargetModelStore, rows_kept: ListRows, lists: ListStore
 ) -> list[ReferenceList]:
     """The dataset's own lists with rows kept, whose ids its live domain model names (Amendment
-    12): each at the highest version kept. One reading, shared with the rule editor's."""
-    return await rule_editor.own_lists(dataset_id, models, rows_kept)
+    12) or that it created without a Make live (IS2c2): each at the highest version kept. One
+    reading, shared with the rule editor's."""
+    return await rule_editor.own_lists(dataset_id, models, rows_kept, lists)
 
 
 @app.get(
@@ -11500,12 +11594,101 @@ async def offered_reference_lists(
 ) -> list[OfferedList]:
     """The lists this dataset's rules and Lookups are offered: its own, and the deployment-wide
     lists it subscribes to, exactly as the save gate reads them. Never another dataset's."""
-    own = await _own_lists(dataset_id, models, rows_kept)
+    own = await _own_lists(dataset_id, models, rows_kept, lists)
     found = await offered_lists(dataset_id, store=lists, own=own)
     await audit.record(principal=principal, action="offered_reference_lists",
                        investigation_id=None, resolved_query={"dataset_id": dataset_id},
                        result_cardinality=len(found))  # fmt: skip
     return found
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/reference-lists",
+    # As `_EDITS_THE_MODEL` (defined below, with the model's own routes).
+    dependencies=[Depends(require_right(Right.EDIT_TARGET_MODEL))],
+)
+async def read_dataset_reference_lists(
+    dataset_id: StudioDatasetDep,
+    principal: PrincipalDep,
+    lists: ListStoreDep,
+    rows_kept: ListRowsDep,
+    models: TargetModelsDep,
+    audit: AuditDep,
+) -> list[DatasetOwnListView]:
+    """IS2c2 (ADR-152 X6): the dataset's own reference lists, each created without a Make live or
+    named by its live domain model, with its key column and the highest version of its rows kept
+    (none before its first rows). Behind the right and the dataset's own gate that change the
+    model, never another dataset's. Audited as a read."""
+    live = await models.live(dataset_id)
+    named = await own_list_ids(dataset_id, live.reference_lists if live is not None else [], lists)
+    kept = {r.id: r for r in rows_kept.kept(dataset_id) if r.id in named}
+    created = {r.id: r for r in await created_lists(lists, dataset_id)}
+    found = [
+        DatasetOwnListView(
+            id=list_id,
+            name=(kept[list_id].name if list_id in kept else created[list_id].name),
+            key_column=(
+                kept[list_id].key_column if list_id in kept else created[list_id].key_column
+            ),
+            version=kept[list_id].version if list_id in kept else None,
+        )
+        for list_id in named
+        if list_id in kept or list_id in created
+    ]
+    found.sort(key=lambda r: r.name.casefold())
+    await audit.record(principal=principal, action="read_reference_lists",
+                       investigation_id=None, resolved_query={"dataset_id": dataset_id},
+                       result_cardinality=len(found))  # fmt: skip
+    return found
+
+
+@app.post(
+    "/v1/datasets/{dataset_id}/reference-lists",
+    status_code=status.HTTP_201_CREATED,
+    # As `_CHANGES_THE_MODEL` (defined below, with the model's own routes).
+    dependencies=[
+        Depends(require_right(Right.EDIT_TARGET_MODEL)),
+        Depends(refuse_changing_a_composites_model),
+    ],
+)
+async def create_dataset_reference_list(
+    dataset_id: StudioDatasetDep,
+    body: DatasetOwnListInput,
+    principal: PrincipalDep,
+    lists: ListStoreDep,
+    rows_kept: ListRowsDep,
+    audit: AuditDep,
+) -> DatasetOwnList:
+    """IS2c2 (ADR-152 decision 11 row X6, S20; ADR-140 Amendment 22 item 4): a reference list of
+    the dataset's own, created without a *Make live*: no new model version is made. From then on
+    it is one of the dataset's own lists, which its imports and its Lookups read as they read a
+    list its live domain model names. Its rows come from one of the dataset's own files in the
+    ingest folder, by the import route (the owner's O9 (a): no upload). A name the dataset
+    already has, made or kept, is refused in words. Behind `edit_target_model`, the dataset's own
+    gate and the composite refusal, as every change to the model is. Audited."""
+    name, key_column = body.name.strip(), body.key_column.strip()
+    if not name or not key_column:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"error": "list_refused", "detail": "a list needs a name and a key column"},
+        )
+    if any(r.name.casefold() == name.casefold() for r in rows_kept.kept(dataset_id)):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"error": "list_refused", "detail": already_named(name)},
+        )
+    try:
+        made = await lists.create_own(dataset_id, name, key_column, principal.id)
+    except ListConnectorRefused as refused:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"error": "list_refused", "detail": str(refused)},
+        ) from refused
+    await audit.record(principal=principal, action="create_reference_list",
+                       investigation_id=None,
+                       resolved_query={"dataset_id": dataset_id, "list_id": made.id},
+                       result_cardinality=1)  # fmt: skip
+    return made
 
 
 @app.post(
@@ -11520,6 +11703,7 @@ async def import_dataset_own_list(
     principal: SourceAuthorDep,
     rows_kept: ListRowsDep,
     models: TargetModelsDep,
+    lists: ListStoreDep,
     audit: AuditDep,
 ) -> ListImport:
     """A dataset's own reference list's rows, from one of the dataset's own files: a new version
@@ -11536,6 +11720,13 @@ async def import_dataset_own_list(
             },
         )
     live = await models.live(dataset_id)
+    # IS2c2 (ADR-152 X6): a list the dataset created without a Make live is one of its own, and its
+    # first import takes its name and key column from that list's record when they are not sent.
+    created = {r.id: r for r in await created_lists(lists, dataset_id)}
+    named = await own_list_ids(dataset_id, live.reference_lists if live is not None else [], lists)
+    record = created.get(list_id)
+    name = body.name or (record.name if record is not None else None)
+    key_column = body.key_column or (record.key_column if record is not None else None)
     try:
         # Sized before it is read, so a file past the cap is never read whole (rule 2).
         if Path(body.location).stat().st_size > connector_reads_module.MAX_BYTES:
@@ -11545,8 +11736,7 @@ async def import_dataset_own_list(
             )
         reference, outcome = import_own_list(
             dataset_id, list_id, Path(body.location).read_bytes(), rows_kept=rows_kept,
-            named=live.reference_lists if live is not None else [],
-            name=body.name, key_column=body.key_column,
+            named=named, name=name, key_column=key_column,
         )  # fmt: skip
     except ListConnectorRefused as refused:
         raise HTTPException(
@@ -12249,6 +12439,38 @@ async def read_dataset_model(
     return DatasetModelView(live=live, draft=draft)
 
 
+@app.get("/v1/datasets/{dataset_id}/model/versions", dependencies=_EDITS_THE_MODEL)
+async def read_dataset_model_versions(
+    dataset_id: StudioDatasetDep, principal: PrincipalDep, models: TargetModelsDep, audit: AuditDep
+) -> ModelVersions:
+    """IS2c1 (ADR-152 decision 11 row X6): the versions of the dataset's domain model that were
+    made live, newest first, behind the right and the dataset's own gate as the model read is. A
+    draft is never a version: the open one is `GET …/model`'s, and a discarded one leaves no trace
+    (filtered here by state, whatever the store holds). Audited as a read."""
+    made = [m for m in await models.versions(dataset_id) if m.state in ("live", "previous")]
+    listed = [
+        ModelVersionSummary(
+            version=m.version,
+            state=m.state,
+            packs=m.packs,
+            extensions=[
+                e.name for e in m.extensions if e.retired_in is None or e.retired_in > m.version
+            ],
+            made_live_by=m.made_live_by,
+            made_live_at=m.made_live_at,
+            reverted_from=m.reverted_from,
+        )
+        for m in sorted(made, key=lambda m: m.version, reverse=True)
+    ]
+    await audit.record(
+        principal=principal,
+        action="read_model_versions",
+        resolved_query={"dataset_id": dataset_id},
+        result_cardinality=len(listed),
+    )
+    return ModelVersions(versions=listed)
+
+
 @app.post(
     "/v1/datasets/{dataset_id}/model/draft",
     status_code=status.HTTP_201_CREATED,
@@ -12704,6 +12926,207 @@ async def save_dataset_run_order(
         result_cardinality=1,
     )
     return view_of(dataset_id, saved, visible)
+
+
+# --- Studio › the dataset map: the whole-dataset load (IS6b1; ADR-141 Amendment 4) -------------
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/datasets/{dataset_id}/loads",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require_right(Right.RUN_PIPELINES)), NoLoadingInACompositeCase],
+)
+async def start_dataset_load(
+    request: Request,
+    investigation: InvestigationEditorDep,
+    dataset_id: str,
+    body: DatasetLoadStart,
+    principal: Annotated[Principal, Depends(require_studio_role(StudioRole.LOADER))],
+    studio_recipes: StudioRecipesDep,
+    run_orders: RunOrdersDep,
+    dataset_loads: DatasetLoadsDep,
+    handling_scheme: HandlingSchemeDep,
+    repo_root: RecipesRepoRootDep,
+    audit: AuditDep,
+) -> DatasetLoadStarted:
+    """Starts a load of the dataset as the person, from the case (ADR-141 Amendment 4; the owner's
+    word of 29 November 2026): every pipeline of the dataset they can see, at its deployed version,
+    one at a time in the stored order, each run as Run now runs one, as them, with the trigger
+    `dataset_load`. Run now's gates, in its order: `run_pipelines`, no load in a case reading a
+    composite, the case at editor level, the Loader role; then the dataset must be one the case
+    reads, or the answer is 404 in the words for a dataset that does not exist.
+
+    Refused before anything runs, in words and with no load recorded: an order whose number has
+    moved on (409 `run_order_refused`); an order through a pipeline the starter cannot see (409
+    `dataset_load_refused`, one sentence naming nothing); a cycle among their own (422
+    `run_order_cycle`, naming them); a load of their unit's pipelines of this dataset already
+    running (409 `dataset_load_running`, naming who started it and when). Otherwise 202 with the
+    load's id and `running`, and the load goes on in the background; reading it is the report's."""
+    if dataset_id not in (principal.datasets or []):
+        # The same 404 for a dataset the case does not read and one that does not exist (rule 3).
+        await audit.record(
+            principal=principal,
+            action="refuse_dataset_load",
+            investigation_id=investigation.id,
+            resolved_query={"dataset_id": dataset_id, "reason": "not_found"},
+            result_cardinality=0,
+        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
+    try:
+        load, recipes = await plan_a_load(
+            dataset_id=dataset_id,
+            investigation_id=investigation.id,
+            starter=principal,
+            expected_order_version=body.expected_order_version,
+            listing=await studio_recipes.list_all(principal),
+            stored=await run_orders.current(dataset_id),
+            deployed_of=studio_recipes.deployed,
+            scheme=handling_scheme,
+        )
+        await dataset_loads.start(load, fresh_after=datetime.now(UTC) - HEARTBEAT_BOUND)
+    except DatasetLoadRefused as refused:
+        await audit.record(
+            principal=principal,
+            action="refuse_dataset_load",
+            investigation_id=investigation.id,
+            resolved_query={"dataset_id": dataset_id, "reason": refused.reason},
+            result_cardinality=0,
+        )
+        raise
+    await audit.record(
+        principal=principal,
+        action="start_dataset_load",
+        investigation_id=investigation.id,
+        resolved_query={
+            "dataset_id": dataset_id,
+            "load_id": load.load_id,
+            "order_version": load.order_version,
+            "pipelines": len(load.steps),
+        },
+        result_cardinality=len(load.steps),
+    )
+
+    async def check_files(recipe: StudioRecipeDraft) -> None:
+        await refuse_files_changed_since_test(
+            studio_recipes, recipe, repo_root=repo_root, source_location=None
+        )
+
+    async def finished(done: DatasetLoad) -> None:
+        await audit.record(
+            principal=principal,
+            action="finish_dataset_load",
+            investigation_id=investigation.id,
+            resolved_query={
+                "dataset_id": dataset_id,
+                "load_id": done.load_id,
+                "outcome": done.status,
+                **counts_of(done),
+            },
+            result_cardinality=len(done.steps),
+        )
+
+    deps = RecipeRunDeps.from_state(request.app.state)
+
+    async def go() -> None:
+        try:
+            await run_the_load(
+                load,
+                store=dataset_loads,
+                deps=deps,
+                starter=principal,
+                recipes=recipes,
+                check_files=check_files,
+                on_finish=finished,
+            )
+        except Exception:  # noqa: BLE001 - the record says how far it got; the heartbeat stops
+            logger.exception("dataset load %s stopped part way", load.load_id)
+
+    tasks: set[asyncio.Task[None]] | None = getattr(request.app.state, "dataset_load_tasks", None)
+    if tasks is None:
+        tasks = request.app.state.dataset_load_tasks = set()
+    task = asyncio.create_task(go())
+    tasks.add(task)
+    task.add_done_callback(tasks.discard)
+    return DatasetLoadStarted(load_id=load.load_id)
+
+
+# --- Studio › the dataset map: a whole-dataset load's report (IS6b2; ADR-141 Amendment 4 item 8) --
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/loads",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
+)
+async def list_dataset_loads(
+    dataset_id: StudioDatasetDep,
+    principal: PrincipalDep,
+    studio_recipes: StudioRecipesDep,
+    dataset_loads: DatasetLoadsDep,
+    limit: Annotated[int, Query(ge=1, le=MAX_LOADS_A_PAGE)] = MAX_LOADS_A_PAGE,
+    before: str | None = None,
+) -> DatasetLoadList:
+    """The dataset's loads the reader may see, newest first, `limit` (at most 50, refused above
+    it, never cut) a page, with `next_before` when there are more. A load is in the list only for a
+    reader whose own listing holds every pipeline in it; the filter comes before the page is cut,
+    so a load they may not see is neither listed, counted nor moves the cursor (rule 3). Behind the
+    dataset's own gate and `edit_pipelines`, the dataset map's right."""
+    visible = pipelines_of(await studio_recipes.list_all(principal), dataset_id)
+    readable = [
+        load for load in await dataset_loads.of_dataset(dataset_id)
+        if load.dataset_id == dataset_id and may_read(load, visible, principal)
+    ]  # fmt: skip
+    try:
+        page, cursor = page_of(readable, limit=limit, before=before)
+    except CursorRefused as refused:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="before is not a cursor this list gave: read the list again from its start",
+        ) from refused
+    now = datetime.now(UTC)
+    return DatasetLoadList(loads=[summary_of(load, now=now) for load in page], next_before=cursor)
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/loads/{load_id}",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
+)
+async def read_dataset_load(
+    dataset_id: StudioDatasetDep,
+    load_id: str,
+    principal: PrincipalDep,
+    studio_recipes: StudioRecipesDep,
+    dataset_loads: DatasetLoadsDep,
+    recipe_runs: RecipeRunsDep,
+    handling_scheme: HandlingSchemeDep,
+) -> DatasetLoadReport:
+    """One load's report: what ran, what failed and where it stopped, each step's counts as the
+    ledger gives them to this reader (withheld where its run wrote at a marking they may not view;
+    said where its record cannot be read). A load of another dataset, one with a pipeline the reader
+    cannot see, and one that does not exist are one 404, in the dataset gate's own words."""
+    visible = pipelines_of(await studio_recipes.list_all(principal), dataset_id)
+    load = await dataset_loads.get(load_id)
+    if load is None or load.dataset_id != dataset_id or not may_read(load, visible, principal):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="not_found")
+    runs: dict[str, object] = {}
+    for step in load.steps:
+        if step.run_id is None:
+            continue
+        try:
+            run = await recipe_runs.get(step.run_id)
+        except Exception as error:  # noqa: BLE001 - said on the step, never drawn as 0
+            logger.exception("dataset load %s: run %s could not be read", load_id, step.run_id)
+            runs[step.run_id] = error
+            continue
+        runs[step.run_id] = (
+            None if run is None else _schedule_run_view(run, principal, handling_scheme)
+        )
+    return report_for(
+        load,
+        labels={pid: recipe.label for pid, recipe in visible.items()},
+        runs=runs,
+        now=datetime.now(UTC),
+        reader_id=principal.id,
+    )
 
 
 # --- Studio › Releases (ADR-140 Amendment 9 decision 4) -----------------------------------------
@@ -14321,6 +14744,10 @@ async def verify_studio_recipe(
     material they could not otherwise see": an access-filtered miss reads
     as `None`, exactly like any other read, so it shows as "would create"
     rather than leaking that a higher-classification match exists."""
+    # ADR-152 X10 (ADR-140 Amendment 23 point 4; the owner's O3 (a)): a pipeline that writes
+    # nothing is refused before the dry run, so it is never marked verified; Deploy refuses it too.
+    if writes_nothing(recipe):
+        return writes_nothing_refusal()  # type: ignore[return-value]
     report, checked = await _studio_dry_run(
         investigation=investigation, recipe=recipe, principal=principal, scheme=scheme, graph=graph,
         ontology=ontology, recipe_runs=recipe_runs, typology_rules=typology_rules,
@@ -14559,6 +14986,10 @@ async def publish_studio_recipe(
                 "domain model, run Test, then deploy.",
             },
         )
+    # ADR-152 X10: a template with no item and no link writes nothing, whatever Test said of it
+    # before it was emptied.
+    if writes_nothing(recipe):
+        return writes_nothing_refusal()  # type: ignore[return-value]
     # ADR-120 D10, Amendment 1: the pins come from the live ontology, for the packs the recipe
     # names and the packs whose types it writes.
     check_before_publish(recipe, ontology)
@@ -14857,17 +15288,9 @@ async def run_studio_recipe(
     ingest response itself — the load already happened; a failure to also check watches against it
     is a narrower, disclosed problem, not a reason to tell the caller their load failed when it
     didn't."""
-    verified = await studio_recipes.verified_sources(recipe.recipe_id, recipe.version)
-    if verified is not None:
-        now = [
-            await asyncio.to_thread(identify, location, recipe.dataset_id)
-            for location in files_a_run_reads(
-                recipe, repo_root=repo_root, source_location=body.source_location
-            )
-        ]
-        changed = changed_since_verify(verified, now, asked=body.source_location)
-        if changed is not None:
-            raise SourceChangedSinceVerifyError(changed)
+    await refuse_files_changed_since_test(
+        studio_recipes, recipe, repo_root=repo_root, source_location=body.source_location
+    )
     report = await run_recipe_as(
         RecipeRunDeps(
             graph=graph,
@@ -17623,6 +18046,43 @@ async def release_held_rows_route(
     ]
     if any(h.status != "held" for h in held):
         raise ReleaseRefused("a named row was already released or rejected")
+    use_it_only = [h for h in held if h.rule_id == USE_IT_ONLY_RULE_ID]
+    if use_it_only:
+        if len(use_it_only) != len(held):
+            raise ReleaseRefused(
+                "rows held by a rule and rows held because an item used only if found was not "
+                "found are released separately: name one kind at a time"
+            )
+        return await _release_use_it_only(
+            held,
+            investigation_id=investigation.id,
+            recipe=recipe,
+            releaser=principal,
+            reason=body.reason,
+            graph=graph,
+            ontology=ontology,
+            analytics=analytics,
+            media=media,
+            repo_root=repo_root,
+            audit=audit,
+            valkey=valkey,
+            handling_scheme=handling_scheme,
+            alerts_store=alerts_store,
+            principal_resolver=principal_resolver,
+            typology_rules=typology_rules,
+            held_rows=held_rows,
+            screening_lists=screening_lists,
+            compute=compute,
+            kyc_expiries=kyc_expiries,
+            patterns_store=patterns_store,
+            recipe_runs=recipe_runs,
+            board_items=board_items,
+            datasets=datasets,
+            investigations=investigations,
+            influencers_store=influencers_store,
+            rule_lists=rule_lists,
+            rule_reach=rule_reach,
+        )
     rules = await _rule_gate(
         investigation.id,
         loader=principal,
@@ -17728,6 +18188,174 @@ async def release_held_rows_route(
         principal_resolver=principal_resolver, alerts_store=alerts_store, audit=audit,
     )  # fmt: skip
     return report_view(report, principal, handling_scheme)
+
+
+async def _held_runs_principal(
+    held: Sequence[HeldRow],
+    releaser: Principal,
+    recipe_runs: RecipeRunStore,
+    principal_resolver: PrincipalResolver,
+) -> Principal:
+    """IS4f, the owner's O4 (a) (29 November 2026): the principal the run that held these rows ran
+    as, resolved afresh (ADR-036: never cached), so its clearance is today's. The releaser's own
+    principal only when they are that same identity. Refused in words, nothing loaded, when the
+    run is not on record or its principal cannot be resolved: a release never falls back to running
+    as the releaser, whose clearance could find an item the run's could not."""
+    run_as = await recipe_runs.run_as_of_load(held[0].load_id)
+    if run_as is None:
+        raise ReleaseRefused(
+            "the run that held these rows is not on record, so they cannot be run again as it "
+            "ran; run the pipeline again over the source instead"
+        )
+    if run_as == releaser.id:
+        return releaser
+    try:
+        return await principal_resolver.resolve_for_owner_detailed(run_as)
+    except PrincipalExchangeError as refused:
+        raise ReleaseRefused(
+            "the identity the run that held these rows ran as cannot be resolved now, so they "
+            "cannot be run again as it ran; nothing was loaded"
+        ) from refused
+
+
+async def _release_use_it_only(
+    held: list[HeldRow],
+    *,
+    investigation_id: str,
+    recipe: StudioRecipeDraft,
+    releaser: Principal,
+    reason: str | None,
+    graph: GraphPort,
+    ontology: OntologySchema,
+    analytics: AnalyticsPort,
+    media: MediaStore,
+    repo_root: Path,
+    audit: AuditWriter,
+    valkey: Valkey,
+    handling_scheme: HandlingScheme,
+    alerts_store: AlertStore,
+    principal_resolver: PrincipalResolver,
+    typology_rules: TypologyRuleStore,
+    held_rows: HeldRowStore,
+    screening_lists: ScreeningListStore,
+    compute: ComputePort,
+    kyc_expiries: KycExpiryStore | None,
+    patterns_store: PatternStore,
+    recipe_runs: RecipeRunStore,
+    board_items: BoardItemStore,
+    datasets: DatasetStore,
+    investigations: InvestigationStore,
+    influencers_store: InfluencerStore | None,
+    rule_lists: Any,
+    rule_reach: Any,
+) -> LoadReportView:
+    """IS4f (ADR-140 Amendment 22 item 6, answer 19): rows held because a "use it only" item was
+    not found, released: run again against the version they were held under, as the held run's own
+    principal (O4 (a), `_held_runs_principal`). Each row whose item is found now is written and its
+    hold closed as released; each whose item is still not found stays held, said in words in the
+    answer (`release_notes`), and the same whether the item is missing or one only the releaser may
+    see. The case's rules judge the rows as for any load, failing closed (no person has judged
+    them: the release decides only whether to try again)."""
+    run_principal = await _held_runs_principal(held, releaser, recipe_runs, principal_resolver)
+    rules = await _rule_gate(
+        investigation_id,
+        loader=run_principal,
+        graph=graph,
+        analytics=analytics,
+        scheme=handling_scheme,
+        typology_rules=typology_rules,
+        held_rows=held_rows,
+        alerts_store=alerts_store,
+        audit=audit,
+        valkey=valkey,
+        principal_resolver=principal_resolver,
+        screening=screening_lists,
+        compute=compute,
+        expiries=kyc_expiries,
+        patterns=patterns_store,
+        recipe_id=recipe.recipe_id,
+        influencers=influencers_store,
+        rule_lists=rule_lists,
+        rule_reach=rule_reach,
+    )
+    assert recipe.git_path is not None
+    load_id = new_id()
+    released_from = released_from_of(held)
+    released_at = datetime.now(UTC)
+    run_id = await recipe_runs.start(
+        recipe_id=recipe.recipe_id,
+        recipe_version=recipe.version,
+        investigation_id=investigation_id,
+        trigger="release",
+        slot=None,
+        run_as=run_principal.id,
+        source=resolve_source_handling(recipe),
+        now=released_at,
+    )
+    sink = LedgerSink(
+        recipe_runs,
+        run_id,
+        created_by=run_principal.id,
+        investigation_id=investigation_id,
+        started_at=released_at,
+        released_from=released_from,
+    )
+    try:
+        report, still = await release_use_it_only_rows(
+            held,
+            load_published_recipe(recipe, repo_root),
+            run_principal,
+            graph=graph,
+            ontology=ontology,
+            analytics=analytics,
+            media=media,
+            rules=rules,
+            scheme=handling_scheme,
+            load_id=load_id,
+            sink=sink,
+        )
+    except Exception as error:
+        await recipe_runs.fail(
+            run_id,
+            failure=f"{type(error).__name__}: {error}"[:1000],
+            now=datetime.now(UTC),
+            markings=sink.markings,
+        )
+        raise
+    await recipe_runs.finish(run_id, report=report, now=datetime.now(UTC))
+    still_ids = {h.id for h in still}
+    written = [h for h in held if h.id not in still_ids]
+    decided = (
+        await held_rows.decide_for_reader(
+            [h.id for h in written], investigation_id, releaser, status="released", reason=reason
+        )
+        if written
+        else []
+    )
+    await audit.record(
+        principal=releaser,
+        action="rows_released",
+        investigation_id=investigation_id,
+        resolved_query={
+            "load_id": load_id,
+            "held_ids": [h.id for h in decided],
+            "rows": [h.row_index for h in decided],
+            "still_held": [h.row_index for h in still],
+            "run_as": run_principal.id,
+            "reason": reason,
+        },
+        result_cardinality=len(decided),
+    )
+    alerts = await run_drawn_watches_best_effort(
+        node_ids=touched_node_ids(report), dataset_id=recipe.dataset_id, principal=run_principal,
+        investigation_id=investigation_id, load_id=report.load_id, board_items=board_items,
+        datasets=datasets, investigations=investigations, graph=graph, ontology=ontology,
+        principal_resolver=principal_resolver, alerts_store=alerts_store, audit=audit,
+    )  # fmt: skip
+    # A drawn watch's alert is its owner's alone (rules 3 and 7): counted to the releaser only when
+    # the load ran as them.
+    report.drawn_watch_alerts = alerts if run_principal.id == releaser.id else 0
+    return report_view(report, releaser, handling_scheme)
 
 
 @app.post(

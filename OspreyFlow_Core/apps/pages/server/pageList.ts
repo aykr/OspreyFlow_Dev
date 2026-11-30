@@ -25,12 +25,15 @@ import { studioDatasetMap } from "./datasetMap.js";
 import { alertQueue } from "./alertQueue.js";
 import { alertPage } from "./alert.js";
 import { help } from "./help.js";
+import { loadRules } from "./loadRules.js";
 import { studioModel } from "./model.js";
+import { modelProposals } from "./modelProposals.js";
+import { publishPage } from "./publish.js";
 import { packTrends } from "./packTrends.js";
-import { studioPipelines, studioPipelinesGovuk } from "./pipelines.js";
 import { caseSearchPage } from "./search.js";
 import { studioFrame, studioReleases } from "./studio.js";
 import { askPage } from "./ask.js";
+import { studioSources } from "./studioSources.js";
 import { savedViewPage } from "./savedView.js";
 import { liveGraphPage } from "./liveGraph.js";
 import { batchExpansionPage } from "./batchExpansion.js";
@@ -43,8 +46,16 @@ import { rulesPage } from "./rules.js";
 import { watchesPage } from "./watches.js";
 import { strengthPage } from "./strength.js";
 import { trendsPage } from "./trends.js";
+import { studioMapStepGovuk, studioPipelineCanvasGovuk, studioPipelines, studioPipelinesGovuk, studioPreviewGovuk } from "./pipelines.js";
+import { studioRuns } from "./runs.js";
+import { studioPromotions } from "./promotions.js";
+import { studioDrawnMerge } from "./drawnMerge.js";
+import { studioExternal } from "./external.js";
+import { studioVerify } from "./verify.js";
 import { timelinePage } from "./timeline.js";
 import { riskPage } from "./risk.js";
+import { screeningLists } from "./screeningLists.js";
+import { studioConnect } from "./studioConnect.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -77,6 +88,20 @@ export const PAGES: readonly PageModule[] = [
   watchesPage,
   strengthPage,
   trendsPage,
+  studioPipelineCanvasGovuk,
+  studioMapStepGovuk,
+  studioPreviewGovuk,
+  modelProposals,
+  loadRules,
+  publishPage,
+  studioRuns,
+  studioPromotions,
+  studioDrawnMerge,
+  studioExternal,
+  studioVerify,
+  studioSources,
   timelinePage,
   riskPage,
+  screeningLists,
+  studioConnect,
 ];

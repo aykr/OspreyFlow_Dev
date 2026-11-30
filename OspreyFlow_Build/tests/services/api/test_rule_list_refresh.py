@@ -236,7 +236,7 @@ async def test_a_datasets_own_list_import_starts_the_rules_reading_that_datasets
         monitoring_schedules=SimpleNamespace(rules=executor))))  # fmt: skip
     body = SimpleNamespace(location="/x.csv", name="Visitors", key_column="ref")
     await app_module.import_dataset_own_list(
-        "ds-a", "visitors", body, request, AUTHOR, None, _Models(), _Audit())  # type: ignore[arg-type]
+        "ds-a", "visitors", body, request, AUTHOR, None, _Models(), None, _Audit())  # type: ignore[arg-type]  # IS2c2: the list store, unread by an import
     assert executor.started == ["ds-a/visitors"]
 
 

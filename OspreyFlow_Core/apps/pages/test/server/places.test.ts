@@ -13,15 +13,12 @@
  *  - a place read that asks the Conduit anything, or changes what a refusal says (rules 3, 4) -> P7
  * Synthetic throughout (rule 9).
  */
-import { fileURLToPath } from "node:url";
-
 import type { RequestHandler } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PAGES } from "../../server/pageList.js";
 import { PageRegistrationError, placesOf } from "../../server/pages.js";
 import type { PageModule } from "../../server/pages.js";
-import { studioFrame } from "../../server/studio.js";
 import { PLACES } from "../../server/views/studioWords.js";
 import { build } from "../support/build.js";
 import { CASE_ID, caseRow, person, textOf, world } from "../support/studioWorld.js";
@@ -38,12 +35,13 @@ afterEach(async () => {
 });
 
 const WORKSPACE = `/?investigation=${CASE_ID}&amp;from=case&amp;view=ingest`;
-/** The Default tree's templates, for a GOV.UK app that serves a Default page's twin before the GOV.UK frame exists (GS0). */
-const DEFAULT_VIEWS = fileURLToPath(new URL("../../tree-default", import.meta.url));
 
 const answers: RequestHandler = (_req, res) => {
   res.status(200).type("text/plain").send("a throw-away place");
 };
+
+/** The real pages less the GOV.UK tree's Runs page (slice IS5d1) and its promotions page (IS5d3a), for fixtures that take their ids. */
+const PAGES_BUT_RUNS = PAGES.filter((p) => p.id !== "studio-runs" && p.id !== "studio-runs-promotions");
 
 /** A throw-away page that names a place: a real FUNCTIONS.yaml row's id, a path no real page takes. */
 function placePage(over: Partial<PageModule> & Pick<PageModule, "place">): PageModule {
@@ -65,8 +63,7 @@ function tabsOf(html: string): { label: string; href: string; opensModel: boolea
 }
 
 describe("the frame's places, from the pages its tree serves (F1)", () => {
-  // Pipelines is a page of both trees since main's Pipelines place (slice IS4a: `server/pipelines.ts`), as main's places list said.
-  it("P1: the Default tree's frame has main's five tabs: Model, Pipelines and Releases its own pages, the other two the workspace's", async () => {
+  it("P1: the Default tree's frame has main's five tabs: Model, Pipelines (since IS4a) and Releases its own pages, the other two the workspace's", async () => {
     const w = await make();
     const tabs = tabsOf((await w.get(`/studio?case=${CASE_ID}`)).text);
     expect(tabs.map((t) => [t.label, t.href])).toEqual([
@@ -106,32 +103,38 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
 
   it("P3: a GOV.UK-only page naming Model leaves the Default Model tab alone, and on a GOV.UK app is the Model tab, which then asks the workspace for nothing", async () => {
     const govukModel = placePage({ id: "studio-model-text", path: "/_fixture/govuk-model", trees: ["govuk"], place: { area: "studio", id: "model" } });
-    const govukFrame: PageModule = { ...studioFrame, trees: ["govuk"] };
-    const pages = [...PAGES, govukModel, govukFrame];
+    // The frame is both trees' since slice GS0, so the GOV.UK app draws its own frame. Model serves both trees since slice GS1, so
+    // the fixture stands in for its GOV.UK half: the real page is the Default tree's alone here.
+    const realModel = PAGES.find((p) => p.id === "studio-model-text") as PageModule;
+    const pages = [...PAGES.filter((p) => p !== realModel), { ...realModel, trees: ["default"] as const }, govukModel];
 
     const onDefault = tabsOf((await (await make(person(), { pages })).get(`/studio?case=${CASE_ID}`)).text);
     expect(onDefault[0]).toMatchObject({ href: `/studio/model?case=${CASE_ID}`, opensModel: false });
 
-    const govuk = await make(person(), { pages, tree: "govuk", viewDirs: [DEFAULT_VIEWS] });
+    const govuk = await make(person(), { pages, tree: "govuk" });
     const onGovuk = tabsOf((await govuk.get(`/studio?case=${CASE_ID}`)).text);
     expect(onGovuk.map((t) => [t.label, t.href, t.opensModel])).toEqual([
       ["1 Model", `/_fixture/govuk-model?case=${CASE_ID}`, false],
-      ["2 Sources", WORKSPACE, false],
-      // Pipelines is a page of both trees (main's `studioPipelinesGovuk`), so it is its own page on a GOV.UK app too.
+      // Sources is a page of the GOV.UK tree since IS5b1.
+      ["2 Sources", `/studio/sources?case=${CASE_ID}`, false],
+      // Pipelines is a page of the GOV.UK tree since IS4a, and its tab since the owner's ruling of 30 November 2026.
       ["3 Pipelines", `/studio/pipelines?case=${CASE_ID}`, false],
-      ["4 Runs", WORKSPACE, false],
-      // Releases is a page of the Default tree only today (GS3 brings its GOV.UK twin), so on a GOV.UK app it is the workspace's.
-      ["5 Releases", WORKSPACE, false],
+      // Runs is a page of the GOV.UK tree since IS5d1.
+      ["4 Runs", `/studio/runs?case=${CASE_ID}`, false],
+      // Releases serves both trees since GS3.
+      ["5 Releases", `/studio/releases?case=${CASE_ID}`, false],
     ]);
 
     // With no Model page in the GOV.UK tree, the tab goes to the workspace and asks it to open on Model: there only.
-    const bare = await make(person(), { pages: [...PAGES, govukFrame], tree: "govuk", viewDirs: [DEFAULT_VIEWS] });
+    const bare = await make(person(), { pages: PAGES.filter((p) => p !== realModel), tree: "govuk" });
     const noModel = tabsOf((await bare.get(`/studio?case=${CASE_ID}`)).text);
     expect(noModel[0]).toMatchObject({ href: WORKSPACE, opensModel: true });
     expect(noModel.slice(1).some((t) => t.opensModel)).toBe(false);
   });
 
   it("P4: two pages of one tree claiming the Runs place stop the start, naming both pages and the place", () => {
+    // The real Runs page (slice IS5d1) is left out, so that the fixture may take its id.
+    const PAGES = PAGES_BUT_RUNS;
     const first = placePage({ id: "studio-runs", path: "/_fixture/runs-one", place: { area: "studio", id: "runs" } });
     const second = placePage({ id: "studio-runs-promotions", path: "/_fixture/runs-two", place: { area: "studio", id: "runs" } });
     const start = (): unknown => build({ pages: [...PAGES, first, second] });
@@ -157,6 +160,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
   });
 
   it("P6: a Default page and a GOV.UK page claiming the same place are allowed, one in each tree", () => {
+    const PAGES = PAGES_BUT_RUNS;
     const defaultRuns = placePage({ id: "studio-runs", path: "/_fixture/runs", place: { area: "studio", id: "runs" } });
     const govukRuns = { ...defaultRuns, trees: ["govuk"] as const };
     expect(() => build({ pages: [...PAGES, defaultRuns, govukRuns] })).not.toThrow();

@@ -1,0 +1,33 @@
+{#- Studio › 3 Pipelines › Connect › Profile, on the GOV.UK tree (slice IS5f2; scenario CN15 to CN22; React's `ProfileScreen.tsx`): the
+    draft's source profiled, as a GOV.UK table captioned "Columns" with React's five columns and each field its row's header, the sample
+    values exactly as the route sends them, the masked notice in React's words, and the anomalies under "What will hurt later". A refusal
+    is React's sentence with the way back to Connect, or the one sentence. Complete without a script. The words are
+    `server/views/profileWords.ts`'s. -#}
+{% extends "studio/frame.njk" %}
+{% block place %}
+{% if pv.kind == "refused" %}
+<p class="govuk-body" role="note">{{ pv.problem }}</p>
+{% else %}
+<p class="govuk-body"><a class="govuk-link" href="{{ pv.back }}">{{ pw.back }}</a></p>
+<h2 class="govuk-heading-l">{{ pv.heading }}</h2>
+{% if pv.kind == "problem" %}
+<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ pv.problem }}</p></div></div>
+{% else %}
+<p class="govuk-body">{{ pv.sampled }}</p>
+{% if pv.profile.values_masked %}<div class="govuk-inset-text" role="status">{{ pw.masked }}</div>
+{% endif %}
+<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ pw.caption }}</caption>
+<thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in pw.columns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}</tr></thead>
+<tbody class="govuk-table__body">
+{% for r in pv.rows %}<tr class="govuk-table__row"><th scope="row" class="govuk-table__header">{{ r.name }}</th>{% for cell in r.cells %}<td class="govuk-table__cell">{{ cell }}</td>{% endfor %}
+<td class="govuk-table__cell">{% for v in r.samples %}<code>{{ v }}</code>{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+<td class="govuk-table__cell">{% if r.matches | length %}{{ r.matches | join(", ") }}{% else %}{{ pw.noMatches }}{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% if pv.anomalies | length %}<h3 class="govuk-heading-m">{{ pw.hurt }}</h3>
+<ul class="govuk-list govuk-list--bullet">{% for a in pv.anomalies %}<li>{{ a.line }}<br><code>{{ a.sample }}</code></li>{% endfor %}</ul>
+{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -442,7 +442,8 @@ def test_two_studio_places_added_side_by_side_merge_clean_and_both_are_places(tm
     named by the modules the page list holds."""
     repo = _new_repo(tmp_path)
     for place in ("sources", "runs"):
-        name = f"studio{place.title()}"
+        # A name no real page has (`studioSources` is one since slice IS5b1), so the merged list holds each once.
+        name = f"fixture{place.title()}Place"
         _branch(repo, place, new_files={f"OspreyFlow_Core/apps/pages/server/{place}Place.ts": _studio_module(name, place)},
                 pages=add_page(name, f"{place}Place"))
     for branch in order:

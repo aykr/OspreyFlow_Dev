@@ -34,7 +34,13 @@ from schemas.rule_editor import RuleDatasetOffer
 
 from .datasets import COMPOSITE, SOURCE, Dataset, DatasetStore, read_set
 from .link_types import public_ontology
-from .list_connector import ListRows, ListStore, deployment_references, offered_lists
+from .list_connector import (
+    ListRows,
+    ListStore,
+    deployment_references,
+    offered_lists,
+    own_list_ids,
+)
 from .screening import ScreeningEntry
 from .target_models import TargetModelStore
 
@@ -125,12 +131,16 @@ async def dataset_ontology(
 
 
 async def own_lists(
-    dataset_id: str, models: TargetModelStore, rows_kept: ListRows
+    dataset_id: str,
+    models: TargetModelStore,
+    rows_kept: ListRows,
+    lists: ListStore | None = None,
 ) -> list[ReferenceList]:
     """The dataset's own lists with rows kept, whose ids its live domain model names (ADR-140
-    Amendment 12): each at the highest version kept."""
+    Amendment 12) or that it created without a Make live (IS2c2; ADR-152 X6, read from `lists`):
+    each at the highest version kept."""
     live = await models.live(dataset_id)
-    named = set(live.reference_lists) if live is not None else set()
+    named = await own_list_ids(dataset_id, live.reference_lists if live is not None else [], lists)
     return [r for r in rows_kept.kept(dataset_id) if r.id in named]
 
 
@@ -148,7 +158,7 @@ async def lists_of(
         return []
     found: dict[str, OfferedList] = {}
     for member in await _members(dataset, datasets):
-        own = await own_lists(member.id, models, rows_kept)
+        own = await own_lists(member.id, models, rows_kept, lists)
         for offered in await offered_lists(member.id, store=lists, own=own):
             found.setdefault(offered.id, offered)
     return sorted(found.values(), key=lambda o: (o.deployment_wide, o.name.lower()))
@@ -238,7 +248,7 @@ async def list_entries(
         raise ListNotOffered(list_id)
     wide = await deployment_references(lists)
     for member in await _members(dataset, datasets):
-        own = await own_lists(member.id, models, rows_kept)
+        own = await own_lists(member.id, models, rows_kept, lists)
         readable, clashes = readable_lists(
             [*own, *wide], dataset_id=member.id, subscribed=await lists.subscribed(member.id)
         )
@@ -324,7 +334,7 @@ async def reads_the_list(
         return False
     wide = await deployment_references(lists)
     for member in await _members(dataset, datasets):
-        own = await own_lists(member.id, models, rows_kept)
+        own = await own_lists(member.id, models, rows_kept, lists)
         readable, clashes = readable_lists(
             [*own, *wide], dataset_id=member.id, subscribed=await lists.subscribed(member.id)
         )
