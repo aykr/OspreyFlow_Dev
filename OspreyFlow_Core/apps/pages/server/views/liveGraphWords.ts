@@ -44,6 +44,8 @@ export const LIVE_WORDS = {
   pictureBasis: "Legal basis",
   pictureSet: "Set picture",
   pictureRemove: "Remove picture",
+  // GG2h3: the manual same-as and split's reason box (the module's words are `modules/graph/liveResolution.ts`).
+  resolveReason: "Why? (required, kept with the change, up to 1,000 characters)",
   // GG3h: what is lit, from the timeline's window.
   selectLit: "Select what is lit",
   // GG3i: playback.

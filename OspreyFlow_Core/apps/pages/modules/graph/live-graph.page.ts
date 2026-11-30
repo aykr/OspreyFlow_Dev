@@ -23,6 +23,7 @@ import { NODE_SIZE, PICTURED_NODE_SIZE, mountGraph } from "./index.js";
 import { ICON_WORDS, choiceOfValue, iconPickersOf, iconStore, nodeImageOf, ownPictureOf } from "./liveIcons.js";
 import { PICTURE_WORDS, depictableTypes, depictionsOf, legalBasisOf, pictureApiFor, pictureCalls, picturesToRead } from "./livePictures.js";
 import { drawingUri, thumbnailOf } from "./liveThumbnail.js";
+import { attachResolution, opensLinkMenu } from "./liveResolutionUi.js";
 import type { GraphHandle } from "./index.js";
 import { LIVE_ACTION_WORDS, itemLabel, legendOf, linkSaid, linkStep, nodeSaid, useChosenLabels } from "./liveActions.js";
 import { LABEL_WORDS, entityTypesOf, iconSaid, labelStore, legendIconsOf, pickersOf } from "./liveLabels.js";
@@ -275,6 +276,7 @@ function start(): void {
       canvas.focus();
       return;
     }
+    if ((action === "manualLink" || action === "manualSplit") && ring.length === 2) return resolution.open(action === "manualLink" ? "link" : "split", ring[0] as string, ring[1] as string);
     if (action === "expand" && ring[0] !== undefined) expansion.expand(ring[0]);
     else if (action === "linksAmong") expansion.linksAmong([...ring]);
     else if (action === "saveView") openSave();
@@ -339,6 +341,8 @@ function start(): void {
     ...selectionActionsOf(ring.length, expansion.canChange(), removable().length).filter((a) => !(a === "expand" && ring.length === 1 && isDrawn(dataOf(ring[0] as string) as never))),
     // GG3h: Undo, while the selection is what Select what is lit chose.
     ...(lits.undoTo(ring) !== null ? (["undoLit"] as const) : []),
+    // GG2h3: a manual link or split of exactly two items, to a reader who may resolve entities at the Editor level.
+    ...(ring.length === 2 && mayResolve && expansion.canChange() ? (["manualLink", "manualSplit"] as const) : []),
   ];
   const removable = (): string[] => ring.filter((id) => !isDrawn(dataOf(id) as never));
   const removeSelected = (): void => {
@@ -411,6 +415,19 @@ function start(): void {
   // ------------------------------------------------------------------------------------------ the suppression mark and drawn items (GG2g4)
   const marking = markCalls(data.case, csrf);
   let mayMark = false;
+  let mayResolve = false;
+  // GG2h3: the manual same-as and split, and a same-as link's menu (`liveResolutionUi.ts`).
+  const resolution = attachResolution({
+    caseId: data.case,
+    csrf,
+    canvas,
+    nameOf: (id) => labelOfId(id) ?? "",
+    linkOf: (id) => (graph()?.hasEdge(id) ? { type: graph()?.getEdgeAttribute(id, "data").type ?? "", source: graph()?.source(id) ?? "", target: graph()?.target(id) ?? "" } : undefined),
+    may: () => mayResolve && expansion.canChange(),
+    say: (words) => {
+      if (noticeBox) noticeBox.textContent = words;
+    },
+  });
   let marked = new Set<string>();
   let marksAsked = new Set<string>();
   // The ids a read that answered covered (GRAPH1 review): the mark is offered only for one of these, so that it is never put over a mark
@@ -429,8 +446,12 @@ function start(): void {
       } else marksAsked = marksKnown;
     });
   };
-  void marking.mayMark().then((may) => {
+  void marking.rights().then((rights) => {
+    const may = rights.includes("edit_graph");
     mayMark = may;
+    // GG2h3: the manual same-as and split, to a holder of `resolve_entities` (the routes' own right) at Editor and above.
+    mayResolve = rights.includes("resolve_entities");
+    drawBar();
     readMarks();
     // GG2h1: the picture's markings, the deployment's scheme in its order, read only for a reader who may set one.
     if (may) void pictures.markings().then(fillMarkings);
@@ -1429,6 +1450,7 @@ function start(): void {
     if (playedOnce) drawClock(false);
     readPictures();
     applyImages();
+    resolution.changed((ids, linkId) => ids.every((id) => store.hasNode(id)) && (linkId === null || store.hasEdge(linkId)));
     if (iconsBox && !iconsBox.hidden) drawIconPickers();
     // The selection and the bar follow the store (an item taken out leaves the selection: GG2g2).
     show();
@@ -1519,6 +1541,8 @@ function start(): void {
         link = null;
         applyLegend();
         handle?.renderer.refresh();
+      } else if (link !== null && opensLinkMenu(event) && resolution.openLinkMenu(link)) {
+        // A same-as link reached by L: its own menu (GG2h3), before the item's.
       } else if (expansion.key(event)) {
         // Enter or the backslash: the expansion's (GG2f1a).
       } else if ((event.key === "+" || event.key === "=") && !ctrl) zoomIn();
