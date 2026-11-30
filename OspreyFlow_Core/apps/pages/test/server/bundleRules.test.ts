@@ -24,6 +24,7 @@ interface Builder {
 
 const PAGES = join(import.meta.dirname, "..", "..");
 const GRAPH_MODULE = join(PAGES, "modules", "graph", "index.ts");
+const MAP_MODULE = join(PAGES, "modules", "map", "index.ts");
 
 const WORDS = /a drawing library is not bundled until a slice that draws allows it by name.*ADR-152 decision 9/s;
 
@@ -92,11 +93,13 @@ describe("the bundle refuses a drawing library", () => {
  * the allowance list does not name.
  */
 describe("the budget page's bundle alone may carry Sigma", () => {
-  it("names exactly one drawing module, and for it only what it imports", () => {
-    expect(assets.DRAWING_MODULES).toEqual({ graph: ["sigma"] });
+  it("names the two drawing modules, and for each only what it imports", () => {
+    expect(assets.DRAWING_MODULES).toEqual({ graph: ["sigma"], map: ["maplibre-gl"] });
     const source = readFileSync(GRAPH_MODULE, "utf8");
     const imported = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gms)].map((match) => match[1]);
     expect(imported.sort()).toEqual(["graphology", "sigma"]);
+    const mapImports = [...readFileSync(MAP_MODULE, "utf8").matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gms)].map((match) => match[1]);
+    expect([...new Set(mapImports)].sort()).toEqual(["maplibre-gl", "pmtiles"]);
   });
 
   it("builds the real graph module with Sigma in its bundle", async () => {
@@ -131,9 +134,9 @@ describe("the budget page's bundle alone may carry Sigma", () => {
 
   it("refuses to build a drawing module the allowance list does not name", async () => {
     const modulesDir = join(root, "drawing-unnamed");
-    mkdirSync(join(modulesDir, "map"), { recursive: true });
-    writeFileSync(join(modulesDir, "map", "index.ts"), 'import Sigma from "sigma";\ndocument.title = String(Sigma);\n');
-    await expect(assets.buildDrawingModule({ name: "map", outDir: join(root, "out-unnamed"), modulesDir })).rejects.toThrow(/map is not a drawing module/);
+    mkdirSync(join(modulesDir, "heat"), { recursive: true });
+    writeFileSync(join(modulesDir, "heat", "index.ts"), 'import Sigma from "sigma";\ndocument.title = String(Sigma);\n');
+    await expect(assets.buildDrawingModule({ name: "heat", outDir: join(root, "out-unnamed"), modulesDir })).rejects.toThrow(/heat is not a drawing module/);
   });
 
   it("leaves the drawing module out of the pages' own build: no entry for it and no Sigma in any file written", async () => {
@@ -142,5 +145,56 @@ describe("the budget page's bundle alone may carry Sigma", () => {
     const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
     expect(written.length).toBeGreaterThan(0);
     for (const name of written) expect(readFileSync(join(outDir, name), "utf8")).not.toContain("sigma-mouse");
+  }, 60_000);
+});
+
+/**
+ * Slice GG5b1, case 11 (the owner's (a) to question 6): `maplibre-gl` is allowed in the map module's own bundle (`modules/map/`,
+ * built by `buildDrawingModule("map")`) and nowhere else, and MapLibre's worker is written beside it as a same-origin `.js`
+ * (question 5). Planted as for the graph module: a page module importing the map module's real source, the map module importing
+ * past its allowance, and the production build.
+ */
+describe("the map module's bundle alone may carry MapLibre", () => {
+  it("builds the real map module with MapLibre in its bundle and MapLibre's own worker beside it, under hashed .js names", async () => {
+    const { manifest, outDir } = await assets.buildDrawingModule({ name: "map", outDir: join(root, "out-map") });
+    const file = manifest["modules/map/index.ts"];
+    const worker = manifest["modules/map/worker.js"];
+    expect(file).toMatch(/^map-[A-Z0-9]{8}\.js$/);
+    expect(worker).toMatch(/^maplibre-gl-worker-[A-Z0-9]{8}\.js$/);
+    const bundle = readFileSync(join(outDir, file!), "utf8");
+    // MapLibre's own canvas class: the library is in the bundle, not left as an import.
+    expect(bundle).toContain("maplibregl-canvas");
+    expect(bundle).not.toMatch(/from\s*["']maplibre-gl["']/);
+    // The worker is MapLibre's own file, byte for byte, from the copy the module was built with.
+    const shipped = readFileSync(join(PAGES, "..", "..", "node_modules", "maplibre-gl", "dist", "maplibre-gl-worker.mjs"));
+    expect(readFileSync(join(outDir, worker!)).equals(shipped)).toBe(true);
+    expect(JSON.parse(readFileSync(join(outDir, "manifest.json"), "utf8"))).toEqual(manifest);
+  }, 120_000);
+
+  it("refuses MapLibre in a page's bundle that imports the map module's source", async () => {
+    const modulesDir = plant("pageImportingMap", `import { mountMap } from ${JSON.stringify(MAP_MODULE)};\ndocument.title = String(mountMap);\n`);
+    const attempt = assets.buildAssets({ outDir: join(root, "out-page-map"), modulesDir });
+    await expect(attempt).rejects.toThrow(WORDS);
+    await expect(attempt).rejects.toThrow(/maplibre-gl is imported by apps\/pages\/modules\/map\/index\.ts/);
+  }, 60_000);
+
+  it("refuses Sigma in the map module's bundle: only what the module imports is allowed", async () => {
+    const modulesDir = join(root, "drawing-map-sigma");
+    mkdirSync(join(modulesDir, "map"), { recursive: true });
+    writeFileSync(join(modulesDir, "map", "index.ts"), 'import maplibregl from "maplibre-gl";\nimport Sigma from "sigma";\ndocument.title = String(maplibregl) + String(Sigma);\n');
+    const attempt = assets.buildDrawingModule({ name: "map", outDir: join(root, "out-map-sigma"), modulesDir });
+    await expect(attempt).rejects.toThrow(WORDS);
+    await expect(attempt).rejects.toThrow(/sigma is imported by/);
+  }, 60_000);
+
+  it("leaves the map module out of the pages' own build: no entry for it, no worker, and no MapLibre in any file written", async () => {
+    const { manifest, outDir } = await assets.buildAssets({ outDir: join(root, "out-production-map") });
+    expect(Object.keys(manifest).filter((key) => /map/.test(key))).toEqual([]);
+    const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
+    expect(written.length).toBeGreaterThan(0);
+    for (const name of written) {
+      expect(name).not.toMatch(/maplibre/);
+      expect(readFileSync(join(outDir, name), "utf8")).not.toContain("maplibregl-canvas");
+    }
   }, 60_000);
 });

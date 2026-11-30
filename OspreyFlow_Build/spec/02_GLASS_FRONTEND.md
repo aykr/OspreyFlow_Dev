@@ -2107,6 +2107,32 @@ OpenMapTiles fonts release, pinned by SHA-256; only the fonts the style names); 
 that folder read-only into the workspace, whose nginx serves `/fonts/` from it with a real 404 for
 a missing range (until 9 October 2026 none existed and every map drew unlabelled).
 
+**The same two on the page service (slice GG5b1; ADR-152 decisions 5, 8 and 9, Amendment 2 item 6).** A map on a page-service
+page reaches its basemap and its labels through the page service, under the page service's one policy (`apps/pages/server/
+headers.ts`, unchanged: no `blob:`, no `unsafe-eval`), with nothing from another origin. **The basemap:** the page service's
+forwarder (`apps/pages/server/forward.ts`) sends a `GET`'s `Range` header to the Conduit exactly as the browser sent it, a
+malformed one included, and adds none; it copies back the ranged answer's own `Content-Range` (a `206` or a `416`) and, with a
+`206`, its `Accept-Ranges` and `Content-Length`. The Conduit decides which answers are ranged (this route's `FileResponse`
+answers a range itself) and the forwarder reads no body for it. **The glyphs:** the page service serves them itself, at
+`/assets/pages/glyphs/{fontstack}/{range}.pbf` (`apps/pages/server/glyphs.ts`), from the same tiles folder's `fonts/`, which the
+renderer mounts read-only into `pages` at `OSPREY_PAGES_GLYPHS_DIR` in every shape the service runs in, beside the workspace's
+own mount: a GOV.UK deployment whose tree is complete runs no workspace, so nothing else would serve them. The fontstack, decoded
+once, must be exactly a family `packages/design/fonts.json` lists for the role `map-glyphs`, and the range `\d+-\d+`, both
+checked before any file is looked for; the file's path is made from the list's name, never the request's; every refusal is the
+asset route's own 404, byte for byte; a glyph is the same for everyone and is served with no session, as the stylesheet is. The
+built service reads that list from the copy its build writes beside it (`dist/fonts.json`; the image holds no `packages/`): given
+a glyph folder and no list, or a list naming no `map-glyphs` font, it refuses to start in words. **With no glyph installed** (a
+deployment before the fetch script has run) every glyph is a 404 and the map still draws: measured with MapLibre 6.19.0, a range
+that cannot be fetched is no map error, MapLibre draws the letters itself in a font on the browser's own machine (never the
+listed Noto Sans, and from no other origin), and the module reaches `ready` with the basemap and its labels drawn, a label layer
+on the basemap's own source included (`test/csp/map-module-empty-glyphs.spec.ts`). **The drawing:** `apps/pages/modules/map/`
+(`mountMap(container, style, { workerUrl })`, whose container says `data-map-state="ready"` at MapLibre's first `idle` after the
+style loads), built alone by `buildDrawingModule("map")` with `maplibre-gl` its one drawing library (no page bundle and not
+`glass-shared` may import it), and MapLibre's own worker file written beside it unchanged as a same-origin `.js`, named by
+`setWorkerUrl`; a worker or style address on another origin is refused by the module, in words. Proved by
+`apps/pages/test/server/forward-range.test.ts`, `glyphs.test.ts` and `test/csp/map-module.spec.ts` (Scenario MP in
+`08_ACCEPTANCE_SCENARIOS.md`). A case's map page itself is slice GG5b2's.
+
 The bundled basemap and its overlays (the heat layer, a trail, a boundary) take their colours from
 the themed palette (ADR-070) and are drawn again when the theme changes: land the raised surface,
 water the sequential ramp's second step, lines the strong border, labels the primary text. Until

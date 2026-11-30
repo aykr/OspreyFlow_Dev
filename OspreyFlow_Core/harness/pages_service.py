@@ -41,6 +41,10 @@ SERVICE = "pages"
 #: Where the service listens (`apps/pages/server/config.ts`'s own default `OSPREY_PAGES_PORT`).
 PAGES_PORT = 8090
 UPSTREAM = f"{SERVICE}:{PAGES_PORT}"
+#: Where the service reads the map's label glyphs (`OSPREY_PAGES_GLYPHS_DIR`,
+#: `apps/pages/server/glyphs.ts`; slice GG5b1): the tiles folder's `fonts/`, mounted read-only
+#: by `harness.render` beside the workspace's own mount of it.
+GLYPHS_CONTAINER_PATH = "/srv/glyphs"
 #: The image's Dockerfile, relative to the checkout (`apps/pages/Dockerfile`).
 DOCKERFILE = "apps/pages/Dockerfile"
 #: What the workspace listens on, which decision 7's table sends every other path to.
@@ -139,6 +143,9 @@ def service_environment(config: OspreyConfig, *, with_sign_in: bool) -> dict[str
         "VALKEY_PORT": "${VALKEY_PORT:-6379}",
         "VALKEY_TLS": "${VALKEY_TLS:-false}",
         "VALKEY_PASSWORD": "${VALKEY_PASSWORD:-}",
+        # The map's label glyphs (GG5b1): the folder `harness.render` mounts read-only, and no
+        # other.
+        "OSPREY_PAGES_GLYPHS_DIR": GLYPHS_CONTAINER_PATH,
     }
     if with_sign_in:
         environment.update(derived.sign_in())

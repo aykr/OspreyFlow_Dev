@@ -1134,12 +1134,24 @@ def compose_services(config: OspreyConfig, images: Sequence[ServiceImage]) -> di
             service["environment"] = pages_service.service_environment(
                 config, with_sign_in=signs_in
             )
+            # The map's label glyphs (slice GG5b1): the tiles folder's `fonts/`, read-only, as the
+            # workspace is given it below, where the service's own glyph route reads them
+            # (`OSPREY_PAGES_GLYPHS_DIR`). A GOV.UK deployment whose tree is complete runs no
+            # workspace, so nothing else serves them. An empty folder (before
+            # `scripts.fetch_basemap_glyphs` has run) does not stop the map: every glyph is a 404,
+            # and MapLibre 6.19 draws the labels in a font on the browser's own machine
+            # (`apps/pages/test/csp/map-module-empty-glyphs.spec.ts`).
+            pages_volumes = [
+                f"{host_folder_source(config.components.storage.tiles)}/fonts:"
+                f"{pages_service.GLYPHS_CONTAINER_PATH}:ro"
+            ]
             if signs_in and derived.trust:
                 # The organisation's own CA, read-only, where `derive` says node is told to look
                 # (as Keycloak's truststore is given it, below): the identity name's certificate
                 # is theirs.
                 assert config.network.tls is not None and config.network.tls.ca
-                service["volumes"] = [f"{config.network.tls.ca}:{derived.trust}:ro"]
+                pages_volumes.append(f"{config.network.tls.ca}:{derived.trust}:ro")
+            service["volumes"] = pages_volumes
             service["depends_on"] = {
                 dependency: {"condition": "service_healthy"}
                 for dependency in ("valkey", *(("keycloak",) if signs_in else ()))

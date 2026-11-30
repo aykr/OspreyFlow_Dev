@@ -918,6 +918,43 @@ of its tree's folder.
 
 **What the owner ruled on this page** (25 November 2026, his answers to GR4a's away report): the address (above), the one shared withheld sentence with no placeholder (above), I21's test under the decision log's new name (above; the decision log's own row is the owner's diff to apply), and the Editor reading (above). What remains open: the charts' classes have no rule in the product's stylesheet yet (the GOV.UK chart rule is GR3a's), so a bar is drawn in the browser's default fill.
 
+## Scenario MP — A case's map on the page service (slices GG5b1 and GG5b2, GOV.UK tree)
+
+**Status: written first, rows MP1 to MP19 (slice GG5b1, 29 November 2026, an away session; MP20 and MP21 added in its second
+round on the Mac, the same day; the owner's standing (a) to GG5b1's
+questions 3, 5, 6 and 7, and his ruling on 4b: "an ADR-152 Amendment 2 diff adding Noto Sans for map glyphs only").** GG5b1 has
+no page and no route: it is the map's way through the page service, proved on a test page the real service serves
+(`apps/pages/test/csp/mapModuleServer.ts`, added with `extraRoutes`, never registered as a page). The basemap is read by range
+through the forwarder, the labels' glyphs come from the page service's own glyph route, and MapLibre 6.19 draws them in the map
+module `buildDrawingModule("map")` builds, with its worker a same-origin `.js`, under the page service's one policy, unchanged.
+`spec/02_GLASS_FRONTEND.md` §3.5 has the text. The rows run on no tree of their own (the module is kept once for both); the
+case's map page that uses them is GG5b2's, on the GOV.UK tree, and its rows follow these. Each row's planted fault (rule 15) is
+recorded with the part's away report.
+
+| # | Behaviour | Read from (path and words) | Test | Tree |
+| --- | --- | --- | --- | --- |
+| MP1 | A ranged `GET` of the PMTiles file through the forwarder comes back `206`, with the Conduit's `Content-Range` and exactly the bytes asked for; the `Range` reached the Conduit as sent. | `services/api/app.py` "answers a byte-`Range` request itself" | `forward-range.test.ts` | none (no page) |
+| MP2 | The ranged answer carries the Conduit's own `Content-Length` and `Accept-Ranges`, and is not re-chunked. | `apps/pages/server/forward.ts` "a `206` carries all three" | `forward-range.test.ts` | none |
+| MP3 | A range past the end is the Conduit's `416` with its `Content-Range` of an asterisk and the size, passed through; the Conduit was asked. | Starlette's `FileResponse` "RangeNotSatisfiable"; `apps/pages/test/support/rangedConduit.ts` | `forward-range.test.ts` | none |
+| MP4 | A `GET` with no `Range` is the whole answer, `200`, as before, and no `Range` is sent upstream. | `apps/pages/server/forward.ts` "A BYTE RANGE (slice GG5b1)" | `forward-range.test.ts` | none |
+| MP5 | A malformed `Range` is passed as given, and the Conduit's own `400` and words come back. | Starlette's `FileResponse` "Malformed range header." | `forward-range.test.ts` | none |
+| MP6 | The Conduit's `404`s for an unknown provider and for a basemap not built pass through unchanged. | `services/api/app.py` "unknown local source provider"; "basemap not built" | `forward-range.test.ts` | none |
+| MP7 | A `Range` is carried for a `GET` alone. | `apps/pages/server/forward.ts` "No other method's `Range` is sent" | `forward-range.test.ts` | none |
+| MP8 | With no session nothing is forwarded, a range or not: `401`, and the Conduit is not contacted. | `apps/pages/server/forward.ts` "nobody is forwarded as" | `forward-range.test.ts` | none |
+| MP9 | A glyph range of the listed font is the file's bytes from the folder `OSPREY_PAGES_GLYPHS_DIR` names, as `application/x-protobuf`, under the page service's policy, with no session; GET and HEAD alone. | `apps/pages/server/glyphs.ts` "Mounted before the session is read" | `glyphs.test.ts` | none |
+| MP10 | A fontstack the list does not name (an installed one included, another case, a stack of two), `..` in either part however encoded, and a range not `\d+-\d+` are the asset route's 404, byte for byte, with a file waiting at every traversal's target. | `spec/06_DECISIONS.md` ADR-152 Amendment 2 item 6 "never from another origin" | `glyphs.test.ts` | none |
+| MP11 | A link out of the glyph folder is not followed. | `apps/pages/server/glyphs.ts` "a link out of it is refused" | `glyphs.test.ts` | none |
+| MP12 | The fontstacks served are exactly the families `fonts.json` lists for the role `map-glyphs`: Noto Sans Regular. | `packages/design/fonts.json` "map-glyphs" | `glyphs.test.ts`, `test_fonts_list.py` | none |
+| MP13 | With no glyph folder set, or one that is not there, every glyph is the asset route's 404; the setting is an absolute path or the service refuses to start in words. | `apps/pages/server/config.ts` "OSPREY_PAGES_GLYPHS_DIR must be an absolute path" | `glyphs.test.ts` | none |
+| MP14 | The renderer gives `pages` the tiles folder's `fonts/` read-only at `OSPREY_PAGES_GLYPHS_DIR` in each shape the service runs in (compose's small; the cluster's chart, as a read-only sub-path), and nothing `pages` mounts is writable. | `harness/render.py` "the tiles folder's `fonts/`, read-only" | `tests/harness/test_pages_setting.py` | none |
+| MP15 | The map module on the real service reaches `data-map-state="ready"` with the basemap read by range through the forwarder (every read a `206`, as the person's bearer, never the browser's cookie) and drawn, and the label drawn in its colour from the glyph route. | `apps/pages/modules/map/index.ts` "`data-map-state` is `loading` from the start" | `test/csp/map-module.spec.ts` | none |
+| MP16 | The worker is MapLibre's own file from the page's origin, served as `text/javascript`, under `worker-src 'self'`. | `apps/pages/server/headers.ts` "worker-src" | `test/csp/map-module.spec.ts`, `bundleRules.test.ts` | none |
+| MP17 | The policy is the page service's own, unchanged, and nothing in the document or the worker is refused by it (I2). | `spec/06_DECISIONS.md` ADR-152 decision 8 | `test/csp/map-module.spec.ts` | none |
+| MP18 | No request leaves the page's own origin (I3). | `spec/02_GLASS_FRONTEND.md` §3.5 "with nothing from another origin" | `test/csp/map-module.spec.ts` | none |
+| MP19 | A worker address on another origin is refused by the module, in words, before MapLibre is asked; with that refusal taken out, the policy refuses it (`worker-src 'self'`). `maplibre-gl` is in the map module's bundle alone (no page bundle, no `glass-shared`; I13, I1), and one version of it across the two front ends (I20). | `apps/pages/scripts/assets.mjs` "DRAWING_MODULES"; `scripts/same_drawing_versions_check.mjs` | `test/csp/map-module.spec.ts`, `bundleRules.test.ts`, `test_same_drawing_versions.py` | none |
+| MP20 | The built page service, as the image holds it, serves the listed font's range: its list is the copy the build writes beside it. Built without that copy, or with a list naming no `map-glyphs` font, a service given a glyph folder refuses to start in words, never answering every glyph 404. | `apps/pages/server/glyphs.ts` "the map's glyph route cannot start"; `apps/pages/scripts/build.mjs` "the image carries no" | `buildLayout.test.ts` | none |
+| MP21 | With no glyph installed (the folder there and empty) the map still reaches `ready`: every glyph is a 404, the basemap draws although a layer on its own source needs glyphs, and the labels are drawn in a font on the browser's machine, with nothing refused by the policy and nothing from another origin. | `apps/pages/modules/map/index.ts` "A MISSING GLYPH IS NOT AN ERROR" | `test/csp/map-module-empty-glyphs.spec.ts` | none |
+
 ## Scenario AC — A case's Ask & Chat as a GOV.UK page, read-only (slice GA1a, GOV.UK tree)
 
 **Status: written first, and there is no React-first proof** (26 November 2026, slice GA1a; the owner's rulings of 26 November 2026 on GA1a's draft: every proposal (a) but question 2, which is (b), and question 6: Editor). No scenario of this file was about asking a question, so ADR-152 decision 12 has no scenario to run against the React screen first. Each row is read from the workspace's panel (`apps/workspace/src/questions/QuestionsPanel.tsx`), from the Conduit's own route and from the ADR's text, and `apps/pages/test/govuk/ask.test.ts` (vitest, the real service started for the GOV.UK tree, the real page list, a fixture Conduit that serves the real route's answers and refusals) is the proof. **Every row runs on the GOV.UK tree**; the Default tree has no Ask & Chat page and answers `/cases/ask` as a path nothing serves (AC17).
