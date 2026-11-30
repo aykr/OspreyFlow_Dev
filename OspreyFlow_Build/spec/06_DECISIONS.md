@@ -610,6 +610,9 @@ still the last `4.x`. `maplibre-gl` 5.24.1 (11 November 2026) carries the fix (i
    not exist.
 4. WebGL 2 is required (6.0.0 dropped WebGL 1). Where it is missing, the `Map` constructor throws
    `GPUInitializationError`, and the Map view shows a message saying so instead of a blank panel.
+   **Widened from the map to the graph canvas** (the owner's ruling D280, question 2; slice WS4b, proposed for the
+   owner's approval 28 November 2026): Sigma 4 needs WebGL 2 too (Sigma 3 ran on WebGL 1), so the network canvas and
+   the Ingest Studio's graph preview need it. WebGL 2 is the Glass's requirement (`spec/02_GLASS_FRONTEND.md` §1).
 5. Sigma 4, and with it `@sigma/layer-maplibre` 4.x, is not a condition of this amendment. The owner ruled on
    18 November 2026 (`process/lanes/v062/RULINGS.md`) that the GOV.UK tree's graph and map modules start on Sigma 4,
    and that moving today's workspace to Sigma 4 is decided only after the graph module has met the budget on it. The 4.x binding makes the map non-interactive and syncs one way, from

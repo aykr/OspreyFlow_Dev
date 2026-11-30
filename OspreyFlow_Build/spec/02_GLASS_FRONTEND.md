@@ -26,6 +26,11 @@ imports no React, no `sigma`, no `@sigma/*` and no `maplibre-gl`. Which tree a d
 `appearance.brand`. Everything in this document about the workspace holds for the React workspace; a
 rule about what a screen does holds for both trees (ADR-152 I6, I8).
 
+**The browser needs WebGL 2** (the owner's ruling D280, question 2). Everything the Glass draws with the graph renderer or the map
+renderer needs it: the network canvas, the Ingest Studio's graph preview and the Map view, in both trees. Sigma 4 has no WebGL 1
+path, as MapLibre 6 has none (ADR-014 Amendment 2, item 4). There is no second renderer for a browser without it. The Map view says
+so in words where it is missing. **The network canvas and the Studio's graph preview do not yet show such a message.**
+
 ### Why Sigma.js rather than Cytoscape.js
 
 Both the research brief and the Gemini specification nominate Cytoscape.js, with the Gemini
