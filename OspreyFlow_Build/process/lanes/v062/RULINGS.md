@@ -3,6 +3,16 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 10:20 UTC: FOR THE OWNER'S WORD: STU1 is stopped (the conductor)
+
+- **STU1's round 3 built the Pipelines tab fix (tip `115433e1`) and stopped after six reds.** Two frozen acceptance tests still expect the old behaviour, which the 07:00 ruling replaces:
+  - `apps/pages/test/govuk/studio-frame.test.ts` **SF6**: the GOV.UK frame's places, with Pipelines going to the workspace.
+  - `apps/pages/test/govuk/studio-source.test.ts` **SN14**: "Open in a pipeline goes to the Pipelines place", expecting the workspace link.
+  - Both follow from the same change. The ruling allowed only `places.test.ts` P3 and PP13 ("change nothing else").
+  - The other reds of the round were the port shortage (70 `EADDRNOTAVAIL`, 29 timeouts at 5,000 ms).
+- **What is needed:** the owner's word that SF6 and SN14 may change, to expect the GOV.UK tree's own `/studio/pipelines`. No new line is needed: his unused `STU1 clear-stop 2026-11-30` line clears the stop, and the frozen file list and commands do not change, so no refreeze.
+- **Until then STU1 waits.** RULES1 and the bundles carry on.
+
 ## 30 November 2026, about 10:00 UTC: FRM1b and MAP1 go to the bundles (the owner, in chat)
 
 1. **FRM1b and MAP1 stop on the Mac.** The Admin bundle carries the frame, and the graph bundle carries the map; both already hold these units' reviewed code.
