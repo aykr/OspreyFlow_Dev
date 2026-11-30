@@ -177,7 +177,7 @@ functions:
     where: "apps/workspace/src/ingest/runs/ExternalOrchestration.tsx"
     slice: "IS5d"
     scenario: "XO1, XO2, XO3, XO4, XO5, XO6, XO7, XO8, XO9, XO10, XO11, XO12"
-    route: ""
+    route: "/studio/runs/external"
     status: "planned"
   - id: studio-releases
     name: "Studio: Releases"

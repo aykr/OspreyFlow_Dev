@@ -206,8 +206,8 @@ def problems(data: dict[str, Any]) -> list[str]:
         missing = sorted(set(rows) - have)
         if missing:
             found.append(f"FUNCTIONS row {ROW} does not name {missing}")
-        if row["route"] != "":
-            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, which is the owner's to write (O1)")
+        if row["route"] != PATH:
+            found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, not {PATH!r}")
     found += route_problems(data)
     module = data["module"]
     for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'methods: ["GET", "POST"]', 'trees: ["govuk"]'):
