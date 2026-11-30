@@ -193,6 +193,24 @@ THM2 holds `catchup/frame`, `catchup/inspect` and main, settled on its own; it d
 
 (To be filled after the full gate.)
 
+## New tests that walk a folder (the owner's check THREE)
+
+Of the 101 test files new to main, eight walk a folder:
+- `apps/pages/test/govuk/signin-assets.test.ts` (SG17 to SG19): `node_modules/govuk-frontend/dist/govuk/assets/fonts` (each face's
+  hash), and, recursively, the assets folder a test build writes for itself.
+- `apps/pages/test/govuk/withheld.test.ts`: `apps/pages/tree-govuk` (the templates, not recursively), for every caller of the
+  `withheld` macro.
+- Six Build tests of Admin › Themes, each over a folder the test makes under `tmp_path`, never a real one: the appearance settings'
+  folder (`test_appearance_admin.py`, `test_appearance_audit.py`, `test_appearance_commands.py`, `test_appearance_logo.py`,
+  `test_appearance_routes.py`) and the backup's source and target (`harness/test_appearance_settings_backup.py`).
+
+## The static checks before READY (the owner's check TWO)
+
+`make route-coverage-check` (446 routes, no drift), `make test-file-coverage-check` (1406 test files, no drift) and `mypy packages
+services harness` (511 source files, no issues): all clean. Check ONE: the branch changes none of the paths the merge refuses
+(`OspreyFlow_Core/Makefile`, `.github/`, `osprey.yaml`, `OspreyFlow_Core/data/`, `.claude/`, `OspreyFlow_Build/scripts/slice_line/`,
+`dial.yaml`, `accounts.yaml`, `live_step.yaml`, `resume.tsv`, `standing.tsv`, `scan_rows/`, `scan_map.tsv`).
+
 ## Before READY (the owner's checks of 30 November)
 
 - **Scan rows:** the branch holds no file under `process/lanes/v062/scan_rows/` that origin/main does not (`git diff --name-status
@@ -240,4 +258,10 @@ THM2 holds `catchup/frame`, `catchup/inspect` and main, settled on its own; it d
 
 ## Acceptance tests suggested for the conductor's row
 
-(To be filled after the full gate.)
+The 71 test files this bundle adds to main, none in the Build folder, run from `OspreyFlow_Core` (their paths are
+`apps/pages`'s):
+
+```
+npm exec --workspace apps/pages -- vitest run test/govuk/account.test.ts test/govuk/admin-audit.test.ts test/govuk/admin-connections-new.test.ts test/govuk/admin-connections.test.ts test/govuk/admin-dashboards.test.ts test/govuk/admin-dataset-cases.test.ts test/govuk/admin-dataset-owners.test.ts test/govuk/admin-datasets.test.ts test/govuk/admin-demo-packs.test.ts test/govuk/admin-grading.test.ts test/govuk/admin-index.test.ts test/govuk/admin-maps-areas.test.ts test/govuk/admin-maps-providers.test.ts test/govuk/admin-maps.test.ts test/govuk/admin-models-engines.test.ts test/govuk/admin-models-keys.test.ts test/govuk/admin-models-settings.test.ts test/govuk/admin-models.test.ts test/govuk/admin-operations-actions.test.ts test/govuk/admin-operations.test.ts test/govuk/admin-people-invite.test.ts test/govuk/admin-person-lifecycle.test.ts test/govuk/admin-person-sign-in.test.ts test/govuk/admin-person.test.ts test/govuk/admin-roles.test.ts test/govuk/admin-system.test.ts test/govuk/admin-teams.test.ts test/govuk/admin-themes.test.ts test/govuk/frame-appearance.test.ts test/govuk/frame-places.test.ts test/govuk/frame.test.ts test/govuk/home-needs-you.test.ts test/govuk/home.test.ts test/govuk/inspector.test.ts test/govuk/inspector-write.test.ts test/govuk/macros.test.ts test/govuk/marking-strip.test.ts test/govuk/risk.test.ts test/govuk/session-words.test.ts test/govuk/signin-assets.test.ts test/govuk/withheld.test.ts
+npm run test:keyboard:govuk --workspace apps/pages -- test/govuk/keyboard/admin-audit.spec.ts test/govuk/keyboard/admin-connections.spec.ts test/govuk/keyboard/admin-dashboards.spec.ts test/govuk/keyboard/admin-datasets.spec.ts test/govuk/keyboard/admin-demo-packs.spec.ts test/govuk/keyboard/admin-grading.spec.ts test/govuk/keyboard/admin-index.spec.ts test/govuk/keyboard/admin-maps.spec.ts test/govuk/keyboard/admin-models.spec.ts test/govuk/keyboard/admin-operations.spec.ts test/govuk/keyboard/admin-roles.spec.ts test/govuk/keyboard/admin-system.spec.ts test/govuk/keyboard/admin-themes.spec.ts test/govuk/keyboard/home.spec.ts test/govuk/keyboard/inspector.spec.ts test/govuk/scripts-off/admin-audit.spec.ts test/govuk/scripts-off/admin-connections.spec.ts test/govuk/scripts-off/admin-dashboards.spec.ts test/govuk/scripts-off/admin-datasets.spec.ts test/govuk/scripts-off/admin-demo-packs.spec.ts test/govuk/scripts-off/admin-grading.spec.ts test/govuk/scripts-off/admin-maps.spec.ts test/govuk/scripts-off/admin-models.spec.ts test/govuk/scripts-off/admin-operations.spec.ts test/govuk/scripts-off/admin-people.spec.ts test/govuk/scripts-off/admin-roles.spec.ts test/govuk/scripts-off/admin-system.spec.ts test/govuk/scripts-off/home.spec.ts test/govuk/live-inspector.spec.ts test/govuk/live-inspector-write.spec.ts
+```
