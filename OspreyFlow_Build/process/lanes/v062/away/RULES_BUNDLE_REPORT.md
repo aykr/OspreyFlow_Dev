@@ -18,3 +18,12 @@ A bundling session on the server, on the owner's word of 30 November 2026. Branc
    - Red: every rules page test (`PageRegistrationError`: `alert-detail` twice). The merge had listed the alert's page twice in
      `pageList.ts` and `/alerts` twice in `routes.yaml`. Fixed in `2b0c2e96b`.
    - After: the rules page tests 93/94 (the probe again), keyboard and scripts-off 19/19, glass_trees 2,854 passed.
+4. `away/RM3b` (RM3a, RM3b). Pins 58 → 59 (`alert-watches`). Carried: `fba8b0105` (RM3b) and the watches hunk of `22981f302`.
+   - Red: ten watches and hotlists goldens cases. The merge imported their route modules but left them out of `ROUTES`. Fixed.
+5. `away/RM4b2` (RM4a, RM4b1, RM4b2). Pins 59 → 60 (`connection-strength`); both FUNCTIONS rows kept. Carried: the strength
+   hunk of `22981f302` and `a86698c5a` (RM4b1). Green.
+6. `away/RM1f`. Carried: `30ce85e11` (the two `me-route` goldens).
+   - Red: five cases of REP1's guard `test_the_queue_stand_in_refuses_a_filter_it_does_not_model`. That guard asserted the
+     stand-in refuses `show` and `older_than_days`, which RM1f now models and shows red in its own test. The guard is retired.
+7. `away/GR4d2` (GR4d1, GR4d2). Pins 60 → 61 (`reports-trends`); the Packs page's places take Trends and Data feeds in the
+   places' order. Carried: `3aebf6d97` (GR4d2). Green.
