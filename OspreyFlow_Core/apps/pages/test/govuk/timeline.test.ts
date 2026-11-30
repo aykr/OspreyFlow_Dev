@@ -130,12 +130,14 @@ interface WorldOptions extends Partial<Omit<TimelineConduitOptions, "readers">> 
   levels?: Reader["levels"];
   tree?: "govuk" | "default";
   conduitUrl?: string;
+  /** The reader's clearance (GG3h's TL21: a second reader cleared to see more); the file's own by default. */
+  clearance?: number;
 }
 
 async function world(options: WorldOptions = {}): Promise<World> {
   const token = bearer();
-  const reader: Reader = { token, unit: UNIT, rights: options.rights ?? ["investigate"], levels: options.levels ?? LEVELS, clearance: CLEARANCE };
-  const { events, rights: _r, levels: _l, tree: _t, conduitUrl: _c, ...answers } = options;
+  const reader: Reader = { token, unit: UNIT, rights: options.rights ?? ["investigate"], levels: options.levels ?? LEVELS, clearance: options.clearance ?? CLEARANCE };
+  const { events, rights: _r, levels: _l, tree: _t, conduitUrl: _c, clearance: _k, ...answers } = options;
   const fixture: TimelineConduitOptions = { readers: [reader], cases: options.cases ?? CASES_OF(events ?? FORTY), ...answers };
   const conduit = await timelineConduit(fixture);
   conduits.push(conduit);
@@ -280,8 +282,10 @@ function structureProblems(html: string): string[] {
     if (/<(foreignObject|image|use|script)\b/.test(svg[2] as string)) found.push("a chart draws with something but rect and text");
   }
   const forms = [...page.matchAll(/<form\b([^>]*)>/g)].map((f) => `${attr(f[1] as string, "method") ?? ""} ${attr(f[1] as string, "action") ?? ""}`);
-  if (forms.some((f) => f !== "post /session/sign-out")) found.push(`a form that is not the sign-out: ${forms.join("; ")}`);
-  if (/<(form|button|input|select|textarea)\b/.test(mainOf(page))) found.push("the main landmark holds a control or a form");
+  // GG3h: the window of dates is the one form the page may hold besides the sign-out, a GET of this page's own path.
+  if (forms.some((f) => f !== "post /session/sign-out" && f !== "get /cases/timeline")) found.push(`a form that is not the sign-out or the window: ${forms.join("; ")}`);
+  const outsideWindow = mainOf(page).replace(/<form method="get" action="\/cases\/timeline"[\s\S]*?<\/form>/, "");
+  if (/<(form|button|input|select|textarea)\b/.test(outsideWindow)) found.push("the main landmark holds a control or a form outside the window's");
   return found;
 }
 
@@ -308,7 +312,10 @@ const NEVER = ["investigation_not_found", "right_required", "investigate", "fixe
 /** Every id that may be in the page only as a link's `?case=` query: the case's, and each holder's. */
 function idProblems(html: string, ids: readonly string[]): string[] {
   const found = NEVER.filter((word) => strip(html).includes(word)).map((word) => `the page shows ${JSON.stringify(word)}`);
-  const page = strip(html).replace(/\shref="\/cases(?:\/timeline)?\?case=([^"&]+)(?:&amp;view=(?:time|week))?"/g, "");
+  // The case's id in a link's query, and in the window form's own `case` field (GG3h), which sends it as that query does.
+  const page = strip(html)
+    .replace(/\shref="\/cases(?:\/timeline)?\?case=([^"&]+)(?:&amp;view=(?:time|week))?"/g, "")
+    .replace(/<input type="hidden" name="case" value="[^"]+">/, "");
   for (const id of ids) if (page.includes(id)) found.push(`the page shows the id ${JSON.stringify(id)} outside a link's query`);
   return found;
 }
@@ -587,7 +594,8 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       expect(structureProblems(res.text), view).toEqual([]);
       expect(scriptsOffProblems(res.text), view).toEqual([]);
       const other = view === "week" ? { href: pageOf(CASE, "time"), text: "Over time" } : { href: pageOf(CASE, "week"), text: "By weekday and hour" };
-      expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", "Sign out", other.href, `/cases?case=${CASE}`, "/"]);
+      // GG3h's window form comes after the views' links: its two date boxes and Show, in that order.
+      expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", "Sign out", other.href, "", "", "Show", `/cases?case=${CASE}`, "/"]);
       expect(focusable(res.text)[2]?.text).toBe(other.text);
     }
   });
@@ -951,5 +959,77 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       expect(await holders("c-away")).toBe(404);
       expect(await holders(CASE)).toBe(200);
     });
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ a window of dates (GG3h)
+
+describe("a window of dates on the timeline (slice GG3h)", () => {
+  const WINDOW = { valid_from: "2026-03-03T00:00:00Z", valid_to: "2026-03-10T00:00:00Z" };
+  const windowed = (caseId: string, view?: string): string => `${pageOf(caseId, view)}&from=2026-03-03&to=2026-03-09`;
+  const filters = (c: TimelineConduit): unknown[] => c.calls.filter((call) => call.url === HISTOGRAM).map((call) => (JSON.parse(call.body) as { filter: unknown }).filter);
+
+  it("TL17: from 3 to 9 March, each read's filter is the case and the window, its end the 10th's start, and the page says it", async () => {
+    const w = await world();
+    const res = await getAs(w, windowed(CASE));
+    expect(res.status).toBe(200);
+    const sent = filters(w.conduit);
+    expect(sent.length).toBeGreaterThan(0);
+    for (const filter of sent) expect(filter).toEqual({ investigation_scope: CASE, window: WINDOW });
+    expect(mainText(res.text)).toContain("From 3 March 2026 to 9 March 2026");
+    // The 5th (two events) and the 8th (three) are in the window; the 3rd's event above the reader is not counted (rule 3).
+    expect(mainText(res.text)).toContain("5 events in all.");
+    expect(structureProblems(res.text)).toEqual([]);
+    expect(res.text).toContain('<form method="get" action="/cases/timeline"');
+    expect(res.text).toContain('value="2026-03-03"');
+  });
+
+  it("TL18: the weekday grid sends the same window in its one read, and each view's link keeps the window", async () => {
+    const w = await world();
+    const res = await getAs(w, windowed(CASE, "week"));
+    expect(res.status).toBe(200);
+    expect(filters(w.conduit)).toEqual([{ investigation_scope: CASE, window: WINDOW }]);
+    expect(res.text).toContain(`href="/cases/timeline?case=${CASE}&amp;view=time&amp;from=2026-03-03&amp;to=2026-03-09"`);
+    expect(res.text).toContain('name="view" value="week"');
+  });
+
+  it("TL19: a reversed window, a date that is not one, one end alone or a date given twice is said, and nothing is asked", async () => {
+    const w = await world();
+    const cases: [string, string][] = [
+      [`${pageOf(CASE)}&from=2026-03-09&to=2026-03-03`, TIMELINE_WORDS.windowReversed],
+      [`${pageOf(CASE)}&from=2026-02-30&to=2026-03-03`, TIMELINE_WORDS.windowBadDate],
+      [`${pageOf(CASE)}&from=3%20March&to=2026-03-03`, TIMELINE_WORDS.windowBadDate],
+      [`${pageOf(CASE)}&from=2026-03-03`, TIMELINE_WORDS.windowOneEnd],
+      [`${pageOf(CASE)}&from=2026-03-03&from=2026-03-04&to=2026-03-09`, TIMELINE_WORDS.windowBadDate],
+    ];
+    for (const [path, said] of cases) {
+      const res = await getAs(w, path);
+      expect(res.status, path).toBe(400);
+      expect(mainText(res.text), path).toContain(said);
+      expect(res.text).toMatch(/class="govuk-error-summary"[^>]*autofocus/);
+      expect(res.text).not.toContain("<svg");
+    }
+    expect(w.conduit.calls).toEqual([]);
+  });
+
+  it("TL20: Show the whole case sends no window key at all; Light these dates links to the live graph with the window", async () => {
+    const w = await world();
+    const res = await getAs(w, windowed(CASE));
+    expect(res.text).toContain(`<a href="/cases/timeline?case=${CASE}&amp;view=time">${TIMELINE_WORDS.windowWhole}</a>`);
+    expect(res.text).toContain(`<a href="/cases/graph?case=${CASE}&amp;from=2026-03-03&amp;to=2026-03-09">${TIMELINE_WORDS.windowLight}</a>`);
+    const whole = await world();
+    await getAs(whole, pageOf(CASE));
+    for (const filter of filters(whole.conduit)) expect(Object.keys(filter as object)).toEqual(["investigation_scope"]);
+  });
+
+  it("TL21: with a window, a case the reader may not open is the one 404, and two readers are each counted their own events", async () => {
+    const w = await world();
+    const refused = await getAs(w, windowed("c-away-unit"));
+    expect(refused.status).toBe(404);
+    const higher = await world({ clearance: 5 });
+    const theirs = await getAs(higher, windowed(CASE));
+    // The event of the 3rd, marked 5, is counted for the reader cleared to see it alone.
+    expect(mainText(theirs.text)).toContain("6 events in all.");
+    expect(mainText((await getAs(w, windowed(CASE))).text)).toContain("5 events in all.");
   });
 });

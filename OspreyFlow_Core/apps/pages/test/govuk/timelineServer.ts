@@ -26,11 +26,13 @@ export const CASE_ID = "k-harbour";
 export const EMPTY_ID = "k-reader";
 
 /** The stops of the count over time: the skip link, the sign-out, the other view, the way back to the case, the way back to Home. */
-export const TIME_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: By weekday and hour", "a: Back to the case", "a: Back to Home"];
+// GG3h: the window form's two boxes and Show come after the other view's link.
+const WINDOW_STOPS = ["input: From", "input: To", "button: Show"];
+export const TIME_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: By weekday and hour", ...WINDOW_STOPS, "a: Back to the case", "a: Back to Home"];
 /** The grid's: the same, with the other view's link the count over time. */
-export const WEEK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Over time", "a: Back to the case", "a: Back to Home"];
+export const WEEK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Over time", ...WINDOW_STOPS, "a: Back to the case", "a: Back to Home"];
 /** A case with no events: the case named as holding them is a stop in the sentence, before the ways back. */
-export const ELSEWHERE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: By weekday and hour", "a: Harbour watch", "a: Back to the case", "a: Back to Home"];
+export const ELSEWHERE_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: By weekday and hour", ...WINDOW_STOPS, "a: Harbour watch", "a: Back to the case", "a: Back to Home"];
 
 const EVENTS = ["2026-03-02T09:00:00Z", "2026-03-02T09:30:00Z", "2026-03-04T14:00:00Z", "2026-03-07T22:00:00Z", "2026-03-08T07:00:00Z"].map((at) => ({ at }));
 

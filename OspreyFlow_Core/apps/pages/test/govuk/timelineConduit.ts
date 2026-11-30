@@ -169,7 +169,7 @@ export async function timelineConduit(options: TimelineConduitOptions): Promise<
     } catch {
       return send(422, { detail: [{ type: "json_invalid", loc: ["body", 0], msg: "JSON decode error", input: {} }] });
     }
-    const b = body as { filter?: { investigation_scope?: unknown }; bucketing?: unknown; interval_seconds?: unknown };
+    const b = body as { filter?: { investigation_scope?: unknown; window?: unknown }; bucketing?: unknown; interval_seconds?: unknown };
     if (typeof b !== "object" || b === null || typeof b.filter !== "object" || b.filter === null || typeof b.filter.investigation_scope !== "string") {
       const refused = unprocessable("Field required", ["body", "filter", "investigation_scope"]);
       return send(refused.status, refused.body);
@@ -188,6 +188,21 @@ export async function timelineConduit(options: TimelineConduitOptions): Promise<
       const refused = unprocessable(INTERVAL_REQUIRED, ["body"]);
       return send(refused.status, refused.body);
     }
+    // The window (slice GG3h), as `Interval` reads it: absent or null is no window; else `valid_from` a date-time and `valid_to` one or
+    // null. The model checks no order, so a reversed window is not refused here either: it counts nothing.
+    const win = b.filter.window;
+    const isTime = (v: unknown): boolean => typeof v === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(v) && !Number.isNaN(Date.parse(v));
+    let inWindow = (_at: string): boolean => true;
+    if (win !== undefined && win !== null) {
+      const w = win as { valid_from?: unknown; valid_to?: unknown };
+      if (typeof win !== "object" || !isTime(w.valid_from) || !(w.valid_to === undefined || w.valid_to === null || isTime(w.valid_to))) {
+        const refused = unprocessable("Input should be a valid datetime", ["body", "filter", "window"]);
+        return send(refused.status, refused.body);
+      }
+      const from = Date.parse(w.valid_from as string);
+      const to = typeof w.valid_to === "string" ? Date.parse(w.valid_to) : Number.POSITIVE_INFINITY;
+      inWindow = (at) => Date.parse(at) >= from && Date.parse(at) < to;
+    }
     // The case's gate, in the handler.
     const found = options.cases.find((c) => c.id === b.filter?.investigation_scope);
     if (!found || !visible(found)) return send(404, NOT_FOUND_CASE);
@@ -196,7 +211,7 @@ export async function timelineConduit(options: TimelineConduitOptions): Promise<
     if (options.no_answer === "histogram") return void req.socket.destroy();
     const canned = options.histogram_answer?.(n);
     if (canned) return send(canned.status, canned.body);
-    send(200, histogramOf(counted(found), { bucketing, interval_seconds: interval as number | null }));
+    send(200, histogramOf(counted(found).filter((e) => inWindow(e.at)), { bucketing, interval_seconds: interval as number | null }));
   };
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as AddressInfo).port;

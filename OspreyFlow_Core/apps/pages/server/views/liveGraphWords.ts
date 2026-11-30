@@ -26,6 +26,19 @@ export const LIVE_WORDS = {
   fit: "Fit to view",
   legend: "Legend",
   moveLegend: "Move the legend",
+  // GG2h2: the Labels menu and the legend's value icons (`modules/graph/liveLabels.ts`).
+  labels: "Labels",
+  labelsTitle: "Name items by",
+  labelsKept: "Kept in this browser only: never sent, and not part of the case.",
+  labelsClose: "Close",
+  legendIcons: "Icons by value",
+  // GG3h: what is lit, from the timeline's window.
+  selectLit: "Select what is lit",
+  // GG3i: playback.
+  playback: "Playback",
+  play: "Play",
+  speed: "Speed",
+  playStart: "Back to the start",
   panelTitle: "Selected item",
   panelItem: "Item",
   panelType: "Type",

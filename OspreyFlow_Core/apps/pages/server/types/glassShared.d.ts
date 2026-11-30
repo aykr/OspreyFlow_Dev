@@ -305,6 +305,21 @@ export interface IdentifierCounts {
 export function countSentence(counts: IdentifierCounts): string;
 
 /*
+ * For *Save a smaller view* (`server/viewOverCap.ts`; slice GG2f3): the body `POST …/views` takes, in the route's own names, from
+ * `packages/glass-shared/src/views/viewsApi.ts`, so the page sends the filter as the workspace does. `test/govuk/view-over-cap.test.ts`
+ * holds the body sent to the fixture's refusals.
+ */
+export interface ViewToSave {
+  name: string;
+  nodeIds?: string[];
+  filter?: { entityTypes?: string[]; validFrom?: string; validTo?: string };
+  layout?: Record<string, { x: number; y: number }>;
+  window?: { validFrom: string; validTo: string | null } | null;
+  threshold?: number | null;
+}
+export function viewBody(view: ViewToSave): Record<string, unknown>;
+
+/*
  * For the timeline page (`server/timeline.ts` and `server/views/timelineWords.ts`; slice GG3c): where a case's events are when it holds
  * none, as the fixed words and each case named (`packages/glass-shared/src/analytics/eventsElsewhere.ts`). The route's `CaseEvents` is
  * written out here, not imported, as `TrendFigures` above is. `test/govuk/timeline.test.ts` holds both to the package's own types.

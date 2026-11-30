@@ -76,7 +76,8 @@ ID = re.compile(r"^TL\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(TL\d+): """)
 PAGE_TEST_NAME = "timeline.test.ts"
 PATH = "/cases/timeline"
-EXPECTED_IDS = [f"TL{n}" for n in range(1, 17)]
+#: GG3c's rows, then GG3h's window of dates (TL17 to TL21), each a case of the page test.
+EXPECTED_IDS = [f"TL{n}" for n in range(1, 22)]
 JOURNEYS = ["A4", "A5", "A11", "B16", "B17", "B18"]
 ROW = "timeline-playback"
 ROW_NAME = "Timeline and playback"
@@ -108,6 +109,11 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the trees, the lists, the case page's link and the words": ("TL14",),
     "the reads, as the person; markup as text": ("TL15",),
     "each check red against the real page with one thing changed": ("TL16",),
+    "a window of dates on the count over time": ("TL17",),
+    "the same window on the weekday grid, kept by each view's link": ("TL18",),
+    "a wrong window said, nothing asked": ("TL19",),
+    "the whole case, and the window carried to the graph": ("TL20",),
+    "access control with a window (rule 4)": ("TL21",),
 }
 
 #: What the scenario must say in its own words.

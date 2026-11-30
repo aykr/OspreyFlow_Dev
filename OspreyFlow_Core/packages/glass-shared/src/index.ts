@@ -369,4 +369,10 @@ export * as pipelineCanvas from "./ingest/pipelineLayout";
 export * as suggestedMapping from "./ingest/suggestMapping";
 // The Matrix's rows and the default label (slice GG2d, moved from the workspace: I11).
 export * from "./canvas/defaultLabel";
+// The label choice's plain half (slice GG2h2, moved from the workspace: I11); each tree keeps its own browser store.
+export * from "./canvas/labelChoice";
+// Select what is lit's plain half (slice GG3h, moved from the workspace: I11).
+export * from "./crossfilter/selectLit";
+// The playback clock's pure math (slice GG3i, moved from the workspace: I11).
+export * from "./playback/clock";
 export * from "./matrix/matrixRows";

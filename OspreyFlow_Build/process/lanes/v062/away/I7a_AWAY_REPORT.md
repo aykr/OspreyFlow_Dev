@@ -83,3 +83,15 @@ the restore):
 - The full `npm test --workspace apps/pages` and the brief's pytest list were not run. The brief says to run only the part's own
   files while building.
 - Nothing of the owner's kind.
+
+## Catch-up, 29 November 2026
+
+Reviewed in unit GRAPH2 (`catchup/graph2`), level with `origin/main` at `7a256e323` (nothing to merge from it), with the reviewed
+spine `catchup/graph` (`4f9e3c677`) and every GRAPH2 tip merged in: `away/GG3i` (which carries GG2f3 and GG3h), `away/SE9l`,
+`away/I7a` and `away/GG2h2`. Every command was run from `OspreyFlow_Core` through `d246_ns.sh` at nice 19.
+
+- Its own tests: `apps/pages` `test/govuk/keyboard/registryCoverage.test.ts`, 12 passed. The workspace's
+  `keyboard/registryCoverage.test.ts`, 74 passed. Both also pass on `origin/main` with only I7a and SE9l merged in, so it can merge
+  on its own.
+- The `globalSetup` comment is I7a's, and is kept once after the merge with the spine.
+- Fixed: nothing in this part.

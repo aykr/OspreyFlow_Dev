@@ -3,6 +3,36 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 07:00 UTC: the Mac's 16,384 local ports (the owner, in chat)
+
+1. **The reds of this morning's builder Stop runs that read `EADDRNOTAVAIL`, or a page test timing out at 5,000 ms, were the Mac running out of local ports, not the parts.** That covers GRAPH2, MAP1 and FRM1b, and any such red before now. FRM1b's builder measured 10,502 of 16,384 ports in `TIME_WAIT`. The owner has no sudo on this Mac, so the port range and its wait stay as they are.
+2. **No more than two heavy test runs at once** (a builder's Stop run or checks, a verifier's run, a proof), in the owner's merge order. **A proof runs with nothing else heavy beside it.**
+3. **Before a heavy run starts, the conductor counts the ports in `TIME_WAIT`** (`netstat -an | grep -c TIME_WAIT`) and starts none above about 6,000.
+4. **No run already going is stopped.** A red on `EADDRNOTAVAIL` or a 5,000 ms page-test timeout is rerun once without changing code, staggered as above.
+
+## 30 November 2026, about 07:00 UTC: STU1's round 2, the Pipelines tab (the owner, in chat)
+
+1. **STU1: (a).** Round 2 fixes the GOV.UK Studio frame's "3 Pipelines" tab so it leads to the GOV.UK tree's own `/studio/pipelines` page: a GOV.UK place on `studioPipelinesGovuk` (`apps/pages/server/pipelines.ts`, beside the Default page's at line 163).
+   - **The owner allows** frozen `apps/pages/test/server/places.test.ts` **P3** to change, beside P1, P2 and P7 of his 21:12 ruling, and the **PP13 sentence in `spec/08_ACCEPTANCE_SCENARIOS.md`** ("on the GOV.UK tree, which has no Studio frame") to say what is now true.
+   - **Change nothing else. This binds STU1's round 2.**
+2. **No refreeze line is needed.** The frozen record holds only the acceptance file list and the three commands, and none of them changes. Last night's round changed values inside `places.test.ts` with no refreeze and went green.
+
+## 30 November 2026, about 06:50 UTC: five bundles from the server; the eight units held (the owner, in chat)
+
+1. **STU1, GRAPH2, MAP1 and FRM1b finish and land as they are.**
+2. **Everything else reaches the Mac as five bundles,** each assembled and fully tested on the server on main alone (`make -k ci`, `make test` and the acceptance tests, the shared list files settled, kept level with origin/main), and each cut as one unit:
+   - **Graph,** `bundle/graph`: EXT1 (holding MAP1) and ASK2, plus BRD1 and PIC1 if their reviews land in time. After GRAPH2 and MAP1.
+   - **Studio,** `bundle/studio`: EDIT1 (holding STU2 and STU3), MOD1, LOAD1, and `IS5d5_ROUTE.diff` as its own commit. After STU1.
+   - **Admin,** `bundle/admin`: INS1 (holding ADM2). After FRM1b and GRAPH2.
+   - **Reports and rules,** `bundle/rules`: REP1 (16 parts), then RUL without RM2b2 to RM2b4. Starts now.
+   - **Documents:** DOC1a, DOC1b and DOC2, after the Studio bundle. "I11" is not a part (it is ADR-152's invariant) and is dropped.
+3. **The eight units cut this morning are held** (STU2, MOD1, LOAD1, ADM2, ASK2, EXT1, INS1, DOC1b): no round starts. Each is retired when its bundle is cut.
+4. **Each bundle writes `<NAME>_BUNDLE_REPORT.md`** in the away folder, its first line "State: RUNNING" until it reads "State: READY at <commit>, level with origin/main <commit>". A bundle is cut only at READY. Its report suggests the row's acceptance tests: its own new tests, none naming the Build folder.
+5. **A bundle's round 1 is the minimum,** then its light seat and its proof; up to three bundles in a train.
+6. **Not for 0.7.0:** the seat limit stays at 4, TRAIN_MAX_FIVE is not applied, the shield is not chased, no server-tested line. Early warnings are still sent at each green.
+7. **Three small reviews run first on the server:** BRD1 (boards), PIC1 (GG2h1 and GG2h3) and THM2 (AD4c and AD4e). A report that misses its bundle is cut as one small unit afterwards.
+8. **The GitHub red:** the conductor tries CI's software rendering on the Mac and brings the owner the ruling on the 30 second budget with a number.
+
 ## 30 November 2026, about 06:20 UTC: eight units moving now; the server's first proof since 28 November (the owner, in chat)
 
 1. **Cut:** ASK2 (`catchup/ask`), EXT1 (`catchup/extras`, carrying GRAPH2 and MAP1), INS1 (`catchup/inspect`, carrying ADM2, ADM3 and GRAPH2) and DOC1b (GR1e2 and IS5g2 alone). Each acceptance is the unit's own new tests, none of them on another unit's branch, and none of them naming the Build folder.

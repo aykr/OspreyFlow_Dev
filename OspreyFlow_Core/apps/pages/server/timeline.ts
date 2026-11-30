@@ -57,9 +57,11 @@ import {
   gridBody,
   holdersOf,
   periodsOf,
+  intervalOf,
   timelineView,
+  windowOf,
 } from "./views/timelineWords.js";
-import type { Body, TimelineChoice } from "./views/timelineWords.js";
+import type { Body, DateWindow, TimelineChoice } from "./views/timelineWords.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -86,17 +88,20 @@ async function readOne(conduit: Conduit, call: Call): Promise<Outcome> {
   return reply.status === 200 ? { body: reply.json } : "unreadable";
 }
 
-/** `POST /v1/analytics/histogram` with the case alone in the filter. */
-const histogram = (caseId: string, bucketing: "fixed_interval" | "weekday_hour", interval?: number): Call => ({
-  method: "POST",
-  path: v1("analytics", "histogram"),
-  json: bucketing === "weekday_hour" ? { filter: { investigation_scope: caseId }, bucketing } : { filter: { investigation_scope: caseId }, bucketing, interval_seconds: interval },
-});
+/** `POST /v1/analytics/histogram` with the case alone in the filter, and the window when one is asked (GG3h); never `window: null`. */
+const histogram = (caseId: string, bucketing: "fixed_interval" | "weekday_hour", interval?: number, window: DateWindow | null = null): Call => {
+  const filter = window ? { investigation_scope: caseId, window: intervalOf(window) } : { investigation_scope: caseId };
+  return {
+    method: "POST",
+    path: v1("analytics", "histogram"),
+    json: bucketing === "weekday_hour" ? { filter, bucketing } : { filter, bucketing, interval_seconds: interval },
+  };
+};
 
 /** The count over time, asked as the module's comment says; a `Body`, or how the page answers instead. */
-async function overTime(conduit: Conduit, caseId: string): Promise<Body | Exclude<Outcome, { body: unknown }> | "empty"> {
+async function overTime(conduit: Conduit, caseId: string, window: DateWindow | null): Promise<Body | Exclude<Outcome, { body: unknown }> | "empty"> {
   let interval = DAY_SECONDS;
-  let outcome = await readOne(conduit, histogram(caseId, "fixed_interval", interval));
+  let outcome = await readOne(conduit, histogram(caseId, "fixed_interval", interval, window));
   if (typeof outcome === "string") return outcome;
   let read = periodsOf(outcome.body);
   if (read === undefined) return "unreadable";
@@ -104,7 +109,7 @@ async function overTime(conduit: Conduit, caseId: string): Promise<Body | Exclud
   const coarser = read.periods.length === 1 ? [HOUR_SECONDS] : read.periods.length > MOST_PERIODS ? [...COARSER] : [];
   for (const next of coarser) {
     interval = next;
-    outcome = await readOne(conduit, histogram(caseId, "fixed_interval", interval));
+    outcome = await readOne(conduit, histogram(caseId, "fixed_interval", interval, window));
     if (typeof outcome === "string") return outcome;
     read = periodsOf(outcome.body);
     if (read === undefined) return "unreadable";
@@ -114,8 +119,8 @@ async function overTime(conduit: Conduit, caseId: string): Promise<Body | Exclud
 }
 
 /** The weekday and hour grid, asked once. */
-async function byWeek(conduit: Conduit, caseId: string): Promise<Body | Exclude<Outcome, { body: unknown }> | "empty"> {
-  const outcome = await readOne(conduit, histogram(caseId, "weekday_hour"));
+async function byWeek(conduit: Conduit, caseId: string, window: DateWindow | null): Promise<Body | Exclude<Outcome, { body: unknown }> | "empty"> {
+  const outcome = await readOne(conduit, histogram(caseId, "weekday_hour", undefined, window));
   if (typeof outcome === "string") return outcome;
   const read = cellsOf(outcome.body);
   if (read === undefined) return "unreadable";
@@ -137,6 +142,8 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
   if (!plain(caseId)) return notFound(res);
   if (view !== undefined && view !== "time" && view !== "week") return notFound(res);
   const choice: TimelineChoice = view === "week" ? "week" : "time";
+  // GG3h: a window of whole days, both ends or neither, each once; a wrong one is said on the page and nothing is asked.
+  const window = Array.isArray(req.query["from"]) || Array.isArray(req.query["to"]) ? { refused: TIMELINE_WORDS.windowBadDate } : windowOf(req.query["from"], req.query["to"]);
   const title = TIMELINE_WORDS.title;
   const context = (v: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ title, page: "timeline", words: TIMELINE_WORDS, view: v, ...extra });
   const unreadable = (status = 502): void => void res.status(status).render("timeline", context({ kind: "unreadable", caseHref: caseHref(caseId) }));
@@ -154,12 +161,19 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
     return unreadable();
   }
 
-  let body = choice === "week" ? await byWeek(conduit, caseId) : await overTime(conduit, caseId);
-  if (body === "empty") body = await elsewhere(conduit, caseId);
+  if (window !== null && "refused" in window) {
+    const from = typeof req.query["from"] === "string" ? req.query["from"] : "";
+    const to = typeof req.query["to"] === "string" ? req.query["to"] : "";
+    const shown = timelineView(caseId, choice, { kind: "none", sentence: "" } as Body);
+    res.status(400).render("timeline", context({ ...shown, body: { kind: "refused" }, window: { view: choice, from, to, refused: window.refused } }));
+    return;
+  }
+  let body = choice === "week" ? await byWeek(conduit, caseId, window) : await overTime(conduit, caseId, window);
+  if (body === "empty") body = window === null ? await elsewhere(conduit, caseId) : { kind: "none", sentence: TIMELINE_WORDS.noEventsInWindow };
   if (body === "refused") return notFound(res);
   if (body === "ended") return ended();
   if (body === "unreadable") return unreadable();
-  res.render("timeline", context(timelineView(caseId, choice, body)));
+  res.render("timeline", context(timelineView(caseId, choice, body, window)));
 }
 
 export const timelinePage: PageModule = {

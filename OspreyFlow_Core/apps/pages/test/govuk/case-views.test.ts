@@ -1094,6 +1094,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       expect(writes(w.conduit)).toEqual([]);
     });
 
+    // The census renders the page once per field: about 1 to 2 s alone, past Vitest's default 5 s in a full run on a loaded machine (slice GRAPH2). No speed is asserted here.
     it("CS61: the reader fails for a missing field read as empty, and the census for a used field shown or a field in the wrong class", async () => {
       const body = SENT.map((id) => caseViewOf(byId(id), sample));
       const me = meOf(sample);
@@ -1117,7 +1118,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
         expect(await viewsCensusProblems(moved(field, "used", "left"))).toContain(`CaseView.${field} is left out but changes the page`);
       }
       expect(await viewsCensusProblems(moved("name", "drawn", "used"))).toContain("CaseView.name is used but its value is on the page");
-    });
+    }, 30_000);
 
     it("CS61: the fixture Conduit refuses what the real views routes refuse, in their order", async () => {
       const w = await world({ rights: [] });

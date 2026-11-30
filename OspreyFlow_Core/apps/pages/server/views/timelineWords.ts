@@ -98,6 +98,20 @@ export const TIMELINE_WORDS = {
   unreadable: "This timeline could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   toCase: "Back to the case",
   back: "Back to Home",
+  // GG3h: the window of dates, a GET form of two plain dates.
+  windowHeading: "Show a window of dates",
+  windowFrom: "From",
+  windowTo: "To",
+  windowShow: "Show",
+  windowHint: "Each as a year, a month and a day, for example 2026-03-03. The window takes in the whole of its last day.",
+  windowWhole: "Show the whole case",
+  windowLight: "Light these dates on the graph",
+  windowSaid: (from: string, to: string): string => `From ${from} to ${to}`,
+  windowProblem: "There is a problem with the window",
+  windowReversed: "The window ends before it starts.",
+  windowBadDate: "A date of the window is not a date. Give each as a day, a month and a year.",
+  windowOneEnd: "Give both dates of the window, or neither.",
+  noEventsInWindow: "There are no dated events in this window.",
 } as const;
 
 // ------------------------------------------------------------------------------------------------ words for a moment
@@ -212,7 +226,56 @@ export function holdersOf(body: unknown): { has_events: boolean; held_by: { inve
 export type TimelineChoice = "time" | "week";
 
 /** The address of the page, of a case and a view (GR1a's query form). */
-export const timelineHref = (caseId: string, view: TimelineChoice): string => `/cases/timeline?case=${encodeURIComponent(caseId)}&view=${view}`;
+/** A view's address; with a window, it keeps the window (GG3h), so a reader moving between the views keeps their dates. */
+export const timelineHref = (caseId: string, view: TimelineChoice, window: DateWindow | null = null): string =>
+  `/cases/timeline?case=${encodeURIComponent(caseId)}&view=${view}${window ? `&from=${window.from}&to=${window.to}` : ""}`;
+
+/** A window of whole days, `from` to `to` as plain dates (`YYYY-MM-DD`), both included. */
+export interface DateWindow {
+  from: string;
+  to: string;
+}
+
+const PLAIN_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** A moment's day as a plain date, `YYYY-MM-DD`, in UTC. */
+const isoDay = (at: Date): string => `${at.getUTCFullYear()}-${String(at.getUTCMonth() + 1).padStart(2, "0")}-${String(at.getUTCDate()).padStart(2, "0")}`;
+
+/** A plain date that is a real day, or `undefined`. */
+export function plainDate(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const m = PLAIN_DATE.exec(value);
+  if (!m) return undefined;
+  const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return isoDay(at) === value ? value : undefined;
+}
+
+/**
+ * The window an address asks for (both or neither, each once, each a real day, not reversed), `null` for none, or the sentence that
+ * refuses it. Shared by the timeline and the live graph, which read it alike (GG3h question 2 (a)).
+ */
+export function windowOf(from: unknown, to: unknown): DateWindow | null | { refused: string } {
+  if (from === undefined && to === undefined) return null;
+  if (from === undefined || to === undefined) return { refused: TIMELINE_WORDS.windowOneEnd };
+  const f = plainDate(from);
+  const t = plainDate(to);
+  if (f === undefined || t === undefined) return { refused: TIMELINE_WORDS.windowBadDate };
+  if (f > t) return { refused: TIMELINE_WORDS.windowReversed };
+  return { from: f, to: t };
+}
+
+/** The window as `EventFilter.window` takes it: its first day's start to the start of the day after its last, so the last day is whole. */
+export function intervalOf(window: DateWindow): { valid_from: string; valid_to: string } {
+  const next = isoDay(new Date(Date.parse(`${window.to}T00:00:00Z`) + 86_400_000));
+  return { valid_from: `${window.from}T00:00:00Z`, valid_to: `${next}T00:00:00Z` };
+}
+
+/** A plain date in words: "3 March 2026". */
+export function dateWords(date: string): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  return `${d} ${months[m - 1]} ${y}`;
+}
 /** GR1a's page of a case. */
 export const caseHref = (caseId: string): string => `/cases?case=${encodeURIComponent(caseId)}`;
 
@@ -246,6 +309,17 @@ export interface TimelineView {
   views: { text: string; href: string | null }[];
   body: Body;
   caseHref: string;
+  caseId: string;
+  /** GG3h: the window form's state: the view, the dates as asked, the window in words and its links, or the refusal. */
+  window: {
+    view: TimelineChoice;
+    from: string;
+    to: string;
+    said?: string;
+    whole?: string;
+    light?: string;
+    refused?: string;
+  };
 }
 
 const r2 = (n: number): number => Math.round(n * 100) / 100;
@@ -329,14 +403,25 @@ export function emptyBody(parts: EventsElsewhereParts | null): Body {
 }
 
 /** The page's view: the two views' links (the current one not a link), the body, the way back to the case. */
-export function timelineView(caseId: string, choice: TimelineChoice, body: Body): TimelineView {
+export function timelineView(caseId: string, choice: TimelineChoice, body: Body, window: DateWindow | null = null): TimelineView {
   return {
     kind: "timeline",
     views: [
-      { text: TIMELINE_WORDS.overTime, href: choice === "time" ? null : timelineHref(caseId, "time") },
-      { text: TIMELINE_WORDS.byWeek, href: choice === "week" ? null : timelineHref(caseId, "week") },
+      { text: TIMELINE_WORDS.overTime, href: choice === "time" ? null : timelineHref(caseId, "time", window) },
+      { text: TIMELINE_WORDS.byWeek, href: choice === "week" ? null : timelineHref(caseId, "week", window) },
     ],
     body,
     caseHref: caseHref(caseId),
+    caseId,
+    window: window
+      ? {
+          view: choice,
+          from: window.from,
+          to: window.to,
+          said: TIMELINE_WORDS.windowSaid(dateWords(window.from), dateWords(window.to)),
+          whole: timelineHref(caseId, choice),
+          light: `/cases/graph?case=${encodeURIComponent(caseId)}&from=${window.from}&to=${window.to}`,
+        }
+      : { view: choice, from: "", to: "" },
   };
 }

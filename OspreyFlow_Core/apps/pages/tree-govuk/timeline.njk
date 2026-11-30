@@ -6,8 +6,9 @@
     events are (each case named a link to it) or that it has none. Each chart is role img, named by its own title and description,
     drawn with rect and text alone, each rect's place and size its geometry attributes and its look a class: no style attribute,
     script, library or outside address. A column header is a th with scope col, the first cell of a row a th with scope row. Nothing
-    is drawn that the route did not send, in any order but the route's. Every action on the page is a link. The words are
-    `server/views/timelineWords.ts`'s. -#}
+    is drawn that the route did not send, in any order but the route's. Every action on the page is a link but one: GG3h's window of
+    dates, a GET form of two plain date boxes and Show, with no script (a wrong window is said in the error summary, nothing asked).
+    The words are `server/views/timelineWords.ts`'s. -#}
 {% extends "layout.njk" %}
 {% block content %}
 <h1>{{ title }}</h1>
@@ -18,6 +19,18 @@
 {% for choice in view.views %}<li>{% if choice.href %}<a href="{{ choice.href }}">{{ choice.text }}</a>{% else %}<strong aria-current="page">{{ choice.text }}</strong>{% endif %}</li>
 {% endfor %}</ul>
 </nav>
+{% if view.window.refused %}<div class="govuk-error-summary" role="alert" tabindex="-1" autofocus><h2 class="govuk-error-summary__title">{{ words.windowProblem }}</h2><p>{{ view.window.refused }}</p></div>{% endif %}
+<form method="get" action="/cases/timeline" class="timeline-window" aria-labelledby="timeline-window-heading">
+<h2 id="timeline-window-heading">{{ words.windowHeading }}</h2>
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="view" value="{{ view.window.view }}">
+<label class="govuk-label" for="timeline-window-from">{{ words.windowFrom }}</label> <input class="govuk-input" type="text" id="timeline-window-from" name="from" aria-label="{{ words.windowFrom }}" aria-describedby="timeline-window-hint" value="{{ view.window.from }}">
+<label class="govuk-label" for="timeline-window-to">{{ words.windowTo }}</label> <input class="govuk-input" type="text" id="timeline-window-to" name="to" aria-label="{{ words.windowTo }}" aria-describedby="timeline-window-hint" value="{{ view.window.to }}">
+<button type="submit" class="govuk-button">{{ words.windowShow }}</button>
+<p id="timeline-window-hint" class="govuk-hint">{{ words.windowHint }}</p>
+</form>
+{% if view.window.said %}<p id="timeline-window-said">{{ view.window.said }}</p>
+<p><a href="{{ view.window.whole }}">{{ words.windowWhole }}</a> <a href="{{ view.window.light }}">{{ words.windowLight }}</a></p>{% endif %}
 {% set body = view.body %}
 {% if body.kind == "density" %}
 <h2 id="density">{{ words.densityHeading }}</h2>
