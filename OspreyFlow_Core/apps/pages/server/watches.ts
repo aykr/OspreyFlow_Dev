@@ -82,8 +82,8 @@ async function drawPage(req: Request, res: Response, caseId: string, conduit: Co
     settings.log("pages: watches: the watches could not be read (502)");
     return draw(res, 502, { kind: "unreadable" });
   }
-  const done = typeof req.query["done"] === "string" ? WATCHES_WORDS.done[req.query["done"]] : undefined;
-  const problem = typeof req.query["problem"] === "string" ? WATCHES_WORDS.problems[req.query["problem"]] : undefined;
+  const done = typeof req.query["done"] === "string" && Object.hasOwn(WATCHES_WORDS.done, req.query["done"]) ? WATCHES_WORDS.done[req.query["done"]] : undefined;
+  const problem = typeof req.query["problem"] === "string" && Object.hasOwn(WATCHES_WORDS.problems, req.query["problem"]) ? WATCHES_WORDS.problems[req.query["problem"]] : undefined;
   draw(res, status, {
     kind: "page",
     action: pageHref(caseId),

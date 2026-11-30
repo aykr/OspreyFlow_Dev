@@ -128,6 +128,11 @@ describe("watches on the GOV.UK tree", () => {
     const res = await v.get(PAGE);
     expect(res.status).toBe(200);
     expect(mainOf(res.text)).toContain("<h1>Watches</h1>");
+    // Catch-up, 29 November 2026: a word in the address that names no message of the page's (an object's own key) draws nothing.
+    for (const key of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      const junk = mainOf((await (await visit()).get(`${PAGE}&problem=${key}&done=${key}`)).text);
+      for (const bad of ["native code", "[object Object]", "function"]) expect(junk, `${key}: ${bad}`).not.toContain(bad);
+    }
     expect(rowsOf(res.text)).toEqual([
       ["Payments to new payees", "Daily at 06:00, and as data loads", "Active"],
       ["A pattern you can no longer read", "Only as data loads", "Active"],
