@@ -1,0 +1,53 @@
+{#- An alert's own page, read-only (slice RM1c; scenario AL): what raised it, its state, what fired it and what it rests on, in words, or the
+    one refusal for a missing alert and one the reader may not see. Every word is `server/views/alertWords.ts`'s, every value one the view
+    model carries; no id is drawn but the alert's own, inside its own links. The only form is the layout's sign-out. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if refused %}
+<h1>{{ words.noAlert.title }}</h1>
+<p>{{ words.noAlert.message }}</p>
+<p><a href="/alert-queue">{{ words.backToQueue }}</a></p>
+{% else %}
+<h1>{{ a.heading }}</h1>
+<p>{{ a.line }}</p>
+<h2>{{ words.summaryHeading }}</h2>
+<p>{{ a.summary }}</p>
+<p>{{ a.state }}</p>
+{% if a.mark %}<p>{{ a.mark }}</p>{% endif %}
+<p>{{ words.raised }} <time datetime="{{ a.raised.iso }}">{{ a.raised.words }}</time></p>
+{% if a.team %}<p>{{ words.team }}: {{ a.team }}</p>{% endif %}
+{% if a.hotlist or a.firedOn.length %}
+<h2>{{ words.firedHeading }}</h2>
+{% if a.hotlist %}<p>{{ a.hotlist }}</p>{% endif %}
+{% if a.firedOn.length %}<ul>
+{% for item in a.firedOn %}<li>{{ item }}</li>
+{% endfor %}</ul>{% endif %}
+{% endif %}
+{% if a.concerns.length %}
+<h2>{{ words.concernsHeading }}</h2>
+<ul>
+{% for item in a.concerns %}<li>{{ item }}</li>
+{% endfor %}</ul>
+{% endif %}
+{% if a.links.length %}
+<h2>{{ words.linksHeading }}</h2>
+<ul>
+{% for item in a.links %}<li>{{ item }}</li>
+{% endfor %}</ul>
+{% endif %}
+{% if a.transactions.length %}
+<table class="table">
+<caption class="caption">{{ words.transactionsCaption }}</caption>
+<thead>
+<tr>{% for column in words.transactionColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for t in a.transactions %}<tr><th scope="row"><time datetime="{{ t.iso }}">{{ t.when }}</time></th><td>{{ t.from }}</td><td>{{ t.to }}</td><td>{{ t.amount }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+{% if a.seeTheTrend %}<p><a href="{{ a.seeTheTrend }}">{{ words.seeTheTrend }}</a></p>{% endif %}
+<p><a href="{{ a.backToQueue }}">{{ words.backToQueue }}</a></p>
+{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

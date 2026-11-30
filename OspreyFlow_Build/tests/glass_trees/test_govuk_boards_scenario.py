@@ -513,9 +513,11 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
     if row["name"] != ROW_NAME or row["where"] != ROW_WHERE or row["slice"] != "GG4":
         found.append(f"the {ROW} row's name, where or slice has moved: only its scenario is this slice's to fill")
-    routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # `reports-figures`' route is scenario AM's to pin, stage by stage (empty from GR3c until GR3d writes it back: R-O1 (a));
+    # every other row but Help's and Data feeds' (GR6b: the page is the whole of its function) stays unrouted here.
+    routed = sorted(r["route"] for r in data["functions"] if r.get("route") and r["id"] != "reports-figures")
+    if routed != ["/help", "/reports/data-feeds"]:
+        found.append(f"the rows other than reports-figures that have a route are {routed!r}, not just /help and /reports/data-feeds")
     return found
 
 
@@ -1164,6 +1166,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the row without its scenario", _row(ROW, scenario=""), function_problems, "scenario"),
     ("the row with one id short", _row(ROW, scenario=", ".join(EXPECTED_IDS[:-1])), function_problems, "scenario"),
     ("the row routed while incomplete", _row(ROW, route=PATH), function_problems, "stays empty"),
+    ("a second row given a route", _row("reports-dashboards", route="/dashboards"), function_problems, "not just /help"),
     ("the row's slice moved", _row(ROW, slice="GG4a"), function_problems, "has moved"),
     ("the page's path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the boards path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),

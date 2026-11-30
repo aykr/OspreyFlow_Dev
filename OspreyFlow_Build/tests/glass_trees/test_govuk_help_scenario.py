@@ -84,10 +84,11 @@ BRIEF: dict[str, tuple[str, ...]] = {
 SPLIT_ROWS = {
     "top-bar-home": "Top bar, context banner, Home, Welcome",
     "help": "Help: the roles, teams and Authors, and what each right lets a person do",
-    "reports-figures": "Reports: Reports and Figures views, trends, packs, published and data feeds",
+    # Narrowed by GR3d to the Figures: trends, packs, published and data feeds are rows of their own.
+    "reports-figures": "Reports: the Figures (the alert monitoring figures, the POLE summary, customers by KYC status and the CSV download)",
     "reports-dashboards": "Reports: embedded dashboards and the alert monitoring board",
 }
-EXPECTED_FUNCTIONS = 53  # GG2f2: working-set-batch and working-set-add
+EXPECTED_FUNCTIONS = 55  # GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds
 
 
 def read(path: Path) -> str:
@@ -274,10 +275,10 @@ def route_problems(data: dict[str, Any]) -> list[str]:
     if len(set(data["routes"])) != len(data["routes"]):
         found.append("the route list names a path twice")
     routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
-    # The rows whose function is complete carry their route (Help's and the alert monitoring figures'); a page whose function is
-    # not complete is in the list, and its row's route stays empty (each page's own scenario test holds its row).
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # The rows whose function is complete carry their route (Help's, the Figures', closed by GR3d, and Data feeds', GR6b); a page whose
+    # function is not complete is in the list, and its row's route stays empty (each page's own scenario test holds its row).
+    if routed != ["/help", "/reports", "/reports/data-feeds"]:
+        found.append(f"the rows that have a route are {routed!r}, not just /help, /reports and /reports/data-feeds")
     return found
 
 
@@ -361,6 +362,17 @@ def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
         data["spec_08"] = "\n".join(
             line for line in data["spec_08"].splitlines() if not line.startswith(f"| {row_id} |")
         )
+
+    return plant
+
+
+def _in_hp(old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    """A change inside Scenario HP alone (the first `old` after its heading): another section's table holds the same cells."""
+
+    def plant(data: dict[str, Any]) -> None:
+        start = data["spec_08"].find(SECTION)
+        assert start != -1 and old in data["spec_08"][start:], f"the plant's anchor {old!r} is not in the HP section"
+        data["spec_08"] = data["spec_08"][:start] + data["spec_08"][start:].replace(old, new, 1)
 
     return plant
 

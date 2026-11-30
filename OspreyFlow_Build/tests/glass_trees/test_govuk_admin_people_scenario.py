@@ -63,7 +63,7 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AP\d+): """)
 PAGE_TEST_NAME = "admin-people.test.ts"
 PATH = "/admin/people"
 EXPECTED_IDS = [f"AP{n}" for n in range(1, 12)]
-EXPECTED_FUNCTIONS = 53  # GG2f2: working-set-batch and working-set-add
+EXPECTED_FUNCTIONS = 55  # GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
@@ -267,10 +267,11 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     help_row = rows.get("help")
     if help_row is None or help_row["route"] != "/help":
         found.append("the help row's route is not /help")
-    routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
-    # slice GR3a's page (`reports-figures`, `/reports`) is the other row with a route; slice RM1a's `/alert-queue` is in the list and no row carries it
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # `reports-figures`' route is scenario AM's to pin, stage by stage (empty from GR3c until GR3d writes it back: R-O1 (a));
+    # every other row but Help's and Data feeds' (GR6b: the page is the whole of its function) stays unrouted here.
+    routed = sorted(row["route"] for row in data["functions"] if row.get("route") and row["id"] != "reports-figures")
+    if routed != ["/help", "/reports/data-feeds"]:
+        found.append(f"the rows other than reports-figures that have a route are {routed!r}, not just /help and /reports/data-feeds")
     return found
 
 
@@ -514,6 +515,7 @@ PLANTS: list[
         "needs-you",
     ),
     ("the help row unrouted", _row("help", route=""), function_problems, "help row"),
+    ("a second row given a route", _row("reports-dashboards", route="/dashboards"), function_problems, "not just /help"),
     (
         "the page's path listed twice",
         lambda d: d["routes"].append(PATH),

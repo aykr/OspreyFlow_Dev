@@ -93,7 +93,7 @@ ROW = "reports-trends-shown-together"
 GR3A_ROW = "reports-figures"
 EXPECTED_IDS = [f"TS{n}" for n in range(1, 16)]
 #: 49 until this slice, which added the page's own row (the conductor's round-3 table, 25 November 2026).
-EXPECTED_FUNCTIONS = 53  # 50 at this slice; GG2b added saved-view and GG2f2 working-set-batch and working-set-add since (GRAPH1 review)
+EXPECTED_FUNCTIONS = 55  # GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds
 #: The owner's table of cases for GR4a (`process/lanes/v062/slices/GR4a.md`), by number, and the rows that carry each.
 CASES: dict[str, tuple[str, ...]] = {
     "1: three trend items in a stored order other than creation order": ("TS1",),
@@ -353,14 +353,17 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
         found.append(f"the {ROW} row's name or where has moved")
     figures = rows.get(GR3A_ROW)
-    if figures is None or figures["route"] != "/reports" or re.search(r"\bTS\d", figures["scenario"]):
-        found.append(f"the {GR3A_ROW} row is not slice GR3a's: its own scenario ids and the route /reports")
+    # Its route is scenario AM's to pin, stage by stage (R-O1 (a): empty from GR3c until GR3d writes it back), not this file's.
+    if figures is None or re.search(r"\bTS\d", figures["scenario"]):
+        found.append(f"the {GR3A_ROW} row is not slice GR3a's: its own scenario ids")
     dashboards = rows.get("reports-dashboards")
     if dashboards is None or dashboards["scenario"] != "" or dashboards["route"] != "":
         found.append("the reports-dashboards row is not as it was: no scenario and no route")
-    routed = sorted(r["route"] for r in data["functions"] if r.get("route"))
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    # `reports-figures`' route is scenario AM's to pin, stage by stage (empty from GR3c until GR3d writes it back: R-O1 (a));
+    # every other row but Help's and Data feeds' (GR6b: the page is the whole of its function) stays unrouted here.
+    routed = sorted(r["route"] for r in data["functions"] if r.get("route") and r["id"] != "reports-figures")
+    if routed != ["/help", "/reports/data-feeds"]:
+        found.append(f"the rows other than reports-figures that have a route are {routed!r}, not just /help and /reports/data-feeds")
     return found
 
 
@@ -606,7 +609,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the row routed while incomplete", _row(ROW, route=PATH), function_problems, "stays empty"),
     ("the row's where moved", _row(ROW, where="apps/workspace/src/reports/"), function_problems, "has moved"),
     ("GR3a's row given this scenario's ids", _row(GR3A_ROW, scenario="TS1"), function_problems, "is not slice GR3a's"),
-    ("GR3a's row without its route", _row(GR3A_ROW, route=""), function_problems, "is not slice GR3a's"),
+    ("a second row given a route", _row("admin", route="/admin"), function_problems, "not just /help"),
     (
         "the page back under GR3a's row (two pages, one id: the page service refuses to start)",
         _replace("page_module", f'id: "{ROW}"', f'id: "{GR3A_ROW}"'),

@@ -324,10 +324,12 @@ functions:
   # (`test/govuk/help.test.ts`, HP9). The row is still the whole of the Reports and Figures views, trends, packs, published and data feeds: the page is the alert
   # monitoring figures alone, and the rest of the row's function is the later slices' (see "What the page does that the owner may want to rule on", scenario AM).
   - id: reports-figures
-    name: "Reports: Reports and Figures views, trends, packs, published and data feeds"
+    name: "Reports: the Figures (the alert monitoring figures, the POLE summary, customers by KYC status and the CSV download)"
     where: "apps/workspace/src/reports/ (includes reportsTestKit.ts 145)"
     slice: "GR3"
-    scenario: "AM1, AM2, AM3, AM4, AM5, AM6, AM7, AM8, AM9, AM10, AM11"
+    scenario: "AM1, AM2, AM3, AM4, AM5, AM6, AM7, AM8, AM9, AM10, AM11, AM12, AM13, AM14, AM15, AM16, AM17, AM18, AM19, AM20, AM21, AM22"
+    # Closed by GR3d (empty from GR3c until here, the reports and alerts briefs' question O1 (a)). Trends, packs, published and data
+    # feeds are rows of their own (reports-trends, reports-packs, reports-published, reports-data-feeds).
     route: "/reports"
     status: "planned"
   # The row of the new page of ADR-152 decision 10 (slice GR4a), "Trends shown together", at `/packs/trends` in the GOV.UK tree. It has a row of
@@ -339,6 +341,15 @@ functions:
     slice: "GR4a"
     scenario: "TS1, TS2, TS3, TS4, TS5, TS6, TS7, TS8, TS9, TS10, TS11, TS12, TS13, TS14, TS15"
     route: ""
+    status: "planned"
+  # A row of its own (slice GR6b): one id is one page in a tree (`server/pages.ts`), and the Figures are `reports-figures` above. The page is the
+  # whole of the function, read-only (running or pausing a feed is the Studio's), so the row carries its route.
+  - id: reports-data-feeds
+    name: "Reports: data feeds, each pipeline feeding the case's data, read-only"
+    where: "apps/workspace/src/reports/DataFeedsTab.tsx; GOV.UK page apps/pages/server/dataFeeds.ts"
+    slice: "GR4"
+    scenario: "DF1, DF2, DF3, DF4, DF5, DF6, DF7, DF8"
+    route: "/reports/data-feeds"
     status: "planned"
   # The other half of the old `reports` row (the owner, 24 November 2026): the dashboards are later, and no slice has them yet.
   - id: reports-dashboards
@@ -359,6 +370,15 @@ functions:
     where: "apps/workspace/src/alerts/, apps/workspace/src/watches/, apps/workspace/src/strength/; GOV.UK page apps/pages/server/alertQueue.ts (the queue)"
     slice: "RM1"
     scenario: "B12, B13, B14, B20, AQ1, AQ2, AQ3, AQ4, AQ5, AQ6, AQ7, AQ8, AQ9, AQ10, AQ11"
+    route: ""
+    status: "planned"
+  # One alert's own page (slice RM1c, scenario AL): a row of its own, since one row is one page in a tree (`server/pages.ts`). Its route
+  # stays empty until RM1g closes the function (working, suppressing and opening the evidence are RM1d1 to RM1g).
+  - id: alert-detail
+    name: "Alerts: one alert's page, worked, suppressed and opened as evidence"
+    where: "apps/workspace/src/alerts/AlertQueue.tsx, apps/workspace/src/alerts/address.ts; GOV.UK page apps/pages/server/alert.ts"
+    slice: "RM1"
+    scenario: "B14, AL1, AL2, AL3, AL4, AL5, AL6, AL7, AL8, AL9, AL10, AL11, AL12, AL13, AL14, AL15"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row. C9 and C11 (spec/08) are proposed, not owner-ruled.

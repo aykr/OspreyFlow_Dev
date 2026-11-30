@@ -1,0 +1,628 @@
+"""The page goldens (slice GR3b1, build GR3; the owner's (B) of 25 November 2026 and his rulings on GR3b's three questions:
+one part per route, the report route first; the drift check in `make test`; regenerating a separate step run on purpose).
+
+A GOV.UK page's fixture Conduit answers from **the real route's own answers**, written by the route run in-process over
+synthetic worlds (`tests/glass_trees/page_goldens/`, one module per route) into
+`OspreyFlow_Core/apps/pages/test/goldens/<route-id>/<world>.<reader>.json`, and served to the page tests by
+`apps/pages/test/support/goldenConduit.ts`. This file is the drift check: it runs every registered route again, now, and
+fails when what is on disk is not what the route answers. The goldens are written again only by
+`python -m scripts.page_goldens --write [<route-id>]` (run from `OspreyFlow_Core`), never by a test.
+
+Which test fails if the invariant is broken (rule 12), each shown red by a planted fault at its real call site (rule 15):
+
+* a golden that is not what the route answers now (one count edited by hand)           -> `test_each_golden_is_what_the_route_answers_now`
+* the route renaming a field in its answer, unseen by a check of statuses alone          -> `test_a_field_the_route_renames_is_named_with_its_route_and_world`
+* a golden left behind when its world leaves the registry                                -> `test_a_golden_whose_world_is_gone_is_an_orphan`
+* a registered world with no golden, read as empty                                       -> `test_a_world_with_no_golden_names_the_command_that_writes_it`
+* a golden that takes `generated_at` or `as_of` from the wall clock                      -> `test_two_runs_a_day_apart_write_the_same_bytes`
+* the OFFICIAL reader's figures counting what only the SECRET reader may see (I15)       -> `test_the_official_readers_golden_holds_only_what_they_may_see`
+* a refusal golden that says other than the route (403 for no level)                     -> `test_the_refusal_goldens_are_the_routes_own`
+* a world that opens a connection to a store                                             -> `test_no_world_opens_a_connection`
+* a writer that rewrites another route's files, or reorders keys                         -> `test_the_writer_rewrites_only_the_named_route_and_nothing_unchanged`
+
+THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): `OspreyFlow_Core/apps/pages/test/goldens/` (every golden, by
+route) and `OspreyFlow_Build/tests/glass_trees/page_goldens/` (the registry and its worlds, imported). It writes nothing into
+the repository: every plant changes an in-memory copy, and the writer's case writes into `tmp_path`. The route runs in
+process with stores answering from memory (no database, no port); `ARCADEDB_HTTP_PORT=9 POSTGRES_PORT=9` closes the rest, and
+the machinery itself refuses any connection while a route runs.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from collections.abc import Iterator
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.glass_trees import page_goldens
+from tests.glass_trees.page_goldens import report_route
+
+ROUTE = report_route.ROUTE_ID
+COMMAND = f"python -m scripts.page_goldens --write {ROUTE}"
+
+
+@pytest.fixture(scope="module")
+def now_answers() -> dict[str, str]:
+    """What the report route answers now, for every registered world and reader: computed once for the file."""
+    return page_goldens.compute(ROUTE)
+
+
+@pytest.fixture
+def disk() -> dict[str, str]:
+    return page_goldens.on_disk(ROUTE)
+
+
+def body_of(text: str, at: int = 0) -> Any:
+    return json.loads(text)["answers"][at]["body"]
+
+
+# ------------------------------------------------------------------------------------------------ 1. the drift check
+
+
+def test_each_golden_is_what_the_route_answers_now(now_answers: dict[str, str], disk: dict[str, str]) -> None:
+    assert page_goldens.drift(ROUTE, now_answers, disk) == [], f"the goldens have drifted: run `{COMMAND}`"
+    # The registry is not empty and every file is one of its worlds: the comparison above compared something.
+    assert set(now_answers) == set(disk) and len(disk) >= 10
+
+
+def test_the_drift_check_fails_for_a_count_edited_by_hand(now_answers: dict[str, str], disk: dict[str, str]) -> None:
+    """Rule 15: a golden edited by hand (one count changed, the shape a hand edit leaves) is named, with its field."""
+    name = "main.official-editor.json"
+    edited = json.loads(disk[name])
+    edited["answers"][0]["body"]["alerts_total"] += 1
+    planted = {**disk, name: page_goldens.render(edited)}
+    problems = page_goldens.drift(ROUTE, now_answers, planted)
+    assert any(name in p and "alerts_total" in p for p in problems), problems
+
+
+# ------------------------------------------------------------------------------------------------ 2. the route changes what it answers
+
+
+def _renaming(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The plant at the route's real call site: FastAPI's own serialisation of the route's answer, with one field renamed."""
+    import fastapi.routing
+
+    real = fastapi.routing.serialize_response
+
+    async def renamed(*args: Any, **kwargs: Any) -> Any:
+        out = await real(*args, **kwargs)
+        # FastAPI's fast path answers JSON bytes (Pydantic's `dump_json`); the other path a dict. Either is renamed.
+        loaded = json.loads(out) if isinstance(out, bytes) else out
+        if isinstance(loaded, dict) and "alerts_total" in loaded:
+            loaded["alerts_raised"] = loaded.pop("alerts_total")
+            return json.dumps(loaded).encode() if isinstance(out, bytes) else loaded
+        return out
+
+    monkeypatch.setattr(fastapi.routing, "serialize_response", renamed)
+
+
+def statuses_only(now: dict[str, str], disk: dict[str, str]) -> list[str]:
+    """The weaker check the plant must beat: one that compares statuses alone."""
+    found = []
+    for name in sorted(set(now) & set(disk)):
+        if [a["status"] for a in json.loads(now[name])["answers"]] != [a["status"] for a in json.loads(disk[name])["answers"]]:
+            found.append(name)
+    return found
+
+
+def test_a_field_the_route_renames_is_named_with_its_route_and_world(
+    disk: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    only = {"main.official-editor.json"}
+    _renaming(monkeypatch)
+    changed = page_goldens.compute(ROUTE, only=only)
+    subset = {k: v for k, v in disk.items() if k in only}
+    assert statuses_only(changed, subset) == [], "the plant changes no status, so a check of statuses alone misses it"
+    problems = page_goldens.drift(ROUTE, changed, subset)
+    assert any(ROUTE in p and "main.official-editor" in p and "alerts_total" in p for p in problems), problems
+    assert any("alerts_raised" in p for p in problems), problems
+
+
+# ------------------------------------------------------------------------------------------------ 3. and 4. orphans and missing goldens
+
+
+def test_a_golden_whose_world_is_gone_is_an_orphan(now_answers: dict[str, str], disk: dict[str, str]) -> None:
+    gone = "main.secret-editor.json"
+    without = {k: v for k, v in now_answers.items() if k != gone}
+    problems = page_goldens.drift(ROUTE, without, disk)
+    assert any(gone in p and "orphan" in p for p in problems), problems
+
+
+def test_an_orphan_is_found_from_the_registry_itself(monkeypatch: pytest.MonkeyPatch, disk: dict[str, str]) -> None:
+    """The same, with the world taken out of the registry where the registry is read (not a dictionary edited after)."""
+    kept = [g for g in report_route.goldens() if g.name != "empty.secret-editor.json"]
+    monkeypatch.setattr(report_route, "goldens", lambda: kept)
+    assert "empty.secret-editor.json" not in page_goldens.names(ROUTE)
+    problems = page_goldens.drift(ROUTE, {g.name: disk[g.name] for g in kept}, disk)
+    assert any("empty.secret-editor.json" in p and "orphan" in p for p in problems), problems
+
+
+def test_a_world_with_no_golden_names_the_command_that_writes_it(now_answers: dict[str, str], disk: dict[str, str]) -> None:
+    gone = "past-the-bound.official-editor.json"
+    problems = page_goldens.drift(ROUTE, now_answers, {k: v for k, v in disk.items() if k != gone})
+    assert any(gone in p and COMMAND in p for p in problems), problems
+
+
+def test_a_route_folder_no_module_registers_is_an_orphan(tmp_path: Path) -> None:
+    (tmp_path / ROUTE).mkdir()
+    (tmp_path / "no-such-route").mkdir()
+    assert page_goldens.unregistered(tmp_path) == ["no-such-route"]
+    assert page_goldens.unregistered(page_goldens.GOLDENS) == []
+
+
+# ------------------------------------------------------------------------------------------------ 5. the clock
+
+
+def _wall_clock_a_day_later(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every clock module's `datetime` made to say it is a day later than it is: the next day's run, today."""
+    import importlib
+    from datetime import datetime
+
+    class Later(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> Any:
+            return datetime.now(tz) + timedelta(days=1)
+
+    for module in report_route.CLOCK_MODULES:
+        monkeypatch.setattr(importlib.import_module(module), "datetime", Later)
+
+
+def test_two_runs_a_day_apart_write_the_same_bytes(now_answers: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    only = {"main.official-editor.json", "empty.official-viewer.json"}
+    _wall_clock_a_day_later(monkeypatch)
+    later = page_goldens.compute(ROUTE, only=only)
+    assert later == {k: now_answers[k] for k in only}
+
+
+def test_the_clock_check_fails_for_generated_at_from_the_wall_clock(
+    now_answers: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rule 15: the report module left out of the modules whose clock is fixed, so `generated_at` is the wall clock's."""
+    only = {"main.official-editor.json"}
+    _wall_clock_a_day_later(monkeypatch)
+    monkeypatch.setattr(report_route, "CLOCK_MODULES", tuple(m for m in report_route.CLOCK_MODULES if m != "services.api.reports"))
+    later = page_goldens.compute(ROUTE, only=only)
+    problems = page_goldens.drift(ROUTE, later, {k: now_answers[k] for k in only})
+    assert any("generated_at" in p for p in problems), problems
+
+
+# ------------------------------------------------------------------------------------------------ 6. access control, the read (rule 4; I15)
+
+
+def _counted(body: dict[str, Any]) -> dict[str, Any]:
+    monitoring = body["monitoring"]
+    return {
+        "total": body["alerts_total"],
+        "raised": sum(c["count"] for c in monitoring["raised_by_rule"]),
+        "open": sum(c["count"] for c in monitoring["open_by_source"]),
+        "held": body["held"],
+    }
+
+
+def official_leaks(body: dict[str, Any]) -> list[str]:
+    """Every way the OFFICIAL reader's main golden shows what only the SECRET reader may see (the scenario's
+    `hidden_counts_leak`, run on this world's own figures: 7 typology alerts, 8 raised of every kind, 5 open, 2 held)."""
+    found: list[str] = []
+    counted = _counted(body)
+    expected = report_route.OFFICIAL_MAIN
+    for key, value in expected.items():
+        if counted[key] != value:
+            found.append(f"the official reader's {key} is {counted[key]!r}, not the {value!r} they may see")
+    if report_route.SECRET_ONLY_TYPOLOGY in json.dumps(body):
+        found.append("a typology that only the secret reader may see is in the official reader's figures")
+    return found
+
+
+def test_the_official_readers_golden_holds_only_what_they_may_see(now_answers: dict[str, str], disk: dict[str, str]) -> None:
+    for answers in (now_answers, disk):
+        assert official_leaks(body_of(answers["main.official-editor.json"])) == []
+        secret = body_of(answers["main.secret-editor.json"])
+        assert report_route.SECRET_ONLY_TYPOLOGY in json.dumps(secret), "the secret reader's own figures hold the secret typology"
+        assert _counted(secret)["total"] > _counted(body_of(answers["main.official-editor.json"]))["total"]
+        assert _counted(secret)["held"]["held"] == 3, "a held row only the secret reader may see is counted for them alone"
+        # The bound is counted from what the reader sees: past it for the secret reader, under it for the official one.
+        assert json.loads(answers["past-the-bound.secret-editor.json"])["answers"][0]["status"] == 409
+        assert json.loads(answers["past-the-bound.official-editor.json"])["answers"][0]["status"] == 200
+
+
+def test_the_leak_check_fails_for_one_identity_read_for_every_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15, the fault I15 names: the stand-in under the route reads one identity that sees everything, for every reader."""
+    monkeypatch.setattr(report_route, "seen_by", lambda alerts, reader: list(alerts))
+    planted = page_goldens.compute(ROUTE, only={"main.official-editor.json"})
+    leaks = official_leaks(body_of(planted["main.official-editor.json"]))
+    assert any("total" in m for m in leaks) and any("only the secret reader" in m for m in leaks), leaks
+
+
+def test_the_held_rows_stand_in_asks_for_the_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the held rows' stand-in counted as one identity that sees every row shows the official reader the secret row."""
+    monkeypatch.setattr(report_route, "held_seen_by", lambda rows, reader: list(rows))
+    planted = page_goldens.compute(ROUTE, only={"main.official-editor.json"})
+    assert any("held" in m for m in official_leaks(body_of(planted["main.official-editor.json"])))
+
+
+# ------------------------------------------------------------------------------------------------ 7. the refusals
+
+
+def refusal_problems(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+
+    def one(name: str, at: int = 0) -> tuple[int, Any]:
+        answer = json.loads(answers[name])["answers"][at]
+        return answer["status"], answer["body"]
+
+    right = (403, {"detail": {"error": "right_required", "right": "read_reports"}})
+    for name in ("main.no-right.json", "missing.no-right.json"):
+        if one(name) != right:
+            found.append(f"{name}: {one(name)!r} is not the right's own refusal, asked before the case")
+    missing = (404, {"error": "investigation_not_found"})
+    for name in ("main.outsider.json", "missing.official-editor.json"):
+        if one(name) != missing:
+            found.append(f"{name}: {one(name)!r} is not the answer a case that is not there gets")
+    weeks = [a for a in json.loads(answers["main.official-editor.json"])["answers"] if a["query"] == {"weeks": "0"}]
+    if [a["status"] for a in weeks] != [422] or weeks[0]["body"]["detail"][0]["loc"] != ["query", "weeks"]:
+        found.append("weeks=0 is not FastAPI's own 422 naming the query's weeks")
+    return found
+
+
+def test_the_refusal_goldens_are_the_routes_own(now_answers: dict[str, str], disk: dict[str, str]) -> None:
+    assert refusal_problems(now_answers) == []
+    assert refusal_problems(disk) == []
+
+
+def test_a_refusal_hand_written_as_403_for_no_level_is_found(now_answers: dict[str, str], disk: dict[str, str]) -> None:
+    name = "main.outsider.json"
+    edited = json.loads(disk[name])
+    edited["answers"][0].update(status=403, body={"detail": "Forbidden"})
+    planted = {**disk, name: page_goldens.render(edited)}
+    assert any(name in p for p in refusal_problems(planted))
+    assert any(name in p for p in page_goldens.drift(ROUTE, now_answers, planted))
+
+
+# ------------------------------------------------------------------------------------------------ 10. no live store
+
+
+def test_no_world_opens_a_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The machinery refuses any connection while a route runs; the plant is a stand-in that opens one, as a live store would."""
+    import socket
+
+    real = report_route.seen_by
+
+    def connecting(alerts: Any, reader: Any) -> Any:
+        socket.create_connection(("127.0.0.1", 9), timeout=1)
+        return real(alerts, reader)
+
+    monkeypatch.setattr(report_route, "seen_by", connecting)
+    with pytest.raises(page_goldens.NoConnectionError):
+        page_goldens.compute(ROUTE, only={"main.official-editor.json"})
+
+
+# ------------------------------------------------------------------------------------------------ 11. the writer
+
+
+@pytest.fixture
+def copied(tmp_path: Path) -> Iterator[Path]:
+    root = tmp_path / "goldens"
+    shutil.copytree(page_goldens.GOLDENS, root)
+    other = root / "another-route"
+    other.mkdir()
+    (other / "w.r.json").write_text('{"b": 1, "a": 2}\n', encoding="utf-8")
+    yield root
+
+
+def parsed(answers: dict[str, str]) -> dict[str, Any]:
+    return {name: json.loads(text) for name, text in answers.items()}
+
+
+def _bytes(root: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*.json"))}
+
+
+def test_the_writer_rewrites_only_the_named_route_and_nothing_unchanged(
+    copied: Path, now_answers: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = _bytes(copied)
+    monkeypatch.setattr(page_goldens, "documents", lambda route_id, **_: parsed(now_answers))
+    assert page_goldens.write(ROUTE, root=copied) == []
+    assert _bytes(copied) == before, "a write with no change changed a file's bytes, or touched another route's"
+    # A changed answer is written, and only its own file.
+    changed = parsed(now_answers)
+    changed["empty.official-viewer.json"]["answers"][0]["body"]["period_weeks"] = 13
+    monkeypatch.setattr(page_goldens, "documents", lambda route_id, **_: changed)
+    assert page_goldens.write(ROUTE, root=copied) == ["empty.official-viewer.json"]
+    after = _bytes(copied)
+    assert {k for k in after if after[k] != before[k]} == {f"{ROUTE}/empty.official-viewer.json"}
+
+
+def test_the_writer_check_fails_for_a_writer_that_reorders_keys(
+    copied: Path, now_answers: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rule 15: a render that does not sort keys (the shape a careless writer leaves) rewrites files that did not change."""
+    monkeypatch.setattr(page_goldens, "documents", lambda route_id, **_: parsed(now_answers))
+    monkeypatch.setattr(
+        page_goldens, "render", lambda doc: json.dumps(dict(reversed(list(doc.items()))), indent=2) + "\n"
+    )
+    assert page_goldens.write(ROUTE, root=copied) != []
+
+
+def test_the_writer_removes_an_orphan_of_its_own_route_only(copied: Path, now_answers: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    (copied / ROUTE / "gone.official-editor.json").write_text("{}\n", encoding="utf-8")
+    monkeypatch.setattr(page_goldens, "documents", lambda route_id, **_: parsed(now_answers))
+    assert page_goldens.write(ROUTE, root=copied) == ["gone.official-editor.json"]
+    assert not (copied / ROUTE / "gone.official-editor.json").exists()
+    assert (copied / "another-route" / "w.r.json").exists()
+
+
+# ------------------------------------------------------------------------------------------------ GR3b2: no hand-written figure is left
+
+PAGE_TESTS = page_goldens.CORE / "apps" / "pages" / "test"
+HAND_WRITTEN = "fakeReportConduit"
+
+
+def hand_written_problems(files: dict[str, str]) -> list[str]:
+    """Every page test file that still reads the hand-written figure fixture, and the fixture itself if it is there."""
+    found = [f"{name} is the hand-written figure fixture" for name in files if name.endswith(f"/{HAND_WRITTEN}.ts")]
+    found += [f"{name} imports the hand-written figure fixture" for name, text in files.items()
+              if not name.endswith(f"/{HAND_WRITTEN}.ts") and f"{HAND_WRITTEN}.js" in text]  # fmt: skip
+    return found
+
+
+def page_test_files() -> dict[str, str]:
+    return {
+        str(p.relative_to(PAGE_TESTS)): p.read_text(encoding="utf-8")
+        for p in sorted(PAGE_TESTS.rglob("*.ts"))
+        if "node_modules" not in p.parts
+    }
+
+
+def test_the_report_page_reads_no_hand_written_figures() -> None:
+    """GR3b2 (the drafted GR3b, item 4: "none is left half-hand-written"): every page test of the report route reads goldens."""
+    assert hand_written_problems(page_test_files()) == []
+
+
+def test_the_hand_written_check_fails_for_one_import_kept() -> None:
+    """Rule 15: the real files with one import of the old fixture put back, in the form the page test had it."""
+    files = page_test_files()
+    name = "govuk/alert-monitoring.test.ts"
+    assert name in files
+    kept = {**files, name: 'import { fakeReportConduit } from "../support/fakeReportConduit.js";\n' + files[name]}
+    assert any(name in p for p in hand_written_problems(kept))
+    back = {**files, f"support/{HAND_WRITTEN}.ts": "export {};\n"}
+    assert any("is the hand-written figure fixture" in p for p in hand_written_problems(back))
+
+
+def _every_golden() -> list[str]:
+    return page_goldens.names(ROUTE)
+
+
+@pytest.mark.parametrize("name", _every_golden())
+def test_each_golden_edited_by_hand_is_drift(name: str, now_answers: dict[str, str], disk: dict[str, str]) -> None:
+    """GR3b2's case 7, for every golden, the new worlds' among them: one status changed by hand is named with its file."""
+    edited = json.loads(disk[name])
+    edited["answers"][0]["status"] += 1
+    problems = page_goldens.drift(ROUTE, now_answers, {**disk, name: page_goldens.render(edited)})
+    assert any(name in p and "answers[0].status" in p for p in problems), problems
+
+
+def test_a_bound_patched_smaller_is_drift(disk: dict[str, str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """GR3b2's case 5: the world stands in for the count beneath the route and never shrinks the route's constant. Patched,
+    the route's own refusal is another refusal, and the drift check names its cap."""
+    from services.api import reports
+
+    monkeypatch.setattr(reports, "ALERT_BOUND", 10)
+    only = {"past-the-bound.secret-editor.json"}
+    problems = page_goldens.drift(ROUTE, page_goldens.compute(ROUTE, only=only), {k: disk[k] for k in only})
+    assert any("cap" in p for p in problems), problems
+
+
+# ------------------------------------------------------------------------------------------------ the alert queue's routes (slice RM1b)
+#
+# The queue page's goldens: `alert-queue-route` (`GET /v1/investigations/{id}/alert-queue`) and `case-list-route`
+# (`GET /v1/investigations`), the same machinery and the same checks, over the worlds of `page_goldens/alert_queue_route.py`.
+#
+# * a queue golden that is not what the route answers now (edited by hand)                 -> `test_the_queue_goldens_are_what_the_routes_answer_now`
+# * the OFFICIAL reader's queue naming or counting the alert only the SECRET reader may see -> `test_the_official_readers_queue_holds_only_what_they_may_see`
+#   (red with the graph's stand-in reading one identity for every reader, at its real call site: `alert_queue_route.readable`)
+# * a refusal golden hand-written, or not the route's own                                  -> `test_the_queue_refusals_are_the_routes_own`
+# * a query the route refuses with no golden of its 422                                     -> `test_the_queue_refusals_are_the_routes_own`
+
+from tests.glass_trees.page_goldens import alert_queue_route, case_list_route  # noqa: E402
+
+QUEUE_ROUTES = (alert_queue_route.ROUTE_ID, case_list_route.ROUTE_ID)
+
+
+@pytest.fixture(scope="module")
+def queue_now() -> dict[str, dict[str, str]]:
+    return {route: page_goldens.compute(route) for route in QUEUE_ROUTES}
+
+
+@pytest.mark.parametrize("route", QUEUE_ROUTES)
+def test_the_queue_goldens_are_what_the_routes_answer_now(route: str, queue_now: dict[str, dict[str, str]]) -> None:
+    disk = page_goldens.on_disk(route)
+    assert page_goldens.drift(route, queue_now[route], disk) == [], f"the goldens have drifted: run `python -m scripts.page_goldens --write {route}`"
+    assert set(queue_now[route]) == set(disk) and len(disk) >= 6
+
+
+def test_the_queue_drift_check_fails_for_a_row_edited_by_hand(queue_now: dict[str, dict[str, str]]) -> None:
+    route, name = alert_queue_route.ROUTE_ID, "wing.official-analyst.json"
+    disk = page_goldens.on_disk(route)
+    edited = json.loads(disk[name])
+    edited["answers"][0]["body"][0]["summary"] = "A finding written by hand"
+    problems = page_goldens.drift(route, queue_now[route], {**disk, name: page_goldens.render(edited)})
+    assert any(name in p and "summary" in p for p in problems), problems
+
+
+def queue_leaks(official: list[Any]) -> list[str]:
+    """Every way the OFFICIAL reader's `wing` queue shows the alert only the SECRET reader may see: its row, its id, its words, or
+    the entity it rests on named."""
+    found: list[str] = []
+    text = json.dumps(official)
+    if any(row["alert"]["id"] == alert_queue_route.HIDDEN_ALERT for row in official):
+        found.append("the official reader's queue holds the alert only the secret reader may see")
+    for marker in (alert_queue_route.HIDDEN_ALERT, "Restricted Holdings", "n-restricted", "circular_flow"):
+        if marker in text:
+            found.append(f"the official reader's queue carries {marker}")
+    return found
+
+
+def _queue_body(answers: dict[str, str], name: str, at: int = 0) -> Any:
+    return json.loads(answers[name])["answers"][at]["body"]
+
+
+def test_the_official_readers_queue_holds_only_what_they_may_see(
+    queue_now: dict[str, dict[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rule 4 for the queue's read (AQ7): the alert whose evidence needs SECRET is neither listed nor counted for the OFFICIAL
+    reader, and the SECRET reader is sent it. And the OFFICIAL reader's answer is byte for byte the answer of a world where the
+    alert never existed: nothing in it (a gap, an order, a count) says it is there."""
+    route = alert_queue_route.ROUTE_ID
+    for answers in (queue_now[route], page_goldens.on_disk(route)):
+        official = _queue_body(answers, "wing.official-analyst.json")
+        secret = _queue_body(answers, "wing.secret-analyst.json")
+        assert queue_leaks(official) == []
+        assert alert_queue_route.HIDDEN_ALERT in [row["alert"]["id"] for row in secret]
+        assert "Restricted Holdings" in json.dumps(secret), "the secret reader's row names the entity by its name"
+    everything = alert_queue_route.everything
+    monkeypatch.setattr(alert_queue_route, "everything", lambda: [a for a in everything() if a.id != alert_queue_route.HIDDEN_ALERT])
+    never = page_goldens.compute(route, only={"wing.official-analyst.json"})
+    assert never["wing.official-analyst.json"] == queue_now[route]["wing.official-analyst.json"]
+
+
+def test_the_queue_leak_check_fails_for_one_identity_read_for_every_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the graph and analytics stand-ins read as one identity cleared for everything, whoever asks."""
+    monkeypatch.setattr(alert_queue_route, "readable", lambda element_id, reader: True)
+    planted = page_goldens.compute(alert_queue_route.ROUTE_ID, only={"wing.official-analyst.json"})
+    leaks = queue_leaks(_queue_body(planted, "wing.official-analyst.json"))
+    assert any("holds the alert" in m for m in leaks) and any("Restricted Holdings" in m for m in leaks), leaks
+
+
+def queue_refusal_problems(answers: dict[str, str]) -> list[str]:
+    found: list[str] = []
+
+    def one(name: str, path: str, query: dict[str, str] | None = None) -> tuple[int, Any]:
+        for a in json.loads(answers[name])["answers"]:
+            if a["path"] == path and a["query"] == (query or {}):
+                return a["status"], a["body"]
+        return 0, None
+
+    wing = "/v1/investigations/case-wing/alert-queue"
+    expected = {
+        ("refused.no-right.json", wing): (403, {"detail": {"error": "right_required", "right": "read_alert_queue"}}),
+        ("refused.counts-only.json", wing): (403, {"detail": {"error": "queue_rows_not_offered", "place": "rules",
+                                                              "counts": "alert-queue/counts"}}),  # fmt: skip
+        ("refused.harbour-analyst.json", wing): (404, {"error": "investigation_not_found"}),
+        ("refused.official-analyst.json", "/v1/investigations/no-such-case/alert-queue"): (404, {"error": "investigation_not_found"}),
+        ("refused.official-analyst.json", "/v1/investigations/case-harbour/alert-queue"): (404, {"error": "investigation_not_found"}),
+    }
+    for (name, path), want in expected.items():
+        if one(name, path) != want:
+            found.append(f"{name} {path}: {one(name, path)!r} is not the route's own refusal {want!r}")
+    for parameter, value in alert_queue_route.REFUSED_QUERIES.items():
+        status, body = one("refused.official-analyst.json", wing, {parameter: value})
+        if status != 422 or body["detail"][0]["loc"][:2] != ["query", parameter]:
+            found.append(f"{parameter}={value} is not FastAPI's own 422 naming the query's {parameter} ({status})")
+    return found
+
+
+def test_the_queue_refusals_are_the_routes_own(queue_now: dict[str, dict[str, str]]) -> None:
+    route = alert_queue_route.ROUTE_ID
+    assert queue_refusal_problems(queue_now[route]) == []
+    assert queue_refusal_problems(page_goldens.on_disk(route)) == []
+
+
+def test_a_queue_refusal_hand_written_is_found(queue_now: dict[str, dict[str, str]]) -> None:
+    """Rule 15: the rows' refusal hand-written as the right's (the shape a fixture that knew one 403 would leave)."""
+    route, name = alert_queue_route.ROUTE_ID, "refused.counts-only.json"
+    disk = page_goldens.on_disk(route)
+    edited = json.loads(disk[name])
+    edited["answers"][0]["body"] = {"detail": {"error": "right_required", "right": "read_alert_queue"}}
+    planted = {**disk, name: page_goldens.render(edited)}
+    assert any(name in p for p in queue_refusal_problems(planted))
+    assert any(name in p for p in page_goldens.drift(route, queue_now[route], planted))
+
+
+def test_the_case_list_lists_only_the_cases_the_reader_holds(queue_now: dict[str, dict[str, str]]) -> None:
+    """Rule 4 for the case list the page reads: each reader's own cases, and nobody's an empty list."""
+    route = case_list_route.ROUTE_ID
+    for answers in (queue_now[route], page_goldens.on_disk(route)):
+        listed = {name.split(".")[1]: [c["id"] for c in _queue_body(answers, name)] for name in answers}
+        for reader, ids in listed.items():
+            assert sorted(ids) == sorted(alert_queue_route.READERS[reader].levels), (reader, ids)
+        assert listed["nobody"] == [] and listed["harbour-analyst"] == ["case-harbour"]
+
+
+@pytest.mark.parametrize("asked", [{"show": "mine"}, {"show": "team"}, {"show": "unassigned"}, {"show": "all"}, {"older_than_days": 30}])
+def test_the_queue_stand_in_refuses_a_filter_it_does_not_model(asked: dict[str, Any]) -> None:
+    """Rule 15 (catch-up, 29 November 2026): the real `AlertStore.list_queue` applies `show` and `older_than_days` in its query; the
+    stand-in does not model them, so a world that asks either must fail loudly, never be answered as if nothing were filtered (the
+    shape RM1f's filters would send)."""
+    import asyncio
+
+    store = alert_queue_route.QueueStore()
+    principal = alert_queue_route.READERS["official-analyst"].principal
+    with pytest.raises(NotImplementedError, match="list_queue"):
+        asyncio.run(store.list_queue(alert_queue_route.CASES["wing"][0], principal, **asked))
+
+
+# ------------------------------------------------------------------------------------------------ an alert's own routes (slice RM1c)
+#
+# * an alert golden that is not what its route answers now                                  -> `test_the_alert_goldens_are_what_the_routes_answer_now`
+# * a hidden alert answered differently from a missing one (status, body), for its address  -> `test_a_hidden_alert_is_answered_as_a_missing_one`
+#   (red with the evidence read as one identity for every reader, at `alert_queue_route.readable`)
+# * the hotlist's entry sent to anyone but its owner                                         -> `test_the_hotlist_entry_is_sent_to_its_owner_alone`
+
+from tests.glass_trees.page_goldens import alert_address_route, alert_explain_route  # noqa: E402
+
+ALERT_ROUTES = (alert_address_route.ROUTE_ID, alert_explain_route.ROUTE_ID)
+
+
+@pytest.mark.parametrize("route", ALERT_ROUTES)
+def test_the_alert_goldens_are_what_the_routes_answer_now(route: str) -> None:
+    now, disk = page_goldens.compute(route), page_goldens.on_disk(route)
+    assert page_goldens.drift(route, now, disk) == [], f"the goldens have drifted: run `python -m scripts.page_goldens --write {route}`"
+    assert set(now) == set(disk) and disk
+
+
+def _answer(answers: dict[str, str], name: str, path: str) -> tuple[int, Any]:
+    found = [a for a in json.loads(answers[name])["answers"] if a["path"] == path]
+    return (found[0]["status"], found[0]["body"]) if found else (0, None)
+
+
+def address_leaks(answers: dict[str, str]) -> list[str]:
+    hidden = _answer(answers, "refused.official-analyst.json", f"/v1/alerts/{alert_queue_route.HIDDEN_ALERT}")
+    missing = _answer(answers, "refused.official-analyst.json", f"/v1/alerts/{alert_address_route.MISSING}")
+    found = [] if hidden == missing == (404, {"error": "alert_not_found"}) else [f"the hidden alert is {hidden!r}, the missing one {missing!r}"]
+    other = _answer(answers, "refused.harbour-analyst.json", f"/v1/alerts/{alert_address_route.CLAIMED}")
+    if other != missing:
+        found.append(f"another case's alert is {other!r}, not the missing one's answer")
+    return found
+
+
+def test_a_hidden_alert_is_answered_as_a_missing_one() -> None:
+    route = alert_address_route.ROUTE_ID
+    assert address_leaks(page_goldens.on_disk(route)) == []
+    assert address_leaks(page_goldens.compute(route, only={"refused.official-analyst.json", "refused.harbour-analyst.json"})) == []
+
+
+def test_the_address_leak_check_fails_for_one_identity_read_for_every_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(alert_queue_route, "readable", lambda element_id, reader: True)
+    planted = page_goldens.compute(alert_address_route.ROUTE_ID, only={"refused.official-analyst.json", "refused.harbour-analyst.json"})
+    assert any("hidden alert" in m for m in address_leaks(planted))
+
+
+def test_the_hotlist_entry_is_sent_to_its_owner_alone() -> None:
+    disk = page_goldens.on_disk(alert_explain_route.ROUTE_ID)
+    path = f"/v1/investigations/case-wing/alert-queue/{alert_address_route.HOTLIST}"
+    assert _answer(disk, "alerts.official-analyst.json", path)[1]["hotlist"]["identifier"] == "07700 900123"
+    assert _answer(disk, "alerts.secret-analyst.json", path)[1]["hotlist"] is None
+
+
+def test_the_hotlist_check_fails_for_a_store_that_does_not_ask_the_owner(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the hotlist stand-in answering any reader, at its real call site (`Hotlists.get_authorized`)."""
+    monkeypatch.setitem(alert_queue_route.HOTLISTS, "h-wing", ("analyst-secret", "07700 900123"))
+    planted = page_goldens.compute(alert_explain_route.ROUTE_ID, only={"alerts.secret-analyst.json"})
+    path = f"/v1/investigations/case-wing/alert-queue/{alert_address_route.HOTLIST}"
+    assert _answer(planted, "alerts.secret-analyst.json", path)[1]["hotlist"] is not None
