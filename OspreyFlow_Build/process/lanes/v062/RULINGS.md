@@ -3,7 +3,9 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
-## 30 November 2026, 16:16 UTC: FOR THE OWNER: the Admin bundle's session looks dead (the conductor)
+## 30 November 2026, 16:16 UTC: the Admin bundle's session looked dead; it was not (the conductor)
+
+- **Withdrawn at 16:26:** the Admin bundle wrote its State line again at 16:08 (its full gate running since 15:49). Nothing is needed from the owner. The note below stands only as the record.
 
 - **`bundle/admin`'s State line has not moved since 15:44 UTC** (32 minutes, past the owner's 30-minute rule). Its branch's last commit is also 15:44. The line read: "every unit in and the owner's checks done; the full gate waits for memory under 20 GB (22.1 GB)".
 - It may be still alive and only waiting for memory without writing its line, or it may have been stopped. Only the server can tell. **The owner's hand: check the session on the build account, and restart it if it is gone.**
