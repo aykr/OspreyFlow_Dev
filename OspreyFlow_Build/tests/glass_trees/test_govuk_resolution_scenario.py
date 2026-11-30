@@ -764,7 +764,8 @@ def test_rs19_each_check_is_red_for_its_planted_fault() -> None:
         (citation_problems, spec('"Match strictness: "', '"Match strictness, "')),
         (stop_problems, text("words", '{ stop: "balanced", threshold: 0.95,', '{ stop: "balanced", threshold: 0.9,')),
         (keyboard_problems, proof("keyboard/live-graph.spec.ts", 'registerCovered("CANVAS_ACTIONS", "overlay-dismiss-cluster-explain")', "void 0")),
-        (keyboard_problems, text("actions", '"menu-item-manual-split": "GG2g2",', '"menu-item-manual-split": "GG2g2",\n  "menu-item-explain-cluster": "GG2g2",')),
+        # Anchored on a line of the list that stays (GG2h3 offers the manual link and split, so their lines left it).
+        (keyboard_problems, text("actions", '"menu-item-view-messages": "GG3d1",', '"menu-item-view-messages": "GG3d1",\n  "menu-item-explain-cluster": "GG2g2",')),
         (parity_problems, put("parity", base["parity"] + "  - id: scripts-off-cluster-explanation\n")),
         (parity_problems, put("parity_diff", "")),
         (move_problems, put("old_view", True)),
