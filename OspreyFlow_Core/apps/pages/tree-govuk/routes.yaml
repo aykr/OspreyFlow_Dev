@@ -25,3 +25,4 @@ routes:
   - /cases/graph/add
   - /accessibility-statement
   - /account
+  - /cases/timeline

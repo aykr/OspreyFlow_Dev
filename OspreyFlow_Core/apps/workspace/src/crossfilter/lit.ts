@@ -6,50 +6,13 @@
 // which links have an event in the window (`first_seen`, in its own access-filtered query); this
 // module reads that answer against the links the canvas holds, so what it names is always from the
 // view the canvas already has and never from an id the server volunteered.
-import type { FirstSeen } from "./emergence";
 import type { TimeWindow } from "./store";
 
-/** A link in the canvas's own view. */
-export interface LitLink {
-  id: string;
-  source: string;
-  target: string;
-}
-
-export interface LitSet {
-  /** Lit nodes, each once, in the order the links give them. */
-  nodeIds: string[];
-  edgeIds: string[];
-}
-
-/** Said beside the result, so the analyst is never left to guess which way undated links went. */
-export const UNDATED_NOT_INCLUDED = "undated links are not included";
-
-/**
- * The lit links and nodes among `links`. A link is lit when `firstSeen` gives it an instant and
- * that instant lies in `window`, ends included; the check is repeated here, not left to the server
- * alone, so a window edge is decided in one place a test can name.
- */
-export function litSet(firstSeen: FirstSeen, window: TimeWindow, links: readonly LitLink[]): LitSet {
-  const from = Date.parse(window.validFrom);
-  const to = window.validTo === null ? Number.POSITIVE_INFINITY : Date.parse(window.validTo);
-  const edgeIds: string[] = [];
-  const nodeIds: string[] = [];
-  const seen = new Set<string>();
-  for (const link of links) {
-    const first = firstSeen.edges[link.id];
-    if (first === undefined) continue;
-    const at = Date.parse(first);
-    if (!(at >= from && at <= to)) continue;
-    edgeIds.push(link.id);
-    for (const end of [link.source, link.target]) {
-      if (seen.has(end)) continue;
-      seen.add(end);
-      nodeIds.push(end);
-    }
-  }
-  return { nodeIds, edgeIds };
-}
+// The lit set and its words are the shared package's (slice GG3h, I11), so the GOV.UK live graph lights by the same rule; re-exported
+// here for the workspace's importers.
+export { UNDATED_NOT_INCLUDED, litSet } from "@ospreyflow/glass-shared";
+import { UNDATED_NOT_INCLUDED } from "@ospreyflow/glass-shared";
+export type { LitLink, LitSet } from "@ospreyflow/glass-shared";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

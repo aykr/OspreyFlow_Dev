@@ -5,6 +5,9 @@
  * policy) and a film. The way back to the case is followed too, so the case's own routes are answered by GR1a's fixture
  * (`casesConduit.ts`): one front server sends a path of a document to the one and every other path to the other, each refusing as the
  * real routes do. The signed-in person holds a level on the case and the right to investigate.
+ * Adding a file (slice GG3e; scenario DR35): the person is an Editor holding the right to extract files, so the case page offers "Add a
+ * file"; the upload and the scheme go to the reader's fixture, which keeps the new document, and the person's own reads (`/v1/me`, its
+ * rights, the cases) to the cases fixture, as the case page reads them.
  */
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
@@ -67,15 +70,16 @@ export const FILM_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, 
 
 export async function withDocuments(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
-  const reader = { token, unit: UNIT, rights: ["investigate"], levels: { [CASE_ID]: "viewer" as const } };
+  const reader = { token, unit: UNIT, rights: ["investigate", "extract_files"], levels: { [CASE_ID]: "editor" as const } };
   const documents = await documentConduit({ readers: [{ ...reader, clearance: 0 }], cases: [{ id: CASE_ID, owning_unit: UNIT }], documents: KEYBOARD_DOCUMENTS });
   const cases = await casesConduit({
     readers: [reader],
     cases: [{ id: CASE_ID, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct-k", owning_unit: UNIT, domains: [], datasets: [], brief: { priority: "", requirements: [] } }],
   });
-  // One front: a document's path to the reader's fixture, every other path to the cases fixture.
+  // One front: a document's path, the upload and the scheme to the reader's fixture, every other path to the cases fixture.
   const front: Server = createServer((req, res) => {
-    const target = new URL(/^\/v1\/investigations\/[^/]+\/documents\//.test(req.url ?? "") ? documents.url : cases.url);
+    const ours = /^\/v1\/(?:investigations\/[^/]+\/documents(?:[/?]|$)|handling-scheme$)/.test(req.url ?? "");
+    const target = new URL(ours ? documents.url : cases.url);
     const upstream = httpRequest({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
       res.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(res);
@@ -145,4 +149,34 @@ export const documentPath = (id: string): string => `/cases/document?case=${CASE
 export async function openDocument(page: Page, base: string, id: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}${documentPath(id)}`);
+}
+
+/** The add form's stops (slice GG3e), in the page's own order: each input named by its id, since a field has no text of its own. */
+export const ADD_TAB_ORDER = [
+  "a: Skip to main content",
+  "button: Sign out",
+  "input#marking-1",
+  "input#legal-basis",
+  "input#file-to-add",
+  "button: Add the file",
+  "a: Back to the case",
+  "a: Back to Home",
+];
+
+/** Tab through the whole page once: a link or a button by its words, a field by its id; until focus leaves the page or comes back. */
+export async function namedTabOrder(page: Page): Promise<string[]> {
+  const seen: string[] = [];
+  for (let i = 0; i < 40; i += 1) {
+    await page.keyboard.press("Tab");
+    const name = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return "(page)";
+      const tag = el.tagName.toLowerCase();
+      if (tag === "input") return `input#${el.id}`;
+      return `${tag}: ${(el.getAttribute("aria-label") ?? el.textContent ?? "").replace(/\s+/g, " ").trim()}`;
+    });
+    if (name === "(page)" || seen.includes(name)) break;
+    seen.push(name);
+  }
+  return seen;
 }
