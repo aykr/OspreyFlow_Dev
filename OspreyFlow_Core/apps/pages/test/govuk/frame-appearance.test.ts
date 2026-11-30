@@ -147,7 +147,9 @@ const appearanceOf = (html: string): string =>
     bannerOf(html),
     footerOf(html),
     titleOf(html),
-  ].join("\n");
+  ]
+    .join("\n")
+    .replace(/\s+/g, " ");
 const appearanceCalls = (c: ThemesConduit) => c.calls.filter((call) => call.method === "GET" && call.url.split("?")[0] === "/v1/appearance");
 const sha = (name: string): string => (ANSWERS[name] as { sha256: string }).sha256;
 
@@ -355,7 +357,7 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     const conduit = await themesConduit({ readers: [{ token: bearer(), rights: [] }], appearance: ROUTE });
     conduits.push(conduit);
     const started = await main(
-      { OSPREY_PAGES_PORT: "0", OSPREY_PAGES_SESSION_SECRET: generateSecret(48), OSPREY_PAGES_CONDUIT_URL: conduit.url },
+      { OSPREY_PAGES_PORT: "0", OSPREY_PAGES_SESSION_SECRET: generateSecret(48), OSPREY_PAGES_CONDUIT_URL: conduit.url, OSPREY_PAGES_PUBLIC_ORIGIN: "https://pages.example.invalid" },
       { log: () => undefined, error: () => undefined, exit: () => undefined },
       { store: new MemorySessionStore(), host: "127.0.0.1", assets: null, identityProvider: readersInTurn([{ token: bearer(), rights: [] }]) },
     );
@@ -376,7 +378,7 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
         OSPREY_PAGES_PORT: "0",
         OSPREY_PAGES_SESSION_SECRET: generateSecret(48),
         OSPREY_PAGES_TREE: "govuk",
-        OSPREY_PAGES_CONDUIT_URL: conduit.url,
+        OSPREY_PAGES_CONDUIT_URL: conduit.url, OSPREY_PAGES_PUBLIC_ORIGIN: "https://pages.example.invalid",
         OSPREY_PAGES_ORGANISATION: "Environment department",
         OSPREY_PAGES_SERVICE_NAME: "Environment service",
       },
@@ -391,6 +393,7 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     expect(html).not.toContain("Environment department");
     expect(appearanceCalls(conduit).length).toBeGreaterThan(0);
     for (const call of appearanceCalls(conduit)) expect(call.headers["authorization"]).toBeUndefined();
-    expect(said).toEqual([]);
+    // The read answered well: nothing of the fallback is said (the session event's line is another route's, which this fixture does not serve).
+    expect(said.filter((line) => line.startsWith("pages: appearance:"))).toEqual([]);
   });
 });

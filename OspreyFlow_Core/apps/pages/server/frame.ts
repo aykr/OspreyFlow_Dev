@@ -96,6 +96,11 @@ export interface FrameView {
   markingFloor: string | null;
   /** the GOV.UK typeface's stylesheet, only when `crown`. */
   identityStylesheet: string | null;
+  /**
+   * The logo's address, `/v1/appearance/logo?v=<its SHA-256>`, when the appearance in force has one (slice AD4c): drawn beside the first
+   * name as a decorative image, the digest changing the address whenever the logo changes. Absent: the names only, as GF1 draws them.
+   */
+  logo?: string;
 }
 
 /**

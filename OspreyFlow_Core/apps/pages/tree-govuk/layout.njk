@@ -10,7 +10,10 @@
     The places and the context banner (ADR-145 decisions 1 to 3, slice HM2) are what `server/places.ts` hands a page's own
     render (as `framePlaces`) after the page has decided, and never the 404 page or a refusal. The protective marking strip (ADR-115
     decision 2, slice SB2) is F2's macro, under the skip link: `frameMarking` (`server/markingStrip.ts`) on a page's own render, the
-    deployment's marking (`frame.markingFloor`) on every other. -#}
+    deployment's marking (`frame.markingFloor`) on every other. The names, the phase, the banner's words and the logo are the appearance
+    in force (slice AD4c): `GET /v1/appearance`'s, read by `server/appearance.ts` with no bearer and kept for 30 seconds, else GF1's settings. The
+    logo is an image beside the organisation's name, decorative (the name is the text beside it, so its text alternative is empty), its
+    height the stylesheet's; it is never inlined, and its address carries its digest, so a new logo is a new address. Every setting is printed escaped, never marked safe. -#}
 {% from "macros/marking.njk" import markingStrip -%}
 <!doctype html>
 <html lang="en-GB" data-tree="govuk">
@@ -27,7 +30,8 @@
 {{ markingStrip(frameMarking if frameMarking is defined else frame.markingFloor) }}
 <header class="app-header">
 {% if frame.identity %}{% include "identity-header.njk" %}{% if frame.identityServiceName %}<span class="app-header__service">{{ frame.identityServiceName }}</span>
-{% endif %}{% else %}<span class="brand-mark__name">{{ frame.name }}</span>
+{% endif %}{% else %}{% if frame.logo %}<img class="app-header__logo" src="{{ frame.logo }}" alt="">
+{% endif %}<span class="brand-mark__name">{{ frame.name }}</span>
 {% if frame.serviceName %}<span class="app-header__service">{{ frame.serviceName }}</span>
 {% endif %}{% endif %}{% if framePlaces and framePlaces.links.length %}<nav class="govuk-places" aria-label="Places"><ul class="govuk-places__list">
 {% for place in framePlaces.links %}<li><a class="govuk-places__item" href="{{ place.href }}"{% if place.current %} aria-current="page"{% endif %}>{{ place.name }}</a></li>

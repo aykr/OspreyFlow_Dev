@@ -77,6 +77,13 @@ def _find(name: str) -> Path | None:
     return None
 
 
+def _joined(text: str) -> str:
+    """The file's text with each line's comment markers and indentation taken away and the lines joined by a space, so that words a
+    comment wraps over two lines are found as the row writes them (as `test_govuk_frame_scenario.py` reads them)."""
+    lines = [re.sub(r"^\s*(?://|/\*\*|\*|#|<!--|\{#-?)?\s?", "", line) for line in text.splitlines()]
+    return re.sub(r"\s+", " ", " ".join(lines))
+
+
 def scenario_problems(data: dict[str, Any]) -> list[str]:
     rows = rows_of(section_of(data["spec_08"]))
     found: list[str] = []
@@ -104,7 +111,7 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
             source = _find(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
-            elif words not in read(source):
+            elif words not in read(source) and words not in _joined(read(source)):
                 found.append(f"{row_id}: {path} does not hold {words!r}")
     return found
 

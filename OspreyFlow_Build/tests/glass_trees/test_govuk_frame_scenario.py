@@ -263,7 +263,7 @@ def test_the_citation_check_is_red_for_words_not_in_the_source() -> None:
 
 def test_the_row_check_is_red() -> None:
     functions, known = read(FUNCTIONS), read(KNOWN)
-    dropped = re.sub(r'scenario: "FR1, FR2, [^"]*FR34"', 'scenario: "FR1"', functions, count=1)
+    dropped = re.sub(r'scenario: "FR1, FR2, [^"]*FR34[^"]*"', 'scenario: "FR1"', functions, count=1)
     assert dropped != functions
     assert "the govuk-frame row does not name FR34" in row_problems(dropped, known)
     still = known.replace('    "panel-frames",\n', '    "panel-frames",\n    "govuk-frame",\n', 1)

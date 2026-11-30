@@ -28,6 +28,7 @@
  */
 import type { Request } from "express";
 
+import type { AppearanceSource } from "../appearance.js";
 import { ConduitUnreachable, v1 } from "../conduit.js";
 import type { Call, Conduit, Reply } from "../conduit.js";
 import { UploadRefusal, drainBody, readUploadForm } from "../upload.js";
@@ -157,6 +158,14 @@ function fieldsOf(req: Request): Record<string, string> {
 
 const orNone = (value: string | undefined): string | null => (value === undefined || value === "" ? null : value);
 
+/**
+ * A change the Conduit took: this process's kept appearance is dropped, so the saver's next page (after the 303) is drawn from the
+ * Conduit's new answer (slice AD4c, `server/appearance.ts`; question 3 (a) of its brief). Another replica waits out its 30 seconds.
+ */
+function forgetAppearance(req: Request): void {
+  (req.app.locals["appearance"] as AppearanceSource | undefined)?.forget();
+}
+
 async function save(req: Request, conduit: Conduit, fields: Record<string, string>): Promise<SectionOutcome> {
   const values: ThemesValues = {
     organisation: fields["organisation"] ?? "",
@@ -175,6 +184,7 @@ async function save(req: Request, conduit: Conduit, fields: Record<string, strin
     return themesPage(conduit, 422, { values, error: why });
   }
   if (reply?.status !== 200) return message(502, ADMIN_THEMES_WORDS.notDone);
+  forgetAppearance(req);
   req.session.themesSaid = ADMIN_THEMES_WORDS.saved;
   return { kind: "see-other", location: SECTION_HREF };
 }
@@ -185,6 +195,7 @@ async function removeLogo(req: Request, conduit: Conduit, fields: Record<string,
   const stop = settled(reply);
   if (stop) return stop;
   if (reply?.status !== 200) return message(502, ADMIN_THEMES_WORDS.notDone);
+  forgetAppearance(req);
   req.session.themesSaid = ADMIN_THEMES_WORDS.logoRemoved;
   return { kind: "see-other", location: SECTION_HREF };
 }
@@ -241,6 +252,7 @@ async function uploadLogo(req: Request, conduit: Conduit): Promise<SectionOutcom
     return themesPage(conduit, reply.status, { logoError: words });
   }
   if (reply?.status !== 200) return message(502, ADMIN_THEMES_WORDS.notDone);
+  forgetAppearance(req);
   req.session.themesSaid = ADMIN_THEMES_WORDS.logoSet;
   return { kind: "see-other", location: SECTION_HREF };
 }

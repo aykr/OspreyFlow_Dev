@@ -12,6 +12,7 @@ import { Redis } from "ioredis";
 import { createApp, streamTokenFor } from "./app.js";
 import { defaultAssets } from "./assets.js";
 import { defaultIdentityDir } from "./frame.js";
+import { appearanceSource } from "./appearance.js";
 import { defaultSigninAssetsDir } from "./signinAssets.js";
 import type { AssetsSetting } from "./assets.js";
 import { loadConfig } from "./config.js";
@@ -124,6 +125,11 @@ export async function main(
 
   // With none of the sign-in settings set there is no flow, and sign-in answers 503 as it did before it was built.
   const codeFlow = deps.codeFlow ?? (config.oidc ? createOidcFlow(config.oidc, deps.clock ? { now: deps.clock } : {}) : undefined);
+  // The appearance in force (slice AD4c): read from the Conduit on the GOV.UK tree, kept for 30 seconds; GF1's settings are its fallback.
+  const appearance =
+    config.tree === "govuk" && config.forward
+      ? appearanceSource({ conduitUrl: config.forward.conduitUrl, ...(deps.clock ? { clock: deps.clock } : {}), log: (message) => io.error(message) })
+      : undefined;
   const app = createApp({
     store,
     identityProvider: deps.identityProvider ?? unconfiguredProvider,
@@ -131,6 +137,7 @@ export async function main(
     pages: PAGES,
     tree: config.tree,
     frame: config.frame,
+    ...(appearance ? { appearance } : {}),
     ...(identityDir ? { identityDir } : {}),
     ...(signinAssetsDir ? { signinAssetsDir } : {}),
     ...(codeFlow ? { codeFlow } : {}),
