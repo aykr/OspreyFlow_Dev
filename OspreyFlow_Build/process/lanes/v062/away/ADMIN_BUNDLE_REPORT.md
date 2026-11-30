@@ -1,4 +1,4 @@
-State: RUNNING (14:59 UTC: origin/main 196be4600 (STUDIO1) merged; running the gate again)
+State: RUNNING (15:13 UTC: STUDIO1 merged at 09960764a; fixing where STUDIO1's pages meet the frame, 17 page tests left)
 
 # ADMIN bundle report (bundling session on the server, 30 November 2026)
 
