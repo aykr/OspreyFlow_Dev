@@ -1,0 +1,60 @@
+PLANT GW1 the module never marking itself ready (browser): exit 1 -> RED
+    13 × locator resolved to 0 elements
+    1 failed
+    npm error Lifecycle script `test:govuk` failed with error:
+    npm error command failed
+PLANT GW2 the module reading only the first frame (browser): exit 1 -> RED
+    14 × locator resolved to <div id="graph" tabindex="0" role="application" data-drawn-items="40" data-drawn-links="39" data-graph-state="ready" class="live-graph__canvas" aria-label="The case's live gra
+    1 failed
+    npm error Lifecycle script `test:govuk` failed with error:
+    npm error command failed
+PLANT GW3 the shared client's gap check bypassed: exit 1 -> RED
+         × GW3: a delta that skips one asks for a resync with the last seq, and the snapshot that answers makes the store the server's 9ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 13 skipped (14)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW4 one store shared by every reader's page: exit 1 -> RED
+         × GW4: two readers, two sockets and two stores: each holds only what its own stream sent 13ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 13 skipped (14)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW5 the proxy's Origin check removed (CO3's X2 test): exit 1 -> RED
+         × another origin: 403 before upgrading, and the Conduit sees no connection 49ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 86 skipped (87)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW6 Sign in again on every close: exit 1 -> RED
+         × GW6: a close asks once whether the session stands: ended says sign in again; standing says could not be reached, one retry, never a loop 56ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 13 skipped (14)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW7 the cap frame treated as an empty snapshot (the graph cleared): exit 1 -> RED
+         × GW7: view_over_cap is said with its three options, and the store is left as it was 9ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 13 skipped (14)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW8 scripts off: an empty canvas and nothing else (the views left out): exit 1 -> RED
+         × GW8: scripts off, the sentence and the case's saved views as links by name; none says so 63ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 13 skipped (14)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW9 the page drawn for a case the reader may not open: exit 1 -> RED
+         × GW9: a case the reader may not open, another unit's, none, a malformed address: the 404 page; the views not asked; no module 68ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 13 skipped (14)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW10 an item named by its id on the canvas: exit 1 -> RED
+         × GW10: no internal id in the markup: a view's id only in its link's query; the canvas names an item by its label, never its id 62ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 13 skipped (14)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW11 a socket opened to the Conduit's own address: exit 1 -> RED
+         × GW5: the module opens its socket on the page's own origin alone; the proxy refuses another origin before any upgrade (CO3's X2 test) 7ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 13 skipped (14)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GW14 the path listed twice: exit 1 -> RED
+         × GW14: /cases/graph is in the route list once; the GOV.UK tree serves it; the Default tree answers it as a path nothing serves 8ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 13 skipped (14)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
