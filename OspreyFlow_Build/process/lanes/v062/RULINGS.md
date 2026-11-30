@@ -3,6 +3,17 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 10:00 UTC: FRM1b and MAP1 go to the bundles (the owner, in chat)
+
+1. **FRM1b and MAP1 stop on the Mac.** The Admin bundle carries the frame, and the graph bundle carries the map; both already hold these units' reviewed code.
+   - FRM1b's builder was stopped at about 10:00. Its worktree is clean, at `57381f72068cc1f1a821b8774268c9ecb671d0f7`.
+   - MAP1's round 3 is not started. Its worktree is clean, at `21fa69c1301ecc523cb3b5b2a1f1ca166950c6a7`.
+   - The owner pushes each as `base-FRM1b` and `base-MAP1`. Both are held, not retired: each is retired when its bundle's row is cut. Until then the dial counts them as builders.
+2. **MAP1's three findings (backlog rows 81 to 83) are fixed by the graph bundle's session.** Its round-3 brief (records `39463b19`) says how. The line cannot accept them, because they name a security rule. The owner's two unused MAP1 accept lines block nothing.
+3. **RULES1 started at 10:05 UTC** in the freed slot. STU1 carries on in its round 3.
+4. **The bundles' READY changes.** The graph bundle is READY with GRAPH2 (on main), the map, the graph extras and Ask, level with main. The Admin bundle is READY with the frame, Admin, Inspect and Themes, level with main. Neither waits for FRM1b or MAP1 on main.
+5. **The order on the Mac:** RULES1 and STU1 now, then each bundle as it reads READY.
+
 ## 30 November 2026, about 08:45 UTC: FOR THE OWNER'S HAND, when he is back (the conductor)
 
 - **MAP1 may need a second accept line.** Its accept of 07:25 was for tip `c15e596f`. GRAPH2's landing then made it conflict with main (`glassShared.d.ts`), so it went back to its builder under rule 5, with no round spent. If its light seat returns the same three findings (backlog rows 81 to 83) on the new tip, it merges only on a second line:
