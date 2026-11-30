@@ -21,7 +21,31 @@ wherever the same lines differ.
      declarations. I kept both; no name is declared twice.
    - `live-graph-{arrange,expand,groups,select}.spec.ts`: both sides had the same fix for GG3i's first-seen read,
      worded differently. I took main's side.
-3. **ASK2**, `catchup/ask`: pending.
+   - After EXT1: GOV.UK browser suite 329 passed; page service 95 files passed; workspace 419 files passed;
+     harness a11y 34 passed; `tests/glass_trees` and the two link-check tests 2,225 passed (after the fix below).
+3. **ASK2**, `catchup/ask` at 1a52d9b7e (GG4h, GG4i1, GG4i2, GG4i3, GA1f, GA1e). Merged as cf00525e1. There were 22
+   conflicts. The append lists (spec/08, `glassShared.d.ts`, glass-shared `index.ts`, the citation allowlist) took
+   main's entries, then the branch's. The ones that needed a decision:
+   - **FUNCTIONS.yaml's row count**: main had 56 rows and ASK2 added `ownership`, so 57. That count is pinned in
+     `test_functions_yaml.py`, `test_tree_parity.py` (twice), the admin-people, alert-queue, help and pack-trends
+     scenario tests and `foundation.test.ts`; each is now 57. The merged file holds 57.
+   - **`modules/graph/liveActions.ts`**: the live page now offers main's label, lit and path actions and GG4i3's
+     `RESOLUTION_LIVE_ACTIONS`. `match-strictness-by-keyboard` and `overlay-dismiss-cluster-explain` left main's
+     not-offered table, because GG4i3 now offers them.
+   - **`modules/graph/live-graph.page.ts`**: an item's menu now runs pathfinder (GG4g2), then the suppression
+     mark, then the group's explanation (GG4i3). Main's Labels, lit and playback block and GA1e's answer block are
+     both kept. `liveLogic.ts`'s handle keeps both `tryAgain` (GG2f3) and `resync` (GG4i3); both are the same resync.
+   - **`server/liveGraph.ts`**: I took GG4i3's shape (`conduitAs`, `drawPage`, the strictness POST) and carried main's
+     parts into it: the GG3h window, which the GET checks before anything is opened and passes on as `drawn.window`;
+     `caseId` in the view; the over-cap words (GG2f3); and the PL8c panel frame.
+   - **`server/cases.ts`**: one rights read (main's), from which both *Add a file* (GG3e) and the Ownership link
+     (GG4h) are worked out. ASK2's second read of `/v1/me/rights` was dropped.
+   - **Templates**: in `live-graph.njk`, ASK2's explanation and Ranking sections come before main's in-flow Matrix
+     (`matrix-view--in-flow`, the GRAPH2 fix). In `cases.njk`, the case page's links (timeline, explore,
+     connections, *Add a file*), then the Ownership link.
+   - **Tests**: `keyboard/live-graph.spec.ts` keeps main's LL, LT and LF cases, then RS16. `liveGraphServer.ts`
+     carries the pathfinder fixture (GG4g2) beside the metrics, resolution and ask fixtures, with the options of both.
+   - Before the gate: `npm run typecheck`, `npm run lint` and the page service's build are clean.
 
 Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5c, GG5d2.
 
@@ -30,8 +54,19 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
 - After GRAPH2, citation-check was red: `assets.mjs`, cited bare in spec/08 and two reports.
   Fixed as 990373269 (GRAPH2). Main's 94c45f7c6 made the same fix, so it merged away with origin/main.
 - After GRAPH2, the tree walk in `test_maintainer_manifest.py` (three cases) was red. Main fixed it in 778adc250.
-- After GRAPH2, the two 4,213-row page cases (GV3, GV19) and five workspace test files were red under load.
-  This is being re-checked on the EXT1 run.
+- After GRAPH2, the two 4,213-row page cases (GV3, GV19) and five workspace test files were red. That was load:
+  on the EXT1 run all of them passed.
+- After EXT1, `product-tree-link-check` (16) and `citation-check` (11) were red. Main's widened gates (5b0fce2fb)
+  postdate EXT1's base. Fixed as 8a611f22f (EXT1):
+  - spec/08 cites spec and test files from the Build folder's root, as the rest of spec/08 does (14 cells).
+  - Two rows no longer name a `process/` file.
+  - The page service's `assets.mjs` and `build.mjs` are cited by their full path.
+  - The access test held in the owner's unapplied GG5e1 diff is allowlisted, with its reason.
+- **Held for MAP1 on main, not fixed here:** after EXT1, `packages/glass-shared/src/layout/setFrameSize.test.ts`
+  ("the CSSOM writes the pattern note lists") is red. `apps/pages/modules/map/case-map.page.ts` and `site-plan.page.ts`
+  write `style.height` (and `style.position`), and the test excuses only the two graph modules' `setCanvasHeight`.
+  The maps still draw; this is the pattern note's rule. MAP1 is landing from the Mac with its own fixes, and I take
+  main's answer when it does.
 
 ## Skipped (this server cannot run them)
 
