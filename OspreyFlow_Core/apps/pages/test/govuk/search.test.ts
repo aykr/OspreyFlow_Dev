@@ -46,6 +46,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { CENSUS, PAGE_SIZE, REQUIRED, SEARCH_WORDS, readResponse } from "../../server/views/searchWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -854,7 +855,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
   it("SP5: a reader of lower clearance gets the page of a world that never held what they may not read: no count, name, dataset or date of it", async () => {
     const lower = await world({ clearance: 1 });
     const seen = await getAs(lower, pageOf("c-leak", { q: "smyth" }));
-    expect(callProblems(calls(lower.conduit), [searchCall("c-leak")])).toEqual([]);
+    expect(callProblems(calls(lower.conduit), [searchCall("c-leak"), ...FRAME_READS])).toEqual([]);
     const without = await world({ clearance: 1, cases: [caseOf("c-leak", SEEN)] });
     const pruned = await getAs(without, pageOf("c-leak", { q: "smyth" }));
     const same = (html: string): string => mainOf(withoutNonce(html));
@@ -867,7 +868,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     const all = await getAs(higher, pageOf("c-leak", { q: "smyth" }));
     expect(labelsOf(all.text)).toEqual(["Smythe, Hidden", "Smythe, John", "Withheld note on Smythe", "Smythe Shipping"]);
     expect(mainText(all.text)).toContain("Found 4 results.");
-    expect(callProblems(calls(higher.conduit), [searchCall("c-leak")])).toEqual([]);
+    expect(callProblems(calls(higher.conduit), [searchCall("c-leak"), ...FRAME_READS])).toEqual([]);
   });
 
   it("SP6: a search the route refuses (422) is said in the form's error summary, with the words kept, never as no results", async () => {
@@ -980,25 +981,28 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
   it("SP8: one search is one POST, as the person with nothing of the browser's; a first visit asks nothing; nothing else is answered", async () => {
     const w = await world();
     await getAs(w, pageOf("c-harbour", { q: "kestrel" })).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    expect(callProblems(calls(w.conduit), [searchCall("c-harbour")])).toEqual([]);
+    // The search, then the frame's own two reads (FRM1), every one as the person; the search alone carries a body.
+    expect(callProblems(calls(w.conduit), [searchCall("c-harbour"), ...FRAME_READS])).toEqual([]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
-      expect(call.headers["content-type"]).toBe("application/json");
+      expect(call.headers["content-type"]).toBe(call.method === "POST" ? "application/json" : undefined);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
     }
     // A first visit, with no words yet: the empty form, and the Conduit is not asked. It is the same page whatever case is named, so it
-    // says nothing of whether the case is there (the search is where the Conduit decides).
+    // says nothing of whether the case is there (the search is where the Conduit decides). The frame's own two reads (FRM1) are all it asks.
     w.conduit.calls.splice(0);
     const mine = await getAs(w, pageOf("c-harbour"));
     expect(mine.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([]);
+    expect(calls(w.conduit)).toEqual([...FRAME_READS]);
     expect([wordsKept(mine.text), optionsOf(mine.text, "group"), optionsOf(mine.text, "dataset")]).toEqual(["", [], []]);
     expect(mainOf(mine.text)).not.toMatch(/<table|error-summary/);
     for (const other of ["c-unshared", "c-no-such-case"]) {
       const theirs = await getAs(w, pageOf(other));
       expect(withoutNonce(theirs.text).replaceAll(other, "c-harbour"), other).toBe(withoutNonce(mine.text));
     }
-    expect(calls(w.conduit)).toEqual([]);
+    // Each of the three first visits asks the frame's two reads (FRM1) and nothing of its case.
+    const frameAlone = ["c-harbour", "c-unshared", "c-no-such-case"].flatMap(() => [...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual(frameAlone);
     const unsigned = await request(w.app).get(pageOf("c-harbour", { q: "kestrel" }));
     expect([unsigned.status, unsigned.headers["location"]]).toEqual([302, "/session/sign-in"]);
     const unknown = await getAs(w, NOWHERE);
@@ -1006,7 +1010,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       const res = await request(w.app)[method](pageOf("c-harbour", { q: "kestrel" })).set("Cookie", w.cookie).set("X-CSRF-Token", w.csrf).type("form").send({ _csrf: w.csrf });
       expect(res.status, method).toBe(unknown.status);
     }
-    expect(calls(w.conduit)).toEqual([]);
+    expect(calls(w.conduit)).toEqual(frameAlone);
   });
 
   it("SP9: a Conduit that gives no answer or fails is could not be read (502), never an empty table; an ended session says to sign in again (401)", async () => {
