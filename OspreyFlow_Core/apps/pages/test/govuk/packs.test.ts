@@ -93,6 +93,9 @@ async function visit(reader: GoldenReader = "official-editor"): Promise<Visit> {
   goldens.push(conduit);
   const app = appFor(conduit, conduit.tokens[reader] as string);
   const signed = await signIn(app);
+  // The sign-in's own Home render (FRM1: HM1 and the frame) is not the page's: neither its calls nor its misses are a case's.
+  conduit.calls.splice(0);
+  conduit.misses.splice(0);
   return {
     conduit,
     csrf: signed.csrf,
