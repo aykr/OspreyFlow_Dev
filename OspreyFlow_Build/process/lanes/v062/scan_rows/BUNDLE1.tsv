@@ -1,0 +1,2 @@
+# BUNDLE1's scan row (the conductor, 30 November 2026, from b56b4f468c): the one walker it adds that the map does not cover.
+tests/test_bundle_docs_layer_builds_on_the_local_image.py	-	walks only its own temporary docs folder (docs-site under tmp_path); Docker is replaced by a recorder, so nothing else is read
