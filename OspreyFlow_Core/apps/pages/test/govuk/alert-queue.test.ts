@@ -6,7 +6,7 @@
  *
  * **The Conduit here answers with the real routes' own answers** (slice RM1b; the owner's GR3b ruling (a), 25 November 2026): the
  * golden Conduit (`test/support/goldenConduit.ts`) serves what `GET /v1/investigations/{id}/alert-queue` and `GET /v1/investigations`
- * answered when they were run in process over synthetic worlds (`OspreyFlow_Build/tests/glass_trees/page_goldens/alert_queue_route.py`
+ * answered when they were run in process over synthetic worlds (the build record's `tests/glass_trees/page_goldens/alert_queue_route.py`
  * and `case_list_route.py`; `python -m scripts.page_goldens --write alert-queue-route case-list-route`), refusals and 422s included, and
  * `tests/glass_trees/test_page_goldens.py` fails when a golden is not what the route answers now. So every row, case and refusal a case
  * below reads is the route's, and no row is written here. Each reader is one of the worlds' (`official-analyst`, `secret-analyst`, ...),

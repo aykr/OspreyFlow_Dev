@@ -4,7 +4,7 @@
  * holds the scenario, these case titles, the row, the route list and the keyboard cases in step.
  *
  * The Conduit is the golden Conduit (`test/support/goldenConduit.ts`): every answer is the real route's own, written in process over synthetic
- * worlds (`OspreyFlow_Build/tests/glass_trees/page_goldens/alert_address_route.py`, `alert_explain_route.py`, and the queue's and the case
+ * worlds (the build record's `tests/glass_trees/page_goldens/alert_address_route.py`, `alert_explain_route.py`, and the queue's and the case
  * list's for AL9), refusals included, and held to the routes by `test_page_goldens.py`. Where a case needs a Conduit that is not the route
  * (failing, or sending a body the route never sends), it says so and sets `conduit.fault`; the body is a golden one with one field changed.
  *

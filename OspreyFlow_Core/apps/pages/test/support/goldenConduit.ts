@@ -4,7 +4,7 @@
  *
  * The goldens are `test/goldens/<route-id>/<world>.<reader>.json`, written by the route itself, run in process over synthetic
  * worlds (`python -m scripts.page_goldens --write <route-id>`, from `OspreyFlow_Core`; the worlds are
- * `OspreyFlow_Build/tests/glass_trees/page_goldens/`), and held to the route by `tests/glass_trees/test_page_goldens.py`, which
+ * the build record's `tests/glass_trees/page_goldens/`), and held to the route by `tests/glass_trees/test_page_goldens.py`, which
  * fails when a golden is not what the route answers now. Nothing here computes a figure: a page test over this server is a test
  * of the page against the route's own answers, refusals included (rule 15: the fixture refuses what the real route refuses,
  * because the real route wrote every refusal it serves).
