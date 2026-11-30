@@ -333,7 +333,7 @@ const hiddenProblems = (html: string): string[] =>
 /** The two hidden fields a write's form holds (slice GG4c): the anti-forgery token and which write it is. Only these two, as written,
  * are set aside: any other hidden field is read with the rest. And the address of a drawing link to one of the reader's own items (slice
  * GG4d: an item's id travels in a link's query, as a board's does, never in text): only that attribute, as written, is set aside. */
-const FORM_FIELDS = /<input type="hidden" name="_csrf" value="[A-Za-z0-9_-]+">|<input type="hidden" name="action" value="(?:make|share|delete)">| href="\/cases\/boards\?case=[^"&]+&amp;board=[^"&]+&amp;(?:change|withdraw)=[^"&]+"/g;
+const FORM_FIELDS = /<input type="hidden" name="_csrf" value="[A-Za-z0-9_-]+">|<input type="hidden" name="action" value="(?:make|share|delete)">| href="\/cases\/boards\?case=[^"&]+&amp;board=[^"&]+&amp;(?:change|withdraw|picture)=[^"&]+"/g;
 const neverProblems = (html: string): string[] => NEVER.filter((word) => mainOf(html).replace(FORM_FIELDS, "").includes(word)).map((word) => `the page shows ${JSON.stringify(word)}`);
 
 // ------------------------------------------------------------------------------------------------ what the page should draw
@@ -444,7 +444,10 @@ function boardProblems(html: string, w: World, boardId: string): string[] {
       if (drawnTable.rows.length !== drawnItems.length) found.push(`${drawnTable.rows.length} drawn rows for ${drawnItems.length} drawn items sent`);
       drawnItems.forEach((item, i) => {
         const d = item.drawn as NonNullable<Item["drawn"]>;
-        const want = [`${d.label} ${BOARDS_WORDS.drawnNote}`, item.type, item.marking, gradingSaid(d.grading)];
+        // Since GG4f1 the last cell says whether it is watched: the fixture sets a watch for each item drawn on a board of the case, owned by
+        // its author, and the page says "you" by the reader's own id.
+        const watchedCell = !w.options.boards.some((b) => b.id === d.board_id && b.case_id === CASE) ? "" : d.asserted_by === w.reader.id ? BOARDS_WORDS.watchedYours : BOARDS_WORDS.watchedYes;
+        const want = [`${d.label} ${BOARDS_WORDS.drawnNote}`, item.type, item.marking, gradingSaid(d.grading), watchedCell];
         if (JSON.stringify(drawnTable.rows[i]?.cells) !== JSON.stringify(want)) found.push(`drawn row ${i} is ${JSON.stringify(drawnTable.rows[i]?.cells)}, not ${JSON.stringify(want)}`);
       });
     }
@@ -789,8 +792,9 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(drawnRows.map((r) => r.cells[2])).toEqual(["OFFICIAL", "OFFICIAL-SENSITIVE", "OFFICIAL"]);
     expect(drawnRows.map((r) => r.cells[3])).toEqual(["A11 (5x5x5)", "B21 (5x5x5)", "C32 (5x5x5)"]);
     // Four columns and no fifth: no source note, and no document by its identifier or its kind.
-    expect(BOARDS_WORDS.drawnColumns).toEqual(["Item", "Type", "Marking", "Grading"]);
-    expect(drawnRows.map((r) => r.cells.length)).toEqual([4, 4, 4]);
+    // Five columns since GG4f1, the fifth whether it is watched, and none a source.
+    expect(BOARDS_WORDS.drawnColumns).toEqual(["Item", "Type", "Marking", "Grading", "Watched"]);
+    expect(drawnRows.map((r) => r.cells.length)).toEqual([5, 5, 5]);
     expect(text).not.toMatch(/Seen from the harbour wall|No note given|A document of the case/);
     const loadedRows = tableCalled(res.text, BOARDS_WORDS.loadedCaption)?.rows ?? [];
     expect(loadedRows.map((r) => r.head)).toEqual([`Morning Star ${BOARDS_WORDS.loadedNote}`, `Rowan Hale ${BOARDS_WORDS.loadedNote}`]);
@@ -835,7 +839,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(tableCalled(res.text, BOARDS_WORDS.linksCaption)?.columns).toEqual(["Link", "Type", "From", "To", "Drawn or loaded", "Marking", "Grading"]);
     // An item with a note and one without are drawn alike: nothing of a row says which has a document.
     const shape = (table: string): number[] => tableCalled(res.text, table)?.rows.map((r) => r.cells.length) ?? [];
-    expect(shape(BOARDS_WORDS.drawnCaption)).toEqual([4, 4, 4]);
+    expect(shape(BOARDS_WORDS.drawnCaption)).toEqual([5, 5, 5]);
     expect(shape(BOARDS_WORDS.linksCaption)).toEqual([7, 7, 7, 7]);
     expect("noNote" in BOARDS_WORDS).toBe(false);
     expect("loadedSource" in BOARDS_WORDS).toBe(false);
@@ -971,7 +975,8 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(callProblems(calls(w.conduit), [listCall(), "GET /v1/me/rights"])).toEqual([]);
     w.conduit.calls.splice(0);
     await getAs(w, boardOfPath("b-quay")).set("Origin", "http://example.invalid");
-    expect(callProblems(calls(w.conduit), [boardCall("b-quay")])).toEqual([]);
+    // Since GG4f1 a board also reads its matches, the case's drawn watches and the person's own id, once each, after the board.
+    expect(callProblems(calls(w.conduit), [boardCall("b-quay"), `${boardCall("b-quay")}/matches`, `GET /v1/investigations/${CASE}/drawn-watches`, "GET /v1/me", `${boardCall("b-quay")}/pictures`, `${boardCall("b-quay")}/promotions`])).toEqual([]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
@@ -1165,7 +1170,8 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(hrefs(one.text)).toEqual(["#main", "Sign out", listOf(), "/"]);
     expect(focusable(list.text).map((s) => s.text).slice(-2)).toEqual([BOARDS_WORDS.toCase, BOARDS_WORDS.back]);
     expect(focusable(one.text).map((s) => s.text).slice(2)).toEqual([BOARDS_WORDS.toBoards, BOARDS_WORDS.back]);
-    expect(headings(mainOf(one.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, 2]);
+    // The fifth second-level heading is GG4f1's *Looks like a loaded item*, the sixth GG4f3's *Promotions from this board*.
+    expect(headings(mainOf(one.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, 2, 2, 2]);
   });
 
   it("BD15: with scripts off both pages are whole: no script but the data block, no handler, no inline style", async () => {
@@ -1379,8 +1385,9 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       // A route the real Conduit serves and the fixture does not model: never a 404 the real router would not give.
       // Drawing's routes are modelled since GG4d: a GET of the items route is the real router's 405, never a 404.
       expect(await ask(`${base}/b-quay/items`, as)).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
-      expect((await ask(`${base}/b-quay/matches`, as)).status).toBe(500);
-      expect((await ask(`/v1/investigations/${CASE}/drawn-watches`, as)).status).toBe(500);
+      // The matches and the drawn watches are modelled since GG4f1; the case's views and brief are not.
+      expect((await ask(`/v1/investigations/${CASE}/views`, as)).status).toBe(500);
+      expect((await ask(`/v1/investigations/${CASE}/brief`, as)).status).toBe(500);
       expect(await ask("/v1/boards", as)).toEqual({ status: 404, body: { detail: "Not Found" } });
       // The right is checked before the case's gate and the board, as the route-level dependency runs first.
       expect(await ask(`/v1/investigations/c-no-such-case/boards`, as)).toEqual({ status: 403, body: rightRefusal("investigate") });

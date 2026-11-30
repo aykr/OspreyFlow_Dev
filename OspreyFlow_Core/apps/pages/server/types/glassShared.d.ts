@@ -197,3 +197,23 @@ export interface IdentifierCounts {
   records?: number;
 }
 export function countSentence(counts: IdentifierCounts): string;
+
+// Promotion from a board (slice GG4f3; `server/views/boardsWords.ts`): the statuses' words, what a promotion adds, and the ticks a sheet
+// starts with (`packages/glass-shared/src/boards/promotionsApi.ts`), never written again in the page. `SheetItem` is the generated
+// model's shape (`packages/schemas/generated/SheetItem.ts`), written out here as `TrendFigures` is. `test/govuk/boards-promote.test.ts`
+// holds the three to the package's own types.
+export type SheetItem = {
+  item_id: string;
+  element_id: string;
+  kind: "node" | "link" | "picture" | "match";
+  type: string;
+  label: string;
+  marking: string;
+  follows?: boolean;
+  source?: string | null;
+  target?: string | null;
+  problems?: string[];
+};
+export const STATUS_WORDS: Readonly<Record<"awaiting_review" | "committed" | "rejected" | "reverted", string>>;
+export function addsInWords(p: { nodes: number; links: number }): string;
+export function startingTicks(items: readonly SheetItem[]): Set<string>;

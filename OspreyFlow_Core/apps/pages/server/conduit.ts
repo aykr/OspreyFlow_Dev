@@ -46,6 +46,9 @@ export interface Call {
   /** A call that waits for a model (slice GA1b): its own bound, in place of the upstream setting's. When it fires the call is abandoned
    * and `ConduitDeadline` is thrown; the Conduit may still finish. */
   deadline?: AbortSignal;
+  /** A file's bytes sent as they are, with the content type named (slice GG4f2: a picture's upload, `PUT .../picture`); never with
+   * `json`. The bytes are not read, changed or logged here. */
+  raw?: { data: Buffer; contentType: string };
 }
 
 /** The Conduit could not be reached, or gave no answer in time. The reason is never kept: it could name an address. */
@@ -76,12 +79,18 @@ export async function conduitFor(
     const url = new URL(call.path, base);
     for (const [key, value] of Object.entries(call.query ?? {})) url.searchParams.set(key, String(value));
     const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: "application/json" };
-    let body: string | undefined;
+    let body: string | ArrayBuffer | undefined;
     if (call.json !== undefined) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(call.json);
+    } else if (call.raw !== undefined) {
+      headers["Content-Type"] = call.raw.contentType;
+      // A copy in a buffer of its own: the bytes exactly as given, whatever pool the caller's came from.
+      const bytes = new ArrayBuffer(call.raw.data.length);
+      new Uint8Array(bytes).set(call.raw.data);
+      body = bytes;
     }
-    if (call.deadline !== undefined) return waiting(url, call.method ?? "GET", headers, body, call.deadline, log);
+    if (call.deadline !== undefined) return waiting(url, call.method ?? "GET", headers, body instanceof ArrayBuffer ? new Uint8Array(body) : body, call.deadline, log);
     let response: Response;
     try {
       response = await fetch(url, {
@@ -122,7 +131,7 @@ const parsed = (text: string): unknown => {
 };
 
 /** A call that waits for a model: no agent, no socket timeout, no headers timeout; only `deadline` ends it before the answer. */
-function waiting(url: URL, method: string, headers: Record<string, string>, body: string | undefined, deadline: AbortSignal, log: (message: string) => void): Promise<Reply> {
+function waiting(url: URL, method: string, headers: Record<string, string>, body: string | Uint8Array | undefined, deadline: AbortSignal, log: (message: string) => void): Promise<Reply> {
   return new Promise<Reply>((resolve, reject) => {
     const deadlineReached = (): void => log("pages: studio: the Conduit gave no answer within the call's own deadline");
     if (deadline.aborted) {
