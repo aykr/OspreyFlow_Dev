@@ -1,4 +1,4 @@
-State: RUNNING (16:48 UTC: merging origin/main 93bc1dd2f (bc7dba0bd, ADR-141 Amendment 4 recut, docs only))
+State: READY at 91f383cb0, level with origin/main 93bc1dd2f
 
 # ADMIN bundle report (bundling session on the server, 30 November 2026)
 
