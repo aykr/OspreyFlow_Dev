@@ -121,6 +121,17 @@ wherever the same lines differ.
      `test_tree_parity.py`'s one full list is main's ten and then `panel-frames` (PL8c).
    - `glassShared.d.ts` and `primitives.css`: both sides, main's first.
 
+8. **origin/main at 196be4600** (STUDIO1), merged as 5317c4717. Conflicts:
+   - spec/08: the bundle's end of Scenario AC (AC58 to AC72) and Scenario MP against main's new Scenario DL, at the same
+     place. The bundle's side comes first, then DL. With main's first, DL would split Scenario AC again (as 68cb730fb
+     fixed once).
+   - `test_tree_parity.py`: main stopped pinning the routed rows; its check taken, the count 65.
+   - `test_functions_yaml.py`: panel frames keep the live graph's route (PL8c); the dataset map's route is main's (empty or
+     `/studio/dataset-map`).
+   - `bundleRules.test.ts`: the bundle's map-module case (GG5b2 and GG5e1's page entries and worker). Main's empty
+     expectation predates the map pages, and its Map step template is under `modules/graph/`, which the case does not read.
+   - `primitives.css`: both sides, main's first.
+
 Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5c, GG5d2.
 
 ## Reds and fixes
