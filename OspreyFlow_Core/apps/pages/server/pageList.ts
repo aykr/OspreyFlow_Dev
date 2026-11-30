@@ -35,6 +35,8 @@ import { savedViewPage } from "./savedView.js";
 import { liveGraphPage } from "./liveGraph.js";
 import { batchExpansionPage } from "./batchExpansion.js";
 import { addByListPage } from "./addByList.js";
+import { packsPage } from "./packs.js";
+import { publishedPage } from "./published.js";
 
 export const PAGES: readonly PageModule[] = [
   studioFrame,
@@ -59,4 +61,6 @@ export const PAGES: readonly PageModule[] = [
   addByListPage,
   dataFeeds,
   alertPage,
+  packsPage,
+  publishedPage,
 ];

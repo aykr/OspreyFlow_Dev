@@ -1,0 +1,65 @@
+{#- Published packs (slice GR6a1; scenario PB): the case's published packs as a list of links in React's words, and one published
+    version read as a reader, drawn on the server, whole without a script and read-only: no form, no control. A version's items are drawn
+    in the order sent, each in a section of its kind, as the Packs page draws them (`server/views/packItemWords.ts`'s views; the same
+    markup, without the working pack's actions): a trend as a plain SVG chart with classes and the table of the same figures, an alert
+    tagged "Suggested" while no person has confirmed its match (rule 5). That some items are not shown is said once, never how many or
+    which. No id is drawn. The words are `server/views/publishedWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if view.kind == "list" %}
+<h1>{{ words.title }}</h1>
+{% include "reports-nav.njk" %}
+<p>{{ words.lede }}</p>
+{% if view.links.length > 0 %}
+<ul class="govuk-list published__list">
+{% for link in view.links %}<li><a href="{{ link.href }}">{{ link.text }}</a></li>
+{% endfor %}</ul>
+{% else %}
+<p>{{ words.noPublished }}</p>
+{% endif %}
+{% elif view.kind == "version" %}
+<h1>{{ view.title }}</h1>
+{% include "reports-nav.njk" %}
+<p>{{ view.line }}</p>
+{% if view.marking %}<p class="pack__marking">{{ words.marking(view.marking) }}</p>
+{% endif %}
+{% if view.withheld %}<p class="pack__withheld">{{ words.withheld }}</p>
+{% endif %}
+{% for item in view.items %}
+<section class="pack-item pack-item--{{ item.kind }}" aria-labelledby="pack-item-{{ loop.index }}">
+<h2 id="pack-item-{{ loop.index }}">{{ item.heading }}{% if item.tag %} <strong class="govuk-tag">{{ item.tag }}</strong>{% endif %}</h2>
+<p>{{ item.marking }}</p>
+{% for line in item.lines %}<p>{{ line }}</p>
+{% endfor %}
+{% for list in item.lists %}<h3>{{ list.caption }}</h3>
+<ul>{% for entry in list.entries %}<li>{{ entry }}</li>{% endfor %}</ul>
+{% endfor %}
+{% if item.trend %}{% set trend = item.trend %}
+<p>{{ trend.period }}</p>
+<p>{{ trend.countedOn }}</p>
+<p>{{ trend.sentence }}</p>
+<svg class="pack-trend__chart" viewBox="0 0 {{ trend.chart.width }} {{ trend.chart.height }}" role="img" aria-labelledby="pack-item-{{ loop.index }}-chart" focusable="false"><title id="pack-item-{{ loop.index }}-chart">{{ trend.chart.label }}</title>{% for bar in trend.chart.bars %}<rect class="pack-trend__bar" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"></rect>{% endfor %}</svg>
+<table class="table">
+<caption class="caption">{{ trend.table.caption }}</caption>
+<thead>
+<tr>{% for column in trend.table.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for row in trend.table.rows %}<tr><th scope="row">{{ row.head }}</th>{% for cell in row.cells %}<td>{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}
+</section>
+{% else %}
+<p>{{ words.noItems }}</p>
+{% endfor %}
+<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ view.ended }}</p>
+{% else %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

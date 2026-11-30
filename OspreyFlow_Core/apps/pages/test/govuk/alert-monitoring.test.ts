@@ -772,6 +772,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(stops).toEqual([
       "#main Skip to main content",
       "button Sign out",
+      // GR6a1: the Published place, drawn for the Reports Viewer (who holds read_reports) once its page is served.
+      `/reports/published?case=${CASE} Published`,
       // GR6b: the Reports places, Data feeds the one this reader's rights hold besides Figures (the page they are on).
       `/reports/data-feeds?case=${CASE} Data feeds`,
       // GR3d: the rule filter's button (its select is a stop too, not matched here: `keyboard/alert-monitoring.spec.ts` has it).

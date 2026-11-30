@@ -25,3 +25,5 @@ routes:
   - /cases/graph/add
   - /reports/data-feeds
   - /alerts
+  - /packs
+  - /reports/published

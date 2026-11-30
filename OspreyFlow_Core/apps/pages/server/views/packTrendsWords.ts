@@ -57,6 +57,13 @@ export const PACK_TRENDS_WORDS = {
   months: "months",
   unreadable: "The trends could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   back: "Back to Home",
+  // Arranging (slice GR4b): a button per direction, naming its trend, and what a move that could not be made says.
+  moveUp: (title: string): string => `Move '${title}' up`,
+  moveDown: (title: string): string => `Move '${title}' down`,
+  changed: "This pack's order was changed while you had it open. Here it is now.",
+  editorOnly: "Only an editor of this case can change the order.",
+  orderFailed: "The order could not be changed just now. Open the trends again to see the pack as it is, then try again.",
+  toTrends: "Back to the trends",
 } as const;
 
 /** One bar of a chart, in the chart's own units (its view box): drawn by attributes of the element and a class, never a style. */
@@ -68,6 +75,8 @@ export interface Bar {
 }
 
 export interface TrendView {
+  /** The item's own id: sent in the move form's hidden field, never drawn (slice GR4b). */
+  id: string;
   title: string;
   period: string;
   countedOn: string;
@@ -83,20 +92,56 @@ export interface PackTrendsView {
   standing: string;
   withheld: boolean;
   trends: TrendView[];
+  /** The working pack (a published version is frozen, and has no form: slice GR4b, Q3 (a)). */
+  working: boolean;
+  /** Every item the reader was sent, of every kind, in the order sent: what a move sends back, reordered (slice GR4b, Q2 (a)). Never
+   * drawn. */
+  items: string[];
+}
+
+// ------------------------------------------------------------------------------------------------ arranging (slice GR4b)
+
+/** The trends' ids in the order seen, as the move form carries them: one field, the ids apart by single spaces. */
+export const seenOf = (view: PackTrendsView): string => view.trends.map((t) => t.id).join(" ");
+
+/**
+ * The whole visible order after one move (Q2 (a)): the trend `id` swapped with the next trend in `direction`, and every other item,
+ * of every kind, where it was among the visible items. `undefined` when there is no such move: the id is not a trend of the view, or
+ * the trend is first and moves up, or last and moves down. Only ids the reader was sent are in what it answers (rule 4): the withheld
+ * items' places are the store's to keep.
+ */
+export function movedOrder(view: PackTrendsView, id: string, direction: "up" | "down"): { items: string[]; landsAt: number } | undefined {
+  return swapped(view.items, view.trends.map((t) => t.id), id, direction);
+}
+
+/**
+ * The one move, for every page that moves a pack's items (this page's trends; the Packs page's items of every kind, slice GR5a3): in
+ * `items`, the whole visible order, `id` swapped with the next of `movable` in `direction`, and every other item where it was.
+ * `landsAt` is its new place among `movable`. `undefined` when `id` is not movable or has nothing to swap with that way.
+ */
+export function swapped(items: readonly string[], movable: readonly string[], id: string, direction: "up" | "down"): { items: string[]; landsAt: number } | undefined {
+  const at = movable.indexOf(id);
+  if (at === -1) return undefined;
+  const to = direction === "up" ? at - 1 : at + 1;
+  const other = movable[to];
+  if (other === undefined) return undefined;
+  return { items: items.map((item) => (item === id ? other : item === other ? id : item)), landsAt: to };
 }
 
 // ------------------------------------------------------------------------------------------------ the strict reader
+// Exported for the Packs page's item reader (`packItemWords.ts`, slice GR5a1), which reads every kind of item with these and draws a trend
+// with `trendView`: one reader for a pack's items, never a second copy. Nothing here imports that module.
 
-type Fields = Record<string, unknown>;
-const isObject = (value: unknown): value is Fields => typeof value === "object" && value !== null && !Array.isArray(value);
-const isText = (value: unknown): value is string => typeof value === "string";
-const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
-const isDay = (value: unknown): value is string => isText(value) && !Number.isNaN(new Date(value).getTime());
-const isList = (value: unknown): value is unknown[] => Array.isArray(value);
+export type Fields = Record<string, unknown>;
+export const isObject = (value: unknown): value is Fields => typeof value === "object" && value !== null && !Array.isArray(value);
+export const isText = (value: unknown): value is string => typeof value === "string";
+export const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+export const isDay = (value: unknown): value is string => isText(value) && !Number.isNaN(new Date(value).getTime());
+export const isList = (value: unknown): value is unknown[] => Array.isArray(value);
 /** An optional field: missing, or (when `nullable`) null, or the shape `check` asks. */
-const optional = (fields: Fields, name: string, check: (value: unknown) => boolean, nullable = false): boolean =>
+export const optional = (fields: Fields, name: string, check: (value: unknown) => boolean, nullable = false): boolean =>
   !(name in fields) || fields[name] === undefined || (nullable && fields[name] === null) || check(fields[name]);
-const oneOf =
+export const oneOf =
   (...values: string[]) =>
   (value: unknown): boolean =>
     isText(value) && values.includes(value);
@@ -107,7 +152,7 @@ const MEASURES = oneOf("count", "sum");
 const SOURCES = oneOf("events", "alerts");
 
 /** `ReportPack`: every required field there and of its shape. */
-function isReportPack(pack: unknown): pack is Fields {
+export function isReportPack(pack: unknown): pack is Fields {
   return (
     isObject(pack) &&
     isText(pack["id"]) &&
@@ -168,7 +213,7 @@ function isFigures(figures: unknown): figures is TrendFigures {
 }
 
 /** `PackItem`: its own required fields; a trend item must carry its figures (a trend with none is not drawn as an empty chart). */
-function isItem(item: unknown): item is Fields & { kind: string; marking: string } {
+export function isItem(item: unknown): item is Fields & { kind: string; marking: string } {
   if (!isObject(item)) return false;
   const own =
     isText(item["id"]) &&
@@ -192,7 +237,7 @@ const BAR = 8;
 const TALLEST = 100;
 
 /** One trend's figures as the page draws them: the sentence, a bar for each period of the window and the table of the same figures. */
-function trendView(figures: TrendFigures, marking: string): TrendView {
+export function trendView(id: string, figures: TrendFigures, marking: string): TrendView {
   const { definition, result } = figures;
   const periods = periodsOf(figures);
   // A column for each series, in the result's own order, then any a point names that the result's list does not: never dropped.
@@ -214,6 +259,7 @@ function trendView(figures: TrendFigures, marking: string): TrendView {
   const first = formatDay(periods[0] ?? figures.window_start);
   const last = formatDay(periods[periods.length - 1] ?? figures.as_of);
   return {
+    id,
     title: definition.title,
     period: PACK_TRENDS_WORDS.period(formatDay(figures.window_start), formatDay(figures.as_of)),
     countedOn: PACK_TRENDS_WORDS.countedOn(formatDay(figures.as_of)),
@@ -243,25 +289,26 @@ function trendView(figures: TrendFigures, marking: string): TrendView {
 }
 
 /** The view of a pack's items, whichever read they came from: the trends in the order sent, and the yes or no of withheld ones. */
-function view(body: Fields, title: string, standing: string): PackTrendsView | undefined {
+function view(body: Fields, title: string, standing: string, working: boolean): PackTrendsView | undefined {
   const items = body["items"];
   if (!isList(items) || !items.every(isItem) || typeof body["withheld"] !== "boolean" || !optional(body, "marking", isText, true)) return undefined;
   const trends: TrendView[] = [];
   for (const item of items) {
     if (item.kind !== "trend") continue;
     const figures = item["trend"] as TrendFigures;
-    trends.push(trendView(figures, item.marking));
+    trends.push(trendView(item["id"] as string, figures, item.marking));
   }
   // The pack's own marking (`body["marking"]`) is read (it must be text or null) and not drawn: it is the highest of every kind of item the
   // reader may see, and this page draws the trends alone, so naming it could name a marking higher than anything on the page. Each trend
   // says its own.
-  return { kind: "trends", pack: PACK_TRENDS_WORDS.pack(title), standing, withheld: body["withheld"], trends };
+  const sent = items.map((item) => item["id"] as string);
+  return { kind: "trends", pack: PACK_TRENDS_WORDS.pack(title), standing, withheld: body["withheld"], trends, working, items: sent };
 }
 
 /** `GET /v1/investigations/{id}/packs/{pack_id}`'s `PackDraft`, or `undefined` when it is not one (said as "could not be read"). */
 export function readDraft(body: unknown): PackTrendsView | undefined {
   if (!isObject(body) || !isReportPack(body["pack"])) return undefined;
-  return view(body, body["pack"]["title"] as string, PACK_TRENDS_WORDS.working);
+  return view(body, body["pack"]["title"] as string, PACK_TRENDS_WORDS.working, true);
 }
 
 /** `GET /v1/investigations/{id}/packs/{pack_id}/published`'s `PublishedPack`, or `undefined` when it is not one. */
@@ -279,5 +326,5 @@ export function readPublished(body: unknown): PackTrendsView | undefined {
     return undefined;
   }
   const version = body["version"];
-  return view(body, body["title"], PACK_TRENDS_WORDS.published(version, formatDay(body["published_at"])));
+  return view(body, body["title"], PACK_TRENDS_WORDS.published(version, formatDay(body["published_at"])), false);
 }

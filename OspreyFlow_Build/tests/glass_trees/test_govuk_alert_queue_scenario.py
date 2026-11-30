@@ -252,14 +252,16 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row's `where` does not name the page, apps/pages/server/alertQueue.ts")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}: the row still has its rules and watches to build")
-    # `reports-figures`' route is scenario AM's to pin, stage by stage (R-O1 (a): empty from GR3c until GR3d writes it back).
-    routed = {r["id"]: r["route"] for r in data["functions"] if r.get("route") and r["id"] != "reports-figures"}
-    # Help's row (GR2a) and Data feeds' (GR6b, `/reports/data-feeds`) carry the routes on the line, with the Figures' (AM's to pin); the
-    # Admin People list's, trends shown together's and this queue's do not, because each is one section of a function that is not complete.
-    if routed != {"help": "/help", "reports-data-feeds": "/reports/data-feeds"}:
-        found.append(f"the rows other than reports-figures that have a route are {routed!r}, not Help's and Data feeds' (the Figures' is AM's to pin)")
-    if len(data["functions"]) != 55:
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 55: RM1a added none; GG2b `saved-view`, GG2f2 two, RM1c `alert-detail`, GR6b `reports-data-feeds` since")
+    # Which other rows carry a route is each of those pages' own scenario test's to say (a row is routed when its function is whole:
+    # Help's; trends shown together's since GR4b; the alert monitoring figures' is emptied from GR3c until GR3d). Pinning the whole
+    # list here broke this file each time another page's function closed or opened; what holds for every row is that Help keeps its.
+    if "/help" not in {r["route"] for r in data["functions"] if r.get("route")}:
+        found.append("no row has the route /help")
+    for r in data["functions"]:
+        if r.get("route") and r["route"] not in data["routes"]:
+            found.append(f"the row {r['id']} has the route {r['route']!r}, which is not in the route list (I8)")
+    if len(data["functions"]) != 57:
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 57 (GG2b, GG2f2, RM1c, GR6b, GR5a1 and GR6a1 added rows since): this slice adds none")
     return found
 
 
@@ -558,7 +560,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the row that lost a scenario of its other halves", _row(ROW, scenario="AQ1, AQ2, AQ3, AQ4, AQ5, AQ6, AQ7, AQ8, AQ9, AQ10, AQ11"), function_problems, "B12"),
     ("the row that does not name the page", _row(ROW, where="apps/workspace/src/alerts/"), function_problems, "does not name the page"),
     ("a row marked built while its halves are not", _row(ROW, status="built"), function_problems, "status"),
-    ("a second row given a route", _row("admin", route="/admin"), function_problems, "not Help's and Data feeds'"),
+    ("a second row given a route", _row("admin", route="/admin"), function_problems, "not in the route list"),
     ("the route left out of the list", lambda d: d["routes"].remove(ROUTE), route_problems, "not once"),
     ("the page's path listed twice", lambda d: d["routes"].append(ROUTE), route_problems, "not once"),
     ("rows filtered after retrieval", _append("sources", QUEUE, "const shown = rows.filter((row) => row.state !== 'closed');"), source_problems, "filter"),

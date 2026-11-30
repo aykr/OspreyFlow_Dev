@@ -197,3 +197,34 @@ export interface IdentifierCounts {
   records?: number;
 }
 export function countSentence(counts: IdentifierCounts): string;
+
+/*
+ * For the Packs page's alert item (`server/views/packItemWords.ts`; slice GR5a1): the shared package's words for an alert in a pack
+ * (`packages/glass-shared/src/reports/packText.ts`), so the page says what the workspace and the print document say. The generated
+ * `AlertSnapshot` written out as the page reads it; `test/govuk/packs.test.ts` holds each declaration to the package's own type.
+ */
+export type AlertEntitySnapshot = { node_id: string; entity_type: string; name: string; list_entry_on?: string | null; [k: string]: unknown };
+export type AlertSnapshot = {
+  alert_id: string;
+  kind: "typology" | "hotlist" | "monitor" | "analyst" | "drawn_watch";
+  severity: "low" | "medium" | "high";
+  explanation: string;
+  typology?: string | null;
+  hotlist_entry?: string | null;
+  window?: { valid_from: string; valid_to?: string | null; [k: string]: unknown } | null;
+  raised_at: string;
+  entities?: AlertEntitySnapshot[];
+  links?: { edge_id: string; type: string; source_name: string; target_name: string; [k: string]: unknown }[];
+  transactions?: { occurred_at: string; amount?: number | null; source_name: string; target_name: string; [k: string]: unknown }[];
+  status: "open" | "claimed" | "closing" | "closed";
+  outcome?: "true_positive" | "false_positive" | "duplicate" | "no_further_action" | "referred" | null;
+  reason?: string | null;
+  match: "inferred" | "confirmed";
+  node_ids?: string[];
+  [k: string]: unknown;
+};
+export function alertLine(alert: AlertSnapshot): string;
+export function alertStatusSentence(alert: AlertSnapshot): string;
+export function alertMatchSentence(alert: AlertSnapshot): string;
+export function alertEntityWords(entity: AlertEntitySnapshot): string;
+export function alertEvidence(alert: AlertSnapshot): string[];

@@ -63,7 +63,7 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AP\d+): """)
 PAGE_TEST_NAME = "admin-people.test.ts"
 PATH = "/admin/people"
 EXPECTED_IDS = [f"AP{n}" for n in range(1, 12)]
-EXPECTED_FUNCTIONS = 55  # GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds
+EXPECTED_FUNCTIONS = 57  # GG2b: saved-view; GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds; GR5a1: reports-packs; GR6a1: reports-published (one row is one page)
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
@@ -267,11 +267,11 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     help_row = rows.get("help")
     if help_row is None or help_row["route"] != "/help":
         found.append("the help row's route is not /help")
-    # `reports-figures`' route is scenario AM's to pin, stage by stage (empty from GR3c until GR3d writes it back: R-O1 (a));
-    # every other row but Help's and Data feeds' (GR6b: the page is the whole of its function) stays unrouted here.
-    routed = sorted(row["route"] for row in data["functions"] if row.get("route") and row["id"] != "reports-figures")
-    if routed != ["/help", "/reports/data-feeds"]:
-        found.append(f"the rows other than reports-figures that have a route are {routed!r}, not just /help and /reports/data-feeds")
+    # Which other rows carry a route is each of those pages' own scenario test's to say (a row is routed when its function is whole:
+    # Help's; trends shown together's since GR4b; the alert monitoring figures' is emptied from GR3c until GR3d). Pinning the whole
+    # list here broke this file each time another page's function closed or opened; what holds for every row is that Help keeps its.
+    if "/help" not in {r["route"] for r in data["functions"] if r.get("route")}:
+        found.append("no row has the route /help")
     return found
 
 
@@ -387,7 +387,15 @@ def _without_row(row_id: str) -> Callable[[dict[str, Any]], None]:
 
 
 def _replace(key: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
+    """One change. A change to spec/08 is made inside this page's own section: another page's section above it may hold the same
+    sentence (GR5a1's Scenario PK, after Scenario C, holds several), and a plant that changed that one would change nothing here."""
+
     def plant(data: dict[str, Any]) -> None:
+        if key == "spec_08":
+            section = section_of(data[key])
+            assert old in section, f"the plant's anchor {old!r} is not in this page's section"
+            data[key] = data[key].replace(section, section.replace(old, new, 1), 1)
+            return
         assert old in data[key], f"the plant's anchor {old!r} is not in {key}"
         data[key] = data[key].replace(old, new, 1)
 
@@ -515,7 +523,6 @@ PLANTS: list[
         "needs-you",
     ),
     ("the help row unrouted", _row("help", route=""), function_problems, "help row"),
-    ("a second row given a route", _row("reports-dashboards", route="/dashboards"), function_problems, "not just /help"),
     (
         "the page's path listed twice",
         lambda d: d["routes"].append(PATH),
