@@ -10,6 +10,35 @@
 <p>{{ words.lede }}</p>
 <div class="live-graph__graph" id="live-graph" data-groups-worker="{{ assetIfBuilt('modules/communities-worker.ts') }}" hidden>
 <p class="live-graph__status" id="live-graph-status" role="status" aria-live="polite">{{ words.connecting }}</p>
+{#- GG2f3: the case past the cap. Shown by the module on the stream's over-cap frame, never with scripts off (the page cannot know). The
+    types are the ontology's, put in by the module from its read; the form posts to the saved view page's own path. -#}
+<div class="live-graph__over-cap" id="live-graph-over-cap" hidden>
+<h2 id="live-graph-over-cap-heading">{{ overCap.formTitle }}</h2>
+<p>{{ overCap.formLede }}</p>
+<form method="post" action="/cases/views" aria-labelledby="live-graph-over-cap-heading">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="kind" value="nodes" id="live-graph-over-cap-kind">
+<input type="hidden" name="back" value="graph">
+<div class="govuk-form-group"><label class="govuk-label" for="live-graph-over-cap-name">{{ overCap.name }}</label>
+<input class="govuk-input" id="live-graph-over-cap-name" name="name" type="text" maxlength="200" value="{{ overCap.defaultName(view.name) }}"></div>
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ overCap.types }}</legend>
+<div class="govuk-checkboxes" id="live-graph-over-cap-types"><p>{{ overCap.noTypes }}</p></div>
+</fieldset>
+{% for which, label in [["from", overCap.from], ["to", overCap.to]] %}
+<fieldset class="govuk-fieldset" role="group" aria-describedby="live-graph-over-cap-hint"><legend class="govuk-fieldset__legend">{{ label }}</legend>
+<div class="govuk-date-input">
+<div class="govuk-date-input__item"><label class="govuk-label" for="live-{{ which }}-day">{{ overCap.day }}</label><input class="govuk-input govuk-date-input__input" id="live-{{ which }}-day" name="{{ which }}-day" type="text" inputmode="numeric"></div>
+<div class="govuk-date-input__item"><label class="govuk-label" for="live-{{ which }}-month">{{ overCap.month }}</label><input class="govuk-input govuk-date-input__input" id="live-{{ which }}-month" name="{{ which }}-month" type="text" inputmode="numeric"></div>
+<div class="govuk-date-input__item"><label class="govuk-label" for="live-{{ which }}-year">{{ overCap.year }}</label><input class="govuk-input govuk-date-input__input" id="live-{{ which }}-year" name="{{ which }}-year" type="text" inputmode="numeric"></div>
+</div></fieldset>
+{% endfor %}
+<p id="live-graph-over-cap-hint" class="govuk-hint">{{ overCap.windowHint }}</p>
+<button type="submit" class="govuk-button">{{ overCap.save }}</button>
+</form>
+<p><button type="button" class="btn" data-action="try-again">{{ overCap.tryAgain }}</button> <span class="govuk-hint">{{ overCap.tryAgainHint }}</span></p>
+<p>{{ overCap.batch }}</p>
+</div>
 <p id="live-graph-help" class="govuk-hint">{{ words.canvasHelp }}</p>
 <div class="live-graph__zoom" role="group" aria-label="Zoom">
 <button type="button" class="btn" data-action="zoom-in">{{ words.zoomIn }}</button>
@@ -19,8 +48,17 @@
 <section class="live-graph__legend" id="live-graph-legend" data-position="top-right" aria-labelledby="live-graph-legend-heading">
 <h2 id="live-graph-legend-heading"><button type="button" class="btn" data-action="legend-fold" aria-expanded="true">{{ words.legend }}</button></h2>
 <ul class="live-graph__legend-types" id="live-graph-legend-types"></ul>
+<h3 id="live-graph-legend-icons-heading" hidden>{{ words.legendIcons }}</h3>
+<ul class="live-graph__legend-icons" id="live-graph-legend-icons" aria-labelledby="live-graph-legend-icons-heading" hidden></ul>
 <button type="button" class="btn" data-action="legend-move">{{ words.moveLegend }}</button>
 </section>
+<p><button type="button" class="btn" data-action="labels" aria-expanded="false" aria-controls="live-graph-labels">{{ words.labels }}</button></p>
+<div class="live-graph__labels" id="live-graph-labels" role="group" aria-labelledby="live-graph-labels-heading" hidden>
+<h2 id="live-graph-labels-heading">{{ words.labelsTitle }}</h2>
+<p>{{ words.labelsKept }}</p>
+<div id="live-graph-labels-pickers"></div>
+<button type="button" class="btn" data-action="labels-close">{{ words.labelsClose }}</button>
+</div>
 <p><button type="button" class="btn" data-action="links-among" hidden>{{ words.showLinksAmong }}</button></p>
 <div class="live-graph__canvas network-canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help"></div>
 <p class="live-graph__announce" id="live-graph-announce" role="status" aria-live="polite"></p>
@@ -30,6 +68,17 @@
 <p id="live-graph-selection-actions"></p>
 </div>
 <p><button type="button" class="btn" data-action="show-hidden-links" hidden>{{ words.showHidden }}</button></p>
+<p id="live-graph-lit" role="status" aria-live="polite" hidden></p>
+{#- GG3i: playback, shown by the module once its one first-seen read says there is something to play. -#}
+<div class="live-graph__playback" id="live-graph-playback" role="group" aria-label="{{ words.playback }}" hidden>
+<button type="button" class="btn" data-action="play" aria-pressed="false">{{ words.play }}</button>
+<label class="label" for="live-graph-speed">{{ words.speed }}</label>
+<select id="live-graph-speed">{% for speed in [0.5, 1, 2, 4, 8] %}<option value="{{ speed }}"{% if speed == 1 %} selected{% endif %}>{{ speed }} times</option>{% endfor %}</select>
+<button type="button" class="btn" data-action="play-start">{{ words.playStart }}</button>
+<p id="live-graph-playback-at" role="status" aria-live="polite"></p>
+</div>
+<p id="live-graph-playback-none" hidden></p>
+<p><button type="button" class="btn" data-action="select-lit" hidden>{{ words.selectLit }}</button></p>
 <div class="live-graph__save" id="live-graph-save" hidden>
 <h2 id="live-graph-save-heading">{{ words.saveTitle }}</h2>
 <label class="label" for="live-graph-save-name">{{ words.saveName }}</label>
@@ -85,7 +134,7 @@
 <dt>{{ words.panelDrawn }}</dt><dd id="live-graph-panel-drawn"></dd>
 </dl>
 </div>
-<section class="matrix-view" id="live-matrix" aria-labelledby="live-matrix-heading">
+<section class="matrix-view matrix-view--in-flow" id="live-matrix" aria-labelledby="live-matrix-heading">
 <h2 id="live-matrix-heading">{{ words.matrix }}</h2>
 <p id="live-matrix-keys" class="govuk-hint">{{ words.matrixKeys }}</p>
 <p><button type="button" class="btn" data-action="sort-strength">{{ words.sortStrength }}</button> <button type="button" class="btn" data-action="sort-rarity">{{ words.sortRarity }}</button></p>

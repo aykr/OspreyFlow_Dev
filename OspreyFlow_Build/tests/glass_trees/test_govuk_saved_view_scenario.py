@@ -50,6 +50,8 @@ FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "saved-view.test.ts"
 MATRIX_TEST = PAGES / "test" / "govuk" / "view-matrix.test.ts"
+OVERCAP_TEST = PAGES / "test" / "govuk" / "view-over-cap.test.ts"
+FIRST_SEEN_TEST = PAGES / "test" / "govuk" / "view-first-seen.test.ts"
 MATRIX_WORDS = PAGES / "server" / "views" / "matrixWords.ts"
 BROWSER_TESTS = [
     PAGES / "test" / "govuk" / "saved-view.spec.ts",
@@ -71,11 +73,17 @@ ID = re.compile(r"^GV\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(GV\d+): """)
 PAGE_TEST_NAME = "saved-view.test.ts"
 MATRIX_TEST_NAME = "view-matrix.test.ts"
+OVERCAP_TEST_NAME = "view-over-cap.test.ts"
+FIRST_SEEN_TEST_NAME = "view-first-seen.test.ts"
 PATH = "/cases/views"
 #: GG2b's rows, then GG2d's Matrix rows: each row names its slice's page test, and its own row of FUNCTIONS.yaml carries it.
 PAGE_IDS = [f"GV{n}" for n in range(1, 17)]
 MATRIX_IDS = [f"GV{n}" for n in range(17, 29)]
-EXPECTED_IDS = PAGE_IDS + MATRIX_IDS
+#: GG2f3's: the view past the cap, its *Save a smaller view* form and *Try again*; carried by the page's own row, as its POST is the page's.
+OVERCAP_IDS = [f"GV{n}" for n in range(29, 38)]
+#: GG3i's: the First seen table, with scripts off in place of playback (the owner's P1 (a)).
+FIRST_SEEN_IDS = [f"GV{n}" for n in range(38, 42)]
+EXPECTED_IDS = PAGE_IDS + MATRIX_IDS + OVERCAP_IDS + FIRST_SEEN_IDS
 ROW = "saved-view"
 MATRIX_ROW = "matrix-ownership"
 ROW_NAME = "A saved view, drawn read-only, and its graph as tables"
@@ -127,6 +135,19 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the reader's label choice, scripts on only": ("GV26",),
     "no internal id in the Matrix": ("GV27",),
     "I1 and I13 for the Matrix": ("GV28",),
+    "past the cap: the form, Try again, the batch sentence, no 'None of these'": ("GV29",),
+    "the save's body in the route's own names, then one open, then a 303": ("GV30",),
+    "a window alone against an items cap, nothing sent": ("GV31",),
+    "nothing chosen, or a bad window, nothing sent": ("GV32",),
+    "still past the cap: deleted, said": ("GV33",),
+    "holding nothing: deleted, said": ("GV34",),
+    "every read and write as the person; the refusals (rule 4)": ("GV35",),
+    "the types from the ontology, never the case; no internal id": ("GV36",),
+    "the fixture refuses as the route does": ("GV37",),
+    "the First seen table: one read of the view's own items, in order, undated last": ("GV38",),
+    "the table's read as the person; an item no longer seen left out (rule 4)": ("GV39",),
+    "the read failing said, the page standing": ("GV40",),
+    "no internal id; the scripts-off table under the existing line": ("GV41",),
 }
 
 #: The Matrix's offered ids (the brief's item 4), each a `MATRIX_ACTIONS` id, and those it leaves to GG2e2.
@@ -274,6 +295,8 @@ def inputs() -> dict[str, Any]:
         "routes": yaml.safe_load(read(ROUTES))["routes"],
         "page_test": read(PAGE_TEST),
         "matrix_test": read(MATRIX_TEST),
+        "overcap_test": read(OVERCAP_TEST),
+        "first_seen_test": read(FIRST_SEEN_TEST),
         "matrix_words": read(MATRIX_WORDS),
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
@@ -305,7 +328,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{row_id} runs on {tree!r}: the saved view page is the GOV.UK tree's")
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        own_test = MATRIX_TEST_NAME if row_id in MATRIX_IDS else PAGE_TEST_NAME
+        own_test = MATRIX_TEST_NAME if row_id in MATRIX_IDS else OVERCAP_TEST_NAME if row_id in OVERCAP_IDS else FIRST_SEEN_TEST_NAME if row_id in FIRST_SEEN_IDS else PAGE_TEST_NAME
         if own_test not in page_test:
             found.append(f"{row_id} names no page test ({own_test})")
     if list(rows) != EXPECTED_IDS:
@@ -314,7 +337,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    for name, key, ids in ((PAGE_TEST_NAME, "page_test", PAGE_IDS), (MATRIX_TEST_NAME, "matrix_test", MATRIX_IDS)):
+    for name, key, ids in ((PAGE_TEST_NAME, "page_test", PAGE_IDS), (MATRIX_TEST_NAME, "matrix_test", MATRIX_IDS), (OVERCAP_TEST_NAME, "overcap_test", OVERCAP_IDS), (FIRST_SEEN_TEST_NAME, "first_seen_test", FIRST_SEEN_IDS)):
         named_in_tests = set(TITLE.findall(data[key]))
         for row_id in sorted(set(ids) & set(rows) - named_in_tests):
             found.append(f"{row_id} names {name} but no case of it is titled {row_id}")
@@ -371,14 +394,14 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         return [f"the {ROW} row is missing"]
     section_ids = list(rows_of(section_of(data["spec_08"])))
     ids = [item.strip() for item in str(row.get("scenario", "")).split(",") if item.strip()]
-    if ids != PAGE_IDS or ids != section_ids[: len(PAGE_IDS)]:
-        found.append(f"the {ROW} row's scenario is {row.get('scenario')!r}, not GG2b's ids")
+    if ids != PAGE_IDS + OVERCAP_IDS + FIRST_SEEN_IDS or ids != section_ids[: len(PAGE_IDS)] + section_ids[len(PAGE_IDS) + len(MATRIX_IDS) :]:
+        found.append(f"the {ROW} row's scenario is {row.get('scenario')!r}, not GG2b's ids and GG2f3's")
     matrix = rows.get(MATRIX_ROW)
     if matrix is None:
         found.append(f"the {MATRIX_ROW} row is missing")
     else:
         matrix_ids = [item.strip() for item in str(matrix.get("scenario", "")).split(",") if item.strip()]
-        if matrix_ids != MATRIX_IDS or matrix_ids != section_ids[len(PAGE_IDS) :]:
+        if matrix_ids != MATRIX_IDS or matrix_ids != section_ids[len(PAGE_IDS) : len(PAGE_IDS) + len(MATRIX_IDS)]:
             found.append(f"the {MATRIX_ROW} row's scenario is {matrix.get('scenario')!r}, not GG2d's ids")
         if str(matrix.get("slice")) != "GG2d" or matrix.get("route") != "":
             found.append(f"the {MATRIX_ROW} row's slice is not GG2d, or it has a route")
@@ -404,7 +427,7 @@ def module_problems(data: dict[str, Any]) -> list[str]:
         ("its id", f'id: "{ROW}"'),
         ("its path", f'path: "{PATH}"'),
         ("the GOV.UK tree alone", 'trees: ["govuk"]'),
-        ("GET alone", 'methods: ["GET"]'),
+        ("GET and the form's POST alone (GG2f3)", 'methods: ["GET", "POST"]'),
     ):
         if needle not in text:
             found.append(f"the page module does not name {label}: {needle!r}")
@@ -665,7 +688,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the page's path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/views"'), module_problems, "its path"),
     ("the page for both trees", _replace("page_module", 'trees: ["govuk"]', 'trees: ["default", "govuk"]'), module_problems, "GOV.UK tree alone"),
-    ("the page answering POST", _replace("page_module", 'methods: ["GET"]', 'methods: ["GET", "POST"]'), module_problems, "GET alone"),
+    ("the page answering DELETE as well", _replace("page_module", 'methods: ["GET", "POST"]', 'methods: ["GET", "POST", "DELETE"]'), module_problems, "GET and the form's POST alone"),
     ("the page under another row", _replace("page_module", f'id: "{ROW}"', 'id: "cases-and-views"'), module_problems, "its id"),
     (
         "the page left out of the table of pages",
