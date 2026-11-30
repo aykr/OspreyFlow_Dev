@@ -7,7 +7,8 @@
 // (`style-src 'self' 'nonce-…'`) refuses a style attribute written in markup or by `setAttribute`, and does not refuse a
 // write through the CSSOM, which is what `setProperty` is.
 //
-// `setFrameSize.test.ts` fails if any other file in this folder or in `apps/pages/modules/` writes a style.
+// `setFrameSize.test.ts` fails if any other file in this folder or in `apps/pages/modules/` writes a style, but for the
+// other helper the pattern note lists (the graph pages' `setCanvasHeight`).
 import type { ResizeAxis } from "./panelFrameStore";
 
 /** The custom property each size is put in. The stylesheet reads these names and no others. */
