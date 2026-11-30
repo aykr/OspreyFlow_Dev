@@ -77,7 +77,8 @@ test.describe("the site plans by keyboard", () => {
     await withSites(assets, async ({ calls, base }) => {
       await openSites(page, base);
       await tabTo(page, 'input[name="rows"]');
-      await page.keyboard.press("Control+A");
+      // `ControlOrMeta`: on macOS, Control+A only moves the cursor to the start, and the field's "10" would become "610".
+      await page.keyboard.press("ControlOrMeta+A");
       await page.keyboard.type("6");
       await tabTo(page, 'button[data-site="grid"]');
       await page.keyboard.press("Enter");

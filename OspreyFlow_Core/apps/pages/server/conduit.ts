@@ -94,11 +94,7 @@ export async function conduitFor(
       form.append(name, new Blob([new Uint8Array(data)]), filename);
       body = form;
     }
-    if (call.deadline !== undefined) {
-      // A call with its own deadline goes by Node's own request, which sends a string; no such call carries a file (merge of GA1b and GG5e1).
-      if (body instanceof FormData) throw new Error("pages: a call with its own deadline cannot carry a multipart body");
-      return waiting(url, call.method ?? "GET", headers, body, call.deadline, log);
-    }
+    if (call.deadline !== undefined && !(body instanceof FormData)) return waiting(url, call.method ?? "GET", headers, body, call.deadline, log);
     let response: Response;
     try {
       response = await fetch(url, {

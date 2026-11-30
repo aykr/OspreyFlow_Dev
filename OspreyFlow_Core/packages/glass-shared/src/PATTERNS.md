@@ -20,12 +20,13 @@ is allowed**. A write that is not on the list is not allowed.
 | --- | --- | --- |
 | `setFrameSize(element, axis, px)` | `layout/setFrameSize.ts` | One custom property on one element: `--panel-frame-side-width`, `--panel-frame-timeline-height` or `--panel-frame-panel-height`, in whole pixels. With no size, it takes the property away. |
 | `setCanvasHeight(element, pixels)` | `apps/pages/modules/graph/live-graph.page.ts` and `apps/pages/modules/graph/saved-view.page.ts`, one in each, the same text | The height of the graph's own container, in pixels: the drawing library needs the container to have a height before it draws (slices GG2b and GG2e1). |
+| `setMapHeight(element, pixels)` | `apps/pages/modules/map/case-map.page.ts` and `apps/pages/modules/map/site-plan.page.ts`, one in each, the same text | The height of the map's own container, in pixels: the map library needs the container to have a height before it draws (slices GG5b2 and GG5e1). |
 
 The stylesheet reads each of `setFrameSize`'s properties and holds the default (`packages/design/panelFrame.css`). The pages' policy
 (`style-src 'self' 'nonce-…'`) does not refuse a write through the CSSOM. It does refuse a `style` attribute in markup or
 set by `setAttribute`. `layout/setFrameSize.test.ts` fails if any other source file in `layout/` or in
-`apps/pages/modules/` writes a style or a style rule, or if one of the two graph modules writes one outside its helper as
-it is written. A new write needs a row here, in the same change as its helper.
+`apps/pages/modules/` writes a style or a style rule, or if one of the two graph modules or the two map modules writes one
+outside its helper as it is written. A new write needs a row here, in the same change as its helper.
 
 ## The panel frame
 

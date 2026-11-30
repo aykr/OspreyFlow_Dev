@@ -3,6 +3,17 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 08:45 UTC: FOR THE OWNER'S HAND, when he is back (the conductor)
+
+- **MAP1 may need a second accept line.** Its accept of 07:25 was for tip `c15e596f`. GRAPH2's landing then made it conflict with main (`glassShared.d.ts`), so it went back to its builder under rule 5, with no round spent. If its light seat returns the same three findings (backlog rows 81 to 83) on the new tip, it merges only on a second line:
+
+  ```
+  printf 'MAP1\taccept\t2026-11-30\n' >> OspreyFlow_Build/process/lanes/v062/resume.tsv
+  ```
+
+  Until then, every other unit carries on.
+- **FRM1b** also went back to its builder under rule 5, after GRAPH2 (spec/08, `glassShared.d.ts` and the cases tests). Its last light seat found nothing, so it needs no line.
+
 ## 30 November 2026, about 07:00 UTC: the Mac's 16,384 local ports (the owner, in chat)
 
 1. **The reds of this morning's builder Stop runs that read `EADDRNOTAVAIL`, or a page test timing out at 5,000 ms, were the Mac running out of local ports, not the parts.** That covers GRAPH2, MAP1 and FRM1b, and any such red before now. FRM1b's builder measured 10,502 of 16,384 ports in `TIME_WAIT`. The owner has no sudo on this Mac, so the port range and its wait stay as they are.
