@@ -32,7 +32,8 @@ APP = CORE / "services" / "api" / "app.py"
 
 SECTION = "## Scenario TH"
 PAGE_TEST_NAME = "frame-appearance.test.ts"
-EXPECTED_IDS = [f"TH{n}" for n in range(41, 51)]
+#: AD4c's TH41 to TH50, then AD4e's frame rows (TH61 to TH63).
+EXPECTED_IDS = [f"TH{n}" for n in range(41, 51)] + ["TH61", "TH62", "TH63"]
 ROW = "govuk-frame"
 TITLE = re.compile(r"""\bit\(\s*(?:"|')((?:TH|FR)\d+): """)
 

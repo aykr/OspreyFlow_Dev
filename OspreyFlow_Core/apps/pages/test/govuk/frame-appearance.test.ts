@@ -405,4 +405,74 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     // The read answered well: nothing of the fallback is said (the session event's line is another route's, which this fixture does not serve).
     expect(said.filter((line) => line.startsWith("pages: appearance:"))).toEqual([]);
   });
+
+  it("TH61: the wider list drawn: header links after the places, footer links then the statement links in place of GF1's, then the statement", async () => {
+    const reader: Reader = { token: bearer(), rights: ["investigate"] };
+    const w = await world({
+      readers: [reader],
+      appearance: {
+        ...ROUTE,
+        header_links: [{ text: "Help", href: "/help" }, { text: "Department", href: "https://www.example.gov.uk/" }],
+        footer_links: [{ text: "Guidance", href: "/help" }],
+        footer_statement: "Orders shown here are synthetic.",
+        accessibility_statement: "https://www.example.gov.uk/accessibility",
+        privacy_notice: "/help#privacy",
+      },
+    });
+    const who = await signIn(w.app);
+    const html = (await getAs(w.app, who.cookie)).text;
+    const header = headerOf(html);
+    const nav = /<nav class="govuk-header-links" aria-label="Service links">([\s\S]*?)<\/nav>/.exec(header)?.[1] ?? "";
+    expect([...nav.matchAll(/<a\b[^>]*>[^<]*<\/a>/g)].map((m) => m[0])).toEqual([
+      '<a class="govuk-header-links__item" href="/help">Help</a>',
+      '<a class="govuk-header-links__item" href="https://www.example.gov.uk/" rel="noopener noreferrer">Department</a>',
+    ]);
+    // After the places the person's rights open.
+    expect(header.indexOf('class="govuk-places"')).toBeLessThan(header.indexOf('class="govuk-header-links"'));
+    const footer = footerOf(html);
+    const links = [...footer.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map((m) => [m[2], /href="([^"]*)"/.exec(m[1] as string)?.[1]]);
+    expect(links).toEqual([
+      ["Guidance", "/help"],
+      ["Accessibility statement", "https://www.example.gov.uk/accessibility"],
+      ["Cookies", "/accessibility-statement#cookies"],
+      ["Privacy notice", "/help#privacy"],
+    ]);
+    expect(footer).not.toContain('href="/accessibility-statement"');
+    expect(footer).toMatch(/<p class="app-footer__statement">Orders shown here are synthetic\.<\/p>/);
+    expect(html).not.toMatch(/target=/);
+    // Unset, GF1's own two targets and no privacy link.
+    const bare = await world();
+    const someone = await signIn(bare.app);
+    const plain = footerOf((await getAs(bare.app, someone.cookie)).text);
+    expect([...plain.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(["/accessibility-statement", "/accessibility-statement#cookies"]);
+    expect(headerOf((await getAs(bare.app, someone.cookie)).text)).not.toContain("govuk-header-links");
+  });
+
+  it("TH62: a link text of markup in a hand-edited answer is not drawn: the strict reading refuses the body, and the fallback is drawn", async () => {
+    for (const over of [
+      { header_links: [{ text: "<script>x</script>", href: "/help" }] },
+      { footer_links: [{ text: "Help", href: "javascript:alert(1)" }] },
+      { footer_links: [{ text: "Help", href: "/help", target: "_blank" }] },
+      { footer_statement: "{{ 7*7 }}" },
+      { privacy_notice: "//elsewhere.example/" },
+      { header_links: Array.from({ length: 9 }, (_, n) => ({ text: `L${n}`, href: "/help" })) },
+    ]) {
+      const w = await world({ answers: { "GET /v1/appearance": { status: 200, body: told(over) } } });
+      const who = await signIn(w.app);
+      const html = (await getAs(w.app, who.cookie)).text;
+      expect(html, JSON.stringify(over)).not.toContain("<script>x</script>");
+      expect(textOf(headerOf(html)), JSON.stringify(over)).toContain("Environment department");
+      expect(w.logs, JSON.stringify(over)).toContain(APPEARANCE_LOG.invalid);
+    }
+    expect(readAppearance(told({ header_links: [{ text: "Help", href: "/help" }] }))?.wider.headerLinks).toEqual([{ text: "Help", href: "/help", outside: false }]);
+  });
+
+  it("TH63: every page's stops take the header links after the places and the footer links before the statements", async () => {
+    const w = await world({ appearance: { ...ROUTE, header_links: [{ text: "Help", href: "/help" }], footer_links: [{ text: "Guidance", href: "/help" }] } });
+    const who = await signIn(w.app);
+    const html = strip((await getAs(w.app, who.cookie)).text);
+    const stops = [...html.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => textOf(m[2] as string));
+    expect(stops.slice(0, 5)).toEqual(["Skip to main content", "The Glass", "Help", "Sign out", "Your account"]);
+    expect(stops.slice(-3)).toEqual(["Guidance", "Accessibility statement", "Cookies"]);
+  });
 });

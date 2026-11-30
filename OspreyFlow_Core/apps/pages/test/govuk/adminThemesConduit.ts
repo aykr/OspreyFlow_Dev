@@ -36,7 +36,69 @@ export const NOT_A_KIND = "The logo must be a PNG (image/png) or an SVG (image/s
 const MAX_LOGO_BYTES = 256 * 1024;
 /** `services/api/app.py`'s `LOGO_POLICY`, which `test_govuk_frame_appearance_scenario.py` holds to the real route's text. */
 export const LOGO_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
-const THEMES_KEYS = ["service_name", "organisation", "phase", "banner_text"] as const;
+const THEMES_KEYS = [
+  "service_name", "organisation", "phase", "banner_text",
+  // The wider list (slice AD4e; `packages/schemas/appearance.py`).
+  "header_links", "footer_links", "footer_statement", "sign_in_sentence", "accessibility_statement", "privacy_notice", "cookies",
+] as const;
+const WIDER_KEYS = ["header_links", "footer_links", "footer_statement", "sign_in_sentence", "accessibility_statement", "privacy_notice", "cookies"] as const;
+
+/**
+ * The wider list's refusals, as `packages/schemas/appearance.py` words them (slice AD4e). Held to the real check by the shared table
+ * `OspreyFlow_Build/tests/fixtures/appearance_wider/refusals.json`, which `test_appearance_wider_list.py` holds to the real validators
+ * and `admin-themes.test.ts` (TH60) to this function: a row this answers differently is a red case on one side or the other.
+ */
+export const WIDER_TABLE: { key: string; value: unknown; detail: string }[] = (
+  JSON.parse(readFileSync(fileURLToPath(new URL("../../../../../OspreyFlow_Build/tests/fixtures/appearance_wider/refusals.json", import.meta.url)), "utf8")) as {
+    rows: { key: string; value: unknown; detail: string }[];
+  }
+).rows;
+const PLAIN = "no < or >, no {{, {% or {#, and no line break";
+const plain = (v: string): boolean => !["<", ">", "{{", "{%", "{#", "\n", "\r"].some((m) => v.includes(m));
+function addressProblem(href: string): string | undefined {
+  if (href.includes("\\") || [...href].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return "the address must hold no backslash and no control character";
+  if (href.startsWith("/") && !href.startsWith("//")) return undefined;
+  if (href.slice(0, 8).toLowerCase() !== "https://") return "the address must start with / or https://";
+  const authority = href.slice(8).split(/[/?#]/)[0] ?? "";
+  if (authority.includes("@")) return "the address must not hold a name or a password";
+  if (authority.split(":")[0] === "") return "the address must name a host";
+  return undefined;
+}
+export function wideRefusal(sent: Record<string, unknown>): { field: string; detail: string } | undefined {
+  for (const [key, label, plural] of [["header_links", "Header link", "header links"], ["footer_links", "Footer link", "footer links"]] as const) {
+    const links = sent[key];
+    if (links === undefined || links === null) continue;
+    if (!Array.isArray(links)) return { field: key, detail: `${key} is not a valid setting` };
+    if (links.length > 8) return { field: key, detail: `There may be at most 8 ${plural}.` };
+    for (const [i, link] of links.entries()) {
+      const l = link as Record<string, unknown>;
+      if (typeof l !== "object" || l === null) return { field: key, detail: `${key} is not a valid setting` };
+      // As the real check words a key the link does not take (pydantic's `extra_forbidden`, read by `_words_for`).
+      if (Object.keys(l).some((k) => k !== "text" && k !== "href")) return { field: key, detail: `${key} is not a Themes setting.` };
+      if (typeof l["text"] !== "string" || typeof l["href"] !== "string") return { field: key, detail: `${key} must be text` };
+      const text = l["text"];
+      if (text.length < 1 || text.length > 60 || text.trim() === "") return { field: key, detail: `${label} ${i + 1}: the link text must be 1 to 60 characters.` };
+      if (!plain(text)) return { field: key, detail: `${label} ${i + 1}: the link text must be plain text: ${PLAIN}.` };
+      const problem = addressProblem(l["href"]);
+      if (problem) return { field: key, detail: `${label} ${i + 1}: ${problem}.` };
+    }
+  }
+  for (const [key, label] of [["footer_statement", "The footer statement"], ["sign_in_sentence", "The sign-in sentence"]] as const) {
+    const words = sent[key];
+    if (words === undefined || words === null) continue;
+    if (typeof words !== "string" || words.trim() === "" || words.length > 500 || !plain(words)) {
+      return { field: key, detail: `${label} must be plain text of at most 500 characters: ${PLAIN}.` };
+    }
+  }
+  for (const [key, label] of [["accessibility_statement", "Accessibility statement"], ["privacy_notice", "Privacy notice"], ["cookies", "Cookies"]] as const) {
+    const href = sent[key];
+    if (href === undefined || href === null) continue;
+    if (typeof href !== "string") return { field: key, detail: `${key} must be text` };
+    const problem = addressProblem(href);
+    if (problem) return { field: key, detail: `${label}: ${problem}.` };
+  }
+  return undefined;
+}
 const PHASES = ["alpha", "beta", "live", "none"];
 
 interface Answer {
@@ -73,6 +135,13 @@ export interface Appearance {
   organisation: string | null;
   phase: string;
   banner_text?: string | null;
+  header_links?: { text: string; href: string }[] | null;
+  footer_links?: { text: string; href: string }[] | null;
+  footer_statement?: string | null;
+  sign_in_sentence?: string | null;
+  accessibility_statement?: string | null;
+  privacy_notice?: string | null;
+  cookies?: string | null;
 }
 export interface ThemesConduitOptions {
   readers: Reader[];
@@ -117,6 +186,8 @@ function themesRefusal(body: unknown): { status: number; body: unknown } | undef
   if (banner !== undefined && banner !== null && (typeof banner !== "string" || banner.trim() === "" || banner.length > 200 || /[\r\n]/.test(banner))) {
     return { status: 422, body: refusal({ error: "appearance_refused", field: "banner_text", detail: BANNER_WORDS }) };
   }
+  const wide = wideRefusal(sent);
+  if (wide) return { status: 422, body: refusal({ error: "appearance_refused", ...wide }) };
   return undefined;
 }
 
@@ -142,7 +213,7 @@ export async function themesConduit(options: ThemesConduitOptions): Promise<Them
   if (options.logo) state.logo = { ...options.logo, sha256: createHash("sha256").update(options.logo.data).digest("hex") };
   const told = (): Record<string, unknown> => {
     const a: Record<string, unknown> = { ...state.appearance };
-    if (a["banner_text"] === null || a["banner_text"] === undefined) delete a["banner_text"];
+    for (const key of ["banner_text", ...WIDER_KEYS]) if (a[key] === null || a[key] === undefined) delete a[key];
     if (state.logo) a["logo"] = { address: "/v1/appearance/logo", sha256: state.logo.sha256 };
     return a;
   };
@@ -202,6 +273,7 @@ export async function themesConduit(options: ThemesConduitOptions): Promise<Them
           organisation: (sent["organisation"] as string | null | undefined) ?? null,
           phase: (sent["phase"] as string | undefined) ?? "none",
           banner_text: (sent["banner_text"] as string | null | undefined) ?? null,
+          ...Object.fromEntries(WIDER_KEYS.map((key) => [key, sent[key] ?? null])),
         };
         return send(200, told());
       }

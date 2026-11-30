@@ -48,7 +48,8 @@ SECTION = "## Scenario TH"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(TH\d+): """)
 PAGE_TEST_NAME = "admin-themes.test.ts"
 KEYBOARD_ONLY = {"TH39"}
-EXPECTED_IDS = [f"TH{n}" for n in range(27, 41)]
+#: AD4b's TH27 to TH40, then AD4e's form (TH60).
+EXPECTED_IDS = [f"TH{n}" for n in range(27, 41)] + ["TH60"]
 #: What the admin row holds before TH's GOV.UK ids: every section's scenario so far, ending with DP's (slice AD3w).
 LAST_BEFORE = [f"DP{n}" for n in range(1, 7)]
 

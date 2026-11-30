@@ -221,3 +221,18 @@ def test_th59_good_values_are_saved_in_order_and_audited(world: World) -> None:
         "footer_links" not in config.model_dump() and config.model_dump()["header_links"] == eight
     )
     assert "header_links" not in INSTALLED.model_dump()
+
+
+#: The shared table of refusals (`tests/fixtures/appearance_wider/refusals.json`): the page tests' fixture Conduit answers each row
+#: in the same words (`admin-themes.test.ts`, TH60), so this case holds the fixture to the real check (rule 15).
+TABLE = json.loads(
+    (Path(__file__).resolve().parents[2] / "fixtures" / "appearance_wider" / "refusals.json").read_text(encoding="utf-8")
+)["rows"]
+
+
+@pytest.mark.parametrize("row", TABLE, ids=[f"{r['key']}-{n}" for n, r in enumerate(TABLE)])
+def test_th57_the_shared_table_is_the_real_checks_words(world: World, row: dict[str, Any]) -> None:
+    refused = _put("admin-token", {**CHANGED, row["key"]: row["value"]})
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"] == {"error": "appearance_refused", "field": row["key"], "detail": row["detail"]}
+    assert world.stamp() == (False, b"")
