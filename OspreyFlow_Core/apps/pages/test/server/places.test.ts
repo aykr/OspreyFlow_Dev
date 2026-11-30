@@ -113,7 +113,8 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
       ["1 Model", `/_fixture/govuk-model?case=${CASE_ID}`, false],
       // Sources is a page of the GOV.UK tree since IS5b1.
       ["2 Sources", `/studio/sources?case=${CASE_ID}`, false],
-      ["3 Pipelines", WORKSPACE, false],
+      // Pipelines is a page of the GOV.UK tree since IS4a, and its tab since the owner's ruling of 30 November 2026.
+      ["3 Pipelines", `/studio/pipelines?case=${CASE_ID}`, false],
       ["4 Runs", WORKSPACE, false],
       // Releases serves both trees since GS3.
       ["5 Releases", `/studio/releases?case=${CASE_ID}`, false],
