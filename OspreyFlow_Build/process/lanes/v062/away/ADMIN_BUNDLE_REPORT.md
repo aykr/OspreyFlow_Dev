@@ -12,6 +12,9 @@ made from `origin/main` at `dfd946fe4`. Nothing pushed; no container started but
    fitted on the Mac, `57381f72`, level with main), taking its side where the same lines differ from what came from `catchup/frame`;
    merge `catchup/themes2` (its report is in). READY when the frame, Admin, Inspect and Themes are in, the gate is green, and the
    branch is level with `origin/main`.
+4. Then (30 November, restart after the memory kill at about 11:45): commit the killed session's fix if sound; merge
+   `origin/main` (RULES1, and the one-worker page-test setting for macOS, kept); merge `catchup/welcome`; run the gate. Do not wait
+   for FRM1b on main.
 
 ## The units and parts, in order
 
@@ -26,8 +29,56 @@ made from `origin/main` at `dfd946fe4`. Nothing pushed; no container started but
 5. **THM2, `catchup/themes2`** (`THM2_UNIT_REPORT.md` was there when looked at once): AD4c, AD4e. Merged at `c67474130`.
    - **Not in it: AD4c2.** It was never built (THM2's report); until it is, the sign-in page does not follow Admin › Themes.
 6. **`origin/main`** (`f09cbc07e`, process records only). Merged at `2b42d3fdd`.
+7. **`origin/main` with RULES1** (`8c645190e`: merge: slice RULES1 (RM1), the RULES bundle; `f46be4739`, one page test file at a
+   time on macOS, kept). Merged at `ddbd7158d`.
+8. **WEL1, `catchup/welcome`** (`b25438076`): WL1, the Welcome section of Help, on base-FRM1b. Merged at `b48cd6be8`.
 
 ## Reds and their fixes
+
+### The killed session's uncommitted work (restart, 30 November)
+
+Read and found sound, committed in two:
+- `dd1bcb4c4` (THM2: AD4b): Admin › Themes' three audit actions (`appearance_changed`, `appearance_logo_changed`,
+  `appearance_reset`) classified in `audit_section.py`, and `AppearanceAdmin._audited` named `_audit_row`. The audit scan
+  (`test_audit_kinds.py`) knows a helper by its name; ModelAdmin's `_audited` takes its action second, Themes' third, so the scan read
+  the wrong argument.
+- `3ee4523b9` (FRM1: SI1, AD3d): three Build checks read the refusal words and the administration rights where the frame moved them,
+  in `packages/glass-shared` (`auth/refusals.ts`, `admin/roleOffer.ts`).
+
+### The RULES1 merge (`ddbd7158d`): 23 conflicts
+
+- **Append lists, main's first:** `spec/08` (WH, then the Admin scenarios AR to DI), the goldens registry (main's modules, then
+  AD3b's three), `test_page_goldens.py` (main's sections, then section 12, Admin › People), `glassShared.d.ts` (GR5a1's alert
+  snapshot, then the frame's, Admin's and the inspector's), `app.ts`'s imports.
+- **`scripts/page_goldens.py`:** main's (the same Build-folder fix, made on both sides).
+- **The routed-rows pins:** main's (RULES1 stopped pinning the whole list); its plants that gave `admin` or `top-bar-home` a route
+  now give one to `panel-frames` (`/panels`), which is in no list, as `admin` and `/` are now routed. `test_tree_parity.py`: main's
+  routed rows with Admin's and the frame's.
+- **`goldenConduit.ts`:** main's request-order rewrite, with AD3b's readers and the frame's shell reads kept.
+- **`packTrends.ts`, `packTrendsWords.ts`:** GR4b's order form and the frame's 401 words and markings, both.
+- **The alert queue's and monitoring's pins and keyboard cases:** main's golden worlds with the frame's account link and footer.
+
+### After the RULES1 merge, each its own commit
+
+- `3b195c0b3`: `goldenConduit` takes a read-only list (typecheck red); the queue's no-session case signs in before counting calls.
+- `7c5be208a`: alert monitoring's pins take the frame's place link and two reads beside RULES1's golden calls.
+- `b5f8bb57c`: RULES1's fourteen page tests clear the sign-in's Home render (FRM1's HM1) before a case reads the calls.
+- `eb0f092e8`: their call pins take the frame's two reads after each render's own (`frameRead.ts` gains `FRAME_PATHS`).
+- `d9adbdaaf`: the alert page's stops take the frame's; M4 draws main's template with GR4b's move form. The page service went from
+  49 red to 2445 green. Tests only; no product defect found.
+- `750c29e39`: RULES1's I8 check (a row's route is in the route list) leaves out `/`, the service's own route, which `routes.yaml`
+  says is never listed and which the frame's Home rows (HM1, NY1) carry.
+- `5c380d46c`: spec/08's RU30 and DF7 cite the run ledger's words in `packages/glass-shared/src/admin/operationsWords.ts`, where AD3l
+  moved them.
+- `936c30aa5` (INS1: AD4a1, AD4b): the appearance read and the logo's routes weighed in the export ledger, the census's non-JSON
+  routes and the Reports Viewer's open routes.
+- `7e97d28db` (INS1: AD4a2, AD4b; THM2: AD4e): the administration guide (both copies) names `ospreyflow appearance show` and
+  `reset`; Appendix A regenerated with the wider list (`tools/admin_guide_options.py` names the two link lists); the guide is version
+  2.46; the navigation-words check reads the page service's Admin section labels too (Themes is only there).
+
+### The WEL1 merge (`b48cd6be8`): 1 conflict
+
+`glassShared.d.ts`: both kept, this branch's first.
 
 ### The FRM1 merge (`99052255e`): 13 conflicts
 
@@ -113,6 +164,11 @@ THM2 holds `catchup/frame`, `catchup/inspect` and main, settled on its own; it d
 (To be filled after the full gate.)
 
 ## For the backlog
+
+- **The logo's PUT and DELETE have no response model:** they answer `AppearanceTold` through a bare `JSONResponse`, so the census
+  names them by hand. Giving them `response_model=AppearanceTold` would let the walk cover them.
+- **Two ways a page test clears the sign-in's Home render:** each file splices its fixture's calls after `signIn`. One helper that
+  signs in and clears would be one place.
 
 - **The test port race:** `closedAddress()` in the boards and cases tests frees a port and assumes nobody takes it. Under a full
   parallel run another fixture can take it, and the test then sees 401 where it wants 502 (BD10, BD26, CS38). Each passes alone.
