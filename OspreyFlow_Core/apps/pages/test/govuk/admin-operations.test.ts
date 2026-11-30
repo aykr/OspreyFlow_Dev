@@ -22,6 +22,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ADMIN_OPERATIONS_WORDS } from "../../server/views/adminOperationsWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -242,10 +243,10 @@ describe("Admin › Operations (the govuk tree)", () => {
   it("OP10: one render asks the ageing, the runs and the schedules once each, in order, then the rights; a schedule's runs ask the schedules then its runs", async () => {
     const w = await world();
     expect((await getAs(w, SECTION)).status).toBe(200);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/operations/ageing", "GET /v1/admin/operations/runs?days=7", "GET /v1/admin/schedules", "GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/operations/ageing", "GET /v1/admin/operations/runs?days=7", "GET /v1/admin/schedules", "GET /v1/me/rights", ...FRAME_READS]);
     const v = await world();
     expect((await getAs(v, RUNS_OF)).status).toBe(200);
-    expect(calls(v.conduit)).toEqual(["GET /v1/admin/schedules", "GET /v1/admin/schedules/pl-harbour/runs", "GET /v1/me/rights"]);
+    expect(calls(v.conduit)).toEqual(["GET /v1/admin/schedules", "GET /v1/admin/schedules/pl-harbour/runs", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("OP11: no form but the window's GET form and the sign-out, no write control, no script; the schedules with their runs links and no owner", async () => {

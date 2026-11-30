@@ -23,6 +23,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_MAPS_WORDS } from "../../server/views/adminMapsWords.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { textOf } from "../support/studioWorld.js";
 import { AREA_USES, BROWSER_FETCHED_KEY, DEFAULT_REMOVED, mapRefused } from "./adminMapsConduit.js";
 import type { Call, MapsConduit } from "./adminMapsConduit.js";
@@ -80,7 +81,7 @@ describe("Admin › Maps, providers and their keys (the govuk tree)", () => {
     const w = await world();
     const page = await getAs(w, HOSTED);
     expect(page.status).toBe(200);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/maps", "GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/maps", "GET /v1/me/rights", ...FRAME_READS]);
     expect(textOf(mainOf(page.text))).toContain("Hosted tiles (synthetic) (hosted-synthetic)");
     const section = await getAs(w, SECTION);
     expect(mainOf(section.text)).toContain('href="/admin?section=maps&amp;provider=hosted-synthetic"');

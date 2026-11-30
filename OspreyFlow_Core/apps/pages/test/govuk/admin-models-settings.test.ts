@@ -22,6 +22,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_MODELS_WORDS } from "../../server/views/adminModelsWords.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { textOf } from "../support/studioWorld.js";
 import { TEST_CONNECTED, refusedBy } from "./adminModelsConduit.js";
 import type { ModelsConduit } from "./adminModelsConduit.js";
@@ -50,7 +51,7 @@ describe("Admin › Models, defaults, limits, removing and testing (the govuk tr
       w.conduit.calls.splice(0);
       const res = await getAs(w, path);
       expect(res.status, path).toBe(200);
-      expect(calls(w.conduit), path).toEqual(["GET /v1/admin/models", "GET /v1/me/rights"]);
+      expect(calls(w.conduit), path).toEqual(["GET /v1/admin/models", "GET /v1/me/rights", ...FRAME_READS]);
       expect(formsOf(res.text).find((f) => f.action === path)?.method, path).toBe("post");
     }
     // The limits form holds the engine's own limits; the section and the engine's page link to the forms.

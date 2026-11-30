@@ -23,6 +23,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ADMIN_OPERATIONS_WORDS } from "../../server/views/adminOperationsWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -93,7 +94,7 @@ describe("Admin › Operations, the actions (the govuk tree)", () => {
     expect(form?.method).toBe("post");
     expect(form?.fields).toEqual(["_csrf", "action", "schedule", "cron", "timezone"]);
     expect(mainOf(res.text)).toContain('value="0 6 * * 1-5"');
-    expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/schedules", "/v1/me/rights"]);
+    expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/schedules", "/v1/me/rights", ...FRAME_READS.map((read) => read.slice("GET ".length))]);
     const refusedWorld = await world({ rights: ["manage_people"] });
     expect(notFoundProblems(await getAs(refusedWorld, CHANGE), await getAs(refusedWorld, NOWHERE))).toEqual([]);
     expect(notFoundProblems(await getAs(w, `${SECTION}&schedule=pl-unknown&change=1`), await getAs(w, NOWHERE))).toEqual([]);

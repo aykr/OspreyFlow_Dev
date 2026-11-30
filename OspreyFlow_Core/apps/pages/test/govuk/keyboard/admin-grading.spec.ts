@@ -9,6 +9,7 @@ import { ADMINISTER_SYSTEM, gradingConduit } from "../adminGradingConduit.js";
 import { MemorySessionStore } from "../../../server/sessionStore.js";
 import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
+import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
 import { generateSecret } from "../../support/secret.js";
 import { bearer } from "../../support/studioWorld.js";
 
@@ -62,7 +63,7 @@ test.describe("Admin › Grading scheme with scripts on", () => {
       await page.goto(`${base}/admin?section=grading-scheme`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin: Grading scheme");
       await expect(page.getByRole("table", { name: "The grades of 5x5x5", exact: true })).toHaveCount(1);
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Datasets", "a: Connections", "a: System", "a: Grading scheme", "a: Demo packs", "a: Back to Home"]);
+      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "a: Admin", "button: Sign out", "a: Your account", "a: Datasets", "a: Connections", "a: System", "a: Themes", "a: Grading scheme", "a: Demo packs", "a: Back to Home", ...FOOTER_TAB_STOPS]);
       await page.getByRole("link", { name: "Grading scheme", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${escaped(base)}/admin\\?section=grading-scheme$`));

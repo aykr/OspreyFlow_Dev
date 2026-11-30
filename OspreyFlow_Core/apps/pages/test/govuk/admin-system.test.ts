@@ -18,6 +18,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ADMIN_SYSTEM_WORDS } from "../../server/views/adminSystemWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -176,7 +177,7 @@ describe("Admin › System (the govuk tree)", () => {
   it("SY9: one render reads the status, then the setting, then the rights; Ask again is a link; the form is plain", async () => {
     const w = await world();
     const res = await getAs(w, SECTION);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/system", "GET /v1/admin/settings/dataset-owners", "GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/system", "GET /v1/admin/settings/dataset-owners", "GET /v1/me/rights", ...FRAME_READS]);
     expect(mainOf(res.text)).toMatch(/<a href="\/admin\?section=system">Ask again<\/a>/);
     const forms = [...mainOf(res.text).matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)];
     expect(forms.length).toBe(1);

@@ -18,6 +18,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ADMIN_GRADING_WORDS } from "../../server/views/adminGradingWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -88,7 +89,7 @@ describe("Admin › Grading scheme (the govuk tree)", () => {
       ["Handling", "P, C, H, M, L"],
     ]);
     expect(textOf(mainOf(res.text))).toContain(ADMIN_GRADING_WORDS.lede("5x5x5"));
-    expect(w.conduit.calls).toEqual(["GET /v1/grading-scheme", "GET /v1/me/rights"]);
+    expect(w.conduit.calls).toEqual(["GET /v1/grading-scheme", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("GD2: the command is the exact text in a code element, with no button", async () => {

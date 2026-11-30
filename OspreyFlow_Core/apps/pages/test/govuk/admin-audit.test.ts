@@ -25,6 +25,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ADMIN_AUDIT_WORDS } from "../../server/views/adminAuditWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -213,7 +214,7 @@ describe("Admin › Audit (the govuk tree)", () => {
   it("AU11: one page is one read of the record, then the rights", async () => {
     const w = await world();
     await getAs(w, SECTION);
-    expect(w.conduit.calls).toEqual(["GET /v1/admin/audit?offset=0&limit=50", "GET /v1/me/rights"]);
+    expect(w.conduit.calls).toEqual(["GET /v1/admin/audit?offset=0&limit=50", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("AU12: the filters are a plain GET form with a submit button, and paging is links: no script, no handler, no inline style", async () => {

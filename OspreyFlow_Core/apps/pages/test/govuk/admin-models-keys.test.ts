@@ -30,6 +30,7 @@ import { PAGES } from "../../server/pageList.js";
 import { ValkeySessionStore } from "../../server/sessionStore.js";
 import type { ValkeyClient } from "../../server/sessionStore.js";
 import { ADMIN_MODELS_WORDS } from "../../server/views/adminModelsWords.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -175,7 +176,7 @@ describe("Admin › Models, an engine's key (the govuk tree)", () => {
     const w = await world();
     const res = await getAs(w, BETA);
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/models", "GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/models", "GET /v1/me/rights", ...FRAME_READS]);
     expect(textOf(mainOf(res.text))).toContain("Provider Beta (pr-beta)");
     expect(keyInput(res.text)).toBeDefined();
     // The section's table links each engine to its page.

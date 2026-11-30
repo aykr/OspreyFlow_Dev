@@ -19,6 +19,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ADMIN_DEMO_PACKS_WORDS } from "../../server/views/adminDemoPacksWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -70,7 +71,7 @@ describe("Admin › Demo packs (the govuk tree)", () => {
     const w = await world();
     const res = await getAs(w, SECTION);
     expect(res.status).toBe(200);
-    expect(w.conduit.calls).toEqual(["GET /v1/admin/demo-packs", "GET /v1/me/rights"]);
+    expect(w.conduit.calls).toEqual(["GET /v1/admin/demo-packs", "GET /v1/me/rights", ...FRAME_READS]);
     const cards = cardsOf(res.text);
     expect(cards.length).toBe(2);
     const codes = [...mainOf(res.text).matchAll(/<code>([\s\S]*?)<\/code>/g)].map((m) => textOf(m[1] as string));

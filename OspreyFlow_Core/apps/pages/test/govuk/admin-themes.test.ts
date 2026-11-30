@@ -29,6 +29,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ADMIN_THEMES_WORDS } from "../../server/views/adminThemesWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -152,7 +153,7 @@ describe("Admin › Themes (the govuk tree)", () => {
     expect(main).toMatch(/id="banner_text" name="banner_text" value="Orders are synthetic\."/);
     // The identity and the brand are words, never a control.
     expect(main).not.toMatch(/name="(brand|govuk_identity)"/);
-    expect(calls(w.conduit)).toEqual(["GET /v1/me/rights", "GET /v1/appearance", "GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/me/rights", "GET /v1/appearance", "GET /v1/me/rights", ...FRAME_READS]);
     // The other brand, the identity on, a logo in use.
     const other = await getAs(await world({ appearance: { brand: "ospreyflow", govuk_identity: true }, logo: { data: logoFile("deliveries-unit.png"), type: "image/png" } }), SECTION);
     const said = textOf(mainOf(other.text));

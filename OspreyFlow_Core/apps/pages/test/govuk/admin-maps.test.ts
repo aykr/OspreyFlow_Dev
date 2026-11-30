@@ -18,6 +18,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ADMIN_MAPS_WORDS } from "../../server/views/adminMapsWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -164,7 +165,7 @@ describe("Admin › Maps (the govuk tree)", () => {
   it("MG8: the reads are the view, then the history, once each, then the rights; a failure is 502 with nothing drawn", async () => {
     const w = await world();
     await getAs(w, SECTION);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/maps", "GET /v1/admin/maps/history", "GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/maps", "GET /v1/admin/maps/history", "GET /v1/me/rights", ...FRAME_READS]);
     for (const answers of [{ view: { status: 500, body: {} } }, { view: { status: 200, body: { providers: "x" } } }, { history: { status: 200, body: { entries: [{ at: 1 }] } } }]) {
       const failed = await getAs(await world({ answers }), SECTION);
       expect(failed.status, JSON.stringify(answers)).toBe(502);

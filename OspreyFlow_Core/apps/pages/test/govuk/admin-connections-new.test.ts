@@ -34,6 +34,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { KIND_FIELDS, NEW_CONNECTION_WORDS as N } from "../../server/views/adminConnectionsWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -131,7 +132,7 @@ describe("Admin › Connections: naming a connection (the govuk tree)", () => {
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets"]);
     const holder = await world();
     await getAs(holder, SQL);
-    expect(asked(holder.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/me/rights"]);
+    expect(asked(holder.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("CX11: the first step is the kind as radios in React's words, a plain GET form to the second; the list links to it", async () => {

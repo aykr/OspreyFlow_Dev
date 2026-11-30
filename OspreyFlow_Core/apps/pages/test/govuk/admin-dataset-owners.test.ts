@@ -24,6 +24,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ADMIN_DATASETS_WORDS as W } from "../../server/views/adminDatasetsWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -112,7 +113,7 @@ describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () =>
     const res = await getAs(w, OWNERS);
     expect(res.status).toBe(200);
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Change owner of Suppliers");
-    expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/me/rights"]);
+    expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/me/rights", ...FRAME_READS]);
     const main = mainOf(res.text);
     expect(main).toContain(`<legend>Who answers for Suppliers?</legend>`);
     expect(main).toContain(`<label for="people">New owners of Suppliers: people&#39;s account ids, separated by commas</label>`);

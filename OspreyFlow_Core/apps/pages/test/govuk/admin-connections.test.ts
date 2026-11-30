@@ -24,6 +24,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { ADMIN_CONNECTIONS_WORDS as W } from "../../server/views/adminConnectionsWords.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -128,7 +129,7 @@ describe("Admin › Connections (the govuk tree)", () => {
       ["Orders bucket", "Amazon S3 bucket", "s3://orders-exports/daily/ (eu-west-2)", "none: the deployment's own cloud role", "Suppliers", "Test connection: Orders bucket"],
     ]);
     for (const hidden of ["conn-files", "conn-sql", "conn-api", "conn-s3", "ds-gone", NAMED_BY]) expect(textOf(mainOf(res.text)), hidden).not.toContain(hidden);
-    expect(asked(w.conduit)).toEqual(["GET /v1/admin/connections", "GET /v1/admin/datasets", "GET /v1/me/rights"]);
+    expect(asked(w.conduit)).toEqual(["GET /v1/admin/connections", "GET /v1/admin/datasets", "GET /v1/me/rights", ...FRAME_READS]);
     expect(navLabels(res.text)).toContain("Connections");
   });
 
