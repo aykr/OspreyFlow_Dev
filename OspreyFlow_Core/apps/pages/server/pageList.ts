@@ -43,7 +43,6 @@ import { savedViewPage } from "./savedView.js";
 import { liveGraphPage } from "./liveGraph.js";
 import { batchExpansionPage } from "./batchExpansion.js";
 import { addByListPage } from "./addByList.js";
-import { timelinePage } from "./timeline.js";
 import { caseHistoryPage } from "./caseHistory.js";
 
 export const PAGES: readonly PageModule[] = [
@@ -77,6 +76,5 @@ export const PAGES: readonly PageModule[] = [
   liveGraphPage,
   batchExpansionPage,
   addByListPage,
-  timelinePage,
   caseHistoryPage,
 ];
