@@ -807,7 +807,7 @@ const pictureRun = (body: (page: Page, server: import("../liveGraphServer.js").L
     },
   );
 
-test("LX1: Set picture… from the item's menu by the backslash, End and Enter; the file, marking and legal basis by Tab; Set picture by Enter", pictureRun(async (page, server) => {
+test("LI1: Set picture… from the item's menu by the backslash, End and Enter; the file, marking and legal basis by Tab; Set picture by Enter", pictureRun(async (page, server) => {
   await tabTo(page, canvasOf(page));
   await expect(label(page)).toHaveText("Pier office");
   await page.keyboard.press("\\");
@@ -831,7 +831,7 @@ test("LX1: Set picture… from the item's menu by the backslash, End and Enter; 
   registerCovered("CANVAS_ACTIONS", "menu-item-set-picture");
 }));
 
-test("LX2: Icons by Tab and Enter, a type's picker by Tab, an arrow key chooses a drawing, Escape closes", pictureRun(async (page) => {
+test("LI2: Icons by Tab and Enter, a type's picker by Tab, an arrow key chooses a drawing, Escape closes", pictureRun(async (page) => {
   const button = page.getByRole("button", { name: "Icons" });
   await tabTo(page, button);
   await page.keyboard.press("Enter");
@@ -848,7 +848,7 @@ test("LX2: Icons by Tab and Enter, a type's picker by Tab, an arrow key chooses 
   registerCovered("CANVAS_ACTIONS", "icons-menu-by-keyboard");
 }));
 
-test("LX3: a picture of the reader's own for a type, from the file control reached by Tab, drawn and said", pictureRun(async (page) => {
+test("LI3: a picture of the reader's own for a type, from the file control reached by Tab, drawn and said", pictureRun(async (page) => {
   await tabTo(page, page.getByRole("button", { name: "Icons" }));
   await page.keyboard.press("Enter");
   const file = page.getByLabel("Or a picture of your own for each Order (png, jpeg, webp or gif, up to 5 MB)");

@@ -92,7 +92,7 @@ export const LABEL_LIVE_ACTIONS = ["labels-menu-by-keyboard", "legend-says-which
 /** GG3h's select-what-is-lit ids, each with its case in `keyboard/live-graph.spec.ts` (LT1 to LT3). */
 export const LIT_LIVE_ACTIONS = ["select-what-is-lit-then-save-as-a-view-by-keyboard", "undo-select-what-is-lit-by-keyboard", "undo-select-what-is-lit-from-the-selections-menu"] as const;
 
-/** GG2h1's entity picture and Icons menu, each with its case in `keyboard/live-graph.spec.ts` (LX1 to LX3). */
+/** GG2h1's entity picture and Icons menu, each with its case in `keyboard/live-graph.spec.ts` (LI1 to LI3). */
 export const PICTURE_LIVE_ACTIONS = ["menu-item-set-picture", "icons-menu-by-keyboard", "icon-picture-from-file"] as const;
 
 /** Every `CANVAS_ACTIONS` id the live page offers. */
