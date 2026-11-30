@@ -1,4 +1,4 @@
-State: RUNNING (15:13 UTC: STUDIO1 merged at 09960764a; fixing where STUDIO1's pages meet the frame, 17 page tests left)
+State: RUNNING (15:18 UTC: STUDIO1's page tests green with the frame; running the GOV.UK keyboard suite)
 
 # ADMIN bundle report (bundling session on the server, 30 November 2026)
 
