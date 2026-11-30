@@ -1,6 +1,6 @@
 import { Popover } from "../design/primitives/Popover";
 import { Table, type TableColumn } from "../design/primitives/Table";
-import { explanationBasis, visiblePairs } from "../resolution/explainView";
+import { explanationBasis, visiblePairs } from "@ospreyflow/glass-shared";
 import type { ClusterExplanation, PairwiseExplanation, WorkingSetGraph } from "@ospreyflow/glass-shared";
 import { nodeLabel } from "./nodeAttributes";
 

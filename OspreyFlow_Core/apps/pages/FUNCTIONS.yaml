@@ -295,12 +295,22 @@ functions:
     route: ""
     status: "planned"
   # Slice GG2d (the owner, 26 November 2026: "The Matrix is GG2d's"): the Matrix on the saved view page, Scenario GV's rows GV17 to GV28.
-  # C5 (spec/08) is proposed, not owner-ruled. Ownership has no page yet (GG4h gives it a row of its own); the route stays empty.
+  # C5 (spec/08) is proposed, not owner-ruled. Narrowed to the Matrix by slice GG4h (its question 2 (a)): the Ownership view is the
+  # `ownership` row below. Both sides taken in the merge of away/GG2g4 into away/GG4i1.
   - id: matrix-ownership
-    name: "Matrix and Ownership views"
-    where: "apps/workspace/src/matrix/, apps/workspace/src/ownership/"
+    name: "Matrix view"
+    where: "apps/workspace/src/matrix/"
     slice: "GG2d"
     scenario: "GV17, GV18, GV19, GV20, GV21, GV22, GV23, GV24, GV25, GV26, GV27, GV28"
+    route: ""
+    status: "planned"
+  # Slice GG4h: the Ownership view as a GOV.UK page, read-only (scenario OW; C5 is the React place's). Its route stays empty until the
+  # function is whole: *Show the structure on the canvas* writes the working set, and comes with GG2f.
+  - id: ownership
+    name: "Ownership view: who owns or controls an entity, and its due diligence"
+    where: "apps/workspace/src/ownership/"
+    slice: "R6"
+    scenario: "C5, OW1, OW2, OW3, OW4, OW5, OW6, OW7, OW8, OW9, OW10, OW11, OW12, OW13, OW14, OW15, OW16, OW17, OW18, OW19, OW20, OW21"
     route: ""
     status: "planned"
   # The plan has not yet named a build for this row; the inventory's own slice is kept.

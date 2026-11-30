@@ -11,7 +11,8 @@ This file holds the document, the page test, the `working-set` row, the route li
 * the row without its scenario ids or its slice, given a route       -> `test_the_working_set_row_carries_the_scenario_and_no_route`
 * the page's path not in the route list, or listed twice             -> `test_the_route_list_holds_the_page_s_path_once`
 * the page module not the row's, at the path, for the GOV.UK tree
-  alone, answering GET alone, or not in the one table of pages       -> `test_the_page_module_is_the_working_set_rows_at_its_path`
+  alone, answering GET and GG4i3's strictness POST alone, or not in
+  the one table of pages                                             -> `test_the_page_module_is_the_working_set_rows_at_its_path`
 * the owner's file written by the builder                            -> `test_the_parity_exceptions_are_left_to_the_owner`
 
 GG2f1a's rows (GW27 to GW41) name `apps/pages/test/govuk/live-graph-expand.spec.ts`, a browser spec whose cases are titled by their id.
@@ -508,7 +509,8 @@ def module_problems(data: dict[str, Any]) -> list[str]:
         ("its id", f'id: "{ROW}"'),
         ("its path", f'path: "{PATH}"'),
         ("the GOV.UK tree alone", 'trees: ["govuk"]'),
-        ("GET alone", 'methods: ["GET"]'),
+        # GG4i3: the post is the Match strictness form's alone (scenario RS; `test_govuk_resolution_scenario.py`).
+        ("GET, and the strictness form's POST", 'methods: ["GET", "POST"]'),
     ):
         if needle not in data["page_module"]:
             found.append(f"the page module does not name {label}: {needle!r}")

@@ -237,8 +237,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     # together's and this queue's do not, because each is one section of a function that is not complete.
     if routed != {"help": "/help", "reports-figures": "/reports"}:
         found.append(f"the rows that have a route are {routed!r}, not Help's and the alert monitoring page's")
-    if len(data["functions"]) != 53:
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 53: this slice adds none (50 at this slice; GG2b added saved-view and GG2f2 working-set-batch and working-set-add since)")
+    # 54: slice GG4h gave the Ownership view its own row, and the GG2 line added working-set-batch, working-set-add and saved-view.
+    if len(data["functions"]) != 54:
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 54: this slice adds none")
     return found
 
 

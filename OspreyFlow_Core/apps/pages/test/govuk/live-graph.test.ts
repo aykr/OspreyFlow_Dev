@@ -180,7 +180,9 @@ describe("the live graph page (scenario GW)", () => {
     const w = await world();
     const res = await getAs(w, `${PATH}?case=${CASE}`);
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`]);
+    // GG4i3 adds the Match strictness section's read (the threshold, which this fixture does not model, so the section says it could not be
+    // read and asks no more; `match-strictness.test.ts` RS1 holds its reads, the reader's level among them).
+    expect(calls(w.conduit)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, `GET /v1/investigations/${CASE}/resolution/threshold`]);
     const data = JSON.parse(dataBlockOf(res.text)) as Record<string, unknown>;
     expect(Object.keys(data).sort()).toEqual(["case", "page", "words"]);
     expect(data).toMatchObject({ page: "live-graph", case: CASE, words: LIVE_MODULE_WORDS });
@@ -350,7 +352,8 @@ describe("the live graph page (scenario GW)", () => {
   it("GW14: /cases/graph is in the route list once; the GOV.UK tree serves it; the Default tree answers it as a path nothing serves", async () => {
     const routes = (read(PAGES_DIR, "tree-govuk", "routes.yaml").match(/^\s*-\s*(\S+)\s*$/gm) ?? []).map((l) => l.replace(/^\s*-\s*/, "").trim());
     expect(routes.filter((r) => r === PATH)).toHaveLength(1);
-    expect(PAGES.find((p) => p.path === PATH)).toMatchObject({ id: "working-set", methods: ["GET"], trees: ["govuk"] });
+    // GG4i3: the post is the Match strictness form's alone (`match-strictness.test.ts`).
+    expect(PAGES.find((p) => p.path === PATH)).toMatchObject({ id: "working-set", methods: ["GET", "POST"], trees: ["govuk"] });
     const w = await world({ tree: "default" });
     const res = await getAs(w, `${PATH}?case=${CASE}`);
     expect(res.status).toBe(404);

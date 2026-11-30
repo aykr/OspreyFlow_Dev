@@ -40,6 +40,8 @@ import type { LayoutMode } from "@ospreyflow/glass-shared";
 import type { SelectionAction } from "./liveSelection.js";
 import type { Legend } from "./liveActions.js";
 import { startLive } from "./liveLogic.js";
+import { attachMetrics, centreOn } from "./liveMetricsUi.js";
+import { attachExplain } from "./liveExplainUi.js";
 import type { LiveWords, SocketLike } from "./liveLogic.js";
 import { DEFAULT_LIVE_QUERY, matrixOf, selectionOf, sortController } from "./liveMatrix.js";
 import { LIT_WORDS, litSelection, litWindowOf, readLitLive } from "./liveLit.js";
@@ -146,6 +148,18 @@ function start(): void {
     const drawnGraph = handle.graph;
     canvas.setAttribute("data-layout", drawnGraph.nodes().slice(0, 50).map((id) => `${Number(drawnGraph.getNodeAttribute(id, "x")).toFixed(4)},${Number(drawnGraph.getNodeAttribute(id, "y")).toFixed(4)}`).join(";"));
   };
+  // A group shown as one, and why (GG4i3): the selected item's panel, the item's menu and the explanation's panel.
+  const explain = attachExplain({
+    caseId: data.case,
+    csrf,
+    canvas,
+    graph: () => graph(),
+    labelOf: (id) => labelOfId(id) ?? "",
+    say: (words) => {
+      const box = byId("live-graph-notice");
+      if (box) box.textContent = words;
+    },
+  });
   // The expansion (GG2f1a): Enter, the item's menu, Show links among the view, and the prompts.
   const expansion = attachExpansion({
     caseId: data.case,
@@ -157,7 +171,8 @@ function start(): void {
     nameOf: (id) => labelOfId(id) ?? "",
     selected: () => ring,
     isDrawn: (id) => isDrawn(dataOf(id) as never),
-    nodeItems: (id) => [...markItems(id), ...pictureItems(id)],
+    // The item's own entries: the suppression mark (GG2g4), Set picture… (GG2h1), then why its group is shown as one (GG4i3), last.
+    nodeItems: (id) => [...markItems(id), ...pictureItems(id), ...explain.menuItems(id)],
     selectFirst: (id) => {
       if (ring.includes(id)) return;
       ring = [id];
@@ -301,6 +316,8 @@ function start(): void {
       const at = handle.renderer.graphToViewport({ x: Number(handle.graph.getNodeAttribute(focused, "x")), y: Number(handle.graph.getNodeAttribute(focused, "y")) });
       canvas.setAttribute("data-focused-screen", `${Math.round(at.x)},${Math.round(at.y)}`);
     }
+    // The selected item's group, if it is in one, and why (GG4i3).
+    explain.panelFor(node ? focused : null);
     drawBar();
     drawPicturePart();
     // The canvas's selection carried to the Matrix (`canvas-selection-carried-to-the-matrix`).
@@ -757,6 +774,24 @@ function start(): void {
   };
   region.querySelector<HTMLButtonElement>('button[data-action="sort-strength"]')?.addEventListener("click", () => askSort("strength"));
   region.querySelector<HTMLButtonElement>('button[data-action="sort-rarity"]')?.addEventListener("click", () => askSort("rarity"));
+
+  // ------------------------------------------------------------------------------------------ the Ranking section (GG4i2)
+  // A row's item focused, selected and said as the canvas says it, then centred where it is drawn (`row-select-and-centre`).
+  const metrics = attachMetrics({
+    caseId: data.case,
+    csrf,
+    region,
+    graph: () => graph(),
+    labelOf: (id) => labelOfId(id),
+    focusOn: (id) => {
+      if (!graph()?.hasNode(id)) return;
+      focused = id;
+      ring = [id];
+      link = null;
+      show();
+      void centreOn(handle, id).then(() => show());
+    },
+  });
 
   // ------------------------------------------------------------------------------------------ the legend
   const legendBox = byId("live-graph-legend");
@@ -1380,6 +1415,7 @@ function start(): void {
     counts();
     redraw();
     expansion.changed();
+    metrics.changed();
     markDrawn();
     // The groups follow the store (GRAPH1 review): an item the stream takes away leaves its group, so a folded group keeps a stand-in that
     // is on the canvas and counts only what is left; a group left with nothing goes.
@@ -1566,6 +1602,12 @@ function start(): void {
       overCap.show(state.kind === "too-large", state.kind === "too-large" ? state.capKind : "nodes");
     },
     onChange: draw,
+    // The case's matches changed (another reader's change of match strictness): this reader's own groups come with a fresh snapshot of
+    // their own, asked of the stream (GG4i3; ADR-124 Amendment 19: the marker carries no group id), and the page says so.
+    onReproject: (reason) => {
+      live.resync();
+      explain.reprojected(reason);
+    },
     words: data.words,
   });
   working = live.workingSet;

@@ -87,7 +87,7 @@ SPLIT_ROWS = {
     "reports-figures": "Reports: Reports and Figures views, trends, packs, published and data feeds",
     "reports-dashboards": "Reports: embedded dashboards and the alert monitoring board",
 }
-EXPECTED_FUNCTIONS = 53  # GG2f2: working-set-batch and working-set-add
+EXPECTED_FUNCTIONS = 54  # GG2f2: working-set-batch and working-set-add; GG2b: saved-view; GG4h: the Ownership view's own row
 
 
 def read(path: Path) -> str:
