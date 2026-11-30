@@ -168,7 +168,7 @@ describe("the build's font list, which the map's glyph route reads (slice GG5b1)
     rmSync(glyphs, { recursive: true, force: true });
   });
 
-  it("MP20: the built service, given a glyph folder, serves the listed font's range: its list is the copy the build wrote", async () => {
+  it("MP77: the built service, given a glyph folder, serves the listed font's range: its list is the copy the build wrote", async () => {
     const built = (await import(pathToFileURL(join(out, "server", "glyphs.js")).href)) as typeof import("../../server/glyphs.js");
     expect(built.mapGlyphFontstacks()).toEqual([LISTED]);
     const res = await request(await builtApp(out, glyphs))
@@ -183,7 +183,7 @@ describe("the build's font list, which the map's glyph route reads (slice GG5b1)
     expect((res.body as Buffer).equals(bytes)).toBe(true);
   });
 
-  it("MP20 is red for a build without the font list's copy: the built service refuses to start in words", async () => {
+  it("MP77 is red for a build without the font list's copy: the built service refuses to start in words", async () => {
     // Under this workspace's `node_modules`, as `out` is, so the built server finds `express`; no `packages/` is above it.
     const broken = build("fontList", SCRATCH_PARENT);
     try {

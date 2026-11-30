@@ -918,43 +918,6 @@ of its tree's folder.
 
 **What the owner ruled on this page** (25 November 2026, his answers to GR4a's away report): the address (above), the one shared withheld sentence with no placeholder (above), I21's test under the decision log's new name (above; the decision log's own row is the owner's diff to apply), and the Editor reading (above). What remains open: the charts' classes have no rule in the product's stylesheet yet (the GOV.UK chart rule is GR3a's), so a bar is drawn in the browser's default fill.
 
-## Scenario MP — A case's map on the page service (slices GG5b1 and GG5b2, GOV.UK tree)
-
-**Status: written first, rows MP1 to MP19 (slice GG5b1, 29 November 2026, an away session; MP20 and MP21 added in its second
-round on the Mac, the same day; the owner's standing (a) to GG5b1's
-questions 3, 5, 6 and 7, and his ruling on 4b: "an ADR-152 Amendment 2 diff adding Noto Sans for map glyphs only").** GG5b1 has
-no page and no route: it is the map's way through the page service, proved on a test page the real service serves
-(`apps/pages/test/csp/mapModuleServer.ts`, added with `extraRoutes`, never registered as a page). The basemap is read by range
-through the forwarder, the labels' glyphs come from the page service's own glyph route, and MapLibre 6.19 draws them in the map
-module `buildDrawingModule("map")` builds, with its worker a same-origin `.js`, under the page service's one policy, unchanged.
-`spec/02_GLASS_FRONTEND.md` §3.5 has the text. The rows run on no tree of their own (the module is kept once for both); the
-case's map page that uses them is GG5b2's, on the GOV.UK tree, and its rows follow these. Each row's planted fault (rule 15) is
-recorded with the part's away report.
-
-| # | Behaviour | Read from (path and words) | Test | Tree |
-| --- | --- | --- | --- | --- |
-| MP1 | A ranged `GET` of the PMTiles file through the forwarder comes back `206`, with the Conduit's `Content-Range` and exactly the bytes asked for; the `Range` reached the Conduit as sent. | `services/api/app.py` "answers a byte-`Range` request itself" | `forward-range.test.ts` | none (no page) |
-| MP2 | The ranged answer carries the Conduit's own `Content-Length` and `Accept-Ranges`, and is not re-chunked. | `apps/pages/server/forward.ts` "a `206` carries all three" | `forward-range.test.ts` | none |
-| MP3 | A range past the end is the Conduit's `416` with its `Content-Range` of an asterisk and the size, passed through; the Conduit was asked. | Starlette's `FileResponse` "RangeNotSatisfiable"; `apps/pages/test/support/rangedConduit.ts` | `forward-range.test.ts` | none |
-| MP4 | A `GET` with no `Range` is the whole answer, `200`, as before, and no `Range` is sent upstream. | `apps/pages/server/forward.ts` "A BYTE RANGE (slice GG5b1)" | `forward-range.test.ts` | none |
-| MP5 | A malformed `Range` is passed as given, and the Conduit's own `400` and words come back. | Starlette's `FileResponse` "Malformed range header." | `forward-range.test.ts` | none |
-| MP6 | The Conduit's `404`s for an unknown provider and for a basemap not built pass through unchanged. | `services/api/app.py` "unknown local source provider"; "basemap not built" | `forward-range.test.ts` | none |
-| MP7 | A `Range` is carried for a `GET` alone. | `apps/pages/server/forward.ts` "No other method's `Range` is sent" | `forward-range.test.ts` | none |
-| MP8 | With no session nothing is forwarded, a range or not: `401`, and the Conduit is not contacted. | `apps/pages/server/forward.ts` "nobody is forwarded as" | `forward-range.test.ts` | none |
-| MP9 | A glyph range of the listed font is the file's bytes from the folder `OSPREY_PAGES_GLYPHS_DIR` names, as `application/x-protobuf`, under the page service's policy, with no session; GET and HEAD alone. | `apps/pages/server/glyphs.ts` "Mounted before the session is read" | `glyphs.test.ts` | none |
-| MP10 | A fontstack the list does not name (an installed one included, another case, a stack of two), `..` in either part however encoded, and a range not `\d+-\d+` are the asset route's 404, byte for byte, with a file waiting at every traversal's target. | `spec/06_DECISIONS.md` ADR-152 Amendment 2 item 6 "never from another origin" | `glyphs.test.ts` | none |
-| MP11 | A link out of the glyph folder is not followed. | `apps/pages/server/glyphs.ts` "a link out of it is refused" | `glyphs.test.ts` | none |
-| MP12 | The fontstacks served are exactly the families `fonts.json` lists for the role `map-glyphs`: Noto Sans Regular. | `packages/design/fonts.json` "map-glyphs" | `glyphs.test.ts`, `test_fonts_list.py` | none |
-| MP13 | With no glyph folder set, or one that is not there, every glyph is the asset route's 404; the setting is an absolute path or the service refuses to start in words. | `apps/pages/server/config.ts` "OSPREY_PAGES_GLYPHS_DIR must be an absolute path" | `glyphs.test.ts` | none |
-| MP14 | The renderer gives `pages` the tiles folder's `fonts/` read-only at `OSPREY_PAGES_GLYPHS_DIR` in each shape the service runs in (compose's small; the cluster's chart, as a read-only sub-path), and nothing `pages` mounts is writable. | `harness/render.py` "the tiles folder's `fonts/`, read-only" | `tests/harness/test_pages_setting.py` | none |
-| MP15 | The map module on the real service reaches `data-map-state="ready"` with the basemap read by range through the forwarder (every read a `206`, as the person's bearer, never the browser's cookie) and drawn, and the label drawn in its colour from the glyph route. | `apps/pages/modules/map/index.ts` "`data-map-state` is `loading` from the start" | `test/csp/map-module.spec.ts` | none |
-| MP16 | The worker is MapLibre's own file from the page's origin, served as `text/javascript`, under `worker-src 'self'`. | `apps/pages/server/headers.ts` "worker-src" | `test/csp/map-module.spec.ts`, `bundleRules.test.ts` | none |
-| MP17 | The policy is the page service's own, unchanged, and nothing in the document or the worker is refused by it (I2). | `spec/06_DECISIONS.md` ADR-152 decision 8 | `test/csp/map-module.spec.ts` | none |
-| MP18 | No request leaves the page's own origin (I3). | `spec/02_GLASS_FRONTEND.md` §3.5 "with nothing from another origin" | `test/csp/map-module.spec.ts` | none |
-| MP19 | A worker address on another origin is refused by the module, in words, before MapLibre is asked; with that refusal taken out, the policy refuses it (`worker-src 'self'`). `maplibre-gl` is in the map module's bundle alone (no page bundle, no `glass-shared`; I13, I1), and one version of it across the two front ends (I20). | `apps/pages/scripts/assets.mjs` "DRAWING_MODULES"; `scripts/same_drawing_versions_check.mjs` | `test/csp/map-module.spec.ts`, `bundleRules.test.ts`, `test_same_drawing_versions.py` | none |
-| MP20 | The built page service, as the image holds it, serves the listed font's range: its list is the copy the build writes beside it. Built without that copy, or with a list naming no `map-glyphs` font, a service given a glyph folder refuses to start in words, never answering every glyph 404. | `apps/pages/server/glyphs.ts` "the map's glyph route cannot start"; `apps/pages/scripts/build.mjs` "the image carries no" | `buildLayout.test.ts` | none |
-| MP21 | With no glyph installed (the folder there and empty) the map still reaches `ready`: every glyph is a 404, the basemap draws although a layer on its own source needs glyphs, and the labels are drawn in a font on the browser's machine, with nothing refused by the policy and nothing from another origin. | `apps/pages/modules/map/index.ts` "A MISSING GLYPH IS NOT AN ERROR" | `test/csp/map-module-empty-glyphs.spec.ts` | none |
-
 ## Scenario AC — A case's Ask & Chat as a GOV.UK page, read-only (slice GA1a, GOV.UK tree)
 
 **Status: written first, and there is no React-first proof** (26 November 2026, slice GA1a; the owner's rulings of 26 November 2026 on GA1a's draft: every proposal (a) but question 2, which is (b), and question 6: Editor). No scenario of this file was about asking a question, so ADR-152 decision 12 has no scenario to run against the React screen first. Each row is read from the workspace's panel (`apps/workspace/src/questions/QuestionsPanel.tsx`), from the Conduit's own route and from the ADR's text, and `apps/pages/test/govuk/ask.test.ts` (vitest, the real service started for the GOV.UK tree, the real page list, a fixture Conduit that serves the real route's answers and refusals) is the proof. **Every row runs on the GOV.UK tree**; the Default tree has no Ask & Chat page and answers `/cases/ask` as a path nothing serves (AC17).
@@ -1073,6 +1036,172 @@ recorded with the part's away report.
 | AC55 | No view's id is in the page's words or its heading: it is only in the page's own address, to which the forms post. | `packages/schemas/case_views.py` "never naming its chosen nodes" | `ask-view.test.ts` | GOV.UK |
 | AC56 | Keyboard and scripts off: from the case's page, *Ask about this view* is a stop and opens the view's page by Enter; the view's question's form and its review buttons are stops in the page's order and each works by Enter, with scripts on and off. | `spec/06_DECISIONS.md` "with scripts off each still does its basic job" | `ask-view.test.ts`, `keyboard/ask.spec.ts`, `scripts-off/ask.spec.ts` | GOV.UK |
 | AC57 | The fixture refuses with a view as the routes do, in their order (the right, the case's gate and level, the body, then the view), keeps the conversations apart, finds a view's proposal only with that view named, and lists the views the reader may see as the route lists them. | `services/api/app.py` "a level too low is a 403" | `ask-view.test.ts` | GOV.UK |
+## Scenario MP — A case's map on the page service (slices GG5b1 and GG5b2, GOV.UK tree)
+
+**Status: written first, rows MP1 to MP19 (slice GG5b1, 29 November 2026, an away session; MP77 and MP78 added in its second round on the Mac, the same day, as MP20 and MP21, and renumbered at EXT1's catch-up of 30 November 2026, since GG5b2's rows hold those numbers; the owner's standing (a) to GG5b1's
+questions 3, 5, 6 and 7, and his ruling on 4b: "an ADR-152 Amendment 2 diff adding Noto Sans for map glyphs only").** GG5b1 has
+no page and no route: it is the map's way through the page service, proved on a test page the real service serves
+(`apps/pages/test/csp/mapModuleServer.ts`, added with `extraRoutes`, never registered as a page). The basemap is read by range
+through the forwarder, the labels' glyphs come from the page service's own glyph route, and MapLibre 6.19 draws them in the map
+module `buildDrawingModule("map")` builds, with its worker a same-origin `.js`, under the page service's one policy, unchanged.
+`spec/02_GLASS_FRONTEND.md` §3.5 has the text. The rows run on no tree of their own (the module is kept once for both); the
+case's map page that uses them is GG5b2's, on the GOV.UK tree, and its rows follow these. Each row's planted fault (rule 15) is
+recorded with the part's away report (`process/lanes/v062/away/GG5b1_AWAY_REPORT.md`).
+
+| # | Behaviour | Read from (path and words) | Test | Tree |
+| --- | --- | --- | --- | --- |
+| MP1 | A ranged `GET` of the PMTiles file through the forwarder comes back `206`, with the Conduit's `Content-Range` and exactly the bytes asked for; the `Range` reached the Conduit as sent. | `services/api/app.py` "answers a byte-`Range` request itself" | `forward-range.test.ts` | none (no page) |
+| MP2 | The ranged answer carries the Conduit's own `Content-Length` and `Accept-Ranges`, and is not re-chunked. | `apps/pages/server/forward.ts` "a `206` carries all three" | `forward-range.test.ts` | none |
+| MP3 | A range past the end is the Conduit's `416` with its `Content-Range` of an asterisk and the size, passed through; the Conduit was asked. | Starlette's `FileResponse` "RangeNotSatisfiable"; `apps/pages/test/support/rangedConduit.ts` | `forward-range.test.ts` | none |
+| MP4 | A `GET` with no `Range` is the whole answer, `200`, as before, and no `Range` is sent upstream. | `apps/pages/server/forward.ts` "A BYTE RANGE (slice GG5b1)" | `forward-range.test.ts` | none |
+| MP5 | A malformed `Range` is passed as given, and the Conduit's own `400` and words come back. | Starlette's `FileResponse` "Malformed range header." | `forward-range.test.ts` | none |
+| MP6 | The Conduit's `404`s for an unknown provider and for a basemap not built pass through unchanged. | `services/api/app.py` "unknown local source provider"; "basemap not built" | `forward-range.test.ts` | none |
+| MP7 | A `Range` is carried for a `GET` alone. | `apps/pages/server/forward.ts` "No other method's `Range` is sent" | `forward-range.test.ts` | none |
+| MP8 | With no session nothing is forwarded, a range or not: `401`, and the Conduit is not contacted. | `apps/pages/server/forward.ts` "nobody is forwarded as" | `forward-range.test.ts` | none |
+| MP9 | A glyph range of the listed font is the file's bytes from the folder `OSPREY_PAGES_GLYPHS_DIR` names, as `application/x-protobuf`, under the page service's policy, with no session; GET and HEAD alone. | `apps/pages/server/glyphs.ts` "Mounted before the session is read" | `glyphs.test.ts` | none |
+| MP10 | A fontstack the list does not name (an installed one included, another case, a stack of two), `..` in either part however encoded, and a range not `\d+-\d+` are the asset route's 404, byte for byte, with a file waiting at every traversal's target. | `spec/06_DECISIONS.md` ADR-152 Amendment 2 item 6 "never from another origin" | `glyphs.test.ts` | none |
+| MP11 | A link out of the glyph folder is not followed. | `apps/pages/server/glyphs.ts` "a link out of it is refused" | `glyphs.test.ts` | none |
+| MP12 | The fontstacks served are exactly the families `fonts.json` lists for the role `map-glyphs`: Noto Sans Regular. | `packages/design/fonts.json` "map-glyphs" | `glyphs.test.ts`, `test_fonts_list.py` | none |
+| MP13 | With no glyph folder set, or one that is not there, every glyph is the asset route's 404; the setting is an absolute path or the service refuses to start in words. | `apps/pages/server/config.ts` "OSPREY_PAGES_GLYPHS_DIR must be an absolute path" | `glyphs.test.ts` | none |
+| MP14 | The renderer gives `pages` the tiles folder's `fonts/` read-only at `OSPREY_PAGES_GLYPHS_DIR` in each shape the service runs in (compose's small; the cluster's chart, as a read-only sub-path), and nothing `pages` mounts is writable. | `harness/render.py` "the tiles folder's `fonts/`, read-only" | `tests/harness/test_pages_setting.py` | none |
+| MP15 | The map module on the real service reaches `data-map-state="ready"` with the basemap read by range through the forwarder (every read a `206`, as the person's bearer, never the browser's cookie) and drawn, and the label drawn in its colour from the glyph route. | `apps/pages/modules/map/index.ts` "`data-map-state` is `loading` from the start" | `test/csp/map-module.spec.ts` | none |
+| MP16 | The worker is MapLibre's own file from the page's origin, served as `text/javascript`, under `worker-src 'self'`. | `apps/pages/server/headers.ts` "worker-src" | `test/csp/map-module.spec.ts`, `bundleRules.test.ts` | none |
+| MP17 | The policy is the page service's own, unchanged, and nothing in the document or the worker is refused by it (I2). | `spec/06_DECISIONS.md` ADR-152 decision 8 | `test/csp/map-module.spec.ts` | none |
+| MP18 | No request leaves the page's own origin (I3). | `spec/02_GLASS_FRONTEND.md` §3.5 "with nothing from another origin" | `test/csp/map-module.spec.ts` | none |
+| MP19 | A worker address on another origin is refused by the module, in words, before MapLibre is asked; with that refusal taken out, the policy refuses it (`worker-src 'self'`). `maplibre-gl` is in the map module's bundle alone (no page bundle, no `glass-shared`; I13, I1), and one version of it across the two front ends (I20). | `apps/pages/scripts/assets.mjs` "DRAWING_MODULES"; `scripts/same_drawing_versions_check.mjs` | `test/csp/map-module.spec.ts`, `bundleRules.test.ts`, `test_same_drawing_versions.py` | none |
+
+**The case map (slice GG5b2, 29 November 2026, an away session; the owner's standing (a) to GG5b2's questions 1, 2 and 8).**
+**What the page is.** `/cases/map?case=<case id>&view=<view id>` shows a case's saved view's located places on the basemap,
+read-only, on the GOV.UK tree alone: MapLibre's own circles, coloured by type from the tokens (`--ch-<channel>`, the channel the
+ontology names for the type) and labelled as the Matrix names a place (`defaultLabel`; a place with no name is said as its type),
+with a table of the same places below the map: name, type, and where it is in words ("51.5072 N, 0.1276 W"). **Works with scripts
+off:** the table is drawn by the server and is whole without a script. A place is a node of a placeable type (`Location`, and every
+type the ontology declares a `geometry_ref` on) whose `geometry_ref` resolves; a node whose reference does not resolve is absent,
+not dimmed and not counted. The page reads, once per render and as the person, the view (`GET /v1/investigations/{case}/views/{view}`,
+GG2b's strict reader), the ontology (`GET /v1/ontology`), the map's providers (`GET /v1/map/providers`, for the default basemap's
+local source) and, when any node has a reference, one `POST /v1/analytics/geometries` with the view's unique references; it filters
+nothing after the answers come. **Who may see it.** The Conduit authorises every read: the view behind the case's level, the
+geometries behind `investigate` and each reference's own handling, which the analytics adapter applies (rule 3). **Past the cap,
+nothing:** a view past the working-set cap is GG2b's typed refusal, said with its three options in words, and no map and no table.
+Every refusal of the view is **the same 404 page, words and status, as a path nothing serves**. The places go to the map module
+in the data block with no node id and no reference. **Left out, by field name.** Of `GeometryRecord`: `version`, `source_crs`,
+`source_x`, `source_y` and `handling` (the adapter has applied it). Every other field of `GeometryRecord` is drawn or checked.
+The keyboard surface is the map's zoom buttons, the map itself and the table, in that order; the page offers none of
+`MAP_VIEW_ACTIONS`. It merges only after WS4b.
+
+| # | Behaviour | Read from (path and words) | Test | Tree |
+| --- | --- | --- | --- | --- |
+| MP20 | A view with 12 located places and 5 not placeable, scripts on: the map module reaches `data-map-state="ready"` with the basemap and 12 circles drawn; the table holds the same 12. | `apps/pages/modules/map/case-map.page.ts` "the circles and their labels" | `case-map.test.ts`, `case-map.spec.ts` | GOV.UK |
+| MP21 | With scripts off the table of 12 is whole, each place's position in words. | `apps/pages/server/views/caseMapWords.ts` "positionWords" | `case-map.test.ts`, `case-map.spec.ts` | GOV.UK |
+| MP22 | A `Person` carrying a `geometry_ref` its type does not declare is not placed. | `packages/glass-shared/src/map/geometries.ts` "placed, whatever a node of it happens to carry" | `case-map.test.ts` | GOV.UK |
+| MP23 | A reference that does not resolve, or that the reader may not see, is absent: not drawn, not in the table, not counted. | `packages/glass-shared/src/map/geometries.ts` "absent, not dimmed" | `case-map.test.ts` | GOV.UK |
+| MP24 | Two readers of different clearance each see only what their own reads sent, on the map and in the table. | `apps/pages/server/caseMap.ts` "never kept between renders" | `case-map.test.ts` | GOV.UK |
+| MP25 | One render makes one view read, one ontology read, one providers read and one geometries call with the unique references; none when no node has a reference. | `apps/pages/server/caseMap.ts` "once per render" | `case-map.test.ts` | GOV.UK |
+| MP26 | A basemap not built (the local source's 404) is "The map's basemap has not been built" in the page's own words, never the route's detail; the table stays whole. | `apps/pages/server/views/caseMapWords.ts` "The map's basemap has not been built" | `case-map.test.ts`, `case-map.spec.ts` | GOV.UK |
+| MP27 | No located place is "Nothing in this view has a map position", and the basemap is drawn at its own centre. | `apps/pages/server/views/caseMapWords.ts` "Nothing in this view has a map position" | `case-map.test.ts`, `case-map.spec.ts` | GOV.UK |
+| MP28 | A view past the cap is GG2b's three options in words, with no map and no table. | `apps/pages/server/views/savedViewWords.ts` "Nothing of this view is shown." | `case-map.test.ts` | GOV.UK |
+| MP29 | A view of another person not shared, another case's, one that does not exist and a case the reader holds no level on are the same 404 page; a reader without `investigate` is told so, with no map and no table. | `apps/pages/server/caseMap.ts` "the page of a path nothing serves" | `case-map.test.ts` | GOV.UK |
+| MP30 | Each circle's colour is a `--ch-*` token by the ontology's channel for its type, read from the page's own stylesheet; each name is the Matrix's; a nameless place is said as its type. | `apps/pages/modules/map/caseMapLogic.ts` "--ch-" | `case-map.test.ts`, `case-map.spec.ts` | GOV.UK |
+| MP31 | The map's zoom buttons, the map and the table are reached by Tab in that order, with scripts on; with scripts off the table is reached through its skip link. | `apps/pages/tree-govuk/case-map.njk` "Skip to the table of places" | `case-map.spec.ts` | GOV.UK |
+| MP32 | No node id and no `geometry_ref` is in the HTML or the data block. | `apps/pages/server/caseMap.ts` "no node id and no reference" | `case-map.test.ts` | GOV.UK |
+| MP33 | The plain geometry steps live once, in `glass-shared`; the workspace's map tests pass unchanged but for their imports. | `packages/glass-shared/src/map/geometries.ts` "placeableTypes" | `case-map.test.ts` | GOV.UK |
+| MP34 | The page's own path, `/cases/map`, is in the route list once, and the Default tree serves it as a path nothing serves. | `apps/pages/tree-govuk/routes.yaml` "/cases/map" | `case-map.test.ts` | GOV.UK |
+
+**The place search and the case's gazetteers on the case map (slice GG5d1, 29 November 2026, an away session; GG5d split as its
+brief allows, the boundary being GG5d2; the owner's standing (a) to GG5d's questions 1 to 4).** **What the page is.** The case map
+(above) gains a place search and the case's gazetteers, both whole with scripts off. **The place search** is a GET form on the map
+page (`&find=`): the server half posts `POST /v1/investigations/{case}/map/places` once, with `{"query": …}`, and lists each place
+the reader may see by its name and its position in words, with "More places match: say more of the name." when the route says
+`more` (rule 2); a query under 2 characters or over 100 is said in the page's words and nothing is sent. Choosing a place is a link
+that opens the map centred on it at `PLACE_ZOOM` (13, from `glass-shared`, I11). **The gazetteers** are listed by name, each added
+or not, never with a count of places. **Who may see it.** The Conduit authorises every call: the search and the list behind the
+case's level and `investigate`; adding (`PUT`) and removing (`DELETE /v1/datasets/{dataset}/gazetteers/{gazetteer}`) behind
+`run_pipelines` and the dataset's own gate. The page offers Add and Remove, as POST forms with the anti-forgery token, only to a
+reader whose `GET /v1/me/rights` holds `run_pipelines`; the Conduit refuses anyone else all the same. A write is a `303` back to the
+map page, which says the route's `said` word for word. An empty list is said in one of four sentences, as the workspace says them,
+told apart by the datasets the case reads. A refusal is said in the page's own words, never the Conduit's detail. No place id and
+no dataset id is in the page's text (a dataset's and a gazetteer's id travel only in a form's hidden fields).
+
+| # | Behaviour | Read from (path and words) | Test | Tree |
+| --- | --- | --- | --- | --- |
+| MP35 | "Ash" searched with three synthetic places held: one `POST .../map/places` with `{"query": "Ash"}`; three rows, each name and its position in words. | `apps/pages/server/views/mapPlacesWords.ts` "searchOf" | `map-places.test.ts` | GOV.UK |
+| MP36 | When the route says `more`, the page says "More places match: say more of the name." | `apps/pages/server/views/mapPlacesWords.ts` "More places match: say more of the name." | `map-places.test.ts` | GOV.UK |
+| MP37 | A query of one character, or over 100, is said in the page's words and nothing is sent. | `apps/pages/server/views/mapPlacesWords.ts` "Type at least 2 letters of the place's name." | `map-places.test.ts` | GOV.UK |
+| MP38 | Choosing a place opens the map centred on it at zoom 13, not fitted to the view's places. | `packages/glass-shared/src/map/geometries.ts` "PLACE_ZOOM" | `map-places.test.ts` | GOV.UK |
+| MP39 | A reader holding `run_pipelines` sees each gazetteer's name, added or not, with Add or Remove; never a count of places. | `apps/pages/server/caseMap.ts` "run_pipelines" | `map-places.test.ts` | GOV.UK |
+| MP40 | A reader without `run_pipelines` sees the names alone, with no form. | `apps/pages/server/caseMap.ts` "offered only to a reader" | `map-places.test.ts` | GOV.UK |
+| MP41 | Add is one `PUT` to the dataset's route (never the case's id in its place), then a `303` to the map page, which shows the list as returned. | `apps/pages/server/caseMap.ts` "a `303` back to the map page" | `map-places.test.ts` | GOV.UK |
+| MP42 | Remove is one `DELETE`, and the route's `said` is shown word for word. | `apps/pages/server/views/mapPlacesWords.ts` "said" | `map-places.test.ts` | GOV.UK |
+| MP43 | A 403, a 404 and a 409 from the change routes, and no answer, are each said in their own sentence; never the Conduit's detail. | `apps/pages/server/views/mapPlacesWords.ts` "it needs the right to run pipelines" | `map-places.test.ts` | GOV.UK |
+| MP44 | The four empty states (reads nothing, a drawing, not one source, none built) are each said in the workspace's words. | `apps/workspace/src/map/MapControls.tsx` "so it has no gazetteer to add" | `map-places.test.ts` | GOV.UK |
+| MP45 | Add or Remove with no anti-forgery token is refused and nothing is sent (I17). | `apps/pages/server/csrf.ts` "_csrf" | `map-places.test.ts` | GOV.UK |
+| MP46 | Two readers of different clearance: the place search lists only what each may read, with each reader's own bearer. | `apps/pages/server/caseMap.ts` "never kept between renders" | `map-places.test.ts` | GOV.UK |
+| MP47 | No place id and no dataset id is in the page's text; the dataset's and gazetteer's ids are in a form's hidden fields alone. | `apps/pages/server/views/mapPlacesWords.ts` "no place id" | `map-places.test.ts` | GOV.UK |
+| MP48 | `find-a-place-by-keyboard`, `add-a-gazetteer-by-keyboard` and `remove-a-gazetteer-by-keyboard` (`MAP_VIEW_ACTIONS`) each have a case on the page, checked by `assertAllCovered`. | `packages/glass-shared/src/keyboard/actionRegistry.ts` "find-a-place-by-keyboard" | `keyboard/case-map.spec.ts` | GOV.UK |
+
+**Site plans on the GOV.UK pages (slice GG5e1, 29 November 2026, an away session; the owner's answers of 27 November to Q1 to Q3,
+each (a), and his standing (a) to the rest).** **What the page is.** `/cases/sites?case=<case id>` lists a case's site plans, and
+`/cases/sites?case=<case id>&site=<site id>` is one plan: A1's steps on the GOV.UK tree. A plan is uploaded (a PNG or JPEG picture
+and a name), calibrated by four control points placed corner by corner (top left, top right, bottom right, bottom left: each a pixel
+of the picture and a position on the map), given a grid (rows and columns, 1 to 50 each), and viewed over the map. **The upload is
+the page's own route** (Q1 (a)): the anti-forgery token is the form's first part, the right (`edit_graph`, from `GET /v1/me/rights`)
+is checked before any byte of the file is read, the file is held under the page service's own upload cap, and the server half sends
+one multipart post to `POST /v1/investigations/{case}/sites`; the forwarder's refusal of that path stays. **The list of a case's
+sites needs a route the Conduit does not have**: `GET /v1/investigations/{id}/sites` is an amendment for the owner's approval
+(`process/lanes/v062/away/GG5E1_SITES_ROUTE.diff`, Q2 (a)), not applied; until it is, the page says the list is not available, and
+a plan's page is reached from the address the upload gave it. **Works with scripts off:** the picture is shown as uploaded, with its
+grid drawn over it as lines and a table of its four points; with scripts on, the map module draws the picture at its four points
+over the basemap, with the grid's lines. **Who may see it.** The Conduit authorises every call: a site behind the case's level and
+`investigate`, its changes behind `edit_graph` and the case's Editor level; a site of another unit or another case is the same 404
+page as none. The forms are offered only to a reader whose rights hold `edit_graph`. A site plan carries no marking (Q3 (a); a Conduit
+security part, SE9j, gives it one). The page checks the four points form a simple quadrilateral before sending them (the Conduit
+checks no shape) and keeps the grid to 1 to 50 (the route has no bound). No site id is in the page's text.
+
+| # | Behaviour | Read from (path and words) | Test | Tree |
+| --- | --- | --- | --- | --- |
+| MP49 | Uploading a synthetic 800 by 600 PNG with a name and a marking is one multipart post to `.../sites` with `label`, `marking` and `image`, then a `303` to the plan's page. The marking is one of `GET /v1/handling-scheme`'s classifications, chosen by the person (ADR-010 Amendment 2 makes it required); none chosen, or the Conduit's `not_a_marking`, is said in the page's words, and a marking above the reader's clearance or the case's ceiling (`409`) is said in words too. | `apps/pages/server/sitePlans.ts` "one multipart post" | `site-plans.test.ts` | GOV.UK |
+| MP50 | A reader without `edit_graph` who posts a file is refused before any byte of it is read, and nothing is sent. | `apps/pages/server/sitePlans.ts` "before any byte of the file" | `site-plans.test.ts` | GOV.UK |
+| MP51 | A GIF, an SVG, or a file over the cap: "Only a PNG or JPEG picture can be a site plan.", and the cap said in words. | `apps/pages/server/views/sitePlansWords.ts` "Only a PNG or JPEG picture can be a site plan." | `site-plans.test.ts` | GOV.UK |
+| MP52 | With no anti-forgery token as the form's first part, nothing is read and nothing is sent (I17). | `apps/pages/server/upload.ts` "FIRST part" | `site-plans.test.ts` | GOV.UK |
+| MP53 | The four points, placed by the picture button and a latitude, longitude field, are one `PATCH` with four `ControlPointRecord`s in top-left, top-right, bottom-right, bottom-left order. | `apps/pages/server/views/sitePlansWords.ts` "CORNERS" | `site-plans.test.ts` | GOV.UK |
+| MP54 | Typed pixel fields win over the picture button's 0, 0 (a keyboard press on an image button sends 0, 0). | `apps/pages/server/views/sitePlansWords.ts` "pixelOf" | `site-plans.test.ts` | GOV.UK |
+| MP55 | Four points that cross are refused in words, and no `PATCH` is sent. | `apps/pages/server/views/sitePlansWords.ts` "These four points cross over each other" | `site-plans.test.ts` | GOV.UK |
+| MP56 | A 10 by 10 grid is one `POST .../grid` with `{"rows": 10, "cols": 10}` and the page's sentence; the grid is not offered before the points are set. | `apps/pages/server/views/sitePlansWords.ts` "The grid is drawn: its cells are places in this case." | `site-plans.test.ts` | GOV.UK |
+| MP57 | A grid of 0 or 51 is refused in words, and nothing is sent. | `apps/pages/server/views/sitePlansWords.ts` "each a whole number from 1 to" | `site-plans.test.ts` | GOV.UK |
+| MP58 | Scripts on: the picture is drawn at its four points over the basemap, with the grid's lines; the map reaches `ready`. | `apps/pages/modules/map/site-plan.page.ts` "the picture at its four points" | `site-plans.spec.ts` | GOV.UK |
+| MP59 | Under the page service's policy with an `image` source: no violation, and the picture is read from the page's own origin. | `apps/pages/modules/map/site-plan.page.ts` "which the page service's policy would refuse" | `site-plans.spec.ts` | GOV.UK |
+| MP60 | Scripts off: the picture, the grid as lines drawn over it, and the table of the four points. | `apps/pages/tree-govuk/site-plans.njk` "site-plan-grid" | `site-plans.test.ts` | GOV.UK |
+| MP61 | A site of another unit, a site of another case, and none are the same 404 page; two readers each get their own reads. | `apps/pages/server/sitePlans.ts` "the page of a path nothing serves" | `site-plans.test.ts` | GOV.UK |
+| MP62 | A Viewer sees the plan and no form; a reader holding `edit_graph` gets the forms. | `apps/pages/server/sitePlans.ts` "edit_graph" | `site-plans.test.ts` | GOV.UK |
+| MP63 | No site id is in the page's text (only in a form's hidden field or a link's address). | `apps/pages/server/views/sitePlansWords.ts` "no site id" | `site-plans.test.ts` | GOV.UK |
+| MP64 | The upload, each point and the grid are reached and worked by keyboard, one case per action, checked by `assertAllCovered`. | `apps/pages/server/views/sitePlansWords.ts` "SITE_PLAN_ACTIONS" | `keyboard/sites.spec.ts` | GOV.UK |
+| MP65 | The case's list of sites: with the amendment's route, the reader's own unit's sites of the case; without it, the page says the list is not available. | `apps/pages/server/views/sitePlansWords.ts` "This service does not list a case's site plans yet." | `site-plans.test.ts` | GOV.UK |
+
+**Rotation and pitch on a site plan's page (slice GG5e2, 29 November 2026, an away session; the owner's answer of 27 November to
+GG5e2's Q1 (a), written into `spec/02` §3.5 first, and his standing (a) to the rest).** **What the page is.** A calibrated site
+plan's map, with scripts on, turns to the plan's own axis and tilts: **Turn to the plan**, **North up**, **Turn left 15°**, **Turn
+right 15°**, **Tilt 30°**, **Tilt 60°** and **Flat**, each a button and each a keyboard action of the page's own. The plan's bearing
+is `planBearing` (`glass-shared`): from its top-left to its top-right point, a quarter turn back, 0 to 359 degrees east of north; a
+plan placed in mirror order is said so, with no Turn to the plan. The page keeps `&bearing=` (0 to 359) and `&pitch=` in its address;
+an out-of-range value is said in words and ignored. **Works with scripts off:** nothing turns; the plan's picture is shown as
+uploaded with the sentence of its bearing. **Who may see it** is the site plan's own rule (GG5e1): nothing here reads or writes
+anything more.
+
+| # | Behaviour | Read from (path and words) | Test | Tree |
+| --- | --- | --- | --- | --- |
+| MP66 | A plan whose top points 135° from north: Turn to the plan sets the live map's bearing to 135, read back from the map. | `packages/glass-shared/src/site/planBearing.ts` "a quarter turn back" | `site-plans.spec.ts` | GOV.UK |
+| MP67 | North up sets the bearing to 0. | `apps/pages/modules/map/site-plan.page.ts` "North up" | `site-plans.spec.ts` | GOV.UK |
+| MP68 | Turn left and turn right from north: the page writes 345 and 15 (0 to 359) into its address, and the live map reads back −15 and 15 (−180 to 180). | `apps/pages/modules/map/siteTurn.ts` "wrapped to 0 to 359" | `site-plans.spec.ts` | GOV.UK |
+| MP69 | Tilt 30°, Tilt 60° and Flat: pitch 30, 60 and 0, read back from the map. | `apps/pages/modules/map/siteTurn.ts` "TILTS" | `site-plans.spec.ts` | GOV.UK |
+| MP70 | Under a turn and a tilt the picture's four corners stay at its four points. | `apps/pages/modules/map/site-plan.page.ts` "never recomputed from the screen" | `site-plans.spec.ts` | GOV.UK |
+| MP71 | `planBearing` answers 0°, 90° and 135° for synthetic plans turned so, and east is never west. | `packages/glass-shared/src/site/planBearing.ts` "planBearing" | `site-plans.test.ts` | GOV.UK |
+| MP72 | A plan whose four points were placed in mirror order: `planBearing` answers mirrored; the page says so and offers no Turn to the plan. | `apps/pages/server/views/sitePlansWords.ts` "placed in mirror order" | `site-plans.test.ts` | GOV.UK |
+| MP73 | With scripts off, the sentence of the plan's bearing. | `apps/pages/server/views/sitePlansWords.ts` "The top of this plan points" | `site-plans.test.ts` | GOV.UK |
+| MP74 | `&bearing=400` (or a pitch past 60, or not a number) is said in words and ignored. | `apps/pages/server/views/sitePlansWords.ts` "is not one the map can show" | `site-plans.test.ts` | GOV.UK |
+| MP75 | Each turn and tilt button is reached by Tab and works by Enter (rule 13), checked by `assertAllCovered`. | `apps/pages/server/views/sitePlansWords.ts` "turn-to-the-plan-by-keyboard" | `keyboard/sites.spec.ts` | GOV.UK |
+| MP76 | No policy violation with the map turned and tilted (I2). | `apps/pages/server/headers.ts` "worker-src" | `site-plans.spec.ts` | GOV.UK |
+| MP77 | The built page service, as the image holds it, serves the listed font's range: its list is the copy the build writes beside it. Built without that copy, or with a list naming no `map-glyphs` font, a service given a glyph folder refuses to start in words, never answering every glyph 404. | `apps/pages/server/glyphs.ts` "the map's glyph route cannot start"; `apps/pages/scripts/build.mjs` "the image carries no" | `buildLayout.test.ts` | none |
+| MP78 | With no glyph installed (the folder there and empty) the map still reaches `ready`: every glyph is a 404, the basemap draws although a layer on its own source needs glyphs, and the labels are drawn in a font on the browser's machine, with nothing refused by the policy and nothing from another origin. | `apps/pages/modules/map/index.ts` "A MISSING GLYPH IS NOT AN ERROR" | `test/csp/map-module-empty-glyphs.spec.ts` | none |
 
 ## Scenario CS — The reader's cases and one case's page with its brief, its history and its saved views (slices GR1a, GR1e and GR1d), and New case as a form (slice GR1b), GOV.UK tree
 

@@ -11,8 +11,8 @@ import {
   locationGeometryRefs,
   placeableTypes,
   polygonCentroid,
-  resolveNodeCoordinates,
-} from "./geometries";
+} from "@ospreyflow/glass-shared";
+import { resolveNodeCoordinates } from "./geometries";
 
 function node(type: string, properties: Record<string, unknown> = {}): Node {
   return {

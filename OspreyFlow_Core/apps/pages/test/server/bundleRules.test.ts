@@ -202,14 +202,23 @@ describe("the map module's bundle alone may carry MapLibre", () => {
     await expect(attempt).rejects.toThrow(/sigma is imported by/);
   }, 60_000);
 
-  it("leaves the map module out of the pages' own build: no entry for it, no worker, and no MapLibre in any file written", async () => {
+  // Narrowed by slice GG5b2, as GG2b narrowed GG2a's for the graph: the production build now carries the map module's page entries
+  // (`modules/map/*.page.ts`, the case map's) and MapLibre's worker beside them, never the module's own `index.ts` as an entry, and
+  // MapLibre in no file but those two.
+  it("carries the map module's page entries and worker alone: never its index.ts as an entry, and MapLibre in no other file", async () => {
     const { manifest, outDir } = await assets.buildAssets({ outDir: join(root, "out-production-map") });
-    expect(Object.keys(manifest).filter((key) => /map/.test(key))).toEqual([]);
+    const mapKeys = Object.keys(manifest).filter((key) => key.startsWith("modules/map/")).sort();
+    // GG5e1 added the site plan's page entry.
+    expect(mapKeys).toEqual(["modules/map/case-map.page.ts", "modules/map/site-plan.page.ts", "modules/map/worker.js"]);
+    expect(manifest["modules/map/index.ts"]).toBeUndefined();
+    const allowed = new Set([manifest["modules/map/case-map.page.ts"], manifest["modules/map/site-plan.page.ts"], manifest["modules/map/worker.js"]]);
     const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
-    expect(written.length).toBeGreaterThan(0);
+    expect(written.length).toBeGreaterThan(allowed.size);
     for (const name of written) {
+      if (allowed.has(name)) continue;
       expect(name).not.toMatch(/maplibre/);
-      expect(readFileSync(join(outDir, name), "utf8")).not.toContain("maplibregl-canvas");
+      expect(readFileSync(join(outDir, name), "utf8"), name).not.toContain("maplibregl-canvas");
     }
+    expect(readFileSync(join(outDir, manifest["modules/map/case-map.page.ts"] as string), "utf8")).toContain("maplibregl-canvas");
   }, 60_000);
 });

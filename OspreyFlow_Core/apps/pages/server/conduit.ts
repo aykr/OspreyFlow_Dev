@@ -37,7 +37,8 @@ export interface Reply {
 
 export interface Call {
   /** `PUT` and `DELETE` are the draft's (slice IS2a): a save and a discard, each carrying the version the person's copy was read at.
-   * `PATCH` is a drawn item's change (slice GG4d: `PATCH .../board-items/{item_id}`, only what changed). */
+   * `PATCH` is a drawn item's change (slice GG4d: `PATCH .../board-items/{item_id}`, only what changed), and the site plan's control
+   * points (slice GG5e1). */
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** A path made by `v1`. */
   path: string;
@@ -46,6 +47,12 @@ export interface Call {
   /** A call that waits for a model (slice GA1b): its own bound, in place of the upstream setting's. When it fires the call is abandoned
    * and `ConduitDeadline` is thrown; the Conduit may still finish. */
   deadline?: AbortSignal;
+  /**
+   * A `multipart/form-data` body (slice GG5e1, the site plan's upload, the owner's Q1 (a)): its fields, then its one file, built here
+   * by `fetch`'s own `FormData` (it writes the boundary). Only the site plans page sends one, after its own reader has checked the
+   * anti-forgery token and the right before any byte of the file was read; the forwarder still refuses a multipart post to that path.
+   */
+  multipart?: { fields: Record<string, string>; file: { name: string; filename: string; data: Buffer } };
 }
 
 /** The Conduit could not be reached, or gave no answer in time. The reason is never kept: it could name an address. */
@@ -76,12 +83,22 @@ export async function conduitFor(
     const url = new URL(call.path, base);
     for (const [key, value] of Object.entries(call.query ?? {})) url.searchParams.set(key, String(value));
     const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: "application/json" };
-    let body: string | undefined;
+    let body: string | FormData | undefined;
     if (call.json !== undefined) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(call.json);
+    } else if (call.multipart !== undefined) {
+      const form = new FormData();
+      for (const [name, value] of Object.entries(call.multipart.fields)) form.append(name, value);
+      const { name, filename, data } = call.multipart.file;
+      form.append(name, new Blob([new Uint8Array(data)]), filename);
+      body = form;
     }
-    if (call.deadline !== undefined) return waiting(url, call.method ?? "GET", headers, body, call.deadline, log);
+    if (call.deadline !== undefined) {
+      // A call with its own deadline goes by Node's own request, which sends a string; no such call carries a file (merge of GA1b and GG5e1).
+      if (body instanceof FormData) throw new Error("pages: a call with its own deadline cannot carry a multipart body");
+      return waiting(url, call.method ?? "GET", headers, body, call.deadline, log);
+    }
     let response: Response;
     try {
       response = await fetch(url, {

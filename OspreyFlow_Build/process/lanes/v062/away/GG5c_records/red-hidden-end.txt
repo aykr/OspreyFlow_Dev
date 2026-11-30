@@ -1,0 +1,60 @@
+../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py:1245: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/usr/lib/python3.12/contextlib.py:210: in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+packages/adapters/analytics_clickhouse/testing.py:28: in clickhouse_adapter
+    await client.command(create_database(database, client.cluster), database=None)
+packages/adapters/analytics_clickhouse/client.py:142: in command
+    await self._post(text, values, database=self._db(database))
+packages/adapters/analytics_clickhouse/client.py:126: in _post
+    response = await self._http.post(
+.venv/lib/python3.12/site-packages/httpx/_client.py:1859: in post
+    return await self.request(
+.venv/lib/python3.12/site-packages/httpx/_client.py:1540: in request
+    return await self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.12/site-packages/httpx/_client.py:1629: in send
+    response = await self._send_handling_auth(
+.venv/lib/python3.12/site-packages/httpx/_client.py:1657: in _send_handling_auth
+    response = await self._send_handling_redirects(
+.venv/lib/python3.12/site-packages/httpx/_client.py:1694: in _send_handling_redirects
+    response = await self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.12/site-packages/httpx/_client.py:1730: in _send_single_request
+    response = await transport.handle_async_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.12/site-packages/httpx/_transports/default.py:393: in handle_async_request
+    with map_httpcore_exceptions():
+/usr/lib/python3.12/contextlib.py:158: in __exit__
+    self.gen.throw(value)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+    @contextlib.contextmanager
+    def map_httpcore_exceptions() -> typing.Iterator[None]:
+        global HTTPCORE_EXC_MAP
+        if len(HTTPCORE_EXC_MAP) == 0:
+            HTTPCORE_EXC_MAP = _load_httpcore_exceptions()
+        try:
+            yield
+        except Exception as exc:
+            mapped_exc = None
+            for from_exc, to_exc in HTTPCORE_EXC_MAP.items():
+                if not isinstance(exc, from_exc):
+                    continue
+                # We want to map to the most specific exception we can find.
+                # Eg if `exc` is an `httpcore.ReadTimeout`, we want to map to
+                # `httpx.ReadTimeout`, not just `httpx.TimeoutException`.
+                if mapped_exc is None or issubclass(to_exc, mapped_exc):
+                    mapped_exc = to_exc
+            if mapped_exc is None:  # pragma: no cover
+                raise
+            message = str(exc)
+>           raise mapped_exc(message) from exc
+E           httpx.ConnectError: All connection attempts failed
+.venv/lib/python3.12/site-packages/httpx/_transports/default.py:118: ConnectError
+---------------------- 1 unmarked test(s) reached a store ----------------------
+tests/conformance/analytics_port/test_suite.py::test_unauthorised_categorical_target_bucket_matches_a_corpus_without_the_hidden_end[analytics_clickhouse]: ClickHouse on port 59994
+=========================== short test summary info ============================
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_unauthorised_categorical_target_bucket_matches_a_corpus_without_the_hidden_end[analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_unauthorised_categorical_target_bucket_matches_a_corpus_without_the_hidden_end[analytics_clickhouse]
+2 failed, 290 deselected in 1.76s
