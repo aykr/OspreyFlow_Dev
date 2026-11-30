@@ -1,4 +1,4 @@
-// Moving an item on a board's picture, with no DOM in it (slice GG4e2; ADR-143 C6 and C7; scenario BD56 to BD69): the arrow keys' steps,
+// Moving an item on a board's picture, with no DOM in it (slice GG4e2; ADR-143 C6 and C7; scenario BD102 to BD115): the arrow keys' steps,
 // a place as the fraction of the surface the board keeps, the one `PUT …/boards/{board}/layout` of one item through the `/v1` forwarder
 // (the page's anti-forgery token in its header), and the queue that sends a move after the keys stop for 400 ms or at once on a drop,
 // one at a time, the last place of each item kept, and an item put back where the board last kept it when a move is refused. The page

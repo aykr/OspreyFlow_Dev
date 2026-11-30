@@ -1,6 +1,6 @@
 /**
  * The board module, moving an item and the link handle (slice GG4e2; ADR-143 C6 and C7; ADR-152 decisions 1, 3, 5 and 8; FUNCTIONS row
- * `drawing-boards`; scenario BD's rows BD56 to BD69, written first). `tests/glass_trees/test_govuk_boards_scenario.py` holds the scenario
+ * `drawing-boards`; scenario BD's rows BD102 to BD115, written first). `tests/glass_trees/test_govuk_boards_scenario.py` holds the scenario
  * and this file in step. The keyboard cases are `keyboard/board-module.spec.ts`.
  *
  * The module's parts with no DOM are run as they are (`modules/board/move.ts`), with a clock the test turns; the page's own parts (the
@@ -8,16 +8,16 @@
  * started for the GOV.UK tree against GR4a's boards fixture, which refuses a move as the layout route does (rule 15).
  *
  * Which test fails if the invariant is broken (rule 12):
- *  - a PUT per key press, a step not 8 or 40, a place not a fraction of the surface                                         -> BD56
- *  - a drag sent before its drop                                                                                              -> BD57
- *  - the whole layout sent, a field beside `positions`, the token as a field                                                  -> BD58, BD61
- *  - a refused or failed move left at its new place, or unsaid                                                                -> BD59, BD66
- *  - two PUTs in flight, a stale place stored last                                                                            -> BD60
- *  - the link posted by the module, an end not chosen in the form                                                             -> BD62
- *  - the module attached for a reader who may not draw                                                                        -> BD63
- *  - the picture built only by the module; a style written                                                                    -> BD64, BD65
- *  - a board registry id neither offered nor listed                                                                           -> BD67, BD68
- *  - an id in the page's text or the module's words                                                                           -> BD69
+ *  - a PUT per key press, a step not 8 or 40, a place not a fraction of the surface                                         -> BD102
+ *  - a drag sent before its drop                                                                                              -> BD103
+ *  - the whole layout sent, a field beside `positions`, the token as a field                                                  -> BD104, BD107
+ *  - a refused or failed move left at its new place, or unsaid                                                                -> BD105, BD112
+ *  - two PUTs in flight, a stale place stored last                                                                            -> BD106
+ *  - the link posted by the module, an end not chosen in the form                                                             -> BD108
+ *  - the module attached for a reader who may not draw                                                                        -> BD109
+ *  - the picture built only by the module; a style written                                                                    -> BD110, BD111
+ *  - a board registry id neither offered nor listed                                                                           -> BD113, BD114
+ *  - an id in the page's text or the module's words                                                                           -> BD115
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -143,7 +143,7 @@ const dataOf = (html: string): Record<string, unknown> => JSON.parse(/<script ty
 const moduleScript = (html: string): boolean => /<script type="module" src="\/assets\/pages\/[^"]*board[^"]*\.js"/.test(html) || /data-module="board"/.test(html);
 
 describe("the board module on the GOV.UK tree (scenario BD)", () => {
-  it("BD56: an arrow key moves 8 units, 40 with Shift; one PUT after the keys stop for 400 ms, of the item's place as a fraction", async () => {
+  it("BD102: an arrow key moves 8 units, 40 with Shift; one PUT after the keys stop for 400 ms, of the item's place as a fraction", async () => {
     expect(nudge({ x: 100, y: 100 }, "ArrowRight", false, SURFACE)).toEqual({ x: 100 + STEP, y: 100 });
     expect(nudge({ x: 100, y: 100 }, "ArrowUp", true, SURFACE)).toEqual({ x: 100, y: 100 - BIG_STEP });
     expect(nudge({ x: 4, y: 100 }, "ArrowLeft", false, SURFACE)).toEqual({ x: 0, y: 100 });
@@ -171,7 +171,7 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect((dataOf(again.text)["items"] as { id: string; x: number; y: number }[]).find((i) => i.id === "n-trailer")).toEqual({ id: "n-trailer", x: 288, y: 192 });
   });
 
-  it("BD57: a drag is sent on its drop, at once, and never before", async () => {
+  it("BD103: a drag is sent on its drop, at once, and never before", async () => {
     const clock = turnedClock();
     const s = heldSender();
     const q = moveQueue({ send: s.send, kept: {}, putBack: () => undefined, refused: () => undefined, clock });
@@ -181,7 +181,7 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect(clock.pending()).toBe(0);
   });
 
-  it("BD58: the PUT's body is exactly the one item's place; the token is in its header", async () => {
+  it("BD104: the PUT's body is exactly the one item's place; the token is in its header", async () => {
     const seen: { url: string; init: RequestInit }[] = [];
     const sent = await sendMove(CASE, "b-yard", "tok-1", "n-crate", { x: 0.7, y: 0.5 }, async (url, init) => {
       seen.push({ url, init });
@@ -198,7 +198,7 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect((await putAs(w, { layout: {} })).status).toBe(422);
   });
 
-  it("BD59: a refused or failed move puts the item back where the board last kept it, and says so", async () => {
+  it("BD105: a refused or failed move puts the item back where the board last kept it, and says so", async () => {
     const clock = turnedClock();
     const s = heldSender();
     const back: [string, Place][] = [];
@@ -223,7 +223,7 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect(await sendMove(CASE, "b-yard", "t", "n-trailer", { x: 0.3, y: 0.3 }, async () => Promise.reject(new Error("no answer")))).toBe("refused");
   });
 
-  it("BD60: one PUT in flight; the second sent after the first's answer; the last place is the one stored", async () => {
+  it("BD106: one PUT in flight; the second sent after the first's answer; the last place is the one stored", async () => {
     const clock = turnedClock();
     const s = heldSender();
     const back: [string, Place][] = [];
@@ -248,7 +248,7 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect(w.options.boards[0]?.layout?.["n-depot"]).toEqual({ x: 0.5, y: 0.25 });
   });
 
-  it("BD61: a move with no X-CSRF-Token is refused by the page service, and nothing reaches the Conduit", async () => {
+  it("BD107: a move with no X-CSRF-Token is refused by the page service, and nothing reaches the Conduit", async () => {
     const w = await world();
     const res = await putAs(w, { positions: { "n-trailer": { x: 0.3, y: 0.3 } } }, null);
     expect(res.status).toBe(403);
@@ -261,7 +261,7 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect(read(PAGES_DIR, "modules", "board", "move.ts")).toContain('"X-CSRF-Token": csrf');
   });
 
-  it("BD62: the handle or Enter twice opens GG4d's Draw a link form with both ends chosen, and nothing is sent until the form is", async () => {
+  it("BD108: the handle or Enter twice opens GG4d's Draw a link form with both ends chosen, and nothing is sent until the form is", async () => {
     const w = await world();
     const page = await getAs(w, BOARD_PATH);
     const data = dataOf(page.text);
@@ -284,7 +284,7 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect((await getAs(w, `/cases/boards?case=${CASE}&board=b-yard&source=n-trailer`)).status).toBe(404);
   });
 
-  it("BD63: a reader who is not the board's creator gets no data block for the module, no module, and no stop in the picture", async () => {
+  it("BD109: a reader who is not the board's creator gets no data block for the module, no module, and no stop in the picture", async () => {
     const w = await world({ as: "acct-someone-else" });
     const res = await getAs(w, BOARD_PATH);
     expect(res.status).toBe(200);
@@ -297,7 +297,7 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect((dataOf(own.text)["items"] as unknown[]).length).toBe(3);
   });
 
-  it("BD64: with scripts off the creator's page is GG4e1's picture and tables, with no stop added", async () => {
+  it("BD110: with scripts off the creator's page is GG4e1's picture and tables, with no stop added", async () => {
     const w = await world();
     const res = await getAs(w, BOARD_PATH);
     const svg = /<svg\b[\s\S]*?<\/svg>/.exec(res.text)?.[0] ?? "";
@@ -309,7 +309,7 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect(items.map((i) => [i.x, i.y])).toEqual([[192, 120], [480, 120], [720, 240]]);
   });
 
-  it("BD65: no style is written by the module: every place is an SVG attribute set by setAttribute", () => {
+  it("BD111: no style is written by the module: every place is an SVG attribute set by setAttribute", () => {
     for (const file of [["modules", "board.ts"], ["modules", "board", "move.ts"]]) {
       const source = read(PAGES_DIR, ...file).replace(/\/\/.*$/gm, "");
       expect(source, file.join("/")).not.toMatch(/\.style\b|setProperty\(|cssText|innerHTML|insertAdjacentHTML/);
@@ -317,13 +317,13 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect(read(PAGES_DIR, "modules", "board.ts")).toMatch(/setAttribute\("x"/);
   });
 
-  it("BD66: a creator who is now a Viewer is offered the move by may_draw, refused by the route's Editor gate, and the item is put back", async () => {
+  it("BD112: a creator who is now a Viewer is offered the move by may_draw, refused by the route's Editor gate, and the item is put back", async () => {
     const w = await world({ viewer: true });
     expect((await putAs(w, { positions: { "n-trailer": { x: 0.3, y: 0.3 } } })).status).toBe(403);
     expect(w.options.boards[0]?.layout?.["n-trailer"]).toEqual({ x: 0.2, y: 0.25 });
   });
 
-  it("BD67: BOARD_ACTIONS is tabled for the GOV.UK pages; every id the board page offers is one of the registry's", () => {
+  it("BD113: BOARD_ACTIONS is tabled for the GOV.UK pages; every id the board page offers is one of the registry's", () => {
     expect(PAGE_REGISTRIES).toContain("BOARD_ACTIONS");
     for (const id of OFFERED_BOARD_ACTIONS) expect(BOARD_ACTIONS as readonly string[], id).toContain(id);
     expect(OFFERED_BOARD_ACTIONS).toEqual(expect.arrayContaining(["move-an-item-by-the-arrow-keys", "draw-a-link-from-the-selected-item-by-keyboard"]));
@@ -331,14 +331,14 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     expect(spec).toContain('assertAllCovered("BOARD_ACTIONS", OFFERED_BOARD_ACTIONS)');
   });
 
-  it("BD68: every BOARD_ACTIONS id is offered or listed, never both, each listed one with the part that will offer it", () => {
+  it("BD114: every BOARD_ACTIONS id is offered or listed, never both, each listed one with the part that will offer it", () => {
     const listed = NOT_YET_OFFERED.filter((n) => n.registry === "BOARD_ACTIONS");
     const all = [...OFFERED_BOARD_ACTIONS, ...listed.map((n) => n.id)].sort();
     expect(all).toEqual([...(BOARD_ACTIONS as readonly string[])].sort());
     for (const n of listed) expect(n.by, n.id).toMatch(/^(GG4d|GG4f1|GG4f2|GG4f3|unowned)$/);
   });
 
-  it("BD69: no item's id is in the page's text, and the module's words name items by their labels", async () => {
+  it("BD115: no item's id is in the page's text, and the module's words name items by their labels", async () => {
     const w = await world();
     const res = await getAs(w, BOARD_PATH);
     const text = res.text.replace(/<script type="application\/json" id="page-data"[\s\S]*?<\/script>/, "").replace(/\shref="[^"]*"/g, "");

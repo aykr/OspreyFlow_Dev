@@ -1,4 +1,4 @@
-// The board module (slice GG4e2; ADR-143 C6 and C7; ADR-152 decisions 1, 3 and 8; scenario BD56 to BD69): on GG4e1's picture, the board's
+// The board module (slice GG4e2; ADR-143 C6 and C7; ADR-152 decisions 1, 3 and 8; scenario BD102 to BD115): on GG4e1's picture, the board's
 // creator moves an item by dragging it or by the arrow keys, and draws a link from its handle, or by Enter on one item and Enter on
 // another, into GG4d's *Draw a link* form with both ends chosen. It runs only when the page's data block is the board's (`page: "board"`,
 // which the server writes for the board's creator and a picture alone); with no script, or for any other reader, the picture is GG4e1's,

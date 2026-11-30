@@ -62,12 +62,20 @@
 <ul class="live-graph__legend-icons" id="live-graph-legend-icons" aria-labelledby="live-graph-legend-icons-heading" hidden></ul>
 <button type="button" class="btn" data-action="legend-move">{{ words.moveLegend }}</button>
 </section>
-<p><button type="button" class="btn" data-action="labels" aria-expanded="false" aria-controls="live-graph-labels">{{ words.labels }}</button></p>
+<p><button type="button" class="btn" data-action="labels" aria-expanded="false" aria-controls="live-graph-labels">{{ words.labels }}</button> <button type="button" class="btn" data-action="icons" aria-expanded="false" aria-controls="live-graph-icons">{{ words.icons }}</button></p>
 <div class="live-graph__labels" id="live-graph-labels" role="group" aria-labelledby="live-graph-labels-heading" hidden>
 <h2 id="live-graph-labels-heading">{{ words.labelsTitle }}</h2>
 <p>{{ words.labelsKept }}</p>
 <div id="live-graph-labels-pickers"></div>
 <button type="button" class="btn" data-action="labels-close">{{ words.labelsClose }}</button>
+</div>
+{#- GG2h1: the Icons menu, one picker and one file control for each type on the canvas, put in by the module; kept in this browser only. -#}
+<div class="live-graph__labels" id="live-graph-icons" role="group" aria-labelledby="live-graph-icons-heading" hidden>
+<h2 id="live-graph-icons-heading">{{ words.iconsTitle }}</h2>
+<p>{{ words.iconsKept }}</p>
+<div id="live-graph-icons-pickers"></div>
+<p id="live-graph-icons-status" role="status" aria-live="polite"></p>
+<button type="button" class="btn" data-action="icons-close">{{ words.iconsClose }}</button>
 </div>
 <p><button type="button" class="btn" data-action="links-among" hidden>{{ words.showLinksAmong }}</button></p>
 <div class="live-graph__canvas network-canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help"></div>
@@ -126,6 +134,20 @@
 <p id="live-graph-paths-error-said"></p>
 <button type="button" class="btn" data-action="paths-error-close">{{ words.pathsClose }}</button>
 </div>
+{#- GG2h3: the manual same-as and split's reason box, and a same-as link's menu, both filled and shown by the module. -#}
+<div class="live-graph__prompt" id="live-graph-resolve" role="dialog" aria-modal="true" aria-labelledby="live-graph-resolve-heading" hidden>
+<h2 id="live-graph-resolve-heading"></h2>
+<p id="live-graph-resolve-pair"></p>
+<label class="label" for="live-graph-resolve-reason">{{ words.resolveReason }}</label>
+<input class="input" id="live-graph-resolve-reason" type="text">
+<p id="live-graph-resolve-problem" role="alert"></p>
+<button type="button" class="btn" data-action="resolve-send"></button>
+<button type="button" class="btn" data-action="resolve-cancel">{{ words.cancel }}</button>
+</div>
+<div class="live-graph__menu" id="live-graph-link-menu" hidden>
+<p id="live-graph-link-menu-heading"></p>
+<ul id="live-graph-link-menu-items" role="menu" aria-labelledby="live-graph-link-menu-heading"></ul>
+</div>
 <div class="live-graph__arrange" role="group" aria-label="{{ words.arrange }}">
 <label class="label" for="live-graph-layout">{{ words.layout }}</label>
 <select id="live-graph-layout" aria-label="{{ words.layout }}"></select>
@@ -158,7 +180,7 @@
 <h2 id="live-graph-prompt-heading"></h2>
 <div id="live-graph-prompt-body"></div>
 </div>
-<div class="live-graph__panel">
+<div class="live-graph__panel" id="live-graph-panel">
 <h2>{{ words.panelTitle }}</h2>
 <dl>
 <dt>{{ words.panelItem }}</dt><dd id="live-graph-panel-label">{{ words.nothingSelected }}</dd>
@@ -166,6 +188,23 @@
 <dt>{{ words.panelDrawn }}</dt><dd id="live-graph-panel-drawn"></dd>
 <dt>{{ words.panelGroup }}</dt><dd id="live-graph-panel-group"></dd>
 </dl>
+{#- GG2h1: the item's own picture, for an Editor holding edit_graph on an item a picture may depict; shown by the module. The form is
+    sent by the module as one form upload through the /v1 forwarder, its anti-forgery token first. -#}
+<section class="live-graph__picture" id="live-graph-picture" aria-labelledby="live-graph-picture-heading" hidden>
+<h3 id="live-graph-picture-heading">{{ words.pictureTitle }}</h3>
+<p id="live-graph-picture-now"></p>
+<p id="live-graph-picture-thumb"></p>
+<p class="govuk-hint" id="live-graph-picture-hint">{{ words.pictureHint }}</p>
+<div class="govuk-form-group"><label class="govuk-label" for="live-graph-picture-file">{{ words.pictureFile }}</label>
+<input class="govuk-file-upload" id="live-graph-picture-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="live-graph-picture-hint"></div>
+<div class="govuk-form-group"><label class="govuk-label" for="live-graph-picture-marking">{{ words.pictureMarking }}</label>
+<select class="govuk-select" id="live-graph-picture-marking"></select></div>
+<div class="govuk-form-group"><label class="govuk-label" for="live-graph-picture-legal-basis">{{ words.pictureBasis }}</label>
+<input class="govuk-input" id="live-graph-picture-legal-basis" type="text"></div>
+<button type="button" class="btn" data-action="picture-set">{{ words.pictureSet }}</button>
+<button type="button" class="btn" data-action="picture-remove" hidden>{{ words.pictureRemove }}</button>
+<p id="live-graph-picture-status" role="status" aria-live="polite"></p>
+</section>
 </div>
 <section class="live-explain" id="live-explain" aria-labelledby="live-explain-heading" hidden>
 <h2 id="live-explain-heading" tabindex="-1">{{ words.explainTitle }}</h2>

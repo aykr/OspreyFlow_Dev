@@ -305,7 +305,7 @@ test.describe("the boards page with scripts", () => {
   });
 });
 
-// I7 on the board page (slice GG4e2; scenario BD67): every `BOARD_ACTIONS` id the page offers was proved by a case, here or in
+// I7 on the board page (slice GG4e2; scenario BD113): every `BOARD_ACTIONS` id the page offers was proved by a case, here or in
 // `board-module.spec.ts` (which runs before this file). The ids it does not offer are tabled in `pageRegistries.ts`.
 test("BK11: every board action the page offers was proved by a case above", () => {
   assertAllCovered("BOARD_ACTIONS", OFFERED_BOARD_ACTIONS);

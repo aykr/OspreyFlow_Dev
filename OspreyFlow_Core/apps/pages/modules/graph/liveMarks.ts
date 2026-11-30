@@ -45,6 +45,17 @@ export function markCalls(caseId: string, csrf: string, fetcher: Fetcher = (u, i
     fetcher(path, { method, credentials: "same-origin", headers: { Accept: "application/json", "X-CSRF-Token": csrf, ...(body === undefined ? {} : { "Content-Type": "application/json" }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const said = (status: number): string => (status === 404 ? MARK_WORDS.gone : status === 403 ? MARK_WORDS.refused : status === 422 ? MARK_WORDS.noReason : MARK_WORDS.failed(status));
   return {
+    /** The person's rights (`GET /v1/me/rights`), read once by the page for the mark, the picture and the manual same-as (GG2h3); none
+     * when they cannot be read. */
+    async rights(): Promise<string[]> {
+      try {
+        const answer = await send("GET", "/v1/me/rights");
+        const body = answer.ok ? ((await answer.json()) as { rights?: unknown }) : {};
+        return Array.isArray(body.rights) ? body.rights.filter((r): r is string => typeof r === "string") : [];
+      } catch {
+        return [];
+      }
+    },
     /** Whether the person holds `edit_graph`; false when it cannot be read. */
     async mayMark(): Promise<boolean> {
       try {

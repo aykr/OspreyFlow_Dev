@@ -221,11 +221,14 @@ def add_budget_page(root: Path, *, nested: bool = True) -> None:
 def test_the_real_tree_bundles_the_budget_pages_sigma_at_its_exact_pin() -> None:
     code, output = run_check(CORE)
     assert code == 0, output
-    # GG5b1: the map module (`apps/pages/modules/map/`) bundles MapLibre 6.19 beside the budget page's Sigma 4.
-    assert "apps/pages maplibre-gl@6.19.0 sigma@4.0.6" in output.splitlines()
+    # GG5b1: the map module (`apps/pages/modules/map/`) bundles MapLibre 6.19 beside the budget page's Sigma 4. GG2h1: the live graph's
+    # page entry bundles `@sigma/node-image` at the workspace's 4.0.x, by name (ADR-152 decision 9's amendment).
+    assert "apps/pages @sigma/node-image@4.0.2 maplibre-gl@6.19.0 sigma@4.0.6" in output.splitlines()
+    assert "apps/workspace" in output and "@sigma/node-image@4.0.2" in next(line for line in output.splitlines() if line.startswith("apps/workspace"))
     pins = json.loads((CORE / "apps/pages/package.json").read_text(encoding="utf-8"))["devDependencies"]
     assert pins["sigma"] == "4.0.6"
     assert pins["maplibre-gl"] == "6.19.0"
+    assert pins["@sigma/node-image"] == "4.0.2"
 
 
 def test_a_tree_with_the_budget_page_passes(tree: Path) -> None:

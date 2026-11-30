@@ -134,7 +134,8 @@ test("RS13: a group gone since is said as no longer shown as one, the panel clos
   await why(page).click();
   await expect(notice(page)).toHaveText("These are no longer shown as one. The graph has changed since.");
   await expect(panel(page)).toBeHidden();
-  await expect(page.locator("body")).not.toContainText(/try again/i);
+  // What is shown: the live page also carries GG2f3's hidden *Save a smaller view* section, whose own "Try again" is not this error.
+  await expect(page.locator("body")).not.toContainText(/try again/i, { useInnerText: true });
 }));
 
 test("RS8: an item in no group is offered no explanation; the group's id comes from the store, never the address or the markup", run(one("viewer", "viewer"), async (page, server) => {

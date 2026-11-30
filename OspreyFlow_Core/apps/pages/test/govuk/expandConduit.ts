@@ -64,6 +64,8 @@ export interface ExpandWorld {
   ontologyFails?: boolean;
   /** The entity types `GET /v1/ontology` answers (GG2h2's labels and value icons); none unless a case gives them. */
   entityTypes?: unknown[];
+  /** More link types `GET /v1/ontology` answers after `EDGE_TYPES` (GG2h1: `DEPICTS`, whose `to` names what a picture may depict). */
+  moreEdgeTypes?: unknown[];
   /** GG3h: when each link was first seen, by reader (their token's place, 0 first), as the adapter filters it for that reader; the route
    * answers the links first seen in the filter's window, and their ends. */
   firstSeen?: Record<string, string>[];
@@ -169,7 +171,7 @@ export function expandFixture(options: {
       if (token === "") return send(401, { detail: "Not authenticated" });
       const reader = options.readers.find((r) => r.token === token);
       if (!reader) return send(401, { detail: "token is missing required claim: subject ('sub')" });
-      if (isOntology) return world.ontologyFails ? send(500, { detail: "Internal Server Error" }) : send(200, { version: 1, entity_types: world.entityTypes ?? [], edge_types: EDGE_TYPES });
+      if (isOntology) return world.ontologyFails ? send(500, { detail: "Internal Server Error" }) : send(200, { version: 1, entity_types: world.entityTypes ?? [], edge_types: [...EDGE_TYPES, ...(world.moreEdgeTypes ?? [])] });
       // GG3h: `POST /v1/analytics/first-seen`, in the route's order: the right, then the body (`FirstSeenRequest`: a filter with a case;
       // a window of two date-times, its end optional), then the case's gate (`_case_event_filter`), then the reader's own answer.
       if (isFirstSeen) {

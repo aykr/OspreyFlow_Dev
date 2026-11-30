@@ -252,14 +252,15 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
   // "Add a file" (slice GG3e, question 7 (a)): offered to a reader holding the right to extract files at the Editor level or above, as
   // the route's own right and gate are; asked once the case is the reader's to see, with the other reads. Rights that cannot be read
   // offer nothing.
-  const rights = await ask(conduit, { path: v1("me", "rights") });
-  if (rights?.status === 401) return ended(res, title);
   const view = caseView(caseId, investigation, brief, history, list);
   const part = viewsPart(caseId, views, me);
   if (view === undefined || part === undefined) return unreadable();
+  // Asked last, once the case's own reads are whole (slice GG4h's order), for both Add a file and the Ownership link.
+  const rights = await ask(conduit, { path: v1("me", "rights") });
+  if (rights?.status === 401) return ended(res, title);
   const addFile = rights?.status === 200 && mayAddFiles(rights.json) === true && levelAdds(list, caseId) === true ? addHref(caseId) : undefined;
-  // The Ownership page is linked only for `trace_ownership`, the routes' own right (slice GG4h), from the rights read above. Rights that
-  // cannot be read link nothing, and the page says so; the routes still refuse whoever does not hold it.
+  // The same rights read (slice GG4h): the Ownership page is linked only for `trace_ownership`, the routes' own right. Rights that cannot
+  // be read link nothing, and the page says so; the routes still refuse whoever does not hold it.
   const mayOwn = rights?.status === 200 ? mayTrace(rights.json) : undefined;
   const form = over.form ?? emptyForm();
   const failed = form.problems.length > 0 || over.pageProblem !== undefined;

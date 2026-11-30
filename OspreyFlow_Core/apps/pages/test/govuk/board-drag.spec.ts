@@ -1,4 +1,4 @@
-// The board module by pointer (slice GG4e2; scenario BD57 and BD62): a drag moves the item and sends its one move on the drop, never
+// The board module by pointer (slice GG4e2; scenario BD103 and BD108): a drag moves the item and sends its one move on the drop, never
 // before; the link handle dropped on another item opens GG4d's Draw a link form with both ends chosen. The keyboard's own walk is
 // `keyboard/board-module.spec.ts`; this one uses the mouse, which that walk may not.
 import { expect, test } from "@playwright/test";

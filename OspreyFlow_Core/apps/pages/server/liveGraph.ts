@@ -116,7 +116,7 @@ interface Drawn {
   error?: string;
   /** The setting as the post found it, so it is not read twice. */
   strictness?: Strictness;
-  /** The timeline's window the page was asked for (GG3h), the GET's alone. */
+  /** GG3h: the timeline's window from the page's address. */
   window?: { from: string; to: string };
 }
 
@@ -139,13 +139,14 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const said = req.session.strictnessSaid;
   const banner = said !== undefined && said.caseId === caseId ? said.says : undefined;
   if (banner !== undefined) delete req.session.strictnessSaid;
+  // GG3h: the timeline's window, as the address gave it, for the module's lit read.
+  const asked = drawn.window;
+  const lit = asked === undefined ? undefined : { from: asked.from, to: asked.to, fromWords: dateWords(asked.from), toWords: dateWords(asked.to) };
   // An Ask & Chat answer's items put on the graph (slice GA1e, `ask.ts`'s *Show all on graph*), said once, on this case's page alone; the
   // answer named in the address is the module's to select, and nothing of it is read here.
   const shown = req.session.answerShown;
   const shownSays = req.method === "GET" && shown !== undefined && shown.caseId === caseId ? shown.says : undefined;
   if (shownSays !== undefined) delete req.session.answerShown;
-  const asked = drawn.window;
-  const lit = asked === undefined ? undefined : { from: asked.from, to: asked.to, fromWords: dateWords(asked.from), toWords: dateWords(asked.to) };
   const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(lit ? { window: lit } : {}) }).replace(/</g, "\\u003c");
   // PL8c: the side column's four panels (PL8b's frame), each a named slot, filled through `livePanels.ts`'s list alone.
   const frame = { frame: LIVE_FRAME, slots: slotsOf(PANEL_FILLERS), panelWords: LIVE_PANEL_WORDS };

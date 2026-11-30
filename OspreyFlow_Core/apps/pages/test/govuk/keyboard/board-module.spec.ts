@@ -1,5 +1,5 @@
-// The GOV.UK tree's board page with its module, by keyboard alone (slice GG4e2; `CLAUDE.md` rule 13; ADR-143 C6 and C7; scenario BD56,
-// BD59, BD62 and BD63): the board's creator moves an item by the arrow keys and the move is kept, once, after the pause; a refused move
+// The GOV.UK tree's board page with its module, by keyboard alone (slice GG4e2; `CLAUDE.md` rule 13; ADR-143 C6 and C7; scenario BD102,
+// BD105, BD108 and BD109): the board's creator moves an item by the arrow keys and the move is kept, once, after the pause; a refused move
 // is put back and said; Enter on an item and Enter on another opens GG4d's Draw a link form with both ends chosen; a reader who did not
 // make the board has no item to stop on. No `page.mouse`, no `.click()`. The service is started in the case for the `govuk` tree against
 // the boards fixture, which refuses a move as the layout route does. `boards.spec.ts`, which runs after this file, asserts every
