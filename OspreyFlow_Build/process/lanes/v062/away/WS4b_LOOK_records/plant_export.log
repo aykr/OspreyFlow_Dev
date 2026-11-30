@@ -1,0 +1,36 @@
+== plant no-drawing-at-the-call in src/canvas/GlassCanvas.tsx (5eeaeb97cca8068710c04fadb7a266e7 -> 115b04c5cae919ef420f050e6a3ec561)
+    Error: the share of each link's middle with its line beside it in the export
+    - Expected  - 3
+    + Received  + 3
+    -   "c-link-0": 1,
+    -   "c-link-1": 1,
+    -   "c-link-2": 1,
+    +   "c-link-0": 0,
+    +   "c-link-1": 0,
+    +   "c-link-2": 0,
+  1 failed
+   restored by md5: True
+== plant edge-reducer-not-adopted in src/export/chartExport.ts (1654b1a86d869bf2f249dbc9be62fe2c -> d29e06959c54e3c0a83bce3c6dd825f7)
+    Error: the share of each link's middle with its line beside it in the export
+    - Expected  - 3
+    + Received  + 3
+    -   "c-link-0": 1,
+    -   "c-link-1": 1,
+    -   "c-link-2": 1,
+    +   "c-link-0": 0,
+    +   "c-link-1": 0,
+    +   "c-link-2": 0,
+  1 failed
+   restored by md5: True
+== plant no-redraw-after-adopting in src/export/chartExport.ts (1654b1a86d869bf2f249dbc9be62fe2c -> f1067832c85041fbc7d4bb540b1fce4c)
+    Error: the share of each link's middle with its line beside it in the export
+    - Expected  - 3
+    + Received  + 3
+    -   "c-link-0": 1,
+    -   "c-link-1": 1,
+    -   "c-link-2": 1,
+    +   "c-link-0": 0,
+    +   "c-link-1": 0,
+    +   "c-link-2": 0,
+  1 failed
+   restored by md5: True

@@ -123,7 +123,7 @@ def test_the_real_tree_passes() -> None:
     assert code == 0, output
     assert output.rstrip().endswith("PASS")
     workspace = next(line for line in output.splitlines() if line.startswith("apps/workspace "))
-    assert "sigma@3." in workspace and "maplibre-gl@6." in workspace
+    assert "sigma@4." in workspace and "maplibre-gl@6." in workspace  # WS4b: the workspace on Sigma 4
     assert "packages/glass-shared (no drawing library)" in output
 
 
@@ -221,9 +221,11 @@ def add_budget_page(root: Path, *, nested: bool = True) -> None:
 def test_the_real_tree_bundles_the_budget_pages_sigma_at_its_exact_pin() -> None:
     code, output = run_check(CORE)
     assert code == 0, output
-    assert "apps/pages sigma@4.0.6" in output.splitlines()
+    # GG5b1: the map module (`apps/pages/modules/map/`) bundles MapLibre 6.19 beside the budget page's Sigma 4.
+    assert "apps/pages maplibre-gl@6.19.0 sigma@4.0.6" in output.splitlines()
     pins = json.loads((CORE / "apps/pages/package.json").read_text(encoding="utf-8"))["devDependencies"]
     assert pins["sigma"] == "4.0.6"
+    assert pins["maplibre-gl"] == "6.19.0"
 
 
 def test_a_tree_with_the_budget_page_passes(tree: Path) -> None:

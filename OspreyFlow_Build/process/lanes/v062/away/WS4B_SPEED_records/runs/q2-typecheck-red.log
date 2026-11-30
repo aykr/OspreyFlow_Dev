@@ -1,0 +1,11 @@
+== q2-typecheck-red at c47c95159, 4 changed tracked files: OspreyFlow_Core/apps/workspace/keyboard/harness.tsx OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx OspreyFlow_Core/apps/workspace/src/canvas/cameraMoves.test.ts OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts 
+   start 06:16:48, load 11.29 12.87 11.77; test processes by folder:  1 away-ws4b-speed; 13 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 917%; ; claude sessions: 2
+   command: (cd ../.. && npm run typecheck)
+time="2026-11-27T06:16:48Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:16:48Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+> ospreyflow@0.0.0 typecheck
+> tsc --noEmit
+
+time="2026-11-27T06:17:13Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 06:17:13, load 10.51 12.57 11.70; test processes by folder:  1 away-ws4b-speed; 4 unreadable;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 326%; ; claude sessions: 2

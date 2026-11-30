@@ -1,0 +1,153 @@
+== e1-count-s4before: repo /home/ospreyflow_build/away-ws4b, 004dc7bd6 on away/WS4b, tree 2 changed files
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx
+   changed: ?? OspreyFlow_Core/apps/workspace/perf/ws4bperf-probe.spec.ts
+   sigma 4.0.6  specs: perf/ws4bperf-probe.spec.ts  workers 1  env: none
+   start 22:23:33, load 2.03 2.28 2.84; playwright/vite/chrome processes before: 0; claude sessions: 2
+time="2026-11-26T22:23:33Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T22:23:33Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+probe first frame: 23948 ms; settled 35096 ms; reducer calls to settled {"node":150000,"edge":750000,"measureText":41733}
+probe load to settled: 35069 ms sampled
+  self, by function:
+    21107 ms  (program) (native):0
+    3896 ms  _defineProperty edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:18
+    780 ms  (garbage collector) (native):0
+    525 ms  addEdge sigma.esm-w88qS_2P.js:5851
+    473 ms  addEdgeToProgram sigma.esm-w88qS_2P.js:5976
+    411 ms  (anonymous) sigma.esm-w88qS_2P.js:2491
+    410 ms  forEachEdge graphology.js:1258
+    379 ms  (idle) (native):0
+    320 ms  (anonymous) edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:39
+    301 ms  applyStyleRules sigma.esm-w88qS_2P.js:771
+    272 ms  EdgeData.attachMulti graphology.js:296
+    268 ms  addEdge graphology.js:2433
+    247 ms  getEdgeState sigma.esm-w88qS_2P.js:4455
+    245 ms  applyStyleRule sigma.esm-w88qS_2P.js:759
+    236 ms  set edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:6875
+    225 ms  evaluateEdgeStyle sigma.esm-w88qS_2P.js:850
+    214 ms  (anonymous) sigma.esm-w88qS_2P.js:4926
+    208 ms  processEdges sigma.esm-w88qS_2P.js:5318
+    162 ms  ownKeys edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:26
+    150 ms  addNode sigma.esm-w88qS_2P.js:5774
+  self, by file:
+    22386 ms  (native)
+    5521 ms  edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js
+    4421 ms  sigma.esm-w88qS_2P.js
+    1582 ms  graphology.js
+    384 ms  GlassCanvas.tsx
+    179 ms  shelf-atlas-9d18a043.esm-BhdtTLro.js
+    117 ms  theme.ts
+    87 ms  comlink.js
+    79 ms  fixture.ts
+    76 ms  @sigma_node-image.js
+    45 ms  nodeVisual.ts
+    35 ms  data-733c2ee0.esm-S5bUMF52.js
+  inclusive, by function:
+    35069 ms  (root) (native):0
+    21107 ms  (program) (native):0
+    11220 ms  refresh sigma.esm-w88qS_2P.js:6733
+    5760 ms  Class.<computed> graphology.js:1514
+    5752 ms  forEachEdge graphology.js:1258
+    4691 ms  performWorkOnRootViaSchedulerTask react-dom_client.js:9824
+    4691 ms  performWorkUntilDeadline react-dom_client.js:16
+    4690 ms  performWorkOnRoot react-dom_client.js:8661
+    4688 ms  _objectSpread2 edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:36
+    4685 ms  runWithFiberInDEV react-dom_client.js:940
+    4647 ms  completeRoot react-dom_client.js:9254
+    4647 ms  completeRootWhenReady react-dom_client.js:8780
+    4646 ms  commitRoot react-dom_client.js:9302
+    4645 ms  (anonymous) sigma.esm-w88qS_2P.js:6744
+    4637 ms  react_stack_bottom_frame react-dom_client.js:14175
+    4637 ms  commitHookEffectListMount react-dom_client.js:6894
+    4634 ms  performSyncWorkOnRoot react-dom_client.js:9838
+    4634 ms  flushSyncWorkAcrossRoots_impl react-dom_client.js:9743
+    4634 ms  flushSpawnedWork react-dom_client.js:9456
+    4629 ms  flushPendingEffects react-dom_client.js:9539
+    4627 ms  commitHookPassiveMountEffects react-dom_client.js:6935
+    4627 ms  commitPassiveMountOnFiber react-dom_client.js:8303
+    4627 ms  recursivelyTraversePassiveMountEffects react-dom_client.js:8298
+    4627 ms  flushPassiveEffects react-dom_client.js:9546
+    4583 ms  addEdge sigma.esm-w88qS_2P.js:5851
+    4397 ms  (anonymous) GlassCanvas.tsx:1213
+    4395 ms  Sigma sigma.esm-w88qS_2P.js:4832
+    4395 ms  (anonymous) edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:39
+    4075 ms  _defineProperty edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:18
+    3526 ms  (anonymous) GlassCanvas.tsx:1467
+probe sweep: 10723.3 ms per frame over 2 frames in 21447 ms; reducer calls in the sweep: node 200000, edge 1000000; measureText calls in the sweep: 41722
+probe sweep: 21511 ms sampled
+  self, by function:
+    12131 ms  (program) (native):0
+    3334 ms  _defineProperty edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:18
+    444 ms  addEdge sigma.esm-w88qS_2P.js:5851
+    419 ms  (garbage collector) (native):0
+    352 ms  (anonymous) edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:39
+    332 ms  applyStyleRules sigma.esm-w88qS_2P.js:771
+    283 ms  applyStyleRule sigma.esm-w88qS_2P.js:759
+    258 ms  addEdgeToProgram sigma.esm-w88qS_2P.js:5976
+    244 ms  evaluateEdgeStyle sigma.esm-w88qS_2P.js:850
+    207 ms  refreshEdgeState sigma.esm-w88qS_2P.js:6682
+    195 ms  forEachEdge graphology.js:1258
+    168 ms  set edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:6875
+    151 ms  allocate edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:965
+    146 ms  addNode sigma.esm-w88qS_2P.js:5774
+    135 ms  Class.<computed> graphology.js:608
+    132 ms  (anonymous) sigma.esm-w88qS_2P.js:2491
+    129 ms  pickingIdOf sigma.esm-w88qS_2P.js:2677
+    129 ms  ownKeys edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:26
+    114 ms  _objectSpread2 edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:36
+    108 ms  getIndex edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:992
+  self, by file:
+    12657 ms  (native)
+    4694 ms  edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js
+    3153 ms  sigma.esm-w88qS_2P.js
+    606 ms  graphology.js
+    128 ms  shelf-atlas-9d18a043.esm-BhdtTLro.js
+    118 ms  GlassCanvas.tsx
+    72 ms  theme.ts
+    19 ms  data-733c2ee0.esm-S5bUMF52.js
+    17 ms  @sigma_node-image.js
+    11 ms  zoomBands.ts
+    7 ms  labelStyle.ts
+    5 ms  layoutModes.ts
+  inclusive, by function:
+    21511 ms  (root) (native):0
+    12131 ms  (program) (native):0
+    6225 ms  render sigma.esm-w88qS_2P.js:5497
+    5564 ms  (anonymous) sigma.esm-w88qS_2P.js:6792
+    5553 ms  forEachEdge graphology.js:1258
+    5553 ms  Class.<computed> graphology.js:1514
+    5551 ms  refreshState sigma.esm-w88qS_2P.js:6559
+    4433 ms  addEdge sigma.esm-w88qS_2P.js:5851
+    4099 ms  _objectSpread2 edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:36
+    3857 ms  (anonymous) edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:39
+    3660 ms  (anonymous) sigma.esm-w88qS_2P.js:6581
+    3641 ms  refreshEdgeState sigma.esm-w88qS_2P.js:6682
+    3504 ms  _defineProperty edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:18
+    3300 ms  emit events-CUbJzMj5.js:64
+    3300 ms  setState sigma.esm-w88qS_2P.js:1421
+    3300 ms  fn sigma.esm-w88qS_2P.js:1486
+    3299 ms  refresh sigma.esm-w88qS_2P.js:6733
+    3299 ms  (anonymous) cameraMoves.ts:18
+    2982 ms  updateEdge sigma.esm-w88qS_2P.js:5869
+    2542 ms  forEachNode graphology.js:3800
+    2290 ms  addNode sigma.esm-w88qS_2P.js:5774
+    1783 ms  (anonymous) sigma.esm-w88qS_2P.js:6565
+    1775 ms  refreshNodeState sigma.esm-w88qS_2P.js:6604
+    1564 ms  updateNode sigma.esm-w88qS_2P.js:5800
+    1518 ms  (anonymous) sigma.esm-w88qS_2P.js:6744
+    925 ms  applyStyleRules sigma.esm-w88qS_2P.js:771
+    843 ms  evaluateEdgeStyle sigma.esm-w88qS_2P.js:850
+    779 ms  addEdgeToProgram sigma.esm-w88qS_2P.js:5976
+    749 ms  (anonymous) sigma.esm-w88qS_2P.js:6740
+    656 ms  processData sigma.esm-w88qS_2P.js:5482
+  ✓  1 perf/ws4bperf-probe.spec.ts:70:1 › probe: where the first frame and the sweep spend their time (1.4m)
+
+  1 passed (1.5m)
+time="2026-11-26T22:25:02Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 22:25:02, load 3.34 2.77 2.97
+experiment count: 2 edits in ['OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx']; probe in
+perf_run exit 0
+restored by md5: True; probes removed: True
+tree after: 0 changed paths

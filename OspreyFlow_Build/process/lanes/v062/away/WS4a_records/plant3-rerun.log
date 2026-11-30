@@ -1,0 +1,14 @@
+PLANT 5 case 3: ADR-119's community links turned off at their real switch (drawsCommunityLinks, glass-shared)
+  exit 1; ['1 failed', '11 passed (44.1s)']
+  red: ['the canvas draws the communities scene as its reference does']
+  canvas-compare links: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  canvas-compare links-zoomed-out: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  canvas-compare nodes: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  canvas-compare labels: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  canvas-compare hover: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  canvas-compare selected-node: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  canvas-compare selected-link: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  canvas-compare export: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  canvas-compare communities: 16084 of 540000 pixels differ by more than 16 (share 0.029785); 17259 differ at all
+  canvas-compare map: 0 of 700000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+restored: clean

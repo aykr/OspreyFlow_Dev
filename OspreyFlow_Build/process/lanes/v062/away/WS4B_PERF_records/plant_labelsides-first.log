@@ -1,0 +1,14 @@
+labelStyle.ts md5 before 6bea5feb9d0666ac799ad3ce12e0b5a0
+== plant: the face-loaded listener left out
+   exit 1; red as expected: True
+        × measures again once a face has finished loading 5ms
+== plant: the cache keyed by the text alone, not its face
+   exit 1; red as expected: True
+        × gives labelPlacement's answer for every text, face, place and canvas, the same text in two faces apart 8ms
+== plant: the edge test given a width it does not have (20 pixels)
+   exit 1; red as expected: True
+        × gives labelPlacement's answer for every text, face, place and canvas, the same text in two faces apart 5ms
+== plant: the listener never removed
+   exit 1; red as expected: True
+        × stops listening for faces when the canvas is taken down 5ms
+labelStyle.ts md5 after 6bea5feb9d0666ac799ad3ce12e0b5a0; restored: True

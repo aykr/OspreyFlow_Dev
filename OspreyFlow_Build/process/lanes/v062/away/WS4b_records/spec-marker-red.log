@@ -1,0 +1,73 @@
+== marker-red: keyboard/map-tiles.spec.ts, c51272ad8 (tree 4 changed files), start 15:41:52, load 5.06 12.51 18.39
+time="2026-11-26T15:41:52Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T15:41:52Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 4 tests using 1 worker
+
+[1/4] keyboard/map-tiles.spec.ts:142:1 › the committed fixture is what its script writes
+[2/4] keyboard/map-tiles.spec.ts:147:1 › the Map view draws a vector basemap read through pmtiles:// on maplibre-gl 6.4.1 or later
+  1) keyboard/map-tiles.spec.ts:147:1 › the Map view draws a vector basemap read through pmtiles:// on maplibre-gl 6.4.1 or later 
+
+    Error: the canvas is not three colours where the fixture draws water, land cover and bare ground: it mounted, or even read tiles, but drew none of them
+
+    the canvas is not three colours where the fixture draws water, land cover and bare ground: it mounted, or even read tiles, but drew none of them
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+    -   "allInside": true,
+    +   "allInside": false,
+        "landcoverIsNotBare": true,
+        "waterIsNotBare": true,
+        "waterIsNotLandcover": true,
+      }
+
+    Call Log:
+    - Timeout 20000ms exceeded while waiting on the predicate
+
+      190 |       },
+      191 |     )
+    > 192 |     .toEqual({ allInside: true, waterIsNotBare: true, landcoverIsNotBare: true, waterIsNotLandcover: true });
+          |      ^
+      193 |
+      194 |   // 4. The worker. On 6.x the Glass serves its own (ADR-014 Amendment 2): it was asked for and answered as
+      195 |   //    a script (a module worker is refused otherwise); and nothing on the page failed or raised an error.
+        at /home/ospreyflow_build/away-ws4b/OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts:192:6
+
+    Error Context: test-results/map-tiles-the-Map-view-dra-b5b7f--maplibre-gl-6-4-1-or-later/error-context.md
+
+
+[3/4] keyboard/map-tiles.spec.ts:222:1 › where WebGL 2 is missing the Map view says so, not a blank panel
+[4/4] keyboard/map-tiles.spec.ts:250:1 › each marker is drawn on its place on the map
+  2) keyboard/map-tiles.spec.ts:250:1 › each marker is drawn on its place on the map ───────────────
+
+    Error: yard-03: the pixel at its place is not its marker
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 24
+    Received:    160
+
+      276 |   );
+      277 |   for (const [id, difference] of Object.entries(far)) {
+    > 278 |     expect(difference, `${id}: the pixel at its place is not its marker`).toBeLessThanOrEqual(24);
+          |                                                                           ^
+      279 |   }
+      280 | });
+      281 |
+        at /home/ospreyflow_build/away-ws4b/OspreyFlow_Core/apps/workspace/keyboard/map-tiles.spec.ts:278:75
+
+    Error Context: test-results/map-tiles-each-marker-is-drawn-on-its-place-on-the-map/error-context.md
+
+
+  2 failed
+    keyboard/map-tiles.spec.ts:147:1 › the Map view draws a vector basemap read through pmtiles:// on maplibre-gl 6.4.1 or later 
+    keyboard/map-tiles.spec.ts:250:1 › each marker is drawn on its place on the map ────────────────
+  2 passed (25.7s)
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.8qpATd/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.8qpATd/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.8qpATd/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.8qpATd/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.8qpATd/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 sh -c cd apps/workspace && npx playwright test --config keyboard/playwright.config.ts keyboard/map-tiles.spec.ts --workers=1 --reporter=line] exited: exit status 1
+time="2026-11-26T15:42:19Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 15:42:19

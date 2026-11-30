@@ -1,0 +1,79 @@
+== plant-q2-no-idle-check-unit at ca004c677, 4 changed tracked files: OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/probe_run.py OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts 
+   start 06:25:25, load 2.71 4.47 7.92; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 219%; ospreyflow_build 106%; ; claude sessions: 2
+   command: npx vitest run src/canvas/reducerDependency.test.ts src/canvas/cameraMoves.test.ts
+time="2026-11-27T06:25:26Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:25:26Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "./src/testing/slowestReporter" without a file extension (vitest.config.ts:4:29). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace
+
+ ✓ src/canvas/reducerDependency.test.ts (5 tests) 6ms
+ ❯ src/canvas/cameraMoves.test.ts (6 tests | 1 failed) 12ms
+   ✓ redrawWhenCameraStops (1)
+     ✓ draws the canvas again after the move has finished, and not before 2ms
+   ✓ redrawOnBandChange (1)
+     ✓ draws again when the zoom crosses into another band, and not while it stays in one 1ms
+   ❯ refreshNodesWhenCameraStops (4)
+     ✓ refreshes every node once, without re-indexing, when the camera has been still 1ms
+     × waits while an animation runs or Sigma's graph state is not idle (a pan held still, a drag) 6ms
+     ✓ falls back to Sigma's own full refresh if it refuses the nodes without re-indexing 0ms
+     ✓ stops listening when detached 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/canvas/cameraMoves.test.ts > refreshNodesWhenCameraStops > waits while an animation runs or Sigma's graph state is not idle (a pan held still, a drag)
+AssertionError: expected [ { partialGraph: { …(1) }, …(2) } ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "partialGraph": {
++       "nodes": [
++         "a",
++         "b",
++         "c",
++       ],
++     },
++     "schedule": true,
++     "skipIndexation": true,
++   },
++ ]
+
+ ❯ src/canvas/cameraMoves.test.ts:105:21
+    103|     f.state.idle = false;
+    104|     f.elapse();
+    105|     expect(f.asked).toEqual([]);
+       |                     ^
+    106|     f.state.idle = true;
+    107|     f.elapse();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 10 passed (11)
+   Start at  06:25:26
+   Duration  282ms (transform 42%, import 42%, tests 9%, setup 4%, worker 3%)
+
+
+Slowest 11 tests:
+     6 ms  src/canvas/cameraMoves.test.ts > refreshNodesWhenCameraStops > waits while an animation runs or Sigma's graph state is not idle (a pan held still, a drag)
+     2 ms  src/canvas/reducerDependency.test.ts > declareReducersItemState > declares both reducers as reading item state where Sigma forced graph state
+     2 ms  src/canvas/cameraMoves.test.ts > redrawWhenCameraStops > draws the canvas again after the move has finished, and not before
+     1 ms  src/canvas/cameraMoves.test.ts > refreshNodesWhenCameraStops > refreshes every node once, without re-indexing, when the camera has been still
+     1 ms  src/canvas/reducerDependency.test.ts > refreshEndpoints > does nothing while there is no renderer
+     1 ms  src/canvas/cameraMoves.test.ts > redrawOnBandChange > draws again when the zoom crosses into another band, and not while it stays in one
+     0 ms  src/canvas/reducerDependency.test.ts > refreshEndpoints > refreshes an added or dropped link's two ends, as Sigma's markNodesDirty does under graph state
+     0 ms  src/canvas/reducerDependency.test.ts > declareReducersItemState > leaves a Sigma whose fields have moved as it is, and says so
+     0 ms  src/canvas/cameraMoves.test.ts > refreshNodesWhenCameraStops > falls back to Sigma's own full refresh if it refuses the nodes without re-indexing
+     0 ms  src/canvas/reducerDependency.test.ts > declareReducersItemState > changes neither when only one is graph state (declares nothing less than Sigma found)
+     0 ms  src/canvas/cameraMoves.test.ts > refreshNodesWhenCameraStops > stops listening when detached
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.A2KN7n/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.A2KN7n/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.A2KN7n/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.A2KN7n/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.A2KN7n/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 sh -c cd apps/workspace && npx vitest run src/canvas/reducerDependency.test.ts src/canvas/cameraMoves.test.ts] exited: exit status 1
+time="2026-11-27T06:25:27Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 06:25:27, load 2.71 4.47 7.92; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 207%; ; claude sessions: 2

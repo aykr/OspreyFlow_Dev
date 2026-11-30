@@ -1,0 +1,11 @@
+== probe-no-node-reducer at 5419a8561 (changed files outside the records: 2), start 04:44:28, load 2.47 2.85 3.13
+   other test processes before the run: 3
+time="2026-11-27T04:44:28Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T04:44:28Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+[1/1] keyboard/ws4blook-probe.spec.ts:5:1 › probe
+  1 passed (5.1s)
+time="2026-11-27T04:44:34Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 04:44:34, load 2.99 2.95 3.17

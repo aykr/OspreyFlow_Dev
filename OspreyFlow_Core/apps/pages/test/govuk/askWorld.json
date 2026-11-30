@@ -1,5 +1,5 @@
 {
- "about": "Synthetic (rule 9). One case's conversation for the Ask & Chat page (slice GA1a). `sent` and `refusals` are what the real list route answers each reader over this world: tests/glass_trees/test_govuk_ask_scenario.py runs the route in-process and fails if they differ. The fixture Conduit (askConduit.ts) serves them and nothing else.",
+ "about": "Synthetic (rule 9). One case's conversation for the Ask & Chat page (slice GA1a). `sent` and `refusals` are what the real list route answers each reader over this world: tests/glass_trees/test_govuk_ask_scenario.py runs the route in-process and fails if they differ. The fixture Conduit (askConduit.ts) serves them and nothing else. Slice GA1d: `saved_views` are the case's saved views, and `views_sent`, `views_refusals`, `sent_in_view` and `view_refusals` (with `asking.view_refusals`, `reviewing.view_refusals` and `reviewing.done_in_view`) are what the real routes answer with a view, held by the same test.",
  "case_id": "c-harbour",
  "unit": "harbour-unit",
  "readers": {
@@ -45,6 +45,15 @@
    "clearance": "SECRET",
    "roles": [],
    "level": "author"
+  },
+  "engineer": {
+   "id": "acct-engineer",
+   "unit": "harbour-unit",
+   "clearance": "SECRET",
+   "roles": [
+    "data_engineer"
+   ],
+   "level": "editor"
   }
  },
  "names": {
@@ -222,6 +231,34 @@
    "node_id": null,
    "dataset_id": null,
    "view_id": null
+  },
+  {
+   "id": "cand-view-pending",
+   "document_id": "doc-ledger",
+   "entity_type": "Person",
+   "properties": {
+    "family_name": "HOLT",
+    "given_names": "Robin"
+   },
+   "confidence": 0.64,
+   "model": "qwen2.5-test",
+   "locator": "char span 0-4",
+   "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "handling": {
+    "classification": "OFFICIAL",
+    "handling_code": "P",
+    "originator": "harbour-unit",
+    "owning_unit": "harbour-unit"
+   },
+   "status": "pending",
+   "owning_unit": "harbour-unit",
+   "created_by": "acct-senior",
+   "created_at": "2026-10-01T09:00:00Z",
+   "reviewed_by": null,
+   "reviewed_at": null,
+   "node_id": null,
+   "dataset_id": null,
+   "view_id": "v-berths"
   }
  ],
  "entries": [
@@ -495,6 +532,160 @@
      ]
     }
    ]
+  },
+  {
+   "id": "q-view-quay",
+   "investigation_id": "c-harbour",
+   "author": "acct-senior",
+   "question": "Who worked berth four at night?",
+   "answer": "The ledger names a night crew at berth four [1].",
+   "document_ids": [
+    "doc-ledger"
+   ],
+   "read_ids": [
+    "doc-ledger"
+   ],
+   "candidate_ids": [
+    "cand-view-pending"
+   ],
+   "unplaced": 0,
+   "model": "qwen2.5-view-test",
+   "created_at": "2026-10-01T09:00:00Z",
+   "engine": "local",
+   "graph_node_ids": [],
+   "graph_link_ids": [],
+   "graph_citations": [],
+   "event_handlings": [],
+   "event_scopes": [],
+   "view_id": "v-berths",
+   "read": {
+    "read_from": "case",
+    "documents": 1,
+    "documents_without_text": 0,
+    "items": 0,
+    "links": 0,
+    "events": 0,
+    "selected": 0,
+    "first_selected": null,
+    "found": 1,
+    "passages": 0,
+    "limited_reason": null,
+    "counts_exact": true,
+    "more": false
+   },
+   "search_node_ids": [],
+   "search_citations": []
+  },
+  {
+   "id": "q-view-tug",
+   "investigation_id": "c-harbour",
+   "author": "acct-senior",
+   "question": "Which tug served berth four?",
+   "answer": "No tug is named in what this view holds.",
+   "document_ids": [],
+   "read_ids": [],
+   "candidate_ids": [],
+   "unplaced": 0,
+   "model": "qwen2.5-view-test",
+   "created_at": "2026-10-01T10:00:00Z",
+   "engine": "local",
+   "graph_node_ids": [],
+   "graph_link_ids": [],
+   "graph_citations": [],
+   "event_handlings": [],
+   "event_scopes": [],
+   "view_id": "v-berths",
+   "read": {
+    "read_from": "case",
+    "documents": 1,
+    "documents_without_text": 0,
+    "items": 0,
+    "links": 0,
+    "events": 0,
+    "selected": 0,
+    "first_selected": null,
+    "found": 1,
+    "passages": 0,
+    "limited_reason": null,
+    "counts_exact": true,
+    "more": false
+   },
+   "search_node_ids": [],
+   "search_citations": []
+  },
+  {
+   "id": "q-view-crossing",
+   "investigation_id": "c-harbour",
+   "author": "acct-junior",
+   "question": "Which crossings were shared?",
+   "answer": "Two crossings are in this view.",
+   "document_ids": [],
+   "read_ids": [],
+   "candidate_ids": [],
+   "unplaced": 0,
+   "model": "qwen2.5-view-test",
+   "created_at": "2026-10-02T09:00:00Z",
+   "engine": "local",
+   "graph_node_ids": [],
+   "graph_link_ids": [],
+   "graph_citations": [],
+   "event_handlings": [],
+   "event_scopes": [],
+   "view_id": "v-crossings",
+   "read": {
+    "read_from": "case",
+    "documents": 1,
+    "documents_without_text": 0,
+    "items": 0,
+    "links": 0,
+    "events": 0,
+    "selected": 0,
+    "first_selected": null,
+    "found": 1,
+    "passages": 0,
+    "limited_reason": null,
+    "counts_exact": true,
+    "more": false
+   },
+   "search_node_ids": [],
+   "search_citations": []
+  },
+  {
+   "id": "q-view-notes",
+   "investigation_id": "c-harbour",
+   "author": "acct-junior",
+   "question": "Which notes are mine alone?",
+   "answer": "Only the junior's own notes.",
+   "document_ids": [],
+   "read_ids": [],
+   "candidate_ids": [],
+   "unplaced": 0,
+   "model": "qwen2.5-view-test",
+   "created_at": "2026-10-03T09:00:00Z",
+   "engine": "local",
+   "graph_node_ids": [],
+   "graph_link_ids": [],
+   "graph_citations": [],
+   "event_handlings": [],
+   "event_scopes": [],
+   "view_id": "v-notes",
+   "read": {
+    "read_from": "case",
+    "documents": 1,
+    "documents_without_text": 0,
+    "items": 0,
+    "links": 0,
+    "events": 0,
+    "selected": 0,
+    "first_selected": null,
+    "found": 1,
+    "passages": 0,
+    "limited_reason": null,
+    "counts_exact": true,
+    "more": false
+   },
+   "search_node_ids": [],
+   "search_citations": []
   }
  ],
  "sent": {
@@ -1042,6 +1233,1230 @@
      "error": "right_required",
      "right": "investigate"
     }
+   }
+  }
+ },
+ "asking": {
+  "about": "Asking (slice GA1b). `refusals` are what the real asking routes (POST .../questions and .../questions/will-read) answer each refused post, in their order: the right, the case's gate and level, the body; `<as sent>` stands for the question as posted. `answer` is the fixture's answer to a question asked (a QuestionAnswer over the whole case, its proposal pending), `will_read` its will-read, and `bound` the Conduit's own words for the engine's bound. tests/glass_trees/test_govuk_ask_scenario.py holds each to the real routes and models.",
+  "refusals": {
+   "ask": {
+    "no_right": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "ask_model"
+      }
+     }
+    },
+    "no_right_no_case": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "ask_model"
+      }
+     }
+    },
+    "engineer": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "ask_model"
+      }
+     }
+    },
+    "unshared": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "elsewhere": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "no_case": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "viewer": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "viewer_bad_body": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "too_short": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "string_too_short",
+        "loc": [
+         "body",
+         "question"
+        ],
+        "msg": "String should have at least 1 character",
+        "input": "<as sent>",
+        "ctx": {
+         "min_length": 1
+        }
+       }
+      ]
+     }
+    },
+    "too_long": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "string_too_long",
+        "loc": [
+         "body",
+         "question"
+        ],
+        "msg": "String should have at most 2000 characters",
+        "input": "<as sent>",
+        "ctx": {
+         "max_length": 2000
+        }
+       }
+      ]
+     }
+    },
+    "bad_read_from": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "literal_error",
+        "loc": [
+         "body",
+         "read_from"
+        ],
+        "msg": "Input should be 'selection', 'graph' or 'case'",
+        "input": "board",
+        "ctx": {
+         "expected": "'selection', 'graph' or 'case'"
+        }
+       }
+      ]
+     }
+    }
+   },
+   "will_read": {
+    "no_right": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "ask_model"
+      }
+     }
+    },
+    "no_right_no_case": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "ask_model"
+      }
+     }
+    },
+    "engineer": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "ask_model"
+      }
+     }
+    },
+    "unshared": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "elsewhere": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "no_case": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "viewer": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "viewer_bad_body": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "too_long": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "string_too_long",
+        "loc": [
+         "body",
+         "question"
+        ],
+        "msg": "String should have at most 2000 characters",
+        "input": "<as sent>",
+        "ctx": {
+         "max_length": 2000
+        }
+       }
+      ]
+     }
+    },
+    "bad_read_from": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "literal_error",
+        "loc": [
+         "body",
+         "read_from"
+        ],
+        "msg": "Input should be 'selection', 'graph' or 'case'",
+        "input": "board",
+        "ctx": {
+         "expected": "'selection', 'graph' or 'case'"
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  "answer": {
+   "id": "q-asked",
+   "author": "acct-senior",
+   "author_name": "Sam Seniorname",
+   "question": "<as sent>",
+   "answer": "The lease ledger names Harbour Holdings as the tenant of unit seven from March [S-1].",
+   "citations": [
+    {
+     "document_id": "doc-lease",
+     "title": "Lease ledger, March"
+    }
+   ],
+   "candidates": [
+    {
+     "id": "cand-asked",
+     "document_id": "doc-lease",
+     "entity_type": "Organisation",
+     "properties": {
+      "name": "Harbour Holdings"
+     },
+     "confidence": 0.67,
+     "model": "qwen2.5-case-test",
+     "locator": "char span 40-56",
+     "excerpt_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "handling": {
+      "classification": "OFFICIAL",
+      "handling_code": "P",
+      "action_code": null,
+      "sanitisation_code": null,
+      "originator": "harbour-unit",
+      "owning_unit": "harbour-unit",
+      "review_date": null,
+      "legal_basis": null
+     },
+     "status": "pending",
+     "owning_unit": "harbour-unit",
+     "created_by": "acct-senior",
+     "created_at": "2026-11-29T09:00:00Z",
+     "reviewed_by": null,
+     "reviewed_at": null,
+     "node_id": null,
+     "dataset_id": null,
+     "view_id": null
+    }
+   ],
+   "unplaced": 0,
+   "created_at": "2026-11-29T09:00:00Z",
+   "graph_citations": [],
+   "engine": "local",
+   "model": "qwen2.5-case-test",
+   "read": {
+    "read_from": "case",
+    "documents": 1,
+    "documents_without_text": 0,
+    "items": 1,
+    "links": 0,
+    "events": 0,
+    "selected": 0,
+    "first_selected": null,
+    "found": 2,
+    "passages": 0,
+    "limited_reason": null,
+    "counts_exact": true,
+    "more": false
+   },
+   "search_citations": [
+    {
+     "number": 1,
+     "label": "[S-1]",
+     "name": "Harbour Holdings",
+     "type": "Organisation",
+     "why": "Named 'unit seven'",
+     "node_ids": [
+      "n-holdings"
+     ]
+    }
+   ]
+  },
+  "will_read": {
+   "read": {
+    "read_from": "case",
+    "documents": 1,
+    "documents_without_text": 0,
+    "items": 1,
+    "links": 0,
+    "events": 0,
+    "selected": 0,
+    "first_selected": null,
+    "found": 2,
+    "passages": 0,
+    "limited_reason": null,
+    "counts_exact": true,
+    "more": false
+   },
+   "engine": "local",
+   "engine_label": "This deployment's own model",
+   "model": "qwen2.5-case-test",
+   "unusable": [
+    {
+     "name": "anthropic",
+     "label": "Anthropic",
+     "reason": "This case holds material that may not leave this deployment."
+    }
+   ],
+   "refused": null
+  },
+  "bound": {
+   "status": 504,
+   "body": {
+    "error": "model_engine_refused",
+    "kind": "timed_out",
+    "detail": "This deployment's own model did not answer within the time this deployment allows (900 seconds), so the request was stopped. Try again, or with less text. Nothing was recorded."
+   }
+  },
+  "view_refusals": {
+   "ask": {
+    "unshared": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "viewer_hidden": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "hidden_too_long": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "string_too_long",
+        "loc": [
+         "body",
+         "question"
+        ],
+        "msg": "String should have at most 2000 characters",
+        "input": "<as sent>",
+        "ctx": {
+         "max_length": 2000
+        }
+       }
+      ]
+     }
+    },
+    "too_long_view": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "string_too_long",
+        "loc": [
+         "body",
+         "view_id"
+        ],
+        "msg": "String should have at most 64 characters",
+        "input": "<view as sent>",
+        "ctx": {
+         "max_length": 64
+        }
+       }
+      ]
+     }
+    },
+    "hidden": {
+     "status": 404,
+     "body": {
+      "error": "view_not_found"
+     }
+    },
+    "gone": {
+     "status": 404,
+     "body": {
+      "error": "view_not_found"
+     }
+    }
+   },
+   "will_read": {
+    "unshared": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "viewer_hidden": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "hidden_too_long": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "string_too_long",
+        "loc": [
+         "body",
+         "question"
+        ],
+        "msg": "String should have at most 2000 characters",
+        "input": "<as sent>",
+        "ctx": {
+         "max_length": 2000
+        }
+       }
+      ]
+     }
+    },
+    "too_long_view": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "string_too_long",
+        "loc": [
+         "body",
+         "view_id"
+        ],
+        "msg": "String should have at most 64 characters",
+        "input": "<view as sent>",
+        "ctx": {
+         "max_length": 64
+        }
+       }
+      ]
+     }
+    },
+    "hidden": {
+     "status": 404,
+     "body": {
+      "error": "view_not_found"
+     }
+    },
+    "gone": {
+     "status": 404,
+     "body": {
+      "error": "view_not_found"
+     }
+    }
+   }
+  }
+ },
+ "reviewing": {
+  "about": "Reviewing a proposal (slice GA1c). `refusals` are what the real routes (POST .../questions/candidates/{id}/accept and /reject) answer each refused review, in their order: the right, the case's gate and level, the candidate (another unit's is the same 404 as a missing one), then not pending (409). `done` is what each answers a review made: reject's is the real route's; accept's is a QuestionAccepted (the questions tests' graph fake cannot write the node the real route would). tests/glass_trees/test_govuk_ask_scenario.py holds each to the real routes and models.",
+  "refusals": {
+   "accept": {
+    "no_right": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "extract_files"
+      }
+     }
+    },
+    "no_right_no_case": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "extract_files"
+      }
+     }
+    },
+    "engineer": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "extract_files"
+      }
+     }
+    },
+    "unshared": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "elsewhere": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "no_case": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "viewer": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "viewer_foreign": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "foreign": {
+     "status": 404,
+     "body": {
+      "error": "extraction_candidate_not_found"
+     }
+    },
+    "missing": {
+     "status": 404,
+     "body": {
+      "error": "extraction_candidate_not_found"
+     }
+    },
+    "not_pending": {
+     "status": 409,
+     "body": {
+      "error": "candidate_not_pending"
+     }
+    },
+    "rejected_not_pending": {
+     "status": 409,
+     "body": {
+      "error": "candidate_not_pending"
+     }
+    }
+   },
+   "reject": {
+    "no_right": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "extract_files"
+      }
+     }
+    },
+    "no_right_no_case": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "extract_files"
+      }
+     }
+    },
+    "engineer": {
+     "status": 403,
+     "body": {
+      "detail": {
+       "error": "right_required",
+       "right": "extract_files"
+      }
+     }
+    },
+    "unshared": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "elsewhere": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "no_case": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "viewer": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "viewer_foreign": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "foreign": {
+     "status": 404,
+     "body": {
+      "error": "extraction_candidate_not_found"
+     }
+    },
+    "missing": {
+     "status": 404,
+     "body": {
+      "error": "extraction_candidate_not_found"
+     }
+    },
+    "not_pending": {
+     "status": 409,
+     "body": {
+      "error": "candidate_not_pending"
+     }
+    },
+    "rejected_not_pending": {
+     "status": 409,
+     "body": {
+      "error": "candidate_not_pending"
+     }
+    }
+   }
+  },
+  "done": {
+   "accept": {
+    "status": 200,
+    "body": {
+     "node_id": "n-accepted",
+     "delta": {
+      "seq": 1,
+      "op": "add",
+      "nodes": [],
+      "edges": []
+     }
+    }
+   },
+   "reject": {
+    "status": 200,
+    "body": {
+     "status": "rejected"
+    }
+   }
+  },
+  "view_refusals": {
+   "accept": {
+    "unshared": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "viewer_hidden": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "too_long_view": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "string_too_long",
+        "loc": [
+         "query",
+         "view_id"
+        ],
+        "msg": "String should have at most 64 characters",
+        "input": "<view as sent>",
+        "ctx": {
+         "max_length": 64
+        }
+       }
+      ]
+     }
+    },
+    "hidden": {
+     "status": 404,
+     "body": {
+      "error": "view_not_found"
+     }
+    },
+    "gone": {
+     "status": 404,
+     "body": {
+      "error": "view_not_found"
+     }
+    },
+    "without_view": {
+     "status": 404,
+     "body": {
+      "error": "extraction_candidate_not_found"
+     }
+    },
+    "other_view": {
+     "status": 404,
+     "body": {
+      "error": "extraction_candidate_not_found"
+     }
+    }
+   },
+   "reject": {
+    "unshared": {
+     "status": 404,
+     "body": {
+      "error": "investigation_not_found"
+     }
+    },
+    "viewer_hidden": {
+     "status": 403,
+     "body": {
+      "detail": "editor needed"
+     }
+    },
+    "too_long_view": {
+     "status": 422,
+     "body": {
+      "detail": [
+       {
+        "type": "string_too_long",
+        "loc": [
+         "query",
+         "view_id"
+        ],
+        "msg": "String should have at most 64 characters",
+        "input": "<view as sent>",
+        "ctx": {
+         "max_length": 64
+        }
+       }
+      ]
+     }
+    },
+    "hidden": {
+     "status": 404,
+     "body": {
+      "error": "view_not_found"
+     }
+    },
+    "gone": {
+     "status": 404,
+     "body": {
+      "error": "view_not_found"
+     }
+    },
+    "without_view": {
+     "status": 404,
+     "body": {
+      "error": "extraction_candidate_not_found"
+     }
+    },
+    "other_view": {
+     "status": 404,
+     "body": {
+      "error": "extraction_candidate_not_found"
+     }
+    }
+   }
+  },
+  "done_in_view": {
+   "status": 200,
+   "body": {
+    "status": "rejected"
+   }
+  }
+ },
+ "saved_views": [
+  {
+   "id": "v-berths",
+   "case_id": "c-harbour",
+   "name": "Berth four watch",
+   "created_by": "acct-senior",
+   "created_at": "2026-10-01T08:00:00Z",
+   "shared": false,
+   "filter": {
+    "entity_types": [
+     "Person",
+     "Location"
+    ],
+    "valid_from": null,
+    "valid_to": null
+   }
+  },
+  {
+   "id": "v-crossings",
+   "case_id": "c-harbour",
+   "name": "Shared crossings",
+   "created_by": "acct-junior",
+   "created_at": "2026-10-02T08:00:00Z",
+   "shared": true,
+   "filter": {
+    "entity_types": [
+     "Person",
+     "Location"
+    ],
+    "valid_from": null,
+    "valid_to": null
+   }
+  },
+  {
+   "id": "v-notes",
+   "case_id": "c-harbour",
+   "name": "Junior's own notes",
+   "created_by": "acct-junior",
+   "created_at": "2026-10-03T08:00:00Z",
+   "shared": false,
+   "filter": {
+    "entity_types": [
+     "Person",
+     "Location"
+    ],
+    "valid_from": null,
+    "valid_to": null
+   }
+  }
+ ],
+ "views_sent": {
+  "senior": [
+   {
+    "id": "v-berths",
+    "case_id": "c-harbour",
+    "name": "Berth four watch",
+    "created_by": "acct-senior",
+    "created_at": "2026-10-01T08:00:00Z",
+    "shared": false,
+    "chosen": null,
+    "first_item": null,
+    "filter": {
+     "entity_types": [
+      "Person",
+      "Location"
+     ],
+     "valid_from": null,
+     "valid_to": null
+    },
+    "window": null,
+    "threshold": null,
+    "drawing": false,
+    "converted_from_case": null,
+    "merged_load": null
+   },
+   {
+    "id": "v-crossings",
+    "case_id": "c-harbour",
+    "name": "Shared crossings",
+    "created_by": "acct-junior",
+    "created_at": "2026-10-02T08:00:00Z",
+    "shared": true,
+    "chosen": null,
+    "first_item": null,
+    "filter": {
+     "entity_types": [
+      "Person",
+      "Location"
+     ],
+     "valid_from": null,
+     "valid_to": null
+    },
+    "window": null,
+    "threshold": null,
+    "drawing": false,
+    "converted_from_case": null,
+    "merged_load": null
+   }
+  ],
+  "junior": [
+   {
+    "id": "v-crossings",
+    "case_id": "c-harbour",
+    "name": "Shared crossings",
+    "created_by": "acct-junior",
+    "created_at": "2026-10-02T08:00:00Z",
+    "shared": true,
+    "chosen": null,
+    "first_item": null,
+    "filter": {
+     "entity_types": [
+      "Person",
+      "Location"
+     ],
+     "valid_from": null,
+     "valid_to": null
+    },
+    "window": null,
+    "threshold": null,
+    "drawing": false,
+    "converted_from_case": null,
+    "merged_load": null
+   },
+   {
+    "id": "v-notes",
+    "case_id": "c-harbour",
+    "name": "Junior's own notes",
+    "created_by": "acct-junior",
+    "created_at": "2026-10-03T08:00:00Z",
+    "shared": false,
+    "chosen": null,
+    "first_item": null,
+    "filter": {
+     "entity_types": [
+      "Person",
+      "Location"
+     ],
+     "valid_from": null,
+     "valid_to": null
+    },
+    "window": null,
+    "threshold": null,
+    "drawing": false,
+    "converted_from_case": null,
+    "merged_load": null
+   }
+  ],
+  "no-right": [
+   {
+    "id": "v-crossings",
+    "case_id": "c-harbour",
+    "name": "Shared crossings",
+    "created_by": "acct-junior",
+    "created_at": "2026-10-02T08:00:00Z",
+    "shared": true,
+    "chosen": null,
+    "first_item": null,
+    "filter": {
+     "entity_types": [
+      "Person",
+      "Location"
+     ],
+     "valid_from": null,
+     "valid_to": null
+    },
+    "window": null,
+    "threshold": null,
+    "drawing": false,
+    "converted_from_case": null,
+    "merged_load": null
+   }
+  ]
+ },
+ "views_refusals": {
+  "unshared": {
+   "status": 404,
+   "body": {
+    "error": "investigation_not_found"
+   }
+  },
+  "elsewhere": {
+   "status": 404,
+   "body": {
+    "error": "investigation_not_found"
+   }
+  },
+  "no_case": {
+   "status": 404,
+   "body": {
+    "error": "investigation_not_found"
+   }
+  }
+ },
+ "sent_in_view": {
+  "senior": {
+   "v-berths": [
+    {
+     "id": "q-view-quay",
+     "author": "acct-senior",
+     "author_name": "Sam Seniorname",
+     "question": "Who worked berth four at night?",
+     "answer": "The ledger names a night crew at berth four [1].",
+     "citations": [
+      {
+       "document_id": "doc-ledger",
+       "title": "Quay ledger, March"
+      }
+     ],
+     "candidates": [
+      {
+       "id": "cand-view-pending",
+       "document_id": "doc-ledger",
+       "entity_type": "Person",
+       "properties": {
+        "family_name": "HOLT",
+        "given_names": "Robin"
+       },
+       "confidence": 0.64,
+       "model": "qwen2.5-test",
+       "locator": "char span 0-4",
+       "excerpt_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "handling": {
+        "classification": "OFFICIAL",
+        "handling_code": "P",
+        "action_code": null,
+        "sanitisation_code": null,
+        "originator": "harbour-unit",
+        "owning_unit": "harbour-unit",
+        "review_date": null,
+        "legal_basis": null
+       },
+       "status": "pending",
+       "owning_unit": "harbour-unit",
+       "created_by": "acct-senior",
+       "created_at": "2026-10-01T09:00:00Z",
+       "reviewed_by": null,
+       "reviewed_at": null,
+       "node_id": null,
+       "dataset_id": null,
+       "view_id": "v-berths"
+      }
+     ],
+     "unplaced": 0,
+     "created_at": "2026-10-01T09:00:00Z",
+     "graph_citations": [],
+     "engine": "local",
+     "model": "qwen2.5-view-test",
+     "read": {
+      "read_from": "case",
+      "documents": 1,
+      "documents_without_text": 0,
+      "items": 0,
+      "links": 0,
+      "events": 0,
+      "selected": 0,
+      "first_selected": null,
+      "found": 1,
+      "passages": 0,
+      "limited_reason": null,
+      "counts_exact": true,
+      "more": false
+     },
+     "search_citations": []
+    },
+    {
+     "id": "q-view-tug",
+     "author": "acct-senior",
+     "author_name": "Sam Seniorname",
+     "question": "Which tug served berth four?",
+     "answer": "No tug is named in what this view holds.",
+     "citations": [],
+     "candidates": [],
+     "unplaced": 0,
+     "created_at": "2026-10-01T10:00:00Z",
+     "graph_citations": [],
+     "engine": "local",
+     "model": "qwen2.5-view-test",
+     "read": {
+      "read_from": "case",
+      "documents": 1,
+      "documents_without_text": 0,
+      "items": 0,
+      "links": 0,
+      "events": 0,
+      "selected": 0,
+      "first_selected": null,
+      "found": 1,
+      "passages": 0,
+      "limited_reason": null,
+      "counts_exact": true,
+      "more": false
+     },
+     "search_citations": []
+    }
+   ],
+   "v-crossings": [
+    {
+     "id": "q-view-crossing",
+     "author": "acct-junior",
+     "author_name": null,
+     "question": "Which crossings were shared?",
+     "answer": "Two crossings are in this view.",
+     "citations": [],
+     "candidates": [],
+     "unplaced": 0,
+     "created_at": "2026-10-02T09:00:00Z",
+     "graph_citations": [],
+     "engine": "local",
+     "model": "qwen2.5-view-test",
+     "read": {
+      "read_from": "case",
+      "documents": 1,
+      "documents_without_text": 0,
+      "items": 0,
+      "links": 0,
+      "events": 0,
+      "selected": 0,
+      "first_selected": null,
+      "found": 1,
+      "passages": 0,
+      "limited_reason": null,
+      "counts_exact": true,
+      "more": false
+     },
+     "search_citations": []
+    }
+   ]
+  },
+  "junior": {
+   "v-crossings": [
+    {
+     "id": "q-view-crossing",
+     "author": "acct-junior",
+     "author_name": null,
+     "question": "Which crossings were shared?",
+     "answer": "Two crossings are in this view.",
+     "citations": [],
+     "candidates": [],
+     "unplaced": 0,
+     "created_at": "2026-10-02T09:00:00Z",
+     "graph_citations": [],
+     "engine": "local",
+     "model": "qwen2.5-view-test",
+     "read": {
+      "read_from": "case",
+      "documents": 1,
+      "documents_without_text": 0,
+      "items": 0,
+      "links": 0,
+      "events": 0,
+      "selected": 0,
+      "first_selected": null,
+      "found": 1,
+      "passages": 0,
+      "limited_reason": null,
+      "counts_exact": true,
+      "more": false
+     },
+     "search_citations": []
+    }
+   ],
+   "v-notes": [
+    {
+     "id": "q-view-notes",
+     "author": "acct-junior",
+     "author_name": null,
+     "question": "Which notes are mine alone?",
+     "answer": "Only the junior's own notes.",
+     "citations": [],
+     "candidates": [],
+     "unplaced": 0,
+     "created_at": "2026-10-03T09:00:00Z",
+     "graph_citations": [],
+     "engine": "local",
+     "model": "qwen2.5-view-test",
+     "read": {
+      "read_from": "case",
+      "documents": 1,
+      "documents_without_text": 0,
+      "items": 0,
+      "links": 0,
+      "events": 0,
+      "selected": 0,
+      "first_selected": null,
+      "found": 1,
+      "passages": 0,
+      "limited_reason": null,
+      "counts_exact": true,
+      "more": false
+     },
+     "search_citations": []
+    }
+   ]
+  }
+ },
+ "view_refusals": {
+  "no_right": {
+   "status": 403,
+   "body": {
+    "detail": {
+     "error": "right_required",
+     "right": "investigate"
+    }
+   }
+  },
+  "unshared": {
+   "status": 404,
+   "body": {
+    "error": "investigation_not_found"
+   }
+  },
+  "no_case": {
+   "status": 404,
+   "body": {
+    "error": "investigation_not_found"
+   }
+  },
+  "hidden": {
+   "status": 404,
+   "body": {
+    "error": "view_not_found"
+   }
+  },
+  "gone": {
+   "status": 404,
+   "body": {
+    "error": "view_not_found"
+   }
+  },
+  "too_long": {
+   "status": 422,
+   "body": {
+    "detail": [
+     {
+      "type": "string_too_long",
+      "loc": [
+       "query",
+       "view_id"
+      ],
+      "msg": "String should have at most 64 characters",
+      "input": "<view as sent>",
+      "ctx": {
+       "max_length": 64
+      }
+     }
+    ]
    }
   }
  }

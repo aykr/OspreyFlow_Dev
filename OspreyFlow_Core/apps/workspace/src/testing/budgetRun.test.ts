@@ -1,10 +1,11 @@
-// The performance-budget tests run on their own, after the rest of `npm test`
+// The performance-budget tests run on their own, by `npm run test:budget`, outside `npm test`
 // (`vitest.config.ts`'s `exclude` has why), and are never dropped from both runs by the split. Each
 // case fails for one way the split could go wrong: a budget file left in the parallel run (timed
 // against 369 neighbours, as CI run 43426503300 was), a budget file in neither run, a budget run
-// that is parallel, an `npm test` that never starts it, or a timed case written in an ordinary test
-// file, where the parallel run times its neighbours (`settledAnchor.test.ts` read 1535 ms against
-// its 1000 ms in `make test` on a loaded server, 14 November 2026).
+// that is parallel, no `test:budget` to start it or a second script that does, or a timed case
+// written in an ordinary test file, where the parallel run times its neighbours
+// (`settledAnchor.test.ts` read 1535 ms against its 1000 ms in `make test` on a loaded server,
+// 14 November 2026).
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -88,15 +89,19 @@ describe("the performance-budget tests run alone", () => {
     expect(budget.test?.fileParallelism).toBe(false);
   });
 
-  it("is started by npm test, after the parallel run", () => {
+  it("is run by test:budget, the one command that runs it", () => {
     const pkg = JSON.parse(
       readFileSync(join(ROOT, "package.json"), "utf8"),
     ) as {
       scripts: Record<string, string>;
     };
-    expect(pkg.scripts.test).toBe(
-      "vitest run && vitest run --config vitest.budget.config.ts",
+    expect(pkg.scripts["test:budget"]).toBe(
+      "vitest run --config vitest.budget.config.ts",
     );
+    // No other script names the budget config, a budget file or `test:budget`.
+    expect(
+      Object.keys(pkg.scripts).filter((name) => pkg.scripts[name]?.includes("budget")),
+    ).toEqual(["test:budget"]);
   });
 
   it("has no timed case left in the parallel run", () => {

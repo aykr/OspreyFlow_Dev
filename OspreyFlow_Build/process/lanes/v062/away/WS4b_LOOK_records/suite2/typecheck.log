@@ -1,0 +1,9 @@
+== typecheck at b121e61fc, changed files outside the records 0, start 04:45:49, load 3.34 3.03 3.17, other test processes 0
+time="2026-11-27T04:45:49Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T04:45:49Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+> ospreyflow@0.0.0 typecheck
+> tsc --noEmit
+
+time="2026-11-27T04:46:11Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 04:46:11

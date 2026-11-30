@@ -1,13 +1,13 @@
 """Scenario BD: a case's drawing boards and one board's drawn items and links as tables on the GOV.UK tree (slice GG4a), and making,
-sharing and deleting a board as scripts-off forms (slice GG4c, BD18 onward), and drawing on a board by form (slice GG4d, BD32 onward); ADR-143 decisions 3 to 5; ADR-152 decisions 1, 4, 5, 6, 7
-and 12; the owner's rulings of 25 November 2026 on GG4a's draft (every proposal (a), and, for question 2, his exception (b): GG4a starts
+sharing and deleting a board as scripts-off forms (slice GG4c, BD18 onward), drawing on a board by form (slice GG4d, BD32 to BD47), and a board drawn as a picture above its
+tables (slice GG4e1, BD48 onward); ADR-143 C6 and decisions 3 to 5; ADR-152 decisions 1, 4, 5, 6, 7, 8 and 12; the owner's rulings of 25 November 2026 on GG4a's draft (every proposal (a), and, for question 2, his exception (b): GG4a starts
 before GG3, since a board draws without Sigma) and of 26 November 2026 on GG4c's (every proposal (a); no unshare route); GG4d's every proposal (a) (the away round's instructions on
 the owner's word D295, 28 November 2026).
 
 **There is no React-first proof** (decision 12 asks for one only "where one exists"): the React boards are a place of buttons and a
 drawing surface, and the `drawing-boards` row has no journey. The scenario is written first, from those screens, the Conduit's own routes
-and the ADR's text, and the page tests (`apps/pages/test/govuk/boards.test.ts` for BD1 to BD17, `boards-write.test.ts` for BD18 onward)
-are the proof.
+and the ADR's text, and the page tests (`apps/pages/test/govuk/boards.test.ts` for BD1 to BD17, `boards-write.test.ts` for BD18 to BD31,
+`boards-draw.test.ts` for BD32 to BD47, `board-picture.test.ts` for BD48 onward, with the browser's half in `apps/pages/test/csp/board-picture.spec.ts`) are the proof.
 
 This file holds the document, the page test, the `drawing-boards` row, the route list, the page module and the field census in step:
 
@@ -34,6 +34,10 @@ This file holds the document, the page test, the `drawing-boards` row, the route
 * what the drawing forms read of the board's answer not the
   scenario's "Read by drawing, by field name" sentence, the reader's
   own items no longer compared by the two ids, or the ceiling read    -> `test_drawing_reads_what_the_scenario_says_and_never_the_ceiling`
+* the layout left out again, the picture's surface not the React
+  board's, its words, limit or grid changed, the partial given an
+  inline style, an id or a tab stop, drawn below the tables, a drawn
+  class off the drawn colour, the policy spec gone                   -> `test_the_picture_is_drawn_from_the_layout_as_the_scenario_says`
 * a drawn item's source said until GG4b: either source field not left
   out, a table with a column for it, the words for a missing note, or
   a scenario that does not say why                                    -> `test_no_source_is_drawn_until_gg4b`
@@ -51,8 +55,11 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/pages/server/{boards,boardsDraw,pageList,pages,conduit}.ts`, `apps/pages/server/views/{boardsWords,notFoundWords}.ts`,
 `apps/pages/tree-govuk/boards.njk`,
 `services/api/{app,boards}.py`, `services/api/working_set/models.py`, `packages/schemas/{boards,domain}.py`, `packages/ontology/handling.py`,
-`apps/workspace/src/workingset/ViewOverCapDialog.tsx`,
-`apps/workspace/src/boards/{BoardsPlace,BoardEditor}.tsx`.
+`packages/glass-shared/src/canvas/capSentence.ts` (the cap sentence, moved there from `ViewOverCapDialog.tsx` by GG2f1a),
+`apps/workspace/src/boards/{BoardsPlace,BoardEditor}.tsx`, and for the picture `apps/pages/test/govuk/board-picture.test.ts`,
+`apps/pages/test/csp/{board-picture.spec,playwright.config}.ts`, `apps/pages/server/views/boardPicture.ts`,
+`apps/pages/tree-govuk/{boards,board-picture}.njk`, `packages/design/primitives.css`, `apps/pages/scripts/assets.mjs` and
+`apps/workspace/src/boards/{boards.css,boardModel.ts}`.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,
 which finds nothing in them.
@@ -84,6 +91,22 @@ DRAW_TEST = PAGES / "test" / "govuk" / "boards-draw.test.ts"
 APP = CORE / "services" / "api" / "app.py"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "boards.spec.ts"
 SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "boards.spec.ts"
+PICTURE_TEST = PAGES / "test" / "govuk" / "board-picture.test.ts"
+#: The picture's files (slice GG4e1), by the name `inputs` gives each. One not there is read as empty, so the check says what is
+#: missing of it.
+PICTURE_FILES: dict[str, Path] = {
+    "picture_test": PICTURE_TEST,
+    "policy_spec": PAGES / "test" / "csp" / "board-picture.spec.ts",
+    "policy_config": PAGES / "test" / "csp" / "playwright.config.ts",
+    "picture_module": PAGES / "server" / "views" / "boardPicture.ts",
+    "template": PAGES / "tree-govuk" / "boards.njk",
+    "partial": PAGES / "tree-govuk" / "board-picture.njk",
+    "sheet": CORE / "packages" / "design" / "primitives.css",
+    "assets_build": PAGES / "scripts" / "assets.mjs",
+    "react_css": CORE / "apps" / "workspace" / "src" / "boards" / "boards.css",
+    "react_model": CORE / "apps" / "workspace" / "src" / "boards" / "boardModel.ts",
+    "boards_service": CORE / "services" / "api" / "boards.py",
+}
 PAGE_MODULE = PAGES / "server" / "boards.ts"
 DRAW_MODULE = PAGES / "server" / "boardsDraw.ts"
 WORDS = PAGES / "server" / "views" / "boardsWords.ts"
@@ -109,15 +132,17 @@ SECTION = "## Scenario BD"
 ID = re.compile(r"^BD\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(BD\d+): """)
 PATH = "/cases/boards"
-EXPECTED_IDS = [f"BD{n}" for n in range(1, 48)]
+EXPECTED_IDS = [f"BD{n}" for n in range(1, 56)]
 
 
 def _test_file(row_id: str) -> str:
     n = int(row_id[2:])
-    return "boards.test.ts" if n <= 17 else "boards-write.test.ts" if n <= 31 else "boards-draw.test.ts"
+    if n <= 31:
+        return "boards.test.ts" if n <= 17 else "boards-write.test.ts"
+    return "boards-draw.test.ts" if n <= 47 else "board-picture.test.ts"
 
 
-#: Which page test proves each row: GG4a's rows in its file, GG4c's (the writes) in theirs, GG4d's (drawing) in theirs.
+#: Which page test proves each row: GG4a's rows in its file, GG4c's (the writes) in theirs, GG4d's (drawing) in theirs, GG4e1's (the picture) in theirs.
 TEST_FILES: dict[str, str] = {row_id: _test_file(row_id) for row_id in EXPECTED_IDS}
 ROW = "drawing-boards"
 ROW_NAME = "Drawing boards (and a watch or alert drawn from them)"
@@ -184,6 +209,14 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "drawing by keyboard and with scripts off": ("BD45",),
     "the fixture refuses drawing as the routes do": ("BD46",),
     "each drawing check red with one thing changed": ("BD47",),
+    "the picture: items at their places, links as lines, drawn ones dashed by class": ("BD48",),
+    "the picture holds only what the route sent this reader": ("BD49",),
+    "the picture's labels as escaped text, no internal id": ("BD50",),
+    "no inline style, every colour by class on a token, under the page's policy": ("BD51",),
+    "unplaced references on a grid, nothing written": ("BD52",),
+    "past 500 items: a sentence, no picture, the tables whole": ("BD53",),
+    "the picture with scripts off, its name, no tab stop": ("BD54",),
+    "each picture check red against the real page with one thing changed": ("BD55",),
 }
 
 #: The words the owner ruled for the writes (26 November 2026): each in the page's words module and in the scenario.
@@ -355,6 +388,7 @@ def popped_fields(source: str, name: str) -> set[str]:
 def inputs() -> dict[str, Any]:
     """Everything `problems` reads, as text or parsed data: a plant changes one entry."""
     return {
+        **{name: read(path) if path.is_file() else "" for name, path in PICTURE_FILES.items()},
         "spec_08": read(SPEC_08),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
@@ -402,7 +436,12 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         for row_id in ids:
             if row_id not in rows:
                 found.append(f"the behaviour {behaviour!r} has no scenario {row_id}")
-    for key, name in (("page_test", "boards.test.ts"), ("write_test", "boards-write.test.ts"), ("draw_test", "boards-draw.test.ts")):
+    for key, name in (
+        ("page_test", "boards.test.ts"),
+        ("write_test", "boards-write.test.ts"),
+        ("draw_test", "boards-draw.test.ts"),
+        ("picture_test", "board-picture.test.ts"),
+    ):
         titled = set(TITLE.findall(data[key]))
         proved = {r for r in rows if TEST_FILES.get(r) == name}
         for row_id in sorted(proved - titled):
@@ -838,7 +877,100 @@ def write_problems(data: dict[str, Any]) -> list[str]:
     return found
 
 
+#: The picture's two sentences: in the page's words module and in the scenario.
+PICTURE_NAME = "A picture of the board; the same items and links are in the tables below"
+PICTURE_TOO_LARGE = "This board is too large to draw here. Its items and links are all in the tables below."
+#: The picture's figures, as the view model declares them: the surface (the React board's 480 height, 960 wide by the conductor's
+#: answer of 28 November 2026), the grid for items with no stored place, and the most items drawn.
+PICTURE_FIGURES: dict[str, str] = {
+    "SURFACE_WIDTH": "960",
+    "SURFACE_HEIGHT": "480",
+    "GRID_COLUMN": "160",
+    "GRID_ROW": "120",
+    "PICTURE_LIMIT": "500",
+}
+#: What the picture's template may never hold.
+NEVER_IN_THE_PARTIAL: dict[str, str] = {
+    "an inline style": r"\bstyle\s*=|<style\b",
+    "a colour or a dash as an attribute": r"\s(?:fill|stroke|stroke-width|stroke-dasharray|color)\s*=",
+    "a tab stop": r"\btabindex\b|<a\b|<button\b",
+    "an id": r"\sid=|\sdata-[a-z-]+=|<title\b|<desc\b",
+    "markup left unescaped": r"\|\s*safe\b|autoescape",
+    "a script": r"<script\b|\son[a-z]+=",
+}
+
+
+def picture_problems(data: dict[str, Any]) -> list[str]:
+    """Slice GG4e1: the layout is drawn, as the scenario says, from the files that draw it."""
+    found: list[str] = []
+    section = section_of(data["spec_08"])
+    drawn, _, left = census_of(data["words"]).get("BoardOpened", ([], [], []))
+    if "layout" not in drawn or "layout" in left:
+        found.append("BoardOpened.layout is not drawn by the page's census")
+    for label, text in (
+        ("what the picture is", "**The picture.**"),
+        ("its name", PICTURE_NAME),
+        ("the sentence past the limit", PICTURE_TOO_LARGE),
+        ("the surface", "960 by 480"),
+        ("the grid", "columns 160 units apart and rows 120 apart"),
+        ("the taller surface", "grows taller"),
+        ("the limit", "past 500 items"),
+        ("that nothing is written", "nothing is written"),
+        ("the policy spec", "csp/board-picture.spec.ts"),
+        ("this file", "test_govuk_boards_scenario.py"),
+    ):
+        if text not in section:
+            found.append(f"the scenario does not say {label}: {text!r}")
+    for words in (PICTURE_NAME, PICTURE_TOO_LARGE):
+        if f'"{words}"' not in data["words"]:
+            found.append(f"boardsWords.ts does not hold the picture's words {words!r}")
+    for name, figure in PICTURE_FIGURES.items():
+        if not re.search(rf"\bconst {name} = {figure};", data["picture_module"]):
+            found.append(f"the view model's {name} is not {figure}")
+    surface = re.search(r"\.board__surface \{([^}]*)\}", data["react_css"])
+    if surface is None or f"height: {PICTURE_FIGURES['SURFACE_HEIGHT']}px;" not in surface.group(1):
+        found.append("the React board's surface is no longer as high as the picture's")
+    if "return Math.min(0.95, Math.max(0.05, value));" not in data["react_model"]:
+        found.append("the React board no longer keeps a place within 0.05 and 0.95")
+    if "Math.min(0.95, Math.max(0.05, " not in data["picture_module"]:
+        found.append("the view model does not keep a place within 0.05 and 0.95, as the React board does")
+    if "if k in set(shown)" not in data["boards_service"]:
+        found.append("the route no longer sends the places of the items shown alone")
+    if not data["partial"]:
+        found.append("the picture's partial is missing")
+    partial = re.sub(r"\{#.*?#\}", "", data["partial"], flags=re.DOTALL)
+    for label, pattern in NEVER_IN_THE_PARTIAL.items():
+        if re.search(pattern, partial):
+            found.append(f"the picture's partial holds {label}")
+    if 'role="img"' not in partial or 'aria-label="{{ words.pictureName }}"' not in partial:
+        found.append("the picture's partial is not an image with the words' name")
+    included = data["template"].find('{% include "board-picture.njk" %}')
+    tables = data["template"].find("<h2>{{ words.drawnCaption }}</h2>")
+    if included == -1 or tables == -1 or included > tables:
+        found.append("the picture is not included above the tables")
+    # The picture's rules alone, each a line of its own in the design package's stylesheet.
+    sheet = "\n".join(line for line in data["sheet"].splitlines() if line.startswith(".board-picture"))
+    for part in ("line", "item"):
+        rule = re.search(rf"\.board-picture__{part}--drawn \{{([^}}]*)\}}", sheet)
+        body = rule.group(1) if rule else ""
+        if "stroke: var(--warning);" not in body or "stroke-dasharray: 6 4;" not in body:
+            found.append(f"a drawn {part} is not dashed on var(--warning)")
+    if re.search(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl)a?\(", sheet):
+        found.append("the picture's stylesheet holds a literal colour")
+    if ".board__line--drawn { stroke: var(--warning); stroke-width: 2; stroke-dasharray: 6 4; }" not in data["react_css"]:
+        found.append("the React board no longer dashes a drawn link on var(--warning)")
+    if 'join(DESIGN, "primitives.css")' not in data["assets_build"]:
+        found.append("the pages' stylesheet is no longer built from the file that holds the picture's classes")
+    if "securitypolicyviolation" not in data["policy_spec"] or "withBoards(" not in data["policy_spec"]:
+        found.append("the policy spec does not run the boards page and record its refusals")
+    for browser in ("chromium", "webkit"):
+        if f'browserName: "{browser}"' not in data["policy_config"]:
+            found.append(f"the policy specs do not run in {browser}")
+    return found
+
+
 CHECKS = (
+    picture_problems,
     write_problems,
     source_problems,
     scenario_problems,
@@ -867,7 +999,8 @@ def test_every_scenario_has_a_page_test_and_back() -> None:
     assert KEYBOARD_TEST.is_file(), "BD14 names keyboard/boards.spec.ts, which is not a file"
     assert SCRIPTS_OFF_TEST.is_file(), "BD15 names scripts-off/boards.spec.ts, which is not a file"
     section = section_of(read(SPEC_08))
-    for name in ("keyboard/boards.spec.ts", "scripts-off/boards.spec.ts", "test_govuk_boards_scenario.py"):
+    assert PICTURE_FILES["policy_spec"].is_file(), "BD51 names csp/board-picture.spec.ts, which is not a file"
+    for name in ("keyboard/boards.spec.ts", "scripts-off/boards.spec.ts", "csp/board-picture.spec.ts", "test_govuk_boards_scenario.py"):
         assert name in section, name
 
 
@@ -893,6 +1026,10 @@ def test_the_page_module_is_the_boards_rows_at_its_path() -> None:
 
 def test_the_field_census_is_the_models_fields() -> None:
     assert census_problems(inputs()) == []
+
+
+def test_the_picture_is_drawn_from_the_layout_as_the_scenario_says() -> None:
+    assert picture_problems(inputs()) == []
 
 
 def test_the_page_allows_exactly_the_models_values() -> None:
@@ -1289,6 +1426,68 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         source_problems,
         "BD4 does not say",
     ),
+    # The picture (slice GG4e1).
+    ("a picture row removed", _without_row("BD49"), scenario_problems, "no scenario BD49"),
+    ("a picture test retitled", _replace("picture_test", 'it("BD52: ', 'it("BD68: '), scenario_problems, "titled BD52"),
+    (
+        "the layout drawn and still listed as left out",
+        _replace("words", '"items", "node_types"', '"items", "layout", "node_types"'),
+        census_problems,
+        "in two of its lists",
+    ),
+    (
+        "the layout still in the scenario's left-out sentence",
+        _in_section("`node_types`, `link_types`", "`layout` (the board's positions), `node_types`, `link_types`"),
+        census_problems,
+        "left-out sentence names",
+    ),
+    (
+        "the layout left out again",
+        _replace("words", '"items", "node_types"', '"items", "layout", "node_types"'),
+        picture_problems,
+        "layout is not drawn",
+    ),
+    ("the limit raised", _replace("picture_module", "const PICTURE_LIMIT = 500;", "const PICTURE_LIMIT = 5000;"), picture_problems, "PICTURE_LIMIT is not 500"),
+    ("the surface changed", _replace("picture_module", "const SURFACE_WIDTH = 960;", "const SURFACE_WIDTH = 1200;"), picture_problems, "SURFACE_WIDTH is not 960"),
+    ("the React surface changed", _replace("react_css", "height: 480px;", "height: 600px;"), picture_problems, "no longer as high"),
+    (
+        "the React clamp changed",
+        _replace("react_model", "Math.max(0.05, value)", "Math.max(0, value)"),
+        picture_problems,
+        "React board no longer keeps",
+    ),
+    ("the route sending every place", _replace("boards_service", "if k in set(shown)", "if k"), picture_problems, "items shown alone"),
+    ("a style on a line", _replace("partial", "<line ", '<line style="stroke-width: 9" '), picture_problems, "holds an inline style"),
+    ("an item in the tab order", _replace("partial", "<rect ", '<rect tabindex="0" '), picture_problems, "holds a tab stop"),
+    ("an id on an item", _replace("partial", "<rect ", '<rect id="{{ item.id }}" '), picture_problems, "holds an id"),
+    ("a label unescaped", _replace("partial", "{{ item.label }}", "{{ item.label | safe }}"), picture_problems, "left unescaped"),
+    ("the picture's name dropped", _replace("partial", 'role="img"', 'role="presentation"'), picture_problems, "not an image"),
+    (
+        "the picture left out of the page",
+        _replace("template", '{% include "board-picture.njk" %}', ""),
+        picture_problems,
+        "not included above the tables",
+    ),
+    (
+        "a hex in the picture's stylesheet",
+        _replace("sheet", ".board-picture__line--drawn { stroke: var(--warning);", ".board-picture__line--drawn { stroke: #d9a63f;"),
+        picture_problems,
+        "literal colour",
+    ),
+    (
+        "the stylesheet not built",
+        _replace("assets_build", 'join(DESIGN, "primitives.css")', 'join(DESIGN, "other.css")'),
+        picture_problems,
+        "no longer built from",
+    ),
+    ("the name's words changed", _replace("words", f'"{PICTURE_NAME}"', '"A picture of the board"'), picture_problems, "picture's words"),
+    (
+        "nothing written left unsaid",
+        _in_section("nothing is written", "no place is saved"),
+        picture_problems,
+        "that nothing is written",
+    ),
+    ("the policy run in one browser", _replace("policy_config", 'browserName: "webkit"', 'browserName: "chromium"'), picture_problems, "do not run in webkit"),
     (
         "the reason for leaving the source out dropped",
         _in_section("(left out until GG4b", "(left out"),

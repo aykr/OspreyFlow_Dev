@@ -16,6 +16,7 @@ import type { WorkingSetGraph } from "@ospreyflow/glass-shared";
 import type { PublicMapProvider } from "../../../packages/schemas/generated";
 import { applyHarnessBrand } from "./brandHarness";
 import { FIXTURE_BEARER_TOKEN } from "./mapTilesToken";
+import { YARDS } from "./mapTilesYards";
 
 declare global {
   interface Window {
@@ -29,11 +30,6 @@ declare global {
 /** Where the spec serves the synthetic archive; a path on this page's own origin, as a Conduit's is. */
 export const SOURCE_PATH = "/fixture/map-tiles.pmtiles";
 
-const YARDS: Record<string, { lat: number; lng: number }> = {
-  "yard-03": { lat: 51.4309, lng: -1.1503 },
-  "yard-04": { lat: 51.4305, lng: -1.1478 },
-  "yard-05": { lat: 51.4296, lng: -1.1489 },
-};
 
 const graph: WorkingSetGraph = new Graph({ multi: true, type: "mixed" });
 for (const id of Object.keys(YARDS)) {

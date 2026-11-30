@@ -1,0 +1,14 @@
+diff --git a/OspreyFlow_Build/Makefile b/OspreyFlow_Build/Makefile
+index ecaf6b3d..fc3adb4e 100644
+--- a/OspreyFlow_Build/Makefile
++++ b/OspreyFlow_Build/Makefile
+@@ -28,6 +28,9 @@ ci: core-check lint-tools licence-check design-check ui-words-check opentofu-che
+ # scripts, not the product, and the line is frozen; they leave the per-merge proof (`ci`) and run once, on the
+ # release commit, here.
+ ci-release: ci slice-line-check lanes-check
++	# The workspace's timed budget tests, on a quiet machine (the owner, 29 November 2026; CO3n, RL2 item 3c): they left `npm
++	# test` because a red on a loaded machine is not a failure of the part being merged.
++	cd $(CORE) && npm run test:budget --workspace apps/workspace
+ 
+ # ADR-142: the lease, the heartbeat, the launcher, the friction assembler, the reservation check and the
+ # widened spec scan, each shown red first (rule 15); the reservation check also runs over the real log.

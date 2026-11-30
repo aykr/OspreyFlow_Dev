@@ -1,0 +1,60 @@
+[2m            [22m [2mat least ~40.79s faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+
+
+Slowest 30 of 3977 tests:
+  5101 ms  src/App.batchExpand.test.tsx > an expansion the cap refused, run as a batch job (ADR-151) > going Home and back on the same page follows the job already started, never starting it again
+  2929 ms  src/App.batchExpand.test.tsx > an expansion the cap refused, run as a batch job (ADR-151) > offers no second try of a failed job once a view is open
+  2888 ms  src/App.batchExpand.test.tsx > an expansion the cap refused, run as a batch job (ADR-151) > a view asked for after Open the view wins, as any later view does (openLens)
+  2631 ms  src/App.batchExpand.test.tsx > an expansion the cap refused, run as a batch job (ADR-151) > opens the batch job's panel, sends the expansion as asked, and opens its result as the lens
+  2620 ms  src/App.batchExpand.test.tsx > an expansion the cap refused, run as a batch job (ADR-151) > the panel stays beside Ask & Chat's drawer, is hidden under its page, and is back when it closes
+  2554 ms  src/App.test.tsx > windows stay signed in: the token is renewed silently before it expires (ADR-050 Amendment 1, rehearsal defect D1) > an unattended window lets its token lapse: no renewal, and nothing asked
+  2470 ms  src/App.batchExpand.test.tsx > an expansion the cap refused, run as a batch job (ADR-151) > the panel is hidden over the search results, which draw no view, and back when they close
+  2439 ms  src/App.batchExpand.test.tsx > an expansion the cap refused, run as a batch job (ADR-151) > offers no batch job while a view is open: an expansion there is not the case's
+  2418 ms  src/copyNoClient.test.ts > the Glass's copy names no client and no setting still to be confirmed > in every string, template and line of JSX text a person can be shown
+  2414 ms  src/copyWords.test.ts > the Glass's copy says pipeline > in every string, template and line of JSX text a person can be shown
+  2394 ms  src/App.batchExpand.test.tsx > an expansion the cap refused, run as a batch job (ADR-151) > the panel is drawn at the canvas's foot alone: not over Reports or the Studio while its job runs, and back on the Graph
+  2289 ms  src/App.batchExpand.test.tsx > an expansion the cap refused, run as a batch job (ADR-151) > a second choice while the first runs opens its own panel, which follows the job the Conduit names
+  2235 ms  src/App.batchExpand.test.tsx > an expansion the cap refused, run as a batch job (ADR-151) > someone else signing in in place takes the panel away, with its figures
+  1842 ms  src/matrix/MatrixView.test.tsx > MatrixView — the tables > pages a long view and says plainly which rows are shown (rule 2)
+  1732 ms  src/App.ontologyRetry.test.tsx > the ontology read at sign-in > a first read that answers is read once
+  1284 ms  src/App.ontologyRetry.test.tsx > the ontology read at sign-in > a first read that fails is read again, and the Query builder panel appears
+  1262 ms  src/App.views.test.tsx > saved views and the way back to the whole case (ADR-145 Amendment 19, Amendment 17, ADR-144 Amendment 6) > a saved view opened from the case line is said on the case line, focus on its name, with no strip over the canvas; Back to the whole case puts the case back and focus on Saved views
+  1201 ms  src/App.chrome.test.tsx > Part B after review (ADR-145 Amendment 15) > the Cases panel opened from All cases returns focus to the case menu's button when it closes
+  1196 ms  src/App.chrome.test.tsx > the owner's navigation (ADR-145 Amendment 15) > the case switcher's last entry is All cases, which opens the Cases panel
+  1135 ms  src/App.chrome.test.tsx > Part B after review (ADR-145 Amendment 15) > in the Ingest Studio the case menu's All cases opens the case picker, as before, not the Glass's Cases panel
+  1008 ms  src/App.matrix.test.tsx > Expand and Show on a row go to the Graph and use the canvas's own Expand and centring
+   904 ms  src/App.matrix.test.tsx > the view switch offers the Graph, the Map and the drawing board (ADR-145 Amendment 15), and the Matrix one click away under More views
+   836 ms  src/App.expandCap.test.tsx > an expansion the cap refused (spec/00 §4) > Save a smaller view shows the over-cap dialog with the expansion's words, the cap's figure, and no Try again
+   737 ms  src/questions/QuestionsPanel.test.tsx > QuestionsPanel · read from, will read, the engine > asks nothing when the canvas's selection changes under Everything on the graph, since nothing it sends changes
+   715 ms  src/App.views.test.tsx > saved views and the way back to the whole case (ADR-145 Amendment 19, Amendment 17, ADR-144 Amendment 6) > with the toolbar hidden, a saved view opened from the slim line says so there, and Back to the whole case on it puts the case back, the toolbar still hidden
+   713 ms  src/App.test.tsx > windows stay signed in: the token is renewed silently before it expires (ADR-050 Amendment 1, rehearsal defect D1) > a token near expiry is renewed in the background, with no navigation, and the next call carries it
+   712 ms  src/App.search.test.tsx > Ask & Chat's drawer (ADR-145 Amendment 20) > a document opened from the results with the drawer open gives focus back to their heading, not the drawer
+   704 ms  src/matrix/MatrixView.test.tsx > MatrixView — the keyboard (an ARIA grid: one Tab stop, arrows between cells) > PageDown and PageUp turn the page
+   686 ms  src/App.search.test.tsx > the search results page (ADR-145 Amendment 15 Part A) > Enter in the search box opens the results in the main area, the heading focused, no view current
+   664 ms  src/questions/QuestionsPanel.test.tsx > QuestionsPanel · read from, will read, the engine > asks again when the timeline window has moved by the time the question box is focused, as the question reads it
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "./vitest.config" without a file extension (vitest.budget.config.ts:3:36). Add the file extension
+  - import "./src/testing/slowestReporter" without a file extension (vitest.config.ts:4:29). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.5 [39m[90m/home/ospreyflow_build/away-ws4a/OspreyFlow_Core/apps/workspace[39m
+
+ [32m✓[39m src/matrix/MatrixView.budget.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 3981[2mms[22m[39m
+   [32m✓[39m MatrixView at 50,000 nodes and 250,000 links [2m(1)[22m
+     [33m[2m✓[22m[39m opens inside §5's first-frame budget, drawing one page of each table and saying so[33m 3979[2mms[22m[39m
+ [32m✓[39m src/canvas/settledAnchor.budget.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 155[2mms[22m[39m
+ [32m✓[39m src/canvas/communityLinks.budget.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 114[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m   Start at [22m 12:14:13
+[2m   Duration [22m 6.31s[2m (tests 70%, transform 14%, environment 9%, import 6%)[22m
+
+[2m    Isolate [22m [33m3 workers spawned[39m[2m · ~265ms startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~531ms faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+
+
+Slowest 3 tests:
+  3979 ms  src/matrix/MatrixView.budget.test.tsx > MatrixView at 50,000 nodes and 250,000 links > opens inside §5's first-frame budget, drawing one page of each table and saying so
+   153 ms  src/canvas/settledAnchor.budget.test.ts > settledAnchors at the perf fixture's size > is linear in the links: the perf fixture's 50,000 nodes and 250,000 links take well under a second
+   112 ms  src/canvas/communityLinks.budget.test.ts > packBubbles at the size of a large working set (ADR-119) > places 50,000 nodes in 40 communities, each node once, quickly

@@ -1,0 +1,14 @@
+q6 chain at d981ab883, base 0a1c38a0d, start 08:43:06
+q6-base-warmup: waited 0 s for other test processes; at start load 21.63 10.47 8.56; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 602%; ; claude sessions: 2
+q6-base-warmup: HEAD's files restored (git diff clean)
+q6-warmup: waited 0 s for other test processes; at start load 12.58 12.24 9.81; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 910%; ; claude sessions: 2
+q6-base-run1: waited 0 s for other test processes; at start load 14.73 13.37 11.04; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 732%; ospreyflow_build 103%; ; claude sessions: 2
+q6-base-run1: HEAD's files restored (git diff clean)
+q6-run1: waited 165 s for other test processes; at start load 7.30 10.82 10.92; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): none; claude sessions: 2
+q6-base-run2: waited 0 s for other test processes; at start load 6.59 9.33 10.25; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): none; claude sessions: 2
+q6-base-run2: HEAD's files restored (git diff clean)
+q6-run2: waited 0 s for other test processes; at start load 10.36 8.37 9.50; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 108%; ospreyflow_build 103%; ; claude sessions: 2
+q6-base-run3: waited 0 s for other test processes; at start load 6.19 8.70 9.40; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): none; claude sessions: 2
+q6-base-run3: HEAD's files restored (git diff clean)
+q6-run3: waited 0 s for other test processes; at start load 10.15 9.22 9.34; test processes by folder: none; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): 10001 100%; osprey-early 326%; ; claude sessions: 2
+q6 chain done 09:25:01

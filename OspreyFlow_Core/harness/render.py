@@ -254,6 +254,14 @@ LITELLM_KEY = "sk-ospreyflow-dev"
 GATEWAY_MASTER = "OSPREY_LITELLM_MASTER_SECRET"
 GATEWAY_SALT = "OSPREY_LITELLM_SALT_SECRET"
 GATEWAY_DB_PASSWORD = "OSPREY_LITELLM_DB_PASSWORD"
+#: ADR-135 Amendment 15: the password of the read-only role the Conduit reads the gateway's engine
+#: tokens through (`GATEWAY_TOKENS_ROLE`: `SELECT` on `token` and `metadata` of the token table, and
+#: nothing else). Given to the Conduit alone, under its own name, and blanked for every other
+#: service in every render (the cluster chart's workloads too); `litellm-db`, the step that makes
+#: the role, is given it by name. Generated at render, kept by `keep_existing_secrets`, never
+#: printed.
+GATEWAY_TOKENS_READ_PASSWORD = "OSPREY_LITELLM_TOKENS_READ_PASSWORD"
+GATEWAY_TOKENS_ROLE = "litellm_token_reader"
 #: Where the Conduit keeps the models file (decision 2): a named volume, which takes the image's own
 #: folder (made by `services/api/Dockerfile`, owned by its user) on first mount, so it is writable
 #: by the Conduit's user on any host.
@@ -1126,12 +1134,24 @@ def compose_services(config: OspreyConfig, images: Sequence[ServiceImage]) -> di
             service["environment"] = pages_service.service_environment(
                 config, with_sign_in=signs_in
             )
+            # The map's label glyphs (slice GG5b1): the tiles folder's `fonts/`, read-only, as the
+            # workspace is given it below, where the service's own glyph route reads them
+            # (`OSPREY_PAGES_GLYPHS_DIR`). A GOV.UK deployment whose tree is complete runs no
+            # workspace, so nothing else serves them. An empty folder (before
+            # `scripts.fetch_basemap_glyphs` has run) does not stop the map: every glyph is a 404,
+            # and MapLibre 6.19 draws the labels in a font on the browser's own machine
+            # (`apps/pages/test/csp/map-module-empty-glyphs.spec.ts`).
+            pages_volumes = [
+                f"{host_folder_source(config.components.storage.tiles)}/fonts:"
+                f"{pages_service.GLYPHS_CONTAINER_PATH}:ro"
+            ]
             if signs_in and derived.trust:
                 # The organisation's own CA, read-only, where `derive` says node is told to look
                 # (as Keycloak's truststore is given it, below): the identity name's certificate
                 # is theirs.
                 assert config.network.tls is not None and config.network.tls.ca
-                service["volumes"] = [f"{config.network.tls.ca}:{derived.trust}:ro"]
+                pages_volumes.append(f"{config.network.tls.ca}:{derived.trust}:ro")
+            service["volumes"] = pages_volumes
             service["depends_on"] = {
                 dependency: {"condition": "service_healthy"}
                 for dependency in ("valkey", *(("keycloak",) if signs_in else ()))
@@ -1614,13 +1634,112 @@ def _place_on_networks(config: OspreyConfig, services: dict[str, Any]) -> None:
 #: every `up`: created when missing, and the role's password set from the env file each time, so a
 #: password the file changes reaches the role (ADR-114 Amendment 5). psql's own `:'pw'` quoting, so
 #: no password is ever spliced into SQL by the shell.
-_KEYCLOAK_DATABASE_SQL = (
+_KEYCLOAK_DATABASE_SQL_OPENING = (
     "SELECT 'CREATE ROLE keycloak LOGIN' "
     "WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'keycloak')\\gexec\n"
     "ALTER ROLE keycloak WITH LOGIN PASSWORD :'pw';\n"
     "SELECT 'CREATE DATABASE keycloak OWNER keycloak' "
     "WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'keycloak')\\gexec\n"
 )
+
+
+#: **PUBLIC's defaults, taken away from every database the render makes** (AD1c round 10, the
+#: round-9 verifier's finding; ADR-135 Amendment 15 decision 1, "SELECT on exactly two columns ...
+#: and nothing else"). PostgreSQL gives PUBLIC `CONNECT` and `TEMPORARY` on every database and
+#: `EXECUTE` on every function, and one role's `REVOKE` cannot take them from itself alone: the
+#: token reader could log in to the Conduit's and Keycloak's databases and make temporary tables.
+#: So each database the render makes takes both from PUBLIC and grants `CONNECT` by name, **the
+#: grants first** so that a refused revoke never costs a service its own connection. `db` is the
+#: psql variable the block is about.
+#:
+#: What each service connects as, read before this was written: the gateway as `litellm` to
+#: `litellm` (`DATABASE_URL`) and the token reader to it; Keycloak as `keycloak` to `keycloak`
+#: (`KC_DB_URL`); the Conduit's services (the Conduit, report-sync, the workers) and Superset's own
+#: metadata database as the login the steps run as (`POSTGRES_USER`); and Superset reads the report
+#: mart as `REPORT_MART_READER` (`deploy/superset/osprey_entrypoint.py`) in the Conduit's database,
+#: so that role is granted `CONNECT` by name where it exists (`report_sync.mart.Mart.ensure_reader`
+#: grants it when it makes the role). **On a managed server** a login may not own every database: a
+#: revoke it may not make leaves PUBLIC's grant in place, and the step says so in words (the
+#: catalogue is asked after, so the words are only ever true) on its error output and goes on. It
+#: never stops the gateway. The `postgres` and `template1` databases the server makes itself are
+#: not made by the deployment and are not changed. **The other databases the deployment's own code
+#: makes on the server are closed where each is made** (AD1c round 11: the owner's ruling of 25
+#: November 2026): Superset's metadata database by its entrypoint
+#: (`deploy/superset/osprey_entrypoint.py`, `close_to_public`, at every start of Superset, which
+#: makes that database after this step has run) and each database the restore makes by
+#: `harness.restore` (`public_closing_command`). `tests/harness/test_gateway_token_reader_role.py`
+#: reads every maker from the code (`census`) and fails for one that does not close what it makes.
+_CLOSED_DATABASE_WORDS = (
+    "\\warn this login could not take CONNECT and TEMPORARY from PUBLIC on the database :db, "
+    "so every role can still connect to it and make temporary tables there, the token reader "
+    "included, and the gateway is not stopped. A login that owns :db can run "
+    "REVOKE CONNECT, TEMPORARY ON DATABASE :db FROM PUBLIC.\n"
+)
+
+
+def _database_closed_to_public(*, name: str, roles: Sequence[str], extra: str = "") -> str:
+    """The psql text that closes the database `name` to PUBLIC and opens it by name to `roles` (and
+    to the login the step runs as). `name` is a literal, or `:cdb` (the variable the Conduit's
+    database name arrives in). `extra` is more statements that use `:"db"` (the mart reader's
+    grant)."""
+    grants = "".join(f'GRANT CONNECT ON DATABASE :"db" TO {role};\n' for role in roles)
+    return (
+        f"\\set db {name}\n"
+        'GRANT CONNECT ON DATABASE :"db" TO CURRENT_USER;\n'
+        + grants
+        + extra
+        + _PUBLIC_REVOKE
+        + "SELECT NOT EXISTS (SELECT FROM pg_database WHERE datname = :'db') AS db_missing, "
+        "EXISTS (SELECT FROM pg_database d, "
+        "aclexplode(COALESCE(d.datacl, acldefault('d', d.datdba))) a "
+        "WHERE d.datname = :'db' AND a.grantee = 0 "
+        "AND a.privilege_type IN ('CONNECT', 'TEMPORARY')) AS db_open \\gset\n"
+        "\\if :db_missing\n"
+        "\\warn the database :db does not exist on this server, so it was not closed to PUBLIC\n"
+        "\\elif :db_open\n" + _CLOSED_DATABASE_WORDS + "\\endif\n"
+    )
+
+
+#: The revoke itself, one statement on one line (a test takes it out to show its probes red).
+_PUBLIC_REVOKE = 'REVOKE CONNECT, TEMPORARY ON DATABASE :"db" FROM PUBLIC;\n'
+
+#: The Conduit's own database (the postgres image makes it) and the report mart's reader (made by
+#: report-sync when reporting is on): PUBLIC's defaults off, `CONNECT` to the step's login and to
+#: the mart's reader where that role exists. The step is given both names
+#: (`_conduit_database_variables`).
+_CONDUIT_DATABASE_CLOSED = _database_closed_to_public(
+    name=":cdb",
+    roles=(),
+    extra=(
+        "SELECT format('GRANT CONNECT ON DATABASE %I TO %I', :'db', :'mart') "
+        "WHERE EXISTS (SELECT FROM pg_roles WHERE rolname = :'mart')\\gexec\n"
+    ),
+)
+
+_KEYCLOAK_DATABASE_SQL = (
+    _KEYCLOAK_DATABASE_SQL_OPENING
+    + "\\set VERBOSITY terse\n"
+    + "\\set ON_ERROR_STOP off\n"
+    + _database_closed_to_public(name="keycloak", roles=("keycloak",))
+    + _CONDUIT_DATABASE_CLOSED
+)
+
+#: The report mart's reader: the one name `harness.reporting` writes (`REPORT_MART_READER=`) and
+#: report-sync and Superset read. A literal in the step, not a variable of its own: a variable would
+#: be one more key in the cluster's Secret and the cloud platform's, for a name the product never
+#: varies (and `Mart.ensure_reader` grants whatever name it is given, at every report-sync start).
+MART_READER = "osprey_reports_reader"
+
+#: What the database steps are given for that: the Conduit's database name (`OSPREY_POSTGRES_DB`,
+#: the name the postgres image makes it under and every service reads; on a managed server it
+#: defaults to the configured database) and the mart reader's name.
+_CONDUIT_DATABASE_PSQL_VARIABLES = f'-v cdb="$$OSPREY_POSTGRES_DB" -v mart={MART_READER} '
+
+
+def _conduit_database_variables(config: OspreyConfig) -> dict[str, str]:
+    managed = config.external.postgres
+    database = managed.database if managed is not None else "osprey"
+    return {"OSPREY_POSTGRES_DB": "${OSPREY_POSTGRES_DB:-" + database + "}"}
 
 
 def _keycloak_database_step(config: OspreyConfig) -> dict[str, object]:
@@ -1631,7 +1750,10 @@ def _keycloak_database_step(config: OspreyConfig) -> dict[str, object]:
     host, port = (managed.host, managed.port) if managed is not None else ("postgres", 5432)
     script = (
         f'psql -h {host} -p {port} -U "$$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 '
-        "-v pw=\"$$OSPREY_KEYCLOAK_DB_PASSWORD\" <<'SQL'\n" + _KEYCLOAK_DATABASE_SQL + "SQL\n"
+        + _CONDUIT_DATABASE_PSQL_VARIABLES
+        + "-v pw=\"$$OSPREY_KEYCLOAK_DB_PASSWORD\" <<'SQL'\n"
+        + _KEYCLOAK_DATABASE_SQL
+        + "SQL\n"
     )
     step: dict[str, object] = {
         "restart": "no",
@@ -1642,6 +1764,7 @@ def _keycloak_database_step(config: OspreyConfig) -> dict[str, object]:
             "OSPREY_POSTGRES_USER": "${OSPREY_POSTGRES_USER:-osprey}",
             "PGPASSWORD": "${OSPREY_POSTGRES_PASSWORD:?set in the deployment env file}",
             "OSPREY_KEYCLOAK_DB_PASSWORD": "${OSPREY_KEYCLOAK_DB_PASSWORD:?set in the env file}",
+            **_conduit_database_variables(config),
             **({"PGSSLMODE": managed.sslmode} if managed is not None else {}),
         },
         "depends_on": {"postgres": {"condition": "service_healthy"}},
@@ -1649,16 +1772,182 @@ def _keycloak_database_step(config: OspreyConfig) -> dict[str, object]:
     return step
 
 
+_DEFAULT_PRIVILEGES_WORDS = (
+    "\\warn this login could not set the default privileges that keep EXECUTE on new functions "
+    "in the database litellm from PUBLIC, so a function made later can be run by every role, the "
+    "token reader included, and the gateway is not stopped\n"
+)
+
+_FUNCTIONS_CLOSED = (
+    "REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC;\n"
+    f"REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM {GATEWAY_TOKENS_ROLE};\n"
+    "SELECT count(*) > 0 AS functions_open FROM pg_proc p, "
+    "aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a "
+    "WHERE p.pronamespace = 'public'::regnamespace AND a.grantee = 0 "
+    "AND a.privilege_type = 'EXECUTE' \\gset\n"
+    "\\if :functions_open\n"
+    "\\warn this login could not take EXECUTE on the functions in the schema public of the "
+    "database litellm from PUBLIC, so every role, the token reader included, can still run "
+    "them, and the gateway is not stopped\n"
+    "\\endif\n"
+    "ALTER DEFAULT PRIVILEGES FOR ROLE litellm REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;\n"
+    "\\if :ERROR\n" + _DEFAULT_PRIVILEGES_WORDS + "\\endif\n"
+    "ALTER DEFAULT PRIVILEGES FOR ROLE litellm REVOKE EXECUTE ON FUNCTIONS FROM "
+    f"{GATEWAY_TOKENS_ROLE};\n"
+    "ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;\n"
+    "\\if :ERROR\n" + _DEFAULT_PRIVILEGES_WORDS + "\\endif\n"
+)
+
+
 #: The gateway's role and database (ADR-135 Amendment 2 decision 3), made as Keycloak's are: its
 #: own, so its start-up schema diff (measured) can touch nothing of the Conduit's, and the
 #: Conduit's login cannot read the sealed keys.
+#:
+#: **And the read-only role (Amendment 15).** `litellm_token_reader` holds `SELECT` on exactly two
+#: columns of the token table, `token` (the stored SHA-256 hash: `PrismaClient.insert_data` of the
+#: pinned LiteLLM 1.101.0 hashes before it stores, and the proxy refuses a bearer that does not
+#: start `sk-`) and `metadata` (the engine's tag), by a grant on those columns so that the database
+#: itself refuses `key_name` (part of a key), every other column, every other table and every write.
+#: The role cannot log in with a password the step does not set, is read-only by default, and holds
+#: no other privilege (`tests/harness/test_gateway_token_reader_role.py` shows each refusal on a
+#: real PostgreSQL, as a superuser and as a managed server's login). The gateway makes its table
+#: when it first starts, after this step has run, so the grant is made only when the table exists,
+#: and the step runs again at every `up`: a first start's grant lands at the next one, and the
+#: Conduit says so in words until it has (it removes nothing meanwhile). A grant made wider by hand
+#: is narrowed by the next run (the revoke first).
+#:
+#: **No attribute is named.** A role made by `CREATE ROLE ... LOGIN` is already without superuser,
+#: database, role, replication and row-security powers, and `ALTER ROLE` names only the password
+#: after that. PostgreSQL refuses an `ALTER ROLE` that names `SUPERUSER` or `REPLICATION`, even to
+#: turn it off, unless the login is a superuser (and `BYPASSRLS` unless it holds it), and a managed
+#: server's login is not one (`harness/cloud_platform`, `_grant_what_it_owns`): naming them stopped
+#: the step, and so the gateway, there (found by the round-4 verifier).
+#:
+#: **What stops the gateway and what does not.** The gateway's own role and database are made with
+#: `ON_ERROR_STOP` on: if they cannot be, the gateway cannot start and the step says so. Everything
+#: that makes the read-only role is run after `\set ON_ERROR_STOP off`: a statement of it that the
+#: login is refused (the role already exists with a power the login may not change, a grant the
+#: login may not make) is that statement's own error and no more, the step still exits 0 and the
+#: gateway starts, and the Conduit says in words that it cannot read until the role is right.
+#:
+#: **The reader's password is in no SQL the server is sent.** psql puts `:'name'` into the
+#: statement as a quoted literal, and PostgreSQL writes a statement it refuses to its log in full
+#: (`log_min_error_statement`, `error` by default), and every statement with `log_statement`: a
+#: password given that way is in the server's log, on a managed server in the provider's, at every
+#: `up` (found by the round-5 verifier). So the step sends a **SCRAM-SHA-256 verifier** made in the
+#: step itself (`_VERIFIER_PERL`: PBKDF2-HMAC-SHA256, 4096 iterations, a random salt; the password
+#: is read from the environment by that one command and never given to psql, to a command line or
+#: to the server). PostgreSQL stores a verifier given to `ALTER ROLE ... PASSWORD` as it is, on any
+#: server whatever its `password_encryption`, and a client logs in with the password against it. A
+#: verifier cannot log in: SCRAM proves knowledge of the password, and the stored key cannot be
+#: turned into the client's proof. If the verifier cannot be made the role keeps no password (it
+#: cannot log in), the step says so on its error output and exits 0, as for any statement of this
+#: role. `VERBOSITY terse` so that no statement is ever echoed with an error.
 _GATEWAY_DATABASE_SQL = (
+    "\\set VERBOSITY terse\n"
     "SELECT 'CREATE ROLE litellm LOGIN' "
     "WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'litellm')\\gexec\n"
     "ALTER ROLE litellm WITH LOGIN PASSWORD :'pw';\n"
     "SELECT 'CREATE DATABASE litellm OWNER litellm' "
     "WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'litellm')\\gexec\n"
+    "\\set ON_ERROR_STOP off\n"
+    f"SELECT 'CREATE ROLE {GATEWAY_TOKENS_ROLE} LOGIN' "
+    f"WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{GATEWAY_TOKENS_ROLE}')\\gexec\n"
+    # `rv` is the verifier (not a secret), empty when it could not be made.
+    "SELECT :'rv' <> '' AS has_verifier \\gset\n"
+    "\\if :has_verifier\n"
+    f"ALTER ROLE {GATEWAY_TOKENS_ROLE} PASSWORD :'rv';\n"
+    "\\endif\n"
+    f"ALTER ROLE {GATEWAY_TOKENS_ROLE} SET default_transaction_read_only = on;\n"
+    "\\connect litellm\n"
+    # Before PostgreSQL 15 every role may create in `public`: the gateway's own role is given that
+    # by name and the public's taken away, so the reader can write nothing, not even a table.
+    "GRANT CREATE ON SCHEMA public TO litellm;\n"
+    "REVOKE CREATE ON SCHEMA public FROM PUBLIC;\n"
+    f"GRANT USAGE ON SCHEMA public TO {GATEWAY_TOKENS_ROLE};\n"
+    f"REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {GATEWAY_TOKENS_ROLE};\n"
+    "SELECT to_regclass('public.\"LiteLLM_VerificationToken\"') IS NOT NULL AS has_table \\gset\n"
+    "\\if :has_table\n"
+    f'GRANT SELECT (token, metadata) ON "LiteLLM_VerificationToken" TO {GATEWAY_TOKENS_ROLE};\n'
+    "\\endif\n"
+    # EXECUTE on a function goes to PUBLIC when the function is made (round 10): taken from PUBLIC
+    # on the functions there now, and, by default privileges, on every one the gateway's role or
+    # this login makes from here on. The reader is named as well, which is only the same, said
+    # twice.
+    + _FUNCTIONS_CLOSED
+    # PUBLIC's CONNECT and TEMPORARY on this database, and on the Conduit's: last, after every
+    # statement that needs a connection to `litellm`.
+    + _database_closed_to_public(name="litellm", roles=("litellm", GATEWAY_TOKENS_ROLE))
+    + _CONDUIT_DATABASE_CLOSED
 )
+
+#: The command that makes the reader's SCRAM-SHA-256 verifier (RFC 7677 and PostgreSQL's own
+#: `scram_build_secret`): `SCRAM-SHA-256$<iterations>:<salt>$<StoredKey>:<ServerKey>`. It reads the
+#: password from the environment and prints the verifier alone. Perl, because the pinned `postgres`
+#: image has it (with `Digest::SHA` and `MIME::Base64`, which its `sh` does not) and has no Python.
+#: **Measured, not assumed** (AD1c round 10): `test_the_verifier_command_runs_in_the_pinned_image`
+#: runs this command in that image and checks what it prints against a verifier recomputed in
+#: Python.
+#: It names the password's variable and nothing else in the step does. It holds no `$(`, which a
+#: chart would read as a variable (`harness.cluster`).
+_VERIFIER_PERL = (
+    "use strict; use warnings;\n"
+    "use Digest::SHA qw(hmac_sha256 sha256);\n"
+    "use MIME::Base64 qw(encode_base64);\n"
+    f"my $pw = $ENV{{{GATEWAY_TOKENS_READ_PASSWORD}}};\n"
+    'die "no password to make a verifier from\\n" unless defined $pw && length $pw;\n'
+    "open(my $fh, '<', '/dev/urandom') or die \"no random source\\n\";\n"
+    "binmode $fh;\n"
+    'read($fh, my $salt, 16) == 16 or die "no random salt\\n";\n'
+    "close $fh;\n"
+    "my $u = hmac_sha256($salt . pack('N', 1), $pw);\n"
+    "my $salted = $u;\n"
+    "for my $i (2 .. 4096) { $u = hmac_sha256($u, $pw); $salted ^= $u; }\n"
+    "my $stored = sha256(hmac_sha256('Client Key', $salted));\n"
+    "my $server = hmac_sha256('Server Key', $salted);\n"
+    "my @parts = map { encode_base64($_, '') } ($salt, $stored, $server);\n"
+    "print 'SCRAM-SHA-256$4096:' . $parts[0] . '$' . $parts[1] . ':' . $parts[2];\n"
+)
+
+
+#: The step's first lines as compose is given them (`$$` is compose's escape): the command that
+#: makes the verifier into `rv`, or says on the error output that the role has no password. Not a
+#: line of it reaches psql.
+_VERIFIER_COMMAND = (
+    "rv=$$(perl <<'PL'\n"
+    + _VERIFIER_PERL.replace("$", "$$")
+    + "PL\n"
+    + ") || { rv=''; echo 'the token reader role has no password: its verifier could not be "
+    + "made' >&2; }\n"
+)
+
+
+def verifier_check_script() -> str:
+    """The step's own verifier command, as a container's `sh` runs it (compose's `$$` made `$`), and
+    then `printf` of what it made: what `tests/harness/test_gateway_token_reader_role.py` runs in
+    the pinned `postgres` image (AD1c round 10), and the only script the Docker guard's one
+    exemption for that test lets through (`tests/local_docker_guard.py`). It prints the verifier
+    alone, or nothing when it could not be made."""
+    return _VERIFIER_COMMAND.replace("$$", "$") + "printf '%s' \"$rv\"\n"
+
+
+def _tokens_reader_password(config: OspreyConfig) -> str:
+    """How the `litellm-db` step is given the token reader's password (Amendment 15).
+
+    **On compose it is optional** (`:-`): a deployment made before the read-only role holds no such
+    line, `ospreyflow update` and `start --build` never mint a secret (ADR-114 Amendment 39) and
+    refuse a compose file that requires a name the deployment lacks, so a required name would
+    refuse every existing deployment's upgrade until an `apply`. Empty, the verifier cannot be
+    made, the role keeps no password (it cannot log in), the step still exits 0, and the Conduit
+    says in words that it cannot read the tokens and to run `ospreyflow apply`, which mints one.
+
+    **On the cluster it stays required** (`:?`): the chart's secret keys are read from the compose
+    file's required names (`harness.cluster`), the installer mints every one (`cluster_install`),
+    and an optional name would leave the key out of the chart's secret, so the Conduit could never
+    be given it."""
+    if config.profile.value == "cluster":
+        return "${" + GATEWAY_TOKENS_READ_PASSWORD + ":?set in the env file}"
+    return "${" + GATEWAY_TOKENS_READ_PASSWORD + ":-}"
 
 
 def _gateway_database(config: OspreyConfig, services: dict[str, Any]) -> None:
@@ -1686,10 +1975,15 @@ def _gateway_database(config: OspreyConfig, services: dict[str, Any]) -> None:
         "litellm-db": {"condition": "service_completed_successfully"},
     }
     script = (
-        f'psql -h {host} -p {port} -U "$$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 '
+        # The verifier first (`$$` is compose's escape, and `$$(` too: the chart's own handling of
+        # it is in `harness.cluster`). A failure to make it leaves the role without a password,
+        # said on the step's error output, and never stops the step.
+        _VERIFIER_COMMAND
+        + f'psql -h {host} -p {port} -U "$$OSPREY_POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 '
+        + _CONDUIT_DATABASE_PSQL_VARIABLES
         + '-v pw="$$'
         + GATEWAY_DB_PASSWORD
-        + '" <<'
+        + '" -v rv="$$rv" <<'
         + "'SQL'\n"
         + _GATEWAY_DATABASE_SQL
         + "SQL\n"
@@ -1703,6 +1997,8 @@ def _gateway_database(config: OspreyConfig, services: dict[str, Any]) -> None:
             "OSPREY_POSTGRES_USER": "${OSPREY_POSTGRES_USER:-osprey}",
             "PGPASSWORD": "${OSPREY_POSTGRES_PASSWORD:?set in the deployment env file}",
             GATEWAY_DB_PASSWORD: "${" + GATEWAY_DB_PASSWORD + ":?set in the env file}",
+            GATEWAY_TOKENS_READ_PASSWORD: _tokens_reader_password(config),
+            **_conduit_database_variables(config),
             **({"PGSSLMODE": managed.sslmode} if managed is not None else {}),
         },
         "depends_on": {"postgres": {"condition": "service_healthy"}},
@@ -1719,6 +2015,9 @@ def _gateway_database(config: OspreyConfig, services: dict[str, Any]) -> None:
         environment.update({GATEWAY_SALT: "", GATEWAY_DB_PASSWORD: ""})
         if name != "api":
             environment[GATEWAY_MASTER] = ""
+            # Amendment 15: the Conduit alone reads the gateway's database through the read-only
+            # role.
+            environment[GATEWAY_TOKENS_READ_PASSWORD] = ""
         service["environment"] = environment
 
 

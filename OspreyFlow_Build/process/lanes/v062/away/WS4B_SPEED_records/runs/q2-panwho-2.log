@@ -1,0 +1,49 @@
+== q2-panwho-2: repo /home/ospreyflow_build/away-ws4b-speed, ca004c677 on away/WS4b-speed, 5 changed tracked files
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/probe_run.py
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts
+   changed:  M OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts
+   sigma 4.0.6  config keyboard/playwright.config.ts  specs: keyboard/ws4bspeed-panwho.spec.ts  workers 1  env: WS4B_SPEED_EDITS=expose
+   start 06:22:28, load 1.36 5.79 8.99; test processes by folder:  2 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): none; claude sessions: 2
+time="2026-11-27T06:22:28Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:22:28Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+probe panwho: nodes at [{"x":748.3662754297256,"y":519.9999971461126},{"x":693.9526945676885,"y":505.4376802802477},{"x":634.1243172640038,"y":488.9652524630894},{"x":634.1243172640038,"y":488.9652524630894},{"x":578.4213734141928,"y":473.5254685088114}], row 100, box {"x":0,"y":0,"width":900,"height":600}
+probe panwho: final calls {"nodes":332,"edges":28,"order":6,"size":4}
+probe panwho: ---- pointer arrived, settled; the drag starts
+probe panwho: 6462 refresh({"schedule":true}) calls before 314/20
+    at Sigma.scheduleRefresh (http://localhost:7385/node_modules/.vite/deps/sigma.esm-BprYQQCD.js?v=8b30a265:6801:17)
+    at http://localhost:7385/src/canvas/GlassCanvas.tsx:1208:21
+    at Object.react_stack_bottom_frame (http://localhost:7385/node_modules/.vite/deps/react-dom_client.js?v=8b30a265:14178:13)
+    at runWithFiberInDEV (http://localhost:7385/node_modules/.vite/deps/react-dom_client.js?v=8b30a265:944:66)
+    at commitHookEffectListMount (http://localhost:7385/node_modules/.vite/deps/react-dom_client.js?v=8b30a265:6901:153)
+probe panwho:    refresh returned, calls now 320/24
+probe panwho: 6490 _setPanning(true) calls before 320/24
+    at MouseCaptor.handleMove (http://localhost:7385/node_modules/.vite/deps/sigma.esm-BprYQQCD.js?v=8b30a265:1900:21)
+probe panwho:    _setPanning returned, calls now 320/24
+probe panwho: 6492 refreshState(null) calls before 320/24
+    at Sigma.render (http://localhost:7385/node_modules/.vite/deps/sigma.esm-BprYQQCD.js?v=8b30a265:5513:39)
+    at http://localhost:7385/node_modules/.vite/deps/sigma.esm-BprYQQCD.js?v=8b30a265:6793:13
+probe panwho:    refreshState returned, calls now 320/24
+probe panwho: 6952 _setPanning(false) calls before 320/24
+    at MouseCaptor.handleUp (http://localhost:7385/node_modules/.vite/deps/sigma.esm-BprYQQCD.js?v=8b30a265:1838:20)
+probe panwho:    _setPanning returned, calls now 320/24
+probe panwho: 6953 refreshState(null) calls before 320/24
+    at Sigma.render (http://localhost:7385/node_modules/.vite/deps/sigma.esm-BprYQQCD.js?v=8b30a265:5513:39)
+    at http://localhost:7385/node_modules/.vite/deps/sigma.esm-BprYQQCD.js?v=8b30a265:6793:13
+probe panwho:    refreshState returned, calls now 320/24
+probe panwho: 6959 refresh(null) calls before 320/24
+    at http://localhost:7385/node_modules/.vite/deps/sigma.esm-BprYQQCD.js?v=8b30a265:1862:75
+probe panwho:    refresh returned, calls now 326/28
+probe panwho: 7091 refresh({"partialGraph":{"nodes":["n0","n1","n2","n3","n4","n5"]},"skipIndexation":true,) calls before 326/28
+    at fire (http://localhost:7385/@fs/home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts:49:10)
+probe panwho:    refresh returned, calls now 332/28
+  ✓  1 keyboard/ws4bspeed-panwho.spec.ts:5:1 › probe: who refreshes during and after a pan (10.0s)
+
+  1 passed (11.4s)
+time="2026-11-27T06:22:40Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 06:22:40, load 1.22 5.62 8.90; test processes by folder:  2 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 107%; ; claude sessions: 2
+probe_run: edits ['expose']; probes ['ws4bspeed-panwho.spec.ts']; removed and restored by md5: True

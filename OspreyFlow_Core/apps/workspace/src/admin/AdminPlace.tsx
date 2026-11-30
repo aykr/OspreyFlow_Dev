@@ -6,7 +6,7 @@
 // of its right; nothing behind it calls the Conduit. Each built section's screen is its own file under
 // `sections/`, which is how the section test finds the routes it calls. Under the GOV.UK brand the
 // list is a GOV.UK side navigation (decision 13).
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { fetchResolvedPrincipal } from "../auth/userManager";
 import { type AdminApi, currentBrand, HELP_TITLE, type InviterRead, whyNotByRole } from "@ospreyflow/glass-shared";
@@ -130,7 +130,11 @@ function SideNavigation({
   );
 }
 
-export function AdminPlace({ rights, ...api }: AdminPlaceProps) {
+export function AdminPlace({ rights, apiBaseUrl, bearerToken }: AdminPlaceProps) {
+  // One `api` for as long as the address and the token are the same (CO3f): a section reads once per open, never
+  // again because the place drew itself (on `GET /v1/me`'s answer, say). A new token does read again, so a section
+  // never lets a read replace what the administrator has changed (`lateRead.test.tsx`).
+  const api = useMemo<AdminApi>(() => ({ apiBaseUrl, bearerToken }), [apiBaseUrl, bearerToken]);
   const groups = sectionsFor(rights);
   const shown = groups.flatMap((g) => g.sections);
   const [chosen, setChosen] = useState<string | null>(null);

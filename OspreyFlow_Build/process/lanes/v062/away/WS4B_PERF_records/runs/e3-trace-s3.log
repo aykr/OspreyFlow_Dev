@@ -1,0 +1,150 @@
+== e3-trace-s3: repo /home/ospreyflow_build/away-ws4a, 1b78c0adc on away/WS4a, tree 1 changed files
+   changed: ?? OspreyFlow_Core/apps/workspace/perf/ws4bperf-trace.spec.ts
+   sigma 3.0.3  specs: perf/ws4bperf-trace.spec.ts  workers 1  env: WS4B_TRACE_OUT=/home/ospreyflow_build/ws4b-perf-tools/traces/s3.json
+   start 21:18:41, load 1.97 3.79 4.17; playwright/vite/chrome processes before: 0; claude sessions: 2
+time="2026-11-26T21:18:41Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T21:18:41Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+trace sweep: 2005.9 ms per frame over 9 frames in 18053 ms; 51250 events
+  thread CrRendererMain: busy 18052 ms; heaviest names (total duration, nested included):
+      18052 ms  RunTask
+      18051 ms  ThreadControllerImpl::RunTask
+      17859 ms  ProxyMain::BeginMainFrame
+      15812 ms  Commit
+      15811 ms  LayerTreeHost::DoUpdateLayers
+      15775 ms  GLES2::ReadPixels
+      15762 ms  ImplementationBase::WaitForCmd
+      15762 ms  CommandBufferHelper::Finish
+      15761 ms  CommandBufferProxyImpl::WaitForGetOffset
+      2236 ms  v8.callFunction
+      2230 ms  FunctionCall
+      2047 ms  AsyncTask Run
+      2044 ms  WebFrameWidgetImpl::BeginMainFrame
+      2043 ms  Blink.Animate.UpdateTime
+      2043 ms  PageAnimator::serviceScriptedAnimations
+      2043 ms  FrameRequestCallbackCollection::ExecuteFrameCallbacks
+      2043 ms  FireAnimationFrame
+      260 ms  MinorGC
+  thread CrGpuMain: busy 15764 ms; heaviest names (total duration, nested included):
+      15764 ms  RunTask
+      15763 ms  ThreadControllerImpl::RunTask
+      15762 ms  Scheduler::RunTask
+      15761 ms  GpuChannel::ExecuteDeferredRequest
+      15760 ms  GPUTask
+      15758 ms  WebGL
+      15758 ms  CommandBuffer::Flush
+      15758 ms  CommandBufferStub::OnAsyncFlush
+      15757 ms  CommandBufferService:PutChanged
+      1 ms  SharedImageStub::OnDestroySharedImage
+      1 ms  GLContextEGL::MakeCurrent
+      1 ms  SharedImageStub::OnCreateSharedImageWithBuffer
+      0 ms  SharedImageStub::CreateSharedImage
+      0 ms  CommandBufferStub::OnDestroyTransferBuffer
+      0 ms  CommandBufferStub::PerformWork
+      0 ms  CommandBufferStub::WaitForGetOffsetInRange
+      0 ms  Scheduler::FinishTask
+      0 ms  CommandBuffer::FlushComplete
+  thread ThreadPoolForegroundWorker: busy 670 ms; heaviest names (total duration, nested included):
+      670 ms  ThreadPool_RunTask
+      278 ms  V8.GC_MC_BACKGROUND_MARKING
+      200 ms  V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL
+      14 ms  V8.GC_BACKGROUND_SAFEPOINT
+      14 ms  V8.GC_MC_BACKGROUND_SWEEPING
+      9 ms  V8.GC_BACKGROUND_UNPARK
+      3 ms  TaskGraphRunner::RunTask
+      3 ms  RasterizerTaskImpl::RunOnWorkerThread
+      3 ms  RasterTask
+      2 ms  ZeroCopyRasterBuffer::Playback
+      1 ms  DisplayItemList::Raster
+      1 ms  V8.GC_MC_CLEAR_STRING_TABLE
+      1 ms  V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS
+      0 ms  V8.GC_MC_BACKGROUND_EVACUATE_COPY
+      0 ms  ClientSharedImage::Map
+      0 ms  ConcurrentMarking::RunMajor Finished
+      0 ms  V8.GC_MC_CLEAR_WEAK_GLOBAL_HANDLES
+      0 ms  TaskSetFinishedTaskImpl::RunOnWorkerThread
+  thread ThreadPoolForegroundWorker: busy 536 ms; heaviest names (total duration, nested included):
+      536 ms  ThreadPool_RunTask
+      277 ms  V8.GC_MC_BACKGROUND_MARKING
+      203 ms  V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL
+      19 ms  V8.GC_MC_BACKGROUND_SWEEPING
+      14 ms  V8.GC_BACKGROUND_SAFEPOINT
+      2 ms  TaskGraphRunner::RunTask
+      2 ms  RasterizerTaskImpl::RunOnWorkerThread
+      2 ms  RasterTask
+      2 ms  ZeroCopyRasterBuffer::Playback
+      1 ms  DisplayItemList::Raster
+      0 ms  V8.GC_MC_CLEAR_STRING_TABLE
+      0 ms  V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS
+      0 ms  V8.GC_MC_BACKGROUND_EVACUATE_COPY
+      0 ms  V8.GC_MC_CLEAR_WEAK_REFERENCES_NON_TRIVIAL
+      0 ms  ConcurrentMarking::RunMajor Finished
+      0 ms  ClientSharedImage::Map
+      0 ms  V8.GC_MC_CLEAR_WEAK_LISTS
+      0 ms  Sweeper::ConcurrentMajorSweeper Finished
+  thread ThreadPoolForegroundWorker: busy 527 ms; heaviest names (total duration, nested included):
+      527 ms  ThreadPool_RunTask
+      278 ms  V8.GC_MC_BACKGROUND_MARKING
+      206 ms  V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL
+      36 ms  V8.GC_MC_BACKGROUND_SWEEPING
+      2 ms  TaskGraphRunner::RunTask
+      2 ms  RasterizerTaskImpl::RunOnWorkerThread
+      2 ms  RasterTask
+      2 ms  ZeroCopyRasterBuffer::Playback
+      1 ms  DisplayItemList::Raster
+      1 ms  V8.GC_MC_BACKGROUND_EVACUATE_COPY
+      1 ms  V8.GC_MC_CLEAR_STRING_TABLE
+      1 ms  V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS
+      1 ms  V8.GC_MC_CLEAR_MAPS
+      0 ms  V8.GC_MC_CLEAR_WEAK_REFERENCES_NON_TRIVIAL
+      0 ms  V8.GC_MC_CLEAR_SWEEP_EXTERNAL_POINTER_TABLE
+      0 ms  ConcurrentMarking::RunMajor Finished
+      0 ms  Sweeper::ConcurrentMajorSweeper Finished
+      0 ms  ClientSharedImage::Map
+  thread ThreadPoolForegroundWorker: busy 526 ms; heaviest names (total duration, nested included):
+      526 ms  ThreadPool_RunTask
+      277 ms  V8.GC_MC_BACKGROUND_MARKING
+      209 ms  V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL
+      36 ms  V8.GC_MC_BACKGROUND_SWEEPING
+      1 ms  V8.GC_MC_BACKGROUND_EVACUATE_COPY
+      1 ms  V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS
+      0 ms  V8.GC_MC_CLEAR_STRING_TABLE
+      0 ms  V8.GC_MC_CLEAR_SWEEP_JS_DISPATCH_TABLE
+      0 ms  ConcurrentMarking::RunMajor Finished
+      0 ms  Sweeper::ConcurrentMajorSweeper Finished
+      0 ms  V8.GC_MC_CLEAR_WEAK_REFERENCES_TRUSTED
+      0 ms  V8.GC_MC_CLEAR_FLUSHED_JS_FUNCTIONS
+  thread ThreadPoolForegroundWorker: busy 501 ms; heaviest names (total duration, nested included):
+      501 ms  ThreadPool_RunTask
+      277 ms  V8.GC_MC_BACKGROUND_MARKING
+      197 ms  V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL
+      22 ms  V8.GC_MC_BACKGROUND_SWEEPING
+      1 ms  V8.GC_MC_BACKGROUND_EVACUATE_COPY
+      1 ms  V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS
+      1 ms  V8.GC_MC_CLEAR_STRING_TABLE
+      0 ms  ConcurrentMarking::RunMajor Finished
+      0 ms  Sweeper::ConcurrentMajorSweeper Finished
+  thread ThreadPoolForegroundWorker: busy 491 ms; heaviest names (total duration, nested included):
+      491 ms  ThreadPool_RunTask
+      277 ms  V8.GC_MC_BACKGROUND_MARKING
+      192 ms  V8.GC_SCAVENGER_BACKGROUND_SCAVENGE_PARALLEL
+      18 ms  V8.GC_MC_BACKGROUND_SWEEPING
+      2 ms  V8.GC_MC_CLEAR_STRING_TABLE
+      1 ms  V8.GC_MC_BACKGROUND_EVACUATE_COPY
+      1 ms  V8.GC_MC_BACKGROUND_EVACUATE_UPDATE_POINTERS
+      0 ms  V8.GC_MC_CLEAR_SWEEP_JS_DISPATCH_TABLE
+      0 ms  V8.GC_MC_CLEAR_WEAK_REFERENCES_TRIVIAL
+      0 ms  ConcurrentMarking::RunMajor Finished
+      0 ms  Sweeper::ConcurrentMajorSweeper Finished
+      0 ms  V8.GC_MC_CLEAR_WEAK_REFERENCES_TRUSTED
+  ✓  1 perf/ws4bperf-trace.spec.ts:18:1 › trace: what the sweep's native time is (47.3s)
+
+  1 passed (48.9s)
+time="2026-11-26T21:19:31Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 21:19:31, load 1.16 3.33 3.99
+experiment none: 0 edits in no file; probe in
+perf_run exit 0
+restored by md5: True; probes removed: True
+tree after: 0 changed paths

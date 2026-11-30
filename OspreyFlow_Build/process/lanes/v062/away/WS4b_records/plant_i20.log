@@ -1,0 +1,5 @@
+the tree as it is (window empty): exit 0: PASS same drawing versions (I20): apps/workspace and apps/pages resolve one version of each drawing library they share
+the tree as it is, --release: exit 0: PASS same drawing versions (I20), release: apps/workspace and apps/pages resolve one version of each drawing library they share
+case 10: a nested Sigma 3 left under apps/workspace: exit 1: FAIL same drawing versions (I20) |   apps/workspace reaches two versions of sigma: 3.0.3 (apps/workspace/node_modules/sigma) and 4.0.6 (node_modules/sigma)
+GG2a's pages on Sigma 4.0.6 beside the ported workspace, window empty: exit 0: PASS same drawing versions (I20): apps/workspace and apps/pages resolve one version of each drawing library they share
+question 7: GG2a's window entry left in after the port: exit 1: FAIL same drawing versions (I20) |   apps/pages/VERSION_WINDOW.yaml lists sigma (opened 2026-11-26), but the two front ends do not differ in it: take the entry out

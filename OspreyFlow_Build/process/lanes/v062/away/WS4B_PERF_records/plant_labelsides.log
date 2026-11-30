@@ -1,0 +1,21 @@
+labelStyle.ts md5 before d588fd2ef22bc6f99a4bf401aae298e4
+== plant: the face-loaded listener left out
+   exit 1; red as expected: True
+   [31m     [31m×[31m measures again once a face has finished loading[39m[32m 8[2mms[22m[39m
+== plant: the cache keyed by the text alone, not its face
+   exit 1; red as expected: True
+   [31m     [31m×[31m gives labelPlacement's answer for every text, face, place and canvas, the same text in two faces apart[39m[32m 7[2mms[22m[39m
+== plant: the edge test given a width it does not have (20 pixels)
+   exit 1; red as expected: True
+   [31m     [31m×[31m decides a label by the right-hand edge from its width, to the pixel, and past the edge without measuring[39m[32m 5[2mms[22m[39m
+   [31m     [31m×[31m gives labelPlacement's answer for every text, face, place and canvas, the same text in two faces apart[39m[32m 1[2mms[22m[39m
+== plant: the listener never removed
+   exit 1; red as expected: True
+   [31m     [31m×[31m stops listening for faces when the canvas is taken down[39m[32m 5[2mms[22m[39m
+== plant: the count of kept widths never reset when it starts again
+   exit 1; red as expected: True
+   [31m     [31m×[31m keeps no more widths than its bound, and starts again past it[39m[32m 6[2mms[22m[39m
+== plant: the bound never applied
+   exit 1; red as expected: True
+   [31m     [31m×[31m keeps no more widths than its bound, and starts again past it[39m[32m 9[2mms[22m[39m
+labelStyle.ts md5 after d588fd2ef22bc6f99a4bf401aae298e4; restored: True

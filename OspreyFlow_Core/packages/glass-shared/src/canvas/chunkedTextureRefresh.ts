@@ -1,5 +1,6 @@
-// When `@sigma/node-image` finishes a texture (an icon loaded), it calls `renderer.refresh()` with
-// no arguments: Sigma then re-processes every node and every edge in one task. On the 50k/250k
+// When `@sigma/node-image` finishes a texture (an icon loaded), it asks for Sigma's refresh with no
+// arguments (Sigma 3: `renderer.refresh()`; Sigma 4: its layer's `requestRefresh`, the same thing):
+// Sigma then re-processes every node and every edge in one task. On the 50k/250k
 // fixture that one task held the page for 8 s on a CI runner after it had reported ready (the perf
 // gate's profile, 15 October 2026). A texture changes what nodes draw, never where they are, and no
 // edge reads it — so the nodes are refreshed instead, a share per frame, without re-indexing, and
@@ -15,8 +16,15 @@ export interface Refreshable {
   getGraph(): { nodes(): string[]; hasNode(node: string): boolean };
 }
 
-/** Nodes refreshed per frame: small enough that a frame stays short on a software renderer. */
+/** Nodes refreshed per frame: a small enough share that its script stays short. */
 export const NODES_PER_FRAME = 2000;
+
+/** The most frames one spread takes: past `NODES_PER_FRAME` times this, each share grows instead. Each share is
+ * followed by a render of the whole scene, and Sigma 4 works through every link at every render, hidden ones included.
+ * On the 50k/250k fixture a render under software WebGL took seconds on the owner's Mac, so 25 shares of 2,000 held
+ * every answer from the page for over a minute, and `perf/community-links.spec.ts` timed out behind them on GitHub's
+ * runner (29 November 2026). A quarter of that fixture's nodes took about 0.13 s of script there. */
+export const MAX_SPREAD_FRAMES = 4;
 
 type Schedule = (step: () => void) => unknown;
 
@@ -32,11 +40,12 @@ export function chunkedRefresher<R extends Refreshable>(
     const mine = ++run;
     const graph = renderer.getGraph();
     const nodes = graph.nodes();
+    const size = Math.max(perFrame, Math.ceil(nodes.length / MAX_SPREAD_FRAMES));
     let at = 0;
     const step = () => {
       if (mine !== run) return; // a newer texture superseded this one
-      const share = nodes.slice(at, at + perFrame).filter((node) => graph.hasNode(node));
-      at += perFrame;
+      const share = nodes.slice(at, at + size).filter((node) => graph.hasNode(node));
+      at += size;
       try {
         if (share.length) {
           renderer.refresh({ partialGraph: { nodes: share }, skipIndexation: true, schedule: true });
@@ -63,16 +72,43 @@ export function chunkedRefresher<R extends Refreshable>(
   });
 }
 
-/** `@sigma/node-image`'s program class, with its renderer replaced by the chunked stand-in. Sigma
- * keeps `renderer` off the program's public type, though every program holds it. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Sigma's program constructors are typed per program
-export function withChunkedTextureRefresh<P extends new (...args: any[]) => object>(Program: P): P {
-  return class extends Program {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    constructor(...args: any[]) {
-      super(...args);
-      const held = this as unknown as { renderer: Refreshable };
-      held.renderer = chunkedRefresher(held.renderer);
-    }
+/** What a Sigma 4 layer's lifecycle is handed, as far as this needs it (Sigma's `LayerLifecycleContext`; this package
+ * imports no drawing library). */
+export interface LayerRefreshContext {
+  requestRefresh: () => void;
+}
+
+/** A Sigma 4 layer, whose lifecycle may ask for a refresh (`@sigma/node-image`'s layer does, once a texture is ready).
+ * Its context is Sigma's, and at least a `LayerRefreshContext`. */
+export interface RefreshingLayer {
+  lifecycle?: (context: never) => unknown;
+}
+
+/** Sigma 3's program subclass (`withChunkedTextureRefresh`) for Sigma 4 (WS4b-speed, Q5): Sigma 4 has no program
+ * class to extend, and `@sigma/node-image` 4 asks for its refresh through the layer's lifecycle context
+ * (`requestRefresh`, Sigma's full refresh). The layer is returned with that request turned into the spread above, over
+ * the renderer `renderer()` names; before there is one (Sigma's own constructor), Sigma's request is used as it is. */
+export function withChunkedLayerRefresh<L extends object>(
+  layer: L,
+  renderer: () => Refreshable | undefined,
+  nextFrame?: Schedule,
+  perFrame?: number,
+): L {
+  const lifecycle = (layer as RefreshingLayer).lifecycle as ((context: LayerRefreshContext) => unknown) | undefined;
+  if (!lifecycle) return layer;
+  // One stand-in per renderer, kept, so a second texture supersedes the first one's spread still running.
+  let chunked: { of: Refreshable; refresher: Refreshable } | undefined;
+  return {
+    ...layer,
+    lifecycle: (context: LayerRefreshContext) =>
+      lifecycle({
+        ...context,
+        requestRefresh: () => {
+          const of = renderer();
+          if (!of) return context.requestRefresh();
+          if (chunked?.of !== of) chunked = { of, refresher: chunkedRefresher(of, nextFrame, perFrame) };
+          chunked.refresher.refresh();
+        },
+      }),
   };
 }

@@ -32,7 +32,8 @@ describe("the typefaces", () => {
 
   it("are the faces tokens.css names, every family the list names, and come from files that exist", () => {
     expect(WANTED.length).toBeGreaterThan(0);
-    for (const font of LIST.fonts) expect(TOKENS).toContain(font.family);
+    // A map style's label glyphs (role `map-glyphs`, ADR-152 Amendment 2 item 6) are never a CSS face, so tokens.css names none.
+    for (const font of LIST.fonts.filter((entry) => entry.role !== "map-glyphs")) expect(TOKENS).toContain(font.family);
     for (const font of FONTSOURCE) {
       for (const weight of font.weights) {
         const css = readFileSync(require.resolve(`${font.source}/${weight}.css`), "utf-8");

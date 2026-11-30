@@ -1,0 +1,47 @@
+== q4-picking-green-1: repo /home/ospreyflow_build/away-ws4b-speed, c29a25df5 on away/WS4b-speed, 2 changed tracked files
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/GlassCanvas.tsx
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.ts
+   sigma 4.0.6  config perf/playwright.config.ts  specs: perf/ws4bspeed-picking.spec.ts  workers 1  env: WS4B_SPEED_EDITS=expose
+   start 06:39:45, load 4.50 4.27 5.62; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 240%; ospreyflow_build 23%; ; claude sessions: 2
+time="2026-11-27T06:39:45Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:39:45Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+probe picking: first frame 24983 ms; picking at load false
+  ✘  1 perf/ws4bspeed-picking.spec.ts:11:1 › probe: link picking on the budget fixture, by band (2.8m)
+
+
+  1) perf/ws4bspeed-picking.spec.ts:11:1 › probe: link picking on the budget fixture, by band ──────
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: true
+    Received: false
+
+    Call Log:
+    - Timeout 120000ms exceeded while waiting on the predicate
+
+      20 |   console.log(`probe picking: first frame ${firstMs} ms; picking at load ${String(atLoad)}`);
+      21 |   await page.evaluate(() => window.__CANVAS__?.zoomTo(0.3));
+    > 22 |   await expect.poll(picking, { timeout: 120_000 }).toBe(true);
+         |                                                    ^
+      23 |   console.log(`probe picking: at the neighbourhood band (0.3) true, ${Date.now() - start} ms`);
+      24 |   await page.evaluate(() => window.__CANVAS__?.zoomTo(1));
+      25 |   await expect.poll(picking, { timeout: 120_000 }).toBe(false);
+        at /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace/perf/ws4bspeed-picking.spec.ts:22:52
+
+    Error Context: test-results/ws4bspeed-picking-probe-li-21f62--the-budget-fixture-by-band/error-context.md
+
+  1 failed
+    perf/ws4bspeed-picking.spec.ts:11:1 › probe: link picking on the budget fixture, by band ───────
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.1FmbGa/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.1FmbGa/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.1FmbGa/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.1FmbGa/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.1FmbGa/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 WS4B_SPEED_EDITS=expose sh -c cd apps/workspace && npx playwright test --config perf/playwright.config.ts perf/ws4bspeed-picking.spec.ts --workers=1 --reporter=list] exited: exit status 1
+time="2026-11-27T06:42:36Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+   [during 06:40:15] load 7.07 4.85 5.77; test processes by folder:  19 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 250%; ospreyflow_build 474%; ; claude sessions: 2
+   [during 06:40:46] load 6.60 4.95 5.77; test processes by folder:  19 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 200%; ospreyflow_build 379%; ; claude sessions: 2
+   [during 06:41:16] load 6.24 5.08 5.79; test processes by folder:  19 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 44%; ospreyflow_build 443%; ; claude sessions: 2
+   [during 06:41:46] load 4.18 4.69 5.64; test processes by folder:  19 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): 10001 100%; ospreyflow_build 259%; ; claude sessions: 2
+   [during 06:42:16] load 3.83 4.57 5.57; test processes by folder:  19 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): ospreyflow_build 207%; ; claude sessions: 2
+exit 1 end 06:42:36, load 3.53 4.45 5.51; test processes by folder:  1 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 23%; ; claude sessions: 2
+probe_run: edits ['expose']; probes ['ws4bspeed-picking.spec.ts']; removed and restored by md5: True

@@ -1,0 +1,16 @@
+== branch at ef8d31e13, start 12:12:39, load 14.66 8.03 9.31
+-- test start 12:12:39 load 14.66 8.03 9.31
+   exit 0 end 12:14:19
+ Test Files  410 passed (410)
+ Test Files  3 passed (3)
+-- test:keyboard start 12:14:19 load 11.28 8.89 9.50
+   exit 0 end 12:23:55
+  5 skipped
+  1515 passed (9.6m)
+-- test:a11y start 12:23:55 load 7.86 10.64 10.48
+   exit 0 end 12:49:23
+  1226 passed (25.5m)
+-- test:perf start 12:49:23 load 4.40 4.76 6.51
+   exit 0 end 12:50:43
+  4 passed (1.3m)
+== end 12:50:43

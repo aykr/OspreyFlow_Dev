@@ -11,12 +11,19 @@
  * `OSPREY_PAGES_TREE=govuk` and the real `PAGES`, and asked for `/help`, `/` and an unknown path. Each step is shown red by running
  * the real `build.mjs` with that step's text taken out (or esbuild told to leave the package external): the build's own shape.
  *
+ * Slice GG5b1, round 2: the same for the font list the map's glyph route reads (`server/glyphs.ts`). The image's run-time stage
+ * holds no `packages/`, so the built route has only `dist/fonts.json`, the copy `build.mjs` writes; every other glyph test runs
+ * the sources and reads `packages/design`'s own. The BUILT service, given a glyph folder, serves the listed font's range; built by
+ * the real `build.mjs` with the copy taken out, it refuses to start in words, so no build can quietly answer every glyph 404
+ * (and leave every map without its labels' own font).
+ *
  * Which test fails if the invariant is broken (rule 12): drop the `cpSync` of `tree-default` and the page's render fails;
  * drop the one of `FUNCTIONS.yaml` and start-up refuses the page ("could not be read"); move the manifest and the layout
  * links no stylesheet. Each is shown below by building without it (the last case), at the call site the build really has.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -118,6 +125,8 @@ describe("the build's GOV.UK tree steps (slice GR2a)", () => {
     }
     // The control for the check itself: the compiler's own output of the same file does import the package.
     expect(bareImports('import { HELP_TITLE } from "@ospreyflow/glass-shared";')).toEqual(["@ospreyflow/glass-shared"]);
+    expect(bareImports('import x from "events";\nconst y = require("graphology");\nvoid import("zustand");')).toEqual(["events", "graphology", "zustand"]);
+    expect(bareImports('const c = [{ key: "from", header: "From" }, { key: "import", n: "x" }];')).toEqual([]);
   });
 
   it("the built service, started for the govuk tree from where the workspace package cannot be found, serves /help, / and its error page", () => {
@@ -144,11 +153,65 @@ describe("the build's GOV.UK tree steps (slice GR2a)", () => {
   }, 120_000);
 });
 
+describe("the build's font list, which the map's glyph route reads (slice GG5b1)", () => {
+  const LISTED = "Noto Sans Regular";
+  const GLYPH = `/assets/pages/glyphs/${encodeURIComponent(LISTED)}/0-255.pbf`;
+  // A glyph folder laid out as `scripts/fetch_basemap_glyphs.py` installs one; the bytes are made now and are no font's.
+  const bytes = randomBytes(256);
+  let glyphs = "";
+  beforeAll(() => {
+    glyphs = mkdtempSync(join(tmpdir(), "pages-built-glyphs-"));
+    mkdirSync(join(glyphs, LISTED));
+    writeFileSync(join(glyphs, LISTED, "0-255.pbf"), bytes);
+  });
+  afterAll(() => {
+    rmSync(glyphs, { recursive: true, force: true });
+  });
+
+  it("MP20: the built service, given a glyph folder, serves the listed font's range: its list is the copy the build wrote", async () => {
+    const built = (await import(pathToFileURL(join(out, "server", "glyphs.js")).href)) as typeof import("../../server/glyphs.js");
+    expect(built.mapGlyphFontstacks()).toEqual([LISTED]);
+    const res = await request(await builtApp(out, glyphs))
+      .get(GLYPH)
+      .buffer(true)
+      .parse((reply, done) => {
+        const parts: Buffer[] = [];
+        reply.on("data", (chunk: Buffer) => parts.push(chunk));
+        reply.on("end", () => done(null, Buffer.concat(parts)));
+      });
+    expect(res.status).toBe(200);
+    expect((res.body as Buffer).equals(bytes)).toBe(true);
+  });
+
+  it("MP20 is red for a build without the font list's copy: the built service refuses to start in words", async () => {
+    // Under this workspace's `node_modules`, as `out` is, so the built server finds `express`; no `packages/` is above it.
+    const broken = build("fontList", SCRATCH_PARENT);
+    try {
+      expect(existsSync(join(broken.dist, "fonts.json"))).toBe(false);
+      await expect(builtApp(broken.dist, glyphs)).rejects.toThrow(/the map's glyph route cannot start: no font list \(fonts\.json\) was found/);
+      // The list is the glyph route's alone: a service given no glyph folder has no such route, and starts.
+      await expect(builtApp(broken.dist)).resolves.toBeDefined();
+    } finally {
+      rmSync(broken.home, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("a font list that names no font for map glyphs is refused in words too, never read as an empty list", async () => {
+    const { mapGlyphFontstacks } = await import("../../server/glyphs.js");
+    const file = join(glyphs, "fonts.json");
+    writeFileSync(file, JSON.stringify({ fonts: [{ family: "Synthetic Sans", role: "ui" }] }));
+    expect(() => mapGlyphFontstacks([pathToFileURL(file)])).toThrow(/the map's glyph route cannot start: the font list names no font for the role map-glyphs/);
+    expect(() => mapGlyphFontstacks([pathToFileURL(join(glyphs, "not-there.json"))])).toThrow(/no font list \(fonts\.json\) was found/);
+  });
+});
+
 // ---------------------------------------------------------------------------------- the GOV.UK tree's build, run on its own
 
 /** The package specifiers a built file imports that are not a path or a built-in: what a run-time stage with no workspace would lack. */
 function bareImports(code: string): string[] {
-  return [...code.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)["']([^"'./][^"']*)["']/g)]
+  // `from` as the keyword, never the end of a string or a property (slice GG2d: the Matrix's column key `"from"`, followed by the next
+  // string on the line, read as an import of `, header: `); `import` and `require` likewise.
+  return [...code.matchAll(/(?:(?<!["'\w.$])from\s*|(?<!["'\w.$])import\s*\(?\s*|(?<!["'\w.$])require\(\s*)["']([^"'./][^"']*)["']/g)]
     .map((match) => match[1] as string)
     .filter((specifier) => !specifier.startsWith("node:"));
 }
@@ -157,11 +220,11 @@ function bareImports(code: string): string[] {
  * The real `build.mjs` into a folder of its own under the machine's temporary folder (so no `node_modules` above it holds the
  * workspace), with one step taken out of a copy of the script. `tree` leaves out the `cpSync` of `tree-govuk`; `bundle` leaves out
  * the esbuild step (so `tsc`'s own output of `helpWords.ts`, which imports the package, stays); `external` tells esbuild to leave the
- * package external. The copy sits beside the script (it imports `./assets.mjs` and finds the package from its own place) and is
+ * package external; `fontList` leaves out the copy of `fonts.json`. The copy sits beside the script (it imports `./assets.mjs` and finds the package from its own place) and is
  * removed at once. A step whose text has moved is a failure here, not a silent no-op.
  */
-function build(fault: "none" | "tree" | "bundle" | "external"): { dist: string; home: string } {
-  const home = mkdtempSync(join(tmpdir(), "pages-govuk-build-"));
+function build(fault: "none" | "tree" | "bundle" | "external" | "fontList", parent: string = tmpdir()): { dist: string; home: string } {
+  const home = mkdtempSync(join(parent, "pages-govuk-build-"));
   const dist = join(home, "dist");
   const real = join(PAGES, "scripts", "build.mjs");
   const text = readFileSync(real, "utf8");
@@ -170,6 +233,7 @@ function build(fault: "none" | "tree" | "bundle" | "external"): { dist: string; 
     tree: (t: string) => t.replace(/^cpSync\(join\(root, "tree-govuk"\).*$/m, ""),
     bundle: (t: string) => t.replace(/^await build\(\{[\s\S]*?^\}\);$/m, ""),
     external: (t: string) => t.replace("  bundle: true,\n", '  bundle: true,\n  external: ["@ospreyflow/glass-shared"],\n'),
+    fontList: (t: string) => t.replace(/^cpSync\(.*"fonts\.json".*$/m, ""),
   };
   const changed = edits[fault](text);
   if (fault !== "none" && changed === text) throw new Error(`build.mjs no longer has the text this test takes out for "${fault}": update the test`);
@@ -266,8 +330,11 @@ function problemsWith(run: { status: number | null; stderr: string; report: Repo
 }
 
 
-/** The BUILT `createApp`, run from the scratch folder, with one page that names a real row and renders a template of its own. */
-async function builtApp(folder: string): Promise<Express> {
+/**
+ * The BUILT `createApp`, run from the scratch folder, with one page that names a real row and renders a template of its own, and,
+ * when one is given, the map's glyph folder.
+ */
+async function builtApp(folder: string, glyphsDir?: string): Promise<Express> {
   const appModule = (await import(pathToFileURL(join(folder, "server", "app.js")).href)) as typeof import("../../server/app.js");
   const storeModule = (await import(pathToFileURL(join(folder, "server", "sessionStore.js")).href)) as typeof import("../../server/sessionStore.js");
   const manifest = JSON.parse(readFileSync(join(folder, "assets", "manifest.json"), "utf8")) as Record<string, string>;
@@ -280,6 +347,7 @@ async function builtApp(folder: string): Promise<Express> {
     clock,
     sessionSecret: TEST_SESSION_SECRET,
     assets: { dir: join(folder, "assets"), manifest },
+    ...(glyphsDir === undefined ? {} : { glyphsDir }),
     viewDirs: [join(PAGES, "test", "fixtures", "views")],
     pages: [
       {

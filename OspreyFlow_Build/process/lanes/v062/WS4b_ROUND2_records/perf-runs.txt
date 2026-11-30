@@ -1,0 +1,249 @@
+WS4b round 2: the perf suite without and with nodePickingPadding 6, on the owner's Mac (headless Chromium, software WebGL),
+npm run test:perf --workspace apps/workspace -- --workers=1. 'without' removes that one setting; nothing else differs in a pair.
+Runs 1 to 6 at aa4cdf7, runs 7 to 9 at 361ecc6 (the round's final product). Extracted lines only.
+
+== WS4b round 2, perf run 1, with the padding; commit aa4cdf7; 18:46:09Z; load 15.16 11.14 10.99
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.7m)
+perf first frame: 11466 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (11.6s)
+perf sweep: 1373.4 ms per frame over 8 frames in 10988 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (55.1s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (2.8m)
+exit 0; 18:48:58Z; load 14.05 12.19 11.44
+
+== WS4b round 2, perf run 1, without the padding; commit aa4cdf7; 18:43:16Z; load 7.74 8.57 10.27
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.7m)
+perf first frame: 12172 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (12.3s)
+perf sweep: 1382.4 ms per frame over 8 frames in 11059 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (55.9s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (2.9m)
+exit 0; 18:46:09Z; load 15.16 11.14 10.99
+
+== WS4b round 2, perf run 2, with the padding; commit aa4cdf7; 18:51:57Z; load 14.70 13.32 12.04
+  ✘  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.8m)
+perf first frame: 11335 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (11.4s)
+  ✘  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (3.1m)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (6ms)
+  2 failed
+  2 passed (5.1m)
+exit 1; 18:57:04Z; load 41.97 25.39 17.50
+
+== WS4b round 2, perf run 2, without the padding; commit aa4cdf7; 18:48:58Z; load 14.05 12.19 11.44
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.7m)
+perf first frame: 18250 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (18.3s)
+perf sweep: 1282.3 ms per frame over 8 frames in 10258 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (57.2s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (3.0m)
+exit 0; 18:51:57Z; load 14.70 13.32 12.04
+
+== WS4b round 2, perf run 3, with the padding; commit aa4cdf7; 19:02:32Z; load 75.21 49.29 30.30
+  ✘  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.7m)
+  ✘  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (1.1m)
+  ✘  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (1.1m)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (76ms)
+  3 failed
+  1 passed (4.2m)
+exit 1; 19:06:49Z; load 48.72 54.44 38.44
+
+== WS4b round 2, perf run 3, without the padding; commit aa4cdf7; 18:57:04Z; load 41.97 25.39 17.50
+  ✘  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (3.1m)
+  ✘  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (1.1m)
+  ✘  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (1.1m)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (7ms)
+  3 failed
+  1 passed (5.4m)
+exit 1; 19:02:32Z; load 75.21 49.29 30.30
+
+== WS4b round 2, perf run 4, with the padding; commit aa4cdf7; 19:26:06Z; waited 1140s; load 13.60 24.29 35.64
+load sample 19:26:36Z 17.63 24.12 35.17
+load sample 19:27:06Z 25.15 25.29 35.21
+  ✘  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.2m)
+load sample 19:27:36Z 32.91 27.33 35.62
+perf first frame: 33079 ms in all
+  ✘  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (33.2s)
+load sample 19:28:06Z 32.30 27.75 35.48
+load sample 19:28:36Z 32.28 28.25 35.40
+load sample 19:29:06Z 32.81 28.84 35.37
+perf sweep: 1630.8 ms per frame over 8 frames in 13046 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (1.5m)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (2ms)
+  2 failed
+  2 passed (3.4m)
+exit 1; 19:29:29Z; load 27.72 27.98 34.87
+
+== WS4b round 2, perf run 4, without the padding; commit aa4cdf7; 19:35:15Z; waited 345s; load 13.85 19.32 28.34
+load sample 19:35:45Z 12.69 18.54 27.75
+load sample 19:36:15Z 14.16 18.35 27.36
+load sample 19:36:45Z 14.26 17.97 26.91
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.9m)
+load sample 19:37:15Z 14.56 17.67 26.49
+perf first frame: 12494 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (12.6s)
+load sample 19:37:45Z 23.30 19.46 26.83
+load sample 19:38:15Z 21.01 19.23 26.49
+perf sweep: 1281.2 ms per frame over 8 frames in 10250 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (1.1m)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (3.2m)
+exit 0; 19:38:27Z; load 19.74 19.00 26.32
+
+== WS4b round 2, perf run 5, with the padding; commit aa4cdf7; 19:38:57Z; waited 30s; load 13.93 17.67 25.58
+load sample 19:39:27Z 13.12 17.20 25.14
+load sample 19:39:57Z 29.07 20.62 26.10
+load sample 19:40:27Z 30.02 21.88 26.38
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.7m)
+load sample 19:40:57Z 24.46 21.33 26.03
+perf first frame: 16825 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (16.9s)
+load sample 19:41:27Z 18.11 20.11 25.42
+perf sweep: 1314.5 ms per frame over 8 frames in 10516 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (54.1s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (2.9m)
+exit 0; 19:41:54Z; load 16.94 19.62 25.06
+
+== WS4b round 2, perf run 5, without the padding; commit aa4cdf7; 19:42:24Z; waited 30s; load 11.92 18.15 24.34
+load sample 19:42:54Z 10.26 17.13 23.75
+load sample 19:43:24Z 11.27 16.72 23.37
+load sample 19:43:54Z 11.83 16.36 23.01
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.7m)
+perf first frame: 11627 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (11.7s)
+load sample 19:44:24Z 13.02 16.25 22.74
+load sample 19:44:54Z 20.70 17.52 22.96
+perf sweep: 1427.4 ms per frame over 8 frames in 11419 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (56.4s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (2.8m)
+exit 0; 19:45:15Z; load 20.57 17.71 22.90
+
+== WS4b round 2, perf run 6, with the padding; commit aa4cdf7; 19:45:45Z; waited 30s; load 13.87 16.35 22.23
+load sample 19:46:15Z 13.18 15.92 21.87
+load sample 19:46:45Z 19.44 17.49 22.25
+load sample 19:47:15Z 16.86 17.05 21.93
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.7m)
+load sample 19:47:45Z 15.63 16.78 21.66
+perf first frame: 16979 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (17.1s)
+load sample 19:48:15Z 14.38 16.37 21.34
+perf sweep: 1446.4 ms per frame over 8 frames in 11571 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (55.0s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (2.9m)
+exit 0; 19:48:40Z; load 14.80 16.28 21.16
+
+== WS4b round 2, perf run 6, without the padding; commit aa4cdf7; 19:48:55Z; waited 15s; load 12.34 15.66 20.86
+load sample 19:49:25Z 12.75 15.44 20.59
+load sample 19:49:55Z 12.75 15.21 20.33
+load sample 19:50:25Z 31.49 19.22 21.59
+load sample 19:50:55Z 45.85 24.26 23.36
+load sample 19:51:25Z 42.11 25.30 23.76
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (2.6m)
+perf first frame: 16891 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (17.0s)
+load sample 19:51:55Z 29.93 23.98 23.34
+load sample 19:52:26Z 23.27 22.93 22.98
+perf sweep: 1358.2 ms per frame over 8 frames in 10866 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (55.4s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (3.8m)
+exit 0; 19:52:44Z; load 20.29 22.26 22.73
+
+== WS4b round 2, perf run 7, with the padding; commit 361ecc6; 20:20:17Z; waited 0s; load 13.42 13.33 15.66
+load sample 20:20:47Z 13.11 13.26 15.56
+load sample 20:21:17Z 14.22 13.52 15.57
+load sample 20:21:47Z 14.50 13.65 15.54
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.7m)
+load sample 20:22:17Z 13.82 13.59 15.46
+perf first frame: 16155 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (16.2s)
+load sample 20:22:47Z 15.96 14.02 15.54
+load sample 20:23:17Z 19.62 15.29 15.96
+perf sweep: 1343.0 ms per frame over 8 frames in 10744 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (1.0m)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (3.1m)
+exit 0; 20:23:21Z; load 19.25 15.28 15.96
+
+== WS4b round 2, perf run 7, without the padding; commit 361ecc6; 20:17:19Z; waited 0s; load 7.68 12.24 15.84
+load sample 20:17:49Z 9.92 12.31 15.74
+load sample 20:18:19Z 15.03 13.41 16.02
+load sample 20:18:49Z 14.57 13.47 15.96
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.8m)
+load sample 20:19:19Z 14.34 13.55 15.90
+perf first frame: 11209 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (11.3s)
+load sample 20:19:49Z 12.84 13.23 15.70
+perf sweep: 1370.1 ms per frame over 8 frames in 10961 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (54.2s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (3.0m)
+exit 0; 20:20:17Z; load 13.42 13.33 15.66
+
+== WS4b round 2, perf run 8, with the padding; commit 361ecc6; 20:27:07Z; waited 15s; load 12.50 13.57 14.99
+load sample 20:27:37Z 11.97 13.31 14.85
+load sample 20:28:07Z 12.67 13.37 14.81
+load sample 20:28:37Z 22.84 15.87 15.68
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.7m)
+perf first frame: 15850 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (15.9s)
+load sample 20:29:07Z 19.13 15.67 15.61
+load sample 20:29:37Z 16.76 15.39 15.51
+perf sweep: 1334.7 ms per frame over 9 frames in 12012 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (55.5s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (2.9m)
+exit 0; 20:30:02Z; load 15.97 15.31 15.48
+
+== WS4b round 2, perf run 8, without the padding; commit 361ecc6; 20:23:51Z; waited 30s; load 13.82 14.33 15.59
+load sample 20:24:21Z 11.32 13.68 15.31
+load sample 20:24:51Z 12.72 13.77 15.28
+load sample 20:25:21Z 13.79 13.94 15.29
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.9m)
+load sample 20:25:51Z 13.39 13.85 15.21
+perf first frame: 11423 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (11.5s)
+load sample 20:26:21Z 13.13 13.71 15.11
+load sample 20:26:51Z 14.59 14.01 15.17
+perf sweep: 1222.0 ms per frame over 8 frames in 9776 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (54.7s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (3.0m)
+exit 0; 20:26:52Z; load 14.59 14.01 15.17
+
+== WS4b round 2, perf run 9, with the padding; commit 361ecc6; 20:33:11Z; waited 0s; load 12.55 13.64 14.69
+load sample 20:33:41Z 11.83 13.33 14.53
+load sample 20:34:12Z 12.32 13.30 14.48
+load sample 20:34:42Z 13.08 13.35 14.46
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.7m)
+perf first frame: 10414 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (10.5s)
+load sample 20:35:12Z 12.83 13.26 14.38
+load sample 20:35:42Z 13.45 13.32 14.36
+perf sweep: 1296.9 ms per frame over 8 frames in 10375 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (51.4s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (2.7m)
+exit 0; 20:35:55Z; load 13.87 13.42 14.38
+
+== WS4b round 2, perf run 9, without the padding; commit 361ecc6; 20:30:17Z; waited 15s; load 13.22 14.74 15.27
+load sample 20:30:47Z 11.87 14.23 15.06
+load sample 20:31:17Z 11.30 13.87 14.90
+load sample 20:31:47Z 11.90 13.78 14.84
+  ✓  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (1.8m)
+perf first frame: 11126 ms in all
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (11.2s)
+load sample 20:32:17Z 13.57 14.02 14.89
+load sample 20:32:47Z 12.56 13.73 14.75
+perf sweep: 1391.3 ms per frame over 9 frames in 12522 ms
+  ✓  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (56.2s)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (0ms)
+  4 passed (2.9m)
+exit 0; 20:33:11Z; load 12.55 13.64 14.69
+

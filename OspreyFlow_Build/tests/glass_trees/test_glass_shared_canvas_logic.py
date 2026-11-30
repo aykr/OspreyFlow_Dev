@@ -13,11 +13,14 @@ import written the package's way, and a name that the file took from the package
   `linksAmong`, `valueIcons`.
 * Outside `canvas/` (2): `color/nodeVisual.ts` and `ontology/schema.ts`.
 
-**What stays, by the owner's rulings** (and is held here as it is): `communities`, `communityAssigner`, `communityWorker`,
+**What stays, by the owner's rulings** (and is held here as it is): `communityAssigner`, `communityWorker`,
 `labelChoices`, `iconChoices`; the five files that must be split (`iconImage`, `linkMenu`, `selectionActions`, `toolbarCompact`,
-`toolbarVisibility`: backlog row 17); the three that import a drawing library (`dottedEdgePrograms`, `communityLinkLayer`,
-`labelStyle`); `linkCollapse`, `nodeLabel` and `nodeAttributes` (they import a file that stays), and `entityPictures` (D3e's, which
-the workspace's binding keeps).
+`toolbarVisibility`: backlog row 17); `communityLinkLayer`, which imports a drawing library; `linkCollapse`; `nodeLabel`,
+`nodeAttributes` and `labelStyle` (they import a file that stays), and `entityPictures` (D3e's, which the workspace's binding keeps).
+`communities` and its dependency, `graphology-communities-louvain`, are the package's since GG2g3: the owner's answer to
+Q-GRAPH1-4 (29 November 2026), which replaces file 013's item 3 on that file alone.
+WS4b (the move to Sigma 4) removed `dottedEdgePrograms` (Sigma 4 draws dotted and dashed links itself), and `labelStyle` no
+longer imports Sigma (its labels are Sigma 4's styles).
 
 **The browser globals the package may use.** The package may not name `window`, `document`, `sessionStorage` or `localStorage` (D3e's
 rule, read here on code and not on comments: `nodeVisual.ts` has a comment that says "document" glyph, and a move changes no word).
@@ -114,7 +117,6 @@ _OLD_STEMS = {old.removesuffix(".ts") for old in OLD_OF.values()}
 #: What stays in the workspace's `canvas/` by the owner's rulings, with the reason; none is in the package. (`entityPictures` is held
 #: by both: the package's plain half is D3e's, the workspace's file binds it.)
 STAYS = {
-    "canvas/communities.ts": "the community files stay (file 013, 3)",
     "canvas/communityAssigner.ts": "the community files stay (file 013, 3)",
     "canvas/communityWorker.ts": "the community files stay (file 013, 3)",
     "canvas/labelChoices.ts": "reads and writes localStorage (file 013, 4)",
@@ -124,10 +126,9 @@ STAYS = {
     "canvas/selectionActions.ts": "must be split (file 013, 5; backlog row 17)",
     "canvas/toolbarCompact.ts": "must be split (file 013, 5; backlog row 17)",
     "canvas/toolbarVisibility.ts": "must be split (file 013, 5; backlog row 17)",
-    "canvas/dottedEdgePrograms.ts": "imports a drawing library",
     "canvas/communityLinkLayer.ts": "imports a drawing library",
-    "canvas/labelStyle.ts": "imports a drawing library",
-    "canvas/linkCollapse.ts": "imports ./communities, which stays",
+    "canvas/labelStyle.ts": "imports ./nodeLabel, which stays",
+    "canvas/linkCollapse.ts": "folds links for the community files, which stay",
     "canvas/nodeLabel.ts": "imports ./labelChoices, which stays",
     "canvas/nodeAttributes.ts": "imports ./iconChoices and ./labelChoices, which stay",
 }
@@ -954,9 +955,11 @@ def test_the_no_branches_check_reports_a_plant_in_a_moved_file(
 
 def test_no_new_dependency_and_no_new_entry_was_added_to_the_package() -> None:
     """The package's manifest names the two packages it did before and keeps its one entry (the files import `graphology` as a type
-    and no other package, and the index is the way in, so the exports map did not change: a `package.json` change is the owner's)."""
+    and no other package, and the index is the way in, so the exports map did not change: a `package.json` change is the owner's).
+    `graphology-communities-louvain` came later, with the community logic (GG2g3): his answer to Q-GRAPH1-4, 29 November 2026."""
     manifest = json.loads((CORE / "packages" / "glass-shared" / "package.json").read_text(encoding="utf-8"))
-    assert sorted(manifest.get("dependencies", {})) == ["graphology", "zustand"]
+    assert sorted(manifest.get("dependencies", {})) == ["graphology", "graphology-communities-louvain", "zustand"]
+    assert manifest["dependencies"]["graphology-communities-louvain"] == "^2.0.2"
     assert manifest.get("exports") == {".": "./src/index.ts"}
     assert manifest.get("sideEffects") is False
 

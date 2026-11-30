@@ -1,0 +1,58 @@
+== npm test --workspace apps/pages
+[31m[1mAssertionError[22m: expected [] to include '..%2foutside-ABCD1234.css'[39m
+[41m[1m FAIL [22m[49m test/server/foundation.test.ts[2m > [22mstatic assets at /assets/pages/*[2m > [22mthe traversal probe is red against a route that joins the decoded path
+[31m[1mAssertionError[22m: expected [] to include '..%2fsecret.txt'[39m
+[2m Test Files [22m [1m[31m6 failed[39m[22m[2m | [22m[1m[32m56 passed[39m[22m[90m (62)[39m
+[2m      Tests [22m [1m[31m6 failed[39m[22m[2m | [22m[1m[32m1285 passed[39m[22m[90m (1291)[39m
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path /home/ospreyflow_build/away-spine2/OspreyFlow_Core/apps/pages
+npm error workspace @ospreyflow/pages@0.0.0
+npm error location /home/ospreyflow_build/away-spine2/OspreyFlow_Core/apps/pages
+npm error command failed
+npm error command sh -c vitest run
+-- exit 1
+== npm test --workspace packages/glass-shared
+[2m Test Files [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+[2m      Tests [22m [1m[32m496 passed[39m[22m[90m (496)[39m
+-- exit 0
+== npm test --workspace apps/workspace
+ [31m❯[39m src/matrix/MatrixView.budget.test.tsx [2m([22m[2m1 test[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 13764[2mms[22m[39m
+[41m[1m FAIL [22m[49m src/matrix/MatrixView.budget.test.tsx[2m > [22mMatrixView at 50,000 nodes and 250,000 links[2m > [22mopens inside §5's first-frame budget, drawing one page of each table and saying so
+[31m[1mAssertionError[22m: opened in 7181 ms: expected 7180.548658 to be less than 2500[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (3)[39m
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path /home/ospreyflow_build/away-spine2/OspreyFlow_Core/apps/workspace
+npm error workspace @ospreyflow/workspace@0.0.0
+npm error location /home/ospreyflow_build/away-spine2/OspreyFlow_Core/apps/workspace
+npm error command failed
+npm error command sh -c vitest run && vitest run --config vitest.budget.config.ts
+-- exit 1
+== npm run lint
+-- exit 0
+== npm run typecheck
+-- exit 0
+== node scripts/no_react_check.mjs
+PASS (320 resolved packages, 330 source files, 115 modules reached, 0 bundle files)
+-- exit 0
+== node scripts/version_isolation_check.mjs
+PASS
+-- exit 0
+== npm exec --workspace apps/pages -- playwright test --config test/govuk/playwright.config.ts test/govuk/live-graph-expand.spec.ts test/govuk/live-graph.spec.ts test/govuk/keyboard/live-graph.spec.ts test/govuk/scripts-off/live-graph.spec.ts test/govuk/saved-view.spec.ts
+  ✓  26 test/govuk/keyboard/live-graph.spec.ts:378:3 › expanding the live graph by keyboard › LX9: Escape puts an action's error away and gives the focus back to the canvas (974ms)
+  ✓  36 test/govuk/live-graph-expand.spec.ts:191:3 › expanding the live graph › GW34: a 409 that is not the cap's says Expand failed (409). Try again. (862ms)
+  ✓  43 test/govuk/live-graph-expand.spec.ts:297:3 › expanding the live graph › GW40: the menu shows each type's link count, count unavailable where its preview failed, and folds the types with none into one line opened in place (922ms)
+  58 passed (1.3m)
+-- exit 0
+== npm run test:csp --workspace apps/pages -- live-graph.spec.ts --project chromium
+  1 passed (2.1s)
+-- exit 0
+== ARCADEDB_HTTP_PORT=9 POSTGRES_PORT=9 uv run --frozen pytest -c ../OspreyFlow_Build/pytest.ini -q ../OspreyFlow_Build/tests/glass_trees/test_govuk_live_graph_scenario.py ../OspreyFlow_Build/tests/glass_trees/test_route_pins.py ../OspreyFlow_Build/tests/glass_trees/test_page_lists_merge.py ../OspreyFlow_Build/tests/glass_trees/test_govuk_saved_view_scenario.py ../OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py ../OspreyFlow_Build/tests/glass_trees/test_govuk_help_scenario.py ../OspreyFlow_Build/tests/glass_trees/test_govuk_admin_people_scenario.py ../OspreyFlow_Build/tests/glass_trees/test_functions_yaml.py ../OspreyFlow_Build/tests/glass_trees/test_tree_parity.py ../OspreyFlow_Build/tests/glass_trees/test_no_react_check.py ../OspreyFlow_Build/tests/glass_trees/test_pages_foundation.py ../OspreyFlow_Build/tests/glass_trees/test_design_gates_reach.py ../OspreyFlow_Build/tests/glass_trees/test_version_isolation_check.py ../OspreyFlow_Build/tests/test_ui_words_check.py ../OspreyFlow_Build/tests/test_copy_says_no_client.py ../OspreyFlow_Build/tests/harness/test_pages_setting.py
+974 passed, 2 warnings in 218.94s (0:03:38)
+-- exit 0
+== ARCADEDB_HTTP_PORT=9 POSTGRES_PORT=9 uv run --frozen ruff check .
+All checks passed!
+-- exit 0
+== done

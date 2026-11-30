@@ -1,0 +1,12 @@
+{
+  "scene": "selected-link",
+  "link_label_layers": 1,
+  "mine_pixels": 498,
+  "sigma3_pixels": 467,
+  "area_pixels": 1059,
+  "differing_by_more_than_16": 22,
+  "differing_at_all": 27,
+  "share_of_scene": 0.00004074074074074074,
+  "tolerance_share": 0.0001,
+  "within": true
+}

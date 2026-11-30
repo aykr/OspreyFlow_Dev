@@ -1,0 +1,6 @@
+== layer1, 54d68323c (changed files outside the records: 4), start 03:40:24, load 0.41 0.43 1.44, other test processes 0
+exit 1 end 03:40:40
+canvas-compare hover: 1632 of 540000 pixels differ by more than 16 (share 0.003022); 3451 differ at all
+canvas-compare selected-link: 1678 of 540000 pixels differ by more than 16 (share 0.003107); 2965 differ at all
+canvas-compare export: 1995 of 540000 pixels differ by more than 16 (share 0.003694); 2752 differ at all
+  3 failed

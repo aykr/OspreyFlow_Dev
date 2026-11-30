@@ -1,0 +1,61 @@
+time="2026-11-27T03:45:08Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T03:45:08Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 2 tests using 1 worker
+
+[1/2] keyboard/ws4blook-labels.spec.ts:75:3 › the link labels of the hover scene against the Sigma 3 reference
+keyboard/ws4blook-labels.spec.ts:75:3 › the link labels of the hover scene against the Sigma 3 reference
+ws4b-look labels {"scene":"hover","link_label_layers":1,"mine_pixels":1000,"sigma3_pixels":889,"area_pixels":1942,"differing_by_more_than_16":714,"differing_at_all":1017,"share_of_scene":0.0013222222222222222,"tolerance_share":0.0001,"within":false,"where":[[179,286],[180,286],[179,287],[180,287],[496,287],[497,287],[178,288],[179,288],[185,288],[496,288],[497,288],[178,289],[179,289],[182,289],[183,289],[184,289],[185,289],[497,289],[498,289],[178,290],[179,290],[180,290],[181,290],[182,290],[183,290],[495,290],[496,290],[497,290],[498,290],[177,291],[178,291],[179,291],[180,291],[181,291],[494,291],[495,291],[497,291],[498,291],[177,292],[178,292],[180,292],[181,292],[187,292],[188,292],[490,292],[491,292],[493,292],[494,292],[498,292],[499,292],[177,293],[180,293],[181,293],[186,293],[187,293],[188,293],[189,293],[190,293],[191,293],[489,293]],"ends":{"c0":{"x":119.99999284744263,"y":255.9999990463257},"c1":{"x":339.99999761581427,"y":344.0000009536743},"c2":{"x":560.0000023841858,"y":255.9999990463257},"c3":{"x":780.0000071525574,"y":344.0000009536743}}}
+
+  1) keyboard/ws4blook-labels.spec.ts:75:3 › the link labels of the hover scene against the Sigma 3 reference 
+
+    Error: the share of the scene's pixels unlike the reference where a link label is
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.0001
+    Received:    0.0013222222222222222
+
+      182 |     writeFileSync(`${OUT}/${c.name}-labels.json`, JSON.stringify(result, null, 2) + "\n");
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+    > 184 |     expect(result.share_of_scene, "the share of the scene's pixels unlike the reference where a link label is").toBeLessThanOrEqual(SHARE);
+          |                                                                                                                 ^
+      185 |     expect(mine, "the link-label layer wrote something").toBeGreaterThan(0);
+      186 |   });
+      187 | }
+        at /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/ws4blook-labels.spec.ts:184:113
+
+    Error Context: test-results/ws4blook-labels-the-link-l-0ed28-ainst-the-Sigma-3-reference/error-context.md
+
+
+[2/2] keyboard/ws4blook-labels.spec.ts:75:3 › the link labels of the selected-link scene against the Sigma 3 reference
+keyboard/ws4blook-labels.spec.ts:75:3 › the link labels of the selected-link scene against the Sigma 3 reference
+ws4b-look labels {"scene":"selected-link","link_label_layers":1,"mine_pixels":489,"sigma3_pixels":467,"area_pixels":1056,"differing_by_more_than_16":360,"differing_at_all":525,"share_of_scene":0.0006666666666666666,"tolerance_share":0.0001,"within":false,"where":[[514,257],[515,257],[516,257],[517,257],[518,257],[519,257],[520,257],[521,257],[522,257],[515,260],[516,262],[517,265],[532,279],[523,280],[531,280],[530,281],[524,282],[529,282],[528,283],[527,284],[525,285],[526,285],[497,288],[497,289],[498,289],[497,290],[498,290],[498,291],[495,292],[496,292],[497,292],[498,292],[499,292],[491,293],[494,293],[495,293],[498,293],[499,293],[489,294],[490,294],[491,294],[492,294],[494,294],[499,294],[500,294],[489,295],[490,295],[491,295],[494,295],[495,295],[499,295],[500,295],[484,296],[485,296],[486,296],[487,296],[490,296],[491,296],[494,296],[495,296]],"ends":{"c0":{"x":119.99999284744263,"y":255.9999990463257},"c1":{"x":339.99999761581427,"y":344.0000009536743},"c2":{"x":560.0000023841858,"y":255.9999990463257},"c3":{"x":780.0000071525574,"y":344.0000009536743}}}
+
+  2) keyboard/ws4blook-labels.spec.ts:75:3 › the link labels of the selected-link scene against the Sigma 3 reference 
+
+    Error: the share of the scene's pixels unlike the reference where a link label is
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 0.0001
+    Received:    0.0006666666666666666
+
+      182 |     writeFileSync(`${OUT}/${c.name}-labels.json`, JSON.stringify(result, null, 2) + "\n");
+      183 |     console.log(`ws4b-look labels ${JSON.stringify(result)}`);
+    > 184 |     expect(result.share_of_scene, "the share of the scene's pixels unlike the reference where a link label is").toBeLessThanOrEqual(SHARE);
+          |                                                                                                                 ^
+      185 |     expect(mine, "the link-label layer wrote something").toBeGreaterThan(0);
+      186 |   });
+      187 | }
+        at /home/ospreyflow_build/away-ws4b-look/OspreyFlow_Core/apps/workspace/keyboard/ws4blook-labels.spec.ts:184:113
+
+    Error Context: test-results/ws4blook-labels-the-link-l-52c14-ainst-the-Sigma-3-reference/error-context.md
+
+
+  2 failed
+    keyboard/ws4blook-labels.spec.ts:75:3 › the link labels of the hover scene against the Sigma 3 reference 
+    keyboard/ws4blook-labels.spec.ts:75:3 › the link labels of the selected-link scene against the Sigma 3 reference 
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.uXw3Ox/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.uXw3Ox/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.uXw3Ox/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.uXw3Ox/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.uXw3Ox/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=23 WS4BLOOK_OUT=/home/ospreyflow_build/away-ws4b-look/OspreyFlow_Build/process/lanes/v062/away/WS4b_LOOK_records/labels-plant-secondary-text sh -c cd apps/workspace && npx playwright test --config keyboard/playwright.config.ts --workers=1 --reporter=line ws4blook-labels.spec.ts] exited: exit status 1
+time="2026-11-27T03:45:21Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1

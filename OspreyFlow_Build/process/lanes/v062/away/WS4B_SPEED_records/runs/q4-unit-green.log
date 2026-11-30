@@ -1,0 +1,33 @@
+== q4-unit-green at c29a25df5, 1 changed tracked files: OspreyFlow_Core/apps/workspace/src/canvas/linkPicking.ts 
+   start 06:39:20, load 4.52 4.25 5.65; test processes by folder:  2 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 228%; ; claude sessions: 2
+   command: npx vitest run src/canvas/linkPicking.test.ts && (cd ../.. && npm run typecheck) && npx eslint src/canvas/linkPicking.ts src/canvas/linkPicking.test.ts src/canvas/reducerDependency.ts src/canvas/reducerDependency.test.ts src/canvas/GlassCanvas.tsx src/canvas/cameraMoves.test.ts keyboard/canvas-link-picking.spec.ts keyboard/canvas-reducer-passes.spec.ts keyboard/harness.tsx ../../packages/glass-shared/src/canvas/cameraMoves.ts && echo LINT-CLEAN
+time="2026-11-27T06:39:20Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:39:20Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - import "./src/testing/slowestReporter" without a file extension (vitest.config.ts:4:29). Add the file extension
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.0.5 /home/ospreyflow_build/away-ws4b-speed/OspreyFlow_Core/apps/workspace
+
+ ✓ src/canvas/linkPicking.test.ts (6 tests) 7ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  06:39:21
+   Duration  316ms (transform 56%, import 37%, tests 3%, setup 2%, worker 1%)
+
+
+Slowest 6 tests:
+     2 ms  src/canvas/linkPicking.test.ts > picksLinks > is off for a large working set zoomed out, where its links are not drawn one by one (ADR-119)
+     1 ms  src/canvas/linkPicking.test.ts > syncLinkPicking > turns picking off zoomed out on a large view, and says Sigma has refreshed
+     0 ms  src/canvas/linkPicking.test.ts > picksLinks > is on for a large working set from the neighbourhood band in
+     0 ms  src/canvas/linkPicking.test.ts > syncLinkPicking > leaves the setting alone when it is right already, so Sigma does not refresh for nothing
+     0 ms  src/canvas/linkPicking.test.ts > picksLinks > is on at every band for a working set whose links are always drawn one by one
+     0 ms  src/canvas/linkPicking.test.ts > syncLinkPicking > turns it on from the neighbourhood band in
+
+> ospreyflow@0.0.0 typecheck
+> tsc --noEmit
+
+LINT-CLEAN
+time="2026-11-27T06:39:45Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 06:39:45, load 4.50 4.27 5.62; test processes by folder:  2 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 261%; ; claude sessions: 2

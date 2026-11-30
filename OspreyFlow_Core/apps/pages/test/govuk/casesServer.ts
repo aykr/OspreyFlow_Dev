@@ -64,9 +64,12 @@ export const VIEWS_TAB_ORDER = [
   "button: Sign out",
   ...CONTENTS_STOPS,
   "a: Night berths",
+  // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
+  "a: Ask about this view Night berths",
   "button: Share with the case: Night berths",
   "a: Delete Night berths",
   "a: Shared manifests",
+  "a: Ask about this view Shared manifests",
   ...END_STOPS,
 ];
 /** The stops of the page that asks before a delete: its one button, and the way back to the case. */

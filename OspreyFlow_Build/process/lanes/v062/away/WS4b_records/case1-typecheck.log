@@ -1,0 +1,59 @@
+
+> ospreyflow@0.0.0 typecheck
+> tsc --noEmit
+
+apps/workspace/src/canvas/GlassCanvas.tsx(93,10): error TS2724: '"@sigma/node-border"' has no exported member named 'createNodeBorderProgram'. Did you mean 'CreateNodeBorderProgramOptions'?
+apps/workspace/src/canvas/GlassCanvas.tsx(94,10): error TS2724: '"@sigma/node-image"' has no exported member named 'createNodeImageProgram'. Did you mean 'CreateNodeImageProgramOptions'?
+apps/workspace/src/canvas/GlassCanvas.tsx(97,10): error TS2724: '"sigma/rendering"' has no exported member named 'EdgeLineProgram'. Did you mean 'EdgeProgram'?
+apps/workspace/src/canvas/GlassCanvas.tsx(97,27): error TS2305: Module '"sigma/rendering"' has no exported member 'EdgeRectangleProgram'.
+apps/workspace/src/canvas/GlassCanvas.tsx(97,49): error TS2305: Module '"sigma/rendering"' has no exported member 'NodeCircleProgram'.
+apps/workspace/src/canvas/GlassCanvas.tsx(97,68): error TS2724: '"sigma/rendering"' has no exported member named 'createNodeCompoundProgram'. Did you mean 'createNodeProgram'?
+apps/workspace/src/canvas/GlassCanvas.tsx(98,24): error TS2305: Module '"sigma/utils"' has no exported member 'graphExtent'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1155,54): error TS2339: Property 'animatedReset' does not exist on type 'Camera'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1164,20): error TS2339: Property 'animatedZoom' does not exist on type 'Camera'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1165,20): error TS2339: Property 'animatedUnzoom' does not exist on type 'Camera'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1327,9): error TS2353: Object literal may only specify known properties, and 'defaultDrawNodeHover' does not exist in type 'Partial<Settings>'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1562,60): error TS2339: Property 'animatedReset' does not exist on type 'Camera'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1732,57): error TS2339: Property 'data' does not exist on type 'NodeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1736,30): error TS2339: Property 'emphasised' does not exist on type 'NodeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1742,55): error TS2339: Property 'imagePlain' does not exist on type 'NodeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1743,22): error TS2339: Property 'emphasised' does not exist on type 'NodeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1744,22): error TS2339: Property 'selected' does not exist on type 'NodeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1747,35): error TS2339: Property 'data' does not exist on type 'NodeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1753,20): error TS2339: Property 'emphasised' does not exist on type 'NodeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1754,23): error TS2339: Property 'clusterBorderSize' does not exist on type 'NodeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1788,31): error TS2339: Property 'data' does not exist on type 'EdgeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1789,20): error TS2339: Property 'data' does not exist on type 'EdgeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1791,22): error TS2339: Property 'data' does not exist on type 'EdgeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1796,52): error TS2339: Property 'data' does not exist on type 'EdgeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1800,26): error TS2551: Property 'onPath' does not exist on type 'EdgeDisplayData'. Did you mean 'path'?
+apps/workspace/src/canvas/GlassCanvas.tsx(1802,40): error TS2339: Property 'data' does not exist on type 'EdgeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1829,51): error TS2339: Property 'data' does not exist on type 'EdgeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1840,20): error TS2339: Property 'data' does not exist on type 'EdgeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1842,20): error TS2339: Property 'data' does not exist on type 'EdgeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1843,20): error TS2339: Property 'data' does not exist on type 'EdgeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1845,28): error TS2339: Property 'data' does not exist on type 'EdgeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(1854,9): error TS2353: Object literal may only specify known properties, and 'defaultDrawNodeHover' does not exist in type 'SigmaOptions<WorkingSetNodeAttributes, WorkingSetEdgeAttributes, Attributes, {}, {}, {}, PrimitivesDeclaration>'.
+apps/workspace/src/canvas/GlassCanvas.tsx(2028,24): error TS2339: Property 'hidden' does not exist on type 'NodeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(2207,54): error TS2339: Property 'hidden' does not exist on type 'EdgeDisplayData'.
+apps/workspace/src/canvas/GlassCanvas.tsx(2212,52): error TS2339: Property 'type' does not exist on type 'NodeDisplayData'.
+apps/workspace/src/canvas/canvasMarks.ts(38,51): error TS2339: Property 'getCanvases' does not exist on type 'Sigma<any, any, any, {}, {}, {}, PrimitivesDeclaration>'.
+apps/workspace/src/canvas/canvasMarks.ts(39,5): error TS18046: 'canvas' is of type 'unknown'.
+apps/workspace/src/canvas/dottedEdgePrograms.ts(17,3): error TS2724: '"sigma/rendering"' has no exported member named 'createEdgeArrowHeadProgram'. Did you mean 'createEdgeLabelProgram'?
+apps/workspace/src/canvas/dottedEdgePrograms.ts(18,3): error TS2724: '"sigma/rendering"' has no exported member named 'createEdgeArrowProgram'. Did you mean 'createEdgeProgram'?
+apps/workspace/src/canvas/dottedEdgePrograms.ts(19,3): error TS2724: '"sigma/rendering"' has no exported member named 'createEdgeClampedProgram'. Did you mean 'createEdgeLabelProgram'?
+apps/workspace/src/canvas/dottedEdgePrograms.ts(20,3): error TS2724: '"sigma/rendering"' has no exported member named 'createEdgeCompoundProgram'. Did you mean 'createEdgeProgram'?
+apps/workspace/src/canvas/dottedEdgePrograms.ts(21,8): error TS2724: '"sigma/rendering"' has no exported member named 'EdgeArrowProgram'. Did you mean 'EdgeProgram'?
+apps/workspace/src/canvas/dottedEdgePrograms.ts(22,8): error TS2724: '"sigma/rendering"' has no exported member named 'EdgeLineProgram'. Did you mean 'EdgeProgram'?
+apps/workspace/src/canvas/labelStyle.ts(8,15): error TS2305: Module '"sigma/rendering"' has no exported member 'NodeHoverDrawingFunction'.
+apps/workspace/src/canvas/labelStyle.ts(8,41): error TS2305: Module '"sigma/rendering"' has no exported member 'NodeLabelDrawingFunction'.
+apps/workspace/src/canvas/labelStyle.ts(45,11): error TS7006: Parameter 'context' implicitly has an 'any' type.
+apps/workspace/src/canvas/labelStyle.ts(45,20): error TS7006: Parameter 'data' implicitly has an 'any' type.
+apps/workspace/src/canvas/labelStyle.ts(45,26): error TS7006: Parameter 'settings' implicitly has an 'any' type.
+apps/workspace/src/canvas/labelStyle.ts(64,11): error TS7006: Parameter 'context' implicitly has an 'any' type.
+apps/workspace/src/canvas/labelStyle.ts(64,20): error TS7006: Parameter 'data' implicitly has an 'any' type.
+apps/workspace/src/canvas/labelStyle.ts(64,26): error TS7006: Parameter 'settings' implicitly has an 'any' type.
+apps/workspace/src/ingest/map/MapCanvas.tsx(72,7): error TS2353: Object literal may only specify known properties, and 'renderLabels' does not exist in type 'SigmaOptions<Attributes, Attributes, Attributes, {}, {}, {}, PrimitivesDeclaration>'.
+apps/workspace/src/ingest/map/MapCanvas.tsx(99,34): error TS2345: Argument of type '"labelColor"' is not assignable to parameter of type 'keyof Settings'.
+apps/workspace/src/map/MapView.tsx(344,15): error TS2353: Object literal may only specify known properties, and 'defaultNodeColor' does not exist in type 'SigmaOptions<MapNodeAttributes, MapEdgeAttributes, Attributes, {}, {}, {}, PrimitivesDeclaration>'.
+apps/workspace/src/map/sigmaMaplibreLayer.ts(108,28): error TS2551: Property 'isAnimated' does not exist on type 'Camera'. Did you mean 'animate'?

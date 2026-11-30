@@ -1,0 +1,68 @@
+PLANT GV17 a copy of matrixRows left in the workspace (two homes): exit 1 -> RED
+         × GV17: the Matrix's rows and the default label have one home, the shared package; no copy or relative import is left in the workspace 38ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV18 an inferred item said as asserted (rule 5): exit 1 -> RED
+         × GV18: scripts off, a view of 40 and 60: two tables with spec/02's columns, the name as the row header, provenance in words 104ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV19 100 rows and no caption (rule 2): exit 1 -> RED
+         × GV19: 4,213 items: the caption says Rows 1 to 100 of 4,213; Next page reaches every row 159ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV20 the page's 100 rows sorted alone: exit 1 -> RED
+         × GV20: a sort by a link sorts the whole set, then pages it; aria-sort and the caption say how 476ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV21 a count read from another field than the rows (CaseView.chosen): exit 1 -> RED
+         × GV21: an item above the reader's clearance is in no row, no count and no caption, and its links are in no row 73ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV22 a cell left in the tab order (browser): exit 1 -> RED
+    ✘  1 test/govuk/keyboard/view-matrix.spec.ts:53:3 › the saved view's Matrix by keyboard › MK2: one Tab stop for each grid; the arrow keys, Home, End and Ctrl with them move between cells (1.2s)
+    1 failed
+    npm error Lifecycle script `test:govuk` failed with error:
+    npm error command failed
+PLANT GV23 an offered id with no case (turn-the-page's proof removed): exit 1 -> RED
+    1 failed
+    8 passed (10.5s)
+    npm error Lifecycle script `test:govuk` failed with error:
+    npm error command failed
+PLANT GV23 a canvas-bound id offered: exit 1 -> RED
+         × GV23: the Matrix offers the seven ids, leaves the canvas-bound four and the strength sort to GG2e2, and the keyboard spec proves each once 8ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV24 a request to connection-strength from the view page: exit 1 -> RED
+         × GV24: no strength or rarity sort on a saved view; the sentence; neither route asked 78ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV25 the moved defaultLabel's id fallback reaching the page: exit 1 -> RED
+         × GV25: an item with no name or identifier is said as its type, never its id; one with an identifier by it 74ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV26 the server reading a label choice it was never sent: exit 1 -> RED
+         × GV26: the server reads no label choice: a cookie or header naming one changes nothing; the module redraws from the graph module's read 76ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV26 the module not redrawing with the choice (browser): exit 1 -> RED
+    14 × locator resolved to 6 elements
+    1 failed
+    npm error Lifecycle script `test:govuk` failed with error:
+    npm error command failed
+PLANT GV27 an id printed in a row's data attribute: exit 1 -> RED
+         × GV27: a row's data-id is its place in the route's answer, never an item's or a link's id 74ms
+     Test Files  1 failed (1)
+          Tests  1 failed | 11 skipped (12)
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+PLANT GV28 a planted import of sigma in the moved file: exit 1 -> RED
+     Test Files  1 failed (1)
+          Tests  no tests

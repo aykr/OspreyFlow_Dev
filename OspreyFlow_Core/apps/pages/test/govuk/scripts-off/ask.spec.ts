@@ -3,7 +3,7 @@
 // no script. `../keyboard/ask.spec.ts` is the same walk with scripts on.
 import { expect, test } from "@playwright/test";
 
-import { ASK_TAB_ORDER, CASE_PATH, openAsk, withAsk } from "../askServer.js";
+import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, VIEW_NAME, VIEW_PATH, VIEW_TAB_ORDER, WILL_READ, openAsk, withAsk } from "../askServer.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 
@@ -20,7 +20,8 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
   test("AO1: every answer and its proposals are on the page, open, and the stops come in the same order", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
+      // Five questions, then the question's form's own heading (slice GA1b).
+      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(6);
       for (const words of ["The ledger names berth four [1].", "Answered by anthropic (claude-test)", "proposed by the model, not yet reviewed", "The model that answered was not recorded."]) {
         await expect(page.getByText(words).first()).toBeVisible();
       }
@@ -35,6 +36,70 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${CASE_PATH}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
+    });
+  });
+
+  // Slice GA1b (scenario AC30; invariant I4): with no script, both buttons do their job and the ask completes.
+  test("AO3: with no script, Check what will be read says what would be read, and Ask returns to the conversation with the answer", async ({ page }) => {
+    await withAsk(assets, async (base) => {
+      await openAsk(page, base);
+      await page.getByRole("textbox", { name: "Your question" }).focus();
+      await page.keyboard.type(ASKED);
+      await page.getByRole("button", { name: "Check what will be read" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText(WILL_READ)).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Your question" })).toHaveValue(ASKED);
+      expect(await tabOrder(page)).toEqual(ASK_TAB_ORDER.map((stop) => (stop === "textarea: " ? `textarea: ${ASKED}` : stop)));
+      await page.getByRole("button", { name: "Ask", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${ASK_PATH}`);
+      await expect(page.getByRole("heading", { level: 2, name: ASKED })).toBeVisible();
+      await expect(page.getByText("The lease ledger names Harbour Holdings as the tenant of unit seven from March [S-1].")).toBeVisible();
+    });
+  });
+
+  // Slice GA1c (scenario AC44; invariant I4): with no script, Reject does its job.
+  test("AO4: with no script, Reject on the pending proposal returns to its answer, which says rejected and has no buttons", async ({ page }) => {
+    await withAsk(assets, async (base) => {
+      await openAsk(page, base);
+      await page.getByRole("button", { name: "Reject Person · MERCER, Dana · 82%" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-2`);
+      await expect(page.getByRole("status")).toHaveText("Rejected: nothing was added to the case.");
+      await expect(page.getByRole("button", { name: /^Reject/ })).toHaveCount(0);
+    });
+  });
+
+  // Slice GA1d (scenario AC54 and AC56; invariant I4): GR1d's new link and a saved view's forms do their job with no script.
+  test("AO5: with no script, Ask about this view opens the view's page, whole, and Ask returns to it with the answer", async ({ page }) => {
+    await withAsk(assets, async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}${CASE_PATH}`);
+      await page.getByRole("link", { name: ASK_ABOUT }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${VIEW_PATH}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(VIEW_NAME);
+      await expect(page.getByText(`Asked in the view “${VIEW_NAME}”: the model reads only this view's documents.`)).toBeVisible();
+      await expect(page.getByText("This view is private to you until you share it.")).toBeVisible();
+      expect(await tabOrder(page)).toEqual(VIEW_TAB_ORDER);
+      await page.getByRole("textbox", { name: "Your question" }).focus();
+      await page.keyboard.type(ASKED);
+      await page.getByRole("button", { name: "Ask", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${VIEW_PATH}`);
+      await expect(page.getByRole("heading", { level: 2, name: ASKED })).toBeVisible();
+    });
+  });
+
+  test("AO6: with no script, Reject on a saved view's proposal returns to the view's answer, which says rejected", async ({ page }) => {
+    await withAsk(assets, async (base) => {
+      await page.goto(`${base}/session/sign-in`);
+      await page.goto(`${base}${VIEW_PATH}`);
+      await page.getByRole("button", { name: "Reject Person · HOLT, Robin · 64%" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${VIEW_PATH}#answer-1`);
+      await expect(page.getByRole("status")).toHaveText("Rejected: nothing was added to the case.");
+      await expect(page.getByRole("button", { name: /^Reject/ })).toHaveCount(0);
     });
   });
 });

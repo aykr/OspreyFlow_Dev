@@ -33,6 +33,8 @@
  * only to a reader who may read the document (ADR-143 Amendment 8), and the source column returns to the page in a later page part. The
  * reader keeps neither a note nor a document: no view holds one, and no table has a column for one.
  *
+ * **The picture** (slice GG4e1) is made of the same items and links as the tables, with the board's stored places (`boardPicture.ts`).
+ *
  * The views keep every board, item and link the Conduit sent, in the order it sent them: nothing here removes, cuts, sorts or counts
  * (decision 5; rule 3 stays with the Conduit and its adapters, which send only what the reader may see). The one split is of what was sent
  * into the items drawn and the items loaded, by the route's own `drawn` list: each item is in exactly one of the two tables. Plain words,
@@ -40,6 +42,8 @@
  */
 import { utcStampOf } from "@ospreyflow/glass-shared";
 
+import { boardPicture } from "./boardPicture.js";
+import type { BoardPicture, Place } from "./boardPicture.js";
 import { caseBoardsHref, caseHref } from "./casesWords.js";
 
 export const BOARDS_WORDS = {
@@ -54,6 +58,9 @@ export const BOARDS_WORDS = {
   // The React place's words (`apps/workspace/src/boards/BoardsPlace.tsx`).
   noBoards: "No boards in this case yet.",
   about: "About this board",
+  // The picture above a board's tables (slice GG4e1): its accessible name, and what is said in its place past its limit.
+  pictureName: "A picture of the board; the same items and links are in the tables below",
+  pictureTooLarge: "This board is too large to draw here. Its items and links are all in the tables below.",
   sharedLabel: "Shared",
   made: "Made",
   drawnCaption: "Drawn items on this board",
@@ -196,7 +203,7 @@ export const BOARDS_WORDS = {
 /** Each model the page reads: the fields it draws, the fields it only checks, and the fields it leaves out (Scenario BD names the same). */
 export const CENSUS = {
   Board: { drawn: ["id", "name", "created_at", "shared", "drawn"], checked: ["case_id"], left: ["created_by", "start"] },
-  BoardOpened: { drawn: ["board", "nodes", "edges", "missing", "may_draw"], checked: ["drawn"], left: ["items", "layout", "node_types", "link_types", "markings", "ceiling", "grading_scheme", "grading_grades", "may_promote"] },
+  BoardOpened: { drawn: ["board", "nodes", "edges", "layout", "missing", "may_draw"], checked: ["drawn"], left: ["items", "node_types", "link_types", "markings", "ceiling", "grading_scheme", "grading_grades", "may_promote"] },
   Node: { drawn: ["type", "properties", "provenance", "handling"], checked: ["id"], left: ["resolution", "audit", "datasets"] },
   Edge: { drawn: ["type", "source", "target", "provenance", "handling"], checked: ["id"], left: ["properties", "interval", "occurrences", "weight", "weight_components", "basis", "audit", "datasets"] },
   Provenance: { drawn: ["drawn"], checked: [], left: ["state", "sources", "sources_withheld", "extracted_by", "extraction_confidence", "first_seen", "last_confirmed", "confirmed_by", "gazetteer"] },
@@ -369,6 +376,19 @@ interface BoardRead {
   drawn: number;
 }
 
+/** The board's stored places, by node id, which the picture draws: each a pair of numbers; `undefined` when the body is not such a map. */
+function storedPlacesOf(body: unknown): Record<string, Place> | undefined {
+  if (!isObject(body)) return undefined;
+  const places: [string, Place][] = [];
+  for (const [id, value] of Object.entries(body)) {
+    if (!isObject(value)) return undefined;
+    const { x, y } = value;
+    if (!isNumber(x) || !isNumber(y)) return undefined;
+    places.push([id, { x, y }]);
+  }
+  return Object.fromEntries(places);
+}
+
 /** A board as listed, of the case asked for; `undefined` when it is not one. */
 function boardOf(body: unknown, caseId: string): BoardRead | undefined {
   if (!isObject(body)) return undefined;
@@ -474,6 +494,8 @@ export interface BoardView {
   /** The route's `missing`, in words, when it sends more than zero (to the board's creator alone); otherwise `undefined`. */
   withdrawn: string | undefined;
   empty: boolean;
+  /** The board as a picture above its tables (`boardPicture.ts`); `undefined` when it has no item to draw. */
+  picture: BoardPicture | undefined;
   drawn: DrawnRow[];
   loaded: LoadedRow[];
   links: LinkRow[];
@@ -583,7 +605,8 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
   const nodesRead = each(nodes, nodeOf);
   const edgesRead = each(edges, edgeOf);
   if (read === undefined || read.id !== boardId || nodesRead === undefined || edgesRead === undefined || !isTexts(drawn) || !isCount(missing)) return undefined;
-  if (!isTextMap(items) || !isObject(layout) || !isTexts(node_types) || !isTexts(link_types) || !isTexts(markings)) return undefined;
+  const places = storedPlacesOf(layout);
+  if (!isTextMap(items) || places === undefined || !isTexts(node_types) || !isTexts(link_types) || !isTexts(markings)) return undefined;
   if (!isTextOrNull(ceiling) || !isText(grading_scheme) || !isObjectOrNull(grading_grades) || typeof may_draw !== "boolean" || typeof may_promote !== "boolean") return undefined;
   const elementIds = [...nodesRead, ...edgesRead].map((element) => element.id);
   if (!distinct(elementIds) || !distinct(drawn)) return undefined;
@@ -617,6 +640,11 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
     made: utcStampOf(read.created_at),
     withdrawn: missing > 0 ? BOARDS_WORDS.withdrawn(missing) : undefined,
     empty: nodesRead.length === 0 && edgesRead.length === 0,
+    picture: boardPicture(
+      nodesRead.map((node) => ({ id: node.id, label: itemLabel(node), drawn: drawnIds.has(node.id) })),
+      edgesRead.map((edge) => ({ source: edge.source, target: edge.target, drawn: drawnIds.has(edge.id) })),
+      places,
+    ),
     drawn: nodesRead
       .filter((node) => drawnIds.has(node.id))
       .map((node) => {

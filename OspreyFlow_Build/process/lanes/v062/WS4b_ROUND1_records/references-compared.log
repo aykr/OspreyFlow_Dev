@@ -1,0 +1,50 @@
+== comparison run 1 against the new references
+canvas-compare links: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare links-zoomed-out: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare nodes: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare labels: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare hover: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare selected-node: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare selected-link: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare export: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare communities: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare map: 0 of 700000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  12 passed (49.8s)
+== comparison run 2 against the new references
+canvas-compare links: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare links-zoomed-out: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare nodes: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare labels: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare hover: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare selected-node: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare selected-link: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare export: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare communities: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare map: 0 of 700000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  12 passed (47.8s)
+== comparison run 3 against the new references
+canvas-compare links: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare links-zoomed-out: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare nodes: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare labels: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare hover: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare selected-node: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare selected-link: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare export: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare communities: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare map: 0 of 700000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  12 passed (48.0s)
+== planted: LINK_LABEL_SIZE 12 (linkLabelLayer.ts), restored after
+canvas-compare links: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare links-zoomed-out: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare nodes: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare labels: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare hover: 1183 of 540000 pixels differ by more than 16 (share 0.002191); 1390 differ at all
+canvas-compare selected-node: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare selected-link: 561 of 540000 pixels differ by more than 16 (share 0.001039); 662 differ at all
+canvas-compare export: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare communities: 0 of 540000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+canvas-compare map: 0 of 700000 pixels differ by more than 16 (share 0.000000); 0 differ at all
+  2 failed
+  10 passed (50.9s)
+npm error command failed

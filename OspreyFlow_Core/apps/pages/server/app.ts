@@ -18,6 +18,7 @@ import type { Renewal, RenewalOptions } from "./accessToken.js";
 import type { ForwardSettings, PagesTree } from "./config.js";
 import { csrfProtection } from "./csrf.js";
 import { forwarder, v1Gate } from "./forward.js";
+import { GLYPHS_PREFIX, glyphsHandler, mapGlyphFontstacks } from "./glyphs.js";
 import { PagesSessionStore } from "./expressStore.js";
 import { placesOf, registerPages, servedBy, uploadPathsOf } from "./pages.js";
 import type { PageModule, Places } from "./pages.js";
@@ -86,6 +87,8 @@ export interface AppDeps {
   viewDirs?: readonly string[];
   /** The `/v1` forwarder's settings (slice PL10). Absent: there is no forwarder, and every `/v1` path answers 404. */
   forward?: ForwardSettings;
+  /** The folder the map's label glyphs are read from (slice GG5b1, `glyphs.ts`). Absent: no glyph route, and the asset route's 404. */
+  glyphsDir?: string;
   /** Where the forwarder says what went wrong: a fixed phrase and a status. */
   log?: (message: string) => void;
   /** How long a browser may send nothing mid-body before its connection is ended (default 60 s; a test shortens it). */
@@ -230,6 +233,8 @@ export function createApp(deps: AppDeps): Express {
 
   // The built assets, with no session: a sign-in page needs its stylesheet, and an asset is the same for everyone. Mounted
   // before the session middleware so that nothing reads the store, and after the headers so that each carries the policy.
+  // The map's label glyphs (GG5b1), the same way and ahead of the assets, whose handler would refuse a `.pbf`.
+  if (deps.glyphsDir !== undefined) app.use(GLYPHS_PREFIX, glyphsHandler(deps.glyphsDir, mapGlyphFontstacks()));
   if (deps.assets) app.use(ASSETS_PREFIX, assetsHandler(deps.assets.dir));
   // What the layout links to and a page's template names: the stylesheet, and `asset('modules/<name>.ts')` for a script.
   const manifest = deps.assets?.manifest;
@@ -404,8 +409,10 @@ export function createApp(deps: AppDeps): Express {
     };
     app.locals["streamTokenFor"] = forStream;
   }
-  // A /v1 body is the forwarder's to read, whole or streamed: this parser would take it, and refuse past 16 kB.
-  const forms = express.urlencoded({ extended: false, limit: "16kb" });
+  // A /v1 body is the forwarder's to read, whole or streamed: this parser would take it, and refuse past 32 kB. 32, not 16: the Ask
+  // page's question may be 2,000 characters (slice GA1b), and 2,000 of four bytes each are 24,000 bytes once a form encodes them
+  // (`%F0%9F%93%A6` for one): a question the Conduit takes must not be refused here (`test/govuk/ask-post.test.ts`, AC21).
+  const forms = express.urlencoded({ extended: false, limit: "32kb" });
   app.use((req, res, next) => {
     if (isV1Path(rawPathOf(req))) next();
     else forms(req, res, next);

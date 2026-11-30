@@ -1,0 +1,47 @@
+== q2-servedline: repo /home/ospreyflow_build/away-ws4b-speed, ca004c677 on away/WS4b-speed, 4 changed tracked files
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_SPEED_records/tools/probe_run.py
+   changed:  M OspreyFlow_Core/apps/workspace/keyboard/canvas-reducer-passes.spec.ts
+   changed:  M OspreyFlow_Core/apps/workspace/src/canvas/reducerDependency.ts
+   changed:  M OspreyFlow_Core/packages/glass-shared/src/canvas/cameraMoves.ts
+   sigma 4.0.6  config keyboard/playwright.config.ts  specs: keyboard/ws4bspeed-servedline.spec.ts  workers 1  env: none
+   start 06:23:08, load 1.70 5.32 8.69; test processes by folder:  2 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 233%; ospreyflow_build 22%; ; claude sessions: 2
+time="2026-11-27T06:23:08Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T06:23:08Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+probe served 1183: 		// eslint-disable-next-line react-hooks/exhaustive-deps
+probe served 1184: 	}, [selected]);
+probe served 1185: 	// The link drawn highlighted, the links hidden and the links dimmed are read by the edge reducer.
+probe served 1186: 	dimmedEdgeIdsRef.current = dimmedEdgeIds;
+probe served 1187: 	useEffect(() => {
+probe served 1188: 		sigmaRef.current?.scheduleRefresh();
+probe served 1189: 	}, [
+probe served 1190: 		selectedEdge,
+probe served 1191: 		hiddenEdges,
+probe served 1192: 		hiddenLinkTypes,
+probe served 1193: 		dimmedEdgeIds
+probe served 1194: 	]);
+probe served 1195: 	// Re-derive graph-level visual attributes only for the node(s) whose
+probe served 1196: 	// hover/selection actually changed — not the whole working set.
+probe served 1197: 	useEffect(() => {
+probe served 1198: 		graph.forEachNode((key) => {
+probe served 1199: 			const wasSelected = selected.has(key);
+probe served 1200: 			const isHovered = hovered === key;
+probe served 1201: 			// A node drawn as selected or ringed a moment ago is refreshed too, or it keeps its rings
+probe served 1202: 			// after leaving the selection (the selection's rings are their own attributes, not
+probe served 1203: 			// `borderSize`, since the owner could not see the old 2-pixel ring).
+probe served 1204: 			if (wasSelected || isHovered || graph.getNodeAttribute(key, "borderSize") || graph.getNodeAttribute(key, "selected")) {
+probe served 1205: 				refreshNodeVisualState(key);
+probe served 1206: 			}
+probe served 1207: 		});
+probe served 1208: 		sigmaRef.current?.scheduleRefresh();
+probe served 1209: 		// eslint-disable-next-line react-hooks/exhaustive-deps
+probe served 1210: 	}, [selected, hovered]);
+probe served 1211: 	// A cross-filter update can dim or un-dim *any* node in the working set,
+  ✓  1 keyboard/ws4bspeed-servedline.spec.ts:5:1 › probe: the served lines around a stack's line (851ms)
+
+  1 passed (2.2s)
+time="2026-11-27T06:23:12Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 06:23:12, load 1.70 5.32 8.69; test processes by folder:  2 away-ws4b-speed;; processes naming away-ws4b-look: 1; CPU by account (>=20%, lifetime average): osprey-early 157%; ; claude sessions: 2
+probe_run: edits none; probes ['ws4bspeed-servedline.spec.ts']; removed and restored by md5: True

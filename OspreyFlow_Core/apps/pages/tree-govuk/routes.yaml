@@ -27,3 +27,7 @@ routes:
   - /studio/sources
   - /studio/load-rules
   - /studio/publish
+  - /cases/views
+  - /cases/graph
+  - /cases/graph/batch
+  - /cases/graph/add

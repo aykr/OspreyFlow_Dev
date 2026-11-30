@@ -649,3 +649,47 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 ### New row 63 (29 November 2026, STU1's catch-up: a gap in a test, on the owner's ruling of 09:50)
 
 - **63.** IS2d's MP15 covers 5 of React's 7 keyboard cases on the model step. The other 2 have no equivalent on the page. Recorded as the catch-up gives it; no round.
+
+### New rows 64 to 70 (29 November 2026, STU2 and STU3's unit report, for 0.7.1 under the owner's rule of 19:20 UTC; `away/STU2_UNIT_REPORT.md` on `catchup/studio3`)
+
+- **64.** Q1, IS5d5's two diffs (the job file): `IS5d5_ROUTE.diff` applies only its FUNCTIONS hunk, and whole it turns the part's planted-fault test red; `IS5d5_PARITY_LINE.diff` has `agreed: <date>` and a reason that says neither tree offers a job file, while React still builds a per-pipeline Airflow job. **For the owner's hand in the morning.**
+- **65. Security, a known issue for 0.7.0's release notes:** Q2, `register_dataset_source` calls no `marking_problems`, so a source can be registered with a marking nobody judged (above the registrar's clearance or the deployment's highest). The fix: the governance edit's check, in the Conduit, with its access test.
+- **66. Security, a known issue for 0.7.0's release notes:** Q3, React's governance save erases the per-row marking columns (`handling_columns`), so every row is later marked at the source's one classification. The GOV.UK page was fixed in the review. The fix for React and the route: the route merges the parts a save does not send (`_governed`).
+- **67. Security, a known issue for 0.7.0's release notes:** Q4, the upload through the page service renews the token and drains before the anti-forgery check (IS5f1 round 2; GG3e's question 3 condition). Also, unsaved typing is lost on an upload.
+- **68.** Q5, *Reopen for editing* stops a live pipeline: the new draft has no schedule, so runs by hand and on schedule stop, and the schedule and watch are lost. The page's banner says so. Proposed: a confirmation step on both trees, and the effect recorded in `spec/09` §6.
+- **69.** Q6, `studio-runs` counts as done while three parts of a run report are missing (ADR-140 decision 16): the expert steps disclosed, *Open held rows*, and the schedules and watches.
+- **70.** Each part's open findings of kind 1 in the unit report (about :161-189), for example IS5f3's key rows past 50 dropped without a word (rule 2), and IS5c2's *Import rows* not gated with its reason.
+
+### New rows 71 and 72 (29 November 2026, MOD1's and LOAD1's unit reports, for 0.7.1 under the owner's rule of 19:20 UTC)
+
+- **71. MOD1** (`away/MOD1_UNIT_REPORT.md` on `catchup/model`): every open finding and question, R1 and M1 included.
+  - **Security, a known issue for 0.7.0's release notes:** IS4f's finding 1, kind 2 (about :99). A release's outcome tells a less-cleared releaser that an item exists which they may not see.
+  - **Not run on the Mac:** X4's live case, and the live parts of `test_target_models_store` and `test_list_connector_store`, for CI's live-service job.
+- **72. LOAD1** (`away/LOAD1_UNIT_REPORT.md` on `catchup/load`): every open finding and Q-A to Q-D.
+  - **ADR-141 Amendments 3 and 4** are applied by the owner after LOAD1 merges, because Amendment 4 cites LOAD1's test files. The re-cuts are `ADR141_AMENDMENT_3_recut.diff` (`d4e268f6`) and `ADR141_AMENDMENT_4_after_3.diff` (`98159bd1`), both for his approval.
+  - **The GOV.UK keyboard and scripts-off specs' CI wiring** needs `ci.yml`, which is his.
+
+### New row 73 (29 November 2026, the Admin units ADM1, ADM2 and ADM3 on `catchup/admin2`, for 0.7.1 under the owner's rule of 19:20 UTC)
+
+- **73.** Every open finding and question in `away/ADM2_UNIT_REPORT.md` and `away/ADM3_UNIT_REPORT.md` (on `catchup/admin2`), and in ADM1's parts' catch-up sections (`catchup/admin`).
+  - **Security, known issues for 0.7.0's release notes:**
+    - AD3e1: an access save can remove handling codes the giver does not hold;
+    - AD3n's update-check text and AD3o's `api_base` drawn as sent, so they can carry a credential;
+    - AD3l: a schedule owner's name in refusal text;
+    - AD3m and AD3n: the form shown before the rights check;
+    - AD3h: the admin dataset list is not cut to the admin's unit;
+    - AD3d: AP15 cannot fail, and the sign-in read has no access case.
+  - **AD3k2:** a CA certificate longer than the page service's 16 kB form limit is refused (the form-limit ruling the owner has yet to give).
+
+### New row 74 (29 November 2026, GRAPH1's unit report on `catchup/graph`, for 0.7.1 under the owner's rule of 19:20 UTC)
+
+- **74.** Every question and open finding in `away/GRAPH1_UNIT_REPORT.md`: Q-GRAPH1-1, -2 and -5 to -12, and each part's open findings.
+  - **Security, known issues for 0.7.0's release notes:** Q-GRAPH1-1 (GG2f2's add half, the 16 kB form limit) and Q-GRAPH1-12 (GG2g4's access question).
+  - Q-GRAPH1-4 was ruled (a) by the owner at 21:12, and Q-GRAPH1-3 (the parity line) is his to apply after GRAPH1 lands.
+
+### New row 75 (29 November 2026, FRM1's unit report on `catchup/frame`, for 0.7.1 under the owner's rule of 19:20 UTC)
+
+- **75.** Every open finding and question in `away/FRM1_UNIT_REPORT.md`.
+  - SI2: a 401 is drawn as the 502 page in the alert figures and the queue.
+  - GF1: the accessibility and cookies statements are placeholders.
+  - Every access finding in its "Access" section is also a known issue for 0.7.0's release notes.

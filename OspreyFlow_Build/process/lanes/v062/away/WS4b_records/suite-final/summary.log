@@ -1,0 +1,15 @@
+== final at ff41c0b49 (tree 2 changed files), start 16:08:36, load 9.05 9.02 11.35
+-- test start 16:08:36 load 9.05 9.02 11.35
+   exit 1 end 16:10:21
+-- test:keyboard start 16:10:21 load 18.55 12.43 12.34
+   exit 0 end 16:20:02
+  5 skipped
+  1518 passed (9.7m)
+-- test:a11y start 16:20:02 load 10.53 18.06 17.29
+   exit 0 end 16:46:15
+  1226 passed (26.2m)
+-- test:perf start 16:46:15 load 0.87 1.58 5.96
+   exit 1 end 16:48:39
+  3 failed
+  1 passed (2.4m)
+== end 16:48:39

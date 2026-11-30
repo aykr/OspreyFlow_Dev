@@ -16,8 +16,4 @@
 #
 # An entry the lockfile no longer bears out (the versions moved, or the difference closed) fails the check: take it
 # out in the same change that closes the difference.
-windows:
-  - package: sigma
-    apps/workspace: 3.0.3
-    apps/pages: 4.0.6
-    opened: 2026-11-28
+windows: []

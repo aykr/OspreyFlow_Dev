@@ -7,8 +7,9 @@
  *                                                             (`GET /v1/investigations/{id}/boards`) as a table, then the person's
  *                                                             rights (`GET /v1/me/rights`): "New drawing board" when they hold
  *                                                             `draw_on_boards` and `investigate`
- *   GET  /cases/boards?case=<id>&board=<id>                   one board (`GET /v1/investigations/{id}/boards/{board_id}`) as three
- *                                                             tables; share and delete when it says `may_draw`
+ *   GET  /cases/boards?case=<id>&board=<id>                   one board (`GET /v1/investigations/{id}/boards/{board_id}`) as a
+ *                                                             picture (`views/boardPicture.ts`, slice GG4e1) above three tables;
+ *                                                             share and delete when it says `may_draw`
  *   GET  /cases/boards?case=<id>&board=<id>&delete=confirm    the page that asks before a delete (the same one read; `may_draw` alone)
  *   POST /cases/boards?case=<id>             action=make      a blank board (`POST .../boards` with its name and `start: "blank"`)
  *   POST /cases/boards?case=<id>&board=<id>  action=share     `POST .../boards/{board_id}/share`

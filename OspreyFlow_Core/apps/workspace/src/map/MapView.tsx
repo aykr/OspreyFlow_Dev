@@ -25,7 +25,11 @@
 // distinct gap (absent vs. dimmed for an unplaceable node) remains open,
 // named here so it is not mistaken for finished.
 // ADR-086 Amendment 1: the library's layer, kept here with its y no longer tied to the box's height.
-import bindMaplibreLayer from "./sigmaMaplibreLayer";
+// `@sigma/layer-maplibre` 4.0.1 (slice WS4b; ADR-152 decision 9; draft question 4(a)), in place of the local port of
+// 3.0.0 that ADR-086 Amendment 1 kept: 4.0.1 flips y by a constant (the port's first change) and frames the graph in a
+// fixed Mercator box, so a node's place no longer depends on the size of the map. It fixes pitch at 0 and turns
+// rotation off itself, as the port did.
+import bindMaplibreLayer from "@sigma/layer-maplibre";
 import Graph from "graphology";
 // 6.x is ESM only and has no default export (its 6.0.0 release notes).
 import * as maplibregl from "maplibre-gl";
@@ -36,7 +40,7 @@ import type {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Protocol as PMTilesProtocol } from "pmtiles";
-import Sigma from "sigma";
+import Sigma, { DEFAULT_STYLES } from "sigma";
 import { useEffect, useRef, useState } from "react";
 
 import type {
@@ -67,6 +71,21 @@ import { glyphsServed, resolveBundledStyle, resolvePmtilesSourceUrl } from "./st
 
 // Before any map is made (ADR-014 Amendment 2): the worker is the Glass's own file.
 selfHostMaplibreWorker();
+
+/** Every setting the Map view gives Sigma (`keyboard/sigma-settings.spec.ts` reads each back from a live renderer). */
+export const MAP_SIGMA_SETTINGS = {
+  // The markers are drawn at the fixed size 6 above, which sits under sigma's own
+  // label threshold — every plotted place deserves its name.
+  labelRenderedSizeThreshold: 5,
+  // Sigma 3's default, which the markers' size 6 has always meant: screen pixels. Sigma 4's default is "positions"
+  // (graph units), which drew each marker over the whole map (WS4b, the comparison's map scene).
+  itemSizesReference: "screen",
+  // `@sigma/layer-maplibre` 4.0.1 frames the graph in the whole world's Mercator box, so a few nearby places need a
+  // camera ratio near 1e-4, and Sigma's own size-by-zoom (size / sqrt(ratio)) drew each marker a hundred times larger.
+  // The local port of 3.0.0 framed the plotted places themselves (a ratio near 1, a marker about 5.4 pixels across
+  // at the fitted view). A marker is its size at every zoom (WS4b; a choice for the owner, in the away report).
+  zoomToSizeRatioFunction: () => 1,
+} as const;
 
 const GEO_BINS_SOURCE_ID = "ospreyflow-geo-bins";
 const GEO_BINS_LAYER_ID = "ospreyflow-geo-bins-heat";
@@ -140,6 +159,15 @@ function ensurePmtilesProtocolRegistered(): PMTilesProtocol {
   maplibregl.addProtocol("pmtiles", protocol.tile);
   pmtilesProtocol = protocol;
   return protocol;
+}
+
+/** Whether this browser offers WebGL 2, which both drawing libraries need (MapLibre 6; Sigma 4). */
+function webgl2Available(): boolean {
+  try {
+    return document.createElement("canvas").getContext("webgl2") !== null;
+  } catch {
+    return false;
+  }
 }
 
 function buildMapGraph(
@@ -328,6 +356,12 @@ export function MapView({
         }
       }
       if (cancelled || !containerRef.current) return;
+      // Sigma 4 needs WebGL 2 as MapLibre 6 does (WS4b; Sigma 3 ran on WebGL 1), and its constructor, which runs first,
+      // throws without it: asked here, so the view says so in words rather than going blank.
+      if (!webgl2Available()) {
+        setNoWebgl2(true);
+        return;
+      }
 
       const mapGraph = buildMapGraph(graph, nodeCoordinates);
       setNothingPlaced(mapGraph.order === 0);
@@ -341,12 +375,16 @@ export function MapView({
       const sigma =
         start.kind === "fit"
           ? new Sigma<MapNodeAttributes, MapEdgeAttributes>(mapGraph, containerRef.current, {
-              defaultNodeColor: overlay.marker,
-              defaultEdgeColor: overlay.link,
-              labelColor: { color: overlay.label },
-              // The markers are drawn at the fixed size 6 above, which sits under sigma's own
-              // label threshold — every plotted place deserves its name.
-              labelRenderedSizeThreshold: 5,
+              // Sigma 4 takes colours as styles (Sigma 3 took `defaultNodeColor` and the like as settings).
+              styles: {
+                nodes: [
+                  DEFAULT_STYLES.nodes,
+                  { color: { attribute: "color", defaultValue: overlay.marker }, labelColor: overlay.label },
+                ],
+                edges: [DEFAULT_STYLES.edges, { color: { attribute: "color", defaultValue: overlay.link } }],
+              },
+              // Sigma 4 reads its settings here only (GG2a's finding; `keyboard/sigma-settings.spec.ts`).
+              settings: MAP_SIGMA_SETTINGS,
             })
           : null;
       sigma?.on("clickNode", ({ node }) => onNodeClickRef.current?.(node));
@@ -408,6 +446,11 @@ export function MapView({
       if (sigma !== null) {
         const camera = sigma.getCamera();
         camera.setState({ ratio: camera.ratio * 1.25 });
+        // `@sigma/layer-maplibre` 4.0.1 moves the map after the camera only on a render once the map has loaded (its own
+        // `load` handler, added in `bindMaplibreLayer`, comes first), and this ease is drawn before then: without one
+        // more render the map keeps the view before the ease, every marker off its place (WS4b; `map-tiles.spec.ts`,
+        // "each marker is drawn on its place on the map").
+        layer.map.once("load", () => sigma.scheduleRender());
       }
       onMapReady?.(layer.map);
 

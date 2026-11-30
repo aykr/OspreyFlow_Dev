@@ -1,0 +1,33 @@
+== run 1 of 1, case1-bump-only, 1b78c0adc (tree 2 changed files), start 14:49:41, load 2.87 4.04 6.58
+exit 1
+  1) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links scene as its reference does 
+    Error: page.waitForFunction: Test timeout of 60000ms exceeded.
+  2) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the links-zoomed-out scene as its reference does 
+    Error: page.waitForFunction: Test timeout of 60000ms exceeded.
+  3) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the nodes scene as its reference does 
+    Error: page.waitForFunction: Test timeout of 60000ms exceeded.
+  4) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the labels scene as its reference does 
+    Error: page.waitForFunction: Test timeout of 60000ms exceeded.
+  5) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the hover scene as its reference does 
+    Error: page.waitForFunction: Test timeout of 60000ms exceeded.
+[WebServer] 2:54:47 PM [vite] (client) Pre-transform error: Transform failed with 1 error:
+[WebServer] 2:54:47 PM [vite] Internal server error: Transform failed with 1 error:
+[WebServer] 2:54:47 PM [vite] (client) Pre-transform error: Transform failed with 1 error:
+[WebServer] 2:54:47 PM [vite] Internal server error: Transform failed with 1 error:
+  6) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-node scene as its reference does 
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Error: element(s) not found
+  7) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the selected-link scene as its reference does 
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Error: element(s) not found
+  8) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the export scene as its reference does 
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Error: element(s) not found
+  9) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the communities scene as its reference does 
+    Error: expect(locator).toHaveAttribute(expected) failed
+    Error: element(s) not found
+  10) keyboard/canvas-compare.spec.ts:211:3 › the canvas draws the map scene as its reference does ─
+    Error: expect(received).toBe(expected) // Object.is equality
+  10 failed
+  2 passed (6.6m)
+   end 14:56:18, load 4.57 3.86 5.52

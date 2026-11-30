@@ -1,0 +1,15 @@
+time="2026-11-27T03:45:21Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-27T03:45:21Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 2 tests using 1 worker
+
+[1/2] keyboard/ws4blook-labels.spec.ts:75:3 › the link labels of the hover scene against the Sigma 3 reference
+keyboard/ws4blook-labels.spec.ts:75:3 › the link labels of the hover scene against the Sigma 3 reference
+ws4b-look labels {"scene":"hover","link_label_layers":1,"mine_pixels":1017,"sigma3_pixels":889,"area_pixels":1949,"differing_by_more_than_16":0,"differing_at_all":0,"share_of_scene":0,"tolerance_share":0.0001,"within":true,"where":[],"ends":{"c0":{"x":119.99999284744263,"y":255.9999990463257},"c1":{"x":339.99999761581427,"y":344.0000009536743},"c2":{"x":560.0000023841858,"y":255.9999990463257},"c3":{"x":780.0000071525574,"y":344.0000009536743}}}
+
+[2/2] keyboard/ws4blook-labels.spec.ts:75:3 › the link labels of the selected-link scene against the Sigma 3 reference
+keyboard/ws4blook-labels.spec.ts:75:3 › the link labels of the selected-link scene against the Sigma 3 reference
+ws4b-look labels {"scene":"selected-link","link_label_layers":1,"mine_pixels":498,"sigma3_pixels":467,"area_pixels":1059,"differing_by_more_than_16":22,"differing_at_all":27,"share_of_scene":0.00004074074074074074,"tolerance_share":0.0001,"within":true,"where":[[514,257],[515,257],[516,257],[517,257],[518,257],[519,257],[520,257],[521,257],[522,257],[515,260],[516,262],[517,265],[532,279],[523,280],[531,280],[530,281],[524,282],[529,282],[528,283],[527,284],[525,285],[526,285]],"ends":{"c0":{"x":119.99999284744263,"y":255.9999990463257},"c1":{"x":339.99999761581427,"y":344.0000009536743},"c2":{"x":560.0000023841858,"y":255.9999990463257},"c3":{"x":780.0000071525574,"y":344.0000009536743}}}
+
+  2 passed (11.5s)
+time="2026-11-27T03:45:33Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"

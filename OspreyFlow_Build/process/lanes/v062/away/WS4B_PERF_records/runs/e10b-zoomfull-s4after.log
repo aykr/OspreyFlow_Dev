@@ -1,0 +1,36 @@
+== e10b-zoomfull-s4after: repo /home/ospreyflow_build/away-ws4b-perf, 8b30e47c6 on away/WS4b-perf, tree 8 changed files
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_REPORT.md
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/suite/test-keyboard.log
+   changed:  M OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/suite/test.log
+   changed: ?? OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/compare-after-fix.log
+   changed: ?? OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/runs/e1-count-s4before.log
+   changed: ?? OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/runs/e10b-zoomfull-s4after.log
+   changed: ?? OspreyFlow_Build/process/lanes/v062/away/WS4B_PERF_records/suite/test-a11y.log
+   changed: ?? OspreyFlow_Core/apps/workspace/perf/ws4bperf-zoomfull.spec.ts
+   sigma 4.0.6  specs: perf/ws4bperf-zoomfull.spec.ts  workers 1  env: none
+   start 22:25:02, load 3.34 2.77 2.97; playwright/vite/chrome processes before: 0; claude sessions: 2
+time="2026-11-26T22:25:02Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T22:25:02Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 1 test using 1 worker
+
+zoomfull probe: +34643 ms ready
+zoomfull probe: +63471 ms bubbles
+zoomfull probe: +63509 ms community ink
+zoomfull probe: +63513 ms e0 not drawn
+zoomfull probe: +63516 ms n0 a dot
+zoomfull probe: +74254 ms n0 full when highlighted
+zoomfull probe: +88033 ms e0 drawn when selected
+zoomfull probe: +88067 ms selection cleared
+zoomfull probe: +92640 ms zoomTo(0.3) returned
+zoomfull probe: zoom +41875 ms {"camera":0.3,"e1":true,"n1":"full"}
+zoomfull probe: +129943 ms watch over
+  ✓  1 perf/ws4bperf-zoomfull.spec.ts:17:1 › probe: community links' steps, each timed, and the zoom-in watched for 60 s (2.2m)
+
+  1 passed (2.2m)
+time="2026-11-26T22:27:15Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+exit 0 end 22:27:15, load 9.77 4.79 3.65
+experiment none: 0 edits in no file; probe in
+perf_run exit 0
+restored by md5: True; probes removed: True
+tree after: 7 changed paths

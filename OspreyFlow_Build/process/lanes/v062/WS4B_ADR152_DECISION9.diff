@@ -1,0 +1,81 @@
+diff --git a/OspreyFlow_Build/spec/06_DECISIONS.md b/OspreyFlow_Build/spec/06_DECISIONS.md
+--- a/OspreyFlow_Build/spec/06_DECISIONS.md
++++ b/OspreyFlow_Build/spec/06_DECISIONS.md
+@@ -42209,3 +42209,54 @@ the node and the link, written before the change; the leak test over the same re
+ a new item with a document and no note is refused (red: the old rule kept); the promotion check asks for a note whoever asks; and the
+ working set with drawn items opens and takes deltas within its budget, with a number of document reads that does not grow with the number
+ of items (red: one read for each element).
++
++### ADR-152, Amendment 5 (28 November 2026) — decision 9 carried out: the React workspace on Sigma 4, its look accepted, and the speed it was measured at — Proposed for the owner's approval
++
++Status: **Proposed**, for the owner's approval by this diff (slice WS4b, before it merges). It rests on the owner's rulings of 26 and
++27 November 2026 (D280 to D286). It amends decision 9 and records what was done under it. It changes no invariant, no budget figure
++and no gate.
++
++1. **What moved to Sigma 4.** The React workspace resolves `sigma` 4.0.6, with `@sigma/export-image` 4.0.0, `@sigma/layer-maplibre`
++   4.0.1, `@sigma/node-border` 4.0.0, `@sigma/node-image` 4.0.2 and `@sigma/utils` 4.0.0: the network canvas (`GlassCanvas.tsx`) with
++   its version-bound files, the Map view, the Ingest Studio's graph preview and the chart export. The local port of
++   `@sigma/layer-maplibre` 3.0.0 is gone. `apps/pages/VERSION_WINDOW.yaml` lists nothing (I20).
++2. **The look is accepted** (the owner, 27 November 2026, D286), as Sigma 4 draws it, with two things the workspace draws itself:
++   - the chart export carries every link the canvas draws, the links between communities (ADR-119) included. `@sigma/export-image` 4
++     makes its own renderer without the canvas's reducers, so the canvas gives them to it, and draws its own layers over the picture;
++   - a link's label is written beside its line, as Sigma 3 wrote it, by a 2D layer of the canvas's own over Sigma 4's stage (a local
++     port of Sigma 3.0.3's edge-label renderer, MIT, named in `NOTICE`). Sigma 4's own link labels are off.
++
++   Everything else is Sigma 4's own drawing. The canvas-look comparison's references are remade on this look with its own command,
++   under the reason "Sigma 4's look, accepted by the owner on 27 November 2026"; its tolerance is unchanged. From then on it guards
++   Sigma 4's look.
++3. **How the canvas uses Sigma 4** (D282; D286 for the picking ratio):
++   - its reducers are declared to Sigma as reading item state, in two fields Sigma's types call private, and every node and link is
++     refreshed once when the camera stops. A test fails if the field moves (`keyboard/canvas-reducer-passes.spec.ts`);
++   - on a view of more than 10,000 links, links are picked by the pointer only from the neighbourhood band in, or while a link is
++     drawn by itself; a smaller view picks them at every band. Choosing a link by keyboard is unchanged;
++   - a finished icon texture refreshes the nodes a share per frame;
++   - `pickingDownSizingRatio` is 4, and a node reaches 3 screen pixels past its drawn edge in the picking buffer
++     (`nodePickingPadding` 6, which Sigma 4.0.6 halves; its default 0), so that hover and click find the smallest drawn
++     nodes at their centres and edges. Without it a click on one could choose the link through it. The padding draws
++     nothing. A folded group's node is drawn over the members hidden under it, so that they never take the pointer
++     from it (`keyboard/smallest-node-picking.spec.ts`).
++4. **The speed it was measured at** (`process/lanes/v062/away/WS4B_SPEED_REPORT.md`, Q6; 27 November 2026; the server's build account,
++   headless Chromium, WebGL by SwiftShader, under other load; three runs of the ported tree interleaved with three of the tree before
++   the speed work, with `pickingDownSizingRatio` still 2). These are that server's figures, not CI's and not the owner's Mac's.
++   None was taken with item 3's node padding either.
++
++   | `spec/02` §5, the workspace's perf suite | Ported tree with the speed work | The tree before it | Gate |
++   | --- | --- | --- | --- |
++   | First frame | 19.1 to 24.2 s, passed in every run | 34.1 to 35.3 s, failed in every run | under 30 s |
++   | Sweep, a frame | 3.5 to 3.8 s, **red** | 8.4 to 10.6 s, red | under 3 s |
++   | Community links (`perf/community-links.spec.ts`) | **red** | red | each step within 30 s |
++
++   The sweep is about three times as fast and still over its budget there. **The gate is not changed** (D282, Q6). The sweep's budget
++   is judged on CI's runner, three runs, and once on the owner's Mac (D280, Q6). If it still misses on CI with the ratio at 4, the
++   slice stops and the owner is given the figures, with ADR-119's lever (WS4c) as the option. This record does not say that Sigma 4
++   meets `spec/02` §5 in the workspace.
++
++Tests that would fail: `scripts/same_drawing_versions_check.mjs` (I20); `apps/workspace/src/canvas/reducerDependency.test.ts` and
++`linkPicking.test.ts`; in the keyboard suite, `canvas-reducer-passes.spec.ts`, `canvas-link-picking.spec.ts`,
++`smallest-node-picking.spec.ts`, `export-links.spec.ts`, `link-labels.spec.ts` and `sigma-settings.spec.ts`; the canvas-look
++comparison (`npm run test:canvas-compare`), which runs on the references' own renderer only and is not in CI.
+diff --git a/OspreyFlow_Build/spec/02_GLASS_FRONTEND.md b/OspreyFlow_Build/spec/02_GLASS_FRONTEND.md
+--- a/OspreyFlow_Build/spec/02_GLASS_FRONTEND.md
++++ b/OspreyFlow_Build/spec/02_GLASS_FRONTEND.md
+@@ -7,7 +7,7 @@
+ | Framework | React 19 + TypeScript, Vite (React 18 until the owner's dependency upgrade of 19 October 2026), for the React workspace: the default theme's analysis, service and Admin (ADR-152 decision 1) | MIT | Largest pool of maintainers; the requirement is a long-lived platform, not a clever one |
+ | Server-rendered pages | The `pages` service (`apps/pages`): Node, Express, Nunjucks, esbuild bundles of plain TypeScript modules, no React; GOV.UK Frontend in the GOV.UK tree only (ADR-152 decisions 1, 2, 6) | MIT, BSD-2-Clause (licences verified at install, `00_ARCHITECTURE.md` §7) | The Ingest Studio in both themes, and every function in the GOV.UK theme; the form a department's developers already work in |
+ | Graph data model | graphology | MIT | Typed graph structure, and its algorithm packages give the browser compute tier for free |
+-| Graph rendering | **Sigma.js v3** (WebGL) today; **one version in both front ends** under ADR-152: Sigma 4 in the `pages` modules and the React workspace once R4's first step meets the budget, Sigma 3 in both if it does not; no release ships two (ADR-002 Amendment 1, ADR-152 decision 9) | MIT | See ADR-002. Scale ceiling is the binding constraint |
++| Graph rendering | **Sigma.js 4** (WebGL 2), **one version in both front ends** (ADR-002 Amendment 1, ADR-152 decision 9 and Amendment 5): the React workspace on it since slice WS4b, and the `pages` modules on the same version; no release ships two | MIT | See ADR-002. Scale ceiling is the binding constraint |
+ | Map | **MapLibre GL JS** | BSD-3 | Vector tiles, offline tile support, and `@sigma/layer-maplibre` projects the graph onto it |
+ | Charts | Apache ECharts | Apache-2.0 | Histograms and timeline density; canvas-rendered, handles the row counts |
+ | Tables | TanStack Table (headless) | MIT | Virtualised; styling stays ours |
+diff --git a/OspreyFlow_Build/spec/ADR_RESERVATIONS.md b/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
+--- a/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
++++ b/OspreyFlow_Build/spec/ADR_RESERVATIONS.md
+@@ -131,6 +131,7 @@ Status is `reserved` (the number is held; the lane has not written it) or `writt
+ | ADR-152 Amendment 3 | The page service in a deployment is a setting, `pages.enabled`, off by default and turned on per deployment by the owner; while it is off no deployment's rendered output changes (the owner's ruling of 21 Nov on PL7a2; reference render first, slice PL7a2a) | v062 conductor | 2026-11-21 | written |
+ | ADR-152 Amendment 4 | A theme's override block, fonts entry and sign-in theme live in the theme's own folder (`OspreyFlow_Core/packages/themes/<name>/`); the shared design package names no theme; the React GOV.UK look is not moved (F7); the Default baseline is re-recorded once, in PL12d, with a diff of GOV.UK files only (the owner's rulings of 21 Nov on PL12; slice PL12a) | v062 conductor | 2026-11-21 | written |
+ | ADR-143 Amendment 8 | A drawn item's source document is told only to a reader who may read it when it is sent, and a drawn item needs a source note; ADR-152 decision 11 row X9 (the owner's rulings of 26 November on GG4b) | v062 GG4b | 2026-11-26 | written |
++| ADR-152 Amendment 5 | Decision 9 carried out: the React workspace on Sigma 4, the look accepted, the speed figures (the owner's rulings D280 to D286, 26 and 27 November; slice WS4b) | v062 WS4b | 2026-11-28 | written |
+ 
+ ## Baseline
+ 

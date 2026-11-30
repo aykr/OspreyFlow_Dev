@@ -1,7 +1,7 @@
 // The perf gate's profile (15 October 2026): a texture's full refresh held the page 8 s on CI.
 import { describe, expect, it } from "vitest";
 
-import { chunkedRefresher, type Refreshable } from "@ospreyflow/glass-shared";
+import { chunkedRefresher, withChunkedLayerRefresh, type Refreshable } from "@ospreyflow/glass-shared";
 
 function fakeRenderer(count: number) {
   const nodes = Array.from({ length: count }, (_, i) => `n${i}`);
@@ -70,5 +70,98 @@ describe("chunkedRefresher", () => {
   it("leaves everything else on the renderer as it was", () => {
     const { renderer } = fakeRenderer(1);
     expect(chunkedRefresher(renderer, () => undefined).zoomRatio).toBe(3);
+  });
+});
+
+// WS4b-speed (Q5): Sigma 4 has no program class to extend; `@sigma/node-image` 4 asks for its refresh through its
+// layer's lifecycle context (`requestRefresh`), which is Sigma's full refresh of every node and link in one task.
+describe("withChunkedLayerRefresh", () => {
+  /** A layer like `@sigma/node-image`'s: its lifecycle keeps the context it is handed and returns its hooks. */
+  function fakeLayer() {
+    const held: { context?: { requestRefresh: () => void; gl: string } } = {};
+    const hooks = { init: () => undefined };
+    const layer = {
+      name: "image",
+      glsl: "// the layer's own shader",
+      lifecycle: (context: { requestRefresh: () => void; gl: string }) => {
+        held.context = context;
+        return hooks;
+      },
+    };
+    return { layer, held, hooks };
+  }
+
+  it("turns the layer's refresh request into node-only refreshes, a share per frame, and none at once", () => {
+    const { renderer, calls, frames, runFrames } = fakeRenderer(5000);
+    const { layer, held } = fakeLayer();
+    const sigmasOwn = { requestRefresh: () => calls.push({ schedule: false }), gl: "gl" };
+    withChunkedLayerRefresh(layer, () => renderer, (s) => frames.push(s), 2000).lifecycle(sigmasOwn);
+    held.context!.requestRefresh();
+    expect(calls).toEqual([]); // neither Sigma's full refresh nor a share in the task that asked
+    runFrames();
+    expect(calls.map((c) => c?.partialGraph?.nodes?.length)).toEqual([2000, 2000, 1000]);
+    expect(calls.every((c) => c?.skipIndexation === true && !c?.partialGraph?.edges)).toBe(true);
+  });
+
+  it("a second texture supersedes the first one's spread, across requests from the same layer", () => {
+    const { renderer, calls, frames, runFrames } = fakeRenderer(5000);
+    const { layer, held } = fakeLayer();
+    withChunkedLayerRefresh(layer, () => renderer, (s) => frames.push(s), 2000).lifecycle({
+      requestRefresh: () => undefined,
+      gl: "gl",
+    });
+    held.context!.requestRefresh();
+    frames.shift()?.(); // one share of the first spread
+    held.context!.requestRefresh();
+    runFrames();
+    // 2000 from the first, then the second's whole spread; the first's remaining shares are dropped.
+    expect(calls.map((c) => c?.partialGraph?.nodes?.length)).toEqual([2000, 2000, 2000, 1000]);
+  });
+
+  it("uses Sigma's own request before there is a renderer to spread over (Sigma's constructor)", () => {
+    const { layer, held } = fakeLayer();
+    let sigmas = 0;
+    withChunkedLayerRefresh(layer, () => undefined, () => undefined).lifecycle({
+      requestRefresh: () => (sigmas += 1),
+      gl: "gl",
+    });
+    held.context!.requestRefresh();
+    expect(sigmas).toBe(1);
+  });
+
+  it("hands the layer the rest of its context, and returns its hooks and definition unchanged", () => {
+    const { renderer } = fakeRenderer(1);
+    const { layer, held, hooks } = fakeLayer();
+    const wrapped = withChunkedLayerRefresh(layer, () => renderer, () => undefined);
+    expect(wrapped.lifecycle({ requestRefresh: () => undefined, gl: "the gl" })).toBe(hooks);
+    expect(held.context!.gl).toBe("the gl");
+    expect({ ...wrapped, lifecycle: undefined }).toEqual({ ...layer, lifecycle: undefined });
+  });
+
+  // WS4b round 4: on Sigma 4 each share is drawn as a whole frame, every link included. At 2,000 a frame the 50,000-node
+  // budget fixture took 25 whole-scene frames, one after another, and `perf/community-links.spec.ts` waited behind them
+  // past its 30 s. Asked as the canvas asks (`glassPrimitivesFor`: no share given).
+  it.each([
+    [5_000, [2000, 2000, 1000]],
+    [8_000, [2000, 2000, 2000, 2000]],
+    [8_001, [2001, 2001, 2001, 1998]],
+    [50_000, [12_500, 12_500, 12_500, 12_500]],
+  ])("spreads a texture's refresh of %i nodes over no more than four frames", (count, shares) => {
+    const { renderer, calls, frames, runFrames } = fakeRenderer(count);
+    const { layer, held } = fakeLayer();
+    withChunkedLayerRefresh(layer, () => renderer, (s) => frames.push(s)).lifecycle({
+      requestRefresh: () => undefined,
+      gl: "gl",
+    });
+    held.context!.requestRefresh();
+    expect(calls).toEqual([]);
+    runFrames();
+    expect(calls.map((c) => c?.partialGraph?.nodes?.length)).toEqual(shares);
+    expect(new Set(calls.flatMap((c) => c?.partialGraph?.nodes ?? [])).size).toBe(count);
+  });
+
+  it("leaves a layer with no lifecycle as it is", () => {
+    const plain = { name: "fill", glsl: "" };
+    expect(withChunkedLayerRefresh(plain, () => undefined)).toBe(plain);
   });
 });

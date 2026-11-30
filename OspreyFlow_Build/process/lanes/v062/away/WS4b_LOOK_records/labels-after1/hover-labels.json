@@ -1,0 +1,12 @@
+{
+  "scene": "hover",
+  "link_label_layers": 1,
+  "mine_pixels": 1017,
+  "sigma3_pixels": 889,
+  "area_pixels": 1949,
+  "differing_by_more_than_16": 0,
+  "differing_at_all": 0,
+  "share_of_scene": 0,
+  "tolerance_share": 0.0001,
+  "within": true
+}

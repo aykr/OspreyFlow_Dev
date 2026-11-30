@@ -241,8 +241,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"the row {routed_row['id']} has the route {routed_row['route']!r}, which the route list does not hold")
     if not any(r.get("id") == "help" and r.get("route") == "/help" for r in data["functions"]):
         found.append("the help row does not carry the route /help")
-    if len(data["functions"]) != 50:
-        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 50: this slice adds none")
+    if len(data["functions"]) != 53:
+        found.append(f"FUNCTIONS.yaml has {len(data['functions'])} rows, not 53: this slice adds none (50 at this slice; GG2b added saved-view and GG2f2 working-set-batch and working-set-add since)")
     return found
 
 

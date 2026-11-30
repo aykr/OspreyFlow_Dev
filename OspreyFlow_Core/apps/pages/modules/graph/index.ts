@@ -36,6 +36,10 @@ export interface GraphOptions {
   channels?: Readonly<Record<string, string>>;
   /** Sigma's own settings, over the module's; the perf spec's diagnosis only (`PAGES_PERF_SIGMA_SETTINGS`), never a gate run's. */
   settings?: Readonly<SigmaSettings>;
+  /** Where a node is drawn (slice GG2b: a saved view's saved place); the deterministic scatter where it gives none. */
+  place?: (nodeId: string) => { x: number; y: number } | undefined;
+  /** What a node is called on the canvas (slice GG2b: the page's own label, never its id); its id where it gives none. */
+  labelOf?: (nodeId: string) => string | undefined;
 }
 
 export interface GraphHandle {
@@ -74,12 +78,13 @@ function nextFrame(): Promise<number> {
   return new Promise((resolve) => requestAnimationFrame(resolve));
 }
 
-function addTo(graph: Graph, data: WorkingSetData, colourOf: (type: string) => string | undefined, edgeColour: string | undefined): void {
+function addTo(graph: Graph, data: WorkingSetData, colourOf: (type: string) => string | undefined, edgeColour: string | undefined, options: GraphOptions = {}): void {
   for (const node of data.nodes) {
     if (graph.hasNode(node.id)) continue;
     const colour = colourOf(node.type);
-    // The label is the node's id, as the workspace's fixture names each node (`family_name: id`).
-    graph.addNode(node.id, { ...seededScatter(node.id), size: 2, label: node.id, ...(colour ? { color: colour } : {}) });
+    // The label is the node's id, as the workspace's fixture names each node (`family_name: id`), unless the page names it.
+    const at = options.place?.(node.id) ?? seededScatter(node.id);
+    graph.addNode(node.id, { x: at.x, y: at.y, size: 2, label: options.labelOf?.(node.id) ?? node.id, ...(colour ? { color: colour } : {}) });
   }
   for (const edge of data.edges) {
     if (graph.hasEdge(edge.id) || !graph.hasNode(edge.source) || !graph.hasNode(edge.target)) continue;
@@ -99,7 +104,7 @@ export function mountGraph(container: HTMLElement, data: WorkingSetData, options
     return colours.get(type);
   };
   const graph = new Graph({ multi: true, type: "undirected" });
-  addTo(graph, data, colourOf, token(container, "--border"));
+  addTo(graph, data, colourOf, token(container, "--border"), options);
   // Sigma 4 reads its settings from `options.settings` (Sigma 3 took them at the top level, where Sigma 4 ignores them without
   // a word: the first runs of this module measured Sigma's defaults that way). These five have the workspace canvas's own
   // values (`GlassCanvas.tsx`): `spec/02` §1.1's "`hideEdgesOnMove` during interaction, never at rest ... what buys the frame
@@ -147,7 +152,7 @@ export function mountGraph(container: HTMLElement, data: WorkingSetData, options
           void nextFrame().then(() => resolve());
         });
       });
-      addTo(graph, more, colourOf, token(container, "--border"));
+      addTo(graph, more, colourOf, token(container, "--border"), options);
       renderer.scheduleRender();
       await drawn;
       return performance.now() - started;

@@ -1,0 +1,11 @@
+RED: GW63 Space replacing the selection: Error: expect(locator).toHaveText(expected) failed / 1 failed
+RED: GW64 Ctrl and an arrow cycling over every item: 1 failed
+RED: GW65 Shift+F10 not wired: Error: expect(locator).toBeVisible() failed / 1 failed
+RED: GW66 a word of the menu's own: 1 failed
+RED: GW67 every empty type listed: Error: expect(locator).toBeVisible() failed / 1 failed
+RED: GW68 a DELETE sent for a link: 1 failed
+RED: GW69 the ids of every item in view sent: 1 failed
+RED: GW70 the first 10,000 sent: 1 failed
+RED: GW71 an item's id in the bar: 1 failed
+RED: GW72 Show links offered without the level: 1 failed
+RED: GW73 LS7's proof removed: 1 failed / 36 passed (42.3s)

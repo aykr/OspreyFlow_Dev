@@ -1,0 +1,74 @@
+== s4before-run3: repo /home/ospreyflow_build/away-ws4b, 004dc7bd6 on away/WS4b, tree 0 changed files
+   sigma 4.0.6  specs: perf/perf.spec.ts perf/community-links.spec.ts  workers 1  env: none
+   start 21:03:08, load 1.66 3.80 3.99; playwright/vite/chrome processes before: 0; claude sessions: 2
+time="2026-11-26T21:03:08Z" level=warning msg="[rootlesskit:parent] \"gvisor-tap-vsock\" network driver is experimental"
+time="2026-11-26T21:03:08Z" level=warning msg="[rootlesskit:parent] \"--disable-host-loopback\" is not yet supported for gvisor-tap-vsock"
+
+Running 4 tests using 1 worker
+
+  ✘  1 perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in (2.1m)
+perf profile: 35722 ms sampled; heaviest by self time:
+  22371 ms  (program) :0
+  3860 ms  _defineProperty edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:18
+  865 ms  (garbage collector) :0
+  522 ms  addEdgeToProgram sigma.esm-w88qS_2P.js:5976
+  479 ms  addEdge sigma.esm-w88qS_2P.js:5851
+  411 ms  (anonymous) sigma.esm-w88qS_2P.js:2491
+  396 ms  forEachEdge graphology.js:1258
+  329 ms  (anonymous) edge-data-texture-0ba3f15f.esm-BcGKmRSZ.js:39
+  298 ms  applyStyleRules sigma.esm-w88qS_2P.js:771
+  271 ms  EdgeData.attachMulti graphology.js:296
+  258 ms  applyStyleRule sigma.esm-w88qS_2P.js:759
+  229 ms  (anonymous) sigma.esm-w88qS_2P.js:4926
+perf long frames: 4 in all, 3 after readyAt 5943 ms, 8809 ms long; script 8807 ms, rendering 3494 ms
+  at 1103 ms: 8340 ms (performWorkUntilDeadline react-dom_client.js?v=0be2bfe2)
+  at 24253 ms: 366 ms (TimerHandler:setTimeout GlassCanvas.tsx)
+  at 24619 ms: 104 ms (TimerHandler:setTimeout GlassCanvas.tsx)
+perf first frame: 24754 ms in all; {"responseEnd":4,"domContentLoaded":1100,"readyAt":5943,"modules":174,"slowestModule":69}
+  ✓  2 perf/perf.spec.ts:18:1 › 50k/250k fixture reaches a first interactive frame within the CI software-render budget (1.1m)
+perf sweep: 10690.3 ms per frame over 2 frames in 21381 ms
+  ✘  3 perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate (1.4m)
+  ✓  4 perf/perf.spec.ts:181:1 › the fixture itself is the documented 50k/250k shape (6ms)
+
+
+  1) perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in 
+
+    Error: Timeout 30000ms exceeded while waiting on the predicate
+
+      49 |   // Zoomed in to the neighbourhood band: every link is drawn, and the layer is clear.
+      50 |   await page.evaluate(() => window.__CANVAS__?.zoomTo(0.3));
+    > 51 |   await expect.poll(() => page.evaluate(() => window.__CANVAS__?.linkDrawn("e1")), { timeout: 30_000 }).toBe(true);
+         |                                                                                                         ^
+      52 |   await expect.poll(() => communityInk(page), { timeout: 30_000 }).toBe(0);
+      53 |   await expect.poll(() => page.evaluate(() => window.__CANVAS__?.nodeDrawnAs("n1")), { timeout: 30_000 }).toBe("full");
+      54 | });
+        at /home/ospreyflow_build/away-ws4b/OspreyFlow_Core/apps/workspace/perf/community-links.spec.ts:51:105
+
+    Error Context: test-results/community-links-a-large-wo-e711a-ities-drawn-until-zoomed-in/error-context.md
+
+  2) perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate ─
+
+    Error: expect(received).toBeLessThan(expected)
+
+    Expected: < 3000
+    Received:   10690.29999999702
+
+      176 |     `perf sweep: ${averageFrameMs.toFixed(1)} ms per frame over ${sweep.frames} frames in ${sweep.elapsedMs.toFixed(0)} ms`,
+      177 |   );
+    > 178 |   expect(averageFrameMs).toBeLessThan(3000);
+          |                          ^
+      179 | });
+      180 |
+      181 | test("the fixture itself is the documented 50k/250k shape", () => {
+        at /home/ospreyflow_build/away-ws4b/OspreyFlow_Core/apps/workspace/perf/perf.spec.ts:178:26
+
+    Error Context: test-results/perf-a-sustained-pan-zoom--862d1-ropriate-minimum-frame-rate/error-context.md
+
+  2 failed
+    perf/community-links.spec.ts:24:1 › a large working set opens grouped by community, its links between communities drawn until zoomed in 
+    perf/perf.spec.ts:77:1 › a sustained pan/zoom sweep holds a CI-appropriate minimum frame rate ──
+  2 passed (4.7m)
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.pQZVi1/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.pQZVi1/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.pQZVi1/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.pQZVi1/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.pQZVi1/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 env OSPREY_PORTS_SLOT=22 sh -c cd apps/workspace && npx playwright test --config perf/playwright.config.ts perf/perf.spec.ts perf/community-links.spec.ts --workers=1 --reporter=list] exited: exit status 1
+time="2026-11-26T21:07:50Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1
+exit 1 end 21:07:50, load 6.54 5.79 4.82
