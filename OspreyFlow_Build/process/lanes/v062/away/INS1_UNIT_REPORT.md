@@ -34,8 +34,8 @@ Seven parts, so no split. Merge as one unit, in this order (each is already merg
 npx tsc --noEmit
 npx tsc -p apps/pages/tsconfig.build.json --noEmit
 npx vitest run --root apps/pages        # includes inspector, inspector-write, risk, admin-themes, admin-people goldens, registryCoverage
-npx playwright test --config test/govuk/playwright.config.ts live-inspector.spec.ts keyboard/inspector.spec.ts
-npx playwright test --config test/govuk/playwright.config.ts keyboard/admin-themes keyboard/admin-index keyboard/admin-maps keyboard/admin-system
+npx playwright test --config apps/pages/test/govuk/playwright.config.ts live-inspector.spec.ts live-inspector-write.spec.ts keyboard/inspector.spec.ts keyboard/live-graph.spec.ts
+npx playwright test --config apps/pages/test/govuk/playwright.config.ts keyboard/admin-themes.spec.ts keyboard/admin-index.spec.ts keyboard/admin-maps.spec.ts keyboard/admin-system.spec.ts
 PYTHONPATH=../OspreyFlow_Build:packages uv run pytest ../OspreyFlow_Build/tests/glass_trees -n 6 --dist loadgroup
 PYTHONPATH=../OspreyFlow_Build:packages uv run pytest \
   ../OspreyFlow_Build/tests/services/api/test_appearance_{admin,audit,commands,lock_cannot_hang,logo,routes}.py \
