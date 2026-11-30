@@ -1,4 +1,4 @@
-State: READY at fdffc860f, level with origin/main dfd946fe4
+State: RUNNING (merging origin/main 06ed4e316, GRAPH2)
 
 # The RULES bundle (`bundle/rules`), 30 November 2026
 
