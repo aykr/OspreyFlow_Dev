@@ -997,7 +997,7 @@ def picture_problems(data: dict[str, Any]) -> list[str]:
         ("the grid", "columns 160 units apart and rows 120 apart"),
         ("the taller surface", "grows taller"),
         ("the limit", "past 500 items"),
-        ("that nothing is written", "nothing is written"),
+        ("that nothing is written", "nothing is written to its layout"),
         ("the policy spec", "csp/board-picture.spec.ts"),
         ("this file", "test_govuk_boards_scenario.py"),
     ):
@@ -1579,7 +1579,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the name's words changed", _replace("words", f'"{PICTURE_NAME}"', '"A picture of the board"'), picture_problems, "picture's words"),
     (
         "nothing written left unsaid",
-        _in_section("nothing is written", "no place is saved"),
+        _in_section("nothing is written to its layout", "no place is saved"),
         picture_problems,
         "that nothing is written",
     ),
@@ -1629,7 +1629,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "drawing reading a field the scenario does not name",
-        _replace("words", "taken: placesOf(layout as Json),", "taken: placesOf(layout as Json), promote: may_promote,"),
+        _replace("words", "taken: placesOf(layout as Json),", "taken: placesOf(layout as Json), ceiling: ceiling,"),
         drawing_read_problems,
         "drawing reads",
     ),
