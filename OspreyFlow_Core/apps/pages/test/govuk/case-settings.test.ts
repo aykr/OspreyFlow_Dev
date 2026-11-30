@@ -322,16 +322,19 @@ function stopsProblems(html: string, expected: string[]): string[] {
   return JSON.stringify(got) === JSON.stringify(expected) ? [] : [`the stops are ${JSON.stringify(got)}, not ${JSON.stringify(expected)}`];
 }
 
-/** The case's page links to its settings page, as a stop straight after its drawing boards' link. */
+/** The case's page links to its settings page, as a stop after its drawing boards' link and the three that follow it. */
 function linkProblems(casePage: string, id: string): string[] {
   const stops = focusable(casePage);
-  // The timeline's link (slice GG3c) follows the drawing boards' and comes before the settings'.
-  const boards = stops.findIndex((s) => s.href === `/cases/timeline?case=${id}`);
+  // After the drawing boards': the timeline's (slice GG3c), then Explore's and Find connections' (slice GG4g), then the settings'.
+  const timeline = stops.findIndex((s) => s.href === `/cases/timeline?case=${id}`);
   const settings = stops.findIndex((s) => s.href === settingsOf(id));
   if (settings === -1) return ["the case's page has no stop that links to its settings page"];
   const found: string[] = [];
   if (stops[settings]?.text !== SETTINGS_WORDS.link) found.push(`the settings link says ${JSON.stringify(stops[settings]?.text)}`);
-  if (settings !== boards + 1) found.push("the settings link is not the stop after the timeline's link");
+  const between = stops.slice(timeline + 1, settings).map((s) => s.href);
+  if (timeline === -1 || JSON.stringify(between) !== JSON.stringify([`/cases/explore?case=${id}`, `/cases/connections?case=${id}`])) {
+    found.push("the settings link is not the stop after the timeline's, Explore's and Find connections' links");
+  }
   return found;
 }
 
