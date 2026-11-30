@@ -39,6 +39,7 @@ import { BOARDS_WORDS, CENSUS, boardView } from "../../server/views/boardsWords.
 import { testClock } from "../support/clock.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { boardsConduit, openedOf } from "./boardsConduit.js";
@@ -361,8 +362,7 @@ const tableRows = (html: string, caption: string): number => {
 };
 
 /** The one call a board's render makes: its read, and nothing written. */
-// The board's one read, then the frame's own two (FRM1).
-const boardCalls = (made: string[]): string[] => (JSON.stringify(made) === JSON.stringify([`GET /v1/investigations/${CASE}/boards/b-picture`, ...FRAME_READS]) ? [] : [`the page asked ${JSON.stringify(made)}, not the board's one read and the frame's`]);
+const boardCalls = (made: string[]): string[] => (JSON.stringify(made) === JSON.stringify([`GET /v1/investigations/${CASE}/boards/b-picture`, ...FRAME_READS]) ? [] : [`the page asked ${JSON.stringify(made)}, not the board's one read`]);
 
 /** A board of `count` loaded references and no stored place, as a board made from a selection is. */
 function selection(count: number): WorldOf {

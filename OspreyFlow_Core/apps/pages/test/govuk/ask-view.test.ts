@@ -31,6 +31,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -418,7 +419,6 @@ describe("a saved view's own conversation on the GOV.UK Ask & Chat page, scripts
     const w = await signedIn();
     const res = await getAs(w);
     expect(scriptsOffProblems(res.text)).toEqual([]);
-    // The GOV.UK frame's place, account link and footer (FRM1) around the page's own.
     expect(stopsOf(res.text)).toEqual(["Skip to main content", "The Glass", "Sign out", "Your account", `Accept as inferred ${VIEW_NAMED}`, `Reject ${VIEW_NAMED}`, "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies"]);
     // The plants: a form out of the tab order, and a form posting elsewhere.
     expect(stopsOf(planted(res.text, 'value="ask">', 'value="ask" tabindex="-1">'))).not.toContain("Ask");

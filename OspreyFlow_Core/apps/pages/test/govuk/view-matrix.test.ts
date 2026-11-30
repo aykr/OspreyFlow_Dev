@@ -37,6 +37,7 @@ import type * as Stub from "../../server/types/glassShared.js";
 import { buildAssets } from "../../scripts/assets.mjs";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, textOf } from "../support/studioWorld.js";
@@ -246,6 +247,7 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(seen).toHaveLength(4213);
     expect(new Set(seen).size).toBe(4213);
     for (const extra of ["&entities=44", "&entities=0", "&entities=x", "&entities=2&entities=3"]) expect((await getAs(w, viewPath("v-big", extra))).status, extra).toBe(404);
+    // Over forty pages, each with the frame's two reads: past 5 s on a loaded machine (as CS61 was).
   }, 30_000);
 
   it("GV20: a sort by a link sorts the whole set, then pages it; aria-sort and the caption say how", async () => {
@@ -308,6 +310,7 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(table(res.text, "matrix-links")?.headers).not.toContain("Rarity");
     expect(unescape(textOf(res.text))).toContain("Sorting links by connection strength is offered on the live graph.");
     expect(w.conduit.calls.map((c) => c.url).filter((u) => /connection-strength|rarity/.test(u))).toEqual([]);
+    // The view's one read, then the frame's two.
     // One read of the view (GG3i's First seen read is the table's, after it, and asks no sort).
     // GG3d3: the rights read (for the risk links) asks no sort either; the view is read once.
     expect(w.conduit.calls.filter((c) => c.method === "GET" && c.url.includes("/views/"))).toHaveLength(1);

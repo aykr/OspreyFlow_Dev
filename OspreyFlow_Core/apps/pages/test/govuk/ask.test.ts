@@ -753,8 +753,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     const res = await pageAs("junior");
     expect(structureProblems(res.text)).toEqual([]);
     expect(stopProblems(res.text)).toEqual([]);
-    // After the skip link, the frame's place, the sign-out and the account link (FRM1).
-    expect(focusable(res.text).map((s) => s.text).slice(4, -FOOTER_HREFS.length)).toEqual(["Back to the case", "Back to Home"]);
+    expect(focusable(res.text).map((s) => s.text).slice(3 + GLASS_PLACE_HREFS.length, -FOOTER_HREFS.length)).toEqual(["Back to the case", "Back to Home"]);
   });
 
   it("AC14: with scripts off the page is whole: no script but the data block, no handler, no inline style, nothing folded away", async () => {

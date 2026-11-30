@@ -880,7 +880,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
     w.conduit.calls.splice(0);
     await getAs(w, askingOf("c-harbour", "v-night"));
     expect(callProblems(calls(w.conduit), askingCalls("c-harbour"))).toEqual([]);
-    // A form's own error redraws the page from the six reads, and writes nothing. It answers 4xx, so the frame reads no rights (HM2).
+    // A form's own error redraws the page from its own reads, GG3e's rights read among them, and writes nothing. It answers 4xx, so the frame makes neither of its two (HM2).
     w.conduit.calls.splice(0);
     await postAs(w, saveFields({ name: "" }));
     expect(callProblems(calls(w.conduit), caseCalls("c-harbour").slice(0, -FRAME_READS.length))).toEqual([]);
@@ -1127,6 +1127,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
         expect(await viewsCensusProblems(moved(field, "used", "left"))).toContain(`CaseView.${field} is left out but changes the page`);
       }
       expect(await viewsCensusProblems(moved("name", "drawn", "used"))).toContain("CaseView.name is used but its value is on the page");
+      // Each census renders the page several times, each render with the frame's own two reads (HM2, SB2): past the default 5 s here.
     }, 30_000);
 
     it("CS61: the fixture Conduit refuses what the real views routes refuse, in their order", async () => {

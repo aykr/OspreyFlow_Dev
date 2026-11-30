@@ -43,6 +43,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { readUploadForm } from "../../server/upload.js";
 import { ADD_WORDS } from "../../server/views/documentWords.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { testClock } from "../support/clock.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";

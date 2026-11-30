@@ -12,7 +12,7 @@
  *  - a marking the scheme does not know dropped                                          -> SB6
  *  - a colour class, a style, or no `role="note"` and label                              -> SB8
  *  - a stop added, or a script needed                                                    -> SB9
- * The harness's half (SB7) is the build's own `tests/glass_trees/test_govuk_status_bar_scenario.py`. Every planted fault is the real
+ * SB7 is proved by the harness's half, `tests/glass_trees/test_govuk_status_bar_scenario.py`. Every planted fault is the real
  * app, layout or rule with one thing changed (rule 15).
  */
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

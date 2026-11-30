@@ -42,6 +42,8 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
+import { FOOTER_HREFS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { FOOTER_HREFS } from "../support/footerStops.js";
 import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
@@ -360,7 +362,7 @@ describe("asking a question on a case's GOV.UK Ask & Chat page, scripts off (sce
     expect(made.map((c) => c.path)).toEqual([WILL_ROUTE]);
     expect(bodyProblems(made[0], WILL_ROUTE, QUESTION)).toEqual([]);
     // The page is drawn again from its reads, after the will-read.
-    expect(calls(w.conduit)).toEqual([`POST ${WILL_ROUTE}`, ...READS]);
+    expect(calls(w.conduit)).toEqual([`POST ${WILL_ROUTE}`, ...READS, ...FRAME_READS]);
     const text = mainText(res.text);
     for (const said of [W.willRead, W.answeredBy, W.unusable]) expect(text, said).toContain(said);
     // Above the form: what it would read comes before the question's field.

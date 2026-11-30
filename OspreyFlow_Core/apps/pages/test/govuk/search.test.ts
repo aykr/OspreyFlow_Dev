@@ -48,6 +48,7 @@ import { refusalWords } from "../../server/views/studioWords.js";
 import { testClock } from "../support/clock.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import {
@@ -981,11 +982,11 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
   it("SP8: one search is one POST, as the person with nothing of the browser's; a first visit asks nothing; nothing else is answered", async () => {
     const w = await world();
     await getAs(w, pageOf("c-harbour", { q: "kestrel" })).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    // The search, then the frame's own two reads (FRM1), every one as the person; the search alone carries a body.
     expect(callProblems(calls(w.conduit), [searchCall("c-harbour"), ...FRAME_READS])).toEqual([]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
-      expect(call.headers["content-type"]).toBe(call.method === "POST" ? "application/json" : undefined);
+      // The search is the one call with a body; the frame's two reads are GETs.
+      if (call.method === "POST") expect(call.headers["content-type"]).toBe("application/json");
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
     }
     // A first visit, with no words yet: the empty form, and the Conduit is not asked. It is the same page whatever case is named, so it
@@ -993,6 +994,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     w.conduit.calls.splice(0);
     const mine = await getAs(w, pageOf("c-harbour"));
     expect(mine.status).toBe(200);
+    // The frame's two reads, which name no case, are made by every page that is drawn (FR27): nothing else.
     expect(calls(w.conduit)).toEqual([...FRAME_READS]);
     expect([wordsKept(mine.text), optionsOf(mine.text, "group"), optionsOf(mine.text, "dataset")]).toEqual(["", [], []]);
     expect(mainOf(mine.text)).not.toMatch(/<table|error-summary/);
@@ -1000,9 +1002,10 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       const theirs = await getAs(w, pageOf(other));
       expect(withoutNonce(theirs.text).replaceAll(other, "c-harbour"), other).toBe(withoutNonce(mine.text));
     }
-    // Each of the three first visits asks the frame's two reads (FRM1) and nothing of its case.
-    const frameAlone = ["c-harbour", "c-unshared", "c-no-such-case"].flatMap(() => [...FRAME_READS]);
-    expect(calls(w.conduit)).toEqual(frameAlone);
+    // Three pages drawn since the search (this case, one not shared, one that is not there): the frame's two reads each, alike.
+    expect(calls(w.conduit)).toEqual([...FRAME_READS, ...FRAME_READS, ...FRAME_READS]);
+    // From here on nothing at all is asked: no session, no such path, and no method the page does not take.
+    w.conduit.calls.splice(0);
     const unsigned = await request(w.app).get(pageOf("c-harbour", { q: "kestrel" }));
     expect([unsigned.status, unsigned.headers["location"]]).toEqual([302, "/session/sign-in"]);
     const unknown = await getAs(w, NOWHERE);

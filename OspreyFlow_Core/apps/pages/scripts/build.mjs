@@ -4,7 +4,7 @@
 // The compiler is the one installed for this workspace, found by path: never `npx`, which fetches a
 // package of that name from the registry when it is not installed (and `tsc` there is not TypeScript).
 import { execFileSync } from "node:child_process";
-import { cpSync, rmSync } from "node:fs";
+import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 
@@ -43,7 +43,10 @@ await build({
 });
 cpSync(join(root, "FUNCTIONS.yaml"), join(out, "FUNCTIONS.yaml"));
 // The font list, which the glyph route reads for the map's fontstacks (`server/glyphs.ts`, GG5b1): the image carries no `packages/`.
-cpSync(join(root, "..", "..", "packages", "design", "fonts.json"), join(out, "fonts.json"));
+// Only the `map-glyphs` entries are written, the ones the route reads: the whole list names the GOV.UK identity's face, which no
+// default build may name (slice GF2, scenario FR20).
+const fontList = JSON.parse(readFileSync(join(root, "..", "..", "packages", "design", "fonts.json"), "utf8"));
+writeFileSync(join(out, "fonts.json"), `${JSON.stringify({ fonts: fontList.fonts.filter((entry) => entry.role === "map-glyphs") }, null, 2)}\n`);
 await buildAssets({ outDir: join(out, "assets") });
 // The GOV.UK identity's files (slice GF2; ADR-152 decision 14): only for a deployment whose switch is on, never in a default build.
 if (identityOn()) buildIdentity(out);

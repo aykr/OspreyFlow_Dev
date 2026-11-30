@@ -29,6 +29,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { askConduit, askWorld } from "./askConduit.js";
@@ -361,7 +362,6 @@ describe("reviewing a model's proposal on a case's GOV.UK Ask & Chat page, scrip
     const stops = [...strip(page.text).matchAll(/<(a|button|textarea)\b([^>]*)>([\s\S]*?)<\/\1>/g)]
       .filter((m) => attr(m[2] as string, "tabindex") !== "-1" && !(m[1] === "a" && attr(m[2] as string, "href") === undefined))
       .map((m) => (m[1] === "textarea" ? "textarea" : unescape(textOf(m[3] as string)).replace(/\s+:/g, ":")));
-    // The GOV.UK frame's place, account link and footer (FRM1) around the page's own.
     expect(stops).toEqual(["Skip to main content", "The Glass", "Sign out", "Your account", `${W.accept} ${NAMED}`, `${W.reject} ${NAMED}`, "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies"]);
     // The plant: a review button out of the tab order.
     const out = planted(page.text, 'value="accept">', 'value="accept" tabindex="-1">');

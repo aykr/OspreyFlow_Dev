@@ -7,7 +7,7 @@ This file holds the scenario, its tests, the `sign-in-session` row, the route li
 * a row whose cited words are not in the file it cites                          -> `test_every_row_cites_words_that_are_in_the_source`
 * the `sign-in-session` row without its ids, or still in KNOWN_WITHOUT_SCENARIO  -> `test_the_row_names_the_scenario`
 * `/account` not in the route list, or listed twice                              -> `test_the_route_list_holds_the_account_page_once`
-* the section not directly after Scenario GW                                    -> `test_the_section_sits_after_scenario_dr`
+* the section not directly after Scenario GW                                    -> `test_the_section_sits_after_scenario_gw`
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path, and plants every fault in an
 in-memory copy of what it read; it never writes into the repository. The files, from the repository's root:
@@ -41,7 +41,8 @@ TESTS = {
 }
 
 SECTION = "## Scenario SG"
-BEFORE = "## Scenario GW"  # main's scenarios first (GV and GW, after DR), then this one (the ADMIN bundle)
+# GG2b and GG2e1 appended GV and GW after DR on main first; this section follows them (main's first, the FRM1b merge).
+BEFORE = "## Scenario GW"
 ROW = "sign-in-session"
 PATH = "/account"
 #: SI1's rows (SG1 to SG7), then SI2's (SG8 to SG16), then SA1's (SG17 to SG23). SI3 is not built (the owner's O-S2 (a)).
@@ -170,7 +171,7 @@ def test_the_route_list_holds_the_account_page_once() -> None:
     assert route_problems(read(ROUTES)) == []
 
 
-def test_the_section_sits_after_scenario_dr() -> None:
+def test_the_section_sits_after_scenario_gw() -> None:
     assert placement_problems(read(SPEC_08)) == []
 
 

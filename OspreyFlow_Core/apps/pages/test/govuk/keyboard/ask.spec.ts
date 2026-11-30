@@ -51,7 +51,7 @@ test.describe("the Ask & Chat page with scripts", () => {
   test("AK3: Tab to the question, type it, Enter on Check what will be read, then Enter on Ask: the answer is in the conversation", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      // The skip link, the frame's place, the sign-out, the account link (FRM1) and the pending proposal's two review buttons
+      // The skip link, the frame's place link, the sign-out, the account link and the pending proposal's two review buttons
       // (slice GA1c), then the field.
       for (let i = 0; i < 7; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
@@ -78,7 +78,6 @@ test.describe("the Ask & Chat page with scripts", () => {
   test("AK4: Tab to Accept as inferred on the pending proposal, Enter: the conversation at that answer says accepted, inferred", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      // The skip link, the frame's place, the sign-out and the account link (FRM1), then the proposal.
       for (let i = 0; i < 5; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Accept as inferred Person · MERCER, Dana · 82%" })).toBeFocused();
       await page.keyboard.press("Enter");
@@ -104,7 +103,6 @@ test.describe("the Ask & Chat page with scripts", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(VIEW_NAME);
       expect(await tabOrder(page)).toEqual(VIEW_TAB_ORDER);
       await page.getByRole("link", { name: "Skip to main content" }).focus();
-      // The frame's place, the sign-out, the account link (FRM1), the two review buttons, then the field.
       for (let i = 0; i < 6; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
       await page.keyboard.type(ASKED);
@@ -124,7 +122,6 @@ test.describe("the Ask & Chat page with scripts", () => {
     await withAsk(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}${VIEW_PATH}`);
-      // The skip link, the frame's place, the sign-out and the account link (FRM1), then the proposal.
       for (let i = 0; i < 5; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Accept as inferred Person · HOLT, Robin · 64%" })).toBeFocused();
       await page.keyboard.press("Enter");

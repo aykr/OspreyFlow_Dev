@@ -596,8 +596,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       expect(structureProblems(res.text), view).toEqual([]);
       expect(scriptsOffProblems(res.text), view).toEqual([]);
       const other = view === "week" ? { href: pageOf(CASE, "time"), text: "Over time" } : { href: pageOf(CASE, "week"), text: "By weekday and hour" };
-      // GG3h's window form comes after the views' links: its two date boxes and Show, in that order. The frame (FRM1) adds the account link
-      // after the sign-out and the footer's two links last; this reader's rights open no place.
+      // GG3h's window form comes after the views' links: its two date boxes and Show, in that order.
       expect(focusable(res.text).map((s) => s.href ?? s.text)).toEqual(["#main", "Sign out", "/account", other.href, "", "", "Show", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
       expect(focusable(res.text)[3]?.text).toBe(other.text);
     }
@@ -792,7 +791,6 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
   it("TL15: each read as the person with nothing of the browser's; no sign-in asks nothing; markup drawn as text", async () => {
     const w = await world({ events: [] , cases: [harbour([]), { id: "c-ferry", name: "<b>Ferry</b> & <script>x()</script>", owning_unit: UNIT, datasets: ["ds-harbour"], events: FORTY }] });
     const res = await getAs(w, pageOf(CASE)).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x").set("X-Forwarded-For", "203.0.113.9");
-    // The histogram and the holders, then the frame's two reads (FRM1), each as the person.
     expect(w.conduit.calls).toHaveLength(2 + FRAME_READS.length);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);

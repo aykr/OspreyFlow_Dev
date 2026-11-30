@@ -461,9 +461,6 @@ def pages_build_problems(files: dict[str, bytes], faces: dict[str, str]) -> list
     service's own stylesheet declares its OFL faces (`packages/design/fonts.json`), so an `@font-face` alone is not a fault
     here: one naming GDS Transport is, by "names the family"."""
     out = [p for p in default_build_problems(files, faces) if not p.endswith(": declares an @font-face")]
-    # The font list itself (`packages/design/fonts.json`, which the build copies for the glyph route, GG5b1) names every family
-    # by its name, GDS Transport's among them: a name in the list, not the face. Only that one file and that one finding.
-    out = [p for p in out if p != "fonts.json: names the family GDS Transport"]
     for rel, data in sorted(files.items()):
         if Path(rel).suffix in TEXT_SUFFIXES | {".njk"} and CROWN_MARK.search(data.decode("utf-8", "replace")):
             out.append(f"{rel}: draws the crown")

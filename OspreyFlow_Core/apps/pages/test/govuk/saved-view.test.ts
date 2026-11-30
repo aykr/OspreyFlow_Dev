@@ -56,6 +56,7 @@ import { budgetPageProblems } from "../support/budgetPage.js";
 import type { Served } from "../support/budgetPage.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
@@ -320,6 +321,7 @@ describe("the saved view page (scenario GV)", () => {
       expect(res.status, extra).toBe(404);
       expect(withoutNonce(res.text), extra).toBe(nowhere);
     }
+    // Over forty pages, each with the frame's two reads: past 5 s on a loaded machine (as CS61 was).
   }, 30_000);
 
   it("GV4: two readers of different clearance each see only what the route sent them, keyed by the session, with no count beyond their rows", async () => {

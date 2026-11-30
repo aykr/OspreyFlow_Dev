@@ -23,9 +23,9 @@ const WORLD = askWorld();
 export const CASE_PATH = `/cases?case=${WORLD.case_id}`;
 export const ASK_PATH = `/cases/ask?case=${WORLD.case_id}`;
 
-/** The page's stops for the senior reader, an Editor who may ask (slice GA1b), in its own order: the skip link, the frame's places,
- * the layout's sign-out and account link, the question's field and its two buttons, the way back to the case, the way back to Home,
- * the frame's footer. */
+/** The page's stops for the senior reader, an Editor who may ask (slice GA1b), in its own order: the skip link, the frame's place
+ * link, the layout's sign-out and the account link, the question's field and its two buttons, the way back to the case, the way back
+ * to Home, then the footer's. */
 // The world's one pending proposal carries its two review buttons (slice GA1c), before the question's form.
 export const ASK_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "button: Accept as inferred Person · MERCER, Dana · 82%", "button: Reject Person · MERCER, Dana · 82%", "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
