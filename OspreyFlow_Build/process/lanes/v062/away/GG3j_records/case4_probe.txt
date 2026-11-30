@@ -1,0 +1,5 @@
+SQL: SELECT text FROM document_texts WHERE document_id = $1 AND owning_unit = $2 | params: ('doc-b', 'unit-1')
+SQL: SELECT * FROM extraction_candidates WHERE document_id = $1 AND owning_unit = $2 AND (dataset_id = ANY($3::text[]) OR dataset_id IS NULL) AND (view_id IS NULL OR view_id = $4) ORDER BY created_at | params: ('doc-b', 'unit-1', ['ds-a'], None)
+principal datasets: ['ds-a'] clearance: OFFICIAL
+document: {'dataset': 'ds-b', 'classification': 'SECRET'}
+ANSWERED: doc-b text length 45 spans 0

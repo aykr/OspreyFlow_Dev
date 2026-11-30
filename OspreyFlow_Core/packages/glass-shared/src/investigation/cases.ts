@@ -267,6 +267,11 @@ export function datasetChoiceLabel(dataset: Dataset): string {
   return joins > 0 ? `${dataset.name} (a composite of ${joins} datasets)` : dataset.name;
 }
 
+/** Where a case's domain models come from (ADR-126 Amendment 2), the one sentence that says it, in the "domain model" wording:
+ * the React panel (`CaseDomains.tsx`) and the GOV.UK settings page (slice GR1f1) both import it from here. The Conduit refuses a
+ * change of packs through a case (409 `packs_from_the_model`), so neither offers one. */
+export const FROM_THE_DATASET = "These come from the dataset's domain model, and change there, in the Ingest Studio.";
+
 /** A dataset as the Glass names it: its name and its id, so two that read alike are told apart
  * (ADR-099 Amendment 6). An id of twelve characters or fewer (the seeds' `enron`) is shown whole;
  * a longer one (a ULID) by its last five. */

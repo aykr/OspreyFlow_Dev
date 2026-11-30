@@ -417,14 +417,17 @@ const boardsProblems = (html: string, caseId: string): string[] => {
 const STOPS = [
   "#main",
   "Sign out",
-  // The page's contents (slice GR1e, the saved views among them), and the drawing boards and timeline links with the case's facts
-  // (slices GG4a and GG3c).
+  // The page's contents (slice GR1e, the saved views among them), the drawing boards and timeline links with the case's facts
+  // (slices GG4a and GG3c), its settings (GR1f1) and the assessment's (slice AE1).
   "#about",
   "#brief",
   "#history",
   "#saved-views",
   boardsHrefOf("c-harbour"),
   "/cases/timeline?case=c-harbour",
+  // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
+  `${pageOf("c-harbour")}&settings=1`,
+  "/cases/assessment?case=c-harbour",
   viewHrefOf("c-harbour", "v-night"),
   // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
   askAboutOf("c-harbour", "v-night"),
@@ -936,6 +939,9 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "#saved-views",
       boardsHrefOf("c-harbour"),
       "/cases/timeline?case=c-harbour",
+      // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
+      `${pageOf("c-harbour")}&settings=1`,
+      "/cases/assessment?case=c-harbour",
       viewHrefOf("c-harbour", "v-night"),
       // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
       askAboutOf("c-harbour", "v-night"),

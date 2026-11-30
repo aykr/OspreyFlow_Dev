@@ -120,6 +120,10 @@ export * from "./admin/sections/ModelsApi";
 export * from "./admin/updateNotice";
 export * from "./export/withheldSentence";
 export * from "./export/api";
+export * from "./export/subgraphArtefact";
+export * from "./export/reportArtefact";
+export * from "./export/pngMark";
+export * from "./export/chartMark";
 export * from "./models/modelDeadline";
 export * from "./alerts/names";
 export * from "./alerts/closingReasons";
@@ -253,6 +257,7 @@ export {
   datasetLabel,
   DOMAIN_PACKS,
   domainLabels,
+  FROM_THE_DATASET,
   type DomainPack,
   listCases,
   listDatasets,

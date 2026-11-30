@@ -1,0 +1,81 @@
+{#- Marking words in a document as an entity (slice GG3f1; scenario DR's rows DR37 to DR49), drawn on the server and complete without a
+    script. The form: the words in a text box and what they are as GOV.UK radios; where the words are in the text more than once, a
+    page offering each place, with the words either side of it, as radios. Every form posts to the reader page's own address with this
+    session's anti-forgery token; no place is ever a field the browser fills (the owner's D1 (a)): the server finds it. The error summary
+    is marked up as the GOV.UK Design System marks it up. The words are `server/views/documentMarkWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% macro errorText(words, said, id) %}{% if said %}<p id="{{ id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ said }}</p>
+{% endif %}{% endmacro %}
+{% block content %}
+{% if problems and problems.length %}
+<div class="govuk-error-summary">
+<div role="alert">
+<h2 class="govuk-error-summary__title">{{ words.errorTitle }}</h2>
+<div class="govuk-error-summary__body">
+<ul class="govuk-list govuk-error-summary__list">{% for p in problems %}<li><a href="#{{ p.field }}">{{ p.text }}</a></li>{% endfor %}</ul>
+</div>
+</div>
+</div>
+{% endif %}
+{% if view.kind == "form" %}
+<h1>{{ words.title }}</h1>
+<p>{{ words.lede }}</p>
+<form method="post" action="{{ formAction }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="mark">
+<div class="govuk-form-group{% if beside['mark-words'] %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="mark-words">{{ words.wordsLabel }}</label>
+<p id="mark-words-hint" class="govuk-hint">{{ words.wordsHint }}</p>
+{{ errorText(words, beside['mark-words'], "mark-words") }}<textarea class="govuk-textarea{% if beside['mark-words'] %} govuk-textarea--error{% endif %}" id="mark-words" name="words" rows="2" aria-describedby="mark-words-hint{% if beside['mark-words'] %} mark-words-error{% endif %}">{{ view.words }}</textarea>
+</div>
+<div class="govuk-form-group{% if beside['mark-type'] %} govuk-form-group--error{% endif %}">
+<fieldset class="govuk-fieldset" id="mark-type"{% if beside['mark-type'] %} aria-describedby="mark-type-error"{% endif %}>
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ words.typeLegend }}</legend>
+{{ errorText(words, beside['mark-type'], "mark-type") }}<div class="govuk-radios">
+{% for t in types %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ t.id }}" name="type" type="radio" value="{{ t.value }}"{% if t.value == view.type %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="{{ t.id }}">{{ t.label }}</label></div>
+{% endfor %}</div>
+</fieldset>
+</div>
+<button type="submit" class="btn btn--primary">{{ words.find }}</button>
+</form>
+<p><a href="{{ documentHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "places" %}
+<h1>{{ words.placesTitle }}</h1>
+<p>{{ words.placesLede(view.places.length) }}</p>
+<form method="post" action="{{ formAction }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="mark-place">
+<input type="hidden" name="words" value="{{ view.words }}">
+<input type="hidden" name="type" value="{{ view.type }}">
+<div class="govuk-form-group{% if beside['mark-place'] %} govuk-form-group--error{% endif %}">
+<fieldset class="govuk-fieldset" id="mark-place">
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ words.placesLegend }}</legend>
+{{ errorText(words, beside['mark-place'], "mark-place") }}<div class="govuk-radios">
+{% for p in view.places %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ p.id }}" name="place" type="radio" value="{{ p.number }}"> <label class="govuk-label govuk-radios__label" for="{{ p.id }}">{{ p.before }}<strong>{{ view.words }}</strong>{{ p.after }}</label></div>
+{% endfor %}</div>
+</fieldset>
+</div>
+<button type="submit" class="btn btn--primary">{{ words.markPlace }}</button>
+</form>
+<p><a href="{{ documentHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "cannot" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.cannot }}</p>
+<p><a href="{{ documentHref }}">{{ words.toDocument }}</a></p>
+{% elif view.kind == "rights-unread" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.rightsUnread }}</p>
+<p><a href="{{ documentHref }}">{{ words.toDocument }}</a></p>
+{% elif view.kind == "failed" %}
+<h1>{{ words.failedTitle }}</h1>
+<p role="alert">{{ words.failed }}</p>
+<p><a href="{{ documentHref }}">{{ words.toDocument }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ ended }}</p>
+{% else %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+<p><a href="{{ documentHref }}">{{ words.toDocument }}</a></p>
+{% endif %}
+{% endblock %}

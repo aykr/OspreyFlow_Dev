@@ -76,6 +76,12 @@ export const CASES_WORDS = {
   boards: "Drawing boards in this case",
   // The case's timeline (slice GG3c; scenario TL): a link to the timeline page, which reads the case's own counts.
   timeline: "The case's timeline",
+  // The case's settings and access (slice GR1f1): a link with the case's facts, after its boards.
+  settings: "Settings and access",
+  // Changing the brief (slice GR1g1): a link under the brief, for the case's Author, to the brief's own page in the case's query.
+  changeBrief: "Change the brief",
+  // The case's assessment (slice AE1; scenario AS): a link to the assessment page, which reads the assessment's own routes.
+  assessment: "The case's assessment",
   toCases: "Back to your cases",
   back: "Back to Home",
   // New case (slice GR1b). The two refusals, "You cannot make cases", the banner and the data question's two choices are the owner's
@@ -171,6 +177,10 @@ export interface CaseRow {
 export type ListView = { kind: "empty" } | { kind: "table"; rows: CaseRow[] };
 
 export interface RequirementRow {
+  /** Its id, for the brief's forms alone (slice GR1g1): a hidden field's value or an address's, never words. */
+  id: string;
+  /** Its status as sent, for the brief's status form (slice GR1g1). */
+  answeredNow: boolean;
   text: string;
   status: string;
   answered: string | undefined;
@@ -200,6 +210,12 @@ export interface CaseView {
   boards: string;
   /** The address of the case's timeline (slice GG3c). */
   timeline: string;
+  /** The address of the case's settings and access (slice GR1f1). */
+  settings: string;
+  /** The address of the case's assessment (slice AE1). */
+  assessment: string;
+  /** The address of the brief's own page, for the case's Author (slice GR1g1); none for anyone else. */
+  changeBrief: string | undefined;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -221,6 +237,12 @@ export const caseHref = (id: string): string => `/cases?case=${encodeURIComponen
 export const caseBoardsHref = (id: string): string => `/cases/boards?case=${encodeURIComponent(id)}`;
 /** The address of a case's timeline (slice GG3c): the timeline page, under the cases page, in the same query form. */
 export const caseTimelineHref = (id: string): string => `/cases/timeline?case=${encodeURIComponent(id)}`;
+/** The address of a case's settings and access (slice GR1f1): a page of the case's own row, in the query, as New case's `?new=1`. */
+export const caseSettingsHref = (id: string): string => `${caseHref(id)}&settings=1`;
+/** The address of a case's brief page (slice GR1g1): the case's own row, in the query, as its settings' `&settings=1`. */
+export const caseBriefHref = (id: string): string => `${caseHref(id)}&brief=1`;
+/** The address of a case's assessment (slice AE1): the assessment page, under the cases page, in the same query form. */
+export const caseAssessmentHref = (id: string): string => `/cases/assessment?case=${encodeURIComponent(id)}`;
 
 /** One row of `GET /v1/investigations`, read strictly; `undefined` when it is not one. */
 function listingOf(row: unknown):
@@ -233,8 +255,9 @@ function listingOf(row: unknown):
   return { id, name, level, created_at, domains, tab_hidden, datasets };
 }
 
-/** `GET /v1/investigations` as rows, every one in the order sent; `undefined` when it is not a list of listings. */
-function listingsOf(body: unknown): NonNullable<ReturnType<typeof listingOf>>[] | undefined {
+/** `GET /v1/investigations` as rows, every one in the order sent; `undefined` when it is not a list of listings. The settings page
+ * (`caseSettingsWords.ts`, slice GR1f1) reads the reader's level on a case through it, as the case's page does. */
+export function listingsOf(body: unknown): NonNullable<ReturnType<typeof listingOf>>[] | undefined {
   if (!Array.isArray(body)) return undefined;
   const rows: NonNullable<ReturnType<typeof listingOf>>[] = [];
   for (const row of body as unknown[]) {
@@ -283,6 +306,8 @@ function requirementOf(body: unknown): RequirementRow | undefined {
     kinds.push(CASES_WORDS.kinds[kind]);
   }
   return {
+    id,
+    answeredNow: status === "answered",
     text,
     status: status === "answered" ? CASES_WORDS.answered : CASES_WORDS.open,
     answered: answered_at === null ? undefined : CASES_WORDS.answeredOn(utcStampOf(answered_at)),
@@ -290,7 +315,8 @@ function requirementOf(body: unknown): RequirementRow | undefined {
   };
 }
 
-function briefOf(body: unknown): BriefView | undefined {
+/** The brief (`CaseBrief`), read strictly: the case's page's reader, and the brief page's (slice GR1g1). */
+export function briefOf(body: unknown): BriefView | undefined {
   if (!isObject(body)) return undefined;
   const { priority, requirements } = body;
   if (!isText(priority) || !Array.isArray(requirements)) return undefined;
@@ -325,8 +351,8 @@ function historyOf(body: unknown): HistoryView | undefined {
   return rows.length === 0 ? { kind: "none" } : { kind: "steps", rows };
 }
 
-/** `Investigation`, read strictly; `undefined` when the body is not one. */
-function investigationOf(body: unknown): { id: string; name: string; created_at: string; domains: DomainPack[] } | undefined {
+/** `Investigation`, read strictly; `undefined` when the body is not one (the settings page reads its case through it too). */
+export function investigationOf(body: unknown): { id: string; name: string; created_at: string; domains: DomainPack[] } | undefined {
   if (!isObject(body)) return undefined;
   const { id, name, created_at, created_by, owning_unit, domains } = body;
   if (!isText(id) || !isText(name) || !isTime(created_at) || !isText(created_by) || !isText(owning_unit) || !isPacks(domains)) return undefined;
@@ -359,6 +385,10 @@ export function caseView(caseId: string, investigation: unknown, brief: unknown,
     history: historyView,
     boards: caseBoardsHref(caseId),
     timeline: caseTimelineHref(caseId),
+    settings: caseSettingsHref(caseId),
+    assessment: caseAssessmentHref(caseId),
+    // An offer, not the control: the brief's routes ask for the right to share the case and the Author level whoever posts.
+    changeBrief: listed.level === "author" ? caseBriefHref(caseId) : undefined,
   };
 }
 

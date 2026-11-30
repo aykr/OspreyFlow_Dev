@@ -6,6 +6,8 @@
 // store's graph with `mountGraph`: the first snapshot mounts it, and each change after brings the drawing into line with the store. Each
 // item is named by its label, never its id (rule 7).
 //
+// AE3 adds *Export the chart* (`liveChart.ts`, `liveChartCapture.ts`): the gate first, then the picture.
+//
 // GG2e2 adds the canvas's read-only actions (`OFFERED_LIVE_ACTIONS`: zoom, fit, the legend, the focus ring, the walks, the focused item
 // announced, L through its links) and the live Matrix (`liveMatrix.ts`, GG2d's rows over the store's graph, in GG2d's grid keys), which
 // carries the selection to the canvas and back, shows a row on the graph, and sorts links by strength and rarity once a sort is asked.
@@ -26,6 +28,9 @@ import { SELECTION_WORDS, SELECT_WORDS, saveRequestOf, saveView, selectionAction
 import { ARRANGE_WORDS, LAYOUT_CHOICES, isDrawn, layoutOf, removeNodes } from "./liveArrange.js";
 import { GROUP_WORDS, bubbleOf, bubblesSaid, latestAnswers } from "./liveGroups.js";
 import { MARK_WORDS, boardHref, boardOf, markCalls, reasonOf } from "./liveMarks.js";
+import { CHART_WORDS, chartCalls, chartItemsOf, chartOffered, exportChart } from "./liveChart.js";
+import type { ChartDeps, ChartOutcome, ExportRights } from "./liveChart.js";
+import { captureChartImage } from "./liveChartCapture.js";
 import type { BubblesBy } from "./liveGroups.js";
 import { collapseView, groupLabel } from "@ospreyflow/glass-shared";
 import type { Community } from "@ospreyflow/glass-shared";
@@ -478,6 +483,130 @@ function start(): void {
     // The marks are read again as items arrive (§9.5).
     if (mayMark && (graph()?.nodes() ?? []).some((id) => !marksAsked.has(id))) readMarks();
   };
+
+  // ------------------------------------------------------------------------------------------ exporting the chart (AE3)
+  // The gate first, then the picture (`liveChart.ts`): offered to a holder of `export` at Editor; the picture is the live renderer's own
+  // drawing at the moment the route clears it, and the route's mark is the one written on it.
+  const chartButton = region.querySelector<HTMLButtonElement>('button[data-action="export-chart"]');
+  const exportBox = byId("live-graph-export");
+  const exportStatus = byId("live-graph-export-status");
+  const exportProblems = byId("live-graph-export-problems");
+  const exportProblemList = byId("live-graph-export-problem-list");
+  const exportBlocked = byId("live-graph-export-blocked");
+  const exportBlockedIntro = byId("live-graph-export-blocked-intro");
+  const exportBlockedItems = byId("live-graph-export-blocked-items");
+  const exportOverride = byId("live-graph-export-override");
+  const justification = byId<HTMLTextAreaElement>("live-graph-export-justification");
+  const reference = byId<HTMLInputElement>("live-graph-export-reference");
+  const exportSend = exportBox?.querySelector<HTMLButtonElement>('button[data-action="export-send"]');
+  const charting = chartCalls(data.case, csrf);
+  let exportRights: ExportRights = { export: false, override: false };
+  let chartsExported = 0;
+  const offerChart = (): void => {
+    if (chartButton) chartButton.hidden = !chartOffered(exportRights, expansion.canChange());
+  };
+  void charting.rights().then((rights) => {
+    exportRights = rights;
+    offerChart();
+  });
+  expansion.onLevel(offerChart);
+  const token = (name: string): string => getComputedStyle(canvas).getPropertyValue(name).trim();
+  const downloadBlob = (blob: Blob, name: string): void => {
+    const url = URL.createObjectURL(blob);
+    const link = el("a");
+    link.href = url;
+    link.download = name;
+    link.hidden = true;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+  const chartDeps = (): ChartDeps => ({
+    calls: charting,
+    items: () => {
+      const g = graph();
+      return g ? chartItemsOf(g) : [];
+    },
+    capture: (mark) => {
+      if (!handle) return Promise.reject(new Error("the graph is not drawn"));
+      return captureChartImage(handle.renderer, mark, { ink: token("--text-primary") || getComputedStyle(canvas).color, ground: token("--surface-sunken") || "transparent" });
+    },
+    download: downloadBlob,
+    mayOverride: exportRights.override,
+  });
+  const resetExport = (): void => {
+    if (exportStatus) exportStatus.textContent = "";
+    if (exportProblems) exportProblems.hidden = true;
+    exportProblemList?.replaceChildren();
+    if (exportBlocked) exportBlocked.hidden = true;
+    if (exportOverride) exportOverride.hidden = true;
+  };
+  const showOutcome = (outcome: ChartOutcome): void => {
+    resetExport();
+    if (outcome.kind === "exported") {
+      chartsExported += 1;
+      canvas.setAttribute("data-charts-exported", String(chartsExported));
+      if (exportStatus) exportStatus.textContent = outcome.says;
+      exportSend?.focus();
+    } else if (outcome.kind === "blocked") {
+      if (exportBlocked && exportBlockedIntro && exportBlockedItems) {
+        exportBlocked.hidden = false;
+        exportBlockedIntro.textContent = outcome.intro;
+        exportBlockedItems.replaceChildren(...outcome.items.map((item) => el("li", item)));
+      }
+      if (outcome.overridable && exportRights.override && exportOverride) {
+        exportOverride.hidden = false;
+        justification?.focus();
+      } else {
+        if (outcome.says !== null && exportStatus) exportStatus.textContent = outcome.says;
+        exportSend?.focus();
+      }
+    } else if (outcome.kind === "problems") {
+      if (exportProblems && exportProblemList) {
+        exportProblems.hidden = false;
+        exportProblemList.replaceChildren(...outcome.problems.map((problem) => el("li", problem.says)));
+      }
+      if (exportBlocked) exportBlocked.hidden = false;
+      if (exportOverride) exportOverride.hidden = false;
+      (outcome.problems[0]?.field === "originator_reference" ? reference : justification)?.focus();
+    } else if (exportStatus) {
+      exportStatus.textContent = outcome.says;
+      exportSend?.focus();
+    }
+  };
+  const closeExport = (): void => {
+    if (exportBox) exportBox.hidden = true;
+    chartButton?.focus();
+  };
+  chartButton?.addEventListener("click", () => {
+    if (!exportBox) return;
+    resetExport();
+    if (justification) justification.value = "";
+    if (reference) reference.value = "";
+    exportBox.hidden = false;
+    exportSend?.focus();
+  });
+  let exporting = false;
+  const runExport = (withOverride: boolean): void => {
+    if (exporting) return;
+    exporting = true;
+    if (exportStatus) exportStatus.textContent = CHART_WORDS.exporting;
+    void exportChart(chartDeps(), withOverride ? { justification: justification?.value ?? "", originator_reference: reference?.value ?? "" } : undefined)
+      // The fields' problems keep the blocked list as it was drawn (`resetExport` hides it and leaves its items).
+      .then(showOutcome)
+      .finally(() => {
+        exporting = false;
+      });
+  };
+  exportSend?.addEventListener("click", () => runExport(false));
+  exportBox?.querySelector('button[data-action="export-override"]')?.addEventListener("click", () => runExport(true));
+  exportBox?.querySelector('button[data-action="export-cancel"]')?.addEventListener("click", closeExport);
+  exportBox?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    closeExport();
+  });
 
   // ------------------------------------------------------------------------------------------ groups (GG2g3)
   const groupsButton = region.querySelector<HTMLButtonElement>('button[data-action="communities"]');

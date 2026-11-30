@@ -95,8 +95,8 @@ const sources = (folder: string) =>
     .filter((name) => /\.(ts|tsx|mts|cts|js|mjs)$/.test(name) && !/\.(test|spec)\./.test(name))
     .map((name) => ({ name: join(folder, name), source: readFileSync(join(folder, name), "utf8") }));
 
-/** The note's other write: a graph page's canvas height. Excused only as this exact text, once, in these two modules. */
-const CANVAS_MODULES = ["live-graph.page.ts", "saved-view.page.ts"].map((name) => join(MODULES, "graph", name));
+/** The note's other write: a graph page's canvas height. Excused only as this exact text, once, in these three modules (Verify's graph, slice IS5g2, the third since the ASM1 merge). */
+const CANVAS_MODULES = ["live-graph.page.ts", "saved-view.page.ts", "studio-verify.page.ts"].map((name) => join(MODULES, "graph", name));
 const CANVAS_HELPER = "function setCanvasHeight(element: HTMLElement, pixels: number): void {\n  element.style.height = `${pixels}px`;\n}\n";
 
 const unlisted = (file: { name: string; source: string }) =>
@@ -154,7 +154,7 @@ describe("the CSSOM writes the pattern note lists", () => {
     expect(note).toContain("`setFrameSize(element, axis, px)`");
     expect(note).toContain("`layout/setFrameSize.ts`");
     expect(note).toContain("`setCanvasHeight(element, pixels)`");
-    for (const module of ["live-graph", "saved-view"]) expect(note).toContain(`\`apps/pages/modules/graph/${module}.page.ts\``);
+    for (const module of ["live-graph", "saved-view", "studio-verify"]) expect(note).toContain(`\`apps/pages/modules/graph/${module}.page.ts\``);
     for (const property of Object.values(FRAME_SIZE_PROPERTIES)) expect(note).toContain(`\`${property}\``);
   });
 });
