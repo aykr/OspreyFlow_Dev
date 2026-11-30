@@ -98,7 +98,7 @@ function placeOf(html: string): string {
   return found ? (found[1] as string) : "";
 }
 const summaryOf = (html: string): string => textOf(/<div class="govuk-error-summary" role="alert">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "");
-const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/.exec(html)?.[1] ?? "");
+const bannerOf = (html: string): string => textOf(/<div class="govuk-notification-banner[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/.exec(html.slice(html.indexOf("<main")))?.[1] ?? "");
 const impactReads = (w: World) => w.conduit.calls.filter((c) => c.method === "GET" && c.path.endsWith("/model/impact"));
 const makes = (w: World) => w.conduit.calls.filter((c) => c.method === "POST" && c.path.endsWith("/model/make-live"));
 const formOf = (html: string): string => /<form method="post" action="\/studio\/model" id="make-live"[\s\S]*?<\/form>/.exec(html)?.[0] ?? "";

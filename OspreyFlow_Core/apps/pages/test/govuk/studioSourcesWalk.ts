@@ -75,7 +75,7 @@ async function tabTo(page: Page, name: string): Promise<void> {
   expect(seen).toBe(name);
 }
 
-const banner = (page: Page) => page.locator(".govuk-notification-banner__content");
+const banner = (page: Page) => page.locator("main .govuk-notification-banner__content");
 
 /** From the frame, Tab to the Sources tab and press Enter: the page opens with the table, and its stops are in order. */
 export async function opensSourcesByKeyboard(page: Page, base: string): Promise<void> {
