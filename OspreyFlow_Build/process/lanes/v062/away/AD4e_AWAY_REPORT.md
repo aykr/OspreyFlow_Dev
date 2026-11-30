@@ -101,8 +101,8 @@ All runs go through `~/osprey-d246/d246_ns.sh` at `nice -n 19`, from `OspreyFlow
   - Playwright `keyboard/admin-themes.spec.ts` with `admin-index.spec.ts`: 5 passed.
   - `npm test --workspace apps/pages`: 1859 passed, 3 failed:
     - `assetsTraversal` and `foundation`, the two known probes;
-    - `buildLayout.test.ts` MP20, AD4c's: its plant still took out the old `fonts.json` copy line. It was fixed in `d96111035` (12 of
-      12) and the fix was cherry-picked to `away/AD4c`.
+    - `buildLayout.test.ts` MP20, AD4c's: its plant still took out the old `fonts.json` copy line. It was fixed in `e8d20b40c` (12 of
+      12) and the fix was cherry-picked to `away/AD4c` as `d96111035`.
   - `npm run lint`, `npm run typecheck`, `node scripts/no_react_check.mjs` and `ruff check .` are clean.
   - The Python list: see the last section.
 - **Planted faults at the real call site** (`~/.cache/ad4c_tools/plants_e.py`, each restored from git). **All 12 went red:**
