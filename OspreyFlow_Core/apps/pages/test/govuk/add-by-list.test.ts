@@ -19,6 +19,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { batchConduit } from "./batchConduit.js";
 import type { BatchWorld, Level, Recorded } from "./batchConduit.js";
 import type { Case } from "./casesConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 const CASE = "c-harbour";
 const UNIT = "harbour-unit";
@@ -91,7 +92,7 @@ describe("add many from a list", () => {
     expect(mainText(res.text)).toContain("Add many to the graph: Harbour watch");
     expect(res.text).toContain('<textarea class="input" id="add-identifiers" name="identifiers"');
     expect(res.text).toMatch(/<input type="checkbox" id="add-with-links" name="with_links" value="yes">/);
-    expect(w.fixture.cases.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`]);
+    expect(w.fixture.cases.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, ...FRAME_READS]);
     expect(w.fixture.calls).toEqual([]);
   });
 

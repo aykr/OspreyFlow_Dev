@@ -60,6 +60,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, NOT_FOUND_VIEW, openedOf, savedViewConduit } from "./savedViewConduit.js";
 import type { Item, Link, Reader, SavedViewConduit, SavedViewConduitOptions, View } from "./savedViewConduit.js";
+import { FRAME_READS } from "../support/frameRead.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
@@ -237,7 +238,7 @@ describe("the saved view page (scenario GV)", () => {
     const w = await world();
     const res = await getAs(w, viewPath("v-small"));
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([viewCall("v-small")]);
+    expect(calls(w.conduit)).toEqual([viewCall("v-small"), ...FRAME_READS]);
     const nonce = /'nonce-([^']+)'/.exec(String(res.headers["content-security-policy"]))?.[1];
     expect(nonce).toBeDefined();
     const scripts = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1] as string);
@@ -288,6 +289,7 @@ describe("the saved view page (scenario GV)", () => {
     expect(bad.text).not.toContain("<table");
   });
 
+  // Given 30 s, as CS61 is: with the frame's two reads on each render, its many renders passed 5 s (the frame's catch-up).
   it("GV3: 4,213 items: Rows 1 to 100 of 4,213, page links reach every row, the last page says 4,201 to 4,213; a page past the last is the 404 page", async () => {
     const w = await world();
     const first = await getAs(w, viewPath("v-big"));
@@ -316,7 +318,7 @@ describe("the saved view page (scenario GV)", () => {
       expect(res.status, extra).toBe(404);
       expect(withoutNonce(res.text), extra).toBe(nowhere);
     }
-  });
+  }, 30_000);
 
   it("GV4: two readers of different clearance each see only what the route sent them, keyed by the session, with no count beyond their rows", async () => {
     const w = await world({ clearances: ["OFFICIAL-SENSITIVE", "OFFICIAL"] });
@@ -332,8 +334,8 @@ describe("the saved view page (scenario GV)", () => {
     expect(captionOf(casey.text, ENTITIES)).toBe("Entities in this view, 3. Sorted by name, A to Z. Rows 1 to 3 of 3.");
     expect(captionOf(casey.text, LINKS)).toBe("Links in this view, 1. Sorted by link, A to Z. Rows 1 to 1 of 1.");
     expect(dataBlockOf(casey.text)).toBe(dataBlockOf(alex.text));
-    // Each read was made with the reader's own token, once per render.
-    expect(w.conduit.calls.map((c) => c.headers["authorization"])).toEqual([`Bearer ${w.readers[0]!.token}`, `Bearer ${w.readers[1]!.token}`, `Bearer ${w.readers[0]!.token}`]);
+    // Each read was made with the reader's own token, once per render: the view's, then the frame's two (slices HM2 and SB2).
+    expect(w.conduit.calls.map((c) => c.headers["authorization"])).toEqual([0, 1, 0].flatMap((i) => [1, 2, 3].map(() => `Bearer ${w.readers[i]!.token}`)));
   });
 
   it("GV5: a view past the cap: the figure and the three options in words; no canvas, no module, no table", async () => {

@@ -226,6 +226,7 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(res.text).not.toContain("The graph as tables");
   });
 
+  // Given 30 s, as CS61 is: with the frame's two reads on each render, its many renders passed 5 s (the frame's catch-up).
   it("GV19: 4,213 items: the caption says Rows 1 to 100 of 4,213; Next page reaches every row", async () => {
     const w = await world();
     const first = await getAs(w, viewPath("v-big"));
@@ -245,7 +246,7 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(seen).toHaveLength(4213);
     expect(new Set(seen).size).toBe(4213);
     for (const extra of ["&entities=44", "&entities=0", "&entities=x", "&entities=2&entities=3"]) expect((await getAs(w, viewPath("v-big", extra))).status, extra).toBe(404);
-  });
+  }, 30_000);
 
   it("GV20: a sort by a link sorts the whole set, then pages it; aria-sort and the caption say how", async () => {
     const w = await world();
@@ -307,7 +308,7 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(table(res.text, "matrix-links")?.headers).not.toContain("Rarity");
     expect(unescape(textOf(res.text))).toContain("Sorting links by connection strength is offered on the live graph.");
     expect(w.conduit.calls.map((c) => c.url).filter((u) => /connection-strength|rarity/.test(u))).toEqual([]);
-    expect(w.conduit.calls).toHaveLength(1);
+    expect(w.conduit.calls).toHaveLength(3); // the view, then the frame's two reads (slices HM2 and SB2)
     for (const source of [read(PAGES_DIR, "modules", "matrix.ts"), read(PAGES_DIR, "server", "views", "matrixWords.ts")]) expect(source).not.toMatch(/connection-strength|\/rarity/);
   });
 

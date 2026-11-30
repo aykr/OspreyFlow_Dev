@@ -41,10 +41,11 @@ def docker_cp_of(present: set[str]) -> Any:
 
     def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         if "exec" in command and any(
-            f in w for w in command for f in ("model-settings/models.yaml", "map-settings/maps.yaml")
+            f in w for w in command
+            for f in ("model-settings/models.yaml", "map-settings/maps.yaml", "appearance-settings")
         ):
-            # ADR-135 Amendment 2, ADR-147: a fresh deployment's Conduit holds no models file and
-            # no maps file yet.
+            # ADR-135 Amendment 2, ADR-147, ADR-152 Amendment 6: a fresh deployment's Conduit holds
+            # no models file, no maps file and no appearance file yet.
             return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
         assert "cp" in command, command
         source, target = command[-2], Path(command[-1])

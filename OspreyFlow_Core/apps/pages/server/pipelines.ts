@@ -159,7 +159,7 @@ async function studioPipelinesGet(req: Request, res: Response): Promise<void> {
   );
 }
 
-export const studioPipelines: PageModule = { ...PAGE, handler: studioPipelinesGet };
+export const studioPipelines: PageModule = { ...PAGE, place: { area: "studio", id: "pipelines" }, handler: studioPipelinesGet };
 
 // ------------------------------------------------------------------------------------------------- the GOV.UK tree
 
@@ -258,4 +258,4 @@ async function govukPipelinesGet(req: Request, res: Response): Promise<void> {
   draw(res, 200, outcome, caseId);
 }
 
-export const studioPipelinesGovuk: PageModule = { ...PAGE, trees: ["govuk"], handler: govukPipelinesGet };
+export const studioPipelinesGovuk: PageModule = { ...PAGE, trees: ["govuk"], place: { area: "studio", id: "pipelines" }, handler: govukPipelinesGet };

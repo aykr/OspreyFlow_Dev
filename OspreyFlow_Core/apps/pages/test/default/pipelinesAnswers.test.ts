@@ -210,6 +210,8 @@ describe("an answer the page must not draw", () => {
 
   it("AN6: govuk: a pipeline asked for in a case that loads into no dataset is a path nothing serves", async () => {
     const w = await make("govuk", person({ cases: [caseRow({ datasets: [], dataset_ids: [] })], pipelines: [VISITS] }));
+    // The sign-in's own Home render reads Home's figures and the frame's (slices HM1, HM2): not this page's.
+    w.conduit.calls.length = 0;
     const res = await w.get(ONE);
     expect(res.status).toBe(404);
     expect(textOf(res.text)).toContain(NOT_FOUND);

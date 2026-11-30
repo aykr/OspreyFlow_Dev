@@ -927,6 +927,46 @@ def backup_maps_file(compose_file: Path, destination: Path) -> Path | None:
     return destination
 
 
+#: ADR-152 Amendment 6 point 3: the appearance file and the logo, in the Conduit's own volume.
+APPEARANCE_FOLDER_IN_CONDUIT = "/run/osprey/appearance-settings"
+APPEARANCE_FILES = ("appearance.yaml", "appearance-logo.png", "appearance-logo.svg")
+
+
+def backup_appearance_files(compose_file: Path, destination: Path) -> list[Path]:
+    """The appearance file and the logo (*Admin › Themes*), from the Conduit's own volume, byte for
+    byte: each named file read as base64 in the container (the logo is binary), never the lock
+    file beside them. A fresh deployment has none, and nothing is written."""
+    names = " ".join(APPEARANCE_FILES)
+    read = (
+        f"cd {APPEARANCE_FOLDER_IN_CONDUIT} 2>/dev/null || exit 0; "
+        f'for f in {names}; do if [ -f "$f" ]; then printf "%s " "$f"; base64 "$f" | tr -d "\\n"; '
+        "echo; fi; done"
+    )
+    compose = _compose(compose_file)
+    try:
+        text = _run([*compose, "exec", "-T", "api", "sh", "-c", read], item="appearance")
+    except BackupFailed:
+        text = _run(
+            [*compose, "run", "--rm", "--no-deps", "-T", "--entrypoint", "sh", "api", "-c", read],
+            item="appearance",
+        )
+    import base64
+
+    written: list[Path] = []
+    for line in text.splitlines():
+        name, _, encoded = line.strip().partition(" ")
+        if name not in APPEARANCE_FILES:
+            continue
+        destination.mkdir(parents=True, exist_ok=True)
+        path = destination / name
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as out:
+            out.write(base64.b64decode(encoded, validate=True))
+        os.chmod(path, 0o600)
+        written.append(path)
+    return written
+
+
 def _take_set(
     compose_file: Path,
     target: Path,
@@ -980,6 +1020,9 @@ def _take_set(
     maps_file = backup_maps_file(compose_file, target / "config" / "maps.yaml")
     if maps_file is not None:
         written.append(("maps", maps_file))
+    # ADR-152 Amendment 6 point 3: the appearance file and the logo, as the maps file is.
+    for appearance in backup_appearance_files(compose_file, target / "config" / "appearance"):
+        written.append(("appearance", appearance))
 
     entries = []
     for item, path in written:

@@ -33,6 +33,8 @@ export interface Reply {
   json: unknown;
   /** The body as text: a release's file is text. */
   text: string;
+  /** The answer's media type alone (`image/png`), when it said one (slice AD4b: the logo's kind). */
+  type?: string;
 }
 
 export interface Call {
@@ -46,6 +48,9 @@ export interface Call {
   /** A call that waits for a model (slice GA1b): its own bound, in place of the upstream setting's. When it fires the call is abandoned
    * and `ConduitDeadline` is thrown; the Conduit may still finish. */
   deadline?: AbortSignal;
+  /** A file's bytes, sent as they are with their own type and a computed length, never logged (slice AD4b: the Themes logo, PNG or
+   * SVG). Never with `json`. */
+  bytes?: { data: Buffer; type: "image/png" | "image/svg+xml" };
 }
 
 /** The Conduit could not be reached, or gave no answer in time. The reason is never kept: it could name an address. */
@@ -76,12 +81,17 @@ export async function conduitFor(
     const url = new URL(call.path, base);
     for (const [key, value] of Object.entries(call.query ?? {})) url.searchParams.set(key, String(value));
     const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: "application/json" };
-    let body: string | undefined;
+    let body: string | Blob | undefined;
     if (call.json !== undefined) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(call.json);
+    } else if (call.bytes !== undefined) {
+      // A Blob of the bytes: fetch sends its length, computed, and the type is set here, once.
+      headers["Content-Type"] = call.bytes.type;
+      body = new Blob([new Uint8Array(call.bytes.data)]);
     }
-    if (call.deadline !== undefined) return waiting(url, call.method ?? "GET", headers, body, call.deadline, log);
+    // A call that waits for a model sends JSON, never bytes (no caller has both).
+    if (call.deadline !== undefined && !(body instanceof Blob)) return waiting(url, call.method ?? "GET", headers, body, call.deadline, log);
     let response: Response;
     try {
       response = await fetch(url, {
@@ -109,7 +119,8 @@ export async function conduitFor(
       json = undefined;
     }
     if (response.status >= 500) log(`pages: studio: the Conduit answered ${response.status}`);
-    return { status: response.status, json, text };
+    const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+    return { status: response.status, json, text, ...(type ? { type } : {}) };
   };
 }
 

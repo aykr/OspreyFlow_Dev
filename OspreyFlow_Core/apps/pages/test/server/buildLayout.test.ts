@@ -233,7 +233,8 @@ function build(fault: "none" | "tree" | "bundle" | "external" | "fontList", pare
     tree: (t: string) => t.replace(/^cpSync\(join\(root, "tree-govuk"\).*$/m, ""),
     bundle: (t: string) => t.replace(/^await build\(\{[\s\S]*?^\}\);$/m, ""),
     external: (t: string) => t.replace("  bundle: true,\n", '  bundle: true,\n  external: ["@ospreyflow/glass-shared"],\n'),
-    fontList: (t: string) => t.replace(/^cpSync\(.*"fonts\.json".*$/m, ""),
+    // The list is written filtered to its map-glyphs entries since AD4c (GF2's FR20): the write is what is taken out.
+    fontList: (t: string) => t.replace(/^writeFileSync\(join\(out, "fonts\.json"\).*$/m, ""),
   };
   const changed = edits[fault](text);
   if (fault !== "none" && changed === text) throw new Error(`build.mjs no longer has the text this test takes out for "${fault}": update the test`);
