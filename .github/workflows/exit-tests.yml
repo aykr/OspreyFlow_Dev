@@ -29,6 +29,11 @@ defaults:
     working-directory: OspreyFlow_Core
     shell: bash
 
+# CI's own Python (`ci.yml`'s `UV_PYTHON`): without it the runner's 3.14 is taken, and the end-to-end criterion's
+# collection fails on a `TypedDict(closed=…)` (exit-tests run #3, 30 November 2026).
+env:
+  UV_PYTHON: "3.12"
+
 jobs:
   # The two exit tests a hosted runner holds (the owner, 30 November 2026). The built Glass bundle needs Node and no
   # stack. The Phase 8 end-to-end criterion runs the app in process against real ArcadeDB, PostgreSQL and Valkey on
@@ -163,6 +168,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
       - run: uv sync
+      # The committed osprey.yaml leaves components.storage.ingest at its default, /var/lib/osprey/ingest, which the
+      # runner's user cannot create (run #3: the seed refused in a second). Made here once, owned by the runner's user,
+      # and the deployment mounts the same folder.
+      - name: Make the default ingest folder
+        run: sudo mkdir -p /var/lib/osprey/ingest && sudo chown "$(id -u):$(id -g)" /var/lib/osprey/ingest
       - name: Seed the ingest drop folder
         run: PYTHONPATH=.:packages:../OspreyFlow_Build uv run python -m scripts.seed_ingest_folder --osprey-config osprey.yaml
       - name: Render, build, launch and seed a local-lite deployment with a demo analyst
