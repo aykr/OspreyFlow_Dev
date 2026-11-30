@@ -201,6 +201,16 @@ describe("site plans (scenario MP, GG5e1)", () => {
     expect(w.conduit.calls.filter((c) => c.method === "POST").length).toBe(2);
   });
 
+  it("MP49: a marking above this deployment's highest (the route's 422 above_the_deployments_highest_marking) is said as a marking refusal, not as a picture's", async () => {
+    const w = await world({ deploymentCeiling: "OFFICIAL", readers: [{ clearance: "SECRET" }] });
+    const high = await upload(w, pngOf(800, 600), "yard.png", 0, true, "OFFICIAL-SENSITIVE");
+    expect(high.status).toBe(422);
+    expect(mainText(high.text)).toContain(SITE_WORDS.markingAboveDeployment);
+    expect(mainText(high.text)).not.toContain(SITE_WORDS.onlyPicture);
+    expect(high.text).not.toContain("so it was not added");
+    expect(w.conduit.calls.filter((c) => c.method === "POST").length).toBe(1);
+  });
+
   it("MP49: a marking above this case's ceiling (the route's 409 above_the_ceiling) is said in words; the route's detail never", async () => {
     const w = await world({ cases: [{ id: CASE, owning_unit: UNIT, ceiling: "OFFICIAL" }], readers: [{ clearance: "SECRET" }] });
     const high = await upload(w, pngOf(800, 600), "yard.png", 0, true, "OFFICIAL-SENSITIVE");

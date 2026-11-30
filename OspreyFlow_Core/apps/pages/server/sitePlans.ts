@@ -293,6 +293,7 @@ async function uploadPost(req: Request, res: Response): Promise<void> {
     const refused = (reply.json as Record<string, unknown> | undefined)?.["error"];
     if (reply.status === 422 && refused === "not_a_marking") return await drawList(req, res, conduit, at, { status: 422, problem: SITE_WORDS.noMarking });
     if (reply.status === 409 && typeof refused === "string" && refused.startsWith("above_")) return failedPage(res, at, 409, SITE_WORDS.markingTooHigh);
+    if (reply.status === 422 && refused === "above_the_deployments_highest_marking") return failedPage(res, at, 422, SITE_WORDS.markingAboveDeployment);
     if (reply.status === 422) return failedPage(res, at, 422, SITE_WORDS.onlyPicture);
     if (reply.status === 403) return failedPage(res, at, 403, SITE_WORDS.notEditor);
     if (reply.status === 404) return notFound(res);

@@ -64,6 +64,8 @@ export interface SitesConduitOptions {
   /** The basemap's archive, or none. */
   archive?: Buffer;
   answers?: Record<string, { status: number; body: unknown }>;
+  /** The deployment's highest marking (ADR-148 decision 10, `OSPREY_HIGHEST_MARKING`); none, the scheme's highest. */
+  deploymentCeiling?: string;
 }
 
 export interface Seen {
@@ -211,7 +213,12 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
           if (marking === undefined || !CLASSIFICATIONS.includes(marking)) return send(res, 422, { error: "not_a_marking", detail: "a site plan needs a marking: choose one of this deployment's classifications" });
           const clearance = reader.clearance ?? "SECRET";
           if (CLASSIFICATIONS.indexOf(marking) > CLASSIFICATIONS.indexOf(clearance)) return send(res, 409, { error: "above_your_clearance", detail: `${marking} is above your own clearance, ${clearance}` });
-          // The case's ceiling, after the reader's clearance, as `refuse_site_marking` judges it.
+          // The deployment's highest marking, then the case's ceiling, after the reader's clearance, as `refuse_site_marking` judges them.
+          const highest = options.deploymentCeiling ?? "SECRET";
+          if (CLASSIFICATIONS.indexOf(marking) > CLASSIFICATIONS.indexOf(highest)) {
+            const words = `This file is marked above this deployment's highest marking, ${highest}, so it was not added. Mark it no higher than ${highest}.`;
+            return send(res, 422, { error: "above_the_deployments_highest_marking", detail: words, problems: [words] });
+          }
           const ceiling = options.cases.find((c) => c.id === caseId)?.ceiling ?? "SECRET";
           if (CLASSIFICATIONS.indexOf(marking) > CLASSIFICATIONS.indexOf(ceiling))
             return send(res, 409, { error: "above_the_ceiling", detail: `${marking} is above this case's ceiling, ${ceiling}: no site plan in this case may be marked above ${ceiling}` });
