@@ -302,3 +302,14 @@ what was measured.
 Noto Sans. Nothing is fetched from another origin. GG5b2's page may leave the labels as they are.
 
 **For the 0.7.1 backlog:** CI does not run `map-module-empty-glyphs.spec.ts` either (GG5a's `ci-wiring.patch`, the row above).
+
+**The first check run at the end of this round was red for two causes that are not this part's.**
+
+1. **The page tests (174 failed, 41 errors):** `listen`/`connect EADDRNOTAVAIL` on `127.0.0.1`, and 5-second timeouts. My own
+   background run of the checks overlapped the line's run of the same checks, while other lanes' tests were also running.
+   Run alone straight after: 67 files, 1381 tests passed, with no `EADDRNOTAVAIL`. That the overlap and the load caused it is an
+   inference: the ports were not counted while it was red.
+2. **`test_upgrade_stamp.py` (4 failed), in the line's scan run:** the run crossed midnight UTC. The test sets `TODAY` once, when
+   the file is loaded (line 57), and the commands under test read the date when they run. Run alone after midnight: 24 passed.
+
+**For the 0.7.1 backlog:** `test_upgrade_stamp.py` fails any run that crosses midnight UTC.
