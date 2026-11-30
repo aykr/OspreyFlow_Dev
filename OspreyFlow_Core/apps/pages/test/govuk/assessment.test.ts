@@ -38,6 +38,7 @@ import { ASSESSMENT_WORDS, CENSUS } from "../../server/views/assessmentWords.js"
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { EDITOR_NEEDED, assessmentConduit, assessmentWorld } from "./assessmentConduit.js";
 import type { AssessmentConduit, AssessmentConduitOptions, Call, World } from "./assessmentConduit.js";
@@ -591,6 +592,7 @@ describe("the page's lists, its failures and its tree", () => {
       "GET /v1/yardstick",
       `GET /v1/investigations/${CASE}/views`,
       `GET /v1/investigations/${CASE}/views/v-orders`,
+      ...FRAME_READS,
     ]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toMatch(/^Bearer /);
