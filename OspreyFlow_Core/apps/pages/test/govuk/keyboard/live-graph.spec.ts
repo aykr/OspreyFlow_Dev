@@ -46,7 +46,8 @@ const LINE = {
 };
 
 async function tabTo(page: Page, target: Locator): Promise<void> {
-  for (let i = 0; i < 60; i += 1) {
+  // A whole lap of the page, the frame's stops with it: the Icons menu's first picker is 61 Tabs on from its own button.
+  for (let i = 0; i < 80; i += 1) {
     await page.keyboard.press("Tab");
     if (await target.evaluate((element) => element === document.activeElement)) return;
   }
@@ -823,7 +824,7 @@ test("LI1: Set picture… from the item's menu by the backslash, End and Enter; 
   await expect(file).toBeFocused();
   await file.setInputFiles({ name: "pier-office.png", mimeType: "image/png", buffer: PICTURE_PNG });
   await page.keyboard.press("Tab");
-  await expect(page.getByLabel("Marking")).toBeFocused();
+  await expect(page.getByLabel("Marking", { exact: true })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Legal basis")).toBeFocused();
   await page.keyboard.type("Synthetic test");

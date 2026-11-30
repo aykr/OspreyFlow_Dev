@@ -134,8 +134,9 @@ test.describe("the Ask & Chat page with scripts", () => {
   test("AK7: Tab to Save as a view under the graph fact's answer, Enter: the answer again, saying the view was saved, with its link", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      // The skip link, the sign-out, the pending proposal's two review buttons, Show all on graph, the view's name, then Save as a view.
-      for (let i = 0; i < 6; i += 1) await page.keyboard.press("Tab");
+      // The skip link, the frame's place, the sign-out and Your account, the pending proposal's two review buttons, Show all on graph,
+      // the view's name, then Save as a view.
+      for (let i = 0; i < 8; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` })).toBeFocused();
       await expect(page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` })).toHaveValue(`Answer: ${SHOWN_QUESTION}`);
       await page.keyboard.press("Tab");
@@ -150,7 +151,7 @@ test.describe("the Ask & Chat page with scripts", () => {
   test("AK8: Tab to Show all on graph under the graph fact's answer, Enter: the live graph, saying how many items are on it", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      for (let i = 0; i < 5; i += 1) await page.keyboard.press("Tab");
+      for (let i = 0; i < 7; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: `Show all on graph for “${SHOWN_QUESTION}”` })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}/cases/graph?case=c-harbour&answer=q-graph-in`);

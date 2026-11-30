@@ -333,8 +333,12 @@ test.describe("a case's saved views with scripts", () => {
   test("CK10 (CS72): Enter on Settings and access opens the case's settings page; its stops come in order; Enter on the way back returns to the case", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      // The timeline's link (slice GG3c) comes between the boards' and the settings'.
+      // The timeline's link (slice GG3c), Explore's and Find connections' (slice GG4g) come between the boards' and the settings'.
       await page.getByRole("link", { name: "The case's timeline" }).focus();
+      await page.keyboard.press("Tab");
+      expect(await focused(page)).toBe("a: Explore the case's data");
+      await page.keyboard.press("Tab");
+      expect(await focused(page)).toMatch(/^a: Find connections/);
       await page.keyboard.press("Tab");
       expect(await focused(page)).toBe("a: Settings and access");
       await page.keyboard.press("Enter");
