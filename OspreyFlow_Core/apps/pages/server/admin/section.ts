@@ -23,7 +23,15 @@ export type SectionOutcome =
    * A page: the template under `tree-govuk/`, its context, its status. `frame` asks the page to read the side navigation after the
    * section has decided: true for a page the person may read, false for one that says only that the session ended or a read failed.
    */
-  | { kind: "page"; status: number; template: string; context: Record<string, unknown>; frame: boolean }
+  | {
+      kind: "page";
+      status: number;
+      template: string;
+      context: Record<string, unknown>;
+      frame: boolean;
+      /** The person's rights, when the section has just read them itself (`GET /v1/me/rights`): the frame then reads them no second time. */
+      rights?: readonly string[];
+    }
   /** A `303` after a write (a later section's): never carrying a secret or a one-time answer (the drafts' convention 4). */
   | { kind: "see-other"; location: string };
 

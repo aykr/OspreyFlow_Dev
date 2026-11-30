@@ -67,7 +67,7 @@ export class PageRegistrationError extends Error {
 const PLAIN_PATH = /^\/(?:[a-z0-9._~-]+(?:\/[a-z0-9._~-]+)*)?$/;
 const METHODS: readonly string[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 /** Paths the server answers itself: a page may not take one, or sit under one (`/` is the home page). */
-const OWNED = ["/session", "/healthz", "/assets/pages", "/v1"];
+const OWNED = ["/session", "/healthz", "/assets/pages", "/assets/govuk", "/v1"];
 /** `FUNCTIONS.yaml` beside the package (`dist/FUNCTIONS.yaml` in the build, which copies it). */
 const FUNCTIONS_FILE = fileURLToPath(new URL("../FUNCTIONS.yaml", import.meta.url));
 

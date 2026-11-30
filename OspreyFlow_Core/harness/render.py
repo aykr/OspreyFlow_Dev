@@ -307,16 +307,23 @@ class GovukIdentityNeedsABuild(RuntimeError):
     def __init__(self) -> None:
         super().__init__(
             "refusing to render: appearance.govuk_identity is on, and this render pulls the "
-            "workspace image. The release's images are default builds and hold no GDS Transport, "
-            "which is licensed for services on GOV.UK domains only, so the type would fall back "
-            "to arial in silence. Build the workspace from a checkout (start --build, or "
-            "components.source_path) for the GOV.UK identity, or leave the switch off"
+            "workspace image (or the page service's). The release's images are default builds "
+            "and hold no GDS Transport, which is licensed for services on GOV.UK domains only, "
+            "so the type would fall back to arial in silence. Build the workspace and the page "
+            "service from a checkout (start --build, or components.source_path) for the GOV.UK "
+            "identity, or leave the switch off"
         )
 
 
 #: Added to the workspace image's tag when the GOV.UK identity switch is on for the deployment:
 #: its image is a different image (it holds GDS Transport's files), so it is a different tag.
 GOVUK_IMAGE_TAG_SUFFIX = "-govuk"
+
+#: The images a deployment with the GOV.UK identity switched on builds with the switch, and
+#: tags `-govuk`: the workspace (PL7c) and the page service (slice GF2, the owner's O-F2 (a) of
+#: 28 November 2026: PL7c's rule applied to the second image). Each holds the identity's files
+#: only then.
+GOVUK_IDENTITY_SERVICES = ("workspace", "pages")
 
 
 def wants_govuk_identity(config: OspreyConfig) -> bool:
@@ -663,7 +670,7 @@ def service_images(config: OspreyConfig, *, build_context: str = "../../..") -> 
         # that does not rebuild runs whatever its tag last held (the default deployment would
         # serve the face, or the GOV.UK one fall back to arial in silence). Every other
         # deployment, and every other service, keeps the tag it had.
-        govuk = service == "workspace" and wants_govuk_identity(config)
+        govuk = service in GOVUK_IDENTITY_SERVICES and wants_govuk_identity(config)
         kind = GOVUK_IMAGE_TAG_SUFFIX if govuk else ""
         if building:
             return ServiceImage(
@@ -1106,7 +1113,7 @@ def compose_services(config: OspreyConfig, images: Sequence[ServiceImage]) -> di
             # `docker compose up` resolves without rebuilding. `dockerfile` is relative to
             # `context`, which is the repository root, so it stays repo-root-relative.
             stanza: dict[str, Any] = dict(entry.build_stanza())
-            if entry.service == "workspace" and wants_govuk_identity(config):
+            if entry.service in GOVUK_IDENTITY_SERVICES and wants_govuk_identity(config):
                 # ADR-152 decision 14 (the owner's ruling of 21 November 2026): GDS Transport's
                 # files are in the workspace's bundle only for a deployment whose GOV.UK
                 # identity switch is on. Off, no `args` key is written, so a deployment that
@@ -2467,8 +2474,8 @@ def render(
                 resolved_source_label=resolved_source_label,
             ),
         )
-    if wants_govuk_identity(config) and not any(
-        i.service == "workspace" and i.building for i in images
+    if wants_govuk_identity(config) and any(
+        i.service in GOVUK_IDENTITY_SERVICES and not i.building for i in images
     ):
         raise GovukIdentityNeedsABuild
     if config.profile is Profile.CLUSTER:

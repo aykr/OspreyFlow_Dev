@@ -727,6 +727,32 @@ def test_the_complete_govuk_tree_with_the_setting_on_renders_without_the_workspa
     assert on_findings(shape, "govuk", files) == []
 
 
+def signin_assets_upstreams(caddyfile: str) -> list[str]:
+    """Where the front proxy sends `/assets/govuk/*` on the sign-in page's name: each `handle` of
+    that path and the `reverse_proxy` it holds (the identity host's block, `harness.site`)."""
+    return re.findall(r"handle /assets/govuk/\* \{\n\s*reverse_proxy (\S+)", caddyfile)
+
+
+@pytest.mark.parametrize("shape", ON_COMPOSE)
+def test_sg22_the_sign_in_assets_reach_the_page_service_once_the_workspace_is_gone(
+    shape: str, tmp_path: Path
+) -> None:
+    """Slice SA1, scenario SG22: on a complete GOV.UK render there is no workspace (I22), and the
+    sign-in page's `/assets/govuk/*` goes to the page service, which serves it; while the tree is
+    partial it goes to the workspace, as before. Planted: the route left on the workspace."""
+    from harness import pages_service as ps
+
+    partial = _render(shape, "govuk", **_on(shape))
+    assert signin_assets_upstreams(partial["Caddyfile"].decode("utf-8")) == [ps.WORKSPACE_UPSTREAM]
+    with a_complete_govuk_tree(tmp_path):
+        files = _render(shape, "govuk", **_on(shape))
+    complete = files["Caddyfile"].decode("utf-8")
+    assert signin_assets_upstreams(complete) == [ps.UPSTREAM]
+    planted = complete.replace(f"handle /assets/govuk/* {{\n\t\treverse_proxy {ps.UPSTREAM}", f"handle /assets/govuk/* {{\n\t\treverse_proxy {ps.WORKSPACE_UPSTREAM}")
+    assert planted != complete
+    assert signin_assets_upstreams(planted) != [ps.UPSTREAM]
+
+
 def test_the_complete_tree_check_is_the_one_function(tmp_path: Path) -> None:
     """The renderer asks `scripts.tree_parity.govuk_tree_state` (PL7a1's), not a check of its own:
     with it patched to say complete, the same refusal; to say partial, the reference."""
@@ -2698,6 +2724,14 @@ VALUES: dict[str, tuple[str, str] | None] = {
     "OSPREY_PAGES_GLYPHS_DIR": ("srv/glyphs", "OSPREY_PAGES_GLYPHS_DIR must be an absolute path"),
     # Node's own, read when the process starts, not by `config.ts`: the CA the organisation signs with.
     "NODE_EXTRA_CA_CERTS": None,
+    # The frame's four (slice GF1), each refused as `AppearanceConfig` refuses it.
+    "OSPREY_PAGES_SERVICE_NAME": ("", "OSPREY_PAGES_SERVICE_NAME must not be empty"),
+    "OSPREY_PAGES_ORGANISATION": ("", "OSPREY_PAGES_ORGANISATION must not be empty"),
+    "OSPREY_PAGES_PHASE": ("gamma", "OSPREY_PAGES_PHASE must be alpha, beta, live or none"),
+    "OSPREY_PAGES_BANNER_TEXT": ("x" * 201, "must be one line of at most 200 characters"),
+    # The GOV.UK identity's switch (slice GF2) and the marking strip's floor (slice SB2).
+    "OSPREY_PAGES_GOVUK_IDENTITY": ("yes please", "OSPREY_PAGES_GOVUK_IDENTITY must be 1 or true"),
+    "OSPREY_PAGES_MARKING": ("", "OSPREY_PAGES_MARKING must be one line of at most 64 characters"),
 }
 
 
@@ -3124,3 +3158,128 @@ def test_the_glyph_check_is_red_for_the_mount_written_read_write_or_taken_out(mo
     assert any("not the tiles folder's fonts/ mounted read-only" in line for line in found), found
     if mode == "read-write":
         assert any(line.endswith("writable") for line in found), found
+
+
+# ---- GF1: the frame's four settings reach the page service, and only its block (scenario FR7, FR8) ---
+#
+# ADR-152 decision 14: "The harness renders them … into `pages`' environment". `service_environment`
+# gains `OSPREY_PAGES_SERVICE_NAME`, `OSPREY_PAGES_ORGANISATION`, `OSPREY_PAGES_PHASE` and
+# `OSPREY_PAGES_BANNER_TEXT` from `appearance`, each left out when `osprey.yaml` sets none (the phase
+# when it is `none`, its default). With the service off nothing changes, byte for byte (Amendment 3).
+
+#: `appearance`'s fields and the variables they become (`apps/pages/server/config.ts`, `frameSettings`).
+FRAME_VARIABLES = {
+    "service_name": "OSPREY_PAGES_SERVICE_NAME",
+    "organisation": "OSPREY_PAGES_ORGANISATION",
+    "phase": "OSPREY_PAGES_PHASE",
+    "banner_text": "OSPREY_PAGES_BANNER_TEXT",
+}
+WITH_BANNER = {**ref.GOVUK_APPEARANCE, "banner_text": "Tell us what you think: synthetic words."}
+
+
+def frame_findings(env: dict[str, str], appearance: dict[str, Any]) -> list[str]:
+    """What is wrong with the service's frame variables against the `appearance` the render was
+    given: a setting not passed, passed with another value, passed when unset, or passed empty."""
+    found: list[str] = []
+    for field, variable in FRAME_VARIABLES.items():
+        want = appearance.get(field)
+        if field == "phase" and want == "none":
+            want = None
+        have = env.get(variable)
+        if have == "":
+            found.append(f"{variable} is set to the empty string")
+        elif want is None and have is not None:
+            found.append(f"{variable} is set though appearance.{field} is not")
+        elif want is not None and have != want:
+            found.append(f"{variable} is {have!r}, not appearance.{field}'s {want!r}")
+    return found
+
+
+@pytest.mark.parametrize(("shape", "brand"), ON_SHAPE_BRANDS, ids=ON_IDS)
+def test_fr7_the_frame_settings_are_in_the_services_block_from_osprey_yaml(shape: str, brand: str) -> None:
+    """FR7: the GOV.UK reference sets the organisation, the service and `beta`; the default brand sets
+    none of them, so none is passed; a banner set in `osprey.yaml` is passed as written."""
+    files = _render(shape, brand, **_on(shape))
+    service = pages_service(shape, files)
+    assert service is not None
+    appearance = dict(ref.GOVUK_APPEARANCE) if brand == "govuk" else {}
+    assert frame_findings(service["env"], appearance) == []
+    if brand == "govuk":
+        assert service["env"]["OSPREY_PAGES_ORGANISATION"] == "Example Organisation"
+        assert service["env"]["OSPREY_PAGES_PHASE"] == "beta"
+        assert "OSPREY_PAGES_BANNER_TEXT" not in service["env"]
+        with_banner = pages_service(shape, _render(shape, brand, appearance=WITH_BANNER, **_on(shape)))
+        assert with_banner is not None
+        assert frame_findings(with_banner["env"], WITH_BANNER) == []
+        assert with_banner["env"]["OSPREY_PAGES_BANNER_TEXT"] == WITH_BANNER["banner_text"]
+    else:
+        assert not set(FRAME_VARIABLES.values()) & set(service["env"])
+
+
+def _an_empty_frame_variable(real: Callable[..., Any]) -> Callable[..., Any]:
+    def planted(config: Any, **kwargs: Any) -> dict[str, str]:
+        environment: dict[str, str] = real(config, **kwargs)
+        environment["OSPREY_PAGES_SERVICE_NAME"] = ""
+        return environment
+
+    return planted
+
+
+@pytest.mark.parametrize("shape", ON_SHAPES)
+def test_fr7_a_frame_variable_set_to_the_empty_string_is_red(shape: str) -> None:
+    """FR7's plant, where the renderer writes the variables (`service_environment`): an unset name
+    passed as the empty string, which the page service would refuse to start on."""
+    with _patched("harness.pages_service", "service_environment", _an_empty_frame_variable):
+        service = pages_service(shape, _render(shape, "ospreyflow", **_on(shape)))
+    assert service is not None
+    assert frame_findings(service["env"], {}) == ["OSPREY_PAGES_SERVICE_NAME is set to the empty string"]
+
+
+@pytest.mark.parametrize("shape", ON_SHAPES)
+def test_fr7_the_page_service_starts_with_the_frame_variables_the_render_writes(shape: str) -> None:
+    """The variables are ones the real `config.ts` accepts: the render's environment, with a
+    banner, run through the service's own start-up check (`_real_start_up_check`)."""
+    files = _render(shape, "govuk", appearance=WITH_BANNER, **_on(shape))
+    assert _the_service_says(shape, files) == []
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_fr8_with_the_service_off_the_frame_settings_change_no_rendered_file(shape: str) -> None:
+    """FR8: the GOV.UK reference sets the names and the phase, so with the service off and those
+    set every rendered file is the reference's, byte for byte; a frame variable written outside the
+    service's block (into the deployment's env file, which every service reads) is red, naming it."""
+    assert ref.differences(shape, "govuk", _render(shape, "govuk")) == []
+    off = _off_as_written(shape, _render(shape, "govuk", **OFF))
+    assert ref.differences(shape, "govuk", off) == []
+
+    def _a_frame_variable(real: Callable[..., Any]) -> Callable[..., Any]:
+        def planted(config: Any) -> str:
+            return str(real(config)) + "OSPREY_PAGES_ORGANISATION=Example Organisation\n"
+
+        return planted
+
+    with _patched("harness.render", "_render_env", _a_frame_variable):
+        found = ref.differences(shape, "govuk", _render(shape, "govuk"))
+    assert found and "OSPREY_PAGES_ORGANISATION" in "\n".join(found), found
+
+
+#: A banner that names the env file's secret, Compose's and Kubernetes' variable forms, and a plain `$`.
+HOSTILE_BANNER = "Costs $5; ${OSPREY_PAGES_SESSION_SECRET} and $(OSPREY_PAGES_TREE) and $$"
+
+
+@pytest.mark.parametrize("shape", ON_SHAPES)
+def test_fr7_a_banner_holding_a_variable_reference_reaches_the_service_as_its_own_words(shape: str) -> None:
+    """The banner is the deployment's own text: Compose must not fill `${…}` from the env file (it
+    would put the session secret on every page) and the chart must not read it as a Secret or let
+    Kubernetes expand `$(…)`. In the compose file every `$` is `$$`; in the chart's values it is a
+    plain value, `$(` escaped as Kubernetes reads it."""
+    appearance = {**ref.GOVUK_APPEARANCE, "banner_text": HOSTILE_BANNER}
+    service = pages_service(shape, _render(shape, "govuk", appearance=appearance, **_on(shape)))
+    assert service is not None
+    written = service["env"]["OSPREY_PAGES_BANNER_TEXT"]
+    if shape in COMPOSE:
+        assert written == HOSTILE_BANNER.replace("$", "$$"), written
+        assert re.search(r"\$(?:\{|[A-Za-z_])", written.replace("$$", "")) is None
+    else:
+        assert not written.startswith(("secret:", "config:")), written
+        assert written == HOSTILE_BANNER.replace("$(", "$$("), written

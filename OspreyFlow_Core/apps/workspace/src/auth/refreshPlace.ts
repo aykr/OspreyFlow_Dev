@@ -14,7 +14,7 @@
 // landing check covers, and a place the rights do not offer is kept as Home. Sign out forgets it.
 import { handOffPending } from "./launcherHandoff";
 import { LAST_GLASS_VIEW_KEY } from "../shell/placeMemory";
-import type { PlaceId } from "../shell/places";
+import type { PlaceId } from "@ospreyflow/glass-shared";
 import { ADDRESS_NOTE_KEY, parseAddress } from "../shell/router";
 import type { StartChoice } from "../shell/startScreen";
 

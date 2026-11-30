@@ -48,7 +48,7 @@ SECTION = "## Scenario OP"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(OP\d+): """)
 PAGE_TEST_NAME = "admin-operations.test.ts"
 EXPECTED_IDS = [f"OP{n}" for n in range(1, 25)]
-BEFORE = [f"AP{n}" for n in range(1, 12)] + [f"AX{n}" for n in range(1, 16)]
+BEFORE = [f"AP{n}" for n in range(1, 65)] + [f"AX{n}" for n in range(1, 16)] + [f"AR{n}" for n in range(1, 23)]
 CAP = "The latest runs are shown, up to 50; older runs are not listed here."
 
 

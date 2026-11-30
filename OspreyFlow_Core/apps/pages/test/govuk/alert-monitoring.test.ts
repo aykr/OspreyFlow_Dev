@@ -27,8 +27,11 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { CONDUIT_DISABLED_DETAIL, DISABLED_ACCOUNT_WORDS } from "@ospreyflow/glass-shared";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
+import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
+import { FRAME_READS, GLASS_PLACE_HREFS, GLASS_PLACE_STOPS } from "../support/frameRead.js";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
@@ -39,6 +42,7 @@ import type { FakeReportConduit, Reader, WorldAlert } from "../support/fakeRepor
 import { request, signIn } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { SESSION_ENDED_WORDS } from "../../server/views/studioWords.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -113,6 +117,8 @@ async function visitAs(reader: Reader, others: Reader[] = [], tree: "govuk" | "d
 async function visitOn(conduit: FakeReportConduit, reader: Reader, tree: "govuk" | "default" = "govuk"): Promise<Visit> {
   const app = appFor(conduit, reader.token, tree);
   const signed = await signIn(app);
+  // The sign-in's own home render asks the frame's rights read (slice HM2): not the page's, so not in the calls a test reads.
+  conduit.calls.splice(0);
   return { conduit, app, cookie: signed.cookie, csrf: signed.csrf, token: reader.token, get: (path) => request(app).get(path).set("Cookie", signed.cookie) };
 }
 
@@ -359,8 +365,11 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(words(junk.text)).toContain("in the last 12 weeks");
     expect(reportCalls(v.conduit)).toEqual([
       `GET /v1/investigations/${CASE}/reports?weeks=4`,
+      ...FRAME_READS,
       `GET /v1/investigations/${CASE}/reports?weeks=12`,
+      ...FRAME_READS,
       `GET /v1/investigations/${CASE}/reports?weeks=12`,
+      ...FRAME_READS,
     ]);
   });
 
@@ -400,7 +409,8 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(leakProblems(seenBySecret, ["Circular flow"])).toEqual(["the page shows \"Circular flow\""]);
     // Each page was asked for with its own reader's bearer, never a service identity or a token shared between the two.
     const tokens = asOfficial.conduit.calls.map((c) => c.authorization);
-    expect(tokens).toEqual([`Bearer ${official.token}`, `Bearer ${secret.token}`]);
+    // Each render's own read and then the frame's two (the places' rights, HM2; the marking scheme, SB2), all with that reader's bearer.
+    expect(tokens).toEqual([...Array<string>(3).fill(`Bearer ${official.token}`), ...Array<string>(3).fill(`Bearer ${secret.token}`)]);
     // The page adds nothing of its own: every table is the route's answer for that reader.
     expect(figuresOnPage(seenByOfficial)["Alerts raised each week"]).toEqual(weeklyFrom(await routeSays(asOfficial.conduit, official.token, CASE)).map(([w, n]) => [day(w), String(n)]));
     expect(figuresOnPage(seenBySecret)["Alerts raised each week"]).toEqual(weeklyFrom(await routeSays(asOfficial.conduit, secret.token, CASE)).map(([w, n]) => [day(w), String(n)]));
@@ -771,6 +781,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
 
   it("AM6: an unsigned request is sent to sign-in and learns nothing of the page", async () => {
     const v = await visitAs(readerOf({}));
+    v.conduit.calls.splice(0);
     const res = await request(v.app).get(`/reports?case=${CASE}`);
     expect(res.status).toBe(302);
     expect(res.headers["location"]).toBe("/session/sign-in");
@@ -795,11 +806,21 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       expect(words(odd.text)).toContain(unreadable);
       expect(mainOf(odd.text)).not.toMatch(/<svg|<table/);
     }
-    // A refused bearer is no figure either, and the word the Conduit used is not shown.
+    // A refused bearer is no figure either, and the word the Conduit used is not shown: it is the ended-session page with its 401 and
+    // the shared words (slice SI2), never the 502 page (the frame catch-up, 29 November 2026).
     v.conduit.next = { status: 401, body: JSON.stringify({ detail: "Not authenticated" }) };
     const refused = await v.get(`/reports?case=${CASE}`);
-    expect(refused.status).toBe(502);
+    expect(refused.status).toBe(401);
     expect(refused.text).not.toContain("Not authenticated");
+    expect(words(refused.text)).toContain(SESSION_ENDED_WORDS);
+    expect(words(refused.text)).not.toContain(unreadable);
+    expect(mainOf(refused.text)).not.toMatch(/<svg|<table/);
+    expect(refused.text).toContain(`href="/session/sign-in?returnTo=${encodeURIComponent(`/reports?case=${CASE}`)}"`);
+    // A disabled account is said as one, by the Conduit's own exact words alone.
+    v.conduit.next = { status: 401, body: JSON.stringify({ detail: CONDUIT_DISABLED_DETAIL }) };
+    const disabled = await v.get(`/reports?case=${CASE}`);
+    expect(disabled.status).toBe(401);
+    expect(words(disabled.text)).toContain(DISABLED_ACCOUNT_WORDS);
     await v.conduit.stop();
     conduits.splice(conduits.indexOf(v.conduit), 1);
     const gone = await v.get(`/reports?case=${CASE}`);
@@ -820,10 +841,12 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect(stops).toEqual([
       "#main Skip to main content",
       "button Sign out",
+      "/account Your account",
       `/reports?case=${CASE}&weeks=4 Last 4 weeks`,
       `/reports?case=${CASE}&weeks=26 Last 26 weeks`,
       `/reports?case=${CASE}&weeks=52 Last 52 weeks`,
       "/ Back to Home",
+      ...FOOTER_TEXTS.map((text, i) => `${FOOTER_HREFS[i]} ${text}`),
     ]);
     expect(mainOf(res.text)).toContain('aria-current="page"');
     // The page adds no action beyond links: no form but sign-out, no input, no select.
@@ -833,6 +856,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
 
   it("AM8: answers GET alone: a write with the anti-forgery token is a path nothing serves", async () => {
     const v = await visitAs(readerOf({}));
+    v.conduit.calls.splice(0);
     for (const method of ["post", "put", "patch", "delete"] as const) {
       const res = await request(v.app)[method](`/reports?case=${CASE}`).set("Cookie", v.cookie).type("form").send({ _csrf: v.csrf });
       expect(res.status, method).toBe(404);
@@ -844,7 +868,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     const official = readerOf({});
     const v = await visitAs(official);
     await v.get(`/reports?case=${CASE}`);
-    expect(reportCalls(v.conduit)).toEqual([`GET /v1/investigations/${CASE}/reports?weeks=12`]);
+    expect(reportCalls(v.conduit)).toEqual([`GET /v1/investigations/${CASE}/reports?weeks=12`, ...FRAME_READS]);
     expect(v.conduit.calls.some((c) => c.path.includes("dashboards"))).toBe(false);
     expect(v.conduit.calls.every((c) => c.authorization === `Bearer ${official.token}`)).toBe(true);
     const page = PAGES.find((p) => p.id === "reports-figures");

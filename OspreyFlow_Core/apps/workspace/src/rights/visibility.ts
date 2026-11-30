@@ -2,11 +2,11 @@
 // never the gate — every route checks its own right — so the Glass leaves out what it would only
 // be refused. While the rights are unknown (`null`) it shows what it always showed, except the
 // Admin area, which appears only once an administration right is known.
-import { placesFor, type PlaceId } from "../shell/places";
+import { placesFor, type PlaceId } from "@ospreyflow/glass-shared";
 
 export type Rights = ReadonlySet<string> | null;
 // ADR-145 decision 1: the Ingest Studio, Admin and Proposed types left the rail for the place
-// switcher (`shell/places.ts`); proposed types are decided on the Studio's Model tab since L2.7.
+// switcher (`packages/glass-shared/src/shell/places.ts`); proposed types are decided on the Studio's Model tab since L2.7.
 // ADR-146 decision 2: Monitoring left the Glass for Rules and Monitoring, a place of its own; its
 // Connection strength (ADR-139), which is not alerts, stayed in the Glass, under More views since ADR-145
 // Amendment 15.

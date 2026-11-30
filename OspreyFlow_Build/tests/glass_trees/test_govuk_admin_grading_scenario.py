@@ -46,7 +46,7 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(GD\d+): """)
 PAGE_TEST_NAME = "admin-grading.test.ts"
 EXPECTED_IDS = [f"GD{n}" for n in range(1, 7)]
 #: The ids before GD's in the `admin` row: AP's, AX's, OP's, SY's, MO's and MG's.
-BEFORE = [f"AP{n}" for n in range(1, 12)] + [f"AX{n}" for n in range(1, 16)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)] + [f"MG{n}" for n in range(1, 33)]
+BEFORE = [f"AP{n}" for n in range(1, 65)] + [f"AX{n}" for n in range(1, 16)] + [f"AR{n}" for n in range(1, 23)] + [f"OP{n}" for n in range(1, 25)] + [f"SY{n}" for n in range(1, 10)] + [f"MO{n}" for n in range(1, 43)] + [f"MG{n}" for n in range(1, 33)]
 
 
 def read(path: Path) -> str:

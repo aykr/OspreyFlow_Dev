@@ -66,7 +66,15 @@ ID = re.compile(r"^AP\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(AP\d+): """)
 PAGE_TEST_NAME = "admin-people.test.ts"
 PATH = "/admin"
-EXPECTED_IDS = [f"AP{n}" for n in range(1, 12)]
+#: AP1 to AP11 (slice AD3a), then the invite's AP12 to AP24 (slice AD3d), proved by its own page test.
+EXPECTED_IDS = [f"AP{n}" for n in range(1, 65)]
+INVITE_TEST = PAGES / "test" / "govuk" / "admin-people-invite.test.ts"
+#: A person's page, their roles and access (slice AD3e1: AP25 to AP37), proved by its own page test.
+PERSON_TEST = PAGES / "test" / "govuk" / "admin-person.test.ts"
+#: Disable, enable, remove and naming an Author (slice AD3e2: AP38 to AP50), proved by their own page test.
+LIFECYCLE_TEST = PAGES / "test" / "govuk" / "admin-person-lifecycle.test.ts"
+#: Who can sign in: the reset, the arrivals and their join, the guests and the add by object id (slice AD3e3: AP51 to AP64).
+SIGN_IN_TEST = PAGES / "test" / "govuk" / "admin-person-sign-in.test.ts"
 EXPECTED_FUNCTIONS = 53  # GG2f2: working-set-batch and working-set-add
 
 #: What each behaviour of the page is, by id: a behaviour with no scenario is one nobody will build or test.
@@ -92,6 +100,18 @@ BRIEF: dict[str, tuple[str, ...]] = {
         "AP10",
     ),
     "each check is red against the real page with one thing changed": ("AP11",),
+    "inviting a person on Keycloak: the form, the offer, the write, the one-time code, the refusals": (
+        "AP12", "AP13", "AP14", "AP15", "AP16", "AP17", "AP18", "AP19", "AP20", "AP21", "AP22", "AP23", "AP24",
+    ),
+    "a person's page: their roles and their access changed, the offer the shared rule's, the Conduit deciding": (
+        "AP25", "AP26", "AP27", "AP28", "AP29", "AP30", "AP31", "AP32", "AP33", "AP34", "AP35", "AP36", "AP37",
+    ),
+    "disabling with Transfer to, enabling, removing, naming an Author": (
+        "AP38", "AP39", "AP40", "AP41", "AP42", "AP43", "AP44", "AP45", "AP46", "AP47", "AP48", "AP49", "AP50",
+    ),
+    "who can sign in: a reset, a one-time code once, the arrivals joined, guests admitted, a person added by object id": (
+        "AP51", "AP52", "AP53", "AP54", "AP55", "AP56", "AP57", "AP58", "AP59", "AP60", "AP61", "AP62", "AP63", "AP64",
+    ),
 }
 
 #: The `admin` row's own columns, as they stood before this slice, apart from `scenario`: nothing else of the row moves.
@@ -151,7 +171,7 @@ def inputs() -> dict[str, Any]:
         "spec_08": read(SPEC_08),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "routes": yaml.safe_load(read(ROUTES))["routes"],
-        "page_test": read(PAGE_TEST),
+        "page_test": read(PAGE_TEST) + "\n" + read(INVITE_TEST) + "\n" + read(PERSON_TEST) + "\n" + read(LIFECYCLE_TEST) + "\n" + read(SIGN_IN_TEST),
         "page_module": read(PAGE_MODULE),
         "section_module": read(SECTION_MODULE),
         "section_list": read(SECTION_LIST),
@@ -183,7 +203,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             )
         if not read_from:
             found.append(f"{row_id} says nothing of what it was read from")
-        if PAGE_TEST_NAME not in page_test:
+        if PAGE_TEST_NAME not in page_test and "admin-people-invite.test.ts" not in page_test and "admin-person.test.ts" not in page_test and "admin-person-lifecycle.test.ts" not in page_test and "admin-person-sign-in.test.ts" not in page_test:
             found.append(f"{row_id} names no page test")
     if list(rows) != EXPECTED_IDS:
         found.append(f"the scenario's ids are {list(rows)}, not {EXPECTED_IDS}")
@@ -268,16 +288,17 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(
             "the admin row's name or where has moved: only its scenario is this slice's to fill"
         )
+    # Since NY1 the needs-you row is Home's (scenario HO, borrowing `/`, the owner's P7 (a)): it is not this slice's to fill.
     needs = rows.get("needs-you")
-    if needs is None or needs["scenario"] != "" or needs["route"] != "":
-        found.append("the needs-you row is not as it was: no scenario and no route")
+    if needs is None or not str(needs["scenario"]).startswith("HO") or needs["route"] != "/":
+        found.append("the needs-you row is not as NY1 left it: Home's scenario and route")
     help_row = rows.get("help")
     if help_row is None or help_row["route"] != "/help":
         found.append("the help row's route is not /help")
     routed = sorted(row["route"] for row in data["functions"] if row.get("route"))
     # slice GR3a's page (`reports-figures`, `/reports`) is the other row with a route; slice RM1a's `/alert-queue` is in the list and no row carries it
-    if routed != ["/help", "/reports"]:
-        found.append(f"the rows that have a route are {routed!r}, not just /help and /reports")
+    if routed != ["/", "/", "/accessibility-statement", "/account", "/help", "/help", "/reports"]:
+        found.append(f"the rows that have a route are {routed!r}, not just / (twice), /accessibility-statement, /account, /help (twice) and /reports")
     return found
 
 
@@ -311,8 +332,9 @@ def module_problems(data: dict[str, Any]) -> list[str]:
         found.append("the Admin section list (sections.ts) does not hold People")
     if 'id: "people"' not in data["section_module"]:
         found.append("the People section does not name its id")
-    if re.search(r"^\s*post\b", data["section_module"], flags=re.MULTILINE):
-        found.append("the People section has a write: it is read-only, GET alone")
+    # Since slice AD3d the section's one write is the invite, its own handler.
+    if not re.search(r"^\s*post: peoplePost,$", data["section_module"], flags=re.MULTILINE):
+        found.append("the People section's write is not its own invite handler")
     if PATH not in " ".join(data["routes"]):
         found.append(f"the route list does not hold {PATH}")
     return found
@@ -556,10 +578,10 @@ PLANTS: list[
         "GOV.UK tree alone",
     ),
     (
-        "the People section given a write",
-        _replace("section_module", "  get: peopleGet,", "  get: peopleGet,\n  post: peopleGet,"),
+        "the People section's write left out",
+        _replace("section_module", "  post: peoplePost,\n", ""),
         module_problems,
-        "GET alone",
+        "invite handler",
     ),
     (
         "People left out of the section list",
@@ -581,7 +603,7 @@ PLANTS: list[
     ),
     (
         "admin left in the known list",
-        _replace("known", '"needs-you",', '"needs-you", "admin",'),
+        _replace("known", '"panel-frames",', '"panel-frames", "admin",'),
         known_list_problems,
         "still holds",
     ),

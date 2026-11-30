@@ -38,6 +38,9 @@ import { ADMIN_WORDS } from "../../server/views/adminWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
+import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
+import { CONDUIT_DISABLED_DETAIL, DISABLED_ACCOUNT_WORDS } from "@ospreyflow/glass-shared";
+import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
 import type { AdminConduit, AdminConduitOptions } from "./adminPeopleConduit.js";
@@ -66,7 +69,7 @@ interface World {
   csrf: string;
 }
 
-interface WorldOptions extends Partial<Omit<AdminConduitOptions, "readers" | "people">> {
+interface WorldOptions extends Partial<Omit<AdminConduitOptions, "readers">> {
   rights?: string[];
 }
 
@@ -214,9 +217,9 @@ describe("the Admin index (the govuk tree)", () => {
     const res = await getAs(w, INDEX);
     expect(res.status).toBe(200);
     const nav = navOf(res.text);
-    expect(nav?.groups).toEqual([{ heading: "People", items: [{ label: "People and roles", href: PEOPLE, current: false }] }]);
+    expect(nav?.groups).toEqual([{ heading: "People", items: [{ label: "People and roles", href: PEOPLE, current: false }, { label: "Roles", href: "/admin?section=roles", current: false }] }]);
     expect(nav?.groups).toEqual(expectedNav([MANAGE_PEOPLE], BUILT));
-    expect(calls(w.conduit)).toEqual(["GET /v1/me/rights"]);
+    expect(calls(w.conduit)).toEqual(["GET /v1/me/rights", ...FRAME_READS]);
     // Planted: every section listed whatever the rights. The same comparison finds it.
     const everything = navGroups(SECTIONS.map((s) => s.right).concat(ADMINISTER_SYSTEM, "read_audit", "manage_models"), undefined);
     expect(everything.length).toBeGreaterThan(1);
@@ -321,7 +324,9 @@ describe("People inside the side navigation", () => {
   it("AX10: one render asks the people, then the roles, then the rights, once each and in that order", async () => {
     const w = await world();
     expect((await getAs(w, PEOPLE)).status).toBe(200);
-    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/me/rights"]);
+    // Since slice AD3d the sign-in kind is read too, for whether the invite is offered (Keycloak only).
+    // Slice AD3e3 reads the refused organisation arrivals after the rows (on Entra ID the guests' setting too).
+    expect(calls(w.conduit)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in", "GET /v1/admin/people/rows", "GET /v1/admin/organisation-arrivals", "GET /v1/me/rights", ...FRAME_READS]);
   });
 
   it("AX11: rights that cannot be read: the index says so with no list (502); a section draws its content with the sentence in place of the side navigation", async () => {
@@ -347,6 +352,14 @@ describe("People inside the side navigation", () => {
     // An ended session at the rights read: the index says to sign in again (401).
     const ended = await world({ rights_answer: { status: 401, body: { detail: "Not authenticated" } } });
     expect((await getAs(ended, INDEX)).status).toBe(401);
+    // A disabled account's 401 is said as one on Admin too (slice SI2's rule, on the pages main moved into `admin/`; the frame
+    // catch-up of 29 November 2026): the index's rights read, and each of People's reads, hand the Conduit's body to the words.
+    const DISABLED = { status: 401, body: { detail: CONDUIT_DISABLED_DETAIL } };
+    for (const [options, path] of [[{ rights_answer: DISABLED }, INDEX], [{ people_answer: DISABLED }, PEOPLE], [{ roles_answer: DISABLED }, PEOPLE]] as const) {
+      const off = await getAs(await world(options), path);
+      expect(off.status, JSON.stringify(options)).toBe(401);
+      expect(textOf(mainOf(off.text)), JSON.stringify(options)).toContain(DISABLED_ACCOUNT_WORDS);
+    }
   });
 
   it("AX12: the side navigation is labelled, a heading for each group, the React place's order whatever the file's line order, the current page marked", async () => {
@@ -363,11 +376,12 @@ describe("People inside the side navigation", () => {
     const backwards = navGroups([MANAGE_PEOPLE, ADMINISTER_SYSTEM], "people", [...SECTIONS].reverse());
     expect(backwards).toEqual(forwards);
     // Planted: the order taken from the file's lines (a section appended out of order lands last) is caught by the same comparison.
-    const appended = [...SECTIONS, { ...(SECTIONS[0] as (typeof SECTIONS)[number]), id: "roles", label: "Roles", order: 2 }];
+    // (Since slice AD3f1 Roles is a real section at place 2, so the plant is a section at place 3.)
+    const appended = [...SECTIONS, { ...(SECTIONS[0] as (typeof SECTIONS)[number]), id: "later", label: "Later", order: 3 }];
     const inLineOrder = appended.map((s) => s.id);
     const drawn = navGroups([MANAGE_PEOPLE], undefined, [...appended].reverse()).flatMap((g) => g.items.map((i) => i.label));
-    expect(drawn).toEqual(["People and roles", "Roles"]);
-    expect(inLineOrder.reverse()).not.toEqual(["people", "roles"]);
+    expect(drawn).toEqual(["People and roles", "Roles", "Later"]);
+    expect(inLineOrder.reverse()).not.toEqual(["people", "roles", "later"]);
   });
 
   it("AX13: one heading of the first level, no skipped level, no script, handler or inline style, links only", async () => {
@@ -390,9 +404,9 @@ describe("People inside the side navigation", () => {
   it("AX14: the stops are the skip link, the sign-out, each side-navigation link in order, then the section's own", async () => {
     const w = await world({ rights: [MANAGE_PEOPLE] });
     const index = await getAs(w, INDEX);
-    expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", undefined, PEOPLE, "/"]);
+    expect(focusable(index.text).map((s) => s.href)).toEqual(["#main", "/admin", undefined, "/account", PEOPLE, "/admin?section=roles", "/", ...FOOTER_HREFS]);
     const people = await getAs(w, PEOPLE);
-    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "People and roles", "What each role and right lets a person do", "Back to Home"]);
+    expect(focusable(people.text).map((s) => s.text)).toEqual(["Skip to main content", "Admin", "Sign out", "Your account", "People and roles", "Roles", "Invite a person", "Alex Example", "What each role and right lets a person do", "Back to Home", ...FOOTER_TEXTS]);
   });
 });
 
@@ -412,7 +426,9 @@ describe("the fixture Conduit refuses what the real routes refuse", () => {
     // A DELETE on the rows path is not 405 in the real Conduit: Starlette prefers a later full match to an earlier method-only one, so it
     // reaches `DELETE /v1/admin/people/{user_id}` as a person called "rows" (catch-up of 29 November 2026, probed against the real router).
     // That route asks for the right first; on Keycloak a person it cannot find is 502 `identity_provider_refused`, "no such person".
-    const deleteRows = await fetch(`${w.conduit.url}/v1/admin/people/rows`, { ...as, method: "DELETE" });
+    // The removal checks first that someone would still manage people (`leaves_no_people_manager`), so the world holds a manager.
+    const managed = await world({ people: [account({ id: "p-alex", username: "alex.example", name: "Alex Example", roles: ["osprey-admin"] })] });
+    const deleteRows = await fetch(`${managed.conduit.url}/v1/admin/people/rows`, { headers: { authorization: `Bearer ${managed.token}` }, method: "DELETE" });
     expect([deleteRows.status, await deleteRows.json()]).toEqual([502, { error: "identity_provider_refused", detail: "no such person" }]);
     const unprivileged = await world({ rights: [] });
     const asUnprivileged = await fetch(`${unprivileged.conduit.url}/v1/admin/people/rows`, { headers: { authorization: `Bearer ${unprivileged.token}` }, method: "DELETE" });

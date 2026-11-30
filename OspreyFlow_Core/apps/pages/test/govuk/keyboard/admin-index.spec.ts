@@ -12,12 +12,13 @@ import { MemorySessionStore } from "../../../server/sessionStore.js";
 import { main } from "../../../server/start.js";
 import type { Running } from "../../../server/start.js";
 import { generateSecret } from "../../support/secret.js";
+import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
 import { bearer } from "../../support/studioWorld.js";
 
 /** The index's stops for a holder of the rights to manage people and to administer the system: the coming sections are words, no stop. */
 // The Grading scheme (slice AD3u) follows System: Running, then Policies, as React orders the groups.
 // Themes (slice AD4b) follows System in Running: the GOV.UK tree's own section, offered on the right to administer the system.
-const INDEX_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: People and roles", "a: System", "a: Themes", "a: Grading scheme", "a: Demo packs", "a: Back to Home"];
+const INDEX_TAB_ORDER = ["a: Skip to main content", "a: Admin", "button: Sign out", "a: Your account", "a: People and roles", "a: Roles", "a: System", "a: Themes", "a: Grading scheme", "a: Demo packs", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 let assets: Assets;
 test.beforeAll(async () => {

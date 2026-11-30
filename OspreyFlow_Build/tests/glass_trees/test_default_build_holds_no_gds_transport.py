@@ -49,7 +49,14 @@ from schemas.deployment import OspreyConfig
 from tools.layout import CORE
 from tools.licence_check import _instructions
 
-from harness.render import compose_services, service_images
+from harness.render import (
+    GOVUK_IDENTITY_SERVICES,
+    GOVUK_IMAGE_TAG_SUFFIX,
+    GovukIdentityNeedsABuild,
+    compose_services,
+    render,
+    service_images,
+)
 
 APP = CORE / "apps" / "workspace"
 SCRIPT = APP / "scripts" / "sync_govuk_assets.mjs"
@@ -326,7 +333,7 @@ def render_problems(workspace_build: dict[str, Any], every_build: dict[str, dict
     if not on and "args" in workspace_build:
         out.append(f"the switch is off and the workspace's build still carries arguments: {args!r}")
     for name, build in every_build.items():
-        if name != "workspace" and SWITCH in build.get("args", {}):
+        if name not in GOVUK_IDENTITY_SERVICES and SWITCH in build.get("args", {}):
             out.append(f"{name} is given the switch")
     return out
 
@@ -419,3 +426,220 @@ def test_the_register_check_is_red_when_a_conditional_file_is_in_the_output(
     problems = register_problems(_register(), fonts, identity_output)
     assert len(problems) >= 4 and all(p.startswith("F3 is conditional") for p in problems), problems
 
+
+
+# ------------------------------------------------------------------ slice GF2: the page service's build (O-F2 (a))
+#
+# The same rule for the second image: the page service's real build (`apps/pages/scripts/build.mjs`, with its `--out` flag, into a
+# scratch folder) holds no GDS Transport face, no crown and no rule naming the family by default, and holds all four faces and the
+# crown with the switch on. Its run-time `node_modules` is read from the two things that decide it, since no image is built here
+# (D246: no container from a test run): the lockfile's closure of the service's run-time dependencies, and the Dockerfile's prune.
+# The folders this part reads: `apps/pages/` (`Dockerfile`, `package.json`, the build's own output in a scratch folder) and the
+# root `package-lock.json`, by name; it walks only the scratch output.
+
+PAGES_APP = CORE / "apps" / "pages"
+PAGES_DOCKERFILE = PAGES_APP / "Dockerfile"
+LOCKFILE = CORE / "package-lock.json"
+CROWN_MARK = re.compile(r'class="govuk-crown"|class="govuk-footer__crown"|govuk-crest')
+
+
+def run_pages_build(scratch: Path, *, switch: str | None = None) -> dict[str, bytes]:
+    """The page service's real build into `scratch`, with the switch as given; every file it wrote, `{path: bytes}`."""
+    assert NODE, "node is needed to run the build"
+    env = {k: v for k, v in os.environ.items() if k != SWITCH}
+    if switch is not None:
+        env[SWITCH] = switch
+    done = subprocess.run(  # noqa: S603
+        [NODE, "scripts/build.mjs", "--out", str(scratch)], cwd=PAGES_APP, env=env, capture_output=True, text=True, timeout=600, check=False
+    )
+    assert done.returncode == 0, done.stdout[-2000:] + done.stderr[-2000:]
+    return {p.relative_to(scratch).as_posix(): p.read_bytes() for p in sorted(scratch.rglob("*")) if p.is_file()}
+
+
+def pages_build_problems(files: dict[str, bytes], faces: dict[str, str]) -> list[str]:
+    """The workspace's check, and the crown by its own markup (the page service draws it inline, not as an image). The page
+    service's own stylesheet declares its OFL faces (`packages/design/fonts.json`), so an `@font-face` alone is not a fault
+    here: one naming GDS Transport is, by "names the family"."""
+    out = [p for p in default_build_problems(files, faces) if not p.endswith(": declares an @font-face")]
+    for rel, data in sorted(files.items()):
+        if Path(rel).suffix in TEXT_SUFFIXES | {".njk"} and CROWN_MARK.search(data.decode("utf-8", "replace")):
+            out.append(f"{rel}: draws the crown")
+        if rel.startswith("govuk-identity/"):
+            out.append(f"{rel}: the identity's folder")
+    return out
+
+
+@pytest.fixture(scope="module")
+def pages_default(tmp_path_factory: pytest.TempPathFactory) -> dict[str, bytes]:
+    return run_pages_build(tmp_path_factory.mktemp("pages-default") / "out")
+
+
+@pytest.fixture(scope="module")
+def pages_identity(tmp_path_factory: pytest.TempPathFactory) -> dict[str, bytes]:
+    return run_pages_build(tmp_path_factory.mktemp("pages-identity") / "out", switch="1")
+
+
+def runtime_closure(lock: dict[str, Any], workspace: str = "apps/pages") -> set[str]:
+    """The packages `npm ci --omit=dev --workspace apps/pages` installs, by the lockfile: the service's and the root's run-time
+    dependencies and theirs, never a dev dependency. A name is resolved as npm does, nested first, then hoisted."""
+    packages = lock["packages"]
+    seen: set[str] = set()
+    todo: list[tuple[str, str]] = []
+    for base in (workspace, ""):
+        for name in packages[base].get("dependencies", {}):
+            todo.append((base, name))
+    while todo:
+        base, name = todo.pop()
+        candidates = [f"{base}/node_modules/{name}".lstrip("/"), f"node_modules/{name}"]
+        key = next((c for c in candidates if c in packages), None)
+        if key is None or key in seen:
+            continue
+        seen.add(key)
+        entry = packages[key]
+        if entry.get("link"):
+            key = entry["resolved"]
+            entry = packages[key]
+        for dep in {**entry.get("dependencies", {}), **entry.get("optionalDependencies", {})}:
+            todo.append((key, dep))
+    return {key.rsplit("node_modules/", 1)[-1] for key in seen}
+
+
+def runtime_problems(lock: dict[str, Any], dockerfile: str) -> list[str]:
+    out = []
+    if "govuk-frontend" in runtime_closure(lock):
+        out.append("govuk-frontend is in the page service's run-time packages: its faces would ride in every image")
+    prune = any(
+        word.upper() == "RUN" and "rm -rf node_modules/govuk-frontend/dist/govuk/assets" in rest
+        for word, _, rest in (i.partition(" ") for i in _instructions(dockerfile))
+    )
+    if not prune:
+        out.append("the run-time stage does not prune govuk-frontend's fonts and images from node_modules")
+    return out
+
+
+def test_fr20_the_page_services_default_build_holds_no_identity_file(pages_default: dict[str, bytes], faces: dict[str, str]) -> None:
+    """FR20: the default build's `dist` holds no face by hash, name or folder, no `@font-face` for it, no crown and no identity
+    folder; and the run-time `node_modules` is kept free of it (the lockfile's closure and the Dockerfile's prune)."""
+    assert "server/main.js" in pages_default and "tree-govuk/layout.njk" in pages_default  # a real build, not an empty folder
+    assert pages_build_problems(pages_default, faces) == []
+    assert runtime_problems(json.loads(LOCKFILE.read_text("utf-8")), PAGES_DOCKERFILE.read_text("utf-8")) == []
+
+
+def test_fr20_the_prune_left_out_is_red() -> None:
+    lock = json.loads(LOCKFILE.read_text("utf-8"))
+    real = PAGES_DOCKERFILE.read_text("utf-8")
+    planted = real.replace(" \\\n    && rm -rf node_modules/govuk-frontend/dist/govuk/assets", "")
+    assert planted != real, "the Dockerfile has no prune line to plant in"
+    assert runtime_problems(lock, planted) == ["the run-time stage does not prune govuk-frontend's fonts and images from node_modules"]
+    # And the package moved to the service's run-time dependencies: the closure finds it (the shape `npm ci` reads).
+    moved = json.loads(LOCKFILE.read_text("utf-8"))
+    entry = moved["packages"]["apps/pages"]
+    entry.setdefault("dependencies", {})["govuk-frontend"] = entry["devDependencies"].pop("govuk-frontend")
+    assert any("run-time packages" in p for p in runtime_problems(moved, real))
+
+
+def build_step_problems(script: str) -> list[str]:
+    """`build.mjs` writes the identity's folder only behind the switch, and nowhere else."""
+    calls = re.findall(r"^.*\bbuildIdentity\(.*$", script, re.M)
+    calls = [c for c in calls if not c.lstrip().startswith(("import", "//"))]
+    if calls != ["if (identityOn()) buildIdentity(out);"]:
+        return [f"build.mjs builds the identity other than behind the switch: {calls!r}"]
+    return []
+
+
+def test_fr20_the_build_step_made_unconditional_is_red() -> None:
+    """The real `build.mjs` with its guard taken away (the identity built for every build). Reading the text is enough here:
+    FR21 shows what the step writes is found by `pages_build_problems`, so an unguarded step is a default build holding it."""
+    script = (PAGES_APP / "scripts" / "build.mjs").read_text("utf-8")
+    assert build_step_problems(script) == []
+    planted = script.replace("if (identityOn()) buildIdentity(out);", "buildIdentity(out);")
+    assert planted != script, "build.mjs has no guarded identity step to plant in"
+    assert build_step_problems(planted) != []
+
+
+def test_fr21_the_switch_on_build_holds_the_four_faces_and_the_crown(pages_identity: dict[str, bytes], faces: dict[str, str]) -> None:
+    """FR21: so FR20 cannot pass by the build producing nothing."""
+    held = {
+        Path(rel).name: hashlib.sha256(data).hexdigest()
+        for rel, data in pages_identity.items()
+        if rel.startswith("govuk-identity/") and "/fonts/" in rel
+    }
+    assert held == faces
+    problems = pages_build_problems(pages_identity, faces)
+    # The identity's own four, and (slice SA1) the sign-in page's copy of the same four under `govuk-signin/`.
+    assert len([p for p in problems if "(by hash)" in p and p.startswith("govuk-identity/")]) == 4
+    assert len([p for p in problems if "(by hash)" in p and p.startswith("govuk-signin/fonts/")]) == 4
+    assert any("names the family GDS Transport" in p for p in problems)
+    assert any(p.startswith("govuk-identity/templates/identity-header.njk: draws the crown") for p in problems)
+    manifest = json.loads(pages_identity["govuk-identity/manifest.json"])
+    css = pages_identity[f"govuk-identity/public/{manifest['stylesheet']}"].decode("utf-8")
+    folder = "govuk-identity/public/" + manifest["stylesheet"].rsplit("/", 1)[0]
+    for ref in re.findall(r"url\(([^)]+)\)", css):
+        assert f"{folder}/{ref}" in pages_identity, ref
+
+
+def dockerfile_problems_pages(dockerfile: str) -> list[str]:
+    """The page service's builder stage takes the switch as the workspace's does (an empty `ARG`, an `ENV` from it, before
+    the build), by the same reading."""
+    return [p for p in dockerfile_problems(dockerfile) if "COPY names GOV.UK" not in p]
+
+
+def test_fr22_the_page_service_image_takes_the_switch_as_a_build_argument_defaulting_to_off() -> None:
+    assert dockerfile_problems_pages(PAGES_DOCKERFILE.read_text("utf-8")) == []
+    planted = PAGES_DOCKERFILE.read_text("utf-8").replace(f"ARG {SWITCH}=\n", f"ARG {SWITCH}=1\n")
+    assert any("defaults to '1'" in p for p in dockerfile_problems_pages(planted))
+
+
+def _pages_config(appearance: dict[str, object], *, building: bool = True) -> Any:
+    """The reference's `small` shape (one the page service can be turned on in) with the page service on, as the harness's own
+    page tests render it, built from a checkout or pulled."""
+    from tools.reference_render import raw_config
+
+    raw = raw_config("small")
+    raw["appearance"] = appearance
+    raw["pages"] = {"enabled": True}
+    components = dict(raw.get("components", {}))
+    if building:
+        components["source_path"] = "."
+    else:
+        components.pop("source_path", None)
+    raw["components"] = components
+    return OspreyConfig.model_validate(raw)
+
+
+def _pages_render(appearance: dict[str, object]) -> dict[str, Any]:
+    config = _pages_config(appearance)
+    return compose_services(config, service_images(config, build_context="../../.."))["pages"]
+
+
+def pages_render_problems(pages: dict[str, Any], *, on: bool) -> list[str]:
+    out = []
+    args = pages.get("build", {}).get("args")
+    tagged = str(pages["image"]).endswith(GOVUK_IMAGE_TAG_SUFFIX)
+    variable = pages.get("environment", {}).get("OSPREY_PAGES_GOVUK_IDENTITY")
+    if on and (args != {SWITCH: "1"} or not tagged or variable != "1"):
+        out.append(f"the switch is on and the page service has args {args!r}, image {pages['image']!r}, variable {variable!r}")
+    if not on and (args is not None or tagged or variable is not None):
+        out.append(f"the switch is off and the page service has args {args!r}, image {pages['image']!r}, variable {variable!r}")
+    return out
+
+
+def test_fr22_the_render_passes_the_argument_the_tag_and_the_variable_only_with_the_switch_on() -> None:
+    """FR22: on, the build argument, the `-govuk` tag and the service's variable; off (or under the other brand), none of them;
+    and a render that pulls the release's images is refused with the switch on, as for the workspace."""
+    assert pages_render_problems(_pages_render({"brand": "govuk", "govuk_identity": True}), on=True) == []
+    assert pages_render_problems(_pages_render({"brand": "govuk"}), on=False) == []
+    assert pages_render_problems(_pages_render({"brand": "ospreyflow", "govuk_identity": True}), on=False) == []
+    pulled = _pages_config({"brand": "govuk", "govuk_identity": True}, building=False)
+    with pytest.raises(GovukIdentityNeedsABuild, match="page service"):
+        render(pulled, allow_unpinned=True)
+    assert "pages" in GOVUK_IDENTITY_SERVICES
+
+
+def test_fr22_the_argument_always_passed_is_red() -> None:
+    off = _pages_render({"brand": "govuk"})
+    planted = {**off, "build": {**off["build"], "args": {SWITCH: "1"}}}
+    assert pages_render_problems(planted, on=False) != []
+    on = _pages_render({"brand": "govuk", "govuk_identity": True})
+    untagged = {**on, "image": str(on["image"]).removesuffix(GOVUK_IMAGE_TAG_SUFFIX)}
+    assert pages_render_problems(untagged, on=True) != []
