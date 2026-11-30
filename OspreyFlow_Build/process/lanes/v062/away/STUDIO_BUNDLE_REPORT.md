@@ -1,4 +1,4 @@
-State: RUNNING (EDIT1, MOD1 and base-STU1 merged and fixed; catchup/load next)
+State: RUNNING (every unit and IS5d5_ROUTE.diff in; the full gate running on `87d479529`)
 
 # STUDIO bundle report (30 November 2026)
 
@@ -49,8 +49,20 @@ IS2b1 moved to 0.7.1: `away/IS2b1` is an ancestor of none of the merged branches
      needed to either.
    - Tests: places, studio-frame, studio-source(s), help and both pipelines vitest files 111 of 111; the GOV.UK Studio and pipeline
      walks 143 passed, 4 failed (fixes 6 and 7), then the four files 33 of 33.
-4. `catchup/load` (LOAD1): next.
-5. `IS5d5_ROUTE.diff`: pending.
+4. **`catchup/load`** (`3e1e6fd3f`): LOAD1 (IS6b1, IS6b2, IS6b3). Merged at `00c35d2c6`; seven conflicts, every one an append or
+   two additions to one page, each kept whole:
+   - spec/08: the bundle's scenarios, then Scenario DL; `FUNCTIONS.yaml`'s dataset-map row: DM1 to DM49, then DL35 to DL50;
+   - `app.ts`: the bundle's lines kept (they already set `app.locals["tree"]`, which IS6b3's line set again);
+   - `datasetMap.ts`: both view fields (DM1 and DM2's drawing and panel, IS6b3's `load`) and both sets of words in the context;
+   - `fakeConduit.ts`: IS6b1 and IS6b2's load fakes beside the bundle's (header, state, seed, handlers);
+   - `studioDatasetMapWalk.ts`: IS6b3's two stops, then DM1's boxes (the template draws the load section before the map);
+   - `dataset-map.test.ts` DM10 and DM12: each side said its own link was the place's only one; the page has both (DM10's to the
+     Model page, IS6b3's to the loads), so both cases now hold the two, and two forms.
+   - Acceptance (LOAD1 report): the pytest files and the briefs' checks 229 passed; `dataset-load.test.ts` with the three dataset-map
+     files 68 of 68 after fixes 8 and 9; the load and map walks 13 of 13.
+5. **`IS5d5_ROUTE.diff`** (from origin/main's `process/lanes/v062/recut_2026-11-30/`), its own commit `e82fd5318`. `git apply` took
+   the FUNCTIONS hunk (offset 6 lines); the test hunk has no line numbers, so it was applied as the exact text it names. Then fix 10.
+   `test_govuk_studio_external_scenario.py` 14 of 14.
 
 ## Reds and fixes
 
@@ -75,6 +87,12 @@ IS2b1 moved to 0.7.1: `away/IS2b1` is an ancestor of none of the merged branches
 7. EDIT1 (IS5b1) `6b980ce9c`: GF4 and GO3 (the frame's keyboard and scripts-off walks) followed the **Sources** tab to the
    workspace; Sources is a GOV.UK page since IS5b1 (SF6 holds `/studio/sources`). Red on `catchup/editor` already: EDIT1's run did
    not include these walks. Not the Pipelines tab; fixed as an ordinary red.
+8. STU1 `5358d2cb2`: `studioWorld.ts` lost its `PagesTree` import in base-STU1's merge (TS2304 in the root typecheck). Restored.
+9. LOAD1 (IS6b3) `e8607af98`: LOAD1's test pipelines named `owning_unit: "north"`; main's fake registry reads only the person's own
+   unit's pipelines, as the real `StudioRecipeStore` does (it reached main after LOAD1 was built), so the map drew "No pipeline
+   loads this dataset yet" and DL35 to DL45 were red (8 cases). The fixture's unit is the person's (`unit-1`).
+10. IS5d5 `87d479529`: the diff changed the route check but not its planted fault, which still planted the page's path as the bad
+    route, now the right one (`test_the_function_row_without_the_ids_or_with_a_route_is_caught` red). It plants the old empty route.
 
 ## Skipped
 
@@ -102,6 +120,11 @@ What this server cannot run, with the reason each gave:
 - `make test` does not run the GOV.UK keyboard and scripts-off walks, so GF4 and GO3 stayed red through EDIT1's review (fix 7);
   the walks' CI job is the owner's `ci-wiring.patch`.
 - SF6's title still says "the others to the workspace's Studio"; every one of its tabs is now a GOV.UK page.
+- `app.ts` sets `app.locals["tree"]` twice (DM1's and IS2b's lines, both from merges); harmless, one would do.
+- `IS5d5_ROUTE.diff`'s second hunk has no line numbers, so `git apply` skips it without a word; a diff for the merge line should be
+  made by `git diff`. Its planted fault was not changed with the check (fix 10).
+- Test fixtures written before main's unit scoping of the fake registry (fix 9) may still name another unit; a fixture that names
+  one is now read as "no pipelines", silently.
 
 ## Suggested acceptance tests for the conductor's row
 
