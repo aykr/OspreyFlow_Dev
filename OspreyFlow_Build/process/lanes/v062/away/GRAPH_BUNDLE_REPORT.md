@@ -1,4 +1,4 @@
-State: RUNNING (14:20 UTC: make ci and make test green bar skips, two guide tests fixed; running the GOV.UK browser suite)
+State: RUNNING (14:38 UTC: GOV.UK suite red in RS20 and RS5 (the canvas over the strictness form); fixing)
 
 # GRAPH bundle (bundle/graph), 30 November 2026
 
