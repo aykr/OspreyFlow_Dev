@@ -131,6 +131,8 @@ The commands were run from `OspreyFlow_Core` with `REPO=/home/ospreyflow_build/a
   line now carries `@sigma/node-image@4.0.2`, and I had not run the whole `glass_trees` folder before the report. GG2h3's merge checks
   ran it and found the failure. The case now holds the new line, the workspace's own 4.0.2 beside it (I20: one version in both front
   ends), and the pin in `apps/pages/package.json`. With the new case: 61 passed.
+- **The whole `glass_trees` folder** was then run on this branch: `.venv/bin/python -m pytest -c ../OspreyFlow_Build/pytest.ini -q
+  ../OspreyFlow_Build/tests/glass_trees`. Result: 2,092 passed, 24 skipped, none failed.
 
 ## What is still red, and is not this part's
 
