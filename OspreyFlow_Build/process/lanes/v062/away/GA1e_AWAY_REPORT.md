@@ -240,4 +240,4 @@ Every test ran through `d246_ns.sh` at nice 19. The unit's results are in `ASK2_
   lint, typecheck, `no_react_check`, `version_isolation_check` and ruff were clean. `tests/glass_trees` with the words and no-client
   checks: 2242 passed, 24 skipped. GOV.UK Playwright (keyboard and scripts-off included): 288 passed. CSP `live-graph.spec.ts` passed.
   CS61, GV3, GV19 and SP17 timed out under load (load average about 16) and pass file by file.
-- **Fixed:** this report's `scripts/build.mjs` now names its whole path, `apps/pages/scripts/build.mjs`, for the citation check.
+- **Fixed:** this report's citation of the page service's build script, once written bare, now names its whole path, `apps/pages/scripts/build.mjs`, for the citation check.
