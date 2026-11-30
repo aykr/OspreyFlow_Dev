@@ -144,7 +144,7 @@ The citations are changed to phrases on one line, and the section now names `liv
 
 1. **The canvas draws no icon inside a node.** The brief says "each node is drawn with its value's icon". The page's drawing module
    (`modules/graph/index.ts`) draws with Sigma's own circle program alone. It may import `sigma` and nothing of `@sigma/*`
-   (`scripts/assets.mjs`'s allowance, I1). An icon inside a node needs an image program, which is a new library or a hand-written
+   (`apps/pages/scripts/assets.mjs`'s allowance, I1). An icon inside a node needs an image program, which is a new library or a hand-written
    WebGL program. So the legend and the live region name each value's icon, the canvas counts them (`data-value-icons`), and
    spec/08's paragraph says plainly that the canvas draws none. **Drawing icons on the canvas needs your word on the module's
    library allowance.** GG2h1's *Icons* menu meets the same limit.
