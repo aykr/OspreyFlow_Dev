@@ -67,9 +67,9 @@ Order: `catchup/docs` (DOC1: AE1, AE2, GR1g1, GR1g2, GG3f1, GG3f2, GR1e2, IS5g2;
 2. AE1 (AS8): `product-tree-link-check` red: the row's read-from cited the build record's rulings file. It now gives the owner's
    ruling in words ("none: … left out for 0.7.0 by the owner's ruling").
 3. AE3 (AS41): the same check: the row cited the process rules file; it now states rule 13 in words. AE3's away report's citations
-   of `scripts/assets.mjs` corrected to `apps/pages/scripts/assets.mjs` (`citation-check`).
+   of the asset script by a short path corrected to `apps/pages/scripts/assets.mjs` (`citation-check`).
 4. IS5g2 and GR1e2: `citation-check` red: `modules/graph/studio-verify.page.ts`'s comment and GR1e2's away report named
-   `scripts/assets.mjs`, which is not a path; the comment names `apps/pages/scripts/assets.mjs`, and the report's sentence (which
+   the asset script by a short path, which is not one; the comment names `apps/pages/scripts/assets.mjs`, and the report's sentence (which
    says the file was not there) names it in words. This report's own citation corrected too.
 
 Merge faults, fixed in the merges themselves (above): `pageList.ts` and `routes.yaml` listed five pages twice after DOC1's union
