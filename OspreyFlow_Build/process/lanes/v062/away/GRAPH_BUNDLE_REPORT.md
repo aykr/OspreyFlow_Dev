@@ -101,7 +101,7 @@ wherever the same lines differ.
    - `server/cases.ts`: PIC1's reviewed order. The rights are read last, once, for both *Add a file* and Ownership;
      the auto-merge had already moved the read there.
    - `server/liveGraph.ts`: PIC1 carries the window as I did (`drawn.window`); one copy kept, plus PL8c's frame.
-   - `scripts/assets.mjs`: EXT1's allowance by package name (`drawingAllowed`, `bundledBy`) kept, and `graph` also
+   - `apps/pages/scripts/assets.mjs`: EXT1's allowance by package name (`drawingAllowed`, `bundledBy`) kept, and `graph` also
      takes `@sigma/node-image` (GG2h1). `DRAWING_MODULES` is `{ graph: ["sigma", "@sigma/node-image"], map:
      ["maplibre-gl", "sigma", "@sigma/layer-maplibre"] }`, and `bundleRules.test.ts` holds that. PIC1's second, identical
      `packageOf` was removed (a duplicate declaration broke the build).
