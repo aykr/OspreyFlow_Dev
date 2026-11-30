@@ -27,6 +27,7 @@ test.describe("the Pipelines page with scripts switched off", () => {
       await expect(page.getByText("Fed by: step 1, Gate log; step 2, Officer list.")).toBeVisible();
       expect(await tabOrder(page)).toEqual([
         "a: Skip to main content",
+        "a: Ingest Studio",
         "button: Sign out",
         "a: Your account",
         // Since slice IS4d the pipeline links to its definition, first.

@@ -20,7 +20,8 @@ test.beforeEach(async ({ context }) => {
 
 const STEPS = ["a: Step 1 Source Gate log", "a: Step 2 Source Officer list", "a: Step 3 Join Visits with officers", "a: Step 4 Load Load"];
 const OPEN = "a: To change one, open the Studio in the workspace";
-const TOP = ["a: Skip to main content", "button: Sign out", "a: Your account"];
+// The frame (FRM1): the Ingest Studio place (HM2), linked since STUDIO1 serves /studio.
+const TOP = ["a: Skip to main content", "a: Ingest Studio", "button: Sign out", "a: Your account"];
 const END = ["a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 test.describe("the Pipelines page with scripts", () => {

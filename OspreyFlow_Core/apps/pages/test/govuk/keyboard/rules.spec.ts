@@ -187,9 +187,10 @@ test.describe("held rows with scripts (RM6)", () => {
         // Each load's controls say which load they decide (to a screen reader, after the visible words), so no two stops share a name.
         const first = "2 rows of harbour-payments.csv, held 22 November 2026, 07:30 UTC";
         const second = "1 row of harbour-payments-week-2.csv, held 22 November 2026, 08:15 UTC";
-        expect(order.slice(0, 12)).toEqual([
+        expect(order.slice(0, 13)).toEqual([
           "a: Skip to main content",
           "a: The Glass",
+          "a: Ingest Studio",
           "a: Rules and Monitoring",
           "a: Admin",
           "button: Sign out",
