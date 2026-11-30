@@ -1,4 +1,4 @@
-State: RUNNING (16:08 UTC: the full gate, make -k ci then make -k test, started 15:49)
+State: READY at e4f3945b3, level with origin/main 196be4600
 
 # ADMIN bundle report (bundling session on the server, 30 November 2026)
 
