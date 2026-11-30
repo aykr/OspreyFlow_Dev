@@ -1,4 +1,4 @@
-State: RUNNING (every unit in; fixes 11 to 13 made; origin/main `ad38789ec` merged; the full gate running again on `6dfd9e245`)
+State: READY at `6dfd9e245`, level with origin/main `ad38789ec`
 
 # STUDIO bundle report (30 November 2026)
 
@@ -68,6 +68,12 @@ IS2b1 moved to 0.7.1: `away/IS2b1` is an ancestor of none of the merged branches
    `make -k ci` red in `typecheck` (fix 13) and the skips; `make -k test` 21,583 passed, 15 failed, 40 errors (the real Caddy):
    two of the 15 skips, fixes 11 and 12, and eleven timeouts under load (green on rerun, below fix 13).
    origin/main moved to `ad38789ec` (docs only: RULINGS, RULES1's records) and was merged in.
+7. **Full gate on `6dfd9e245`** (fixes 11 to 13 and main `ad38789ec` in): `make -k ci` red only in the skips (nine
+   `trivy-image-*`, `harness-a11y`, `opentofu-check`, `chart-check`, `cp-policy-check`); `make -k test` 21,596 passed, 624
+   skipped, 2 xfailed, 2 failed (both skips: the pinned-image verifier and the stack lease), 40 errors (all the real Caddy); the
+   workspace, glass-shared and pages JS suites 419, 7 and 18 files passed. The pages suite and the walks were not rerun: no
+   JavaScript or template changed after `87d479529`, where they were green. The three commands below, run on `6dfd9e245`:
+   48 of 48 vitest files, 3 of 3 glass-shared files, 189 of 189 walks. Later commits on the branch touch this report only.
 
 ## Reds and fixes
 
