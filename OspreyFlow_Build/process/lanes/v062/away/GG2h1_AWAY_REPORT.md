@@ -66,7 +66,7 @@ name, at the 4.0.x the workspace uses.
 **The allowance.**
 - `apps/pages/package.json` gains `@sigma/node-image` 4.0.2, the version the workspace's lock already resolves, and
   `package-lock.json` gains the one line for it under `apps/pages`.
-- `scripts/assets.mjs` gains `DRAWING_MODULES.graph = ["sigma", "@sigma/node-image"]`.
+- `apps/pages/scripts/assets.mjs` gains `DRAWING_MODULES.graph = ["sigma", "@sigma/node-image"]`.
 - **The bundle rule now matches a scoped package by its whole name** (`packageOf`: `@sigma/node-image`, not `@sigma`). The old rule
   read the first segment alone, so allowing the package by name would have needed allowing all of `@sigma/*`, which the amendment
   forbids. `@sigma/node-border` is still refused in the graph module's bundle (`bundleRules.test.ts`).
@@ -123,7 +123,7 @@ The commands were run from `OspreyFlow_Core` with `REPO=/home/ospreyflow_build/a
 | `bundleRules.test.ts` "refuses by name" | It allowed `@sigma`, a first segment | It now allows by package name |
 | `live-graph.test.ts` GW5 | The page module named a credential ("bearer") | The picture API is built in `livePictures.ts` (`pictureApiFor`) |
 | `test_pages_foundation.py` | The colour literal `#999999` in the page module | The fill is now the `--text-secondary` token's value |
-| `test_doc_citations_check.py` | The GG2h2 paragraph of `spec/08` I edited cited `scripts/assets.mjs` | The citation is now `apps/pages/scripts/assets.mjs` |
+| `test_doc_citations_check.py` | The GG2h2 paragraph of `spec/08` I edited cited the assets script by the short path `scripts/…`, which names no file from the repository's root | The citation is now `apps/pages/scripts/assets.mjs` |
 
 ## Found later, from GG2h3's branch, and fixed here
 
@@ -136,7 +136,7 @@ The commands were run from `OspreyFlow_Core` with `REPO=/home/ospreyflow_build/a
 
 ## What is still red, and is not this part's
 
-- **`test_doc_citations_check.py`**: `GG2h2_AWAY_REPORT.md:147` and `GRAPH2_UNIT_REPORT.md:119` cite `scripts/assets.mjs`. Both come
+- **`test_doc_citations_check.py`**: `GG2h2_AWAY_REPORT.md:147` and `GRAPH2_UNIT_REPORT.md:119` cite the assets script by the same short path. Both come
   from `catchup/graph2`, and both are build-record files of other parts, so they were left alone.
 - **The pages' vitest suite, 1,587 passed of 1,594.**
   - The two asset traversal probes are red only inside d246, as GRAPH2's report says.
@@ -191,7 +191,7 @@ The commands were run from `OspreyFlow_Core` with `REPO=/home/ospreyflow_build/a
 - **Page modules**:
   - new: `apps/pages/modules/graph/livePictures.ts`, `liveIcons.ts`, `liveThumbnail.ts`;
   - changed: `live-graph.page.ts`, `index.ts`, `liveActions.ts`.
-- **Page service**: `apps/pages/tree-govuk/live-graph.njk`; `server/views/liveGraphWords.ts`; `scripts/assets.mjs`; `package.json`;
+- **Page service**: `apps/pages/tree-govuk/live-graph.njk`; `server/views/liveGraphWords.ts`; `apps/pages/scripts/assets.mjs`; `package.json`;
   the root `package-lock.json`; `FUNCTIONS.yaml`.
 - **Page tests**:
   - new: `test/govuk/picturesConduit.ts`, `live-pictures.spec.ts`, `live-pictures.test.ts`;
