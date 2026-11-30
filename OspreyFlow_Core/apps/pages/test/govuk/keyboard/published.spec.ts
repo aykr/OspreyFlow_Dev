@@ -24,6 +24,7 @@ test.describe("published packs with scripts", () => {
         "a: Skip to main content",
         "button: Sign out",
         "a: Figures",
+        "a: Data feeds",
         "a: Estuary movements · Version 2, 10 November 2026",
         "a: Quayside review · Version 1, 12 November 2026",
         "a: Back to Home",

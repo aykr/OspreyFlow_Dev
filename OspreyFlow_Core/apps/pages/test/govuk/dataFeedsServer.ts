@@ -10,8 +10,9 @@ import type { Assets } from "./helpServer.js";
 
 export const FEEDS_CASE = "case-wing";
 
+// GR6a1's Published place comes before Data feeds once its page is served (the REP1 review: the two streams met).
 /** The page's own stops, in its own order: the skip link, the layout's sign-out, the Reports places but the one shown, the way back. */
-export const FEEDS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Figures", "a: Back to Home"];
+export const FEEDS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Figures", "a: Published", "a: Back to Home"];
 
 const READERS = ["secret-editor", "official-viewer", "colleague", "no-right", "outsider", "analyst", "data-engineer"];
 
