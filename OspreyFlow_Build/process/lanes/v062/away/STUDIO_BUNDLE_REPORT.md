@@ -1,4 +1,4 @@
-State: RUNNING (every unit and IS5d5_ROUTE.diff in; the full gate running on `87d479529`)
+State: RUNNING (every unit in; fixes 11 to 13 made; origin/main `ad38789ec` merged; the full gate running again on `6dfd9e245`)
 
 # STUDIO bundle report (30 November 2026)
 
@@ -63,6 +63,11 @@ IS2b1 moved to 0.7.1: `away/IS2b1` is an ancestor of none of the merged branches
 5. **`IS5d5_ROUTE.diff`** (from origin/main's `process/lanes/v062/recut_2026-11-30/`), its own commit `e82fd5318`. `git apply` took
    the FUNCTIONS hunk (offset 6 lines); the test hunk has no line numbers, so it was applied as the exact text it names. Then fix 10.
    `test_govuk_studio_external_scenario.py` 14 of 14.
+6. **Full gate on `87d479529`** (every unit in): the pages suite 129 files, 2,130 passed (1 expected fail); every GOV.UK keyboard
+   and scripts-off walk, 350 of 350; the workspace, glass-shared and pages JS suites in `make test` 419, 7 and 18 files passed.
+   `make -k ci` red in `typecheck` (fix 13) and the skips; `make -k test` 21,583 passed, 15 failed, 40 errors (the real Caddy):
+   two of the 15 skips, fixes 11 and 12, and eleven timeouts under load (green on rerun, below fix 13).
+   origin/main moved to `ad38789ec` (docs only: RULINGS, RULES1's records) and was merged in.
 
 ## Reds and fixes
 
@@ -93,6 +98,19 @@ IS2b1 moved to 0.7.1: `away/IS2b1` is an ancestor of none of the merged branches
    loads this dataset yet" and DL35 to DL45 were red (8 cases). The fixture's unit is the person's (`unit-1`).
 10. IS5d5 `87d479529`: the diff changed the route check but not its planted fault, which still planted the page's path as the bad
     route, now the right one (`test_the_function_row_without_the_ids_or_with_a_route_is_caught` red). It plants the old empty route.
+11. MOD1 (IS2c1, IS2c2) `f83fd82e6`: `test_audit_kinds` red: `create_reference_list`, `read_model_versions` and
+    `read_reference_lists` were written by the Conduit and classified nowhere. The first sits with `import_dataset_own_list`, the
+    two reads with `offered_reference_lists`. Red on `catchup/model` already.
+12. MOD1 (IS2c2) `7617f9cad`: `test_rule_list_refresh.py::test_a_datasets_own_list_import_starts_the_rules_reading_that_datasets_list`
+    called `import_dataset_own_list` without the list store IS2c2 added to it (TypeError). The test passes `None`; an import reads
+    no list store. Red on `catchup/model` already.
+13. LOAD1 (IS6b2) `382723d9f`: `make typecheck` (mypy) red in `dataset_loads.py`: the report step's `type: ignore[arg-type]` sat on
+    the words line, not the outcome line mypy names (an unused ignore and an arg-type error). Moved one line up. Red on
+    `catchup/load` already.
+
+Rerun once without a change of code, as the owner's word of 30 November about 11:20 says, and green alone (126 passed, 1
+skipped): `test_model_admin_lock_cannot_hang` (two, 120 s timeouts), `test_model_keys_commands` (four, 60 s timeouts) and
+`test_sign_in_events` (five, 503 with the identity provider out of reach), all from the full run's load.
 
 ## Skipped
 
@@ -123,9 +141,28 @@ What this server cannot run, with the reason each gave:
 - `app.ts` sets `app.locals["tree"]` twice (DM1's and IS2b's lines, both from merges); harmless, one would do.
 - `IS5d5_ROUTE.diff`'s second hunk has no line numbers, so `git apply` skips it without a word; a diff for the merge line should be
   made by `git diff`. Its planted fault was not changed with the check (fix 10).
+- MOD1 and LOAD1 reached their catch-up tips with a red each in `make ci` or `make test` (fixes 11 to 13): their acceptance runs
+  named their own files, not the whole gate.
+- `_step_outcome` in `dataset_loads.py` returns `tuple[str, str]`; typed as `StepState` it would need no ignore at all.
 - Test fixtures written before main's unit scoping of the fake registry (fix 9) may still name another unit; a fixture that names
   one is now read as "no pipelines", silently.
 
 ## Suggested acceptance tests for the conductor's row
 
-(In progress; the union of the units', none naming the Build folder.)
+The bundle's new and changed Core test files (89 added, 5 changed against origin/main), as three commands run from
+`OspreyFlow_Core`; none names the Build folder. Each filter is a path fragment, so a file the units add later in the same family is
+taken too.
+
+```
+npm exec --workspace apps/pages -- vitest run test/govuk/dataset- test/govuk/map- test/govuk/model- test/govuk/pipeline- \
+  test/govuk/screening-lists test/govuk/studio- test/govuk/help.test.ts test/server/places.test.ts \
+  test/default/pipelines.test.ts test/server/bundleRules.test.ts
+npm exec --workspace packages/glass-shared -- vitest run src/ingest/
+npx playwright test --config apps/pages/test/govuk/playwright.config.ts \
+  'keyboard/(map-step|model-|pipeline|screening-lists|studio-)' 'scripts-off/(map-step|model-|pipeline|screening-lists|studio-)'
+```
+
+The scenarios their cases name (read from the files): the pipeline editor PD, PC, PE, MS and MF; the Studio pages SF, SR, SN, VF,
+PB, RP, RN, XO, DW, CH, CN and SL; the dataset map DM and its load DL (DL35 to DL50, IS6b3); the Model page ML and MP; the places
+P (P1 to P7, STU1) and the Pipelines page PP (PP13, STU1); Help HP. The Python side (the Conduit's routes for IS4f, IS2c1, IS2c2,
+IS6b1 and IS6b2, and IS5d5's route check) is under the Build folder and runs in `make test`.
