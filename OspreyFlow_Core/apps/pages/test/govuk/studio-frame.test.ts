@@ -176,9 +176,9 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const res = await w.get(`/studio?case=${CASE_ID}&name=typed-text`);
     const tabs = tabsOf(res.text);
     expect(tabs.map((t) => t.label)).toEqual(["1 Model", "2 Sources", "3 Pipelines", "4 Runs", "5 Releases"]);
-    // Model, Runs and Releases are GOV.UK pages (slices GS1, IS5d1 and GS3); the other places are not yet, so no tab points at a
+    // Model, Pipelines, Runs and Releases are GOV.UK pages (slices GS1, IS4a, IS5d1 and GS3); the other places are not yet, so no tab points at a
     // `/studio/…` path this tree does not serve.
-    expect(tabs.map((t) => t.href)).toEqual([`/studio/model?case=${CASE_ID}`, WORKSPACE, WORKSPACE, `/studio/runs?case=${CASE_ID}`, `/studio/releases?case=${CASE_ID}`]);
+    expect(tabs.map((t) => t.href)).toEqual([`/studio/model?case=${CASE_ID}`, WORKSPACE, `/studio/pipelines?case=${CASE_ID}`, `/studio/runs?case=${CASE_ID}`, `/studio/releases?case=${CASE_ID}`]);
     for (const tab of tabs) {
       expect(tab.attrs).toContain('class="govuk-link"');
       expect(tab.attrs).not.toContain("tabindex");

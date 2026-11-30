@@ -78,6 +78,12 @@ export function seedOf(person: Person): PublishSeed {
   return HELD.get(person) ?? { drafts: [] };
 }
 
+/** Whether the publish fixture holds this draft for the person: its read then answers before the pipeline list's (the merge of
+ * IS4a and the publish line, ASM1 catch-up). */
+export function holdsDraft(person: Person, recipeId: string): boolean {
+  return (HELD.get(person)?.drafts ?? []).some((d) => d.recipe_id === recipeId);
+}
+
 export function draft(over: Partial<FakeDraft> = {}): FakeDraft {
   return {
     recipe_id: "r1",

@@ -52,7 +52,7 @@ import type { IncomingHttpHeaders, IncomingMessage, Server, ServerResponse } fro
 import type { AddressInfo } from "node:net";
 
 import { answerLoadRules } from "../govuk/loadRulesConduit.js";
-import { answerPublish } from "../govuk/publishConduit.js";
+import { answerPublish, holdsDraft } from "../govuk/publishConduit.js";
 import { answerPreview, answerSchedule } from "../govuk/scheduleConduit.js";
 import { answerPromotions } from "../govuk/promotionsConduit.js";
 import { answerDrawnMerge } from "../govuk/drawnMergeConduit.js";
@@ -398,7 +398,7 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       return json(res, 200, person.runs?.[decodeURIComponent(found[2] as string)] ?? []);
     }
     found = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)$/.exec(path);
-    if (found && method === "GET") {
+    if (found && method === "GET" && !holdsDraft(person, decodeURIComponent(found[2] as string))) {
       // One pipeline's own read (`get_studio_recipe_draft`), in the real order: the right, then the case, then the pipeline, which
       // another unit's, one of a dataset the case does not read and one that does not exist are all 404.
       if (!has("edit_pipelines")) return json(res, 403, { detail: "Missing right: edit_pipelines" });

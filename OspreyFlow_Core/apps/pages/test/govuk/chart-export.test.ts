@@ -302,15 +302,18 @@ describe("exporting the chart from the live graph (scenario AS, AE3)", () => {
     expect(pinned).toMatch(/^\d+\.\d+\.\d+$/);
     const check = join(CORE, "scripts", "same_drawing_versions_check.mjs");
     expect(execFileSync("node", [check, CORE], { encoding: "utf8" })).toContain("PASS");
-    // Red: the same tree with the window's line for the library taken out fails, naming it.
+    // Red: WS4b closed the window (both front ends on 4.0.0), so the fault is the one the check exists for: the same lock with the
+    // workspace's copy (the root's) moved to another version, the window unchanged, fails naming the library (the ASM1 catch-up,
+    // 30 November 2026; AE3's first plant took the window's own line out, which a closed window no longer has).
     const scratch = mkdtempSync(join(tmpdir(), "ae3-i20-"));
     try {
       mkdirSync(join(scratch, "apps", "pages"), { recursive: true });
-      copyFileSync(join(CORE, "package-lock.json"), join(scratch, "package-lock.json"));
-      const window = read(PAGES_DIR, "VERSION_WINDOW.yaml");
-      const without = window.replace(/ {2}- package: "@sigma\/export-image"\n(?: {4}.*\n)+/, "");
-      expect(without).not.toBe(window);
-      writeFileSync(join(scratch, "apps", "pages", "VERSION_WINDOW.yaml"), without);
+      const lock = JSON.parse(read(CORE, "package-lock.json")) as { packages: Record<string, { version?: string }> };
+      const root = lock.packages["node_modules/@sigma/export-image"];
+      expect(root?.version).toBe(pinned);
+      lock.packages["node_modules/@sigma/export-image"] = { ...root, version: "3.0.0" };
+      writeFileSync(join(scratch, "package-lock.json"), JSON.stringify(lock));
+      copyFileSync(join(PAGES_DIR, "VERSION_WINDOW.yaml"), join(scratch, "apps", "pages", "VERSION_WINDOW.yaml"));
       let said = "";
       try {
         execFileSync("node", [check, scratch], { encoding: "utf8", stdio: "pipe" });

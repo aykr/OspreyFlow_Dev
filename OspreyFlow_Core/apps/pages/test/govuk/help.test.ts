@@ -511,7 +511,9 @@ describe("OSPREY_PAGES_TREE decides which tree serves every route, `/` included"
     // The paths of the pages the GOV.UK tree does not serve, read from the list. Since slice GS1 every page names the GOV.UK tree, so
     // the list is empty and HP7's last case (a page left to the Default tree is 404 on a GOV.UK app) carries this half; the next
     // Default-only page is tested here with no edit.
-    const defaultOnly = PAGES.filter((p) => !(p.trees ?? ["default"]).includes("govuk")).map((p) => p.path);
+    // A Default page whose GOV.UK twin serves the same path (the Studio's Pipelines page, slice IS4a) is not one of them.
+    const servedHere = new Set(PAGES.filter((p) => (p.trees ?? ["default"]).includes("govuk")).map((p) => p.path));
+    const defaultOnly = PAGES.filter((p) => !(p.trees ?? ["default"]).includes("govuk") && !servedHere.has(p.path)).map((p) => p.path);
     for (const path of defaultOnly) {
       for (const signed of [true, false]) {
         const there = await unknown(path, signed);

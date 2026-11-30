@@ -63,19 +63,19 @@ function tabsOf(html: string): { label: string; href: string; opensModel: boolea
 }
 
 describe("the frame's places, from the pages its tree serves (F1)", () => {
-  it("P1: the Default tree's frame has main's five tabs: Model and Releases its own pages, the other three the workspace's", async () => {
+  it("P1: the Default tree's frame has main's five tabs: Model, Pipelines (IS4a) and Releases its own pages, the other two the workspace's", async () => {
     const w = await make();
     const tabs = tabsOf((await w.get(`/studio?case=${CASE_ID}`)).text);
     expect(tabs.map((t) => [t.label, t.href])).toEqual([
       ["1 Model", `/studio/model?case=${CASE_ID}`],
       ["2 Sources", WORKSPACE],
-      ["3 Pipelines", WORKSPACE],
+      ["3 Pipelines", `/studio/pipelines?case=${CASE_ID}`],
       ["4 Runs", WORKSPACE],
       ["5 Releases", `/studio/releases?case=${CASE_ID}`],
     ]);
     expect(tabs.some((t) => t.opensModel)).toBe(false);
     // The real pages say the places themselves.
-    expect(placesOf(PAGES, "default", "studio")).toEqual(new Map([["model", "/studio/model"], ["releases", "/studio/releases"]]));
+    expect(placesOf(PAGES, "default", "studio")).toEqual(new Map([["model", "/studio/model"], ["pipelines", "/studio/pipelines"], ["releases", "/studio/releases"]]));
     expect(placesOf(PAGES, "govuk", "admin")).toEqual(new Map([["people", "/admin/people"]]));
   });
 
@@ -94,7 +94,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(tabs.map((t) => t.href)).toEqual([
       `/studio/model?case=${CASE_ID}`,
       `/_fixture/place?case=${CASE_ID}`,
-      WORKSPACE,
+      `/studio/pipelines?case=${CASE_ID}`,
       WORKSPACE,
       `/studio/releases?case=${CASE_ID}`,
     ]);
@@ -115,7 +115,8 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(onGovuk.map((t) => [t.label, t.href, t.opensModel])).toEqual([
       ["1 Model", `/_fixture/govuk-model?case=${CASE_ID}`, false],
       ["2 Sources", WORKSPACE, false],
-      ["3 Pipelines", WORKSPACE, false],
+      // Pipelines serves both trees since IS4a.
+      ["3 Pipelines", `/studio/pipelines?case=${CASE_ID}`, false],
       // Runs is a page of the GOV.UK tree since IS5d1.
       ["4 Runs", `/studio/runs?case=${CASE_ID}`, false],
       // Releases serves both trees since GS3.
@@ -191,7 +192,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(tabsOf(none.text).map((t) => t.href)).toEqual([
       `/studio/model?case=${CASE_ID}`,
       WORKSPACE,
-      WORKSPACE,
+      `/studio/pipelines?case=${CASE_ID}`,
       WORKSPACE,
       `/studio/releases?case=${CASE_ID}`,
     ]);
