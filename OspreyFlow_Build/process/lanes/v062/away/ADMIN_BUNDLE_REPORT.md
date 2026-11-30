@@ -1,4 +1,4 @@
-State: RUNNING (14:54 UTC: make test done (only the PDF and the server's container refusals red); fixing RULES1's GOV.UK keyboard stops)
+State: RUNNING (14:59 UTC: origin/main 196be4600 (STUDIO1) merged; running the gate again)
 
 # ADMIN bundle report (bundling session on the server, 30 November 2026)
 
