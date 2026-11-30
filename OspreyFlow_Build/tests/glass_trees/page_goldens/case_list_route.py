@@ -24,7 +24,7 @@ CLOCK_MODULES: tuple[str, ...] = ("services.api.app",)
 
 LIST = Ask(path="/v1/investigations")
 #: The readers the page signs in as: each one's own list.
-LISTED = ("official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody")
+LISTED = ("official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody", "filter-official", "filter-secret")
 
 
 def goldens() -> list[Golden]:

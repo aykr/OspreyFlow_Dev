@@ -60,7 +60,7 @@ const read = (...parts: string[]): string => {
 const QUEUE_ROUTE = "alert-queue-route";
 const CASE_LIST_ROUTE = "case-list-route";
 /** The worlds' readers (`alert_queue_route.READERS`): each golden names one, never a bearer. */
-const READERS = ["official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody"] as const;
+const READERS = ["official-analyst", "secret-analyst", "harbour-analyst", "no-right", "counts-only", "nobody", "filter-official", "filter-secret"] as const;
 type Who = (typeof READERS)[number];
 /** The worlds' cases, by id (`alert_queue_route.CASES`). */
 const WING = "case-wing";
@@ -253,11 +253,15 @@ function scriptsOffProblems(html: string): string[] {
   return found;
 }
 
-/** The forms a page has, other than the layout's sign-out (AQ8). */
+/** The forms a page has, other than the layout's sign-out and the queue's own GET filter form (AQ8; RM1f: a GET to this page writes nothing). */
 function formProblems(html: string): string[] {
-  const forms = [...strip(html).matchAll(/<form\b([^>]*)>/g)].filter((m) => attr(m[1] as string, "action") !== "/session/sign-out");
+  const allowed = (tag: string): boolean =>
+    attr(tag, "action") === "/session/sign-out" || (attr(tag, "method") === "get" && attr(tag, "action") === "/alert-queue");
+  const forms = [...strip(html).matchAll(/<form\b([^>]*)>/g)].filter((m) => !allowed(m[1] as string));
   return forms.map((m) => `a form that is not the sign-out:${m[1] as string}`);
 }
+/** RM1f: the filter form's stops, in React's order (whose, how old, which, what kind, how severe), then Filter. */
+const FILTER_STOPS = ["select: ", "input: ", "select: ", "select: ", "select: ", "button: Filter"];
 
 /** A count the page states of its own (AQ7): a number of alerts, rows, results or cases anywhere but in the rows' own words. */
 function countProblems(html: string): string[] {
@@ -677,12 +681,13 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(countProblems(big.text)).toEqual([]);
   });
 
-  it("AQ8: answers GET alone, has no form but sign-out and no control that acts, and calls the Conduit for two reads and nothing else", async () => {
+  it("AQ8: answers GET alone, has no form but sign-out and the GET filter form, no control that acts, and calls the Conduit for two reads and nothing else", async () => {
     const w = await world();
     const p = await w.as("official-analyst");
     const res = await p.get(queueUrl(WING));
     expect(formProblems(res.text)).toEqual([]);
-    expect(focusable(res.text).filter((s) => s.tag !== "a").map((s) => s.text)).toEqual(["Sign out"]);
+    // RM1f: the sign-out, and the GET filter form's fields and its Filter button, which read and write nothing.
+    expect(focusable(res.text).filter((s) => s.tag !== "a").map((s) => `${s.tag}: ${s.text}`)).toEqual(["button: Sign out", ...FILTER_STOPS]);
     expect(textOf(mainOf(res.text))).not.toMatch(/\b(close|claim|assign|suppress|approve|release|edit|delete|add a|new rule|new watch)\b/i);
     const before = w.conduit.calls.length;
     const api = request(p.app);
@@ -707,9 +712,9 @@ describe("the alert queue page (the govuk tree)", () => {
     }
     const order = (html: string): string[] => focusable(html).map((s) => `${s.tag}: ${s.text}`);
     const rows = queueOf("wing", "official-analyst");
-    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home"]);
+    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home"]);
     expect(order(list.text)).toEqual(["a: Skip to main content", "button: Sign out", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home"]);
-    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/"]);
+    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/"]);
   });
 
   it("AQ10: the route is in the tree's list and in its table of pages, the govuk tree serves it and the default tree does not", async () => {
@@ -722,10 +727,9 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(govuk).toContainEqual(["alerts-rules-watches", "/alert-queue", ["GET"]]);
     expect(govuk.map((g) => g[1] as string).sort()).toEqual(listed);
     expect(PAGES.filter((page) => page.path === "/alert-queue").map((page) => page.trees)).toEqual([["govuk"]]);
-    // The row keeps an empty route: the function is complete only when its rules, watches and strength have pages too, and a row with a route
-    // is read as a function whose GOV.UK page exists (`tree_parity.py`).
-    expect(read("FUNCTIONS.yaml")).toMatch(/- id: alerts-rules-watches\n(?: {4}.*\n)*? {4}route: ""\n/);
-    expect(read("FUNCTIONS.yaml")).not.toMatch(/- id: alerts-rules-watches\n(?: {4}.*\n)*? {4}route: "\/alert-queue"/);
+    // RM1f: the row is narrowed to the queue and its filters, which this page now makes whole, so the row carries its route (a row with a
+    // route is read as a function whose GOV.UK page exists, `tree_parity.py`); the alert's page, the rules and the rest have rows of their own.
+    expect(read("FUNCTIONS.yaml")).toMatch(/- id: alerts-rules-watches\n(?: {4}.*\n)*? {4}route: "\/alert-queue"\n/);
     // The default tree answers it as a path nothing serves, signed in or not, and asks the Conduit nothing.
     const w = await world();
     const other = await w.as("official-analyst", "default");
@@ -792,6 +796,7 @@ describe("the alert queue page (the govuk tree)", () => {
       ["an address on another origin", scriptsOffProblems(real.replace("</head>", '<link rel="stylesheet" href="https://elsewhere.example/a.css"></head>')), "another origin"],
       ["the queue in the data block", scriptsOffProblems(real.replace('{"page":"alert-queue"}', `{"page":"alert-queue","rows":["${row.summary}"]}`)), "data block holds more"],
       ["a form that closes an alert", formProblems(real.replace("<table", '<form method="post" action="/alert-queue/close"><table')), "not the sign-out"],
+      ["the filter form posted (RM1f)", formProblems(real.replace('<form method="get" action="/alert-queue"', '<form method="post" action="/alert-queue"')), "not the sign-out"],
       ["a count written above the table", countProblems(real.replace("<table", "<p>4 alerts you can see.</p><table")), "number of alerts"],
       ["a count in the caption", countProblems(real.replace("</caption>", " (4)</caption>")), "brackets"],
       ["a total", countProblems(real.replace("<table", "<p>Showing 3 of 9</p><table")), "'of'"],

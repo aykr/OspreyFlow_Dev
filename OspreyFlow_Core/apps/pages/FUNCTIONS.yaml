@@ -376,18 +376,20 @@ functions:
     scenario: ""
     route: ""
     status: "planned"
-  # RM1 is alerts, rules and watches (the owner, 24 November 2026). Its first slice, RM1a, is the alert queue, read-only, at `/alert-queue`, which
-  # is in `tree-govuk/routes.yaml` as the first page of the function. The row's route stays empty and the row "planned": the function is not
-  # complete, because the rules, watches, closing and assigning, an alert's own page and connection strength are later slices, and a row with a
-  # route is read as a function whose GOV.UK page exists (`scripts/tree_parity.py`). None of B12, B13, B14 and B20 says what a person who only
-  # reads the queue is shown, so scenario AQ of spec/08 was written first and `apps/pages/test/govuk/alert-queue.test.ts` is the proof. No
-  # Default twin yet (the owner, 24 November 2026).
+  # RM1 is alerts, rules and watches (the owner, 24 November 2026). Its first slice, RM1a, is the alert queue, read-only, at `/alert-queue`.
+  # RM1f gave it its five filters and narrowed the row to the queue (the reports and alerts briefs of 28 November 2026, RM1f's Q2 (a)): the
+  # alert's own page, the rules, the watches, connection strength and the held rows have rows of their own (RM1c, RM2a1, RM3a, RM4a, RM6),
+  # so the function is whole and the row carries its route. Of B12, B13, B14 and B20: B13 (an alert fires naming what it matched) and B14
+  # (the alert at its address) are the alert's page's, and are on `alert-detail`; B12 (an endpoint added to a hotlist) and B20 (a pattern
+  # saved as a monitor) are the watches', and stay here only until RM3a's `alert-watches` row, on its own branch, takes them at merge. None
+  # says what a person who only reads the queue is shown, so scenario AQ of spec/08 was written first; `apps/pages/test/govuk/alert-queue.test.ts`
+  # and `alert-queue-filters.test.ts` are the proof. No Default twin yet (the owner, 24 November 2026).
   - id: alerts-rules-watches
-    name: "Alerts, rules, watches, connection strength"
-    where: "apps/workspace/src/alerts/, apps/workspace/src/watches/, apps/workspace/src/strength/; GOV.UK page apps/pages/server/alertQueue.ts (the queue)"
+    name: "Alerts: the alert queue and its filters"
+    where: "apps/workspace/src/alerts/AlertQueue.tsx; GOV.UK page apps/pages/server/alertQueue.ts"
     slice: "RM1"
-    scenario: "B12, B13, B14, B20, AQ1, AQ2, AQ3, AQ4, AQ5, AQ6, AQ7, AQ8, AQ9, AQ10, AQ11"
-    route: ""
+    scenario: "B12, B20, AQ1, AQ2, AQ3, AQ4, AQ5, AQ6, AQ7, AQ8, AQ9, AQ10, AQ11, AQ12, AQ13, AQ14, AQ15, AQ16, AQ17, AQ18, AQ19, AQ20"
+    route: "/alert-queue"
     status: "planned"
   # One alert's own page (slice RM1c, scenario AL): a row of its own, since one row is one page in a tree (`server/pages.ts`). Its route
   # stays empty until RM1g closes the function (working, suppressing and opening the evidence are RM1d1 to RM1g).
@@ -395,7 +397,7 @@ functions:
     name: "Alerts: one alert's page, worked, suppressed and opened as evidence"
     where: "apps/workspace/src/alerts/AlertQueue.tsx, apps/workspace/src/alerts/address.ts; GOV.UK page apps/pages/server/alert.ts"
     slice: "RM1"
-    scenario: "B14, AL1, AL2, AL3, AL4, AL5, AL6, AL7, AL8, AL9, AL10, AL11, AL12, AL13, AL14, AL15, AL16, AL17, AL18, AL19, AL20, AL21, AL22, AL23, AL24, AL25, AL26, AL27, AL28, AL29, AL30, AL31, AL32, AL33, AL34, AL35, AL36, AL37, AL38"
+    scenario: "B13, B14, AL1, AL2, AL3, AL4, AL5, AL6, AL7, AL8, AL9, AL10, AL11, AL12, AL13, AL14, AL15, AL16, AL17, AL18, AL19, AL20, AL21, AL22, AL23, AL24, AL25, AL26, AL27, AL28, AL29, AL30, AL31, AL32, AL33, AL34, AL35, AL36, AL37, AL38"
     route: ""
     status: "planned"
   # Rules and Monitoring's own page (slice RM2a1, scenario RU): *What raises alerts* and the screening lists, then one rule and its changes

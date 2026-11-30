@@ -876,17 +876,59 @@ def test_the_case_list_lists_only_the_cases_the_reader_holds(queue_now: dict[str
         assert listed["nobody"] == [] and listed["harbour-analyst"] == ["case-harbour"]
 
 
-@pytest.mark.parametrize("asked", [{"show": "mine"}, {"show": "team"}, {"show": "unassigned"}, {"show": "all"}, {"older_than_days": 30}])
-def test_the_queue_stand_in_refuses_a_filter_it_does_not_model(asked: dict[str, Any]) -> None:
-    """Rule 15 (catch-up, 29 November 2026): the real `AlertStore.list_queue` applies `show` and `older_than_days` in its query; the
-    stand-in does not model them, so a world that asks either must fail loudly, never be answered as if nothing were filtered (the
-    shape RM1f's filters would send)."""
-    import asyncio
+# RM1f: the queue stand-in models `show` and `older_than_days` as the real `AlertStore.list_queue` applies them (it refused both before,
+# the catch-up of 29 November 2026). `filter_problems` holds each filtered golden to what the filter means, over the world's own alerts:
+# * *Mine* holding an alert not the reader's, *My teams'* one neither routed to their team nor shared with their unit, *Unassigned* one
+#   held by someone, any of them a suppressed alert, or *Older than* a newer alert, or the five together not their meet
+#                                      -> `test_the_queue_filters_mean_what_the_real_query_means`
+#   (red at its real call site: the stand-in's `list_queue` given the filters and dropping them, `test_the_filter_check_fails_for_…`)
 
-    store = alert_queue_route.QueueStore()
-    principal = alert_queue_route.READERS["official-analyst"].principal
-    with pytest.raises(NotImplementedError, match="list_queue"):
-        asyncio.run(store.list_queue(alert_queue_route.CASES["wing"][0], principal, **asked))
+
+def filter_problems(answers: dict[str, str]) -> list[str]:
+    from datetime import timedelta
+
+    world = {a.id: a for a in alert_queue_route.everything()}
+    reader = alert_queue_route.READERS["filter-official"].principal
+    found: list[str] = []
+    for a in json.loads(answers["filters.filter-official.json"])["answers"]:
+        query, ids = a["query"], [row["alert"]["id"] for row in a["body"]]
+        if not query:
+            continue
+        for alert_id in ids:
+            alert = world[alert_id]
+            shown_as = query.get("show")
+            if shown_as not in (None, "all") and alert.suppressed_until is not None and alert.suppressed_until >= page_goldens.FIXED_NOW.date():
+                found.append(f"{query}: {alert_id} is suppressed today")
+            if shown_as == "mine" and alert.assignee != reader.id and not alert.citations:
+                found.append(f"{query}: {alert_id} is not the reader's")
+            if shown_as == "unassigned" and alert.assignee is not None and not alert.citations:
+                found.append(f"{query}: {alert_id} is held by someone")
+            if shown_as == "team" and alert.team != reader.org_unit and alert.routed_team is None:
+                found.append(f"{query}: {alert_id} is neither routed to the reader's team nor shared with their unit")
+            if "older_than_days" in query and alert.created_at >= page_goldens.FIXED_NOW - timedelta(days=int(query["older_than_days"])):
+                found.append(f"{query}: {alert_id} is newer than {query['older_than_days']} days")
+        if query.get("show") == "mine" and not ids and len(query) == 1:
+            found.append(f"{query}: the reader's own claimed alert is missing")
+    return found
+
+
+def test_the_queue_filters_mean_what_the_real_query_means() -> None:
+    assert filter_problems(page_goldens.on_disk(alert_queue_route.ROUTE_ID)) == []
+
+
+def test_the_filter_check_fails_for_a_stand_in_that_drops_the_filters(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15: the stand-in's `list_queue` given `show` and `older_than_days` and answering as if neither were asked."""
+    real = alert_queue_route.QueueStore.list_queue
+
+    async def careless(self: Any, investigation_id: str, principal: Any, **asked: Any) -> list[Any]:
+        return await real(self, investigation_id, principal, **{**asked, "show": None, "older_than_days": None})
+
+    monkeypatch.setattr(alert_queue_route.QueueStore, "list_queue", careless)
+    planted = page_goldens.compute(alert_queue_route.ROUTE_ID, only={"filters.filter-official.json"})
+    problems = filter_problems({**page_goldens.on_disk(alert_queue_route.ROUTE_ID), **planted})
+    # The route's own pass (`alert_queue.monitoring_queue`, `_as_filtered`) takes *Mine* and *Unassigned* again, as the reader is shown each alert; *My teams'*
+    # and the suppressed ones are the query's alone, so a stand-in that drops them is seen there.
+    assert any("neither routed" in p for p in problems) and any("suppressed today" in p for p in problems), problems
 
 
 # ------------------------------------------------------------------------------------------------ an alert's own routes (slice RM1c)

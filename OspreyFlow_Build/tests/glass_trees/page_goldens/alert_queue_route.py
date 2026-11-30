@@ -67,6 +67,8 @@ CASES: dict[str, tuple[str, str]] = {
     # Listed by the case list alone (its id is not a plain name, so the page never reads its queue): the links' own escaping.
     "quay": ("case with / and ?", "Harbour & <quay> case"),
     "desk": ("case-desk", "Desk review"),
+    # RM1f: the queue's filters, each alone and all together, read by two readers of different clearance.
+    "filters": ("case-filters", "Filter review"),
 }
 MISSING_CASE = "no-such-case"
 #: The one alert of `wing` the OFFICIAL reader may not see: its entity needs SECRET.
@@ -119,6 +121,9 @@ READERS: dict[str, Reader] = {
     "desk-member": _reader("analyst-desk", "OFFICIAL", ["analyst", f"role:{TEAM_TWO}"], ["desk"], "editor"),
     # Catch-up, 29 November 2026: an Editor of the harbour case, whose one alert closed leaves no open alert in the queue (AL33).
     "harbour-closer": _reader("analyst-harbour-closer", "OFFICIAL", ["analyst"], ["harbour"], "editor"),
+    # RM1f: the filters' two readers, who hold the filters case alone.
+    "filter-official": _reader("analyst-filter-official", "OFFICIAL", ["analyst"], ["filters"]),
+    "filter-secret": _reader("analyst-filter-secret", "SECRET", ["analyst"], ["filters"]),
 }
 #: The people a claimed alert is held by, by the name the identity provider gives them (`principal_names`); `who` has none.
 PEOPLE = {"sam": "Sam Example", "analyst-claimer": "Casey Claimer", "analyst-assigner": "Ash Assigner", "analyst-lead": "Lee Lead",
@@ -142,8 +147,18 @@ REFUSED_QUERIES: dict[str, str] = {"status": "archived", "kind": "rumour", "seve
                                    "older_than_days": "0"}  # fmt: skip
 
 
+#: RM1f: each filter alone, as the page sends it, and all five together.
+FILTERED: tuple[dict[str, str], ...] = (
+    {"show": "mine"}, {"show": "team"}, {"show": "unassigned"}, {"older_than_days": "7"}, {"status": "closed"}, {"status": "all"},
+    {"kind": "hotlist"}, {"severity": "high"},
+    {"show": "mine", "older_than_days": "7", "status": "all", "kind": "typology", "severity": "high"},
+)  # fmt: skip
+
+
 def goldens() -> list[Golden]:
     return [
+        Golden("filters", "filter-official", [_queue("filters"), *[_queue("filters", **q) for q in FILTERED]]),
+        Golden("filters", "filter-secret", [_queue("filters"), _queue("filters", status="closed"), _queue("filters", show="mine")]),
         Golden("wing", "official-analyst", [_queue("wing")]),
         Golden("wing", "secret-analyst", [_queue("wing")]),
         Golden("harbour", "harbour-analyst", [_queue("harbour")]),
@@ -255,7 +270,32 @@ def everything() -> list[Any]:
                words="A closed one of the desk's", nodes=["n-jordan"], routed_team=TEAM_TWO, status="closed", disposition="false_positive",
                disposition_reason="Not ours", decided_by="sam", decided_at=_at("2026-11-21T10:00:00+00:00")),
     ]  # fmt: skip
-    return wing + harbour + words + many + desk
+    # RM1f: one of each thing a filter tells apart, each given its own age (now is 23 November 2026, 09:00), and a closed alert only the
+    # SECRET reader may see.
+    mine = READERS["filter-official"].principal.id
+    filters = [
+        _alert("alert-f-open", "filters", rule_id="typology:structuring", typology="structuring", created_at="2026-11-22T10:00:00+00:00",
+               words="A structuring finding to filter", nodes=["n-jordan"]),
+        _alert("alert-f-hotlist", "filters", rule_id="hotlist:h-f", created_at="2026-11-10T10:00:00+00:00", nodes=["n-avery"], owner=mine,
+               severity="low"),
+        _alert("alert-f-mine", "filters", rule_id="typology:rapid_movement", typology="rapid_movement", created_at="2026-11-15T10:00:00+00:00",
+               words="Money moved on, held by the reader", nodes=["n-avery"], status="claimed", assignee=mine, severity="high"),
+        _alert("alert-f-team", "filters", rule_id="hotlist:h-f-team", created_at="2026-11-21T10:00:00+00:00", nodes=["n-avery"],
+               owner="analyst-elsewhere", severity="high", team="unit-1"),
+        _alert("alert-f-suppressed", "filters", rule_id="typology:structuring", typology="structuring", created_at="2026-11-21T11:00:00+00:00",
+               words="Suppressed for now", nodes=["n-jordan"], suppressed_until=date(2026, 12, 1), suppress_reason="reason-marker",
+               suppressed_by="sam"),
+        _alert("alert-f-closed", "filters", rule_id="typology:structuring", typology="structuring", created_at="2026-11-18T10:00:00+00:00",
+               words="A closed finding anyone may read", nodes=["n-jordan"], status="closed", disposition="false_positive",
+               disposition_reason="Not ours", decided_by="sam", decided_at=_at("2026-11-19T10:00:00+00:00")),
+        _alert("alert-f-closed-restricted", "filters", rule_id="typology:circular_flow", typology="circular_flow",
+               created_at="2026-11-17T10:00:00+00:00", words="Money went round through n-restricted", nodes=["n-jordan", "n-restricted"],
+               edge_ids=["e-restricted"], status="closed", disposition="false_positive", disposition_reason="Looked into",
+               decided_by="sam", decided_at=_at("2026-11-19T10:00:00+00:00")),
+        _alert("alert-f-analyst", "filters", rule_id="analyst:a-f", created_at="2026-11-20T10:00:00+00:00", words="Raised by hand to filter",
+               nodes=["n-avery"]),
+    ]  # fmt: skip
+    return wing + harbour + words + many + desk + filters
 
 
 def _kind(alert: Any) -> str:
@@ -318,17 +358,35 @@ class QueueStore:
 
     async def list_queue(self, investigation_id: str, principal: Principal, *, kinds: Any = None, severities: Any = None,
                          statuses: Any = None, show: Any = None, older_than_days: Any = None, **_: Any) -> list[Any]:  # fmt: skip
+        from services.api import alerts as real
         from services.api.alerts import QueueRow, default_severity
 
-        if show is not None or older_than_days is not None:
-            # Rule 15: the real query applies both (ADR-146 decision 2); answered here unfiltered, a golden would be wrong in silence.
-            raise NotImplementedError("QueueStore.list_queue does not model `show` or `older_than_days`: model them as the real query does")
+        # RM1f: `show` and `older_than_days` as the real query applies them (`AlertStore.list_queue`): any `show` but *All* leaves out an
+        # alert suppressed today; *Mine* keeps the reader's own and any with citations, *Unassigned* those held by nobody and any with
+        # citations, *My teams'* those routed to a team of the reader's or shared with their unit; `older_than_days` keeps those raised
+        # before that many days ago. The clock is the store module's own, which the goldens fix.
+        now = real.datetime.now(UTC)
+
+        def shown(a: Any) -> bool:
+            cited = bool(a.citations)
+            if show is not None and show != "all":
+                if a.suppressed_until is not None and a.suppressed_until >= now.date():
+                    return False
+                if show == "mine" and not (a.assignee == principal.id or cited):
+                    return False
+                if show == "unassigned" and not (a.assignee is None or cited):
+                    return False
+                if show == "team" and not (a.routed_team in real.reader_teams(principal)
+                                           or (a.routed_team is None and a.team == principal.org_unit and _shared(a))):  # fmt: skip
+                    return False
+            return older_than_days is None or a.created_at < now - timedelta(days=older_than_days)
+
         rows = []
         for a in self.alerts:
             kind = _kind(a)
             in_scope = _in_scope(a, investigation_id, principal)
             severity = a.severity or default_severity(kind, a.typology)  # type: ignore[arg-type]
-            if not in_scope or (statuses is not None and a.status not in statuses):
+            if not in_scope or (statuses is not None and a.status not in statuses) or not shown(a):
                 continue
             if (kinds is not None and kind not in kinds) or (severities is not None and severity not in severities):
                 continue
