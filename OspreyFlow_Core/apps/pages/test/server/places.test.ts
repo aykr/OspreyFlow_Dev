@@ -65,19 +65,20 @@ function tabsOf(html: string): { label: string; href: string; opensModel: boolea
 }
 
 describe("the frame's places, from the pages its tree serves (F1)", () => {
-  it("P1: the Default tree's frame has main's five tabs: Model and Releases its own pages, the other three the workspace's", async () => {
+  // Pipelines is a page of both trees since main's Pipelines place (slice IS4a: `server/pipelines.ts`), as main's places list said.
+  it("P1: the Default tree's frame has main's five tabs: Model, Pipelines and Releases its own pages, the other two the workspace's", async () => {
     const w = await make();
     const tabs = tabsOf((await w.get(`/studio?case=${CASE_ID}`)).text);
     expect(tabs.map((t) => [t.label, t.href])).toEqual([
       ["1 Model", `/studio/model?case=${CASE_ID}`],
       ["2 Sources", WORKSPACE],
-      ["3 Pipelines", WORKSPACE],
+      ["3 Pipelines", `/studio/pipelines?case=${CASE_ID}`],
       ["4 Runs", WORKSPACE],
       ["5 Releases", `/studio/releases?case=${CASE_ID}`],
     ]);
     expect(tabs.some((t) => t.opensModel)).toBe(false);
     // The real pages say the places themselves.
-    expect(placesOf(PAGES, "default", "studio")).toEqual(new Map([["model", "/studio/model"], ["releases", "/studio/releases"]]));
+    expect(placesOf(PAGES, "default", "studio")).toEqual(new Map([["model", "/studio/model"], ["pipelines", "/studio/pipelines"], ["releases", "/studio/releases"]]));
     // Slice AD3c made Admin one page, `/admin`, its sections listed in `server/admin/sections.ts`: no page names an Admin place now.
     expect(placesOf(PAGES, "govuk", "admin").size).toBe(0);
   });
@@ -97,7 +98,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(tabs.map((t) => t.href)).toEqual([
       `/studio/model?case=${CASE_ID}`,
       `/_fixture/place?case=${CASE_ID}`,
-      WORKSPACE,
+      `/studio/pipelines?case=${CASE_ID}`,
       WORKSPACE,
       `/studio/releases?case=${CASE_ID}`,
     ]);
@@ -116,7 +117,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(onGovuk.map((t) => [t.label, t.href, t.opensModel])).toEqual([
       ["1 Model", `/_fixture/govuk-model?case=${CASE_ID}`, false],
       ["2 Sources", WORKSPACE, false],
-      ["3 Pipelines", WORKSPACE, false],
+      ["3 Pipelines", `/studio/pipelines?case=${CASE_ID}`, false],
       ["4 Runs", WORKSPACE, false],
       // Releases is a page of the Default tree only today (GS3 brings its GOV.UK twin), so on a GOV.UK app it is the workspace's.
       ["5 Releases", WORKSPACE, false],
@@ -189,7 +190,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     expect(tabsOf(none.text).map((t) => t.href)).toEqual([
       `/studio/model?case=${CASE_ID}`,
       WORKSPACE,
-      WORKSPACE,
+      `/studio/pipelines?case=${CASE_ID}`,
       WORKSPACE,
       `/studio/releases?case=${CASE_ID}`,
     ]);
