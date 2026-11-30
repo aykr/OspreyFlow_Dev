@@ -56,6 +56,8 @@ a fresh `ospreyflow install` of the GOV.UK deployment and the default one, each 
 
 5e. **A second known gap, beside 5c** (the owner, 30 November 2026, 05:25 UTC): the case map's sites list says "not available". GG5e1's sites route moves to 0.7.1: as written, it would list the label of a site marked above the reader's clearance.
 
+5h. **A known issue: the graph is slow without a graphics processor** (the owner, 30 November 2026): since the move to Sigma 4, in a browser with no graphics processor the graph's first frame takes about twice as long, and links are slow to appear after a zoom; fixed in 0.7.1 (BACKLOG rows 85 and 89). The analysts' laptops have graphics hardware, so it is not their case; the notes say so in plain words.
+
 5g. **0.7.0 is a fresh install** (the owner, 30 November 2026): the notes say plainly that 0.7.0 is a fresh install, that upgrading from 0.6.x is not supported, and that later releases will upgrade from 0.7.0.
 
 5f. **A known access gap in a test, not the product** (MAP1's light seat, 30 November 2026): the site plans' test fixture does not refuse a site marked above the reader's clearance, so no test proves the page hides one. The real Conduit refuses it (ADR-010 Amendment 2). The notes say the refusal is the Conduit's, and that its page test is in 0.7.1 (backlog row 82).

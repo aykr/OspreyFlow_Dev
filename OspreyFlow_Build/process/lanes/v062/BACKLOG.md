@@ -721,3 +721,7 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 ### New row 88 (30 November 2026, ADMIN1's proof, for 0.7.1 or before)
 
 - **88.** `tests/services/api/test_dataset_load_report.py::test_dl22_…`: `assert "12" not in repr(depot)` reads the step's random run id (a ULID), so it fails by chance. The fix reads only the counts and their words: `DL22_ID_FREE.diff` (`b6048c3d`), the owner's. Rerun under his rule meanwhile; nothing is held for it.
+
+### New row 89 (30 November 2026, CI #489, for 0.7.1)
+
+- **89.** `perf/community-links.spec.ts:24`: on GitHub's GPU-less headless Chrome the community link is not reported drawn after the zoom within 60 s (CI #489, the predicate at line 53; 30 s before that). Set aside on CI only for 0.7.0 (`CI_COMMUNITY_LINKS_SET_ASIDE.diff`, the owner's); it still runs on every Mac merge. Tied to row 85 (Sigma 4's software-rendered edge upload): fix that, then lift the set-aside. Whether it is slow or stuck on the Mac in software rendering is measured separately (the owner, 30 November).
