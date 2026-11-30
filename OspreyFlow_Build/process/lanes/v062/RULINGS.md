@@ -3,6 +3,14 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 30 November 2026, about 06:00 UTC: six diffs applied; IS5d5's parity line re-cut (the owner, in chat)
+
+- **Applied by the owner, in order:** `WS4B_WEBGL2` (`31f09b92`), WS4b's decision 9 (`00f447fb`), GG2h1's node image (`263f6438`), ADR-141 Amendment 3 (`d25aeeb2`), the GG2e1 parity line (`2690e269`) and the hotspot line (`9a8465a3`).
+- **IS5d5's parity line was held back.** Its `agreed` read `<date>`, and its reason said the whole-dataset load was not in 0.7.0, but LOAD1 puts it there. The conductor's check had not read the words. The re-cut is `IS5d5_PARITY_LINE_recut2.diff`; the first one is removed.
+  - **The line is still needed after LOAD1.** LOAD1 is the load a person starts from the dataset map. The job file an outside tool runs stays out of 0.7.0 (S-O1 (a), 28 November 2026; ADR-141 Amendment 4).
+- **Agreed:** ADR-141 Amendment 4 after LOAD1 merges. IS5d5's route diff is a small part after STU2, cut by the conductor.
+- **The two `lists.tsv` rows are dropped** from the morning list; the conductor could not find what they were for.
+
 ## 30 November 2026, about 05:10 UTC: the owner's seven points (in chat)
 
 1. **GG2h1: `@sigma/node-image` is allowed** for the pages graph module, by name, at the workspace's 4.0.x. The amendment to ADR-152 decision 9 is re-cut on today's main (`recut_2026-11-30/GG2h1_ADR152_DECISION9_NODE_IMAGE_recut.diff`). Two phrases changed: "proposed for GG2h1, not applied" became "the owner, 30 November 2026, for GG2h1", and "It merges after WS4b" was dropped, since WS4b is on main. The owner applies it. GG2h1 is being built on the server on `away/GG2h1r`, then GG2h3.

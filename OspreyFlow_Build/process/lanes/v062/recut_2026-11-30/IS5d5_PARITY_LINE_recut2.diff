@@ -1,5 +1,5 @@
 diff --git a/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml b/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
-index 5dc3121d..4c121d09 100644
+index 5dc3121d..00562371 100644
 --- a/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
 +++ b/OspreyFlow_Core/apps/pages/PARITY_EXCEPTIONS.yaml
 @@ -54,3 +54,7 @@ exceptions:
@@ -7,6 +7,6 @@ index 5dc3121d..4c121d09 100644
      scope: "part of a function"
      agreed: "the owner, 29 November 2026"
 +  - id: studio-runs-external-orchestration
-+    reason: "The job file, one part of the external orchestration row: ADR-141 Amendment 2 point 3 replaces the React screen's generated Airflow job, built per pipeline, with one neutral file for the whole dataset that calls a run route naming a dataset. That route is the whole-dataset load (ADR-152 X3), which is not in 0.7.0, so neither tree offers a job file until it is. The rest of the row (owned externally, the quota) stays a function."
++    reason: "The job file, one part of the external orchestration row: ADR-141 Amendment 2 point 3 replaces the React screen's generated Airflow job, built per pipeline, with one neutral file for the whole dataset, which an outside tool runs. 0.7.0 offers no job file in either tree, by the owner's S-O1 (a) of 28 November 2026. The whole-dataset load itself is in 0.7.0, started by a person from the dataset map (LOAD1). The rest of the row (owned externally, the quota) stays a function."
 +    scope: "part of a function"
-+    agreed: "the owner, <date>"
++    agreed: "the owner, 28 November 2026"
