@@ -219,6 +219,13 @@ Moved to 0.7.1 and in neither branch, as the head text says: GG4i4a, GG4i4b, GG5
   GW146–GW169. (a), recommended: keep them. (b): renumber the other side in each pair instead.
 - ADR-152 decision 9's amendment for `@sigma/node-image` (GG2h1) is in the code, but not in `spec/06_DECISIONS.md` on
   main. PIC1's report leaves it for the owner's own hand, as before.
+- **The formatter check (the owner's change two of 30 November).** From `OspreyFlow_Core`: `ruff check .` passes.
+  `ruff format --check .` names 64 files, and every one is byte-identical to origin/main 196be4600; the bundle changes no
+  Python file under `OspreyFlow_Core`. They are main's and were left as main has them: reformatting them here would touch
+  files other bundles also carry. (a), recommended: one `style:` commit on main, `ruff format .` from `OspreyFlow_Core`,
+  layout only. (b): this bundle carries that commit.
+- **Scan-row files (change three):** the branch holds none that main does not (`process/lanes/v062/scan_rows/` matches
+  origin/main), so none was taken out.
 
 ## Suggested acceptance tests for the conductor's row
 
