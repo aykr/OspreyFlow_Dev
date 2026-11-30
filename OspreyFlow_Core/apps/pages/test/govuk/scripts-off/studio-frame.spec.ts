@@ -47,10 +47,10 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
       await page.locator("#studio-help > summary").focus();
       await page.keyboard.press("Enter");
       await expect(page.locator("#studio-help")).toHaveAttribute("open", "");
-      // Sources is still a place of the workspace (Pipelines since slice IS4a and Runs since IS5d1 are pages of this tree).
+      // Sources is a page of this tree since slice IS5b1 (as Pipelines since IS4a and Runs since IS5d1): Enter on its tab opens it.
       await page.getByRole("link", { name: "2 Sources" }).focus();
       await page.keyboard.press("Enter");
-      await page.waitForURL(`${base}/?investigation=${CASE_ID}&from=case&view=ingest`);
+      await page.waitForURL(`${base}/studio/sources?case=${CASE_ID}`);
     });
   });
 });
