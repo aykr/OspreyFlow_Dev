@@ -42742,3 +42742,20 @@ which; a product failure holds the release under his one rule (it stops 0.7.0 in
 
 **What would fail if it were broken.** A planted released file is left out of what is owed, and a malformed list releases nothing
 and is a problem (the conductor's scratch run of 30 November 2026). The line's own suite case for both is backlog row 87 (0.7.1).
+
+### ADR-049, Amendment 27 (30 November 2026) — the local-lite memory floor is 16 GB, as §3 says it — Proposed for the owner's approval
+
+Status: **Proposed**, for the owner's approval by this diff (slice FLOOR1). It amends how Preflight reads the floor this record
+and `05_DEPLOYMENT.md` name in words: local-lite is "One laptop, 16 GB", and Amendment 5 calls a 16 GB laptop "the exact
+clean-laptop case the milestone is defined by".
+
+**Decision.** The local-lite profile's memory floor is **16 GB, decimal** (`16 * 10**9` bytes), not 16 GiB. The refusal names it
+as "16 GB". ArcadeDB's maximum heap for local-lite stays **8 GiB**, no longer derived from the floor's arithmetic. The `cluster`
+and `cloud-platform` floors are unchanged at 16 GiB: a cloud server still starts at 32 GB.
+
+**Why.** 0.7.0's exit tests measured GitHub's 16 GB runner on 30 November 2026: "the container runtime has 15.6GiB of memory
+configured and the local-lite profile's floor is 16.0GiB". An ordinary 16 GB machine reports the same, so the binary reading
+refused the full install on the very machine this record names as the minimum.
+
+**What would fail if it were broken.** `tests/harness/test_memory_floor_is_16_gb.py` (FLOOR1): a runtime reporting 15.6 GiB passes
+the local-lite check and one reporting 14.0 GiB fails it; the refusal says "16 GB"; the heap is 8 GiB; the cloud floors are 16 GiB.
