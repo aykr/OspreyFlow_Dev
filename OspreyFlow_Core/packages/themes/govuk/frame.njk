@@ -34,12 +34,17 @@
 {% if frame.crown %}{{ govukHeader({ homepageUrl: "https://www.gov.uk/" }) }}{% endif %}
 {%- set navigation = [] -%}
 {%- if framePlaces and framePlaces.links.length -%}{%- for place in framePlaces.links -%}{%- set navigation = (navigation.push({ text: place.name, href: place.href, active: place.current, current: place.current }), navigation) -%}{%- endfor -%}{%- endif -%}
-{%- for link in frame.headerLinks -%}{%- set navigation = (navigation.push({ text: link.text, href: link.href }), navigation) -%}{%- endfor -%}
+{#- A wider-list link to an `https://` address takes rel="noopener noreferrer" (slice AD4e), in the header and in the footer alike. -#}
+{%- set outsideRel = { rel: "noopener noreferrer" } -%}
+{%- for link in frame.headerLinks -%}{%- set navigation = (navigation.push({ text: link.text, href: link.href, attributes: outsideRel if link.outside else {} }), navigation) -%}{%- endfor -%}
 {%- set account -%}{% if csrfToken %}<div class="app-account"><form class="app-account__sign-out" method="post" action="/session/sign-out"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button type="submit" class="govuk-button govuk-button--secondary app-account__button" data-module="govuk-button">Sign out</button></form>
 <a class="govuk-service-navigation__link app-account__link" href="/account">Your account</a></div>{% endif %}{%- endset -%}
+{#- The appearance's logo (slice AD4c): decorative (the name is the text beside it, so its text alternative is empty), its height the
+    stylesheet's, its address carrying its digest; never with the GOV.UK identity. -#}
+{%- set logo -%}{% if frame.logo and not frame.identity %}<img class="app-header__logo" src="{{ frame.logo }}" alt="">{% endif %}{%- endset -%}
 {#- With no GOV.UK header (the plain look), the service navigation is the page's banner landmark: one header, as on every page. The
     mobile menu button is left out: it needs a script, and the places are drawn whole without one. -#}
-{% if not frame.crown %}<header class="app-frame-header">{% endif %}{{ govukServiceNavigation({ serviceName: frame.headerName, serviceUrl: "/", navigation: navigation, navigationLabel: "Places", collapseNavigationOnMobile: false, slots: { end: account } }) }}{% if not frame.crown %}</header>{% endif %}
+{% if not frame.crown %}<header class="app-frame-header">{% endif %}{{ govukServiceNavigation({ serviceName: frame.headerName, serviceUrl: "/", navigation: navigation, navigationLabel: "Places", collapseNavigationOnMobile: false, slots: { start: logo, end: account } }) }}{% if not frame.crown %}</header>{% endif %}
 {% if frame.bannerWords %}<div class="govuk-width-container" role="region" aria-label="Service phase">{{ govukPhaseBanner({ tag: { text: frame.phaseTag } if frame.phaseTag else none, text: frame.bannerWords }) }}</div>
 {% endif %}<div class="govuk-width-container">
 {% if framePlaces and framePlaces.banner %}{{ govukNotificationBanner({ titleText: "Where you are", text: framePlaces.banner }) }}
@@ -48,7 +53,7 @@
 </main>
 </div>
 {%- set metaItems = [] -%}
-{%- for link in frame.footerLinks -%}{%- set metaItems = (metaItems.push({ text: link.text, href: link.href }), metaItems) -%}{%- endfor -%}
+{%- for link in frame.footerLinks -%}{%- set metaItems = (metaItems.push({ text: link.text, href: link.href, attributes: outsideRel if link.outside else {}, outside: link.outside }), metaItems) -%}{%- endfor -%}
 {%- set metaItems = (metaItems.push({ text: "Accessibility statement", href: frame.accessibilityHref }), metaItems) -%}
 {%- set metaItems = (metaItems.push({ text: "Cookies", href: frame.cookiesHref }), metaItems) -%}
 {%- if frame.privacyHref -%}{%- set metaItems = (metaItems.push({ text: "Privacy notice", href: frame.privacyHref }), metaItems) -%}{%- endif -%}
@@ -56,7 +61,7 @@
 {% if frame.crown %}{{ govukFooter({ meta: { items: metaItems, text: frame.footerStatement } }) }}
 {% else %}<footer class="govuk-footer app-footer"><div class="govuk-width-container"><div class="govuk-footer__meta"><div class="govuk-footer__meta-item govuk-footer__meta-item--grow">
 <h2 class="govuk-visually-hidden">Support links</h2><ul class="govuk-footer__inline-list">
-{% for item in metaItems %}<li class="govuk-footer__inline-list-item"><a class="govuk-footer__link" href="{{ item.href }}">{{ item.text }}</a></li>
+{% for item in metaItems %}<li class="govuk-footer__inline-list-item"><a class="govuk-footer__link" href="{{ item.href }}"{% if item.outside %} rel="noopener noreferrer"{% endif %}>{{ item.text }}</a></li>
 {% endfor %}</ul>
 {% if frame.organisation %}<p class="govuk-footer__meta-custom">Run by {{ frame.organisation }}</p>{% endif %}
 {% if frame.footerStatement %}<p class="govuk-footer__meta-custom">{{ frame.footerStatement }}</p>{% endif %}
