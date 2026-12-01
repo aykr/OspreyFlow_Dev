@@ -333,8 +333,9 @@ def test_the_search_index_s_jobs_hold_the_graph_s_password_alone(
 def test_the_claims_backup_reads_the_shared_claim_s_parts_read_only(
     rendered: tuple[list[dict[str, Any]], dict[str, Any], str],
 ) -> None:
-    """The ADR-148 audit's ruling 3 (v0.5.2), in Helm's own output: the claims backup mounts the
-    shared claim's three folders read-only, each at its part's name, and names them to the runner."""
+    """The ADR-148 audit's ruling 3 (v0.5.2) and ADR-152 Amendment 6 point 3 (the appearance
+    file and the logo), in Helm's own output: the claims backup mounts the shared claim's four
+    folders read-only, each at its part's name, and names them to the runner."""
     docs, values, _ = rendered
     job = next(d for d in docs if d["kind"] == "CronJob" and d["metadata"]["name"] == "ospreyflow-backup-claims")
     spec = pod_spec(job)
@@ -344,6 +345,7 @@ def test_the_claims_backup_reads_the_shared_claim_s_parts_read_only(
         "/claims/shared-recipes": ("data/recipes", True),
         "/claims/shared-model-settings": ("model-settings", True),
         "/claims/shared-map-settings": ("map-settings", True),
+        "/claims/shared-appearance-settings": ("appearance-settings", True),
     }
     # MORNING item 6, (a): where the Ingest root is no claim of its own, its shared folder too.
     if not any(c["name"] == "ingest" for c in (values.get("storage") or {}).get("claims") or []):
@@ -352,7 +354,7 @@ def test_the_claims_backup_reads_the_shared_claim_s_parts_read_only(
     [shared] = [v for v in spec["volumes"] if v["name"] == "shared"]
     assert shared["persistentVolumeClaim"] == {"claimName": "ospreyflow-shared", "readOnly": True}
     named = next(e["value"] for e in container["env"] if e["name"] == "OSPREY_BACKUP_CLAIMS").split(",")
-    assert {"shared-recipes", "shared-model-settings", "shared-map-settings"} <= set(named)
+    assert {path.rpartition("/")[2] for path in mounts} <= set(named)
 
 
 def test_p9_s_pods_reach_their_stores_and_a_restore_the_api_and_no_more(

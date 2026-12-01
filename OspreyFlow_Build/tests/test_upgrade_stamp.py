@@ -54,8 +54,32 @@ UPGRADE = re.compile(
 #: upgrade`.
 EXPECTED = {"api", "ingest", "workspace", "harness", "laurium", "ner", "worker", "report_sync",
             "superset", "pages", "litellm"}  # fmt: skip
-TODAY = upgrade_stamp()
-STAMPED = f"{UPGRADE_STAMP_ARG}={TODAY}"
+#: The day the four builder cases build on: pinned, and never a day this file is collected on. A
+#: day read at import is not the day a case runs on once the suite crosses UTC midnight (CI #490:
+#: collected 22:43 on 30 November 2026, run at 00:09 on 1 December, all four red).
+BUILD_DAY = datetime(2001, 2, 3, 23, 59, 59, tzinfo=UTC)
+STAMPED = f"{UPGRADE_STAMP_ARG}=2001-02-03"
+
+
+class _OnTheBuildDay(datetime):
+    @classmethod
+    def now(cls, tz=None):  # type: ignore[no-untyped-def, override]
+        return BUILD_DAY.astimezone(tz)
+
+
+@pytest.fixture
+def on_the_build_day(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The clock both copies of the stamp read, at `BUILD_DAY`: a builder passes this day only if
+    it asks the clock when it builds. All four are imported first, on the real clock, so a day one
+    works out as it is imported is not the pinned one."""
+    from harness import apply  # noqa: F401
+    from harness import upgrade_stamp as harness_stamp
+    from ospreyflow import images
+    from scripts import refresh  # noqa: F401
+    from tools import release_local  # noqa: F401
+
+    for module in (harness_stamp, images):
+        monkeypatch.setattr(module, "datetime", _OnTheBuildDay)
 
 
 def _dockerfiles() -> list[Path]:
@@ -164,6 +188,7 @@ def test_every_workflow_build_passes_the_day_s_stamp(tmp_path: Path) -> None:
         assert missing == [], (name, missing)
 
 
+@pytest.mark.usefixtures("on_the_build_day")
 def test_start_build_passes_the_stamp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from scripts import refresh
 
@@ -178,6 +203,7 @@ def test_start_build_passes_the_stamp(tmp_path: Path, monkeypatch: pytest.Monkey
     assert builds and all(STAMPED in c for c in builds), builds
 
 
+@pytest.mark.usefixtures("on_the_build_day")
 def test_apply_passes_the_stamp_when_it_builds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -202,6 +228,7 @@ def test_apply_passes_the_stamp_when_it_builds(
     assert builds and all(STAMPED in c for c in builds), builds
 
 
+@pytest.mark.usefixtures("on_the_build_day")
 def test_the_local_release_passes_the_stamp(monkeypatch: pytest.MonkeyPatch) -> None:
     from tools import release_local
 
@@ -217,6 +244,7 @@ def test_the_local_release_passes_the_stamp(monkeypatch: pytest.MonkeyPatch) -> 
 # cloud-platform install runs passed only the profile's build args, so its upgrade layer was the cached one.
 
 
+@pytest.mark.usefixtures("on_the_build_day")
 def test_images_push_passes_the_stamp() -> None:
     """Each image of ours it builds takes the day's stamp, beside the profile's own build args; a
     third-party image is copied by digest, never built, so it takes none."""

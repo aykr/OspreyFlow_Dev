@@ -162,8 +162,9 @@ def _env(container: dict[str, Any]) -> dict[str, Any]:
     return {e["name"]: e.get("value", e.get("valueFrom")) for e in container.get("env", [])}
 
 
-#: The shared claim's parts every set holds (the ADR-148 audit's ruling 3, Amendment 13), in order.
-SHARED = "shared-recipes,shared-model-settings,shared-map-settings"
+#: The shared claim's parts every set holds (the ADR-148 audit's ruling 3, Amendment 13; the
+#: appearance file and the logo, ADR-152 Amendment 6 point 3), in order.
+SHARED = "shared-recipes,shared-model-settings,shared-map-settings,shared-appearance-settings"
 #: The standard shape's, with its Ingest root's folder (MORNING item 6, (a)).
 STANDARD_SHARED = f"{SHARED},shared-ingest"
 SHARED_CLAIM_READ_ONLY = {
@@ -174,8 +175,9 @@ SHARED_CLAIM_READ_ONLY = {
 
 def test_the_standard_shapes_claims_run_backs_the_shared_claims_parts_alone() -> None:
     """The standard shape has no claim of its own, but every shape's sets hold the shared claim's
-    published pipelines, model settings and map settings (Amendment 13), so its claims run is
-    rendered, mounting the shared claim read-only and nothing else."""
+    published pipelines, model settings and map settings (Amendment 13) and its appearance
+    settings (ADR-152 Amendment 6 point 3), so its claims run is rendered, mounting the shared
+    claim read-only and nothing else."""
     docs = _docs(rendered.values())
     claims = pod_spec(_exactly(docs, "CronJob", "ospreyflow-backup-claims"))
     assert claims is not None
@@ -187,6 +189,7 @@ def test_the_standard_shapes_claims_run_backs_the_shared_claims_parts_alone() ->
     assert env["OSPREY_BACKUP_CLAIMS"] == named == STANDARD_SHARED
     container = claims["containers"][0]
     mounts = {m["mountPath"]: (m["subPath"], m.get("readOnly")) for m in container["volumeMounts"]}
+    assert mounts["/claims/shared-appearance-settings"] == ("appearance-settings", True)
     assert mounts["/claims/shared-ingest"] == ("ingest", True)
     # Each run names its set by its Job's name, the schedule slot (platform_backup.set_of).
     assert env["OSPREY_BACKUP_JOB"] == {"fieldRef": {"fieldPath": "metadata.labels['batch.kubernetes.io/job-name']"}}
@@ -204,6 +207,7 @@ def test_the_standard_shapes_restore_puts_the_ingest_folder_back() -> None:
     mounts = {
         m["mountPath"]: (m["subPath"], m.get("readOnly", False)) for m in container["volumeMounts"]
     }
+    assert mounts["/claims/shared-appearance-settings"] == ("appearance-settings", False)
     assert mounts["/claims/shared-ingest"] == ("ingest", False)
     assert _env(container)["OSPREY_BACKUP_CLAIMS"] == STANDARD_SHARED
 
