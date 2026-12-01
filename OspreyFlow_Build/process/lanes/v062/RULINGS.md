@@ -3,6 +3,12 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 1 December 2026, about 05:50 UTC: the line stops after 0.7.0 (the owner, in chat)
+
+1. **No 0.7.1 unit is cut on this line.** Future builds move to a framework-based build, and the backlog (`BACKLOG.md`) goes there.
+2. **The release notes and RL2 5b–5h** say a fix is "in the next release" and promise no date; the known issues and gaps stay named exactly as ruled.
+3. **After the owner publishes:** one last records commit with the line's final state, the backlog as it stands, and what a successor must know; then the conductor's tick stops. Main moves to the next `-dev` version as ADR-114 says, unless that needs the line running (the conductor says so).
+
 ## 1 December 2026, about 05:40 UTC: GRAPH3's 15 frozen page tests take its diff (the owner, in chat)
 
 **(a), yes as written.** The builder applies `away/GRAPH3_FROZEN_FRAME.diff` (sha256 `fe9d7ea4…`, below) to the 15 frozen page-test
