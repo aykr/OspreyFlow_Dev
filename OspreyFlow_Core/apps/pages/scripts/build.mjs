@@ -13,7 +13,7 @@ import { build } from "esbuild";
 import { buildAssets } from "./assets.mjs";
 import { buildIdentity, identityOn } from "./identity.mjs";
 import { buildSigninAssets } from "../../../packages/themes/govuk/signinAssets.mjs";
-import { copyFrontendTemplates, packStylesheet } from "../packs/govuk/build.mjs";
+import { copyFrontendTemplates, packStylesheet } from "../../../packages/themes/govuk/pack.mjs";
 import { sharedPackageEntries } from "./sharedEntries.mjs";
 
 const root = join(import.meta.dirname, "..");
@@ -27,9 +27,9 @@ rmSync(out, { recursive: true, force: true });
 execFileSync(process.execPath, [tsc, "-p", "tsconfig.build.json", "--outDir", out], { cwd: root, stdio: "inherit" });
 cpSync(join(root, "tree-default"), join(out, "tree-default"), { recursive: true });
 cpSync(join(root, "tree-govuk"), join(out, "tree-govuk"), { recursive: true });
-// The design-system pack (0.7.5, F4): its components and samples, and GOV.UK Frontend's own templates, which the run-time image
-// holds no other copy of (`server/pack.ts` reads them from here).
-cpSync(join(root, "packs"), join(out, "packs"), { recursive: true });
+// The design-system pack (0.7.5, F4): the theme's components, and GOV.UK Frontend's own templates, which the run-time image holds
+// no other copy of (`server/pack.ts` reads them from here).
+cpSync(join(root, "..", "..", "packages", "themes", "govuk", "ui"), join(out, "packs", "govuk", "ui"), { recursive: true });
 copyFrontendTemplates(join(out, "packs", "govuk", "frontend"));
 // The server files that import the shared package (a page's words in the package's own, never written again: the Help page's
 // are `roles.ts`'s) are bundled with the package's source, over what `tsc` wrote: `tsc` checks them against

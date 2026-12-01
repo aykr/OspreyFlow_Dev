@@ -45,7 +45,7 @@ export async function submit(page: OpenedPage, form: { button: string }, fields:
   const dom = new JSDOM(page.html);
   try {
     const document = dom.window.document;
-    const buttons = [...document.querySelectorAll("button, input[type=submit], input[type=image]")].filter((b) => label(b) === form.button);
+    const buttons = Array.from(document.querySelectorAll("button, input[type=submit], input[type=image]")).filter((b) => label(b) === form.button);
     const button = buttons.find(isSubmit);
     if (!button) throw new Error(`${page.url}: no submit button "${form.button}" works without a script (${buttons.length} button(s) of those words found)`);
     const owner = (button as HTMLButtonElement).form;
@@ -56,7 +56,7 @@ export async function submit(page: OpenedPage, form: { button: string }, fields:
     const enctype = (owner.getAttribute("enctype") ?? "").toLowerCase();
     if (enctype === "multipart/form-data") throw new Error(`${page.url}: the kit does not yet send a multipart form ("${form.button}")`);
 
-    const controls = [...owner.elements] as Control[];
+    const controls = Array.from(owner.elements) as Control[];
     const names = new Set(controls.map((c) => c.name).filter((n) => n));
     for (const name of Object.keys(fields)) {
       if (!names.has(name)) throw new Error(`${page.url}: the form of "${form.button}" has no field "${name}"`);
@@ -67,7 +67,7 @@ export async function submit(page: OpenedPage, form: { button: string }, fields:
       if (c.tagName === "BUTTON" || (c.tagName === "INPUT" && ["submit", "image", "button", "reset", "file"].includes((c as HTMLInputElement).type))) continue;
       if (c.tagName === "INPUT" && ["checkbox", "radio"].includes((c as HTMLInputElement).type) && !(c as HTMLInputElement).checked) continue;
       if (c.tagName === "SELECT") {
-        for (const o of (c as HTMLSelectElement).selectedOptions) body.append(c.name, o.value);
+        for (const o of Array.from((c as HTMLSelectElement).selectedOptions)) body.append(c.name, o.value);
         continue;
       }
       body.append(c.name, c.value);
@@ -95,7 +95,7 @@ export async function submit(page: OpenedPage, form: { button: string }, fields:
 export async function follow(page: OpenedPage, linkWords: string): Promise<OpenedPage> {
   const dom = new JSDOM(page.html);
   try {
-    const links = [...dom.window.document.querySelectorAll("a")].filter((a) => words(a) === linkWords);
+    const links = Array.from(dom.window.document.querySelectorAll("a")).filter((a) => words(a) === linkWords);
     if (links.length === 0) throw new Error(`${page.url}: no link "${linkWords}"`);
     const href = links[0]?.getAttribute("href") ?? "";
     if (href === "" || href.startsWith("#") || /^\s*javascript:/i.test(href)) throw new Error(`${page.url}: the link "${linkWords}" goes nowhere without a script`);

@@ -14,11 +14,11 @@ import { join } from "node:path";
 import nunjucks from "nunjucks";
 import { describe, expect, it } from "vitest";
 
-import { PACKS, packFolder, packTemplateFolders, packsRoot } from "../../server/pack.js";
+import { PACKS, contractFolder, packFolder, packTemplateFolders } from "../../server/pack.js";
 import { textOf } from "../support/studioWorld.js";
 import { accessibilityProblems } from "./accessible.js";
 
-const SAMPLES = join(packsRoot(), "samples");
+const SAMPLES = contractFolder();
 const names = readdirSync(SAMPLES)
   .filter((f) => f.endsWith(".json"))
   .map((f) => f.slice(0, -".json".length))

@@ -1,7 +1,9 @@
-// The GOV.UK pack's build step (0.7.5 foundation, F4): GOV.UK Frontend, used directly.
+// The GOV.UK theme's design-system pack, its build step (0.7.5 foundation, F4): GOV.UK Frontend, used directly. A theme and a
+// design system are one thing (the owner's ruling of 1 December 2026): this folder holds the theme's components (`ui/`), its
+// stylesheet's plain type scale (`plain.css`) and its sign-in assets.
 //
 // `copyFrontendTemplates(dir)` copies the package's own Nunjucks templates (every `.njk` under `dist/govuk/`, folders kept) into the
-// build, where `server/pack.ts` finds them: the run-time image holds no `node_modules` copy of the package.
+// build, where `apps/pages/server/pack.ts` finds them: the run-time image holds no `node_modules` copy of the package.
 //
 // `packStylesheet()` is the package's own compiled stylesheet, with what belongs to the GOV.UK identity taken out (REQ-077): the
 // GOV.UK typeface's `@font-face` rules, the face's name in every font stack (each becomes `var(--pack-font,arial,sans-serif)`, which
@@ -15,7 +17,7 @@ import { dirname, join, relative } from "node:path";
 const HERE = import.meta.dirname;
 
 function frontendDist() {
-  const pkg = createRequire(join(HERE, "..", "..", "package.json")).resolve("govuk-frontend/package.json");
+  const pkg = createRequire(import.meta.url).resolve("govuk-frontend/package.json");
   return join(dirname(pkg), "dist");
 }
 

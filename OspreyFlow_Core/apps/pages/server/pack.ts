@@ -1,12 +1,13 @@
 /**
- * The design-system pack (0.7.5 foundation, F4). A page is written against named components (`{% from "ui/button.njk" import
- * button %}`), never a design system's own classes or files; a pack supplies those names, one file each, under
- * `apps/pages/packs/<pack>/ui/`. GOV.UK Frontend, used directly, is the first pack. Another pack supplies the same files with the
- * same parameters and no page changes: the samples in `packs/samples/` are the contract, and `test/kit/pack.test.ts` renders each
+ * The design-system pack (0.7.5 foundation, F4). A theme and a design system are one thing (the owner's ruling of 1 December 2026):
+ * a theme's folder, `packages/themes/<name>/`, holds its pack. A page is written against named components (`{% from "ui/button.njk"
+ * import button %}`), never a design system's own classes or files; the pack supplies those names, one file each, in its `ui/`
+ * folder. GOV.UK Frontend, used directly, is the first pack. Another supplies the same files with the same parameters and no page
+ * changes: `apps/pages/ui-contract/<name>.json` is the contract, one file per component, and `test/kit/pack.test.ts` renders each
  * through every pack.
  *
  * The template folders a pack adds, searched after the pack-neutral pages (`views/`) and before the tree's legacy templates:
- *  - the pack's own folder, which holds `ui/`;
+ *  - the pack's own folder, which holds `ui/` (the build copies it to `dist/packs/<name>/`; from source it is the theme's folder);
  *  - the design system's own templates the pack calls: for GOV.UK, GOV.UK Frontend's `govuk/` folder, copied into the build
  *    (`scripts/build.mjs`) and read from the installed package when running from source.
  */
@@ -21,21 +22,23 @@ export type PackName = (typeof PACKS)[number];
 /** The pack every deployment uses unless told otherwise. */
 export const DEFAULT_PACK: PackName = "govuk";
 
-const PACKS_ROOT = fileURLToPath(new URL("../packs", import.meta.url));
+const BUILT = fileURLToPath(new URL("../packs", import.meta.url));
+const SOURCE = fileURLToPath(new URL("../../../packages/themes", import.meta.url));
 
-/** The folder holding `packs/<name>/` and `packs/samples/`. */
-export function packsRoot(): string {
-  return PACKS_ROOT;
+/** The contract's folder: one sample per named component. Present in a source checkout, not in the run-time image. */
+export function contractFolder(): string {
+  return fileURLToPath(new URL("../ui-contract", import.meta.url));
 }
 
-/** The pack's own folder. */
+/** The pack's own folder: the build's copy when there is one, else the theme's folder. */
 export function packFolder(name: PackName): string {
-  return join(PACKS_ROOT, name);
+  const built = join(BUILT, name);
+  return existsSync(join(built, "ui")) ? built : join(SOURCE, name);
 }
 
 /** The folder holding GOV.UK Frontend's `govuk/` templates: the build's copy when there is one, else the installed package's. */
 function govukFrontendTemplates(): string {
-  const built = join(packFolder("govuk"), "frontend");
+  const built = join(BUILT, "govuk", "frontend");
   if (existsSync(join(built, "govuk"))) return built;
   const pkg = createRequire(import.meta.url).resolve("govuk-frontend/package.json");
   return join(dirname(pkg), "dist");
