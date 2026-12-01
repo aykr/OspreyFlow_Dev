@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { request } from "../support/http.js";
 import { accessibilityProblems } from "./accessible.js";
 import { closeAll, openPage } from "./page.js";
+import { checkPage } from "./pageRules.js";
 import type { OpenOptions } from "./page.js";
 import { follow, submit } from "./scriptsOff.js";
 
@@ -67,6 +68,8 @@ describe("the frame, through the GOV.UK pack", () => {
   it("S3e: the frame is accessible", async () => {
     const page = await openPage("/about", { recording: "home", app: { frame: { phase: "beta", serviceName: "Port intelligence" } } });
     expect((await accessibilityProblems(page.html)).map((p) => `${p.rule}: ${p.targets.join(" | ")}`)).toEqual([]);
+    // S5: the foundation's own page keeps every every-page rule as well.
+    await checkPage(page);
   });
 
   it("S3f: the phase banner and the statements' links are drawn", async () => {
