@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from harness import page_addresses, pages_service
+from harness import local_ca, page_addresses, pages_service
 from schemas.deployment import (
     PROFILE_CEILINGS,
     EntraSignInConfig,
@@ -34,10 +34,19 @@ PROXY_HTTP_PORT = 8080
 #: Where Caddy listens for HTTPS with the organisation's own certificate (ADR-114 Amendment 33
 #: decision 3): unprivileged, as the account that owns the key. The published port is the origin's.
 PROXY_HTTPS_PORT = 8443
-#: Where the compose file mounts `network.tls`'s two files into the proxy, read-only.
+#: Where the compose file mounts `network.tls`'s two files (or, on Lite over HTTPS, the leaf of the
+#: deployment's own authority and its key: `harness.local_ca`) into the proxy, read-only.
 CERT_IN_PROXY = "/certs/cert.pem"
 KEY_IN_PROXY = "/certs/key.pem"
 REALM = "osprey"
+
+
+def serves_a_given_certificate(config: OspreyConfig) -> bool:
+    """Whether the front proxy is given its certificate rather than obtaining one: the
+    organisation's own on a Small (`network.tls`, ADR-114 Amendment 33), or the leaf of a Lite
+    deployment's own authority over HTTPS (`harness.local_ca`, B20). Either way it obtains nothing,
+    listens for HTTPS on `PROXY_HTTPS_PORT` and keeps its health check on plain HTTP."""
+    return config.network.tls is not None or local_ca.applies(config)
 
 
 @dataclass(frozen=True)
@@ -88,7 +97,7 @@ def render_caddyfile(config: OspreyConfig, *, doors: bool = True) -> str:
     if config.reporting.superset:
         routes.append((names.dashboards_host, "superset:8088"))
     plain = names.scheme == "http"
-    own = config.network.tls is not None
+    own = serves_a_given_certificate(config)
     lines = [
         "# Rendered from osprey.yaml's network.public_origin (ADR-114 Amendment 4).",
         "{",
@@ -320,12 +329,13 @@ def proxy_ports(config: OspreyConfig) -> list[ProxyPort]:
     names = sites(config)
     network = config.network
     found: list[ProxyPort] = []
-    if names.scheme == "https" and network.tls is not None:
+    if names.scheme == "https" and serves_a_given_certificate(config):
         listen = f"{network.listen_address}:" if network.listen_address else ""
+        # Lite's own authority (B20) on loopback alone (`_bind`), as Lite's every port is.
         found.append(
             ProxyPort(
                 PROXY_HTTPS_PORT, names.port, "its own HTTPS port",
-                f"{listen}{names.port}:{PROXY_HTTPS_PORT}", origin=True,
+                _bind(config, f"{listen}{names.port}:{PROXY_HTTPS_PORT}"), origin=True,
             )
         )  # fmt: skip
         # The catch-all (the health check) is always on the plain-HTTP port; 80 is published to it
@@ -408,11 +418,42 @@ def _own_certificate_service(config: OspreyConfig) -> dict[str, Any]:
 TLS_FINGERPRINT_FILE = "tls-fingerprint"
 
 
+def _read_only(source: str, target: str) -> dict[str, Any]:
+    """A file mounted read-only in the long form, never creating its source: Docker's short form
+    makes a folder where a file is missing, which would then stand in a certificate's place."""
+    return {
+        "type": "bind",
+        "source": source,
+        "target": target,
+        "read_only": True,
+        "bind": {"create_host_path": False},
+    }
+
+
+def _own_authority_service(config: OspreyConfig) -> dict[str, Any]:
+    """The proxy of Lite over HTTPS (B20): the leaf of the deployment's own authority and its key,
+    mounted read-only from `pki/`; run as the account that owns the key (`harness.apply` writes it
+    into `deployment.env`), so the key stays `600`; no `proxy-data` volume. **The authority's own
+    key, `pki/root-key.pem`, is mounted here or anywhere else never.**"""
+    folder = f"./{local_ca.FOLDER}"
+    return {
+        "user": PROXY_USER,
+        "environment": {"XDG_DATA_HOME": "/tmp/caddy", "XDG_CONFIG_HOME": "/tmp/caddy"},
+        "volumes": [
+            _read_only(f"{folder}/{local_ca.SITE}", CERT_IN_PROXY),
+            _read_only(f"{folder}/{local_ca.SITE_KEY}", KEY_IN_PROXY),
+        ],
+    }
+
+
 def proxy_service(config: OspreyConfig) -> dict[str, Any]:
     names = sites(config)
     extra: dict[str, Any]
     if names.scheme == "https" and config.network.tls is not None:
         extra = _own_certificate_service(config)
+        health = f"http://127.0.0.1:{PROXY_HTTP_PORT}/healthz"
+    elif names.scheme == "https" and local_ca.applies(config):
+        extra = _own_authority_service(config)
         health = f"http://127.0.0.1:{PROXY_HTTP_PORT}/healthz"
     elif names.scheme == "http":
         extra = {
@@ -436,13 +477,7 @@ def proxy_service(config: OspreyConfig) -> dict[str, Any]:
         # ADR-114 Amendment 41: the key's hash and the pass, to the proxy alone; read-only. The long
         # form, never creating its source: Docker's short form makes a folder where a file is
         # missing, which then stands in the key's place; this way a missing key stops the start.
-        service["volumes"].insert(1, {
-            "type": "bind",
-            "source": f"./{ACCESS_KEY_FILE}",
-            "target": IN_PROXY,
-            "read_only": True,
-            "bind": {"create_host_path": False},
-        })  # fmt: skip
+        service["volumes"].insert(1, _read_only(f"./{ACCESS_KEY_FILE}", IN_PROXY))
     service["healthcheck"] = {
         "test": ["CMD", "wget", "-q", "-O", "/dev/null", health],
         "interval": "10s",
@@ -655,6 +690,17 @@ def answer_the_deployment_here(config: OspreyConfig) -> None:
     _trust([tls.certificate, *([tls.ca] if tls.ca else [])])
 
 
+def trust_the_local_ca_in(directory: Path) -> None:
+    """B20: the tools on this computer (`harness.apply`, `harness.register_sign_in`, backup and
+    restore) trust the public root of the deployment in `directory`'s own authority
+    (`pki/root.pem`, `harness.local_ca`), beside the system's own store, so they reach Lite over
+    HTTPS by name as a browser that trusts it does. Its key is never read. Nothing where the
+    deployment has no authority of its own."""
+    root = directory / local_ca.FOLDER / local_ca.ROOT
+    if root.is_file():
+        _trust([str(root)])
+
+
 #: ADR-114 Amendment 41: each deployment name a tool on this server reaches with the pass, and the
 #: deployment's folder its key file is read from (at each request, so a key set again mid-run is
 #: followed).
@@ -734,6 +780,7 @@ def answer_the_deployment_in(directory: Path) -> None:
     config = _installed(directory)
     if config is not None:
         answer_the_deployment_here(config)
+    trust_the_local_ca_in(directory)
 
 
 def deployment_origins(env_file: Path) -> tuple[str, str]:
@@ -741,8 +788,10 @@ def deployment_origins(env_file: Path) -> tuple[str, str]:
     on the host reaches the deployment at. A deployment rendered before B3 names neither, and is
     answered with its old published ports, so a tool still reaches it until it is reinstalled."""
     # ADR-114 Amendment 41: every tool on the host that reaches the deployment by these names
-    # (backup, restore, the sign-in registration) does so with its pass, if it asks for the key.
+    # (backup, restore, the sign-in registration) does so with its pass, if it asks for the key;
+    # B20: and trusting the root of its own authority, if it has one.
     carry_the_pass_in(env_file.parent)
+    trust_the_local_ca_in(env_file.parent)
     values: dict[str, str] = {}
     try:
         for line in env_file.read_text(encoding="utf-8").splitlines():

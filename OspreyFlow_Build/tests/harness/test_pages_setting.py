@@ -924,28 +924,45 @@ def test_the_refusal_is_for_plain_http_with_the_setting_on_alone(brand: str) -> 
 
 # ---- 6a'. HTTPS the service cannot trust: the render refuses, in words (round 5, case B) ---------
 #
-# On local-lite over HTTPS on a `.localhost` name there is no `network.tls` (a Small's alone), so
-# the front proxy's automatic HTTPS signs the identity name's certificate with Caddy's own internal
-# authority, which node does not trust: the service's discovery fetch would fail verification and
-# the sign-in would be lost, at sign-in time rather than at render time. The service's certificate
-# check is not weakened and not disabled; a trust path would take the authority's root out of the
-# proxy's data volume, which also holds the authority's private key. So the render refuses, in
-# words, where no trust for the identity name's certificate exists: Caddy's own rule for the names
-# it signs itself (`localhost`, `*.localhost`, `*.local`, `*.internal`, `*.home.arpa`, an IP
-# address) with no certificate of the organisation's given. A public name, or `network.tls`, is
-# trusted (its CA mounted where there is one).
+# Over HTTPS on a `.localhost` name with no certificate given, the front proxy's automatic HTTPS
+# signs the identity name's certificate with Caddy's own internal authority, which node does not
+# trust: the service's discovery fetch would fail verification and the sign-in would be lost, at
+# sign-in time rather than at render time. The service's certificate check is not weakened and not
+# disabled; a trust path would take the authority's root out of the proxy's data volume, which also
+# holds the authority's private key. So the render refuses, in words, where no trust for the
+# identity name's certificate exists: Caddy's own rule for the names it signs itself (`localhost`,
+# `*.localhost`, `*.local`, `*.internal`, `*.home.arpa`, an IP address) with no certificate given.
+#
+# **Lite over HTTPS is no longer among them** (backlog B20, the owner's ruling of 1 December 2026):
+# it is served with its own authority (`harness.local_ca`), whose public root alone the service is
+# given, so it is rendered with the service's trust. A Small at such a name with no `network.tls`
+# is still refused in these words. Lite over plain HTTP is still refused (6a above).
 
 
 @pytest.mark.parametrize("brand", BRANDS)
-def test_local_lite_over_https_is_refused_in_words(brand: str) -> None:
-    """HTTPS on a `.localhost` name, setting on: refused in exactly these words, by a `ValueError`
-    of its own kind. Off, at the same address, is the reference's twin: nothing is refused."""
+def test_local_lite_over_https_signs_in_with_its_own_authority(brand: str) -> None:
+    """HTTPS on a `.localhost` name, setting on: rendered, the service given the root of the
+    deployment's own authority, where node is told to look. Off, at the same address, renders
+    too."""
+    from harness.page_addresses import CA_IN_SERVICE, TRUST_VARIABLE
+
     config = ref.config_for("local-lite", brand, **ON, **LOCAL_LITE_HTTPS)
+    files = ref.render_files(config)
+    pages = yaml.safe_load(files["compose.yaml"])["services"]["pages"]
+    assert pages["environment"][TRUST_VARIABLE] == CA_IN_SERVICE
+    assert pages["environment"]["OSPREY_PAGES_OIDC_ISSUER"] == f"{HTTPS_IDENTITY}/realms/osprey"
+    assert _render("local-lite", brand, **OFF, **LOCAL_LITE_HTTPS)
+
+
+@pytest.mark.parametrize("brand", BRANDS)
+def test_a_small_over_https_on_a_localhost_name_is_refused_in_words(brand: str) -> None:
+    """The same address on a Small with no certificate of its own: the proxy's internal authority
+    signs it, and the render refuses in exactly these words, by a `ValueError` of its own kind."""
+    config = ref.config_for("small", brand, **ON, **LOCAL_LITE_HTTPS)
     with pytest.raises(ValueError) as refused:
         ref.render_files(config)
     assert str(refused.value) == THE_TRUST_WORDS.format(identity=HTTPS_IDENTITY)
     assert type(refused.value).__name__ == "PageServiceNeedsTrust"
-    assert _render("local-lite", brand, **OFF, **LOCAL_LITE_HTTPS)
 
 
 def _small(

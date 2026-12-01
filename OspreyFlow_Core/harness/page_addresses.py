@@ -24,9 +24,11 @@ every Caddyfile that follows loads in the proxy image's own Caddy
 has no page-service sign-in yet), the form of `network.public_origin` (more than an origin, an IP
 address or a bracketed host, a name the service cannot make an identity name from), plain HTTP, a
 port the front proxy already uses, a cluster's port its load balancer does not publish, the proxy's
-own authority, the organisation's own certificate with no `ca`. Each check is a function of its own
-that returns a `Refusal` or `None`, so a test can take one out and show what stands behind it
-(rule 15).
+own authority (never Lite over HTTPS, which has an authority of its own whose public root the
+service is given: `harness.local_ca`, B20), the organisation's own certificate with no `ca`. Lite
+over plain HTTP is refused as before: a `.localhost` name is never taken for loopback. Each check is
+a function of its own that returns a `Refusal` or `None`, so a test can take one out and show what
+stands behind it (rule 15).
 
 **The table of cases** is `tests/fixtures/page_addresses_cases.json`, read by the Python tests, the
 node test and the real-Caddy test.
@@ -41,14 +43,16 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
+from harness import local_ca
 from schemas.deployment import OspreyConfig, Profile
 
 if TYPE_CHECKING:
     from harness.site import ProxyPort, Sites
 
-#: Where the organisation's CA (`network.tls.ca`) is mounted into the service, read-only, and what
-#: node's `NODE_EXTRA_CA_CERTS` names: the service's discovery, key set and token request go to the
-#: identity name, whose certificate is the organisation's. Node keeps its own roots beside it.
+#: Where the organisation's CA (`network.tls.ca`), or a Lite deployment's own root
+#: (`harness.local_ca`, B20), is mounted into the service, read-only, and what node's
+#: `NODE_EXTRA_CA_CERTS` names: the service's discovery, key set and token request go to the
+#: identity name, whose certificate is signed by it. Node keeps its own roots beside it.
 CA_IN_SERVICE = "/etc/ssl/organisation-ca.pem"
 
 #: The three variables that sign people in, and the one that carries the trust file, by name.
@@ -150,7 +154,8 @@ class PageAddresses:
     #: The port the proxy itself listens on for HTTPS inside its container (443; 8443 beside the
     #: organisation's certificate); None where the shape has no proxy of this kind.
     proxy_https_port: int | None
-    #: `NODE_EXTRA_CA_CERTS`'s value: where the organisation's CA is mounted in the service.
+    #: `NODE_EXTRA_CA_CERTS`'s value: where the organisation's CA, or Lite's own root, is mounted
+    #: in the service.
     trust: str | None
 
     def sign_in(self) -> dict[str, str]:
@@ -529,12 +534,19 @@ def _caddy_signs_itself(host: str) -> bool:
 
 
 def _needs_trust(config: OspreyConfig) -> Refusal | None:
-    """An https identity address the proxy signs itself (local-lite's `.localhost` name: Lite has no
-    `network.tls`) is served with an authority node does not trust, so discovery would fail at
-    sign-in; no trust path is given (it would take the authority's root out of the proxy's data
-    volume, which holds its private key) and the service's check is not touched."""
+    """An https identity address the proxy signs itself (a `.localhost`, `.internal` or other
+    internal name with neither `network.tls` nor the deployment's own authority) is served with an
+    authority node does not trust, so discovery would fail at sign-in; no trust path is given (it
+    would take the authority's root out of the proxy's data volume, which holds its private key)
+    and the service's check is not touched. Lite over HTTPS is not among them: it is served with
+    its own authority, whose public root the service is given (`harness.local_ca`, B20)."""
     names = _sites(config)
-    if names.scheme == "https" and config.network.tls is None and _caddy_signs_itself(names.host):
+    if (
+        names.scheme == "https"
+        and config.network.tls is None
+        and not local_ca.applies(config)
+        and _caddy_signs_itself(names.host)
+    ):
         return Refusal("needs_trust", NEEDS_TRUST.format(identity=names.identity))
     return None
 
@@ -591,10 +603,13 @@ def derive(config: OspreyConfig, *, with_sign_in: bool = True) -> PageAddresses 
     names = _sites(config)
     tls = config.network.tls
     has_proxy = config.profile in (Profile.LOCAL_LITE, Profile.SMALL)
-    own_port = PROXY_HTTPS_PORT if tls is not None else 443
+    # Lite over HTTPS is served with its own authority (B20), as a Small with `network.tls` is with
+    # the organisation's certificate: on the proxy's own port, its root given to the service.
+    own_authority = local_ca.applies(config)
+    own_port = PROXY_HTTPS_PORT if tls is not None or own_authority else 443
     proxy_https_port = own_port if has_proxy and names.scheme == "https" else None
     extra = names.port if proxy_https_port is not None and names.port != proxy_https_port else None
-    has_ca = config.profile is Profile.SMALL and tls is not None and bool(tls.ca)
+    has_ca = (config.profile is Profile.SMALL and tls is not None and bool(tls.ca)) or own_authority
     trust = CA_IN_SERVICE if has_ca else None
     issuer = f"{names.identity}/realms/{REALM}"
     return PageAddresses(

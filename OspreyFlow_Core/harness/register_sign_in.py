@@ -54,6 +54,7 @@ from harness.site import (
     answer_localhost_with_loopback,
     answer_the_deployment_here,
     deployment_origins,
+    trust_the_local_ca_in,
 )
 from schemas.deployment import OspreyConfig, Profile, generated_folder
 
@@ -410,6 +411,8 @@ def main(argv: list[str] | None = None) -> int:
     answer_localhost_with_loopback()
     # ADR-114 Amendment 33 decision 2: a server's own names, here, with its certificate trusted.
     answer_the_deployment_here(load_config(args.config))
+    # B20: on Lite over HTTPS, the root of the deployment's own authority trusted here.
+    trust_the_local_ca_in(env_path.parent)
     if args.no_demo_accounts:
         try:
             lines = _identity_only(

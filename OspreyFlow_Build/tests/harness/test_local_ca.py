@@ -286,7 +286,7 @@ def test_carried_through_the_stage_the_root_is_kept_and_the_modes_hold(tmp_path:
     assert _bytes(stage / local_ca.FOLDER) == before
     assert not local_ca.ensure(stage / local_ca.FOLDER, NAMES).leaf_made
     site_inode = (installed / local_ca.FOLDER / local_ca.SITE).stat().st_ino
-    local_ca.move_into_place(stage, installed)
+    local_ca.place_from(stage, installed)
     assert _bytes(installed / local_ca.FOLDER) == before
     # Unchanged, the file the proxy mounts keeps its inode.
     assert (installed / local_ca.FOLDER / local_ca.SITE).stat().st_ino == site_inode

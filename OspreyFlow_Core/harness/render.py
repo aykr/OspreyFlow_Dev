@@ -57,7 +57,7 @@ from typing import Any, cast
 
 import yaml
 
-from harness import page_addresses, pages_service
+from harness import local_ca, page_addresses, pages_service
 from harness.images import (
     DigestResolver,
     ServiceImage,
@@ -80,6 +80,7 @@ from harness.site import (
     proxy_service,
     render_caddyfile,
     render_glass_settings,
+    serves_a_given_certificate,
     sites,
 )
 from schemas.deployment import (
@@ -1151,11 +1152,22 @@ def compose_services(config: OspreyConfig, images: Sequence[ServiceImage]) -> di
             # `scripts.fetch_basemap_glyphs` has run) does not stop the map: every glyph is a 404,
             # and MapLibre 6.19 draws the labels in a font on the browser's own machine
             # (`apps/pages/test/csp/map-module-empty-glyphs.spec.ts`).
-            pages_volumes = [
+            pages_volumes: list[Any] = [
                 f"{host_folder_source(config.components.storage.tiles)}/fonts:"
                 f"{pages_service.GLYPHS_CONTAINER_PATH}:ro"
             ]
-            if signs_in and derived.trust:
+            if signs_in and derived.trust and local_ca.applies(config):
+                # Lite over HTTPS (B20): its own authority's public root alone, read-only, where
+                # `derive` says node is told to look; never a key. The long form, so a missing root
+                # stops the start rather than Docker making a folder in its place.
+                pages_volumes.append({
+                    "type": "bind",
+                    "source": f"./{local_ca.FOLDER}/{local_ca.ROOT}",
+                    "target": derived.trust,
+                    "read_only": True,
+                    "bind": {"create_host_path": False},
+                })  # fmt: skip
+            elif signs_in and derived.trust:
                 # The organisation's own CA, read-only, where `derive` says node is told to look
                 # (as Keycloak's truststore is given it, below): the identity name's certificate
                 # is theirs.
@@ -1452,7 +1464,7 @@ def _render_compose(config: OspreyConfig, images: Sequence[ServiceImage]) -> str
             # obtained, so there is nothing for Caddy to keep.
             **(
                 {"proxy-data": {"driver": "local"}}
-                if sites(config).scheme == "https" and config.network.tls is None
+                if sites(config).scheme == "https" and not serves_a_given_certificate(config)
                 else {}
             ),
             **({"clickhouse-data": {"driver": "local"}} if _uses_clickhouse(config) else {}),

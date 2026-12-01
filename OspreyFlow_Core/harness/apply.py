@@ -64,6 +64,7 @@ from harness import (
     access_key,
     compose_env,
     ingest_uploads,
+    local_ca,
     model_downloads,
     store_volumes,
     tls_check,
@@ -110,6 +111,7 @@ from harness.site import (
     answer_the_deployment_here,
     carry_the_pass,
     sites,
+    trust_the_local_ca_in,
 )
 from schemas.deployment import OspreyConfig, Profile, generated_folder
 
@@ -153,10 +155,15 @@ def move_into_place(stage: Path, out_dir: Path) -> None:
 
     mode = out_dir.stat().st_mode & 0o777 if out_dir.is_dir() else None
     secrets = stage / "deployment.env"
+    # The deployment's own authority (`pki/`, B20) is not copied either: `copytree` makes each file
+    # with the umask's mode before narrowing it, and two of them are private keys.
     shutil.copytree(
         stage, out_dir, dirs_exist_ok=True,
-        ignore=lambda folder, _names: ["deployment.env"] if Path(folder) == stage else [],
+        ignore=lambda folder, _names: (
+            ["deployment.env", local_ca.FOLDER] if Path(folder) == stage else []
+        ),
     )  # fmt: skip
+    local_ca.place_from(stage, out_dir)
     if secrets.is_file():
         replace_whole(out_dir / "deployment.env", secrets.read_bytes(), mode=0o600)
     if mode is not None:
@@ -1245,6 +1252,7 @@ def reapply(
             images_from=images_from,
             previous_env=previous_env,
             environ={**_held_as_environ(held), **environ, **keys},
+            installed=out_dir,
         )
         _keep_the_version(stage, out_dir, held)
         # ADR-114 Amendment 41: the shared key, newly set or in place, moved with the rest.
@@ -1428,17 +1436,29 @@ def stage_deployment(
     images_from: Path | None,
     previous_env: str,
     environ: Mapping[str, str],
+    installed: Path | None = None,
 ) -> Staged:
     """Step 1, shared by an install and by `--reapply` (ADR-137): every file of the deployment
     rendered into `stage`, a folder beside the deployment's own at the same depth (so a relative
     storage path reads the same, ADR-054 Amendment 6), with `deployment.env` written `600` and
     every secret `previous_env` already held put back (ADR-132, the owner's ruling 6). Nothing here
-    touches the deployment's own folder."""
+    touches the deployment's own folder.
+
+    Lite over HTTPS (B20): the deployment's own authority, the one `installed` already has where it
+    has one (its root never made again), is carried into the stage and its leaf made there where it
+    is missing, near its end or for other names (`harness.local_ca`); the proxy runs as the account
+    that owns the leaf's key."""
     certificate = own_certificate(config)
     shutil.rmtree(stage, ignore_errors=True)
     env_path = stage / SECRETS_FILE
     rendered = render_deployment(config, stage, images_from=images_from)
     proxy_lines = ""
+    try:
+        authority = local_ca.prepare(config, stage, installed)
+    except local_ca.LocalCaRefused as refused:
+        raise ApplyFailed("certificate", f"{refused}. Nothing was changed.") from None
+    if authority is not None:
+        proxy_lines = local_ca.owner_lines(stage)
     if certificate is not None:
         fingerprint, proxy_lines = certificate
         # ADR-114 Amendment 33 decision 3: a renewed certificate changes this one file, which only
@@ -1687,6 +1707,7 @@ def main(
             images_from=args.images_from,
             previous_env=previous_env,
             environ=environ,
+            installed=out_dir,
         )
         rendered, env_path = staged.rendered, out_dir / SECRETS_FILE
         # ADR-114 Amendment 41: the shared key, newly set or in place, moved with the rest.
@@ -1706,6 +1727,9 @@ def main(
             access_key.settle(out_dir, access_key.proxy_owner(config))
         finally:
             shutil.rmtree(stage, ignore_errors=True)
+        # B20: on Lite over HTTPS this run reaches the identity name through the proxy, whose leaf
+        # its own authority signed: that root trusted here, as the browser is asked to trust it.
+        trust_the_local_ca_in(out_dir)
         result.record("preflight", "all checks pass or skip")
 
         compose_file = out_dir / "compose.yaml"

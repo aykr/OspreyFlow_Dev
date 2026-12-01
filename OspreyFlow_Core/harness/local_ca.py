@@ -352,7 +352,7 @@ def carry(installed: Path | None, stage: Path) -> None:
             _write(target, name, found.read_bytes())
 
 
-def move_into_place(stage: Path, out_dir: Path) -> None:
+def place_from(stage: Path, out_dir: Path) -> None:
     """The staged `pki/` put into the deployment's folder: each file that differs replaced whole,
     with its own mode from its first byte (never copied with the umask's mode and then narrowed).
     A file that has not changed is left as it is, so a proxy's mount of it keeps its inode."""

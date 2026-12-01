@@ -62,11 +62,130 @@
   {
    "case": 2,
    "id": "2-lite-https-localhost",
-   "label": "local-lite over HTTPS on a .localhost name, no trust given",
-   "raised_in": "PL7a2b round 4",
+   "label": "local-lite over HTTPS on a .localhost name, its own authority's root given (B20)",
+   "raised_in": "PL7a2b round 4; the owner's ruling of 1 December 2026 (B20)",
    "config": {
     "shape": "local-lite",
     "origin": "https://reference.ospreyflow.localhost:8443",
+    "own_certificate": null,
+    "expose_conduit": false,
+    "redirect_http": false,
+    "access_key": false,
+    "pages": true,
+    "complete_govuk_tree": false,
+    "brand": "ospreyflow"
+   },
+   "expect": {
+    "derived": {
+     "public_origin": "https://reference.ospreyflow.localhost:8443",
+     "identity": "https://id.reference.ospreyflow.localhost:8443",
+     "issuer": "https://id.reference.ospreyflow.localhost:8443/realms/osprey",
+     "identity_alias": "id.reference.ospreyflow.localhost",
+     "identity_port": 8443,
+     "extra_listener": null,
+     "proxy_https_port": 8443,
+     "trust": "/etc/ssl/organisation-ca.pem",
+     "environment": {
+      "OSPREY_PAGES_PUBLIC_ORIGIN": "https://reference.ospreyflow.localhost:8443",
+      "OSPREY_PAGES_OIDC_ISSUER": "https://id.reference.ospreyflow.localhost:8443/realms/osprey",
+      "OSPREY_PAGES_CLIENT_ID": "osprey-pages",
+      "NODE_EXTRA_CA_CERTS": "/etc/ssl/organisation-ca.pem"
+     },
+     "identity_site": [
+      "https://id.reference.ospreyflow.localhost"
+     ],
+     "proxy_alias": "id.reference.ospreyflow.localhost"
+    }
+   }
+  },
+  {
+   "case": 2,
+   "id": "2-lite-own-ca-default-port",
+   "label": "local-lite over HTTPS on its default port, its own authority (B20)",
+   "raised_in": "the owner's ruling of 1 December 2026 (B20)",
+   "config": {
+    "shape": "local-lite",
+    "origin": "https://ospreyflow.localhost",
+    "own_certificate": null,
+    "expose_conduit": false,
+    "redirect_http": false,
+    "access_key": false,
+    "pages": true,
+    "complete_govuk_tree": false,
+    "brand": "ospreyflow"
+   },
+   "expect": {
+    "derived": {
+     "public_origin": "https://ospreyflow.localhost",
+     "identity": "https://id.ospreyflow.localhost",
+     "issuer": "https://id.ospreyflow.localhost/realms/osprey",
+     "identity_alias": "id.ospreyflow.localhost",
+     "identity_port": 443,
+     "extra_listener": 443,
+     "proxy_https_port": 8443,
+     "trust": "/etc/ssl/organisation-ca.pem",
+     "environment": {
+      "OSPREY_PAGES_PUBLIC_ORIGIN": "https://ospreyflow.localhost",
+      "OSPREY_PAGES_OIDC_ISSUER": "https://id.ospreyflow.localhost/realms/osprey",
+      "OSPREY_PAGES_CLIENT_ID": "osprey-pages",
+      "NODE_EXTRA_CA_CERTS": "/etc/ssl/organisation-ca.pem"
+     },
+     "identity_site": [
+      "https://id.ospreyflow.localhost",
+      "https://id.ospreyflow.localhost:443"
+     ],
+     "proxy_alias": "id.ospreyflow.localhost"
+    }
+   }
+  },
+  {
+   "case": 2,
+   "id": "2-lite-own-ca-named-port",
+   "label": "local-lite over HTTPS on a named deployment's port, its own authority (B20)",
+   "raised_in": "the owner's ruling of 1 December 2026 (B20)",
+   "config": {
+    "shape": "local-lite",
+    "origin": "https://alpha.localhost:8090",
+    "own_certificate": null,
+    "expose_conduit": false,
+    "redirect_http": false,
+    "access_key": false,
+    "pages": true,
+    "complete_govuk_tree": false,
+    "brand": "ospreyflow"
+   },
+   "expect": {
+    "derived": {
+     "public_origin": "https://alpha.localhost:8090",
+     "identity": "https://id.alpha.localhost:8090",
+     "issuer": "https://id.alpha.localhost:8090/realms/osprey",
+     "identity_alias": "id.alpha.localhost",
+     "identity_port": 8090,
+     "extra_listener": 8090,
+     "proxy_https_port": 8443,
+     "trust": "/etc/ssl/organisation-ca.pem",
+     "environment": {
+      "OSPREY_PAGES_PUBLIC_ORIGIN": "https://alpha.localhost:8090",
+      "OSPREY_PAGES_OIDC_ISSUER": "https://id.alpha.localhost:8090/realms/osprey",
+      "OSPREY_PAGES_CLIENT_ID": "osprey-pages",
+      "NODE_EXTRA_CA_CERTS": "/etc/ssl/organisation-ca.pem"
+     },
+     "identity_site": [
+      "https://id.alpha.localhost",
+      "https://id.alpha.localhost:8090"
+     ],
+     "proxy_alias": "id.alpha.localhost"
+    }
+   }
+  },
+  {
+   "case": 2,
+   "id": "2-small-acme-localhost",
+   "label": "small over HTTPS on a .localhost name, no certificate of its own: the proxy's internal authority, still refused",
+   "raised_in": "PL7a2b round 4; kept by B20",
+   "config": {
+    "shape": "small",
+    "origin": "https://osprey.localhost",
     "own_certificate": null,
     "expose_conduit": false,
     "redirect_http": false,
@@ -82,6 +201,35 @@
      "words": [
       "front proxy's own internal authority",
       "could not sign in"
+     ],
+     "names_setting": true
+    }
+   }
+  },
+  {
+   "case": 19,
+   "id": "19-lite-own-ca-8080",
+   "label": "local-lite over HTTPS on 8080, the proxy's plain-HTTP port (B20)",
+   "raised_in": "the owner's ruling of 1 December 2026 (B20)",
+   "config": {
+    "shape": "local-lite",
+    "origin": "https://alpha.localhost:8080",
+    "own_certificate": null,
+    "expose_conduit": false,
+    "redirect_http": false,
+    "access_key": false,
+    "pages": true,
+    "complete_govuk_tree": false,
+    "brand": "ospreyflow"
+   },
+   "expect": {
+    "refuse": {
+     "key": "port_taken",
+     "error": "PageServiceNeedsAnotherPort",
+     "words": [
+      ":8080",
+      "plain HTTP",
+      "network.public_origin"
      ],
      "names_setting": true
     }
