@@ -4,6 +4,15 @@
 - **Needs:** every build in the plan whose slices are to ship merged (the owner names the last one), RL1b merged.
 - **Every finding that names a key, a credential, a certificate or a security rule is the owner's.**
 
+## 0.7.0's scope is frozen (the owner, 1 December 2026, about 09:30 UTC; `RULINGS.md` has it in full)
+
+No unit is cut for 0.7.0 after SEED1 and GRAPH3. After SEED1 lands, one more exit-tests run with scope all: green files count; a red
+file is read once (its cause in one line), goes on the owner's released list with its reason, into the release notes if it bears
+on installing, restoring or seeding, and into the backlog: no fix, no diff, no rerun. The live run of groups A and B is read the
+same way, each red ruled by the owner. Only a fault that stops 0.7.0 installing or starting reopens the scope (the owner is told
+first); a new critical CVE refused by the merge gate goes in as a diff for the owner's hand. The work left: SEED1's proof, GRAPH3's
+proof, the live run, CI on the final commit, then the release steps below.
+
 ## How 0.7.0 closes (the owner's ruling, 30 November 2026, about 18:30 UTC, corrected about 19:00)
 
 **Two checks gate the release, both on the server, on main's tip after GRAPH3:** (a) the owed live-test run of groups A and B

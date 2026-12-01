@@ -3,6 +3,15 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 1 December 2026, about 09:30 UTC: 0.7.0's scope is frozen (the owner, in chat)
+
+1. **No more units are cut for 0.7.0 after SEED1 and GRAPH3.**
+2. **When SEED1 lands the owner runs exit-tests with scope all once more.** Green files count. A file still red is read once: the conductor gives its cause in one line. It then goes on the owner's released list (`live_released.tsv`) with its reason, is named in the release notes if it bears on installing, restoring or seeding, and becomes a backlog row for the next build. No fix unit, no further diff, no rerun.
+3. **The only thing that reopens the scope** is a fault that stops 0.7.0 installing or starting; the conductor tells the owner before cutting anything.
+4. **The live run of groups A and B likewise:** a red is read once and ruled on by the owner under the one rule; it does not start a fix round by default.
+5. **A new critical CVE refused by the merge gate** is the one small change that may still go in (nothing can merge without it): a diff for the owner's hand, not a new unit, unless the line cannot do it that way.
+6. **The work from here is fixed:** SEED1's proof, GRAPH3's proof, the live run, CI on the final commit, then RL2's release steps.
+
 ## 1 December 2026, about 08:05 UTC: exit-tests #5's reds, one fix unit (the owner, in chat)
 
 1. A read-only scout reads the three reds not yet explained (the end-to-end's 0 nodes, the demo analyst's three pipeline rights, sustained-load's Keycloak): job file, test or product, and the smallest fix.
