@@ -112,11 +112,9 @@ def read_tracked() -> dict[str, str]:
 
 
 def test_the_version_file_says_v0_7_0() -> None:
-    """Between releases `VERSION` is the release the code is heading to: `v0.7.0-dev` (ADR-114 Amendment 47,
-    decisions 1, 2 and 4). A bare `v0.7.0` would make every checkout of main count as the released v0.7.0 (the update
-    check would say "Up to date"). The cut (RL2) sets the bare tag in the candidate commit; this test is then changed
-    with it."""
-    assert (CORE / "VERSION").read_text(encoding="utf-8") == "v0.7.0-dev\n"
+    """The cut (RL2, 1 December 2026) sets the bare tag `v0.7.0` in the candidate commit (ADR-114 Amendment 47,
+    decisions 1, 2 and 4). Main then moves to the next `-dev`, and this test with it."""
+    assert (CORE / "VERSION").read_text(encoding="utf-8") == "v0.7.0\n"
 
 
 def test_no_text_still_to_be_read_names_the_old_number() -> None:

@@ -6,6 +6,122 @@ update. Work not yet in a release is listed under *Unreleased*.
 
 ## Unreleased
 
+Nothing yet.
+
+## v0.7.0 — 2026-12-01
+
+**Read this first.**
+
+- **0.7.0 is a fresh install.** Upgrading from 0.6.x is not supported: back up, uninstall and install 0.7.0. An upgrade
+  from 0.7.0 is intended.
+- **The front end is the React workspace, for every deployment.** The server-rendered GOV.UK pages are built but
+  switched off (`pages.enabled` in `osprey.yaml`, default off) and are not for use yet: a local-lite deployment cannot
+  turn them on, because they need an HTTPS sign-in address its own certificate cannot give them. Below, "in the React
+  workspace" is what a person sees by default; "built as a page, off" is built and not shown.
+- **Minimum memory:** 16 GB for local-lite (decimal: a 16 GB laptop passes; Docker Desktop must be allowed at least
+  that much), and 30 GiB for Small, so a server of a nominal 32 GB.
+- **The demo packs load** (`ospreyflow demo add`), shown on a fresh local-lite install under the GOV.UK theme.
+
+**What is new in 0.7.0.**
+
+- **Administration:** the invite form offers only what the inviter can give, and waits until everything it reads has
+  arrived; a late read never overwrites an administrator's edit; the models screen adds, edits and removes engines (in
+  the React workspace). The whole Admin console, Themes included, is also built as a page, off.
+- **Themes:** the GOV.UK theme for the React workspace, set in `osprey.yaml` (`appearance.brand: govuk`), with the
+  GOV.UK identity (crown, logotype, typeface) behind its own switch, off by default (in the React workspace). Admin's
+  Themes screen is built as a page, off; `ospreyflow appearance show` and `reset` work either way.
+- **Rules and monitoring:** reports, rules, watches, alerts and the alert queue, built as pages, off.
+- **Documents:** a case's documents, their reader, findings and marks, built as pages, off.
+- **The graph and the map:** a live graph page with paths, patterns, connections, first seen, labels and value icons,
+  chart export, match strictness and site plans; the case map with places (built as pages, off).
+- **Ask:** asking a question of a case's graph from the live graph page (built as a page, off).
+- **Boards:** a case's boards, their matches and promotions (built as pages, off).
+- **Node pictures:** the icon a node is drawn with is chosen the same way in both front ends (in the React workspace,
+  unchanged to the eye; the pages' legend icons are built as a page, off).
+- **The graph is drawn with Sigma 4,** the speed work with it (in the React workspace). See the known gap about a
+  browser with no graphics processor.
+- **The map moves to MapLibre 6,** which closes CVE-2026-85061 (in the React workspace).
+- **One dataset per case** is unchanged from 0.6.1.
+- **Installing:** the 16 GB floor above; the API image fetches DuckDB's spatial extension over HTTPS only, so it builds
+  where outbound port 80 is closed; a bundle with images (`--images`) builds, for an offline install; a critical CVE in
+  a build-time package (`cross-spawn`) is closed; and the developers' seed through `harness.apply` names its case's
+  dataset (see the known gap about seeding).
+
+**Security fixed in 0.7.0.**
+
+- **No model engine's access token is left on the model gateway.** A token could outlive its engine's record four ways:
+  the deployment switched to local-only models, a models file restored without the engine, a re-render that drops it,
+  and an Add whose record could not be saved. All four now remove the token, and tokens already left behind are removed
+  when the deployment starts.
+
+**Known security issues, each fixed in the next release (no date is promised).** 0.7.0 has not been deployed with real data.
+
+Three reach the React workspace, which is shown by default:
+
+- **A document's full text, through the dossier's document route** (`GET /v1/investigations/{id}/dossier/documents/{document_id}`).
+  Who can reach it: anyone signed in whose role carries `investigate` (an analyst) in the same unit, whatever the case
+  or their clearance, by asking for a document by its id.
+- **The React governance save erases the per-row markings.** Who can reach it: anyone whose roles carry both
+  `edit_pipelines` and `add_ingest_files` (the Studio's engineer), by saving a source's governance in the workspace;
+  every row is then marked at the source's one classification. The GOV.UK page keeps them.
+- **A node's id and a count, through the map and three analytics routes.** Who can reach it: anyone signed in whose
+  role carries `investigate`, through the workspace map's hotspot histogram, or by calling `histogram`, `cross-filter`
+  or `first-seen` directly: where a link they may see joins a node they may not, they see that node's id with a count.
+
+The rest are in pages that are off, or in the Studio's back end:
+
+- **A source registered with a marking nobody judged.** Registering a dataset source does not check its marking, so a
+  source can be registered above the registrar's clearance or the deployment's highest.
+- **An upload through the page service renews the sign-in before the anti-forgery check.** Unsaved typing is also lost
+  on an upload.
+- **A release's outcome tells a less-cleared releaser that an item exists which they may not see.**
+- **Administration pages:** an access save can remove handling codes the giver does not hold; the update-check text and
+  a model engine's address are shown as sent, so they can carry a credential; a schedule owner's name appears in a
+  refusal; some forms are shown before the rights check; the administrator's dataset list is not cut to their unit.
+- **The graph pages:** adding to the graph is held by a 16 kB form limit, and one access question is open.
+
+**Known gaps, each closed in the next release.**
+
+- The GOV.UK pages have no hotspot or heat layer in 0.7.0.
+- With scripts off, a link type cannot be proposed from a GOV.UK page.
+- The case map's sites list says "not available".
+- The site plans' page has no test that it hides a site marked above the reader's clearance. The Conduit refuses such a
+  site; the page's own test is in the next release.
+- **Seeding with `harness.apply --seed`** (the developers' and exit tests' path) is refused: the case it makes and the
+  sample dataset sit in two units. The demo packs (`ospreyflow demo add`) do not take this path and load.
+- **The graph is slow in a browser with no graphics processor.** Since the move to Sigma 4, on such a machine the first
+  frame takes about 11 s, a link appears about 18 s after a zoom, and panning runs at about 1.3 s a frame. Laptops with
+  graphics hardware are not affected.
+
+**Moving an existing laptop install.**
+
+- An `ospreyflow` command installed from an older release keeps using the folder it recorded: point it at the new
+  checkout with `OSPREYFLOW_HOME`, or write the checkout's `OspreyFlow_Core` folder into `~/.config/ospreyflow/home`.
+- `ospreyflow install --config` needs `--mode` on the command line even when the answers file names the mode, and the
+  answers file's `config:` must be an absolute path.
+- `ospreyflow uninstall` leaves `deploy/generated/<profile>` behind; if that deployment was rendered before 0.6.0, the
+  next install refuses it. Move the folder away first.
+- A keyed model provider's key must be set in the terminal **before** the install (`OSPREY_MODEL_KEY_<NAME>`), because
+  the install refuses without it; the refusal that says so is hidden by the log's redactor.
+
+**Known items for the next release.** The page service's sign-in on the cloud-platform shape; no database role's
+password sent to PostgreSQL in plain text; the map's keys kept as the model keys are.
+
+**Tests that did not run for this release.** Twelve live test files were skipped by the release's live run, each for
+want of something the runner does not have:
+
+- **A live model or model gateway:** the Laurium model port's `test_laurium_findings_pending`, `test_laurium_key_live`,
+  `test_laurium_reads_a_real_model_live` and `test_laurium_service`, and the golden set's `test_golden_ask_to_search`.
+- **A leased test stack:** `test_deployment_ceiling_staged_live`, `test_phase7_exit_live`, `test_grading_change_live`,
+  `test_schedule_notices_needs_you`, `test_subscribed_lookup_live` and `test_worker_isolation_live`.
+- **ffmpeg:** `test_phone_extraction_load`.
+
+Of the whole-deployment exit tests, the restore, over-the-wire and sustained-load tests never ran (the seeding above
+fails; the install and start beneath them passed), and the end-to-end criterion's last step, a saved pattern's monitor
+firing again on a later ingest, did not pass on GitHub's fresh stores. The rest ran green.
+
+**Earlier entries for this release.**
+
 **The Glass (ADR-014 Amendment 2).**
 - **The map moves to MapLibre 6**, which closes CVE-2026-85061 (fixed from 6.4.1) instead of accepting it. The map
   now needs WebGL 2: a browser or device without it shows a message saying so, where the map would have been a
@@ -46,8 +162,8 @@ update. Work not yet in a release is listed under *Unreleased*.
   draws no GOV.UK identity** (no logotype, no crown), whatever the setting, because the page's script reads a missing key as off.
 
 **The Ingest Studio (ADR-152).**
-- **The Studio's frame and its Releases screen are built as server-rendered pages** (the page service, not yet in any
-  deployment: `pages.enabled` is off). The React screens are unchanged.
+- **Every section of the Ingest Studio is built as a page, off** (`pages.enabled` is off). The React screens are
+  unchanged.
 
 ## v0.6.1 — 2026-11-16
 
