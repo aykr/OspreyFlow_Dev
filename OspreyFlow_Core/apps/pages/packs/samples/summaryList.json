@@ -1,0 +1,20 @@
+{
+  "params": {
+    "rows": [
+      {
+        "key": "Name",
+        "value": "Quay watch",
+        "action": {
+          "href": "#name",
+          "text": "Change",
+          "hidden": "name"
+        }
+      }
+    ]
+  },
+  "shows": [
+    "Name",
+    "Quay watch",
+    "Change"
+  ]
+}

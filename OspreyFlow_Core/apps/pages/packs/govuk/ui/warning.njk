@@ -1,0 +1,5 @@
+{#- warning: text. Something a person must know before acting. -#}
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+{% macro warning(p) -%}
+{{ govukWarningText({ text: p.text, iconFallbackText: "Warning" }) }}
+{%- endmacro %}

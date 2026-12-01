@@ -1,0 +1,7 @@
+{#- textarea: name, label; id; value; hint; error; rows; heading. -#}
+{% from "govuk/components/textarea/macro.njk" import govukTextarea %}
+{% macro textarea(p) -%}
+{{ govukTextarea({ id: p.id or p.name, name: p.name, value: p.value, rows: p.rows,
+  label: { text: p.label, isPageHeading: p.heading, classes: "govuk-label--l" if p.heading else none },
+  hint: { text: p.hint } if p.hint else none, errorMessage: { text: p.error } if p.error else false, attributes: p.attributes }) }}
+{%- endmacro %}

@@ -1,0 +1,5 @@
+{#- panel: title; text. The confirmation at the end of a journey. -#}
+{% from "govuk/components/panel/macro.njk" import govukPanel %}
+{% macro panel(p) -%}
+{{ govukPanel({ titleText: p.title, text: p.text }) }}
+{%- endmacro %}

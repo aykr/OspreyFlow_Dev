@@ -1,0 +1,6 @@
+{#- errorSummary: errors [{ text, href }] (each href the failing field's own id, "#name"); title. Each field named here shows
+    its own message too (REQ-008): the field's `error`. -#}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% macro errorSummary(p) -%}
+{{ govukErrorSummary({ titleText: p.title or "There is a problem", errorList: p.errors }) }}
+{%- endmacro %}

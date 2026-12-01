@@ -1,0 +1,5 @@
+{#- inset: text or html. A quotation, an example or an aside set apart from the text around it. -#}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+{% macro inset(p) -%}
+{{ govukInsetText({ text: p.text, html: p.html }) }}
+{%- endmacro %}

@@ -1,0 +1,5 @@
+{#- backLink: href; text ("Back" by default). -#}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% macro backLink(p) -%}
+{{ govukBackLink({ href: p.href, text: p.text or "Back" }) }}
+{%- endmacro %}

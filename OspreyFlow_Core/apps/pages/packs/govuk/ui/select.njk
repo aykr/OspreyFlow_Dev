@@ -1,0 +1,7 @@
+{#- select: name, label, items [{ value, text, selected }]; id; hint; error. For a long list only: fewer than about seven choices
+    are radios (REQ-006; the kit's page check fails a shorter select). -#}
+{% from "govuk/components/select/macro.njk" import govukSelect %}
+{% macro select(p) -%}
+{{ govukSelect({ id: p.id or p.name, name: p.name, items: p.items, label: { text: p.label },
+  hint: { text: p.hint } if p.hint else none, errorMessage: { text: p.error } if p.error else false }) }}
+{%- endmacro %}

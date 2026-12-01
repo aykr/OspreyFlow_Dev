@@ -1,0 +1,13 @@
+{
+  "params": {
+    "text": "No alerts currently.",
+    "next": {
+      "text": "Set up alerts",
+      "href": "/rules"
+    }
+  },
+  "shows": [
+    "No alerts currently.",
+    "Set up alerts"
+  ]
+}

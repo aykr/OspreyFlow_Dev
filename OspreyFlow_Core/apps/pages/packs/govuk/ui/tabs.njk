@@ -1,0 +1,6 @@
+{#- tabs: items [{ id, label, html }]; id; title. With scripts off each tab is a link to its own panel, all panels shown. -#}
+{% from "govuk/components/tabs/macro.njk" import govukTabs %}
+{% macro tabs(p) -%}
+{% set items = [] %}{% for i in p.items %}{% set items = (items.push({ id: i.id, label: i.label, panel: { html: i.html } }), items) %}{% endfor %}
+{{ govukTabs({ id: p.id, title: p.title or "Contents", items: items }) }}
+{%- endmacro %}

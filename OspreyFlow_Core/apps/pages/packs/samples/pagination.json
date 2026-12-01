@@ -1,0 +1,14 @@
+{
+  "params": {
+    "previous": {
+      "href": "?page=1"
+    },
+    "next": {
+      "href": "?page=3"
+    }
+  },
+  "shows": [
+    "Previous",
+    "Next"
+  ]
+}

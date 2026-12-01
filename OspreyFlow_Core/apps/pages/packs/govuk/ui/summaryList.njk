@@ -1,0 +1,8 @@
+{#- summaryList: rows [{ key, value or html, action: { href, text, hidden } }]. `hidden` is the action's words for a screen reader
+    alone ("name", read as "Change name"). -#}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% macro summaryList(p) -%}
+{% set rows = [] %}{% for r in p.rows %}{% set rows = (rows.push({ key: { text: r.key }, value: { html: r.html } if r.html else { text: r.value },
+  actions: { items: [{ href: r.action.href, text: r.action.text, visuallyHiddenText: r.action.hidden }] } if r.action else none }), rows) %}{% endfor %}
+{{ govukSummaryList({ rows: rows }) }}
+{%- endmacro %}

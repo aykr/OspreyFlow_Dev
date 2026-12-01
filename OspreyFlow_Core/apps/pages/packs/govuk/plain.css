@@ -1,0 +1,20 @@
+/* The GOV.UK pack's plain type scale (0.7.5 foundation, F4; REQ-010, REQ-004): a page's own headings, paragraphs, lists and links,
+   written as plain HTML inside the main landmark, take GOV.UK Frontend's sizes, weights and link colours without naming a GOV.UK class.
+   Each selector is wrapped in :where(), so a component's own GOV.UK class always wins. Values are GOV.UK Frontend 6.6.0's. */
+:where(main) :where(h1) { font-weight: 700; font-size: 2rem; line-height: 1.09375; margin: 0 0 30px; }
+:where(main) :where(h2) { font-weight: 700; font-size: 1.5rem; line-height: 1.0416666667; margin: 0 0 15px; }
+:where(main) :where(h3) { font-weight: 700; font-size: 1.125rem; line-height: 1.1111111111; margin: 0 0 15px; }
+:where(main) :where(p, ul, ol, dl) { font-size: 1rem; line-height: 1.25; margin: 0 0 15px; }
+:where(main) :where(ul, ol) { padding-left: 20px; }
+:where(main) :where(a:link) { color: var(--govuk-link-colour, #1a65a6); text-decoration: underline; }
+:where(main) :where(a:visited) { color: var(--govuk-link-visited-colour, #54319f); }
+:where(main) :where(a:hover) { color: var(--govuk-link-hover-colour, #0f385c); }
+:where(main) :where(a:focus) { outline: 3px solid transparent; color: var(--govuk-focus-text-colour, #0b0c0c); background-color: var(--govuk-focus-colour, #fd0); box-shadow: 0 -2px var(--govuk-focus-colour, #fd0), 0 4px var(--govuk-focus-text-colour, #0b0c0c); text-decoration: none; }
+@media (min-width: 40.0625em) {
+  :where(main) :where(h1) { font-size: 3rem; line-height: 1.0416666667; margin-bottom: 50px; }
+  :where(main) :where(h2) { font-size: 2.25rem; line-height: 1.1111111111; margin-bottom: 20px; }
+  :where(main) :where(h3) { font-size: 1.5rem; line-height: 1.25; margin-bottom: 20px; }
+  :where(main) :where(p, ul, ol, dl) { font-size: 1.1875rem; line-height: 1.3157894737; margin-bottom: 20px; }
+}
+.app-empty { margin-top: 20px; }
+.app-problem { margin-bottom: 30px; }

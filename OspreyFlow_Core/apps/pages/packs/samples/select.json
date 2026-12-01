@@ -1,0 +1,44 @@
+{
+  "params": {
+    "name": "month",
+    "label": "Month",
+    "items": [
+      {
+        "value": "1",
+        "text": "January"
+      },
+      {
+        "value": "2",
+        "text": "February"
+      },
+      {
+        "value": "3",
+        "text": "March"
+      },
+      {
+        "value": "4",
+        "text": "April"
+      },
+      {
+        "value": "5",
+        "text": "May"
+      },
+      {
+        "value": "6",
+        "text": "June"
+      },
+      {
+        "value": "7",
+        "text": "July"
+      },
+      {
+        "value": "8",
+        "text": "August"
+      }
+    ]
+  },
+  "shows": [
+    "Month",
+    "August"
+  ]
+}

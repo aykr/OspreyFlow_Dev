@@ -1,0 +1,11 @@
+{
+  "params": {
+    "name": "note",
+    "label": "Note",
+    "value": "Seen at the quay"
+  },
+  "shows": [
+    "Note",
+    "Seen at the quay"
+  ]
+}

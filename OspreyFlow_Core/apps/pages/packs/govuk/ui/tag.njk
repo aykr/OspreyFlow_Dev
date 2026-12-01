@@ -1,0 +1,6 @@
+{#- tag: text; kind "neutral", "info", "good", "warning" or "bad". -#}
+{% from "govuk/components/tag/macro.njk" import govukTag %}
+{% macro tag(p) -%}
+{% set kinds = { "neutral": "govuk-tag--grey", "info": "govuk-tag--blue", "good": "govuk-tag--green", "warning": "govuk-tag--yellow", "bad": "govuk-tag--red" } %}
+{{ govukTag({ text: p.text, classes: kinds[p.kind] if p.kind else none }) }}
+{%- endmacro %}
