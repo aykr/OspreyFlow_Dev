@@ -3,7 +3,14 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
-## Waiting for the owner, 1 December 2026, about 00:40 UTC: GRAPH3's 15 frozen page tests (only the owner can answer)
+## 1 December 2026, about 05:40 UTC: GRAPH3's 15 frozen page tests take its diff (the owner, in chat)
+
+**(a), yes as written.** The builder applies `away/GRAPH3_FROZEN_FRAME.diff` (sha256 `fe9d7ea4…`, below) to the 15 frozen page-test
+files, so they expect Admin's GOV.UK frame and its inspector in graph's panel; the frozen file list and commands do not change, so
+there is no refreeze (STU1's precedent). His lines for GRAPH3 dated 2026-12-01 are in `resume.tsv`: clear-stop, accept,
+send-back, add-round. GRAPH3 goes on to its proof; when it lands, the owed live run of groups A and B starts at once.
+
+### The question as it was put (1 December 2026, about 00:40 UTC)
 
 GRAPH3's round 2 (main taken in, ADMIN1 among it) is red only on 43 cases in 15 frozen page-test files: they do not expect
 Admin's GOV.UK frame, nor its inspector in graph's panel. With `away/GRAPH3_FROZEN_FRAME.diff` (in GRAPH3's worktree,
