@@ -20,8 +20,8 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent
 SOURCE = OUT / 'source'
 CHANGELOG = OUT.parents[2] / 'OspreyFlow_Core' / 'CHANGELOG.md'
-#: The release every claim on the pages was last checked against (docs lane, 15 November 2026: sites-v060-facts.md; v0.6.1 by the orchestrator, 16 November: its two items touch no claim on the pages).
-CHECKED_AGAINST = 'v0.6.1'
+#: The release every claim on the pages was last checked against (docs lane, 15 November 2026: sites-v060-facts.md; v0.6.1 by the orchestrator, 16 November: its two items touch no claim on the pages; v0.7.0 by the conductor, 1 December 2026: the licence register, the dashboards' usage image, model calls and the first sign-in of a session were coming and are built, each read in the code; the rest holds).
+CHECKED_AGAINST = 'v0.7.0'
 sys.path.insert(0, str(OUT))
 import overview as OV, govanim as GV  # noqa: E402
 
@@ -60,14 +60,14 @@ CONSTRAINTS = [
  ('Software sovereignty',
   'The licences of the Python and Node packages the platform is built from are checked against a list of open-source '
   'licences whenever the code changes, though the Python packages inside most images are not read by that check. Model '
-  'weights, map data, fonts, base images and operating-system packages are outside it today; a register and a check for the '
-  'first four are coming.',
+  'weights, map data, fonts and base images are recorded in a licence register that the same check reads; operating-system '
+  'packages are not yet in it.',
   ('governance.html#principles', 'The principles the project holds to')),
  ('Data sovereignty',
   'The deployment runs on an internal network with only the front proxy published, and a hosted model engine is an opt-in '
   'that an administrator enables. The install downloads images and models, and each start of a deployment fetches the models '
   "again; a server on an https address fetches its own certificate; and the dashboards' usage image, which a "
-  'browser could request from outside, is stopped by a fix coming in the next release.',
+  'browser could request from outside, is refused by a content policy naming only the deployment itself.',
   ('public-sector.html#security-questions', 'What a security team will ask')),
  ('Privacy control',
   "Handling markings and case membership are applied inside the store's own queries rather than after them, and "
@@ -78,8 +78,8 @@ CONSTRAINTS = [
  ('Security management',
   'Case reads, refusals of case access and changes are recorded in the audit with who, when and what, and report, '
   'assessment and pack exports are in an export ledger; reference reads that carry no case data, such as the type list '
-  'and map tiles, and a few lookups within a case are outside the audit. Recording each model call with who asked, for '
-  'which case and to which engine, and recording sign-in events, are coming.',
+  'and map tiles, and a few lookups within a case are outside the audit. Each model call is recorded with who asked, for '
+  'which case and to which engine, and the first sign-in of each session is recorded.',
   ('features.html#admin', 'The audit')),
  ('Analytical accountability',
   'A judgement is written on a probability yardstick and cannot be saved without supporting evidence, and anything a model '
@@ -434,13 +434,13 @@ def org_features():
         '<strong>Extraction.</strong> Names, numbers and places found in documents arrive as inferred, to accept or reject. On the shared-platform profile, a second, open-source extraction engine for structured facts in documents is installed and runs; no screen uses it yet.',
         '<strong>Local by default.</strong> Extraction, vision, transcription and embeddings run on the deployment itself.',
         "<strong>Hosted engines are an opt-in.</strong> An administrator enables one, each dataset has an egress setting, and material reaches a hosted engine only when that and its handling code both allow it. On the shared-platform profile, your organisation's own AI gateway, or Amazon Bedrock in London, checked so far against a stand-in gateway, not yet against AWS or an organisation's own.",
-        '<strong>An answer shows the engine and model that produced it.</strong> Recording the engine against the person and the case in the audit is coming.',
+        '<strong>An answer shows the engine and model that produced it.</strong> The audit records the engine against the person and the case.',
         '<strong>Keys are write-only,</strong> held by the model gateway alone, with limits and usage per engine.']), fig('questions'), flip=True), ident='models')
     b += sec('Admin and access', cards([
         ('People, roles and teams', 'Built-in roles (Analyst, Data Engineer, Administrator, Reports Viewer, Rule author) and roles you define. No one can give more than they hold.'),
         ('Sign-in', "OspreyFlow's own accounts. On a server of your own, your organisation's account through Microsoft Entra ID, ADFS or another OpenID Connect provider."),
         ('Markings and clearance', 'Handling markings on every record, a highest allowed marking per dataset, and reads filtered in the store.'),
-        ('Audit', 'Who did what and when: case reads, refusals of case access, and changes to cases, people, datasets, loads and a dataset\'s egress setting. Report, assessment and pack exports are in an export ledger. The type list and map tiles, which carry no case data, and a few lookups within a case are not recorded; recording model calls and sign-in events is coming.'),
+        ('Audit', 'Who did what and when: case reads, refusals of case access, and changes to cases, people, datasets, loads and a dataset\'s egress setting. Report, assessment and pack exports are in an export ledger. The type list and map tiles, which carry no case data, and a few lookups within a case are not recorded. Model calls and the first sign-in of each session are recorded.'),
         ('Dashboards', 'Apache Superset embedded in a case with the same sign-in, reading a reporting feed.'),
         ('Backups and updates', 'Signed releases. On one computer or a server of your own, installed from a release, an update is backed up first and rolled back on failure; Enterprise is updated by installing the new release.'),
         ('A shared government platform', "A profile for shared government Kubernetes platforms: one namespace, the platform's managed services, non-root containers and a single-copy shape for a proof of concept, with sign-in through Microsoft Entra ID. Installed and checked on a test cluster, not yet on a platform. There, scheduled runs act as their owner while the owner has signed in within the last 24 hours, and reporting runs through Apache Superset; the administration guide's section 6a has every limit.")]), 'tint', 'admin')
@@ -476,12 +476,12 @@ def org_public_sector():
         '</tbody></table></div><pre><code>ospreyflow install --mode lite --starter govuk-crime --service-name "Analyse crime intelligence" --organisation "Your organisation"</code></pre>'
         '<p>Each starter except Blank comes with its own synthetic demonstration data.</p>', 'tint')
     b += sec('What a security or architecture team will ask', cards([
-        ('Where does the data live?', "Inside your own cloud account or data centre, on an internal network with only the front proxy published. The install downloads its images and models, and each start of a deployment fetches the models again. A server on an https address fetches its own certificate. A hosted model engine or your organisation's sign-in is switched on by an administrator. In release v0.6.1 the dashboards draw a usage image that a person's browser requests from outside if it can reach the internet; a fix is coming in the next release. No test yet shows that the other components do not report their own usage, and the repository sets nothing to switch that off in the databases, the search index, the cache, the sign-in service or the local model engine; the internal network is what keeps them off the internet. A browser test is coming for the pages a signed-in person can reach; it cannot show what those components do on their own."),
+        ('Where does the data live?', "Inside your own cloud account or data centre, on an internal network with only the front proxy published. The install downloads its images and models, and each start of a deployment fetches the models again. A server on an https address fetches its own certificate. A hosted model engine or your organisation's sign-in is switched on by an administrator. In release v0.7.0 the dashboards' usage image is refused by a content policy naming only the deployment itself. No test yet shows that the other components do not report their own usage, and the repository sets nothing to switch that off in the databases, the search index, the cache, the sign-in service or the local model engine; the internal network is what keeps them off the internet. A browser test is coming for the pages a signed-in person can reach; it cannot show what those components do on their own."),
         ('Who can see what?', 'Handling markings on every record, clearance and unit on every person, and reads filtered in the store rather than afterwards. Conformance suites test it; known read-side gaps are tracked and not all closed, and an independent penetration test is planned and not yet done.'),
-        ('Can a finding be traced?', 'Every link keeps its source, its record and when it arrived. Case reads and changes are in the audit, and report, assessment and pack exports are in an export ledger; recording model calls and sign-in events is coming.'),
+        ('Can a finding be traced?', 'Every link keeps its source, its record and when it arrived. Case reads and changes are in the audit, and report, assessment and pack exports are in an export ledger; model calls and the first sign-in of each session are recorded too.'),
         ('What about models?', 'Local by default. A hosted engine is an opt-in that an administrator enables, and it receives material only when the dataset and the handling code both allow it.'),
         ('Is it accessible?', 'Designed to WCAG 2.2 AA, with automated accessibility scans on every screen we test, in the light and dark themes and under GOV.UK on most of them, and a Matrix view of the network as tables. An independent audit is planned.'),
-        ('What is inside it?', 'The licences of the Python and Node packages are checked against a list of open-source licences whenever the code changes, though the Python packages inside most images are not read by that check. Model weights, map data, fonts, base images and operating-system packages are outside it today; a register for the first four is coming. No software licence fee.')]), ident='security-questions')
+        ('What is inside it?', 'The licences of the Python and Node packages are checked against a list of open-source licences whenever the code changes, though the Python packages inside most images are not read by that check. Model weights, map data, fonts and base images are recorded in a licence register the same check reads; operating-system packages are not yet in it. No software licence fee.')]), ident='security-questions')
     return page(site, 'public-sector.html', 'UK public sector · OspreyFlow', 'OspreyFlow under the GOV.UK theme: designed to meet the GDS Service Standard, with security markings, need-to-know access and audit.', b)
 
 def net_public_sector():
@@ -596,9 +596,9 @@ def org_governance():
         '<h3>The five constraints the platform is built to</h3><p><a href="index.html#constraints">The home page</a> sets each one out, '
         'with where the product shows it and what is still coming.</p>' + ul([
         '<strong>Software sovereignty.</strong> Software an organisation can read, change, host and replace.',
-        '<strong>Data sovereignty.</strong> A deployment on an internal network with only the front proxy published, and a hosted model engine as an opt-in. The install downloads images and models, and each start of a deployment fetches the models again; a server on an https address fetches its own certificate; and the dashboards\' usage image, which a browser could request from outside, is stopped by a fix coming in the next release.',
+        '<strong>Data sovereignty.</strong> A deployment on an internal network with only the front proxy published, and a hosted model engine as an opt-in. The install downloads images and models, and each start of a deployment fetches the models again; a server on an https address fetches its own certificate; and the dashboards\' usage image, which a browser could request from outside, is refused by a content policy naming only the deployment itself.',
         "<strong>Privacy control.</strong> Handling markings and case membership applied inside the store's own queries and tested; known read-side gaps are tracked.",
-        '<strong>Security management.</strong> Case reads, changes and report, assessment and pack exports recorded against a person; model calls and sign-in events are coming.',
+        '<strong>Security management.</strong> Case reads, changes and report, assessment and pack exports recorded against a person, and model calls and the first sign-in of each session recorded too.',
         '<strong>Analytical accountability.</strong> A judgement is written on a probability yardstick and carries its supporting evidence with it.']), ident='principles')
     b += sec('Changing this', '<p>This page describes how the project runs today, with a small founding team. As contributors join, it will change, '
         'and changes will be proposed in the open. <span class="note">A governance file and a list of maintainers are not yet in the repository.</span></p>', 'tint')
@@ -625,7 +625,7 @@ def net_index():
     b += sec('Why organisations choose it', cards([
         ('Defensible', 'Every link shows where it came from. A model\'s suggestion stays inferred until a person confirms it. A match can be undone.'),
         ('Yours', 'Apache-2.0 open source. You own the data, the deployment and the roadmap you ask of it. No per-seat licence.'),
-        ('Inside your boundary', 'Runs in your own cloud account or data centre, on an internal network with only the front proxy published. The install downloads images and models, and each start of a deployment fetches the models again; a server on an https address fetches its own certificate; and the dashboards\' usage image, which a browser could request from outside, is stopped by a fix coming in the next release. A hosted model engine is an opt-in that an administrator enables for a dataset.'),
+        ('Inside your boundary', 'Runs in your own cloud account or data centre, on an internal network with only the front proxy published. The install downloads images and models, and each start of a deployment fetches the models again; a server on an https address fetches its own certificate; and the dashboards\' usage image, which a browser could request from outside, is refused by a content policy naming only the deployment itself. A hosted model engine is an opt-in that an administrator enables for a dataset.'),
         ('Need-to-know by design', "Handling markings and case membership are applied in the store's own queries, not afterwards, and conformance suites test it. Known gaps on the read side are tracked and not all closed.")], 4))
     b += intent_section('', '<p class="more">The five constraints, each with where the product shows it, are on '
                                 f'<a href="{ORG}/index.html#constraints">ospreyflow.org</a>.</p>')

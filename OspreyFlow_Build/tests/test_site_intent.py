@@ -380,26 +380,28 @@ def _card(root: Path, page: str, title: str) -> str:
 
 
 def wording_violations(root: Path) -> list[str]:
-    """What DC1a says the licence statement, the attribution and the Superset fix may claim."""
+    """What DC1a says the licence statement, the attribution and the Superset fix may claim, rechecked against v0.7.0
+    (the conductor, 1 December 2026): the licence register, the usage image's content policy, model calls and the
+    first sign-in of a session are built; operating-system packages are still outside the register."""
     found = []
     one = _constraint(root, FIVE[0])
-    found += [f"software sovereignty lacks {w!r}" for w in ("model weights", "map data", "fonts", "base images", "outside", "coming") if w not in one]
+    found += [f"software sovereignty lacks {w!r}" for w in ("model weights", "map data", "fonts", "base images", "licence register", "not yet") if w not in one]
     two = _constraint(root, FIVE[1])
-    found += [f"data sovereignty lacks {w!r}" for w in ("opt-in", "next release", "only the front proxy", "downloads", "each start", "certificate") if w not in two]
+    found += [f"data sovereignty lacks {w!r}" for w in ("opt-in", "content policy", "only the front proxy", "downloads", "each start", "certificate") if w not in two]
     three = _constraint(root, FIVE[2])
     found += [f"privacy control lacks {w!r}" for w in ("known read-side gaps", "shared view", "search index", "pulls table", "penetration test") if w not in three]
     four = _constraint(root, FIVE[3])
-    found += [f"security management lacks {w!r}" for w in ("coming", "model call", "sign-in", "type list", "map tiles") if w not in four]
+    found += [f"security management lacks {w!r}" for w in ("first sign-in", "model call", "sign-in", "type list", "map tiles") if w not in four]
     public = _flat(page_text(root / "org" / "public-sector.html"))
     live = _card(root, "org/public-sector.html", "Where does the data live?")
-    found += [f"the data-location card on org/public-sector.html lacks {w!r}" for w in ("only the front proxy", "downloads", "each start", "certificate", "hosted model engine", "usage image", "v0.6.1", "next release") if w not in live]
+    found += [f"the data-location card on org/public-sector.html lacks {w!r}" for w in ("only the front proxy", "downloads", "each start", "certificate", "hosted model engine", "usage image", "v0.7.0", "content policy") if w not in live]
     who = _card(root, "org/public-sector.html", "Who can see what?")
     found += [f"the access card on org/public-sector.html lacks {w!r}" for w in ("known read-side gaps", "penetration test") if w not in who]
     net = _card(root, "net/index.html", "Inside your boundary") + " " + _card(root, "net/index.html", "Need-to-know by design")
-    found += [f"the net Home's boundary panels lack {w!r}" for w in ("only the front proxy", "downloads", "each start", "certificate", "usage image", "next release", "opt-in", "known gaps", "conformance suites") if w not in net]
+    found += [f"the net Home's boundary panels lack {w!r}" for w in ("only the front proxy", "downloads", "each start", "certificate", "usage image", "content policy", "opt-in", "known gaps", "conformance suites") if w not in net]
     governance = _flat(_strip(_section(root / "org" / "governance.html", PRINCIPLES)))
-    found += [f"the governance principles lack {w!r}" for w in ("only the front proxy", "downloads", "each start", "certificate", "usage image", "next release", "known read-side gaps") if w not in governance]
-    found += [f"the licence statement on org/public-sector.html lacks {w!r}" for w in ("model weights", "map data", "fonts", "base images", "coming") if w not in public]
+    found += [f"the governance principles lack {w!r}" for w in ("only the front proxy", "downloads", "each start", "certificate", "usage image", "content policy", "known read-side gaps") if w not in governance]
+    found += [f"the licence statement on org/public-sector.html lacks {w!r}" for w in ("model weights", "map data", "fonts", "base images", "licence register") if w not in public]
     return found
 
 
@@ -652,7 +654,7 @@ def test_a_hosted_engine_without_the_words_opt_in_is_flagged(sites: Path) -> Non
     "page, out, fault",
     [
         ("org/index.html", "base images", "software sovereignty lacks 'base images'"),
-        ("org/index.html", "next release", "data sovereignty lacks 'next release'"),
+        ("org/index.html", "content policy", "data sovereignty lacks 'content policy'"),
         ("org/index.html", "sign-in", "security management lacks 'sign-in'"),
         ("org/public-sector.html", "map data", "the licence statement on org/public-sector.html lacks 'map data'"),
         ("org/index.html", "Known read-side gaps", "privacy control lacks 'known read-side gaps'"),
@@ -660,7 +662,7 @@ def test_a_hosted_engine_without_the_words_opt_in_is_flagged(sites: Path) -> Non
         ("org/index.html", "each start", "data sovereignty lacks 'each start'"),
         ("org/public-sector.html", "usage image", "the data-location card on org/public-sector.html lacks 'usage image'"),
         ("org/public-sector.html", "each start", "the data-location card on org/public-sector.html lacks 'each start'"),
-        ("org/public-sector.html", "v0.6.1", "the data-location card on org/public-sector.html lacks 'v0.6.1'"),
+        ("org/public-sector.html", "v0.7.0", "the data-location card on org/public-sector.html lacks 'v0.7.0'"),
         ("net/index.html", "only the front proxy", "the net Home's boundary panels lack 'only the front proxy'"),
         ("net/index.html", "Known gaps", "the net Home's boundary panels lack 'known gaps'"),
         ("org/governance.html", "known read-side gaps", "the governance principles lack 'known read-side gaps'"),
