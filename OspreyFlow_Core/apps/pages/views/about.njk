@@ -1,0 +1,9 @@
+{#- About this service (REQ-062): the one page that names the product the service is built with, and its licence. The header and
+    the page title name the service alone. -#}
+{% extends "layout.njk" %}
+{% block content %}
+<h1>{{ words.heading }}</h1>
+{% if serviceName %}<p>{{ words.service(serviceName) }}</p>{% endif %}
+<p>{{ words.builtWith }}</p>
+<p>{{ words.licence }} <a href="{{ words.licenceHref }}">{{ words.licenceText }}</a></p>
+{% endblock %}

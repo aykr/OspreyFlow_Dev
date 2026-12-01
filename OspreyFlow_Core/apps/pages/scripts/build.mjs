@@ -30,6 +30,9 @@ cpSync(join(root, "tree-govuk"), join(out, "tree-govuk"), { recursive: true });
 // The design-system pack (0.7.5, F4): the theme's components, and GOV.UK Frontend's own templates, which the run-time image holds
 // no other copy of (`server/pack.ts` reads them from here).
 cpSync(join(root, "..", "..", "packages", "themes", "govuk", "ui"), join(out, "packs", "govuk", "ui"), { recursive: true });
+cpSync(join(root, "..", "..", "packages", "themes", "govuk", "frame.njk"), join(out, "packs", "govuk", "frame.njk"));
+// The pack-neutral pages (0.7.5, F4), searched first on the GOV.UK tree.
+cpSync(join(root, "views"), join(out, "views"), { recursive: true });
 copyFrontendTemplates(join(out, "packs", "govuk", "frontend"));
 // The server files that import the shared package (a page's words in the package's own, never written again: the Help page's
 // are `roles.ts`'s) are bundled with the package's source, over what `tsc` wrote: `tsc` checks them against

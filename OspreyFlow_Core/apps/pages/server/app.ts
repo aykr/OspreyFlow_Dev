@@ -3,6 +3,8 @@
  * one page that says who is signed in. Built by a factory so that a test drives the real thing with an
  * in-memory store and a fake identity provider; `main.ts` builds it with Valkey.
  */
+import { aboutHandler } from "./about.js";
+import { DEFAULT_PACK, packTemplateFolders } from "./pack.js";
 import express from "express";
 import type { ErrorRequestHandler, Express, Request, Response, Router } from "express";
 import session from "express-session";
@@ -48,7 +50,7 @@ import type { SessionStore } from "./sessionStore.js";
 import { SIGNED_OUT_WORDS, isV1Path, rawPathOf, refuseJson } from "./v1.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import type { FrameSettings } from "./config.js";
-import { IDENTITY_PREFIX, frameView, govukIdentityFiles, withWider } from "./frame.js";
+import { ABOUT_PATH, IDENTITY_PREFIX, frameView, govukIdentityFiles, withWider } from "./frame.js";
 import type { FrameView } from "./frame.js";
 import { LOGO_PATH, settingsInForce } from "./appearance.js";
 import type { AppearanceAnswer, AppearanceSource } from "./appearance.js";
@@ -160,6 +162,8 @@ const LOGOUT_JTI_SECONDS = LOGOUT_TOKEN_MAX_AGE_SECONDS * 2 + 60;
 
 /** A tree's templates (ADR-152 decisions 6 and 7: one tree per deployment). `dist/tree-<name>` in the build, which copies each. */
 const treeFolder = (tree: PagesTree): string => fileURLToPath(new URL(`../tree-${tree}`, import.meta.url));
+/** The pack-neutral pages (0.7.5, F4): each batch moves its pages here from `tree-govuk/` as it converts them. */
+const VIEWS_FOLDER = fileURLToPath(new URL("../views", import.meta.url));
 
 /** `Secure` and `HttpOnly` always, `SameSite=Lax`, no `Domain`: the cookie holds one signed, opaque identifier. */
 const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const;
@@ -265,7 +269,10 @@ export function createApp(deps: AppDeps): Express {
   // The GOV.UK identity (slice GF2): only on the GOV.UK tree, only with the deployment's own switch on, and only from a build that
   // holds its files. Read before the templates are configured, so its two templates are found only when it is on.
   const identity = tree === "govuk" && deps.frame?.govukIdentity !== undefined ? govukIdentityFiles(deps.identityDir) : undefined;
-  nunjucks.configure([deps.treeDir ?? treeFolder(tree), ...(identity ? [identity.templates] : []), ...(deps.viewDirs ?? [])], { autoescape: true, express: app, noCache: false });
+  // 0.7.5 (F4): on the GOV.UK tree the pack-neutral pages (`views/`) come first, then the design-system pack's own templates (its
+  // frame and its components), then the tree's pages not yet moved to `views/`.
+  const packed = tree === "govuk" ? [VIEWS_FOLDER, ...packTemplateFolders(DEFAULT_PACK)] : [];
+  nunjucks.configure([...packed, deps.treeDir ?? treeFolder(tree), ...(identity ? [identity.templates] : []), ...(deps.viewDirs ?? [])], { autoescape: true, express: app, noCache: false });
   app.set("view engine", "njk");
   // What the Studio pages (slice IS5a) read from the app: the Conduit's address and limits, the store that holds a staged
   // release folder, the clock and the log. Settings, never a request's own.
@@ -538,6 +545,9 @@ export function createApp(deps: AppDeps): Express {
     // The person's name and the anti-forgery token for the sign-out form: nothing else of the session.
     res.render("home", { displayName: auth.displayName, csrfToken: auth.csrfToken });
   });
+
+  // About this service (0.7.5, REQ-062): the one page that names the product.
+  if (tree === "govuk") app.get(ABOUT_PATH, aboutHandler);
 
   const unavailable = (res: Response): void => {
     res.status(503).render("error", {
