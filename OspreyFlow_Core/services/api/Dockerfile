@@ -119,7 +119,11 @@ ENV PATH="/app/.venv/bin:${PATH}" \
 # rule 3). Installing it here, at build time, populates DuckDB's own
 # extension cache under `$HOME/.duckdb` so the runtime `load_extension`
 # call only ever reads a local file — it never re-installs.
-RUN /app/.venv/bin/python -c "import duckdb; duckdb.connect().install_extension('spatial')" \
+# **Over HTTPS only** (DUCK1): this must build where outbound port 80 is
+# closed, and DuckDB's default repository is plain HTTP. The same function
+# the runtime calls fetches it (`schema.py` says why DuckDB's own installer
+# cannot) and loads it, so a bad download or signature fails the build.
+RUN /app/.venv/bin/python -c "import duckdb; from adapters.analytics_duckdb.schema import load_spatial_extension; load_spatial_extension(duckdb.connect())" \
     && chown -R osprey:osprey /app
 
 # The deployment's data root, created here and owned by the runtime user.
