@@ -114,6 +114,8 @@ export interface OpenOptions {
 }
 
 export interface OpenedPage {
+  /** The address the page was served at (after any redirect the kit followed). */
+  url: string;
   status: number;
   /** The page as served. */
   html: string;
@@ -149,5 +151,5 @@ export async function openPage(path: string, options: OpenOptions): Promise<Open
   if (conduit.unrecorded.length > 0) {
     throw new Error(`${path} made request(s) with no recording: ${conduit.unrecorded.join(", ")}`);
   }
-  return { status: res.status, html: res.text, text: textOf(res.text), res, app, cookie, calls: conduit.calls, unrecorded: conduit.unrecorded, conduit };
+  return { url: path, status: res.status, html: res.text, text: textOf(res.text), res, app, cookie, calls: conduit.calls, unrecorded: conduit.unrecorded, conduit };
 }
