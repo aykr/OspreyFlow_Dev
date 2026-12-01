@@ -3,6 +3,11 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 1 December 2026, about 06:00 UTC: DUCK1, and the server demo after 0.7.0 (the owner, in chat)
+
+1. **DUCK1 holds 0.7.0:** the API image fetches DuckDB's spatial extension over plain HTTP, so it cannot be built where outbound port 80 is closed. It is fetched over HTTPS, with a test that fails on an http:// or default-repository source; the runtime never reaches the network for it over plain HTTP. It builds beside GRAPH3 under the two-heavy-runs rule and proves before or after GRAPH3, whichever is ready first. **The owed live run starts after the last of the two lands** (each merge marks the live files owed again).
+2. **For the record:** after 0.7.0 the owner rebuilds the deployed demo on the server at 0.7.0, public as now: GOV.UK page styling with `govuk_identity` off (no crown, no logotype, no GDS Transport).
+
 ## 1 December 2026, about 05:50 UTC: the line stops after 0.7.0 (the owner, in chat)
 
 1. **No 0.7.1 unit is cut on this line.** Future builds move to a framework-based build, and the backlog (`BACKLOG.md`) goes there.
