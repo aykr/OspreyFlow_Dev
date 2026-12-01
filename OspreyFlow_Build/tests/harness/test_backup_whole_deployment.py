@@ -31,6 +31,16 @@ restored analytics file was read-only to the Conduit, which runs as `osprey`:
 - the recipes repository left out of the set — `test_the_published_recipes_repository_is_in_the_set`
   and `test_the_set_names_the_recipes_item`;
 - a restored file the Conduit cannot write — `test_restored_files_are_handed_to_the_conduits_user`.
+
+ADR-152 Amendment 6 point 3 added the appearance file and the logo to the set, read from the
+Conduit's own volume through `docker compose` (ADMIN1b: this file's fake deployment had no `api`
+to answer, so its two whole-set cases reached the real CLI and failed on CI):
+- a set without the appearance files, or with other bytes than the Conduit holds, its lock file
+  among them, or none from a stopped Conduit (a quiesced backup) —
+  `test_the_whole_set_holds_the_appearance_files_byte_for_byte`;
+- a set kept, silently without them, where there is no Conduit to read them from —
+  `test_a_set_is_not_kept_where_the_appearance_cannot_be_read`;
+- an appearance item in a fresh deployment's set — the two whole-set cases above those.
 """
 
 from __future__ import annotations
@@ -60,6 +70,23 @@ def deployment(tmp_path: Path) -> Path:
     (out / "compose.yaml").write_text("services: {}\n", encoding="utf-8")
     (out / "deployment.env").write_text(ENV, encoding="utf-8")
     return out / "compose.yaml"
+
+
+#: Where the render mounts the appearance volume in the Conduit's container: written out here, not
+#: read from `harness.backup`, so a backup that reads another folder finds nothing.
+APPEARANCE_IN_CONDUIT = "/run/osprey/appearance-settings"
+#: A PNG's signature, then every byte value: a logo a text read would not bring back whole.
+LOGO = b"\x89PNG\r\n\x1a\n" + bytes(range(256))
+
+
+@pytest.fixture
+def api_volume(deployment: Path, tmp_path: Path) -> Path:
+    """The deployment has an `api` service, and this folder is its appearance volume: empty, as
+    on a fresh deployment, until a case puts files in it."""
+    deployment.write_text("services:\n  api: {}\n", encoding="utf-8")
+    volume = tmp_path / "appearance-volume"
+    volume.mkdir()
+    return volume
 
 
 def _fake_postgres(databases: dict[str, str], seen: list[list[str]]) -> Any:
@@ -255,7 +282,7 @@ def test_the_published_recipes_repository_is_in_the_set(
 
 
 def test_the_set_names_the_recipes_item(
-    deployment: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    deployment: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, api_volume: Path
 ) -> None:
     def touch(path: Path) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -282,6 +309,7 @@ def test_the_set_names_the_recipes_item(
                                require_quiesced=False)  # fmt: skip
     manifest = json.loads((target / "manifest.json").read_text(encoding="utf-8"))
     assert "recipes" in {entry["item"] for entry in manifest["files"]}
+    assert "appearance" not in {entry["item"] for entry in manifest["files"]}, "a fresh deployment"
     assert seen["path"] == "/var/lib/osprey/data/recipes", "where the renderer puts the repository"
 
 
@@ -363,7 +391,7 @@ def test_the_weights_file_is_among_the_configuration_sources() -> None:
 
 
 def test_a_backup_set_holds_the_weights_file_and_its_checksum(
-    deployment: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    deployment: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, api_volume: Path
 ) -> None:
     """ADR-120 Amendment 5, decision 2. Violated by a set whose manifest or directory lacks the
     weights file, or holds one that is not the byte-for-byte copy the checksum names. Runs the
@@ -406,6 +434,85 @@ def test_a_backup_set_holds_the_weights_file_and_its_checksum(
     assert entries[WEIGHTS_RELATIVE]["item"] == "configuration"
     assert (target / WEIGHTS_RELATIVE).read_bytes() == SHIPPED_WEIGHTS.read_bytes()
     assert entries[WEIGHTS_RELATIVE]["sha256"] == backup._digest(target / WEIGHTS_RELATIVE)[1]
+    assert "appearance" not in {entry["item"] for entry in manifest["files"]}, "a fresh deployment"
+
+
+# --- the appearance file and the logo are part of the set (ADR-152 Amendment 6 point 3) --------
+
+
+def _every_other_store_faked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every item of `run_backup` but the appearance, which is left to run as it is."""
+
+    def touch(path: Path) -> Path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x")
+        return path
+
+    monkeypatch.setattr(backup, "CONFIGURATION_SOURCES", ())
+    monkeypatch.setattr(backup, "_conduit_is_running", lambda compose_file: False)
+    monkeypatch.setattr(backup, "git_sha", lambda: "abc")
+    monkeypatch.setattr(backup, "backup_graph_store", lambda c, d, **kw: touch(d))
+    monkeypatch.setattr(
+        backup, "backup_postgres_all", lambda c, f: [("postgres", touch(f / "dump.sql"))]
+    )
+    monkeypatch.setattr(backup, "backup_identity", lambda c, d: touch(d))
+    monkeypatch.setattr(backup, "backup_models_file", lambda c, d: None)
+    monkeypatch.setattr(backup, "backup_maps_file", lambda c, d: None)
+    monkeypatch.setattr(backup, "backup_object_store", lambda c, d, **kw: touch(d))
+    monkeypatch.setattr(backup, "backup_analytics", lambda c, d, **kw: touch(d))
+    monkeypatch.setattr(backup, "backup_recipes", lambda c, d, **kw: touch(d))
+
+
+def _take_a_set(deployment: Path, out_root: Path) -> Path:
+    return backup.run_backup(
+        compose_file=deployment,
+        out_root=out_root,
+        profile="local-lite",
+        database="ospreyflow",
+        analytics_container_path="/var/lib/osprey/data/analytics.duckdb",
+        require_quiesced=False,
+    )
+
+
+@pytest.mark.parametrize("conduit_running", [True, False], ids=["running", "stopped"])
+def test_the_whole_set_holds_the_appearance_files_byte_for_byte(
+    deployment: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    api_volume: Path,
+    conduit_running: bool,
+) -> None:
+    held = {
+        "appearance.yaml": b"phase: live\nservice_name: Order tracking\n",
+        "appearance-logo.png": LOGO,
+    }
+    for name, data in held.items():
+        (api_volume / name).write_bytes(data)
+    (api_volume / ".appearance.lock").write_bytes(b"")
+    _every_other_store_faked(monkeypatch)
+
+    target = _take_a_set(deployment, tmp_path / "sets")
+
+    manifest = json.loads((target / "manifest.json").read_text(encoding="utf-8"))
+    entries = {e["path"]: e for e in manifest["files"] if e["item"] == "appearance"}
+    assert set(entries) == {f"config/appearance/{name}" for name in held}
+    for name, data in held.items():
+        path = target / "config" / "appearance" / name
+        assert path.read_bytes() == data, name
+        assert entries[f"config/appearance/{name}"]["sha256"] == backup._digest(path)[1]
+    assert sorted(p.name for p in (target / "config" / "appearance").iterdir()) == sorted(held)
+
+
+def test_a_set_is_not_kept_where_the_appearance_cannot_be_read(
+    deployment: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The compose file here names no service at all, so Docker has no `api` to run or to enter:
+    the backup fails in words and keeps nothing (rule 2)."""
+    _every_other_store_faked(monkeypatch)
+    with pytest.raises(backup.BackupFailed, match="no such service: api") as refused:
+        _take_a_set(deployment, tmp_path / "sets")
+    assert refused.value.item == "appearance"
+    assert list((tmp_path / "sets").iterdir()) == []
 
 
 def test_schema_versions_record_the_weights_files_latest_version(
