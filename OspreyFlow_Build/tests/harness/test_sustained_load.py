@@ -105,6 +105,7 @@ from harness.apply import seed as harness_seed
 from harness.backup import _env_value
 from harness.compare import _query as arcadedb_query
 from harness.realm import CONDUIT_CLIENT_ID, DEMO_ANALYST_SUBJECT
+from harness.site import deployment_origins
 
 from tests.harness.deployment_guard import refuse_to_touch_a_real_deployment
 from tools.layout import REPO as REPO_ROOT
@@ -118,9 +119,13 @@ pytestmark = pytest.mark.skipif(
 
 LOCAL_LITE_PROJECT = "osprey-local-lite"
 CYCLES = 6
-KEYCLOAK_URL = "http://127.0.0.1:8081"
+# The deployment's own addresses, read from its render after apply (`deployment_origins`),
+# as apply and every host tool reach it. Until exit-tests #5 (1 December 2026) these were
+# 127.0.0.1:8081 and :8080; local-lite publishes Keycloak only through its proxy, at the
+# identity origin, so the realm step found nothing on 8081.
+KEYCLOAK_URL = ""
 REALM = "osprey"
-API_URL = "http://127.0.0.1:8080"
+API_URL = ""
 DATABASE = "ospreyflow"
 
 
@@ -363,8 +368,6 @@ def test_arcadedb_memory_and_query_latency_under_sustained_ingest_cycles() -> No
             "--profile",
             "local-lite",
             "--demo-analyst",
-            "--keycloak-url",
-            KEYCLOAK_URL,
             "--realm",
             REALM,
         ]
@@ -373,6 +376,8 @@ def test_arcadedb_memory_and_query_latency_under_sustained_ingest_cycles() -> No
     out_dir = REPO_ROOT / "deploy" / "generated" / "local-lite"
     compose_file = out_dir / "compose.yaml"
     env_path = out_dir / "deployment.env"
+    global API_URL, KEYCLOAK_URL
+    API_URL, KEYCLOAK_URL = deployment_origins(env_path)
     secret = _env_value(env_path, "OSPREY_OIDC_CLIENT_SECRET")
 
     results: list[dict[str, Any]] = []
