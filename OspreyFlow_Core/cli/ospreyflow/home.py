@@ -137,13 +137,18 @@ def deployment_dir(product: Path) -> Path:
     return product / "deploy" / "generated" / str(name or config.get("profile") or DEFAULT_PROFILE)
 
 
-#: Where a Lite install answers (ADR-114 Amendment 4): the front proxy on this machine's port 80.
-LITE_ORIGIN = "http://ospreyflow.localhost"
+#: Where a Lite install answers (ADR-114 Amendment 4): the front proxy on this machine's port 443,
+#: over HTTPS with the deployment's own certificate authority (B20, the owner's ruling of 1
+#: December 2026: `harness.local_ca`), so the page service can sign people in.
+LITE_ORIGIN = "https://ospreyflow.localhost"
+#: What an `osprey.yaml` that names no address answers at: the schema's own default
+#: (`schemas.deployment.DEFAULT_PUBLIC_ORIGIN`; `test_lite_https.py` holds the two to each other).
+UNNAMED_ORIGIN = "http://ospreyflow.localhost"
 
 
 def public_origin(product: Path) -> str:
-    """The address the Glass is reached at: `network.public_origin`, else the Lite default."""
+    """The address the Glass is reached at: `network.public_origin`, else the schema's default."""
     network = read_config(product).get("network")
     if isinstance(network, dict) and network.get("public_origin"):
         return str(network["public_origin"])
-    return LITE_ORIGIN
+    return UNNAMED_ORIGIN

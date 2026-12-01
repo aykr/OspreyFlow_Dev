@@ -257,7 +257,7 @@ def _parser() -> argparse.ArgumentParser:
     install.add_argument("--phase", choices=starters.PHASES, help="GOV.UK: the phase banner")
     install.add_argument(
         "--address", help="with --name: the address it answers at (default "
-        "http://<name>.localhost:<next free port>)",
+        "https://<name>.localhost:<next free port>)",
     )  # fmt: skip
     install.add_argument("--config", type=Path, help="an answers file (install.yaml)")
     install.add_argument("--yes", action="store_true", help="ask nothing; take the defaults")
@@ -731,6 +731,41 @@ def _gui(ctx: _Context) -> int:
         return 130
 
 
+def trust_words(deployment: Path, origin: str) -> list[str]:
+    """What a person does once after a Lite install over HTTPS (B20): trust the public root of the
+    deployment's own certificate authority (`pki/root.pem`, made by `harness.local_ca`) in their
+    browser or system, in plain words. Nothing where the deployment has no authority of its own.
+    The root's file holds no secret; its key is never named or printed."""
+    from urllib.parse import urlsplit
+
+    root = deployment / "pki" / "root.pem"
+    if not root.is_file():
+        return []
+    host = (urlsplit(origin).hostname or "").lower()
+    scope = (
+        "names ending in .localhost, which a browser sends to this computer alone"
+        if host == "localhost" or host.endswith(".localhost")
+        else f"{host} and the names under it"
+    )
+    return [
+        "",
+        "This deployment is served over HTTPS with a certificate authority made on this computer "
+        "for it alone. Before you open it, tell your browser or computer to trust that authority, "
+        "once:",
+        f"  {root}",
+        "  - macOS: open the file, add it to the System keychain in Keychain Access, then open it "
+        "there and set When using this certificate to Always Trust.",
+        "  - Windows: open the file, choose Install Certificate, then Local Machine, and place it "
+        "in Trusted Root Certification Authorities.",
+        "  - Linux: copy it to /usr/local/share/ca-certificates/ospreyflow.crt and run sudo "
+        "update-ca-certificates.",
+        "  - Firefox keeps its own list: Settings, Privacy & Security, Certificates, View "
+        "Certificates, Authorities, Import, then tick Trust this CA to identify websites.",
+        f"That file holds no secret. The authority can vouch only for {scope}; its private key "
+        "stays in that folder and is never shared.",
+    ]
+
+
 def _install(args: argparse.Namespace, ctx: _Context) -> int:
     if args.list_starters:
         print("\n".join(starters.listing()))
@@ -797,6 +832,13 @@ def _install(args: argparse.Namespace, ctx: _Context) -> int:
     named_ports: tuple[int, ...] | None = None
     if ctx.target.named:
         named_ports = _prepare_named(ctx, args)
+    elif args.mode == "lite":
+        # B20: a Lite install writes its own address (`LITE_ORIGIN`, HTTPS on 443), which need not
+        # be the checkout's present one: the port it will publish is the one checked.
+        written = (osprey_config(answers, _product_config(ctx.product)).get("network") or {}).get(
+            "public_origin"
+        )
+        named_ports = (named._port_of(str(written)),) if written else None
     # The server runs the stack as Lite does, so it needs what Lite needs (Docker and its ports).
     doctor_mode = "lite" if on_server else args.mode
     checks = run_doctor(
@@ -846,6 +888,8 @@ def _install(args: argparse.Namespace, ctx: _Context) -> int:
 
     print()
     print(f"OspreyFlow is installed. Open it at {ctx.origin()}")
+    for line in trust_words(ctx.deployment, ctx.origin()):
+        print(line)
     if demo_accounts:
         print(f"Sign in with the accounts in {ctx.deployment / 'deployment.env'}")
     else:

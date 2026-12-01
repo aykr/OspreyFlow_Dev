@@ -249,7 +249,7 @@ def test_two_named_deployments_share_no_volume_folder_project_or_port(machine: M
     ports = [FakeDocker._ports_of(f / "compose.yaml") for f in folders]
     assert not ports[0] & ports[1]
     assert not (ports[0] | ports[1]) & named.RESERVED_PORTS
-    assert machine.config("alpha")["network"]["public_origin"].startswith("http://alpha.localhost:")  # type: ignore[index]
+    assert machine.config("alpha")["network"]["public_origin"].startswith("https://alpha.localhost:")  # type: ignore[index]
     assert machine.config("alpha")["deployment"]["name"] == "alpha"  # type: ignore[index]
     assert machine.docker.refusals == []
 
@@ -325,7 +325,7 @@ def test_a_port_another_deployment_has_is_not_offered_or_taken(
     machine.probes.busy_ports = {8090, 2500}  # something else on this machine holds them
     assert machine.install("alpha") == 0
     alpha = machine.config("alpha")
-    assert alpha["network"]["public_origin"] == "http://alpha.localhost:8091"  # type: ignore[index]
+    assert alpha["network"]["public_origin"] == "https://alpha.localhost:8091"  # type: ignore[index]
     assert alpha["deployment"]["graph_port"] == 2501  # type: ignore[index]
     assert machine.install("bravo", "--address", "http://bravo.localhost:8091") == 1
     assert "already another deployment's" in capsys.readouterr().err
