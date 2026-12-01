@@ -64,6 +64,7 @@ from fastapi.testclient import TestClient
 from services.api.alerts import AlertStore
 from services.api.app import get_recipes_repo_root
 from services.api.config import PostgresConfig
+from services.api.dataset_scope import DatasetStampingGraph, stamping
 from services.api.hotlists import HotlistStore
 from services.api.studio_publish import build_recipe, write_and_commit_recipe
 from services.api.studio_recipes import StudioRecipeStore
@@ -73,7 +74,7 @@ from services.resolve.projection import THRESHOLD_BALANCED, THRESHOLD_STRICT
 from services.resolve.resolver import resolve_entity_type
 from services.resolve.same_as_writer import write_same_as_edges
 from tests.conftest import default_claims, sign_token
-from tests.services.api.case_dataset import new_case
+from tests.services.api.case_dataset import dataset_for, give_case_its_dataset, new_case
 
 from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
 from adapters.graph_arcadedb.client import ArcadeDBClient, ArcadeDBConfig
@@ -239,7 +240,7 @@ def _edge_write(edge_type: str, source: str, target: str) -> EdgeWrite:
     )
 
 
-async def _graph_client() -> tuple[ArcadeDBClient, GraphArcadeDBAdapter]:
+async def _graph_client() -> tuple[ArcadeDBClient, DatasetStampingGraph]:
     """The same real, persistent `ospreyflow` database the running `TestClient` app's own
     lifespan connects to — `test_phase6a_glass_surfaces.py`'s own `_fetch_node_json` docstring has
     the full reasoning for why this, not `adapters.graph_arcadedb.testing.arcadedb_adapter`.
@@ -250,12 +251,18 @@ async def _graph_client() -> tuple[ArcadeDBClient, GraphArcadeDBAdapter]:
     `Database 'ospreyflow' is not available'`. Every other caller of this helper in this file runs
     after `TestClient(app)` has already constructed the app once, which normally creates it first,
     so this had stayed silently order-dependent on that happening somewhere else first. Matches
-    `adapters.graph_arcadedb.testing.arcadedb_adapter`'s own create-then-apply-schema order."""
+    `adapters.graph_arcadedb.testing.arcadedb_adapter`'s own create-then-apply-schema order.
+
+    Every write through it is stamped with `dataset_for(PRINCIPAL)` (ADR-099: a case reads only
+    its own dataset, and since Amendment 12 one dataset), the way `scripts/seed_hmp_fixture.py`
+    stamps its seed: each case this walkthrough makes is given that dataset
+    (`give_case_its_dataset`), so what is written here is what its case reads, as a real load into
+    the case would be. Reads through it are the unscoped `PRINCIPAL`'s, unchanged."""
     client = ArcadeDBClient(ArcadeDBConfig.from_env(database="ospreyflow"))
     await client.create_database_if_absent()
-    graph = GraphArcadeDBAdapter(client, load_uk_le_scheme())
-    await graph.apply_schema(load_default_ontology())
-    return client, graph
+    adapter = GraphArcadeDBAdapter(client, load_uk_le_scheme())
+    await adapter.apply_schema(load_default_ontology())
+    return client, stamping(adapter, dataset=dataset_for(PRINCIPAL))
 
 
 async def _ingest_cdr_fixture(tmp_path: Path) -> dict[str, str]:
@@ -377,7 +384,7 @@ def _read_rows(csv_path: Path):
 
 
 async def _seed_cohort(
-    graph: GraphArcadeDBAdapter, *, shared_endpoint_id: str, prefix: str, count: int = 4
+    graph: DatasetStampingGraph, *, shared_endpoint_id: str, prefix: str, count: int = 4
 ) -> list[str]:
     """B4/B5's own graph shape, built here since no fixture generator exists for it (this
     module's own docstring, point 1): `count` `Person` nodes, each with their own personal
@@ -412,7 +419,7 @@ async def _seed_cohort(
 
 
 async def _seed_handle_cohort(
-    graph: GraphArcadeDBAdapter, *, prefix: str, count: int = 4
+    graph: DatasetStampingGraph, *, prefix: str, count: int = 4
 ) -> tuple[list[str], str]:
     """B7's own second-cohort shape: `count` `Person` nodes sharing one messaging-handle
     `Endpoint` (`endpoint_kind="handle"`), the same construction as `_seed_cohort` but landing on
@@ -433,7 +440,7 @@ async def _seed_handle_cohort(
 
 
 async def _seed_and_resolve_b9_b10_person_pair(
-    graph: GraphArcadeDBAdapter, *, scheme
+    graph: DatasetStampingGraph, *, scheme
 ) -> tuple[str, str, str, float]:
     """B9/B10's own real `Person` pair — closing the fixture gap `spec/08_ACCEPTANCE_SCENARIOS.md`
     B8's own disposition surfaced: B9's threshold move and B10's `explain` need a genuinely
@@ -505,7 +512,7 @@ async def _seed_and_resolve_b9_b10_person_pair(
     return node_a_id, node_b_id, cluster_id, score
 
 
-async def _write_seizure_device_legs(graph: GraphArcadeDBAdapter) -> dict[str, str]:
+async def _write_seizure_device_legs(graph: DatasetStampingGraph) -> dict[str, str]:
     """B15: the handset/SIM (IMSI) legs the seizure-record fixture describes — no device-
     extraction connector or recipe exists (this module's own docstring, point 3), so these are
     written directly, `01_DOMAIN_MODEL.md` §2.4's own sanctioned shape for fixture data with no
@@ -747,6 +754,7 @@ def test_phase8_exit_criterion_end_to_end(
         investigation_b = client.post("/v1/investigations", headers=headers, json=new_case())
         assert investigation_b.status_code == 201, investigation_b.text
         inv_b_id = investigation_b.json()["id"]
+        asyncio.run(give_case_its_dataset(inv_b_id, PRINCIPAL))
 
         async def _fetch(node_id: str) -> dict:
             _client, graph = await _graph_client()
@@ -789,6 +797,7 @@ def test_phase8_exit_criterion_end_to_end(
         investigation_b2 = client.post("/v1/investigations", headers=headers, json=new_case())
         assert investigation_b2.status_code == 201, investigation_b2.text
         inv_b2_id = investigation_b2.json()["id"]
+        asyncio.run(give_case_its_dataset(inv_b2_id, PRINCIPAL))
         cohort_2_nodes = [asyncio.run(_fetch(pid)) for pid in b_graph["cohort_2_person_ids"]]
         client.post(
             f"/v1/investigations/{inv_b2_id}/seed",
@@ -896,8 +905,10 @@ def test_phase8_exit_criterion_end_to_end(
         async def _seed_hotlist() -> None:
             store = await HotlistStore.connect(PostgresConfig.from_env().dsn)
             try:
+                # Made in case B's dataset, as *Watch for this* in the case makes it: a watch
+                # fires only on its own dataset's data (ADR-099 Amendment 3 part c).
                 await store.create(
-                    PRINCIPAL,
+                    PRINCIPAL.model_copy(update={"datasets": [dataset_for(PRINCIPAL)]}),
                     identifier=sim_b_msisdn_normalised_this_run,
                     review_date=datetime(2027, 1, 1).date(),
                 )
@@ -905,7 +916,7 @@ def test_phase8_exit_criterion_end_to_end(
                 await store.close()
 
         asyncio.run(_seed_hotlist())
-        hotlist_list = client.get("/v1/hotlists", headers=headers)
+        hotlist_list = client.get(f"/v1/investigations/{inv_b_id}/hotlists", headers=headers)
         assert hotlist_list.status_code == 200, hotlist_list.text
         assert any(
             h["identifier"] == sim_b_msisdn_normalised_this_run
@@ -979,7 +990,9 @@ def test_phase8_exit_criterion_end_to_end(
             assert saved_pattern.status_code == 201, saved_pattern.text
             pattern_id = saved_pattern.json()["pattern_id"]
             created_monitor = client.post(
-                "/v1/monitors", headers=headers, json={"pattern_id": pattern_id}
+                f"/v1/investigations/{inv_b_id}/monitors",
+                headers=headers,
+                json={"pattern_id": pattern_id},
             )
             assert created_monitor.status_code == 201, created_monitor.text
 
@@ -1189,6 +1202,7 @@ def test_phase8_exit_criterion_end_to_end(
         investigation_a = client.post("/v1/investigations", headers=headers, json=new_case())
         assert investigation_a.status_code == 201, investigation_a.text
         inv_a_id = investigation_a.json()["id"]
+        asyncio.run(give_case_its_dataset(inv_a_id, PRINCIPAL))
 
         async def _fetch_a(node_id: str) -> dict:
             _client, graph = await _graph_client()
