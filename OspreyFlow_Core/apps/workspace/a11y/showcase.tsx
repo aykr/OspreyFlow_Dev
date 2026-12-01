@@ -18,7 +18,7 @@ import { Checkbox } from "../src/design/primitives/Checkbox";
 import { Histogram } from "../src/design/primitives/Histogram";
 import { IconButton } from "../src/design/primitives/IconButton";
 import { Input } from "../src/design/primitives/Input";
-import { explanationBasis } from "../src/resolution/explainView";
+import { explanationBasis } from "@ospreyflow/glass-shared";
 import { HighlightedMessage } from "../src/dossier/HighlightedMessage";
 import type { DocumentView } from "@ospreyflow/glass-shared";
 import { Panel } from "../src/design/primitives/Panel";
