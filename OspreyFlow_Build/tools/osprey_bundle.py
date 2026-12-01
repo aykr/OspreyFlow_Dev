@@ -185,8 +185,11 @@ def _docker_build_docs_layer(base_image: ImageRef, docs_site_dir: Path, tag: Ima
         f"FROM {base_image}\nCOPY . /usr/share/nginx/html/docs/\n", encoding="utf-8"
     )
     try:
+        # No `--pull`, unlike every other image build: `base_image` is the local image just built
+        # (that build pulled its own bases) and retagged. A registry pull of it is refused while it
+        # is unpublished, and would fetch a different build if it were published.
         subprocess.run(
-            ["docker", "build", "--pull", "-f", str(dockerfile_path), "-t", tag, str(docs_site_dir)],
+            ["docker", "build", "-f", str(dockerfile_path), "-t", tag, str(docs_site_dir)],
             check=True,
             timeout=300,
         )

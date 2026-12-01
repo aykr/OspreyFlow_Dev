@@ -108,7 +108,7 @@ def main(argv: list[str] | None = None, *, context: PreflightContext | None = No
     """`context` is an injection point for tests, and exists for one property in particular.
 
     §3's "offered, not applied silently" cannot be exercised end to end otherwise: the offer only
-    appears below a 16 GiB memory reading, and a test cannot lower this machine's RAM. Without this
+    appears below a 16 GB memory reading, and a test cannot lower this machine's RAM. Without this
     seam the only coverage would be of `offer_for()` in isolation — which, since that function has
     no access to the output directory at all, cannot demonstrate the thing that actually matters,
     namely that *the CLI* does not apply the variant on its own. Found by mutation testing: a

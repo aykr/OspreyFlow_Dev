@@ -1,7 +1,7 @@
 """The Set-up console for the keyboard suite, on a host of fixed size.
 
 The keyboard walkthrough proves every Preflight action is reachable and that Launch enables once
-the checks pass; whether this machine has the 16 GiB of memory and 20 GiB of disk `local-lite`
+the checks pass; whether this machine has the 16 GB of memory and 20 GiB of disk `local-lite`
 needs is Preflight's own tests' question, not this one's. A hosted CI runner has 7.8 GiB, so with
 the real probes the walkthrough could never reach Launch there (CI, 15 October 2026). This starts
 the real console with its memory and disk probes reporting a host comfortably above both floors;

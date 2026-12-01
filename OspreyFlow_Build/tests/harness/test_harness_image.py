@@ -10,7 +10,7 @@ host (macOS, Windows), that is the host's own real RAM; run inside this image, o
 host, it is the Docker Desktop VM's own — smaller — allocated budget, because the daemon (and every
 container it runs, this one included) lives inside that VM, not on the host directly. Measured
 directly building this test: 36.0GiB natively, 9.7GiB inside this same image, against the identical
-16GiB `local-lite` floor — both readings are correct for what they measure, and the VM's own figure
+`local-lite` floor (16 GB; read as 16GiB until 30 November 2026) — both readings are correct for what they measure, and the VM's own figure
 is arguably the more relevant one, since it is what the deployment's own containers are actually
 constrained by. Not a defect in this image to paper over by lying about either number; excluded
 from the comparison below, named rather than silently dropped. A native Linux host has no such VM

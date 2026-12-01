@@ -3,6 +3,23 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 1 December 2026, about 05:40 UTC: GRAPH3's 15 frozen page tests take its diff (the owner, in chat)
+
+**(a), yes as written.** The builder applies `away/GRAPH3_FROZEN_FRAME.diff` (sha256 `fe9d7ea4…`, below) to the 15 frozen page-test
+files, so they expect Admin's GOV.UK frame and its inspector in graph's panel; the frozen file list and commands do not change, so
+there is no refreeze (STU1's precedent). His lines for GRAPH3 dated 2026-12-01 are in `resume.tsv`: clear-stop, accept,
+send-back, add-round. GRAPH3 goes on to its proof; when it lands, the owed live run of groups A and B starts at once.
+
+### The question as it was put (1 December 2026, about 00:40 UTC)
+
+GRAPH3's round 2 (main taken in, ADMIN1 among it) is red only on 43 cases in 15 frozen page-test files: they do not expect
+Admin's GOV.UK frame, nor its inspector in graph's panel. With `away/GRAPH3_FROZEN_FRAME.diff` (in GRAPH3's worktree,
+sha256 `fe9d7ea414b3dad1a55191c25ae9280ee8b9f305c806e42ddbbea8d9cf5e7507`, 15 files) laid on copies, all 240 cases in those files
+pass. The frozen file list and commands do not change, so by STU1's precedent no refreeze is needed. Each finish run until the
+answer only spends one of GRAPH3's six. **The owner's word, (a) yes as written or (b) hold GRAPH3, and, for (a), a stop line:**
+
+    printf 'GRAPH3\tclear-stop\t2026-12-01\n' >> OspreyFlow_Build/process/lanes/v062/resume.tsv
+
 ## 30 November 2026, about 18:30 UTC, corrected about 19:00: how 0.7.0 closes (the owner, in chat)
 
 1. **Two checks gate the release,** both on the server, on main's tip after GRAPH3: (a) the owed live-test run of groups A and B, and (b) a fresh install of 0.7.0 that starts and answers (RL2 item 1b). Group C's 15 files, the whole-stack install, restore and end-to-end tests, **are** gate (b). The rehearsal session runs them by hand on the server, one at a time, and reports each as green, as unable to run there (with the server reason), or as red for a product reason.
