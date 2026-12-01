@@ -11,7 +11,8 @@ This file holds the document, the page test, the `working-set` row, the route li
 * the row without its scenario ids or its slice, given a route       -> `test_the_working_set_row_carries_the_scenario_and_no_route`
 * the page's path not in the route list, or listed twice             -> `test_the_route_list_holds_the_page_s_path_once`
 * the page module not the row's, at the path, for the GOV.UK tree
-  alone, answering GET and POST (GG3d2), or not in the one table of pages       -> `test_the_page_module_is_the_working_set_rows_at_its_path`
+  alone, answering GET and POST (GG3d2's note forms, GG4i3's strictness form), or not in
+  the one table of pages                                             -> `test_the_page_module_is_the_working_set_rows_at_its_path`
 * the owner's file written by the builder                            -> `test_the_parity_exceptions_are_left_to_the_owner`
 
 GG2f1a's rows (GW27 to GW41) name `apps/pages/test/govuk/live-graph-expand.spec.ts`, a browser spec whose cases are titled by their id.
@@ -56,6 +57,13 @@ LABELS_SPEC = PAGES / "test" / "govuk" / "live-labels.spec.ts"
 OVERCAP_SPEC = PAGES / "test" / "govuk" / "live-graph-over-cap.spec.ts"
 LIT_SPEC = PAGES / "test" / "govuk" / "live-lit.spec.ts"
 PLAY_SPEC = PAGES / "test" / "govuk" / "live-playback.spec.ts"
+#: GG2f1b: Add to the case's graph on a search hit, the page's server half.
+SEED_TEST = PAGES / "test" / "govuk" / "graph-seed.test.ts"
+#: PL8c: the panel frame on the live page, its server half.
+FRAME_TEST = PAGES / "test" / "govuk" / "live-frame.test.ts"
+PICTURE_SPEC = PAGES / "test" / "govuk" / "live-pictures.spec.ts"
+PICTURE_TEST = PAGES / "test" / "govuk" / "live-pictures.test.ts"
+RESOLVE_SPEC = PAGES / "test" / "govuk" / "live-resolution.spec.ts"
 BROWSER_TESTS = [
     PAGES / "test" / "govuk" / "live-graph.spec.ts",
     PAGES / "test" / "govuk" / "scripts-off" / "live-graph.spec.ts",
@@ -70,6 +78,9 @@ BROWSER_TESTS = [
     PAGES / "test" / "govuk" / "live-graph-over-cap.spec.ts",
     PAGES / "test" / "govuk" / "live-lit.spec.ts",
     PAGES / "test" / "govuk" / "live-playback.spec.ts",
+    PAGES / "test" / "govuk" / "live-pictures.spec.ts",
+    PAGES / "test" / "govuk" / "live-pictures.test.ts",
+    PAGES / "test" / "govuk" / "live-resolution.spec.ts",
     PAGES / "test" / "csp" / "live-graph.spec.ts",
     PAGES / "test" / "perf" / "live-graph.spec.ts",
 ]
@@ -93,6 +104,11 @@ LABELS_NAME = "live-labels.spec.ts"
 OVERCAP_NAME = "live-graph-over-cap.spec.ts"
 LIT_NAME = "live-lit.spec.ts"
 PLAY_NAME = "live-playback.spec.ts"
+SEED_NAME = "graph-seed.test.ts"
+FRAME_NAME = "live-frame.test.ts"
+PICTURE_SPEC_NAME = "live-pictures.spec.ts"
+PICTURE_TEST_NAME = "live-pictures.test.ts"
+RESOLVE_SPEC_NAME = "live-resolution.spec.ts"
 PATH = "/cases/graph"
 #: GG2e1's rows, then GG2e2's (the read-only actions and the live Matrix), then GG2f1a's (the expansion), each naming its own slice's
 #: page test.
@@ -116,9 +132,18 @@ OVERCAP_IDS = [f"GW{n}" for n in range(109, 112)]
 LIT_IDS = [f"GW{n}" for n in range(112, 119)]
 #: GG3i's: playback.
 PLAY_IDS = [f"GW{n}" for n in range(119, 126)]
-EXPECTED_IDS = PAGE_IDS + ACTION_IDS + EXPAND_IDS + BATCH_IDS + ADD_IDS + BATCH_SPEC_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS
+#: GG2f1b's: seeding from a search hit.
+SEED_IDS = [f"GW{n}" for n in range(126, 137)]
+#: PL8c's: the panel frame on the live page (the `panel-frames` row's, the owner's F2 (a)).
+FRAME_IDS = [f"GW{n}" for n in range(137, 146)]
+#: GG2h1's: an item's own picture and the Icons menu in a browser, then the picture fixture's refusals (vitest).
+PICTURE_SPEC_IDS = [f"GW{n}" for n in range(146, 159)]
+PICTURE_TEST_IDS = ["GW159"]
+#: GG2h3's: a person's own same-as decisions, from the selection and a same-as link's menu.
+RESOLVE_SPEC_IDS = [f"GW{n}" for n in range(160, 170)]
+EXPECTED_IDS = PAGE_IDS + ACTION_IDS + EXPAND_IDS + BATCH_IDS + ADD_IDS + BATCH_SPEC_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS + SEED_IDS + FRAME_IDS + PICTURE_SPEC_IDS + PICTURE_TEST_IDS + RESOLVE_SPEC_IDS
 #: The ids each row of FUNCTIONS.yaml carries: one page, one row (GG2f2's two pages have rows of their own).
-ROW_IDS = {"working-set": PAGE_IDS + ACTION_IDS + EXPAND_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS, "working-set-batch": BATCH_IDS + BATCH_SPEC_IDS, "working-set-add": ADD_IDS}
+ROW_IDS = {"working-set": PAGE_IDS + ACTION_IDS + EXPAND_IDS + SELECT_IDS + ARRANGE_IDS + GROUPS_IDS + SUPPRESS_IDS + LABELS_IDS + OVERCAP_IDS + LIT_IDS + PLAY_IDS + SEED_IDS + PICTURE_SPEC_IDS + PICTURE_TEST_IDS + RESOLVE_SPEC_IDS, "working-set-batch": BATCH_IDS + BATCH_SPEC_IDS, "working-set-add": ADD_IDS, "panel-frames": FRAME_IDS}
 #: GG2f2's two pages: their paths and their modules.
 GG2F2_PAGES = {"/cases/graph/batch": ("working-set-batch", "batchExpansion.ts", "batchExpansionPage", '["GET", "POST"]'), "/cases/graph/add": ("working-set-add", "addByList.ts", "addByListPage", '["GET", "POST"]')}
 ROW = "working-set"
@@ -223,6 +248,30 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "another reader: no link": ("GW97",),
     "the mark's keyboard id": ("GW98",),
     "nothing chosen: Family, Given everywhere": ("GW99",),
+    "Set picture: one form, one raw PUT of exactly three fields, drawn": ("GW146",),
+    "no legal basis: said, nothing sent": ("GW147",),
+    "an SVG: the route's own words": ("GW148",),
+    "the ceiling before any byte": ("GW149",),
+    "over the upload limit: the 413's words": ("GW150",),
+    "a Viewer offered nothing; a hand-made post the 403 (rule 4, the write)": ("GW151",),
+    "a picture above the reader never drawn or said (rule 4, the read)": ("GW152",),
+    "Remove picture: one DELETE, the type drawn again": ("GW153",),
+    "Icons: a drawing kept in this browser, never sent": ("GW154",),
+    "Icons: a picture from a file in the canvas's pixels; an SVG refused": ("GW155",),
+    "the item's own picture wins": ("GW156",),
+    "no internal id in the picture's words": ("GW157",),
+    "the three keyboard ids offered and proved": ("GW158",),
+    "the picture fixture refuses as the routes do": ("GW159",),
+    "Link as the same: exactly the pair and the reason; the fresh sync": ("GW160",),
+    "no reason: said, nothing sent": ("GW161",),
+    "1,001 characters: said, nothing sent": ("GW162",),
+    "Confirm as the same is a link of the two ends": ("GW163",),
+    "Mark as not the same is a split": ("GW164",),
+    "Escape sends nothing": ("GW165",),
+    "a Viewer or a reader without the right offered nothing (rule 4, the write)": ("GW166",),
+    "a hidden end is the route's one 404, nothing written (rule 3)": ("GW167",),
+    "no internal id in the resolution's words": ("GW168",),
+    "the manual and link-menu ids offered and proved; the rest owned": ("GW169",),
     "a type named by the property chosen; a missing one keeps the default": ("GW100",),
     "the picker: Default, identifiers, others; never sensitive, never a list": ("GW101",),
     "kept after a reload, never sent": ("GW102",),
@@ -249,6 +298,28 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the day said at most once a second": ("GW123",),
     "no dated events: said, no playback": ("GW124",),
     "the playback ids offered and proved; the others listed": ("GW125",),
+    # GG2f1b's table.
+    "seed 1 an Editor adds a hit, scripts off": ("GW126",),
+    "seed 2 scripts on, the node from the stream once": ("GW127",),
+    "seed 3 not_shown said": ("GW128",),
+    "seed 4 a Viewer: no form, the 403 said": ("GW129",),
+    "seed 5 the case's refusals": ("GW130",),
+    "seed 6 a hand-made id sent as given": ("GW131",),
+    "seed 7 the cap's refusal for an add": ("GW132",),
+    "seed 8 a 409 not the cap's": ("GW133",),
+    "seed 9 no internal id": ("GW134",),
+    "seed 10 the fixture refuses as the route": ("GW135",),
+    "seed 11 keyboard": ("GW136",),
+    # PL8c's table.
+    "frame 1 four named slots, scripts on": ("GW137",),
+    "frame 2 scripts off, no control": ("GW138",),
+    "frame 3 a slot filled through the list": ("GW139",),
+    "frame 4 two fillers refused": ("GW140",),
+    "frame 5 frame-scroll": ("GW141",),
+    "frame 6 the panel actions by keys": ("GW142",),
+    "frame 7 a stored order read as the store reads it": ("GW143",),
+    "frame 8 no request of its own": ("GW144",),
+    "frame 9 no style attribute": ("GW145",),
 }
 
 
@@ -313,6 +384,11 @@ def inputs() -> dict[str, Any]:
         "overcap_spec": read(OVERCAP_SPEC),
         "lit_spec": read(LIT_SPEC),
         "play_spec": read(PLAY_SPEC),
+        "seed_test": read(SEED_TEST) if SEED_TEST.is_file() else "",
+        "frame_test": read(FRAME_TEST) if FRAME_TEST.is_file() else "",
+        "picture_spec": read(PICTURE_SPEC),
+        "picture_test": read(PICTURE_TEST),
+        "resolve_spec": read(RESOLVE_SPEC),
         "pages": {path: read(PAGES / "server" / module) for path, (_, module, _, _) in GG2F2_PAGES.items()},
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
@@ -346,6 +422,11 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
             else OVERCAP_NAME if row_id in OVERCAP_IDS
             else LIT_NAME if row_id in LIT_IDS
             else PLAY_NAME if row_id in PLAY_IDS
+            else SEED_NAME if row_id in SEED_IDS
+            else FRAME_NAME if row_id in FRAME_IDS
+            else PICTURE_SPEC_NAME if row_id in PICTURE_SPEC_IDS
+            else PICTURE_TEST_NAME if row_id in PICTURE_TEST_IDS
+            else RESOLVE_SPEC_NAME if row_id in RESOLVE_SPEC_IDS
             else PAGE_TEST_NAME
         )
         if own not in page_test:
@@ -371,6 +452,11 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
         (OVERCAP_NAME, "overcap_spec", OVERCAP_IDS),
         (LIT_NAME, "lit_spec", LIT_IDS),
         (PLAY_NAME, "play_spec", PLAY_IDS),
+        (SEED_NAME, "seed_test", SEED_IDS),
+        (FRAME_NAME, "frame_test", FRAME_IDS),
+        (PICTURE_SPEC_NAME, "picture_spec", PICTURE_SPEC_IDS),
+        (PICTURE_TEST_NAME, "picture_test", PICTURE_TEST_IDS),
+        (RESOLVE_SPEC_NAME, "resolve_spec", RESOLVE_SPEC_IDS),
     ):
         named = set(TITLE.findall(data[key]))
         for row_id in sorted(set(ids) & set(rows) - named):
@@ -407,7 +493,13 @@ def prose_problems(data: dict[str, Any]) -> list[str]:
         ("GG2g2's paragraph", "**Arranging and clearing (slice GG2g2).**"),
         ("GG2g1's paragraph", "**The selection (slice GG2g1).**"),
         ("GG2h2's paragraph", "**Labels and value icons (slice GG2h2).**"),
-        ("no icon drawn on the canvas", "**The canvas itself draws no icon**"),
+        ("no icon drawn on the canvas before GG2h1", "**The canvas itself drew no icon until GG2h1**"),
+        ("GG2h1's paragraph", "**An item's own picture and the Icons menu (slice GG2h1).**"),
+        ("nothing says a hidden picture exists", "nothing on the page says one exists"),
+        ("the Icons kept in this browser", "**kept in this browser only**"),
+        ("GG2h3's paragraph", "**A person's own same-as decisions (slice GG2h3).**"),
+        ("nothing merged in storage", "**Nothing is merged in storage** (rule 6)"),
+        ("a hidden end said as nothing more", "said as \"It could not be done.\" and nothing more**"),
         ("GG2f3's paragraph", "**The case past the cap (slice GG2f3).**"),
         ("GG3h's paragraph", "**What is lit (slice GG3h).**"),
         ("GG3i's paragraph", "**Playback (slice GG3i).**"),
@@ -476,8 +568,8 @@ def module_problems(data: dict[str, Any]) -> list[str]:
         ("its id", f'id: "{ROW}"'),
         ("its path", f'path: "{PATH}"'),
         ("the GOV.UK tree alone", 'trees: ["govuk"]'),
-        # GG3d2: the inspector's note forms post to the page's own path.
-        ("GET and POST", 'methods: ["GET", "POST"]'),
+        # GG3d2: the inspector's note forms, and GG4i3: the Match strictness form (scenario RS), post to the page's own path.
+        ("GET, and POST for the note forms and the strictness form", 'methods: ["GET", "POST"]'),
     ):
         if needle not in data["page_module"]:
             found.append(f"the page module does not name {label}: {needle!r}")
@@ -586,6 +678,12 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a GG2g2 case retitled", _replace("arrange_spec", 'test("GW77: ', 'test("GW770: '), scenario_problems, "titled GW77"),
     ("a GG2g3 case retitled", _replace("groups_spec", 'test("GW83: ', 'test("GW830: '), scenario_problems, "titled GW83"),
     ("a GG2g4 case retitled", _replace("suppress_spec", 'test("GW90: ', 'test("GW900: '), scenario_problems, "titled GW90"),
+    ("a GG2h1 browser case retitled", _replace("picture_spec", 'test("GW152: ', 'test("GW1520: '), scenario_problems, "titled GW152"),
+    ("a GG2h3 case retitled", _replace("resolve_spec", 'test("GW163: ', 'test("GW1630: '), scenario_problems, "titled GW163"),
+    ("GG2h3's hidden-end sentence left out", _in_section("said as \"It could not be done.\" and nothing more**", "said in words**"), prose_problems, "a hidden end said as nothing more"),
+    ("a GG2h1 fixture case retitled", _replace("picture_test", 'it("GW159: ', 'it("GW1590: '), scenario_problems, "titled GW159"),
+    ("GG2h1's paragraph left out", _in_section("**An item's own picture and the Icons menu (slice GG2h1).**", "**Pictures.**"), prose_problems, "GG2h1's paragraph"),
+    ("the hidden picture's sentence left out", _in_section("nothing on the page says one exists", "nothing is drawn"), prose_problems, "nothing says a hidden picture exists"),
     ("a batch case retitled", _replace("batch_test", 'it("GW45: ', 'it("GW450: '), scenario_problems, "titled GW45"),
     ("an add case retitled", _replace("add_test", 'it("GW55: ', 'it("GW550: '), scenario_problems, "titled GW55"),
     ("the batch row without its ids", lambda d: next(r for r in d["functions"] if r.get("id") == "working-set-batch").update(scenario="GW42"), function_problems, "working-set-batch row's scenario"),

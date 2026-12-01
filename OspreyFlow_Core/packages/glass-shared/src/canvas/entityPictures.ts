@@ -56,8 +56,21 @@ export function setEntityPictureForTest(nodeId: string, dataUrl: string): void {
 
 export interface PictureApi {
   apiBaseUrl: string;
+  /** The person's bearer; empty where the page service holds it and adds it on the server (the GOV.UK tree's forwarder, GG2h1). */
   bearerToken: string;
   investigationId: string;
+  /** The page's anti-forgery token, sent as `X-CSRF-Token` on a write or a `POST` read through the page service (GG2h1); none in the
+   * workspace, whose nginx needs none. */
+  csrfToken?: string;
+}
+
+/** The headers a call carries: the bearer where there is one, the anti-forgery token where the page has one, and `extra`. */
+function headersOf(api: PictureApi, extra: Record<string, string> = {}): Record<string, string> {
+  return {
+    ...(api.bearerToken === "" ? {} : { Authorization: `Bearer ${api.bearerToken}` }),
+    ...(api.csrfToken === undefined ? {} : { "X-CSRF-Token": api.csrfToken }),
+    ...extra,
+  };
 }
 
 function caseUrl(api: PictureApi, rest: string): string {
@@ -69,9 +82,7 @@ function nodeUrl(api: PictureApi, nodeId: string): string {
 }
 
 async function thumbnailOf(api: PictureApi, nodeId: string): Promise<string> {
-  const response = await fetch(nodeUrl(api, nodeId), {
-    headers: { Authorization: `Bearer ${api.bearerToken}` },
-  });
+  const response = await fetch(nodeUrl(api, nodeId), { headers: headersOf(api) });
   if (!response.ok) throw new Error(`picture ${response.status}`);
   // The blob itself, not wrapped in a `File`: nothing reads a name, and a `File` built from a blob
   // of another realm is refused by some environments (jsdom 29 on Node 22), which left a fetched
@@ -87,7 +98,7 @@ export async function loadEntityPictures(api: PictureApi, nodeIds: readonly stri
   if (nodeIds.length === 0) return;
   const response = await fetch(caseUrl(api, "/pictures"), {
     method: "POST",
-    headers: { Authorization: `Bearer ${api.bearerToken}`, "Content-Type": "application/json" },
+    headers: headersOf(api, { "Content-Type": "application/json" }),
     body: JSON.stringify({ node_ids: nodeIds }),
   });
   if (!response.ok) return;
@@ -150,7 +161,7 @@ export async function setEntityPicture(
   try {
     response = await fetch(`${nodeUrl(api, nodeId)}?${query.toString()}`, {
       method: "PUT",
-      headers: { Authorization: `Bearer ${api.bearerToken}`, "Content-Type": "application/octet-stream" },
+      headers: headersOf(api, { "Content-Type": "application/octet-stream" }),
       body: file,
     });
   } catch {
@@ -168,7 +179,7 @@ export async function removeEntityPicture(api: PictureApi, nodeId: string): Prom
   try {
     response = await fetch(nodeUrl(api, nodeId), {
       method: "DELETE",
-      headers: { Authorization: `Bearer ${api.bearerToken}` },
+      headers: headersOf(api),
     });
   } catch {
     throw new Error("The server could not be reached.");

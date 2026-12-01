@@ -948,6 +948,10 @@
    workspace's overlay: absolute there, it covered the whole viewport and took every pointer event from the graph and its controls
    (GRAPH2 review). */
 .matrix-view--in-flow { position: static; inset: auto; }
+/* The case map's box (the page service's case-map.njk): the map layer's map and Sigma's canvases are each placed in it, absolute
+   and inset 0; without it the layer's map fills the window while Sigma draws in the box, and every node is drawn away from its place
+   (GG5f, MP77). Here, not in the module, so the map pages' one CSSOM write stays their height (the pattern note). */
+.case-map__map { position: relative; }
 .matrix-view__heading { margin: 0 0 var(--sp-4); font-size: var(--fs-16); }
 .matrix-view__subheading { margin: var(--sp-16) 0 var(--sp-8); font-size: var(--fs-14); }
 .matrix-view__intro { margin: 0; max-width: 72ch; font-size: var(--fs-13); color: var(--text-secondary); }
@@ -1088,3 +1092,7 @@
 .map-template__canvas:focus { outline: 3px solid var(--focus); outline-offset: 0; }
 /* A bound column of the Map step (slice IS4m2b): outlined, its text the page's own colour, never faded. */
 .map-step__column--bound { outline: 2px solid var(--focus); outline-offset: -2px; }
+.board-picture__item--movable { cursor: move; }
+.board-picture__item--from { stroke: var(--focus); stroke-width: 3; stroke-dasharray: 2 2; }
+.board-picture__handle { fill: var(--surface-panel); stroke: var(--border-strong); stroke-width: 1.5; cursor: crosshair; }
+.board-picture--dragging { cursor: grabbing; }

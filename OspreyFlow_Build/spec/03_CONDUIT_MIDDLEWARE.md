@@ -453,7 +453,7 @@ POST   /v1/investigations/{id}/batch-expansions          the cap's promote_to_ba
 GET    /v1/investigations/{id}/batch-expansions/{job}    the job in words: queued, running, done (its private view), refused with figures, or failed; the requester's alone (ADR-151)
 DELETE /v1/investigations/{id}/nodes           remove from the working set (not from the Vault)
 POST   /v1/investigations/{id}/working-set/add-by-identifiers  count, then add, a list of identifiers (ADR-128 decision 1)
-POST   /v1/investigations/{id}/working-set/add-by-ids  an Ask & Chat answer's items put on the canvas by id (v0.6.0 #5):
+POST   /v1/investigations/{id}/working-set/add-by-ids  an Ask & Chat answer's items, and a page's *Add to the case's graph*, put on the canvas by id (v0.6.0 #5; GG2f1b):
                                                 `{node_ids, link_ids}` read as `seed` reads them (each through the
                                                 Vault for the case's reader, a link kept only where both its ends are
                                                 readable and on the canvas or in the add; rule 3), the cap counted as

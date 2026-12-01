@@ -183,8 +183,8 @@ function focusable(html: string): Stop[] {
 /** The form as it must be (AC30), or its absence (AC22, AC23): `true` when the page should offer it. */
 function formProblems(html: string, offered: boolean): string[] {
   const page = strip(html);
-  // A proposal's review forms (slice GA1c) are not the question's.
-  const main = mainOf(html).replace(/<form\b[^>]*>(?:(?!<\/form>)[\s\S])*name="candidate"[\s\S]*?<\/form>/g, "");
+  // A proposal's review forms (slice GA1c) are not the question's, nor an answer's actions (slice GA1e).
+  const main = mainOf(html).replace(/<form\b[^>]*>(?:(?!<\/form>)[\s\S])*name="candidate"[\s\S]*?<\/form>/g, "").replace(/<form\b[^>]*>(?:(?!<\/form>)[\s\S])*name="answer_id"[\s\S]*?<\/form>/g, "");
   const forms = [...main.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)];
   if (!offered) return forms.length === 0 && !/<(textarea|button)\b/.test(main) ? [] : ["a question's form is drawn for a reader who may not ask"];
   const found: string[] = [];
@@ -208,7 +208,10 @@ function formProblems(html: string, offered: boolean): string[] {
 
 /** The stops of the Editor's page, in order (AC30). */
 // The world's one pending proposal carries its two review buttons (slice GA1c), before the question's form.
-const EDITOR_STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%", "textarea:question", W.check, W.ask, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
+// Then each answer's actions that stands for items (slice GA1e): *Show all on graph*, the view's name and *Save as a view*. A pin added
+// to, not rewritten (the owner's rule 5 widening).
+const ACTIONS = (question: string): string[] => [`Show all on graph for “${question}”`, "", `Save as a view for “${question}”`];
+const EDITOR_STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%", ...ACTIONS("Who is Vance linked to?"), ...ACTIONS("Where is the Kestrel mentioned?"), "textarea:question", W.check, W.ask, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
 const stopProblems = (html: string): string[] => {
   const made = focusable(html).map((s) => s.href ?? s.text);
   return JSON.stringify(made) === JSON.stringify(EDITOR_STOPS) ? [] : [`the page's stops are ${JSON.stringify(made)}, not ${JSON.stringify(EDITOR_STOPS)}`];

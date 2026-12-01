@@ -430,6 +430,8 @@ const STOPS = [
   "#saved-views",
   boardsHrefOf("c-harbour"),
   "/cases/timeline?case=c-harbour",
+  "/cases/explore?case=c-harbour",
+  "/cases/connections?case=c-harbour",
   // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
   `${pageOf("c-harbour")}&settings=1`,
   "/cases/assessment?case=c-harbour",
@@ -467,7 +469,8 @@ const stopsProblems = (html: string): string[] => {
   return JSON.stringify(stops) === JSON.stringify(STOPS) ? [] : [`the stops are ${JSON.stringify(stops)}`];
 };
 
-/** The calls one render of a case's page must make, and no others. */
+/** The calls one render of a case's page must make, and no others: the person's rights last (slice GG4h, the Ownership page's link;
+ * changed only for that read). */
 const caseCalls = (id: string): string[] => {
   const e = encodeURIComponent(id);
   // The last but two is whether "Add a file" is offered (slice GG3e); the GOV.UK frame's own two reads follow (FRM1).
@@ -947,6 +950,8 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "#saved-views",
       boardsHrefOf("c-harbour"),
       "/cases/timeline?case=c-harbour",
+      "/cases/explore?case=c-harbour",
+      "/cases/connections?case=c-harbour",
       // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
       `${pageOf("c-harbour")}&settings=1`,
       "/cases/assessment?case=c-harbour",

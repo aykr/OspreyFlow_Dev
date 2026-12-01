@@ -5,34 +5,15 @@
 // change apart.
 import { useState } from "react";
 
-import { currentBrand } from "@ospreyflow/glass-shared";
+import { answerIds, answerViewName, currentBrand } from "@ospreyflow/glass-shared";
 import { SaveViewForm } from "../views/SaveViewForm";
-import type { QuestionAnswer } from "@ospreyflow/glass-shared";
+import type { AnswerIds, QuestionAnswer } from "@ospreyflow/glass-shared";
 
-export interface AnswerIds {
-  nodeIds: string[];
-  linkIds: string[];
-}
-
-/** Every item the answer's markers stand for, each once, in the order the markers give them: its graph facts, then
- * the records its search found. */
-export function answerIds(entry: Pick<QuestionAnswer, "graph_citations" | "search_citations">): AnswerIds {
-  const nodeIds = new Set<string>();
-  const linkIds = new Set<string>();
-  for (const fact of entry.graph_citations ?? []) {
-    for (const id of fact.node_ids) nodeIds.add(id);
-    for (const id of fact.link_ids) linkIds.add(id);
-  }
-  for (const source of entry.search_citations ?? []) for (const id of source.node_ids) nodeIds.add(id);
-  return { nodeIds: [...nodeIds], linkIds: [...linkIds] };
-}
-
-/** The saved view's name the form offers: the question it answers, cut at a word if long. */
-export function answerViewName(question: string): string {
-  const words = question.trim().replace(/\s+/g, " ");
-  const cut = words.length > 72 ? `${words.slice(0, 72).replace(/\s+\S*$/, "")}…` : words;
-  return cut ? `Answer: ${cut}` : "Answer from Ask & Chat";
-}
+// An answer's items and the view's name are the shared package's (`packages/glass-shared/src/questions/answerActions.ts`, moved there in
+// slice GA1e with no change of behaviour, I11), so the GOV.UK Ask & Chat page works them out as this panel does. Given on from here, so
+// this file's callers (`showAnswer.ts`, `App.tsx`, the tests) import them as before.
+export { answerIds, answerViewName };
+export type { AnswerIds };
 
 export interface AnswerActionsProps {
   entry: QuestionAnswer;

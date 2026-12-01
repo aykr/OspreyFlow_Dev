@@ -360,8 +360,11 @@ const tableRows = (html: string, caption: string): number => {
   return table === undefined ? 0 : [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(table)?.[1] ?? "").matchAll(/<tr\b/g)].length;
 };
 
-/** The one call a board's render makes: its read, and nothing written. */
-const boardCalls = (made: string[]): string[] => (JSON.stringify(made) === JSON.stringify([`GET /v1/investigations/${CASE}/boards/b-picture`, ...FRAME_READS]) ? [] : [`the page asked ${JSON.stringify(made)}, not the board's one read`]);
+/** The board's own reads, once each and nothing written: the board, then GG4f1's matches, drawn watches and `/v1/me`, GG4f2's pictures and
+ * GG4f3's promotions (BD9). */
+const BOARD_READ = `GET /v1/investigations/${CASE}/boards/b-picture`;
+const BOARD_READS = [BOARD_READ, `${BOARD_READ}/matches`, `GET /v1/investigations/${CASE}/drawn-watches`, "GET /v1/me", `${BOARD_READ}/pictures`, `${BOARD_READ}/promotions`];
+const boardCalls = (made: string[]): string[] => (JSON.stringify(made) === JSON.stringify([...BOARD_READS, ...FRAME_READS]) ? [] : [`the page asked ${JSON.stringify(made)}, not the board's reads`]);
 
 /** A board of `count` loaded references and no stored place, as a board made from a selection is. */
 function selection(count: number): WorldOf {
@@ -607,7 +610,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     expect(sheetProblems(css.replace("stroke: var(--warning)", "stroke: var(--amber)"), TOKENS()).join()).toContain("not a token");
     expect(sheetProblems(css.replaceAll("stroke-dasharray: 6 4", "stroke-dasharray: none"), TOKENS()).join()).toContain("is not dashed");
     // 6: a write of the layout on a render.
-    const made = [`GET /v1/investigations/${CASE}/boards/b-picture`, ...FRAME_READS];
+    const made = [...BOARD_READS, ...FRAME_READS];
     expect(boardCalls(made)).toEqual([]);
     expect(boardCalls([...made, `PUT /v1/investigations/${CASE}/boards/b-picture/layout`]).join()).toContain("/layout");
     // 7: the first 500 of 501 drawn.

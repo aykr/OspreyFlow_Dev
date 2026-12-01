@@ -47,6 +47,7 @@ import { DEFAULT_QUERY, ENTITY_SORTS, LINK_SORTS, MATRIX_WORDS, ORDERS, matrixVi
 import type { MatrixQuery } from "./views/matrixWords.js";
 import { MODULE_WORDS, SAVED_VIEW_WORDS, limitView, readOpened } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { PATH as RESOLVE_PATH, isResolutionPost, mayResolveIn, resolveForms, viewResolutionPost } from "./viewResolution.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -168,7 +169,14 @@ async function savedViewGet(req: Request, res: Response): Promise<void> {
       }),
     };
   }
-  const view = { kind: "view", name: opened.name, missing: opened.missing > 0 ? SAVED_VIEW_WORDS.missing(opened.missing) : undefined, matrix, toCase, firstSeen };
+  // GG2h3: the two scripts-off forms, linking two of the view's own items as the same or marking them as not the same, offered to a
+  // holder of `resolve_entities` at the Editor level (two reads, once each, made only for a view of two items or more); and what the
+  // last of them did, said once.
+  const resolve = opened.nodes.length >= 2 && (await mayResolveIn(conduit, caseId, { rights })) ? resolveForms(opened.nodes) : undefined;
+  const resolutionHeld = req.session.viewResolutionSaid;
+  const resolveSaid = resolutionHeld !== undefined && resolutionHeld.caseId === caseId && resolutionHeld.viewId === viewId ? resolutionHeld : undefined;
+  if (resolveSaid !== undefined) delete req.session.viewResolutionSaid;
+  const view = { kind: "view", name: opened.name, missing: opened.missing > 0 ? SAVED_VIEW_WORDS.missing(opened.missing) : undefined, matrix, toCase, firstSeen, resolve, resolveSaid, resolveAction: RESOLVE_PATH, caseId, viewId };
   res.render("saved-view", context(opened.name, view, { pageData: pageData(caseId, viewId), draws: true, matrixWords: MATRIX_WORDS, firstSeenWords: FIRST_SEEN_WORDS }));
 }
 
@@ -177,6 +185,7 @@ export const savedViewPage: PageModule = {
   path: "/cases/views",
   methods: ["GET", "POST"],
   trees: ["govuk"],
-  // GG2f3: the POST is *Save a smaller view*'s, from this page's 409 and the live graph's over-cap state (`viewOverCap.ts`).
-  handler: (req, res, next) => void (req.method === "POST" ? viewOverCapPost(req, res) : savedViewGet(req, res)).catch(next),
+  // GG2f3: the POST is *Save a smaller view*'s, from this page's 409 and the live graph's over-cap state (`viewOverCap.ts`); GG2h3: or,
+  // with a `kind` of `link` or `split`, the view's own link and split forms (`viewResolution.ts`).
+  handler: (req, res, next) => void (req.method === "POST" ? (isResolutionPost(req) ? viewResolutionPost(req, res) : viewOverCapPost(req, res)) : savedViewGet(req, res)).catch(next),
 };

@@ -311,8 +311,8 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(unescape(textOf(res.text))).toContain("Sorting links by connection strength is offered on the live graph.");
     expect(w.conduit.calls.map((c) => c.url).filter((u) => /connection-strength|rarity/.test(u))).toEqual([]);
     // The view's one read, then the frame's two.
-    // One read of the view (GG3i's First seen read is the table's, after it, and asks no sort).
-    // GG3d3: the rights read (for the risk links) asks no sort either; the view is read once.
+    // One read of the view (GG3i's First seen read is the table's, after it, and asks no sort; the rights read, once, for GG3d3's risk
+    // links and GG2h3's forms, asks no sort either).
     expect(w.conduit.calls.filter((c) => c.method === "GET" && c.url.includes("/views/"))).toHaveLength(1);
     for (const source of [read(PAGES_DIR, "modules", "matrix.ts"), read(PAGES_DIR, "server", "views", "matrixWords.ts")]) expect(source).not.toMatch(/connection-strength|\/rarity/);
   });

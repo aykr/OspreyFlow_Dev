@@ -7,9 +7,15 @@
  * One case with three views the signed-in reader made: `k-small`, five items on a line with saved places (a walk along its links is
  * predictable) and one item on its own; `k-forty`, 40 items and 60 links; and `k-empty`, none.
  */
+import { createServer, request as forward } from "node:http";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+
 import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
+import { isManualPath, manualFixture } from "./manualResolutionConduit.js";
+import type { ManualWrite } from "./manualResolutionConduit.js";
 import { savedViewConduit } from "./savedViewConduit.js";
 import type { Item, Link, SavedViewConduitOptions, View } from "./savedViewConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
@@ -74,9 +80,17 @@ export interface SavedViewServer {
   options: SavedViewConduitOptions;
   /** The calls to the case routes so far, read when asked. */
   calls(): { method: string; url: string }[];
+  /** GG2h3: each manual link or split the view's forms sent, with its body. */
+  manualCalls: ManualWrite[];
 }
 
-export async function withSavedView(assets: Assets, run: (server: SavedViewServer) => Promise<void>, over: Partial<SavedViewConduitOptions> = {}): Promise<void> {
+export async function withSavedView(
+  assets: Assets,
+  run: (server: SavedViewServer) => Promise<void>,
+  over: Partial<SavedViewConduitOptions> = {},
+  /** GG2h3: the reader's rights and level on the case, answered in front of the fixture, and the manual routes; absent, neither. */
+  resolve?: { level: "viewer" | "editor"; rights: string[] },
+): Promise<void> {
   const token = bearer();
   const conduit = await savedViewConduit({
     readers: [{ token, id: ME, unit: UNIT, cases: [CASE], clearance: "OFFICIAL" }],
@@ -86,13 +100,42 @@ export async function withSavedView(assets: Assets, run: (server: SavedViewServe
     links: [...LINE_LINKS, ...SIXTY],
     ...over,
   });
+  // GG2h3: in front of the fixture, the person's rights and their case list as the real routes answer them, and the manual routes.
+  const manual = manualFixture({ caseId: CASE, readers: [{ token, level: resolve?.level, rights: resolve?.rights ?? [] }], items: () => [...LINE, ...FORTY, ...BIG].map((i) => i.id) });
+  let front: Server | undefined;
+  let upstream = conduit.url;
+  if (resolve) {
+    front = createServer((req, res) => {
+      const path = (req.url ?? "").split("?")[0] ?? "";
+      const json = (status: number, body: unknown): void => {
+        res.writeHead(status, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(body));
+      };
+      if (path === "/v1/me/rights") return json(200, { rights: resolve.rights });
+      if (path === "/v1/investigations") return json(200, [{ id: CASE, name: "Harbour watch", level: resolve.level, owning_unit: UNIT }]);
+      if (isManualPath(decodeURIComponent(path))) {
+        const chunks: Buffer[] = [];
+        req.on("data", (c: Buffer) => chunks.push(c));
+        req.on("end", () => manual.handle(req, res, Buffer.concat(chunks).toString("utf8")));
+        return;
+      }
+      const target = new URL(conduit.url);
+      const onward = forward({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
+        res.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(res);
+      });
+      req.pipe(onward);
+    });
+    await new Promise<void>((done) => front?.listen(0, "127.0.0.1", done));
+    upstream = `http://127.0.0.1:${(front.address() as AddressInfo).port}`;
+  }
   const io = { log: () => undefined, error: () => undefined, exit: () => undefined };
   const running: Running | undefined = await main(
     {
       OSPREY_PAGES_PORT: "0",
       OSPREY_PAGES_SESSION_SECRET: generateSecret(48),
       OSPREY_PAGES_TREE: "govuk",
-      OSPREY_PAGES_CONDUIT_URL: conduit.url,
+      OSPREY_PAGES_CONDUIT_URL: upstream,
       OSPREY_PAGES_PUBLIC_ORIGIN: "https://osprey.test",
     },
     io,
@@ -116,9 +159,11 @@ export async function withSavedView(assets: Assets, run: (server: SavedViewServe
       calls() {
         return conduit.calls.filter((c) => c.url.startsWith("/v1/investigations/"));
       },
+      manualCalls: manual.calls,
     });
   } finally {
     await running.stop();
+    if (front) await new Promise<void>((done) => front?.close(() => done()));
     await conduit.stop();
   }
 }

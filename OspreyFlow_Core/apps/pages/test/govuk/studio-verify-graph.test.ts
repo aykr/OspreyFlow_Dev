@@ -192,9 +192,9 @@ describe("Verify's graph on the GOV.UK tree (Scenario VF, IS5g2)", () => {
       expect(Object.keys(manifest)).toContain("modules/graph/studio-verify.page.ts");
       const entry = readFileSync(join(outDir, manifest["modules/graph/studio-verify.page.ts"] as string), "utf8");
       expect(entry).toContain("sigma-mouse");
-      // No other bundle but the graph module's page entries carries Sigma.
+      // No other bundle carries Sigma but the graph module's page entries and, since GG5f, the case map's (the graph over the map).
       const written = readdirSync(outDir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
-      const graphEntries = Object.keys(manifest).filter((key) => key.startsWith("modules/graph/")).map((key) => manifest[key]);
+      const graphEntries = Object.keys(manifest).filter((key) => key.startsWith("modules/graph/") || key === "modules/map/case-map.page.ts").map((key) => manifest[key]);
       for (const name of written) if (readFileSync(join(outDir, name), "utf8").includes("sigma-mouse")) expect(graphEntries).toContain(name);
       // Planted: a Studio module (a `.ts` file directly in `modules/`, as `studio-frame.ts` is) importing Sigma.
       const modulesDir = join(root, "modules-studio");

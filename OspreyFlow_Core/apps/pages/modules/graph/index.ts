@@ -4,7 +4,9 @@
 // builds (it takes the `.ts` files directly in `modules/`), so no tree's route list names it and no production render reaches
 // it; `buildDrawingModule("graph")` in `apps/pages/scripts/assets.mjs` builds it alone, with `sigma` the one drawing library allowed.
 //
-// Plain TypeScript, no React (invariant I1). It imports `sigma` and `graphology`, and nothing of `@sigma/*`.
+// Plain TypeScript, no React (invariant I1). It imports `sigma` and `graphology`, and of `@sigma/*` only `@sigma/node-image`, by name, for
+// a picture drawn inside a node when a page asks for one (`images`; slice GG2h1, ADR-152 decision 9's amendment). Without it, the
+// module draws with Sigma's own programs alone, as the budget was measured.
 //
 // Its readiness signal is its own (Sigma 4 has no `canvas.sigma-nodes`): the container's `data-graph-state` is `ready` once a
 // frame has been drawn after the renderer was made and the browser has had a frame to show it. Sigma 4.0.6's constructor
@@ -13,8 +15,10 @@
 // whichever way a later Sigma schedules its first one. That costs one more draw, so the figure errs slow, never fast. When the
 // signal is given, and when `expand` resolves, are held by `test/server/budgetPageModule.test.ts` on every run of the pages'
 // tests, and the signal again, against the real renderer, by the perf spec's readiness case.
+import { layerImage } from "@sigma/node-image";
 import Graph from "graphology";
 import Sigma from "sigma";
+import { layerFill, sdfCircle } from "sigma/rendering";
 
 /** What the module draws: the shape of the shared package's `Node` and `Edge`, narrowed to what drawing reads. */
 export interface DrawnNode {
@@ -40,6 +44,26 @@ export interface GraphOptions {
   place?: (nodeId: string) => { x: number; y: number } | undefined;
   /** What a node is called on the canvas (slice GG2b: the page's own label, never its id); its id where it gives none. */
   labelOf?: (nodeId: string) => string | undefined;
+  /** Draws a node's `image` attribute (a data address) inside its circle (slice GG2h1: an item's own picture, a type's icon); a node with
+   * none is its circle alone. Off unless a page asks for it, so the budget page and the saved view draw as they always have. */
+  images?: boolean;
+}
+
+/** The size a node is drawn at when it holds a picture: large enough that the picture can be seen. */
+export const PICTURED_NODE_SIZE = 9;
+/** The size every other node is drawn at. */
+export const NODE_SIZE = 2;
+
+/** The node primitives with a picture's layer over the fill: Sigma 4's own circle and fill, then `@sigma/node-image`'s layer, which
+ * draws a node's `image` as it is (its transparent pixels show the fill). */
+function imagePrimitives() {
+  return {
+    nodes: {
+      shapes: [sdfCircle()],
+      variables: { image: { type: "string" as const, default: "" } },
+      layers: [layerFill(), layerImage({ drawingMode: "image", padding: 0, imageAttribute: "image" })],
+    },
+  };
 }
 
 export interface GraphHandle {
@@ -84,7 +108,7 @@ function addTo(graph: Graph, data: WorkingSetData, colourOf: (type: string) => s
     const colour = colourOf(node.type);
     // The label is the node's id, as the workspace's fixture names each node (`family_name: id`), unless the page names it.
     const at = options.place?.(node.id) ?? seededScatter(node.id);
-    graph.addNode(node.id, { x: at.x, y: at.y, size: 2, label: options.labelOf?.(node.id) ?? node.id, ...(colour ? { color: colour } : {}) });
+    graph.addNode(node.id, { x: at.x, y: at.y, size: NODE_SIZE, label: options.labelOf?.(node.id) ?? node.id, ...(colour ? { color: colour } : {}) });
   }
   for (const edge of data.edges) {
     if (graph.hasEdge(edge.id) || !graph.hasNode(edge.source) || !graph.hasNode(edge.target)) continue;
@@ -127,7 +151,7 @@ export function mountGraph(container: HTMLElement, data: WorkingSetData, options
     labelRenderedSizeThreshold: 0,
     ...options.settings,
   };
-  const renderer = new Sigma(graph, container, { settings });
+  const renderer = options.images ? new Sigma(graph, container, { settings, primitives: imagePrimitives() }) : new Sigma(graph, container, { settings });
 
   const shown = (): Promise<void> =>
     new Promise((resolve) => {

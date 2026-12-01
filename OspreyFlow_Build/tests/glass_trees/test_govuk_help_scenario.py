@@ -88,7 +88,7 @@ SPLIT_ROWS = {
     "reports-figures": "Reports: the Figures (the alert monitoring figures, the POLE summary, customers by KYC status and the CSV download)",
     "reports-dashboards": "Reports: embedded dashboards and the alert monitoring board",
 }
-EXPECTED_FUNCTIONS = 62  # GR1e2: case-history; GG2b: saved-view; GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds; GR5a1: reports-packs; GR6a1: reports-published; RM2a1: alert-rules; RM3a: alert-watches; RM4a: connection-strength; GR4d1: reports-trends (one row is one page)
+EXPECTED_FUNCTIONS = 66  # GR1e2: case-history; GG5e1: site-plans; GG4g: find-connections; GG4g2: pathfinder; GG4h: ownership; GG2b: saved-view; GG2f2: working-set-batch and working-set-add; RM1c: alert-detail; GR6b: reports-data-feeds; GR5a1: reports-packs; GR6a1: reports-published; RM2a1: alert-rules; RM3a: alert-watches; RM4a: connection-strength; GR4d1: reports-trends (one row is one page)
 
 
 def read(path: Path) -> str:

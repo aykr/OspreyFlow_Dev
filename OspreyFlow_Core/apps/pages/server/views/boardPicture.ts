@@ -24,6 +24,9 @@
  */
 const SURFACE_WIDTH = 960;
 const SURFACE_HEIGHT = 480;
+/** The surface's stored height (slice GG4e2): a place is kept as a fraction of it, as the React board keeps it; a picture grown
+ * taller for its unplaced items keeps the same stored height. */
+export const BOARD_SURFACE_HEIGHT = SURFACE_HEIGHT;
 const GRID_COLUMN = 160;
 const GRID_ROW = 120;
 const PICTURE_LIMIT = 500;

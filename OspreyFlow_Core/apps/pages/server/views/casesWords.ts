@@ -82,6 +82,9 @@ export const CASES_WORDS = {
   changeBrief: "Change the brief",
   // The case's assessment (slice AE1; scenario AS): a link to the assessment page, which reads the assessment's own routes.
   assessment: "The case's assessment",
+  // The case's Explore figures and Find connections (slice GG4g; scenario EX): a link to each page.
+  explore: "Explore the case's data",
+  connections: "Find connections",
   toCases: "Back to your cases",
   back: "Back to Home",
   // New case (slice GR1b). The two refusals, "You cannot make cases", the banner and the data question's two choices are the owner's
@@ -216,6 +219,9 @@ export interface CaseView {
   assessment: string;
   /** The address of the brief's own page, for the case's Author (slice GR1g1); none for anyone else. */
   changeBrief: string | undefined;
+  /** The addresses of the case's Explore figures and Find connections (slice GG4g). */
+  explore: string;
+  connections: string;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -243,6 +249,9 @@ export const caseSettingsHref = (id: string): string => `${caseHref(id)}&setting
 export const caseBriefHref = (id: string): string => `${caseHref(id)}&brief=1`;
 /** The address of a case's assessment (slice AE1): the assessment page, under the cases page, in the same query form. */
 export const caseAssessmentHref = (id: string): string => `/cases/assessment?case=${encodeURIComponent(id)}`;
+/** The addresses of a case's Explore figures and Find connections (slice GG4g), in the same query form. */
+export const caseExploreHref = (id: string): string => `/cases/explore?case=${encodeURIComponent(id)}`;
+export const caseConnectionsHref = (id: string): string => `/cases/connections?case=${encodeURIComponent(id)}`;
 
 /** One row of `GET /v1/investigations`, read strictly; `undefined` when it is not one. */
 function listingOf(row: unknown):
@@ -389,6 +398,8 @@ export function caseView(caseId: string, investigation: unknown, brief: unknown,
     assessment: caseAssessmentHref(caseId),
     // An offer, not the control: the brief's routes ask for the right to share the case and the Author level whoever posts.
     changeBrief: listed.level === "author" ? caseBriefHref(caseId) : undefined,
+    explore: caseExploreHref(caseId),
+    connections: caseConnectionsHref(caseId),
   };
 }
 

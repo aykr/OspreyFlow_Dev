@@ -266,7 +266,8 @@ def test_the_row_check_is_red() -> None:
     dropped = re.sub(r'scenario: "FR1, FR2, [^"]*FR34[^"]*"', 'scenario: "FR1"', functions, count=1)
     assert dropped != functions
     assert "the govuk-frame row does not name FR34" in row_problems(dropped, known)
-    still = known.replace('    "panel-frames",\n', '    "panel-frames",\n    "govuk-frame",\n', 1)
+    still = known.replace('    "reports-dashboards",\n', '    "reports-dashboards",\n    "govuk-frame",\n', 1)
+    assert still != known
     assert "govuk-frame is still listed in KNOWN_WITHOUT_SCENARIO" in row_problems(functions, still)
     rerouted = re.sub(r'(- id: govuk-frame\n(?:    .*\n)*?    route: )"/accessibility-statement"', r'\1""', functions, count=1)
     assert rerouted != functions

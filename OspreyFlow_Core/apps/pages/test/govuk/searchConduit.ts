@@ -100,6 +100,9 @@ export interface SearchConduitOptions {
   inexact?: boolean;
   answer?: Canned;
   no_answer?: boolean;
+  /** GG2f1b: the add-by-ids route's answer in place of its own (after the gates and the body), and the node ids it added. */
+  add_answer?: Canned;
+  added?: string[];
 }
 
 export interface SearchConduit {
@@ -258,6 +261,52 @@ export async function searchConduit(options: SearchConduitOptions): Promise<Sear
       res.end(JSON.stringify(body));
     };
     const path = decodeURIComponent(url.split("?")[0] ?? "");
+    // GG2f1b: the case list (the reader's level on each case, as GR1a reads it) and `add_by_ids_route`, as the real routes refuse.
+    const bearerOf = (): Reader | number => {
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return 401;
+      return options.readers.find((r) => r.token === token) ?? 401;
+    };
+    if (path === "/v1/investigations") {
+      if (req.method !== "GET") return send(500, { detail: "the fixture Conduit does not model this route" });
+      const reader = bearerOf();
+      if (typeof reader === "number") return send(401, { detail: "Not authenticated" });
+      const listed = options.cases.filter((c) => c.owning_unit === reader.unit && reader.levels[c.id] !== undefined);
+      return send(200, listed.map((c) => ({ id: c.id, name: c.id, level: reader.levels[c.id], created_at: WHEN, created_by: "acct-fixture", domains: [], tab_hidden: false, datasets: [], dataset_ids: [] })));
+    }
+    const adding = /^\/v1\/investigations\/([^/]+)\/working-set\/add-by-ids$/.exec(path);
+    if (adding) {
+      if (req.method !== "POST") return send(405, { detail: "Method Not Allowed" });
+      const reader = bearerOf();
+      if (typeof reader === "number") return send(401, { detail: "Not authenticated" });
+      // `require_right(INVESTIGATE)`, then `InvestigationEditorDep` (a Viewer's 403 after the case's 404), then the body: a plain
+      // `BaseModel`, so a key it has not is dropped, never refused.
+      if (!reader.rights.includes("investigate")) return send(403, rightRefusal("investigate"));
+      const found = options.cases.find((c) => c.id === adding[1]);
+      if (!found || found.owning_unit !== reader.unit || reader.levels[found.id] === undefined) return send(404, NOT_FOUND_CASE);
+      if (reader.levels[found.id] === "viewer") return send(403, { detail: "editor access is needed on this case; this account has viewer" });
+      let given: Record<string, unknown>;
+      try {
+        const parsed: unknown = JSON.parse(text);
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("not an object");
+        given = parsed as Record<string, unknown>;
+      } catch {
+        return send(422, { detail: [{ type: "model_attributes_type", loc: ["body"], msg: "Input should be a valid dictionary or object to extract fields from" }] });
+      }
+      const ids = given["node_ids"] ?? [];
+      const links = given["link_ids"] ?? [];
+      if (!Array.isArray(ids) || !ids.every((i) => typeof i === "string") || !Array.isArray(links)) return send(422, { detail: [{ type: "list_type", loc: ["body", "node_ids"], msg: "Input should be a valid list" }] });
+      if (options.add_answer) return send(options.add_answer.status, options.add_answer.body);
+      // Each id read for the reader: one they may see is added; any other (hidden, or none such) is counted, never named.
+      const seen = new Map(found.hits.filter((h) => h.clearance <= reader.clearance).flatMap((h) => h.records.map((r) => [r.id, { record: r, datasets: h.datasets }] as const)));
+      const shown = (ids as string[]).filter((id) => seen.has(id));
+      options.added?.push(...shown);
+      return send(200, {
+        outcome: { delta: { op: "add", nodes: shown.map((id) => nodeBody((seen.get(id) as { record: FixtureNode }).record, (seen.get(id) as { datasets: string[] }).datasets)), edges: [] }, links_among: "not_asked" },
+        not_shown: (ids as string[]).length - shown.length,
+      });
+    }
     const match = /^\/v1\/investigations\/([^/]+)\/search$/.exec(path);
     if (!match) {
       if (path.startsWith("/v1/")) return send(500, { detail: "the fixture Conduit does not model this route" });

@@ -39,7 +39,8 @@ export interface Reply {
 
 export interface Call {
   /** `PUT` and `DELETE` are the draft's (slice IS2a): a save and a discard, each carrying the version the person's copy was read at.
-   * `PATCH` is a drawn item's change (slice GG4d: `PATCH .../board-items/{item_id}`, only what changed). */
+   * `PATCH` is a drawn item's change (slice GG4d: `PATCH .../board-items/{item_id}`, only what changed), and the site plan's control
+   * points (slice GG5e1). */
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** A path made by `v1`. */
   path: string;
@@ -51,6 +52,15 @@ export interface Call {
   /** A file's bytes, sent as they are with their own type and a computed length, never logged (slice AD4b: the Themes logo, PNG or
    * SVG). Never with `json`. */
   bytes?: { data: Buffer; type: "image/png" | "image/svg+xml" };
+  /**
+   * A `multipart/form-data` body (slice GG5e1, the site plan's upload, the owner's Q1 (a)): its fields, then its one file, built here
+   * by `fetch`'s own `FormData` (it writes the boundary). Only the site plans page sends one, after its own reader has checked the
+   * anti-forgery token and the right before any byte of the file was read; the forwarder still refuses a multipart post to that path.
+   */
+  multipart?: { fields: Record<string, string>; file: { name: string; filename: string; data: Buffer } };
+  /** A file's bytes sent as they are, with the content type named (slice GG4f2: a picture's upload, `PUT .../picture`); never with
+   * `json`. The bytes are not read, changed or logged here. */
+  raw?: { data: Buffer; contentType: string };
 }
 
 /** The Conduit could not be reached, or gave no answer in time. The reason is never kept: it could name an address. */
@@ -81,7 +91,7 @@ export async function conduitFor(
     const url = new URL(call.path, base);
     for (const [key, value] of Object.entries(call.query ?? {})) url.searchParams.set(key, String(value));
     const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: "application/json" };
-    let body: string | Blob | undefined;
+    let body: string | FormData | ArrayBuffer | Blob | undefined;
     if (call.json !== undefined) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(call.json);
@@ -89,10 +99,23 @@ export async function conduitFor(
       // A Blob of the bytes: fetch sends its length, computed, and the type is set here, once.
       headers["Content-Type"] = call.bytes.type;
       body = new Blob([new Uint8Array(call.bytes.data)]);
+    } else if (call.multipart !== undefined) {
+      const form = new FormData();
+      for (const [name, value] of Object.entries(call.multipart.fields)) form.append(name, value);
+      const { name, filename, data } = call.multipart.file;
+      form.append(name, new Blob([new Uint8Array(data)]), filename);
+      body = form;
+    } else if (call.raw !== undefined) {
+      headers["Content-Type"] = call.raw.contentType;
+      // A copy in a buffer of its own: the bytes exactly as given, whatever pool the caller's came from.
+      const bytes = new ArrayBuffer(call.raw.data.length);
+      new Uint8Array(bytes).set(call.raw.data);
+      body = bytes;
     }
-    // The deadline path writes with `http.request`, so a file goes as its own bytes there, not as the Blob `fetch` takes.
-    if (call.deadline !== undefined) {
-      const raw = call.bytes !== undefined ? call.bytes.data : typeof body === "string" ? body : undefined;
+    // The deadline path writes with `http.request`, so a file goes as its own bytes there, not as the Blob `fetch` takes; a multipart
+    // body goes by `fetch` alone.
+    if (call.deadline !== undefined && !(body instanceof FormData)) {
+      const raw = call.bytes !== undefined ? new Uint8Array(call.bytes.data) : body instanceof ArrayBuffer ? new Uint8Array(body) : typeof body === "string" ? body : undefined;
       return waiting(url, call.method ?? "GET", headers, raw, call.deadline, log);
     }
     let response: Response;
@@ -136,7 +159,7 @@ const parsed = (text: string): unknown => {
 };
 
 /** A call that waits for a model: no agent, no socket timeout, no headers timeout; only `deadline` ends it before the answer. */
-function waiting(url: URL, method: string, headers: Record<string, string>, body: string | Buffer | undefined, deadline: AbortSignal, log: (message: string) => void): Promise<Reply> {
+function waiting(url: URL, method: string, headers: Record<string, string>, body: string | Uint8Array | undefined, deadline: AbortSignal, log: (message: string) => void): Promise<Reply> {
   return new Promise<Reply>((resolve, reject) => {
     const deadlineReached = (): void => log("pages: studio: the Conduit gave no answer within the call's own deadline");
     if (deadline.aborted) {

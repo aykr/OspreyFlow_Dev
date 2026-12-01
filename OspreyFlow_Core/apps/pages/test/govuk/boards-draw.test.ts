@@ -416,7 +416,8 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     expect(res.status).toBe(200);
     // Tall man and Lark are Alex's, drawn on this board; Night crew is Blake's, a reference here; Hidden man is not sent.
     expect(offeredProblems(res.text, [{ label: "Tall man", item: "i-tall" }, { label: "Lark", item: "i-sensitive" }], true)).toEqual([]);
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, ...FRAME_READS]);
+    // The board, then (since GG4f1) its matches, the case's drawn watches and the person's own id.
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, `GET ${base}/boards/b-quay/matches`, `GET ${base}/drawn-watches`, "GET /v1/me", `GET ${base}/boards/b-quay/pictures`, `GET ${base}/boards/b-quay/promotions`, ...FRAME_READS]);
     // A board showing one item or none offers no link.
     expect(hrefOf((await getAs(w, boardOf("b-lone"))).text, LINK)).toBeUndefined();
     // Blake's shared board, to Alex; Alex's own board, to Alex without the right to draw: nothing, and no drawing page.
@@ -848,8 +849,10 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
       "a: Add an item",
       "a: Draw a link",
       "a: Change Tall man",
+      "a: Picture Tall man",
       "a: Withdraw Tall man",
       "a: Change Lark",
+      "a: Picture Lark",
       "a: Withdraw Lark",
       "button: Share with the case",
       "a: Delete this board",

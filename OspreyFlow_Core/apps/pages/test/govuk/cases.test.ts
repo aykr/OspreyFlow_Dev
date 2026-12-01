@@ -423,7 +423,7 @@ const failedListProblems = (html: string): string[] => {
 };
 
 /** The calls one render of a case's page must make, and no others (CS8): with the saved views' two reads after the list (slice GR1d,
- * CS59). */
+ * CS59), and the person's rights last (slice GG4h: the Ownership page is linked for `trace_ownership`; changed only for that read). */
 const caseCalls = (id: string): string[] => [
   `GET /v1/investigations/${encodeURIComponent(id)}`,
   `GET /v1/investigations/${encodeURIComponent(id)}/brief`,
@@ -793,8 +793,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     expect(structureProblems(withoutViews(one.text))).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
     expect(hrefs(list.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...MINE.map(pageOf), "/", ...FOOTER_HREFS]);
-    expect(hrefs(withoutViews(one.text))).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...CONTENTS, "/cases/boards?case=c-harbour", "/cases/timeline?case=c-harbour", "/cases?case=c-harbour&settings=1", "/cases/assessment?case=c-harbour", "/cases?case=c-harbour&brief=1", PATH, "/", ...FOOTER_HREFS]);
-    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(3 + GLASS_PLACE_HREFS.length)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.timeline, CASES_WORDS.settings, CASES_WORDS.assessment, CASES_WORDS.changeBrief, CASES_WORDS.toCases, CASES_WORDS.back, ...FOOTER_TEXTS]);
+    expect(hrefs(withoutViews(one.text))).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...CONTENTS, "/cases/boards?case=c-harbour", "/cases/timeline?case=c-harbour", "/cases/explore?case=c-harbour", "/cases/connections?case=c-harbour", "/cases?case=c-harbour&settings=1", "/cases/assessment?case=c-harbour", "/cases?case=c-harbour&brief=1", PATH, "/", ...FOOTER_HREFS]);
+    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(3 + GLASS_PLACE_HREFS.length)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.timeline, CASES_WORDS.explore, CASES_WORDS.connections, CASES_WORDS.settings, CASES_WORDS.assessment, CASES_WORDS.changeBrief, CASES_WORDS.toCases, CASES_WORDS.back, ...FOOTER_TEXTS]);
     expect(headings(mainOf(withoutViews(one.text))).map((h) => h.level)).toEqual([1, 2, 2, 2, 3, 3, 2]);
     // The cut takes the views' part alone: the page without it is still the page, and the cut is not empty.
     expect(withoutViews(one.text)).not.toBe(one.text);
@@ -1206,9 +1206,10 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
       const res = await getAs(w, pageOf("c-harbour"));
       expect(res.status, JSON.stringify(options)).toBe(502);
       expect(failedHistoryProblems(res.text), JSON.stringify(options)).toEqual([]);
-      // A refused status asks nothing more; a 200 that is not a list of steps is found by the reader, after the one read of the list.
+      // A refused status asks nothing more; a 200 that is not a list of steps is found by the reader, after the one read of the list
+      // and the views' (and before the rights, slice GG4h: a page that could not be read asks nothing more; changed only for that read).
       const text = options.history_answer?.status === 200;
-      expect(calls(w.conduit), JSON.stringify(options)).toEqual(text ? caseCalls("c-harbour").slice(0, -FRAME_READS.length) : caseCalls("c-harbour").slice(0, 3));
+      expect(calls(w.conduit), JSON.stringify(options)).toEqual(text ? caseCalls("c-harbour").slice(0, 6) : caseCalls("c-harbour").slice(0, 3));
     }
     const w = await world({ history_answer: { status: 401, body: { detail: "Not authenticated" } } });
     const res = await getAs(w, pageOf("c-harbour"));

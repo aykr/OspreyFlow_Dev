@@ -1,0 +1,227 @@
+{
+ "about": "GG2h3: the manual link and split routes' answers, as the real routes gave them run in process over GG4i3's resolution world; tests/glass_trees/test_govuk_manual_resolution_routes.py holds each refusal equal and each answer to its shape. Synthetic.",
+ "calls": {
+  "link": {
+   "asked": {
+    "reader": "analyst",
+    "route": "link",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "p-dara",
+     "reason": "Same passport number (synthetic)"
+    }
+   },
+   "status": 200,
+   "body": {
+    "delta": {
+     "seq": 1,
+     "op": "reproject",
+     "reason": "manual_resolution",
+     "affected_cluster_ids": {}
+    },
+    "merged": 1,
+    "split": 0,
+    "affected": 4
+   }
+  },
+  "split": {
+   "asked": {
+    "reader": "analyst",
+    "route": "split",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "p-dana-2",
+     "reason": "Different dates of birth (synthetic)"
+    }
+   },
+   "status": 200,
+   "body": {
+    "delta": {
+     "seq": 1,
+     "op": "reproject",
+     "reason": "manual_resolution",
+     "affected_cluster_ids": {}
+    },
+    "merged": 0,
+    "split": 1,
+    "affected": 3
+   }
+  },
+  "viewer": {
+   "asked": {
+    "reader": "viewer",
+    "route": "link",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "p-dara",
+     "reason": "Same passport number (synthetic)"
+    }
+   },
+   "status": 403,
+   "body": {
+    "detail": "editor needed"
+   }
+  },
+  "no_right": {
+   "asked": {
+    "reader": "no-right",
+    "route": "link",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "p-dara",
+     "reason": "Same passport number (synthetic)"
+    }
+   },
+   "status": 403,
+   "body": {
+    "detail": {
+     "error": "right_required",
+     "right": "resolve_entities"
+    }
+   }
+  },
+  "unshared": {
+   "asked": {
+    "reader": "unshared",
+    "route": "link",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "p-dara",
+     "reason": "Same passport number (synthetic)"
+    }
+   },
+   "status": 404,
+   "body": {
+    "error": "investigation_not_found"
+   }
+  },
+  "elsewhere": {
+   "asked": {
+    "reader": "elsewhere",
+    "route": "split",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "p-dara",
+     "reason": "Same passport number (synthetic)"
+    }
+   },
+   "status": 404,
+   "body": {
+    "error": "investigation_not_found"
+   }
+  },
+  "other_case": {
+   "asked": {
+    "reader": "analyst",
+    "route": "link",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "p-dara",
+     "reason": "Same passport number (synthetic)"
+    },
+    "case": "c-other"
+   },
+   "status": 404,
+   "body": {
+    "error": "investigation_not_found"
+   }
+  },
+  "hidden_end": {
+   "asked": {
+    "reader": "analyst",
+    "route": "link",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "p-dana-s",
+     "reason": "r"
+    }
+   },
+   "status": 404,
+   "body": {
+    "error": "node_not_in_working_set"
+   }
+  },
+  "not_in_case": {
+   "asked": {
+    "reader": "analyst",
+    "route": "split",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "no-such-item",
+     "reason": "r"
+    }
+   },
+   "status": 404,
+   "body": {
+    "error": "node_not_in_working_set"
+   }
+  },
+  "same_node": {
+   "asked": {
+    "reader": "analyst",
+    "route": "link",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "p-dana-1",
+     "reason": "r"
+    }
+   },
+   "status": 422,
+   "body": {
+    "error": "same_node_assertion"
+   }
+  },
+  "too_long": {
+   "asked": {
+    "reader": "analyst",
+    "route": "link",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "p-dara",
+     "reason_length": 1001
+    }
+   },
+   "status": 422,
+   "body": {
+    "detail": [
+     {
+      "type": "string_too_long",
+      "loc": [
+       "body",
+       "reason"
+      ],
+      "msg": "String should have at most 1000 characters",
+      "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "ctx": {
+       "max_length": 1000
+      }
+     }
+    ]
+   }
+  },
+  "unknown_key": {
+   "asked": {
+    "reader": "analyst",
+    "route": "link",
+    "body": {
+     "node_a": "p-dana-1",
+     "node_b": "p-dara",
+     "reason": "Same passport number (synthetic)",
+     "extra": "dropped"
+    }
+   },
+   "status": 200,
+   "body": {
+    "delta": {
+     "seq": 1,
+     "op": "reproject",
+     "reason": "manual_resolution",
+     "affected_cluster_ids": {}
+    },
+    "merged": 1,
+    "split": 0,
+    "affected": 4
+   }
+  }
+ }
+}

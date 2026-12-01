@@ -1,0 +1,88 @@
+{#- A case's Explore figures (slice GG4g; scenario EX; FUNCTIONS row `graph-extras`; ADR-100), read-only, drawn on the server and
+    complete without a script. The title is the one heading of the first level; then each block under its own second-level heading, in
+    the React panel's order: what the case holds (two tables, types with none left out, no total), most connected, by entity type (each
+    type a link that opens its five most connected), busiest links, busiest days, groups and bridges (or, past the cap, both figures in
+    words and no option), and what's new. A ranking says its first of the route's total, or which ranks it shows; "All N shown" only when
+    every one is on the page; its next and first pages are links. A node is its name and type as text, never an id or a link. Every
+    action is a link. The words are `server/views/exploreWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% macro ranking(r) %}
+{% if r.counted %}<p>{{ r.counted }}</p>
+{% endif %}<p>{{ r.said }}</p>
+{% if r.rows.length %}<ol start="{{ r.start }}">{% for row in r.rows %}<li>{{ row }}</li>{% endfor %}</ol>
+{% endif %}{% if r.next %}<p><a href="{{ r.next.href }}">{{ r.next.text }}</a></p>
+{% endif %}{% if r.first %}<p><a href="{{ r.first.href }}">{{ r.first.text }}</a></p>
+{% endif %}
+{%- endmacro %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if view.kind == "explore" %}
+<p>{{ words.lead }}</p>
+<h2 id="holds">{{ words.holds }}</h2>
+{% if view.holds.entities.length or view.holds.links.length %}
+{% if view.holds.counted %}<p>{{ view.holds.counted }}</p>
+{% endif %}{% if view.holds.entities.length %}<table class="table">
+<caption class="caption">{{ words.entityTypes }}</caption>
+<thead>
+<tr>{% for column in words.entityColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for row in view.holds.entities %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.count }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}{% if view.holds.links.length %}<table class="table">
+<caption class="caption">{{ words.linkTypes }}</caption>
+<thead>
+<tr>{% for column in words.linkColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
+</thead>
+<tbody>
+{% for row in view.holds.links %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.count }}</td></tr>
+{% endfor %}</tbody>
+</table>
+{% endif %}{% else %}
+<p>{{ words.nothingHeld }}</p>
+{% endif %}
+<h2 id="top">{{ words.top }}</h2>
+{{ ranking(view.top) }}
+<h2 id="types">{{ words.byType }}</h2>
+{% if view.types.length %}<ul>{% for t in view.types %}<li>{% if t.href %}<a href="{{ t.href }}">{{ t.text }}</a>{% else %}<strong aria-current="true">{{ t.text }}</strong>{% endif %}</li>{% endfor %}</ul>
+{% else %}<p>{{ words.noneSeen }}</p>
+{% endif %}{% if view.opened %}<h3>{{ view.opened.name }}</h3>
+{{ ranking(view.opened.ranking) }}
+{% endif %}
+<h2 id="links">{{ words.links }}</h2>
+{{ ranking(view.links) }}
+<h2 id="days">{{ words.days }}</h2>
+{{ ranking(view.days) }}
+<h2 id="groups">{{ words.groups }}</h2>
+{% if view.groups.kind == "too large" %}<p>{{ view.groups.said }}</p>
+{% else %}{% if view.groups.counted %}<p>{{ view.groups.counted }}</p>
+{% endif %}<p>{{ view.groups.said }}</p>
+{% if view.groups.groups.length %}<ol>{% for g in view.groups.groups %}<li>{{ g }}</li>{% endfor %}</ol>
+{% endif %}{% if view.groups.bridgesSaid %}<p>{{ view.groups.bridgesSaid }}</p>
+{% if view.groups.bridges.length %}<ol>{% for b in view.groups.bridges %}<li>{{ b }}</li>{% endfor %}</ol>
+{% endif %}{% endif %}{% endif %}
+<h2 id="news">{{ words.news }}</h2>
+{% if view.news.counted %}<p>{{ view.news.counted }}</p>
+{% endif %}<h3>{{ words.loads }}</h3>
+<p>{{ view.news.loads.said }}</p>
+{% if view.news.loads.rows.length %}<ol>{% for row in view.news.loads.rows %}<li>{{ row }}</li>{% endfor %}</ol>
+{% endif %}<h3>{{ words.confirmed }}</h3>
+<p>{{ view.news.confirmed.said }}</p>
+{% if view.news.confirmed.rows.length %}<ol>{% for row in view.news.confirmed.rows %}<li>{{ row }}</li>{% endfor %}</ol>
+{% endif %}<h3>{{ words.marked }}</h3>
+<p>{{ view.news.marked.said }}</p>
+{% if view.news.marked.rows.length %}<ol>{% for row in view.news.marked.rows %}<li>{{ row }}</li>{% endfor %}</ol>
+{% endif %}
+<p><a href="{{ view.pathsHref }}">{{ words.toPaths }}</a></p>
+<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}

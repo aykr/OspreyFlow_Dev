@@ -239,7 +239,8 @@ describe("the saved view page (scenario GV)", () => {
     const res = await getAs(w, viewPath("v-small"));
     expect(res.status).toBe(200);
     // GG3i: the view's read, then the First seen table's one read of its items.
-    // GG3d3: then the reader's rights, for each item row's risk link (offered to a holder of trace_ownership alone).
+    // GG3d3: then the reader's rights, once, for each item row's risk link (offered to a holder of trace_ownership alone) and GG2h3's
+    // link and split forms (a view of two items or more; this reader holds neither right), then the frame's reads.
     expect(calls(w.conduit)).toEqual([viewCall("v-small"), "POST /v1/analytics/first-seen", "GET /v1/me/rights", ...FRAME_READS]);
     const nonce = /'nonce-([^']+)'/.exec(String(res.headers["content-security-policy"]))?.[1];
     expect(nonce).toBeDefined();
@@ -515,10 +516,10 @@ describe("the saved view page (scenario GV)", () => {
       expect(Object.keys(manifest)).toContain(MODULE_KEY);
       const files = readdirSync(join(out, "assets"), { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".js"));
       const withSigma = files.filter((name) => read(out, "assets", name).includes("sigma-mouse"));
-      // Each graph page's own entry (GG2e1 added the live graph's), and no other file.
+      // Each graph page's own entry (GG2e1 added the live graph's), the case map's (GG5f: the graph drawn over the map), and no other file.
       const graphEntries = Object.keys(manifest).filter((key) => /^modules\/graph\/[^/]+\.page\.ts$/.test(key));
       expect(graphEntries).toContain(MODULE_KEY);
-      expect(withSigma.sort()).toEqual(graphEntries.map((key) => manifest[key]).sort());
+      expect(withSigma.sort()).toEqual([...graphEntries, "modules/map/case-map.page.ts"].map((key) => manifest[key]).sort());
       for (const name of files) expect(read(out, "assets", name)).not.toMatch(/react-dom|__SECRET_INTERNALS/);
       // The shared package imports no drawing library (I13).
       const shared = readdirSync(join(CORE, "packages", "glass-shared", "src"), { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name));

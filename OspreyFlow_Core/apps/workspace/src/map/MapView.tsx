@@ -48,6 +48,7 @@ import type {
   PublicMapProvider,
   Sighting,
 } from "../../../../packages/schemas/generated";
+import { PLACE_ZOOM } from "@ospreyflow/glass-shared";
 import {
   activePalette,
   currentTheme,
@@ -257,8 +258,6 @@ export interface MapViewProps {
   gazetteers?: GazetteerControls;
 }
 
-/** How close a found place is shown: a village fills the view, a city's centre is legible. */
-export const PLACE_ZOOM = 13;
 
 const EMPTY_GEO_BINS: readonly GeoBin[] = [];
 

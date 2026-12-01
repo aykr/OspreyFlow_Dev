@@ -100,6 +100,15 @@ test.describe("the cases page with scripts", () => {
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/timeline\\?case=k-harbour$`));
       await page.goBack();
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
+      // The case's Explore figures and Find connections (slice GG4g): Enter on each link opens its page of this case; each page's own
+      // walk is `explore.spec.ts`. Back by the browser's history.
+      for (const [name, path] of [["Explore the case's data", "explore"], ["Find connections", "connections"]] as const) {
+        await page.getByRole("link", { name }).focus();
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(new RegExp(`^${base}/cases/${path}\\?case=k-harbour$`));
+        await page.goBack();
+        await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
+      }
       await page.getByRole("link", { name: "Back to your cases" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases$`));
@@ -243,6 +252,8 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "a: Saved views");
         await tabTo(page, "a: Drawing boards in this case");
         await tabTo(page, "a: The case's timeline");
+        await tabTo(page, "a: Explore the case's data");
+        await tabTo(page, "a: Find connections");
         await tabTo(page, "a: Settings and access");
         await tabTo(page, "a: The case's assessment");
         await tabTo(page, "a: Change the brief");
@@ -322,8 +333,12 @@ test.describe("a case's saved views with scripts", () => {
   test("CK10 (CS72): Enter on Settings and access opens the case's settings page; its stops come in order; Enter on the way back returns to the case", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      // The timeline's link (slice GG3c) comes between the boards' and the settings'.
+      // The timeline's link (slice GG3c), Explore's and Find connections' (slice GG4g) come between the boards' and the settings'.
       await page.getByRole("link", { name: "The case's timeline" }).focus();
+      await page.keyboard.press("Tab");
+      expect(await focused(page)).toBe("a: Explore the case's data");
+      await page.keyboard.press("Tab");
+      expect(await focused(page)).toMatch(/^a: Find connections/);
       await page.keyboard.press("Tab");
       expect(await focused(page)).toBe("a: Settings and access");
       await page.keyboard.press("Enter");

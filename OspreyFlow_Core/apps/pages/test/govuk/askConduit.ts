@@ -38,6 +38,16 @@
  * with the view; and a proposal kept with a view is found only with that view named (`view_clause`), so without it, or through another
  * view, it is the same 404 as one that does not exist. `GET .../views` (the Viewer's level alone, no right) is `views_sent`. Every one of
  * these answers and refusals is the world's, and `test_govuk_ask_scenario.py` holds each to the real routes run over the same world.
+ *
+ * **An answer's two writes** (slice GA1e; `services/api/app.py`'s `add_by_ids_route` and `save_case_view`). `POST .../working-set/add-by-ids`
+ * and `POST .../views` refuse as the real routes do, in their order: the router (another method is 405), the bearer, the right
+ * (`investigate`, the 403 `right_required`, before the case's gate), the case's gate (one 404) and, for the add, the Editor's level (a
+ * Viewer's 403, before the body); then the body, as the models validate it (more than 50,000 ids to add, or 10,000 to save, is the route's
+ * 422, modelled at one over; a view's name empty or over 200 characters, the same). What passes is the world's `adding.answers` and
+ * `saving.answers`, found by the reader and the ids posted exactly: an add or a save the world holds no answer for is not modelled (500),
+ * never a grant of the fixture's own. A saved view's `id` and `created_at`, which the store makes, are this fixture's; its name is the name
+ * posted. A test may answer a write that passes every gate with the world's cap refusal or the add of items the Vault no longer holds
+ * (`add_answer`), or with none at all (`add_no_answer`, `save_no_answer`).
  */
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -104,7 +114,32 @@ export interface World {
   /** Each reader's view conversations, by view (`GET .../questions?view_id=`), and the refusals of one. */
   sent_in_view: Record<string, Record<string, Answer[]>>;
   view_refusals: Record<"no_right" | "unshared" | "no_case" | "hidden" | "gone" | "too_long", Canned>;
+  /** Slice GA1e: what the real add-by-ids route answers each add the page makes, the cap's refusal, items the Vault no longer holds, and
+   * each refusal in the route's order. */
+  adding: {
+    answers: (Canned & { reader: string; node_ids: string[]; link_ids: string[] })[];
+    gone: Canned;
+    cap: Canned;
+    refusals: Record<AddRefusal, Canned>;
+  };
+  /** Slice GA1e: what the real views route answers each save of an answer's nodes (`<made>` where the store made a value, `<as sent>` for
+   * the name posted), and each refusal in the route's order. */
+  saving: {
+    answers: (Canned & { reader: string; node_ids: string[] })[];
+    refusals: Record<SaveRefusal, Canned>;
+  };
 }
+
+/** Slice GA1e: the refusals of the two writes, by the names the scenario test runs the real routes under. */
+export type AddRefusal = "no_right" | "no_right_no_case" | "unshared" | "elsewhere" | "no_case" | "viewer" | "viewer_bad_body" | "too_many";
+export type SaveRefusal = "no_right" | "no_right_no_case" | "unshared" | "elsewhere" | "no_case" | "empty_name" | "long_name" | "too_many";
+/** What each route takes (`AddByIdsRequest.node_ids`, `CaseViewInput.node_ids` and `name`); the world models one over each. */
+const MAX_ADD = 50_000;
+const MAX_SAVE = 10_000;
+const MAX_VIEW_NAME = 200;
+/** What the store makes of a saved view, here: its id, numbered by the fixture, and when. */
+export const SAVED_AT = "2026-11-29T12:00:00Z";
+export const savedViewId = (n: number): string => `v-saved-${n}`;
 
 export interface SavedView {
   id: string;
@@ -169,6 +204,12 @@ export interface AskConduitOptions {
   /** What `GET .../views` answers in place of `views_sent` (slice GA1d: a view deleted meanwhile, a list that fails). */
   views_answer?: Canned;
   views_no_answer?: boolean;
+  /** An add that passes every gate is answered this in place of the world's answer for it (slice GA1e: `adding.cap`, `adding.gone`). */
+  add_answer?: Canned;
+  add_no_answer?: boolean;
+  /** A save that passes every gate is answered this in place of the world's answer for it (slice GA1e). */
+  save_answer?: Canned;
+  save_no_answer?: boolean;
 }
 
 export interface AskConduit {
@@ -240,6 +281,10 @@ export async function askConduit(options: AskConduitOptions): Promise<AskConduit
     if (review) return answerReview(req, res, method, review[1] as string, review[2] as string, review[3] as "accept" | "reject", viewId, send);
     const viewsList = /^\/v1\/investigations\/([^/]+)\/views$/.exec(path);
     if (viewsList && method === "GET") return answerViews(req, res, viewsList[1] as string, send);
+    // An answer's two writes (slice GA1e): the add, and a save of a view (the views' list answers GET and POST alone).
+    const adding = /^\/v1\/investigations\/([^/]+)\/working-set\/add-by-ids$/.exec(path);
+    if (adding) return answerWrite(req, method, adding[1] as string, "add", text, send);
+    if (viewsList) return method === "POST" ? answerWrite(req, method, viewsList[1] as string, "save", text, send) : send(405, { detail: "Method Not Allowed" });
     if (!match && !rightsPath && !listPath) {
       if (/^\/v1\/investigations(\/.*)?$/.test(path)) return send(500, { detail: "the fixture Conduit does not model this route" });
       return send(404, { detail: "Not Found" });
@@ -388,6 +433,57 @@ export async function askConduit(options: AskConduitOptions): Promise<AskConduit
     void res;
     const done = viewId !== undefined && verb === "reject" ? world.reviewing.done_in_view : world.reviewing.done[verb];
     send(done.status, done.body);
+  };
+  /** An answer's two writes (slice GA1e), in the real routes' order: the bearer, the right, the case's gate, the add's level, the body,
+   * then the world's answer for exactly what was posted. */
+  let saved = 0;
+  const answerWrite = (req: IncomingMessage, method: string, caseId: string, kind: "add" | "save", text: string, send: (status: number, body: unknown) => void): void => {
+    if (method !== "POST") return send(405, { detail: "Method Not Allowed" });
+    const header = req.headers["authorization"];
+    const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+    if (token === undefined) return send(401, { detail: "Not authenticated" });
+    const key = options.readers.find((r) => r.token === token)?.key;
+    const reader = key === undefined ? undefined : world.readers[key];
+    if (key === undefined || !reader) return send(401, { detail: UNKNOWN_BEARER });
+    const refusals: Record<string, Canned> = kind === "add" ? world.adding.refusals : world.saving.refusals;
+    const refuse = (name: string, posted?: unknown): void => send((refusals[name] as Canned).status, asSent((refusals[name] as Canned).body, posted));
+    if (!rightsOf(reader).includes("investigate")) return refuse("no_right");
+    if (caseId !== world.case_id || reader.unit !== world.unit || reader.level === null) return refuse("no_case");
+    if (kind === "add" && reader.level === "viewer") return refuse("viewer");
+    let posted: unknown;
+    try {
+      posted = JSON.parse(text);
+    } catch {
+      return send(500, { detail: "the fixture Conduit does not model a body that is not JSON" });
+    }
+    const texts = (value: unknown): value is string[] => Array.isArray(value) && value.every((v) => typeof v === "string");
+    const body = typeof posted === "object" && posted !== null && !Array.isArray(posted) ? (posted as Record<string, unknown>) : undefined;
+    const allowed = kind === "add" ? ["node_ids", "link_ids"] : ["name", "node_ids"];
+    if (body === undefined || Object.keys(body).some((k) => !allowed.includes(k))) return send(500, { detail: "the fixture Conduit does not model this body" });
+    const nodeIds = body["node_ids"];
+    if (kind === "add") {
+      const linkIds = body["link_ids"];
+      if (!texts(nodeIds) || !texts(linkIds)) return send(500, { detail: "the fixture Conduit does not model ids that are not lists of text" });
+      if (nodeIds.length > MAX_ADD) return nodeIds.length === MAX_ADD + 1 && linkIds.length === 0 ? refuse("too_many", nodeIds) : send(500, { detail: "the fixture Conduit models one over the add's limit alone" });
+      if (options.add_no_answer === true) return void req.socket.destroy();
+      if (options.add_answer) return send(options.add_answer.status, options.add_answer.body);
+      const held = world.adding.answers.find((a) => a.reader === key && JSON.stringify(a.node_ids) === JSON.stringify(nodeIds) && JSON.stringify(a.link_ids) === JSON.stringify(linkIds));
+      if (held === undefined) return send(500, { detail: `the fixture Conduit has no route answer for ${key}'s add of these ids` });
+      return send(held.status, held.body);
+    }
+    const name = body["name"];
+    if (typeof name !== "string" || !texts(nodeIds)) return send(500, { detail: "the fixture Conduit does not model a save that is not a name and a list of ids" });
+    const length = [...name].length;
+    if ((length === 0 || length > MAX_VIEW_NAME) && nodeIds.length > MAX_SAVE) return send(500, { detail: "the fixture Conduit does not model a body with two faults" });
+    if (length === 0) return refuse("empty_name", name);
+    if (length > MAX_VIEW_NAME) return refuse("long_name", name);
+    if (nodeIds.length > MAX_SAVE) return nodeIds.length === MAX_SAVE + 1 ? refuse("too_many", nodeIds) : send(500, { detail: "the fixture Conduit models one over the save's limit alone" });
+    if (options.save_no_answer === true) return void req.socket.destroy();
+    if (options.save_answer) return send(options.save_answer.status, options.save_answer.body);
+    const held = world.saving.answers.find((a) => a.reader === key && JSON.stringify(a.node_ids) === JSON.stringify(nodeIds));
+    if (held === undefined) return send(500, { detail: `the fixture Conduit has no route answer for ${key}'s save of these ids` });
+    saved += 1;
+    send(held.status, { ...(held.body as Record<string, unknown>), id: savedViewId(saved), created_at: SAVED_AT, name });
   };
   /** `GET .../views` (slice GA1d), in the real route's order: the bearer, then the case's gate at the Viewer's level (no right), then the
    * reader's views as the route lists them (`views_sent`). */

@@ -11,6 +11,8 @@ import re
 from tests.test_guides_cloud_platform import CORE, USER, section
 
 SRC = CORE / "apps/workspace/src"
+#: The answer's actions moved to the shared package (ASK2), for the page service's answer block.
+SHARED = CORE / "packages/glass-shared/src"
 
 
 def screen(path: str) -> str:
@@ -52,7 +54,7 @@ def test_what_show_all_cannot_show_is_a_count_and_past_the_limit_nothing() -> No
 
 
 def test_save_as_a_view_names_the_view_as_the_code_does() -> None:
-    actions = screen("questions/AnswerActions.tsx")
+    actions = screen(str(SHARED / "questions/answerActions.ts"))
     assert "words.length > 72 ? `${words.slice(0, 72).replace(/\\s+\\S*$/, \"\")}…` : words;" in actions
     assert 'return cut ? `Answer: ${cut}` : "Answer from Ask & Chat";' in actions
     app = screen("App.tsx")

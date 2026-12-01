@@ -33,6 +33,20 @@ export const LIVE_WORDS = {
   labelsKept: "Kept in this browser only: never sent, and not part of the case.",
   labelsClose: "Close",
   legendIcons: "Icons by value",
+  // GG2h1: the Icons menu (`modules/graph/liveIcons.ts`) and an item's own picture in the panel (`modules/graph/livePictures.ts`).
+  icons: "Icons",
+  iconsTitle: "Draw items with",
+  iconsKept: "Kept in this browser only: never sent, and not part of the case.",
+  iconsClose: "Close",
+  pictureTitle: "Picture",
+  pictureHint: "A picture is added to the case as evidence, with its marking and legal basis. Any earlier one is kept.",
+  pictureFile: "Picture file",
+  pictureMarking: "Marking",
+  pictureBasis: "Legal basis",
+  pictureSet: "Set picture",
+  pictureRemove: "Remove picture",
+  // GG2h3: the manual same-as and split's reason box (the module's words are `modules/graph/liveResolution.ts`).
+  resolveReason: "Why? (required, kept with the change, up to 1,000 characters)",
   // GG3h: what is lit, from the timeline's window.
   selectLit: "Select what is lit",
   // GG3i: playback.
@@ -88,7 +102,28 @@ export const LIVE_WORDS = {
   originatorReference: ASSESSMENT_WORDS.originatorReference,
   overrideLede: ASSESSMENT_WORDS.overrideLede,
   overrideButton: ASSESSMENT_WORDS.overrideButton,
+  // GG4i2: the Ranking section (the module's words are `modules/graph/liveMetrics.ts` and the shared `metrics/ranking.ts`).
+  ranking: "Ranking",
+  rankBy: "Rank by",
+  compareWith: "Compare with",
+  rank: "Rank",
+  strengthLegend: "Strength legend",
+  // GG4i3: a group shown as one, in the selected item's panel, and its explanation (the module's words are `modules/graph/liveExplain.ts`;
+  // the Match strictness section's are `server/views/matchStrictnessWords.ts`).
+  panelGroup: "Group",
+  explainTitle: "Why these are shown as one",
+  close: "Close",
   clearSays: "This takes them off the case's graph for everyone in the case. Nothing is deleted from the data.",
+  // GG4g2: the pathfinder's dialogs (the module's words are `modules/graph/livePaths.ts`'s, which `live-paths.test.ts` holds these to).
+  pathsTitle: "Find paths",
+  pathsTo: "To",
+  pathsSend: "Find paths",
+  pathsRoutes: "Routes",
+  pathsNext: "Next route",
+  pathsPrevious: "Previous route",
+  pathsClose: "Close",
+  pathsAsTable: "See the route as a table",
+  pathsErrorTitle: "The routes could not be found",
   unreadable: "This case could not be read just now. Nothing is shown. Try again in a few minutes.",
   toCase: "Back to this case",
   // GR1e2: the way to the case's history page, where a step is restored (`server/caseHistory.ts`).

@@ -1,0 +1,62 @@
+// GG5f's measurement for its question 7 (a): the first frame and a pan on a large synthetic view. Scratch: never committed.
+import { expect, test } from "@playwright/test";
+import { buildScratchAssets, viaProxy } from "./helpServer.js";
+import type { Assets } from "./helpServer.js";
+import { READY, openMap, withCaseMap } from "./caseMapServer.js";
+
+let assets: Assets;
+test.beforeAll(async () => {
+  assets = await buildScratchAssets();
+});
+test.beforeEach(async ({ context }) => {
+  await viaProxy(context);
+});
+
+const N = Number(process.env["GG5F_N"] ?? 2000);
+const L = Number(process.env["GG5F_L"] ?? 4000);
+const CENTRE = { lat: 51.43025, lng: -1.14905 };
+const items = Array.from({ length: N }, (_, i) => ({ id: `b-d-${i}`, type: "Location", properties: { name: `Depot ${i}`, geometry_ref: `b-g-${i}` }, marking: "OFFICIAL" as const }));
+const geometries = items.map((_, i) => ({ geometry_ref: `b-g-${i}`, lat: CENTRE.lat + 0.02 * Math.sin(i * 2.399), lon: CENTRE.lng + 0.04 * Math.cos(i * 2.399) * ((i % 97) / 97), marking: "OFFICIAL" as const }));
+const links = Array.from({ length: L }, (_, i) => ({ id: `b-l-${i}`, type: "SUPPLIES", source: `b-d-${i % N}`, target: `b-d-${(i * 7 + 13) % N}`, marking: "OFFICIAL" as const }));
+
+for (const run of [1, 2, 3]) {
+  test(`measure ${run}`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { readyAt?: number; movedAt?: number };
+      new MutationObserver((changes) => {
+        for (const c of changes) {
+          const t = c.target as HTMLElement;
+          if (c.attributeName === "data-graph-state" && t.getAttribute("data-graph-state") === "ready" && w.readyAt === undefined) w.readyAt = performance.now();
+          if (c.attributeName === "data-centre" && w.readyAt !== undefined && w.movedAt === undefined && (window as unknown as { panFrom?: number }).panFrom !== undefined) w.movedAt = performance.now();
+        }
+      }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-graph-state", "data-centre"] });
+    });
+    await withCaseMap(
+      assets,
+      async ({ base }) => {
+        await openMap(page, base, "/cases/map?case=k-depots&view=k-big");
+        await expect(page.locator(READY)).toHaveCount(1, { timeout: 60_000 });
+        await expect(page.locator('#map[data-graph-state="ready"]')).toHaveCount(1, { timeout: 60_000 });
+        await page.locator("#map canvas").first().focus();
+        await page.evaluate(() => {
+          (window as unknown as { panFrom?: number }).panFrom = performance.now();
+        });
+        await page.keyboard.press("ArrowRight");
+        await expect.poll(async () => page.evaluate(() => (window as unknown as { movedAt?: number }).movedAt !== undefined)).toBe(true);
+        const figures = await page.evaluate(() => {
+          const w = window as unknown as { readyAt: number; movedAt: number; panFrom: number };
+          const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
+          return { readyFromNavigation: Math.round(w.readyAt), domContentLoaded: Math.round(nav.domContentLoadedEventEnd), panToFirstMove: Math.round(w.movedAt - w.panFrom) };
+        });
+        const attrs = await page.locator("#map").evaluate((m) => ({ nodes: m.getAttribute("data-graph-nodes"), links: m.getAttribute("data-graph-links"), offset: m.getAttribute("data-graph-offset") }));
+        console.log(`GG5f-measure ${run}: ${JSON.stringify({ ...figures, ...attrs })}`);
+      },
+      {
+        items,
+        geometries,
+        links,
+        views: [{ id: "k-big", case_id: "k-depots", name: "Many depots", created_by: "acct-k", created_at: "2026-11-10T09:30:00Z", shared: false, items: items.map((i) => i.id), layout: {} }],
+      },
+    );
+  });
+}

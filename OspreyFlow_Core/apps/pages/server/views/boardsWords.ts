@@ -40,9 +40,9 @@
  * into the items drawn and the items loaded, by the route's own `drawn` list: each item is in exactly one of the two tables. Plain words,
  * British English.
  */
-import { utcStampOf } from "@ospreyflow/glass-shared";
+import { STATUS_WORDS, addsInWords, startingTicks, utcStampOf } from "@ospreyflow/glass-shared";
 
-import { boardPicture } from "./boardPicture.js";
+import { BOARD_SURFACE_HEIGHT, boardPicture } from "./boardPicture.js";
 import type { BoardPicture, Place } from "./boardPicture.js";
 import { caseBoardsHref, caseHref } from "./casesWords.js";
 
@@ -64,7 +64,7 @@ export const BOARDS_WORDS = {
   sharedLabel: "Shared",
   made: "Made",
   drawnCaption: "Drawn items on this board",
-  drawnColumns: ["Item", "Type", "Marking", "Grading"],
+  drawnColumns: ["Item", "Type", "Marking", "Grading", "Watched"],
   drawnNote: "Drawn, not loaded",
   loadedCaption: "Loaded items on this board",
   loadedColumns: ["Item", "Type", "Marking"],
@@ -197,13 +197,97 @@ export const BOARDS_WORDS = {
     drawing_merged: "This drawing has been merged into a dataset: it is kept read-only",
   } as Readonly<Record<string, string>>,
   refusedOther: "The board could not take that. Nothing was changed.",
+  // The drawn watches and the matches (slice GG4f1; the owner's standing (a) on GG4f1's draft). The panel's words are the React editor's
+  // (`BoardEditor.tsx`: "looks like", "Same:", "Not the same:", "More looked alike…", "Nothing drawn here…", "A suggestion does nothing…").
+  watchedYours: "Yes: you are alerted when a load looks like it",
+  watchedYes: "Yes",
+  watchesUnread: "Whether items are watched could not be read just now.",
+  matchesTitle: "Looks like a loaded item",
+  looksLike: (drawn: string, loaded: string, why: string, score: number): string => `${drawn} looks like ${loaded} (${why}, ${Math.round(score * 100)}%)`,
+  suggested: "Suggested, not yet decided",
+  sameLink: (drawn: string, loaded: string): string => `Same: ${drawn} is ${loaded}`,
+  differentLink: (drawn: string, loaded: string): string => `Not the same: ${drawn} and ${loaded}`,
+  moreAlike: "More looked alike than are shown here.",
+  noneAlike: "Nothing drawn here looks like a loaded item.",
+  doesNothing: "A suggestion does nothing by itself. Same keeps a link in this case; nothing is merged.",
+  matchesUnread: "The suggestions could not be read just now.",
+  sameTitle: (drawn: string, loaded: string): string => `${drawn} is ${loaded}?`,
+  differentTitle: (drawn: string, loaded: string): string => `${drawn} and ${loaded} are not the same?`,
+  sameSays: (drawn: string, loaded: string): string => `${drawn} is ${loaded}: this keeps a link in this case. Nothing is merged and neither item is changed. It cannot be undone here; withdrawing the drawn item takes it with it.`,
+  differentSays: (drawn: string, loaded: string): string => `${drawn} and ${loaded} are not the same: this keeps that in this case. Nothing is merged and neither item is changed. It cannot be undone here; withdrawing the drawn item takes it with it.`,
+  sameButton: "Yes, they are the same",
+  differentButton: "Yes, keep them apart",
+  keptSame: (drawn: string, loaded: string): string => `Kept: ${drawn} is ${loaded}. Nothing is merged.`,
+  keptApart: (drawn: string, loaded: string): string => `Kept apart: ${drawn} and ${loaded} are not the same.`,
+  // A decision's marking refused (question 10 (a)): no marking named, the deployment's highest least of all (the GG4f3 Q8b ruling).
+  // A drawn item's picture (slice GG4f2; the owner's standing (a) on GG4f2's draft). The size's words are the route's own (`app.py`).
+  pictureAction: "Picture",
+  pictureTitle: (label: string): string => `A picture of ${label}`,
+  uploadTitle: "Upload a picture",
+  fileLabel: "The picture's file",
+  fileHint: "A PNG, JPEG, WebP or GIF.",
+  uploadButton: "Upload the picture",
+  chooseTitle: "Or choose one of this board's pictures",
+  chooseLegend: "The board's pictures",
+  chooseMarked: "It is marked at least as the picture already is.",
+  chooseButton: "Use this picture",
+  noImages: "No pictures on this board to choose from.",
+  pictureAdded: (label: string): string => `Picture added to ${label}.`,
+  needsFile: "Choose a picture to upload",
+  needsImage: "Choose one of the board's pictures",
+  notAPicture: "That file is not a picture: choose a PNG, JPEG, WebP or GIF.",
+  notOnePicture: "That is not one of this board's pictures",
+  fileTooLarge: "That file is larger than the upload limit.",
+  oneFile: "Upload one picture at a time.",
+  noPictureForType: (type: string): string => `A ${type} cannot have a picture of its own`,
+  noStore: "Pictures cannot be stored here.",
+  picturesTitle: "Pictures on this board",
+  pictureAlt: (label: string): string => `Picture of ${label}`,
+  picturesUnread: "The pictures could not be read just now.",
+  uploadRefusedTitle: "The picture was not added",
+  // Promotion (slice GG4f3; the owner's standing (a) on GG4f3's draft). The React sheet's words (`PromoteSheet.tsx`, `BoardEditor.tsx`);
+  // the statuses and what went are the shared package's (`STATUS_WORDS`, `addsInWords`), never written again here.
+  promoteLink: "Promote…",
+  promoteTitle: (dataset: string): string => `Promote into ${dataset}`,
+  theDataset: "the dataset",
+  promoteInto: (dataset: string, author: boolean): string => `Into ${dataset}: ${author ? "you promote it." : "a second person reviews it first."}`,
+  whatGoes: "What goes",
+  kindWords: { node: "Item", link: "Link", picture: "Picture", match: "Match decision" } as Readonly<Record<string, string>>,
+  cannotGo: (problems: string[]): string => `Cannot go: ${problems.join(" ")}`,
+  goesWithItems: "Goes with its items",
+  checksTitle: "The checks",
+  passed: "Passed",
+  notPassed: "Not passed",
+  warning: "Warning",
+  sameGoes: "A Same that goes into the dataset is read by every case that reads it.",
+  nothingWaiting: "Nothing here is waiting to be promoted.",
+  promoteButton: "Promote",
+  reviewButton: "Send for review",
+  tooManyTicked: (n: number): string => `You can promote up to 500 items at once. Untick some and promote the rest after. (${n} ticked)`,
+  noneTicked: "Tick at least one item to promote",
+  promotedInto: (dataset: string): string => `Promoted into ${dataset}.`,
+  sentForReview: (dataset: string): string => `Sent for review into ${dataset}.`,
+  whatWent: (adds: string): string => `What went: ${adds}.`,
+  leftOutTitle: "Left out, and why",
+  promotionsTitle: "Promotions from this board",
+  promotionsColumns: ["Promotion", "Status", "Into", "Proposed"],
+  noPromotions: "Nothing has been promoted from this board yet.",
+  promotionsUnread: "The promotions from this board could not be read just now.",
+  promotedUnread: "The promotion was sent. What went could not be read just now: see Promotions from this board.",
+  deploymentHighest: "above the highest marking this deployment holds",
+  writeAboveDeployment: "This would write something marked above the highest marking this deployment holds, so nothing was written.",
+  decisionRefusals: {
+    above_your_clearance: "These two together are marked higher than you may mark a link",
+    above_the_ceiling: "These two together are marked higher than this case may hold",
+    above_the_deployments_highest_marking: "These two together are marked above the highest marking this deployment holds",
+  } as Readonly<Record<string, string>>,
 } as const;
 
 
 /** Each model the page reads: the fields it draws, the fields it only checks, and the fields it leaves out (Scenario BD names the same). */
 export const CENSUS = {
   Board: { drawn: ["id", "name", "created_at", "shared", "drawn"], checked: ["case_id"], left: ["created_by", "start"] },
-  BoardOpened: { drawn: ["board", "nodes", "edges", "layout", "missing", "may_draw"], checked: ["drawn"], left: ["items", "node_types", "link_types", "markings", "ceiling", "grading_scheme", "grading_grades", "may_promote"] },
+  BoardOpened: { drawn: ["board", "nodes", "edges", "layout", "missing", "may_draw", "may_promote"], checked: ["drawn"], left: ["items", "node_types", "link_types", "markings", "ceiling", "grading_scheme", "grading_grades"] },
   Node: { drawn: ["type", "properties", "provenance", "handling"], checked: ["id"], left: ["resolution", "audit", "datasets"] },
   Edge: { drawn: ["type", "source", "target", "provenance", "handling"], checked: ["id"], left: ["properties", "interval", "occurrences", "weight", "weight_components", "basis", "audit", "datasets"] },
   Provenance: { drawn: ["drawn"], checked: [], left: ["state", "sources", "sources_withheld", "extracted_by", "extraction_confidence", "first_seen", "last_confirmed", "confirmed_by", "gazetteer"] },
@@ -477,6 +561,8 @@ export function listView(caseId: string, body: unknown): ListView | undefined {
 /** A row of the drawn table or the links table: its row header, then its other cells in the order of the table's columns
  * (`BOARDS_WORDS.drawnColumns`, `linkColumns`). What a row holds is decided here alone; the template writes each cell it is given. */
 export interface DrawnRow {
+  /** The element's id, which the page never writes: the Watched column is matched on it (slice GG4f1). */
+  id: string;
   label: string;
   cells: string[];
 }
@@ -508,11 +594,33 @@ export interface BoardView {
   /** What the reader may do to the board, when the route says they may draw on it (`may_draw`); otherwise `undefined`, and the page
    * draws no control. `share` only while it is not shared: there is no unshare route. */
   own: { here: string; confirm: string; share: boolean } | undefined;
+  /** *Promote…*'s page, when the route says the reader may promote from the board (`may_promote`, slice GG4f3). */
+  promoteHref: string | undefined;
   /** What may be drawn on it, when the route says the reader may draw on it (`may_draw`); otherwise `undefined` (slice GG4d). */
   draw: DrawView | undefined;
   /** The classification of every item and link the page draws (the drawn, the loaded and the links), for the marking strip (slice SB2):
    * never the route's own `markings` list, which can name what this reader was not sent. */
   markings: string[];
+  /** Each drawn item the board shows, by its id, with its label: what a suggestion's drawn end is called (slice GG4f1). */
+  labels: Record<string, string>;
+  /** Set when the Watched column could not be filled (slice GG4f1). */
+  watchesUnread?: boolean;
+  /** Each drawn item the board shows, in the order sent, with its id (slice GG4f2): which of them a picture is shown for. */
+  drawnOrder: string[];
+  /** The board module's data (slice GG4e2), only when the reader may draw on it and it is drawn as a picture: each item's id and centre
+   * in the picture's order (the picture itself holds no id), the links by their ends' places in that order, the surface, and GG4d's
+   * link form. It is the page's data block, never text. */
+  module: BoardModuleData | undefined;
+}
+
+export interface BoardModuleData {
+  page: "board";
+  case: string;
+  board: string;
+  surface: { width: number; height: number };
+  items: { id: string; x: number; y: number }[];
+  links: { from: number; to: number }[];
+  linkForm: string | null;
 }
 
 /** A grade's parts, each the values the deployment's scheme allows (`grading_grades`), or `undefined` when the route sent none it can read. */
@@ -525,6 +633,8 @@ export interface GradeParts {
 
 /** One of the reader's own drawn items (BD32): offered its change and its withdrawal. Its ids go only into the two links' query. */
 export interface OwnItem {
+  /** The item's picture page (slice GG4f2). */
+  pictureHref: string;
   itemId: string;
   elementId: string;
   label: string;
@@ -557,6 +667,10 @@ export interface DrawView {
   ends: { id: string; label: string }[];
   /** Each link the board shows, by its id, with its name: what a withdrawal's banner names. */
   linkNames: Record<string, string>;
+  /** The board's own image Documents, by their names (slice GG4f2): what a picture is chosen from, as the React editor chooses one. */
+  images: { id: string; label: string }[];
+  /** Each item the board shows, by its id, with its type: what a picture's refusal for its type says (slice GG4f2). */
+  types: Record<string, string>;
 }
 
 /** The deployment's grades as the route sends them (`GradingSchemeAnswer`), or `undefined` when they are not that. */
@@ -642,6 +756,26 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
       ],
     });
   }
+  const picture = boardPicture(
+    nodesRead.map((node) => ({ id: node.id, label: itemLabel(node), drawn: drawnIds.has(node.id) })),
+    edgesRead.map((edge) => ({ source: edge.source, target: edge.target, drawn: drawnIds.has(edge.id) })),
+    places,
+  );
+  // GG4e2: the module's data, for the board's creator alone and only for a picture. Its places are the picture's own centres, in its
+  // order; a link is drawn between two of them, as the picture draws it.
+  const order = new Map(nodesRead.map((node, i) => [node.id, i]));
+  const module: BoardModuleData | undefined =
+    may_draw && picture?.kind === "picture"
+      ? {
+          page: "board",
+          case: caseId,
+          board: boardId,
+          surface: { width: picture.width, height: BOARD_SURFACE_HEIGHT },
+          items: nodesRead.map((node, i) => ({ id: node.id, x: picture.items[i]?.x ?? 0, y: picture.items[i]?.y ?? 0 })),
+          links: edgesRead.flatMap((edge) => (order.has(edge.source) && order.has(edge.target) ? [{ from: order.get(edge.source) as number, to: order.get(edge.target) as number }] : [])),
+          linkForm: nodesRead.length > 1 ? linkHref(caseId, boardId) : null,
+        }
+      : undefined;
   return {
     kind: "board",
     name: read.name,
@@ -649,20 +783,19 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
     made: utcStampOf(read.created_at),
     withdrawn: missing > 0 ? BOARDS_WORDS.withdrawn(missing) : undefined,
     empty: nodesRead.length === 0 && edgesRead.length === 0,
-    picture: boardPicture(
-      nodesRead.map((node) => ({ id: node.id, label: itemLabel(node), drawn: drawnIds.has(node.id) })),
-      edgesRead.map((edge) => ({ source: edge.source, target: edge.target, drawn: drawnIds.has(edge.id) })),
-      places,
-    ),
+    picture,
     drawn: nodesRead
       .filter((node) => drawnIds.has(node.id))
       .map((node) => {
         const d = node.drawn as Assertion;
-        return { label: d.label, cells: [node.type, node.marking, gradeSaid(d.grading)] };
+        return { id: node.id, label: d.label, cells: [node.type, node.marking, gradeSaid(d.grading)] };
       }),
     loaded: nodesRead.filter((node) => !drawnIds.has(node.id)).map((node) => ({ label: itemLabel(node), type: node.type, marking: node.marking })),
     links,
     own: may_draw ? { here: boardHref(caseId, boardId), confirm: confirmHref(caseId, boardId), share: !read.shared } : undefined,
+    promoteHref: may_promote ? `${boardHref(caseId, boardId)}&promote=1` : undefined,
+    labels: Object.fromEntries(nodesRead.flatMap((node) => (node.drawn === undefined ? [] : [[node.id, node.drawn.label]]))),
+    drawnOrder: nodesRead.flatMap((node) => (node.drawn === undefined ? [] : [node.id])),
     // The reader's own items by the React editor's rule (`BoardEditor.tsx`, `isMine`): drawn, named in `items`, asserted by the board's creator,
     // on a board the reader may draw on (its creator). Two ids the route sent are compared; neither is written on the page.
     draw: may_draw
@@ -674,7 +807,7 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
             const itemId = itemIds[node.id];
             const d = node.drawn;
             if (d === undefined || !drawnIds.has(node.id) || !isFilled(itemId) || d.assertedBy !== read.createdBy) return [];
-            return [{ itemId, elementId: node.id, label: d.label, type: node.type, marking: node.marking, grading: d.grading, changeHref: changeHref(caseId, boardId, itemId), withdrawHref: withdrawHref(caseId, boardId, itemId) }];
+            return [{ pictureHref: `${boardHref(caseId, boardId)}&picture=${encodeURIComponent(itemId)}`, itemId, elementId: node.id, label: d.label, type: node.type, marking: node.marking, grading: d.grading, changeHref: changeHref(caseId, boardId, itemId), withdrawHref: withdrawHref(caseId, boardId, itemId) }];
           }),
           nodeTypes: node_types as string[],
           linkTypes: link_types as string[],
@@ -683,9 +816,12 @@ export function boardView(caseId: string, boardId: string, body: unknown): Board
           taken: placesOf(layout as Json),
           ends: nodesRead.map((node) => ({ id: node.id, label: itemLabel(node) })),
           linkNames: Object.fromEntries(edgesRead.map((edge) => [edge.id, linkLabel(edge)])),
+          images: nodesRead.flatMap((node) => (node.type === "Document" && node.properties["media_kind"] === "image" ? [{ id: node.id, label: itemLabel(node) }] : [])),
+          types: Object.fromEntries(nodesRead.map((node) => [node.id, node.type])),
         }
       : undefined,
     markings: [...nodesRead.map((node) => node.marking), ...edgesRead.map((edge) => edge.marking)],
+    module,
   };
 }
 
@@ -732,5 +868,261 @@ export function limitView(body: unknown): LimitView | undefined {
     kind: "too-large",
     says: BOARDS_WORDS.tooLarge(would_be, BOARDS_WORDS.kinds[cap_kind as (typeof CAP_KINDS)[number]], cap),
     options: (options as Option[]).map((option) => BOARDS_WORDS.optionWords[option]),
+  };
+}
+
+// ------------------------------------------------------------------------------------------------ the watches and the matches (slice GG4f1)
+
+/** The matches' census (slice GG4f1): `MatchSuggestions`, `MatchSuggestion` and `DrawnWatch` (`packages/schemas/boards.py`) and the
+ * person's own principal (`MeResponse`, `packages/schemas/rights.py`). Scenario BD's census sentences name the same, and
+ * `test/govuk/boards-matches.test.ts` BD67 changes each field in turn. */
+export const MATCH_CENSUS = {
+  MatchSuggestions: { drawn: ["suggestions", "more"], checked: [], left: [] },
+  MatchSuggestion: { drawn: ["drawn", "loaded", "score", "why"], checked: ["state"], left: [] },
+  DrawnWatch: { drawn: ["element_id", "owner"], checked: ["kind"], left: ["id", "item_id", "case_id", "dataset_id", "created_at", "ended_at"] },
+  MeResponse: { drawn: ["id"], checked: [], left: ["clearance", "org_unit", "roles", "receivable_handling_codes"] },
+} as const;
+
+/** One suggestion as the page says it, with its decisions' addresses when the reader may draw on the board. */
+export interface SuggestionView {
+  says: string;
+  drawnLabel: string;
+  loadedLabel: string;
+  same: string | undefined;
+  different: string | undefined;
+  sameWords: string;
+  differentWords: string;
+  drawnId: string;
+  loadedId: string;
+}
+
+export interface MatchesView {
+  suggestions: SuggestionView[];
+  more: boolean;
+}
+
+export const decideHref = (caseId: string, boardId: string, same: boolean, drawn: string, loaded: string): string =>
+  `${boardHref(caseId, boardId)}&decide=${same ? "same" : "different"}&drawn=${encodeURIComponent(drawn)}&loaded=${encodeURIComponent(loaded)}`;
+
+/** The route's `MatchSuggestions` as the page says them, or `undefined` when the body is not that answer, a suggestion's `state` is not
+ * `inferred`, or its drawn item is not one the board shows (said as the part's could-not-be-read sentence, never as an empty list). */
+export function matchesView(caseId: string, boardId: string, body: unknown, board: BoardView): MatchesView | undefined {
+  if (!isObject(body) || !Array.isArray(body["suggestions"]) || typeof body["more"] !== "boolean") return undefined;
+  const out: SuggestionView[] = [];
+  for (const row of body["suggestions"] as unknown[]) {
+    if (!isObject(row)) return undefined;
+    const { drawn, loaded, score, why, state } = row;
+    if (!isFilled(drawn) || !isNumber(score) || score < 0 || score > 1 || !isFilled(why) || state !== "inferred") return undefined;
+    const node = nodeOf(loaded);
+    const drawnLabel = board.labels[drawn];
+    if (node === undefined || node.drawn !== undefined || drawnLabel === undefined) return undefined;
+    const loadedLabel = itemLabel(node);
+    const mayDecide = board.draw !== undefined;
+    out.push({
+      says: BOARDS_WORDS.looksLike(drawnLabel, loadedLabel, why, score),
+      drawnLabel,
+      loadedLabel,
+      same: mayDecide ? decideHref(caseId, boardId, true, drawn, node.id) : undefined,
+      different: mayDecide ? decideHref(caseId, boardId, false, drawn, node.id) : undefined,
+      sameWords: BOARDS_WORDS.sameLink(drawnLabel, loadedLabel),
+      differentWords: BOARDS_WORDS.differentLink(drawnLabel, loadedLabel),
+      drawnId: drawn,
+      loadedId: node.id,
+    });
+  }
+  return { suggestions: out, more: body["more"] };
+}
+
+/** The case's live drawn watches (`DrawnWatch`), by element id, with each one's owner; `undefined` when the body is not that answer. */
+export function watchesOf(body: unknown): Map<string, string> | undefined {
+  if (!Array.isArray(body)) return undefined;
+  const out = new Map<string, string>();
+  for (const row of body as unknown[]) {
+    if (!isObject(row)) return undefined;
+    const { id, item_id, element_id, case_id, dataset_id, owner, created_at, ended_at, kind } = row;
+    if (!isText(id) || !isText(item_id) || !isFilled(element_id) || !isText(case_id) || !isTextOrNull(dataset_id) || !isFilled(owner)) return undefined;
+    if (!isTime(created_at) || !isTimeOrNull(ended_at) || kind !== "drawn_watch") return undefined;
+    out.set(element_id, owner);
+  }
+  return out;
+}
+
+/** The person's own id from `GET /v1/me` (`MeResponse`), or `undefined` when the body is not that answer. */
+export function meIdOf(body: unknown): string | undefined {
+  if (!isObject(body)) return undefined;
+  const { id, clearance, org_unit, roles, receivable_handling_codes } = body;
+  if (!isFilled(id) || !isText(clearance) || !isText(org_unit) || !isTexts(roles) || !isTexts(receivable_handling_codes)) return undefined;
+  return id;
+}
+
+/** The drawn items table's Watched cell for each drawn row (question 7 (a)): "Yes: you are alerted…" for the watch's own owner, "Yes" for
+ * anyone else, nothing for an item with none; the whole column empty when the watches or the person's id could not be read. */
+export function withWatches(view: BoardView, watches: Map<string, string> | undefined, me: string | undefined): BoardView {
+  const known = watches !== undefined && me !== undefined;
+  const cell = (id: string): string => {
+    if (!known) return "";
+    const owner = watches.get(id);
+    return owner === undefined ? "" : owner === me ? BOARDS_WORDS.watchedYours : BOARDS_WORDS.watchedYes;
+  };
+  return { ...view, watchesUnread: !known, drawn: view.drawn.map((row) => ({ ...row, cells: [...row.cells, cell(row.id)] })) };
+}
+
+// ------------------------------------------------------------------------------------------------ the pictures (slice GG4f2)
+
+/** One picture as the board shows it: the picture route of its own node, through the page service's `/v1` forwarder, and its words. */
+export interface PictureView {
+  src: string;
+  alt: string;
+}
+
+/** The node's own picture route, as the browser asks it through the forwarder: the ids in the path alone (GG4a's rule). */
+export const pictureSrc = (caseId: string, boardId: string, nodeId: string): string =>
+  `/v1/investigations/${encodeURIComponent(caseId)}/boards/${encodeURIComponent(boardId)}/nodes/${encodeURIComponent(nodeId)}/picture`;
+
+/** The route's `BoardPictures` (node id to Document id) as the board shows them, in the order of the board's drawn items, or `undefined`
+ * when the body is not that answer or names a node the board does not show (said as could not be read, never drawn in part). The
+ * Document's id is read only as being text: the image's address is its node's, never the Document's. */
+export function picturesView(caseId: string, boardId: string, body: unknown, board: BoardView): PictureView[] | undefined {
+  if (!isObject(body) || !isTextMap(body["pictures"])) return undefined;
+  const pictures = body["pictures"] as Record<string, string>;
+  if (!Object.keys(pictures).every((node) => board.labels[node] !== undefined)) return undefined;
+  return board.drawnOrder.flatMap((node) => (pictures[node] === undefined ? [] : [{ src: pictureSrc(caseId, boardId, node), alt: BOARDS_WORDS.pictureAlt(board.labels[node] as string) }]));
+}
+
+// ------------------------------------------------------------------------------------------------ promotion (slice GG4f3)
+
+/** The promotions' census (slice GG4f3): `PromotionSheet`, `SheetItem`, `PromotionCheck`, `Promotion` and `LeftOut`
+ * (`packages/schemas/promotions.py`). Scenario BD's census sentences name the same; `boards-promote.test.ts` BD98 changes each in turn. */
+export const PROMOTION_CENSUS = {
+  PromotionSheet: { drawn: ["dataset_name", "policy", "items", "checks", "warnings", "recorded_as", "refused"], checked: ["board_id"], left: ["dataset_id", "highest_marking"] },
+  SheetItem: { drawn: ["item_id", "kind", "type", "label", "marking", "follows", "problems"], checked: [], left: ["element_id", "source", "target"] },
+  PromotionCheck: { drawn: ["passed", "words"], checked: [], left: ["name"] },
+  Promotion: { drawn: ["dataset_name", "proposed_at", "status", "nodes", "links"], checked: ["board_id"], left: ["id", "load_id", "trigger", "dataset_id", "case_id", "case_name", "proposed_by", "proposed_by_name", "reviewed_by", "reviewed_by_name", "reviewed_at", "reason", "left_out", "revert_command", "may_review", "why_not"] },
+  LeftOut: { drawn: ["label", "why"], checked: [], left: ["item_id"] },
+} as const;
+
+const KINDS = ["node", "link", "picture", "match"] as const;
+const POLICIES = ["author_promotes", "second_person_reviews"] as const;
+const PROMOTION_STATUSES = ["awaiting_review", "committed", "rejected", "reverted"] as const;
+const TRIGGERS: readonly string[] = ["analyst_promotion", "layer_merge", "drawn_merge"];
+
+/** The route's words, with the deployment's highest marking never named (the owner's ruling of 27 November 2026 on GG4f3's question 8b):
+ * "above this deployment's highest marking, X" and "above this deployment's highest, X" become "above the highest marking this deployment
+ * holds". The route's words are otherwise said as sent: they are written for the person. */
+export function unnamed(words: string): string {
+  return words.replace(/above this deployment's highest(?: marking)?, [^,.;:]+/g, BOARDS_WORDS.deploymentHighest);
+}
+
+interface SheetItemRead {
+  item_id: string;
+  kind: (typeof KINDS)[number];
+  type: string;
+  label: string;
+  marking: string;
+  follows: boolean;
+  problems: string[];
+}
+
+function sheetItemOf(body: unknown): SheetItemRead | undefined {
+  if (!isObject(body)) return undefined;
+  const { item_id, element_id, kind, type, label, marking, follows, source, target, problems } = body;
+  if (!isFilled(item_id) || !isText(element_id) || !KINDS.some((k) => k === kind) || !isText(type) || !isText(label) || !isText(marking)) return undefined;
+  if (typeof follows !== "boolean" || !isTextOrNull(source) || !isTextOrNull(target) || !isTexts(problems)) return undefined;
+  return { item_id, kind: kind as SheetItemRead["kind"], type, label, marking, follows, problems };
+}
+
+export interface SheetView {
+  kind: "promote-sheet";
+  title: string;
+  refused: string | undefined;
+  into: string;
+  boxes: { id: string; value: string; label: string; ticked: boolean; disabled: boolean; why: string | undefined }[];
+  goesWith: string[];
+  checks: { passed: string; words: string }[];
+  warnings: string[];
+  sameGoes: boolean;
+  recordedAs: string;
+  button: string;
+  here: string;
+  errors: { href: string; text: string }[];
+}
+
+/** The route's `PromotionSheet` as the page draws it, or `undefined` when the body is not that answer for this board. The ticks are the
+ * shared `startingTicks` (every item with no problem), unless the page is drawn again with the person's own ticks kept. */
+export function sheetView(caseId: string, boardId: string, body: unknown, ticks: ReadonlySet<string> | undefined, errors: string[]): SheetView | undefined {
+  if (!isObject(body)) return undefined;
+  const { board_id, dataset_id, dataset_name, highest_marking, policy, items, checks, warnings, recorded_as, refused } = body;
+  if (board_id !== boardId || !isTextOrNull(dataset_id) || !isTextOrNull(dataset_name) || !isText(highest_marking) || !POLICIES.some((p) => p === policy)) return undefined;
+  if (!isTexts(warnings) || !isText(recorded_as) || !isTextOrNull(refused)) return undefined;
+  const read = each(items, sheetItemOf);
+  const said = each(checks, (c) => (isObject(c) && isText(c["name"]) && typeof c["passed"] === "boolean" && isText(c["words"]) ? { passed: c["passed"], words: c["words"] } : undefined));
+  if (read === undefined || said === undefined) return undefined;
+  // The shared ticks (every item with no problem), from the items as read: the fields it does not need are given as empty.
+  const starting = startingTicks(read.map((i) => ({ ...i, element_id: "", source: null, target: null })));
+  const ticked = ticks ?? starting;
+  const kindSaid = (i: SheetItemRead): string => `${BOARDS_WORDS.kindWords[i.kind]}: ${i.label} (${i.type}, ${i.marking})`;
+  const name = typeof dataset_name === "string" ? dataset_name : BOARDS_WORDS.theDataset;
+  return {
+    kind: "promote-sheet",
+    title: BOARDS_WORDS.promoteTitle(name),
+    refused: typeof refused === "string" ? unnamed(refused) : undefined,
+    into: BOARDS_WORDS.promoteInto(name, policy === "author_promotes"),
+    boxes: read.flatMap((i) => (i.follows ? [] : [{ id: `promote-${i.item_id}`, value: i.item_id, label: kindSaid(i), ticked: i.problems.length === 0 && ticked.has(i.item_id), disabled: i.problems.length > 0, why: i.problems.length > 0 ? BOARDS_WORDS.cannotGo(i.problems.map(unnamed)) : undefined }])),
+    goesWith: read.flatMap((i) => (i.follows ? [kindSaid(i)] : [])),
+    checks: said.map((c) => ({ passed: c.passed ? BOARDS_WORDS.passed : BOARDS_WORDS.notPassed, words: unnamed(c.words) })),
+    warnings: warnings.map(unnamed),
+    sameGoes: read.some((i) => i.kind === "match" && i.problems.length === 0),
+    recordedAs: unnamed(recorded_as),
+    button: policy === "author_promotes" ? BOARDS_WORDS.promoteButton : BOARDS_WORDS.reviewButton,
+    here: boardHref(caseId, boardId),
+    errors: errors.map((text) => ({ href: "#promote-items", text: unnamed(text) })),
+  };
+}
+
+interface PromotionRead {
+  dataset_name: string;
+  proposed_at: string;
+  status: (typeof PROMOTION_STATUSES)[number];
+  nodes: number;
+  links: number;
+  left_out: { label: string; why: string }[];
+}
+
+function leftOutOf(body: unknown): { label: string; why: string } | undefined {
+  if (!isObject(body) || !isText(body["item_id"]) || !isText(body["label"]) || !isText(body["why"])) return undefined;
+  return { label: body["label"], why: body["why"] };
+}
+
+/** A `Promotion` read strictly, of this board; `undefined` when it is not one. */
+export function promotionRead(body: unknown, boardId: string): PromotionRead | undefined {
+  if (!isObject(body)) return undefined;
+  const b = body;
+  const texts = ["id", "load_id", "dataset_id", "dataset_name", "case_id", "case_name", "proposed_by", "proposed_by_name"].every((k) => isText(b[k]));
+  const maybe = ["reviewed_by", "reviewed_by_name", "reason", "revert_command", "why_not"].every((k) => isTextOrNull(b[k]));
+  if (!texts || !maybe || !TRIGGERS.includes(b["trigger"] as string) || b["board_id"] !== boardId || !isTime(b["proposed_at"]) || !isTimeOrNull(b["reviewed_at"])) return undefined;
+  if (!PROMOTION_STATUSES.some((s) => s === b["status"]) || !isCount(b["nodes"]) || !isCount(b["links"]) || typeof b["may_review"] !== "boolean") return undefined;
+  const left = each(b["left_out"], leftOutOf);
+  if (left === undefined) return undefined;
+  return { dataset_name: b["dataset_name"] as string, proposed_at: b["proposed_at"] as string, status: b["status"] as PromotionRead["status"], nodes: b["nodes"] as number, links: b["links"] as number, left_out: left };
+}
+
+/** *Promotions from this board* as the page draws it: what each added, its status, the dataset and when, in the route's order; `undefined`
+ * when the body is not that answer. Who proposed or reviewed, the reason, the command and every id are left out. */
+export function promotionsView(body: unknown, boardId: string): { label: string; cells: string[] }[] | undefined {
+  if (!isObject(body)) return undefined;
+  const read = each(body["promotions"], (p) => promotionRead(p, boardId));
+  if (read === undefined) return undefined;
+  return read.map((p) => ({ label: addsInWords(p), cells: [STATUS_WORDS[p.status], p.dataset_name, utcStampOf(p.proposed_at)] }));
+}
+
+/** What the board's next view says after a promotion, from the post's own answer: the dataset by the answer's `status` (never the sheet's
+ * policy), what went, and every item left out with its reason (rule 2). `undefined` when the answer cannot be read. */
+export function promotedSaid(body: unknown, boardId: string): { words: string; more: string[]; list: { label: string; why: string }[] } | undefined {
+  const p = promotionRead(body, boardId);
+  if (p === undefined) return undefined;
+  return {
+    words: p.status === "committed" ? BOARDS_WORDS.promotedInto(p.dataset_name) : BOARDS_WORDS.sentForReview(p.dataset_name),
+    more: [BOARDS_WORDS.whatWent(addsInWords(p))],
+    list: p.left_out.map((l) => ({ label: l.label, why: unnamed(l.why) })),
   };
 }

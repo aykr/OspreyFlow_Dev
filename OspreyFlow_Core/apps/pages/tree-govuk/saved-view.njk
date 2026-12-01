@@ -60,6 +60,7 @@
 {% block content %}
 {% if view.kind == "view" %}
 <h1>{{ view.name }}</h1>
+{% if view.resolveSaid %}{% if view.resolveSaid.problem %}<div class="govuk-error-summary" role="alert" tabindex="-1" id="resolve-said"><p>{{ view.resolveSaid.says }}</p></div>{% else %}<div class="govuk-notification-banner" role="status" id="resolve-said"><p>{{ view.resolveSaid.says }}</p></div>{% endif %}{% endif %}
 <p><a href="#matrix-heading">{{ matrixWords.skip }}</a></p>
 <p>{{ words.lede }}</p>
 {% if view.missing %}<p class="govuk-inset-text">{{ view.missing }}</p>{% endif %}
@@ -99,6 +100,25 @@
 {% endfor %}</tbody>
 </table>{% else %}<p>{{ view.firstSeen.said }}</p>{% endif %}
 </section>{% endif %}
+{#- GG2h3: two of the view's own items linked as the same or marked as not the same, with scripts off, to a reader who may resolve
+    entities here (`server/viewResolution.ts`). Each form posts to the page service with its anti-forgery token and comes back here. -#}
+{% if view.resolve %}{% set r = view.resolve.words %}
+{% for kind, title, send in [["link", r.linkTitle, r.link], ["split", r.splitTitle, r.split]] %}<section aria-labelledby="resolve-{{ kind }}-heading">
+<h2 id="resolve-{{ kind }}-heading">{{ title }}</h2>
+<form method="post" action="{{ view.resolveAction }}" aria-labelledby="resolve-{{ kind }}-heading">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="view" value="{{ view.viewId }}">
+<input type="hidden" name="kind" value="{{ kind }}">
+<p class="govuk-hint" id="resolve-{{ kind }}-hint">{{ r.hint }}</p>
+{% for which, label, at in [["a", r.first, 0], ["b", r.second, 1]] %}<div class="govuk-form-group"><label class="govuk-label" for="resolve-{{ kind }}-{{ which }}">{{ label }}</label>
+<select class="govuk-select" id="resolve-{{ kind }}-{{ which }}" name="node_{{ which }}">{% for item in view.resolve.items %}<option value="{{ item.id }}"{% if loop.index0 == at %} selected{% endif %}>{{ item.label }}</option>{% endfor %}</select></div>
+{% endfor %}<div class="govuk-form-group"><label class="govuk-label" for="resolve-{{ kind }}-reason">{{ r.reason }}</label>
+<textarea class="govuk-textarea" id="resolve-{{ kind }}-reason" name="reason" rows="2" aria-describedby="resolve-{{ kind }}-hint"></textarea></div>
+<button type="submit" class="govuk-button">{{ send }}</button>
+</form>
+</section>
+{% endfor %}{% endif %}
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "too-large" %}

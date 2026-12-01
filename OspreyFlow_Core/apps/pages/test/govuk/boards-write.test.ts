@@ -458,7 +458,8 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     expect(form?.hidden).toEqual({ _csrf: w.csrf, action: "share" });
     expect(form?.inner).toMatch(new RegExp(`<button type="submit"[^>]*>\\s*${SHARE}\\s*</button>`));
     expect(mainText(before.text)).toContain(NOT_UNDONE);
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}/b-quay`, ...FRAME_READS]);
+    // The board, then (since GG4f1) its matches, the case's drawn watches and the person's own id.
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}/b-quay`, `GET ${base()}/b-quay/matches`, `GET /v1/investigations/${CASE}/drawn-watches`, "GET /v1/me", `GET ${base()}/b-quay/pictures`, `GET ${base()}/b-quay/promotions`, ...FRAME_READS]);
     w.conduit.calls.splice(0);
     const res = await share(w, "b-quay");
     expect(redirectProblems(res, boardOfPath("b-quay"))).toEqual([]);
@@ -648,7 +649,7 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     const board = await getAs(w, boardOfPath("b-quay"));
     expect(formProblems(board.text, w.csrf)).toEqual([]);
     // Drawing's links (slice GG4d) come before the board's own writes: one item shown, so no link is offered.
-    expect(stops(board.text)).toEqual(["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: Add an item", "a: Change Tall man", "a: Withdraw Tall man", `button: ${SHARE}`, "a: Delete this board", "a: Back to this case's boards", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(stops(board.text)).toEqual(["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: Add an item", "a: Change Tall man", "a: Picture Tall man", "a: Withdraw Tall man", `button: ${SHARE}`, "a: Delete this board", "a: Back to this case's boards", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     const asked = await getAs(w, confirmOf("b-quay"));
     expect(formProblems(asked.text, w.csrf)).toEqual([]);
     expect(stops(asked.text)).toEqual(["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "button: Delete board", "a: Cancel and go back to the board", "a: Back to Home", ...FOOTER_TAB_STOPS]);

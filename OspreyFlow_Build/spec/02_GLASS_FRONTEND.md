@@ -2140,6 +2140,39 @@ style loads), built alone by `buildDrawingModule("map")` with `maplibre-gl` its 
 `apps/pages/test/server/forward-range.test.ts`, `glyphs.test.ts` and `test/csp/map-module.spec.ts` (Scenario MP in
 `08_ACCEPTANCE_SCENARIOS.md`). A case's map page itself is slice GG5b2's.
 
+**Rotation and pitch on a site plan's page (slice GG5e2; backlog row N22, D48; the owner's answer of 27 November 2026 to GG5e2's
+Q1 (a)).** On a site plan's page, with scripts on, the map offers six buttons, each a `<button>` in the tab order, each a keyboard
+action of the page's own (`SITE_PLAN_ACTIONS`): **Turn to the plan** (the map's bearing set to the plan's own, so the plan's top
+points up the screen), **North up** (bearing 0), **Turn left 15°** and **Turn right 15°**, and **Tilt 30°**, **Tilt 60°** and
+**Flat** (pitch 30, 60 and 0; 60 is MapLibre's own most). The plan's bearing is `planBearing` (`packages/glass-shared/src/site/`):
+the direction from the top-left to the top-right control point, a quarter turn back, in whole degrees east of north, 0 to 359; a
+plan whose four points run the other way round (placed in mirror order, which nothing refuses) is answered `mirrored`, and the page
+says so and offers no Turn to the plan. The page writes a bearing from 0 to 359 into its address (`&bearing=`, `&pitch=`), so a
+reload or a shared link keeps the view; MapLibre reads a bearing back from −180 to 180, and the page compares like with like. An
+out-of-range `bearing` or `pitch` in the address is said in words and ignored. With scripts off nothing turns: the plan's picture is
+shown as uploaded, with the sentence "The top of this plan points 135° east of north" (or west). MapLibre's own keys (Shift and the
+arrows) turn and tilt the map when it has focus. A map that draws the graph over it (GG5f) cannot turn or tilt: the layer resets
+both, so it offers none of these, said in words.
+
+**The graph over a case's map on the page service (slice GG5f; ADR-152 decision 9; the owner's (a) to GG5f's questions 1, 2, 4, 5,
+6 and 8).** On a case's map page (`/cases/map`), the view's located nodes and the links between two of them are drawn by Sigma 4,
+bound to MapLibre by `@sigma/layer-maplibre` 4.0.1 (pinned exactly in `apps/pages`, and held to the workspace's copy by I20's check),
+so the graph draws over the map in the same projection: each node at MapLibre's projection of its place, within a pixel. The graph
+replaces GG5b's circles. The layer makes the map itself, non-interactive, from the style the module gives it (the basemap alone, so
+the package's default style address is never asked for), and Sigma's camera moves both: the zoom buttons, the arrows, `+` and `-`,
+and `]` and `[` (the next and the previous place, centred and named in a live line) all move Sigma's camera, which the map follows.
+The map stays north up and flat, and the page says so. Sigma is given `MAP_SIGMA_SETTINGS` (`packages/glass-shared/src/map/`: a
+node's size in screen pixels, unscaled by zoom; labels from five pixels), the one set both front ends read, in `options.settings`.
+The map is ready (`data-graph-state="ready"`) only once Sigma has drawn a frame after the map's `load` (the layer follows Sigma's
+camera only from then), the map has gone idle after it, and Sigma has drawn again. A browser with no WebGL 2 is told so in the
+map's place, with the tables whole. With scripts off, or beside the map, the page lists every link of the view in a links table
+(its two ends by name, its type, and whether it is drawn: a link with an end that has no map position is listed and says so,
+never dropped), with a link to the view's Matrix. The bundle rule reads a scoped import by its first two segments
+(`apps/pages/scripts/assets.mjs`'s `drawingAllowed`), so the map module may import `maplibre-gl`, `sigma` and
+`@sigma/layer-maplibre` and nothing else of `@sigma/*`; a named package's own declared dependency (`@sigma/utils`, the layer's) is
+that package's, and refused from a page's own source. Proved by `apps/pages/test/govuk/case-map-graph.test.ts` and
+`case-map-graph.spec.ts` (Scenario MP's rows MP77 to MP91).
+
 The bundled basemap and its overlays (the heat layer, a trail, a boundary) take their colours from
 the themed palette (ADR-070) and are drawn again when the theme changes: land the raised surface,
 water the sequential ramp's second step, lines the strong border, labels the primary text. Until

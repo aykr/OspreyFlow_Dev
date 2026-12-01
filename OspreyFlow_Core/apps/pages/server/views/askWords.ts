@@ -25,10 +25,13 @@
  * sorts or counts (decision 5). What a reader may see is the route's to decide (`QuestionsService.history`, rule 3). Plain words,
  * British English.
  */
-import { MODEL_DEADLINE_MS, MODEL_DEADLINE_WORDS, candidateLabel, candidateSource, utcStampOf } from "@ospreyflow/glass-shared";
-import type { EmailCandidate } from "@ospreyflow/glass-shared";
+import { MODEL_DEADLINE_MS, MODEL_DEADLINE_WORDS, answerIds, answerViewName, candidateLabel, candidateSource, utcStampOf } from "@ospreyflow/glass-shared";
+import type { AnswerIds, EmailCandidate } from "@ospreyflow/glass-shared";
+
+import { ADD_WORDS } from "./batchWords.js";
 
 const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const COUNT = new Intl.NumberFormat("en-GB");
 
 export const ASK_WORDS = {
   title: "Ask & Chat",
@@ -62,7 +65,9 @@ export const ASK_WORDS = {
 
 /** Each model the page reads: the fields it draws and the fields it leaves out (Scenario AC names the same). */
 export const CENSUS = {
-  QuestionAnswer: { drawn: ["question", "answer", "citations", "candidates", "unplaced", "created_at", "graph_citations", "engine", "model", "read", "search_citations"], left: ["id", "author", "author_name"] },
+  // An answer's `id` is drawn only as its actions' hidden value (slice GA1e), never as words; its markers' `node_ids` and `link_ids` are never
+  // on the page: the server half reads them again after a post (`answerNamed`).
+  QuestionAnswer: { drawn: ["question", "answer", "citations", "candidates", "unplaced", "created_at", "graph_citations", "engine", "model", "read", "search_citations", "id"], left: ["author", "author_name"] },
   Citation: { drawn: ["title"], left: ["document_id"] },
   ExtractionCandidateRecord: { drawn: ["id", "entity_type", "properties", "confidence", "model", "status"], left: ["document_id", "locator", "excerpt_hash", "handling", "owning_unit", "created_by", "created_at", "reviewed_by", "reviewed_at", "node_id", "dataset_id", "view_id"] },
   GraphCitation: { drawn: ["label", "about"], left: ["number", "node_ids", "link_ids"] },
@@ -133,19 +138,21 @@ interface Read {
   more: boolean;
 }
 
-/** What `isAnswer` has proved of an answer, in the fields the page draws. */
+/** What `isAnswer` has proved of an answer, in the fields the page draws, and the markers' ids its actions are worked out from (slice
+ * GA1e), which are never drawn. */
 interface Answer {
+  id: string;
   question: string;
   answer: string;
   citations: { title: string | null }[];
   candidates: EmailCandidate[];
   unplaced: number;
   created_at: string;
-  graph_citations: { label: string; about: string }[];
+  graph_citations: { label: string; about: string; node_ids: string[]; link_ids: string[] }[];
   engine: string | null;
   model: string | null;
   read: Read | null;
-  search_citations: { label: string; name: string; type: string; why: string }[];
+  search_citations: { label: string; name: string; type: string; why: string; node_ids: string[] }[];
 }
 
 // ---------------------------------------------------------------------------------------------------- the view
@@ -207,6 +214,9 @@ export interface Entry {
   /** Whether any proposal is still pending: what a review does is then said once, above them (slice GA1c). */
   reviewable: boolean;
   unplaced: string | undefined;
+  /** What the answer's actions are drawn with (slice GA1e), when its markers stand for any item: its own id, only as their hidden value;
+   * whether it has a node to save; the view's name offered; and its question, said for a screen reader. Never an item's id (rule 7). */
+  items: { id: string; save: boolean; name: string; forQuestion: string } | undefined;
 }
 
 export type AskView = { kind: "none" } | { kind: "conversation"; entries: Entry[] };
@@ -229,7 +239,14 @@ function entryOf(answer: Answer): Entry {
     })),
     unplaced: answer.unplaced > 0 ? ASK_WORDS.unplaced(answer.unplaced) : undefined,
     reviewable: answer.candidates.some((candidate) => candidate.status === "pending"),
+    items: itemsOf(answer, answerIds(answer)),
   };
+}
+
+/** An answer's actions, or none when its markers stand for no item (slice GA1e; as the workspace's `AnswerActions` draws them). */
+function itemsOf(answer: Answer, ids: AnswerIds): Entry["items"] {
+  if (ids.nodeIds.length === 0 && ids.linkIds.length === 0) return undefined;
+  return { id: answer.id, save: ids.nodeIds.length > 0, name: answerViewName(answer.question), forQuestion: ACTION_WORDS.forQuestion(answer.question) };
 }
 
 /** The page's view of `GET /v1/investigations/{id}/questions`, every answer in the order sent (oldest first), or `undefined` when the
@@ -346,13 +363,19 @@ export const EXTRACT_FILES = "extract_files";
  * Editor or Author (`GET /v1/investigations`, as the case's page reads the level). `undefined` when either body is not the route's:
  * nothing is offered, and it is said. Words only: the routes refuse a post all the same.
  */
-export function offers(rights: unknown, cases: unknown, caseId: string): { ask: boolean; review: boolean } | undefined {
+export function offers(rights: unknown, cases: unknown, caseId: string): { ask: boolean; review: boolean; show: boolean; save: boolean } | undefined {
   if (!isObject(rights) || !isTexts(rights["rights"])) return undefined;
   if (!Array.isArray(cases) || !(cases as unknown[]).every((row) => isObject(row) && isText(row["id"]) && oneOf(LEVELS)(row["level"]))) return undefined;
   const held = rights["rights"] as string[];
   const level = (cases as Record<string, unknown>[]).some((row) => row["id"] === caseId && ASKING_LEVELS.includes(row["level"] as string));
-  return { ask: level && held.includes(ASK_MODEL), review: level && held.includes(EXTRACT_FILES) };
+  const anyLevel = (cases as Record<string, unknown>[]).some((row) => row["id"] === caseId);
+  // Slice GA1e, as the routes are: *Show all on graph* adds to the case's graph (`investigate` at Editor or Author, `InvestigationEditorDep`);
+  // *Save as a view* saves a view private to its maker (`investigate`, the Viewer's gate).
+  return { ask: level && held.includes(ASK_MODEL), review: level && held.includes(EXTRACT_FILES), show: level && held.includes(INVESTIGATE), save: anyLevel && held.includes(INVESTIGATE) };
 }
+
+/** The right both of an answer's writes ask (slice GA1e). */
+export const INVESTIGATE = "investigate";
 
 export type AskAction = "check" | "ask";
 export type ReviewAction = "accept" | "reject";
@@ -384,6 +407,99 @@ export const REVIEW_WORDS = {
   notMadeTitle: "Your review may not have been made",
   notMade: "No answer came back from the server, so the review may or may not have been made. Look at the case's conversation before you try again.",
 } as const;
+
+// ---------------------------------------------------------------------------------------------------- an answer's actions (slice GA1e)
+
+/**
+ * *Show all on graph* and *Save as a view* under an answer (slice GA1e; v0.6.0 #5 and ADR-145 Amendment 17 as the workspace built them;
+ * scenario AC's rows AC59 to AC72). The two actions' names, the group's and the saved sentence are the workspace's (`AnswerActions.tsx`,
+ * `App.tsx`), held to them by the scenario test; the cap's refusal and the Editor's level are the add-by-list page's (`batchWords.ts`), and
+ * the cap's own sentence the shared package's (`capSentence`, through `capOf`). The rest are this page's own.
+ */
+export const ACTION_WORDS = {
+  items: "This answer's items",
+  showAll: "Show all on graph",
+  saveAsView: "Save as a view",
+  viewName: "View name",
+  forQuestion: (question: string): string => ` for “${question}”`,
+  put: (n: number): string => `${COUNT.format(n)} ${n === 1 ? "item" : "items"} put on the case's graph.`,
+  notShown: (n: number): string => `${COUNT.format(n)} could not be shown.`,
+  capTitle: ADD_WORDS.capTitle,
+  nothingAdded: ADD_WORDS.nothingAdded,
+  keepsAll: "Save as a view keeps them all: a saved view is not drawn on the graph, so the graph's limit does not apply to it.",
+  saveSmaller: ADD_WORDS.saveSmaller,
+  editorNeeded: ADD_WORDS.editorNeeded,
+  cannotAddTitle: "You cannot change this case's graph",
+  cannotSaveTitle: "You cannot save views in this case",
+  notAddedTitle: "This answer's items may not have been put on the graph",
+  notAdded: "No answer came back from the server, so this answer's items may or may not have been put on the case's graph. Look at the live graph before you try again.",
+  toGraph: "Go to the live graph",
+  notAddedAsIs: "This answer's items could not be put on the case's graph as they are. Nothing was added.",
+  saved: (name: string): string => `Saved as a view: ${name}.`,
+  open: "Open the view",
+  tooManyToSave: (n: number): string => `This answer stands for ${COUNT.format(n)} items; a view can hold at most 10,000. Nothing was saved.`,
+  enterName: "Enter a name for the view",
+  longName: "The name must be 200 characters or fewer",
+  notSavedTitle: "The view may not have been saved",
+  notSaved: "No answer came back from the server, so the view may or may not have been saved. Look at the case's saved views before you try again.",
+  toViews: "Go to the case's saved views",
+  cannotSave: "You cannot save views in this case. Nothing was saved.",
+  notSavedAsIs: "The view could not be saved as it is. Nothing was saved.",
+} as const;
+
+/** What each of the two writes sends of its request model, and what it leaves out (Scenario AC's "Sent, by field name" sentence names the
+ * same, and the scenario test holds both to the models' fields). */
+export const ACTION_SENT = {
+  AddByIdsRequest: { sent: ["node_ids", "link_ids"], left: [] },
+  CaseViewInput: { sent: ["name", "node_ids"], left: ["filter", "layout", "threshold", "window"] },
+} as const;
+
+/** The view's name offered for an answer: the shared package's, as the workspace offers it. */
+export const answerName = (question: string): string => answerViewName(question);
+
+/** A saved view holds at most 10,000 chosen nodes, and its name 1 to 200 characters (`CaseViewInput`), counted by code point. */
+export const MAX_VIEW_NODES = 10_000;
+export const MAX_VIEW_NAME = 200;
+
+export type ActionKind = "show" | "save";
+
+/** An action's form as posted: exactly `action` (`show`, or `save` with its `name`) and `answer_id`, each once (and the anti-forgery
+ * token, checked before); `undefined` for anything else. Whether the answer's id is a plain value is the page's own check (`plain`). */
+export function actionFields(posted: unknown): { action: ActionKind; answerId: string; name?: string } | undefined {
+  if (!isObject(posted)) return undefined;
+  const { action, answer_id: answerId, name, ...rest } = posted;
+  if (Object.keys(rest).some((key) => key !== "_csrf") || typeof answerId !== "string") return undefined;
+  if (action === "show") return name === undefined ? { action, answerId } : undefined;
+  if (action === "save") return typeof name === "string" ? { action, answerId, name } : undefined;
+  return undefined;
+}
+
+/** The answer of that id in the conversation as the route sent it (read with the strict reader): its position, its question and its
+ * items as the shared package works them out; `null` when it is not in this reader's conversation; `undefined` when the body is not the
+ * route's. */
+export function answerNamed(body: unknown, answerId: string): { at: number; question: string; ids: AnswerIds } | null | undefined {
+  if (!Array.isArray(body) || !(body as unknown[]).every(isAnswer)) return undefined;
+  let at = 0;
+  for (const answer of body as Answer[]) {
+    at += 1;
+    if (answer.id === answerId) return { at, question: answer.question, ids: answerIds(answer) };
+  }
+  return null;
+}
+
+/** What is wrong with a view's name before anything is sent: spaces at either end are taken off, as the workspace's form takes them. */
+export function viewNameProblem(name: string): string | undefined {
+  const trimmed = name.trim();
+  if (trimmed === "") return ACTION_WORDS.enterName;
+  if ([...trimmed].length > MAX_VIEW_NAME) return ACTION_WORDS.longName;
+  return undefined;
+}
+
+/** `AddedByIds` read strictly: how many of the ids asked for are not on the graph after the add; `undefined` when it is not one. */
+export function notShownOf(body: unknown): number | undefined {
+  if (!isObject(body) || !isObject(body["outcome"]) || !isObject(body["outcome"]["delta"]) || !isCount(body["not_shown"])) return undefined;
+  return body["not_shown"] as number;
+}
 
 export function askFields(posted: unknown): { question: string; action: AskAction } | undefined {
   if (!isObject(posted)) return undefined;

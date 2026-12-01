@@ -37,6 +37,8 @@ const assertion = (item: string, label: string): NonNullable<Item["drawn"]> => (
 const ITEMS: Item[] = [
   { id: "k-vessel", type: "Vessel", properties: { name: "Evening Tide" }, marking: "OFFICIAL" },
   { id: "k-tall", type: "Person", properties: {}, marking: "OFFICIAL", drawn: assertion("i-k-tall", "Tall man") },
+  // On no board: a loaded item the matcher finds alike (slice GG4f1), in no table.
+  { id: "k-mann", type: "Person", properties: { given_names: "Tom", family_name: "Mann" }, marking: "OFFICIAL" },
 ];
 const LINKS: Link[] = [{ id: "k-boards", type: "BOARDS", source: "k-tall", target: "k-vessel", marking: "OFFICIAL", drawn: assertion("i-k-boards", "Boards at night") }];
 const BOARDS: Board[] = [
@@ -60,14 +62,21 @@ export const CONFIRM_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOP
 export const EMPTY_PATH = `/cases/boards?case=${CASE}&board=k-empty`;
 /** The rights of a person who may make, share and delete boards. */
 export const DRAWS = ["investigate", "draw_on_boards"];
+/** The rights of a person who may also promote from a board (slice GG4f3). */
+export const PROMOTES = ["investigate", "draw_on_boards", "promote_to_dataset"];
 
 /** The boards, items and links the service is started against. */
 export interface BoardsWorld {
   boards: Board[];
   items: Item[];
   links: Link[];
+  /** GG4e2: the layout route's answer in place of its own, and each body it was sent. */
+  layout_answer?: { status: number; body: unknown };
+  layout_calls?: string[];
+  /** The suggestions the matches route sends (slice GG4f1): none unless given. */
+  matches?: { drawn: string; loaded: string; score: number; why: string }[];
 }
-export const KEYBOARD_WORLD: BoardsWorld = { boards: BOARDS, items: ITEMS, links: LINKS };
+export const KEYBOARD_WORLD: BoardsWorld = { boards: BOARDS, items: ITEMS, links: LINKS, matches: [{ drawn: "k-tall", loaded: "k-mann", score: 0.8, why: "a name alike" }] };
 export const KEYBOARD_CASE = CASE;
 export const KEYBOARD_PERSON = ME;
 
@@ -79,6 +88,9 @@ export async function withBoards(assets: Assets, run: (base: string) => Promise<
     boards: world.boards,
     items: world.items,
     links: world.links,
+    ...(world.layout_answer ? { layout_answer: world.layout_answer } : {}),
+    ...(world.layout_calls ? { layout_calls: world.layout_calls } : {}),
+    matches: world.matches ?? [],
   });
   const cases = await casesConduit({
     readers: [{ token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "author" } }],
