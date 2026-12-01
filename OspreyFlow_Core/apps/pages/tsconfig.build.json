@@ -8,6 +8,9 @@
     "paths": {
       "@ospreyflow/glass-shared": [
         "./server/types/glassShared.d.ts"
+      ],
+      "@ospreyflow/glass-shared/*": [
+        "./server/types/glassShared/*"
       ]
     }
   },
