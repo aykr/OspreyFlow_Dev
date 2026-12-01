@@ -520,7 +520,9 @@ def runtime_problems(lock: dict[str, Any], dockerfile: str) -> list[str]:
 def test_fr20_the_page_services_default_build_holds_no_identity_file(pages_default: dict[str, bytes], faces: dict[str, str]) -> None:
     """FR20: the default build's `dist` holds no face by hash, name or folder, no `@font-face` for it, no crown and no identity
     folder; and the run-time `node_modules` is kept free of it (the lockfile's closure and the Dockerfile's prune)."""
-    assert "server/main.js" in pages_default and "tree-govuk/layout.njk" in pages_default  # a real build, not an empty folder
+    # A real build, not an empty folder: since 0.7.5 (S3) the GOV.UK tree's layout is `views/layout.njk`, the pack's frame.
+    assert "server/main.js" in pages_default and "tree-govuk/home.njk" in pages_default
+    assert "views/layout.njk" in pages_default and "packs/govuk/frame.njk" in pages_default
     assert pages_build_problems(pages_default, faces) == []
     assert runtime_problems(json.loads(LOCKFILE.read_text("utf-8")), PAGES_DOCKERFILE.read_text("utf-8")) == []
 

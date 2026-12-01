@@ -16,6 +16,9 @@
  *  - a setting printed unescaped or evaluated as a template                                        -> TH49
  *  - any of this on the Default tree                                                                -> TH50
  *  - `start.ts` not making the source on the GOV.UK tree                                           -> FR35
+ * Since 0.7.5 (S3) the frame is the design-system pack's (`packages/themes/govuk/frame.njk`): the header names the service, else the
+ * organisation (the organisation is the footer's Run by), never the product (REQ-062); the places and the wider list's header links are
+ * the items of GOV.UK Frontend's service navigation, its nav labelled Places.
  * The fixture Conduit (`adminThemesConduit.ts`) answers the public reads as the real routes do, headers included, and can be made to
  * answer as a hand-edited file would, or not at all (rule 15). Synthetic throughout (rule 9).
  */
@@ -138,12 +141,21 @@ const headerOf = (html: string): string => /<header\b[^>]*>([\s\S]*?)<\/header>/
 const footerOf = (html: string): string => /<footer\b[^>]*>([\s\S]*?)<\/footer>/.exec(strip(html))?.[1] ?? "";
 const bannerOf = (html: string): string => /<div\b[^>]*aria-label="Service phase"[^>]*>([\s\S]*?)<\/div>/.exec(strip(html))?.[1] ?? "";
 const titleOf = (html: string): string => textOf(/<title>([\s\S]*?)<\/title>/.exec(html)?.[1] ?? "");
+/** The header's navigation, labelled Places: the places the person's rights open, then the wider list's header links. */
+const placesNavOf = (html: string): string => /<nav\b[^>]*\baria-label="Places"[^>]*>([\s\S]*?)<\/nav>/.exec(headerOf(html))?.[1] ?? "";
+/** Each link of the Places navigation: its words, its address and its rel. */
+const navLinks = (html: string): [string, string | undefined, string | undefined][] =>
+  [...placesNavOf(html).matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => [
+    textOf(m[2] as string),
+    /\shref="([^"]*)"/.exec(m[1] as string)?.[1],
+    /\srel="([^"]*)"/.exec(m[1] as string)?.[1],
+  ]);
 /** The parts of the frame the appearance draws: the header without the person's places and account, the banner, the footer, the title. */
 const appearanceOf = (html: string): string =>
   [
     headerOf(html)
-      .replace(/<nav class="govuk-places"[\s\S]*?<\/nav>/, "")
-      .replace(/<div class="app-header__account">[\s\S]*?<\/div>/, ""),
+      .replace(/<nav\b[^>]*\baria-label="Places"[\s\S]*?<\/nav>/, "")
+      .replace(/<div class="app-account">[\s\S]*?<\/div>/, ""),
     bannerOf(html),
     footerOf(html),
     titleOf(html),
@@ -199,8 +211,9 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     const w = await world();
     const who = await signIn(w.app);
     const html = (await getAs(w.app, who.cookie)).text;
-    expect(textOf(headerOf(html))).toContain("A department");
+    // The header names the service (REQ-062); the organisation is the footer's Run by, below.
     expect(textOf(headerOf(html))).toContain("Test service");
+    expect(textOf(headerOf(html))).not.toContain("OspreyFlow");
     expect(titleOf(html)).toMatch(/· Test service$/);
     expect(textOf(bannerOf(html))).toContain("Beta");
     expect(textOf(bannerOf(html))).toContain("This is a new service.");
@@ -259,7 +272,8 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     const someone = await signIn(cold.app);
     const page = await getAs(cold.app, someone.cookie);
     expect(page.status).toBe(200);
-    expect(textOf(headerOf(page.text))).toContain("Environment department");
+    expect(textOf(headerOf(page.text))).toContain("Environment service");
+    expect(textOf(footerOf(page.text))).toContain("Run by Environment department");
     expect(textOf(bannerOf(page.text))).toContain("From the environment.");
     expect(cold.logs).toContain(APPEARANCE_LOG.unreachable);
   });
@@ -280,7 +294,7 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
       const w = await world({ answers: { "GET /v1/appearance": { status: 200, body } } });
       const who = await signIn(w.app);
       const html = (await getAs(w.app, who.cookie)).text;
-      expect(textOf(headerOf(html)), JSON.stringify(body)).toContain("Environment department");
+      expect(textOf(headerOf(html)), JSON.stringify(body)).toContain("Environment service");
       expect(html, JSON.stringify(body)).not.toContain("Test service");
       expect(w.logs, JSON.stringify(body)).toContain(APPEARANCE_LOG.invalid);
     }
@@ -303,7 +317,10 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     const header = headerOf((await getAs(w.app, who.cookie)).text);
     const images = [...header.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]);
     expect(images).toEqual([`<img class="app-header__logo" src="/v1/appearance/logo?v=${sha(PNG)}" alt="">`]);
-    expect(header).toMatch(/<img class="app-header__logo"[^>]*>\s*<span class="brand-mark__name">A department<\/span>/);
+    // The name beside it, as text: the service navigation's service name follows the image.
+    expect(header).toMatch(
+      /<img class="app-header__logo"[^>]*>\s*<div class="govuk-service-navigation__container">\s*<span class="govuk-service-navigation__service-name">\s*<a href="\/" class="govuk-service-navigation__link">\s*Test service\s*<\/a>/,
+    );
     expect(header).not.toMatch(/\sstyle=|\swidth=|\sheight=|<svg\b/);
     // The stylesheet fixes its height (never an attribute).
     expect(readFileSync(join(CORE, "packages", "design", "primitives.css"), "utf8")).toMatch(/\.app-header__logo \{[^}]*height: var\(--sp-32\)/);
@@ -398,8 +415,10 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     expect(started).toBeDefined();
     const who = await signIn(started!.server);
     const html = (await getAs(started!.server, who.cookie)).text;
-    expect(textOf(headerOf(html))).toContain("A department");
+    expect(textOf(headerOf(html))).toContain("Test service");
+    expect(textOf(footerOf(html))).toContain("Run by A department");
     expect(html).not.toContain("Environment department");
+    expect(html).not.toContain("Environment service");
     expect(appearanceCalls(conduit).length).toBeGreaterThan(0);
     for (const call of appearanceCalls(conduit)) expect(call.headers["authorization"]).toBeUndefined();
     // The read answered well: nothing of the fallback is said (the session event's line is another route's, which this fixture does not serve).
@@ -413,7 +432,7 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
       appearance: {
         ...ROUTE,
         header_links: [{ text: "Help", href: "/help" }, { text: "Department", href: "https://www.example.gov.uk/" }],
-        footer_links: [{ text: "Guidance", href: "/help" }],
+        footer_links: [{ text: "Guidance", href: "/help" }, { text: "Department", href: "https://www.example.gov.uk/" }],
         footer_statement: "Orders shown here are synthetic.",
         accessibility_statement: "https://www.example.gov.uk/accessibility",
         privacy_notice: "/help#privacy",
@@ -421,31 +440,33 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     });
     const who = await signIn(w.app);
     const html = (await getAs(w.app, who.cookie)).text;
-    const header = headerOf(html);
-    const nav = /<nav class="govuk-header-links" aria-label="Service links">([\s\S]*?)<\/nav>/.exec(header)?.[1] ?? "";
-    expect([...nav.matchAll(/<a\b[^>]*>[^<]*<\/a>/g)].map((m) => m[0])).toEqual([
-      '<a class="govuk-header-links__item" href="/help">Help</a>',
-      '<a class="govuk-header-links__item" href="https://www.example.gov.uk/" rel="noopener noreferrer">Department</a>',
+    // The header links, after the places the person's rights open, in the same navigation; an `https://` one with its rel.
+    expect(navLinks(html)).toEqual([
+      ["The Glass", "/cases", undefined],
+      ["Help", "/help", undefined],
+      ["Department", "https://www.example.gov.uk/", "noopener noreferrer"],
     ]);
-    // After the places the person's rights open.
-    expect(header.indexOf('class="govuk-places"')).toBeLessThan(header.indexOf('class="govuk-header-links"'));
     const footer = footerOf(html);
     const links = [...footer.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].map((m) => [m[2], /href="([^"]*)"/.exec(m[1] as string)?.[1]]);
+    // A footer link to an `https://` address takes its rel too; the statements' links are the deployment's own and take none.
+    expect([...footer.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)].filter((m) => /\srel="noopener noreferrer"/.test(m[1] as string)).map((m) => m[2])).toEqual(["Department"]);
     expect(links).toEqual([
       ["Guidance", "/help"],
+      ["Department", "https://www.example.gov.uk/"],
       ["Accessibility statement", "https://www.example.gov.uk/accessibility"],
       ["Cookies", "/accessibility-statement#cookies"],
       ["Privacy notice", "/help#privacy"],
+      ["About this service", "/about"],
     ]);
     expect(footer).not.toContain('href="/accessibility-statement"');
-    expect(footer).toMatch(/<p class="app-footer__statement">Orders shown here are synthetic\.<\/p>/);
+    expect(footer).toMatch(/<p class="govuk-footer__meta-custom">Orders shown here are synthetic\.<\/p>/);
     expect(html).not.toMatch(/target=/);
-    // Unset, GF1's own two targets and no privacy link.
+    // Unset, GF1's own two targets, no privacy link, and no header link after the places.
     const bare = await world();
     const someone = await signIn(bare.app);
     const plain = footerOf((await getAs(bare.app, someone.cookie)).text);
-    expect([...plain.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(["/accessibility-statement", "/accessibility-statement#cookies"]);
-    expect(headerOf((await getAs(bare.app, someone.cookie)).text)).not.toContain("govuk-header-links");
+    expect([...plain.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(["/accessibility-statement", "/accessibility-statement#cookies", "/about"]);
+    expect(navLinks((await getAs(bare.app, someone.cookie)).text)).toEqual([["The Glass", "/cases", undefined]]);
   });
 
   it("TH62: a link text of markup in a hand-edited answer is not drawn: the strict reading refuses the body, and the fallback is drawn", async () => {
@@ -461,7 +482,7 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
       const who = await signIn(w.app);
       const html = (await getAs(w.app, who.cookie)).text;
       expect(html, JSON.stringify(over)).not.toContain("<script>x</script>");
-      expect(textOf(headerOf(html)), JSON.stringify(over)).toContain("Environment department");
+      expect(textOf(headerOf(html)), JSON.stringify(over)).toContain("Environment service");
       expect(w.logs, JSON.stringify(over)).toContain(APPEARANCE_LOG.invalid);
     }
     expect(readAppearance(told({ header_links: [{ text: "Help", href: "/help" }] }))?.wider.headerLinks).toEqual([{ text: "Help", href: "/help", outside: false }]);
@@ -472,7 +493,8 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     const who = await signIn(w.app);
     const html = strip((await getAs(w.app, who.cookie)).text);
     const stops = [...html.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => textOf(m[2] as string));
-    expect(stops.slice(0, 5)).toEqual(["Skip to main content", "The Glass", "Help", "Sign out", "Your account"]);
-    expect(stops.slice(-3)).toEqual(["Guidance", "Accessibility statement", "Cookies"]);
+    // The service's name links to Home (GOV.UK Frontend's service navigation), before the places.
+    expect(stops.slice(0, 6)).toEqual(["Skip to main content", "Test service", "The Glass", "Help", "Sign out", "Your account"]);
+    expect(stops.slice(-4)).toEqual(["Guidance", "Accessibility statement", "Cookies", "About this service"]);
   });
 });

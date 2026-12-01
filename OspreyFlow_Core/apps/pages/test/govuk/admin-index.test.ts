@@ -395,7 +395,8 @@ describe("People inside the side navigation", () => {
       ["a script", html.replace("</main>", "<script>x=1</script></main>")],
       ["a handler", html.replace(/<a /, '<a onclick="go()" ')],
       ["an inline style", html.replace(/<nav\b/, '<nav style="color:red"')],
-      ["a skipped heading", html.replace(/<h2\b([^>]*)>/, "<h3$1>").replace(/<\/h2>/, "</h3>")],
+      // The page's own first heading of the second level, inside the main landmark: the frame's banner holds one of its own above it.
+      ["a skipped heading", html.replace(/(<main\b[\s\S]*?)<h2\b([^>]*)>([\s\S]*?)<\/h2>/, "$1<h3$2>$3</h3>")],
     ] as const) {
       expect(pageProblems(planted), name).not.toEqual([]);
     }

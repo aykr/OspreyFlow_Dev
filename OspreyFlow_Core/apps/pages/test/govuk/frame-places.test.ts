@@ -15,7 +15,9 @@
  *  - a second copy of the table                                                      -> FR32
  *  - the places not after the skip link, or needing a script                         -> FR33
  *  - any of this on the Default tree                                                 -> FR34
- * Every planted fault is the real app, layout or table with one thing changed (rule 15).
+ * Every planted fault is the real app, frame or table with one thing changed (rule 15). Since 0.7.5 (S3) the places are the items of
+ * GOV.UK Frontend's service navigation in the pack's frame (`packages/themes/govuk/frame.njk`), its nav labelled Places, and the banner
+ * is GOV.UK's notification banner, titled Where you are.
  */
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +25,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { Express } from "express";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import type * as Real from "@ospreyflow/glass-shared";
 import { PLACES } from "@ospreyflow/glass-shared";
@@ -51,6 +53,8 @@ export const HM2_STUB_CONFORMS: [
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
 const TREE_GOVUK = join(PAGES_DIR, "tree-govuk");
+/** The GOV.UK pack's page frame (0.7.5, S3), which every GOV.UK page stands in through `views/layout.njk`. */
+const PACK_FRAME = join(CORE, "packages", "themes", "govuk", "frame.njk");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
 
 const conduits: FakeConduit[] = [];
@@ -87,15 +91,18 @@ async function world(rights: string[], over: Partial<AppDeps> = {}): Promise<Wor
 
 const get = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
 const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
-const navOf = (html: string): string | undefined => /<nav class="govuk-places" aria-label="Places">([\s\S]*?)<\/nav>/.exec(strip(html))?.[1];
+const navOf = (html: string): string | undefined => /<nav\b[^>]*\baria-label="Places"[^>]*>([\s\S]*?)<\/nav>/.exec(strip(html))?.[1];
 const linksOf = (html: string): [string, string, boolean][] =>
   [...(navOf(html) ?? "").matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => [
     textOf(m[2] as string),
     /href="([^"]*)"/.exec(m[1] as string)?.[1] ?? "",
     /aria-current="page"/.test(m[1] as string),
   ]);
+/** The context banner's words: GOV.UK's notification banner, a region labelled by its title, Where you are. */
 const bannerOf = (html: string): string | undefined =>
-  /<div class="govuk-notification-banner[^"]*" role="region" aria-label="Where you are">([\s\S]*?)<\/div>\s*<\/div>/.exec(strip(html))?.[1];
+  /<div class="govuk-notification-banner"[^>]*\brole="region"[^>]*\baria-labelledby="govuk-notification-banner-title"[^>]*>\s*<div class="govuk-notification-banner__header">\s*<h2 class="govuk-notification-banner__title" id="govuk-notification-banner-title">\s*Where you are\s*<\/h2>\s*<\/div>\s*<div class="govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(
+    strip(html),
+  )?.[1];
 const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
 const rightsReads = (c: FakeConduit): number => c.calls.filter((call) => call.path === "/v1/me/rights").length;
 /** A page with its per-session parts (the anti-forgery token, the nonce) made the same, so two readers' pages compare byte for byte. */
@@ -109,6 +116,38 @@ function stops(html: string): string[] {
     found.push(`${m[1]}: ${textOf(m[3] ?? "")}`);
   }
   return found;
+}
+
+/**
+ * The planted frame's folder, while a planted app is made. The pack's frame is searched after `views/` and before the tree's own
+ * folder (`app.ts`), so the tree's `treeDir` seam cannot reach it: the pack's folders are the real ones with the planted folder first.
+ */
+const planting = vi.hoisted(() => ({ frameDir: undefined as string | undefined }));
+vi.mock("../../server/pack.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../server/pack.js")>();
+  return {
+    ...real,
+    packTemplateFolders: (name: Parameters<typeof real.packTemplateFolders>[0]): string[] => [
+      ...(planting.frameDir === undefined ? [] : [planting.frameDir]),
+      ...real.packTemplateFolders(name),
+    ],
+  };
+});
+
+/** The world with the pack's frame changed (rule 15): the app's templates are configured while the planted frame is searched first. */
+async function plantedWorld(rights: string[], change: (text: string) => string): Promise<World> {
+  const dir = mkdtempSync(join(tmpdir(), "hm2-plant-"));
+  scratch.push(dir);
+  const before = read(PACK_FRAME);
+  const after = change(before);
+  if (after === before) throw new Error("the plant changed nothing in frame.njk");
+  writeFileSync(join(dir, "frame.njk"), after);
+  planting.frameDir = dir;
+  try {
+    return await world(rights);
+  } finally {
+    planting.frameDir = undefined;
+  }
 }
 
 /** A copy of the GOV.UK tree with one file changed (rule 15). */
@@ -148,9 +187,10 @@ describe("the places in the GOV.UK header", () => {
     const without = await world([], { forward: undefined });
     const before = await get(without, "/help");
     expect(mainOf(res.text)).toBe(mainOf(before.text));
-    // Planted: a place drawn on no right, in the layout.
-    const planted = plantedTree("layout.njk", (t) => t.replace('{% if csrfToken %}<div class="app-header__account">', '<nav class="govuk-places" aria-label="Places"><a href="/admin/people">Admin</a></nav>{% if csrfToken %}<div class="app-header__account">'));
-    const p = await world([], { treeDir: planted });
+    // Planted: a place drawn on no right, in the frame.
+    const p = await plantedWorld([], (t) =>
+      t.replace('{% if not frame.crown %}<header class="app-frame-header">{% endif %}', '{% if not frame.crown %}<header class="app-frame-header">{% endif %}<nav aria-label="Places"><a href="/admin/people">Admin</a></nav>'),
+    );
     expect(linksOf((await get(p, "/help")).text)).toEqual([["Admin", "/admin/people", false]]);
   });
 
@@ -197,8 +237,7 @@ describe("the places in the GOV.UK header", () => {
     expect(linksOf(res.text)).toEqual([["The Glass", "/cases", true]]);
     expect(textOf(bannerOf(res.text) ?? "")).toBe("You are in the Glass");
     // Planted: none marked.
-    const planted = plantedTree("layout.njk", (t) => t.replace('{% if place.current %} aria-current="page"{% endif %}', ""));
-    const p = await world(["investigate"], { treeDir: planted });
+    const p = await plantedWorld(["investigate"], (t) => t.replace("active: place.current, current: place.current", "active: false, current: false"));
     const pres = await get(p, "/cases");
     expect(pres.status).toBe(200);
     expect(linksOf(pres.text).some(([, , current]) => current)).toBe(false);

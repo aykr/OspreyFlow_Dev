@@ -788,7 +788,7 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(headerProblems(seen?.headers ?? {}, p.token)).toEqual([]);
     const hidden = hiddenRow().alert.id;
     const plants: [string, string[], string][] = [
-      ["no skip link", structureProblems(real.replace(/<a class="skip-link"[^>]*>[^<]*<\/a>/, "")), "first stop"],
+      ["no skip link", structureProblems(real.replace(/<a [^>]*class="govuk-skip-link"[^>]*>[^<]*<\/a>/, "")), "first stop"],
       ["a second heading of the first level", structureProblems(real.replace("<table", "<h1>Again</h1><table")), "headings of the first level"],
       ["a skipped heading level", structureProblems(real.replace("<table", "<h3>Skipped</h3><table")), "skips from level"],
       ["a table with no caption", structureProblems(real.replace(/<caption[\s\S]*?<\/caption>/, "")), "no caption"],

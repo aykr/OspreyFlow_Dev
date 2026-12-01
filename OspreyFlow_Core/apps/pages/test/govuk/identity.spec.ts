@@ -267,19 +267,20 @@ test.describe("the GOV.UK identity on the GOV.UK tree, in a browser (I9, slice G
         expect(v.crown).toBe(0);
         expect(namesGdsTransport(v)).toBe(false);
         expect(askedForAGdsFace(v)).toBe(false);
-        expect(v.headerText).toContain("A department");
+        // The header names the service, never the product (0.7.5, S3; REQ-062): the organisation is the footer's Run by.
         expect(v.headerText).toContain("Test service");
+        expect(v.headerText).not.toContain("OspreyFlow");
       } finally {
         await served.stop();
       }
     });
   }
 
-  test("the tree, switch on, off gov.uk: the logotype, no crown and no GDS Transport", async ({ page }) => {
+  test("the tree, switch on, off gov.uk: no logotype (REQ-077), no crown and no GDS Transport", async ({ page }) => {
     const served = await serveTree(ELSEWHERE_TREE, true, true);
     try {
       const v = await visitTree(page, ELSEWHERE_TREE, served);
-      expect(v.logotype).toBe(1);
+      expect(v.logotype).toBe(0);
       expect(v.crown).toBe(0);
       expect(namesGdsTransport(v)).toBe(false);
       expect(askedForAGdsFace(v)).toBe(false);

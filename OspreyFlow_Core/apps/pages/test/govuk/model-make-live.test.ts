@@ -124,7 +124,7 @@ describe("Make live on the GOV.UK Model page (Scenario ML)", () => {
 
     const res = await w.get(VIEW);
     expect(res.status).toBe(200);
-    expect(res.text).toMatch(/<html lang="en-GB" data-tree="govuk">/);
+    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
     const place = placeOf(res.text);
     const text = textOf(place);
     expect(text).toContain("Make version 4 live");

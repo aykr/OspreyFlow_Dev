@@ -1043,7 +1043,7 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
       expect(structureProblems(ledger.replace("</h1>", "</h1><h3>Skipped</h3>"))).not.toEqual([]);
       expect(structureProblems(ledger.replace('scope="row"', ""))).not.toEqual([]);
       expect(structureProblems(ledger.replace(/<caption[^>]*>[^<]*<\/caption>/, ""))).not.toEqual([]);
-      expect(focusable(ledger.replace('<a class="skip-link" href="#main">Skip to main content</a>', "")).map((s) => s.href)[0]).not.toBe("#main");
+      expect(focusable(ledger.replace('<a href="#main" class="govuk-skip-link" data-module="govuk-skip-link">Skip to main content</a>', "")).map((s) => s.href)[0]).not.toBe("#main");
       expect(scriptsOffProblems(ledger.replace("</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
       expect(scriptsOffProblems(ledger.replace("<mark>", '<mark style="color: red">'))).not.toEqual([]);
       expect(scriptsOffProblems(ledger.replace("<a ", '<a onclick="x()" '))).not.toEqual([]);

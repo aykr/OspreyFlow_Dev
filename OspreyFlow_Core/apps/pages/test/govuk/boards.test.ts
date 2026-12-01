@@ -1170,7 +1170,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
     expect(hrefs(list.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...ALEXS.map((id) => boardOfPath(id)), `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
     expect(hrefs(one.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", listOf(), "/", ...FOOTER_HREFS]);
-    expect(focusable(list.text).map((s) => s.text).slice(-4)).toEqual([BOARDS_WORDS.toCase, BOARDS_WORDS.back, ...FOOTER_TEXTS]);
+    expect(focusable(list.text).map((s) => s.text).slice(-(2 + FOOTER_TEXTS.length))).toEqual([BOARDS_WORDS.toCase, BOARDS_WORDS.back, ...FOOTER_TEXTS]);
     expect(focusable(one.text).map((s) => s.text).slice(3 + GLASS_PLACE_HREFS.length)).toEqual([BOARDS_WORDS.toBoards, BOARDS_WORDS.back, ...FOOTER_TEXTS]);
     // The fifth second-level heading is GG4f1's *Looks like a loaded item*, the sixth GG4f3's *Promotions from this board*.
     expect(headings(mainOf(one.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, 2, 2, 2]);
@@ -1335,7 +1335,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       expect(structureProblems(real.replace(/<caption[^>]*>[^<]*<\/caption>/, ""))).not.toEqual([]);
       expect(structureProblems(real.replace('scope="row"', ""))).not.toEqual([]);
       expect(structureProblems(real.replace("</h1>", "</h1><h3>Skipped</h3>"))).not.toEqual([]);
-      const hrefs = focusable(real.replace('<a class="skip-link" href="#main">Skip to main content</a>', "")).map((s) => s.href);
+      const hrefs = focusable(real.replace('<a href="#main" class="govuk-skip-link" data-module="govuk-skip-link">Skip to main content</a>', "")).map((s) => s.href);
       expect(hrefs[0]).not.toBe("#main");
       expect(scriptsOffProblems(real.replace("</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
       expect(scriptsOffProblems(real.replace("<table", '<table style="color: red"'))).not.toEqual([]);

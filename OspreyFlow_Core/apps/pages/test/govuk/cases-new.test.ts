@@ -848,7 +848,7 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
     const page = await getAs(w, FORM);
     expect(stopProblems(page.text)).toEqual([]);
     expect(h1sOf(page.text)).toEqual([SAID.newCase]);
-    expect(page.text).toMatch(/<title>New case · OspreyFlow<\/title>/);
+    expect(page.text).toMatch(/<title>New case<\/title>/);
     const radios = (formOf(page.text)?.controls ?? []).filter((c) => c.type === "radio");
     expect(radios.filter((r) => r.checked).map((r) => r.label)).toEqual([SAID.makeNew]);
     for (const c of (formOf(page.text)?.controls ?? []).filter((x) => x.type === "text")) expect(attr(c.tag, "maxlength"), c.label).toBe("200");

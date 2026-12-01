@@ -324,7 +324,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     const res = await v.get(`/reports?case=${CASE}`);
     expect(res.status).toBe(200);
     expect(res.type).toMatch(/html/);
-    expect(/<title>Alert monitoring · OspreyFlow<\/title>/.test(res.text)).toBe(true);
+    expect(/<title>Alert monitoring<\/title>/.test(res.text)).toBe(true);
     expect(structureProblems(res.text)).toEqual([]);
     const route = await routeSays(v.conduit, v.token, CASE);
     const tables = figuresOnPage(res.text);
@@ -1147,7 +1147,8 @@ describe("each check is red against the real page with one thing changed (AM11)"
     ["a column header with no scope", (h) => h.replace('<th scope="col">', "<th>"), structureProblems, /scope="col"/],
     ["a row header with no scope", (h) => h.replace('<th scope="row">', "<th>"), structureProblems, /scope="row"/],
     ["a second heading of the first level", (h) => h.replace("</main>", "<h1>Again</h1></main>"), structureProblems, /exactly one heading of the first level/],
-    ["a skipped heading level", (h) => h.replace(/<h2\b/, "<h4"), structureProblems, /skips from level/],
+    // The main landmark's first heading of the second level: the frame's banner holds one of its own above it.
+    ["a skipped heading level", (h) => h.replace(/(<main\b[\s\S]*?)<h2\b/, "$1<h4"), structureProblems, /skips from level/],
     ["an open alerts count that is not its table", (h) => h.replace(/<tr><th scope="row">Hotlists<\/th><td>0<\/td><td>0<\/td><td>1<\/td>/, '<tr><th scope="row">Hotlists</th><td>0</td><td>0</td><td>4</td>'), openProblems, /adds up to/],
     ["a hidden rule in the official reader's page", (h) => h.replace("</main>", "<p>Circular flow 7</p></main>"), (h) => leakProblems(h, ["Circular flow"]), /Circular flow/],
   ];

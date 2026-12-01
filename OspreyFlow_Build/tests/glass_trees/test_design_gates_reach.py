@@ -179,8 +179,9 @@ def _moved(path: Path, core: Path) -> Path:
 
 
 def test_the_govuk_tree_is_in_the_real_copy_the_plants_are_written_in(govuk_core: Path) -> None:
-    assert (govuk_core / GOVUK_ROOT / "layout.njk").is_file()
-    assert (CORE / GOVUK_ROOT / "layout.njk").is_file()
+    # The tree's layout moved to `views/layout.njk`, the pack's frame, in 0.7.5 (S3): its Home page is the file the tree always holds.
+    assert (govuk_core / GOVUK_ROOT / "home.njk").is_file()
+    assert (CORE / GOVUK_ROOT / "home.njk").is_file()
 
 
 def test_a_banned_word_in_the_govuk_tree_is_flagged_by_the_words_check(

@@ -61,7 +61,7 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
     const w = await make();
     const res = await w.get(PAGE);
     expect(res.status).toBe(200);
-    expect(res.text).toMatch(/<html lang="en-GB" data-tree="govuk">/);
+    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
     const table = tableOf(res.text) as Table;
     expect(table.caption).toBe("Source tables");
     expect(table.headers).toEqual(["Source", "File", "Marking", "Legal basis", "Version"]);

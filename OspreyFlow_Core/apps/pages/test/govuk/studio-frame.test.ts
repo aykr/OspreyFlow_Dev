@@ -62,7 +62,7 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const w = await make();
     const res = await w.get("/studio");
     expect(res.status).toBe(200);
-    expect(res.text).toMatch(/<html lang="en-GB" data-tree="govuk">/);
+    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
     expect(res.text).toMatch(/<h1 class="govuk-heading-l">Ingest Studio<\/h1>/);
     expect(textOf(res.text)).toContain(NO_CASE);
     expect(res.text).not.toContain("<select");

@@ -415,7 +415,7 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
     expect(res.text).toContain(">Kept &lt;words&gt;</textarea>");
     expect(res.text).toMatch(/id="judgement-contradicting-2" name="contradicting" type="checkbox" value="n-order" checked>/);
     expect(res.text).toMatch(/id="judgement-band-5" name="band" type="radio" value="likely" checked>/);
-    expect(res.text).toContain("<title>Error: Assessment · OspreyFlow</title>");
+    expect(res.text).toContain("<title>Error: Assessment</title>");
     const blank = await postAs(w, WITH_VIEW, [["action", "judgement"], ["statement", "  "], ["supporting", "n-order"]]);
     expect(blank.status).toBe(422);
     expect(blank.text).toContain('<a href="#judgement-statement">Enter the judgement&#39;s statement.</a>');

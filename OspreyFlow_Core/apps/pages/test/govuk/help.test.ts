@@ -296,7 +296,7 @@ describe("the tree's own Help page (the govuk tree)", () => {
     const html = (await getAs(server, who, "/help")).text;
     expect(structureProblems(html)).toEqual([]);
     expect(headings(mainOf(html))[0]).toMatchObject({ level: 1, text: "Help" });
-    expect(/<title>Help · OspreyFlow<\/title>/.test(html)).toBe(true);
+    expect(/<title>Help<\/title>/.test(html)).toBe(true);
     // The places, the levels and (slice WL1) the canvas's keys are definition lists; the roles and the rights are the two tables.
     expect([...mainOf(html).matchAll(/<dl\b/g)].length).toBe(3);
   });
@@ -367,8 +367,8 @@ describe("the tree's own Help page (the govuk tree)", () => {
     // The guide's link (slice WL1) is the keys section's, after the contents and before the way back.
     expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Your account", ...sections.map((s) => s.text), "Read the user guide (PDF)", "Back to Home", ...FOOTER_TEXTS]);
     expect(stops[0]?.href).toBe("#main");
-    expect(stops.at(-3)?.href).toBe("/");
-    expect(stops.slice(3, -4).map((s) => s.href)).toEqual(sections.map((s) => `#${s.id}`));
+    expect(stops.at(-1 - FOOTER_TEXTS.length)?.href).toBe("/");
+    expect(stops.slice(3, -2 - FOOTER_TEXTS.length).map((s) => s.href)).toEqual(sections.map((s) => `#${s.id}`));
   });
 
   it("HP6: the page's own words are British English and its own: nothing roles.ts says is written again in server/ or tree-govuk/", () => {

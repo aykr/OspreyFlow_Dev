@@ -459,7 +459,7 @@ describe("the People list (the govuk tree)", () => {
     expect(table?.columns).toEqual(["Person", "Roles", "State"]);
     expect(table?.rows.map((r) => r.head)).toEqual(PEOPLE.map((p) => p.name));
     expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "Admin: People" });
-    expect(/<title>Admin: People · OspreyFlow<\/title>/.test(res.text)).toBe(true);
+    expect(/<title>Admin: People<\/title>/.test(res.text)).toBe(true);
     expect(structureProblems(res.text)).toEqual([]);
     // Slice AD3b: the list's three reads were the routes' own goldens, as this person, and nothing of the list was the hand fixture's.
     expect(w.golden?.calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /v1/admin/people", "GET /v1/admin/roles", "GET /v1/admin/sign-in"]);

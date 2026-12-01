@@ -109,9 +109,13 @@ describe("the build's layout", () => {
 
 describe("the build's GOV.UK tree steps (slice GR2a)", () => {
   it("writes the GOV.UK tree's templates, and a Help page's words that import no workspace package", () => {
-    for (const file of ["layout.njk", "help.njk", "home.njk", "error.njk", "routes.yaml"]) {
+    for (const file of ["help.njk", "home.njk", "error.njk", "routes.yaml"]) {
       expect(existsSync(join(out, "tree-govuk", file)), file).toBe(true);
     }
+    // The layout (0.7.5, S3): `views/layout.njk`, searched first, which is the pack's frame, copied beside the pack's components.
+    expect(existsSync(join(out, "tree-govuk", "layout.njk")), "the tree's old layout").toBe(false);
+    expect(existsSync(join(out, "views", "layout.njk")), "views/layout.njk").toBe(true);
+    expect(existsSync(join(out, "packs", "govuk", "frame.njk")), "packs/govuk/frame.njk").toBe(true);
     const words = readFileSync(join(out, "server", "views", "helpWords.js"), "utf8");
     expect(bareImports(words)).toEqual([]);
     // Every server file that imports the shared package is bundled the same way, at the path `tsc` wrote it to (the build finds them by

@@ -76,7 +76,7 @@ describe("the proposed link types on the GOV.UK tree (Scenario MP)", () => {
     const w = await make();
     const res = await w.get(PAGE);
     expect(res.status).toBe(200);
-    expect(res.text).toMatch(/<html lang="en-GB" data-tree="govuk">/);
+    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
     const cards = cardsOf(res.text);
     expect(cards.map((c) => [c.title, c.tag])).toEqual([
       ["Works with WORKS_WITH", "Proposed"],

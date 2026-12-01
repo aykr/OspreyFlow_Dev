@@ -314,7 +314,7 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(writeCountProblems(writes(w.conduit), 1)).toEqual([]);
     // The choices in order: Save as a view (its form, the name filled), then Save a smaller view…, then the way back.
     const choices = stopsOf(res.text).slice(3);
-    expect(choices).toEqual(["input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, W.saveSmaller, W.toConversation, "Back to the case", "Back to Home", "Accessibility statement", "Cookies"]);
+    expect(choices).toEqual(["input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, W.saveSmaller, W.toConversation, "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
     expect(actionForms(res.text).map((f) => [f.action, f.answer, f.name])).toEqual([["save", SHOWN, shownName]]);
     expect(mainOf(res.text)).toContain(`href="/cases?case=${CASE}#saved-views"`);
     expect(itemIdProblems(res.text)).toEqual([]);
@@ -483,11 +483,11 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
       "Skip to main content", "The Glass", "Sign out", "Your account", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%",
       `${W.showAll} for “Who is Vance linked to?”`, "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`,
       `${W.showAll} for “Where is the Kestrel mentioned?”`, "input view-name-5", `${W.saveAsView} for “Where is the Kestrel mentioned?”`,
-      "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies",
+      "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service",
     ]);
     expect(/<script\b(?![^>]*type="application\/json")/.test(editor.text) || /\son[a-z]+\s*=/i.test(editor.text) || /\sstyle\s*=/i.test(editor.text)).toBe(false);
     const viewer = await getAs(await signedIn({ as: "junior" }));
-    expect(stopsOf(viewer.text)).toEqual(["Skip to main content", "The Glass", "Sign out", "Your account", "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, "input view-name-4", `${W.saveAsView} for “Where is the Kestrel mentioned?”`, "Back to the case", "Back to Home", "Accessibility statement", "Cookies"]);
+    expect(stopsOf(viewer.text)).toEqual(["Skip to main content", "The Glass", "Sign out", "Your account", "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, "input view-name-4", `${W.saveAsView} for “Where is the Kestrel mentioned?”`, "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
     // With scripts off, Show all lands on the live page's sentence that the graph needs scripts, after the banner.
     const w = await signedIn();
     await show(w, SHOWN);
@@ -495,7 +495,7 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(live.indexOf(W.put(3))).toBeGreaterThan(-1);
     expect(live.indexOf(W.needsScripts)).toBeGreaterThan(live.indexOf(W.put(3)));
     // The plant: a button out of the tab order.
-    expect(stopsOf(planted(editor.text, 'value="show">', 'value="show" tabindex="-1">'))).toHaveLength(18);
+    expect(stopsOf(planted(editor.text, 'value="show">', 'value="show" tabindex="-1">'))).toHaveLength(stopsOf(editor.text).length - 1);
   });
 
   it("AC71: the live page's module selects the answer's nodes that are on the canvas, in the answer's order, and nothing for any other answer", () => {

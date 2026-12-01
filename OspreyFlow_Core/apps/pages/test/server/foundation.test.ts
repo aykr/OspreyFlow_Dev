@@ -18,7 +18,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import express from "express";
@@ -33,6 +33,8 @@ import { csrfFromPage, request, signIn } from "../support/http.js";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PAGES = join(HERE, "..", "..");
 const FIXTURES = join(PAGES, "test", "fixtures");
+/** The GOV.UK pack's page frame (0.7.5, S3), which `views/layout.njk` extends. */
+const PACK_FRAME = join(PAGES, "..", "..", "packages", "themes", "govuk", "frame.njk");
 const FIXTURE_VIEWS = [join(FIXTURES, "views")];
 
 // ------------------------------------------------------------------------------------------------ a synthetic assets folder
@@ -299,10 +301,19 @@ describe("the Default tree's layout", () => {
   it("holds no inline script with code, no style and no handler attribute, in any template or any page it sends", async () => {
     // Both trees' templates are read (ADR-152 decision 8): the GOV.UK tree's too, so a plain `style=`, a `<style>` or an
     // `onclick=` written into one of its templates is flagged by this scan and not by luck in another gate.
-    const govuk = templatesIn(join(PAGES, "tree-govuk"));
-    expect(govuk.map((p) => p.slice(PAGES.length + 1))).toEqual(
-      expect.arrayContaining(["tree-govuk/layout.njk", "tree-govuk/home.njk", "tree-govuk/error.njk", "tree-govuk/help.njk"]),
+    // Since 0.7.5 (S3) the GOV.UK tree's layout is `views/layout.njk`, which is the design-system pack's frame
+    // (`packages/themes/govuk/frame.njk`): both are read with the tree's own templates.
+    const govuk = [...templatesIn(join(PAGES, "tree-govuk")), ...templatesIn(join(PAGES, "views")), PACK_FRAME];
+    expect(govuk.map((p) => relative(join(PAGES, "..", ".."), p))).toEqual(
+      expect.arrayContaining([
+        "apps/pages/views/layout.njk",
+        "packages/themes/govuk/frame.njk",
+        "apps/pages/tree-govuk/home.njk",
+        "apps/pages/tree-govuk/error.njk",
+        "apps/pages/tree-govuk/help.njk",
+      ]),
     );
+    expect(readFileSync(join(PAGES, "views", "layout.njk"), "utf8")).toMatch(/\{%\s*extends\s+"frame\.njk"\s*%\}/);
     const templates = [...templatesIn(join(PAGES, "tree-default")), ...govuk, ...templatesIn(FIXTURES)];
     expect(templates.length).toBeGreaterThanOrEqual(14);
     for (const path of templates) expect(inlineCode(readFileSync(path, "utf8")), path).toEqual([]);
