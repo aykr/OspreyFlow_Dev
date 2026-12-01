@@ -46,6 +46,7 @@ to answer, so its two whole-set cases reached the real CLI and failed on CI):
 from __future__ import annotations
 
 import json
+import shlex
 import stat
 import subprocess
 import tarfile
@@ -53,6 +54,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from harness import backup, restore
 
 ENV = (
@@ -79,13 +81,48 @@ APPEARANCE_IN_CONDUIT = "/run/osprey/appearance-settings"
 LOGO = b"\x89PNG\r\n\x1a\n" + bytes(range(256))
 
 
+#: The two ways the appearance read goes into the `api` service, each followed by its script.
+EXEC_IN_API = ["exec", "-T", "api", "sh", "-c"]
+ONE_OFF_API = ["run", "--rm", "--no-deps", "-T", "--entrypoint", "sh", "api", "-c"]
+_BACKUPS_OWN_RUN = backup._run
+
+
+def _answer_for_the_api(
+    monkeypatch: pytest.MonkeyPatch, compose_file: Path, volume: Path, *, running: bool = True
+) -> list[list[str]]:
+    """Docker's part of the appearance read, faked at `backup._run`, the one seam it reaches
+    Docker through (every other store is faked a level up). The Conduit's script is run for real,
+    its folder being `volume`, by the backup's own runner. What the real CLI refuses is refused in
+    its words, as a non-zero exit: a service the compose file does not name, and `exec` into one
+    that is not running. Any other command fails the case. Returns each way in it was asked."""
+    asked: list[list[str]] = []
+
+    def run(command: list[str], *, item: str, **_kwargs: Any) -> str:
+        head = backup._compose(compose_file)
+        assert command[: len(head)] == head, command
+        way, script = command[len(head) : -1], command[-1]
+        assert way in (EXEC_IN_API, ONE_OFF_API), command
+        asked.append(way)
+        if "api" not in yaml.safe_load(compose_file.read_text(encoding="utf-8"))["services"]:
+            script = f"echo {shlex.quote('no such service: api')} >&2; exit 1"
+        elif way == EXEC_IN_API and not running:
+            script = f"echo {shlex.quote('service \"api\" is not running')} >&2; exit 1"
+        else:
+            script = script.replace(APPEARANCE_IN_CONDUIT, str(volume))
+        return _BACKUPS_OWN_RUN(["sh", "-c", script], item=item)
+
+    monkeypatch.setattr(backup, "_run", run)
+    return asked
+
+
 @pytest.fixture
-def api_volume(deployment: Path, tmp_path: Path) -> Path:
+def api_volume(deployment: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """The deployment has an `api` service, and this folder is its appearance volume: empty, as
     on a fresh deployment, until a case puts files in it."""
     deployment.write_text("services:\n  api: {}\n", encoding="utf-8")
     volume = tmp_path / "appearance-volume"
     volume.mkdir()
+    _answer_for_the_api(monkeypatch, deployment, volume)
     return volume
 
 
@@ -490,6 +527,7 @@ def test_the_whole_set_holds_the_appearance_files_byte_for_byte(
         (api_volume / name).write_bytes(data)
     (api_volume / ".appearance.lock").write_bytes(b"")
     _every_other_store_faked(monkeypatch)
+    asked = _answer_for_the_api(monkeypatch, deployment, api_volume, running=conduit_running)
 
     target = _take_a_set(deployment, tmp_path / "sets")
 
@@ -501,6 +539,7 @@ def test_the_whole_set_holds_the_appearance_files_byte_for_byte(
         assert path.read_bytes() == data, name
         assert entries[f"config/appearance/{name}"]["sha256"] == backup._digest(path)[1]
     assert sorted(p.name for p in (target / "config" / "appearance").iterdir()) == sorted(held)
+    assert asked == ([EXEC_IN_API] if conduit_running else [EXEC_IN_API, ONE_OFF_API])
 
 
 def test_a_set_is_not_kept_where_the_appearance_cannot_be_read(
@@ -509,6 +548,7 @@ def test_a_set_is_not_kept_where_the_appearance_cannot_be_read(
     """The compose file here names no service at all, so Docker has no `api` to run or to enter:
     the backup fails in words and keeps nothing (rule 2)."""
     _every_other_store_faked(monkeypatch)
+    _answer_for_the_api(monkeypatch, deployment, tmp_path / "no-volume")
     with pytest.raises(backup.BackupFailed, match="no such service: api") as refused:
         _take_a_set(deployment, tmp_path / "sets")
     assert refused.value.item == "appearance"
