@@ -4,7 +4,7 @@
 # with this folder on `PYTHONPATH` — so every command and every relative path in it is unchanged.
 # The reasoning each target used to carry in Core's Makefile is in git history (`git log -p
 # OspreyFlow_Core/Makefile`) and in each tool's own docstring.
-.PHONY: publish-user-repo ci ci-release client-name-check cp-policy-check lanes-check core-check lint-tools licence-check design-check chart-check schemas-check authorized-query-check demo-guide-check demo-manifest domain-model-coverage-check route-coverage-check product-tree-link-check provenance-annotation-check decision-log-publication-check citation-check test-file-coverage-check conformance-guard conformance conformance-recognise conformance-model conformance-model-vision golden-set test test-all idp-test exit-over-the-wire ci-status ci-local bundle live-collect
+.PHONY: publish-user-repo test-pages ci ci-release client-name-check cp-policy-check lanes-check core-check lint-tools licence-check design-check chart-check schemas-check authorized-query-check demo-guide-check demo-manifest domain-model-coverage-check route-coverage-check product-tree-link-check provenance-annotation-check decision-log-publication-check citation-check test-file-coverage-check conformance-guard conformance conformance-recognise conformance-model conformance-model-vision golden-set test test-all idp-test exit-over-the-wire ci-status ci-local bundle live-collect
 
 # The day's stamp each image's upgrade layer is keyed on (`harness/upgrade_stamp.py`, v0.6.0): an
 # upgrade layer is made again each day, never kept from a builder's cache.
@@ -202,6 +202,17 @@ test:
 	$(MAKE) live-collect || touch $(TEST_FAILED)
 	$(if $(SKIP_JS),,$(MAKE) -C $(CORE) test-js || touch $(TEST_FAILED))
 	@if [ -f $(TEST_FAILED) ]; then rm -f $(TEST_FAILED); echo "make test: a part above failed" >&2; exit 1; fi
+
+# 0.7.5's front-end suite (slice K4), the one every page batch adds to: the page service's tests (the kit in
+# apps/pages/test/kit runs a page against recorded Conduit answers, with no store and no container), its type check,
+# and the GOV.UK tree's scenario tests. On a host whose loopback is closed to the account, run it in a namespace of
+# its own (the build server's d246_ns.sh).
+test-pages:
+	@rm -f $(TEST_FAILED)
+	$(IN_CORE) npm run test --workspace apps/pages || touch $(TEST_FAILED)
+	$(IN_CORE) npx tsc -p apps/pages/tsconfig.build.json --noEmit || touch $(TEST_FAILED)
+	$(IN_CORE) $(PYTEST) -q ../OspreyFlow_Build/tests/glass_trees || touch $(TEST_FAILED)
+	@if [ -f $(TEST_FAILED) ]; then rm -f $(TEST_FAILED); echo "make test-pages: a part above failed" >&2; exit 1; fi
 
 # Every live file is imported, offline, though none of its tests runs here (admin's T1 part 2): a live file that
 # cannot import (test_schedule_notice.py's alert_to_view, 10 November 2026) fails make test rather than waiting for
