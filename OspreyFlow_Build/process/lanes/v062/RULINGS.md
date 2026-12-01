@@ -3,6 +3,14 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 1 December 2026, about 08:05 UTC: exit-tests #5's reds, one fix unit (the owner, in chat)
+
+1. A read-only scout reads the three reds not yet explained (the end-to-end's 0 nodes, the demo analyst's three pipeline rights, sustained-load's Keycloak): job file, test or product, and the smallest fix.
+2. **One unit, not two:** it carries the seed fix (`harness/apply.py`'s `create_investigation` names a new dataset: the Conduit refuses a case with none since ADR-099 Amendment 12) and every other product fix the scout finds, so there is one proof. It starts when GRAPH3's proof is done. Job-file and test-harness faults go to the owner as one diff, with any time limit that needs raising. If the scout is not back within 20 minutes of GRAPH3 landing, the seed fix is cut alone and the owner told.
+3. **The demo analyst's rights:** the conductor says plainly which is wrong, the test's expectation or the role. If the role lost rights the Studio needs, that is a part not doing its job on a demo, and goes in the unit. No visitor account on a demo holds Admin; pipeline rights for the analyst are not Admin.
+4. **The owed live run of groups A and B waits for that unit:** it starts when the last fix unit lands, so it runs once, on the final commit.
+5. After that unit lands, the owner runs exit-tests with scope all once more.
+
 ## 1 December 2026, about 06:00 UTC: DUCK1, and the server demo after 0.7.0 (the owner, in chat)
 
 1. **DUCK1 holds 0.7.0:** the API image fetches DuckDB's spatial extension over plain HTTP, so it cannot be built where outbound port 80 is closed. It is fetched over HTTPS, with a test that fails on an http:// or default-repository source; the runtime never reaches the network for it over plain HTTP. It builds beside GRAPH3 under the two-heavy-runs rule and proves before or after GRAPH3, whichever is ready first. **The owed live run starts after the last of the two lands** (each merge marks the live files owed again).
