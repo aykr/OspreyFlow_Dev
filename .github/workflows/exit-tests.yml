@@ -59,8 +59,10 @@ jobs:
           PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly -rs ../OspreyFlow_Build/tests/harness/test_workspace_bundle.py \
             | tee "$RUNNER_TEMP/workspace_bundle.log"
           grep -qE '[0-9]+ passed' "$RUNNER_TEMP/workspace_bundle.log" || { echo "::error::only skipped: not a run"; exit 1; }
-      - name: The three dev-stack stores for the end-to-end criterion
-        run: docker compose -f deploy/compose/dev.yaml up -d --wait arcadedb postgres valkey
+      # The object store too: the criterion creates its staging bucket on localhost:9000 (exit-tests run #4, 30 November
+      # 2026: "Could not connect to server"). OpenSearch beside it, as ci.yml's conformance (stores) job runs it.
+      - name: The dev-stack stores for the end-to-end criterion
+        run: docker compose -f deploy/compose/dev.yaml up -d --wait arcadedb postgres valkey objectstore opensearch
       - name: Phase 8's end-to-end criterion, in process, against the real stores
         id: phase8_end_to_end
         continue-on-error: true
