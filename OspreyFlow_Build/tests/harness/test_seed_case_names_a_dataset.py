@@ -68,6 +68,8 @@ class _Conduit:
     #: The case made by each accepted post: its body and the dataset it reads.
     cases: list[tuple[dict[str, Any], str]] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
+    #: The caller does not hold `create_case`: the route's `require_right` answers 403.
+    may_create_cases: bool = True
 
     def unit_datasets(self, who: Principal = CALLER) -> list[tuple[str, str]]:
         return [(d.id, d.name) for d in asyncio.run(self.store.list_for(who))]
@@ -144,6 +146,9 @@ def _handler(seen: _Conduit) -> type[BaseHTTPRequestHandler]:
                     return
                 body = json.loads(raw)
             seen.posted.append(body)
+            if not seen.may_create_cases:
+                self._refuse(403, "forbidden")
+                return
             domains = body.get("domains")
             if domains is not None and not set(domains) <= PACKS:
                 self._refuse(422, "an unknown pack")
@@ -337,9 +342,10 @@ def test_a_composite_of_that_name_is_not_taken_for_the_seeds_own(conduit: _Condu
 
 
 def test_another_refusal_is_not_read_as_a_held_name(conduit: _Conduit) -> None:
-    conduit.hold(NAME)
+    conduit.hold("Seed case: HMP fixture")
+    conduit.may_create_cases = False
 
-    with pytest.raises(ApplyFailed, match="invalid_client"):
-        create_investigation(conduit.url, REALM, "wrong", conduit.url, datasets=["hmp"])
+    with pytest.raises(ApplyFailed, match="forbidden"):
+        _create(conduit, ["hmp"])
 
-    assert conduit.posted == []
+    assert len(conduit.posted) == 1, "no second try"
