@@ -150,25 +150,34 @@ def _create(seen: _Conduit, **kwargs: Any) -> str:
     return create_investigation(seen.url, REALM, SECRET, seen.url, **kwargs)
 
 
+def _packs_sent(seen: _Conduit) -> list[dict[str, Any]]:
+    """Each posted body without the dataset it names."""
+    return [
+        {k: v for k, v in body.items() if k != "new_dataset_name"}
+        for body in seen.investigation_posts
+    ]
+
+
 def test_the_post_sends_the_union_of_the_seeded_datasets_packs(conduit: _Conduit) -> None:
     case_id = _create(conduit, datasets=["hmp", "fixture-corp", "scenarios"])
 
     assert case_id == "case-1"
-    assert conduit.investigation_posts == [{"domains": ["fibo", "niem"]}]
+    assert _packs_sent(conduit) == [{"domains": ["fibo", "niem"]}]
 
 
 def test_a_seed_of_no_packs_still_says_so(conduit: _Conduit) -> None:
     """`fixture-corp` and `scenarios` carry no packs: the case is chosen as POLE, not unchosen."""
     _create(conduit, datasets=["fixture-corp", "scenarios"])
 
-    assert conduit.investigation_posts == [{"domains": []}]
+    assert _packs_sent(conduit) == [{"domains": []}]
 
 
-def test_a_call_that_names_no_datasets_posts_no_body(conduit: _Conduit) -> None:
-    """`test_sustained_load.py` calls it as before: nothing to choose, so nothing is sent."""
+def test_a_call_that_names_no_datasets_chooses_no_packs(conduit: _Conduit) -> None:
+    """`test_sustained_load.py` calls it as before: nothing to choose, so no packs are sent. The
+    dataset the case names is `test_seed_case_names_a_dataset.py`'s."""
     _create(conduit)
 
-    assert conduit.investigation_posts == [{}]
+    assert _packs_sent(conduit) == [{}]
     assert conduit.refused == []
 
 
