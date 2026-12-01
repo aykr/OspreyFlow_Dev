@@ -524,6 +524,9 @@ describe("the GOV.UK identity", () => {
     const css = await request(app).get(sheet);
     expect(css.status).toBe(200);
     expect(css.text).toContain('font-family:"GDS Transport"');
+    // S4 (0.7.5): the pack's stylesheet names no face; it reads `--pack-font`, which only this stylesheet sets, so the components
+    // take the GOV.UK typeface on a gov.uk address with the switch on, and the plain stack everywhere else (REQ-077, REQ-009).
+    expect(css.text).toContain(':root{--pack-font:"GDS Transport",arial,sans-serif}');
     const faces = [...css.text.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1] as string);
     expect(faces).toHaveLength(4);
     const folder = sheet.slice(0, sheet.lastIndexOf("/") + 1);
