@@ -35,9 +35,9 @@ RUN npm ci --workspace apps/pages
 COPY packages/design ./packages/design
 COPY packages/glass-shared/src ./packages/glass-shared/src
 COPY packages/schemas/generated ./packages/schemas/generated
-# The GOV.UK sign-in page's assets (slice SA1): the theme's builder and the workspace's stylesheet rules it imports.
+# The GOV.UK theme (slice SA1; 0.7.5, F4): the sign-in page's assets, the stylesheet rules they use (govukCss.mjs) and the
+# design-system pack (its frame, its components and its build step).
 COPY packages/themes ./packages/themes
-COPY apps/workspace/scripts/sync_govuk_assets.mjs ./apps/workspace/scripts/sync_govuk_assets.mjs
 COPY apps/pages ./apps/pages
 # The GOV.UK identity (slice GF2; ADR-152 decision 14, invariant I9; the owner's O-F2 (a), PL7c's rule for the workspace applied
 # here): the crown, the GOV.UK logotype and GDS Transport are written into `dist/govuk-identity` only when the deployment's switch
