@@ -25,6 +25,7 @@
  *  - the page in the Default tree, its path not in the route list once                                                  -> MP34
  * MP31 (the keyboard) is the browser's alone (`case-map.spec.ts`).
  */
+import { FRAME_READS } from "../support/frameRead.js";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -366,7 +367,7 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     await getAs(w, mapPath("v-depots"));
     // The places' four reads; then GG5d1's three, for the place search's gazetteers (MP39 holds them).
     expect(calls(w.conduit).slice(0, 4)).toEqual([`GET /v1/investigations/${CASE}/views/v-depots`, "GET /v1/ontology", "GET /v1/map/providers", "POST /v1/analytics/geometries"]);
-    expect(calls(w.conduit).slice(4)).toEqual(["GET /v1/me/rights", `GET /v1/investigations/${CASE}/map/gazetteers`, `GET /v1/investigations/${CASE}/datasets`]);
+    expect(calls(w.conduit).slice(4)).toEqual(["GET /v1/me/rights", `GET /v1/investigations/${CASE}/map/gazetteers`, `GET /v1/investigations/${CASE}/datasets`, ...FRAME_READS]);
     const asked = (JSON.parse(w.conduit.calls[3]?.body ?? "{}") as { geometry_refs: string[] }).geometry_refs;
     expect([...asked].sort()).toEqual(Array.from({ length: 12 }, (_, i) => `g-${i + 1}`).sort());
     expect(new Set(asked).size).toBe(asked.length);

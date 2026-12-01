@@ -3,6 +3,7 @@
 // Against the real app, the saved view fixture (`savedViewConduit.ts`) and, in front of it, the reads a form is offered on (the person's
 // rights and their case list, as the real routes answer them) and the manual fixture (`manualResolutionConduit.ts`, its bodies the real
 // routes'). Synthetic throughout (rule 9): a supplier's contacts.
+import { FRAME_READ } from "../support/frameRead.js";
 import { createServer, request as forward } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -141,7 +142,7 @@ describe("a saved view's link and split, scripts off (GG2h3)", () => {
     for (const s of found) expect(s.options).toEqual(ITEMS.map((i) => [i.id, String(i.properties["name"])]));
     // Never an item that is not the view's (Dara Whitley is the case's, not the view's).
     expect(text).not.toContain("Dara Whitley");
-    expect(w.reads).toEqual(["GET /v1/me/rights", "GET /v1/investigations"]);
+    expect(w.reads).toEqual(["GET /v1/me/rights", "GET /v1/investigations", FRAME_READ]);
     expect(res.text).toContain(`name="_csrf" value="${w.csrf}"`);
     expect(res.text).toContain(`action="${RESOLVE}"`);
   });

@@ -34,6 +34,7 @@
  * Every planted fault is the real page with one thing changed, run through the same function that finds nothing in the real one (PQ22,
  * rule 15); B19's whole journey is PQ23.
  */
+import { FRAME_READS } from "../support/frameRead.js";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -357,7 +358,7 @@ describe("the builder and its steps", () => {
     const e = await world();
     const res = await getAs(e, builderOf());
     expect(res.status).toBe(200);
-    expect(calls(e.conduit)).toEqual(FRAME);
+    expect(calls(e.conduit)).toEqual([...FRAME, ...FRAME_READS]);
     expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "Query builder: Northgate deliveries" });
     expect(mainText(res.text)).toContain("The pattern has no parts yet.");
     const types = [...(/<select [^>]*name="type"[^>]*>([\s\S]*?)<\/select>/.exec(mainOf(res.text))?.[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
@@ -370,7 +371,7 @@ describe("the builder and its steps", () => {
     const e = await world();
     const res = await postAs(e, step("add-part", createEmptyPattern(), [["type", "Person"]]));
     expect(res.status).toBe(200);
-    expect(calls(e.conduit)).toEqual(FRAME);
+    expect(calls(e.conduit)).toEqual([...FRAME, ...FRAME_READS]);
     expect(stateOf(res.text)).toEqual(addVariableNode(createEmptyPattern(), "Person"));
     expect(rowsOf(res.text)).toEqual(["a: a Person"]);
     const unknown = await getAs(e, NOWHERE);
@@ -413,7 +414,7 @@ describe("drawing a pattern", () => {
     const e = await world();
     const found = await postAs(e, step("find", createEmptyPattern(), [["q", "desk"]]));
     expect(found.status).toBe(200);
-    expect(calls(e.conduit)).toEqual([...FRAME, SEARCH]);
+    expect(calls(e.conduit)).toEqual([...FRAME, SEARCH, ...FRAME_READS]);
     expect(bodiesOf(e.conduit, SEARCH)).toEqual([{ query: "desk" }]);
     const pins = formsOf(found.text).filter((f) => f.button.startsWith("Pin in the pattern"));
     expect(pins.map((f) => f.button)).toEqual(["Pin in the pattern Northgate depot desk", "Pin in the pattern Harbour supplies desk"]);
@@ -422,7 +423,7 @@ describe("drawing a pattern", () => {
     expect(idProblems(found.text)).toEqual([]);
     e.conduit.calls.splice(0);
     const pinned = await postAs(e, pins[0]?.fields.filter(([n]) => n !== "_csrf") ?? []);
-    expect(calls(e.conduit)).toEqual(FRAME);
+    expect(calls(e.conduit)).toEqual([...FRAME, ...FRAME_READS]);
     expect(stateOf(pinned.text)).toEqual(pinnedA(createEmptyPattern()));
     expect(rowsOf(pinned.text)).toEqual(["a: the Endpoint “Northgate depot desk”, pinned"]);
     expect(idProblems(pinned.text)).toEqual([]);
@@ -469,7 +470,7 @@ describe("count first, then run", () => {
     e.conduit.calls.splice(0);
     const counted = await postAs(e, step("count", b19()));
     expect(counted.status).toBe(200);
-    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW]);
+    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW, ...FRAME_READS]);
     expect(bodiesOf(e.conduit, PREVIEW)).toEqual([toPatternQuery(b19())]);
     expect(countOf(counted.text)).toBe("About 4 items");
     expect(formNamed(counted.text, "Run the pattern")).toBeDefined();
@@ -479,7 +480,7 @@ describe("count first, then run", () => {
     const e = await world();
     const ran = await postAs(e, step("run", b19()));
     expect(ran.status).toBe(200);
-    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW, RUN]);
+    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW, RUN, ...FRAME_READS]);
     expect(bodiesOf(e.conduit, RUN)).toEqual([toPatternQuery(b19())]);
     const run = WORLD.answers.run["analyst|b19"] as { subgraph: { nodes: never[] } };
     expect(resultProblems(ran.text, run.subgraph.nodes, ["n-desk-a"])).toEqual([]);
@@ -497,7 +498,7 @@ describe("count first, then run", () => {
     expect(formNamed(counted.text, "Run the pattern")).toBeUndefined();
     e.conduit.calls.splice(0);
     const ran = await postAs(e, step("run", openOrders()));
-    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW]);
+    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW, ...FRAME_READS]);
     expect(countOf(ran.text)).toBe("About 1,200 items: too many to show here. Add a condition or pin a part.");
     expect(resultTable(ran.text)).toBeUndefined();
     // The route turns a run into a job all the same (the count grew between the two): said so, never an empty result.
@@ -680,7 +681,7 @@ describe("saved patterns", () => {
     e.conduit.calls.splice(0);
     const loaded = await getAs(e, saved.headers["location"] as string);
     expect(loaded.status).toBe(200);
-    expect(calls(e.conduit)).toEqual([...FRAME, LOAD(made["pattern_id"] as string), RUN, RUN]);
+    expect(calls(e.conduit)).toEqual([...FRAME, LOAD(made["pattern_id"] as string), RUN, RUN, ...FRAME_READS]);
     expect(bodiesOf(e.conduit, RUN)).toEqual([normalised(WORLD.patterns["pin-a"] as WirePattern), normalised(WORLD.patterns["pin-b"] as WirePattern)].map((p) => ({ ...p, nodes: p.nodes.map(({ where: _w, ...n }) => n) })));
     expect(bannerOf(loaded.text)).toBe("Saved as version 1.");
     expect(rowsOf(loaded.text)).toEqual(["a: the Endpoint “Northgate depot desk”, pinned", "b: the Endpoint “Harbour supplies desk”, pinned", "c: an Endpoint"]);

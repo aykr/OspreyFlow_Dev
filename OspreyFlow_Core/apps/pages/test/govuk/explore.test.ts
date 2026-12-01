@@ -25,6 +25,9 @@
  *  - each check above shown red against the real page with one thing changed                                               -> EX21
  *  - a field neither drawn nor named as left out, a left-out field that changes the page                                    -> EX22
  */
+import { FRAME_READS } from "../support/frameRead.js";
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -91,6 +94,7 @@ const READS = (caseId: string, o: { top?: number; type?: string; typeOffset?: nu
   `GET ${ex(caseId, "busiest-days")}?limit=10&offset=${o.days ?? 0}`,
   `GET ${ex(caseId, "groups")}`,
   `GET ${ex(caseId, "whats-new")}`,
+  ...FRAME_READS,
 ];
 
 // ------------------------------------------------------------------------------------------------ what each block must be
@@ -436,6 +440,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     expect(focusable(res.text).map((s) => `${s.tag}: ${s.text}`)).toEqual([
       "a: Skip to main content",
       "button: Sign out",
+      "a: Your account",
       "a: Show the next 10 most connected",
       "a: Order · 3,200",
       "a: Endpoint · 2",
@@ -446,6 +451,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       "a: Find paths",
       "a: Back to the case",
       "a: Back to Home",
+      ...FOOTER_TAB_STOPS,
     ]);
     expect(mainOf(res.text).match(/<h2 id="[a-z]+">[^<]+<\/h2>/g)).toEqual([
       '<h2 id="holds">What this case holds</h2>',
@@ -495,7 +501,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     depot.nodes[3]!.properties["name"] = "<b>Ashby</b> & <script>x()</script>";
     const w = await world({ cases: [depot] });
     const res = await getAs(w, pageOf(CASE)).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x").set("X-Forwarded-For", "203.0.113.9");
-    expect(w.conduit.calls).toHaveLength(6);
+    expect(w.conduit.calls).toHaveLength(6 + FRAME_READS.length);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();

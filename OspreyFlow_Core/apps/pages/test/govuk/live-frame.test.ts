@@ -14,6 +14,7 @@
  *  - the frame given anything of the case's to ask with                                            -> GW144
  *  - a style attribute in the markup; each check red with one thing changed                        -> GW145
  */
+import { FRAME_READS } from "../support/frameRead.js";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,6 +86,7 @@ function slotsIn(html: string): { id: string; title: string; body: string }[] {
   }));
 }
 const NAMES = ["Inspector", "Metrics", "Query builder", "Find connections"];
+const INSPECTOR = { inspector: "Select an item or a link on the graph to see it here." };
 
 /** What the frame on this page must be: the four slots in order, each named and, unless filled, empty in words (GW137, GW139). */
 function frameProblems(html: string, filled: Record<string, string> = {}): string[] {
@@ -115,7 +117,7 @@ describe("the panel frame on the live graph (scenario GW)", () => {
     const w = await world();
     const res = await request(w.app).get(PATH).set("Cookie", w.cookie);
     expect(res.status).toBe(200);
-    expect(frameProblems(res.text)).toEqual([]);
+    expect(frameProblems(res.text, INSPECTOR)).toEqual([]);
     expect(LIVE_PANEL_WORDS.empty).toBe("Nothing to show here yet.");
   });
 
@@ -169,6 +171,7 @@ describe("the panel frame on the live graph (scenario GW)", () => {
       `GET /v1/investigations/${CASE}`,
       `GET /v1/investigations/${CASE}/views`,
       `GET /v1/investigations/${CASE}/resolution/threshold`,
+      ...FRAME_READS,
     ]);
     expect(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1]).not.toMatch(/panel|inspector|metrics/);
   });
@@ -176,7 +179,7 @@ describe("the panel frame on the live graph (scenario GW)", () => {
   it("GW145: no style attribute; each check is red against the real page with one thing changed", async () => {
     const w = await world();
     const html = (await request(w.app).get(PATH).set("Cookie", w.cookie)).text;
-    expect(frameProblems(html)).toEqual([]);
+    expect(frameProblems(html, INSPECTOR)).toEqual([]);
     expect(markupProblems(html)).toEqual([]);
     expect(frameProblems(html.replace(/<section class="panel-frames__slot" data-panel-slot="metrics"[\s\S]*?<\/section>/, ""))).not.toEqual([]);
     expect(frameProblems(html.replace("Nothing to show here yet.", "Metrics will be here."))).not.toEqual([]);

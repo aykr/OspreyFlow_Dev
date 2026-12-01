@@ -18,6 +18,7 @@
  *  - a fixture that accepts a Viewer's add, or refuses an unknown key the model drops                                         -> GW135
  *  - each check shown red against the real page                                                                               -> GW136
  */
+import { FRAME_READS } from "../support/frameRead.js";
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -114,7 +115,7 @@ describe("Add to the case's graph on a search hit (scenario GW and SP)", () => {
     const page = await getAs(w, searchPath(CASE));
     expect(page.status).toBe(200);
     // The case list is read once, after the search, for the reader's level.
-    expect(calls(w.conduit).map((c) => c.split(" ").slice(0, 2).join(" "))).toEqual([`POST /v1/investigations/${CASE}/search`, "GET /v1/investigations"]);
+    expect(calls(w.conduit).map((c) => c.split(" ").slice(0, 2).join(" "))).toEqual([`POST /v1/investigations/${CASE}/search`, "GET /v1/investigations", ...FRAME_READS]);
     const forms = addFormsOf(page.text);
     expect(forms.map((f) => [f.node, f.button])).toEqual([
       ["n-pier-office", "Add Pier office to the case's graph"],

@@ -26,6 +26,7 @@
  *  - the fixture accepting what the route refuses, or in another order                                       -> PQ36
  * Each check is red with one thing changed (PQ37, rule 15).
  */
+import { FRAME_READS } from "../support/frameRead.js";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -341,7 +342,7 @@ describe("asking in words", () => {
     const e = await world();
     const res = await getAs(e, builderOf());
     expect(res.status).toBe(200);
-    expect(calls(e.conduit)).toEqual(FRAME);
+    expect(calls(e.conduit)).toEqual([...FRAME, ...FRAME_READS]);
     expect(formProblems(res.text)).toEqual([]);
     expect(mainText(res.text)).toContain("The model may take up to 15 minutes to answer. Keep this page open, and press Propose a pattern once.");
     expect(mainText(res.text)).toContain("At most 1,000 characters.");
@@ -351,7 +352,7 @@ describe("asking in words", () => {
     const e = await world();
     const res = await postAs(e, asking(`  ${LINES}  `));
     expect(res.status).toBe(200);
-    expect(calls(e.conduit)).toEqual([...FRAME, ASK]);
+    expect(calls(e.conduit)).toEqual([...FRAME, ASK, ...FRAME_READS]);
     expect(bodiesOf(e.conduit, ASK)).toEqual([{ question: LINES }]);
     expect(stateOf(res.text)).toEqual(drawn("analyst|lines"));
     expect(rowsOf(res.text)).toEqual(["a: an Endpoint, where name is “Northgate depot desk”", "b: an Endpoint, where name is “Harbour supplies desk”", "c: an Endpoint"]);
@@ -390,7 +391,7 @@ describe("asking in words", () => {
     const state = stateOf(proposed.text) as PatternBuilderState;
     e.conduit.calls.splice(0);
     const counted = await postAs(e, [["step", "count"], ["pattern", json(state)]]);
-    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW]);
+    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW, ...FRAME_READS]);
     expect(textOf(/<p id="pattern-count"[^>]*>([\s\S]*?)<\/p>/.exec(mainOf(counted.text))?.[1] ?? "")).toBe("About 1,200 items: too many to show here. Add a condition or pin a part.");
     // The lines proposal, counted by the person: the preview's own count, the same as the route counted it for the proposal, and only
     // now is Run offered.
@@ -398,7 +399,7 @@ describe("asking in words", () => {
     expect(formNamed(lines.text, "Run the pattern")).toBeUndefined();
     e.conduit.calls.splice(0);
     const linesCounted = await postAs(e, [["step", "count"], ["pattern", json(stateOf(lines.text) as PatternBuilderState)]]);
-    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW]);
+    expect(calls(e.conduit)).toEqual([...FRAME, PREVIEW, ...FRAME_READS]);
     expect(textOf(/<p id="pattern-count"[^>]*>([\s\S]*?)<\/p>/.exec(mainOf(linesCounted.text))?.[1] ?? "")).toBe("About 5 items");
     expect(formNamed(linesCounted.text, "Run the pattern")).toBeDefined();
   });
@@ -422,7 +423,7 @@ describe("a new pattern", () => {
     e.conduit.calls.splice(0);
     const restored = await postAs(e, (restore as { fields: [string, string][] }).fields.filter(([n]) => n !== "_csrf"));
     expect(restored.status).toBe(200);
-    expect(calls(e.conduit)).toEqual(FRAME);
+    expect(calls(e.conduit)).toEqual([...FRAME, ...FRAME_READS]);
     expect(stateOf(restored.text)).toEqual(before);
     expect(fieldOf(formNamed(restored.text, "Count the matches"), "saved")).toBe("pat-common");
     expect(formNamed(restored.text, W.restore)).toBeUndefined();
@@ -533,7 +534,7 @@ describe("who may ask", () => {
     const e = await world({ reader: "engineer" });
     const page = await getAs(e, builderOf());
     expect(page.status).toBe(200);
-    expect(calls(e.conduit)).toEqual(FRAME);
+    expect(calls(e.conduit)).toEqual([...FRAME, ...FRAME_READS]);
     expect(formNamed(page.text, W.propose)).toBeUndefined();
     expect(mainText(page.text)).not.toContain(W.heading);
     e.conduit.calls.splice(0);

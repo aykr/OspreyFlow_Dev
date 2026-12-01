@@ -18,6 +18,7 @@
  *  - one reader's search served to another                                                            -> MP46
  *  - an id in the page's text                                                                          -> MP47
  */
+import { FRAME_READS } from "../support/frameRead.js";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -255,6 +256,7 @@ describe("the case map's place search and gazetteers (scenario MP, GG5d1)", () =
       "GET /v1/me/rights",
       `GET /v1/investigations/${CASE}/map/gazetteers`,
       `GET /v1/investigations/${CASE}/datasets`,
+      ...FRAME_READS,
     ]);
   });
 
