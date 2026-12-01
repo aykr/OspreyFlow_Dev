@@ -14,24 +14,83 @@ second startup onward, and re-running this DDL against it must be a
 no-op, not an error.
 
 **`geometries.geometry` (Phase 5's known-gaps closure) is a real DuckDB `GEOMETRY` column, via
-the `spatial` extension.** `load_extension` fetches the extension binary
-over the network on first install unless it is already vendored/cached —
-in tension with this platform's air-gapped posture — so a deployment
-image must pre-install it at build time (`services/api/Dockerfile`) rather
-than relying on `INSTALL` succeeding at runtime with no network reachable.
-`load_extension` here is idempotent and side-effect-free once installed;
-it is not itself what triggers a network fetch."""
+the `spatial` extension.** The extension is a binary fetched over the network unless a copy is
+already installed — in tension with this platform's air-gapped posture — so a deployment image
+installs it at build time (`services/api/Dockerfile`, which calls `load_spatial_extension` below),
+and at run time that function finds the copy and only loads it.
+
+**The fetch is over HTTPS only, and is this module's own, not DuckDB's installer's** (DUCK1, 1
+December 2026: an image must build where outbound port 80 is closed). DuckDB's default repository
+is plain HTTP. In the pinned 1.5.6, giving its installer an `https://` repository
+(`repository_url=`, `INSTALL ... FROM`, `custom_extension_repository`) does not avoid that: it
+needs the `httpfs` extension to speak HTTPS, which it fetches from the default repository, or fails.
+So the file is fetched here and DuckDB installs it from the local copy. DuckDB checks the
+extension's signature when it loads it."""
 
 from __future__ import annotations
 
+import gzip
+import tempfile
+import urllib.error
+import urllib.request
+from http.client import HTTPMessage
+from pathlib import Path
+from typing import IO
+
 import duckdb
+
+#: DuckDB's own repository, over HTTPS. `version` is the library's (`v1.5.6`).
+SPATIAL_EXTENSION_URL = (
+    "https://extensions.duckdb.org/{version}/{platform}/spatial.duckdb_extension.gz"
+)
+
+
+class _HttpsRedirectsOnly(urllib.request.HTTPRedirectHandler):
+    """urllib follows a redirect to `http://` unasked; this one is refused before it is sent."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: HTTPMessage,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        if not newurl.startswith("https://"):
+            raise urllib.error.URLError(f"refused a redirect away from HTTPS, to {newurl}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _one_value(con: duckdb.DuckDBPyConnection, query: str) -> object:
+    row = con.execute(query).fetchone()
+    return None if row is None else row[0]
 
 
 def load_spatial_extension(con: duckdb.DuckDBPyConnection) -> None:
     """Shared with `services/api/prefetch.py`, which needs the same
     `ST_*` functions over a `GeometryRecord.geometry_wkb` it already
-    fetched through `AnalyticsPort`, not a second table of its own."""
-    con.install_extension("spatial")
+    fetched through `AnalyticsPort`, not a second table of its own.
+
+    A copy already installed (the image's) is only loaded. Without one (the image's own build, or
+    a checkout's first use) it is fetched over HTTPS, honouring the usual `https_proxy`."""
+    if not _one_value(
+        con, "SELECT installed FROM duckdb_extensions() WHERE extension_name = 'spatial'"
+    ):
+        url = SPATIAL_EXTENSION_URL.format(
+            version=_one_value(con, "SELECT library_version FROM pragma_version()"),
+            platform=_one_value(con, "PRAGMA platform"),
+        )
+        # A client name of our own: the extension host refuses Python's default one with 403.
+        request = urllib.request.Request(url, headers={"User-Agent": "OspreyFlow"})
+        opener = urllib.request.build_opener(_HttpsRedirectsOnly)
+        with opener.open(request, timeout=120) as answer:
+            packed = answer.read()
+        with tempfile.TemporaryDirectory() as folder:
+            # DuckDB takes the extension's name from the file's.
+            local = Path(folder) / "spatial.duckdb_extension"
+            local.write_bytes(gzip.decompress(packed))
+            con.install_extension(str(local))
     con.load_extension("spatial")
 
 
