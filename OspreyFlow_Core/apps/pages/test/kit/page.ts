@@ -23,7 +23,7 @@ import type { Response } from "supertest";
 
 import { createApp } from "../../server/app.js";
 import type { AppDeps } from "../../server/app.js";
-import { PAGES } from "../../server/pageList.js";
+import { ALL_PAGES } from "../../server/allPages.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
@@ -140,7 +140,7 @@ export async function openPage(path: string, options: OpenOptions): Promise<Open
     store: new MemorySessionStore({ clock: testClock() }),
     identityProvider: providerFor(token, options.subject),
     sessionSecret: generateSecret(48),
-    pages: PAGES,
+    pages: ALL_PAGES,
     tree: "govuk",
     forward: { conduitUrl: conduit.url, bodyMaxBytes: 1024 * 1024, uploadMaxBytes: 1024 * 1024, upstreamTimeoutSeconds: 2 },
     ...options.app,

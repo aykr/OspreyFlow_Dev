@@ -19,7 +19,7 @@ import { loadConfig } from "./config.js";
 import { unconfiguredProvider } from "./identity.js";
 import type { CodeFlowProvider, IdentityProvider } from "./identity.js";
 import { createOidcFlow } from "./oidc.js";
-import { PAGES } from "./pageList.js";
+import { ALL_PAGES } from "./allPages.js";
 import type { SessionEventReporter } from "./sessionEvents.js";
 import { ValkeySessionStore } from "./sessionStore.js";
 import { attachStreamProxy } from "./stream.js";
@@ -134,7 +134,7 @@ export async function main(
     store,
     identityProvider: deps.identityProvider ?? unconfiguredProvider,
     ...(assets ? { assets } : {}),
-    pages: PAGES,
+    pages: ALL_PAGES,
     tree: config.tree,
     frame: config.frame,
     ...(appearance ? { appearance } : {}),

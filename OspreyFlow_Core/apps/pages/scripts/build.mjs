@@ -50,6 +50,8 @@ await build({
   logLevel: "warning",
 });
 cpSync(join(root, "FUNCTIONS.yaml"), join(out, "FUNCTIONS.yaml"));
+// Each batch's own function ids (0.7.5, slice L2), read after FUNCTIONS.yaml.
+cpSync(join(root, "functions.d"), join(out, "functions.d"), { recursive: true });
 // The font list, which the glyph route reads for the map's fontstacks (`server/glyphs.ts`, GG5b1): the image carries no `packages/`.
 // Only the `map-glyphs` entries are written, the ones the route reads: the whole list names the GOV.UK identity's face, which no
 // default build may name (slice GF2, scenario FR20).

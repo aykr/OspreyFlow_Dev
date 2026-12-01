@@ -21,7 +21,9 @@
  * session (an unsigned request is sent to sign-in, as the home page sends it) and, being registered after the anti-forgery
  * check, behind that for every method but GET: nothing a page's author writes can leave either out.
  */
-import { readFileSync } from "node:fs";
+import { gatherEntries } from "./gathered.js";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RequestHandler, Router } from "express";
 
@@ -81,13 +83,9 @@ const FUNCTIONS_FILE = fileURLToPath(new URL("../FUNCTIONS.yaml", import.meta.ur
 
 /** The ids of `FUNCTIONS.yaml`'s rows: each `  - id: <slug>` line of its `functions:` list. */
 export function functionIdsFromFile(file: string = FUNCTIONS_FILE): ReadonlySet<string> {
-  let text: string;
-  try {
-    text = readFileSync(file, "utf8");
-  } catch {
-    throw new PageRegistrationError(`FUNCTIONS.yaml could not be read at ${file}, so no page's id can be checked`);
-  }
-  const ids = new Set([...text.matchAll(/^ {2}- id: (\S+)\s*$/gm)].map((match) => match[1] as string));
+  if (!existsSync(file)) throw new PageRegistrationError(`FUNCTIONS.yaml could not be read at ${file}, so no page's id can be checked`);
+  // 0.7.5 (slice L2): the base file, then each batch's own file in `functions.d/` beside it; an id given twice is refused.
+  const ids = new Set(gatherEntries(file, join(dirname(file), "functions.d"), /^ {2}- id: (\S+)\s*$/m));
   if (ids.size === 0) throw new PageRegistrationError(`FUNCTIONS.yaml at ${file} has no rows, so no page's id can be checked`);
   return ids;
 }
