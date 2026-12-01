@@ -316,36 +316,35 @@ def test_the_deployment_this_file_starts_is_a_real_one_and_the_teardown_removes_
     )
 
 
-def test_the_demo_analyst_holds_the_studio_roles_the_ingest_flow_needs() -> None:
-    """**Owner ruling R6, 27 September 2026 — the flow has to be performable by the subject the
-    deployment actually provisions.** R6 describes an analyst picking a file from the ingest folder
-    and mapping it; every step of that is gated by a Studio role
-    (`GET /v1/ingest/source-files` -> `source_author`, publish -> `source_approver`, run ->
-    `loader`), and the demo analyst held only `analyst`. The route existed and the deployment's
-    only sign-in-able subject could not call it — found building R6's own over-the-wire coverage,
-    not by reading.
-
-    `09_INGEST_STUDIO.md` §8 permits one principal to hold several ("nothing here implies
-    exclusivity"), and no route enforces that an approver is not the author, so this is not a
-    separation-of-duties control being defeated. It is a disposable demo subject, provisioned only
-    when `--demo-analyst` is passed.
+def test_the_demo_engineer_holds_the_studio_rights_the_ingest_flow_needs() -> None:
+    """**Owner ruling R6, 27 September 2026 — the flow has to be performable by a subject the deployment actually
+    provisions.** R6 describes picking a file from the ingest folder and mapping it; every step of that is gated by a
+    Studio right (`GET /v1/ingest/source-files` -> `add_ingest_files`, publish, run). Since ADR-113 decision 8
+    (`harness/realm.py`, 11 October 2026) the Studio is the demo engineer's seat, not the analyst's: the demo analyst
+    holds the Analyst role only, and `register-sign-in` withdraws `data_engineer` from it. This case held the analyst to
+    the Studio's rights until exit-tests #5 (1 December 2026) showed it red against the role as ruled; it now holds the
+    engineer to them, and the analyst to its one role. No demo subject holds Admin.
     """
-    from harness.realm import DEMO_ANALYST_SUBJECT, render_realm
+    from harness.realm import DEMO_ANALYST_SUBJECT, DEMO_ENGINEER_SUBJECT, render_realm
 
     from schemas.deployment import OspreyConfig
 
     from schemas.rights import Right, rights_for
 
     realm = render_realm(OspreyConfig(), demo_analyst=True)
-    demo = next(u for u in realm["users"] if u["username"] == DEMO_ANALYST_SUBJECT)
+    users = {u["username"]: u for u in realm["users"]}
+    engineer = users[DEMO_ENGINEER_SUBJECT]
     # ADR-112: the flow needs the rights, whatever role names carry them.
-    assert rights_for(demo["attributes"]["roles"]) >= {
+    assert rights_for(engineer["attributes"]["roles"]) >= {
         Right.ADD_INGEST_FILES,
         Right.EDIT_PIPELINES,
         Right.PUBLISH_PIPELINES,
         Right.RUN_PIPELINES,
     }, (
-        "the demo analyst cannot walk the Ingest Studio, so R6's own flow 403s at its first step: "
-        f"{demo['attributes']['roles']}"
+        "the demo engineer cannot walk the Ingest Studio, so R6's own flow 403s at its first step: "
+        f"{engineer['attributes']['roles']}"
     )
-    assert "analyst" in demo["attributes"]["roles"], "it is still an analyst first"
+    analyst = users[DEMO_ANALYST_SUBJECT]["attributes"]["roles"]
+    assert analyst == ["analyst"], f"the demo analyst is an analyst only (ADR-113 decision 8): {analyst}"
+    for roles in (engineer["attributes"]["roles"], analyst):
+        assert not [r for r in roles if "admin" in r], f"no demo subject but the admin holds an Admin role: {roles}"
