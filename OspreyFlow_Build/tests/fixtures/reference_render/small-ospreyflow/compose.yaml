@@ -100,6 +100,45 @@ services:
       OSPREY_LITELLM_TOKENS_READ_PASSWORD: ''
     networks:
     - osprey
+  pages:
+    restart: unless-stopped
+    image: ghcr.io/ospreyflow/pages:0123456789abcdef0123456789abcdef01234567
+    environment:
+      OSPREY_PAGES_TREE: default
+      OSPREY_PAGES_PORT: '8090'
+      OSPREY_PAGES_PUBLIC_ORIGIN: https://osprey.example.org
+      OSPREY_PAGES_CONDUIT_URL: http://api:8000
+      OSPREY_PAGES_SESSION_SECRET: ${OSPREY_PAGES_SESSION_SECRET:?set in the deployment
+        env file}
+      VALKEY_HOST: ${VALKEY_HOST:?set in the deployment env file}
+      VALKEY_PORT: ${VALKEY_PORT:-6379}
+      VALKEY_TLS: ${VALKEY_TLS:-false}
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:-}
+      OSPREY_PAGES_GLYPHS_DIR: /srv/glyphs
+      OSPREY_PAGES_MARKING: PUBLIC
+      OSPREY_PAGES_OIDC_ISSUER: https://id.osprey.example.org/realms/osprey
+      OSPREY_PAGES_CLIENT_ID: osprey-pages
+      OSPREY_PAGES_CLIENT_SECRET: ${OSPREY_PAGES_CLIENT_SECRET:?set in the deployment
+        env file}
+    volumes:
+    - /var/lib/osprey/tiles/fonts:/srv/glyphs:ro
+    depends_on:
+      valkey:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - 'fetch(''http://127.0.0.1:8090/healthz'').then((r) => process.exit(r.ok ?
+        0 : 1), () => process.exit(1))'
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks:
+    - osprey
   arcadedb:
     restart: unless-stopped
     image: arcadedata/arcadedb:26.10.1
@@ -252,8 +291,10 @@ services:
       timeout: 5s
       retries: 6
     networks:
-    - osprey
-    - egress
+      osprey:
+        aliases:
+        - id.osprey.example.org
+      egress: {}
   ollama-models:
     image: ollama/ollama@sha256:5a5d014aa774f78ebe1340c0d4afc2e35afc12a2c3b34c84e71f78ea20af4ba3
     entrypoint:

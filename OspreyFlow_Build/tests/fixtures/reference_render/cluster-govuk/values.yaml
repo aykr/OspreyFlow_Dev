@@ -14,13 +14,17 @@ secrets:
   - OSPREY_LITELLM_MASTER_SECRET
   - OSPREY_LITELLM_SALT_SECRET
   - OSPREY_LITELLM_TOKENS_READ_PASSWORD
+  - OSPREY_PAGES_CLIENT_SECRET
+  - OSPREY_PAGES_SESSION_SECRET
   - OSPREY_POSTGRES_DB
   - OSPREY_POSTGRES_PASSWORD
   - OSPREY_POSTGRES_USER
+  - VALKEY_PASSWORD
   defaults:
     OSPREY_KEYCLOAK_ADMIN: admin
     OSPREY_POSTGRES_DB: ospreyflow
     OSPREY_POSTGRES_USER: osprey
+    VALKEY_PASSWORD: ''
 storage:
   className: ''
   sharedClassName: efs-sc
@@ -84,7 +88,7 @@ environment:
   OSPREY_MODEL_TIMEOUT_SECONDS: '900'
   OSPREY_HOSTED_MODEL_TIMEOUT_SECONDS: '120'
 files:
-  Caddyfile: "# Rendered from osprey.yaml's network.public_origin (ADR-114 Amendment 4).\n{\n\tadmin off\n\tpersist_config off\n}\n\nhttps://osprey.example.org {\n\treverse_proxy workspace:8080\n}\n\nhttps://id.osprey.example.org {\n\thandle /assets/govuk/* {\n\t\treverse_proxy workspace:8080\n\t}\n\thandle {\n\t\treverse_proxy keycloak:8080\n\t}\n}\n\nhttps://bi.osprey.example.org {\n\treverse_proxy superset:8088\n}\n\nhttp://:80 {\n\trespond /healthz 200\n\trespond 404\n}\n"
+  Caddyfile: "# Rendered from osprey.yaml's network.public_origin (ADR-114 Amendment 4).\n{\n\tadmin off\n\tpersist_config off\n}\n\nhttps://osprey.example.org {\n\t@pages path /session /session/* /assets/pages /assets/pages/* /help /help/* /admin /admin/* /reports /reports/* /packs/trends /packs/trends/* /cases /cases/* /cases/boards /cases/boards/* /alert-queue /alert-queue/* /cases/search /cases/search/* /cases/ask /cases/ask/* /studio/pipelines /studio/pipelines/* /cases/document /cases/document/* /cases/ownership /cases/ownership/* /cases/views /cases/views/* /cases/graph /cases/graph/* /cases/graph/batch /cases/graph/batch/* /cases/graph/add /cases/graph/add/* /accessibility-statement /accessibility-statement/* /account /account/* /cases/map /cases/map/* /cases/sites /cases/sites/* /reports/data-feeds /reports/data-feeds/* /alerts /alerts/* /packs /packs/* /reports/published /reports/published/* /rules /rules/* /watches /watches/* /connection-strength /connection-strength/* /reports/trends /reports/trends/* /studio /studio/* /studio/releases /studio/releases/* /studio/dataset-map /studio/dataset-map/* /studio/model /studio/model/* /studio/model/proposals /studio/model/proposals/* /studio/load-rules /studio/load-rules/* /studio/publish /studio/publish/* /studio/runs /studio/runs/* /studio/runs/promotions /studio/runs/promotions/* /studio/runs/drawn-merge /studio/runs/drawn-merge/* /studio/runs/external /studio/runs/external/* /studio/verify /studio/verify/* /studio/sources /studio/sources/* /cases/timeline /cases/timeline/* /cases/risk /cases/risk/* /cases/explore /cases/explore/* /cases/connections /cases/connections/* /cases/paths /cases/paths/* /cases/patterns /cases/patterns/* /studio/screening-lists /studio/screening-lists/* /studio/connect /studio/connect/* /studio/pipelines/canvas /studio/pipelines/canvas/* /studio/pipelines/map /studio/pipelines/map/* /studio/pipelines/preview /studio/pipelines/preview/* /cases/assessment /cases/assessment/* /cases/history /cases/history/*\n\thandle @pages {\n\t\treverse_proxy pages:8090\n\t}\n\thandle {\n\t\treverse_proxy workspace:8080\n\t}\n}\n\nhttps://id.osprey.example.org {\n\thandle /assets/govuk/* {\n\t\treverse_proxy workspace:8080\n\t}\n\thandle {\n\t\treverse_proxy keycloak:8080\n\t}\n}\n\nhttps://bi.osprey.example.org {\n\treverse_proxy superset:8088\n}\n\nhttp://:80 {\n\trespond /healthz 200\n\trespond 404\n}\n"
   glass.json: "{\n  \"identity_provider\": \"https://id.osprey.example.org\",\n  \"realm\": \"osprey\",\n  \"marking\": \"PUBLIC\",\n  \"organisation_sign_in\": null,\n  \"organisation_label\": null,\n  \"welcome\": {\n    \"about\": true,\n    \"links\": {}\n  },\n  \"appearance\": {\n    \"brand\": \"govuk\",\n    \"service_name\": \"Example Service\",\n    \"organisation\": \"Example Organisation\",\n    \"phase\": \"beta\"\n  },\n  \"version\": \"dev-0123456\",\n  \"reports_url\": \"https://bi.osprey.example.org\"\n}\n"
   osprey.yaml: "profile: cluster\ncomponents:\n  graph_store: arcadedb\n  analytics_engine: clickhouse\n  post_ingest_resolution: true\n  search: opensearch\n  storage:\n    data: /var/lib/osprey/data\n    staging: /var/lib/osprey/staging\n    backups: /var/lib/osprey/backups\n    ingest: /var/lib/osprey/ingest\n    tiles: /var/lib/osprey/tiles\nmodels:\n  local_only: true\n  sendable_handling_codes: []\n  providers: []\n  defaults: {}\n  extraction: qwen2.5:7b-instruct\n  vision: moondream:1.8b-v2-q4_K_M\n  transcription: Systran/faster-whisper-tiny.en\n  embedding: all-minilm:22m-l6-v2-fp16\ngovernance:\n  identity_provider: keycloak\n  handling_scheme: uk-law-enforcement\n  ontology: default\n  real_data_exceptions: config/real_data_exceptions.yaml\ncluster:\n  hosts: []\n  namespace: ospreyflow\n  shared_storage_class: efs-sc\nnetwork:\n  expose_conduit: false\n  public_origin: https://osprey.example.org\n  redirect_http: false\nreporting:\n  sync: true\n  sync_interval_seconds: 900\n  sync_memory: 256m\n  superset: true\n  superset_memory: 2g\nmonitoring:\n  hotlist_audience: only_me\n  hotlist_audience_editable: true\nconnectors:\n  private_hosts: []\n  secrets: []\nwelcome:\n  about: true\ndeployment: {}\nappearance:\n  brand: govuk\n  service_name: Example Service\n  organisation: Example Organisation\n  phase: beta\ngrading:\n  scheme: 5x5x5\nexternal:\n  postgres:\n    host: db.example.internal\n    port: 5432\n    database: ospreyflow\n    user: osprey\n    sslmode: require\n  object_store:\n    endpoint: s3.eu-west-2.amazonaws.com\n    region: eu-west-2\n    credentials: instance\n    bucket_prefix: ospreyflow-\n  valkey:\n    host: cache.example.internal\n    port: 6380\n    tls: true\n  search:\n    url: https://search-osprey.eu-west-2.es.amazonaws.com\nresources:\n  gpu: none\n"
   litellm.yaml: "model_list:\n- model_name: qwen2.5:7b-instruct\n  litellm_params:\n    model: ollama_chat/qwen2.5:7b-instruct\n    api_base: http://ollama:11434\n    num_ctx: 32768\n- model_name: qwen2.5:0.5b-instruct\n  litellm_params:\n    model: ollama_chat/qwen2.5:0.5b-instruct\n    api_base: http://ollama:11434\n- model_name: all-minilm:22m-l6-v2-fp16\n  litellm_params:\n    model: ollama/all-minilm:22m-l6-v2-fp16\n    api_base: http://ollama:11434\n- model_name: moondream:1.8b-v2-q4_K_M\n  litellm_params:\n    model: ollama_chat/moondream:1.8b-v2-q4_K_M\n    api_base: http://ollama:11434\n- model_name: Systran/faster-whisper-tiny.en\n  litellm_params:\n    model: openai/Systran/faster-whisper-tiny.en\n    api_base: http://whisper:8000/v1\n    api_key: not-needed\ngeneral_settings:\n  master_key: os.environ/LITELLM_MASTER_KEY\n  store_model_in_db: true\n  database_connection_pool_limit: 10\n"
@@ -274,6 +278,61 @@ workloads:
   - *id002
   - *id003
   - *id004
+- name: pages
+  image: ghcr.io/ospreyflow/pages:0123456789abcdef0123456789abcdef01234567@sha256:5667b96db1688ceee6eccb1e08061a7cfe01b63a1153ccdb9b53bf72fa49624e
+  egress: true
+  env:
+  - name: OSPREY_PAGES_TREE
+    value: govuk
+  - name: OSPREY_PAGES_PORT
+    value: '8090'
+  - name: OSPREY_PAGES_PUBLIC_ORIGIN
+    value: https://osprey.example.org
+  - name: OSPREY_PAGES_CONDUIT_URL
+    value: http://api:8000
+  - name: OSPREY_PAGES_SESSION_SECRET
+    secret: OSPREY_PAGES_SESSION_SECRET
+  - name: VALKEY_HOST
+    config: VALKEY_HOST
+  - name: VALKEY_PORT
+    config: VALKEY_PORT
+  - name: VALKEY_TLS
+    config: VALKEY_TLS
+  - name: VALKEY_PASSWORD
+    secret: VALKEY_PASSWORD
+  - name: OSPREY_PAGES_GLYPHS_DIR
+    value: /srv/glyphs
+  - name: OSPREY_PAGES_SERVICE_NAME
+    value: Example Service
+  - name: OSPREY_PAGES_ORGANISATION
+    value: Example Organisation
+  - name: OSPREY_PAGES_PHASE
+    value: beta
+  - name: OSPREY_PAGES_MARKING
+    value: PUBLIC
+  - name: OSPREY_PAGES_OIDC_ISSUER
+    value: https://id.osprey.example.org/realms/osprey
+  - name: OSPREY_PAGES_CLIENT_ID
+    value: osprey-pages
+  - name: OSPREY_PAGES_CLIENT_SECRET
+    secret: OSPREY_PAGES_CLIENT_SECRET
+  probe:
+    exec:
+    - node
+    - -e
+    - 'fetch(''http://127.0.0.1:8090/healthz'').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))'
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 6
+  shared:
+  - subPath: tiles/fonts
+    mountPath: /srv/glyphs
+    readOnly: true
+  kind: Deployment
+  replicas: 1
+  ports:
+  - port: 8090
+    target: 8090
 - name: arcadedb
   image: arcadedata/arcadedb:26.10.1@sha256:18617b571058d689f329df7d77595fdccfb1ef613e5fc3a183184b2982636560
   egress: false

@@ -7,14 +7,24 @@
 	admin off
 	persist_config off
 	auto_https off
+	ocsp_stapling off
 	http_port 8080
+	https_port 8443
 }
 
-http://reference.ospreyflow.localhost {
-	reverse_proxy workspace:8080
+https://reference.ospreyflow.localhost {
+	tls /certs/cert.pem /certs/key.pem
+	@pages path /studio /studio/* /session /session/* /assets/pages /assets/pages/*
+	handle @pages {
+		reverse_proxy pages:8090
+	}
+	handle {
+		reverse_proxy workspace:8080
+	}
 }
 
-http://id.reference.ospreyflow.localhost {
+https://id.reference.ospreyflow.localhost {
+	tls /certs/cert.pem /certs/key.pem
 	reverse_proxy keycloak:8080
 }
 

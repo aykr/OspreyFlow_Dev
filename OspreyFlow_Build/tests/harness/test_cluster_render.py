@@ -143,9 +143,12 @@ def test_every_secret_a_workload_reads_is_listed_for_the_install() -> None:
     assert named and named <= set(values["secrets"]["keys"])
     # `OSPREY_POSTGRES_DB` (AD1c round 10): the database steps are told the Conduit's database, to take
     # PUBLIC's defaults off it; defaulted to the configured one, as the login is.
+    # `VALKEY_PASSWORD` (0.7.5, slice P1): the page service, on every install, reads its session
+    # store's password, none unless the managed cache has one.
     assert values["secrets"]["defaults"] == {"OSPREY_KEYCLOAK_ADMIN": "admin",
                                              "OSPREY_POSTGRES_DB": "ospreyflow",
-                                             "OSPREY_POSTGRES_USER": "osprey"}  # fmt: skip
+                                             "OSPREY_POSTGRES_USER": "osprey",
+                                             "VALKEY_PASSWORD": ""}  # fmt: skip
 
 
 def test_the_model_timeouts_reach_the_conduit_from_the_environment_at_their_defaults() -> None:

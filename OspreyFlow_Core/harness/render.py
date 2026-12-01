@@ -701,14 +701,11 @@ def service_images(config: OspreyConfig, *, build_context: str = "../../..") -> 
         # ADR-098 decision 2: the fast recogniser (Stanza), its model inside the image.
         _owned("ner", "services/ner/Dockerfile"),
     ]
-    if pages_service.enabled(config):
-        # ADR-152 Amendment 3 item 3: the page service, only with `pages.enabled` on. It reads no
-        # `deployment.env` whole (`reads_env_file=False`): it is given its two secrets by name and
-        # the settings `pages_service.service_environment` lists.
-        images.append(_owned(pages_service.SERVICE, pages_service.DOCKERFILE, reads_env_file=False))
-    if pages_service.workspace_removed(config):
-        # Invariant I22: a GOV.UK deployment whose tree is complete runs no workspace.
-        images = [image for image in images if image.service != "workspace"]
+    # ADR-152 Amendment 3 item 3: the page service, on every install (the owner's ruling F1 of
+    # 1 December 2026: there is no switch). It reads no `deployment.env` whole
+    # (`reads_env_file=False`): it is given its two secrets by name and the settings
+    # `pages_service.service_environment` lists.
+    images.append(_owned(pages_service.SERVICE, pages_service.DOCKERFILE, reads_env_file=False))
     if config.components.graph_store.value == "arcadedb":
         # ADR-101: 26.10.1, where an update no longer drops other records from an index key.
         images.append(ServiceImage("arcadedb", "arcadedata/arcadedb:26.10.1"))
@@ -1141,7 +1138,6 @@ def compose_services(config: OspreyConfig, images: Sequence[ServiceImage]) -> di
             # is one.
             signs_in = any(other.service == "keycloak" for other in images)
             derived = page_addresses.require(config, with_sign_in=signs_in)
-            assert derived is not None
             service["environment"] = pages_service.service_environment(
                 config, with_sign_in=signs_in
             )
@@ -1624,7 +1620,7 @@ def egress_needs(config: OspreyConfig) -> set[str]:
         needs |= {"api", "ingest"}  # staging, site images, the tile cache, media: the cloud's S3
     if external.media is not None:
         needs.add("api")  # media on Blob
-    if external.valkey is not None and pages_service.enabled(config):
+    if external.valkey is not None:
         needs.add(pages_service.SERVICE)  # the page service's sessions, in the managed cache
     if config.models.enabled_providers:
         needs.add("litellm")  # the client's own model providers (ADR-135)
@@ -1651,7 +1647,6 @@ def _place_on_networks(config: OspreyConfig, services: dict[str, Any]) -> None:
         # `egress_needs`): the proxy answers to the identity name inside `osprey`, by the alias
         # `derive` returns.
         derived = page_addresses.require(config)
-        assert derived is not None
         services["proxy"]["networks"] = {
             "osprey": {"aliases": [derived.identity_alias]},
             "egress": {},
@@ -2458,10 +2453,11 @@ def render(
     `"registry"`) rather than this function silently mislabelling a registry-resolved digest as a
     local-daemon one.
     """
-    # ADR-152 Amendment 3 item 4: a GOV.UK deployment whose tree is complete and whose page service
-    # is not enabled is refused in words, in every shape, before anything is rendered; so is a page
-    # service whose address cannot sign anyone in (`harness.page_addresses`, the one place).
-    page_addresses.require(config)
+    # A page service whose address cannot sign anyone in is refused in words before anything is
+    # rendered (`harness.page_addresses`, the one place). The cloud-platform shape is refused by its
+    # own renderer, in the same words (`harness.cloud_platform._page_service_cannot_sign_in`).
+    if config.profile is not Profile.CLOUD_PLATFORM:
+        page_addresses.require(config)
     if resolver is None:
         resolver = (
             unresolved_digest_resolver if allow_unpinned else daemon_then_registry_digest_resolver
@@ -2548,7 +2544,8 @@ def load_config(path: Path) -> OspreyConfig:
     if not path.exists():
         return OspreyConfig()
     # ADR-152 Amendment 3 item 1: `load_osprey_yaml`, not `yaml.safe_load`, so an unquoted `yes` or
-    # `on` in `pages.enabled` is refused in words rather than read as `true`.
+    # `on` in a boolean setting (`appearance.govuk_identity`) is refused in words rather than read
+    # as `true`.
     raw = load_osprey_yaml(path.read_text(encoding="utf-8"))
     config = OspreyConfig.model_validate(raw)
     # ADR-143 Amendment 6: a scheme file named by `grading.scheme` is read beside this file.

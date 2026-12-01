@@ -4,7 +4,7 @@ owner's ruling of 1 December 2026; `harness.local_ca`).
 **What is asked, and which case fails if it is broken (rule 12).**
 
 * **No private key reaches a container it is not for.** Every service of every rendered compose
-  file of Lite over HTTPS (the page service on and off, both brands, three origins) is read, mount
+  file of Lite over HTTPS (both brands, three origins) is read, mount
   by mount, short form and long: `root-key.pem` is mounted by none, and `site-key.pem` by the
   front proxy alone: `test_no_service_mounts_the_root_key_and_only_the_proxy_the_leafs`.
 * **The page service is given the public root alone**, read-only, where node's trust variable
@@ -18,8 +18,8 @@ owner's ruling of 1 December 2026; `harness.local_ca`).
   beside the secrets, the root kept across a second apply, moved into place with its modes and no
   key copied with the umask's: `test_an_apply_stages_the_authority_and_keeps_the_root`,
   `test_the_move_into_place_never_copies_a_key_with_the_umasks_mode`; a leaf made again restarts
-  the proxy alone: `test_a_new_leaf_restarts_the_proxy_alone`. Lite over plain HTTP stages no
-  authority: `test_lite_over_plain_http_has_no_authority`.
+  the proxy alone: `test_a_new_leaf_restarts_the_proxy_alone`. Lite over plain HTTP is refused
+  before anything is staged: `test_lite_over_plain_http_is_refused_before_anything_is_staged`.
 * **The tools on this computer trust the root** to reach the deployment by name:
   `test_the_host_tools_trust_the_deployments_root`.
 
@@ -53,12 +53,11 @@ ORIGINS = (
 )
 
 
-def _config(origin: str, *, pages: bool, brand: str = "ospreyflow", **more: Any) -> OspreyConfig:
+def _config(origin: str, *, brand: str = "ospreyflow", **more: Any) -> OspreyConfig:
     raw = ref.raw_config("local-lite")
     raw["network"]["public_origin"] = origin
     if brand == "govuk":
         raw["appearance"] = dict(ref.GOVUK_APPEARANCE)
-    raw["pages"] = {"enabled": pages}
     raw.update(more)
     return OspreyConfig.model_validate(raw)
 
@@ -93,9 +92,7 @@ def _mounts(service: dict[str, Any]) -> list[tuple[str, str, bool]]:
     return found
 
 
-EVERY = [
-    (origin, pages, brand) for origin in ORIGINS for pages in (False, True) for brand in ref.BRANDS
-]
+EVERY = [(origin, brand) for origin in ORIGINS for brand in ref.BRANDS]
 
 
 def _key_findings(compose_text: str) -> list[str]:
@@ -122,15 +119,13 @@ def _pki_holders(compose_text: str) -> dict[str, list[str]]:
     return {name: sources for name, sources in holders.items() if sources}
 
 
-@pytest.mark.parametrize(("origin", "pages", "brand"), EVERY)
-def test_no_service_mounts_the_root_key_and_only_the_proxy_the_leafs(
-    origin: str, pages: bool, brand: str
-) -> None:
-    compose = render_of(_config(origin, pages=pages, brand=brand))["compose.yaml"]
+@pytest.mark.parametrize(("origin", "brand"), EVERY)
+def test_no_service_mounts_the_root_key_and_only_the_proxy_the_leafs(origin: str, brand: str) -> None:
+    compose = render_of(_config(origin, brand=brand))["compose.yaml"]
     assert _key_findings(compose) == []
     holders = _pki_holders(compose)
     assert holders.pop("proxy") == ["./pki/site.pem", "./pki/site-key.pem"]
-    assert holders == ({"pages": ["./pki/root.pem"]} if pages else {})
+    assert holders == {"pages": ["./pki/root.pem"]}
 
 
 @pytest.mark.parametrize(
@@ -145,7 +140,7 @@ def test_the_key_scan_is_red_for_a_planted_mount(service: str, key: str, says: s
     """Rule 15: the scan above at the shape the render writes (a real rendered file, a key's
     mount added to a real service in the long form the render uses for `pki/`): clean first, red
     naming the service, clean again."""
-    compose = render_of(_config(ORIGINS[0], pages=True))["compose.yaml"]
+    compose = render_of(_config(ORIGINS[0]))["compose.yaml"]
     assert _key_findings(compose) == []
     document = yaml.safe_load(compose)
     document["services"][service].setdefault("volumes", []).append(
@@ -160,7 +155,7 @@ def test_the_key_scan_is_red_for_a_planted_mount(service: str, key: str, says: s
 def test_the_page_service_mounts_root_pem_alone_and_node_is_told_where(
     origin: str, brand: str
 ) -> None:
-    pages = _services(_config(origin, pages=True, brand=brand))["pages"]
+    pages = _services(_config(origin, brand=brand))["pages"]
     from_pki = [m for m in _mounts(pages) if "pki" in m[0]]
     assert from_pki == [("./pki/root.pem", page_addresses.CA_IN_SERVICE, True)]
     assert pages["environment"][page_addresses.TRUST_VARIABLE] == page_addresses.CA_IN_SERVICE
@@ -169,14 +164,11 @@ def test_the_page_service_mounts_root_pem_alone_and_node_is_told_where(
     assert long["bind"] == {"create_host_path": False}
 
 
-@pytest.mark.parametrize("pages", [False, True])
 @pytest.mark.parametrize("origin", ORIGINS)
-def test_the_proxy_publishes_on_loopback_alone_and_serves_the_leaf(
-    origin: str, pages: bool
-) -> None:
+def test_the_proxy_publishes_on_loopback_alone_and_serves_the_leaf(origin: str) -> None:
     from harness.site import CERT_IN_PROXY, KEY_IN_PROXY, PROXY_HTTPS_PORT, PROXY_USER
 
-    config = _config(origin, pages=pages)
+    config = _config(origin)
     artefacts = render_of(config)
     proxy = yaml.safe_load(artefacts["compose.yaml"])["services"]["proxy"]
     port = page_addresses.parse_origin(config)[2]
@@ -196,7 +188,7 @@ def test_the_proxy_publishes_on_loopback_alone_and_serves_the_leaf(
 
 @pytest.mark.parametrize("origin", ORIGINS)
 def test_keycloak_is_given_the_https_identity_address(origin: str) -> None:
-    config = _config(origin, pages=True)
+    config = _config(origin)
     hostname = _services(config)["keycloak"]["environment"]["KC_HOSTNAME"]
     derived = page_addresses.require(config)
     assert derived is not None
@@ -216,7 +208,6 @@ def _named(home: Path, origin: str) -> tuple[OspreyConfig, Path, Path]:
         "profile": "local-lite",
         "deployment": {"name": "alpha", "graph_port": 2503},
         "network": {"public_origin": origin},
-        "pages": {"enabled": True},
         "components": {"source_path": str(REPO_ROOT),
                        "storage": {"ingest": str(home / "in"), "tiles": str(home / "tiles")}},
     }  # fmt: skip
@@ -268,7 +259,10 @@ def test_an_apply_stages_the_authority_and_keeps_the_root(tmp_path: Path) -> Non
     assert _pki(again) == first
 
 
-def test_lite_over_plain_http_has_no_authority(tmp_path: Path) -> None:
+def test_lite_over_plain_http_is_refused_before_anything_is_staged(tmp_path: Path) -> None:
+    """Lite over plain HTTP has no authority and no page service that can sign anyone in, and the
+    page service runs on every install (0.7.5, slice P1): `apply`'s staging is refused, in words,
+    and leaves no authority, no compose file and no env file behind."""
     from harness.apply import stage_deployment
     from harness.render import REPO_ROOT
 
@@ -281,13 +275,13 @@ def test_lite_over_plain_http_has_no_authority(tmp_path: Path) -> None:
     path = tmp_path / "osprey.yaml"
     path.write_text(yaml.safe_dump(raw), encoding="utf-8")
     stage = tmp_path / ".x.staging"
-    stage_deployment(
-        OspreyConfig.model_validate(raw), path, stage, realm="osprey", demo_analyst=False,
-        images_from=None, previous_env="", environ={}, installed=tmp_path / "x",
-    )  # fmt: skip
+    with pytest.raises(page_addresses.PageServiceNeedsHttps, match="over plain HTTP"):
+        stage_deployment(
+            OspreyConfig.model_validate(raw), path, stage, realm="osprey", demo_analyst=False,
+            images_from=None, previous_env="", environ={}, installed=tmp_path / "x",
+        )  # fmt: skip
     assert not (stage / local_ca.FOLDER).exists()
-    assert "OSPREY_PROXY_UID" not in (stage / "deployment.env").read_text(encoding="utf-8")
-    assert local_ca.FOLDER not in (stage / "compose.yaml").read_text(encoding="utf-8")
+    assert not (stage / "compose.yaml").exists()
 
 
 def test_the_move_into_place_never_copies_a_key_with_the_umasks_mode(tmp_path: Path) -> None:

@@ -225,7 +225,7 @@ def test_pull_mode_renders_owned_images_with_no_build_stanza_and_a_locked_digest
     owned_services = {i.service for i in service_images(pull_config) if i.owned}
     # ner: ADR-098 decision 2; litellm: the model gateway, built from the publisher's MIT files
     # alone (the owner's ruling of 21 November 2026).
-    assert owned_services == {"workspace", "api", "ingest", "ner", "litellm"}
+    assert owned_services == {"pages", "workspace", "api", "ingest", "ner", "litellm"}
 
     with pytest.raises(UnpinnedImagesError) as excinfo:
         render(pull_config, resolver=lambda _image: None)
@@ -327,7 +327,8 @@ def test_the_runbook_names_the_folder_backups_are_written_to_not_the_placeholder
         "profile": "small",
         "network": {"public_origin": "https://osprey.example.internal",
                     "tls": {"certificate": "/etc/ospreyflow/tls/osprey.crt",
-                            "key": "/etc/ospreyflow/tls/osprey.key"}},
+                            "key": "/etc/ospreyflow/tls/osprey.key",
+                            "ca": "/etc/ospreyflow/tls/org-root.pem"}},
         "components": {"storage": {"backups": "/var/lib/osprey/backups"}},
     })  # fmt: skip
     assert "`/var/lib/osprey/backups/small/`" in server, server
@@ -927,7 +928,7 @@ def test_the_build_context_resolves_to_the_repository_root_from_the_output_direc
             f"{name}'s build context resolves to {context}, not {expected} — compose "
             "resolves it relative to the compose file"
         )
-        owned = {"api", "ingest", "workspace", "ner", "litellm"}
+        owned = {"api", "ingest", "pages", "workspace", "ner", "litellm"}
         assert (context / spec["build"]["dockerfile"]).parent.name in owned
 
 
@@ -1653,7 +1654,10 @@ def test_keycloak_trusts_the_organisations_ca_when_one_is_given() -> None:
     assert given["environment"]["KC_TRUSTSTORE_PATHS"] == KEYCLOAK_TRUSTSTORE_PATH
     assert f"/etc/ospreyflow/tls/org-root.pem:{KEYCLOAK_TRUSTSTORE_PATH}:ro" in given["volumes"]
     assert "egress" in given["networks"]
-    without = keycloak(_own_server())
-    assert "KC_TRUSTSTORE_PATHS" not in without["environment"]
-    assert not any(KEYCLOAK_TRUSTSTORE_PATH in v for v in without["volumes"])
+    # Without one, the render is refused: the page service, on every install, must be told which
+    # root to trust for the identity name (`harness.page_addresses`, 0.7.5 slice P1).
+    from harness.page_addresses import PageServiceNeedsCa
+
+    with pytest.raises(PageServiceNeedsCa):
+        keycloak(_own_server())
     assert "keycloak" in egress_needs(_own_server())

@@ -542,9 +542,9 @@ def test_there_is_no_sign_in_page_of_ours_to_serve_even_for_govuk() -> None:
     govuk = _config("development", appearance={"brand": "govuk"})
     rules = {r["host"]: r for r in _values(govuk)["ingress"]["rules"]}
     assert "id.ospreyflow-dev.apps.example.org" not in rules
-    assert rules["ospreyflow-dev.apps.example.org"]["paths"] == [
-        {"path": "/", "service": "workspace", "port": 8080}
-    ]
+    paths = rules["ospreyflow-dev.apps.example.org"]["paths"]
+    assert paths[-1] == {"path": "/", "service": "workspace", "port": 8080}
+    assert all(p["service"] == "pages" for p in paths[:-1]), paths
 
 
 def test_a_certificate_secret_is_named_or_the_platform_s_is_used() -> None:

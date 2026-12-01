@@ -475,11 +475,11 @@ def test_the_checkout_deployment_works_unchanged_and_is_listed_as_default(
         [*_compose_for(checkout), "up", "-d", "--wait"],
         [*_compose_for(checkout), "stop"],
     ]
-    assert machine.opened == ["http://ospreyflow.localhost"]
+    assert machine.opened == ["https://ospreyflow.localhost"]
     assert not (machine.home / ".ospreyflow").exists()
     capsys.readouterr()
     assert machine("deployments") == 0
-    assert capsys.readouterr().out.startswith("default: no starter, http://ospreyflow.localhost, ")
+    assert capsys.readouterr().out.startswith("default: no starter, https://ospreyflow.localhost, ")
 
 
 def test_deployments_lists_each_with_its_starter_address_and_state(
@@ -492,7 +492,7 @@ def test_deployments_lists_each_with_its_starter_address_and_state(
     assert machine("deployments") == 0
     lines = capsys.readouterr().out.splitlines()
     address = machine.config("alpha")["network"]["public_origin"]  # type: ignore[index]
-    assert lines[0] == "default: no starter, http://ospreyflow.localhost, stopped"
+    assert lines[0] == "default: no starter, https://ospreyflow.localhost, stopped"
     assert lines[2] == (
         f"alpha: ospreyflow-blank, {address}, running (the one commands act on)"
     )

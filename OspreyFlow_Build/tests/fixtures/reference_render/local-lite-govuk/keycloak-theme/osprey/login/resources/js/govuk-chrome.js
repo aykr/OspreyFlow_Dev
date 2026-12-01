@@ -1,4 +1,4 @@
-window.OSPREY_GOVUK = {"serviceName": "Example Service", "organisation": "Example Organisation", "phase": "beta", "glassOrigin": "http://reference.ospreyflow.localhost:8081", "govukIdentity": false};
+window.OSPREY_GOVUK = {"serviceName": "Example Service", "organisation": "Example Organisation", "phase": "beta", "glassOrigin": "https://reference.ospreyflow.localhost:8443", "govukIdentity": false};
 /* The GOV.UK header, phase banner, skip link and footer on the identity provider's sign-in page,
    under the GOV.UK brand (ADR-132 Amendment 2). Keycloak's own templates are not replaced: this
    script adds the chrome around its page, so the form, password reset and error pages stay

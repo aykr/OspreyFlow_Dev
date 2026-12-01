@@ -2,28 +2,28 @@
   "files": [
     {
       "path": "Caddyfile",
-      "sha256": "1afa7983bbe5d3cc9818d13aa7d3aa8ed7012be7fc6cc019c3909d5f86ddac93",
-      "size": 609
+      "sha256": "747903e579f0ea85b8d1b0006d822b88487cd0e32f97bb35084733eeada259fb",
+      "size": 861
     },
     {
       "path": "RUNBOOK.md",
-      "sha256": "48db2194d822e4f24d5d84d5f3e5911785d03d25896ce38f873f17433352b723",
-      "size": 2757
+      "sha256": "7ecd995bd0982671e5f18fd97fe2763d11530f4d4f756a79855e4bae30570f81",
+      "size": 2842
     },
     {
       "path": "compose.yaml",
-      "sha256": "a698f9460ad2f9a82c155ac6d59decfd9281b8c56cb26e21d8a0b975535d183e",
-      "size": 23795
+      "sha256": "4c16c5742b817a20421329ed1c022c3ee13e2aafebaf8155f51430f7a49e2c27",
+      "size": 25774
     },
     {
       "path": "deployment.env",
-      "sha256": "6d0750bf7432b15c21beb39eac8e2275dd472695fbd838ab266a16441a145117",
-      "size": 3116
+      "sha256": "7a061e2f01086098c3cb2697fa2ac2942fe42506e2bc9dc11b446b86f518e80a",
+      "size": 3234
     },
     {
       "path": "glass.json",
-      "sha256": "12ab32b1cb34df1180fce096afdd3c714508731571623fb54c4899db84cc5bfd",
-      "size": 386
+      "sha256": "0d4855ec433cb1b7e08ffa4e0eb567f95593bfbcaac8e47424a22a44323f596f",
+      "size": 387
     },
     {
       "path": "keycloak-theme/osprey/login/messages/messages_en.properties",
@@ -57,13 +57,13 @@
     },
     {
       "path": "realm.json",
-      "sha256": "094561ea5abda50ef5c9283ef864396cdf58b0fa287d4f480eee7880ca4413ac",
-      "size": 8399
+      "sha256": "2210e5a5f1c343255793390344de6421ca1490bb1575ff01a8745e0b89bfa5ff",
+      "size": 8402
     },
     {
       "path": "versions.lock",
-      "sha256": "658cb73f865aecd5fafae6214961e5cc38ab213b41dddaedcb49e1dfd62cb396",
-      "size": 2903
+      "sha256": "0b5e53941e667b3478d7d659e2ab3c3aae47aac6e4d35b60866b8b8d4975b03b",
+      "size": 3119
     }
   ]
 }

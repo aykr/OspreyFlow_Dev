@@ -1,44 +1,27 @@
-"""The page service in a deployment is a deployment setting, off by default: the renderers read
-`pages.enabled`; off renders exactly the reference, on adds the service (build id PL7, slice
-PL7a2b; ADR-152 Amendment 3, items 1 to 5; decision 7's route table and `OSPREY_PAGES_TREE`;
-invariant I22; the owner's rulings of 21 and 23 November 2026).
+"""The page service in a deployment: what the renderers add for it, on every install (build id
+PL7, slice PL7a2b; ADR-152 Amendment 3, items 1 to 3; decision 7's route table and
+`OSPREY_PAGES_TREE`; since 0.7.5 slice P1, the owner's ruling F1 of 1 December 2026: "There is no
+switch." The file keeps its name, which the GOV.UK scenarios cite).
 
 **What is asked, and which case fails if it is broken (rule 12).**
 
-* The setting is a boolean, default `false`, and a value that is not `true` or `false` is refused in
-  words, naming `pages.enabled`, by the settings validation and by the loader the renderers read
-  `osprey.yaml` with (`test_a_value_that_is_not_true_or_false_is_refused_*`).
-* **Off or absent is the reference, byte for byte, in every shape under each brand**
-  (`test_off_*`): with the setting not written, and with `enabled: false` written. The page
-  service's two secrets, minted by `apply` since PL9a, stay in `deployment.env` exactly as the
-  reference pins them, off or on (`test_the_two_minted_secrets_are_the_same_off_and_on`): this
-  slice adds no secret and no `OSPREY_PAGES_*` variable while the setting is off.
-* **On adds the service, its route and its variables, and nothing else** (`test_on_*`), in the
-  compose shapes (local-lite, small) and the Helm ones (cluster, cloud-platform, and the
-  cloud-platform proof of concept): the `pages` service, the route table for the brand (the
-  Studio's paths on the default theme; `pages`' own paths on both), its variables with
-  `OSPREY_PAGES_TREE` from `appearance.brand` (`default` or `govuk`), and, for a chart, the value
-  `pages.enabled: true`.
-* **A fault in each is shown red, in the shape the renderer writes it (rule 15).** Four plants, each
-  made by calling the real renderer through a patched function (the renderers' files are never
-  edited): a `pages` service block in the compose file (a workload in a chart's values), a studio
-  handle in the front proxy's configuration (the Caddyfile, or the platform Ingress's path on
-  cloud-platform), a chart value, and an `OSPREY_PAGES_*` variable. Each **fails the off case**
-  (`test_a_*_planted_while_off_is_red`), and **the same four missing fail the on case**
-  (`test_a_*_missing_while_on_is_red`): each is shown clean first, then red naming what is wrong.
-* **The cutover (item 4).** A GOV.UK deployment whose derived tree state is complete
-  (`scripts.tree_parity.govuk_tree_state`, the one function: the tests point it at a complete tree
-  by the three files it reads) with the setting off is refused in the words of the amendment, in
-  every shape; with it on, it renders with no workspace service and no route to one (I22)
-  (`test_the_complete_govuk_tree_*`). A complete tree under the default brand, or a partial one
-  under GOV.UK, changes nothing.
+* **Every render holds the service, its route and its variables** (`test_on_*`), in the compose
+  shape (small) and the chart (cluster): the `pages` service, the route table for the brand, its
+  variables with `OSPREY_PAGES_TREE`. Local-lite over HTTPS is asked in
+  `test_lite_own_ca.py` and `test_page_service_everywhere.py`.
+* **A fault in each is shown red, in the shape the renderer writes it (rule 15)**: a `pages`
+  service block, its route and an `OSPREY_PAGES_*` variable each taken out fail the case
+  (`test_the_same_thing_missing_while_on_is_red`).
+* **The refusals** (plain HTTP, an authority node does not trust, an own certificate with no CA,
+  a port the proxy uses, an origin the service refuses to start on) are refused in words; the
+  sign-in reaches its issuer without a route out; the shared key covers the service; the
+  cluster's install mints the two secrets the pod names; the glyphs are mounted read-only; the
+  frame's settings reach the service's block alone (FR7, FR8).
 
 **What this test walks and reads.** It reads `OspreyFlow_Build/tests/fixtures/reference_render/`
 (through `tools.reference_render`, whose `differences` read each shape's stored folder and
 `MANIFEST.json`, a recursion over that folder only), the chart `OspreyFlow_Core/deploy/helm/
-ospreyflow/` (the same helper's one recursion over its files, for the Helm shapes' chart view), the
-cloud-platform fixtures `OspreyFlow_Build/tests/fixtures/cloud_platform/{development,poc}.yaml` (the
-helper reads them; and the platform settings they name, through the renderer), and, by importing
+ospreyflow/` (the same helper's one recursion over its files), and, by importing
 the renderers, `OspreyFlow_Core/harness/` and `OspreyFlow_Core/packages/schemas/`. It writes only to
 `tmp_path` (a complete GOV.UK tree of two small files, and the `osprey.yaml` it loads). It walks
 no other folder; the render helpers it imports glob only what is named here.
@@ -53,19 +36,19 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 from unittest import mock
+from urllib.parse import urlsplit
 
 import pytest
 import yaml
-from pydantic import ValidationError
 from tools import reference_render as ref
 
 BRANDS = ref.BRANDS
 SHAPES = ref.SHAPES
 #: The compose shapes (a compose file and a Caddyfile) and the Helm ones (a chart's values).
 COMPOSE = ("local-lite", "small")
-HELM = ("cluster", "cloud-platform", "cloud-platform-poc")
-ON = {"pages": {"enabled": True}}
-OFF = {"pages": {"enabled": False}}
+HELM = ("cluster",)
+#: Nothing turns the page service on: it runs on every install (0.7.5, slice P1).
+ON: dict[str, Any] = {}
 #: Local-lite cannot be turned on at all: its address is plain HTTP, or HTTPS on a `.localhost` name
 #: whose certificate is Caddy's own internal CA's, and the page service accepts neither as its
 #: issuer (plain HTTP: `apps/pages/server/config.ts`; Caddy's CA: node does not trust it, and a
@@ -78,19 +61,13 @@ OFF = {"pages": {"enabled": False}}
 #: needs the chart's egress to the identity provider and the page service's own Entra registration,
 #: a part of its own). `test_turning_the_service_on_for_the_cloud_platform_is_refused_in_words`.
 ON_SHAPES = ("small", "cluster")
-CLOUD_SHAPES = ("cloud-platform", "cloud-platform-poc")
 ON_COMPOSE = ("small",)
 
 
 def _on(shape: str) -> dict[str, Any]:
-    """The settings of a shape with the page service on: `pages.enabled`, and nothing else."""
-    assert shape in ON_SHAPES, f"{shape} cannot be turned on: the render refuses it"
+    """The settings of a shape whose page service is asked about: none, as every shape runs it."""
+    assert shape in ON_SHAPES, f"{shape} is not one of the shapes these cases render"
     return ON
-
-
-def _baseline(shape: str, brand: str) -> dict[str, bytes]:
-    """What `_on(shape)` is compared with: the reference's stored folder."""
-    return ref.read_folder(ref.REFERENCE / ref.folder_name(shape, brand))
 
 
 #: `OSPREY_PAGES_TREE`, from `appearance.brand` (ADR-152 decision 7).
@@ -101,10 +78,6 @@ PAGES_PORT = "8090"
 #: themes, and the Studio's on the default theme.
 OWN_PATHS = {"/session", "/assets/pages"}
 STUDIO_PATHS = {"/studio"}
-THE_WORDS = (
-    "the GOV.UK tree is complete, so the workspace would be removed, and the page service is "
-    "not enabled for this deployment"
-)
 SHAPE_BRANDS = [(shape, brand) for shape in SHAPES for brand in BRANDS]
 IDS = [f"{shape}-{brand}" for shape, brand in SHAPE_BRANDS]
 ON_SHAPE_BRANDS = [(shape, brand) for shape in ON_SHAPES for brand in BRANDS]
@@ -113,18 +86,6 @@ ON_IDS = [f"{shape}-{brand}" for shape, brand in ON_SHAPE_BRANDS]
 
 def _render(shape: str, brand: str, **settings: Any) -> dict[str, bytes]:
     return ref.render_shape(shape, brand, **settings)
-
-
-def _off_as_written(shape: str, files: dict[str, bytes]) -> dict[str, bytes]:
-    """A render of a file that wrote `pages: {enabled: false}`, with the chart's copy of that
-    section taken out of the copy of `osprey.yaml` inside its values (a quoted scalar, where the
-    line breaks are the two characters `\\n`): the input, copied, is the one place it shows."""
-    if shape not in HELM:
-        return files
-    text = files["values.yaml"].decode("utf-8")
-    written = "pages:\\n  enabled: false\\n"
-    assert written in text, "the copy of osprey.yaml does not carry what the file wrote"
-    return {**files, "values.yaml": text.replace(written, "", 1).encode("utf-8")}
 
 
 # ---- reading what a render wrote -------------------------------------------------------------
@@ -255,8 +216,6 @@ def on_findings(shape: str, brand: str, files: dict[str, bytes], config: Any = N
     routed = pages_paths(shape, files)
     # Every path goes to `pages` once a GOV.UK tree is complete (`/`), which covers the rest.
     found += [f"no route {path} to pages" for path in sorted(wanted - routed) if "/" not in routed]
-    if shape in HELM and _values(files).get("pages") != {"enabled": True}:
-        found.append("no chart value pages.enabled: true")
     return found
 
 
@@ -353,26 +312,6 @@ def _no_pages_path(real: Callable[..., Any]) -> Callable[..., Any]:
     return planted
 
 
-def _a_chart_value(real: Callable[..., Any]) -> Callable[..., Any]:
-    def planted(*args: Any, **kwargs: Any) -> dict[str, str]:
-        artefacts: dict[str, str] = dict(real(*args, **kwargs))
-        artefacts["values.yaml"] += "pages:\n  enabled: true\n"
-        return artefacts
-
-    return planted
-
-
-def _no_chart_value(real: Callable[..., Any]) -> Callable[..., Any]:
-    def planted(*args: Any, **kwargs: Any) -> dict[str, str]:
-        artefacts: dict[str, str] = dict(real(*args, **kwargs))
-        text = artefacts["values.yaml"]
-        assert "\npages:\n  enabled: true\n" in text, "the render has no chart value to take out"
-        artefacts["values.yaml"] = text.replace("\npages:\n  enabled: true\n", "\n", 1)
-        return artefacts
-
-    return planted
-
-
 def _a_variable(real: Callable[..., Any]) -> Callable[..., Any]:
     def planted(config: Any) -> str:
         return str(real(config)) + "OSPREY_PAGES_TREE=default\n"
@@ -443,14 +382,6 @@ PLANTS = [
         missing="no route",
     ),
     Plant(
-        "chart value",
-        _helm_patch(_a_chart_value),
-        _helm_patch(_no_chart_value),
-        HELM,
-        names="pages",
-        missing="no chart value pages.enabled",
-    ),
-    Plant(
         "variable",
         lambda shape: _patched("harness.render", "_render_env", _a_variable),
         lambda shape: _patched("harness.render", "compose_services", _no_variable),
@@ -472,91 +403,7 @@ ON_PLANT_CASES = [case for case in PLANT_CASES if case.values[1] in ON_SHAPES]
 # ---- 1. the setting ---------------------------------------------------------------------------
 
 
-def test_the_setting_is_off_by_default_and_belongs_to_the_one_settings_validation() -> None:
-    """`pages.enabled` is a section of `OspreyConfig`, the model that refuses an unknown
-    `appearance.brand`; it is off when the file omits it and nothing else turns it on."""
-    from schemas.deployment import OspreyConfig
-
-    assert OspreyConfig().pages.enabled is False
-    for shape, brand in SHAPE_BRANDS:
-        assert ref.config_for(shape, brand).pages.enabled is False
-    with pytest.raises(ValidationError, match="brand"):
-        OspreyConfig.model_validate({"appearance": {"brand": "other"}})
-
-
-@pytest.mark.parametrize("value", ["yes", "'yes'", "'true'", "1", "on", "null", "[]", "TRUE1"])
-def test_a_value_that_is_not_true_or_false_is_refused_where_the_renderers_load_the_file(
-    value: str, tmp_path: Path
-) -> None:
-    """In words, naming the setting, by the loader every renderer reads `osprey.yaml` with
-    (`harness.render.load_config`), the unquoted spellings YAML 1.1 reads as a boolean included."""
-    from harness.render import load_config
-
-    path = tmp_path / "osprey.yaml"
-    path.write_text(f"pages:\n  enabled: {value}\n", encoding="utf-8")
-    with pytest.raises(ValidationError, match=r"pages\.enabled must be true or false"):
-        load_config(path)
-
-
-@pytest.mark.parametrize(("value", "expected"), [("true", True), ("false", False)])
-def test_true_and_false_are_read_as_written(value: str, expected: bool, tmp_path: Path) -> None:
-    from harness.render import load_config
-
-    path = tmp_path / "osprey.yaml"
-    path.write_text(f"pages:\n  enabled: {value}\n", encoding="utf-8")
-    assert load_config(path).pages.enabled is expected
-
-
 # ---- 2. off or absent is the reference ---------------------------------------------------------
-
-
-@pytest.mark.parametrize(("shape", "brand"), SHAPE_BRANDS, ids=IDS)
-def test_off_with_the_setting_absent_is_the_reference(shape: str, brand: str) -> None:
-    """The invariant (`test_reference_render.py` holds it too): no `pages` written, the stored
-    reference, file by file."""
-    config = ref.config_for(shape, brand)
-    assert "pages" not in config.model_fields_set
-    assert ref.differences(shape, brand, ref.render_files(config)) == []
-
-
-@pytest.mark.parametrize(("shape", "brand"), SHAPE_BRANDS, ids=IDS)
-def test_off_with_enabled_false_written_is_the_reference(shape: str, brand: str) -> None:
-    """A deployment that writes `enabled: false` renders what one that writes nothing does. The
-    one place the written line can show is a chart's copy of the deployment's own `osprey.yaml`
-    (the input, copied: the dump keeps what the file names); that copy's two lines are all that
-    is taken out before the comparison."""
-    assert ref.differences(shape, brand, _off_as_written(shape, _render(shape, brand, **OFF))) == []
-
-
-@pytest.mark.parametrize(("shape", "brand"), SHAPE_BRANDS, ids=IDS)
-def test_off_holds_no_pages_service_route_variable_or_chart_value(shape: str, brand: str) -> None:
-    """The amendment's list, read of the render itself: no `pages` service, no route to it, no
-    `OSPREY_PAGES_*` variable in the service files (the two secrets `apply` has minted since
-    PL9a are in `deployment.env` and nowhere else), no value in the chart."""
-    for settings in ({}, OFF):
-        files = _render(shape, brand, **settings)
-        assert pages_service(shape, files) is None
-        assert pages_paths(shape, files) == set()
-        for name, data in files.items():
-            if name == "deployment.env":
-                continue
-            assert b"OSPREY_PAGES_" not in data, f"{shape}-{brand}/{name} names a pages variable"
-        if shape in HELM:
-            assert "pages" not in _values(files)
-
-
-@pytest.mark.parametrize("brand", BRANDS)
-@pytest.mark.parametrize("shape", ON_COMPOSE)
-def test_the_two_minted_secrets_are_the_same_off_and_on(shape: str, brand: str) -> None:
-    """The conductor's reading of the amendment (the brief of PL7a2b): the two secrets `apply` has
-    minted since PL9a stay as the reference pins them, off or on. `deployment.env` is the
-    reference's, byte for byte, with the setting on: the setting adds no secret, and takes none
-    away."""
-    on = _render(shape, brand, **_on(shape))
-    stored = _baseline(shape, brand)
-    assert on["deployment.env"] == stored["deployment.env"]
-    for name in ("OSPREY_PAGES_CLIENT_SECRET", "OSPREY_PAGES_SESSION_SECRET"):
-        assert re.search(rf"(?m)^{name}=PINNED_\d+$", on["deployment.env"].decode("utf-8"))
 
 
 # ---- 3. on adds the service, its route and its variables, and only that -------------------------
@@ -595,56 +442,7 @@ def test_on_reaches_the_service_by_its_own_variables_and_by_name(shape: str, bra
         assert secret == "secret:OSPREY_PAGES_SESSION_SECRET", secret
 
 
-@pytest.mark.parametrize(("shape", "brand"), ON_SHAPE_BRANDS, ids=ON_IDS)
-def test_on_changes_only_the_files_that_name_the_service(shape: str, brand: str) -> None:
-    """On adds what decision 7 describes and only that: the files that differ from the reference
-    are the ones that carry a service, a route, or the lock of the images; nothing else moves."""
-    on = _render(shape, brand, **_on(shape))
-    stored = _baseline(shape, brand)
-    chart = {name for name in set(on) | set(stored) if name.startswith(ref.CHART_PREFIX)}
-    moved = {name for name in (set(on) | set(stored)) - chart if on.get(name) != stored.get(name)}
-    allowed = {
-        "compose.yaml", "Caddyfile", "versions.lock", "RUNBOOK.md",
-        "values.yaml", "images.yaml",
-        # The cloud platform's Terraform: the registry for the image, and the session secret.
-        "terraform/ecr.tf", "terraform/secrets.tf",
-        # The proof of concept's runbooks list the workloads they install.
-        "INSTALL.md", "DECOMMISSION.md",
-    }  # fmt: skip
-    assert moved <= allowed, f"on moved {sorted(moved - allowed)}"
-    assert moved & {"compose.yaml", "values.yaml"}, "on moved neither the compose file nor values"
-    assert "versions.lock" in moved, "the lock does not name the page service's image"
-    assert all(on[name] == stored[name] for name in chart), "on moved a chart file (off view)"
-
-
-@pytest.mark.parametrize("shape", ("cluster",))
-def test_on_writes_the_chart_value_and_the_chart_carries_none_by_default(shape: str) -> None:
-    """The chart's own defaults say nothing of the page service (a chart installed from them
-    renders none, and the reference's view of them is what it was: a `pages:` section added to the
-    defaults would be a second one beside the reference's own plant, `test_reference_render.py`'s
-    `values off`), and the renderer's values hold `pages.enabled: true` with the setting on."""
-    default = yaml.safe_load((ref.CHART / "values.yaml").read_text(encoding="utf-8"))
-    assert "pages" not in default
-    assert _values(_render(shape, "ospreyflow", **_on(shape)))["pages"] == {"enabled": True}
-    assert "pages" not in _values(_render(shape, "ospreyflow"))
-
-
 # ---- 4. a fault in each, in the shape the renderer writes, red while off and red while on --------
-
-
-@pytest.mark.parametrize(("plant", "shape", "brand"), PLANT_CASES)
-def test_a_planted_fault_while_off_is_red(plant: Plant, shape: str, brand: str) -> None:
-    """Off is the reference; the plant (a `pages` service, a studio handle, a chart value, or an
-    `OSPREY_PAGES_*` variable, written where the renderer would write it) makes the render differ,
-    naming the file and the line. Clean first; clean again after."""
-    assert ref.differences(shape, brand, _render(shape, brand)) == [], "not clean first"
-    with plant.planted(shape):
-        found = ref.differences(shape, brand, _render(shape, brand, **OFF))
-        found_absent = ref.differences(shape, brand, _render(shape, brand))
-    message = "\n".join(found)
-    assert found and found_absent, f"{plant.name} in {shape}-{brand}: the plant was not seen"
-    assert f"{shape}-{brand}" in message and plant.names in message, message
-    assert ref.differences(shape, brand, _render(shape, brand)) == [], "not clean after"
 
 
 @pytest.mark.parametrize(("plant", "shape", "brand"), ON_PLANT_CASES)
@@ -663,70 +461,6 @@ def test_the_same_thing_missing_while_on_is_red(plant: Plant, shape: str, brand:
 # ---- 5. the cutover ---------------------------------------------------------------------------
 
 
-@contextlib.contextmanager
-def a_complete_govuk_tree(root: Path) -> Iterator[None]:
-    """`scripts.tree_parity.govuk_tree_state()` reading a tree where every function has its page:
-    the three files it reads, in `root`, set where it looks them up (its own documented seam)."""
-    from scripts import tree_parity
-
-    (root / "FUNCTIONS.yaml").write_text(
-        "functions:\n  - id: example\n    route: /studio/example\n    status: planned\n",
-        encoding="utf-8",
-    )
-    (root / "routes.yaml").write_text("routes:\n  - /studio/example\n", encoding="utf-8")
-    with (
-        mock.patch.object(tree_parity, "FUNCTIONS", root / "FUNCTIONS.yaml"),
-        mock.patch.object(tree_parity, "ROUTE_LIST", root / "routes.yaml"),
-        mock.patch.object(tree_parity, "EXCEPTIONS", root / "PARITY_EXCEPTIONS.yaml"),
-    ):
-        assert tree_parity.govuk_tree_state() == tree_parity.COMPLETE
-        yield
-
-
-@pytest.mark.parametrize("shape", SHAPES)
-def test_the_complete_govuk_tree_with_the_setting_off_is_refused_in_the_amendments_words(
-    shape: str, tmp_path: Path
-) -> None:
-    """Absent and written `false` alike. Rendered through the renderer's own entry, the one every
-    shape goes through, and through the reference's staged render for the compose shapes."""
-    from harness.render import render
-
-    with a_complete_govuk_tree(tmp_path):
-        for settings in ({}, OFF):
-            config = ref.config_for(shape, "govuk", **settings)
-            with pytest.raises(ValueError, match=re.escape(THE_WORDS)):
-                render(config, resolver=ref.resolver)
-            with pytest.raises(Exception, match=re.escape(THE_WORDS)):
-                ref.render_files(config)
-
-
-@pytest.mark.parametrize("shape", SHAPES)
-def test_the_refusal_is_for_the_complete_tree_alone(shape: str, tmp_path: Path) -> None:
-    """Not a refusal of GOV.UK with the setting off (the reference renders), nor of the default
-    brand beside a complete tree: only the tree complete, GOV.UK, and the setting off."""
-    assert ref.differences(shape, "govuk", _render(shape, "govuk")) == []
-    with a_complete_govuk_tree(tmp_path):
-        assert ref.differences(shape, "ospreyflow", _render(shape, "ospreyflow")) == []
-        off = _off_as_written(shape, _render(shape, "ospreyflow", **OFF))
-        assert ref.differences(shape, "ospreyflow", off) == []
-
-
-@pytest.mark.parametrize("shape", ON_SHAPES)
-def test_the_complete_govuk_tree_with_the_setting_on_renders_without_the_workspace(
-    shape: str, tmp_path: Path
-) -> None:
-    """I22: no workspace service and no route to one; every path goes to `pages`. And the workspace
-    is there while the tree is partial (the default of the repository today), setting on."""
-    partial = _render(shape, "govuk", **_on(shape))
-    assert has_a_workspace(shape, partial), "the workspace is gone while the tree is partial"
-    assert "/" not in pages_paths(shape, partial)
-    with a_complete_govuk_tree(tmp_path):
-        files = _render(shape, "govuk", **_on(shape))
-    assert not has_a_workspace(shape, files)
-    assert pages_paths(shape, files) >= {"/"}, "not every path goes to pages"
-    assert on_findings(shape, "govuk", files) == []
-
-
 def signin_assets_upstreams(caddyfile: str) -> list[str]:
     """Where the front proxy sends `/assets/govuk/*` on the sign-in page's name: each `handle` of
     that path and the `reverse_proxy` it holds (the identity host's block, `harness.site`)."""
@@ -734,36 +468,19 @@ def signin_assets_upstreams(caddyfile: str) -> list[str]:
 
 
 @pytest.mark.parametrize("shape", ON_COMPOSE)
-def test_sg22_the_sign_in_assets_reach_the_page_service_once_the_workspace_is_gone(
-    shape: str, tmp_path: Path
-) -> None:
-    """Slice SA1, scenario SG22: on a complete GOV.UK render there is no workspace (I22), and the
-    sign-in page's `/assets/govuk/*` goes to the page service, which serves it; while the tree is
-    partial it goes to the workspace, as before. Planted: the route left on the workspace."""
+def test_sg22_the_sign_in_assets_reach_the_glass(shape: str) -> None:
+    """Slice SA1, scenario SG22: the sign-in page's `/assets/govuk/*` goes to the Glass's front end
+    on the sign-in page's own name. Planted: the route sent elsewhere."""
     from harness import pages_service as ps
 
-    partial = _render(shape, "govuk", **_on(shape))
-    assert signin_assets_upstreams(partial["Caddyfile"].decode("utf-8")) == [ps.WORKSPACE_UPSTREAM]
-    with a_complete_govuk_tree(tmp_path):
-        files = _render(shape, "govuk", **_on(shape))
-    complete = files["Caddyfile"].decode("utf-8")
-    assert signin_assets_upstreams(complete) == [ps.UPSTREAM]
-    planted = complete.replace(f"handle /assets/govuk/* {{\n\t\treverse_proxy {ps.UPSTREAM}", f"handle /assets/govuk/* {{\n\t\treverse_proxy {ps.WORKSPACE_UPSTREAM}")
-    assert planted != complete
-    assert signin_assets_upstreams(planted) != [ps.UPSTREAM]
-
-
-def test_the_complete_tree_check_is_the_one_function(tmp_path: Path) -> None:
-    """The renderer asks `scripts.tree_parity.govuk_tree_state` (PL7a1's), not a check of its own:
-    with it patched to say complete, the same refusal; to say partial, the reference."""
-    from scripts import tree_parity
-
-    config = ref.config_for("small", "govuk")
-    with mock.patch.object(tree_parity, "govuk_tree_state", lambda *a, **k: "complete"):
-        with pytest.raises(Exception, match=re.escape(THE_WORDS)):
-            ref.render_files(config)
-    with mock.patch.object(tree_parity, "govuk_tree_state", lambda *a, **k: "partial"):
-        assert ref.differences("small", "govuk", ref.render_files(config)) == []
+    caddyfile = _render(shape, "govuk", **_on(shape))["Caddyfile"].decode("utf-8")
+    assert signin_assets_upstreams(caddyfile) == [ps.WORKSPACE_UPSTREAM]
+    planted = caddyfile.replace(
+        f"handle /assets/govuk/* {{\n\t\treverse_proxy {ps.WORKSPACE_UPSTREAM}",
+        "handle /assets/govuk/* {\n\t\treverse_proxy keycloak:8080",
+    )
+    assert planted != caddyfile
+    assert signin_assets_upstreams(planted) != [ps.WORKSPACE_UPSTREAM]
 
 
 # ---- 6. what the page service refuses at start-up (rule 15: the fake must refuse what it does) ----
@@ -821,7 +538,6 @@ def _real_start_up_check(environments: list[dict[str, str]]) -> list[str | None]
     """What `apps/pages/server/config.ts`'s `loadConfig` says to each environment: `None` where the
     service starts, its own message where it throws. It is run, never emulated; where node is not
     to be had the test fails (it never passes without having asked the service)."""
-    import json
     import os
     import shutil
     import subprocess
@@ -874,24 +590,25 @@ def test_on_is_an_environment_the_page_service_starts_with(shape: str, brand: st
 # there is no address to give it, and the render refuses.
 
 THE_HTTPS_WORDS = (
-    "pages.enabled is on, but the identity address {identity} is neither https nor a loopback "
-    "address, and the page service does not sign people in over plain HTTP: serve the identity "
-    "address over HTTPS with a certificate the page service trusts, or leave pages.enabled off"
+    "the identity address {identity} is neither https nor a loopback address, and the page service "
+    "does not sign people in over plain HTTP: serve the identity address over HTTPS with a "
+    "certificate the page service trusts"
 )
 THE_TRUST_WORDS = (
-    "pages.enabled is on, but the identity address {identity} is served with a certificate from "
-    "the front proxy's own internal authority, which the page service does not trust, so people "
-    "could not sign in: give the deployment an address with a certificate the page service trusts "
-    "(a public name, or network.tls on a Small), or leave pages.enabled off"
+    "the identity address {identity} is served with a certificate from the front proxy's own "
+    "internal authority, which the page service does not trust, so people could not sign in: give "
+    "the deployment an address with a certificate the page service trusts (a public name, or "
+    "network.tls on a Small)"
 )
 THE_CA_WORDS = (
-    "pages.enabled is on, but the identity address {identity} is served with the deployment's own "
-    "certificate (network.tls), which names no CA, so the page service cannot tell which root to "
-    "trust for it and people could not sign in: give network.tls a ca (the root certificate that "
-    "signed it; a public authority's root will do), or leave pages.enabled off"
+    "the identity address {identity} is served with the deployment's own certificate "
+    "(network.tls), which names no CA, so the page service cannot tell which root to trust for it "
+    "and people could not sign in: give network.tls a ca (the root certificate that signed it; a "
+    "public authority's root will do)"
 )
 LOCAL_LITE_HTTPS = {"network": {"public_origin": "https://reference.ospreyflow.localhost:8443"}}
 HTTPS_IDENTITY = "https://id.reference.ospreyflow.localhost:8443"
+LOCAL_LITE_PLAIN_HTTP = {"network": {"public_origin": "http://reference.ospreyflow.localhost:8081"}}
 PLAIN_HTTP_IDENTITY = "http://id.reference.ospreyflow.localhost:8081"
 SIGN_IN_VARIABLES = (
     "OSPREY_PAGES_OIDC_ISSUER",
@@ -902,24 +619,14 @@ SIGN_IN_VARIABLES = (
 
 @pytest.mark.parametrize("brand", BRANDS)
 def test_turning_the_service_on_over_plain_http_is_refused_in_words(brand: str) -> None:
-    """Local-lite at the reference's own `http://` address with the setting on: refused, in exactly
-    these words (the setting, the address, what to do), by an error that is a plain `ValueError`
-    like every other refusal of the renderers. Nothing is rendered."""
-    config = ref.config_for("local-lite", brand, **ON)
+    """Local-lite at a plain `http://` address: refused, in exactly these words (the address, what
+    to do), by an error that is a plain `ValueError` like every other refusal of the renderers.
+    Nothing is rendered."""
+    config = ref.config_for("local-lite", brand, **LOCAL_LITE_PLAIN_HTTP)
     with pytest.raises(ValueError) as refused:
         ref.render_files(config)
     assert str(refused.value) == THE_HTTPS_WORDS.format(identity=PLAIN_HTTP_IDENTITY)
     assert type(refused.value).__name__ == "PageServiceNeedsHttps"
-
-
-@pytest.mark.parametrize("brand", BRANDS)
-def test_the_refusal_is_for_plain_http_with_the_setting_on_alone(brand: str) -> None:
-    """Off over plain HTTP is the reference (nothing is refused, nothing changes); the same address
-    with the setting on is refused. The refusal is not a general dislike of local-lite."""
-    assert ref.differences("local-lite", brand, _render("local-lite", brand, **OFF)) == []
-    assert ref.differences("local-lite", brand, _render("local-lite", brand)) == []
-    with pytest.raises(ValueError, match="neither https nor a loopback"):
-        _render("local-lite", brand, **ON)
 
 
 # ---- 6a'. HTTPS the service cannot trust: the render refuses, in words (round 5, case B) ---------
@@ -941,9 +648,8 @@ def test_the_refusal_is_for_plain_http_with_the_setting_on_alone(brand: str) -> 
 
 @pytest.mark.parametrize("brand", BRANDS)
 def test_local_lite_over_https_signs_in_with_its_own_authority(brand: str) -> None:
-    """HTTPS on a `.localhost` name, setting on: rendered, the service given the root of the
-    deployment's own authority, where node is told to look. Off, at the same address, renders
-    too."""
+    """HTTPS on a `.localhost` name: rendered, the service given the root of the deployment's own
+    authority, where node is told to look."""
     from harness.page_addresses import CA_IN_SERVICE, TRUST_VARIABLE
 
     config = ref.config_for("local-lite", brand, **ON, **LOCAL_LITE_HTTPS)
@@ -951,7 +657,6 @@ def test_local_lite_over_https_signs_in_with_its_own_authority(brand: str) -> No
     pages = yaml.safe_load(files["compose.yaml"])["services"]["pages"]
     assert pages["environment"][TRUST_VARIABLE] == CA_IN_SERVICE
     assert pages["environment"]["OSPREY_PAGES_OIDC_ISSUER"] == f"{HTTPS_IDENTITY}/realms/osprey"
-    assert _render("local-lite", brand, **OFF, **LOCAL_LITE_HTTPS)
 
 
 @pytest.mark.parametrize("brand", BRANDS)
@@ -971,9 +676,8 @@ def _small(
     own: dict[str, str] | None = None,
     *,
     access_key: bool = False,
-    pages: bool = True,
 ) -> Any:
-    """A small deployment at `origin`, the page service on, with the organisation's own certificate
+    """A small deployment at `origin`, with the organisation's own certificate
     when `own` is given (its optional `ca` in it), and the shared key (`network.access_key`) when
     asked: its configuration."""
     from schemas.deployment import OspreyConfig
@@ -989,7 +693,6 @@ def _small(
     if access_key:
         raw["network"]["access_key"] = True
     raw["appearance"] = {**raw.get("appearance", {}), "brand": brand}
-    raw["pages"] = {"enabled": pages}
     return OspreyConfig.model_validate(raw)
 
 
@@ -1187,7 +890,9 @@ def test_the_start_up_check_is_red_for_an_http_issuer_that_is_not_loopback(brand
     the rule, and clean again."""
     assert _the_service_says("small", _render("small", brand, **_on("small"))) == []
     with _patched("harness.page_addresses", "_needs_https", _no_refusal_for_plain_http):
-        found = _the_service_says("local-lite", _render("local-lite", brand, **ON))
+        found = _the_service_says(
+            "local-lite", _render("local-lite", brand, **LOCAL_LITE_PLAIN_HTTP)
+        )
     assert any("OSPREY_PAGES_OIDC_ISSUER must be an https address" in line for line in found), found
     assert _the_service_says("small", _render("small", brand, **_on("small"))) == []
 
@@ -1312,67 +1017,6 @@ def test_an_https_deployment_is_given_its_sign_in(shape: str, brand: str) -> Non
         "secret:OSPREY_PAGES_CLIENT_SECRET",
         "${OSPREY_PAGES_CLIENT_SECRET:?set in the deployment env file}",
     ), reference
-
-
-THE_CLOUD_WORDS = (
-    "pages.enabled is on, but the page service cannot run on the cloud-platform shape yet: people "
-    "would have no way to sign in to it there (the chart gives it no egress to the identity "
-    "provider, and it has no registration with the organisation's Entra ID: ADR-148 Amendment 23). "
-    "Leave pages.enabled off for this deployment until the page service is offered on the "
-    "cloud-platform shape"
-)
-
-
-@pytest.mark.parametrize("brand", BRANDS)
-@pytest.mark.parametrize("shape", CLOUD_SHAPES)
-def test_turning_the_service_on_for_the_cloud_platform_is_refused_in_words(
-    shape: str, brand: str
-) -> None:
-    """The owner's ruling of 23 November 2026 (case C, option A): the cloud platform, development
-    and the proof of concept, with the setting on, is refused in exactly these words (the setting,
-    the shape, why, what to do), by a `ValueError` of its own kind. Nothing is rendered: no page
-    service without its three sign-in variables, in any shape."""
-    config = ref.config_for(shape, brand, **ON)
-    with pytest.raises(ValueError) as refused:
-        ref.render_files(config)
-    assert str(refused.value) == THE_CLOUD_WORDS
-    assert type(refused.value).__name__ == "PageServiceNotOnThisShape"
-
-
-@pytest.mark.parametrize("brand", BRANDS)
-@pytest.mark.parametrize("shape", CLOUD_SHAPES)
-def test_the_cloud_refusal_is_for_the_setting_on_alone(shape: str, brand: str) -> None:
-    """Off, written or absent, is the reference (nothing is refused); the refusal is not a general
-    dislike of the shape."""
-    written = _off_as_written(shape, _render(shape, brand, **OFF))
-    assert ref.differences(shape, brand, written) == []
-    assert ref.differences(shape, brand, _render(shape, brand)) == []
-
-
-def _no_cloud_refusal(real: Callable[..., Any]) -> Callable[..., Any]:
-    """The round-5 renderer, as it wrote it: the cloud platform rendered with the page service on
-    and nothing said (the refusal taken out; the render is the renderer's own)."""
-
-    def planted(config: Any) -> None:
-        return None
-
-    return planted
-
-
-@pytest.mark.parametrize("brand", BRANDS)
-@pytest.mark.parametrize("shape", CLOUD_SHAPES)
-def test_the_cloud_check_is_red_for_a_render_that_holds_a_service_without_its_sign_in(
-    shape: str, brand: str
-) -> None:
-    """With the refusal taken out the cloud platform renders the page service with none of the three
-    sign-in variables (the chart has no identity provider of ours and no egress to Entra ID), which
-    the same sign-in check every other shape is held to reports; with the refusal in, there is no
-    render to hold at all."""
-    with _patched("harness.page_addresses", "_on_cloud_platform", _no_cloud_refusal):
-        found = _sign_in_variable_findings(shape, _render(shape, brand, **ON))
-    assert found and "0 of the three sign-in variables" in found[0], found
-    with pytest.raises(ValueError, match="cannot run on the cloud-platform shape"):
-        _render(shape, brand, **ON)
 
 
 # ---- 6b. the sign-in it is given is reached without a route out ---------------------------------
@@ -1541,15 +1185,14 @@ def test_the_page_service_is_on_the_internal_network_alone_with_the_alias_on_the
 @pytest.mark.parametrize("brand", BRANDS)
 @pytest.mark.parametrize("shape", ON_COMPOSE)
 def test_the_alias_widens_nothing_the_deployment_reaches_out_to(shape: str, brand: str) -> None:
-    """`egress_needs` is not widened for the page service: the services on `egress` are the ones the
-    reference has (the proxy and the two model fetchers), and no other."""
+    """`egress_needs` is not widened for the page service: the services on `egress` are the proxy
+    and the two model fetchers, and no other."""
     on = yaml.safe_load(_render(shape, brand, **_on(shape))["compose.yaml"].decode("utf-8"))
-    base = yaml.safe_load(_baseline(shape, brand)["compose.yaml"].decode("utf-8"))
 
     def reaching_out(document: dict[str, Any]) -> set[str]:
         return {n for n, s in document["services"].items() if "egress" in _networks(s)}
 
-    assert reaching_out(on) == reaching_out(base)
+    assert reaching_out(on) == {"proxy", "ollama-models", "whisper-models"}
     assert "pages" not in reaching_out(on)
 
 
@@ -1736,25 +1379,17 @@ def test_the_listener_check_is_red_when_the_identity_site_is_on_another_port(
 @pytest.mark.parametrize("brand", BRANDS)
 @pytest.mark.parametrize("case", LISTENER_CASES)
 def test_the_extra_listener_publishes_nothing_and_adds_no_network(case: str, brand: str) -> None:
-    """The proxy's published ports, its networks (bar the alias, which is round 4's), and every
-    other service of the compose file are what they are with the setting off at the same address:
-    the listener is inside the container, on `osprey`, and widens nothing."""
-    origin, own, _extra = LISTENER_CASES[case]
+    """The identity listener is inside the container, on `osprey`, and widens nothing: the proxy
+    publishes no port that leads to it (each published port is the origin's, to the proxy's own
+    HTTPS or plain-HTTP port, or a loopback door), and the page service is on `osprey` alone."""
+    from harness.site import PROXY_HTTP_PORT, PROXY_HTTPS_PORT
+
+    origin, own, extra = LISTENER_CASES[case]
     on = yaml.safe_load(_compose_files(_small(brand, origin, own))["compose.yaml"])["services"]
-    config = _small(brand, origin, own)
-    raw = config.model_dump(mode="json", exclude_unset=True)
-    raw["pages"] = {"enabled": False}
-    from harness.render import render
-
-    from schemas.deployment import OspreyConfig
-
-    off_files = render(OspreyConfig.model_validate(raw), resolver=ref.resolver).artefacts
-    off = yaml.safe_load(off_files["compose.yaml"])["services"]
-    assert on["proxy"]["ports"] == off["proxy"]["ports"]
-    assert {k: v for k, v in on["proxy"].items() if k != "networks"} == {
-        k: v for k, v in off["proxy"].items() if k != "networks"
-    }
-    assert set(on) - set(off) == {"pages"}
+    inside = {int(str(mapping).rsplit(":", 1)[-1]) for mapping in on["proxy"]["ports"]}
+    listener = urlsplit(origin).port or 443
+    if extra and listener not in (PROXY_HTTP_PORT, PROXY_HTTPS_PORT):
+        assert listener not in inside, (listener, on["proxy"]["ports"])
     assert _networks(on["pages"]) == {"osprey": {}}
 
 
@@ -1771,10 +1406,10 @@ def test_the_extra_listener_publishes_nothing_and_adds_no_network(case: str, bra
 # naming the setting and the port. (The cluster has no alias, no extra listener and no doors.)
 
 THE_PORT_WORDS = (
-    "pages.enabled is on, but network.public_origin gives the identity address {identity} the port "
-    ":{port}, which the front proxy already serves as plain HTTP inside its container ({use}), and "
-    "one port cannot serve both plain HTTP and HTTPS, so the front proxy would not start: give "
-    "network.public_origin a different port, or leave pages.enabled off"
+    "network.public_origin gives the identity address {identity} the port :{port}, which the front "
+    "proxy already serves as plain HTTP inside its container ({use}), and one port cannot serve "
+    "both plain HTTP and HTTPS, so the front proxy would not start: give network.public_origin a "
+    "different port"
 )
 HTTP_PORT_USE = "its plain-HTTP port"
 #: name -> (origin, own certificate, `network.expose_conduit`, the port, what the proxy uses it for)
@@ -1856,9 +1491,8 @@ def test_an_identity_port_the_proxy_serves_as_plain_http_is_refused_in_words(
     case: str, brand: str
 ) -> None:
     """Each plain-HTTP port the proxy serves, as the origin's port with the setting on: refused in
-    exactly these words (the setting, the identity address, the port, what to do), by an error of
-    its own kind. Nothing is rendered. With the setting off, at the same address, the render is the
-    one it always was and holds no clash."""
+    exactly these words (the identity address, the port, what to do), by an error of its own kind.
+    Nothing is rendered."""
     origin, own, expose, port, use = CLASH_CASES[case]
     config = _small_exposing(brand, origin, own, expose)
     with pytest.raises(ValueError) as refused:
@@ -1867,14 +1501,6 @@ def test_an_identity_port_the_proxy_serves_as_plain_http_is_refused_in_words(
         identity=f"https://id.osprey.example.org:{port}", port=port, use=use
     )
     assert type(refused.value).__name__ == "PageServiceNeedsAnotherPort"
-    raw = config.model_dump(mode="json", exclude_unset=True)
-    raw["pages"] = {"enabled": False}
-    from harness.render import render
-
-    from schemas.deployment import OspreyConfig
-
-    off = render(OspreyConfig.model_validate(raw), resolver=ref.resolver).artefacts
-    assert _clash_findings(off["Caddyfile"]) == []
 
 
 @pytest.mark.parametrize("brand", BRANDS)
@@ -1932,7 +1558,6 @@ def test_a_cluster_proxy_has_no_identity_listener_to_clash(brand: str) -> None:
     raw = ref.raw_config("cluster")
     raw["network"]["public_origin"] = "https://osprey.example.org:443"
     raw["appearance"] = {**raw.get("appearance", {}), "brand": brand}
-    raw["pages"] = {"enabled": True}
     text = render_caddyfile(OspreyConfig.model_validate(raw), doors=False)
     block = [a for _n, a in _labels(text) if "https://id.osprey.example.org" in a]
     assert block == [["https://id.osprey.example.org"]]
@@ -1942,7 +1567,6 @@ def _small_with_its_own_certificate(brand: str, **tls: str) -> dict[str, Any]:
     """The `pages` service of a small deployment on the organisation's own certificate, rendered
     directly (nothing staged, no key read)."""
     from harness.render import render
-
     from schemas.deployment import OspreyConfig
 
     raw = ref.raw_config("small")
@@ -1951,7 +1575,6 @@ def _small_with_its_own_certificate(brand: str, **tls: str) -> dict[str, Any]:
         "key": "/etc/ospreyflow/tls/osprey.key",
         **tls,
     }
-    raw["pages"] = {"enabled": True}
     config = OspreyConfig.model_validate(raw)
     compose = yaml.safe_load(render(config, resolver=ref.resolver).artefacts["compose.yaml"])
     return dict(compose["services"]["pages"])
@@ -2134,17 +1757,6 @@ def _pages_handled_ahead_of_the_key(real: Callable[..., Any]) -> Callable[..., A
     return planted
 
 
-def _every_path_served_with_no_key(real: Callable[..., Any]) -> Callable[..., Any]:
-    """The complete tree's `handle { reverse_proxy pages:8090 }` written with no `route` at all."""
-
-    def planted(host: str, *, identity: bool, handlers: list[str]) -> list[str]:
-        if any("pages:" in line for line in handlers):
-            return list(handlers)
-        return list(real(host, identity=identity, handlers=handlers))
-
-    return planted
-
-
 def _route_never_closed(real: Callable[..., Any]) -> Callable[..., Any]:
     def planted(host: str, *, identity: bool, handlers: list[str]) -> list[str]:
         return list(real(host, identity=identity, handlers=handlers))[:-1]
@@ -2182,18 +1794,6 @@ def test_with_the_shared_key_every_route_to_the_page_service_is_behind_it(brand:
     )
 
 
-def test_with_the_shared_key_a_complete_govuk_tree_is_served_from_inside_the_key(
-    tmp_path: Path,
-) -> None:
-    """I22 with the key: every path goes to `pages`, and every one is behind the key."""
-    with a_complete_govuk_tree(tmp_path):
-        files = _with_key("govuk")
-    caddyfile = files["Caddyfile"].decode("utf-8")
-    assert "reverse_proxy pages:8090" in caddyfile and "@pages" not in caddyfile
-    assert not has_a_workspace("small", files)
-    assert _key_findings(files) == []
-
-
 @pytest.mark.parametrize("brand", BRANDS)
 def test_the_key_check_is_red_for_the_page_service_ahead_of_the_key(brand: str) -> None:
     """Clean, then red with the handler written outside the route (the finding of round 8), then
@@ -2203,14 +1803,6 @@ def test_the_key_check_is_red_for_the_page_service_ahead_of_the_key(brand: str) 
         found = _key_findings(_with_key(brand))
     assert any("outside the key's route" in line for line in found), found
     assert _key_findings(_with_key(brand)) == []
-
-
-def test_the_key_check_is_red_for_every_path_served_with_no_key(tmp_path: Path) -> None:
-    with a_complete_govuk_tree(tmp_path):
-        assert _key_findings(_with_key("govuk")) == []
-        with _patched("harness.site", "_behind_the_key", _every_path_served_with_no_key):
-            found = _key_findings(_with_key("govuk"))
-    assert any("outside the key's route" in line for line in found), found
 
 
 @pytest.mark.parametrize("brand", BRANDS)
@@ -2286,14 +1878,6 @@ def test_a_secret_the_cluster_already_holds_is_kept(brand: str) -> None:
     assert {name: pairs[name] for name in PAGES_SECRETS} == held
 
 
-@pytest.mark.parametrize("brand", BRANDS)
-def test_a_cluster_install_with_the_setting_off_makes_neither(brand: str) -> None:
-    config, values = _chart(brand)
-    pairs = _install(config, values)
-    assert not [name for name in PAGES_SECRETS if name in pairs]
-    assert not [name for name in PAGES_SECRETS if name in values["secrets"]["keys"]]
-
-
 def test_the_cluster_install_check_is_red_when_the_two_are_not_minted() -> None:
     """The planted fault takes the shape the install wrote: `pages_secret_lines` giving no line, so
     the Secret lacks what the chart names, and the install says so in words."""
@@ -2305,22 +1889,6 @@ def test_the_cluster_install_check_is_red_when_the_two_are_not_minted() -> None:
         with pytest.raises(ClusterInstallFailed, match="OSPREY_PAGES_CLIENT_SECRET"):
             _install(config, values)
     _install(config, values)
-
-
-def test_the_cluster_install_check_is_red_when_the_condition_is_the_wrong_way_round() -> None:
-    """With the condition inverted, the setting on makes none (the install fails) and the setting
-    off makes both (a Secret holding what no chart names): each shown."""
-    from harness import pages_service as service_module
-    from harness.cluster_install import ClusterInstallFailed
-
-    on_config, on_values = _chart("govuk", **ON)
-    off_config, off_values = _chart("govuk")
-    real = service_module.enabled
-    with mock.patch.object(service_module, "enabled", lambda config: not real(config)):
-        with pytest.raises(ClusterInstallFailed, match="OSPREY_PAGES_"):
-            _install(on_config, on_values)
-        pairs = _install(off_config, off_values)
-    assert [name for name in PAGES_SECRETS if name in pairs] == list(PAGES_SECRETS)
 
 
 # ---- 7. a GOV.UK function's path goes to `pages` once the tree has it (decision 7) --------------
@@ -2356,15 +1924,13 @@ def test_a_govuk_function_with_its_page_is_routed_to_pages_and_the_rest_stays(
     shape: str, tmp_path: Path
 ) -> None:
     """Partial tree with one route listed, setting on: that path goes to `pages` (the Caddyfile's
-    matcher, or the Ingress's path) beside the service's own; the workspace is still there; and
-    the same tree with the setting off is the reference."""
+    matcher, or the Ingress's path) beside the service's own; the workspace is still there."""
     with a_partial_govuk_tree(tmp_path, ["/studio/example"]):
         files = _render(shape, "govuk", **_on(shape))
         routed = pages_paths(shape, files)
         assert routed >= {"/studio/example"} | OWN_PATHS, routed
         assert "/" not in routed and has_a_workspace(shape, files)
         assert on_findings(shape, "govuk", files) == []
-        assert ref.differences(shape, "govuk", _render(shape, "govuk")) == []
 
 
 @pytest.mark.parametrize("shape", ON_SHAPES)
@@ -2416,7 +1982,7 @@ def test_the_route_check_is_red_when_the_listed_path_stays_with_the_workspace(
     from harness import pages_service as service
 
     def own_only(config: Any) -> list[str]:
-        return list(service.OWN_PATHS) if service.enabled(config) else []
+        return list(service.OWN_PATHS)
 
     with a_partial_govuk_tree(tmp_path, ["/studio/example"]):
         with mock.patch.object(service, "route_paths", own_only):
@@ -2438,10 +2004,7 @@ def test_the_route_check_is_red_when_the_listed_path_stays_with_the_workspace(
 
 ORG_CA = "/etc/ospreyflow/tls/org-root.pem"
 #: The words every origin refusal starts with and ends with: the setting, the address, the way out.
-THE_ORIGIN_WORDS = re.compile(
-    r"^pages\.enabled is on, but network\.public_origin .+ so people could not sign in: .+, "
-    r"or leave pages\.enabled off$"
-)
+THE_ORIGIN_WORDS = re.compile(r"^network\.public_origin .+ so people could not sign in: .+$")
 
 
 def test_the_real_check_accepts_a_clean_environment_and_says_why() -> None:
@@ -2586,22 +2149,20 @@ ORIGIN_IDS = [form[0] for form in ORIGIN_FORMS]
 REFUSED_FORMS = [form for form in ORIGIN_FORMS if form[2] == "refused"]
 
 
-def _small_files(brand: str, origin: str, *, pages: bool) -> dict[str, bytes] | ValueError:
+def _small_files(brand: str, origin: str) -> dict[str, bytes] | ValueError:
     """The small deployment at `origin`, rendered; the refusal itself where it is refused."""
     try:
-        return _compose_files(_small(brand, origin, {"ca": ORG_CA}, pages=pages))
+        return _compose_files(_small(brand, origin, {"ca": ORG_CA}))
     except ValueError as refused:
         return refused
 
 
-def _cluster_files(origin: str, *, pages: bool) -> dict[str, bytes] | ValueError:
+def _cluster_files(origin: str) -> dict[str, bytes] | ValueError:
     from harness.render import render
-
     from schemas.deployment import OspreyConfig
 
     raw = ref.raw_config("cluster")
     raw["network"]["public_origin"] = origin
-    raw["pages"] = {"enabled": pages}
     try:
         artefacts = render(OspreyConfig.model_validate(raw), resolver=ref.resolver).artefacts
     except ValueError as refused:
@@ -2627,15 +2188,12 @@ def test_every_origin_form_is_given_to_the_service_as_it_accepts_it_or_refused_i
 ) -> None:
     """Each form is rendered with the page service on, and what comes out is held to the service's
     real check: either a value it starts with (the origin, and the issuer made from the same host and
-    port), or the render's own refusal in words, never a value the service throws on. With the
-    setting off the same form is the reference's business and is not refused by this slice."""
-    on = _small_files(brand, origin, pages=True)
-    off = _small_files(brand, origin, pages=False)
+    port), or the render's own refusal in words, never a value the service throws on."""
+    on = _small_files(brand, origin)
     if outcome == "elsewhere":
-        assert isinstance(on, ValueError) and isinstance(off, ValueError), name
+        assert isinstance(on, ValueError), name
         assert not type(on).__name__.startswith("PageService"), on
         return
-    assert not isinstance(off, ValueError), f"{name}: off must not be refused: {off}"
     if outcome == "refused":
         assert isinstance(on, ValueError), f"{name}: rendered a value the service refuses"
         assert type(on).__name__ == "PageServiceNeedsAnOrigin", on
@@ -2665,7 +2223,7 @@ def test_the_refusal_is_the_only_thing_between_a_form_and_a_service_that_cannot_
     refusal is what keeps a service that cannot start from being rendered); where it does not, the
     refusal is the render being stricter than it need be, and the real check says so."""
     with _patched("harness.page_addresses", "_origin_problem", _no_refusal_at_all):
-        files = _small_files(brand, origin, pages=True)
+        files = _small_files(brand, origin)
     assert not isinstance(files, ValueError), f"{name}: another refusal stands in the way: {files}"
     _public, _issuer, verdict = _what_the_render_gave("small", files)
     assert (verdict is not None) is refused, f"{name}: {verdict}"
@@ -2689,7 +2247,7 @@ def _no_refusal_at_all(real: Callable[..., Any]) -> Callable[..., Any]:
 )
 def test_the_cluster_shape_holds_the_same_origin_rule(origin: str, outcome: str) -> None:
     """The rule is in the one function both shapes call: a cluster, its chart's values."""
-    on = _cluster_files(origin, pages=True)
+    on = _cluster_files(origin)
     if outcome == "refused":
         assert isinstance(on, ValueError), "rendered a value the service refuses"
         assert type(on).__name__ in (
@@ -2708,7 +2266,7 @@ def test_the_cluster_shape_holds_the_same_origin_rule(origin: str, outcome: str)
 def test_a_cluster_at_a_default_port_is_given_the_origin_without_it(brand: str) -> None:
     """Case 7 for the cluster (PL7f: the default port is left off, not refused): the origin and the
     issuer the service is given carry no `:443`, and the service starts on them."""
-    on = _cluster_files("https://osprey.example.org:443", pages=True)
+    on = _cluster_files("https://osprey.example.org:443")
     assert not isinstance(on, ValueError), on
     public, issuer, verdict = _what_the_render_gave("cluster", on)
     assert (public, issuer) == (
@@ -2820,220 +2378,8 @@ def test_an_https_origin_on_a_plain_http_port_of_another_shape_is_refused(
         _compose_files(_small(brand, origin, own))
     assert type(refused.value).__name__ == "PageServiceNeedsAnotherPort"
     words = str(refused.value)
-    assert words.startswith("pages.enabled is on, but network.public_origin gives")
+    assert words.startswith("network.public_origin gives")
     assert f":{port}" in words and "plain HTTP" in words
-    raw = _small(brand, origin, own).model_dump(mode="json", exclude_unset=True)
-    raw["pages"] = {"enabled": False}
-    from harness.render import render
-
-    from schemas.deployment import OspreyConfig
-
-    assert render(OspreyConfig.model_validate(raw), resolver=ref.resolver).artefacts
-
-
-# ---- PL7f round 4: with the setting off, every address is what main rendered before this part ----
-#
-# **What is asked (rule 12).** ADR-152 Amendment 3 item 2 and the release note both say: with
-# `pages.enabled` off, a deployment's rendered files are exactly what they were. PL7f's one
-# normaliser dropped a written default port (`https://host:443`) and lower-cased the host for every
-# address, setting or no setting, so Keycloak's issuer (`KC_HOSTNAME`), the env file's origins, the
-# Glass's identity provider, the runbook, the Glass client's redirect addresses, the organisation's
-# redirect addresses and the sign-in page's Glass origin changed for a deployment that never turned
-# the service on. `tests/fixtures/pages_off_addresses_reference.json` holds what the tree at its
-# `commit` (main before this part) rendered for each shape and origin, made by
-# `tests/harness/pages_off_capture.py` run against that tree out of git, never by hand;
-# `test_the_off_reference_is_what_the_commit_renders` proves it still is, wherever the commit is
-# in the clone. It also reads, through git, `OspreyFlow_Core/` of that commit (extracted to
-# `tmp_path`), and the one fixture file; it walks no other folder.
-
-OFF_REFERENCE_FILE = (
-    Path(__file__).resolve().parents[1] / "fixtures" / "pages_off_addresses_reference.json"
-)
-OFF_REFERENCE = json.loads(OFF_REFERENCE_FILE.read_text(encoding="utf-8"))
-
-
-def off_differences(got: dict[str, Any], key: str) -> list[str]:
-    """Each field of the capture for `key` that is not what the reference holds, naming the field
-    and, for the rendered files, the file."""
-    want = OFF_REFERENCE["cases"][key]
-    found: list[str] = []
-    for field, expected in want.items():
-        actual = got[key].get(field)
-        if field == "render" and isinstance(expected, dict) and isinstance(actual, dict):
-            for name in sorted(set(expected) | set(actual)):
-                if expected.get(name) != actual.get(name):
-                    found.append(f"{key}: {name} is not what main rendered")
-        elif actual != expected:
-            found.append(f"{key}: {field} is not what main rendered")
-    return found
-
-
-@pytest.fixture(scope="module")
-def off_capture() -> dict[str, Any]:
-    from tests.harness import pages_off_capture
-
-    return pages_off_capture.as_data()
-
-
-@pytest.mark.parametrize("key", sorted(OFF_REFERENCE["cases"]))
-def test_off_every_identity_and_sign_in_address_is_what_main_rendered(
-    key: str, off_capture: dict[str, Any]
-) -> None:
-    """Each shape, with the origin written with a default port, without one, with the host in
-    upper case and on another port, renders every address as the reference does."""
-    assert off_differences(off_capture, key) == []
-
-
-def test_the_off_reference_covers_a_written_default_port_in_every_shape() -> None:
-    """The cases that matter are in the reference, in the compose shapes, the cluster and the cloud
-    platform: an origin with its default port written out, the host in upper case (where the shape
-    takes one), and the same origin written plain."""
-    keys = list(OFF_REFERENCE["cases"])
-    for shape in ("local-lite", "small", "small+tls", "cluster", "cloud-platform"):
-        origins = [k.split(" ", 1)[1] for k in keys if k.startswith(f"{shape} ")]
-        hosts = [o.split("://")[1].split(":")[0] for o in origins]
-        assert any(o.endswith((":443", ":80")) for o in origins), shape
-        assert any(h != h.lower() for h in hosts) or shape == "cloud-platform", shape
-        assert any(o.count(":") == 1 and o.split("://")[1] == h for o, h in zip(origins, hosts)), (
-            shape
-        )
-
-
-def _the_commit_is_here() -> bool:
-    import subprocess
-
-    done = subprocess.run(
-        ["git", "cat-file", "-e", f"{OFF_REFERENCE['commit']}^{{commit}}"],
-        cwd=Path(__file__).resolve().parent,
-        capture_output=True,
-        check=False,
-    )
-    return done.returncode == 0
-
-
-def test_the_off_reference_is_what_the_commit_renders(tmp_path: Path) -> None:
-    """The reference is not hand-written: the capture script, run against `OspreyFlow_Core/` taken
-    out of git at the reference's commit, gives exactly the file's cases. Skipped in words only
-    where the clone does not hold that commit (a shallow one), where the file stays the pin."""
-    import os
-    import subprocess
-    import sys
-
-    if not _the_commit_is_here():
-        pytest.skip(
-            f"commit {OFF_REFERENCE['commit']} is not in this clone (a shallow one): the reference "
-            "file pins the setting-off render, and was made from that commit"
-        )
-    here = Path(__file__).resolve()
-    repo = here.parents[3]
-    archive = tmp_path / "old.tar"
-    for command in (
-        ["git", "archive", OFF_REFERENCE["commit"], "-o", str(archive), "OspreyFlow_Core",
-         ":!OspreyFlow_Core/docs", ":!OspreyFlow_Core/apps/workspace/src",
-         ":!OspreyFlow_Core/apps/workspace/public", ":!OspreyFlow_Core/apps/workspace/tests"],
-        ["tar", "-x", "-f", str(archive), "--directory", str(tmp_path)],
-    ):  # fmt: skip
-        subprocess.run(command, cwd=repo, check=True, capture_output=True)
-    core = tmp_path / "OspreyFlow_Core"
-    build = here.parents[2]
-    done = subprocess.run(
-        [sys.executable, str(here.parent / "pages_off_capture.py")],
-        cwd=tmp_path,
-        env={
-            **os.environ,
-            "PYTHONPATH": os.pathsep.join([str(core), str(core / "packages"), str(build)]),
-        },
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=300,
-    )
-    assert done.returncode == 0, done.stderr[-2000:]
-    assert json.loads(done.stdout) == OFF_REFERENCE["cases"]
-
-
-def test_a_written_default_port_forgotten_is_red(off_capture: dict[str, Any]) -> None:
-    """Planted at the shape the renderers see (rule 15): the one normaliser's address, as PL7f
-    round 3 had it, leaves a written default port off whether or not the service is on. The same
-    comparison names `KC_HOSTNAME`'s file for the `:443` origin, and is clean without the plant."""
-    from harness import page_addresses
-
-    key = "small https://osprey.example.org:443"
-    assert off_differences(off_capture, key) == []
-
-    def forgotten(*given: Any) -> str:
-        scheme, host, port = given[-3:]
-        return f"{scheme}://{host}" + (
-            f":{port}" if port != page_addresses.default_port(scheme) else ""
-        )
-
-    from tests.harness import pages_off_capture
-
-    with mock.patch.object(page_addresses, "address", forgotten):
-        planted = json.loads(json.dumps(pages_off_capture.capture(), sort_keys=True, default=str))
-    found = off_differences(planted, key)
-    assert any("compose.yaml" in line for line in found), found
-    assert any("deployment.env" in line for line in found), found
-
-
-def _pages_client_differences(planted: dict[str, Any], key: str) -> list[str]:
-    return [line for line in off_differences(planted, key) if "pages_client" in line]
-
-
-@pytest.mark.parametrize(
-    "key",
-    [
-        "small https://osprey.example.org:443",
-        "small https://OSPREY.Example.ORG",
-        "cluster https://osprey.example.org:443",
-        "cluster https://OSPREY.Example.ORG",
-        "small+tls https://osprey.example.org:443",
-    ],
-)
-def test_off_the_page_services_sign_in_client_is_what_main_registered(
-    key: str, off_capture: dict[str, Any]
-) -> None:
-    """The page service's own client, registered through the admin API on every deployment that
-    holds its secret (the setting on or off), is in the capture: its redirect, web origin and
-    post-logout address are the origin as written, as main registered them. Without this a change
-    to the `else` branch of `realm.pages_client` fails nothing (the verifier's finding, PL7f
-    round 5)."""
-    assert "pages_client" in OFF_REFERENCE["cases"][key], key
-    assert off_differences(off_capture, key) == []
-
-
-@pytest.mark.parametrize(
-    ("key", "plant"),
-    [
-        ("small https://OSPREY.Example.ORG", "sites"),
-        ("small https://osprey.example.org:443", "normalised"),
-        ("cluster https://OSPREY.Example.ORG", "sites"),
-        ("cluster https://osprey.example.org:443", "normalised"),
-    ],
-)
-def test_a_pages_client_origin_normalised_with_the_setting_off_is_red(key: str, plant: str) -> None:
-    """Planted at the call site `realm.pages_client` has (rule 15): its setting-off branch asks
-    `page_addresses.client_origin`, and the fault answers with the Glass's address from `sites`
-    (the host in lower case) or with `derive`'s form (lower case and no default port), neither of
-    which is what main registered. The capture names the page service's client; with the real
-    function it is clean."""
-    from harness import page_addresses
-    from harness.site import sites
-
-    from tests.harness import pages_off_capture
-
-    def answer(config: Any) -> str:
-        if plant == "sites":
-            return sites(config).glass
-        scheme, host, port = page_addresses.parse_origin(config)
-        return f"{scheme}://{host}" + (
-            f":{port}" if port != page_addresses.default_port(scheme) else ""
-        )
-
-    with mock.patch.object(page_addresses, "client_origin", answer):
-        planted = json.loads(json.dumps(pages_off_capture.capture(), sort_keys=True, default=str))
-    found = _pages_client_differences(planted, key)
-    assert found, f"{plant}: nothing named the page service's client for {key}"
 
 
 # ---- the budget page (slice GG2a, case 8): no render of any profile has a path to it ------------
@@ -3053,11 +2399,6 @@ def _budget_page_findings(shape: str, files: dict[str, bytes]) -> list[str]:
         if hit:
             found.append(f"{name}: {hit[0]}")
     return found
-
-
-@pytest.mark.parametrize(("shape", "brand"), SHAPE_BRANDS, ids=IDS)
-def test_no_render_has_a_path_to_the_budget_page_with_the_service_off(shape: str, brand: str) -> None:
-    assert _budget_page_findings(shape, _render(shape, brand)) == []
 
 
 @pytest.mark.parametrize(("shape", "brand"), ON_SHAPE_BRANDS, ids=ON_IDS)
@@ -3263,13 +2604,13 @@ def test_fr7_the_page_service_starts_with_the_frame_variables_the_render_writes(
 
 
 @pytest.mark.parametrize("shape", SHAPES)
-def test_fr8_with_the_service_off_the_frame_settings_change_no_rendered_file(shape: str) -> None:
-    """FR8: the GOV.UK reference sets the names and the phase, so with the service off and those
-    set every rendered file is the reference's, byte for byte; a frame variable written outside the
-    service's block (into the deployment's env file, which every service reads) is red, naming it."""
+def test_fr8_the_frame_settings_reach_no_rendered_file_but_through_the_services_block(
+    shape: str,
+) -> None:
+    """FR8: the GOV.UK reference sets the names and the phase, and every rendered file is the
+    reference's, byte for byte; a frame variable written outside the service's block (into the
+    deployment's env file, which every service reads) is red, naming it."""
     assert ref.differences(shape, "govuk", _render(shape, "govuk")) == []
-    off = _off_as_written(shape, _render(shape, "govuk", **OFF))
-    assert ref.differences(shape, "govuk", off) == []
 
     def _a_frame_variable(real: Callable[..., Any]) -> Callable[..., Any]:
         def planted(config: Any) -> str:

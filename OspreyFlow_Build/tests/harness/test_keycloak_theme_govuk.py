@@ -27,7 +27,7 @@ from tools.layout import REPO as REPO_ROOT
 from schemas.deployment import AppearanceConfig, OspreyConfig
 
 TOKENS = (REPO_ROOT / "packages" / "design" / "tokens.css").read_text(encoding="utf-8")
-GLASS = "http://govuk.ospreyflow.localhost:8081"
+GLASS = "https://govuk.ospreyflow.localhost:8081"
 GOVUK = AppearanceConfig(brand="govuk", service_name="Prison Intelligence", phase="beta")
 
 
@@ -107,7 +107,7 @@ def _config(appearance: dict[str, object] | None = None) -> OspreyConfig:
 
 def test_under_govuk_the_sign_in_name_serves_the_gov_uk_assets_from_the_glass() -> None:
     caddyfile = render_caddyfile(_config({"brand": "govuk"}))
-    site = caddyfile[caddyfile.index("http://id.govuk.ospreyflow.localhost") :]
+    site = caddyfile[caddyfile.index("https://id.govuk.ospreyflow.localhost") :]
     site = site[: site.index("\n}\n")]
     assert "handle /assets/govuk/* {\n\t\treverse_proxy workspace:8080\n\t}" in site
     assert "handle {\n\t\treverse_proxy keycloak:8080\n\t}" in site

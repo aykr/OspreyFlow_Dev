@@ -40,11 +40,9 @@ from pydantic import (
     ConfigDict,
     Field,
     PrivateAttr,
-    SerializerFunctionWrapHandler,
     ValidationError,
     ValidationInfo,
     field_validator,
-    model_serializer,
     model_validator,
 )
 
@@ -74,9 +72,11 @@ from schemas.sources import (
     private_host_entry,
 )
 
-#: The Lite address (`06_DECISIONS.md` ADR-114 Amendment 4): the front proxy on port 80 of this
+#: The Lite address (`06_DECISIONS.md` ADR-114 Amendment 4): the front proxy on port 443 of this
 #: machine, the Glass at this name, the identity provider at `id.` and the dashboards at `bi.`.
-DEFAULT_PUBLIC_ORIGIN = "http://ospreyflow.localhost"
+#: HTTPS with the deployment's own authority (`harness.local_ca`), since the page service, which
+#: every install runs (the owner's ruling F1 of 1 December 2026), signs nobody in over plain HTTP.
+DEFAULT_PUBLIC_ORIGIN = "https://ospreyflow.localhost"
 
 
 class Profile(StrEnum):
@@ -1471,7 +1471,7 @@ class NetworkConfig(BaseModel):
     public_origin: str = Field(
         default=DEFAULT_PUBLIC_ORIGIN,
         description=(
-            "Default: http://ospreyflow.localhost. The origin a browser uses to reach the Glass; "
+            "Default: https://ospreyflow.localhost. The origin a browser uses to reach the Glass; "
             "the identity provider is `id.` and the dashboards `bi.` in front of the same host, "
             "with the same scheme and port, and the front proxy publishes that port "
             "(ADR-114 Amendment 4). "
@@ -1769,7 +1769,8 @@ class AppearanceConfig(BaseModel):
     @classmethod
     def _true_or_false(cls, value: object) -> object:
         # A setting that brings a restricted typeface into a build is not guessed at: a quoted
-        # "true", 1 or "yes" is not a boolean here (the same strictness as `pages.enabled`).
+        # "true", 1 or "yes" is not a boolean here (the deployment loader, `load_osprey_yaml`,
+        # keeps an unquoted `yes` a string, so this refuses that too).
         if not isinstance(value, bool):
             raise ValueError("appearance.govuk_identity must be true or false")
         return value
@@ -1784,39 +1785,6 @@ class AppearanceConfig(BaseModel):
         # `govuk_identity` is left out of the dump while it is false (the field's `exclude_if`):
         # the Glass reads an absent key as off (ADR-152 decision 14).
         return dumped
-
-
-class PagesConfig(BaseModel):
-    """Whether the deployment runs the page service (ADR-152 Amendment 3, 21 November 2026): the
-    server-rendered pages (`apps/pages`, the Ingest Studio's frame and Releases first). Off by
-    default, and turned on for one deployment at a time, by the owner, in that deployment's own
-    `osprey.yaml`; nothing else turns it on (not a profile, a brand or a release). The renderers
-    read it (`harness/pages_service.py`, slice PL7a2b); the release switch is PL7d's. A render is
-    exactly what it was while the setting is absent because `OspreyConfig` leaves this section out
-    of its dump unless the file wrote it (Amendment 3 point 2)."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    enabled: bool = Field(
-        default=False,
-        description=(
-            "Default: false. Whether this deployment runs the page service, the server-rendered "
-            "pages. The setting exists and is off; it is not for use yet, and nothing is "
-            "switched on by it for a deployment you run. true or false, nothing else."
-        ),
-    )
-
-    @field_validator("enabled", mode="before")
-    @classmethod
-    def _true_or_false(cls, value: object) -> object:
-        # A quoted "true", 1 and a string "yes" are not booleans here: a setting that turns a
-        # service on is not guessed at. An *unquoted* `yes` or `on` in a file is a different case:
-        # `yaml.safe_load` (YAML 1.1) turns it into a real `True` before this runs, so it can only
-        # be refused where the file is read: `load_osprey_yaml` below reads such a spelling as the
-        # text it is, and this check then refuses it.
-        if not isinstance(value, bool):
-            raise ValueError("pages.enabled must be true or false")
-        return value
 
 
 class _DeploymentYamlLoader(yaml.SafeLoader):
@@ -2187,25 +2155,12 @@ class OspreyConfig(BaseModel):
     welcome: WelcomeConfig = Field(default_factory=WelcomeConfig)
     deployment: DeploymentConfig = Field(default_factory=DeploymentConfig)
     appearance: AppearanceConfig = Field(default_factory=AppearanceConfig)
-    pages: PagesConfig = Field(default_factory=PagesConfig)
+    # No `pages` section (the owner's ruling F1 of 1 December 2026, 0.7.5 slice P1): the page
+    # service runs on every install and there is no switch, so a `pages:` key is an unknown key
+    # and refused as one (`extra="forbid"`).
     grading: GradingConfig = Field(default_factory=GradingConfig)
     external: ExternalConfig = Field(default_factory=ExternalConfig)
     resources: ResourcesConfig = Field(default_factory=ResourcesConfig)
-
-    @model_serializer(mode="wrap")
-    def _leave_out_pages_unless_the_file_wrote_it(
-        self, handler: SerializerFunctionWrapHandler
-    ) -> dict[str, object]:
-        """ADR-152 Amendment 3 point 2: off or absent renders byte for byte what it did. The
-        renderers write `osprey.yaml` from `model_dump(exclude_none=True)`, which keeps a
-        `False`, so a `pages` section the operator never wrote would appear in every rendered
-        file. It is dumped only when the file named it (as `AppearanceConfig.told()` does for
-        `banner_text`); `config.pages.enabled` still reads `False` when it is absent."""
-        # pydantic types the wrapped handler's answer as `Any`; it is the dict the plain dump makes.
-        dumped: dict[str, object] = handler(self)
-        if "pages" not in self.model_fields_set:
-            dumped.pop("pages", None)
-        return dumped
 
     @model_validator(mode="after")
     def _external_services_belong_to_a_cloud(self) -> OspreyConfig:
@@ -2355,7 +2310,7 @@ class OspreyConfig(BaseModel):
     def _the_address_suits_the_profile(self) -> OspreyConfig:
         """S11 and O2 (GDS re-audit; the owner's ruling of 2 November 2026; `05_DEPLOYMENT.md`
         §7). Small and Enterprise are reached by other people over a network, so their address is
-        HTTPS. Lite answers on this computer only, in plain HTTP (S10), so a gov.uk address, which
+        HTTPS. Lite answers on this computer only (S10), so a gov.uk address, which
         the public reaches, is never Lite. Refused in words, so `ospreyflow apply` and the guided
         page say why and what to write instead."""
         origin = self.network.public_origin
@@ -2379,10 +2334,10 @@ class OspreyConfig(BaseModel):
         if self.profile is Profile.LOCAL_LITE and (host == "gov.uk" or host.endswith(".gov.uk")):
             raise ValueError(
                 f"network.public_origin {origin!r} is a gov.uk address, and Lite answers on this "
-                "computer only, in plain HTTP. A gov.uk service is reached by the public over "
+                "computer only. A gov.uk service is reached by the public over "
                 "HTTPS: install it as Small or Enterprise (profile: small or cluster) with an "
                 "https:// address, or give Lite a localhost address such as "
-                "http://ospreyflow.localhost"
+                "https://ospreyflow.localhost"
             )
         return self
 

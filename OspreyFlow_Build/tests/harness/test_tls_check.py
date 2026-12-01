@@ -63,7 +63,8 @@ def _caddyfile(files: Files) -> str:
     config = OspreyConfig.model_validate({
         "profile": "small",
         "network": {"public_origin": f"https://{HOST}",
-                    "tls": {"certificate": str(files.certificate), "key": str(files.key)}},
+                    "tls": {"certificate": str(files.certificate), "key": str(files.key),
+                            "ca": str(files.ca)}},
         "reporting": {"sync": True, "superset": True},
     })  # fmt: skip
     return render(config, resolver=lambda _i: "sha256:" + "0" * 64).artefacts[
@@ -277,7 +278,8 @@ def test_the_deployments_names_follow_its_address_and_dashboards(
 ) -> None:
     files = write_set(tmp_path)
     base = {"profile": "small", "network": {"public_origin": f"https://{HOST}",
-            "tls": {"certificate": str(files.certificate), "key": str(files.key)}}}  # fmt: skip
+            "tls": {"certificate": str(files.certificate), "key": str(files.key),
+                            "ca": str(files.ca)}}}  # fmt: skip
     on = OspreyConfig.model_validate(
         {**base, "reporting": {"sync": True, "superset": True}}
     )

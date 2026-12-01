@@ -31,7 +31,7 @@ def _docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return done
 
 
-@pytest.mark.parametrize("origin", ["https://osprey.localhost", "http://osprey.localhost"])
+@pytest.mark.parametrize("origin", ["https://osprey.localhost"])
 def test_the_proxys_health_check_passes_against_caddy(origin: str, tmp_path: Path) -> None:
     config = OspreyConfig.model_validate({"network": {"public_origin": origin}})
     proxy = compose_services(config, service_images(config))["proxy"]

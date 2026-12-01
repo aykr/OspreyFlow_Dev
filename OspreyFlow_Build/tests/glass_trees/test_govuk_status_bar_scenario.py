@@ -217,7 +217,6 @@ def _small(**settings: Any) -> Any:
 
     raw = raw_config("small")
     raw["appearance"] = {"brand": "govuk"}
-    raw["pages"] = {"enabled": True}
     raw.update(settings)
     return OspreyConfig.model_validate(raw)
 

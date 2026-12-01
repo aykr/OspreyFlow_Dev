@@ -143,7 +143,7 @@ def deployment_dir(product: Path) -> Path:
 LITE_ORIGIN = "https://ospreyflow.localhost"
 #: What an `osprey.yaml` that names no address answers at: the schema's own default
 #: (`schemas.deployment.DEFAULT_PUBLIC_ORIGIN`; `test_lite_https.py` holds the two to each other).
-UNNAMED_ORIGIN = "http://ospreyflow.localhost"
+UNNAMED_ORIGIN = LITE_ORIGIN
 
 
 def public_origin(product: Path) -> str:

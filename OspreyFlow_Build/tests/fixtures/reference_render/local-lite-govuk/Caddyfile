@@ -7,14 +7,24 @@
 	admin off
 	persist_config off
 	auto_https off
+	ocsp_stapling off
 	http_port 8080
+	https_port 8443
 }
 
-http://reference.ospreyflow.localhost {
-	reverse_proxy workspace:8080
+https://reference.ospreyflow.localhost {
+	tls /certs/cert.pem /certs/key.pem
+	@pages path /session /session/* /assets/pages /assets/pages/* /help /help/* /admin /admin/* /reports /reports/* /packs/trends /packs/trends/* /cases /cases/* /cases/boards /cases/boards/* /alert-queue /alert-queue/* /cases/search /cases/search/* /cases/ask /cases/ask/* /studio/pipelines /studio/pipelines/* /cases/document /cases/document/* /cases/ownership /cases/ownership/* /cases/views /cases/views/* /cases/graph /cases/graph/* /cases/graph/batch /cases/graph/batch/* /cases/graph/add /cases/graph/add/* /accessibility-statement /accessibility-statement/* /account /account/* /cases/map /cases/map/* /cases/sites /cases/sites/* /reports/data-feeds /reports/data-feeds/* /alerts /alerts/* /packs /packs/* /reports/published /reports/published/* /rules /rules/* /watches /watches/* /connection-strength /connection-strength/* /reports/trends /reports/trends/* /studio /studio/* /studio/releases /studio/releases/* /studio/dataset-map /studio/dataset-map/* /studio/model /studio/model/* /studio/model/proposals /studio/model/proposals/* /studio/load-rules /studio/load-rules/* /studio/publish /studio/publish/* /studio/runs /studio/runs/* /studio/runs/promotions /studio/runs/promotions/* /studio/runs/drawn-merge /studio/runs/drawn-merge/* /studio/runs/external /studio/runs/external/* /studio/verify /studio/verify/* /studio/sources /studio/sources/* /cases/timeline /cases/timeline/* /cases/risk /cases/risk/* /cases/explore /cases/explore/* /cases/connections /cases/connections/* /cases/paths /cases/paths/* /cases/patterns /cases/patterns/* /studio/screening-lists /studio/screening-lists/* /studio/connect /studio/connect/* /studio/pipelines/canvas /studio/pipelines/canvas/* /studio/pipelines/map /studio/pipelines/map/* /studio/pipelines/preview /studio/pipelines/preview/* /cases/assessment /cases/assessment/* /cases/history /cases/history/*
+	handle @pages {
+		reverse_proxy pages:8090
+	}
+	handle {
+		reverse_proxy workspace:8080
+	}
 }
 
-http://id.reference.ospreyflow.localhost {
+https://id.reference.ospreyflow.localhost {
+	tls /certs/cert.pem /certs/key.pem
 	handle /assets/govuk/* {
 		reverse_proxy workspace:8080
 	}

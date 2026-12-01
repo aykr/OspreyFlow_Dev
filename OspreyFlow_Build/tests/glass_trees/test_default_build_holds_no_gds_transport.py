@@ -599,7 +599,6 @@ def _pages_config(appearance: dict[str, object], *, building: bool = True) -> An
 
     raw = raw_config("small")
     raw["appearance"] = appearance
-    raw["pages"] = {"enabled": True}
     components = dict(raw.get("components", {}))
     if building:
         components["source_path"] = "."

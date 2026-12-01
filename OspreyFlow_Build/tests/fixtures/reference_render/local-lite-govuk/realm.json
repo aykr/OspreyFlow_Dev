@@ -83,7 +83,7 @@
     {
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://reference.ospreyflow.localhost:8081",
+        "post.logout.redirect.uris": "https://reference.ospreyflow.localhost:8443",
         "use.refresh.tokens": "false"
       },
       "clientId": "osprey-glass",
@@ -155,12 +155,12 @@
       ],
       "publicClient": true,
       "redirectUris": [
-        "http://reference.ospreyflow.localhost:8081/"
+        "https://reference.ospreyflow.localhost:8443/"
       ],
       "serviceAccountsEnabled": false,
       "standardFlowEnabled": true,
       "webOrigins": [
-        "http://reference.ospreyflow.localhost:8081"
+        "https://reference.ospreyflow.localhost:8443"
       ]
     },
     {

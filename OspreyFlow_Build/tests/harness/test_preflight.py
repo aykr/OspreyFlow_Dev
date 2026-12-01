@@ -842,13 +842,13 @@ def test_lites_loopback_ports_from_the_real_render_are_each_checked() -> None:
     Conduit's interpolated door behind an address — or it would pass vacuously, as it once did.
     """
     config = OspreyConfig.model_validate(
-        {"network": {"public_origin": "http://alpha.localhost:8090", "expose_conduit": True}}
+        {"network": {"public_origin": "https://alpha.localhost:8090", "expose_conduit": True}}
     )
     compose = yaml.safe_load(
         render(config, resolver=lambda _image: "sha256:" + "0" * 64).artefacts["compose.yaml"]
     )
     assert compose["services"]["proxy"]["ports"] == [
-        "127.0.0.1:8090:8080",
+        "127.0.0.1:8090:8443",
         "127.0.0.1:${OSPREY_ARCADEDB_PORT:-2480}:2480",
         "127.0.0.1:${OSPREY_API_PORT:-8000}:8000",
     ]

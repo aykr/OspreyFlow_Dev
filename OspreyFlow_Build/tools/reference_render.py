@@ -1,6 +1,6 @@
 """The reference render of the deployment shapes (build id PL7, slice PL7a2a; ADR-152 Amendment 1,
-decisions 1 and 2, and the owner's ruling of 21 November 2026: the page service in a deployment is a
-setting, off by default, and no deployment changes until he turns it on).
+decisions 1 and 2; since 0.7.5, the owner's ruling F1 of 1 December 2026: the page service runs on
+every install, with no switch, and the cloud-platform shape, whose render is refused, has none).
 
 This module renders each shape the way the product renders it today, with every input that is not
 the configuration pinned, and stores the result byte for byte under
@@ -91,8 +91,8 @@ PINNED_SECRET_PREFIX = "PINNED_"
 SHELL_INPUTS = ("OSPREY_IMAGE_REGISTRY", "OSPREY_BUILT_FROM_SHA")
 
 #: What the GOV.UK demo's own configuration sets, with synthetic words. The demo is a Lite
-#: deployment (a named one, `govuk`, on this Mac at an `http://` address on a `.localhost` name), so
-#: `local-lite-govuk` is the shape that stands for it.
+#: deployment (a named one, `govuk`, on this Mac at an `https://` address on a `.localhost` name,
+#: with its own authority), so `local-lite-govuk` is the shape that stands for it.
 GOVUK_APPEARANCE = {
     "brand": "govuk",
     "service_name": "Example Service",
@@ -101,9 +101,12 @@ GOVUK_APPEARANCE = {
 }
 
 #: The shapes, in the order they are listed and stored. Each is the same configuration the existing
-#: render tests use for that shape (`tests/harness/test_render.py`, `test_cluster_render.py`,
-#: `test_cloud_platform_render.py`, whose fixtures `tools.cp_policy_check` reads).
-SHAPES = ("local-lite", "small", "cluster", "cloud-platform", "cloud-platform-poc")
+#: render tests use for that shape (`tests/harness/test_render.py`, `test_cluster_render.py`). The
+#: cloud-platform shapes (`CLOUD_SHAPES`, whose fixtures `tools.cp_policy_check` reads) are not
+#: stored: the product refuses every render of them in 0.7.5 (the page service has no sign-in
+#: there; `harness.cloud_platform._page_service_cannot_sign_in`).
+SHAPES = ("local-lite", "small", "cluster")
+CLOUD_SHAPES = ("cloud-platform", "cloud-platform-poc")
 
 
 def _https(origin: str = "https://osprey.example.org") -> dict[str, Any]:
@@ -113,8 +116,9 @@ def _https(origin: str = "https://osprey.example.org") -> dict[str, Any]:
 def raw_config(shape: str) -> dict[str, Any]:
     """The configuration of one shape as plain data, before the brand is put in."""
     if shape == "local-lite":
-        # The GOV.UK demo's own address form: plain HTTP on a `.localhost` name and a port.
-        origin = "http://reference.ospreyflow.localhost:8081"
+        # The GOV.UK demo's own address form: HTTPS on a `.localhost` name and a port, served with
+        # the deployment's own authority (`harness.local_ca`).
+        origin = "https://reference.ospreyflow.localhost:8443"
         return {"profile": "local-lite", "network": {"public_origin": origin}}
     if shape == "small":
         return {"profile": "small", "network": _https()}
@@ -212,6 +216,11 @@ def render_files(config: Any, *, render_fn: Callable[..., Any] | None = None) ->
 #: What `stage_deployment` leaves that is not rendered content: the input, copied beside the
 #: compose file, and the list of the files `harness.render.write` wrote.
 _NOT_RENDERED = ("osprey.yaml", ".rendered")
+#: What `stage_deployment` makes that is never stored: Lite's own certificate authority
+#: (`harness.local_ca`, its root, its leaf and their two private keys), made afresh, with new
+#: keys, on every staging. The files that name it (the compose file's mounts, the Caddyfile's
+#: `tls` lines) are stored.
+_NOT_STORED_FOLDERS = ("pki/",)
 
 
 def staged_files(config: Any, render_fn: Callable[..., Any]) -> dict[str, bytes]:
@@ -245,178 +254,23 @@ def staged_files(config: Any, render_fn: Callable[..., Any]) -> dict[str, bytes]
                 environ={},
             )
         found = read_folder(stage)
-    return dict(sorted((n, d) for n, d in found.items() if n not in _NOT_RENDERED))
-
-
-#: The one guard form the view reads: these two lines, each exactly, each on a line of its own. The
-#: setting is `pages.enabled`, the missing entry of the deployment schema (the owner's ruling of 21
-#: November 2026, answer 6). Anything else that mentions it is refused, not read.
-GUARD_LINE = "{{- if .Values.pages.enabled }}"
-END_LINE = "{{- end }}"
-_MENTIONS_SETTING = re.compile(r"pages\.enabled")
-#: One line of a template that opens a block (`if`, `range`, `with`, `define`, `block`), one that
-#: closes it, one that is an `else`; and an action anywhere in a line that does any of these, to
-#: tell a line whose block count cannot be trusted (an action that is not the whole of its line).
-_BLOCK_OPEN = re.compile(r"^\s*\{\{-?\s*(?:if|range|with|define|block)\b")
-_BLOCK_END = re.compile(r"^\s*\{\{-?\s*end\s*-?\}\}\s*$")
-_BLOCK_ELSE = re.compile(r"^\s*\{\{-?\s*else\b")
-_BLOCK_ACTION = re.compile(r"\{\{-?\s*(?:if|range|with|define|block|end|else)\b")
-
-
-class UnsupportedGuard(ValueError):
-    """A template mentions `pages.enabled` in a form the view does not read. No view is built: the
-    message names the file and the line, so the render fails (the invariant case, `--write`,
-    `--check`) instead of storing a text whose off render may not be what it is taken for."""
-
-    def __init__(self, path: str, line: int, why: str) -> None:
-        super().__init__(f"{path}:{line}: {why}")
-
-
-def _is(line: str, wanted: str) -> bool:
-    return line.removesuffix("\n") == wanted
-
-
-def _guarded_block_end(lines: list[str], start: int, path: str) -> int:
-    """The index of the line that closes the guard opened at `start`. Raises `UnsupportedGuard`
-    when the block is not closed by the exact end line, holds an `else` of the guard's own, holds
-    another mention of the setting (a nested guard included), or holds an action that opens or
-    closes a block that is not the whole of its line (the count cannot be told)."""
-    depth = 1
-    for index in range(start + 1, len(lines)):
-        line = lines[index]
-        number = index + 1
-        if _MENTIONS_SETTING.search(line):
-            raise UnsupportedGuard(path, number, "a second mention of pages.enabled inside a guard")
-        if len(_BLOCK_ACTION.findall(line)) > 1:
-            raise UnsupportedGuard(path, number, "more than one block action on a line")
-        if _BLOCK_OPEN.match(line):
-            depth += 1
-        elif _BLOCK_END.match(line):
-            depth -= 1
-            if depth == 0:
-                if not _is(line, END_LINE):
-                    raise UnsupportedGuard(
-                        path, number, f"the guard's end is not exactly the line {END_LINE!r}"
-                    )
-                return index
-        elif _BLOCK_ELSE.match(line):
-            if depth == 1:
-                raise UnsupportedGuard(path, number, "an else in a guard")
-        elif _BLOCK_ACTION.search(line):
-            raise UnsupportedGuard(path, number, "a block action that is not the whole of its line")
-    raise UnsupportedGuard(path, start + 1, "the guard is not closed")
-
-
-def without_pages_guard(text: str, path: str = "template") -> str:
-    """A template as it renders with `pages.enabled` off: every block opened by the line
-    `{{- if .Values.pages.enabled }}` and closed by the line `{{- end }}`, each on a line of its
-    own, removed. Not a Helm renderer: it reads that one form and fails closed on the rest.
-
-    Any other line that mentions `pages.enabled` (a trailing `-}}`, no leading dash, an indent, an
-    inline guard, a close that is `{{ end }}` or `{{- end -}}`, an `else`, a second guard inside the
-    first, a block never closed, a setting read as a value, a comment) raises `UnsupportedGuard`
-    naming `path` and the line. Helm's trim markers apply whether or not an `if` is taken, so those
-    forms' off render is not the text without the block, and this does not model them: it refuses.
-    The whitespace around the accepted form is not modelled either; write the guard after a line of
-    content. `if .Values.pages` does not mention the setting and is left as text, so it shows as a
-    change."""
-    lines = text.splitlines(keepends=True)
-    kept: list[str] = []
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        if _is(line, GUARD_LINE):
-            index = _guarded_block_end(lines, index, path) + 1
-            continue
-        if _MENTIONS_SETTING.search(line):
-            raise UnsupportedGuard(
-                path,
-                index + 1,
-                f"pages.enabled in a form the view does not read (only the line {GUARD_LINE!r}, "
-                f"closed by the line {END_LINE!r}, each on a line of its own, is read)",
-            )
-        kept.append(line)
-        index += 1
-    return "".join(kept)
-
-
-_PAGES_KEY = re.compile(r"^pages:[ \t]*(?:#.*)?$")
-_ENABLED_OFF = re.compile(r"^([ \t]+)enabled:[ \t]*false[ \t]*(?:#.*)?$")
-
-
-def _section_is_off(body: list[str]) -> bool:
-    """Whether a section's own `enabled` key, at the section's first indentation level, is false.
-    A key nested deeper (`ingress: enabled: false`) is a sub-toggle and says nothing of the
-    section: a section that is on, with a sub-toggle off, is on."""
-    own = next(
-        (
-            line[: len(line) - len(line.lstrip(" \t"))]
-            for line in body
-            if line.strip() and not line.lstrip().startswith("#")
-        ),
-        None,
+    return dict(
+        sorted(
+            (n, d)
+            for n, d in found.items()
+            if n not in _NOT_RENDERED and not n.startswith(_NOT_STORED_FOLDERS)
+        )
     )
-    if own is None:
-        return False
-    for line in body:
-        found = _ENABLED_OFF.match(line.rstrip("\r\n"))
-        if found and found.group(1) == own:
-            return True
-    return False
-
-
-def without_pages_section_when_off(text: str) -> str:
-    """The chart's default `values.yaml` as it reads with the page service off: a top-level
-    `pages:` section whose own first-level `enabled` key is false (not a key nested in it), with
-    the comment lines directly above it and one blank line above those, is not there. A `pages:`
-    section that is on, or does not say, stays."""
-    lines = text.splitlines(keepends=True)
-    for start, line in enumerate(lines):
-        if not _PAGES_KEY.match(line.rstrip("\r\n")):
-            continue
-        end = start + 1
-        while end < len(lines) and (not lines[end].strip() or lines[end][0] in " \t"):
-            end += 1
-        # Blank lines at the end of the section belong to what follows it.
-        while end > start + 1 and not lines[end - 1].strip():
-            end -= 1
-        if not _section_is_off(lines[start + 1 : end]):
-            return text
-        first = start
-        while first > 0 and lines[first - 1].lstrip().startswith("#"):
-            first -= 1
-        if first > 0 and not lines[first - 1].strip():
-            first -= 1
-        return "".join(lines[:first] + lines[end:])
-    return text
-
-
-def chart_off_view(path: str, data: bytes) -> bytes | None:
-    """One chart file as it is with the page service off, or None where it is not a file at all
-    (a template that renders nothing: Helm writes no manifest for it)."""
-    text = data.decode("utf-8")
-    if path.startswith("templates/"):
-        text = without_pages_guard(text, f"{CHART_PREFIX}{path}")
-        return text.encode("utf-8") if text.strip() else None
-    if path == "values.yaml":
-        return without_pages_section_when_off(text).encode("utf-8")
-    return data
 
 
 def chart_files() -> dict[str, bytes]:
-    """The chart's files, as bytes, keyed `chart/<path in the chart>`, as the chart is with the page
-    service off (`chart_off_view`). Not `helm template` output: that needs the `helm` binary, which
-    a pure test does not assume (`make chart-check` and `make cp-policy-check` template the chart).
-    They are the sources `helm template` renders from, so a template that changes (a workload, an
-    Ingress path, a NetworkPolicy) changes the file stored here and the manifest's hash of it; a
-    block under `pages.enabled` is not part of what is stored, so adding one is not a change while
-    the setting is off. Read by a plain recursion over the one chart folder."""
-    files = {}
-    for path, data in read_folder(CHART).items():
-        viewed = chart_off_view(path, data)
-        if viewed is not None:
-            files[f"{CHART_PREFIX}{path}"] = viewed
-    return files
+    """The chart's files, as bytes, keyed `chart/<path in the chart>`. Not `helm template` output:
+    that needs the `helm` binary, which a pure test does not assume (`make chart-check` and
+    `make cp-policy-check` template the chart). They are the sources `helm template` renders from,
+    so a template that changes (a workload, an Ingress path, a NetworkPolicy) changes the file
+    stored here and the manifest's hash of it. Read by a plain recursion over the one chart
+    folder."""
+    return {f"{CHART_PREFIX}{path}": data for path, data in read_folder(CHART).items()}
 
 
 def render_shape(shape: str, brand: str, **settings: Any) -> dict[str, bytes]:
@@ -529,8 +383,8 @@ def write_reference(reference: Path = REFERENCE) -> list[str]:
     paths written. Running it twice leaves the same bytes."""
     written: list[str] = []
     wanted = {folder_name(shape, brand) for shape, brand in all_folders()}
-    # Every shape is rendered before anything is touched: a render that raises (an
-    # `UnsupportedGuard`) leaves the reference as it was.
+    # Every shape is rendered before anything is touched: a render that raises leaves the
+    # reference as it was.
     rendered = {(shape, brand): render_shape(shape, brand) for shape, brand in all_folders()}
     for stale in set(stored_folders(reference)) - wanted:
         _remove(reference / stale)
@@ -665,11 +519,7 @@ def main(argv: list[str] | None = None) -> int:
         help="the folder to write or compare (default: tests/fixtures/reference_render)",
     )
     args = parser.parse_args(argv)
-    try:
-        return _run(args)
-    except UnsupportedGuard as refused:
-        print(f"reference_render: refused, {refused}", file=sys.stderr)
-        return 2
+    return _run(args)
 
 
 def _run(args: argparse.Namespace) -> int:

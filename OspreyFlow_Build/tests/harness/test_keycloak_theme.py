@@ -39,7 +39,7 @@ TOKENS = (REPO_ROOT / "packages" / "design" / "tokens.css").read_text(
 
 def _config() -> OspreyConfig:
     return OspreyConfig.model_validate(
-        yaml.safe_load("network:\n  public_origin: http://localhost:9999\n")
+        yaml.safe_load("network:\n  public_origin: https://localhost:9999\n")
     )
 
 
@@ -187,7 +187,7 @@ def test_the_realm_locks_after_five_failures_for_fifteen_minutes_and_resets_by_e
     }  # fmt: skip
     mailed = OspreyConfig.model_validate(
         yaml.safe_load(
-            "network:\n  public_origin: http://localhost:9999\n"
+            "network:\n  public_origin: https://localhost:9999\n"
             "mail:\n  host: smtp.test\n  port: 587\n  from_address: osprey@acme.test\n"
         )
     )

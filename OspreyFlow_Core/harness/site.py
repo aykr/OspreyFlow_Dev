@@ -64,8 +64,7 @@ class Sites:
 
 def sites(config: OspreyConfig) -> Sites:
     """Every address of the deployment, made from `page_addresses.parse_origin`'s one reading of
-    `network.public_origin`: with the page service on the scheme's default port is never written
-    (PL7f round 2); with it off a port the origin wrote is kept, as it always was (round 4)."""
+    `network.public_origin`: the scheme's default port is never written (PL7f round 2)."""
     scheme, host, port = page_addresses.parse_origin(config)
     identity_host = page_addresses.identity_name(host)
     dashboards_host = page_addresses.dashboards_name(host)
@@ -86,13 +85,12 @@ def render_caddyfile(config: OspreyConfig, *, doors: bool = True) -> str:
     other name refused. Admin API off; on plain HTTP, no certificates at all. A cluster has no host
     to open the loopback doors to (`doors=False`)."""
     names = sites(config)
-    # ADR-152 Amendment 3 and decision 7: with the page service on, the paths of its route table go
-    # to `pages`; once a GOV.UK tree is complete every path does, and there is no workspace (I22).
-    # Off, none of this is written and the table is what it was.
-    derived = page_addresses.require(config) if pages_service.enabled(config) else None
-    no_workspace = pages_service.workspace_removed(config)
-    glass = pages_service.UPSTREAM if no_workspace else pages_service.WORKSPACE_UPSTREAM
-    pages_paths = [] if no_workspace else pages_service.route_paths(config)
+    # ADR-152 Amendment 3 and decision 7: the paths of the page service's route table go to `pages`
+    # on every install (there is no switch: the owner's ruling F1 of 1 December 2026).
+    derived = page_addresses.require(config)
+    no_workspace = False
+    glass = pages_service.WORKSPACE_UPSTREAM
+    pages_paths = pages_service.route_paths(config)
     routes = [(names.host, glass), (names.identity_host, "keycloak:8080")]
     if config.reporting.superset:
         routes.append((names.dashboards_host, "superset:8088"))
@@ -163,7 +161,7 @@ def render_caddyfile(config: OspreyConfig, *, doors: bool = True) -> str:
                 names.host, identity=name == names.identity_host, handlers=handlers
             )
         address = f"{names.scheme}://{name}"
-        if name == names.identity_host and doors and derived is not None and derived.extra_listener:
+        if name == names.identity_host and doors and derived.extra_listener:
             # The page service reaches its issuer through the alias, inside the network, at the
             # origin's port: the proxy listens there for this name too (the compose proxy alone:
             # `doors`, which a cluster, with no alias, does not have). The port is `derive`'s.

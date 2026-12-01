@@ -160,7 +160,7 @@ def test_the_glass_is_told_entras_sign_in() -> None:
 #: main's `harness/site.py` rendered it before P10 part 2 (its version pinned): generated from
 #: main's own module, not from the code under test (the lane-reviewer's finding 9).
 KEYCLOAK_DEPLOYMENT_JSON = """{
-  "identity_provider": "http://id.ospreyflow.localhost",
+  "identity_provider": "https://id.ospreyflow.localhost",
   "realm": "osprey",
   "marking": "PUBLIC",
   "organisation_sign_in": null,

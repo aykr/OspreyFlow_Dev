@@ -1,5 +1,5 @@
 {
- "about": "The table of cases for the page service's addresses, approved by the owner on 24 November 2026 with three changes (case 14 refuses IP and bracketed origins outright; case 19, an HTTPS origin on the proxy's plain-HTTP port; case 12 covers every port the proxy publishes). Read by tests/harness/test_page_addresses.py, tests/harness/test_page_addresses_caddy.py and apps/pages/test/server/pageAddresses.test.ts. A row is a configuration and what derive returns or its refusal's key words.",
+ "about": "The table of cases for the page service's addresses, approved by the owner on 24 November 2026 with three changes (case 14 refuses IP and bracketed origins outright; case 19, an HTTPS origin on the proxy's plain-HTTP port; case 12 covers every port the proxy publishes). Read by tests/harness/test_page_addresses.py, tests/harness/test_page_addresses_caddy.py and apps/pages/test/server/pageAddresses.test.ts. A row is a configuration and what derive returns or its refusal's key words. Since 0.7.5 (slice P1) the page service runs on every install, so there is no setting and no cutover row.",
  "secret_variable": "OSPREY_PAGES_CLIENT_SECRET",
  "rows": [
   {
@@ -14,8 +14,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -25,8 +23,7 @@
      "words": [
       "neither https nor a loopback address",
       "over plain HTTP"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -42,8 +39,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -54,7 +49,6 @@
       "network.public_origin",
       "plain HTTP"
      ],
-     "names_setting": false,
      "by": "schema"
     }
    }
@@ -71,8 +65,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -110,8 +102,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -150,8 +140,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -190,8 +178,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -201,8 +187,7 @@
      "words": [
       "front proxy's own internal authority",
       "could not sign in"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -218,8 +203,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -230,8 +213,7 @@
       ":8080",
       "plain HTTP",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -247,8 +229,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -287,8 +267,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -329,8 +307,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -340,8 +316,7 @@
      "words": [
       "names no CA",
       "network.tls"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -359,8 +334,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -370,8 +343,7 @@
      "words": [
       "names no CA",
       "network.tls"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -389,8 +361,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -400,8 +370,7 @@
      "words": [
       "names no CA",
       "network.tls"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -419,8 +388,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -430,8 +397,7 @@
      "words": [
       "names no CA",
       "network.tls"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -449,8 +415,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -460,8 +424,7 @@
      "words": [
       "names no CA",
       "network.tls"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -479,8 +442,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -491,8 +452,7 @@
       "network.public_origin",
       "IP address",
       "name a certificate can carry"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -508,8 +468,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -548,8 +506,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -588,8 +544,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -599,8 +553,7 @@
      "words": [
       "neither https nor a loopback address",
       "over plain HTTP"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -618,8 +571,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -630,8 +581,7 @@
       ":8080",
       "plain HTTP",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -649,8 +599,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -690,8 +638,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -730,8 +676,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -771,8 +715,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -783,8 +725,7 @@
       ":2480",
       "plain HTTP",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -802,8 +743,6 @@
     "expose_conduit": true,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -814,8 +753,7 @@
       ":8000",
       "plain HTTP",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -833,8 +771,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -875,8 +811,6 @@
     "expose_conduit": false,
     "redirect_http": true,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -887,8 +821,7 @@
       ":80",
       "plain HTTP",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -904,8 +837,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -916,8 +847,7 @@
       ":80",
       "plain HTTP",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -933,8 +863,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -945,8 +873,7 @@
       ":2480",
       "plain HTTP",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -962,8 +889,6 @@
     "expose_conduit": true,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -974,8 +899,7 @@
       ":8000",
       "plain HTTP",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -991,8 +915,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1030,8 +952,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1069,8 +989,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1081,8 +999,7 @@
       "network.public_origin",
       "origin alone",
       "scheme, host and port"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1098,8 +1015,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1110,8 +1025,7 @@
       "network.public_origin",
       "origin alone",
       "scheme, host and port"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1127,8 +1041,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1139,8 +1051,7 @@
       "network.public_origin",
       "origin alone",
       "scheme, host and port"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1156,8 +1067,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1168,8 +1077,7 @@
       "network.public_origin",
       "origin alone",
       "scheme, host and port"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1185,8 +1093,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1197,7 +1103,6 @@
       "network.public_origin",
       "must not end with '/'"
      ],
-     "names_setting": false,
      "by": "schema"
     }
    }
@@ -1214,8 +1119,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1252,8 +1155,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1264,8 +1165,7 @@
       "network.public_origin",
       "IP address",
       "name a certificate can carry"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1281,8 +1181,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1293,8 +1191,7 @@
       "network.public_origin",
       "IP address",
       "name a certificate can carry"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1310,8 +1207,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1322,8 +1217,7 @@
       "network.public_origin",
       "IP address",
       "name a certificate can carry"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1339,8 +1233,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1351,8 +1243,7 @@
       "network.public_origin",
       "IP address",
       "name a certificate can carry"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1368,8 +1259,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": true,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1409,8 +1298,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": true,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1450,8 +1337,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1486,8 +1371,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1498,8 +1381,7 @@
       ":9443",
       "does not publish",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1515,8 +1397,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1551,8 +1431,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1563,8 +1441,7 @@
       "network.public_origin",
       "IP address",
       "name a certificate can carry"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1580,8 +1457,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1592,8 +1467,7 @@
       ":80",
       "plain HTTP",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1609,8 +1483,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1621,8 +1493,7 @@
       ":8080",
       "plain HTTP",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1638,8 +1509,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1647,11 +1516,10 @@
      "key": "cloud_platform",
      "error": "PageServiceNotOnThisShape",
      "words": [
-      "pages.enabled",
       "cloud-platform shape",
+      "not offered in this release",
       "yet"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1667,8 +1535,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1676,39 +1542,10 @@
      "key": "cloud_platform",
      "error": "PageServiceNotOnThisShape",
      "words": [
-      "pages.enabled",
       "cloud-platform shape",
+      "not offered in this release",
       "yet"
-     ],
-     "names_setting": true
-    }
-   }
-  },
-  {
-   "case": 18,
-   "id": "18-govuk-cutover-setting-off",
-   "label": "a GOV.UK deployment whose tree is complete, the setting off",
-   "raised_in": "PL7a2b",
-   "config": {
-    "shape": "small",
-    "origin": "https://osprey.example.org",
-    "own_certificate": null,
-    "expose_conduit": false,
-    "redirect_http": false,
-    "access_key": false,
-    "pages": false,
-    "complete_govuk_tree": true,
-    "brand": "govuk"
-   },
-   "expect": {
-    "refuse": {
-     "key": "cutover",
-     "error": "PageServiceNotEnabled",
-     "words": [
-      "GOV.UK tree is complete",
-      "page service is not enabled"
-     ],
-     "names_setting": false
+     ]
     }
    }
   },
@@ -1724,8 +1561,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1736,8 +1571,7 @@
       ":8080",
       "plain HTTP",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1755,8 +1589,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1767,8 +1599,7 @@
       ":8080",
       "plain HTTP",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
    }
   },
@@ -1786,8 +1617,6 @@
     "expose_conduit": false,
     "redirect_http": false,
     "access_key": false,
-    "pages": true,
-    "complete_govuk_tree": false,
     "brand": "ospreyflow"
    },
    "expect": {
@@ -1798,29 +1627,8 @@
       ":8080",
       "plain HTTP",
       "network.public_origin"
-     ],
-     "names_setting": true
+     ]
     }
-   }
-  },
-  {
-   "case": 0,
-   "id": "0-off",
-   "label": "the setting off: nothing is derived and nothing refused, whatever the origin",
-   "raised_in": "the reference",
-   "config": {
-    "shape": "small",
-    "origin": "https://osprey.example.org:443",
-    "own_certificate": null,
-    "expose_conduit": false,
-    "redirect_http": false,
-    "access_key": false,
-    "pages": false,
-    "complete_govuk_tree": false,
-    "brand": "ospreyflow"
-   },
-   "expect": {
-    "off": true
    }
   }
  ]

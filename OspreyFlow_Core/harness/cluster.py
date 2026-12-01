@@ -649,9 +649,6 @@ def render_cluster(
         "imagePullSecrets": [],
         "environment": environment,
         "files": files,
-        # ADR-152 Amendment 3 item 3: the chart's own record that the page service runs here.
-        # Written only with the setting on; with it off the values hold no such key.
-        **({"pages": {"enabled": True}} if pages_service.enabled(config) else {}),
         "workloads": workloads,
         "jobs": jobs,
     }

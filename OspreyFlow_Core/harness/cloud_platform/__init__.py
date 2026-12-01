@@ -145,10 +145,16 @@ def _cp(config: OspreyConfig) -> CloudPlatformConfig:
     return config.cloud_platform
 
 
-def _refuse(config: OspreyConfig) -> None:
-    # The page service has no sign-in on this shape yet (PL7a2b case C): refused in words, not
-    # rendered without it.
+def _page_service_cannot_sign_in(config: OspreyConfig) -> None:
+    """The page service, every deployment's front end, has no sign-in on this shape yet (PL7a2b
+    case C; the owner's ruling F1 of 1 December 2026 leaves the shape out of 0.7.5, since it needs
+    organisation sign-in): so every render of the shape is refused here, in
+    `page_addresses`' words, and nothing is rendered without it."""
     page_addresses.require(config)
+
+
+def _refuse(config: OspreyConfig) -> None:
+    _page_service_cannot_sign_in(config)
     if config.map is None:
         raise CloudPlatformNotRenderable(
             "the Conduit reads its basemaps from osprey.yaml's map: section at start and cannot "
@@ -955,7 +961,7 @@ def _ingress(
     # to `pages` ahead of the Glass's own, and once a GOV.UK tree is complete the Glass's door is
     # `pages` itself (I22: no workspace, no route to one). Off, the doors are the profile's.
     pages_here = pages_service.SERVICE in names
-    no_workspace = pages_service.workspace_removed(config)
+    no_workspace = False
     for door in profile.doors:
         site, service, port = door.site, door.workload, door.port
         if site == "glass" and no_workspace and pages_here:
@@ -1366,8 +1372,6 @@ def render_cloud_platform(
             others=[o for o in profile.egress.others if o != "seed" or _cp(config).shape == "poc"],
         ),
         "ingress": _ingress(config, platform, names, profile, environment),
-        # ADR-152 Amendment 3 item 3: the chart's own record that the page service runs here.
-        **({"pages": {"enabled": True}} if pages_service.enabled(config) else {}),
         "environment": environment,
         "files": {
             **files,

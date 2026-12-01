@@ -37,7 +37,7 @@ from schemas.deployment import EXTRACTION_MODELS, OspreyConfig
 
 OWN_SERVER: dict[str, Any] = {
     "profile": "small",
-    "network": {"public_origin": "https://osprey.example.internal"},
+    "network": {"public_origin": "https://osprey.example.org"},
 }
 CLOUD_SMALL: dict[str, Any] = {
     "profile": "small",

@@ -280,7 +280,8 @@ def test_the_back_channel_address_is_the_services_own_route() -> None:
 #: (`cluster`). Local-lite is refused over its plain-HTTP or self-signed address, and the cloud-platform
 #: shapes have no sign-in for it (`PageServiceNotOnThisShape`): `test_the_other_shapes_refuse_the_service`.
 ON_SHAPES = ("small", "cluster")
-PAGES_ON = {"pages": {"enabled": True}}
+#: The page service runs on every install (0.7.5, slice P1): nothing is added to turn it on.
+PAGES_ON: dict[str, object] = {}
 _RAW: dict[str, dict[str, Any]] = {
     "small": {"profile": "small", "network": {"public_origin": "https://osprey.example.org"}},
     "cluster": {

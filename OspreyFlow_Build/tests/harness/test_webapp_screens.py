@@ -285,18 +285,16 @@ def test_the_governance_screen_round_trips_through_osprey_yaml(tmp_path: Path) -
 
 def test_small_or_enterprise_without_an_https_address_is_refused_in_words(tmp_path: Path) -> None:
     """S11: the Set-up console's Profile screen saves Small or Enterprise with its address in the
-    same write; the profile alone, still at Lite's plain-HTTP address, is refused in the schema's
-    own words, and nothing is written."""
+    same write; at a plain-HTTP address it is refused in the schema's own words, and nothing is
+    written. (Lite's own default address is HTTPS since 0.7.5, so the profile alone is not.)"""
     config_path = tmp_path / "osprey.yaml"
     config_path.write_text(_GOVERNANCE_AND_MAP, encoding="utf-8")
     before = config_path.read_text(encoding="utf-8")
     client = _client(config_path)
-    refused = client.put("/api/config", json={"profile": "small"})
-    assert refused.status_code == 422
-    assert "a Small deployment's network.public_origin must be an https:// address" in refused.text
-    assert config_path.read_text(encoding="utf-8") == before
     plain = client.put("/api/config", json={"profile": "small", "network": {"public_origin": "http://osprey.example.org"}})
     assert plain.status_code == 422 and "https://" in plain.text
+    assert "a Small deployment's network.public_origin must be an https:// address" in plain.text
+    assert config_path.read_text(encoding="utf-8") == before
     # The preview of a choice comes before its address is typed: the consequences of Small do
     # not depend on the address, so the preview still answers.
     preview = client.post("/api/consequences", json={"profile": "small"})

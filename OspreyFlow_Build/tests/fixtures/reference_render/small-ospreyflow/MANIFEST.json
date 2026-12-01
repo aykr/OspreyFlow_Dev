@@ -2,18 +2,18 @@
   "files": [
     {
       "path": "Caddyfile",
-      "sha256": "a3b833e8eb7670c746d0413e188635d3c0481e005df67930a898b25114f06b40",
-      "size": 560
+      "sha256": "f6645b2bd9db6078cf42b2ec0a4069f976762a98d63b63aee8d25bcc0e7ea381",
+      "size": 702
     },
     {
       "path": "RUNBOOK.md",
-      "sha256": "c3602448f3e9c9f621adb4dda1e16432beaf5a8f8f154104e38976783728d799",
-      "size": 2670
+      "sha256": "eb80494848c04ebc88bdf1b9ec918353edd55037213a53ca395ca5a6595568f6",
+      "size": 2752
     },
     {
       "path": "compose.yaml",
-      "sha256": "f39314591a29a20f46057458c8f5f3642353758ccae61134234f7599db15675f",
-      "size": 23722
+      "sha256": "4e81cbcdc17d1dd5700be3d40809c083fb70fde686cbfb3284f2fc00fc1e72b0",
+      "size": 25124
     },
     {
       "path": "deployment.env",
@@ -62,8 +62,8 @@
     },
     {
       "path": "versions.lock",
-      "sha256": "658cb73f865aecd5fafae6214961e5cc38ab213b41dddaedcb49e1dfd62cb396",
-      "size": 2903
+      "sha256": "0b5e53941e667b3478d7d659e2ab3c3aae47aac6e4d35b60866b8b8d4975b03b",
+      "size": 3119
     }
   ]
 }

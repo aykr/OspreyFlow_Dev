@@ -53,7 +53,6 @@ from urllib.parse import urlsplit
 import pytest
 import yaml
 from pydantic import ValidationError
-from tools import reference_render as ref
 
 from tests.harness.page_addresses_fixtures import (
     A_SECRET,
@@ -72,8 +71,8 @@ from tests.harness.page_addresses_fixtures import (
     pages_environment,
     render_of,
     resolved,
-    tree_of,
 )
+from tools import reference_render as ref
 
 # ---- what the page service's own config.ts says (run, never emulated) --------------------------
 
@@ -125,13 +124,13 @@ def service_environment(env: dict[str, str]) -> dict[str, str]:
 
 
 def test_the_table_has_a_row_for_every_case_and_says_what_each_refusal_is() -> None:
-    """The table is the owner's, read by three tests: every case 1 to 19 has a row, every row says
-    either what is derived, what is refused or that nothing is (the setting off), and an id is used
-    once."""
-    assert {row["case"] for row in ROWS} >= set(range(1, 20))
+    """The table is the owner's, read by three tests: every case 1 to 19 but 18 has a row, every row says
+    either what is derived or what is refused, and an id is used once."""
+    # Case 18 was the cutover with the setting off; there is no setting since 0.7.5 (slice P1).
+    assert {row["case"] for row in ROWS} >= set(range(1, 20)) - {18}
     assert len(set(IDS)) == len(IDS)
     for row in ROWS:
-        assert len(row["expect"]) >= 1 and set(row["expect"]) <= {"derived", "refuse", "off"}, row[
+        assert len(row["expect"]) >= 1 and set(row["expect"]) <= {"derived", "refuse"}, row[
             "id"
         ]
         if "refuse" in row["expect"]:
@@ -151,18 +150,14 @@ def test_derive_returns_what_the_table_says(row: dict[str, Any]) -> None:
             assert word in str(refused.value)
         return
     config = config_of(row)
-    with tree_of(row):
-        got = page_addresses.derive(config)
-    if "off" in expect:
-        assert got is None
-        return
+    got = page_addresses.derive(config)
     if "refuse" in expect:
         refusal = expect["refuse"]
         assert isinstance(got, page_addresses.Refusal), got
         assert got.key == refusal["key"]
         for word in refusal["words"]:
             assert word in got.words, (word, got.words)
-        assert ("pages.enabled" in got.words) is refusal["names_setting"], got.words
+        assert "pages.enabled" not in got.words, got.words
         assert type(got.error()).__name__ == refusal["error"]
         assert str(got.error()) == got.words
         return
@@ -193,35 +188,24 @@ def test_the_derived_origin_is_the_origin_the_service_wants() -> None:
         assert not origin.endswith((":443", ":80")), row["id"]
 
 
-def test_the_derive_of_a_setting_that_is_off_asks_nothing_of_the_address() -> None:
-    """Off is the reference: a form the service would refuse is not this setting's business."""
-    from harness import page_addresses
-
-    [row] = [r for r in ROWS if r["id"] == "0-off"]
-    assert page_addresses.derive(config_of(row)) is None
-    assert page_addresses.require(config_of(row)) is None
-
-
 # ---- 2. a refused case is refused by the render, in the same words ---------------------------
 
 
+@pytest.mark.cloud_platform_refused
 @pytest.mark.parametrize("brand", BRANDS)
 @pytest.mark.parametrize("row", REFUSED_BY_DERIVE, ids=[r["id"] for r in REFUSED_BY_DERIVE])
 def test_a_refused_case_is_refused_by_the_render_in_the_same_words(
     row: dict[str, Any], brand: str
 ) -> None:
-    """The render raises the error `derive` names, with `derive`'s words, and writes nothing. (The
-    cutover is a GOV.UK deployment by its own brand; the other rows run under both brands.)"""
+    """The render raises the error `derive` names, with `derive`'s words, and writes nothing, under
+    both brands."""
     from harness import page_addresses
 
-    if row["config"]["brand"] == "govuk" and brand != "govuk":
-        pytest.skip("the cutover is a GOV.UK deployment's: it is run under that brand")
     config = config_of(row, brand)
-    with tree_of(row):
-        refusal = page_addresses.derive(config)
-        assert isinstance(refusal, page_addresses.Refusal)
-        with pytest.raises(ValueError) as refused:
-            render_of(config)
+    refusal = page_addresses.derive(config)
+    assert isinstance(refusal, page_addresses.Refusal)
+    with pytest.raises(ValueError) as refused:
+        render_of(config)
     assert type(refused.value).__name__ == row["expect"]["refuse"]["error"]
     assert str(refused.value) == refusal.words
 
@@ -938,8 +922,7 @@ def other_sign_in_findings(row: dict[str, Any]) -> list[str]:
     from harness import page_addresses
 
     config = config_of(row)
-    with tree_of(row):
-        derived = page_addresses.derive(config)
+    derived = page_addresses.derive(config)
     assert isinstance(derived, page_addresses.PageAddresses), row["id"]
     origin = derived.public_origin
     got = _the_other_sign_in_addresses(row)
@@ -1038,7 +1021,7 @@ def _derive_with_published(row: dict[str, Any], published: Callable[[list[Any]],
     def standing_in(given: Any) -> list[Any]:
         return published(real(given))
 
-    with mock.patch.object(cluster, "proxy_ports", standing_in), tree_of(row):
+    with mock.patch.object(cluster, "proxy_ports", standing_in):
         return page_addresses.derive(config)
 
 
@@ -1069,7 +1052,7 @@ def _unpublished_findings(port: int, published: Callable[[list[Any]], list[Any]]
     got = _derive_with_published(_cluster_row_on(port), published)
     if not isinstance(got, page_addresses.Refusal):
         return [f"a cluster origin on :{port}, which nothing publishes, was {type(got).__name__}"]
-    wanted = (f":{port}", "does not publish", "pages.enabled")
+    wanted = (f":{port}", "does not publish", "network.public_origin")
     return [f"the refusal lacks {w!r}: {got.words}" for w in wanted if w not in got.words]
 
 
@@ -1079,7 +1062,7 @@ def test_a_cluster_origin_on_a_port_the_load_balancer_does_not_publish_is_refuse
 ) -> None:
     """PL7f round 9 (the owner's: sign-in): the load balancer publishes 80 and 443 and nothing
     else, so an HTTPS origin on any other port reaches nothing, and `derive` used to return an
-    issuer on it. Refused in words naming `pages.enabled` and the port, as a compose shape
+    issuer on it. Refused in words naming `network.public_origin` and the port, as a compose shape
     refuses a port its proxy does not publish. Case 16 reads "as small (3 to 14)"; small derives a
     port only where its proxy publishes it, and this is the cluster's same reading of its own
     list."""
@@ -1128,7 +1111,7 @@ def test_a_port_added_to_the_clusters_list_is_refused_as_taken(port: int) -> Non
     assert _port_refusal_findings(port, _adds(port)) == []
     got = _derive_with_published(_cluster_row_on(port), _adds(port))
     assert isinstance(got, page_addresses.Refusal)
-    assert f":{port}" in got.words and "pages.enabled" in got.words, got.words
+    assert f":{port}" in got.words and "network.public_origin" in got.words, got.words
 
 
 @pytest.mark.parametrize("port", ONLY_THE_CLUSTERS_LIST)

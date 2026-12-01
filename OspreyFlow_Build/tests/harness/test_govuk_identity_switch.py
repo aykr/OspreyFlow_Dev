@@ -380,7 +380,7 @@ def test_the_other_images_of_a_deployment_with_the_identity_on_keep_their_tags()
         return {k: str(v["image"]) for k, v in compose_services(config, images).items()}
 
     on, off = tags({"brand": "govuk", "govuk_identity": True}), tags({"brand": "govuk"})
-    assert {k for k in on if on[k] != off[k]} == {"workspace"}
+    assert {k for k in on if on[k] != off[k]} == {"pages", "workspace"}
 
 
 def test_a_cloud_platform_pushes_the_workspace_with_the_identity_on_under_its_own_tag() -> None:
@@ -540,11 +540,11 @@ def test_a_cloud_platform_builds_the_workspace_with_the_argument_when_the_identi
         if "/workspace:" in str(i["target"])
     )
     assert workspace["build_args"] == {"OSPREY_GOVUK_IDENTITY": "1"}
-    # Only the workspace's: no other image of ours is told.
+    # Only the workspace's and the page service's: no other image of ours is told.
     others = [
         i
         for i in _images_plan(brand="govuk", govuk_identity=True)
-        if "/workspace:" not in str(i["target"])
+        if "/workspace:" not in str(i["target"]) and "/pages:" not in str(i["target"])
     ]
     assert all("OSPREY_GOVUK_IDENTITY" not in dict(i.get("build_args", {})) for i in others)
 
