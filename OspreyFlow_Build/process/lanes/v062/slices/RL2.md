@@ -13,6 +13,10 @@ same way, each red ruled by the owner. Only a fault that stops 0.7.0 installing 
 first); a new critical CVE refused by the merge gate goes in as a diff for the owner's hand. The work left: SEED1's proof, GRAPH3's
 proof, the live run, CI on the final commit, then the release steps below.
 
+**Evidence, 1 December 2026 (the owner):** a fresh local-lite install from main `28a98f3b` under the GOV.UK theme on the owner's
+laptop installed, started, and `ospreyflow demo add fixture-corp` loaded the sample data into a case. The seed that fails
+(BACKLOG row 91) is `harness.apply --seed`, the exit tests' path, not the demo packs'.
+
 ## How 0.7.0 closes (the owner's ruling, 30 November 2026, about 18:30 UTC, corrected about 19:00)
 
 **Two checks gate the release, both on the server, on main's tip after GRAPH3:** (a) the owed live-test run of groups A and B
