@@ -19,6 +19,7 @@
 // is drawn, and the first brought into view, as the workspace does (`liveAnswer.ts`).
 // No inline style attribute and no markup written as a string (decision 3): text is set with `textContent`, elements made with
 // `createElement`, and the one CSSOM write is `setCanvasHeight`, the named helper.
+import { checkedIn, choiceControl } from "./choice.js";
 import { PICTURE_ACCEPT, bindEntityThumbnail, checkPictureFile, chosenLabelFrom, entityPictureFor, glyphImageUri, glyphMarkup, litSet, loadEntityPictures, onEntityPicturesChange } from "@ospreyflow/glass-shared";
 import type { WorkingSet, WorkingSetGraph } from "@ospreyflow/glass-shared";
 
@@ -422,7 +423,9 @@ function start(): void {
       if (said !== null && noticeBox) noticeBox.textContent = said;
     });
   };
-  const layoutSelect = byId<HTMLSelectElement>("live-graph-layout");
+  // Batch 2 (REQ-006): the layouts, the bubbles' grouping and the playback speed are radios, short lists all (`choice.ts`).
+  const layoutBox = byId("live-graph-layout");
+  const layoutChoice = layoutBox ? choiceControl(layoutBox, "layout", ARRANGE_WORDS.layout) : null;
   const gridButton = region.querySelector<HTMLButtonElement>('button[data-action="grid"]');
   const previousButton = region.querySelector<HTMLButtonElement>('button[data-action="previous-positions"]');
   const previousList = byId("live-graph-previous");
@@ -431,26 +434,20 @@ function start(): void {
   const clearAll = clearBox?.querySelector<HTMLButtonElement>('button[data-action="clear-all"]');
   let previous = new Map<string, { x: number; y: number }>();
   canvas.setAttribute("data-layout-mode", "organic");
-  if (layoutSelect) {
-    for (const choice of LAYOUT_CHOICES) {
-      const option = el("option", choice.label);
-      option.value = choice.mode;
-      layoutSelect.append(option);
-    }
-    layoutSelect.value = "organic";
-    layoutSelect.addEventListener("change", () => {
+  const applyLayout = (): void => {
+    {
       const drawn = handle?.graph;
-      if (!drawn) return;
-      const mode = layoutSelect.value as LayoutMode;
+      if (!drawn || !layoutChoice) return;
+      const mode = layoutChoice.value as LayoutMode;
       const nodes = drawn.mapNodes((id, a) => ({ id, type: dataOf(id)?.type ?? "", x: Number(a["x"]), y: Number(a["y"]) }));
       // Clustered bubbles (GG2g3): grouped by entity type, or by community once Bubbles by says so.
       if (bubblesBy) bubblesBy.hidden = mode !== "bubbles";
-      if (bubblesByLabel) bubblesByLabel.hidden = mode !== "bubbles";
-      if (mode === "bubbles" && bubblesBy?.value === "community" && communities === null) {
-        void findGroups().then(() => layoutSelect.dispatchEvent(new Event("change")));
+      const grouping = bubblesBy ? checkedIn(bubblesBy, "bubbles-by", "type") : "type";
+      if (mode === "bubbles" && grouping === "community" && communities === null) {
+        void findGroups().then(() => applyLayout());
         return;
       }
-      const nameOfBubble = bubbleOf((bubblesBy?.value ?? "type") as BubblesBy, communities ?? [], (id) => dataOf(id)?.type ?? "");
+      const nameOfBubble = bubbleOf(grouping as BubblesBy, communities ?? [], (id) => dataOf(id)?.type ?? "");
       if (bubblesList) {
         bubblesList.hidden = mode !== "bubbles";
         bubblesList.replaceChildren(...(mode === "bubbles" ? bubblesSaid(drawn.nodes(), nameOfBubble).map((said) => el("li", said)) : []));
@@ -473,12 +470,15 @@ function start(): void {
       drawPrevious();
       handle?.renderer.refresh();
       counts();
-    });
+    }
+  };
+  if (layoutChoice) {
+    layoutChoice.set(LAYOUT_CHOICES.map((choice) => ({ value: choice.mode, text: choice.label })), "organic");
+    layoutChoice.onChange(applyLayout);
   }
-  const bubblesBy = byId<HTMLSelectElement>("live-graph-bubbles-by");
-  const bubblesByLabel = document.querySelector<HTMLLabelElement>('label[for="live-graph-bubbles-by"]');
+  const bubblesBy = byId("live-graph-bubbles-by");
   const bubblesList = byId("live-graph-bubbles");
-  bubblesBy?.addEventListener("change", () => layoutSelect?.dispatchEvent(new Event("change")));
+  bubblesBy?.addEventListener("change", () => applyLayout());
   const arrangeBubbles = (nodes: { id: string; type: string; x: number; y: number }[], groupOf: (id: string) => string) =>
     layoutOf("bubbles", nodes, handle?.graph.mapEdges((_e, _a, source, target) => [source, target] as [string, string]) ?? [], null, groupOf);
 
@@ -583,13 +583,16 @@ function start(): void {
   // back as it was and the focus given back to the canvas. A route's item the graph does not hold is said, never drawn or added.
   const pathsBox = byId("live-graph-paths");
   const pathsFrom = byId("live-graph-paths-from");
-  const pathsTo = byId<HTMLSelectElement>("live-graph-paths-to");
+  // Batch 2 (REQ-006): the items to choose from, radios when fewer than seven (`choice.ts`).
+  const pathsToBox = byId("live-graph-paths-to");
+  const pathsTo = pathsToBox ? choiceControl(pathsToBox, "paths-to", PATH_WORDS.to) : null;
   const resultBox = byId("live-graph-paths-result");
   const resultSaid = byId("live-graph-paths-said");
   const resultMissing = byId("live-graph-paths-missing");
   const resultTable = byId("live-graph-paths-table");
-  const errorBox = byId("live-graph-paths-error");
-  const errorSaid = byId("live-graph-paths-error-said");
+  // Batch 2: "failed", not "error": an id ending -error is a field's own message (the kit's REQ-008 check).
+  const errorBox = byId("live-graph-paths-failed");
+  const errorSaid = byId("live-graph-paths-failed-said");
   let pathFrom: string | null = null;
   let routes: LiveRoute[] = [];
   let routeAt = routeCycle(1);
@@ -629,13 +632,7 @@ function start(): void {
     const others = (graph()?.nodes() ?? []).filter((other) => other !== id).map((other) => ({ id: other, label: labelOfId(other) ?? "" })).sort((a, b) => a.label.localeCompare(b.label, "en-GB"));
     pathFrom = id;
     pathsFrom.textContent = PATH_WORDS.from(labelOfId(id) ?? "");
-    pathsTo.replaceChildren(
-      ...others.map((other) => {
-        const option = el("option", other.label);
-        option.value = other.id;
-        return option;
-      }),
-    );
+    pathsTo.set(others.map((other) => ({ value: other.id, text: other.label })));
     pathsBox.hidden = false;
     if (others.length === 0) {
       pathsBox.hidden = true;
@@ -695,7 +692,7 @@ function start(): void {
     event.preventDefault();
     closeRoutes();
   });
-  errorBox?.querySelector('button[data-action="paths-error-close"]')?.addEventListener("click", backToCanvas);
+  errorBox?.querySelector('button[data-action="paths-failed-close"]')?.addEventListener("click", backToCanvas);
   errorBox?.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     event.preventDefault();
@@ -1347,7 +1344,7 @@ function start(): void {
   const playNone = byId("live-graph-playback-none");
   const playButton = playBox?.querySelector<HTMLButtonElement>('button[data-action="play"]') ?? null;
   const playAt = byId("live-graph-playback-at");
-  const speedSelect = byId<HTMLSelectElement>("live-graph-speed");
+  const speedGroup = byId("live-graph-speed");
   const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   let clock: Clock | null = null;
   let times = new Map<string, number>();
@@ -1449,8 +1446,8 @@ function start(): void {
     playButton.textContent = PLAY_WORDS.pause;
     run();
   });
-  speedSelect?.addEventListener("change", () => {
-    if (clock) clock.speed = Number(speedSelect.value);
+  speedGroup?.addEventListener("change", () => {
+    if (clock) clock.speed = Number(checkedIn(speedGroup, "speed", "1"));
   });
   playBox?.querySelector('button[data-action="play-start"]')?.addEventListener("click", () => {
     if (!clock) return;
@@ -1537,7 +1534,8 @@ function start(): void {
   const partNow = byId("live-graph-picture-now");
   const partThumb = byId("live-graph-picture-thumb");
   const partFile = byId<HTMLInputElement>("live-graph-picture-file");
-  const partMarking = byId<HTMLSelectElement>("live-graph-picture-marking");
+  const partMarkingBox = byId("live-graph-picture-marking");
+  const partMarking = partMarkingBox ? choiceControl(partMarkingBox, "picture-marking", ICON_WORDS.marking) : null;
   const partBasis = byId<HTMLInputElement>("live-graph-picture-legal-basis");
   const partSet = partBox?.querySelector<HTMLButtonElement>('button[data-action="picture-set"]') ?? null;
   const partRemove = partBox?.querySelector<HTMLButtonElement>('button[data-action="picture-remove"]') ?? null;
@@ -1547,13 +1545,7 @@ function start(): void {
     mayMark && expansion.canChange() && graph()?.hasNode(id) === true && depictable.has(dataOf(id)?.type ?? "") && !isDrawn(dataOf(id) as never);
   const fillMarkings = (order: string[]): void => {
     if (!partMarking) return;
-    partMarking.replaceChildren(
-      ...order.map((name) => {
-        const option = el("option", name);
-        option.value = name;
-        return option;
-      }),
-    );
+    partMarking.set(order.map((name) => ({ value: name, text: name })));
   };
   function drawPicturePart(): void {
     if (!partBox) return;

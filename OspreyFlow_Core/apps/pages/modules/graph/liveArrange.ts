@@ -8,6 +8,8 @@ import type { LayoutMode } from "@ospreyflow/glass-shared";
 const COUNT = new Intl.NumberFormat("en-GB");
 
 export const ARRANGE_WORDS = {
+  // Batch 2: the list's name, as the page's legend says it (`server/views/liveGraphWords.ts`).
+  layout: "Layout",
   remove: "Remove from view",
   clearAll: (n: number): string => `Clear all ${COUNT.format(n)}`,
   wasAt: (name: string): string => `Where ${name} was`,

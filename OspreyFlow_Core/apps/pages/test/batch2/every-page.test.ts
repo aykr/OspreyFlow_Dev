@@ -31,6 +31,7 @@ describe("every page of the graph family keeps the every-page rules", () => {
   for (const [id, path] of PAGES) {
     it(`${id}: ${path}`, async () => {
       await checkPage(await openPage(path, { recording: graphWith(...FAMILY_ANSWERS) }));
-    });
+      // The accessibility check of the graph page, the family's largest, takes several seconds under a full run.
+    }, 20_000);
   }
 });

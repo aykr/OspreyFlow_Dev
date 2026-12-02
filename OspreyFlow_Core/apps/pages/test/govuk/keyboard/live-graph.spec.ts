@@ -630,7 +630,8 @@ test.describe("groups on the live graph by keyboard", () => {
     const layout = page.getByRole("combobox", { name: "Layout" });
     await tabTo(page, layout);
     for (let i = 0; i < 8 && (await canvasOf(page).getAttribute("data-layout-mode")) !== "bubbles"; i += 1) await page.keyboard.press("ArrowDown");
-    const by = page.getByRole("combobox", { name: "Bubbles by" });
+    // Batch 2 (REQ-006): two choices, radios; Tab reaches the chosen one and the arrow key chooses the other.
+    const by = page.getByRole("radio", { name: "Entity type" });
     await tabTo(page, by);
     await page.keyboard.press("ArrowDown");
     await expect(page.getByRole("list", { name: "Bubbles" }).getByRole("listitem").first()).toContainText("Community 1");
@@ -824,7 +825,8 @@ test("LI1: Set picture… from the item's menu by the backslash, End and Enter; 
   await expect(file).toBeFocused();
   await file.setInputFiles({ name: "pier-office.png", mimeType: "image/png", buffer: PICTURE_PNG });
   await page.keyboard.press("Tab");
-  await expect(page.getByLabel("Marking", { exact: true })).toBeFocused();
+  // Batch 2 (REQ-006): the deployment's few markings are radios; Tab reaches the chosen one.
+  await expect(page.locator("#live-graph-picture-marking input:checked")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Legal basis")).toBeFocused();
   await page.keyboard.type("Synthetic test");
@@ -995,7 +997,8 @@ async function findPathsTo(page: Page, downs: number): Promise<void> {
   await page.keyboard.press("End");
   await expect(page.getByRole("menuitem", { name: "Find paths…" })).toBeFocused();
   await page.keyboard.press("Enter");
-  const to = page.getByRole("combobox", { name: "To" });
+  // Batch 2 (REQ-006): a short list of items is radios, a long one a select; either way it has the focus and the arrow keys choose.
+  const to = page.locator("#live-graph-paths-to").locator("input:checked, select");
   await expect(to).toBeFocused();
   for (let i = 0; i < downs; i += 1) await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Tab");

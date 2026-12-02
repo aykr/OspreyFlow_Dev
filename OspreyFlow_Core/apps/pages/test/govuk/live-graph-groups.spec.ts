@@ -158,10 +158,11 @@ test.describe("groups on the live graph", () => {
   test("GW87: Clustered bubbles groups by entity type, and by community once Bubbles by says so", run(async (page) => {
     const layout = page.getByRole("combobox", { name: "Layout" });
     await layout.selectOption("bubbles");
-    const by = page.getByRole("combobox", { name: "Bubbles by" });
+    // Batch 2 (REQ-006): two choices, radios.
+    const by = page.getByRole("group", { name: "Bubbles by" });
     await expect(by).toBeVisible();
     await expect(page.getByRole("list", { name: "Bubbles" }).getByRole("listitem")).toHaveText(["Person (3)", "Vehicle (3)"]);
-    await by.selectOption("community");
+    await by.getByRole("radio", { name: "Community" }).check();
     await expect(page.getByRole("list", { name: "Bubbles" }).getByRole("listitem")).toHaveText(["Community 1 (3)", "Community 2 (3)"]);
   }));
 

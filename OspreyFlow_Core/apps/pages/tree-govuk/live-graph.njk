@@ -121,8 +121,7 @@
 {#- GG3i: playback, shown by the module once its one first-seen read says there is something to play. -#}
 <div class="live-graph__playback" id="live-graph-playback" role="group" aria-label="{{ words.playback }}" hidden>
 <button type="button" class="btn" data-action="play" aria-pressed="false">{{ words.play }}</button>
-<label class="label" for="live-graph-speed">{{ words.speed }}</label>
-<select id="live-graph-speed">{% for speed in [0.5, 1, 2, 4, 8] %}<option value="{{ speed }}"{% if speed == 1 %} selected{% endif %}>{{ speed }} times</option>{% endfor %}</select>
+<fieldset class="govuk-fieldset" id="live-graph-speed"><legend class="govuk-fieldset__legend">{{ words.speed }}</legend><div class="govuk-radios govuk-radios--small govuk-radios--inline">{% for speed in [0.5, 1, 2, 4, 8] %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="live-graph-speed-{{ loop.index }}" name="speed" type="radio" value="{{ speed }}"{% if speed == 1 %} checked{% endif %}> <label class="govuk-label govuk-radios__label" for="live-graph-speed-{{ loop.index }}">{{ speed }} times</label></div>{% endfor %}</div></fieldset>
 <button type="button" class="btn" data-action="play-start">{{ words.playStart }}</button>
 <p id="live-graph-playback-at" role="status" aria-live="polite"></p>
 </div>
@@ -146,8 +145,7 @@
 <div class="live-graph__prompt" id="live-graph-paths" role="dialog" aria-modal="true" aria-labelledby="live-graph-paths-heading" hidden>
 <h2 id="live-graph-paths-heading">{{ words.pathsTitle }}</h2>
 <p id="live-graph-paths-from"></p>
-<label class="label" for="live-graph-paths-to">{{ words.pathsTo }}</label>
-<select id="live-graph-paths-to" aria-label="{{ words.pathsTo }}"></select>
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.pathsTo }}</legend><div id="live-graph-paths-to"></div></fieldset>
 <button type="button" class="btn" data-action="paths-send">{{ words.pathsSend }}</button>
 <button type="button" class="btn" data-action="paths-cancel">{{ words.cancel }}</button>
 </div>
@@ -160,10 +158,10 @@
 <button type="button" class="btn" data-action="paths-next">{{ words.pathsNext }}</button>
 <button type="button" class="btn" data-action="paths-close">{{ words.pathsClose }}</button>
 </div>
-<div class="live-graph__prompt" id="live-graph-paths-error" role="alertdialog" aria-labelledby="live-graph-paths-error-heading" aria-describedby="live-graph-paths-error-said" hidden>
-<h2 id="live-graph-paths-error-heading">{{ words.pathsErrorTitle }}</h2>
-<p id="live-graph-paths-error-said"></p>
-<button type="button" class="btn" data-action="paths-error-close">{{ words.pathsClose }}</button>
+<div class="live-graph__prompt" id="live-graph-paths-failed" role="alertdialog" aria-labelledby="live-graph-paths-failed-heading" aria-describedby="live-graph-paths-failed-said" hidden>
+<h2 id="live-graph-paths-failed-heading">{{ words.pathsErrorTitle }}</h2>
+<p id="live-graph-paths-failed-said"></p>
+<button type="button" class="btn" data-action="paths-failed-close">{{ words.pathsClose }}</button>
 </div>
 {#- GG2h3: the manual same-as and split's reason box, and a same-as link's menu, both filled and shown by the module. -#}
 <div class="live-graph__prompt" id="live-graph-resolve" role="dialog" aria-modal="true" aria-labelledby="live-graph-resolve-heading" hidden>
@@ -180,13 +178,11 @@
 <ul id="live-graph-link-menu-items" role="menu" aria-labelledby="live-graph-link-menu-heading"></ul>
 </div>
 <div class="live-graph__arrange" role="group" aria-label="{{ words.arrange }}">
-<label class="label" for="live-graph-layout">{{ words.layout }}</label>
-<select id="live-graph-layout" aria-label="{{ words.layout }}"></select>
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.layout }}</legend><div id="live-graph-layout"></div></fieldset>
 <button type="button" class="btn" data-action="grid" aria-pressed="true">{{ words.grid }}</button>
 <button type="button" class="btn" data-action="previous-positions" aria-pressed="false" hidden>{{ words.previousPositions }}</button>
 <button type="button" class="btn" data-action="clear-graph" hidden>{{ words.clearGraph }}</button>
-<label class="label" for="live-graph-bubbles-by" hidden>{{ words.bubblesBy }}</label>
-<select id="live-graph-bubbles-by" aria-label="{{ words.bubblesBy }}" hidden><option value="type">{{ words.byType }}</option><option value="community">{{ words.byCommunity }}</option></select>
+<fieldset class="govuk-fieldset" id="live-graph-bubbles-by" hidden><legend class="govuk-fieldset__legend">{{ words.bubblesBy }}</legend><div class="govuk-radios govuk-radios--small"><div class="govuk-radios__item"><input class="govuk-radios__input" id="live-graph-bubbles-by-type" name="bubbles-by" type="radio" value="type" checked> <label class="govuk-label govuk-radios__label" for="live-graph-bubbles-by-type">{{ words.byType }}</label></div><div class="govuk-radios__item"><input class="govuk-radios__input" id="live-graph-bubbles-by-community" name="bubbles-by" type="radio" value="community"> <label class="govuk-label govuk-radios__label" for="live-graph-bubbles-by-community">{{ words.byCommunity }}</label></div></div></fieldset>
 </div>
 <ul id="live-graph-bubbles" aria-label="{{ words.bubbles }}" hidden></ul>
 <div class="live-graph__groups" role="group" aria-label="{{ words.groupsTitle }}">
@@ -228,8 +224,7 @@
 <p class="govuk-hint" id="live-graph-picture-hint">{{ words.pictureHint }}</p>
 <div class="govuk-form-group"><label class="govuk-label" for="live-graph-picture-file">{{ words.pictureFile }}</label>
 <input class="govuk-file-upload" id="live-graph-picture-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="live-graph-picture-hint"></div>
-<div class="govuk-form-group"><label class="govuk-label" for="live-graph-picture-marking">{{ words.pictureMarking }}</label>
-<select class="govuk-select" id="live-graph-picture-marking"></select></div>
+<div class="govuk-form-group"><fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.pictureMarking }}</legend><div id="live-graph-picture-marking"></div></fieldset></div>
 <div class="govuk-form-group"><label class="govuk-label" for="live-graph-picture-legal-basis">{{ words.pictureBasis }}</label>
 <input class="govuk-input" id="live-graph-picture-legal-basis" type="text"></div>
 <button type="button" class="btn" data-action="picture-set">{{ words.pictureSet }}</button>
@@ -247,11 +242,9 @@
 <h2 id="live-metrics-heading"><button type="button" class="btn" data-action="ranking-fold" aria-expanded="false" aria-controls="live-metrics-body">{{ words.ranking }}</button></h2>
 <div id="live-metrics-body" hidden>
 <p id="live-metrics-right" class="govuk-hint" hidden></p>
-<label class="label" for="live-metrics-by">{{ words.rankBy }}</label>
-<select id="live-metrics-by"></select>
+<fieldset class="govuk-fieldset" aria-describedby="live-metrics-says"><legend class="govuk-fieldset__legend">{{ words.rankBy }}</legend><div id="live-metrics-by"></div></fieldset>
 <p id="live-metrics-says" class="govuk-hint"></p>
-<label class="label" for="live-metrics-compare">{{ words.compareWith }}</label>
-<select id="live-metrics-compare"></select>
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.compareWith }}</legend><div id="live-metrics-compare"></div></fieldset>
 <p><button type="button" class="btn" data-action="rank">{{ words.rank }}</button></p>
 <p id="live-metrics-status" role="status" aria-live="polite"></p>
 <div id="live-metrics-table"></div>
