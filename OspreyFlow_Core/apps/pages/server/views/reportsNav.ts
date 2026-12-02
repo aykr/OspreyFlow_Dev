@@ -26,6 +26,7 @@ export const REPORTS_PLACES: readonly ReportsPlace[] = [
   { id: "packs", text: "Packs", path: "/packs", right: "record_assessment" },
   { id: "published", text: "Published", path: "/reports/published", right: "read_reports" },
   { id: "feeds", text: "Data feeds", path: "/reports/data-feeds", right: "read_data_feeds" },
+  { id: "dashboards", text: "Dashboards", path: "/reports/dashboards", right: "read_reports" },
 ];
 
 /** The rights of `GET /v1/me/rights`'s body, or `undefined` when it is not the route's (`{"rights": [<text>, ...]}`). */
