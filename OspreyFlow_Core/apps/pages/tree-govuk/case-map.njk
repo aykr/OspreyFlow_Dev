@@ -8,11 +8,26 @@
     the links table below the places, whole without a script, with a link to the view's Matrix. With the graph drawn, the map stays north
     up and flat, and says so; on the focused map ] and [ step from place to place, and the live line says each one's name. -#}
 {% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
 {% from "ui/inset.njk" import inset %}
+{% from "ui/textarea.njk" import textarea %}
 {% from "ui/table.njk" import table %}
 {% block content %}
 {% if view.kind == "map" %}
+{% set bw = view.boundaryWords %}
+{% if view.boundary.problem %}<div tabindex="-1" autofocus>{{ errorSummary({ title: bw.problemTitle, errors: [{ text: view.boundary.problem, href: "#case-map-boundary" }] }) }}</div>{% endif %}
 <h1>{{ words.title(view.name) }}</h1>
+{#- A drawn boundary (0.7.5 batch 6, slice M4, REQ-023): the count of places inside, said as the page arrives, above the map, with the
+    actions on them. -#}
+{% if view.boundary and not view.boundary.problem %}<div id="case-map-inside" role="status">
+<h2>{{ view.boundary.says }}</h2>
+{% if view.boundary.nothingInside %}<p>{{ view.boundary.nothingInside }}</p>{% else %}<p>{{ bw.insideNames }} {{ view.boundary.names }}</p>{% endif %}
+{% if view.boundary.showing %}<p>{{ view.boundary.showing }}</p>{% endif %}
+{% if view.boundary.only %}{{ button({ text: bw.showAll, href: view.boundary.showAllHref }) }}{% elif not view.boundary.nothingInside %}{{ button({ text: bw.showInside, href: view.boundary.showInsideHref }) }}{% endif %}
+{{ button({ text: bw.remove, href: view.boundary.removeHref, kind: "secondary" }) }}
+<p><a href="#case-map-boundary">{{ bw.change }}</a></p>
+</div>{% endif %}
 {#- A hotspot cell chosen (0.7.5 batch 6, slice M3, REQ-067): said as the page arrives, above the map, with the way back. -#}
 {% if view.heat.chosen %}<div role="status" id="case-map-chosen">{{ inset({ text: view.heat.chosen.says }) }}</div>
 <p><a href="{{ view.heat.chosen.allHref }}">{{ heatWords.showAll }}</a></p>{% endif %}
@@ -29,6 +44,15 @@
 <div class="case-map__map" id="map" role="region" aria-label="{{ words.mapLabel }}" aria-describedby="case-map-keys"></div>
 <p class="case-map__place" id="case-map-place" aria-live="polite"></p>
 </div>
+{#- Draw a boundary (0.7.5 batch 6, slice M4, REQ-066): straight after the map, a form of corners whose one main button is "Draw
+    boundary"; whole with scripts off and by keyboard. -#}
+<form method="get" action="/cases/map" id="case-map-boundary-form" aria-labelledby="boundary-heading" novalidate>
+<h2 id="boundary-heading">{{ bw.heading }}</h2>
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="view" value="{{ view.viewId }}">
+{{ textarea({ id: "case-map-boundary", name: "boundary", label: bw.label, hint: bw.hint, value: view.boundary.typed if view.boundary else "", rows: 4, error: view.boundary.problem if view.boundary and view.boundary.problem else false }) }}
+{{ button({ text: bw.draw }) }}
+</form>
 {#- The hotspot cells and the heat layer (0.7.5 batch 6, slice M3; acceptance A2 and A3), drawn on the server and whole without a script.
     Each cell is named by its place; no node id and no bin's id is in the page. Each bar is a link that shows its cell alone. Until the
     analytics fix A1 is in, the page asks for neither and says so. -#}
