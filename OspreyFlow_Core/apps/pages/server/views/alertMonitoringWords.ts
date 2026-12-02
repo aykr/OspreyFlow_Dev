@@ -213,7 +213,7 @@ export const ALERT_MONITORING_WORDS = {
     none: "No records are counted for you in this case.",
   },
   download: "Download the figures (CSV)",
-  places: "Reports",
+  places: "Reports places",
   // GR3d: the rule filter (React's `AlertMonitoringBoard.tsx`), opened from an alert, and the *Alerts* panel's newest (`AlertsPanel.tsx`).
   filter: { label: "Rule", every: "Every rule", show: "Show", everyRule: " (every rule)" },
   from: { says: "Opened from an alert", back: "← Back to the alert" },

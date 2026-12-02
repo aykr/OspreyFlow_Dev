@@ -251,7 +251,7 @@ describe("data feeds (the govuk tree)", () => {
 
   it("DF8: the Reports places are drawn above it, Data feeds the place the person is on", async () => {
     const v = await visit("official-editor");
-    const nav = /<nav aria-label="Reports"[^>]*>([\s\S]*?)<\/nav>/.exec(mainOf((await v.get(page())).text))?.[1] ?? "";
+    const nav = /<nav aria-label="Reports places"[^>]*>([\s\S]*?)<\/nav>/.exec(mainOf((await v.get(page())).text))?.[1] ?? "";
     expect([...nav.matchAll(/<(a|strong)\b([^>]*)>([^<]*)<\/\1>/g)].map((m) => `${m[1] === "a" ? (/href="([^"]*)"/.exec(m[2] as string)?.[1] ?? "") : "current"} ${m[3] as string}`)).toEqual([
       `/reports?case=${MAIN} Figures`,
       // GR6a1: the Published place, for the Reports Viewer, once its page is served (it comes before Data feeds, in React's order).

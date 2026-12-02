@@ -176,7 +176,7 @@ function kycProblems(html: string, kyc: Kyc): string[] {
 }
 
 const placesOf = (html: string): string[] =>
-  [...(/<nav aria-label="Reports"[^>]*>([\s\S]*?)<\/nav>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<(a|strong)\b([^>]*)>([^<]*)<\/\1>/g)].map((m) => `${m[1] === "a" ? (attr(m[2] as string, "href") ?? "") : "current"} ${m[3] as string}`);
+  [...(/<nav aria-label="Reports places"[^>]*>([\s\S]*?)<\/nav>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<(a|strong)\b([^>]*)>([^<]*)<\/\1>/g)].map((m) => `${m[1] === "a" ? (attr(m[2] as string, "href") ?? "") : "current"} ${m[3] as string}`);
 
 const DOWNLOAD = "Download the figures (CSV)";
 const downloadHref = (html: string): string | undefined => {
@@ -459,7 +459,7 @@ describe("each check of GR3c is red against the real page with one thing changed
   it("AM17: the places check is red for a fixed list of five links", async () => {
     const v = await visit("official-editor");
     const html = (await v.get(`/reports?case=${MAIN}`)).text;
-    const fixed = html.replace(/(<nav aria-label="Reports"[^>]*>[\s\S]*?)<\/ul>/, `$1<li><a href="/reports/trends?case=${MAIN}">Trends</a></li></ul>`);
+    const fixed = html.replace(/(<nav aria-label="Reports places"[^>]*>[\s\S]*?)<\/ul>/, `$1<li><a href="/reports/trends?case=${MAIN}">Trends</a></li></ul>`);
     expect(placesOf(fixed)).not.toEqual(["current Figures"]);
   });
 });
