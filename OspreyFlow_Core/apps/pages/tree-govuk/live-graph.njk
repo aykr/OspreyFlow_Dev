@@ -19,10 +19,16 @@
 {% if view.banner %}<div class="govuk-notification-banner" role="status"><p>{{ view.banner }}</p></div>{% endif %}
 {% if view.error %}<div class="govuk-error-summary" role="alert" aria-labelledby="problem-title"><h2 class="govuk-error-summary__title" id="problem-title">{{ matchWords.problem }}</h2><ul class="govuk-list govuk-error-summary__list"><li><a href="{{ view.errorHref }}">{{ view.error }}</a></li></ul></div>{% endif %}
 <p>{{ words.lede }}</p>
+{#- Batch 2 (0.7.5): the graph's own pages, outside the canvas, so they are there with scripts off. -#}
+<nav class="live-graph__tools" aria-labelledby="graph-tools-heading">
+<h2 id="graph-tools-heading">{{ words.toolsHeading }}</h2>
+<ul>{% for t in view.tools %}<li><a href="{{ t.href }}">{{ t.text }}</a></li>{% endfor %}</ul>
+</nav>
 {#- PL8c: PL8b's frame, the live graph in its main area and the side column's four panels, each filled through `livePanels.ts` alone,
     but for the Inspector, which GG3d1 draws (with scripts off, open from the address's `&link=` or `&node=`). -#}
 {% call(part) panelFrame(frame) %}{% if part == "main" %}
 <div class="live-graph__graph" id="live-graph" data-groups-worker="{{ assetIfBuilt('modules/communities-worker.ts') }}" hidden>
+<p class="live-graph__matrix-entry"><a href="#live-matrix">{{ words.matrixEntry }}</a></p>
 <p class="live-graph__status" id="live-graph-status" role="status" aria-live="polite">{{ words.connecting }}</p>
 {#- GG2f3: the case past the cap. Shown by the module on the stream's over-cap frame, never with scripts off (the page cannot know). The
     types are the ontology's, put in by the module from its read; the form posts to the saved view page's own path. -#}
@@ -270,7 +276,7 @@
 {{ drawInspector(inspector, inspectorWords, csrfToken) }}
 {% else %}<p>{{ slots[part] or panelWords.empty }}</p>
 {% endif %}{% endcall %}
-<p id="live-graph-scripts-off">{{ words.needsScripts }}</p>
+<p id="live-graph-scripts-off">{{ words.needsScripts }} {{ words.withoutScripts }} <a href="{{ view.viewsHref }}">{{ words.openSaved }}</a> {{ words.asTables }}</p>
 {% set s = view.strictness %}<section class="match-strictness" id="match-strictness" aria-labelledby="match-strictness-heading">
 <h2 id="match-strictness-heading">{{ matchWords.heading }}</h2>
 {% if s.kind == "read" %}<p id="match-strictness-now">{{ s.now }}</p>
@@ -298,7 +304,6 @@
 {% endfor %}</ul>
 {% else %}<p>{{ words.noViews }}</p>
 {% endif %}
-<p><a href="{{ view.history }}">{{ words.history }}</a></p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "ended" %}

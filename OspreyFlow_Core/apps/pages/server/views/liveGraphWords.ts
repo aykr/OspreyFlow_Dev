@@ -13,8 +13,26 @@ import { SAVED_VIEW_WORDS } from "./savedViewWords.js";
 
 export const LIVE_WORDS = {
   title: (name: string): string => `Live graph: ${name}`,
-  lede: "The case's working set as it stands now. A change made anywhere, here or in the workspace, appears here without reloading the page.",
+  // Batch 2 (0.7.5, REQ-052): what a person can do here, in place of where they are. The workspace is gone, so it is not named.
+  lede: "See the people, things and links in this case, follow a link to what is next to it, and add what you find. Anyone's change to the case appears here without reloading the page.",
   needsScripts: "The live graph needs scripts switched on. Each of this case's saved views can be read as tables, on its own page:",
+  // Batch 2: the graph's own pages, linked outside the canvas so they are there with scripts off (the F1 look: they were unlinked).
+  toolsHeading: "Work with this case's graph",
+  tools: {
+    patterns: "Build a query, with measures and cross-filter (query builder)",
+    explore: "Explore the case",
+    connections: "Find connections between two items",
+    paths: "Find paths between two items",
+    add: "Add many items to the graph by their identifiers",
+    views: "Saved views, each with its matrix view",
+    risk: "Neighbourhood risk of an item",
+    strength: "Connection strength",
+    history: "History and restore",
+  },
+  matrixEntry: "Matrix view: the graph as two tables",
+  withoutScripts: "Without scripts,",
+  openSaved: "open a saved view",
+  asTables: "to see it as tables.",
   viewsCaption: "Saved views of this case",
   noViews: "This case has no saved views.",
   canvasLabel: "The case's live graph",
@@ -58,7 +76,7 @@ export const LIVE_WORDS = {
   panelItem: "Item",
   panelType: "Type",
   nothingSelected: "None selected",
-  matrix: "Matrix",
+  matrix: "Matrix view",
   matrixKeys:
     "Each table is a grid: Tab reaches it once. The arrow keys move between cells; Home and End go to the ends of a row, and with Ctrl to the first and last cell; Page Down and Page Up turn the page; Enter selects a row on the graph too, and Space adds it to the selection or takes it out; Show puts the graph's focus on that item.",
   sortStrength: "Sort links by connection strength",

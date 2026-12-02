@@ -417,7 +417,8 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
     }
     // Planted: the link inside the canvas's region, which is hidden with scripts off.
     const res = await getAs(w, `/cases/graph?case=${EDITED}`);
-    const moved = res.text.replace(`<p><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></p>`, "").replace('<p id="live-graph-help"', `<p><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></p><p id="live-graph-help"`);
+    // Batch 2 (0.7.5): the link is an item of the graph's own list of pages (`graph-tools`), so the plant takes it from there.
+    const moved = res.text.replace(`<li><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></li>`, "").replace('<p id="live-graph-help"', `<p><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></p><p id="live-graph-help"`);
     const region = /<div class="live-graph__graph"[\s\S]*?<p id="live-graph-scripts-off">/.exec(moved)?.[0] ?? "";
     expect([...mainOf(moved).replace(region, "").matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => m[2])).not.toContain(LIVE_WORDS.history);
   });

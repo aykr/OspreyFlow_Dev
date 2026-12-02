@@ -83,6 +83,23 @@ const refused = (reply: Reply): boolean => reply.status === 403 || reply.status 
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
 const graphHref = (caseId: string): string => `/cases/graph?case=${encodeURIComponent(caseId)}`;
 
+/** Batch 2 (0.7.5): the graph's own pages as links, each with the case, in the order a person reaches for them. */
+export function graphTools(caseId: string, may: { mayTrace: boolean }): { text: string; href: string }[] {
+  const q = `?case=${encodeURIComponent(caseId)}`;
+  const t = LIVE_WORDS.tools;
+  return [
+    { text: t.patterns, href: `/cases/patterns${q}` },
+    { text: t.explore, href: `/cases/explore${q}` },
+    { text: t.connections, href: `/cases/connections${q}` },
+    { text: t.paths, href: `/cases/paths${q}` },
+    { text: t.add, href: `/cases/graph/add${q}` },
+    { text: t.views, href: `/cases/views${q}` },
+    ...(may.mayTrace ? [{ text: t.risk, href: `/cases/risk${q}` }] : []),
+    { text: t.strength, href: `/connection-strength${q}` },
+    { text: t.history, href: historyHref(caseId) },
+  ];
+}
+
 /** What the address asks the inspector to draw (GG3d1 question 3 (a)): a link with its events' page, or an item with one link type's
  * shared contacts; nothing; or a malformed ask, which is the one 404 and opens nothing. */
 type Inspect = { link: string; events: number; editing?: string; removing?: string } | { node: string; contacts?: { edgeType: string; limit: number } } | null | "refused";
@@ -288,7 +305,13 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // The error's link: the first stop when the form is drawn, else the section itself.
   const errorHref = section["edits"] === true ? "#strictness-strict" : "#match-strictness";
   const spoken = [banner, shownSays].filter((part): part is string => part !== undefined).join(" ");
-  const view = { kind: "live", heading: LIVE_WORDS.title(name), name, views, toCase, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, error: drawn.error, errorHref, strictness: section };
+  // Batch 2 (0.7.5): the graph's own pages, each with the case. Neighbourhood risk is offered only to a holder of `trace_ownership`
+  // (`GET /v1/me/rights`, as the person; a read that fails offers it to no one): the route refuses anyone else all the same.
+  const rights = await ask(conduit, { path: v1("me", "rights") });
+  if (rights?.status === 401) return ended(res);
+  const held = rights?.status === 200 ? (rights.json as { rights?: unknown } | null)?.rights : undefined;
+  const tools = graphTools(caseId, { mayTrace: Array.isArray(held) && held.includes("trace_ownership") });
+  const view = { kind: "live", heading: LIVE_WORDS.title(name), name, views, toCase, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, error: drawn.error, errorHref, strictness: section, tools, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
   res.status(drawn.status ?? refusedPost?.status ?? 200).render("live-graph", context(title, view, { pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, ...frame }));
 }
 
