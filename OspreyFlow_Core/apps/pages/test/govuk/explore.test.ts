@@ -150,6 +150,60 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     await checkPage({ html: res.text, url: pageOf(CASE) });
   });
 
+  // ---------------------------------------------------------------------------------------------- REQ-065 (batch 2; the owner's R24)
+  it("B2X1: each item of a ranking is a link that opens it in the Inspector, by the product's own id in the address alone", async () => {
+    const w = await world();
+    const res = await getAs(w, pageOf(CASE));
+    const top = mainOf(res.text).slice(mainOf(res.text).indexOf('id="top"'));
+    const first = /<li><a href="([^"]*)">([^<]*)<\/a><\/li>/.exec(top);
+    expect(first?.[1]).toBe(`/cases/explore?case=${CASE}&amp;item=n-supplier#inspector`);
+    expect(first?.[2]).toContain("Ashby Packaging");
+    // The id is the address's alone: never in the words a person reads.
+    expect(strip(res.text).replace(/href="[^"]*"/g, "")).not.toContain("n-supplier");
+  });
+
+  it("B2X2: an item chosen is shown in the Inspector: its name, type, marking and its links to items the reader can see", async () => {
+    const w = await world();
+    const res = await getAs(w, pageOf(CASE, "&item=n-supplier"));
+    expect(res.status).toBe(200);
+    await checkPage({ html: res.text, url: pageOf(CASE, "&item=n-supplier") });
+    const inspector = /<section[^>]*id="inspector"[\s\S]*?<\/section>/.exec(mainOf(res.text))?.[0] ?? "";
+    expect(inspector).toContain("<h2 id=\"inspector-heading\">Inspector</h2>");
+    expect(inspector).toContain("Ashby Packaging");
+    expect(inspector).toContain("Supplier");
+    expect(inspector).toMatch(/Links to items you can see<\/dt>\s*<dd[^>]*>3,200</);
+    expect(inspector).toContain(`href="/cases/explore?case=${CASE}#top"`);
+  });
+
+  it("B2X3: an item the reader may not see is never named or counted: the same words as an id that is no item at all", async () => {
+    const w = await world();
+    const hidden = await getAs(w, pageOf(CASE, "&item=n-hidden"));
+    const none = await getAs(w, pageOf(CASE, "&item=n-no-such-item"));
+    expect(hidden.status).toBe(200);
+    expect(none.status).toBe(200);
+    const said = (html: string): string => /<section[^>]*id="inspector"[\s\S]*?<\/section>/.exec(mainOf(html))?.[0] ?? "";
+    expect(said(hidden.text)).toContain("That item is not among those Explore shows you here.");
+    expect(said(hidden.text).replace(/n-hidden/g, "X")).toBe(said(none.text).replace(/n-no-such-item/g, "X"));
+    expect(strip(hidden.text)).not.toContain("Marlow Holdings");
+  });
+
+  it("B2X4: neighbourhood risk is offered from the Inspector to a holder of trace_ownership alone", async () => {
+    const tracer = await world({ rights: ["investigate", "trace_ownership"] });
+    const may = await getAs(tracer, pageOf(CASE, "&item=n-supplier"));
+    expect(may.text).toContain(`href="/cases/risk?case=${CASE}&amp;node=n-supplier&amp;name=Ashby%20Packaging"`);
+    const reader = await world();
+    const mayNot = await getAs(reader, pageOf(CASE, "&item=n-supplier"));
+    expect(mayNot.text).not.toContain("/cases/risk?");
+  });
+
+  it("B2X5: an item asked twice, empty or with a slash is the page of a path nothing serves, and nothing is asked", async () => {
+    const w = await world();
+    for (const extra of ["&item=n-supplier&item=n-northgate", "&item=", "&item=a%2Fb"]) {
+      const res = await getAs(w, pageOf(CASE, extra));
+      expect(res.status, extra).toBe(404);
+    }
+  });
+
   it("EX1: what the case holds: each entity and link type with its count, none left in, no total, and when it was counted", async () => {
     const w = await world();
     const res = await getAs(w, pageOf(CASE));
@@ -673,7 +727,8 @@ function cappedProblems(block: string, said: string): string[] {
 
 /** No id of the world's nodes, links, groups, loads or people anywhere in the page (EX9). */
 function idProblems(html: string): string[] {
-  const page = strip(html);
+  // R24 (2 December 2026): an item's own id may be in an address, as `item=` or `node=`, and nowhere else.
+  const page = strip(html).replace(/(item|node)=[A-Za-z0-9._-]+/g, "$1=…");
   const found: string[] = [];
   for (const id of ["n-supplier", "n-northgate", "n-halloran", "n-clearwater", "n-order-0002", "e-mail", "e-supplies", "g-orders", "g-mail", "load-1", "recipe-orders", "acct-person-7", "acct-person-9", "acct-fixture"]) {
     if (page.includes(id)) found.push(`the page shows the id ${JSON.stringify(id)}`);
