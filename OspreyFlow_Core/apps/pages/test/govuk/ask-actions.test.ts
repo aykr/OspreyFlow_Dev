@@ -192,13 +192,17 @@ function actionForms(html: string): ActionForm[] {
     .map((f) => {
       const input = /<input\b[^>]*\sname="name"[^>]*>/.exec(f.body)?.[0];
       const nameId = input === undefined ? undefined : attr(input, "id");
+      // The pack's button (0.7.5 slice A1): its attributes in its own order, its words as text and the question in its `aria-label`,
+      // which is how a reader hears it; the pack's field's label is `govuk-label`.
+      const button = /<button\b([^>]*)>([\s\S]*?)<\/button>/.exec(f.body);
+      const buttonAttrs = button?.[1] ?? "";
       return {
-        action: /<button type="submit" class="[^"]*" name="action" value="([a-z]+)">/.exec(f.body)?.[1] ?? "",
+        action: /\stype="submit"/.test(buttonAttrs) && attr(buttonAttrs, "name") === "action" ? (attr(buttonAttrs, "value") ?? "") : "",
         answer: /<input type="hidden" name="answer_id" value="([^"]*)">/.exec(f.body)?.[1],
-        button: unescape(textOf(/<button\b[^>]*>([\s\S]*?)<\/button>/.exec(f.body)?.[1] ?? "")),
+        button: unescape(attr(buttonAttrs, "aria-label") ?? textOf(button?.[2] ?? "")),
         name: input === undefined ? undefined : unescape(attr(input, "value") ?? ""),
         nameId,
-        labelled: nameId !== undefined && new RegExp(`<label class="label" for="${nameId}">`).test(f.body),
+        labelled: nameId !== undefined && new RegExp(`<label class="govuk-label" for="${nameId}">\\s*${W.viewName}\\s*</label>`).test(f.body),
         csrf: /<input type="hidden" name="_csrf" value="[^"]+">/.test(f.body),
         address: attr(f.attrs, "action"),
         fields: [...f.body.matchAll(/<(?:input|textarea|select|button)\b[^>]*\sname="([^"]+)"/g)].map((m) => m[1] as string),
@@ -216,7 +220,8 @@ function stopsOf(html: string): string[] {
     if (tag === "input" && /\stype="hidden"/.test(attrs)) continue;
     if (tag === "a" && attr(attrs, "href") === undefined) continue;
     if (attr(attrs, "tabindex") === "-1") continue;
-    found.push(tag === "textarea" ? "textarea" : tag === "input" ? `input ${attr(attrs, "id") ?? ""}` : unescape(textOf(m[3] ?? "")));
+    // A button as a reader hears it: its `aria-label`, where the pack's button carries the question (0.7.5 slice A1).
+    found.push(tag === "textarea" ? "textarea" : tag === "input" ? `input ${attr(attrs, "id") ?? ""}` : unescape(attr(attrs, "aria-label") ?? textOf(m[3] ?? "")));
   }
   return found;
 }
@@ -265,7 +270,8 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(offered(inView.text)).toEqual([]);
     // The plant: an action drawn under an answer with no item (the first).
     const first = /<p id="answer-1">[^<]*<\/p>/.exec(editor.text)?.[0] as string;
-    const onFirst = planted(editor.text, first, `${first}<form method="post"><input type="hidden" name="answer_id" value="q-old"><button type="submit" class="btn" name="action" value="show">x</button></form>`);
+    // In the pack's button's own shape (0.7.5 slice A1).
+    const onFirst = planted(editor.text, first, `${first}<form method="post"><input type="hidden" name="answer_id" value="q-old"><button type="submit" name="action" value="show" class="govuk-button govuk-button--secondary" data-module="govuk-button">x</button></form>`);
     expect(offered(onFirst)).not.toEqual(offered(editor.text));
   });
 
@@ -421,7 +427,9 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(mainText(unsaved.text)).not.toContain("Saved as a view:");
     const noRight = await save(await signedIn({ save_answer: WORLD.saving.refusals.no_right }), SHOWN, shownName);
     expect(noRight.status).toBe(403);
-    expect(mainText(noRight.text)).toContain(W.cannotSave);
+    // 0.7.5 slice A2 (REQ-044): the route's 403 names the right it wants, so the page says that right in words and who gives it.
+    expect(mainText(noRight.text)).toContain("You need the right “Investigate” to save a view. Nothing was saved.");
+    expect(mainText(noRight.text)).toContain("Ask an administrator to give it to you.");
     const ended = await show(await signedIn({ add_answer: { status: 401, body: { detail: "Not authenticated" } } }), SHOWN);
     expect(ended.status).toBe(401);
     const gone = await show(await signedIn({ add_answer: WORLD.adding.refusals.no_case }), SHOWN);
@@ -476,7 +484,10 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     const editor = await getAs(await signedIn());
     expect(stopsOf(editor.text)).toEqual([
       "Skip to main content", "Analyse networks", "Sign out", "Your account", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%",
+      // 0.7.5 slice A3 (REQ-004): each answer's marker that acts is a link, before its answer's actions.
+      "[G-1] VANCE, Callum, associate of, MARCHBANK, Lewis",
       `${W.showAll} for “Who is Vance linked to?”`, "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`,
+      "[S-1] VANCE, Callum",
       `${W.showAll} for “Where is the Kestrel mentioned?”`, "input view-name-5", `${W.saveAsView} for “Where is the Kestrel mentioned?”`,
       "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service",
     ]);
@@ -490,7 +501,8 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(live.indexOf(W.put(3))).toBeGreaterThan(-1);
     expect(live.indexOf(W.needsScripts)).toBeGreaterThan(live.indexOf(W.put(3)));
     // The plant: a button out of the tab order.
-    expect(stopsOf(planted(editor.text, 'value="show">', 'value="show" tabindex="-1">'))).toHaveLength(stopsOf(editor.text).length - 1);
+    // In the pack's button's own shape (0.7.5 slice A1: its value is followed by its class).
+    expect(stopsOf(planted(editor.text, 'value="show"', 'value="show" tabindex="-1"'))).toHaveLength(stopsOf(editor.text).length - 1);
   });
 
   it("AC71: the live page's module selects the answer's nodes that are on the canvas, in the answer's order, and nothing for any other answer", () => {

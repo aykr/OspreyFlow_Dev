@@ -5,7 +5,7 @@
 // `.click()`. The service is started in the case for the `govuk` tree against fixtures that refuse what the real routes refuse.
 import { expect, test } from "@playwright/test";
 
-import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_QUESTION, VIEW_NAME, VIEW_PATH, VIEW_TAB_ORDER, WILL_READ, askTabOrder, openAsk, withAsk } from "../askServer.js";
+import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_MARKER, SHOWN_QUESTION, VIEW_NAME, VIEW_PATH, VIEW_TAB_ORDER, WILL_READ, askTabOrder, openAsk, withAsk } from "../askServer.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 
@@ -22,8 +22,8 @@ test.describe("the Ask & Chat page with scripts", () => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ask & Chat");
-      // Five questions, then the question's form's own heading (slice GA1b).
-      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(6);
+      // Five questions, then the question's form's own heading (slice GA1b), in the page's own landmark (0.7.5: the frame has its own).
+      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveCount(6);
       expect(await askTabOrder(page)).toEqual(ASK_TAB_ORDER);
     });
   });
@@ -52,8 +52,9 @@ test.describe("the Ask & Chat page with scripts", () => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
       // The skip link, the frame's place link, the sign-out, the account link and the pending proposal's two review buttons
-      // (slice GA1c), then the two answers' actions, three stops each (slice GA1e), then the field.
-      for (let i = 0; i < 13; i += 1) await page.keyboard.press("Tab");
+      // (slice GA1c), then the two answers' markers and actions, four stops each (slice GA1e; 0.7.5 slice A3), then the help's summary
+      // (0.7.5 slice A1), then the field.
+      for (let i = 0; i < 16; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
       await page.keyboard.type(ASKED);
       await page.keyboard.press("Tab");
@@ -82,7 +83,7 @@ test.describe("the Ask & Chat page with scripts", () => {
       await expect(page.getByRole("button", { name: "Accept as inferred Person · MERCER, Dana · 82%" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-2`);
-      await expect(page.getByRole("status")).toHaveText("Accepted, inferred: the proposal is in the case, marked as the model's, until a person confirms it.");
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("Accepted, inferred: the proposal is in the case, marked as the model's, until a person confirms it.");
       await expect(page.getByText("accepted, inferred", { exact: true })).toHaveCount(2);
       await expect(page.getByRole("button", { name: /Accept as inferred/ })).toHaveCount(0);
     });
@@ -103,7 +104,8 @@ test.describe("the Ask & Chat page with scripts", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(VIEW_NAME);
       expect(await tabOrder(page)).toEqual(VIEW_TAB_ORDER);
       await page.getByRole("link", { name: "Skip to main content" }).focus();
-      for (let i = 0; i < 6; i += 1) await page.keyboard.press("Tab");
+      // The help's summary is a stop before the field (0.7.5 slice A1).
+      for (let i = 0; i < 7; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
       await page.keyboard.type(ASKED);
       await page.keyboard.press("Tab");
@@ -126,7 +128,7 @@ test.describe("the Ask & Chat page with scripts", () => {
       await expect(page.getByRole("button", { name: "Accept as inferred Person · HOLT, Robin · 64%" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${VIEW_PATH}#answer-1`);
-      await expect(page.getByRole("status")).toHaveText("Accepted, inferred: the proposal is in the case, marked as the model's, until a person confirms it.");
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("Accepted, inferred: the proposal is in the case, marked as the model's, until a person confirms it.");
       await expect(page.getByRole("button", { name: /Accept as inferred/ })).toHaveCount(0);
     });
   });
@@ -135,27 +137,57 @@ test.describe("the Ask & Chat page with scripts", () => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
       // The skip link, the frame's place, the sign-out and Your account, the pending proposal's two review buttons, Show all on graph,
-      // the view's name, then Save as a view.
-      for (let i = 0; i < 8; i += 1) await page.keyboard.press("Tab");
+      // the view's name, then Save as a view; the answer's marker, a link, comes before them (0.7.5 slice A3).
+      for (let i = 0; i < 9; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` })).toBeFocused();
       await expect(page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` })).toHaveValue(`Answer: ${SHOWN_QUESTION}`);
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-3`);
-      await expect(page.getByRole("status")).toContainText(`Saved as a view: Answer: ${SHOWN_QUESTION}.`);
-      await expect(page.getByRole("status").getByRole("link", { name: "Open the view" })).toHaveAttribute("href", /^\/cases\/views\?case=c-harbour&view=v-saved-1$/);
+      await expect(page.getByRole("main").getByRole("alert")).toContainText(`Saved as a view: Answer: ${SHOWN_QUESTION}.`);
+      await expect(page.getByRole("main").getByRole("alert").getByRole("link", { name: "Open the view" })).toHaveAttribute("href", /^\/cases\/views\?case=c-harbour&view=v-saved-1$/);
     });
   });
 
   test("AK8: Tab to Show all on graph under the graph fact's answer, Enter: the live graph, saying how many items are on it", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      for (let i = 0; i < 7; i += 1) await page.keyboard.press("Tab");
+      // The answer's marker, a link, comes before its actions (0.7.5 slice A3).
+      for (let i = 0; i < 8; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: `Show all on graph for “${SHOWN_QUESTION}”` })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}/cases/graph?case=c-harbour&answer=q-graph-in`);
       await expect(page.getByRole("status").first()).toHaveText("3 items put on the case's graph.");
+    });
+  });
+
+  // 0.7.5 slice A3 (REQ-004, REQ-025, REQ-028; rule 13): a marker in an answer, chosen and shown on the graph by Tab and Enter alone, and its
+  // panel closed by Enter on Close.
+  test("AK9: Tab to the graph fact's marker, Enter: what it stands for; Close closes it; Tab to Show on the graph, Enter: the live graph names it", async ({ page }) => {
+    await withAsk(assets, async (base) => {
+      await openAsk(page, base);
+      // The skip link, the frame's place, the sign-out and Your account, the pending proposal's two review buttons, then the marker.
+      for (let i = 0; i < 7; i += 1) await page.keyboard.press("Tab");
+      await expect(page.getByRole("link", { name: SHOWN_MARKER })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${ASK_PATH}&answer=q-graph-in&marker=g1#marker`);
+      await expect(page.locator("#marker")).toContainText("What [G-1] stands for");
+      // Close, by Enter: the panel is gone, and the page is at the answer.
+      await page.getByRole("link", { name: "Close what [G-1] stands for" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-3`);
+      await expect(page.locator("#marker")).toHaveCount(0);
+      // Chosen again; from the marker, the panel's button is the next stop.
+      await page.getByRole("link", { name: SHOWN_MARKER }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#marker")).toHaveCount(1);
+      await page.getByRole("link", { name: SHOWN_MARKER }).focus();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Show [G-1] on the graph" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}/cases/graph?case=c-harbour`);
+      await expect(page.getByRole("status").first()).toHaveText(`${SHOWN_MARKER}: 3 items put on the case's graph.`);
     });
   });
 });

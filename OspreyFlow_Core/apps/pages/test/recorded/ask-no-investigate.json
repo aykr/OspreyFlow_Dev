@@ -1,0 +1,27 @@
+{
+  "about": "A reader with a level on the case but without investigate: the conversation's read is the route's 403 right_required. The frame's handling scheme too. Synthetic (rule 9): the world of test/govuk/askWorld.json.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations/c-harbour/questions",
+      "status": 403,
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "investigate"
+        }
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}
