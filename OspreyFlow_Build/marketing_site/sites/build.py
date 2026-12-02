@@ -11,29 +11,23 @@ one inline script in <head>, allowed by its hash in each page's content security
 The pages and style sheets in org/ and net/ are this script's output and are committed; a test fails when they
 differ from it. The images are committed too, and made only with --images, from fresh captures.
 
-The release each page names is read from the product's CHANGELOG at build time, never typed. The build refuses when it
-differs from CHECKED_AGAINST: what the pages say is in a release, and what is only on main, was checked against that
-release, and a new one means checking it again before the pages may say so."""
+The release each page names is CHECKED_AGAINST, never typed elsewhere: what the pages say is in a release, and what is
+only on main, was checked against that release. It is not read from the product's CHANGELOG (the owner's ruling (g) of 2
+December 2026): a new product release never stops this build; the pages move to it when they are checked against it."""
 import argparse, base64, hashlib, math, os, random, re, shutil, html, sys
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent
 SOURCE = OUT / 'source'
-CHANGELOG = OUT.parents[2] / 'OspreyFlow_Core' / 'CHANGELOG.md'
 #: The release every claim on the pages was last checked against (docs lane, 15 November 2026: sites-v060-facts.md; v0.6.1 by the orchestrator, 16 November: its two items touch no claim on the pages; v0.7.0 by the conductor, 1 December 2026: the licence register, the dashboards' usage image, model calls and the first sign-in of a session were coming and are built, each read in the code; the rest holds).
 CHECKED_AGAINST = 'v0.7.0'
 sys.path.insert(0, str(OUT))
 import overview as OV, govanim as GV  # noqa: E402
 
 
-def latest_release(changelog=CHANGELOG):
-    m = re.search(r'^## (v\d+\.\d+\.\d+) — \d{4}-\d{2}-\d{2}$', Path(changelog).read_text(encoding='utf-8'), re.MULTILINE)
-    if m is None:
-        raise SystemExit(f'{changelog}: no released version')
-    return m.group(1)
 
 
-RELEASE = CHECKED_AGAINST  # set from the CHANGELOG by build()
+RELEASE = CHECKED_AGAINST
 ORG, NET, APP = 'https://ospreyflow.org', 'https://ospreyflow.net', 'https://ospreyflow.app'
 REPO = 'https://github.com/aykr/OspreyFlow'
 STATEMENT = ('OspreyFlow is an open source intelligence mapping platform for crime analysis, anti-money-laundering, '
@@ -714,12 +708,7 @@ ASSETS = {'site.css': 'site.css', 'site.js': 'site.js',
           **{p.name: f'solirius/{p.name}' for p in sorted((SOURCE / 'solirius').iterdir())}}
 
 
-def build(out=OUT, shots=None, changelog=CHANGELOG):
-    global RELEASE
-    RELEASE = latest_release(changelog)
-    if RELEASE != CHECKED_AGAINST:
-        raise SystemExit(f'The CHANGELOG\'s latest release is {RELEASE}, and the pages were checked against {CHECKED_AGAINST}. Check every '
-                         f'claim marked as in a release or only on main against {RELEASE}, then set CHECKED_AGAINST to it.')
+def build(out=OUT, shots=None):
     sites = {
      'org': {'index.html': org_index(), 'features.html': org_features(), 'public-sector.html': org_public_sector(), 'get-started.html': org_start(),
              'team.html': org_team(), 'contribute.html': org_contribute(), 'governance.html': org_governance()},
@@ -747,6 +736,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Build ospreyflow.org and ospreyflow.net.')
     parser.add_argument('--out', type=Path, default=OUT)
     parser.add_argument('--images', type=Path, default=None, metavar='SHOTS')
-    parser.add_argument('--changelog', type=Path, default=CHANGELOG, help='the CHANGELOG the release is read from')
     args = parser.parse_args()
-    build(args.out, args.images, args.changelog)
+    build(args.out, args.images)
