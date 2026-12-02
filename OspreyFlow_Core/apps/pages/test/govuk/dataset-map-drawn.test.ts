@@ -147,7 +147,8 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
     const w = await make(reader());
     const html = (await w.get(PATH)).text;
     // The one read is the Studio frame's readiness strip's, refused for this reader; the map adds none, and draws no name from it.
-    expect(sourcesReads(w)).toHaveLength(1);
+    // The frame does not ask for what the person's rights say the Conduit will refuse (the F1 look, finding 4).
+    expect(sourcesReads(w)).toHaveLength(0);
     expect(boxes(html).find((b) => b.key === "source:orders.csv")?.title).toBe("Source: orders.csv");
     expect(textOf(figureOf(html))).not.toMatch(/no sources|cannot be read/i);
   });

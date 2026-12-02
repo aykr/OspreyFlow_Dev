@@ -338,7 +338,9 @@ describe("the GOV.UK frame's access control (rules 3 and 4)", () => {
   });
 
   it("SF11: a refused pipelines read is said as a refusal, never as “try again”, and the Conduit's 403 detail is never shown", async () => {
-    const w = await make(person({ rights: ["edit_target_model"], pipelines: [{ recipe_id: "r1", status: "draft" }] }));
+    // The person holds the right, and the Conduit refuses all the same (a person without it is not asked: studioStripRights.test.ts).
+    const w = await make(person({ rights: ["edit_target_model", "edit_pipelines"], pipelines: [{ recipe_id: "r1", status: "draft" }] }));
+    w.conduit.planted.set(`/v1/investigations/${CASE_ID}/ingest/recipe-registry`, { status: 403, body: { detail: "Missing right: edit_pipelines" } });
     const res = await w.get(`/studio?case=${CASE_ID}`);
     expect(res.text).toContain('<p role="note">Reading the pipelines is not available to you: it needs rights you do not hold, or the dataset is not one of yours.</p>');
     expect(res.text).not.toContain("Missing right");

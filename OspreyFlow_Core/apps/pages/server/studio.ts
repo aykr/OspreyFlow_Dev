@@ -297,9 +297,13 @@ export async function loadFrame(
 
 /** The readiness strip's reads: the case's pipelines, each deployed one's runs, and the dataset's registered sources. */
 async function readStrip(frame: Frame, conduit: Conduit, caseId: string, datasetId: string): Promise<void> {
+  // A read the person's own rights say the Conduit will refuse is not made (the F1 look of 2 December, finding 4: every Studio page
+  // asked an analyst's pipelines of the Conduit, which refused each time). Rights not read: the read is made, and the Conduit decides.
+  const may = (right: string): boolean => frame.rights === null || frame.rights.has(right);
+  const notAsked = { status: 403, json: undefined };
   const [registryReply, sourcesReply] = await Promise.all([
-    readWithStatus(conduit, v1("investigations", caseId, "ingest", "recipe-registry")),
-    readWithStatus(conduit, v1("datasets", datasetId, "sources")),
+    may("edit_pipelines") ? readWithStatus(conduit, v1("investigations", caseId, "ingest", "recipe-registry")) : Promise.resolve(notAsked),
+    may("add_ingest_files") ? readWithStatus(conduit, v1("datasets", datasetId, "sources")) : Promise.resolve(notAsked),
   ]);
   const registry = asList(registryReply.json) as Pipeline[] | undefined;
   frame.registry = { status: registryReply.status, list: registry };
@@ -334,7 +338,9 @@ async function readStrip(frame: Frame, conduit: Conduit, caseId: string, dataset
   frame.pipelinesProblem =
     pipelines !== "unreadable"
       ? null
-      : refused(registryReply.status)
+      : !may("edit_pipelines")
+        ? { words: STUDIO_WORDS.readNeeds("Reading the pipelines", rightName("edit_pipelines")), refused: true }
+        : refused(registryReply.status)
         ? { words: refusalWords(registryReply.status, undefined, "Reading the pipelines"), refused: true }
         : { words: STUDIO_WORDS.pipelinesUnreadable, refused: false };
   frame.runsByPipeline = runsByPipeline;

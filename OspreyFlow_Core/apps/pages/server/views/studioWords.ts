@@ -39,6 +39,8 @@ export interface StudioDataset {
 export const STUDIO_WORDS = {
   noCase: "Open a case to load data: it works on the dataset the case loads into.",
   choosePlace: "Choose a place to work in: Model, Sources, Pipelines, Runs or Releases.",
+  /** A read the person's rights do not open, said with the right it needs and what to do (REQ-044; the F1 look's finding 3). */
+  readNeeds: (what: string, right: string) => `${what} needs ${right}. Ask an administrator to give it to you.`,
   /** The place's name on screen: the glossary's task name (REQ-050, REQ-051; `glossary/0.7.5-foundation.json`). */
   place: "Load data",
   noDataset: "This case loads into no dataset",
