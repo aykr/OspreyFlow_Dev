@@ -22,8 +22,8 @@ from pathlib import Path
 import pytest
 import yaml
 from ospreyflow.answers import AnswersRefused, load_answers, osprey_config
-from schemas.deployment import OspreyConfig
 
+from schemas.deployment import OspreyConfig
 
 PACKS = ("hmp", "fixture-corp", "operation-ledger", "paysim")
 
@@ -120,8 +120,9 @@ def test_a_cloud_modes_answers_are_kept(tmp_path: Path) -> None:
 
 def test_the_answers_set_the_address_every_name_derives_from(tmp_path: Path) -> None:
     """ADR-114 Amendment 4: whatever the committed `osprey.yaml` says, a Lite install answers at
-    `http://ospreyflow.localhost` and a cloud install at its own domain over HTTPS."""
-    assert _config({"mode": "lite"}, tmp_path).network.public_origin == "http://ospreyflow.localhost"
+    `https://ospreyflow.localhost` (B20: over HTTPS with its own certificate authority) and a cloud
+    install at its own domain over HTTPS."""
+    assert _config({"mode": "lite"}, tmp_path).network.public_origin == "https://ospreyflow.localhost"
     small = load_answers({"mode": "small", "cloud": {"provider": "aws", "domain": "osprey.example.org"}},
                          packs=PACKS, home=tmp_path)  # fmt: skip
     assert osprey_config(small, _base())["network"]["public_origin"] == "https://osprey.example.org"

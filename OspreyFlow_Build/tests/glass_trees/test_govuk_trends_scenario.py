@@ -38,6 +38,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -192,6 +194,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -367,7 +371,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a scenario row removed", _without_row("TB5"), scenario_problems, "titled TB5, which is no scenario"),
     ("a case retitled", _replace("page_test", 'it("TB7: ', 'it("TB77: '), scenario_problems, "titled TB7"),
     ("a row on the other tree", _in_section("| `trends.test.ts` | GOV.UK |\n| TB2 ", "| `trends.test.ts` | Default |\n| TB2 "), scenario_problems, "TB1 runs on"),
-    ("words a source does not hold", _in_section('`apps/workspace/src/reports/TrendsTab.tsx` "No trends are saved in this case yet."', '`apps/workspace/src/reports/TrendsTab.tsx` "No trend is saved here."'), citation_problems, "does not hold"),
+    ("words a source does not hold", _in_section('`packages/schemas/trends.py` "The highest classification among the events counted"', '`packages/schemas/trends.py` "The lowest classification among the events counted"'), citation_problems, "does not hold"),
     ("the refusal sentence left out", _in_section("a 404 with the very same page as a path nothing serves", "a refusal"), prose_problems, "the refusal"),
     ("a field neither drawn nor left out", _in_section("`TrendDefinition.created_by`, ", ""), census_problems, "TrendDefinition.created_by is neither"),
     ("a field named that no type has", _in_section("`TrendDefinition.created_by`", "`TrendDefinition.made_by`"), census_problems, "no field of the generated types"),

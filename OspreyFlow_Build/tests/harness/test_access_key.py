@@ -134,7 +134,8 @@ def test_the_loopback_doors_and_the_health_answer_are_not_asked() -> None:
 
 
 def test_the_redirect_to_https_says_noindex_too() -> None:
-    tls = {"certificate": "/etc/osprey/cert.pem", "key": "/etc/osprey/key.pem"}
+    tls = {"certificate": "/etc/osprey/cert.pem", "key": "/etc/osprey/key.pem",
+           "ca": "/etc/osprey/root.pem"}
     config = _config(access_key=True, tls=tls, redirect_http=True)
     blocks = _sites(render_caddyfile(config))
     redirect = blocks["http://demo.example.org {"]

@@ -16,15 +16,12 @@ import importlib.util
 import json
 import os
 import re
-import secrets
-import shutil
-import socket
 import subprocess
 import sys
 import webbrowser
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
 import yaml
 
@@ -95,29 +92,6 @@ Ask = Callable[[str, str], str]
 AskSecret = Callable[[str], str]
 
 
-class PageProcess(Protocol):
-    """The guided page's server, as far as the command cares: it can be waited for."""
-
-    def wait(self) -> int: ...
-
-
-class StartServer(Protocol):
-    def __call__(
-        self, argv: Sequence[str], *, env: Mapping[str, str], cwd: Path
-    ) -> PageProcess: ...
-
-
-def _start_server(argv: Sequence[str], *, env: Mapping[str, str], cwd: Path) -> PageProcess:
-    return subprocess.Popen(list(argv), cwd=cwd, env={**os.environ, **env})
-
-
-def _free_port() -> int:
-    """A port nothing is listening on, asked of the system (bind 0, read it, close)."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
-
-
 def _ask(prompt: str, default: str = "") -> str:
     reply = input(f"{prompt} [{default}] " if default else f"{prompt} ").strip()
     return reply or default
@@ -139,8 +113,6 @@ class _Context:
         probes: Probes,
         ask: Ask,
         open_url: Callable[[str], object],
-        start_server: StartServer = _start_server,
-        free_port: Callable[[], int] = _free_port,
         ask_secret: AskSecret = getpass.getpass,
         target: named.Target | None = None,
     ) -> None:
@@ -149,8 +121,6 @@ class _Context:
         #: A new deployment's address and graph-store port, chosen before anything is written.
         self.named_install: tuple[str, int] = ("", 0)
         self.ask_secret = ask_secret
-        self.start_server = start_server
-        self.free_port = free_port
         self.product = product
         self.env = env
         # Every step runs a module of the checkout (`harness.*`, `scripts.*`), which imports the
@@ -257,13 +227,12 @@ def _parser() -> argparse.ArgumentParser:
     install.add_argument("--phase", choices=starters.PHASES, help="GOV.UK: the phase banner")
     install.add_argument(
         "--address", help="with --name: the address it answers at (default "
-        "http://<name>.localhost:<next free port>)",
+        "https://<name>.localhost:<next free port>)",
     )  # fmt: skip
     install.add_argument("--config", type=Path, help="an answers file (install.yaml)")
     install.add_argument("--yes", action="store_true", help="ask nothing; take the defaults")
     install.add_argument("--force", action="store_true", help="replace a different osprey.yaml")
     install.add_argument("--no-demo-accounts", action="store_true")
-    install.add_argument("--gui", action="store_true", help="answer on a guided page")
     install.add_argument(
         "--chart-values", type=Path, action="append", default=[],
         help="enterprise: a site's own Helm values, applied over the rendered ones",
@@ -682,53 +651,57 @@ def _begins_with(path: Path, header: str) -> bool:
         return False
 
 
-def _gui(ctx: _Context) -> int:
-    """The guided page (ADR-114 Amendment 3, decision 6): the Set-up console's screens, served on
-    127.0.0.1 at a free port behind a one-time token, working on a draft copy of `osprey.yaml`, for
-    as long as the install lasts. The doctor is not run first: the page runs it on its Review
-    screen, where a failure can be shown beside its fix.
+def trust_words(deployment: Path, origin: str) -> list[str]:
+    """What a person does once after a Lite install over HTTPS (B20): trust the public root of the
+    deployment's own certificate authority (`pki/root.pem`, made by `harness.local_ca`) in their
+    browser or system, in plain words. Nothing where the deployment has no authority of its own.
+    The root's file holds no secret; its key is never named or printed."""
+    from urllib.parse import urlsplit
 
-    The page itself is made ready first (ADR-114 Amendment 11): built from this checkout, or the
-    release's own, its signature checked — and refused in words, naming the build, otherwise."""
-    ctx.step(
-        "make the install page ready",
-        [*ctx.python, "-m", "harness.install_page_build", "--product", str(ctx.product)],
+    root = deployment / "pki" / "root.pem"
+    if not root.is_file():
+        return []
+    host = (urlsplit(origin).hostname or "").lower()
+    scope = (
+        "names ending in .localhost, which a browser sends to this computer alone"
+        if host == "localhost" or host.endswith(".localhost")
+        else f"{host} and the names under it"
     )
-    scratch = ctx.product / ".install"
-    scratch.mkdir(exist_ok=True)
-    draft = scratch / "osprey.draft.yaml"
-    shutil.copyfile(ctx.product / "osprey.yaml", draft)
-    token = secrets.token_urlsafe(32)
-    port = ctx.free_port()
-    paths = os.pathsep.join(str(ctx.product / name) for name in ("cli", "packages", ""))
-    server = ctx.start_server(
-        [
-            *ctx.python, "-m", "harness.install_page",
-            "--product", str(ctx.product),
-            "--token", token,
-            "--port", str(port),
-            "--draft", str(draft),
-            "--answers", str(scratch / "install.yaml"),
-        ],
-        env={"PYTHONPATH": paths.rstrip(os.pathsep), "OSPREYFLOW_HOME": str(ctx.product)},
-        cwd=ctx.product,
-    )  # fmt: skip
-    link = f"http://127.0.0.1:{port}/?token={token}"
-    ctx.open_url(link)
-    print("The install page is open in your browser. If it did not open, use this link:")
-    print(f"  {link}")
+    return [
+        "",
+        "This deployment is served over HTTPS with a certificate authority made on this computer "
+        "for it alone. Before you open it, tell your browser or computer to trust that authority, "
+        "once:",
+        f"  {root}",
+        "  - macOS: open the file, add it to the System keychain in Keychain Access, then open it "
+        "there and set When using this certificate to Always Trust.",
+        "  - Windows: open the file, choose Install Certificate, then Local Machine, and place it "
+        "in Trusted Root Certification Authorities.",
+        "  - Linux: copy it to /usr/local/share/ca-certificates/ospreyflow.crt and run sudo "
+        "update-ca-certificates.",
+        "  - Firefox keeps its own list: Settings, Privacy & Security, Certificates, View "
+        "Certificates, Authorities, Import, then tick Trust this CA to identify websites.",
+        f"That file holds no secret. The authority can vouch only for {scope}; its private key "
+        "stays in that folder and is never shared.",
+    ]
+
+
+def _say_the_authority_after_a_restore(ctx: _Context) -> None:
+    """R13 (the owner's ruling of 2 December 2026): no backup carries the authority's key
+    (`harness.backup`), so a restored deployment answers with the authority its own install made
+    (`harness.local_ca`), not the one the set was taken under. Said, with the trust step, where the
+    deployment has an authority of its own; nothing otherwise."""
+    words = trust_words(ctx.deployment, ctx.origin())
+    if not words:
+        return
+    print()
     print(
-        "It works only from this link and only on this computer. Closing this window or pressing "
-        "Ctrl+C ends the install page; it also closes itself when the install finishes."
+        "No backup carries this deployment's certificate authority key, so it answers with the "
+        "authority its own install made, not the one the backup was taken under. If this computer "
+        "has not trusted it yet, do so now."
     )
-    try:
-        return server.wait()
-    except KeyboardInterrupt:
-        stop = getattr(server, "terminate", None)
-        if callable(stop):
-            stop()
-        print("The install page was closed.")
-        return 130
+    for line in words:
+        print(line)
 
 
 def _install(args: argparse.Namespace, ctx: _Context) -> int:
@@ -750,13 +723,6 @@ def _install(args: argparse.Namespace, ctx: _Context) -> int:
             "--address goes with --name. To move the checkout's own deployment, change "
             "network.public_origin in its osprey.yaml and run ospreyflow apply."
         )
-    if args.gui:
-        if ctx.target.named:
-            raise CommandRefused(
-                "The guided page installs the checkout's own deployment. Install one by name from "
-                "the terminal: ospreyflow install --mode lite --name <name> --starter <starter>."
-            )
-        return _gui(ctx)
     packs = demo.pack_ids(ctx.product, ctx.capture)
     raw = _raw_answers(args, ctx, packs)
     # ADR-114 Amendment 23: real data is never added by an install, only on its own, after asking.
@@ -797,6 +763,13 @@ def _install(args: argparse.Namespace, ctx: _Context) -> int:
     named_ports: tuple[int, ...] | None = None
     if ctx.target.named:
         named_ports = _prepare_named(ctx, args)
+    elif args.mode == "lite":
+        # B20: a Lite install writes its own address (`LITE_ORIGIN`, HTTPS on 443), which need not
+        # be the checkout's present one: the port it will publish is the one checked.
+        written = (osprey_config(answers, _product_config(ctx.product)).get("network") or {}).get(
+            "public_origin"
+        )
+        named_ports = (named._port_of(str(written)),) if written else None
     # The server runs the stack as Lite does, so it needs what Lite needs (Docker and its ports).
     doctor_mode = "lite" if on_server else args.mode
     checks = run_doctor(
@@ -846,6 +819,8 @@ def _install(args: argparse.Namespace, ctx: _Context) -> int:
 
     print()
     print(f"OspreyFlow is installed. Open it at {ctx.origin()}")
+    for line in trust_words(ctx.deployment, ctx.origin()):
+        print(line)
     if demo_accounts:
         print(f"Sign in with the accounts in {ctx.deployment / 'deployment.env'}")
     else:
@@ -1776,8 +1751,6 @@ def main(
     ask_secret: AskSecret = getpass.getpass,
     open_url: Callable[[str], object] = webbrowser.open,
     start: Path | None = None,
-    start_server: StartServer = _start_server,
-    free_port: Callable[[], int] = _free_port,
 ) -> int:
     args_in = list(sys.argv[1:] if argv is None else argv)
     if args_in and args_in[0].startswith("--") and args_in[0][2:] in VERBS:
@@ -1838,8 +1811,6 @@ def main(
             real_probes,
             ask,
             open_url,
-            start_server,
-            free_port,
             ask_secret,
             target,
         )
@@ -1865,7 +1836,10 @@ def main(
             # rendered folder. Its sets go to its own subfolder of its backups folder, which the
             # harness reads there (ADR-114 Amendment 37 decision 3), never mixed with another's.
             pointed = ctx.named_args("--generated-root")
-            return ctx.run([*ctx.python, "-m", module, *pointed, *passthrough], cwd=product)
+            code = ctx.run([*ctx.python, "-m", module, *pointed, *passthrough], cwd=product)
+            if code == 0 and args.verb == "restore" and "--yes" in passthrough:
+                _say_the_authority_after_a_restore(ctx)
+            return code
         return _dispatch(args, ctx)
     except (CommandRefused, AnswersRefused) as refusal:
         print(f"ospreyflow: {refusal}", file=sys.stderr)

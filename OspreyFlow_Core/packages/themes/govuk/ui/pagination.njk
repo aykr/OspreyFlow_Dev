@@ -1,0 +1,5 @@
+{#- pagination: previous { href, label }; next { href, label }. Each is a link a script does not need. -#}
+{% from "govuk/components/pagination/macro.njk" import govukPagination %}
+{% macro pagination(p) -%}
+{{ govukPagination({ previous: { href: p.previous.href, labelText: p.previous.label } if p.previous else none, next: { href: p.next.href, labelText: p.next.label } if p.next else none }) }}
+{%- endmacro %}

@@ -73,8 +73,8 @@ def test_a_workload_reaches_only_what_its_rows_give_it(values: dict[str, Any]) -
     # The Glass and the recogniser reach no store, no host and nothing outside: DNS and the
     # Conduit (the Glass) alone.
     assert rows["ner"].keys() <= {"name", "ports", "fromPods"}
-    assert rows["workspace"].get("toPods") == [{"name": "api", "ports": [8000]}]
-    assert not rows["workspace"].get("hosts") and not rows["workspace"].get("managed")
+    assert rows["pages"].get("toPods") == [{"name": "api", "ports": [8000]}]
+    assert not rows["pages"].get("hosts")
 
 
 def test_a_model_engine_s_host_is_the_gateway_s_alone() -> None:
@@ -145,7 +145,7 @@ def test_the_glass_and_the_recogniser_hold_no_secret_and_superset_its_own_alone(
         else:
             assert workload.get("noSecret"), name
             assert named <= set(secrets.named.get(name, [])), (name, named)
-    for name in ("workspace", "ner"):
+    for name in ("ner",):
         assert not [e for e in workloads[name].get("env", []) if "secret" in e], name
 
 

@@ -4,7 +4,8 @@ the design's own:
 
 - the fonts are the site's own files, with their licences, and the headings are set in Atkinson Hyperlegible Next;
 - every text pairing in both palettes (the page's, the overview's and the GOV.UK drawing's) reaches 4.5:1;
-- the release named anywhere on either site is the CHANGELOG's latest release, read at build time, never typed;
+- the release named anywhere on either site is `build.py`'s `CHECKED_AGAINST`, never the product's CHANGELOG (the owner's
+  ruling (g) of 2 December 2026: a new product release never turns the sites red);
 - the word is "pipeline", as the screens say, never "recipe" (the owner, 13 November);
 - the animations are there, eleven chapters and four steps, synthetic and saying so, the GOV.UK one on ospreyflow.org's
   UK public sector page alone, drawn without the crown, the GOV.UK logotype or GDS Transport, with the line saying so;
@@ -35,7 +36,6 @@ from tests.test_sites import DOMAINS, SITES, SYNTHETIC_CLIENT, _id, _plant, clie
 from tests.test_sites import sites, synthetic_hashes  # noqa: F401  (fixtures)
 
 MARKETING = SITES.parent
-CHANGELOG = MARKETING.parents[1] / "OspreyFlow_Core" / "CHANGELOG.md"
 #: The current six-page site's home page: a bundle holding its images as base64 blobs.
 CURRENT_HOME = MARKETING / "deploy" / "index.html"
 FONT_FAMILIES = ("Atkinson Hyperlegible Next", "IBM Plex Mono")
@@ -148,15 +148,17 @@ def contrast(root: Path) -> list[str]:
 # ---------------------------------------------------------------- the release
 
 
-def latest_release(changelog: Path = CHANGELOG) -> str:
-    m = re.search(r"^## (v\d+\.\d+\.\d+) — \d{4}-\d{2}-\d{2}$", changelog.read_text(encoding="utf-8"), re.MULTILINE)
-    assert m, "no released version in the CHANGELOG"
+def checked_against() -> str:
+    """The release the pages were last checked against: `build.py`'s `CHECKED_AGAINST`, read from its text."""
+    m = re.search(r"^CHECKED_AGAINST = '(v\d+\.\d+\.\d+)'$", (SITES / "build.py").read_text(encoding="utf-8"), re.M)
+    assert m, "build.py's CHECKED_AGAINST"
     return m.group(1)
 
 
 def release_named(root: Path, release: str | None = None) -> list[str]:
-    """Every version a page names is the latest release, and every page carries the badge saying which."""
-    release = release or latest_release()
+    """Every version a page names is the release the pages were checked against, and every page carries the badge saying
+    which."""
+    release = release or checked_against()
     found = [f"{_id(p)}: {v}" for p in pages(root) for v in re.findall(r"\bv\d+\.\d+\.\d+\b", page_text(p)) if v != release]
     found += [f"{_id(p)}: no release badge" for p in pages(root)
               if not re.search(r'class="release"[^>]*>Release ' + re.escape(release) + "<", source(p))]  # fmt: skip
@@ -373,7 +375,7 @@ def test_the_release_check_flags_the_drafts_typed_badge(sites: Path) -> None:
 
 
 def test_the_release_check_flags_a_badge_behind_the_changelog(sites: Path) -> None:
-    """A CHANGELOG that has moved on (here to v9.9.9) and pages built before it: every badge is flagged."""
+    """`CHECKED_AGAINST` moved on (here to v9.9.9) and pages built before it: every badge is flagged."""
     found = release_named(sites, "v9.9.9")
     assert {v for v in found if v.endswith("no release badge")} == {f"{_id(p)}: no release badge" for p in pages(sites)}
 
@@ -444,8 +446,8 @@ def test_the_between_sites_check_flags_a_missing_line_and_a_repeated_page(sites:
     assert "org/team.html: 0 quiet lines to ospreyflow.net" in found and any("repeats" in v for v in found)
 
 
-def test_the_changelog_is_read_not_typed() -> None:
-    assert re.fullmatch(r"v\d+\.\d+\.\d+", latest_release())
+def test_the_release_is_build_py_s_checked_against() -> None:
+    assert re.fullmatch(r"v\d+\.\d+\.\d+", checked_against())
 
 
 # ---------------------------------------------------------------- the page rules reach inside the animations
@@ -474,14 +476,30 @@ def test_the_client_check_flags_a_name_inside_an_animation(sites: Path, syntheti
     assert clients(sites, synthetic_hashes) == [f"org/index.html: {__import__('client_hashes').digest(SYNTHETIC_CLIENT)[:12]}…"]
 
 
-def test_the_build_refuses_a_release_its_pages_were_not_checked_against(tmp_path: Path) -> None:
-    """A release after the one the pages were checked against, in the CHANGELOG's own shape, is refused by name."""
+def _checked_against() -> re.Match[str]:
     checked = re.search(r"^CHECKED_AGAINST = '(v(\d+)\.(\d+)\.(\d+))'$", (SITES / "build.py").read_text(encoding="utf-8"), re.M)
     assert checked, "build.py's CHECKED_AGAINST"
-    later = f"v{checked.group(2)}.{checked.group(3)}.{int(checked.group(4)) + 1}"
-    changelog = tmp_path / "CHANGELOG.md"
-    changelog.write_text(f"# Changelog\n\n## Unreleased\n\n## {later} — 2026-12-01\n\n## {checked.group(1)} — 2026-11-14\n", encoding="utf-8")
-    run = subprocess.run([sys.executable, str(SITES / "build.py"), "--out", str(tmp_path / "out"), "--changelog", str(changelog)],
+    return checked
+
+
+def test_a_newer_product_release_leaves_the_sites_build_and_release_check_green(tmp_path: Path) -> None:
+    """The owner's ruling (g) of 2 December 2026: the sites are not tied to the product's version. A CHANGELOG whose latest
+    release is newer than the one the pages were checked against (`## v0.8.0 — <date>` over `## v0.7.0`, in its own
+    shape) neither stops the build nor turns the release check red: the pages name `build.py`'s `CHECKED_AGAINST`. The
+    build is a copy of the sites' folder where the product's CHANGELOG sits beside it in the repository, one
+    that has moved on; the check is run over what it built."""
+    import shutil
+
+    checked = _checked_against()
+    later = f"v{checked.group(2)}.{int(checked.group(3)) + 1}.0"
+    root = tmp_path / "repository"
+    copy = root / "OspreyFlow_Build" / "marketing_site" / "sites"
+    shutil.copytree(SITES, copy, ignore=shutil.ignore_patterns("__pycache__"))
+    changelog = root / "OspreyFlow_Core" / "CHANGELOG.md"
+    changelog.parent.mkdir(parents=True)
+    changelog.write_text(f"# Changelog\n\n## Unreleased\n\n## {later} — 2026-12-09\n\n## {checked.group(1)} — 2026-12-01\n", encoding="utf-8")
+    run = subprocess.run([sys.executable, str(copy / "build.py"), "--out", str(tmp_path / "out")],
                          capture_output=True, text=True)  # fmt: skip
-    assert run.returncode != 0
-    assert f"latest release is {later}, and the pages were checked against {checked.group(1)}" in run.stderr
+    assert run.returncode == 0, run.stderr
+    assert release_named(tmp_path / "out") == []
+    assert f"Release {checked.group(1)}<" in (tmp_path / "out" / "org" / "index.html").read_text(encoding="utf-8")

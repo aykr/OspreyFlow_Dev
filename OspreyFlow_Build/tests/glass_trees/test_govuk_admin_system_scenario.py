@@ -30,6 +30,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -133,6 +135,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
             words = re.findall(r'"([^"]+)"', part)
             if not (paths and words):
                 continue
+            if react_citation.withdrawn(paths[0]):
+                continue
             source = _find_file(paths[0])
             if source is None:
                 found.append(f"{row_id} cites {paths[0]}, which is not a file")
@@ -226,7 +230,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a case retitled", _replace("page_test", 'it("SY4: ', 'it("SY44: '), scenario_problems, "titled SY4"),
     ("a row on the other tree", _replace("spec_08", "| `admin-system.test.ts` | GOV.UK |", "| `admin-system.test.ts` | Default |"), scenario_problems, "runs on"),
     ("the key shown", _replace("spec_08", "said as present, Yes or No, and never the key", "shown"), prose_problems, "a key never shown"),
-    ("words a source does not hold", _replace("spec_08", '`apps/workspace/src/admin/sections/System.tsx` "Key present"', '`apps/workspace/src/admin/sections/System.tsx` "Key shown"'), citation_problems, "does not hold"),
+    ("words a source does not hold", _replace("spec_08", '`packages/schemas/admin.py` "whether its key is present — never the key"', '`packages/schemas/admin.py` "whether its key is shown"'), citation_problems, "does not hold"),
     ("the admin row without SY", _admin(scenario=", ".join(BEFORE)), function_problems, "then SY's ids"),
     ("the admin row left unrouted", _admin(route=""), function_problems, "slice AD3g closed it"),
     ("System left out of the list", _replace("sections", "  system,\n", ""), section_problems, "does not hold System"),

@@ -260,7 +260,7 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     const functions = readFileSync(join(PAGES_DIR, "FUNCTIONS.yaml"), "utf8");
     const row = /\n  - id: admin\n([\s\S]*?)\n  - id: /.exec(functions)?.[1] ?? "";
     expect(/\n    route: "([^"]*)"/.exec(row)?.[1]).toBe("/admin");
-    const place = JSON.parse(readFileSync(join(PAGES_DIR, "..", "workspace", "src", "admin", "sections.json"), "utf8")) as { groups: { sections: { id: string; coming?: string }[] }[] };
+    const place = JSON.parse(readFileSync(join(PAGES_DIR, "test", "react-record", "admin-sections.json"), "utf8")) as { groups: { sections: { id: string; coming?: string }[] }[] };
     const built = place.groups.flatMap((g) => g.sections).filter((s) => s.coming === undefined).map((s) => s.id);
     // Themes (slice AD4b) is the GOV.UK tree's own section, with no React twin (T-5 (a)): the one section here that the place does not hold.
     expect([...SECTIONS.map((s) => s.id)].filter((id) => id !== "themes").sort()).toEqual([...built].sort());

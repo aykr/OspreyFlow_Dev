@@ -27,9 +27,6 @@ from harness.realm import (
     ADMIN_ROLE,
     DEMO_ADMIN_SUBJECT,
     DEMO_ANALYST_SUBJECT,
-    HARNESS_CLIENT_ID,
-    HARNESS_ORIGIN,
-    HARNESS_REDIRECT_URI,
     render_realm,
 )
 
@@ -41,10 +38,11 @@ DEMO_ADMIN_ROLES = [ADMIN_ROLE, "analyst", "data_engineer"]
 SECRET_SHAPED = "s3cret-value-that-must-never-be-printed"
 
 
-def _config() -> OspreyConfig:
-    return OspreyConfig.model_validate(
-        yaml.safe_load("network:\n  public_origin: http://localhost:9999\n")
-    )
+def _config(*, superset: bool = False) -> OspreyConfig:
+    text = "network:\n  public_origin: http://localhost:9999\n"
+    if superset:
+        text += "reporting:\n  superset: true\n"
+    return OspreyConfig.model_validate(yaml.safe_load(text))
 
 
 class FakeKeycloak:
@@ -246,8 +244,10 @@ def _env(tmp_path: Path, *lines: str) -> Path:
     return env
 
 
-def _register(env: Path) -> list[str]:
-    return register_sign_in.register(issuer=ISSUER, realm="osprey", env_path=env, config=_config())
+def _register(env: Path, config: OspreyConfig | None = None) -> list[str]:
+    return register_sign_in.register(
+        issuer=ISSUER, realm="osprey", env_path=env, config=config or _config()
+    )
 
 
 def _env_values(env: Path) -> dict[str, str]:
@@ -308,25 +308,18 @@ def test_a_wrong_keycloak_admin_password_is_reported_as_refused(keycloak: FakeKe
 # --- registering on a running Keycloak ---
 
 
-def test_registering_adds_the_sign_in_client_and_the_demo_admin_exactly_as_the_realm_renders_them(
+def test_registering_adds_the_demo_admin_exactly_as_the_realm_renders_it_and_no_harness_client(
     keycloak: FakeKeycloak, tmp_path: Path
 ) -> None:
-    """Catches a registration that hand-writes its own copy of the client: the running deployment
+    """Catches a registration that hand-writes its own copy of the subject: the running deployment
     would then differ from the one a fresh apply builds, and only on the machine that was there
-    before."""
+    before. And the guided set-up's client (`osprey-harness`), retired with it (R12), is not
+    added."""
     env = _env(tmp_path)
     _register(env)
 
     rendered = render_realm(_config(), demo_analyst=True)
-    wanted = {
-        c["clientId"]: c
-        for c in rendered["clients"]
-        if c["clientId"] == HARNESS_CLIENT_ID
-    }
-    registered = {
-        c["clientId"]: {k: v for k, v in c.items() if k != "id"} for c in keycloak.clients.values()
-    }
-    assert registered == wanted, "the sign-in client, exactly as a fresh apply renders it"
+    assert "osprey-harness" not in {c["clientId"] for c in keycloak.clients.values()}
 
     (admin,) = [u for u in rendered["users"] if u["username"] == DEMO_ADMIN_SUBJECT]
     (created,) = keycloak.users.values()
@@ -358,7 +351,8 @@ def test_registering_twice_changes_nothing_and_keeps_the_same_password(
 
     _register(env)
 
-    assert len(keycloak.clients) == 1, "the sign-in client once (the launcher's is retired)"
+    # No client of its own: the launcher's and the guided set-up's are retired (R12).
+    assert len(keycloak.clients) == 0, "no sign-in client of its own added"
     assert len(keycloak.users) == 1
     assert _env_values(env)["OSPREY_DEMO_ADMIN_PASSWORD"] == first
     assert keycloak.passwords[DEMO_ADMIN_SUBJECT] == first
@@ -538,33 +532,6 @@ def test_a_demo_admin_that_holds_only_the_admin_role_is_brought_up_to_the_curren
     assert keycloak.users["uid-1"]["attributes"]["roles"] == DEMO_ADMIN_ROLES
 
 
-def test_an_existing_client_registered_at_an_old_address_is_brought_to_the_current_one(
-    keycloak: FakeKeycloak, tmp_path: Path
-) -> None:
-    """Seen when the Admin console moved off port 7000 (macOS's AirPlay Receiver holds it): the
-    running realm still registered the old redirect, and Keycloak keeps nothing but what it was
-    first given, so signing in to the console would have failed at its own error page. Same class as
-    the lost attributes: a rerun must correct what is there, not leave it as it was."""
-    env = _env(tmp_path)
-    _register(env)
-    (identifier,) = [i for i, c in keycloak.clients.items() if c["clientId"] == "osprey-harness"]
-    old = "http://localhost:7000/callback"
-    keycloak.clients[identifier] = {
-        **keycloak.clients[identifier],
-        "redirectUris": [old],
-        "webOrigins": ["http://localhost:7000"],
-        "attributes": {"post.logout.redirect.uris": "http://localhost:7000/", "keep": "me"},
-    }
-
-    _register(env)
-
-    now = keycloak.clients[identifier]
-    assert now["redirectUris"] == [HARNESS_REDIRECT_URI]
-    assert now["webOrigins"] == [HARNESS_ORIGIN]
-    assert now["attributes"]["post.logout.redirect.uris"] == f"{HARNESS_ORIGIN}/"
-    assert now["attributes"]["keep"] == "me"
-
-
 def test_a_client_already_at_the_current_address_is_not_rewritten(
     keycloak: FakeKeycloak, tmp_path: Path
 ) -> None:
@@ -696,13 +663,33 @@ def test_superset_gets_its_sign_in_client_only_when_it_is_configured(tmp_path: P
     assert "osprey-superset" not in {c["clientId"] for c in keycloak.clients.values()}
 
     lines = _register(_env(tmp_path, "SUPERSET_OIDC_CLIENT_SECRET=superset-secret",
-                           "SUPERSET_PUBLIC_ORIGIN=http://localhost:8088"))  # fmt: skip
+                           "SUPERSET_PUBLIC_ORIGIN=http://localhost:8088"),
+                      _config(superset=True))  # fmt: skip
     (client,) = [c for c in keycloak.clients.values() if c["clientId"] == "osprey-superset"]
     assert client["publicClient"] is False and client["secret"] == "superset-secret"
     assert client["redirectUris"] == ["http://localhost:8088/oauth-authorized/keycloak"]
     assert "roles" in {m["name"] for m in client["protocolMappers"]}
     assert any(line.startswith("sign-in client osprey-superset") for line in lines)
     assert "superset-secret" not in "\n".join(lines), "a secret is never printed"
+
+
+def test_a_secret_left_from_superset_is_ignored_once_superset_is_turned_off(
+    tmp_path: Path, keycloak: FakeKeycloak
+) -> None:
+    """Found on the preview: `deployment.env` keeps `SUPERSET_OIDC_CLIENT_SECRET` from before
+    Superset was turned off, while `SUPERSET_PUBLIC_ORIGIN` is written only while it is on, and
+    registration failed with `KeyError: 'SUPERSET_PUBLIC_ORIGIN'`. Whether the deployment runs
+    Superset is its setting (`reporting.superset`), not a leftover secret: off, no client and no
+    failure, whatever the file still holds."""
+    leftover = _env(tmp_path, "SUPERSET_OIDC_CLIENT_SECRET=superset-secret")
+    lines = _register(leftover)
+    assert "osprey-superset" not in {c["clientId"] for c in keycloak.clients.values()}
+    assert not any("osprey-superset" in line for line in lines)
+
+    both = _env(tmp_path, "SUPERSET_OIDC_CLIENT_SECRET=superset-secret",
+                "SUPERSET_PUBLIC_ORIGIN=http://localhost:8088")  # fmt: skip
+    _register(both)
+    assert "osprey-superset" not in {c["clientId"] for c in keycloak.clients.values()}
 
 
 # --- ADR-113 decision 8: four distinct demo personas ---
@@ -762,6 +749,20 @@ def test_a_retired_launcher_client_is_removed_and_its_absence_is_fine(
     assert any("osprey-launcher" in line and "not present" in line for line in again)
 
 
+def test_a_retired_harness_client_is_removed_and_its_absence_is_fine(
+    keycloak: FakeKeycloak, tmp_path: Path
+) -> None:
+    """0.7.5, R12: the guided set-up and its Admin console are removed, so the `osprey-harness`
+    client a running deployment registered is a loopback redirect nothing uses. Registration removes
+    it, and says nothing is wrong when it was never there."""
+    keycloak.clients["cid-harness"] = {"clientId": "osprey-harness", "id": "cid-harness"}
+    lines = _register(_env(tmp_path))
+    assert "osprey-harness" not in {c["clientId"] for c in keycloak.clients.values()}
+    assert any("osprey-harness" in line and "removed" in line for line in lines)
+    again = _register(_env(tmp_path))
+    assert any("osprey-harness" in line and "not present" in line for line in again)
+
+
 def test_a_deployment_with_a_mail_server_gives_it_to_keycloak(keycloak: FakeKeycloak, tmp_path: Path) -> None:
     """ADR-114 Amendment 5 (B4e): registration writes the realm's mail server, password included,
     from the deployment's own secrets file — every time, since Keycloak never gives it back."""
@@ -806,7 +807,7 @@ def test_a_cloud_deployments_identity_is_configured_without_demo_accounts(
         issuer=ISSUER, admin_user="admin", admin_password=ADMIN_PASSWORD
     )
     lines = register_sign_in.ensure_identity(
-        issuer=ISSUER, realm="osprey", token=token, config=_config(),
+        issuer=ISSUER, realm="osprey", token=token, config=_config(superset=True),
         values={"SUPERSET_OIDC_CLIENT_SECRET": "superset-secret",
                 "SUPERSET_PUBLIC_ORIGIN": "https://bi.osprey.example.org"},
     )  # fmt: skip
@@ -829,8 +830,8 @@ def test_without_demo_accounts_registration_makes_none_and_writes_nothing(
                "SUPERSET_PUBLIC_ORIGIN=https://bi.osprey.example.org")  # fmt: skip
     before = env.read_text(encoding="utf-8")
     config = tmp_path / "osprey.yaml"
-    config.write_text("profile: small\nnetwork: {public_origin: 'https://osprey.example.org'}\n",
-                      encoding="utf-8")
+    config.write_text("profile: small\nnetwork: {public_origin: 'https://osprey.example.org'}\n"
+                      "reporting: {superset: true}\n", encoding="utf-8")
     code = register_sign_in.main(["--profile", "small", "--out-root", str(out), "--config",
                                   str(config), "--keycloak-url", ISSUER, "--no-demo-accounts"])  # fmt: skip
     assert code == 0
@@ -928,8 +929,8 @@ def test_a_small_without_demo_accounts_is_never_given_them_by_a_repair_or_a_rebu
     env = _env(out / "small")
     before = env.read_text(encoding="utf-8")
     config = tmp_path / "osprey.yaml"
-    config.write_text("profile: small\nnetwork: {public_origin: 'https://osprey.example.org'}\n",
-                      encoding="utf-8")  # fmt: skip
+    config.write_text("profile: small\nnetwork: {public_origin: 'https://osprey.example.org'}\n"
+                      "reporting: {superset: true}\n", encoding="utf-8")  # fmt: skip
     code = register_sign_in.main(["--profile", "small", "--out-root", str(out), "--config",
                                   str(config), "--keycloak-url", ISSUER])  # fmt: skip
     assert code == 0
@@ -963,7 +964,7 @@ def test_a_fresh_realm_gives_the_glass_no_refresh_token_and_leaves_the_conduits_
     token exchange) are not given it."""
     clients = {c["clientId"]: c for c in render_realm(_config())["clients"]}
     assert clients["osprey-glass"]["attributes"]["use.refresh.tokens"] == "false"
-    for other in ("osprey-conduit", "osprey-unprivileged", "osprey-harness"):
+    for other in ("osprey-conduit", "osprey-unprivileged"):
         assert "use.refresh.tokens" not in (clients[other].get("attributes") or {}), other
 
 

@@ -113,3 +113,20 @@ describe("the files the build bundles with the shared package", () => {
     expect(serverFiles(root).filter(importsAValueFromThePackage)).toEqual([]);
   });
 });
+
+// 0.7.5 (slice L3): a later batch puts its shared code in a file of its own in the package and imports it by a subpath
+// (`@ospreyflow/glass-shared/<area>/<file>`), with its build-time types in a declaration file of its own
+// (`server/types/glassShared/<area>/<file>.d.ts`): no batch edits the package's index or `server/types/glassShared.d.ts`.
+describe("a batch's own shared code, by a subpath", () => {
+  it("L3a: a server file importing a subpath of the package is bundled with it", () => {
+    const root = server({ "views/batchWords.ts": 'import { g } from "@ospreyflow/glass-shared/studio/words";\nexport const h = g;\n' });
+    expect(sharedPackageEntries(root).map((f) => relative(root, f))).toEqual([join("views", "batchWords.ts")]);
+  });
+
+  it("L3b: the package exports its subpaths, and the build's type check maps them to declaration files of their own", () => {
+    const pkg = JSON.parse(readFileSync(join(PAGES_DIR, "..", "..", "packages", "glass-shared", "package.json"), "utf8")) as { exports: Record<string, string> };
+    expect(pkg.exports["./*"]).toBe("./src/*.ts");
+    const build = JSON.parse(readFileSync(join(PAGES_DIR, "tsconfig.build.json"), "utf8")) as { compilerOptions: { paths: Record<string, string[]> } };
+    expect(build.compilerOptions.paths["@ospreyflow/glass-shared/*"]).toEqual(["./server/types/glassShared/*"]);
+  });
+});

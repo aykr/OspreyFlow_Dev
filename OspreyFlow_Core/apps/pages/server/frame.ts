@@ -70,14 +70,21 @@ export const PRODUCT_NAME = "OspreyFlow";
 /** Where the footer's two links go: the statements page and its second section (slice GF1, question 3 (a)). */
 export const STATEMENTS_PATH = "/accessibility-statement";
 export const COOKIES_ANCHOR = "cookies";
+/** The About page (REQ-062): the one page that names the product. */
+export const ABOUT_PATH = "/about";
 
 export interface FrameView {
   /** The header's first name: the organisation's, else the service's, else OspreyFlow. */
   name: string;
   /** The service's name after it, when it is set, the organisation is set, and the two differ. */
   serviceName: string | null;
-  /** The page title's last part. */
-  titleName: string;
+  /** The page title's last part: the service's name, else the organisation's, else none. Never the product's (REQ-062). */
+  titleName: string | null;
+  /** The name the header shows: the service's, else the organisation's, else none. Never the product's (REQ-062): the product is
+   * named on the About page and in the licence notices. */
+  headerName: string | null;
+  /** The About page, which names the product (REQ-062). */
+  aboutHref: string;
   /** "Alpha" or "Beta", or null when there is no banner. */
   phaseTag: "Alpha" | "Beta" | null;
   /** The banner's words, when there is a banner. */
@@ -139,7 +146,9 @@ export function frameView(settings: FrameSettings = { phase: "none" }, identityS
   return {
     name: organisation ?? service ?? PRODUCT_NAME,
     serviceName: organisation !== null && service !== null && service !== organisation ? service : null,
-    titleName: service ?? PRODUCT_NAME,
+    titleName: service ?? organisation,
+    headerName: service ?? organisation,
+    aboutHref: ABOUT_PATH,
     phaseTag,
     bannerWords: settings.bannerText ?? (phaseTag === null ? null : "This is a new service."),
     organisation,

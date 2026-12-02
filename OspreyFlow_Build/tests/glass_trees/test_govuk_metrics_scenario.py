@@ -81,6 +81,7 @@ from schemas.domain import (
     Subgraph,
 )
 from schemas.strength import CaseInfluencersInput, LinkStrength, RarityResult
+from tests import react_citation
 from tests.services.api.working_set.fakes import FakeWorkingSetStore
 
 BUILD = Path(__file__).resolve().parents[2]
@@ -101,11 +102,6 @@ RANKING_TEST = SHARED / "metrics" / "ranking.test.ts"
 SHARED_WORDS = SHARED / "strength" / "words.ts"
 SHARED_INDEX = SHARED / "index.ts"
 REGISTRY = CORE / "packages" / "glass-shared" / "src" / "keyboard" / "actionRegistry.ts"
-OLD_WORDS = CORE / "apps" / "workspace" / "src" / "strength" / "words.ts"
-WORDS_IMPORTERS = [
-    CORE / "apps" / "workspace" / "src" / part
-    for part in ("canvas/CanvasLegend.tsx", "metrics/MetricsPanel.tsx", "inspector/StrengthExplained.tsx", "strength/StrengthPanel.tsx")
-]
 
 SECTION = "## Scenario MT"
 ID = re.compile(r"^MT\d+$")
@@ -567,10 +563,8 @@ def inputs() -> dict[str, Any]:
         "registry": read(REGISTRY),
         "parity": read(PARITY),
         "parity_diff": maybe(PARITY_DIFF),
-        "old_words": OLD_WORDS.is_file(),
         "shared_words": maybe(SHARED_WORDS),
         "shared_index": read(SHARED_INDEX),
-        "importers": {str(p.relative_to(CORE)): maybe(p) for p in WORDS_IMPORTERS},
     }
 
 
@@ -632,6 +626,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -682,17 +678,13 @@ def parity_problems(data: dict[str, Any]) -> list[str]:
 
 
 def move_problems(data: dict[str, Any]) -> list[str]:
-    """The strength words moved to the package: not in the workspace again, exported by the index, imported from the package."""
+    """The strength words are the package's, exported by its index (the React importers this once held to the package went with
+    the workspace in 0.7.5 slice D3)."""
     found: list[str] = []
-    if data["old_words"]:
-        found.append("apps/workspace/src/strength/words.ts is back in the workspace")
     if "export function compositionWords" not in data["shared_words"] or "export function strengthValues" not in data["shared_words"]:
         found.append("packages/glass-shared/src/strength/words.ts does not hold the legend's words and strengthValues")
     if 'export * from "./strength/words";' not in data["shared_index"]:
         found.append("the package's index does not export strength/words")
-    for path, text in data["importers"].items():
-        if re.search(r"""from "(\.\./strength|\.)/words";""", text):
-            found.append(f"{path} imports the strength words from the workspace, not the package")
     return found
 
 
@@ -767,8 +759,8 @@ def test_mt19_each_check_is_red_for_its_planted_fault() -> None:
         (keyboard_problems, lambda data: data.__setitem__("module", data["module"].replace('"filter-section-sets-a-strength-floor-by-keyboard": "GG4i4",', ""))),
         (parity_problems, put("parity", base["parity"] + "  - id: scripts-off-metrics-panel\n")),
         (parity_problems, put("parity_diff", "")),
-        (move_problems, put("old_words", True)),
-        (move_problems, lambda data: data["importers"].__setitem__("apps/workspace/src/canvas/CanvasLegend.tsx", 'import { andList } from "../strength/words";')),
+        (move_problems, lambda data: data.__setitem__("shared_index", data["shared_index"].replace('export * from "./strength/words";', ""))),
+        (move_problems, lambda data: data.__setitem__("shared_words", data["shared_words"].replace("export function strengthValues", "function strengthValues"))),
     ]
     for check, change in plants:
         assert check(base) == [], check.__name__

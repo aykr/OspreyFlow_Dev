@@ -744,7 +744,7 @@ def _published_on_loopback(directory: Path) -> None:
         compose_path.write_text(text[:header_end] + body, encoding="utf-8")
 
 
-#: The workspace image's one build argument that the deployment's settings decide: whether the
+#: The page service image's one build argument that the deployment's settings decide: whether the
 #: bundle holds GDS Transport (ADR-152 decision 14; `harness.render.compose_services`).
 _IDENTITY_ARGUMENT = "OSPREY_GOVUK_IDENTITY"
 
@@ -756,7 +756,7 @@ def _identity_argument_moved(service: dict[str, Any], wanted: dict[str, Any]) ->
     already had a `build` (and so was skipped whole) rebuilt the default image after the switch
     changed, and the type fell back to arial in silence.
 
-    The image's tag goes with the argument (the workspace built with the identity is a different
+    The image's tag goes with the argument (the page service built with the identity is a different
     image, so a different tag: `GOVUK_IMAGE_TAG_SUFFIX`), and only that suffix is touched: an
     operator's own tag stays. True when it changed the stanza."""
     held = service.get("build")
@@ -815,10 +815,11 @@ def _pins_moved(directory: Path) -> None:
     config = _like_the_deployment(config, services, directory)
     images = service_images(config, build_context=_build_context(services))
     # The refusal `render()` makes, said here too, as this pass does not go through it: a deployment
-    # that pulls the release's images cannot pass the switch, and its workspace image would be moved
-    # to a `-govuk` tag no release publishes (PL7c round 5). Raised before anything is changed.
+    # that pulls the release's images cannot pass the switch, and its page service image would be
+    # moved to a `-govuk` tag no release publishes (PL7c round 5). Raised before anything is
+    # changed.
     if wants_govuk_identity(config) and not any(
-        i.service == "workspace" and i.building for i in images
+        i.service == "pages" and i.building for i in images
     ):
         raise RefreshFailed(str(GovukIdentityNeedsABuild()))
     rendered = yaml.safe_load(_render_compose(config, images))["services"]

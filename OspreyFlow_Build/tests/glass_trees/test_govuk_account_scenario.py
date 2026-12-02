@@ -24,6 +24,8 @@ from pathlib import Path
 
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -110,6 +112,8 @@ def citation_problems(spec: str, read_source: Callable[[str], str | None]) -> li
         if not cites:
             problems.append(f"{sg} cites no path and words")
         for path, words in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = read_source(path)
             if text is None:
                 problems.append(f"{sg} cites {path}, which is not a file")

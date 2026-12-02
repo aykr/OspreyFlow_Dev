@@ -4,7 +4,7 @@ branch once L3.2 merges. A case is the only container and a view is a saved lens
 
 It scans every source file under `apps/workspace/src`, `packages/design`,
 `packages/glass-shared/src`, `services/api`, `packages/schemas` (and its generated types) and the
-pages service's `apps/pages/tree-default`, `apps/pages/modules` and `apps/pages/server/views`
+pages service's `apps/pages/tree-govuk`, `apps/pages/views`, `apps/pages/modules` and `apps/pages/server/views`
 (`.njk` templates too) in `OspreyFlow_Core`
 for the word *branch* in any case and any form (`branch`, `Branched`, `branchNodes`,
 `BRANCH_CASE`, `/branch-by-filter`), and names each line that holds one. Two other meanings stay,
@@ -35,7 +35,6 @@ from tools.layout import CORE, PAGES_COPY_ROOTS
 
 #: The trees the amendment names, relative to `OspreyFlow_Core`.
 SCANNED = (
-    "apps/workspace/src",
     "packages/design",
     "packages/glass-shared/src",
     "services/api",
@@ -52,16 +51,9 @@ PIPELINE_FILES: Mapping[str, str] = {
     "services/api/recipe_runs.py": "the run ledger, one record per pipeline branch",
     "services/api/run_source.py": "the file one source branch of a pipeline reads",
     "services/api/studio_staging.py": "a staged pipeline's sources, each as its branch reads it",
-    "apps/workspace/src/ingest/dag/pipelineGraphEdit.ts": "adds a source branch to the DAG",
-    "apps/workspace/src/ingest/dag/pipelineGraphEdit.test.ts": "its tests",
     "packages/glass-shared/src/ingest/pipelineEdit.ts": "the same edits, ported for the GOV.UK editor (slice IS4c1): a source branch",
     "packages/glass-shared/src/ingest/pipelineEdit.test.ts": "its tests, React's own, ported",
     "packages/glass-shared/src/ingest/pipelineLayout.test.ts": "the GOV.UK canvas's layout tests (slice IS4g1): a pipeline's parallel source branches",
-    "apps/workspace/src/ingest/dag/PipelineCanvas.test.tsx": "the DAG canvas's tests",
-    "apps/workspace/src/ingest/dag/PipelineStudio.test.tsx": "the DAG editor's tests",
-    "apps/workspace/src/ingest/publish/PublishScreen.tsx": "a pipeline run's report per branch",
-    "apps/workspace/src/ingest/publish/PublishScreen.test.tsx": "its tests",
-    "apps/workspace/src/ingest/publish/PublishScreen.deduplicate.test.tsx": "its tests",
     "services/api/load_records.py": "a pipeline run's records, one per source branch",
     "packages/schemas/ingest.py": "a pipeline run's report, one per source branch",
     "packages/schemas/generated/BranchRunReport.ts": "one source branch's report, generated",

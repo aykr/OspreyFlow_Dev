@@ -412,7 +412,7 @@ def test_what_apply_appended_and_the_operator_added_stays(tmp_path: Path) -> Non
     for line in (APPENDED + OPERATOR_LINE).splitlines(keepends=True):
         assert after.splitlines(keepends=True).count(line) == 1, line
     # A missing line `apply` appends is not added either: the render does not emit it.
-    gone = _make(tmp_path / "again", drop=("VALKEY_HOST", "OIDC_JWKS_URL"))
+    gone = _make(tmp_path / "again", drop=("ARCADEDB_HOST", "OIDC_JWKS_URL"))
     refresh.files_up_to_date(gone.repo)
     assert gone.after() == gone.before
 
@@ -800,7 +800,9 @@ def _shape_configs(tmp_path: Path) -> list[tuple[str, OspreyConfig]]:
         "laurium": ("cloud-platform-poc", {"models": {"extraction_engine": "laurium"}}),
     }
     configs = [
-        (f"{shape} {brand}", ref.config_for(shape, brand)) for shape, brand in ref.all_folders()
+        (f"{shape} {brand}", ref.config_for(shape, brand))
+        for shape in (*ref.SHAPES, *ref.CLOUD_SHAPES)
+        for brand in ref.BRANDS
     ]
     for name, (shape, settings) in by_setting.items():
         configs.append((name, ref.config_for(shape, "ospreyflow", **settings)))

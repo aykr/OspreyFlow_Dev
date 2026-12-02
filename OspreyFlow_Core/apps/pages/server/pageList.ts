@@ -4,7 +4,7 @@
  * The foundation shipped it empty and tested with a throw-away page (`test/fixtures/pages.ts`).
  *
  * It is the one table of both trees' pages (ADR-152 decision 7; slice GR2a): each module names the tree or trees that serve it
- * (`trees`, the Default tree's alone when left out), and the service mounts the ones that name the tree it was started with
+ * (`trees`, the GOV.UK tree's when left out: the one tree since 0.7.5, slice D4), and the service mounts the ones that name the tree it was started with
  * (`OSPREY_PAGES_TREE`). `tree-govuk/routes.yaml` lists the paths of the pages that name `govuk`, and `test/govuk/help.test.ts`
  * (HP9) holds the two in step. Which slice made a page, and where it sits in its tree, is said by the page's own module and
  * scenario, not here.
@@ -49,7 +49,7 @@ import { rulesPage } from "./rules.js";
 import { watchesPage } from "./watches.js";
 import { strengthPage } from "./strength.js";
 import { trendsPage } from "./trends.js";
-import { studioMapStepGovuk, studioPipelineCanvasGovuk, studioPipelines, studioPipelinesGovuk, studioPreviewGovuk } from "./pipelines.js";
+import { studioMapStepGovuk, studioPipelineCanvasGovuk, studioPipelinesGovuk, studioPreviewGovuk } from "./pipelines.js";
 import { studioRuns } from "./runs.js";
 import { studioPromotions } from "./promotions.js";
 import { studioDrawnMerge } from "./drawnMerge.js";
@@ -80,7 +80,6 @@ export const PAGES: readonly PageModule[] = [
   alertQueue,
   caseSearchPage,
   askPage,
-  studioPipelines,
   studioPipelinesGovuk,
   documentPage,
   ownershipPage,

@@ -23,6 +23,8 @@
  *
  * It is the GOV.UK tree's alone for now: a GOV.UK page may exist before its Default twin (the owner, 24 November 2026).
  */
+import { safeReturnTo } from "./loginState.js";
+import { refusalWords } from "./views/studioWords.js";
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
@@ -112,6 +114,7 @@ async function alertQueueGet(req: Request, res: Response): Promise<void> {
   if (caseId === null) {
     // No queue is read: only the cases the Conduit says the person holds, as links.
     const reply = await readAs(conduit, v1("investigations"));
+    if (reply.status === 401) return ended(req, res, reply.json);
     const cases = reply.status === 200 ? caseList(reply.json) : undefined;
     if (cases === undefined) draw(res, 502, { kind: "message", message: ALERT_QUEUE_WORDS.casesUnreadable });
     else if (cases.length === 0) draw(res, 200, { kind: "message", message: ALERT_QUEUE_WORDS.noCases });
@@ -120,6 +123,7 @@ async function alertQueueGet(req: Request, res: Response): Promise<void> {
   }
   // The queue and the case's name, as the person, at once: the name is for the caption and the Case column and decides nothing.
   const [queue, cases] = await Promise.all([readAs(conduit, v1("investigations", caseId, "alert-queue"), filters.sent), readAs(conduit, v1("investigations"))]);
+  if (queue.status === 401 || cases.status === 401) return ended(req, res, queue.status === 401 ? queue.json : cases.json);
   if (queue.status >= 400 && queue.status < 500) {
     notFound(res);
     return;
@@ -142,6 +146,16 @@ async function alertQueueGet(req: Request, res: Response): Promise<void> {
     rows,
     filters: form(),
   });
+}
+
+/**
+ * A 401 from the Conduit is the session's words, as every page says it (0.7.5, slice A3; the line's backlog row 75, SI2: the queue drew
+ * it as the 502 page, or as not found), with *Sign in again* returning to this page where `safeReturnTo` allows: the figures page's way.
+ */
+function ended(req: Request, res: Response, body: unknown): void {
+  const back = req.originalUrl;
+  const signInHref = safeReturnTo(back) === back && back !== "/" ? `/session/sign-in?returnTo=${encodeURIComponent(back)}` : "/session/sign-in";
+  res.status(401).render("session-ended", { title: "Your session has ended", message: refusalWords(401, body, ""), signIn: "Sign in again", signInHref });
 }
 
 export const alertQueue: PageModule = {

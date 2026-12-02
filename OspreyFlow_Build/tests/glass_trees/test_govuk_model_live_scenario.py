@@ -34,6 +34,8 @@ from typing import Any
 
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 CORE = BUILD.parent / "OspreyFlow_Core"
 PAGES = CORE / "apps" / "pages"
@@ -190,6 +192,8 @@ def problems(data: dict[str, Any]) -> list[str]:
         if not cites:
             found.append(f"{sid} cites no source")
         for path, quoted in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = data["sources"].get(path)
             if text is None:
                 found.append(f"{sid} cites {path}, which is not a file this test reads")
@@ -215,7 +219,7 @@ def problems(data: dict[str, Any]) -> list[str]:
         found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, not {PATH!r}")
     found += route_problems(data)
     module = data["module"]
-    for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'trees: ["default", "govuk"]', '"make-live"', '"versions"', '"revert"', '"lists"', '"add-list"', '"list-rows"', "onGovuk(req)"):
+    for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'trees: ["govuk"]', '"make-live"', '"versions"', '"revert"', '"lists"', '"add-list"', '"list-rows"', "onGovuk(req)"):
         if needle not in module:
             found.append(f"the page's module does not say {needle}")
     for name in ("modelLiveWords.ts", "model-make-live.njk", "model-versions.njk", "model-reference-lists.njk"):

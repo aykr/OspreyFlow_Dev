@@ -245,13 +245,13 @@ def test_a_blank_taken_off_a_service_that_reads_the_env_file_is_seen() -> None:
 
 
 def test_a_pod_given_the_secret_it_was_kept_from_is_seen() -> None:
-    """Plant 4: on the cloud platform the workspace and the recogniser are given no Secret at all
-    (`noSecret`); a render that gave them one would hand them the password with the rest."""
+    """Plant 4: on the cloud platform the recogniser is given no Secret at all (`noSecret`); a
+    render that gave it one would hand it the password with the rest."""
     chart = rendered("cloud-platform", "ospreyflow")
-    workspace = next(w for w in chart["workloads"] if w["name"] == "workspace")
-    assert workspace.get("noSecret"), "the plant's premise: the workspace is given no Secret"
-    workspace["noSecret"] = False
-    assert "workspace" in given_in_chart(chart)
+    recogniser = next(w for w in chart["workloads"] if w["name"] == "ner")
+    assert recogniser.get("noSecret"), "the plant's premise: the recogniser is given no Secret"
+    recogniser["noSecret"] = False
+    assert "ner" in given_in_chart(chart)
 
 
 def test_the_gateway_named_the_password_is_seen() -> None:

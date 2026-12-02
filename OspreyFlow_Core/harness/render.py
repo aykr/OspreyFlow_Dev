@@ -57,7 +57,7 @@ from typing import Any, cast
 
 import yaml
 
-from harness import page_addresses, pages_service
+from harness import local_ca, page_addresses, pages_service
 from harness.images import (
     DigestResolver,
     ServiceImage,
@@ -80,6 +80,7 @@ from harness.site import (
     proxy_service,
     render_caddyfile,
     render_glass_settings,
+    serves_a_given_certificate,
     sites,
 )
 from schemas.deployment import (
@@ -96,8 +97,6 @@ from schemas.deployment import (
     load_osprey_yaml,
 )
 
-#: Where the workspace's nginx serves the basemap's glyph files from
-#: (`apps/workspace/nginx.conf.template`).
 #: The search page's own words when search answers without an index, as the Conduit says them
 #: (`services/api/search_service.py`'s `LIMITED_REASONS`; the harness does not import the Conduit,
 #: so `tests/harness/test_search_fallback_words.py` holds the two to the fallback's real answer).
@@ -105,7 +104,6 @@ _NO_INDEX = "Search is limited to exact identifiers: this deployment has no sear
 _UNREACHABLE = (
     "Search is limited to exact identifiers just now: the search index cannot be reached."
 )
-GLYPHS_CONTAINER_PATH = "/usr/share/nginx/fonts"
 
 #: **Where the ingest root is mounted inside the Conduit — fixed, not configurable** (owner ruling
 #: R6, 27 September 2026). The *host* side is `components.storage.ingest` and an operator moves it
@@ -292,10 +290,10 @@ _BANNER = (
 
 
 class GovukIdentityNeedsABuild(RuntimeError):
-    """`appearance.govuk_identity: true` on a render that pulls the workspace image.
+    """`appearance.govuk_identity: true` on a render that pulls the page service's image.
 
     ADR-152 decision 14, invariant I9 (the owner's ruling of 21 November 2026): GDS Transport's
-    files are in the workspace image only when it was built for a deployment with the switch on
+    files are in the page service's image only when it was built for a deployment with the switch on
     (`--build-arg OSPREY_GOVUK_IDENTITY=1`, which `compose_services` passes). The release's images
     are default builds, so a render that pulls one has nowhere to pass the switch: the type would
     fall back to arial in silence. Refused in words, at render, where it is known whether the
@@ -307,23 +305,21 @@ class GovukIdentityNeedsABuild(RuntimeError):
     def __init__(self) -> None:
         super().__init__(
             "refusing to render: appearance.govuk_identity is on, and this render pulls the "
-            "workspace image (or the page service's). The release's images are default builds "
-            "and hold no GDS Transport, which is licensed for services on GOV.UK domains only, "
-            "so the type would fall back to arial in silence. Build the workspace and the page "
-            "service from a checkout (start --build, or components.source_path) for the GOV.UK "
-            "identity, or leave the switch off"
+            "page service's image. The release's images are default builds and hold no GDS "
+            "Transport, which is licensed for services on GOV.UK domains only, so the type would "
+            "fall back to arial in silence. Build the page service from a checkout (start "
+            "--build, or components.source_path) for the GOV.UK identity, or leave the switch off"
         )
 
 
-#: Added to the workspace image's tag when the GOV.UK identity switch is on for the deployment:
+#: Added to the page service image's tag when the GOV.UK identity switch is on for the deployment:
 #: its image is a different image (it holds GDS Transport's files), so it is a different tag.
 GOVUK_IMAGE_TAG_SUFFIX = "-govuk"
 
 #: The images a deployment with the GOV.UK identity switched on builds with the switch, and
-#: tags `-govuk`: the workspace (PL7c) and the page service (slice GF2, the owner's O-F2 (a) of
-#: 28 November 2026: PL7c's rule applied to the second image). Each holds the identity's files
-#: only then.
-GOVUK_IDENTITY_SERVICES = ("workspace", "pages")
+#: tags `-govuk`: the page service (slice GF2, the owner's O-F2 (a) of 28 November 2026: PL7c's
+#: rule). It holds the identity's files only then. (The workspace was the first, until 0.7.5.)
+GOVUK_IDENTITY_SERVICES = ("pages",)
 
 
 def wants_govuk_identity(config: OspreyConfig) -> bool:
@@ -693,21 +689,19 @@ def service_images(config: OspreyConfig, *, build_context: str = "../../..") -> 
     # checked. Where this repository already knows a working reference, it is taken from
     # `deploy/compose/dev.yaml` rather than invented a second time.
     # `tests/harness/test_image_references.py` now resolves every one of them.
+    # No React workspace (the owner's rulings of 1 December 2026, slice D2): the page service is
+    # the whole front end.
     images: list[ServiceImage] = [
-        _owned("workspace", "apps/workspace/Dockerfile"),
         _owned("api", "services/api/Dockerfile"),
         _owned("ingest", "services/ingest/Dockerfile"),
         # ADR-098 decision 2: the fast recogniser (Stanza), its model inside the image.
         _owned("ner", "services/ner/Dockerfile"),
     ]
-    if pages_service.enabled(config):
-        # ADR-152 Amendment 3 item 3: the page service, only with `pages.enabled` on. It reads no
-        # `deployment.env` whole (`reads_env_file=False`): it is given its two secrets by name and
-        # the settings `pages_service.service_environment` lists.
-        images.append(_owned(pages_service.SERVICE, pages_service.DOCKERFILE, reads_env_file=False))
-    if pages_service.workspace_removed(config):
-        # Invariant I22: a GOV.UK deployment whose tree is complete runs no workspace.
-        images = [image for image in images if image.service != "workspace"]
+    # ADR-152 Amendment 3 item 3: the page service, on every install (the owner's ruling F1 of
+    # 1 December 2026: there is no switch). It reads no `deployment.env` whole
+    # (`reads_env_file=False`): it is given its two secrets by name and the settings
+    # `pages_service.service_environment` lists.
+    images.append(_owned(pages_service.SERVICE, pages_service.DOCKERFILE, reads_env_file=False))
     if config.components.graph_store.value == "arcadedb":
         # ADR-101: 26.10.1, where an update no longer drops other records from an index key.
         images.append(ServiceImage("arcadedb", "arcadedata/arcadedb:26.10.1"))
@@ -1115,7 +1109,7 @@ def compose_services(config: OspreyConfig, images: Sequence[ServiceImage]) -> di
             stanza: dict[str, Any] = dict(entry.build_stanza())
             if entry.service in GOVUK_IDENTITY_SERVICES and wants_govuk_identity(config):
                 # ADR-152 decision 14 (the owner's ruling of 21 November 2026): GDS Transport's
-                # files are in the workspace's bundle only for a deployment whose GOV.UK
+                # files are in the page service's bundle only for a deployment whose GOV.UK
                 # identity switch is on. Off, no `args` key is written, so a deployment that
                 # does not use it renders byte for byte what it did.
                 stanza["args"] = {"OSPREY_GOVUK_IDENTITY": "1"}
@@ -1140,22 +1134,31 @@ def compose_services(config: OspreyConfig, images: Sequence[ServiceImage]) -> di
             # is one.
             signs_in = any(other.service == "keycloak" for other in images)
             derived = page_addresses.require(config, with_sign_in=signs_in)
-            assert derived is not None
             service["environment"] = pages_service.service_environment(
                 config, with_sign_in=signs_in
             )
-            # The map's label glyphs (slice GG5b1): the tiles folder's `fonts/`, read-only, as the
-            # workspace is given it below, where the service's own glyph route reads them
-            # (`OSPREY_PAGES_GLYPHS_DIR`). A GOV.UK deployment whose tree is complete runs no
-            # workspace, so nothing else serves them. An empty folder (before
+            # The map's label glyphs (slice GG5b1): the tiles folder's `fonts/`, read-only, where
+            # the service's own glyph route reads them (`OSPREY_PAGES_GLYPHS_DIR`); nothing else
+            # serves them, as there is no workspace (0.7.5, slice D2). An empty folder (before
             # `scripts.fetch_basemap_glyphs` has run) does not stop the map: every glyph is a 404,
             # and MapLibre 6.19 draws the labels in a font on the browser's own machine
             # (`apps/pages/test/csp/map-module-empty-glyphs.spec.ts`).
-            pages_volumes = [
+            pages_volumes: list[Any] = [
                 f"{host_folder_source(config.components.storage.tiles)}/fonts:"
                 f"{pages_service.GLYPHS_CONTAINER_PATH}:ro"
             ]
-            if signs_in and derived.trust:
+            if signs_in and derived.trust and local_ca.applies(config):
+                # Lite over HTTPS (B20): its own authority's public root alone, read-only, where
+                # `derive` says node is told to look; never a key. The long form, so a missing root
+                # stops the start rather than Docker making a folder in its place.
+                pages_volumes.append({
+                    "type": "bind",
+                    "source": f"./{local_ca.FOLDER}/{local_ca.ROOT}",
+                    "target": derived.trust,
+                    "read_only": True,
+                    "bind": {"create_host_path": False},
+                })  # fmt: skip
+            elif signs_in and derived.trust:
                 # The organisation's own CA, read-only, where `derive` says node is told to look
                 # (as Keycloak's truststore is given it, below): the identity name's certificate
                 # is theirs.
@@ -1178,17 +1181,6 @@ def compose_services(config: OspreyConfig, images: Sequence[ServiceImage]) -> di
                 "timeout": "5s",
                 "retries": 6,
             }
-        if entry.service == "workspace":
-            # The map's place names: glyph files kept with the basemap, in the tiles folder's
-            # `fonts/` (`scripts.fetch_basemap_glyphs`), served by the workspace's nginx at
-            # `/fonts/`, the bundled style's `glyphs` URL. Read-only. An empty folder is fine: the
-            # Glass probes for the glyphs and draws the map unlabelled without them.
-            service["volumes"] = [
-                f"{host_folder_source(config.components.storage.tiles)}/fonts:{GLYPHS_CONTAINER_PATH}:ro",
-                # ADR-114 Amendment 4 decision 5: where the identity provider is, read by the Glass
-                # at start — so the one bundle serves every deployment.
-                "./glass.json:/usr/share/nginx/html/deployment.json:ro",
-            ]
         if entry.service == "api":
             # **Round 13bf — the recipe repository, on the persistent volume.** Publishing writes
             # the recipe to version control (`09_INGEST_STUDIO.md` §6); without this the Conduit
@@ -1452,7 +1444,7 @@ def _render_compose(config: OspreyConfig, images: Sequence[ServiceImage]) -> str
             # obtained, so there is nothing for Caddy to keep.
             **(
                 {"proxy-data": {"driver": "local"}}
-                if sites(config).scheme == "https" and config.network.tls is None
+                if sites(config).scheme == "https" and not serves_a_given_certificate(config)
                 else {}
             ),
             **({"clickhouse-data": {"driver": "local"}} if _uses_clickhouse(config) else {}),
@@ -1612,7 +1604,7 @@ def egress_needs(config: OspreyConfig) -> set[str]:
         needs |= {"api", "ingest"}  # staging, site images, the tile cache, media: the cloud's S3
     if external.media is not None:
         needs.add("api")  # media on Blob
-    if external.valkey is not None and pages_service.enabled(config):
+    if external.valkey is not None:
         needs.add(pages_service.SERVICE)  # the page service's sessions, in the managed cache
     if config.models.enabled_providers:
         needs.add("litellm")  # the client's own model providers (ADR-135)
@@ -1639,7 +1631,6 @@ def _place_on_networks(config: OspreyConfig, services: dict[str, Any]) -> None:
         # `egress_needs`): the proxy answers to the identity name inside `osprey`, by the alias
         # `derive` returns.
         derived = page_addresses.require(config)
-        assert derived is not None
         services["proxy"]["networks"] = {
             "osprey": {"aliases": [derived.identity_alias]},
             "egress": {},
@@ -2446,10 +2437,11 @@ def render(
     `"registry"`) rather than this function silently mislabelling a registry-resolved digest as a
     local-daemon one.
     """
-    # ADR-152 Amendment 3 item 4: a GOV.UK deployment whose tree is complete and whose page service
-    # is not enabled is refused in words, in every shape, before anything is rendered; so is a page
-    # service whose address cannot sign anyone in (`harness.page_addresses`, the one place).
-    page_addresses.require(config)
+    # A page service whose address cannot sign anyone in is refused in words before anything is
+    # rendered (`harness.page_addresses`, the one place). The cloud-platform shape is refused by its
+    # own renderer, in the same words (`harness.cloud_platform._page_service_cannot_sign_in`).
+    if config.profile is not Profile.CLOUD_PLATFORM:
+        page_addresses.require(config)
     if resolver is None:
         resolver = (
             unresolved_digest_resolver if allow_unpinned else daemon_then_registry_digest_resolver
@@ -2536,7 +2528,8 @@ def load_config(path: Path) -> OspreyConfig:
     if not path.exists():
         return OspreyConfig()
     # ADR-152 Amendment 3 item 1: `load_osprey_yaml`, not `yaml.safe_load`, so an unquoted `yes` or
-    # `on` in `pages.enabled` is refused in words rather than read as `true`.
+    # `on` in a boolean setting (`appearance.govuk_identity`) is refused in words rather than read
+    # as `true`.
     raw = load_osprey_yaml(path.read_text(encoding="utf-8"))
     config = OspreyConfig.model_validate(raw)
     # ADR-143 Amendment 6: a scheme file named by `grading.scheme` is read beside this file.

@@ -124,7 +124,8 @@ def test_every_bind_mounted_file_is_readable_by_the_services_that_mount_it(
                 continue  # Docker makes a missing source itself, as root, 755
             checked.add(source)
             problems += [f"{name}: {problem}" for problem in _unreadable_by_other(path)]
-    assert {"./realm.json", "./keycloak-theme/osprey", "./glass.json", "./osprey.yaml",
+    # `./glass.json` was the workspace's, mounted by nothing since 0.7.5 (slice D2).
+    assert {"./realm.json", "./keycloak-theme/osprey", "./osprey.yaml",
             "./litellm.yaml"} <= checked, checked  # fmt: skip
     assert problems == [], "\n".join(problems)
 

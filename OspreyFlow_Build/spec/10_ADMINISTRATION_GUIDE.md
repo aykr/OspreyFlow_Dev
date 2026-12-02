@@ -50,7 +50,7 @@ fullest account, with what holds each constraint today and what is "coming".
 | --- | --- | --- | --- | --- |
 | Where it runs | One computer (a laptop or a workstation) | One cloud server (AWS or Azure) | One Linux server you provide, inside your own network | A Kubernetes cluster (EKS or AKS), three or more nodes |
 | Who looks after the data | You, with `ospreyflow backup` | The cloud: managed PostgreSQL, S3 or Blob, daily backups | You: every store is in a container on the server's disk (section 5a) | The cloud, for its managed services; the graph store in the cluster is not yet backed up (section 13) |
-| Its address | `http://ospreyflow.localhost` | `https://<your domain>` | `https://<a name in your network>`, with your organisation's certificate | `https://<your domain>` |
+| Its address | `https://ospreyflow.localhost`, with a certificate authority made on this computer | `https://<your domain>` | `https://<a name in your network>`, with your organisation's certificate | `https://<your domain>` |
 | First sign-in | Demo accounts, passwords in `deployment.env` | A first administrator, by a one-time code | A first administrator, by a one-time code | A first administrator, by a one-time code |
 | Built with | `ospreyflow install --mode lite` | `ospreyflow install --mode small --cloud aws\|azure`, from your own computer | `ospreyflow install --mode small --config install.yaml` with a `server:` section, on the server | `ospreyflow install --mode enterprise --cloud aws\|azure`, from your own computer, or onto a cluster you already have |
 
@@ -66,12 +66,25 @@ installed by `ospreyflow install` (section 6a).
 
 ### HTTP or HTTPS
 
-- **Lite serves plain HTTP** at a `localhost` address: `http://ospreyflow.localhost`, or a named
-  deployment's `http://<name>.localhost:<port>` (section 1a.1). That is deliberate. Lite is for one
-  computer, its traffic is meant to stay on that machine, and browsers treat `localhost` as a secure
-  context, so sign-in works without a certificate.
-- **Lite has no HTTPS option.** The install, the guided page and every starter give it an
-  `http://…localhost` address, and Lite is not built or tested with a certificate.
+- **Lite serves HTTPS** at a `.localhost` address: `https://ospreyflow.localhost`, or a named
+  deployment's `https://<name>.localhost:<port>` (section 1a.1). The install writes the address;
+  nothing in `osprey.yaml` needs changing by hand. The certificate is signed by a certificate
+  authority the install makes on this computer, for this deployment alone, in the deployment's
+  `pki/` folder: `root.pem` is its public root, and `root-key.pem` its private key, readable by
+  your account alone and given to no container. The authority can vouch only for names ending in
+  `.localhost`, which a browser sends to this computer alone, so a root you have trusted cannot be
+  used for any other site.
+- **Trust the authority once.** At the end of the install, `ospreyflow install` names `root.pem` and
+  says how to trust it on macOS, Windows, Linux and in Firefox. Do that before you open the
+  deployment: until you do, the browser warns that the site is not trusted, and sign-in does not
+  work. The file holds no secret. The front proxy's certificate lasts about 397 days and is made
+  again at an `ospreyflow apply` within thirty days of its end; the authority itself is kept, so you
+  trust it only once. It is in no backup (section 13): after a restore the deployment has a new
+  authority, and you trust its root once more.
+- **Plain HTTP is refused for a `.localhost` name.** The page service signs people in only over HTTPS,
+  or over plain HTTP on `localhost`, `127.0.0.1` or `::1` exactly; a `.localhost` name is not
+  treated as this computer for that purpose, so `ospreyflow apply` refuses an `http://…localhost`
+  address with a name in front, and says so.
 - **Lite answers on this computer only.** Every port a Lite deployment publishes — the front proxy's,
   the graph store's and, when `network.expose_conduit` is on, the Conduit's — is bound to this
   computer's own address (`127.0.0.1`), so other machines on a network cannot reach it, whatever
@@ -79,7 +92,7 @@ installed by `ospreyflow install` (section 6a).
   Small or Enterprise for anything other people reach.
 - **Small and Enterprise serve HTTPS** at `https://<your domain>`, and must: `osprey.yaml` refuses a
   Small or Enterprise deployment whose `network.public_origin` is not an `https://` address, and
-  `ospreyflow apply`, the guided page and the Set-up console say so and change nothing. The front
+  `ospreyflow install` and `ospreyflow apply` say so and change nothing. The front
   proxy (Caddy) obtains the certificate for your domain and renews it automatically. Port 80 is
   open only for the certificate's challenge and to send a request for your domain on to HTTPS
   (443); any other request on port 80 gets "not found", apart from the proxy's own health check. On
@@ -143,12 +156,10 @@ case:** the name is the page title (the browser tab's "<name> – GOV.UK") on ev
 case, so the names offered above describe the whole deployment; "Prison Intelligence" over the
 Ledger's case is the mistake this avoids. `blank` offers no name: a real service names itself.
 
-**On the guided page** (`ospreyflow install --gui`, section 4.1) the starter is on the first screen,
-Mode, under **Starter (optional)**; a GOV.UK starter shows the service's name (filled in with the
-name above), organisation and phase there. The Demo packs screen then shows the starter's packs
-ticked, to change if you wish.
-
-**Command line or guided page.** Use the command line (`ospreyflow install`) where the installing computer must itself run no React either. A GOV.UK install from the command line is headless. The guided page (`ospreyflow install --gui`) also installs a GOV.UK starter; it runs only on the computer doing the installing and leaves nothing in the deployment.
+**At the prompts**, `ospreyflow install` asks for the starter, and a GOV.UK starter's service name
+(offering the name above), organisation and phase; `--starter`, `--service-name`, `--organisation`
+and `--phase` give them as flags. A GOV.UK install from the command line is headless, and no React
+runs on the installing computer or in the deployment.
 
 **In an answers file** (section 7): `starter: govuk-aml`, with `appearance.service_name`,
 `appearance.organisation` and `appearance.phase`.
@@ -173,7 +184,8 @@ Each one has:
   rendered from it and its `deployment.env` (readable by your account alone, `600`; the folder is
   `700`);
 - its own Compose project and volumes, named `<name>`: no case, account or index is shared;
-- its own address — `--address`, by default `http://<name>.localhost:<the next free port>` from 8090
+- its own address — `--address`, by default `https://<name>.localhost:<the next free port>` from 8090,
+  served with its own certificate authority as section 1 describes
   — and its own graph-store port on this computer (`deployment.graph_port`, from 2500).
 
 A name that Docker already knows as another folder's Compose project is refused, before anything is
@@ -372,25 +384,13 @@ It ends by saying the address and that the sign-in details are in `deployment.en
 `--config install.yaml` takes the answers from a file (section 7). **Building anyway**: `--build`
 builds from the checkout even on a release tag.
 
-### 4.1 The guided page: `ospreyflow install --gui`
+### 4.1 No guided page
 
-Opens a page in your browser, on this computer only, behind a one-time link (anyone else, or any
-other link, is refused). It walks through the same answers as screens, with a starter (section 1a)
-offered on the first, Mode:
-
-- **Lite**: Mode, Folders, Profile, Components, Map (register a local basemap, build it, verify
-  it), Models, Governance, Demo packs, Review (which runs the doctor), then Install, with the
-  install's own output shown live.
-- **Small and Enterprise**: Mode, Cloud and region, Domain, Components, Models, Governance, Demo
-  packs, Review — which **saves** the answers: a Small server is built from a terminal (section 5),
-  never from the page.
-
-Everything is worked on a draft copy of `osprey.yaml`; the page closes itself when the install
-finishes, or after 30 idle minutes. On a release, the page is the release's own — fetched the first time,
-with its signature checked against the release; in a developer's checkout it is built with
-`cd apps/harness && npm ci && npm run build`, and the command says so if it is missing or out of date.
-
-**Command line or guided page.** Use the command line (`ospreyflow install`) where the installing computer must itself run no React either. A GOV.UK install from the command line is headless. The guided page (`ospreyflow install --gui`) also installs a GOV.UK starter; it runs only on the computer doing the installing and leaves nothing in the deployment. The command's answers are given as flags, or in an answers file (`--config install.yaml --yes`, section 7).
+OspreyFlow 0.7.5 has no guided install page: the install option that opened the set-up screens
+in a browser went with them (they were the last React in the product), and the command now refuses
+it as an option it does not know. Every install is answered in the terminal:
+at the prompts, by flags, or from an answers file (`--config install.yaml --yes`, section 7). A
+GOV.UK install from the command line is headless.
 
 ## 5. Installing Small
 
@@ -702,8 +702,6 @@ server's disks:
 Old sets are not removed: remove them by hand, or with the organisation's own retention. Restoring
 and updating are as for Lite (sections 13 and 14).
 
-The guided page (`--gui`) does not install this kind of Small.
-
 ### 5a.4 The local engine on an NVIDIA GPU
 
 Without a GPU the local engine (Ollama) runs on the server's processors, so a question to Ask &
@@ -735,9 +733,9 @@ same model server, so they use the GPU too; transcription stays on the processor
 model, which also answers Ask & Chat and Ask to search on the local engine, becomes
 `qwen2.5:14b-instruct` (about 9 GB, downloaded once) instead of `qwen2.5:7b-instruct`, unless
 `osprey.yaml` names one under `models.extraction`, which always wins. `ospreyflow apply` fetches
-a newly chosen model, and waits for it, before the services that use it start again. An `osprey.yaml` saved by the
-guided page (`--gui`) names every model, `models.extraction: qwen2.5:7b-instruct` among them, so it
-keeps the 7b on the GPU until that line is removed. On the GPU the model server also keeps its
+a newly chosen model, and waits for it, before the services that use it start again. An `osprey.yaml` that
+names every model, `models.extraction: qwen2.5:7b-instruct` among them (as the guided page of earlier
+releases saved it), keeps the 7b on the GPU until that line is removed. On the GPU the model server also keeps its
 working memory for a question at reduced precision (`OLLAMA_FLASH_ATTENTION=1` and
 `OLLAMA_KV_CACHE_TYPE=q8_0`), which is what fits the 14b, with the long context it is given, wholly
 on a 16 GB card. On the GPU the model also stays loaded (`OLLAMA_KEEP_ALIVE=-1`): left to Ollama's default, an idle model was unloaded after five minutes and the next question waited 56 s for it to load again, against 3.3 s once loaded. Without a GPU nothing changes.
@@ -840,10 +838,10 @@ environments repository, and its AWS resources (RDS, ElastiCache, OpenSearch, S3
 roles for its service accounts) are asked for the same way. The `cloud-platform` profile writes what
 those pull requests need. It creates no cluster, no VPC and no namespace, and **it installs
 nothing**: `ospreyflow install` takes `lite`, `small` or `enterprise` and has no `cloud-platform` mode, so
-neither the command nor the guided page runs it. (Section 4.1.) The
+the command does not run it. The
 decisions are ADR-148's.
 
-The next three sentences are about the modes `ospreyflow install` does take (`lite`, `small` and `enterprise`), not about `cloud-platform`. Use the command line (`ospreyflow install`) where the installing computer must itself run no React either. A GOV.UK install from the command line is headless. The guided page (`ospreyflow install --gui`) also installs a GOV.UK starter; it runs only on the computer doing the installing and leaves nothing in the deployment.
+For the modes `ospreyflow install` does take (`lite`, `small` and `enterprise`), not `cloud-platform`: a GOV.UK install from the command line is headless.
 
 **Not yet installable end to end.** What is built is the render, the chart, its policy check, the
 backups and, for the proof-of-concept shape, the install and decommission runbooks. Nothing here
@@ -978,8 +976,8 @@ on a kind cluster (R1, 13 November 2026)**, with stand-ins for the platform's pa
 and KMS, EKS's pod identity, RDS, ElastiCache and Entra ID); neither has run against a real account
 or tenant. The standard shape has no rendered runbook yet.
 
-**Moving to a new release (poc shape).** v0.6.0 itself is installed fresh, into a namespace of its own: a
-namespace on an earlier release stays on it (section 14). For a release after v0.6.0 there is no separate
+**Moving to a new release (poc shape).** v0.7.5 itself is installed fresh, into a namespace of its own: a
+namespace on an earlier release stays on it (section 14). For a release after v0.7.5 there is no separate
 upgrade runbook. A new release is
 installed by running `INSTALL.md` again from the new release's copy: its `helm upgrade --install` moves
 the deployment onto the new release's images and values. In order:
@@ -1149,7 +1147,7 @@ entry marked *pending* is one the release adds that is not yet rendered.
 
 | ECR repository | Ours or upstream | From |
 |---|---|---|
-| `ospreyflow/workspace` | ours | built from `apps/workspace/Dockerfile` |
+| `ospreyflow/pages` | ours | built from `apps/pages/Dockerfile` |
 | `ospreyflow/api` | ours | built from `services/api/Dockerfile` |
 | `ospreyflow/worker` | ours | built from `services/worker/Dockerfile` |
 | `ospreyflow/ner` | ours | built from `services/ner/Dockerfile` |
@@ -2124,7 +2122,7 @@ on this computer only.
 | `~/.ospreyflow/deployments/<name>/` | A deployment kept by name (section 1a.1): its own `osprey.yaml`, every file rendered from it, its `deployment.env` (`600`), and any `backups/` an earlier release wrote there (new sets go to the backups folder, section 13); `~/.ospreyflow/current` names the one last used |
 | `deploy/generated/<profile>/` | The deployment: `compose.yaml`, `deployment.env` (every password and key it made), `Caddyfile`, `glass.json`, `realm.json`, `litellm.yaml`, `versions.lock`, `RUNBOOK.md`, `state/` |
 | `backups/` | Backup sets an earlier release wrote here; no longer written, and `ospreyflow doctor` names any left (section 13) |
-| `.install/` | The guided page's draft and answers; a release install's verified lock |
+| `.install/` | A release install's verified lock (and, from a release before 0.7.5, the guided page's draft and answers) |
 | `.cloud/` | OpenTofu's state for a Small server or an Enterprise cluster, and the cluster's kubeconfig — keep it private |
 | Your ingest and basemap folders | As the answers named them |
 
@@ -2223,11 +2221,11 @@ says anything different.
 
 | Role | What it is for | Places it opens |
 | --- | --- | --- |
-| **Analyst** | Investigates cases, works alerts and keeps watches. Reads figures and boards. | The Glass, Rules and Monitoring |
-| **Data Engineer** | Builds and runs pipelines, reviews promotions into a dataset and decides held rows. | The Glass, the Ingest Studio, Admin (Operations) |
-| **Administrator** (`osprey-admin`) | Looks after people, roles, teams, datasets and the deployment. Does not investigate by being one. | Admin, the Glass |
-| **Reports Viewer** | Reads a case's figures and the dashboards, and sees the alerts on cases they can read. Never works an alert. | The Glass |
-| **Rule author** | Writes the rules that raise alerts, and works the alerts in the queue. | The Glass, Rules and Monitoring |
+| **Analyst** | Investigates cases, works alerts and keeps watches. Reads figures and boards. | Analyse networks, Rules and alerts |
+| **Data Engineer** | Builds and runs pipelines, reviews promotions into a dataset and decides held rows. | Analyse networks, Load data, Admin (Operations) |
+| **Administrator** (`osprey-admin`) | Looks after people, roles, teams, datasets and the deployment. Does not investigate by being one. | Admin, Analyse networks |
+| **Reports Viewer** | Reads a case's figures and the dashboards, and sees the alerts on cases they can read. Never works an alert. | Analyse networks |
+| **Rule author** | Writes the rules that raise alerts, and works the alerts in the queue. | Analyse networks, Rules and alerts |
 | **Super user** (a preset) | Analyst, Data Engineer and Rule author together, given as three roles. Still never the second person on their own work. | All four |
 
 **Custom roles.** Admin → Roles lists the built-in roles with their rights (**Copy ‹role› into a new
@@ -2658,7 +2656,7 @@ for it.
 
 At install, each provider's key is `OSPREY_MODEL_KEY_<NAME>`, for example `OSPREY_MODEL_KEY_GEMINI`
 (the single `provider:` keeps `OSPREY_MODEL_PROVIDER_KEY`). Give it in the installer's terminal
-before `ospreyflow install`, or on the guided install's Models screen; an enabled provider without
+before `ospreyflow install`; an enabled provider without
 its key stops the install, and a later install keeps a key already given. The install writes it to `deployment.env` only until the gateway is up, then hands it to the gateway and removes its line. If that fails it says so, the key stays in `deployment.env`, and the next `ospreyflow apply` tries again. The gateway keeps it in its own store, sealed under the deployment's own salt (ADR-135 Amendment 2 decision 3). To enable a provider on a running deployment, add it to `osprey.yaml` and run `ospreyflow apply` (section 8.3), which takes its key from `OSPREY_MODEL_KEY_<NAME>` or asks for it at a hidden prompt, and hands it on the same way. On the cloud-platform profile it stays, besides, in the namespace's Kubernetes Secret, the cluster's own secret store, given to the model gateway alone and to no other workload (section 6a). From then on the gateway alone reads it: it is never written to `osprey.yaml`, never logged and never in the audit. It is **managed** in *Admin › Models* (section 10.1), write-only: set, replaced or removed there, never shown back, to anyone. On its way from the screen it passes through the Conduit in transit only, and the Conduit keeps nothing of it (ADR-135 Amendments 2 and 14).
 
 **From the command line**, for headless use and recovery, `ospreyflow models key <name>` sets or
@@ -2669,12 +2667,6 @@ key is present, as the gateway answers: yes, no, or "lost: enter it again" after
 deployment is stopped. **Prefer the hidden prompt:** a key typed there is never in your shell, whereas
 `export OSPREY_MODEL_KEY_<NAME>=…` is kept in your shell's history; if you must use the variable, start the
 line with a space where your shell leaves such lines out of its history, or clear it afterwards.
-
-**On the guided install page** (section 4.1), the Models screen has a key field for each enabled
-provider. A key typed there is sent only to the install page, on this computer — a request from
-anywhere else is refused — and is held there until the install gives it to the model gateway, by way of `deployment.env`. It is
-never written anywhere else, never logged and never shown again: the field empties once the key is
-sent, and the page says only "key set" or "no key".
 
 **What may leave.** Material is sent to a provider only when both of these allow it:
 
@@ -2716,8 +2708,7 @@ chosen. Every answer names the engine and model that produced it.
 Admin → System shows each role's model, each engine with its models, the roles it is the default
 for, whether its key is present and whether it is under a privacy contract (with its reference), and
 a notice that case content then leaves the deployment. `ospreyflow models` shows the same mark
-beside each provider ("privacy contract: yes (DPA 2026/07)" or "privacy contract: no"), and the
-guided install's Models screen shows it as the configuration holds it.
+beside each provider ("privacy contract: yes (DPA 2026/07)" or "privacy contract: no").
 
 ### 10.1 Models in Admin
 
@@ -2943,8 +2934,8 @@ example a stacked bar of `raised_by_rule` by `week_start` and `label`, a bar of 
 ## 13. Backup and restore
 
 **Every install.** `ospreyflow backup` writes a set to `<backups folder>/<deployment>/<time>-<deployment>-<commit>/`.
-The backups folder is asked for at setup (`folders.backups` in the answers file, the **Backups
-folder** field on the guided page's Folders screen, or the install's prompt), offering
+The backups folder is asked for at setup (`folders.backups` in the answers file, or the
+install's prompt), offering
 `~/OspreyFlow/backups`, and is written to `osprey.yaml` as `components.storage.backups`.
 `<deployment>` is the `deployment.name` you gave (`--name`), or the profile (`local-lite`,
 `small`), so two deployments' sets never mix. The set holds the graph
@@ -2960,6 +2951,14 @@ restored: the deployment's own are kept. Once PostgreSQL is restored, the restor
 identity provider (Keycloak) again and waits until it answers before it brings the accounts back: a
 Keycloak left running while the database under it was replaced refused the restore, with "could not
 authenticate to Keycloak: 500" (section 16).
+
+**Lite's own certificate authority is in no set.** A laptop install's authority (`pki/` in the
+deployment's folder: `root.pem`, its key `root-key.pem`, and the site's certificate) stays where it
+is, and its key is never copied into a backup. A set restored on another computer is restored into
+that computer's install, which made its own authority; `ospreyflow restore <set> --yes` ends by
+saying which `root.pem` to trust, once, as the install did. A deployment whose `pki/` holds the root
+but not its key (copied by hand, without the key) is given a new authority, root and site
+certificate, at its next `ospreyflow apply`, and its new root must be trusted once more.
 
 **Small.** The cloud protects the data: the database's own backups and snapshots, and the
 server's daily backup. `ospreyflow backup` refuses a deployment on a managed database, saying so;
@@ -3039,12 +3038,10 @@ and shares its retention.
 Releases are tagged `vMAJOR.MINOR.PATCH`, with signed images and a signed list of every image by
 digest. Each release's notes are its section of `CHANGELOG.md`.
 
-**v0.6.0 is installed fresh.** No earlier deployment is moved to it: a deployment made by an earlier
-release stays on that release, and v0.6.0 is installed as a new deployment. `ospreyflow update`, an
+**v0.7.5 is installed fresh.** No earlier deployment is moved to it: a deployment made by an earlier
+release (0.6.x or 0.7.0) stays on that release, and v0.7.5 is installed as a new deployment. `ospreyflow update`, an
 install over an existing deployment, and on `cloud-platform` the rendered `INSTALL.md` each refuse an
-earlier one before anything is changed: "v0.6.0 is installed fresh; this deployment is ‹release›, and
-nothing moves it onto v0.6.0. Install v0.6.0 as a new deployment, in a place of its own (a folder, or on
-a cluster a namespace); this one is left on ‹release›, unchanged." What follows is how a v0.6.0
+earlier one before anything is changed: "v0.7.5 is installed fresh; this deployment is ‹release›, and nothing moves it onto v0.7.5. Install v0.7.5 as a new deployment, in a place of its own (a folder, or on a cluster a namespace); this one is left on ‹release›, unchanged." What follows is how a v0.7.5
 deployment moves to a later release.
 
 **Which installs `update` moves, and how the others are updated:**
@@ -3152,7 +3149,7 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `components.storage.backups` | str | `/var/lib/osprey/backups` | Where backups are written. |
 | `components.storage.ingest` | str | `/var/lib/osprey/ingest` | The host folder of source files the Ingest Studio lists (read-only to it; uploads go to its uploaded/ folder). A relative path is read from the folder osprey.yaml is in. |
 | `components.storage.tiles` | str | `/var/lib/osprey/tiles` | The host folder a built basemap lives in. A relative path is read from the folder osprey.yaml is in. |
-| `components.source_path` | str or none | none | The owned services (workspace, api, ingest) are PULLED, by the digest recorded in versions.lock, from the registry reference harness/render.py's own service_images names. This is the operator path: the harness image itself carries no services/ or apps/workspace source, and a review found that the documented one-command bootstrap could not Launch without it — a clean laptop has no checkout. Set to a checkout root containing services/api/Dockerfile, services/ingest/Dockerfile and apps/workspace/Dockerfile (this repository's own root, for a developer/CI run) to BUILD owned images from source instead. Declared and the Dockerfiles absent is refused by name (harness.render.MissingDockerfileError) — never silently treated as the pull path. |
+| `components.source_path` | str or none | none | The owned services (pages, api, ingest) are PULLED, by the digest recorded in versions.lock, from the registry reference harness/render.py's own service_images names. This is the operator path: the harness image itself carries no services/ or apps/ source, and a review found that the documented one-command bootstrap could not Launch without it — a clean laptop has no checkout. Set to a checkout root containing services/api/Dockerfile, services/ingest/Dockerfile and apps/pages/Dockerfile (this repository's own root, for a developer/CI run) to BUILD owned images from source instead. Declared and the Dockerfiles absent is refused by name (harness.render.MissingDockerfileError) — never silently treated as the pull path. |
 | `models` | section | — | The local models, and the client's own model providers (engines) if any are enabled. |
 | `models.local_only` | bool | true | No hosted fallback |
 | `models.hosted_fallback` | str or none | none | A provider name, never a credential. |
@@ -3242,7 +3239,7 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `cloud_platform.connector_sources.athena.table_locations` | list of str | required | Where the databases' tables keep their objects (s3://bucket/folder/), at least one, read by Athena as the namespace's role: read-only, and never reached by the Conduit |
 | `network` | section | — | The address the deployment answers at, and what it publishes. |
 | `network.expose_conduit` | bool | false | Publish the Conduit's own port on the host in addition to the workspace's. Not needed to use the deployment — the workspace proxies /v1 — and turning it on widens the exposed surface by a whole tier. For an operator debugging the Conduit directly, or a second client that is not the Glass. |
-| `network.public_origin` | str | `http://ospreyflow.localhost` | The origin a browser uses to reach the Glass; the identity provider is `id.` and the dashboards `bi.` in front of the same host, with the same scheme and port, and the front proxy publishes that port. `06_DECISIONS.md` ADR-050 objection 2's resolution: the identity-provider realm is rendered from this value at apply time and the Glass's public client is registered with an exact redirect URI and post-logout URI derived from it — no wildcards. Change this to move the deployment to another name or port; nothing else needs to agree with it. |
+| `network.public_origin` | str | `https://ospreyflow.localhost` | The origin a browser uses to reach the Glass; the identity provider is `id.` and the dashboards `bi.` in front of the same host, with the same scheme and port, and the front proxy publishes that port. `06_DECISIONS.md` ADR-050 objection 2's resolution: the identity-provider realm is rendered from this value at apply time and the Glass's public client is registered with an exact redirect URI and post-logout URI derived from it — no wildcards. Change this to move the deployment to another name or port; nothing else needs to agree with it. |
 | `network.tls` | section or none | none | Small on a server of your own: the organisation's certificate (ADR-114 Amendment 33). |
 | `network.tls.certificate` | str | required | The server certificate, then its intermediates, in PEM: an absolute path. |
 | `network.tls.key` | str | required | The certificate's private key in PEM, unencrypted: an absolute path. Owned by the installing account, mode 600; the front proxy runs as that account to read it. |
@@ -3326,8 +3323,6 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `appearance.privacy_notice` | str or none | none | The footer's privacy notice link: a / path or an https:// address. |
 | `appearance.cookies` | str or none | none | The footer's cookies link: a / path or an https:// address. |
 | `appearance.govuk_identity` | bool | false | The GOV.UK identity switch: whether, under `brand: govuk`, the page shows the crown, the GOV.UK logotype and the GOV.UK typeface (GDS Transport, which is licensed for services on GOV.UK domains only). Off, the header carries the organisation's name and the type is the fallback stack; a build holds no GDS Transport file. true or false, nothing else. It means nothing under `ospreyflow`. The crown still shows only on a gov.uk address. |
-| `pages` | section | — | The page service (the server-rendered pages): the setting exists and is off; it is not for use yet. |
-| `pages.enabled` | bool | false | Whether this deployment runs the page service, the server-rendered pages. The setting exists and is off; it is not for use yet, and nothing is switched on by it for a deployment you run. true or false, nothing else. |
 | `grading` | section | — | The scheme every drawn node and link is graded in (ADR-143 decision 11); changed only by `ospreyflow grading change`. |
 | `grading.scheme` | str | `5x5x5` | The scheme drawn items are graded in: 5x5x5; 3x5x2, whose handling code (P or C) is part of the grade and never merged with the marking; or the path of a scheme file (.yaml, beside this file unless absolute) naming its own scheme and each part's grades. |
 | `external` | section | — | What a cloud runs for the deployment instead of a container (Small). |

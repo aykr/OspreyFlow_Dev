@@ -45,7 +45,7 @@ def _resolver(_image: object) -> str:
     return "sha256:" + "0" * 64
 
 
-def _render(origin: str = "http://ospreyflow.localhost", **extra: Any) -> dict[str, str]:
+def _render(origin: str = "https://ospreyflow.localhost", **extra: Any) -> dict[str, str]:
     raw: dict[str, Any] = {
         "network": {"public_origin": origin, **extra.pop("network", {})},
         "reporting": {"sync": True, "superset": True},
@@ -72,7 +72,7 @@ def test_only_the_proxy_is_published() -> None:
     # ADR-114 Amendment 7: the proxy alone publishes — the public origin, and the graph store's door
     # on this machine only (Amendment 4 decision 3), which the proxy now serves.
     # S10: on this computer only.
-    assert published == {"proxy": ["127.0.0.1:80:8080", "127.0.0.1:${OSPREY_ARCADEDB_PORT:-2480}:2480"]}
+    assert published == {"proxy": ["127.0.0.1:443:8443", "127.0.0.1:${OSPREY_ARCADEDB_PORT:-2480}:2480"]}
     # The Conduit only when an operator opts in — through the proxy too.
     opted = _compose(_render(network={"expose_conduit": True}))
     assert {n for n, s in opted.items() if s.get("ports")} == {"proxy"}
@@ -82,10 +82,10 @@ def test_only_the_proxy_is_published() -> None:
 #: Each Lite shape the renderer can be asked for: the default, a named deployment's own port
 #: (ADR-138), an HTTPS `localhost` origin, the Conduit's door opened, and dashboards on.
 _LITE_SHAPES: tuple[tuple[str, dict[str, Any]], ...] = (
-    ("http://ospreyflow.localhost", {}),
-    ("http://alpha.localhost:8090", {"deployment": {"name": "alpha", "graph_port": 2503}}),
+    ("https://ospreyflow.localhost", {}),
+    ("https://alpha.localhost:8090", {"deployment": {"name": "alpha", "graph_port": 2503}}),
     ("https://osprey.localhost", {}),
-    ("http://ospreyflow.localhost", {"network": {"expose_conduit": True}}),
+    ("https://ospreyflow.localhost", {"network": {"expose_conduit": True}}),
 )
 
 
@@ -122,41 +122,41 @@ def test_each_name_reaches_its_service() -> None:
     caddyfile = _render()["Caddyfile"]
     routes = site.routes(caddyfile)
     assert routes == {
-        "ospreyflow.localhost": "workspace:8080",
+        "ospreyflow.localhost": "pages:8090",
         "id.ospreyflow.localhost": "keycloak:8080",
         "bi.ospreyflow.localhost": "superset:8088",
     }
     assert "admin off" in caddyfile
     without = render(
-        OspreyConfig.model_validate({"network": {"public_origin": "http://ospreyflow.localhost"}}),
+        OspreyConfig.model_validate({"network": {"public_origin": "https://ospreyflow.localhost"}}),
         resolver=_resolver,
     ).artefacts
     assert "bi.ospreyflow.localhost" not in site.routes(without["Caddyfile"])
 
 
 def test_every_address_derives_from_the_public_origin() -> None:
-    names = site.sites(OspreyConfig.model_validate({"network": {"public_origin": "http://a.test:8443"}}))
+    names = site.sites(OspreyConfig.model_validate({"network": {"public_origin": "https://a.test:8444"}}))
     assert (names.glass, names.identity, names.dashboards) == (
-        "http://a.test:8443", "http://id.a.test:8443", "http://bi.a.test:8443"
+        "https://a.test:8444", "https://id.a.test:8444", "https://bi.a.test:8444"
     )  # fmt: skip
-    assert names.port == 8443
-    assert _compose(_render("http://a.test:8443"))["proxy"]["ports"][0] == "127.0.0.1:8443:8080"
+    assert names.port == 8444
+    assert _compose(_render("https://a.test:8444"))["proxy"]["ports"][0] == "127.0.0.1:8444:8443"
     secure = site.sites(OspreyConfig.model_validate({"network": {"public_origin": "https://osprey.example.org"}}))
     assert (secure.identity, secure.port) == ("https://id.osprey.example.org", 443)
-    assert site.sites(OspreyConfig()).glass == "http://ospreyflow.localhost", "the Lite default"
+    assert site.sites(OspreyConfig()).glass == "https://ospreyflow.localhost", "the Lite default"
 
 
 def test_keycloak_names_one_issuer() -> None:
     environment = _compose(_render())["keycloak"]["environment"]
-    assert environment["KC_HOSTNAME"] == "http://id.ospreyflow.localhost"
+    assert environment["KC_HOSTNAME"] == "https://id.ospreyflow.localhost"
     assert environment["KC_HOSTNAME_BACKCHANNEL_DYNAMIC"] == "true"
     assert environment["KC_PROXY_HEADERS"] == "xforwarded"
 
 
 def test_the_glass_learns_its_identity_provider_at_run_time() -> None:
-    artefacts = _render("http://a.test:8443")
+    artefacts = _render("https://a.test:8444")
     assert json.loads(artefacts["glass.json"]) == {
-        "identity_provider": "http://id.a.test:8443",
+        "identity_provider": "https://id.a.test:8444",
         "realm": "osprey",
         # ADR-115 decision 2: the marking a surface with no case data shows; the scheme's lowest
         # when the deployment names none.
@@ -177,10 +177,8 @@ def test_the_glass_learns_its_identity_provider_at_run_time() -> None:
         "version": site.deployment_version(),
         # The owner's ruling of 13 November 2026 (Q2): this deployment runs Superset, so "Build a
         # report" opens it at its `bi.` name.
-        "reports_url": "http://bi.a.test:8443",
+        "reports_url": "https://bi.a.test:8444",
     }
-    volumes = _compose(artefacts)["workspace"]["volumes"]
-    assert "./glass.json:/usr/share/nginx/html/deployment.json:ro" in volumes
 
 
 def test_the_marking_floor_is_the_deployments_own_and_one_its_scheme_knows() -> None:
@@ -211,12 +209,12 @@ def test_the_welcome_page_learns_its_sign_in_about_and_links_from_the_deployment
 
 def test_superset_origins_are_the_derived_names() -> None:
     env = _env(_render())
-    assert env["SUPERSET_PUBLIC_ORIGIN"] == "http://bi.ospreyflow.localhost"
-    assert env["SUPERSET_IDP_PUBLIC"] == "http://id.ospreyflow.localhost/realms/osprey"
-    assert env["SUPERSET_GLASS_ORIGIN"] == "http://ospreyflow.localhost"
-    assert env["CORS_ALLOWED_ORIGINS"] == "http://ospreyflow.localhost"
-    assert env["OSPREY_IDENTITY_ORIGIN"] == "http://id.ospreyflow.localhost"
-    assert env["OSPREY_GLASS_ORIGIN"] == "http://ospreyflow.localhost"
+    assert env["SUPERSET_PUBLIC_ORIGIN"] == "https://bi.ospreyflow.localhost"
+    assert env["SUPERSET_IDP_PUBLIC"] == "https://id.ospreyflow.localhost/realms/osprey"
+    assert env["SUPERSET_GLASS_ORIGIN"] == "https://ospreyflow.localhost"
+    assert env["CORS_ALLOWED_ORIGINS"] == "https://ospreyflow.localhost"
+    assert env["OSPREY_IDENTITY_ORIGIN"] == "https://id.ospreyflow.localhost"
+    assert env["OSPREY_GLASS_ORIGIN"] == "https://ospreyflow.localhost"
     assert not any(key in env for key in ("OSPREY_KEYCLOAK_PORT", "OSPREY_WORKSPACE_PORT", "OSPREY_SUPERSET_PORT"))
 
 
@@ -262,7 +260,13 @@ def test_the_glass_learns_the_deployments_appearance() -> None:
 
 # ---- ADR-114 Amendment 33 (drop 1): Small on a server of your own, its own certificate ----------
 
-_OWN = {"certificate": "/etc/ospreyflow/tls/osprey.crt", "key": "/etc/ospreyflow/tls/osprey.key"}
+#: With its root (`ca`): the page service, on every install, is told which root to trust for the
+#: identity name, and refuses a certificate that names none (`harness.page_addresses`).
+_OWN = {
+    "certificate": "/etc/ospreyflow/tls/osprey.crt",
+    "key": "/etc/ospreyflow/tls/osprey.key",
+    "ca": "/etc/ospreyflow/tls/org-root.pem",
+}
 _SERVER = "https://osprey.example.internal"
 
 
@@ -327,7 +331,13 @@ def test_every_name_is_served_with_the_given_certificate() -> None:
     caddyfile = artefacts["Caddyfile"]
     for name in ("osprey.example.internal", "id.osprey.example.internal",
                  "bi.osprey.example.internal"):  # fmt: skip
-        block = caddyfile.split(f"https://{name} {{", 1)[1]
+        # The identity name's site also listens at the origin's port, for the page service inside
+        # the network (`harness.page_addresses`): a second address on the same line.
+        opening = next(
+            line for line in caddyfile.splitlines()
+            if line.startswith((f"https://{name} {{", f"https://{name}, "))
+        )  # fmt: skip
+        block = caddyfile.split(opening, 1)[1]
         assert block.lstrip().startswith("tls /certs/cert.pem /certs/key.pem"), block[:120]
     volumes = _compose(artefacts)["proxy"]["volumes"]
     assert "/etc/ospreyflow/tls/osprey.crt:/certs/cert.pem:ro" in volumes

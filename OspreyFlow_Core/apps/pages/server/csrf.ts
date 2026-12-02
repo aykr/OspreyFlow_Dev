@@ -12,10 +12,15 @@
  * a byte of any file is read. The document page's add form (slice GG3e) is read by the forwarder's own reader instead
  * (`formUpload.ts`, `translateFormUpload`), which checks it the same way. Any other page, and any other body, is checked here as before.
  * Default-deny: every method but GET, HEAD and OPTIONS needs it.
+ *
+ * Check first, then renew (0.7.5, slice A1; review M1 to M5): the app renews an unsafe request's access token only after this check
+ * has passed it, and a request this check defers is held (`holdUntilChecked`, `accessToken.ts`) until its reader has found the
+ * form's token right. A header that is sent and wrong is refused here, before any renewal.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { RequestHandler } from "express";
 
+import { holdUntilChecked } from "./accessToken.js";
 import { isV1Path, rawPathOf, refuseJson } from "./v1.js";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -30,7 +35,6 @@ export function formKind(contentType: string | undefined): "multipart" | "urlenc
   return undefined;
 }
 
-/** Requests on a `/v1` path whose token is in the form body: the forwarder reads it, and must check it before sending anything on. */
 const deferred = new WeakSet<object>();
 export function csrfDeferred(req: object): boolean {
   return deferred.has(req);
@@ -74,14 +78,16 @@ export function csrfProtection(options: { uploadPaths?: ReadonlySet<string> } = 
         }
       } else if (formKind(req.headers["content-type"]) !== undefined) {
         // A scripts-off form cannot set a header. Its token is in the body, which only the forwarder reads (it may hold a
-        // file): the forwarder checks it before it sends anything on, and refuses without it.
+        // file): the forwarder checks it before it sends anything on, and refuses without it. Nothing is renewed for it before then.
         deferred.add(req);
+        holdUntilChecked(auth);
         next();
         return;
       }
     } else if (auth && header === undefined && uploadPaths.has(rawPathOf(req)) && formKind(req.headers["content-type"]) === "multipart") {
-      // The upload page's own reader checks the token, as the form's first part, before reading any file.
+      // The upload page's own reader checks the token, as the form's first part, before reading any file, or renewing anything.
       deferred.add(req);
+      holdUntilChecked(auth);
       next();
       return;
     } else if (auth && tokensMatch(header ?? bodyToken(req), auth.csrfToken)) {

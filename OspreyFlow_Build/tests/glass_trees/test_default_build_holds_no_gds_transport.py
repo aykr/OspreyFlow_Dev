@@ -1,4 +1,5 @@
-"""Slice PL7c, item 3 and item 5: a default build of the workspace holds no GDS Transport file, and the register's
+"""Slice PL7c, item 3 and item 5 (the React workspace's half went with it in 0.7.5 slice D3; the page service's half, FR20
+to FR22, stays): a default build holds no GDS Transport file, and the register's
 claim that it ships "only when appearance.govuk_identity is on" holds (ADR-152 decision 14, invariant I9; the owner's
 ruling of 21 November 2026: the face's files leave the default build and are added only for a deployment with the
 GOV.UK identity switched on; not a sovereignty gap).
@@ -45,10 +46,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from schemas.deployment import OspreyConfig
-from tools.layout import CORE
-from tools.licence_check import _instructions
-
 from harness.render import (
     GOVUK_IDENTITY_SERVICES,
     GOVUK_IMAGE_TAG_SUFFIX,
@@ -57,12 +54,11 @@ from harness.render import (
     render,
     service_images,
 )
+from tools.layout import CORE
+from tools.licence_check import _instructions
 
-APP = CORE / "apps" / "workspace"
-SCRIPT = APP / "scripts" / "sync_govuk_assets.mjs"
-PACKAGE_JSON = APP / "package.json"
-DOCKERFILE = APP / "Dockerfile"
-VITE_CONFIG = APP / "vite.config.ts"
+from schemas.deployment import OspreyConfig
+
 FONTS_LIST = CORE / "packages" / "design" / "fonts.json"
 GOVUK_FRONTEND = CORE / "node_modules" / "govuk-frontend" / "dist" / "govuk" / "assets"
 NODE = shutil.which("node")
@@ -115,112 +111,15 @@ def default_build_problems(files: dict[str, bytes], faces: dict[str, str]) -> li
 # --------------------------------------------------------------------------------- running the build's sync step
 
 
-def run_sync(
-    scratch: Path, *, switch: str | None = None, script: str | None = None, stale: bool = False
-) -> dict[str, bytes]:
-    """Runs the workspace's sync step in a scratch copy of its folder (only the script, and `node_modules` linked so the
-    package resolves as it does in the checkout) with the switch as given (`None`: not set, the default), and returns every
-    file it wrote under `public/`, `{path relative to public/: bytes}`."""
-    assert NODE, "node is needed to run the sync step"
-    app = scratch / "apps" / "workspace"
-    (app / "scripts").mkdir(parents=True)
-    (app / "scripts" / SCRIPT.name).write_text(script if script is not None else SCRIPT.read_text("utf-8"), "utf-8")
-    (scratch / "node_modules").symlink_to(CORE / "node_modules")
-    if stale:  # what an earlier build with the switch on would have left behind
-        old = app / "public" / "assets" / "govuk" / "fonts"
-        old.mkdir(parents=True)
-        (old / "bold-b542beb274-v2.woff2").write_bytes(b"wOF2 an earlier build")
-    env = {k: v for k, v in os.environ.items() if k != SWITCH}
-    if switch is not None:
-        env[SWITCH] = switch
-    done = subprocess.run(  # noqa: S603
-        [NODE, str(Path("scripts") / SCRIPT.name)], cwd=app, env=env, capture_output=True, text=True, timeout=120, check=False
-    )
-    assert done.returncode == 0, done.stdout + done.stderr
-    public = app / "public"
-    return {p.relative_to(public).as_posix(): p.read_bytes() for p in sorted(public.rglob("*")) if p.is_file()}
-
-
 @pytest.fixture(scope="module")
 def faces() -> dict[str, str]:
     return real_faces()
 
 
-@pytest.fixture(scope="module")
-def default_output(tmp_path_factory: pytest.TempPathFactory) -> dict[str, bytes]:
-    return run_sync(tmp_path_factory.mktemp("default"))
-
-
-@pytest.fixture(scope="module")
-def identity_output(tmp_path_factory: pytest.TempPathFactory) -> dict[str, bytes]:
-    return run_sync(tmp_path_factory.mktemp("identity"), switch="1")
-
-
 # --------------------------------------------------------------------------------------- item 3: the default build
 
 
-def test_a_default_build_holds_no_gds_transport_file(default_output: dict[str, bytes], faces: dict[str, str]) -> None:
-    assert default_build_problems(default_output, faces) == []
-
-
-def test_a_default_build_still_holds_the_fallback_stylesheet(default_output: dict[str, bytes]) -> None:
-    """The GOV.UK look with the switch off is a fallback, not a broken request: the stylesheet is there, whole, with the
-    face's rules taken out (the page then draws in the fallback stack: ADR-152 decision 14)."""
-    css = default_output["assets/govuk/govuk-frontend.css"].decode("utf-8")
-    assert ".govuk-header" in css and ".govuk-footer" in css and ".govuk-phase-banner" in css
-    assert css.count("{") == css.count("}")
-    # No request for a file the build does not hold: every url() the stylesheet carries points at a file in the output.
-    for ref in re.findall(r"url\(([^)]+)\)", css):
-        assert ref.strip("\"'").lstrip("/") in default_output, ref
-
-
-def test_the_switch_on_holds_the_faces_so_the_check_cannot_pass_by_producing_nothing(
-    identity_output: dict[str, bytes], faces: dict[str, str]
-) -> None:
-    held = {Path(rel).name: hashlib.sha256(data).hexdigest() for rel, data in identity_output.items() if "fonts/" in rel}
-    assert held == faces
-    problems = default_build_problems(identity_output, faces)
-    assert len([p for p in problems if "(by hash)" in p]) == 4
-    assert any("declares an @font-face" in p for p in problems)
-    assert any("names the family GDS Transport" in p for p in problems)
-    assert any("govuk-crest" in p or "crown image" in p for p in problems)
-    # And with it on the stylesheet's own urls all resolve, the crest included.
-    css = identity_output["assets/govuk/govuk-frontend.css"].decode("utf-8")
-    for ref in re.findall(r"url\(([^)]+)\)", css):
-        assert ref.strip("\"'").lstrip("/") in identity_output, ref
-
-
-@pytest.mark.parametrize("value", ["", "0", "false", "no", "off", " "])
-def test_only_a_yes_turns_the_switch_on(tmp_path: Path, faces: dict[str, str], value: str) -> None:
-    assert default_build_problems(run_sync(tmp_path, switch=value), faces) == []
-
-
-@pytest.mark.parametrize("value", ["1", "true", "TRUE"])
-def test_the_switch_on_spellings(tmp_path: Path, faces: dict[str, str], value: str) -> None:
-    assert default_build_problems(run_sync(tmp_path, switch=value), faces) != []
-
-
-def test_a_switch_turned_off_clears_what_an_earlier_build_left(tmp_path: Path, faces: dict[str, str]) -> None:
-    """A developer who built with the switch on and then without must not keep the faces in `public/`: the step removes
-    the folder first, whichever way it runs."""
-    assert default_build_problems(run_sync(tmp_path, stale=True), faces) == []
-
-
 # ------------------------------------------------------------ rule 15: each way the face could come back, planted
-
-
-def _unconditional(script: str) -> str:
-    """The real script with `identityOn` made to answer yes whatever is set: the way it ran before this slice."""
-    planted, n = re.subn(r"export function identityOn\([^)]*\) \{.*?\n\}\n", "export function identityOn() { return true; }\n", script, flags=re.S)
-    assert n == 1, "the script has no `identityOn` function the plant can replace: update this test with the script"
-    return planted
-
-
-def test_sync_made_unconditional_is_red(tmp_path: Path, faces: dict[str, str]) -> None:
-    files = run_sync(tmp_path, script=_unconditional(SCRIPT.read_text("utf-8")))  # the switch is NOT set
-    problems = default_build_problems(files, faces)
-    assert len([p for p in problems if "(by hash)" in p]) == 4, problems
-    assert any("declares an @font-face" in p for p in problems)
 
 
 def test_a_renamed_face_is_found_by_its_hash(faces: dict[str, str]) -> None:
@@ -242,32 +141,6 @@ def test_a_near_miss_is_not_a_fault(faces: dict[str, str]) -> None:
         "assets/govuk/govuk-frontend.css": b".govuk-header{font-family:arial,sans-serif}",
     }
     assert default_build_problems(files, faces) == []
-
-
-def _package_scripts() -> dict[str, str]:
-    return json.loads(PACKAGE_JSON.read_text("utf-8"))["scripts"]
-
-
-def build_script_problems(scripts: dict[str, str]) -> list[str]:
-    """`dev` and `build` must run the sync step and must not set the switch themselves: it comes from the deployment."""
-    out = []
-    for name in ("dev", "build"):
-        line = scripts.get(name, "")
-        if "sync_govuk_assets.mjs" not in line:
-            out.append(f"`{name}` does not run the sync step, so a deployment with the switch on would get no stylesheet")
-        if SWITCH in line:
-            out.append(f"`{name}` sets {SWITCH} itself: the switch would be on for every build")
-    return out
-
-
-def test_the_build_scripts_leave_the_switch_to_the_deployment() -> None:
-    assert build_script_problems(_package_scripts()) == []
-
-
-def test_the_build_script_forcing_the_switch_is_refused() -> None:
-    scripts = dict(_package_scripts())
-    scripts["build"] = scripts["build"].replace("node scripts/", f"{SWITCH}=1 node scripts/", 1)
-    assert any("sets OSPREY_GOVUK_IDENTITY itself" in p for p in build_script_problems(scripts))
 
 
 def dockerfile_problems(dockerfile: str) -> list[str]:
@@ -297,78 +170,10 @@ def dockerfile_problems(dockerfile: str) -> list[str]:
     return out
 
 
-def test_the_image_takes_the_switch_as_a_build_argument_defaulting_to_off() -> None:
-    assert dockerfile_problems(DOCKERFILE.read_text("utf-8")) == []
-
-
-def test_a_dockerfile_defaulting_the_switch_on_is_refused() -> None:
-    real = DOCKERFILE.read_text("utf-8")
-    planted = real.replace(f"ARG {SWITCH}=\n", f"ARG {SWITCH}=1\n")
-    assert planted != real, "the Dockerfile has no `ARG OSPREY_GOVUK_IDENTITY=` line to plant in"
-    assert any("defaults to '1'" in p for p in dockerfile_problems(planted))
-
-
-def test_a_dockerfile_that_never_passes_the_switch_on_is_refused() -> None:
-    real = DOCKERFILE.read_text("utf-8")
-    planted = re.sub(rf"^ENV {SWITCH}=.*\n", "", real, flags=re.M)
-    assert planted != real
-    assert any("before the switch is passed" in p for p in dockerfile_problems(planted))
-
-
 # ---------------------------------------------------------------------- the renderer passes the argument on, when on
 
 
-def _workspace_build(appearance: dict[str, object]) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
-    """The workspace's compose `build` stanza and every service's, as the renderer writes them for this appearance."""
-    config = OspreyConfig.model_validate({"components": {"source_path": "."}, "appearance": appearance})
-    services = compose_services(config, service_images(config, build_context="../../.."))
-    return services["workspace"]["build"], {n: s.get("build", {}) for n, s in services.items()}
-
-
-def render_problems(workspace_build: dict[str, Any], every_build: dict[str, dict[str, Any]], *, on: bool) -> list[str]:
-    out = []
-    args = workspace_build.get("args")
-    if on and args != {SWITCH: "1"}:
-        out.append(f"the switch is on and the workspace's build arguments are {args!r}, not {{{SWITCH!r}: '1'}}")
-    if not on and "args" in workspace_build:
-        out.append(f"the switch is off and the workspace's build still carries arguments: {args!r}")
-    for name, build in every_build.items():
-        if name not in GOVUK_IDENTITY_SERVICES and SWITCH in build.get("args", {}):
-            out.append(f"{name} is given the switch")
-    return out
-
-
-def test_the_renderer_passes_the_argument_only_when_the_switch_is_on() -> None:
-    off, off_all = _workspace_build({"brand": "govuk"})
-    assert render_problems(off, off_all, on=False) == []
-    on, on_all = _workspace_build({"brand": "govuk", "govuk_identity": True})
-    assert render_problems(on, on_all, on=True) == []
-
-
-def test_a_renderer_passing_the_argument_when_the_switch_is_off_is_refused() -> None:
-    off, off_all = _workspace_build({"brand": "govuk"})
-    planted = {**off, "args": {SWITCH: "1"}}
-    assert any("still carries arguments" in p for p in render_problems(planted, off_all, on=False))
-
-
-def test_a_renderer_leaving_the_argument_out_when_the_switch_is_on_is_refused() -> None:
-    on, on_all = _workspace_build({"brand": "govuk", "govuk_identity": True})
-    planted = {k: v for k, v in on.items() if k != "args"}
-    assert any("build arguments are None" in p for p in render_problems(planted, on_all, on=True))
-
-
 # ------------------------------------------------------------------------------ nothing else writes the face's files
-
-
-def test_nothing_else_in_the_build_writes_govuk_files() -> None:
-    """The sync step is the one writer of `public/assets/govuk/`: the Vite config names no `publicDir` of its own and no
-    copy plugin, and no other script in the workspace's `scripts/` writes under that folder."""
-    config = VITE_CONFIG.read_text("utf-8")
-    assert "publicDir" not in config and "govuk" not in config.lower()
-    writers = [
-        p.name for p in sorted((APP / "scripts").glob("*")) if p.is_file() and p != SCRIPT and "assets/govuk" in p.read_text("utf-8", "replace")
-    ]
-    assert writers == []
 
 
 # ------------------------------------------------------------------------------- item 5: the register's claim holds
@@ -393,11 +198,15 @@ def conditional_files(rows: list[dict[str, object]], fonts: dict) -> list[tuple[
 
 
 def register_problems(rows: list[dict[str, object]], fonts: dict, files: dict[str, bytes]) -> list[str]:
+    """Each file of a conditional font in a build's output: one of the stems its entry owns, in a `fonts/` folder. The folder is
+    not the entry's `self_hosted_under` alone: the page service's build writes the face under folders of its own
+    (`govuk-identity/public/<hash>/fonts/`, `govuk-signin/fonts/`), and a check held to `/assets/govuk/` alone, the React
+    workspace's folder until 0.7.5 slice D3, found nothing in it, so its red case could not be red."""
     out = []
     for row_id, folder, stems in conditional_files(rows, fonts):
         for rel in sorted(files):
             base = rel.rsplit("/", 1)[-1]
-            under = ("/" + rel).startswith(folder.rstrip("/") + "/")
+            under = ("/" + rel).startswith(folder.rstrip("/") + "/") or "/fonts/" in "/" + rel
             if under and any(base.startswith(stem + "-") for stem in stems):
                 out.append(f"{row_id} is conditional and its file {rel} is in the default build")
     return out
@@ -412,20 +221,19 @@ def test_the_register_marks_gds_transport_conditional_and_says_the_build_no_long
     assert "Today's build still holds" not in note
 
 
-def test_no_file_the_register_marks_conditional_is_in_a_default_build(default_output: dict[str, bytes]) -> None:
+def test_no_file_the_register_marks_conditional_is_in_a_default_build(pages_default: dict[str, bytes]) -> None:
     fonts = json.loads(FONTS_LIST.read_text("utf-8"))
     rows = _register()
     assert conditional_files(rows, fonts), "the register marks no font conditional: the check would pass on nothing"
-    assert register_problems(rows, fonts, default_output) == []
+    assert register_problems(rows, fonts, pages_default) == []
 
 
 def test_the_register_check_is_red_when_a_conditional_file_is_in_the_output(
-    identity_output: dict[str, bytes],
+    pages_identity: dict[str, bytes],
 ) -> None:
     fonts = json.loads(FONTS_LIST.read_text("utf-8"))
-    problems = register_problems(_register(), fonts, identity_output)
+    problems = register_problems(_register(), fonts, pages_identity)
     assert len(problems) >= 4 and all(p.startswith("F3 is conditional") for p in problems), problems
-
 
 
 # ------------------------------------------------------------------ slice GF2: the page service's build (O-F2 (a))
@@ -520,7 +328,9 @@ def runtime_problems(lock: dict[str, Any], dockerfile: str) -> list[str]:
 def test_fr20_the_page_services_default_build_holds_no_identity_file(pages_default: dict[str, bytes], faces: dict[str, str]) -> None:
     """FR20: the default build's `dist` holds no face by hash, name or folder, no `@font-face` for it, no crown and no identity
     folder; and the run-time `node_modules` is kept free of it (the lockfile's closure and the Dockerfile's prune)."""
-    assert "server/main.js" in pages_default and "tree-govuk/layout.njk" in pages_default  # a real build, not an empty folder
+    # A real build, not an empty folder: since 0.7.5 (S3) the GOV.UK tree's layout is `views/layout.njk`, the pack's frame.
+    assert "server/main.js" in pages_default and "views/home.njk" in pages_default
+    assert "views/layout.njk" in pages_default and "packs/govuk/frame.njk" in pages_default
     assert pages_build_problems(pages_default, faces) == []
     assert runtime_problems(json.loads(LOCKFILE.read_text("utf-8")), PAGES_DOCKERFILE.read_text("utf-8")) == []
 
@@ -597,7 +407,6 @@ def _pages_config(appearance: dict[str, object], *, building: bool = True) -> An
 
     raw = raw_config("small")
     raw["appearance"] = appearance
-    raw["pages"] = {"enabled": True}
     components = dict(raw.get("components", {}))
     if building:
         components["source_path"] = "."

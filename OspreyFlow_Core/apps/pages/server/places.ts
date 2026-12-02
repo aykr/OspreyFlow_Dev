@@ -18,6 +18,7 @@
  *
  * Nothing is drawn under the Default tree, and nothing is read for it.
  */
+import { gatherEntries } from "./gathered.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -83,13 +84,8 @@ export function bannerFor(current: PlaceId | null, view: unknown): string | null
 
 /** The tree's route list (`routes.yaml`'s `routes:` lines): the paths whose pages the tree serves. */
 export function servedRoutes(treeDir: string): Set<string> {
-  let text: string;
-  try {
-    text = readFileSync(join(treeDir, "routes.yaml"), "utf8");
-  } catch {
-    return new Set();
-  }
-  return new Set([...text.matchAll(/^ {2}- (\/[^\s#]*)\s*$/gm)].map((m) => m[1] as string));
+  // 0.7.5 (slice L2): the base list, then each batch's own file in `routes.d/`; a route given twice is refused.
+  return new Set(gatherEntries(join(treeDir, "routes.yaml"), join(treeDir, "routes.d"), /^ {2}- (\/[^\s#]*)\s*$/m));
 }
 
 function rightsOf(body: unknown): Set<string> | null {

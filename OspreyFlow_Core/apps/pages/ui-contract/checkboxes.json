@@ -1,0 +1,22 @@
+{
+  "params": {
+    "name": "kinds",
+    "legend": "Kinds to include",
+    "items": [
+      {
+        "value": "person",
+        "text": "People"
+      },
+      {
+        "value": "vessel",
+        "text": "Vessels",
+        "checked": true
+      }
+    ]
+  },
+  "shows": [
+    "Kinds to include",
+    "People",
+    "Vessels"
+  ]
+}

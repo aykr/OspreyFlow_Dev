@@ -8,13 +8,10 @@ file and imports the renderers; it writes nothing and walks no folder.
 
 from __future__ import annotations
 
-import contextlib
 import json
 import re
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
-from unittest import mock
 from urllib.parse import urlsplit
 
 import yaml
@@ -61,7 +58,6 @@ def raw_of(row: dict[str, Any], brand: str | None = None) -> dict[str, Any]:
     chosen = brand or given["brand"]
     if chosen == "govuk":
         raw["appearance"] = dict(ref.GOVUK_APPEARANCE)
-    raw["pages"] = {"enabled": given["pages"]}
     return raw
 
 
@@ -69,17 +65,6 @@ def config_of(row: dict[str, Any], brand: str | None = None) -> Any:
     from schemas.deployment import OspreyConfig
 
     return OspreyConfig.model_validate(raw_of(row, brand))
-
-
-@contextlib.contextmanager
-def tree_of(row: dict[str, Any]) -> Iterator[None]:
-    """`scripts.tree_parity.govuk_tree_state()` says complete where the row says so (its own seam,
-    as `test_pages_setting.py` points it)."""
-    from scripts import tree_parity
-
-    state = tree_parity.COMPLETE if row["config"]["complete_govuk_tree"] else "partial"
-    with mock.patch.object(tree_parity, "govuk_tree_state", lambda *a, **k: state):
-        yield
 
 
 def render_of(config: Any) -> dict[str, str]:

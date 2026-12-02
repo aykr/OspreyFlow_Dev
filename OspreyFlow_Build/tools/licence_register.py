@@ -238,7 +238,7 @@ NAMED_FILES = (
     "packages/schemas/deployment.py",
     "packages/adapters/model_litellm/__init__.py",
     "packages/design/fonts.json",
-    "apps/workspace/package.json",
+    "apps/pages/package.json",
     "scripts/build_local_basemap.py",
     "scripts/fetch_basemap_glyphs.py",
     "services/ner/models.sha256",
@@ -468,7 +468,7 @@ def _weights(sources: dict[str, str]) -> list[tuple[str, str, str]]:
 
 def _fonts(sources: dict[str, str]) -> list[tuple[str, str, str]]:
     found: list[tuple[str, str, str]] = []
-    package = json.loads(sources["apps/workspace/package.json"])
+    package = json.loads(sources["apps/pages/package.json"])  # the fonts' packages, pinned by the page service (the React workspace's until 0.7.5 slice D3)
     versions = {**package.get("devDependencies", {}), **package.get("dependencies", {})}
     for font in json.loads(sources["packages/design/fonts.json"])["fonts"]:
         if font.get("role") == "map-glyphs":

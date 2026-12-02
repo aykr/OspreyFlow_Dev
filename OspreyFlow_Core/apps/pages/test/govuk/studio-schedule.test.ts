@@ -30,7 +30,7 @@ interface Shared {
   cronOf(choice: ScheduleChoice): string | null;
   choiceOf(cron: string | null | undefined): ScheduleChoice;
 }
-const REACT_SCHEDULE = new URL("../../../workspace/src/ingest/publish/scheduleChoice.ts", import.meta.url).href;
+const REACT_SCHEDULE = new URL("../react-record/scheduleChoice.ts", import.meta.url).href;
 let shared: Shared;
 beforeAll(async () => {
   shared = (await import(/* @vite-ignore */ REACT_SCHEDULE)) as Shared;

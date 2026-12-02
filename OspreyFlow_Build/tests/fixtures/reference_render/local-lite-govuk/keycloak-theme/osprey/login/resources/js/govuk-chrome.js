@@ -1,4 +1,4 @@
-window.OSPREY_GOVUK = {"serviceName": "Example Service", "organisation": "Example Organisation", "phase": "beta", "glassOrigin": "http://reference.ospreyflow.localhost:8081", "govukIdentity": false};
+window.OSPREY_GOVUK = {"serviceName": "Example Service", "organisation": "Example Organisation", "phase": "beta", "glassOrigin": "https://reference.ospreyflow.localhost:8443", "govukIdentity": false};
 /* The GOV.UK header, phase banner, skip link and footer on the identity provider's sign-in page,
    under the GOV.UK brand (ADR-132 Amendment 2). Keycloak's own templates are not replaced: this
    script adds the chrome around its page, so the form, password reset and error pages stay
@@ -9,8 +9,8 @@ window.OSPREY_GOVUK = {"serviceName": "Example Service", "organisation": "Exampl
    2026): the service is named in the page title, "<service> – GOV.UK", as on the Glass
    (`brandTitle` in `packages/glass-shared/src/brand/brand.ts`, whose fallbacks this follows).
 
-   HEADER and FOOTER are the Glass's own components (`apps/workspace/src/brand/govuk/GovukHeader.tsx`
-   and `GovukFooter.tsx`) rendered to static markup; `govukChrome.test.tsx` fails if they drift. The
+   HEADER and FOOTER are the GOV.UK header and footer as the React workspace's components rendered them to static markup
+   (kept as they were when 0.7.5 slice D3 deleted the workspace and the test that held them to it). The
    service name, organisation and the Glass's address arrive in `window.OSPREY_GOVUK`, written by
    the harness, and go into the page as text, never as markup. Plain ES5, put in the page as it is. */
 (function () {

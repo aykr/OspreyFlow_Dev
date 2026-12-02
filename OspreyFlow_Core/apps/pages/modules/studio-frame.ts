@@ -27,28 +27,3 @@ function submitOnChange(selector: string): void {
 submitOnChange("#studio-switch select[name='dataset']");
 submitOnChange("input[type='file'][name='folder']");
 submitOnChange("#studio-replace input[name='replace']");
-
-// A link to the Model place asks the workspace to open on it. Model is not on the pages yet, so the link opens the Studio in
-// the workspace, which opens on Pipelines unless it has been asked for Model: it reads that request from the tab's own
-// storage, where the React screen's Needs-you jump writes it (`packages/glass-shared/src/admin/needsYou/openings.ts`: the
-// same key, the same shape, one request of each kind). The link goes on being followed whatever the storage does; with this
-// script never loaded the workspace opens on its own first place, and the page says so.
-const OPENING_KEY = "osprey.needsYou.opening";
-
-function askForModel(datasetId: string): void {
-  try {
-    const raw = sessionStorage.getItem(OPENING_KEY);
-    const waiting: { kind?: string }[] = raw ? (JSON.parse(raw) as { kind?: string }[]) : [];
-    const kept = Array.isArray(waiting) ? waiting.filter((w) => w.kind !== "studio") : [];
-    sessionStorage.setItem(OPENING_KEY, JSON.stringify([...kept, { kind: "studio", tab: "model", datasetId }]));
-  } catch {
-    // No session storage: the Studio opens on its first place.
-  }
-}
-
-for (const link of Array.from(document.querySelectorAll<HTMLAnchorElement>("a[data-opens-model]"))) {
-  link.addEventListener("click", () => {
-    const datasetId = link.getAttribute("data-opens-model");
-    if (datasetId) askForModel(datasetId);
-  });
-}

@@ -12,11 +12,11 @@
  * `test/server/datasetMapLayout.test.ts` holds to the React canvas's `pipelineLayout`). Each step has a column of the same width, so
  * a join is a line drawn above the row from its step's column to the column of the step it feeds: every join the pipeline has, and no
  * other, with no graph library and no inline style. The column's width is written here and in the stylesheet
- * (`packages/design/primitives.css`, `.pipeline-step-item`), and `test/default/pipelines.test.ts` holds the two in step. What the
+ * (`packages/design/primitives.css`, `.pipeline-step-item`), and `test/govuk/pipelines.test.ts` holds the two in step. What the
  * lines show is also said in words under each step ("Fed by: step 1, …"), which is what a screen reader reads.
  *
  * **The readers are strict.** A body that is not a pipeline is "could not be read", never a pipeline with no steps or with fewer
- * (rule 2). Every step the Conduit sent is drawn: none is left out and none is counted. `test/default/pipelinesAnswers.test.ts`
+ * (rule 2). Every step the Conduit sent is drawn: none is left out and none is counted. `test/govuk/pipelinesAnswers.test.ts`
  * holds that, with each answer the page must not draw, another pipeline's among them.
  */
 import { KIND_NAMES, mapRows, stageIds } from "./datasetMapWords.js";
@@ -33,7 +33,7 @@ export const PIPELINES_WORDS = {
   sorted: "Sorted by pipeline name.",
   intro: "Choose a pipeline to see its steps.",
   readOnly: "This page only shows pipelines.",
-  openInWorkspace: "To change one, open the Studio in the workspace",
+  changeLater: "Changing a pipeline on these pages comes with the Ingest Studio's pages.",
   empty: "No pipeline loads this dataset yet.",
   facts: (status: string, version: string) => `Status: ${status}. Version: ${version}.`,
   order: "The steps are in order from left to right. Each line joins a step to a step it feeds.",

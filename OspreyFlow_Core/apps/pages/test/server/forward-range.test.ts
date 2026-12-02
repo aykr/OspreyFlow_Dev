@@ -38,8 +38,8 @@ import { generateSecret } from "../support/secret.js";
 vi.setConfig({ testTimeout: 30_000 });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-/** GG6's synthetic archive (`apps/workspace/keyboard/fixtures/map-tiles.pmtiles`), read by path: a real PMTiles file. */
-const ARCHIVE = readFileSync(resolve(HERE, "..", "..", "..", "workspace", "keyboard", "fixtures", "map-tiles.pmtiles"));
+/** GG6's synthetic archive (`apps/pages/test/fixtures/map-tiles.pmtiles`, the React workspace's until 0.7.5 slice D3), read by path: a real PMTiles file. */
+const ARCHIVE = readFileSync(resolve(HERE, "..", "fixtures", "map-tiles.pmtiles"));
 const SOURCE = "/v1/map/local-source/fixture-basemap";
 
 interface Reply {

@@ -13,6 +13,7 @@ import { build } from "esbuild";
 import { buildAssets } from "./assets.mjs";
 import { buildIdentity, identityOn } from "./identity.mjs";
 import { buildSigninAssets } from "../../../packages/themes/govuk/signinAssets.mjs";
+import { copyFrontendTemplates, packStylesheet } from "../../../packages/themes/govuk/pack.mjs";
 import { sharedPackageEntries } from "./sharedEntries.mjs";
 
 const root = join(import.meta.dirname, "..");
@@ -24,8 +25,14 @@ const out = flag === -1 ? join(root, "dist") : resolve(process.argv[flag + 1]);
 const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
 rmSync(out, { recursive: true, force: true });
 execFileSync(process.execPath, [tsc, "-p", "tsconfig.build.json", "--outDir", out], { cwd: root, stdio: "inherit" });
-cpSync(join(root, "tree-default"), join(out, "tree-default"), { recursive: true });
 cpSync(join(root, "tree-govuk"), join(out, "tree-govuk"), { recursive: true });
+// The design-system pack (0.7.5, F4): the theme's components, and GOV.UK Frontend's own templates, which the run-time image holds
+// no other copy of (`server/pack.ts` reads them from here).
+cpSync(join(root, "..", "..", "packages", "themes", "govuk", "ui"), join(out, "packs", "govuk", "ui"), { recursive: true });
+cpSync(join(root, "..", "..", "packages", "themes", "govuk", "frame.njk"), join(out, "packs", "govuk", "frame.njk"));
+// The pack-neutral pages (0.7.5, F4), searched first on the GOV.UK tree.
+cpSync(join(root, "views"), join(out, "views"), { recursive: true });
+copyFrontendTemplates(join(out, "packs", "govuk", "frontend"));
 // The server files that import the shared package (a page's words in the package's own, never written again: the Help page's
 // are `roles.ts`'s) are bundled with the package's source, over what `tsc` wrote: `tsc` checks them against
 // `server/types/glassShared.d.ts` and the compiled service imports no workspace package at run time (the image's run-time stage
@@ -42,12 +49,19 @@ await build({
   logLevel: "warning",
 });
 cpSync(join(root, "FUNCTIONS.yaml"), join(out, "FUNCTIONS.yaml"));
+// Each batch's own function ids (0.7.5, slice L2), read after FUNCTIONS.yaml.
+cpSync(join(root, "functions.d"), join(out, "functions.d"), { recursive: true });
 // The font list, which the glyph route reads for the map's fontstacks (`server/glyphs.ts`, GG5b1): the image carries no `packages/`.
 // Only the `map-glyphs` entries are written, the ones the route reads: the whole list names the GOV.UK identity's face, which no
 // default build may name (slice GF2, scenario FR20).
 const fontList = JSON.parse(readFileSync(join(root, "..", "..", "packages", "design", "fonts.json"), "utf8"));
 writeFileSync(join(out, "fonts.json"), `${JSON.stringify({ fonts: fontList.fonts.filter((entry) => entry.role === "map-glyphs") }, null, 2)}\n`);
-await buildAssets({ outDir: join(out, "assets") });
+// The pack's stylesheet (GOV.UK Frontend's own, less the identity's typeface and crest) joins the one stylesheet, after the design
+// files, so a component's GOV.UK class is styled as GOV.UK Frontend styles it.
+const packCss = join(out, "pack-stylesheet.css");
+writeFileSync(packCss, packStylesheet());
+await buildAssets({ outDir: join(out, "assets"), extraStylesheets: [packCss] });
+rmSync(packCss);
 // The GOV.UK identity's files (slice GF2; ADR-152 decision 14): only for a deployment whose switch is on, never in a default build.
 if (identityOn()) buildIdentity(out);
 // The GOV.UK sign-in page's assets (slice SA1): the stylesheet always, its fonts and images only with the switch on.

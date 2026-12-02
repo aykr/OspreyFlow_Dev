@@ -19,8 +19,8 @@ import type { World } from "../support/studioWorld.js";
 import { connectWorldOf, draft, seedConnect, sourceProfile } from "./connectConduit.js";
 
 /** React's own `percent`, loaded when the test runs; its `ERROR_MESSAGES` read from its file (the constant is not exported). */
-const REACT_PERCENT = new URL("../../../workspace/src/ingest/percent.ts", import.meta.url).href;
-const REACT_PROFILE = new URL("../../../workspace/src/ingest/ProfileScreen.tsx", import.meta.url);
+const REACT_PERCENT = new URL("../react-record/percent.ts", import.meta.url).href;
+const REACT_PROFILE = new URL("../react-record/ProfileScreen.tsx.txt", import.meta.url);
 let reactPercent: (rate: number) => string;
 let reactText: string;
 beforeAll(async () => {

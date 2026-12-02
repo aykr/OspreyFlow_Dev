@@ -32,6 +32,7 @@ import { captureOutput } from "../support/capture.js";
 import { BACKCHANNEL_EVENT } from "../support/fakeKeycloak.js";
 import type { LogoutTokenPlant } from "../support/fakeKeycloak.js";
 import { everythingIn, request, setCookies } from "../support/http.js";
+import { PLAIN_PAGE } from "../support/plainPage.js";
 import { CLIENT_ID, ORIGIN, clearsSessionCookie, csrfOf, expectNoSecret, rig, signInAs, stopRigs } from "../support/providerRig.js";
 import type { Person, Rig } from "../support/providerRig.js";
 
@@ -48,7 +49,7 @@ function sessionKeys(r: Rig): string[] {
 
 /** True while the person's cookie still gets their home page. */
 async function alive(r: Rig, person: Pick<Person, "cookie">): Promise<boolean> {
-  return (await request(r.app).get("/").set("Cookie", person.cookie)).status === 200;
+  return (await request(r.app).get(PLAIN_PAGE).set("Cookie", person.cookie)).status === 200;
 }
 
 function deliver(r: Rig, token: string): ReturnType<ReturnType<typeof request>["post"]> {

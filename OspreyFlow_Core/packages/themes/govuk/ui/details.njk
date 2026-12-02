@@ -1,0 +1,5 @@
+{#- details: summary; text or html. Help a person opens if they need it. -#}
+{% from "govuk/components/details/macro.njk" import govukDetails %}
+{% macro details(p) -%}
+{{ govukDetails({ summaryText: p.summary, text: p.text, html: p.html }) }}
+{%- endmacro %}

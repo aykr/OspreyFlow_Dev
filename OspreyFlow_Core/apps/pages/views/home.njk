@@ -1,0 +1,37 @@
+{#- Home at the service's own `/` (0.7.5 foundation, slice H2; first built as slice HM1, scenario HO). One introductory sentence (who is
+    signed in), then a tile for each place the person's rights open, with who it is for, its sentence, its live summary in place of a
+    picture and its guide (ruling R18, 2 December 2026), and a link to it (REQ-060; no icon, REQ-061); what
+    needs the person (slice NY1, the glossary's "Needs you"); and the recent cases. Written against the pack's named components: no
+    design system's class or file (the seam check). Links and nothing else: it works with scripts off. -#}
+{% extends "layout.njk" %}
+{% from "ui/tiles.njk" import tiles %}
+{% from "ui/table.njk" import table %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% block content %}
+<h1>{{ words.title }}</h1>
+<p>{{ view.identity }}</p>
+{% if view.cards.length %}
+{{ tiles({ items: view.tiles }) }}
+{% elif view.rightsUnread %}<p>{{ words.rightsUnread }}</p>
+{% else %}{{ emptyState({ text: words.noPlace }) }}
+{% endif %}
+{% if view.needs %}<section aria-labelledby="needs-you">
+<h2 id="needs-you">{{ words.needsYou }}</h2>
+{% if view.needs.unread %}<p role="alert">{{ words.needsYouUnread }}</p>
+{% else %}<ul>
+{% for item in view.needs.items %}<li>{% if item.href %}<a href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>
+{% endfor %}</ul>
+{% endif %}<p><a href="/needs-you">{{ words.needsYouAll }}</a></p>
+</section>
+{% endif %}
+<h2 id="recent-cases">{{ words.recent }}</h2>
+{% if view.recent === null %}<p>{{ words.casesUnread }}</p>
+{% elif not view.recent.length %}{{ emptyState({ text: words.noCases, next: { text: words.startCase, href: view.newCaseHref } if view.newCaseHref else none }) }}
+{% else %}
+{%- set rows = [] -%}
+{%- for c in view.recent -%}{%- set rows = (rows.push([{ html: '<a href="' + (c.href | escape) + '">' + (c.name | escape) + '</a>' }, { text: c.level }, { text: c.entities, numeric: true }, { text: c.created }]), rows) -%}{%- endfor -%}
+{%- set head = [] -%}
+{%- for col in words.columns -%}{%- set head = (head.push({ text: col, numeric: loop.index == 3 }), head) -%}{%- endfor -%}
+{{ table({ head: head, rows: rows, firstCellIsHeader: true }) }}
+{% endif %}
+{% endblock %}

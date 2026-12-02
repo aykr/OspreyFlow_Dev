@@ -1,0 +1,9 @@
+{
+  "params": {
+    "title": "Load started",
+    "text": "You can leave this page"
+  },
+  "shows": [
+    "Load started"
+  ]
+}

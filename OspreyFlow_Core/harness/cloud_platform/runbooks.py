@@ -204,9 +204,9 @@ def command_blocks(text: str, *, on_the_platform: bool) -> list[str]:
 
 
 def _fresh_only(values: dict[str, Any]) -> str:
-    """v0.6.0 is installed fresh (`harness.fresh_only`): run over a namespace that already holds a
-    deployment, this runbook stops before anything is changed unless that deployment is at v0.6.0
-    or later. The deployment's release is the `OSPREY_RELEASE_VERSION` in its `ospreyflow-env`
+    """The baseline is installed fresh (`harness.fresh_only`, v0.7.5): run over a namespace that already
+    holds a deployment, this runbook stops before anything is changed unless that deployment is at the
+    baseline or later. The deployment's release is the `OSPREY_RELEASE_VERSION` in its `ospreyflow-env`
     ConfigMap; the one being installed, the render's own."""
     installing = str((values.get("environment") or {}).get("OSPREY_RELEASE_VERSION", ""))
     return f"""This runbook installs a new deployment, or moves one already in the namespace to this release.
@@ -273,11 +273,8 @@ def render_install(config: OspreyConfig, platform: PlatformSettings, values: dic
     if "searchIndex" in values:
         rollouts += "\n" + _SEARCH_REBUILD.rstrip("\n")
     hosts = [r["host"] for r in values["ingress"]["rules"]]
-    # The Glass's own host: the workspace's rule, or `pages`' once a complete GOV.UK tree has
-    # removed the workspace (ADR-152 Amendment 3, I22).
-    glass = next(
-        r["host"] for r in values["ingress"]["rules"] if r["service"] in ("workspace", "pages")
-    )
+    # The Glass's own host: the page service's rule (no React workspace since 0.7.5, slice D2).
+    glass = next(r["host"] for r in values["ingress"]["rules"] if r["service"] == "pages")
     host = cp.registry.split("/")[0]
     claims = cp.claims
     assert claims is not None  # the render refuses this profile without them

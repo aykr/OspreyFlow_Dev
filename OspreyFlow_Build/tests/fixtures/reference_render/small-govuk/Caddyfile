@@ -9,12 +9,14 @@
 }
 
 https://osprey.example.org {
-	reverse_proxy workspace:8080
+	handle {
+		reverse_proxy pages:8090
+	}
 }
 
 https://id.osprey.example.org {
 	handle /assets/govuk/* {
-		reverse_proxy workspace:8080
+		reverse_proxy pages:8090
 	}
 	handle {
 		reverse_proxy keycloak:8080

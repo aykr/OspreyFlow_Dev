@@ -15,8 +15,8 @@
  */
 import type { Request, Response } from "express";
 
-import { HOME_CARD_WORDS, NEEDS_YOU_WORDS, PLACE_NAME, loadHome, placesFor, summariseHome, whenLabel } from "@ospreyflow/glass-shared";
-import type { HomeSummary, PlaceId } from "@ospreyflow/glass-shared";
+import { GUIDE_FOR_PLACE, HOME_CARD_WORDS, NEEDS_YOU_WORDS, PLACE_NAME, isOpenInQueue, loadHome, placesFor, summariseHome, whenLabel } from "@ospreyflow/glass-shared";
+import type { HomeInputs, HomeSummary, PlaceId } from "@ospreyflow/glass-shared";
 
 import { SessionEnded } from "./accessToken.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
@@ -36,11 +36,13 @@ export const HOME_WORDS = {
   noPlace: "Your account opens no place yet. Ask an administrator to give you a role.",
   rightsUnread: "What your account may open could not be read just now, so no place is offered. Sign in again, or try again shortly.",
   recent: "Recent cases",
-  noCases: "No cases to show.",
+  noCases: "No cases to show yet.",
+  startCase: "Start a case",
   casesUnread: "Your cases could not be read just now.",
   columns: ["Case", "Your level", "Entities", "Created"],
   figureUnread: "Its figures could not be read just now.",
-  needsYou: "Needs your attention",
+  needsYou: "Needs you",
+  needsYouAll: "See everything that needs you",
   needsYouUnread: "What needs you could not be read.",
 } as const;
 
@@ -137,6 +139,139 @@ export function cardsFor(places: PlaceId[], summary: HomeSummary | null, served:
   }));
 }
 
+/** Home's card words (ruling R18, 2 December 2026; the owner's sketch `HOME_CARDS_SKETCH_2026-12-02.html`). */
+export const CARD_WORDS = {
+  casesOpen: (n: number): [string, string] => [`${n} ${n === 1 ? "case" : "cases"}`, "open to you"],
+  casesUnread: "Your cases could not be read just now.",
+  continue: "Continue: ",
+  waiting: (n: number): string => `${n === 1 ? "alert" : "alerts"} waiting for you`,
+  openCounted: (n: number): string => `${n === 1 ? "alert" : "alerts"} open in your cases' queues`,
+  team: (inQueue: number, mine: number): string => `${inQueue} in your team's queue, ${mine} claimed by you`,
+  queueUnread: (n: number): string => `The queue of ${n} ${n === 1 ? "case" : "cases"} could not be read.`,
+  heldNone: "No rows held for review",
+  held: (n: number): string => `${n} ${n === 1 ? "row" : "rows"} held for review`,
+  heldUnread: (n: number): string => `The held rows of ${n} ${n === 1 ? "case" : "cases"} could not be read.`,
+  healthyAll: (n: number): string => `All ${n} ${n === 1 ? "service" : "services"} healthy`,
+  healthy: (ok: number, all: number): string => `${ok} of ${all} services healthy`,
+  servicesUnread: "The services could not be asked just now.",
+  adminOnly: "Administrators only",
+  // Rules and alerts has no guide of its own: its chapter is the user guide's §7 (`docs/user-guide.md`), which the Conduit serves to
+  // whoever opens Analyse networks (`services/api/guides.py`'s PLACE_RIGHTS), as every holder of Rules and alerts does: its needed
+  // right, `read_alert_queue`, is one of Analyse networks'.
+  rulesGuide: "Read the user guide's chapter on alerts (PDF)",
+} as const;
+
+export interface SummaryLine {
+  strong?: string;
+  text: string;
+  tick?: boolean;
+  link?: { text: string; href: string };
+}
+
+export interface HomeTile {
+  title: string;
+  href: string | null;
+  label: string | null;
+  lead: string;
+  text: string;
+  figure: { value: string; words: string } | null;
+  lines: SummaryLine[];
+  guide: { text: string; href: string } | null;
+}
+
+const readable = <T>(value: T | "unreadable" | undefined): value is T => value !== undefined && value !== "unreadable";
+
+/** Analyse networks: the cases open to the person, and Continue: to their last case while their own list still has it (rule 3). */
+function glassLines(inputs: HomeInputs, lastCaseId: string | null): SummaryLine[] {
+  if (!readable(inputs.cases)) return [{ text: CARD_WORDS.casesUnread }];
+  const [strong, text] = CARD_WORDS.casesOpen(inputs.cases.length);
+  const lines: SummaryLine[] = [{ strong, text }];
+  const last = lastCaseId === null ? undefined : inputs.cases.find((c) => c.id === lastCaseId);
+  if (last !== undefined) lines.push({ text: CARD_WORDS.continue, link: { text: last.name, href: `/cases?case=${encodeURIComponent(last.id)}` } });
+  return lines;
+}
+
+/** Rules and alerts: the alerts waiting for the person (open in a team queue, or claimed by them: the shared summary's own "needs
+ * you" rows), large, and the team-queue line; for a reader refused the rows, the open count alone. Nothing where nothing was read. */
+function rulesSummary(inputs: HomeInputs): { figure: HomeTile["figure"]; lines: SummaryLine[] } {
+  const figures = Object.values(inputs.perCase);
+  const queues = figures.filter((f) => f.alerts !== undefined);
+  const counted = figures.filter((f) => f.alerts === undefined && f.alertCounts !== undefined);
+  if (queues.length > 0) {
+    let waiting = 0;
+    let inQueue = 0;
+    let mine = 0;
+    let unread = 0;
+    for (const f of queues) {
+      if (!readable(f.alerts)) {
+        unread += 1;
+        continue;
+      }
+      for (const { alert } of f.alerts) {
+        const own = alert.status === "claimed" && alert.assignee === inputs.me;
+        if (isOpenInQueue(alert.status)) inQueue += 1;
+        if (own) mine += 1;
+        if (alert.status === "open" || own) waiting += 1;
+      }
+    }
+    const lines: SummaryLine[] = [{ text: CARD_WORDS.team(inQueue, mine) }];
+    if (unread > 0) lines.push({ text: CARD_WORDS.queueUnread(unread) });
+    return { figure: { value: String(waiting), words: CARD_WORDS.waiting(waiting) }, lines };
+  }
+  if (counted.length > 0) {
+    let open = 0;
+    let unread = 0;
+    for (const f of counted) {
+      if (!readable(f.alertCounts)) unread += 1;
+      else open += f.alertCounts.open + f.alertCounts.claimed + f.alertCounts.closing;
+    }
+    return { figure: { value: String(open), words: CARD_WORDS.openCounted(open) }, lines: unread > 0 ? [{ text: CARD_WORDS.queueUnread(unread) }] : [] };
+  }
+  return { figure: null, lines: [] };
+}
+
+/** Load data: the rows held for review alone. The domain model's "n of m types mapped" waits for batch 1's dataset map (R18). */
+function heldLines(inputs: HomeInputs): SummaryLine[] {
+  const helds = Object.values(inputs.perCase).filter((f) => f.held !== undefined);
+  if (helds.length === 0) return [];
+  let held = 0;
+  let unread = 0;
+  for (const f of helds) {
+    if (!readable(f.held)) unread += 1;
+    else held += f.held.filter((h) => h.status === "held").length;
+  }
+  const lines: SummaryLine[] = [held === 0 ? { tick: true, text: CARD_WORDS.heldNone } : { text: CARD_WORDS.held(held) }];
+  if (unread > 0) lines.push({ text: CARD_WORDS.heldUnread(unread) });
+  return lines;
+}
+
+/** Admin: the services' health in one line. */
+function adminLines(summary: HomeSummary, inputs: HomeInputs): SummaryLine[] {
+  if (inputs.system === undefined) return [];
+  if (summary.services === null) return [{ text: CARD_WORDS.servicesUnread }];
+  const ok = summary.services.filter((s) => s.ok).length;
+  const all = summary.services.length;
+  return [ok === all ? { tick: true, text: CARD_WORDS.healthyAll(all) } : { text: CARD_WORDS.healthy(ok, all) }];
+}
+
+/** Home's tiles (ruling R18): for each place the rights open, its task name, who it is for, its sentence, its live summary and its
+ * guide, drawn by the pack's `tiles`. */
+export function homeTiles(places: PlaceId[], inputs: HomeInputs, summary: HomeSummary, served: ReadonlySet<string>, lastCaseId: string | null): HomeTile[] {
+  return cardsFor(places, null, served).map((card, i) => {
+    const place = places[i] as PlaceId;
+    const rules = place === "rules" ? rulesSummary(inputs) : { figure: null, lines: [] };
+    const lines = place === "glass" ? glassLines(inputs, lastCaseId) : place === "ingest" ? heldLines(inputs) : place === "admin" ? adminLines(summary, inputs) : rules.lines;
+    const own = GUIDE_FOR_PLACE[place];
+    const guide =
+      own !== undefined
+        ? { text: own.words, href: `/v1/guides/${own.id}` }
+        : place === "rules" && places.includes("glass")
+          ? { text: CARD_WORDS.rulesGuide, href: "/v1/guides/user" }
+          : null;
+    return { title: card.name, href: card.href, label: place === "admin" ? CARD_WORDS.adminOnly : null, lead: card.who, text: card.what, figure: rules.figure, lines, guide };
+  });
+}
+
 function rightsOf(body: unknown): Set<string> | null {
   const rights = (body as { rights?: unknown } | null)?.rights;
   return Array.isArray(rights) && rights.every((r) => typeof r === "string") ? new Set(rights as string[]) : null;
@@ -209,6 +344,10 @@ export function homeHandler(served: ReadonlySet<string>) {
       view: {
         identity: HOME_WORDS.signedIn(auth.displayName, clearance),
         cards: cardsFor(places, summary, served),
+        // 0.7.5 (slice H2; ruling R18): the tiles the pack draws, one per place (REQ-060), each with its live summary and guide, and
+        // where a first case is started (REQ-040).
+        tiles: homeTiles(places, inputs, summary, served, req.session.lastCaseId ?? null),
+        newCaseHref: rights?.has("create_case") ? "/cases?new=1" : null,
         rightsUnread: rights === null,
         recent,
         needs: needsYouView(needs, served),

@@ -314,7 +314,7 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(writeCountProblems(writes(w.conduit), 1)).toEqual([]);
     // The choices in order: Save as a view (its form, the name filled), then Save a smaller view…, then the way back.
     const choices = stopsOf(res.text).slice(3);
-    expect(choices).toEqual(["input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, W.saveSmaller, W.toConversation, "Back to the case", "Back to Home", "Accessibility statement", "Cookies"]);
+    expect(choices).toEqual(["input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, W.saveSmaller, W.toConversation, "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
     expect(actionForms(res.text).map((f) => [f.action, f.answer, f.name])).toEqual([["save", SHOWN, shownName]]);
     expect(mainOf(res.text)).toContain(`href="/cases?case=${CASE}#saved-views"`);
     expect(itemIdProblems(res.text)).toEqual([]);
@@ -457,37 +457,32 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(calls(w.conduit)).not.toEqual([]);
   });
 
-  it("AC69: answerIds and answerViewName are the shared package's; the workspace's file imports them and writes neither again (I11)", () => {
+  it("AC69: answerIds and answerViewName are the shared package's; the page imports them (I11)", () => {
     const shared = read("packages", "glass-shared", "src", "questions", "answerActions.ts");
     const index = read("packages", "glass-shared", "src", "index.ts");
-    const react = read("apps", "workspace", "src", "questions", "AnswerActions.tsx");
-    const problems = (tsx: string): string[] => {
+    const problems = (sharedText: string): string[] => {
       const found: string[] = [];
-      for (const fn of ["answerIds", "answerViewName"]) {
-        if (!shared.includes(`export function ${fn}(`)) found.push(`the shared package does not define ${fn}`);
-        if (tsx.includes(`function ${fn}(`)) found.push(`the workspace writes ${fn} again`);
-      }
-      if (!/import \{[^}]*\banswerIds\b[^}]*\banswerViewName\b[^}]*\} from "@ospreyflow\/glass-shared";/.test(tsx)) found.push("the workspace does not import the two from the package");
+      for (const fn of ["answerIds", "answerViewName"]) if (!sharedText.includes(`export function ${fn}(`)) found.push(`the shared package does not define ${fn}`);
       if (!index.includes('export * from "./questions/answerActions";')) found.push("the package's index does not export them");
       return found;
     };
-    expect(problems(react)).toEqual([]);
+    expect(problems(shared)).toEqual([]);
     expect(answerViewName("Who is Vance linked to?")).toBe(shownName);
-    // The plant: the function written again in the workspace's file.
-    expect(problems(`${react}\nexport function answerIds(entry: unknown) { return entry; }\n`)).not.toEqual([]);
+    // The plant: the function taken out of the package (the React workspace that also imported them went in 0.7.5 slice D3).
+    expect(problems(shared.replace("export function answerIds(", "function answerIdsGone("))).not.toEqual([]);
   });
 
   it("AC70: each action's form is a stop in the page's order, its name labelled, and the page needs no script", async () => {
     const editor = await getAs(await signedIn());
     expect(stopsOf(editor.text)).toEqual([
-      "Skip to main content", "The Glass", "Sign out", "Your account", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%",
+      "Skip to main content", "Analyse networks", "Sign out", "Your account", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%",
       `${W.showAll} for “Who is Vance linked to?”`, "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`,
       `${W.showAll} for “Where is the Kestrel mentioned?”`, "input view-name-5", `${W.saveAsView} for “Where is the Kestrel mentioned?”`,
-      "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies",
+      "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service",
     ]);
     expect(/<script\b(?![^>]*type="application\/json")/.test(editor.text) || /\son[a-z]+\s*=/i.test(editor.text) || /\sstyle\s*=/i.test(editor.text)).toBe(false);
     const viewer = await getAs(await signedIn({ as: "junior" }));
-    expect(stopsOf(viewer.text)).toEqual(["Skip to main content", "The Glass", "Sign out", "Your account", "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, "input view-name-4", `${W.saveAsView} for “Where is the Kestrel mentioned?”`, "Back to the case", "Back to Home", "Accessibility statement", "Cookies"]);
+    expect(stopsOf(viewer.text)).toEqual(["Skip to main content", "Analyse networks", "Sign out", "Your account", "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`, "input view-name-4", `${W.saveAsView} for “Where is the Kestrel mentioned?”`, "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
     // With scripts off, Show all lands on the live page's sentence that the graph needs scripts, after the banner.
     const w = await signedIn();
     await show(w, SHOWN);
@@ -495,7 +490,7 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(live.indexOf(W.put(3))).toBeGreaterThan(-1);
     expect(live.indexOf(W.needsScripts)).toBeGreaterThan(live.indexOf(W.put(3)));
     // The plant: a button out of the tab order.
-    expect(stopsOf(planted(editor.text, 'value="show">', 'value="show" tabindex="-1">'))).toHaveLength(18);
+    expect(stopsOf(planted(editor.text, 'value="show">', 'value="show" tabindex="-1">'))).toHaveLength(stopsOf(editor.text).length - 1);
   });
 
   it("AC71: the live page's module selects the answer's nodes that are on the canvas, in the answer's order, and nothing for any other answer", () => {

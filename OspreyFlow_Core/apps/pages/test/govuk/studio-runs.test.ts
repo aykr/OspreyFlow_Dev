@@ -29,7 +29,7 @@ interface Shared {
   rowCells(runs: readonly RunRow[], days: readonly string[], scheduled: boolean): { day: string; state: string; runs: RunRow[] }[];
   STATE_WORDS: Record<string, string>;
 }
-const REACT_GRID = new URL("../../../workspace/src/ingest/runs/runsGrid.ts", import.meta.url).href;
+const REACT_GRID = new URL("../react-record/runsGrid.ts", import.meta.url).href;
 let shared: Shared;
 beforeAll(async () => {
   shared = (await import(/* @vite-ignore */ REACT_GRID)) as Shared;
@@ -244,14 +244,10 @@ describe("The Runs place on the GOV.UK tree (Scenario RN)", () => {
     expect(runsCalls(w)[0]?.headers["authorization"]).toBe(`Bearer ${w.me.token}`);
   });
 
-  it("RN9: the GOV.UK Runs tab opens this page; the Default tree's tab is unchanged and has no such page", async () => {
+  it("RN9: the GOV.UK Runs tab opens this page", async () => {
     const w = await make();
     const nav = /<nav aria-label="Ingest Studio places">([\s\S]*?)<\/nav>/.exec((await w.get(`/studio?case=${CASE_ID}`)).text)?.[1] ?? "";
     expect(nav).toContain(`href="/studio/runs?case=${CASE_ID}"`);
-    const onDefault = await make({}, { tree: "default" });
-    const defaultNav = /<nav aria-label="Ingest Studio places">([\s\S]*?)<\/nav>/.exec((await onDefault.get(`/studio?case=${CASE_ID}`)).text)?.[1] ?? "";
-    expect(defaultNav).not.toContain("/studio/runs");
-    expect((await onDefault.get(PAGE)).status).toBe(404);
     expect(DATASET_NAME).toBe("Harbour prison extract (synthetic)");
   });
 });

@@ -20,7 +20,8 @@ shared package: it passes with the real lines and fails, naming the missing path
 Nothing builds the image in CI yet, so this is the only thing that would notice a COPY line that was left out.
 
 **Item 6, the gates read `apps/pages`.** Each of `ui_words_check`, `design_check`, `colour_drift_check` and
-`no_branches_check` is given a planted violation under a copy of the pages roots, in each of the four roots (the GOV.UK tree's, `tree-govuk`, joined them in slice GR2a), and flags
+`no_branches_check` is given a planted violation under a copy of the pages roots, in each of the four roots (the GOV.UK tree's, `tree-govuk`, joined them in slice GR2a; the pack-neutral
+`views`, where 0.7.5 moves each page as it is converted to the design-system pack, joined them in H2), and flags
 it; the same copy without it is clean. `client_name_check` reads every tracked file and so reads the pages already: that
 is shown with a planted name in each root. The copy walker of `test_copy_says_no_client.py` reads the four roots. The walkers of
 `test_people_section_words.py` (the "Admin › People" name) and `test_guide_navigation_words.py` (the old view words)
@@ -31,7 +32,7 @@ copy named `.html` and puts the template's own path back on what it finds (`test
 plants an inline side stripe in a template and shows it flagged; without the reader it is not).
 
 **The folders this test walks** (the conductor's scan-map row): under `OspreyFlow_Core`, `apps/pages/dist` (the build it
-makes itself, in a temporary folder, never the real one), `apps/pages/tree-default`, `apps/pages/tree-govuk`, `apps/pages/modules` and
+makes itself, in a temporary folder, never the real one), `apps/pages/tree-default`, `apps/pages/tree-govuk`, `apps/pages/views`, `apps/pages/modules` and
 `apps/pages/server/views` (copied into temporary folders, to plant in), `packages/design` and the files of the image's
 builder stage (copied); and `apps/pages/Dockerfile`, `.dockerignore`. It never writes into the repository.
 """
@@ -67,8 +68,8 @@ DESIGN = CORE / "packages" / "design"
 DOCKERFILE = (PAGES / "Dockerfile").read_text(encoding="utf-8")
 ASSETS_SCRIPT = PAGES / "scripts" / "assets.mjs"
 PAGES_ROOTS = (
-    "apps/pages/tree-default",
     "apps/pages/tree-govuk",
+    "apps/pages/views",
     "apps/pages/modules",
     "apps/pages/server/views",
 )
@@ -178,7 +179,7 @@ def _plant_real_core(tmp: Path, built: Built) -> Path:
     """A folder shaped like the checkout: the build above, and the real templates the scan also reads."""
     core = tmp / "core"
     shutil.copytree(built.out, core / "apps" / "pages" / "dist" / "assets")
-    shutil.copytree(PAGES / "tree-default", core / "apps" / "pages" / "tree-default")
+    shutil.copytree(PAGES / "views", core / "apps" / "pages" / "views")
     shutil.copy(PAGES / "package.json", core / "apps" / "pages" / "package.json")
     return core
 
@@ -221,11 +222,12 @@ def test_gds_transport_in_the_default_build_is_flagged_in_each_shape(
         (folder / "bold-b542beb274-v2.woff2").write_bytes(b"wOF2")
 
     def template(pages: Path) -> None:
-        layout_path = pages / "tree-default" / "layout.njk"
+        layout_path = pages / "views" / "layout.njk"
         text = layout_path.read_text(encoding="utf-8")
-        link = '<link rel="stylesheet" href="/assets/govuk/govuk-frontend.min.css">\n</head>'
-        assert "</head>" in text
-        layout_path.write_text(text.replace("</head>", link, 1), encoding="utf-8")
+        head = '{% extends "frame.njk" %}'
+        link = '<link rel="stylesheet" href="/assets/govuk/govuk-frontend.min.css">\n' + head
+        assert head in text
+        layout_path.write_text(text.replace(head, link, 1), encoding="utf-8")
 
     for name, write in (
         ("stylesheet", stylesheet),
@@ -271,17 +273,13 @@ def _local_sources(dockerfile: str, stage: str) -> list[str]:
 BUILDER_SOURCES = [
     "package.json",
     "package-lock.json",
-    "apps/workspace/package.json",
-    "apps/harness/package.json",
     "apps/pages/package.json",
     "packages/glass-shared/package.json",
     "packages/design",
     "packages/glass-shared/src",
     "packages/schemas/generated",
-    # The GOV.UK sign-in page's assets (slice SA1): the theme's builder, and the one workspace script whose stylesheet rules it
-    # imports, by name (never the workspace's source).
+    # The GOV.UK sign-in page's assets (slice SA1): the theme's builder.
     "packages/themes",
-    "apps/workspace/scripts/sync_govuk_assets.mjs",
     "apps/pages",
 ]
 
@@ -289,10 +287,10 @@ BUILDER_SOURCES = [
 def test_the_builder_stage_copies_what_the_bundle_needs_and_no_more() -> None:
     sources = _local_sources(DOCKERFILE, "builder")
     assert sorted(sources) == sorted(BUILDER_SOURCES), sorted(set(sources) ^ set(BUILDER_SOURCES))
-    # Nothing broad, and nothing of the workspace's source or the Conduit's: the image is built from what it needs.
+    # Nothing broad, and nothing of the Conduit's or the harness's: the image is built from what it needs.
     for source in sources:
-        assert source not in {".", "./", "apps", "packages", "apps/workspace", "services"}, source
-        assert not source.startswith(("apps/workspace/src", "services", "harness")), source
+        assert source not in {".", "./", "apps", "packages", "services"}, source
+        assert not source.startswith(("services", "harness")), source
     # The sources come after the manifests, so `npm ci` still caches across a source-only change.
     install = DOCKERFILE.index("RUN npm ci --workspace apps/pages")
     for late in (
@@ -373,6 +371,28 @@ def _materialise(ctx: Path, copies: list[tuple[list[str], str, bool]]) -> None:
     for name, folder in (("glass-shared", "packages/glass-shared"), ("pages", "apps/pages")):
         if (ctx / folder).is_dir():
             (own / name).symlink_to(ctx / folder)
+    # The stage's `npm ci` also makes a workspace's own `node_modules` where the lock nests a
+    # dependency under it: since D3 the lock puts `@sigma/export-image` and `sigma` under
+    # `apps/pages/node_modules` alone (review M6, 2 December 2026). `.dockerignore` keeps the
+    # checkout's out of `COPY apps/pages`, so the stage's own survives that COPY. Each workspace
+    # whose manifest the stage copies before its `npm ci` gets its nested folder here, linked entry
+    # by entry as the root's is.
+    workspaces = [
+        source.removesuffix("/package.json")
+        for sources, _destination, other in copies
+        if not other
+        for source in sources
+        if source.endswith("/package.json")
+    ]
+    for folder in workspaces:
+        nested = CORE / folder / "node_modules"
+        if not nested.is_dir():
+            continue
+        target = ctx / folder / "node_modules"
+        target.mkdir(parents=True, exist_ok=True)
+        for entry in nested.iterdir():
+            if entry.name not in {"@ospreyflow", ".bin", ".package-lock.json"}:
+                (target / entry.name).symlink_to(entry)
 
 
 PROBE = 'import { PRODUCT_STATEMENT } from "@ospreyflow/glass-shared";\ndocument.title = PRODUCT_STATEMENT;\n'
@@ -428,26 +448,26 @@ def _core_with(tmp: Path, files: dict[str, str]) -> Path:
 
 def test_the_pages_roots_are_the_ones_the_layout_names() -> None:
     assert tuple(layout.PAGES_COPY_ROOTS) == PAGES_ROOTS
-    assert (PAGES / "tree-default" / "layout.njk").is_file()
+    assert (PAGES / "views" / "home.njk").is_file()
 
 
 #: Each root, the file a violation would be written in, and the copy a template or a module writes it in.
 PLANTS = {
     "ui_words": {
-        "apps/pages/tree-default/x.njk": "{% block content %}\n<h1>Review the target model</h1>\n{% endblock %}\n",
         "apps/pages/tree-govuk/x.njk": "{% block content %}\n<h1>Review the target model</h1>\n{% endblock %}\n",
+        "apps/pages/views/x.njk": '{% extends "frame.njk" %}\n{% block content %}\n<p>Open the target model.</p>\n{% endblock %}\n',
         "apps/pages/modules/x.ts": 'export const label = "Target model";\n',
         "apps/pages/server/views/x.njk": "<p>Edit the\n   target model here.</p>\n",
     },
     "colour_drift": {
-        "apps/pages/tree-default/x.njk": '<svg><path fill="#ff00aa" d="M0 0"/></svg>\n',
         "apps/pages/tree-govuk/x.njk": '<svg><path fill="#ff00aa" d="M0 0"/></svg>\n',
+        "apps/pages/views/x.njk": '<div style="background: #a1b2c3">A tile</div>\n',
         "apps/pages/modules/x.ts": 'export const stripe = "rgba(12, 34, 56, 0.5)";\n',
         "apps/pages/server/views/x.njk": '<rect fill="#12ab34"/>\n',
     },
     "no_branches": {
-        "apps/pages/tree-default/x.njk": '<a href="/v1/investigations/{{ id }}/branch-by-filter">Branch</a>\n',
         "apps/pages/tree-govuk/x.njk": '<a href="/v1/investigations/{{ id }}/branch-by-filter">Branch</a>\n',
+        "apps/pages/views/x.njk": "<p>Branch the case from {{ name }}</p>\n",
         "apps/pages/modules/x.ts": "export const branchNodes = () => [];\n",
         "apps/pages/server/views/x.njk": "<li>Branch of {{ name }}</li>\n",
     },
@@ -459,7 +479,7 @@ def _words_found(
 ) -> tuple[int, str]:
     none = core / "none"
     monkeypatch.setattr(ui_words_check, "PAGES_ROOTS", tuple(core / r for r in PAGES_ROOTS))
-    for name in ("GLASS_SRC", "DESIGN_PACKAGE", "SHARED_SRC"):
+    for name in ("DESIGN_PACKAGE", "SHARED_SRC"):
         monkeypatch.setattr(ui_words_check, name, none)
     code = ui_words_check.main()
     return code, capsys.readouterr().out
@@ -533,7 +553,7 @@ SIDE_STRIPE = (
 
 @pytest.mark.parametrize(
     "path",
-    ["apps/pages/tree-default/x.njk", "apps/pages/tree-govuk/x.njk", "apps/pages/server/views/x.njk"],
+    ["apps/pages/tree-govuk/x.njk", "apps/pages/views/x.njk", "apps/pages/server/views/x.njk"],
 )
 def test_a_template_is_read_by_the_design_detector(
     path: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -567,14 +587,14 @@ def test_the_design_detector_reads_a_module_and_a_template_through_main(
     monkeypatch.setattr(design_check, "copy_drift", lambda *_a, **_k: False)
     (core / "DESIGN.md").write_text("x", encoding="utf-8")
     assert design_check.main() == 0
-    (core / "apps/pages/tree-default/x.njk").write_text(SIDE_STRIPE, encoding="utf-8")
+    (core / "apps/pages/tree-govuk/x.njk").write_text(SIDE_STRIPE, encoding="utf-8")
     assert design_check.main() == 1
-    assert "apps/pages/tree-default/x.njk" in capsys.readouterr().out
+    assert "apps/pages/tree-govuk/x.njk" in capsys.readouterr().out
 
 
 CLIENT_PLANTS = {
-    "apps/pages/tree-default/x.njk": f"<p>Prepared for {SYNTHETIC_CLIENT}.</p>\n",
     "apps/pages/tree-govuk/x.njk": f"<p>Prepared for {SYNTHETIC_CLIENT}.</p>\n",
+    "apps/pages/views/x.njk": f"<p>Cases for {SYNTHETIC_CLIENT}</p>\n",
     "apps/pages/modules/x.ts": f'export const label = "{SYNTHETIC_CLIENT}";\n',
     "apps/pages/server/views/x.njk": f"<p>{SYNTHETIC_CLIENT}</p>\n",
 }
@@ -603,8 +623,8 @@ def test_the_client_name_check_reads_the_pages_roots(
 
 
 COPY_PLANTS = {
-    "apps/pages/tree-default/x.njk": "<p>The client's connection strength is to be confirmed.</p>\n",
     "apps/pages/tree-govuk/x.njk": "<p>The client's connection strength is to be confirmed.</p>\n",
+    "apps/pages/views/x.njk": "<p>No cases to show yet (TBC).</p>\n",
     "apps/pages/modules/x.ts": 'export const note = "TBC with the owner";\n',
     "apps/pages/server/views/x.njk": "<p>Not confirmed.</p>\n",
 }

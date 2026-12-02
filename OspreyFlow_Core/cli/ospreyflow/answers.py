@@ -1,7 +1,7 @@
 """The install answers file, `install.yaml` (`06_DECISIONS.md` ADR-114 Amendment 3 decision 5): what
-every question writes — the guided page, the prompts, or a hand-written file passed to
-`ospreyflow install --config` — and the `osprey.yaml` it becomes. One file, so a person at the page,
-a person at the prompts and CI install the same way.
+every question writes — the prompts, or a hand-written file passed to `ospreyflow install
+--config` — and the `osprey.yaml` it becomes. One file, so a person at the prompts and CI install
+the same way. (The guided page that wrote it too went in 0.7.5, R12.)
 
     mode: lite                     # lite | small | enterprise
     components:
@@ -203,9 +203,9 @@ def _appearance(section: Mapping[str, Any], starter: starters.Starter | None) ->
         if starter.govuk and chosen["brand"] == "govuk":
             chosen.setdefault("phase", starters.DEFAULT_PHASE)  # a new service is not yet live
     brand = chosen.get("brand")
-    if brand is not None and brand not in starters.THEMES:
+    if brand is not None and brand not in starters.BRANDS:
         raise AnswersRefused(
-            f"appearance.brand is one of {', '.join(starters.THEMES)}, not {brand!r}"
+            f"appearance.brand is one of {', '.join(starters.BRANDS)}, not {brand!r}"
         )
     phase = chosen.get("phase")
     if phase is not None and phase not in starters.PHASES:
@@ -614,7 +614,7 @@ def osprey_config(answers: Answers, base: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(loaded, dict):
             raise AnswersRefused(f"{answers.config} does not hold settings")
         if answers.appearance:
-            # ADR-138: the guided page installs from its draft; the look is a Mode-screen answer.
+            # ADR-138: a settings file given whole still takes the look the install was asked for.
             loaded["appearance"] = {**(loaded.get("appearance") or {}), **answers.appearance}
         if answers.grading_scheme is not None:
             loaded["grading"] = {**(loaded.get("grading") or {}), "scheme": answers.grading_scheme}

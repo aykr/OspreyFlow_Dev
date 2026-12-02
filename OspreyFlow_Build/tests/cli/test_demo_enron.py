@@ -139,14 +139,12 @@ def test_an_install_never_adds_enron_and_says_how_to(
     assert rig.runner.calls == []
 
 
-def test_the_pack_list_marks_enron_as_real_data_and_the_install_page_leaves_it_out() -> None:
-    from harness import install_page
+def test_the_pack_list_marks_enron_as_real_data() -> None:
     from scripts import demo_packs
 
     (enron,) = [p for p in demo_packs.packs() if p.id == "enron"]
     assert enron.real_data is True
     assert all(not p.real_data for p in demo_packs.packs() if p.id != "enron")
-    assert "enron" not in [row["id"] for row in install_page._pack_rows()]
 
 
 # --- never in CI (Amendment 23 point 1) --------------------------------------------------------

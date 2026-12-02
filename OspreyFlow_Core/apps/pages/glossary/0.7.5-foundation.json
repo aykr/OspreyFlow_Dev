@@ -1,0 +1,42 @@
+{
+  "//": "The glossary's foundation terms (0.7.5, slice H1; REQ-050, REQ-051). Each later batch adds its terms in a file of its own here. The place names are the owner's words of 1 December 2026 until research answers (RSQ-07).",
+  "terms": [
+    {
+      "term": "Analyse networks",
+      "means": "The place where you open a case and find, draw and read the network of people, places, things and events in it.",
+      "replaces": ["The Glass", "the Glass"]
+    },
+    {
+      "term": "Load data",
+      "means": "The place where data is brought in: its sources, the pipelines that load them, the domain model and the releases.",
+      "replaces": ["Ingest Studio"]
+    },
+    {
+      "term": "Rules and alerts",
+      "means": "The place where you work the alerts that rules and watches raise, and see what raises them.",
+      "replaces": ["Rules and Monitoring"]
+    },
+    {
+      "term": "Admin",
+      "means": "The place where an administrator looks after people, roles, teams, datasets, models, maps and the running service."
+    },
+    {
+      "term": "Pipeline",
+      "means": "A set of steps that loads one source into a dataset. The word used inside Load data.",
+      "replaces": ["recipe", "Recipe"]
+    },
+    {
+      "term": "Needs you",
+      "means": "The things waiting for you to decide or act on, shown at the top of every page and on Home.",
+      "replaces": ["Needs your attention"]
+    },
+    {
+      "term": "Case",
+      "means": "A piece of investigative work: the data it reads, who works on it, and what they have found."
+    },
+    {
+      "term": "Dataset",
+      "means": "A named body of loaded data that one or more cases read."
+    }
+  ]
+}

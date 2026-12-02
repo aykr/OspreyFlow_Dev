@@ -622,3 +622,38 @@ def test_the_restore_check_does_not_read_the_weights_file(
 
     with pytest.raises(restore.RestoreRefused):
         restore.check_schema_compatibility({"schema_versions": {"ontology": "0-not-this"}})
+
+
+# --- a laptop install's own authority is in no set (R13, the owner's ruling of 2 December 2026)
+
+
+def test_the_set_holds_no_part_of_the_deployments_own_certificate_authority(
+    deployment: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, api_volume: Path
+) -> None:
+    """R13: a laptop install's authority (`pki/`, `harness.local_ca`) lives beside the compose file
+    the backup reads, and the set carries none of it: no key by name or by its bytes, no `pki`
+    folder, no manifest entry. After a restore the install makes a new authority
+    (`test_local_ca.py::test_a_root_without_its_key_is_made_again_with_a_new_leaf`). Violated by
+    any item that copies the deployment's folder, or its `pki/`, into the set. The real
+    `run_backup`, every store faked but the configuration, which reads the deployment's folder."""
+    from harness import local_ca
+
+    folder = deployment.parent
+    local_ca.ensure(folder / local_ca.FOLDER, ("ospreyflow.localhost", "id.ospreyflow.localhost"))
+    (folder / "realm.json").write_text("{}\n", encoding="utf-8")
+    secrets = {name: (folder / local_ca.FOLDER / name).read_bytes() for name in local_ca.PRIVATE}
+    _every_other_store_faked(monkeypatch)
+    # The configuration item runs as it is, less the owner's `osprey.yaml` (R14).
+    kept = tuple(item for item in backup.CONFIGURATION_SOURCES if item[0] != "config/osprey.yaml")
+    monkeypatch.setattr(backup, "CONFIGURATION_SOURCES", kept)
+
+    target = _take_a_set(deployment, tmp_path / "sets")
+
+    held = [path for path in target.rglob("*") if path.is_file()]
+    assert (target / "config" / "compose.yaml").is_file(), "the configuration item ran"
+    assert not [p for p in held if p.name in local_ca.MODES or local_ca.FOLDER in p.parts]
+    for path in held:
+        data = path.read_bytes()
+        assert not [name for name, key in secrets.items() if key in data], path
+    manifest = json.loads((target / "manifest.json").read_text(encoding="utf-8"))
+    assert not [e["path"] for e in manifest["files"] if local_ca.FOLDER in Path(e["path"]).parts]

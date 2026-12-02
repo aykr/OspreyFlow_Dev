@@ -9,8 +9,8 @@ window.OSPREY_GOVUK = {"serviceName": "Example Service", "organisation": "Exampl
    2026): the service is named in the page title, "<service> – GOV.UK", as on the Glass
    (`brandTitle` in `packages/glass-shared/src/brand/brand.ts`, whose fallbacks this follows).
 
-   HEADER and FOOTER are the Glass's own components (`apps/workspace/src/brand/govuk/GovukHeader.tsx`
-   and `GovukFooter.tsx`) rendered to static markup; `govukChrome.test.tsx` fails if they drift. The
+   HEADER and FOOTER are the GOV.UK header and footer as the React workspace's components rendered them to static markup
+   (kept as they were when 0.7.5 slice D3 deleted the workspace and the test that held them to it). The
    service name, organisation and the Glass's address arrive in `window.OSPREY_GOVUK`, written by
    the harness, and go into the page as text, never as markup. Plain ES5, put in the page as it is. */
 (function () {

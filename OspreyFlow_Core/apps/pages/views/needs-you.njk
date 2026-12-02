@@ -1,0 +1,13 @@
+{#- Needs you, a page of its own (0.7.5 foundation, slice H3): what waits for the person, each a link where the page that settles it is
+    served. Reached from Home's Needs you section and from the launcher. -#}
+{% extends "layout.njk" %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% block content %}
+<h1>{{ words.needsYouTitle }}</h1>
+{% if view === null %}{{ emptyState({ text: words.nothing }) }}
+{% elif view.unread %}<p role="alert">{{ words.needsYouUnread }}</p>
+{% else %}<p>{{ words.needsYouLead }}</p>
+<ul>
+{% for item in view.items %}<li>{% if item.href %}<a href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>
+{% endfor %}</ul>
+{% endif %}{% endblock %}

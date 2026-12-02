@@ -1,7 +1,7 @@
 """The user guide's §7.5 sentence on *What raises alerts* and a stopped hotlist or watch (v0.6.0
-#14), held to the code: the panel shows `stopped_why` under *Stopped* for a stopped row, the
-inventory fills it for hotlists and watched patterns only, and a rule's row carries none (the
-orchestrator's ruling, 15 November 2026). Red first: the guide's plant in
+#14), held to the code: the inventory fills `stopped_why` for hotlists and watched patterns only, and
+a rule's row carries none (the orchestrator's ruling, 15 November 2026). (Until 0.7.5 slice D3 the React
+panel's showing it under *Stopped* was held too; the panel went with the workspace.) Red first: the guide's plant in
 `process/lanes/rules/v060-i14-stopped-why/plants.py`."""
 
 from __future__ import annotations
@@ -30,10 +30,6 @@ def test_the_guide_says_what_raises_alerts_shows_why_and_a_rule_says_nothing_mor
 
 
 def test_the_code_does_what_the_guide_says() -> None:
-    panel = _fold(
-        (CORE / "apps/workspace/src/alerts/AlertSourcesPanel.tsx").read_text(encoding="utf-8")
-    )
-    assert 'key === "state" && s.state === "stopped" && s.stopped_why' in panel
     inventory = _fold((CORE / "services/api/alert_sources.py").read_text(encoding="utf-8"))
     assert 'stopped_why=hotlist.stopped_why if hotlist.status != "active" else None' in inventory
     assert 'stopped_why=monitor.stopped_why if monitor.status != "active" else None' in inventory

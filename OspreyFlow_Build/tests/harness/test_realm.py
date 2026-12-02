@@ -16,9 +16,7 @@ from harness.realm import (
     DEMO_ADMIN_SUBJECT,
     DEMO_ANALYST_SUBJECT,
     GLASS_CLIENT_ID,
-    HARNESS_CLIENT_ID,
     HARNESS_PORT,
-    HARNESS_REDIRECT_URI,
     VERIFY_SUBJECT,
     render_realm,
 )
@@ -283,60 +281,26 @@ def test_the_demo_admin_has_a_complete_profile_so_keycloak_does_not_demand_one()
     assert admin["firstName"] and admin["lastName"]
 
 
-def test_the_admin_role_has_one_name_across_the_realm_the_harness_and_the_conduit() -> None:
-    """Three modules each check the same role; a rename in one leaves an admin the harness admits
-    and the Conduit refuses (or the reverse) with every test still green."""
-    from harness.webapp_auth import ADMIN_ROLE as HARNESS_ADMIN_ROLE
+def test_the_admin_role_has_one_name_across_the_realm_and_the_conduit() -> None:
+    """Two modules each name the same role; a rename in one leaves an admin the realm grants and
+    the Conduit refuses (or the reverse) with every test still green. (The set-up console was the
+    third reader; it went with the guided install page, R12.)"""
     from services.api.app import ADMIN_ROLE as CONDUIT_ADMIN_ROLE
 
-    assert ADMIN_ROLE == HARNESS_ADMIN_ROLE == CONDUIT_ADMIN_ROLE == "osprey-admin"
+    assert ADMIN_ROLE == CONDUIT_ADMIN_ROLE == "osprey-admin"
 
 
-# --- The Admin console's own client (ADR-051 decision 4) ---
+# --- The Admin console's own client, retired (0.7.5, R12: the guided set-up is removed) ---
 
 
-def _harness_client(realm: dict) -> dict:
-    (client,) = [c for c in realm["clients"] if c["clientId"] == HARNESS_CLIENT_ID]
-    return client
-
-
-def test_the_harness_client_is_public_with_pkce_and_the_standard_flow_only() -> None:
-    client = _harness_client(render_realm(_config()))
-
-    assert client["publicClient"] is True
-    assert client["standardFlowEnabled"] is True
-    assert client.get("serviceAccountsEnabled") is False
-    assert client.get("directAccessGrantsEnabled") is False
-    assert client["attributes"]["pkce.code.challenge.method"] == "S256"
-
-
-def test_the_harness_redirect_and_logout_addresses_are_exact_and_on_the_harness_port() -> None:
-    """The harness serves on `HARNESS_PORT`; a redirect anywhere else would either be refused by
-    Keycloak (sign-in fails with an error page) or, if loosened to make it work, be the loose
-    redirect ADR-050's objection 2 forbids."""
-    client = _harness_client(render_realm(_config()))
-
-    assert HARNESS_PORT == 7100
-    assert HARNESS_REDIRECT_URI == f"http://localhost:{HARNESS_PORT}/callback"
-    assert client["redirectUris"] == [HARNESS_REDIRECT_URI]
-    assert client["webOrigins"] == [f"http://localhost:{HARNESS_PORT}"]
-    assert client["attributes"]["post.logout.redirect.uris"] == f"http://localhost:{HARNESS_PORT}/"
-    for uri in [*client["redirectUris"], client["attributes"]["post.logout.redirect.uris"]]:
-        assert "*" not in uri
-
-
-def test_a_harness_token_carries_roles_and_no_conduit_audience() -> None:
-    client = _harness_client(render_realm(_config()))
-    kinds = [m["protocolMapper"] for m in client["protocolMappers"]]
-    assert "oidc-audience-mapper" not in kinds
-    (roles,) = [m for m in client["protocolMappers"] if m["name"] == "roles"]
-    assert roles["config"]["id.token.claim"] == "true"
-
-
-def test_the_harness_client_is_rendered_by_default_because_the_console_must_be_reachable() -> None:
-    """Unlike the demo subjects, the client is not optional: the Admin console enforces sign-in
-    against the realm whether or not `--demo-analyst` was passed."""
-    assert HARNESS_CLIENT_ID in [c["clientId"] for c in render_realm(_config())["clients"]]
+def test_the_realm_registers_no_harness_client() -> None:
+    """`osprey-harness` was the guided set-up's and the Admin console's (ADR-051), both removed by
+    the owner's ruling R12 of 2 December 2026. Nothing signs in through it, so a new realm has none
+    and registration removes a running deployment's (a loopback redirect nothing uses)."""
+    for demo in (False, True):
+        realm = render_realm(_config(), demo_analyst=demo)
+        assert "osprey-harness" not in {c["clientId"] for c in realm["clients"]}
+    assert "osprey-harness" in RETIRED_CLIENT_IDS
 
 
 def test_the_consoles_port_is_not_one_that_macos_itself_listens_on() -> None:

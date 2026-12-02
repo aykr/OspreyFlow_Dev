@@ -13,10 +13,9 @@ What a drift would do, and the case that catches it:
 - a level's sentence drifting — `test_each_level_row_says_what_roles_ts_says`;
 - a place's name in a table that is not `PLACE_WORDS`' name —
   `test_each_place_row_names_a_place_of_roles_ts`;
-- the welcome page saying what a place is for differently from the guides —
-  `test_the_welcome_page_says_each_place_as_the_guides_do`. The welcome page and the guides say what
-  each place is for in their own words, not `PLACE_WORDS`' (whose sentences name releases and one queue,
-  neither built); this case keeps those two in step and the names to `roles.ts`.
+
+Until 0.7.5 slice D3 the React workspace's welcome page (`welcome/WelcomeAbout.tsx`) was held to the guides' place tables
+too. The React workspace is deleted (the owner's ruling F3 of 1 December 2026), and those two cases with it.
 """
 
 from __future__ import annotations
@@ -29,12 +28,9 @@ import pytest
 
 BUILD = Path(__file__).resolve().parents[1]
 CORE = BUILD.parent / "OspreyFlow_Core"
-WORKSPACE = CORE / "apps" / "workspace" / "src"
-#: The roles' words and the record of the places each role opens live in the shared package (ADR-152 R2, PL4 slice D3e);
-#: the welcome page is a React file and stays in the workspace.
+#: The roles' words and the record of the places each role opens live in the shared package (ADR-152 R2, PL4 slice D3e).
 SHARED = CORE / "packages" / "glass-shared" / "src"
 ROLES_TS = SHARED / "help" / "roles.ts"
-WELCOME = WORKSPACE / "welcome" / "WelcomeAbout.tsx"
 PLACES_BY_ROLE = SHARED / "shell" / "placesByRole.json"
 
 COPIES = [
@@ -72,11 +68,6 @@ def roles_ts(source: str | None = None) -> dict[str, dict]:
         "rights": dict(_RIGHT.findall(_block(text, "export const RIGHT_WORDS"))),
         "levels": _entries(_block(text, "export const LEVEL_WORDS")),
     }
-
-
-def place_says(source: str | None = None) -> dict[str, str]:
-    text = source if source is not None else WELCOME.read_text(encoding="utf-8")
-    return dict(_RIGHT.findall(_block(text, "const PLACE_SAYS")))
 
 
 def tables(text: str) -> list[tuple[str, list[list[str]]]]:
@@ -222,11 +213,6 @@ def test_each_place_row_names_a_place_of_roles_ts(path: Path) -> None:
         assert _place_key(_bold(row[0]) or row[0], WORDS), f"{row[0]!r} is not a place in roles.ts"
 
 
-@each_copy
-def test_the_welcome_page_says_each_place_as_the_guides_do(path: Path) -> None:
-    assert place_drift(path.read_text(encoding="utf-8"), WORDS, place_says()) == []
-
-
 def test_the_copies_are_read() -> None:
     """Every kind of table is found somewhere, so a renamed header cannot leave a case with nothing to check."""
     texts = [p.read_text(encoding="utf-8") for p in EXISTING]
@@ -257,7 +243,7 @@ def test_a_level_sentence_changed_is_caught() -> None:
 def test_a_place_wrongly_opened_is_caught() -> None:
     recorded = json.loads(PLACES_BY_ROLE.read_text(encoding="utf-8"))["roles"]
     text = RIGHTS_COPIES[0].read_text(encoding="utf-8")
-    planted = text.replace("| The Glass, Rules and Monitoring |\n| **Data", "| The Glass |\n| **Data", 1)
+    planted = text.replace("| Analyse networks, Rules and alerts |\n| **Data", "| Analyse networks |\n| **Data", 1)
     assert planted != text and places_drift(planted, WORDS, recorded)
 
 
@@ -281,30 +267,3 @@ def test_a_role_renamed_or_dropped_is_caught() -> None:
     admin = RIGHTS_COPIES[0].read_text(encoding="utf-8")
     no_super = re.sub(r"^\| \*\*Super user\*\* .*\n", "", admin, count=1, flags=re.M)
     assert role_drift(no_super, WORDS) == ["Super user missing from a role table"]
-
-
-def place_drift(text: str, words: dict, says: dict[str, str]) -> list[str]:
-    """Each place table's rows against PLACE_WORDS' names and PLACE_SAYS' sentences."""
-    drift = []
-    if set(says) != set(words["places"]):
-        drift.append("PLACE_SAYS names other places than PLACE_WORDS")
-    for row in rows_of(text, "Place"):
-        key = _place_key(_bold(row[0]) or row[0], words)
-        sentence = _plain(row[2] if len(row) > 2 and row[1].startswith("`") else row[1])
-        if not key:
-            drift.append(f"{row[0]!r} is not a place in roles.ts")
-        elif sentence != says[key].rstrip("."):
-            drift.append(f"{row[0]}: {sentence!r} is not {says[key]!r}")
-    return drift
-
-
-def test_the_welcome_page_drifting_is_caught() -> None:
-    text = (CORE / "docs" / "user-guide.md").read_text(encoding="utf-8")
-    source = WELCOME.read_text(encoding="utf-8")
-    planted = source.replace("the domain model and held rows.", "and releases.", 1)
-    assert planted != source
-    assert place_drift(text, WORDS, place_says(source)) == []
-    assert place_drift(text, WORDS, place_says(planted)) == [
-        "**Ingest Studio**: 'Bring data in: sources, pipelines, the domain model and held rows' "
-        "is not 'Bring data in: sources, pipelines, and releases.'"
-    ]

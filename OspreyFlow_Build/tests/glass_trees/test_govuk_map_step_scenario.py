@@ -32,6 +32,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 CORE = BUILD.parent / "OspreyFlow_Core"
 PAGES = CORE / "apps" / "pages"
@@ -157,6 +159,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for sid, cells in rows_of(data["spec_08"]).items():
         for path, quoted in cited(cells[2]):
+            if react_citation.withdrawn(path):
+                continue
             text = data["sources"].get(path)
             if text is None:
                 found.append(f"{sid} cites {path}, which is not a file this test reads")

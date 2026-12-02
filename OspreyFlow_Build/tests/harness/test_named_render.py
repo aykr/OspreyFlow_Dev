@@ -44,7 +44,7 @@ def _named_config(
     raw = {
         "profile": "local-lite",
         "deployment": deployment,
-        "network": {"public_origin": "http://alpha.localhost:8090"},
+        "network": {"public_origin": "https://alpha.localhost:8090"},
         "components": {"source_path": str(REPO_ROOT),
                        "storage": {"ingest": str(home / "in"), "tiles": str(home / "tiles")}},
     }  # fmt: skip
@@ -128,7 +128,7 @@ def test_a_named_deployment_answers_on_this_computer_only(tmp_path: Path) -> Non
     `127.0.0.1` as the checkout's is, through `apply`'s real staging step."""
     stage = _stage(*_named_config(tmp_path))
     proxy = yaml.safe_load((stage / "compose.yaml").read_text(encoding="utf-8"))["services"]["proxy"]
-    assert proxy["ports"] == ["127.0.0.1:8090:8080", "127.0.0.1:${OSPREY_ARCADEDB_PORT:-2480}:2480"]
+    assert proxy["ports"] == ["127.0.0.1:8090:8443","127.0.0.1:${OSPREY_ARCADEDB_PORT:-2480}:2480"]
 
 
 def test_the_preflight_checks_the_deployments_own_graph_port(

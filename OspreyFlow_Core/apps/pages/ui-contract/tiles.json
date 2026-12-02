@@ -1,0 +1,68 @@
+{
+  "params": {
+    "items": [
+      {
+        "title": "Analyse networks",
+        "href": "/cases",
+        "lead": "For analysts",
+        "text": "Open a case and read its network.",
+        "facts": [
+          "2 cases open to you"
+        ]
+      },
+      {
+        "title": "Rules and alerts",
+        "href": "/alert-queue",
+        "lead": "For rule authors",
+        "text": "Work the alerts.",
+        "figure": {
+          "value": "3",
+          "words": "alerts waiting for you"
+        },
+        "lines": [
+          {
+            "text": "5 in your team's queue, 1 claimed by you"
+          },
+          {
+            "tick": true,
+            "text": "No rows held for review"
+          },
+          {
+            "strong": "2 cases",
+            "text": "open to you"
+          },
+          {
+            "text": "Continue: ",
+            "link": {
+              "text": "Quay watch",
+              "href": "/cases?case=q"
+            }
+          }
+        ],
+        "guide": {
+          "text": "Read the user guide (PDF)",
+          "href": "/v1/guides/user"
+        }
+      },
+      {
+        "title": "Admin",
+        "label": "Administrators only",
+        "text": "Look after people and roles."
+      }
+    ]
+  },
+  "shows": [
+    "Analyse networks",
+    "For analysts",
+    "Open a case and read its network.",
+    "2 cases open to you",
+    "3 alerts waiting for you",
+    "5 in your team's queue, 1 claimed by you",
+    "No rows held for review",
+    "2 cases open to you",
+    "Quay watch",
+    "Read the user guide (PDF)",
+    "Admin",
+    "Administrators only"
+  ]
+}

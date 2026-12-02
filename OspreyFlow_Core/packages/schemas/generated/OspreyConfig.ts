@@ -41,7 +41,7 @@ export type Ingest = string;
  */
 export type Tiles = string;
 /**
- * Default: none — the owned services (workspace, api, ingest) are PULLED, by the digest recorded in versions.lock, from the registry reference harness/render.py's own service_images names. This is the operator path: the harness image itself carries no services/ or apps/workspace source, and a review found that the documented one-command bootstrap could not Launch without it — a clean laptop has no checkout. Set to a checkout root containing services/api/Dockerfile, services/ingest/Dockerfile and apps/workspace/Dockerfile (this repository's own root, for a developer/CI run) to BUILD owned images from source instead. Declared and the Dockerfiles absent is refused by name (harness.render.MissingDockerfileError) — never silently treated as the pull path.
+ * Default: none — the owned services (pages, api, ingest) are PULLED, by the digest recorded in versions.lock, from the registry reference harness/render.py's own service_images names. This is the operator path: the harness image itself carries no services/ or apps/ source, and a review found that the documented one-command bootstrap could not Launch without it — a clean laptop has no checkout. Set to a checkout root containing services/api/Dockerfile, services/ingest/Dockerfile and apps/pages/Dockerfile (this repository's own root, for a developer/CI run) to BUILD owned images from source instead. Declared and the Dockerfiles absent is refused by name (harness.render.MissingDockerfileError) — never silently treated as the pull path.
  */
 export type SourcePath = string | null;
 /**
@@ -306,7 +306,7 @@ export type Athena = DeclaredAthenaSource[];
  */
 export type ExposeConduit = boolean;
 /**
- * Default: http://ospreyflow.localhost. The origin a browser uses to reach the Glass; the identity provider is `id.` and the dashboards `bi.` in front of the same host, with the same scheme and port, and the front proxy publishes that port (ADR-114 Amendment 4). `06_DECISIONS.md` ADR-050 objection 2's resolution: the identity-provider realm is rendered from this value at apply time and the Glass's public client is registered with an exact redirect URI and post-logout URI derived from it — no wildcards. Change this to move the deployment to another name or port; nothing else needs to agree with it.
+ * Default: https://ospreyflow.localhost. The origin a browser uses to reach the Glass; the identity provider is `id.` and the dashboards `bi.` in front of the same host, with the same scheme and port, and the front proxy publishes that port (ADR-114 Amendment 4). `06_DECISIONS.md` ADR-050 objection 2's resolution: the identity-provider realm is rendered from this value at apply time and the Glass's public client is registered with an exact redirect URI and post-logout URI derived from it — no wildcards. Change this to move the deployment to another name or port; nothing else needs to agree with it.
  */
 export type PublicOrigin = string;
 /**
@@ -583,10 +583,6 @@ export type Cookies = string | null;
  */
 export type GovukIdentity = boolean;
 /**
- * Default: false. Whether this deployment runs the page service, the server-rendered pages. The setting exists and is off; it is not for use yet, and nothing is switched on by it for a deployment you run. true or false, nothing else.
- */
-export type Enabled = boolean;
-/**
  * Default: 5x5x5. The scheme drawn items are graded in: 5x5x5; 3x5x2, whose handling code (P or C) is part of the grade and never merged with the marking; or the path of a scheme file (.yaml, beside this file unless absolute) naming its own scheme and each part's grades.
  */
 export type Scheme = string;
@@ -708,7 +704,6 @@ export interface OspreyConfig {
   welcome?: WelcomeConfig;
   deployment?: DeploymentConfig;
   appearance?: AppearanceConfig;
-  pages?: PagesConfig;
   grading?: GradingConfig;
   external?: ExternalConfig;
   resources?: ResourcesConfig;
@@ -1131,18 +1126,6 @@ export interface AppearanceConfig {
 export interface ThemeLink {
   text: Text;
   href: Href;
-}
-/**
- * Whether the deployment runs the page service (ADR-152 Amendment 3, 21 November 2026): the
- * server-rendered pages (`apps/pages`, the Ingest Studio's frame and Releases first). Off by
- * default, and turned on for one deployment at a time, by the owner, in that deployment's own
- * `osprey.yaml`; nothing else turns it on (not a profile, a brand or a release). The renderers
- * read it (`harness/pages_service.py`, slice PL7a2b); the release switch is PL7d's. A render is
- * exactly what it was while the setting is absent because `OspreyConfig` leaves this section out
- * of its dump unless the file wrote it (Amendment 3 point 2).
- */
-export interface PagesConfig {
-  enabled?: Enabled;
 }
 /**
  * The deployment's grading scheme (`06_DECISIONS.md` ADR-143 decision 11 and Amendment 6): the

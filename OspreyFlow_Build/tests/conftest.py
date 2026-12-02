@@ -32,8 +32,7 @@ from jwt.algorithms import RSAAlgorithm
 
 # The owner's answer of 1 November 2026: no test run reaches a live deployment on this machine
 # (ports 2480, 5432, 80, 8080, 8081), refused at start-up and at every connection.
-from tests.port_guard import pytest_configure, pytest_report_header  # noqa: F401
-from tests.port_guard import outside_reserved
+from tests.port_guard import outside_reserved, pytest_configure, pytest_report_header  # noqa: F401
 
 # `pytest.mark.store`, enforced at the connection (admin's T1 part 2): an unmarked test that reaches a store's port is
 # reported, or failed with OSPREY_STORE_MARK=fail (tests/store_mark.py).
@@ -76,6 +75,41 @@ def _no_test_moves_a_real_deployments_stores(monkeypatch: pytest.MonkeyPatch) ->
     except ImportError:  # a suite run without the harness on its path
         return
     monkeypatch.setattr(store_volumes, "ENABLED", False)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _the_cloud_platform_renderer_kept_tested_without_its_refusal() -> Iterator[None]:
+    """The cloud-platform shape is out of 0.7.5 (the owner's ruling F1 of 1 December 2026): the
+    page service, every deployment's front end, has no sign-in there, so the product refuses every
+    render of the shape, in words (`harness.cloud_platform._page_service_cannot_sign_in`). Its
+    renderer stays, for the release that gives the page service organisation sign-in, and so do its
+    tests: the session runs with that one refusal taken out (session-wide, so a module's own
+    rendered fixture is covered too), and the rest of the renderer (its policies, its egress, its
+    Ingress, its images) stays tested while no deployment can reach it. A test of the refusal
+    itself is marked `cloud_platform_refused` and runs with it in place
+    (`_the_cloud_platform_refusal_for_a_marked_test`)."""
+    try:
+        from harness import cloud_platform
+    except ImportError:  # a suite run without the harness on its path
+        yield
+        return
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(cloud_platform, "_page_service_cannot_sign_in", lambda config: None)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _the_cloud_platform_refusal_for_a_marked_test(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The refusal put back, for a test marked `cloud_platform_refused`."""
+    if request.node.get_closest_marker("cloud_platform_refused") is None:
+        return
+    from harness import cloud_platform, page_addresses
+
+    monkeypatch.setattr(
+        cloud_platform, "_page_service_cannot_sign_in", lambda config: page_addresses.require(config)
+    )
 
 
 DEFAULT_KID = "test-signing-key-1"

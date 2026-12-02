@@ -73,7 +73,7 @@ def test_ours_are_built_here_the_conduit_without_java(rig: Rig, plan: dict[str, 
     }  # fmt: skip
     # Report sync and Superset are not on the profile until their step after P10 (ADR-148
     # Amendment 8), so their images are not built for it.
-    assert {"api", "workspace", "worker", "ner", "litellm"} <= set(built)
+    assert {"api", "pages", "worker", "ner", "litellm"} <= set(built)
     # The model gateway is built from its own folder alone (the root's `.dockerignore` leaves
     # `deploy/` out), as Superset and Laurium are.
     gateway = built["litellm"].argv

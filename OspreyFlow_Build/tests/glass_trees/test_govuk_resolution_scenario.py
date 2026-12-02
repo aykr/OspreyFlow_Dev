@@ -75,6 +75,7 @@ from schemas.domain import (
     SourceRef,
     Subgraph,
 )
+from tests import react_citation
 from tests.services.api.working_set.fakes import FakeWorkingSetStore
 
 BUILD = Path(__file__).resolve().parents[2]
@@ -96,8 +97,6 @@ SHARED = CORE / "packages" / "glass-shared" / "src"
 EXPLAIN_VIEW = SHARED / "resolution" / "explainView.ts"
 EXPLAIN_TEST = SHARED / "resolution" / "explainView.test.ts"
 SHARED_INDEX = SHARED / "index.ts"
-OLD_VIEW = CORE / "apps" / "workspace" / "src" / "resolution" / "explainView.ts"
-OVERLAY = CORE / "apps" / "workspace" / "src" / "canvas" / "ClusterExplainOverlay.tsx"
 
 SECTION = "## Scenario RS"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(RS\d+)[:a-z]""")
@@ -547,10 +546,8 @@ def inputs() -> dict[str, Any]:
         "projection": read(PROJECTION),
         "parity": read(PARITY),
         "parity_diff": maybe(PARITY_DIFF),
-        "old_view": OLD_VIEW.is_file(),
         "explain_view": maybe(EXPLAIN_VIEW),
         "shared_index": read(SHARED_INDEX),
-        "overlay": read(OVERLAY),
     }
 
 
@@ -614,6 +611,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -671,16 +670,13 @@ def parity_problems(data: dict[str, Any]) -> list[str]:
 
 
 def move_problems(data: dict[str, Any]) -> list[str]:
-    """The explanation's two pure functions moved to the package: not in the workspace again, exported by the index, imported from it."""
+    """The explanation's two pure functions are the package's, exported by its index (the React overlay that imported them went with
+    the workspace in 0.7.5 slice D3)."""
     found: list[str] = []
-    if data["old_view"]:
-        found.append("apps/workspace/src/resolution/explainView.ts is back in the workspace")
     if "export function visiblePairs" not in data["explain_view"] or "export function explanationBasis" not in data["explain_view"]:
         found.append("packages/glass-shared/src/resolution/explainView.ts does not hold visiblePairs and explanationBasis")
     if 'export * from "./resolution/explainView";' not in data["shared_index"]:
         found.append("the package's index does not export resolution/explainView")
-    if re.search(r"""from "\.\./resolution/explainView";""", data["overlay"]) or "@ospreyflow/glass-shared" not in data["overlay"]:
-        found.append("ClusterExplainOverlay.tsx imports the explanation's functions from the workspace, not the package")
     return found
 
 
@@ -761,15 +757,15 @@ def test_rs19_each_check_is_red_for_its_planted_fault() -> None:
         (scenario_problems, spec("| B9 on the GOV.UK tree", "| B9 on the Default tree")),
         (prose_problems, spec("**Its merge waits for WS4b**", "**It merges now**")),
         (prose_problems, spec("inferred until a person confirms them", "confirmed")),
-        (citation_problems, spec('"Match strictness: "', '"Match strictness, "')),
+        (citation_problems, spec('"Custom ("', '"Customised ("')),
         (stop_problems, text("words", '{ stop: "balanced", threshold: 0.95,', '{ stop: "balanced", threshold: 0.9,')),
         (keyboard_problems, proof("keyboard/live-graph.spec.ts", 'registerCovered("CANVAS_ACTIONS", "overlay-dismiss-cluster-explain")', "void 0")),
         # Anchored on a line of the list that stays (GG2h3 offers the manual link and split, so their lines left it).
         (keyboard_problems, text("actions", '"menu-item-view-messages": "GG3d1",', '"menu-item-view-messages": "GG3d1",\n  "menu-item-explain-cluster": "GG2g2",')),
         (parity_problems, put("parity", base["parity"] + "  - id: scripts-off-cluster-explanation\n")),
         (parity_problems, put("parity_diff", "")),
-        (move_problems, put("old_view", True)),
-        (move_problems, put("overlay", 'import { explanationBasis, visiblePairs } from "../resolution/explainView";')),
+        (move_problems, text("shared_index", 'export * from "./resolution/explainView";', "")),
+        (move_problems, text("explain_view", "export function visiblePairs", "function visiblePairs")),
     ]
     for check, change in plants:
         assert check(base) == [], check.__name__

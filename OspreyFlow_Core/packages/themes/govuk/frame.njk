@@ -1,0 +1,75 @@
+{#- The GOV.UK pack's page frame (0.7.5 foundation, F4; the frame every page stands in, through `apps/pages/views/layout.njk`).
+
+    What a pack's frame provides (the contract, `apps/pages/ui-contract/README.md`): the blocks `title`, `content`, `page_data` and
+    `scripts`; and, from the render's context, the skip link to `#main`, the marking strip (`frameMarking`, else
+    `frame.markingFloor`), the header (the service's name, never the product's: REQ-062), the places (`framePlaces.links`, with
+    the current one marked), the wider list's links, the account link and the sign-out form (a POST with the anti-forgery token,
+    which works with scripts off), the phase banner, the context banner (`framePlaces.banner`), the one main landmark, and the
+    footer with the statements' links.
+
+    The plain GOV.UK-style look is the default (REQ-077): the service navigation, and a footer with no crown and no Crown copyright.
+    Only with the identity switch on and the service on a gov.uk address (`frame.crown`, decided by `server/frame.ts` from the
+    deployment's own settings, never a request) are the GOV.UK header (the crown and the logotype) and GOV.UK footer drawn, and
+    the GOV.UK typeface's stylesheet linked. Every setting is printed escaped. -#}
+{% from "macros/marking.njk" import markingStrip -%}
+{% from "govuk/components/skip-link/macro.njk" import govukSkipLink -%}
+{% from "govuk/components/header/macro.njk" import govukHeader -%}
+{% from "govuk/components/service-navigation/macro.njk" import govukServiceNavigation -%}
+{% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner -%}
+{% from "govuk/components/footer/macro.njk" import govukFooter -%}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner -%}
+<!doctype html>
+<html lang="en-GB" class="govuk-template" data-tree="govuk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% if csrfToken %}<meta name="csrf-token" content="{{ csrfToken }}">{% endif %}
+<title>{% block title %}{{ title }}{% endblock %}{% if frame.titleName %} · {{ frame.titleName }}{% endif %}</title>
+{% if stylesheet %}<link rel="stylesheet" href="{{ stylesheet }}">{% endif %}
+{% if frame.identityStylesheet %}<link rel="stylesheet" href="{{ frame.identityStylesheet }}">
+{% endif %}</head>
+<body class="govuk-template__body">
+{{ govukSkipLink({ href: "#main", text: "Skip to main content" }) }}
+<div role="region" aria-label="Protective marking">{{ markingStrip(frameMarking if frameMarking is defined else frame.markingFloor) }}</div>
+{% if frame.crown %}{{ govukHeader({ homepageUrl: "https://www.gov.uk/" }) }}{% endif %}
+{%- set navigation = [] -%}
+{%- if framePlaces and framePlaces.links.length -%}{%- for place in framePlaces.links -%}{%- set navigation = (navigation.push({ text: place.name, href: place.href, active: place.current, current: place.current }), navigation) -%}{%- endfor -%}{%- endif -%}
+{#- A wider-list link to an `https://` address takes rel="noopener noreferrer" (slice AD4e), in the header and in the footer alike. -#}
+{%- set outsideRel = { rel: "noopener noreferrer" } -%}
+{%- for link in frame.headerLinks -%}{%- set navigation = (navigation.push({ text: link.text, href: link.href, attributes: outsideRel if link.outside else {} }), navigation) -%}{%- endfor -%}
+{%- set account -%}{% if csrfToken %}<div class="app-account"><form class="app-account__sign-out" method="post" action="/session/sign-out"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><button type="submit" class="govuk-button govuk-button--secondary app-account__button" data-module="govuk-button">Sign out</button></form>
+<a class="govuk-service-navigation__link app-account__link" href="/account">Your account</a></div>{% endif %}{%- endset -%}
+{#- The appearance's logo (slice AD4c): decorative (the name is the text beside it, so its text alternative is empty), its height the
+    stylesheet's, its address carrying its digest; never with the GOV.UK identity. -#}
+{%- set logo -%}{% if frame.logo and not frame.identity %}<img class="app-header__logo" src="{{ frame.logo }}" alt="">{% endif %}{%- endset -%}
+{#- With no GOV.UK header (the plain look), the service navigation is the page's banner landmark: one header, as on every page. The
+    mobile menu button is left out: it needs a script, and the places are drawn whole without one. -#}
+{% if not frame.crown %}<header class="app-frame-header">{% endif %}{{ govukServiceNavigation({ serviceName: frame.headerName, serviceUrl: "/", navigation: navigation, navigationLabel: "Places", collapseNavigationOnMobile: false, slots: { start: logo, end: account } }) }}{% if not frame.crown %}</header>{% endif %}
+{% if frame.bannerWords %}<div class="govuk-width-container" role="region" aria-label="Service phase">{{ govukPhaseBanner({ tag: { text: frame.phaseTag } if frame.phaseTag else none, text: frame.bannerWords }) }}</div>
+{% endif %}<div class="govuk-width-container">
+{% if framePlaces and framePlaces.banner %}{{ govukNotificationBanner({ titleText: "Where you are", text: framePlaces.banner }) }}
+{% endif %}<main class="govuk-main-wrapper" id="main" tabindex="-1">
+{% block content %}{% endblock %}
+</main>
+</div>
+{%- set metaItems = [] -%}
+{%- for link in frame.footerLinks -%}{%- set metaItems = (metaItems.push({ text: link.text, href: link.href, attributes: outsideRel if link.outside else {}, outside: link.outside }), metaItems) -%}{%- endfor -%}
+{%- set metaItems = (metaItems.push({ text: "Accessibility statement", href: frame.accessibilityHref }), metaItems) -%}
+{%- set metaItems = (metaItems.push({ text: "Cookies", href: frame.cookiesHref }), metaItems) -%}
+{%- if frame.privacyHref -%}{%- set metaItems = (metaItems.push({ text: "Privacy notice", href: frame.privacyHref }), metaItems) -%}{%- endif -%}
+{%- set metaItems = (metaItems.push({ text: "About this service", href: frame.aboutHref }), metaItems) -%}
+{% if frame.crown %}{{ govukFooter({ meta: { items: metaItems, text: frame.footerStatement } }) }}
+{% else %}<footer class="govuk-footer app-footer"><div class="govuk-width-container"><div class="govuk-footer__meta"><div class="govuk-footer__meta-item govuk-footer__meta-item--grow">
+<h2 class="govuk-visually-hidden">Support links</h2><ul class="govuk-footer__inline-list">
+{% for item in metaItems %}<li class="govuk-footer__inline-list-item"><a class="govuk-footer__link" href="{{ item.href }}"{% if item.outside %} rel="noopener noreferrer"{% endif %}>{{ item.text }}</a></li>
+{% endfor %}</ul>
+{% if frame.organisation %}<p class="govuk-footer__meta-custom">Run by {{ frame.organisation }}</p>{% endif %}
+{% if frame.footerStatement %}<p class="govuk-footer__meta-custom">{{ frame.footerStatement }}</p>{% endif %}
+</div></div></div></footer>
+{% endif %}
+{#- The data block a page's interactive module reads (ADR-152 decision 1). It is data, not code: nothing here needs a script to run. -#}
+{% block page_data %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{"page":"{{ page }}"}</script>{% endblock %}
+{#- A page's modules go here, each a script element whose src is asset('modules/NAME.ts'), a file the build made. Never inline code. -#}
+{% block scripts %}{% endblock %}
+</body>
+</html>

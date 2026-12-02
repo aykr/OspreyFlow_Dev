@@ -70,7 +70,8 @@ const LIST = "/cases";
 const FORM = "/cases?new=1";
 const NOWHERE = "/nothing-is-served-here";
 const pageOf = (id: string): string => `/cases?case=${encodeURIComponent(id)}`;
-const studioOf = (id: string): string => `/?investigation=${encodeURIComponent(id)}&from=case&view=ingest`;
+// 0.7.5 (slice D5): the banner opens the GOV.UK Studio's own page for the case; there is no workspace.
+const studioOf = (id: string): string => `/studio?case=${encodeURIComponent(id)}`;
 
 /** The owner's ruled words, written out here and not read from the page's own list. */
 const SAID = {
@@ -141,7 +142,7 @@ interface World {
 interface WorldOptions extends Partial<Omit<CasesConduitOptions, "readers">> {
   rights?: string[];
   levels?: Reader["levels"];
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
 }
 
@@ -417,7 +418,7 @@ const onePostProblems = (made: string[]): string[] => {
 const FORM_STOPS = [
   "Skip to main content",
   // The frame's places (slice HM2): this reader's rights open the Glass.
-  "The Glass",
+  "Analyse networks",
   "Sign out",
   "Your account",
   SAID.caseName,
@@ -848,7 +849,7 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
     const page = await getAs(w, FORM);
     expect(stopProblems(page.text)).toEqual([]);
     expect(h1sOf(page.text)).toEqual([SAID.newCase]);
-    expect(page.text).toMatch(/<title>New case · OspreyFlow<\/title>/);
+    expect(page.text).toMatch(/<title>New case<\/title>/);
     const radios = (formOf(page.text)?.controls ?? []).filter((c) => c.type === "radio");
     expect(radios.filter((r) => r.checked).map((r) => r.label)).toEqual([SAID.makeNew]);
     for (const c of (formOf(page.text)?.controls ?? []).filter((x) => x.type === "text")) expect(attr(c.tag, "maxlength"), c.label).toBe("200");
@@ -948,14 +949,6 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
     // A request with no sign-in is sent to sign-in.
     const unsigned = await request(w.app).get(FORM);
     expect([unsigned.status, unsigned.headers["location"]]).toEqual([302, "/session/sign-in"]);
-    // The Default tree has no cases page: neither the form nor the post.
-    const old = await world({ tree: "default" });
-    const nothing = await getAs(old, NOWHERE);
-    for (const res of [await getAs(old, FORM), await postAs(old, FORM, [["data", "new"]])]) {
-      expect(res.status).toBe(404);
-      expect(withoutNonce(res.text)).toBe(withoutNonce(nothing.text));
-    }
-    expect(calls(old.conduit)).toEqual([]);
     expect(PAGES.find((p) => p.path === LIST)?.methods).toEqual(["GET", "POST"]);
     // The words are British, the shared package's are not written again, and nothing in the page's code chooses what is drawn.
     for (const s of sources()) {

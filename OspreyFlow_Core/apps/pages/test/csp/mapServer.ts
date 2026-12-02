@@ -47,7 +47,7 @@ const PAGES = resolve(HERE, "..", "..");
 const CORE = resolve(PAGES, "..", "..");
 
 /** GG6's archive (slice GG6, `mapTilesFixture.ts` writes it), read by path. */
-export const ARCHIVE_FILE = join(CORE, "apps", "workspace", "keyboard", "fixtures", "map-tiles.pmtiles");
+export const ARCHIVE_FILE = join(CORE, "apps", "pages", "test", "fixtures", "map-tiles.pmtiles");
 const MAPLIBRE_DIST = join(PAGES, "node_modules", "maplibre-gl", "dist");
 const MAPLIBRE_DIST_HOISTED = join(CORE, "node_modules", "maplibre-gl", "dist");
 const TOKENS = join(CORE, "packages", "design", "tokens.css");

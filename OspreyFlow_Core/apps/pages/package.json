@@ -19,6 +19,7 @@
     "@fontsource/atkinson-hyperlegible-next": "5.3.0",
     "@fontsource/ibm-plex-mono": "5.3.0",
     "@sigma/export-image": "4.0.0",
+    "axe-core": "4.14.0",
     "@types/express": "^5.0.6",
     "@types/express-session": "1.19.0",
     "@types/node": "^22.10.2",
@@ -29,7 +30,10 @@
     "govuk-frontend": "6.6.0",
     "maplibre-gl": "6.19.0",
     "pmtiles": "4.5.0",
+    "jsdom": "^29.1.1",
     "graphology": "0.26.0",
+    "graphology-communities-louvain": "2.0.2",
+    "graphology-metrics": "2.4.2",
     "sigma": "4.0.6",
     "@sigma/node-image": "4.0.2",
     "supertest": "^7.3.2",
@@ -37,6 +41,7 @@
     "vitest": "^5.0.0"
   },
   "dependencies": {
+    "@ospreyflow/glass-shared": "*",
     "express": "^5.3.0",
     "express-session": "1.19.0",
     "helmet": "^8.3.0",

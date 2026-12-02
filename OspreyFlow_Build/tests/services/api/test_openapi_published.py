@@ -20,7 +20,6 @@ What a mistake would do, and the case that catches it (rule 12):
 
 from __future__ import annotations
 
-import re
 import subprocess
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
@@ -32,7 +31,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from harness.render import release_version
 from services.api.app import app, get_principal
-from tools.layout import CORE
 
 from schemas.deployment import OspreyConfig
 from schemas.domain import Principal
@@ -110,10 +108,3 @@ def test_a_deployment_with_no_release_says_so_rather_than_0_1_0(
     assert version == "dev-unknown"
 
 
-def test_the_workspace_proxy_carries_it_to_the_deployments_address() -> None:
-    """The workspace's nginx is what the deployment's address reaches (Caddy proxies the site to
-    it); its `/v1/` location sends every `/v1` path to the Conduit, `/v1/openapi.json` included."""
-    template = (CORE / "apps" / "workspace" / "nginx.conf.template").read_text(encoding="utf-8")
-    block = re.search(r"location /v1/ \{(.*?)\n    \}", template, re.S)
-    assert block is not None, "the workspace proxies /v1/"
-    assert "proxy_pass $conduit$request_uri;" in block.group(1)

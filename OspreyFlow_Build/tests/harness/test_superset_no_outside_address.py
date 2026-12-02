@@ -90,9 +90,11 @@ from tests.harness.test_superset_entra_sign_in import _superset
 
 CORE = Path(__file__).resolve().parents[3] / "OspreyFlow_Core"
 PAGES_SERVER = CORE / "apps" / "pages" / "server"
-# The Default tree's templates (ADR-152 decision 6; IS5a0 moved them from `server/views`).
-PAGES_VIEWS = CORE / "apps" / "pages" / "tree-default"
-WORKSPACE = CORE / "apps" / "workspace"
+# The GOV.UK tree's templates (ADR-152 decision 6; the Default tree's until 0.7.5 slice D4 deleted it). The design-system
+# pack's frame (`packages/themes/govuk/frame.njk`) is not read here: under the GOV.UK identity its header links www.gov.uk,
+# which is the pack's to answer for (a finding for the batch that owns the pack, not this scan's). The pack-neutral `views`
+# folder is read first: 0.7.5 moves each page there from `tree-govuk` as it is converted to the pack (Home in slice H2).
+PAGES_VIEWS = (CORE / "apps" / "pages" / "views", CORE / "apps" / "pages" / "tree-govuk")
 
 # --- the policy ---------------------------------------------------------------------------------
 
@@ -459,9 +461,8 @@ def addresses_in_headers(text: str) -> list[tuple[str, str]]:
 
 
 def _served_files() -> dict[str, Path]:
-    views = sorted(PAGES_VIEWS.glob("*.njk"))
-    static = sorted((WORKSPACE / "public").glob("*.html"))
-    files = [*views, PAGES_SERVER / "headers.ts", WORKSPACE / "index.html", *static]
+    views = [path for root in PAGES_VIEWS for path in sorted(root.glob("*.njk"))]
+    files = [*views, PAGES_SERVER / "headers.ts"]
     return {str(f.relative_to(CORE)): f for f in files}
 
 
@@ -469,11 +470,9 @@ def test_the_scan_reads_the_files_it_claims_to() -> None:
     """A moved folder must not turn this into a scan of nothing (rule 12)."""
     names = set(_served_files())
     assert {
-        "apps/pages/tree-default/layout.njk",
-        "apps/pages/tree-default/home.njk",
-        "apps/pages/tree-default/error.njk",
+        "apps/pages/views/home.njk",
+        "apps/pages/tree-govuk/error.njk",
         "apps/pages/server/headers.ts",
-        "apps/workspace/index.html",
     } <= names
     assert all(path.read_text(encoding="utf-8").strip() for path in _served_files().values())
 
@@ -502,20 +501,12 @@ def test_no_served_source_file_names_an_outside_host() -> None:
     ids=["img", "stylesheet", "script", "import", "css-url", "form-action"],
 )
 def test_an_outside_load_planted_in_a_pages_view_is_red(plant: str) -> None:
-    name = "apps/pages/tree-default/layout.njk"
+    name = "apps/pages/views/home.njk"
     real = (CORE / name).read_text(encoding="utf-8")
-    planted = real.replace("</body>", f"{plant}\n</body>")
+    planted = real.replace("{% endblock %}", f"{plant}\n{{% endblock %}}", 1)
     assert planted != real
     assert addresses_in_markup(name, real) == []
     assert addresses_in_markup(name, planted) != []
-
-
-def test_an_outside_image_planted_in_the_glass_index_is_red() -> None:
-    name = "apps/workspace/index.html"
-    real = (CORE / name).read_text(encoding="utf-8")
-    planted = real.replace("</body>", '<img src="https://pixel.example.test/a.gif"></body>')
-    assert planted != real
-    assert addresses_in_markup(name, planted) == ["pixel.example.test"]
 
 
 def test_a_documentation_link_is_a_link_not_a_load() -> None:

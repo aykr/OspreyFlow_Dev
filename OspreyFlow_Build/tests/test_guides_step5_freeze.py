@@ -32,6 +32,7 @@ def guide(name: str) -> str:
 
 
 def read(path: str) -> str:
+    """A product file."""
     return (CORE / path).read_text(encoding="utf-8")
 
 
@@ -114,11 +115,8 @@ def test_question_11_counts_the_registrations_as_the_install_does() -> None:
 # ---------------------------------------------------------------- step 3f′: the batch job's limits
 
 
-def test_user_guide_gives_the_batch_job_s_limits_as_the_panel_and_service_do() -> None:
-    panel = fold(read("apps/workspace/src/workingset/BatchExpansion.tsx"))
-    assert '"You cannot run a batch job in this case: it needs the Editor level, since its result is saved as a view of the case. No job was started."' in panel
-    assert '"Your account does not hold the right to expand a case, so it cannot run a batch job. No job was started."' in panel
-    assert 'words: job.words || "The batch job is under way."' in panel
+def test_user_guide_gives_the_batch_job_s_limits_as_the_service_does() -> None:
+    """(Until 0.7.5 slice D3 the React workspace's batch panel's words were held here too.)"""
     service = read("services/api/batch_expansion.py")
     assert re.search(r"^TIME_LIMIT_SECONDS = 600$", service, re.MULTILINE)
     assert "outcome = await asyncio.wait_for(work, time_limit or TIME_LIMIT_SECONDS)" in service
@@ -151,28 +149,11 @@ def test_user_guide_says_records_arrive_as_one_for_this_reader_alone() -> None:
 # ---------------------------------------------------------------- R7: the mark for suppression as built
 
 
-def mark_label() -> str:
-    canvas = fold(read("apps/workspace/src/canvas/GlassCanvas.tsx"))
-    m = re.search(r'label: suppressionMarks\[nodeId\] \? "Remove suppression mark" : "([^"]+)",', canvas)
-    assert m, "the menu's mark item"
-    return m.group(1)
-
-
 def test_user_guide_says_what_a_suppression_mark_does_as_built() -> None:
-    canvas = fold(read("apps/workspace/src/canvas/GlassCanvas.tsx"))
-    label = mark_label()
-    assert label == "Mark for suppression (hides nothing yet)"
-    # Marking asks why first (route row S8), in the reason box; removing asks nothing.
-    assert 'why: "Why should it be suppressed? (required, kept with the mark)",' in canvas
-    assert "if (suppressionMarks[nodeId]) { await writeSuppressionMark(nodeId, null, anchor); return; }" in canvas
+    """The Conduit's half (until 0.7.5 slice D3 the React canvas's menu item and the Explore panel's line were held here too)."""
     # The reason is required by the Conduit too: none, or spaces alone, is refused (422).
     app = fold(read("services/api/app.py"))
     assert 'if not value.strip(): raise ValueError("a suppression mark needs a reason")' in app
-    # The marks are read back from the case (route row S7).
-    assert "/suppression-marks`," in canvas
-    assert "setSuppressionMarks(Object.fromEntries(marks.map((m) => [m.node_id, m.reason])))" in canvas
-    panel = read("apps/workspace/src/explore/ExplorePanel.tsx")
-    assert "· marked for suppression by ${m.marked_by} · ${when(m.marked_at)} · “${m.reason}”" in panel
     # A mark is its own table's row, never a graph write: the store's one graph call reads.
     store = read("services/api/suppression.py")
     assert "CREATE TABLE IF NOT EXISTS suppression_marks (" in store
@@ -184,11 +165,5 @@ def test_user_guide_says_what_a_suppression_mark_does_as_built() -> None:
     )  # fmt: skip
     assert users == ["services/api/app.py"], users
     text = guide("user")
-    assert f"Set picture… and {label};" in text
-    assert (f'**{label}** proposes a record for suppression, in the open. It asks first "Why should it be suppressed?", '
-            "which is required and kept with the mark; then the node is marked, and the Explore panel lists it, with who "
-            "marked it, when, and why.") in text  # fmt: skip
     assert "A mark hides nothing and changes no record" in text
-    assert ("The marks are read back from the case, so on a marked node the menu offers **Remove suppression mark** in "
-            "its place, which asks nothing.") in text  # fmt: skip
     assert "A suppression that takes effect, once its evidence is loaded through the Ingest Studio, is not built yet." in text

@@ -1,0 +1,14 @@
+{
+  "params": {
+    "happened": "The map could not be drawn",
+    "todo": "Try again in a minute.",
+    "next": {
+      "text": "Open the case",
+      "href": "/cases"
+    }
+  },
+  "shows": [
+    "The map could not be drawn",
+    "Try again in a minute."
+  ]
+}

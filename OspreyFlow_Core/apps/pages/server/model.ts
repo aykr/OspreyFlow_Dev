@@ -950,7 +950,7 @@ export const studioModel: PageModule = {
   path: "/studio/model",
   methods: ["GET", "POST"],
   // Both trees (slice GS1): one handler, so one set of reads, writes and refusals; each tree draws `studio/model` itself.
-  trees: ["default", "govuk"],
+  trees: ["govuk"],
   place: { area: "studio", id: "model" },
   handler: async (req, res) => {
     if (req.method === "POST") await modelPost(req, res);

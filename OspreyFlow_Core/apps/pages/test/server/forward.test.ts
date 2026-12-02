@@ -51,6 +51,7 @@ import { noSessionEvents } from "../support/noSessionEvents.js";
 import { testClock } from "../support/clock.js";
 import type { TestClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request as pageRequest, TEST_SESSION_SECRET } from "../support/http.js";
+import { PLAIN_PAGE, plainPage } from "../support/plainPage.js";
 import { generateSecret } from "../support/secret.js";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -538,7 +539,7 @@ async function startPages(options: StartOptions = {}): Promise<Pages> {
   const running = await main(
     env,
     { log: (m) => void io.logs.push(m), error: (m) => void io.errors.push(m), exit: (c) => void io.exits.push(c) },
-    { store: memory, identityProvider: provider, host: "127.0.0.1", clock, sessionEvents: noSessionEvents },
+    { store: memory, identityProvider: provider, host: "127.0.0.1", clock, sessionEvents: noSessionEvents, extraRoutes: plainPage, appearance: null },
   );
   if (!running) throw new Error(`the service did not start: ${io.errors.join(" / ")}`);
   everyone.push(running);
@@ -563,7 +564,7 @@ async function startPages(options: StartOptions = {}): Promise<Pages> {
       const accessToken = tokens.get(who);
       if (accessToken === undefined) throw new Error("the provider was not asked");
       const cookie = cookieFrom(res);
-      const page = await pageRequest(base).get("/").set("Cookie", cookie);
+      const page = await pageRequest(base).get(PLAIN_PAGE).set("Cookie", cookie);
       return { who, accessToken, cookie, csrf: csrfFromPage(page.text) };
     },
   };
@@ -879,7 +880,8 @@ describe("anti-forgery on /v1", () => {
 
   it("the token reaches a script through a meta tag in the page, and it is the session's own", async () => {
     const { pages, person } = await started();
-    const page = await pageRequest(pages.base).get("/").set("Cookie", person.cookie);
+    // A real page of the tree, drawn in its layout (the plain test page has no layout).
+    const page = await pageRequest(pages.base).get("/help").set("Cookie", person.cookie);
     const meta = /<meta name="csrf-token" content="([^"]+)"/.exec(page.text);
     expect(meta?.[1]).toBe(person.csrf);
     // It works as the header, so a script that reads the tag can call /v1.
@@ -1192,7 +1194,7 @@ describe("JSON, and what the Conduit says back", () => {
     // The Conduit's 401 did not end the person's session here (renewal is PL9's).
     const again = await call(pages.port, { path: "/v1/ok", headers: pages.browser(person) });
     expect(again.status).toBe(200);
-    const page = await pageRequest(pages.base).get("/").set("Cookie", person.cookie);
+    const page = await pageRequest(pages.base).get(PLAIN_PAGE).set("Cookie", person.cookie);
     expect(page.status).toBe(200);
     expect(fake.seen).toHaveLength(6);
   });

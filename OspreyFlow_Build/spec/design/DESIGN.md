@@ -466,9 +466,8 @@ scrolls: the document is its one scroller, the footer follows it, and its side l
 the section (above 640px). A wheel that starts in a box that scrolls inside the page (a drawer's body, the
 empty canvas's start overlay, the Studio's pane, a list) stops at that box's end and never moves the page,
 while a box inside another still hands on to it and a wheel over the page's own parts still reaches the
-footer. `OspreyFlow_Core/apps/workspace/src/brand/containInnerScroll.ts` and `OspreyFlow_Core/apps/workspace/src/admin/admin.css` hold this;
-`OspreyFlow_Core/apps/workspace/keyboard/frame-scroll.spec.ts` and `OspreyFlow_Core/apps/workspace/keyboard/admin-frame.spec.ts` measure it. The standard look has
-no footer and nothing that scrolls the page, and is unchanged.
+footer. The React workspace held and measured this until 0.7.5 removed it; on the pages, the panel frame's scroll case
+(`OspreyFlow_Core/apps/pages/keyboard/panel-frames.spec.ts`) measures it.
 The classification strip is always in view (ADR-115 decision 2, the owner's ruling of 15 November 2026): under
 GOV.UK, as the page scrolls, it stays pinned at the window's top, with nothing over it, while GOV.UK's header and
 the top bar scroll away.
@@ -478,8 +477,8 @@ Inside a drawer, a canvas menu, the top bar's or the case line's menus, the stri
 as a view form, GOV.UK Frontend's type classes take the page's tokens: body text, headings, links, buttons and
 fields at `--fs-13`; small text, hints, captions and tags at `--fs-12`, never below. Each panel and menu sets
 the body size itself, so it never inherits the row it opens from. The case line is that exception: a GOV.UK
-notification banner at 19px under the brand, by design. `OspreyFlow_Core/packages/design/panelType.css` holds this,
-and `OspreyFlow_Core/apps/workspace/keyboard/glass-panels-look.spec.ts` measures it in every look.
+notification banner at 19px under the brand, by design. `OspreyFlow_Core/packages/design/panelType.css` holds this
+(the React workspace measured it until 0.7.5 removed it).
 
 | Token | GOV.UK pages | Use |
 |---|---|---|

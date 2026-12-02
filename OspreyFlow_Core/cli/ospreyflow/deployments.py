@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 
 import yaml
 
-from .home import LITE_ORIGIN, CommandRefused, deployment_dir, public_origin, read_config
+from .home import UNNAMED_ORIGIN, CommandRefused, deployment_dir, public_origin, read_config
 
 #: The name the checkout-rooted deployment is listed and chosen by.
 DEFAULT = "default"
@@ -185,13 +185,13 @@ def resolve(
 
 
 def address_of(config_path: Path) -> str:
-    """`network.public_origin` of the `osprey.yaml` at `config_path`, else the Lite default."""
+    """`network.public_origin` of the `osprey.yaml` at `config_path`, else the schema's default."""
     if config_path.name == "osprey.yaml" and config_path.parent.is_dir():
         try:
             return public_origin(config_path.parent)
         except (OSError, yaml.YAMLError, CommandRefused):
-            return LITE_ORIGIN
-    return LITE_ORIGIN
+            return UNNAMED_ORIGIN
+    return UNNAMED_ORIGIN
 
 
 def starter_of(config_path: Path) -> str | None:
@@ -243,15 +243,17 @@ def next_free_port(start: int, taken: Iterable[int], port_free: Callable[[int], 
 
 
 def default_address(name: str, port: int) -> str:
-    return f"http://{name}.localhost:{port}"
+    """A named Lite deployment's address: HTTPS with its own certificate authority (B20)."""
+    return f"https://{name}.localhost:{port}"
 
 
 def check_address(address: str) -> None:
     parts = urlsplit(address)
     if parts.scheme not in ("http", "https") or not parts.hostname or parts.path not in ("", "/"):
         raise CommandRefused(
-            f"--address {address!r} is an origin such as http://{{name}}.localhost:8090: a scheme, "
-            "a host name and, if it is not 80, a port; no path."
+            f"--address {address!r} is an origin such as https://{{name}}.localhost:8090: a "
+            "scheme, a host name and, if it is not the scheme's own (443, or 80 for http), a "
+            "port; no path."
         )
 
 

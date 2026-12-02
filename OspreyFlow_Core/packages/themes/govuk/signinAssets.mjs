@@ -16,7 +16,7 @@ import { createRequire } from "node:module";
 import process from "node:process";
 import { dirname, join } from "node:path";
 
-import { gateTypefaceOnTheAddress, identityOn, rewriteAssetUrls, withoutGdsTransport } from "../../../apps/workspace/scripts/sync_govuk_assets.mjs";
+import { gateTypefaceOnTheAddress, identityOn, rewriteAssetUrls, withoutGdsTransport } from "./govukCss.mjs";
 
 /** Writes the sign-in assets' folder into `outDir` (emptied first) and says which build it was. */
 export function buildSigninAssets(outDir, env = process.env) {

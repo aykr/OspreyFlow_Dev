@@ -20,6 +20,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -95,7 +97,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
     for row_id, (behaviour, read_from, _test, tree) in rows.items():
         if not behaviour or not read_from:
             found.append(f"{row_id} says no behaviour or nothing of what it was read from")
-        wanted = "Default" if row_id == "TH50" else "GOV.UK"
+        wanted = "GOV.UK"  # TH50 too, since the Default tree went (0.7.5, slice D4)
         if tree != wanted:
             found.append(f"{row_id} runs on {tree!r}, not {wanted}")
     named = set(TITLE.findall(data["page_test"]))
@@ -114,6 +116,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
         if not cited:
             found.append(f"{row_id} cites no path and words")
         for path, words in cited:
+            if react_citation.withdrawn(path):
+                continue
             source = _find(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")

@@ -1,5 +1,5 @@
 /**
- * The GOV.UK Home at the service's own `/` (slice HM1; FUNCTIONS row `top-bar-home`; scenario HO, HO1 to HO9): a card for each place the
+ * The GOV.UK Home at the service's own `/` (slice HM1; through the pack's tiles and table since 0.7.5, slice H2; FUNCTIONS row `top-bar-home`; scenario HO, HO1 to HO9): a card for each place the
  * person's rights open with its figures, read through the shared `loadHome` with this service's own Conduit call, a 403 leaving a
  * figure out, and the recent cases.
  *
@@ -35,6 +35,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { loadConfig } from "../../server/config.js";
 
 type Conforms<R, S> = R extends S ? true : never;
 export const HM1_STUB_CONFORMS: [Conforms<typeof Real.HOME_CARD_WORDS, typeof Stub.HOME_CARD_WORDS>, Conforms<typeof Real.whenLabel, typeof Stub.whenLabel>] = [true, true];
@@ -91,7 +92,7 @@ interface World {
   conduit: Fixture;
 }
 
-async function world(rights: string[], options: { refuse?: string[]; fail?: string[]; tree?: "govuk" | "default" } = {}): Promise<World> {
+async function world(rights: string[], options: { refuse?: string[]; fail?: string[]; tree?: "govuk" } = {}): Promise<World> {
   const token = bearer();
   const conduit = await homeConduit(token, rights, options);
   fixtures.push(conduit);
@@ -113,13 +114,15 @@ const pageCalls = (w: World): string[] => w.conduit.calls.filter((c) => c !== "P
 const home = (w: World) => request(w.app).get("/").set("Cookie", w.cookie);
 const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
 const cardsOf = (html: string): { name: string; href: string | undefined; facts: string[] }[] =>
-  [...mainOf(html).matchAll(/<li class="govuk-home-card">([\s\S]*?)<\/section><\/li>/g)].map((m) => {
+  [...mainOf(html).matchAll(/<li class="app-tile">([\s\S]*?)<\/section><\/li>/g)].map((m) => {
     const card = m[1] as string;
     const heading = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(card)?.[1] ?? "";
+    // The heading's name is its link's (Admin's label sits beside it, ruling R18); the figures are the summary's lines.
+    const link = /<a [^>]*>([\s\S]*?)<\/a>/.exec(heading)?.[1];
     return {
-      name: textOf(heading),
+      name: textOf(link ?? heading.replace(/<strong[\s\S]*<\/strong>/, "")),
       href: /href="([^"]*)"/.exec(heading)?.[1],
-      facts: [...card.matchAll(/<ul class="govuk-home-card__facts">([\s\S]*?)<\/ul>/g)].flatMap((f) => [...(f[1] as string).matchAll(/<li>([\s\S]*?)<\/li>/g)].map((li) => textOf(li[1] as string))),
+      facts: [...card.matchAll(/<p class="govuk-body" data-part="line">([\s\S]*?)<\/p>/g)].map((f) => textOf(f[1] as string)),
     };
   });
 
@@ -130,7 +133,7 @@ describe("the GOV.UK Home", () => {
     expect(res.status).toBe(200);
     const cards = cardsOf(res.text);
     expect(cards.map((c) => [c.name, c.href])).toEqual([
-      ["The Glass", "/cases"],
+      ["Analyse networks", "/cases"],
       ["Admin", "/admin"],
     ]);
     expect(cards[0]?.facts).toEqual(["2 cases open to you"]);
@@ -141,10 +144,10 @@ describe("the GOV.UK Home", () => {
     const w = await world(["investigate", "read_alert_queue", "triage_alerts"], { refuse: ["/alert-queue", "/alert-queue/counts"] });
     const res = await home(w);
     expect(res.status).toBe(200);
-    const rules = cardsOf(res.text).find((c) => c.name === "Rules and Monitoring");
+    const rules = cardsOf(res.text).find((c) => c.name === "Rules and alerts");
     expect(rules).toBeDefined();
     expect(rules?.facts.join(" ")).not.toMatch(/could not be read|\b0 alerts?\b/);
-    expect(cardsOf(res.text).find((c) => c.name === "The Glass")?.facts).toEqual(["2 cases open to you"]);
+    expect(cardsOf(res.text).find((c) => c.name === "Analyse networks")?.facts).toEqual(["2 cases open to you"]);
   });
 
   it("HO3: access control: with no rights there is no card; the identity line and the recent cases as the cases list allows", async () => {
@@ -166,19 +169,20 @@ describe("the GOV.UK Home", () => {
   });
 
   it("HO5: a figure's read that fails says could not be read on its card alone; the page is drawn", async () => {
-    const w = await world(["investigate", "edit_pipelines"], { fail: ["/ingest/recipes"] });
+    // Since ruling R18 Load data summarises its held rows alone, so the held rows' read is the one that fails.
+    const w = await world(["investigate", "edit_pipelines", "read_held_rows"], { fail: ["/held-rows"] });
     const res = await home(w);
     expect(res.status).toBe(200);
     const cards = cardsOf(res.text);
-    expect(cards.find((c) => c.name === "The Glass")?.facts).toEqual(["2 cases open to you"]);
-    expect(cards.find((c) => c.name === "Ingest Studio")?.facts.join(" ")).toMatch(/could not be read/);
+    expect(cards.find((c) => c.name === "Analyse networks")?.facts).toEqual(["2 cases open to you"]);
+    expect(cards.find((c) => c.name === "Load data")?.facts.join(" ")).toMatch(/could not be read/);
     expect(res.text).not.toContain("boom");
   });
 
   it("HO6: the recent cases are links to each case's page, newest first as the shared summary orders them, with no id in the visible text", async () => {
     const w = await world(["investigate"]);
     const main = mainOf((await home(w)).text);
-    const rows = [...main.matchAll(/<th scope="row"><a href="([^"]*)">([\s\S]*?)<\/a><\/th>/g)].map((m) => [m[1], textOf(m[2] as string)]);
+    const rows = [...main.matchAll(/<th scope="row"[^>]*>\s*<a href="([^"]*)">([\s\S]*?)<\/a>\s*<\/th>/g)].map((m) => [m[1], textOf(m[2] as string)]);
     expect(rows).toEqual([
       ["/cases?case=c-ferry-0002", "Ferry routes"],
       ["/cases?case=c-quay-0001", "Quay watch"],
@@ -202,14 +206,6 @@ describe("the GOV.UK Home", () => {
     expect([...counts.values()].every((n) => n <= 2)).toBe(true);
   });
 
-  it("HO8: the Default tree's / is unchanged, and reads nothing", async () => {
-    const w = await world(["investigate"], { tree: "default" });
-    const res = await home(w);
-    expect(res.status).toBe(200);
-    expect(cardsOf(res.text)).toEqual([]);
-    expect(pageCalls(w)).toEqual([]);
-  });
-
   it("HO9: every card's way in is a plain link; the page needs no script and holds no control of its own", async () => {
     const w = await world(["investigate", "manage_people"]);
     const main = mainOf((await home(w)).text);
@@ -217,5 +213,12 @@ describe("the GOV.UK Home", () => {
     const cards = cardsOf(`<main>${main}</main>`);
     expect(cards.length).toBe(2);
     expect(cards.every((c) => c.href !== undefined)).toBe(true);
+  });
+});
+
+describe("one tree (0.7.5, slice D4)", () => {
+  it("HO8: there is one tree: the Default tree is gone, and a service asked for it refuses to start, in words", () => {
+    expect(() => loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48), OSPREY_PAGES_TREE: "default" })).toThrow(/the Default tree was removed in 0\.7\.5/);
+    expect(loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48) }).tree).toBe("govuk");
   });
 });

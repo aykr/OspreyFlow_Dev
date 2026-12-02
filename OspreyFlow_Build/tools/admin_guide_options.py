@@ -126,10 +126,6 @@ SECTIONS = {
     "appearance": "How every page looks: the deployment's brand, and what its page title names.",
     "appearance.header_links": "The header's own links, at most 8, each its words and its address (Admin › Themes).",
     "appearance.footer_links": "The footer's own links, at most 8, each its words and its address (Admin › Themes).",
-    "pages": (
-        "The page service (the server-rendered pages): the setting exists and is off; "
-        "it is not for use yet."
-    ),
     "grading": "The scheme every drawn node and link is graded in (ADR-143 decision 11); changed only by `ospreyflow grading change`.",
     "deployment": "Which deployment this is, on a machine that runs more than one.",
     "external": "What a cloud runs for the deployment instead of a container (Small).",

@@ -100,7 +100,7 @@ describe("a page's Conduit 401, in words", () => {
       expect(disabled.status).toBe(401);
       expect(textOf(disabled.text)).toContain(DISABLED_ACCOUNT_WORDS);
       expect(textOf(disabled.text)).not.toMatch(/sign in again/i);
-      expect(disabled.text).toMatch(/<form method="post" action="\/session\/sign-out">/);
+      expect(disabled.text).toMatch(/<form class="app-account__sign-out" method="post" action="\/session\/sign-out">/);
       // Planted: the same 401 with the words near the disabled ones, and the page keeps the session's words.
       answers[0] = { status: 401, body: JSON.stringify({ detail: `${CONDUIT_DISABLED_DETAIL}!` }) };
       expect(textOf((await request(app).get("/account").set("Cookie", cookie)).text)).toContain(SESSION_ENDED_WORDS);
@@ -169,16 +169,6 @@ describe("an ended session (the owner's O-S1 (a))", () => {
     expect(page.status).toBe(403);
     expect(page.text).toContain("Sign-in was refused. Nothing about your access has changed.");
     expect(page.text).not.toContain(SESSION_ENDED_PAGE.title);
-  });
-
-  it("SG14: on the Default tree a page GET is still sent to sign in, as before", async () => {
-    const r = await rig({ renewal: { sleep: () => Promise.resolve() } });
-    const person = await signInAs(r);
-    r.fake.endSession(person.sid);
-    r.advance(LIFE - MARGIN);
-    const res = await request(r.app).get("/_test/echo?x=1").set("Cookie", person.cookie);
-    expect(res.status).toBe(302);
-    expect(res.headers["location"]).toBe("/session/sign-in?returnTo=%2F_test%2Fecho%3Fx%3D1");
   });
 
   it("SG16: Sign in again is a plain link: no form, no script and no handler on the page", async () => {

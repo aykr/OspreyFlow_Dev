@@ -213,9 +213,9 @@ them is one whose every route also refuses them, so hiding is never the control.
 
 | Place | For | Holds |
 | --- | --- | --- |
-| **The Glass** | Investigate a case: search, expand, map, read its figures and its boards | Case · Boards |
-| **Ingest Studio** | Bring data in: sources, pipelines, the domain model and held rows | 1 Model · 2 Sources · 3 Pipelines · 4 Runs |
-| **Rules and Monitoring** | Work the alerts that rules and watches raise, and see what raises them | Alerts · What raises alerts · Held rows · Changes |
+| **Analyse networks** | Investigate a case: search, expand, map, read its figures and its boards | Case · Boards |
+| **Load data** | Bring data in: sources, pipelines, the domain model and held rows | 1 Model · 2 Sources · 3 Pipelines · 4 Runs |
+| **Rules and alerts** | Work the alerts that rules and watches raise, and see what raises them | Alerts · What raises alerts · Held rows · Changes |
 | **Admin** | Run the deployment: people, roles, teams, datasets, models, maps and operations | Sections, each shown only to the holder of its right |
 
 A switcher in the top bar lists the places (keys G, I, R and A); under the GOV.UK theme the switch sits

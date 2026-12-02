@@ -160,7 +160,7 @@ def test_the_glass_is_told_entras_sign_in() -> None:
 #: main's `harness/site.py` rendered it before P10 part 2 (its version pinned): generated from
 #: main's own module, not from the code under test (the lane-reviewer's finding 9).
 KEYCLOAK_DEPLOYMENT_JSON = """{
-  "identity_provider": "http://id.ospreyflow.localhost",
+  "identity_provider": "https://id.ospreyflow.localhost",
   "realm": "osprey",
   "marking": "PUBLIC",
   "organisation_sign_in": null,
@@ -261,7 +261,7 @@ def test_superset_and_the_report_sync_reach_entra_id_and_superset_the_conduit() 
     reaching = sorted(n for n, r in rows.items() if "login.microsoftonline.com" in r.get("hosts", []))
     assert reaching == ["api", "report-sync", "superset"]
     assert [p["name"] for p in rows["superset"]["toPods"]] == ["api"]
-    assert {"superset", "report-sync", "workspace"} <= set(rows["api"]["fromPods"])
+    assert {"superset", "report-sync", "pages"} <= set(rows["api"]["fromPods"])
 
 
 def test_the_dashboards_door_is_rendered_with_superset() -> None:

@@ -10,7 +10,6 @@ from pathlib import Path
 from tools import colour_drift_check
 from tools.colour_drift_check import find_drift, palette_from
 
-
 DESIGN = "| `--brass` | `#c08a34` | `#8a6318` |\n| x | `#161a1b` | `#f1f4f5` |\n"
 
 
@@ -66,7 +65,6 @@ def test_tests_and_the_tokens_file_are_not_scanned(tmp_path: Path) -> None:
 def test_the_real_check_walks_the_workspace_the_design_package_the_shared_package_and_the_pages_and_says_how_many(capsys) -> None:  # type: ignore[no-untyped-def]
     roots = [root for root, _ in colour_drift_check.SCANNED]
     assert roots == [
-        colour_drift_check.GLASS_SRC,
         colour_drift_check.DESIGN_PACKAGE,
         colour_drift_check.SHARED_SRC,
         *colour_drift_check.PAGES_ROOTS,  # the pages service's templates and modules (slice IS5a0)

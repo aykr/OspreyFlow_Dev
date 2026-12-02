@@ -96,11 +96,6 @@ generator = "scripts/superset_theme.py"
 command = "python -m scripts.superset_theme"
 
 [[generated]]
-paths = ["apps/workspace/PL4_BASELINE.json"]
-generator = "scripts/dist_compare.mjs"
-command = "node scripts/dist_compare.mjs rebaseline"
-
-[[generated]]
 paths = ["docs/pdf"]
 generator = ""
 note = "built by the document build, whose script is kept in the developer repository, not in this tree"
@@ -126,15 +121,18 @@ paths = [
   "apps/pages/tsconfig.json",
   "apps/pages/tsconfig.build.json",
   "apps/pages/vitest.config.ts",
+  # 0.7.5 foundation: the pack-neutral pages (F4, S2), the components' contract every pack draws (S1), the one glossary (H1),
+  # each batch's own function ids (L2), and ComputePort Tier 1's Node harness, moved here from the deleted workspace (D3).
+  "apps/pages/views",
+  "apps/pages/ui-contract",
+  "apps/pages/glossary",
+  "apps/pages/functions.d",
+  "apps/pages/compute-tier1",
 ]
 
 [[area]]
 name = "GOV.UK tree"
 paths = ["apps/pages/tree-govuk", "apps/pages/identity-govuk", "packages/themes/govuk"]
-
-[[area]]
-name = "default tree"
-paths = ["apps/pages/tree-default"]
 
 [[area]]
 name = "drawing modules"
@@ -151,10 +149,6 @@ paths = ["packages/design"]
 [[area]]
 name = "schemas"
 paths = ["packages/schemas"]
-
-[[area]]
-name = "React workspace"
-paths = ["apps/workspace"]
 
 [[area]]
 name = "Conduit"
@@ -202,10 +196,6 @@ paths = ["packages/ontology", "packages/geo", "packages/rule_standards", "packag
 [[area]]
 name = "shared Conduit libraries"
 paths = ["packages/ports", "packages/conduit_common", "packages/principal_auth"]
-
-[[area]]
-name = "install page"
-paths = ["apps/harness"]
 
 [[area]]
 name = "operations"
