@@ -168,7 +168,9 @@ def test_build_bundle_with_images_archives_every_service(
     )
 
     assert "images/api.tar" in manifest.image_archives
-    assert "images/workspace.tar" in manifest.image_archives
+    # The page service serves the Glass since 0.7.5's D3 deleted the React workspace: no workspace image is archived.
+    assert "images/pages.tar" in manifest.image_archives
+    assert "images/workspace.tar" not in manifest.image_archives
     assert (tmp_path / "staging" / "images" / "api.tar").is_file()
 
 
@@ -202,11 +204,13 @@ def test_build_bundle_with_images_also_archives_the_harness_bootstrap_image(
     assert (tmp_path / "staging" / "images" / "harness.tar").is_file()
 
 
-def test_build_bundle_with_images_layers_the_docs_site_onto_the_workspace_image_only(
+def test_build_bundle_with_images_layers_the_docs_site_onto_the_pages_image_only(
     tmp_path: Path, bundle_config: OspreyConfig
 ) -> None:
     """Item 3's "into both the tarball and the workspace image at /docs" — proves the augmentation
-    is wired to the real command and scoped to exactly the one service it names, not every image."""
+    is wired to the real command and scoped to exactly the one service it names, not every image.
+    Since 0.7.5's D3 deleted the React workspace, that service is `pages`, which serves the Glass
+    (the conductor's reading of item 3 for 0.7.5; the owner was not asked)."""
     from tools.osprey_bundle import build_bundle
 
     calls: list[tuple[str, str]] = []
@@ -233,7 +237,27 @@ def test_build_bundle_with_images_layers_the_docs_site_onto_the_workspace_image_
     assert len(calls) == 1
     base_image, tag = calls[0]
     assert base_image == tag
-    assert base_image.startswith(f"{OWNED_IMAGE_REGISTRY}/workspace:")
+    assert base_image.startswith(f"{OWNED_IMAGE_REGISTRY}/pages:")
+
+
+def test_the_docs_layer_puts_the_site_under_the_pages_images_own_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pages image is Node, not nginx: the site goes under its own `/app`, not an nginx root
+    nothing in the image serves. The layer's own Dockerfile is read as the build is asked for."""
+    import tools.osprey_bundle as bundle
+
+    site = tmp_path / "docs-site"
+    site.mkdir()
+    written: list[str] = []
+
+    def _recording_run(argv: list[str], **_kwargs: object) -> None:
+        written.append(Path(argv[argv.index("-f") + 1]).read_text(encoding="utf-8"))
+
+    monkeypatch.setattr(bundle.subprocess, "run", _recording_run)
+    bundle._docker_build_docs_layer("registry.example/pages:1", site, "registry.example/pages:1")
+    assert written == [f"FROM registry.example/pages:1\nCOPY . {bundle.DOCS_IN_IMAGE}\n"]
+    assert bundle.DOCS_IN_IMAGE == "/app/docs/"
 
 
 def test_build_bundle_excludes_stray_os_marker_files_from_the_manifest(
