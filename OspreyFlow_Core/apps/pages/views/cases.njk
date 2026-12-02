@@ -1,5 +1,5 @@
 {#- The reader's cases and one case's page with its brief, its history and its saved views (slices GR1a, GR1e and GR1d), New case
-    (slice GR1b) and the case's settings and access (slice GR1f1, `case-settings.njk`, linked from the case's facts; scenario CS), drawn on the server and complete without a script. The list is a table with a caption, column headers (th,
+    (slice GR1b) and the case's settings and access (slice GR1f1, `case-settings.njk`, linked from the case's facts; scenario CS), drawn on the server and complete without a script; moved to the pack's components in 0.7.5 batch 3 (slice C8). The list is a table with a caption, column headers (th,
     scope col) and a row header for each case holding its name as a link; a case's page is its contents (links to its parts), its facts as
     a description list with the link to its drawing boards after them (slice GG4a; the History part holds no link: CS25) and, for a
     reader who holds `trace_ownership`, the link to its Ownership page (slice GG4h), its brief as
@@ -10,6 +10,7 @@
     the page draws what it is given, in the order given. The words are `server/views/casesWords.ts`'s and
     `server/views/caseViewsWords.ts`'s. -#}
 {% from "ui/button.njk" import button %}
+{% from "ui/table.njk" import table %}
 {% extends "layout.njk" %}
 {#- *New case* on the list, or why it is not offered when that could not be read. -#}
 {% macro newCaseOffer(offered, unread, href, words) %}
@@ -21,25 +22,22 @@
 {% endmacro %}
 {% block content %}
 {% if made %}
-<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="cases-banner-title">
-<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="cases-banner-title">{{ words.bannerTitle }}</h2></div>
-<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ words.caseMade }}</p>{% if made.studio %}<p><a href="{{ made.studio }}">{{ words.openStudio }}</a></p>{% endif %}</div>
+<div role="alert" aria-labelledby="cases-banner-title">
+<h2 id="cases-banner-title">{{ words.bannerTitle }}</h2>
+<div><p>{{ words.caseMade }}</p>{% if made.studio %}<p><a href="{{ made.studio }}">{{ words.openStudio }}</a></p>{% endif %}</div>
 </div>
 {% endif %}
 {% if view.kind == "table" %}
 <h1>{{ words.listTitle }}</h1>
 <p>{{ words.lede }}</p>
 {{ newCaseOffer(offerNewCase, rightsUnread, newCaseHref, words) }}
-<table class="table">
-<caption class="caption">{{ words.caption }}</caption>
-<thead>
-<tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}
-</tr>
-</thead>
-<tbody>
-{% for row in view.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a>{% if lastHref and row.href == lastHref %} <p>{{ words.lastOpened }}</p>{% endif %}{% if row.closed %}<p>{{ words.closed }}</p>{% endif %}</th><td>{{ row.level }}</td><td>{{ row.domains }}</td><td>{% if row.datasets.length %}<ul>{% for dataset in row.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>{% else %}{{ words.noDatasets }}{% endif %}</td><td>{{ row.made }}</td></tr>
-{% endfor %}</tbody>
-</table>
+{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for row in view.rows %}
+{% set nameCell %}<a href="{{ row.href }}">{{ row.name }}</a>{% if lastHref and row.href == lastHref %} <p>{{ words.lastOpened }}</p>{% endif %}{% if row.closed %}<p>{{ words.closed }}</p>{% endif %}{% endset %}
+{% set datasetsCell %}{% if row.datasets.length %}<ul>{% for dataset in row.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>{% else %}{{ words.noDatasets }}{% endif %}{% endset %}
+{% set rows = (rows.push([{ html: nameCell }, { text: row.level }, { text: row.domains }, { html: datasetsCell }, { text: row.made }]), rows) %}
+{% endfor %}
+{{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "empty" %}
 <h1>{{ words.listTitle }}</h1>
@@ -90,16 +88,9 @@
 <p>{{ words.noHistory }}</p>
 {% else %}
 <p>{{ words.historyLede }}</p>
-<table class="table">
-<caption class="caption">{{ words.historyCaption }}</caption>
-<thead>
-<tr>{% for column in words.historyColumns %}<th scope="col">{{ column }}</th>{% endfor %}
-</tr>
-</thead>
-<tbody>
-{% for step in view.history.rows %}<tr><th scope="row">{{ step.label }}</th><td>{{ step.when }}</td><td>{{ step.restore }}</td></tr>
-{% endfor %}</tbody>
-</table>
+{% set head = [] %}{% for column in words.historyColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for step in view.history.rows %}{% set rows = (rows.push([{ text: step.label }, { text: step.when }, { text: step.restore }]), rows) %}{% endfor %}
+{{ table({ caption: words.historyCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
 {% endif %}
 {% include "case-views.njk" %}
 <p><a href="/cases">{{ words.toCases }}</a></p>

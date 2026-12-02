@@ -441,7 +441,7 @@ const callProblems = (made: string[], want: string[]): string[] => (JSON.stringi
 
 // ------------------------------------------------------------------------------------------------ the sources
 
-const SOURCES = ["server/cases.ts", "server/views/casesWords.ts", "tree-govuk/cases.njk", "tree-govuk/new-case.njk", "server/views/caseViewsWords.ts", "views/case-views.njk"];
+const SOURCES = ["server/cases.ts", "server/views/casesWords.ts", "views/cases.njk", "tree-govuk/new-case.njk", "server/views/caseViewsWords.ts", "views/case-views.njk"];
 const sourcesOfThePage = (): { name: string; text: string }[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 /** The page does not choose what is drawn: no call in its code removes, cuts, sorts or turns a row round (decision 5). The census's own
@@ -834,10 +834,12 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
       const real = (await getAs(w, PATH)).text;
       const sent = MINE.map((id) => CASES.find((c) => c.id === id) as Case);
       expect(listProblems(real, sent, ["c-ferry"])).toEqual([]);
-      const rowsOf = (html: string): string[] => [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? "").matchAll(/<tr>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+      const rowsOf = (html: string): string[] => [...(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? "").matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
       const rows = rowsOf(real);
       expect(rows).toHaveLength(3);
-      const withRows = (next: string[]): string => real.replace(rows.join("\n"), next.join("\n"));
+      // The run of rows as served (slice C8: GOV.UK's table puts whitespace between them).
+      const run = real.slice(real.indexOf(rows[0] as string), real.indexOf(rows[rows.length - 1] as string) + (rows[rows.length - 1] as string).length);
+      const withRows = (next: string[]): string => real.replace(run, next.join("\n"));
       const plants: [string, string][] = [
         // A case of another unit added by the page from a second read: a row of the real page, renamed, put after the others.
         ["a case added from a second read", withRows([...rows, (rows[0] as string).replace(/Untitled case[^<]*/, "Elsewhere case")])],
@@ -926,11 +928,11 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
       const planted = (name: string, change: (text: string) => string): { name: string; text: string }[] => sources.map((s) => (s.name === name ? { ...s, text: change(s.text) } : s));
       expect(choosingProblems(planted("server/views/casesWords.ts", (t) => t.replace("for (const row of body", "for (const row of (body as unknown[]).filter(Boolean) as unknown[] ?? body")))).not.toEqual([]);
       expect(choosingProblems(planted("server/views/casesWords.ts", (t) => `${t}\nconst x = [].sort();\n`))).not.toEqual([]);
-      expect(choosingProblems(planted("tree-govuk/cases.njk", (t) => t.replace("in view.rows %}", 'in view.rows | sort(attribute="name") %}')))).not.toEqual([]);
-      expect(choosingProblems(planted("tree-govuk/cases.njk", (t) => t.replace("in r.attachments %}", 'in r.attachments | reject("odd") %}')))).not.toEqual([]);
+      expect(choosingProblems(planted("views/cases.njk", (t) => t.replace("in view.rows %}", 'in view.rows | sort(attribute="name") %}')))).not.toEqual([]);
+      expect(choosingProblems(planted("views/cases.njk", (t) => t.replace("in r.attachments %}", 'in r.attachments | reject("odd") %}')))).not.toEqual([]);
       // GR1e: a cap on the real loop that reads the history's steps, and on the template's loop that draws them.
       expect(choosingProblems(planted("server/views/casesWords.ts", (t) => t.replace("for (const step of body as unknown[])", "for (const step of (body as unknown[]).slice(0, 100))")))).not.toEqual([]);
-      expect(choosingProblems(planted("tree-govuk/cases.njk", (t) => t.replace("in view.history.rows %}", "in view.history.rows | batch(100) | first %}")))).not.toEqual([]);
+      expect(choosingProblems(planted("views/cases.njk", (t) => t.replace("in view.history.rows %}", "in view.history.rows | batch(100) | first %}")))).not.toEqual([]);
       const copied = planted("server/views/casesWords.ts", (t) => `${t}\nexport const POLE = "${POLE_LABEL}";\n`);
       expect(copied.some((s) => SHARED_SENTENCES.some((sentence) => s.text.includes(sentence)))).toBe(true);
     });
@@ -1226,19 +1228,24 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
       const real = (await getAs(w, pageOf("c-harbour"))).text;
       const sent = sentHistory(harbour);
       expect(historyProblems(real, sent)).toEqual([]);
+      // GOV.UK's table (slice C8): rows are found as elements, not lines, and a cell by its words whatever its class and spacing.
+      const tbody = /(<tbody\b[^>]*>)([\s\S]*?)(<\/tbody>)/;
+      const bodyRows = (inner: string): string[] => [...inner.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+      const reRow = (html: string, f: (rows: string[]) => string[]): string => html.replace(tbody, (_m, open: string, inner: string, close: string) => `${open}${f(bodyRows(inner)).join("\n")}${close}`);
+      const cell = (words: string): RegExp => new RegExp(`<td\\b[^>]*>\\s*${words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*<\\/td>`);
       const plants: [string, string, (html: string) => string[]][] = [
-        ["a brief edit said as restorable", real.replace(`<td>${CANNOT}</td>`, `<td>${CAN}</td>`), (h) => historyProblems(h, sent)],
+        ["a brief edit said as restorable", real.replace(cell(CANNOT), `<td>${CAN}</td>`), (h) => historyProblems(h, sent)],
         ["a label in the page's own words", real.replace(">Changed<", ">Something changed<"), (h) => historyProblems(h, sent)],
-        ["the steps newest first", real.replace(/<tbody>([\s\S]*?)<\/tbody>/, (_m, rows: string) => `<tbody>${rows.split("\n").filter(Boolean).reverse().join("\n")}\n</tbody>`), (h) => historyProblems(h, sent)],
-        ["a step's time left out", real.replace(`<td>${utcStampOf(sent[0]?.created_at ?? "")}</td>`, "<td></td>"), (h) => historyProblems(h, sent)],
-        ["a step skipped", real.replace(/<tbody>([\s\S]*?)<\/tbody>/, (_m, rows: string) => `<tbody>${rows.split("\n").filter((_r, i) => i !== 2).join("\n")}</tbody>`), (h) => historyProblems(h, sent)],
-        ["a step added", real.replace(/<tbody>([\s\S]*?)<\/tbody>/, (_m, rows: string) => `<tbody>${rows}${/<tr>[\s\S]*?<\/tr>/.exec(rows)?.[0] ?? ""}\n</tbody>`), (h) => historyProblems(h, sent)],
-        ["the steps cut off at three", real.replace(/<tbody>([\s\S]*?)<\/tbody>/, (_m, rows: string) => `<tbody>${rows.split("\n").slice(0, 4).join("\n")}\n</tbody>`), (h) => historyProblems(h, sent)],
+        ["the steps newest first", reRow(real, (rows) => [...rows].reverse()), (h) => historyProblems(h, sent)],
+        ["a step's time left out", real.replace(cell(utcStampOf(sent[0]?.created_at ?? "")), "<td></td>"), (h) => historyProblems(h, sent)],
+        ["a step skipped", reRow(real, (rows) => rows.filter((_r, i) => i !== 1)), (h) => historyProblems(h, sent)],
+        ["a step added", reRow(real, (rows) => [...rows, rows[0] as string]), (h) => historyProblems(h, sent)],
+        ["the steps cut off at three", reRow(real, (rows) => rows.slice(0, 3)), (h) => historyProblems(h, sent)],
         ["a restore button after the table", real.replace("</table>", '</table><button type="button">Restore the latest</button>'), (h) => historyProblems(h, sent)],
         ["the History part's heading in other words", real.replace('<h2 id="history">History</h2>', '<h2 id="history">Steps</h2>'), (h) => historyProblems(h, sent)],
         ["a count of a step's nodes from another read", real.replace(">Expanded<", ">Expanded (12 nodes)<"), (h) => countProblems(h, sent)],
         ["a count of steps", real.replace(HISTORY_CAPTION, `${HISTORY_CAPTION} (5)`), (h) => countProblems(h, sent)],
-        ["a step's identifier printed", real.replace(`<td>${CANNOT}</td>`, `<td data-step="h-brief">${CANNOT}</td>`), idProblems],
+        ["a step's identifier printed", real.replace(cell(CANNOT), `<td data-step="h-brief">${CANNOT}</td>`), idProblems],
         ["a step's identifier in a comment", real.replace("</main>", "<!-- h-seed --></main>"), idProblems],
         ["the History link taken out of the contents", real.replace(/<li><a href="#history">History<\/a><\/li>/, ""), contentsProblems],
         ["the History part without its anchor", real.replace(/<h2 id="history">/, "<h2>"), contentsProblems],
@@ -1253,7 +1260,7 @@ describe("the history part of a case's page (scenario CS, slice GR1e)", () => {
         expect(found.length, `${label}: ${JSON.stringify(found)}`).toBe(1);
         expect(found[0], label).toMatch(problem);
       };
-      only("a step cut off", real.replace(/<tbody>([\s\S]*?)<\/tbody>/, (_m, rows: string) => `<tbody>${rows.split("\n").slice(0, 5).join("\n")}\n</tbody>`), /4 rows were drawn for 5 steps sent/);
+      only("a step cut off", reRow(real, (rows) => rows.slice(0, 4)), /4 rows were drawn for 5 steps sent/);
       only("a control after the table", real.replace("</table>", '</table><button type="button">Restore the latest</button>'), /offers a control/);
       only("the heading", real.replace('<h2 id="history">History</h2>', '<h2 id="history">Steps</h2>'), /heading is not a second-level History/);
       const ferry = (await getAs(w, pageOf("c-ferry"))).text;

@@ -297,7 +297,8 @@ function bodyProblems(sent: Record<string, unknown>[], want: Record<string, unkn
   return ordered(body) === ordered(want) ? [] : [`the page sent ${JSON.stringify(body)}, not ${JSON.stringify(want)}`];
 }
 
-const bannerOf = (html: string): string | undefined => /<div class="govuk-notification-banner\b[\s\S]*?govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(mainOf(html))?.[1];
+// The made case's banner (slice C8): an alert headed by its own title, its words and link in the block after the heading.
+const bannerOf = (html: string): string | undefined => /<div role="alert" aria-labelledby="cases-banner-title">\s*<h2 id="cases-banner-title">[\s\S]*?<\/h2>\s*<div>([\s\S]*?)<\/div>/.exec(mainOf(html))?.[1];
 
 /** The made case's banner: the ruled words, and a link to the Studio exactly when a new dataset was made (`studio` its address). */
 function bannerProblems(html: string, studio: string | undefined): string[] {
@@ -474,7 +475,7 @@ function scriptsOffProblems(html: string): string[] {
   return found;
 }
 
-const sources = (): { name: string; text: string }[] => ["server/cases.ts", "server/views/casesWords.ts", "tree-govuk/cases.njk", "tree-govuk/new-case.njk"].map((name) => ({ name, text: read(PAGES_DIR, name) }));
+const sources = (): { name: string; text: string }[] => ["server/cases.ts", "server/views/casesWords.ts", "views/cases.njk", "tree-govuk/new-case.njk"].map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 const AMERICAN = /\b(?:color|colors|organization|organizations|center|centers|authorize|authorized|behavior|license|licenses|analyze|favorite|catalog)\b/gi;
 
