@@ -164,13 +164,28 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
     expect(html).not.toContain("dataset-map-drawing");
   });
 
-  it("DM33: past 60 boxes nothing is drawn, said, and the table shows every pipeline", async () => {
-    const many = Array.from({ length: 31 }, (_, n) => recipe(`r-many-${n}`, `Pipeline ${String(n).padStart(2, "0")}`, "draft", [{ id: "s", label: "S", file: `file-${n}.csv` }], { entities: [], edges: [] }));
+  it("DM33: past 150 boxes nothing is drawn, said, and the table shows every pipeline (ruling R7)", async () => {
+    // 76 pipelines, each reading its own file and writing nothing: 152 boxes, two past the limit.
+    const many = Array.from({ length: 76 }, (_, n) => recipe(`r-many-${n}`, `Pipeline ${String(n).padStart(2, "0")}`, "draft", [{ id: "s", label: "S", file: `file-${n}.csv` }], { entities: [], edges: [] }));
     const w = await make(reader({ pipelines: many }));
     const html = (await w.get(PATH)).text;
     expect(html).not.toContain('<figure class="dataset-map-drawing"');
-    expect(textOf(html)).toContain("This map has more than 60 boxes, so it is not drawn: the tables below show every pipeline, what it reads and what it writes.");
-    expect([...tableOf(html).matchAll(/<th scope="row"/g)]).toHaveLength(31);
+    expect(textOf(html)).toContain("This map has more than 150 boxes, so it is not drawn: the tables below show every pipeline, what it reads and what it writes.");
+    expect([...tableOf(html).matchAll(/<th scope="row"/g)]).toHaveLength(76);
+  });
+
+  it("DM33b: the seeded dataset's shape (19 files, 19 pipelines, 8 item types, 19 link types: 65 boxes) is drawn whole (ruling R7)", async () => {
+    const types = Array.from({ length: 8 }, (_, n) => `Type${n}`);
+    const seeded = Array.from({ length: 19 }, (_, n) =>
+      recipe(`r-seed-${n}`, `Seeded ${String(n).padStart(2, "0")}`, "published", [{ id: "s", label: "S", file: `seed-${n}.csv` }], {
+        entities: [item("a", types[n % 8] as string, "Object"), item("b", types[(n + 1) % 8] as string, "Object")],
+        edges: [{ type: `LINK_${n}`, from: "a", to: "b", properties: {} }],
+      }),
+    );
+    const w = await make(reader({ pipelines: seeded }));
+    const html = (await w.get(PATH)).text;
+    expect(html).toContain('<figure class="dataset-map-drawing"');
+    expect(boxes(html)).toHaveLength(65);
   });
 
   it("DM34: every refusal is DM8's one sentence, with no box, no line and no name", async () => {
