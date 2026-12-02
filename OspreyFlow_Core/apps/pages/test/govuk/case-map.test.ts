@@ -467,7 +467,8 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
       expect(w.conduit.calls, path).toHaveLength(1);
       for (const word of [NOT_FOUND_CASE.error, NOT_FOUND_VIEW.error]) expect(res.text).not.toContain(word);
     }
-    for (const path of [PATH, `${PATH}?case=${CASE}`, `${PATH}?view=v-depots`, `${PATH}?case=&view=v-depots`, `${PATH}?case=..&view=v-depots`, `${PATH}?case=${CASE}&view=v-depots&view=v-none`, `${PATH}?case=${CASE}&view=v-depots%2Fshare`]) {
+    // A case and no view is no longer a 404: it chooses one of the case's views (0.7.5 batch 6, slice M1; `test/batch6/map-choose.test.ts`).
+    for (const path of [PATH, `${PATH}?view=v-depots`, `${PATH}?case=&view=v-depots`, `${PATH}?case=..&view=v-depots`, `${PATH}?case=${CASE}&view=v-depots&view=v-none`, `${PATH}?case=${CASE}&view=v-depots%2Fshare`]) {
       w.conduit.calls.splice(0);
       const res = await getAs(w, path);
       expect(res.status, path).toBe(404);

@@ -1,8 +1,44 @@
 {
   "about": "Batch 6, the map's choice of view: a case the reader may not see, or none (the Conduit's 404). Synthetic.",
   "answers": [
-    { "request": "GET /v1/handling-scheme", "status": 200, "body": { "name": "synthetic", "classification": ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"] } },
-    { "request": "GET /v1/me", "status": 200, "body": { "id": "acct-reader", "clearance": "OFFICIAL", "org_unit": "unit-1", "roles": [], "receivable_handling_codes": [] } },
-    { "request": "GET /v1/investigations/c-harbour/views", "status": 404, "body": { "detail": "not found" } }
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": {
+        "id": "acct-reader",
+        "clearance": "OFFICIAL",
+        "org_unit": "unit-1",
+        "roles": [],
+        "receivable_handling_codes": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-harbour/views",
+      "status": 404,
+      "body": {
+        "detail": "not found"
+      }
+    }
   ]
 }

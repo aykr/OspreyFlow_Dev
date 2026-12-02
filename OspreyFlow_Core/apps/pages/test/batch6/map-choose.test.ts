@@ -44,7 +44,7 @@ describe("the map without a view chooses one (slice M1)", () => {
     const page = await openPage(CHOOSE, { recording: "map-choose-none" });
     expect(page.status).toBe(200);
     await checkPage(page);
-    expect(page.text).toContain(MAP_CHOOSE_WORDS.none);
+    expect(page.text).toContain(MAP_CHOOSE_WORDS.noView);
     expect(page.html).toContain('href="/cases?case=c-harbour"');
   }, 30_000);
 

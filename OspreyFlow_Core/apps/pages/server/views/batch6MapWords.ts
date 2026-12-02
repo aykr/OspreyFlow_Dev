@@ -10,7 +10,7 @@ export const MAP_CHOOSE_WORDS = {
   listHeading: "This case's saved views",
   shared: "Shared with the case",
   onlyYou: "Only you",
-  none: "This case has no saved view yet, so there are no places to show on a map.",
+  noView: "This case has no saved view yet, so there are no places to show on a map.",
   noneNext: "Save a view on the case's page, then come back to see its places on a map.",
   toCase: "Back to this case",
 } as const;
