@@ -17,6 +17,8 @@
  *  - an add refused for want of the right or of the case's level that does not say whom to ask (REQ-044)                          -> SR4b
  *  - a list under the search box (the page's own, or the browser's remembered entries) whose choosing does not search as Enter
  *    does, or Enter in the box submitting anything but Search (REQ-068)                                                            -> SR5
+ *  - an action of the page that needs a script: a link to `#` or `javascript:`, a button that submits nothing (the kit's own
+ *    `submit` and `follow` are shown red in `test/kit/kit-scripts-off.test.ts`)                                                    -> SR6
  */
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -28,7 +30,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { announced, checkPage } from "../kit/pageRules.js";
 import { closeAll, openPage, recording } from "../kit/page.js";
 import type { Answer, OpenedPage, Recording } from "../kit/page.js";
-import { submit } from "../kit/scriptsOff.js";
+import { follow, submit } from "../kit/scriptsOff.js";
 import { request } from "../support/http.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -280,5 +282,32 @@ describe("the search box offers nothing whose choosing does other than Enter (RE
       const submits = Array.from(form.querySelectorAll("button, input[type=submit]")).filter((b) => (b.getAttribute("type") ?? "submit") === "submit");
       expect(submits.map((b) => (b.textContent ?? "").trim())).toEqual(["Search"]);
     }
+  });
+});
+
+describe("every action of the page with scripts off", () => {
+  it("SR6: Search, the pages of results, Start a new search, Add, Open the case's graph and the ways back, each by the form or the link alone", async () => {
+    // Search by the form (SR2b takes it with the dates) and each hit's Add (SR3a) are submitted the same way; here the links.
+    const searchAnswer = recording("search-results").answers.find((a) => a.request === SEARCH) as Answer;
+    const more = changed({ request: SEARCH, status: 200, body: { ...(searchAnswer.body as Record<string, unknown>), more: true } });
+    const first = await submit(await openPage(FIRST, { recording: more }), { button: "Search" }, { q: "harbour" });
+    const asked = new URL(first.url, "https://pages.test");
+    expect([first.status, asked.pathname, asked.searchParams.get("q")]).toEqual([200, "/cases/search", "harbour"]);
+    const second = await follow(first, "Next page");
+    expect([second.status, new URL(second.url, "https://pages.test").searchParams.get("page")]).toEqual([200, "2"]);
+    // The recording answers one page whatever is asked: the second page's own answer draws its "Previous page".
+    const onSecond = await openPage(`${RESULTS}&page=2`, { recording: changed({ request: SEARCH, status: 200, body: { ...(searchAnswer.body as Record<string, unknown>), page: 2 } }) });
+    const back = await follow(onSecond, "Previous page");
+    expect([back.status, new URL(back.url, "https://pages.test").searchParams.get("page")]).toEqual([200, "1"]);
+    const none = await openPage(RESULTS, { recording: changed(noResults()) });
+    const fresh = await follow(none, "Start a new search");
+    expect([fresh.status, fresh.url]).toEqual([200, FIRST]);
+    const added = await addFirst(await openPage(RESULTS, { recording: "search-results" }));
+    // The links that leave the page go to real addresses (the kit refuses `#` and `javascript:`); the pages they open are their own.
+    for (const [words, href] of [["Open the case's graph", `/cases/graph?case=${CASE}`], ["Back to this case", `/cases?case=${CASE}`], ["Back to Home", "/"]] as const) {
+      const link = Array.from(doc(added).querySelectorAll("main a")).find((a) => (a.textContent ?? "").trim() === words);
+      expect(link?.getAttribute("href"), words).toBe(href);
+    }
+    expect((await follow(added, "Back to Home")).url).toBe("/");
   });
 });
