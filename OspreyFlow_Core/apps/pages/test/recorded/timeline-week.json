@@ -1,0 +1,52 @@
+{
+  "about": "The same case's weekday and hour grid. Synthetic.",
+  "answers": [
+    {
+      "request": "POST /v1/analytics/histogram",
+      "status": 200,
+      "body": {
+        "bucketing": "weekday_hour",
+        "buckets": [
+          {
+            "start": null,
+            "end": null,
+            "weekday": 0,
+            "hour": 9,
+            "label": null,
+            "count": 3
+          },
+          {
+            "start": null,
+            "end": null,
+            "weekday": 2,
+            "hour": 22,
+            "label": null,
+            "count": 2
+          }
+        ],
+        "total": 5
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}
