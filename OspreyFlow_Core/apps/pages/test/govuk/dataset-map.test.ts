@@ -275,7 +275,7 @@ describe("the dataset map (Scenario DM)", () => {
     expect(table?.rows).toHaveLength(2);
     expect(table?.rows.every((r) => r[0]?.tag === "th" && /\bscope="row"/.test(r[0].attrs) && r.slice(1).every((c) => c.tag === "td"))).toBe(true);
     expect(tableProblems(res.text)).toEqual([]);
-    expect(res.text).toMatch(/<title>Ingest Studio · Dataset map<\/title>/);
+    expect(res.text).toMatch(/<title>Load data · Dataset map<\/title>/);
     // Drawn complete with no script: the table is in the first response, and the build's script is not what puts it there.
     expect(res.text).not.toMatch(/<script[^>]*src="[^"]*dataset-map/);
   });
@@ -485,7 +485,7 @@ describe("the dataset map (Scenario DM)", () => {
     expect(anon.conduit.calls).toEqual([]);
     const bare = await make(person({ pipelines: [recipe()] }));
     const none = await bare.get("/studio/dataset-map");
-    expect(textOf(none.text)).toContain("Open a case to use the Ingest Studio");
+    expect(textOf(none.text)).toContain("Open a case to load data");
     expect(none.text).not.toContain("<table");
     expect(bare.conduit.calls.filter((c) => c.path.includes("recipe-registry"))).toEqual([]);
   });
@@ -909,6 +909,6 @@ describe("the dataset map on the GOV.UK tree: what that tree adds", () => {
 
 /** A place's tab's address, from the frame's places nav. */
 function tabsHref(html: string, label: string): string | undefined {
-  const nav = /<nav aria-label="Ingest Studio places">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+  const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
   return [...nav.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].find((m) => (m[2] as string).startsWith(label))?.[1];
 }

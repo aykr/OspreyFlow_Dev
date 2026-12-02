@@ -246,7 +246,7 @@ describe("The Runs place on the GOV.UK tree (Scenario RN)", () => {
 
   it("RN9: the GOV.UK Runs tab opens this page", async () => {
     const w = await make();
-    const nav = /<nav aria-label="Ingest Studio places">([\s\S]*?)<\/nav>/.exec((await w.get(`/studio?case=${CASE_ID}`)).text)?.[1] ?? "";
+    const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec((await w.get(`/studio?case=${CASE_ID}`)).text)?.[1] ?? "";
     expect(nav).toContain(`href="/studio/runs?case=${CASE_ID}"`);
     expect(DATASET_NAME).toBe("Harbour prison extract (synthetic)");
   });

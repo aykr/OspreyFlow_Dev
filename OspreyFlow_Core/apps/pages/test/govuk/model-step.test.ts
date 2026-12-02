@@ -277,7 +277,7 @@ describe("the Model step (Scenario MS)", () => {
     // The draft is said to be whose it is and since when, and the packs in words.
     expect(text).toContain(`Draft version 2, opened by ${ME} on ${OPENED_WORDS}.`);
     expect(text).toContain("Built on: POLE core + Crime case analysis (NIEM)");
-    expect(res.text).toMatch(/<title>Ingest Studio · Model<\/title>/);
+    expect(res.text).toMatch(/<title>Load data · Model<\/title>/);
     // The matching rules the engine knows are said as words, and a retired type says so.
     const other = await mine(
       model({
@@ -702,15 +702,15 @@ describe("the Model step (Scenario MS)", () => {
     // No case: the frame says to open one, and nothing of the model is asked.
     const bare = await mine();
     const none = await bare.get("/studio/model");
-    expect(textOf(none.text)).toContain("Open a case to use the Ingest Studio");
+    expect(textOf(none.text)).toContain("Open a case to load data");
     expect(bare.conduit.calls.filter((c) => c.path.includes("/model"))).toEqual([]);
     // The place is a link to the page (no longer to the workspace), the open one marked, and no other method is answered.
     const frame = await w.get(`/studio/releases?case=${CASE_ID}`);
-    const nav = /<nav aria-label="Ingest Studio places">([\s\S]*?)<\/nav>/.exec(frame.text)?.[1] ?? "";
+    const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(frame.text)?.[1] ?? "";
     const model = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => m[2] === "1 Model");
     expect(model?.[1]).toContain(`href="/studio/model?case=${CASE_ID}"`);
     expect(model?.[1]).not.toContain("data-opens-model");
-    const here = /<nav aria-label="Ingest Studio places">([\s\S]*?)<\/nav>/.exec((await w.get(PATH)).text)?.[1] ?? "";
+    const here = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec((await w.get(PATH)).text)?.[1] ?? "";
     expect(here).toMatch(/<a [^>]*href="\/studio\/model\?case=[^"]*"[^>]*aria-current="page"[^>]*>1 Model/);
     expect((await w.post("/studio/model", { case: CASE_ID, action: "nonsense" })).status).toBe(400);
     const put = await request(w.app).put("/studio/model").set("Cookie", w.signed.cookie).type("form").send({ _csrf: w.signed.csrf });
@@ -842,7 +842,7 @@ describe("the Model step on the GOV.UK tree: what that tree adds", () => {
   it("MS16: on the GOV.UK tree the Model tab is this page, marked here, and asks the workspace for nothing; the dataset map's model words are a link to it", async () => {
     const w = await mine();
     const map = await w.get(`/studio/dataset-map?case=${CASE_ID}`);
-    const nav = /<nav aria-label="Ingest Studio places">([\s\S]*?)<\/nav>/.exec(map.text)?.[1] ?? "";
+    const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(map.text)?.[1] ?? "";
     const tab = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => (m[2] as string).startsWith("1 Model"));
     expect(tab?.[1]).toContain(`href="/studio/model?case=${CASE_ID}"`);
     expect(tab?.[1]).not.toContain("data-opens-model");

@@ -636,7 +636,7 @@ describe("Releases on the GOV.UK tree: what that tree adds", () => {
     const w = await make();
     const res = await w.get(PAGE);
     expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
-    expect(res.text).toContain("<title>Ingest Studio · Releases</title>");
+    expect(res.text).toContain("<title>Load data · Releases</title>");
     // The layout's own header (its sign-out) is stream Q's; the page itself, in `main`, has no Default class.
     const main = /<main\b[^>]*\bid="main"[^>]*>([\s\S]*)<\/main>/.exec(res.text)?.[1] ?? "";
     expect(main).toContain("Export");

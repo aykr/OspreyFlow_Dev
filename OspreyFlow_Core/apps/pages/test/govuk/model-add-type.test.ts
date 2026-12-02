@@ -138,6 +138,7 @@ describe("adding an entity type on the Model step (slice 1)", () => {
     w.conduit.nextModelRefusal = "Vehicle is a POLE core type: the core is always on and cannot be extended, removed or renamed";
     const res = await w.post("/studio/model", { case: CASE_ID, action: "add-entity-type", expected_version: "2", expected_revision: REV, ...VEHICLE });
     expect(res.status).toBe(409);
+
     expect(textOf(res.text)).toContain("Vehicle is a POLE core type");
     const doc = new JSDOM(res.text).window.document;
     expect(doc.querySelector<HTMLInputElement>("input[name='type_name']")?.getAttribute("value")).toBe("Vehicle");
