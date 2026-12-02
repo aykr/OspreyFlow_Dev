@@ -121,6 +121,13 @@ paths = [
   "apps/pages/tsconfig.json",
   "apps/pages/tsconfig.build.json",
   "apps/pages/vitest.config.ts",
+  # 0.7.5 foundation: the pack-neutral pages (F4, S2), the components' contract every pack draws (S1), the one glossary (H1),
+  # each batch's own function ids (L2), and ComputePort Tier 1's Node harness, moved here from the deleted workspace (D3).
+  "apps/pages/views",
+  "apps/pages/ui-contract",
+  "apps/pages/glossary",
+  "apps/pages/functions.d",
+  "apps/pages/compute-tier1",
 ]
 
 [[area]]
