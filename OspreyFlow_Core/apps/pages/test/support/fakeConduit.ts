@@ -460,6 +460,16 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     if (path === "/v1/me/rights" && method === "GET") return json(res, 200, { rights: [...person.rights].sort() });
     // The deployment's ontology (`GET /v1/ontology`): any signed-in person, as the real route (batch 1: the Model step's link form).
     if (path === "/v1/ontology" && method === "GET") return json(res, 200, FAKE_ONTOLOGY);
+    // A dataset's own ontology (B1; `GET /v1/datasets/{id}/ontology`): Edit pipelines, then the dataset's own gate, as the real
+    // route; the deployment's ontology with the dataset's own types (`ownTypes`) added.
+    const ownOntology = /^\/v1\/datasets\/([^/]+)\/ontology$/.exec(path);
+    if (ownOntology && method === "GET") {
+      const dataset = decodeURIComponent(ownOntology[1] as string);
+      if (!has("edit_pipelines")) return json(res, 403, { detail: { error: "right_required", right: "edit_pipelines" } });
+      if (!visibleDataset(dataset)) return json(res, 404, { detail: "Not Found" });
+      const own = person.ownTypes?.[dataset];
+      return json(res, 200, own === undefined ? FAKE_ONTOLOGY : { ...FAKE_ONTOLOGY, entity_types: [...FAKE_ONTOLOGY.entity_types, ...own.entity_types], edge_types: [...FAKE_ONTOLOGY.edge_types, ...own.edge_types] });
+    }
     if (path === "/v1/investigations" && method === "GET") return json(res, 200, person.cases);
     if (path === "/v1/me/needs-you" && method === "GET") {
       return json(res, 200, {

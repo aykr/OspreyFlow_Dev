@@ -231,3 +231,57 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
     expect(text).not.toMatch(/recipe/i);
   });
 });
+
+describe("the whole domain model on the map (batch 1, slice 2; gaps rows 16 and 17; ruling R9)", () => {
+  /** The dataset's own types, as its live model adds them: a Wharf no pipeline writes, and a link to it. */
+  const OWN = {
+    entity_types: [{ name: "Wharf", pole_class: "location", channel: "ochre", shape: "pin", identifiers: [], properties: [] }],
+    edge_types: [{ name: "MOORED_AT", from: ["Vehicle"], to: ["Wharf"], directed: true, basis: "direct" }],
+  };
+  const titleOf = (html: string, key: string): string => boxes(html).find((b) => b.key === key)?.title ?? "";
+  const ontologyReads = (w: World) => w.conduit.calls.filter((c) => c.path === `/v1/datasets/${DATASET}/ontology`);
+
+  it("DM39: every type of the dataset's model is drawn, each mapped or not mapped yet, and the map says how many are mapped", async () => {
+    const w = await make(reader({ ownTypes: { [DATASET]: OWN } }));
+    const html = (await w.get(PATH)).text;
+    const keys = boxes(html).map((b) => b.key);
+    // The model's types (the fake deployment's Person, Vehicle and Location, and the dataset's own Wharf and MOORED_AT) are drawn ...
+    expect(keys).toEqual(expect.arrayContaining(["type:Person", "type:Vehicle", "type:Location", "type:Wharf", "link:MOORED_AT"]));
+    // ... each said as mapped or not, in words.
+    expect(titleOf(html, "type:Location")).toBe("Domain model item: Location (location), mapped");
+    expect(titleOf(html, "type:Wharf")).toBe("Domain model item: Wharf (location), not mapped yet");
+    expect(titleOf(html, "link:MOORED_AT")).toBe("Domain model link: MOORED_AT, not mapped yet");
+    // Only Location of the model's five is written by a pipeline the reader sees.
+    expect(textOf(html)).toContain("1 of 5 types in the domain model are mapped.");
+    // No line runs to a type nothing writes.
+    expect(lines(html).filter((l) => l.endsWith("type:Wharf") || l.endsWith("link:MOORED_AT"))).toEqual([]);
+  });
+
+  it("DM40: the model is read as the person, from the dataset's own ontology (R9: who may open the map may read its types)", async () => {
+    const w = await make(reader({ ownTypes: { [DATASET]: OWN } }));
+    await w.get(PATH);
+    expect(ontologyReads(w)).toHaveLength(1);
+    expect(ontologyReads(w).every((c) => String(c.headers["authorization"]).startsWith("Bearer "))).toBe(true);
+    expect(w.conduit.calls.map((c) => c.path)).not.toContain("/v1/ontology");
+  });
+
+  it("DM41: a type only a pipeline the reader may not see writes is drawn as not mapped yet, with no line, and not counted as mapped", async () => {
+    const parcel = { name: "Parcel", pole_class: "object", channel: "jade", shape: "triangle", identifiers: [], properties: [] };
+    const w = await make(reader({ ownTypes: { [DATASET]: { entity_types: [parcel], edge_types: [] } } }));
+    const html = (await w.get(PATH)).text;
+    expect(titleOf(html, "type:Parcel")).toBe("Domain model item: Parcel (object), not mapped yet");
+    expect(lines(html).filter((l) => l.endsWith("type:Parcel"))).toEqual([]);
+    for (const hidden of ["Hidden returns", "returns.csv", "RETURNED_BY", "r-hidden-returns"]) expect(html).not.toContain(hidden);
+    expect(textOf(html)).toContain("1 of 4 types in the domain model are mapped.");
+  });
+
+  it("DM42: a model that could not be read is said; the pipelines' own types are still drawn, and no count is given", async () => {
+    const w = await make(reader());
+    w.conduit.planted.set(`/v1/datasets/${DATASET}/ontology`, { status: 500, body: {} });
+    const html = (await w.get(PATH)).text;
+    expect(textOf(html)).toContain("The domain model's types could not be read just now, so only the types a pipeline writes are drawn. Try again in a few minutes.");
+    expect(boxes(html).map((b) => b.key)).toEqual(expect.arrayContaining(["type:Location", "type:Delivery"]));
+    expect(boxes(html).map((b) => b.key)).not.toContain("type:Person");
+    expect(textOf(html)).not.toMatch(/types in the domain model are mapped/);
+  });
+});
