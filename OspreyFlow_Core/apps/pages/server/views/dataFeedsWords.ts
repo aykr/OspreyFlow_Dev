@@ -14,6 +14,8 @@ export const DATA_FEEDS_WORDS = {
   title: "Data feeds",
   says: "The pipelines that load into this case's data, and when each last ran. A run's counts are shown only where its source is within your clearance.",
   noFeeds: "No pipeline loads into this case's data yet.",
+  // REQ-040 (0.7.5 batch 4): the next step from no feeds, loading data for the case (the place's name, REQ-050).
+  noFeedsNext: "Load data for this case",
   caption: "Data feeds",
   columns: ["Pipeline", "Runs", "Next run", "Last run", "Finished"],
   byHand: "Run by hand",
@@ -26,6 +28,9 @@ export const DATA_FEEDS_WORDS = {
   back: "Back to Home",
   places: "Reports",
   notFound: { title: "Case not found", message: "This case is not one you can open." },
+  // REQ-044 (0.7.5 batch 4): a refusal for want of the right is said with the right named (`rightNeededWords.ts`).
+  rightDoing: "see this case's data feeds",
+  toCase: "Back to the case",
   unreadable: { title: "The data feeds could not be read", message: "The data feeds could not be read just now. Nothing has changed. Try again in a few minutes." },
 } as const;
 

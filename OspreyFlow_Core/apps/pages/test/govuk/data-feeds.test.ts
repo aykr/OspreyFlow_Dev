@@ -196,12 +196,18 @@ describe("data feeds (the govuk tree)", () => {
     expect(new Set(official.conduit.calls.filter((c) => c.path.endsWith("/data-feeds")).map((c) => c.authorization))).toEqual(new Set([`Bearer ${official.token}`, `Bearer ${secret.token}`]));
   });
 
-  it("DF5: a reader without read_data_feeds, a reader with no level and a case that is not there are one 404 page, with nothing of the Conduit's", async () => {
+  it("DF5: a reader with no level, a case that is not there and no case are one 404 page, with nothing of the Conduit's; a reader without read_data_feeds is told the right", async () => {
     const editor = await visit("official-editor");
     const noRight = await visit("no-right", editor.conduit);
     const outsider = await visit("outsider", editor.conduit);
     expect(goldenOf("data-feeds", "main", "no-right", "").status).toBe(403);
-    const answers = [await editor.get(page(MISSING)), await noRight.get(page()), await outsider.get(page()), await editor.get(PATH)];
+    // 0.7.5 batch 4 (REQ-044): the route asks the right before the case, so its refusal is true of the person whatever the case, and is
+    // said with the right named and to ask an administrator, never as the case not found and never in the Conduit's own words.
+    const refused = await noRight.get(page());
+    expect(refused.status).toBe(403);
+    expect(words(refused.text)).toContain("You need the right “Read data feeds” to see this case's data feeds. Ask an administrator to give you the right, then try again.");
+    expect(refused.text).not.toMatch(/right_required|investigation_not_found|read_data_feeds|Forbidden|Not Found|not one you can open/);
+    const answers = [await editor.get(page(MISSING)), await outsider.get(page()), await editor.get(PATH)];
     for (const res of answers) {
       expect(res.status).toBe(404);
       expect(words(res.text)).toContain("This case is not one you can open.");
@@ -212,7 +218,7 @@ describe("data feeds (the govuk tree)", () => {
     // Catch-up, 29 November 2026: one page byte for byte (but for each session's token and the nonce), not only the main landmark's
     // words, as AM6 holds the Figures' refusals.
     const sameFor = (html: string, csrf: string): string => html.split(csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
-    const who = [editor, noRight, outsider, editor];
+    const who = [editor, outsider, editor];
     expect(new Set(answers.map((res, i) => sameFor(res.text, (who[i] as Visit).csrf))).size).toBe(1);
   });
 

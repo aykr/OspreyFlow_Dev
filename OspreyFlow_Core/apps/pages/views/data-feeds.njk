@@ -1,0 +1,24 @@
+{#- Data feeds (slice GR6b; scenario DF; FUNCTIONS row `reports-data-feeds`), on the pack's components (0.7.5 batch 4, slice R1): React's
+    sentence, then a captioned table of each pipeline feeding the case's data in the order the route sent, a column header a th with scope
+    col and each pipeline's name a th with scope row, the stopped sentence under a flagged one. Nothing is drawn that the route did not send:
+    no feed is said in words, with no table, and with its next step, loading data for the case (REQ-040). A reader without the right to read
+    data feeds is told the right by name and to ask an administrator (REQ-044). Read-only: every action on the page is a link. -#}
+{% extends "layout.njk" %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/table.njk" import table %}
+{% block content %}
+{% if view.kind == "right" %}
+<h1>{{ view.title }}</h1>
+{{ problem(view.needed) }}
+{% else %}
+{% include "reports-nav.njk" %}
+<h1>{{ words.title }}</h1>
+<p>{{ words.says }}</p>
+{% if view.rows.length == 0 %}{{ emptyState({ text: words.noFeeds, next: { text: words.noFeedsNext, href: view.loadHref } }) }}
+{% else %}{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for row in view.rows %}{% set name %}{{ row.label }}{% if row.stopped %}<br><span>{{ row.stopped }}</span>{% endif %}{% endset %}
+{% set cells = [{ html: name }] %}{% for cell in row.cells %}{% set cells = (cells.push({ text: cell }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
+{{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% endif %}{% endif %}<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}
