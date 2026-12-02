@@ -21,8 +21,8 @@
 <h2 id="holds">{{ words.holds }}</h2>
 {% if view.holds.entities.length or view.holds.links.length %}
 {% if view.holds.counted %}<p>{{ view.holds.counted }}</p>
-{% endif %}{% if view.holds.entities.length %}<table class="table">
-<caption class="caption">{{ words.entityTypes }}</caption>
+{% endif %}{% if view.holds.entities.length %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ words.entityTypes }}</caption>
 <thead>
 <tr>{% for column in words.entityColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
 </thead>
@@ -30,8 +30,8 @@
 {% for row in view.holds.entities %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.count }}</td></tr>
 {% endfor %}</tbody>
 </table>
-{% endif %}{% if view.holds.links.length %}<table class="table">
-<caption class="caption">{{ words.linkTypes }}</caption>
+{% endif %}{% if view.holds.links.length %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ words.linkTypes }}</caption>
 <thead>
 <tr>{% for column in words.linkColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
 </thead>

@@ -37,7 +37,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLE
 
 function comparisonsTable(row: PairRow): HTMLTableElement {
   const table = el("table");
-  table.className = "table govuk-table live-explain__comparisons";
+  table.className = "govuk-table live-explain__comparisons";
   table.append(el("caption", `${EXPLAIN_WORDS.headers.comparisons}: ${EXPLAIN_WORDS.pairOf(row.items[0], row.items[1])}`));
   const head = el("thead");
   const headRow = el("tr");
@@ -61,7 +61,7 @@ function comparisonsTable(row: PairRow): HTMLTableElement {
 
 function pairsTable(rows: readonly PairRow[]): HTMLTableElement {
   const table = el("table");
-  table.className = "table govuk-table live-explain__pairs";
+  table.className = "govuk-table live-explain__pairs";
   table.append(el("caption", EXPLAIN_WORDS.caption));
   const head = el("thead");
   const headRow = el("tr");
@@ -155,7 +155,7 @@ export function attachExplain(ctx: ExplainContext): ExplainHandle {
       }
       const offer = el("button", EXPLAIN_WORDS.offer);
       offer.type = "button";
-      offer.className = "btn btn--quiet";
+      offer.className = "govuk-button govuk-button--secondary";
       offer.addEventListener("click", () => open(group.clusterId));
       groupBox.replaceChildren(document.createTextNode(`${EXPLAIN_WORDS.shownWith(group.others.map(ctx.labelOf))} `), offer);
     },

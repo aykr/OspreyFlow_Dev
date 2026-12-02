@@ -31,8 +31,8 @@
 {% if view.kind == "found" %}
 <h2 id="routes">{{ words.routesHeading }}</h2>
 <p>{{ view.said }}</p>
-{% if view.routes.length %}<table class="table">
-<caption class="caption">{{ view.caption }}</caption>
+{% if view.routes.length %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ view.caption }}</caption>
 <thead>
 <tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
 </thead>

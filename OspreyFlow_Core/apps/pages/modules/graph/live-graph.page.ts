@@ -286,7 +286,7 @@ function start(): void {
       ...selectionNow().map((action) => {
         const button = el("button", SELECTION_WORDS[action]);
         button.type = "button";
-        button.className = "btn";
+        button.className = "govuk-button govuk-button--secondary";
         button.addEventListener("click", () => doAction(action));
         return button;
       }),
@@ -889,7 +889,7 @@ function start(): void {
         const li = el("li", `${groupName(c)} `);
         const button = el("button", folded.has(c.id) ? GROUP_WORDS.open(groupName(c)) : GROUP_WORDS.fold(groupName(c)));
         button.type = "button";
-        button.className = "btn btn--quiet";
+        button.className = "govuk-button govuk-button--secondary";
         button.setAttribute("data-group", String(list.indexOf(c)));
         button.addEventListener("click", () => {
           toggleFold(c.id);
@@ -1013,7 +1013,7 @@ function start(): void {
     if (!box) return [];
     box.replaceChildren();
     const table = el("table");
-    table.className = "table govuk-table matrix-grid";
+    table.className = "govuk-table matrix-grid";
     table.id = `live-matrix-${name}-grid`;
     table.setAttribute("data-matrix", name);
     table.setAttribute("aria-describedby", "live-matrix-keys");
@@ -1038,7 +1038,7 @@ function start(): void {
         const td = el("td");
         const button = el("button", "Show");
         button.type = "button";
-        button.className = "btn btn--quiet";
+        button.className = "govuk-button govuk-button--secondary";
         button.setAttribute("aria-label", `Show ${row.cells[0] ?? ""} on the graph`);
         // Show a row on the graph (`show-a-row-on-the-graph-by-keyboard`): the canvas's focus goes to the row's own item.
         button.addEventListener("click", () => {
@@ -1142,7 +1142,7 @@ function start(): void {
       const li = el("li");
       const button = el("button", `${row.label} (${row.shown ? LIVE_ACTION_WORDS.shown : LIVE_ACTION_WORDS.leftOut})`);
       button.type = "button";
-      button.className = "btn btn--quiet";
+      button.className = "govuk-button govuk-button--secondary";
       button.setAttribute("aria-pressed", String(row.shown));
       button.addEventListener("click", () => {
         legend = legend.toggle(row.type);
@@ -1222,7 +1222,7 @@ function start(): void {
         const row = el("p");
         const id = `live-graph-label-${i}`;
         const label = el("label", LABEL_WORDS.nameBy(picker.type));
-        label.className = "label";
+        label.className = "govuk-label";
         label.htmlFor = id;
         const select = el("select");
         select.id = id;
@@ -1645,7 +1645,7 @@ function start(): void {
         const row = el("p");
         const selectId = "live-graph-icon-" + String(i);
         const label = el("label", ICON_WORDS.drawWith(picker.type));
-        label.className = "label";
+        label.className = "govuk-label";
         label.htmlFor = selectId;
         const select = el("select");
         select.id = selectId;
@@ -1665,7 +1665,7 @@ function start(): void {
         const fileRow = el("p");
         const fileId = "live-graph-icon-file-" + String(i);
         const fileLabel = el("label", ICON_WORDS.fromFile(picker.type));
-        fileLabel.className = "label";
+        fileLabel.className = "govuk-label";
         fileLabel.htmlFor = fileId;
         const file = el("input");
         file.type = "file";

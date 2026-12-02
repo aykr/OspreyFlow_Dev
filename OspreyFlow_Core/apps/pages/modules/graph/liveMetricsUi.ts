@@ -178,7 +178,7 @@ export function attachMetrics(deps: MetricsDeps): { changed(): void } {
     page = shown.page;
     const members = memberOfAll(graph.mapEdges((_id, a, source, target) => ({ type: a.data.type, source, target })), (id) => (graph.hasNode(id) ? graph.getNodeAttribute(id, "data").type : ""), name);
     const table = el("table");
-    table.className = "table govuk-table";
+    table.className = "govuk-table";
     table.append(el("caption", rankCaption(shown)));
     const head = el("thead");
     const headRow = el("tr");
@@ -196,7 +196,7 @@ export function attachMetrics(deps: MetricsDeps): { changed(): void } {
       item.scope = "row";
       const button = el("button", name(row.id));
       button.type = "button";
-      button.className = "btn btn--quiet";
+      button.className = "govuk-button govuk-button--secondary";
       button.addEventListener("click", () => deps.focusOn(row.id));
       item.append(button);
       const other = second?.values[row.id];
@@ -210,7 +210,7 @@ export function attachMetrics(deps: MetricsDeps): { changed(): void } {
       const turn = (words: string, to: number): HTMLButtonElement => {
         const b = el("button", words);
         b.type = "button";
-        b.className = "btn";
+        b.className = "govuk-button govuk-button--secondary";
         b.addEventListener("click", () => {
           page = to;
           draw();

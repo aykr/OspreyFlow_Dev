@@ -64,7 +64,7 @@ describe("the page the server draws", () => {
     const html = res.text;
     const region = /<div class="live-graph__graph" id="live-graph"[^>]*hidden>([\s\S]*?)<p id="live-graph-scripts-off">/.exec(html)?.[1] ?? "";
     expect(region).toContain('id="live-metrics"');
-    expect(region).toMatch(/<button type="button" class="btn" data-action="ranking-fold" aria-expanded="false" aria-controls="live-metrics-body">Ranking<\/button>/);
+    expect(region).toMatch(/<button type="button" class="govuk-button govuk-button--secondary" data-action="ranking-fold" aria-expanded="false" aria-controls="live-metrics-body">Ranking<\/button>/);
     expect(region).toMatch(/<div id="live-metrics-body" hidden>/);
     // Batch 2 (0.7.5, REQ-006 and REQ-021): each list is named by its fieldset's legend, its choices drawn by the module as radios
     // when short (`modules/graph/choice.ts`).

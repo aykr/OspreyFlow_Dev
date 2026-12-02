@@ -10,7 +10,7 @@
 {% if view.counted.addThem %}<form method="post" action="{{ view.action }}">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="step" value="add">
-<button type="submit" class="btn">{{ view.counted.addThem }}</button>
+<button type="submit" class="govuk-button">{{ view.counted.addThem }}</button>
 </form>{% else %}<p>{{ words.nothingToAdd }}</p>{% endif %}
 <p><a href="{{ view.startAgain }}">{{ words.startAgain }}</a></p>
 {% else %}
@@ -18,11 +18,11 @@
 <form method="post" action="{{ view.action }}" novalidate>
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="step" value="count">
-<label class="label" for="add-identifiers">{{ words.label }}</label>
+<label class="govuk-label" for="add-identifiers">{{ words.label }}</label>
 <p id="add-identifiers-hint">{{ words.hint }}</p>
-<textarea class="input" id="add-identifiers" name="identifiers" rows="10" aria-describedby="add-identifiers-hint"></textarea>
+<textarea class="govuk-textarea" id="add-identifiers" name="identifiers" rows="10" aria-describedby="add-identifiers-hint"></textarea>
 <p><input type="checkbox" id="add-with-links" name="with_links" value="yes"> <label for="add-with-links">{{ words.withLinks }}</label></p>
-<button type="submit" class="btn">{{ words.count }}</button>
+<button type="submit" class="govuk-button">{{ words.count }}</button>
 </form>
 {% endif %}
 <p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>

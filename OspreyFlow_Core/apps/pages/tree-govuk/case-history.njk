@@ -12,8 +12,8 @@
 {% if not view.restores %}<p>{{ words.needsEditor }}</p>
 {% endif %}
 {% if view.rows.length %}
-<table class="table">
-<caption class="caption">{{ words.caption }}</caption>
+<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ words.caption }}</caption>
 <thead>
 <tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}{% if view.restores %}<th scope="col">{{ words.restoreColumn }}</th>{% endif %}</tr>
 </thead>

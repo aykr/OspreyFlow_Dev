@@ -211,7 +211,7 @@ describe("exporting the chart from the live graph (scenario AS, AE3)", () => {
     expect(chartOffered(await viewer.deps.calls.rights(), false)).toBe(false);
     expect(chartOffered(await viewer.deps.calls.rights(), true)).toBe(true);
     // The page draws the button hidden, and shows it only on the offer.
-    expect(read(PAGES_DIR, "tree-govuk", "live-graph.njk")).toMatch(/<button type="button" class="btn" data-action="export-chart" hidden>\{\{ words.exportChart \}\}<\/button>/);
+    expect(read(PAGES_DIR, "tree-govuk", "live-graph.njk")).toMatch(/<button type="button" class="govuk-button govuk-button--secondary" data-action="export-chart" hidden>\{\{ words.exportChart \}\}<\/button>/);
     // Forged: the route refuses, the page says so in AE2's words, and no picture is taken.
     expect(await exportChart(none.deps)).toEqual({ kind: "refused", says: CHART_WORDS.notYours });
     expect(await exportChart(viewer.deps)).toEqual({ kind: "refused", says: ASSESSMENT_WORDS.editorOnly });

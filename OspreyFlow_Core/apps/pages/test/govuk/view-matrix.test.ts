@@ -291,7 +291,7 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
   it("GV22: the markup the grid module reads: each table a grid-ready table with its keys said, one row header per row, the module loaded with the page's nonce", async () => {
     const w = await world();
     const res = await getAs(w, viewPath("v-forty"));
-    expect(res.text).toMatch(/<table class="table govuk-table matrix-grid" id="matrix-entities" data-matrix="entities" aria-describedby="matrix-keys">/);
+    expect(res.text).toMatch(/<table class="govuk-table matrix-grid" id="matrix-entities" data-matrix="entities" aria-describedby="matrix-keys">/);
     expect(res.text).toMatch(/<p id="matrix-keys" class="govuk-hint">[^<]*Page Down/);
     const nonce = /'nonce-([^']+)'/.exec(String(res.headers["content-security-policy"]))?.[1];
     expect(res.text).toContain(`<script type="module" src="/assets/pages/matrix-ABCD1234.js" nonce="${nonce}" data-module="matrix"></script>`);

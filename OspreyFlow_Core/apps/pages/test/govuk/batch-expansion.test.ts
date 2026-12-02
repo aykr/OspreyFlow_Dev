@@ -188,7 +188,7 @@ describe("following a batch expansion", () => {
   it("GW46: done: Open the view links to the saved view's page, what it holds is said, and the view's id is not said", async () => {
     const w = await worldOf({ jobs: (token) => [job(token, { state: "done", words: "Saved as the view Expansion of Hale.", view: { id: "v-batch-91", name: "Expansion of Hale" }, nodes: 1204, links: 3310 })] });
     const res = await getAs(w, at);
-    expect(res.text).toContain(`<a class="btn" href="/cases/views?case=${CASE}&amp;view=v-batch-91">Open the view</a>`);
+    expect(res.text).toContain(`<a class="govuk-button govuk-button--secondary" href="/cases/views?case=${CASE}&amp;view=v-batch-91">Open the view</a>`);
     expect(mainText(res.text)).toContain("The view holds 1,204 items and 3,310 links.");
     expect(mainText(res.text)).not.toContain("v-batch-91");
     expect(mainText(res.text)).not.toContain("Check again");
