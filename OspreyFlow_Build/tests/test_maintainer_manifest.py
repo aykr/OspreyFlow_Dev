@@ -810,7 +810,7 @@ def test_a_wildcard_in_the_shipped_rules_would_turn_that_case_red(tmp_path: Path
     wild = wild.replace(
         'paths = ["packages/adapters"]', 'paths = ["packages/adapters", "packages/*"]'
     )
-    wild = wild.replace('paths = ["apps/harness"]', 'paths = ["apps/harness", "apps/*"]')
+    wild = wild.replace('paths = ["apps/pages/modules"]', 'paths = ["apps/pages/modules", "apps/*"]')
     assert wild.count("/*") == 3, "the plant did not land in the real file's shape"
     rules = write_rules(tmp_path / "wild.toml", wild)
     for planted in ("services/newone/x.py", "packages/newthing/x.py", "apps/newapp/x.ts"):
