@@ -22,6 +22,7 @@ import type { PageModule } from "../../server/pages.js";
 import { UploadRefusal, readUploadForm } from "../../server/upload.js";
 import { request } from "../support/http.js";
 import { csrfOf, rig, signInAs, stopRigs } from "../support/providerRig.js";
+import type { Rig } from "../support/providerRig.js";
 
 vi.setConfig({ testTimeout: 30_000 });
 afterEach(stopRigs);
@@ -135,5 +136,166 @@ describe("an upload does nothing before its anti-forgery check", () => {
       socket.destroy();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+});
+
+/**
+ * The same property on every real `upload: true` page, driven as its own route is driven (review M5 of 2 December 2026): A1a above
+ * proved it only on a page whose handler does nothing before its reader, which is why the document page (M1), the Connect page's
+ * upload (M2) and Admin › Themes' logo (M3) passed it while renewing first. And the header's shape (M4): a request that sends an
+ * `X-CSRF-Token` header is checked by `csrf.ts`, not by a reader, and the renewal ran before that check too.
+ *
+ * Which test fails if it is broken (rule 12):
+ *  - a real upload page asks for the person's token (a renewal) before its reader has checked the form's token   -> A1c
+ *  - a forged upload to a real page is read past its first part (the file is taken in)                         -> A1c
+ *  - a wrong `X-CSRF-Token` header renews the session before it is refused                                       -> A1d
+ *  - a scripts-off form whose token `csrf.ts` or the forwarder checks renews the session before it is refused     -> A1e
+ *  - the fix went too far: the right token, after the token's end, is not renewed or not carried on              -> A1f
+ */
+interface RealUpload {
+  name: string;
+  /** The page's path and query, as its own form posts it. */
+  target: string;
+  /** The form's fields after the token, in the page's own order. */
+  fields: ReadonlyArray<readonly [string, string]>;
+}
+
+const REAL_UPLOADS: readonly RealUpload[] = [
+  { name: "document (the add form, M1)", target: "/cases/document?case=c1", fields: [["classification", "OFFICIAL"], ["legal_basis", "a basis"]] },
+  { name: "studioConnect (a file from the person's computer, M2)", target: "/studio/connect?case=c1", fields: [] },
+  { name: "admin (Themes' logo, M3)", target: "/admin?section=themes", fields: [] },
+  { name: "studio (a release folder)", target: "/studio/releases", fields: [["case", "c1"]] },
+  { name: "sitePlans (a site plan)", target: "/cases/sites", fields: [["case", "c1"], ["label", "Ground floor"], ["marking", "OFFICIAL"]] },
+  { name: "boards (a drawn item's picture)", target: "/cases/boards?case=c1&board=b1", fields: [["action", "upload-picture"], ["node", "n1"], ["marking", "OFFICIAL"]] },
+];
+
+/** Every page the service serves: the real upload pages among them, each with its own id. */
+async function realRig(): Promise<Rig> {
+  const { ALL_PAGES } = await import("../../server/allPages.js");
+  return rig({ pages: ALL_PAGES });
+}
+
+/**
+ * A raw keep-alive upload, as a browser sends one: the token part (or none), the page's fields, and the head of a file, declaring a length
+ * within every page's own limit (the smallest is the logo's, 256 KB and the form's allowance) so that no page may refuse it for its size.
+ * Only a little of the file is sent, so a page that reads past the first part waits for the rest and never answers in time.
+ */
+async function rawRealUpload(r: Rig, u: RealUpload, cookie: string, token: string | undefined, header?: string): Promise<{ status: number; closedAfterMs: number }> {
+  const parts: string[] = [];
+  const part = (name: string, value: string): void => {
+    parts.push(`--${BOUNDARY}`, `Content-Disposition: form-data; name="${name}"`, "", value);
+  };
+  if (token !== undefined) part("_csrf", token);
+  for (const [name, value] of u.fields) part(name, value);
+  parts.push(`--${BOUNDARY}`, 'Content-Disposition: form-data; name="file"; filename="big.bin"', "Content-Type: application/octet-stream", "", "");
+  const head = [
+    `POST ${u.target} HTTP/1.1`,
+    "Host: pages.test",
+    "X-Forwarded-Proto: https",
+    `Cookie: ${cookie}`,
+    ...(header === undefined ? [] : [`X-CSRF-Token: ${header}`]),
+    "Connection: keep-alive",
+    `Content-Type: multipart/form-data; boundary=${BOUNDARY}`,
+    `Content-Length: ${1024 * 1024}`,
+    "",
+    parts.join(CRLF),
+  ].join(CRLF);
+  const server = createServer(r.app);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const socket = connect((server.address() as AddressInfo).port, "127.0.0.1");
+  try {
+    return await new Promise<{ status: number; closedAfterMs: number }>((resolve, reject) => {
+      let text = "";
+      let answeredAt = 0;
+      const done = (): void => {
+        const status = /^HTTP\/1\.1 (\d{3})/.exec(text)?.[1];
+        resolve({ status: status === undefined ? 0 : Number(status), closedAfterMs: answeredAt === 0 ? Number.POSITIVE_INFINITY : Date.now() - answeredAt });
+      };
+      socket.on("data", (chunk: Buffer) => {
+        text += chunk.toString("latin1");
+        if (answeredAt === 0 && text.includes(CRLF + CRLF)) answeredAt = Date.now();
+      });
+      socket.on("close", done);
+      socket.on("error", done);
+      setTimeout(() => reject(new Error(`${u.name}: no answer and the connection still open after 8 s: the page was reading the file`)), 8_000).unref();
+      socket.write(head);
+      socket.write(Buffer.alloc(16 * 1024));
+    });
+  } finally {
+    socket.destroy();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+describe("every real upload page checks the form's token before it renews anything or reads the file", () => {
+  for (const u of REAL_UPLOADS) {
+    it(`A1c: ${u.name}: a wrong or missing token after the token's end is refused, with no exchange, no Conduit call and the file unread`, async () => {
+      const r = await realRig();
+      const person = await signInAs(r);
+      await csrfOf(r, person);
+      r.advance(LIFE + 30);
+      for (const token of ["not-the-token", undefined]) {
+        const forged = await rawRealUpload(r, u, person.cookie, token);
+        expect(forged.status, `${u.name}, token ${String(token)}`).toBe(403);
+        expect(forged.closedAfterMs, `${u.name}: answered before the file was read, and the connection closed`).toBeLessThan(2_000);
+      }
+      expect(r.fake.refreshes, `${u.name}: no exchange with the identity provider for a request whose token is wrong`).toEqual([]);
+      expect(r.upstream.calls, `${u.name}: nothing asked of the Conduit for a forgery`).toEqual([]);
+    });
+
+    it(`A1d: ${u.name}: a wrong X-CSRF-Token header after the token's end is refused with no exchange, even beside a right form token`, async () => {
+      const r = await realRig();
+      const person = await signInAs(r);
+      const csrf = await csrfOf(r, person);
+      r.advance(LIFE + 30);
+      const forged = await rawRealUpload(r, u, person.cookie, csrf, "not-the-token");
+      expect(forged.status).toBe(403);
+      expect(r.fake.refreshes, `${u.name}: no exchange before the header is compared`).toEqual([]);
+      expect(r.upstream.calls).toEqual([]);
+    });
+
+    it(`A1f: ${u.name}: the right token after the token's end is taken: one exchange, after the check, and the renewed token carried`, async () => {
+      const r = await realRig();
+      const person = await signInAs(r);
+      const csrf = await csrfOf(r, person);
+      r.advance(LIFE + 30);
+      let sent = request(r.app).post(u.target).set("Cookie", person.cookie).field("_csrf", csrf);
+      for (const [name, value] of u.fields) sent = sent.field(name, value);
+      const own = await sent.attach("file", Buffer.from("x"), "x.png");
+      expect(own.text, `${u.name}: not refused as a forgery`).not.toContain("This request could not be checked");
+      expect(r.fake.refreshes.map((x) => x.status), `${u.name}: one exchange`).toEqual([200]);
+      expect(r.upstream.calls.length, `${u.name}: the page went on to ask the Conduit`).toBeGreaterThan(0);
+      expect(r.upstream.calls.map((c) => c.status), `${u.name}: every call carried the renewed token`).toEqual(r.upstream.calls.map(() => 200));
+    });
+  }
+});
+
+describe("a form whose token is checked after the renewal middleware is not renewed for a forgery", () => {
+  it("A1e: a wrong token in a scripts-off page form, a /v1 form or a /v1 header, after the token's end, makes no exchange", async () => {
+    const r = await rig();
+    const person = await signInAs(r);
+    const csrf = await csrfOf(r, person);
+    r.advance(LIFE + 30);
+    // A page's url-encoded form: `csrf.ts` reads the field once the body is parsed, after the renewal middleware.
+    const page = await request(r.app).post("/_test/form").set("Cookie", person.cookie).type("form").send({ _csrf: "not-the-token", note: "x" });
+    expect(page.status).toBe(403);
+    // A scripts-off form to `/v1`: the forwarder checks its token.
+    const v1Form = await request(r.app).post("/v1/investigations").set("Cookie", person.cookie).type("form").send({ _csrf: "not-the-token", name: "x" });
+    expect(v1Form.status).toBe(403);
+    const v1Upload = await request(r.app).post("/v1/investigations/c1/documents").set("Cookie", person.cookie).field("_csrf", "not-the-token").attach("file", Buffer.from("x"), "x.txt");
+    expect(v1Upload.status).toBe(403);
+    // A script's call with a wrong header.
+    const v1Header = await request(r.app).post("/v1/investigations").set("Cookie", person.cookie).set("X-CSRF-Token", "not-the-token").send({ name: "x" });
+    expect(v1Header.status).toBe(403);
+    expect(r.fake.refreshes, "no exchange for any of them").toEqual([]);
+    expect(r.upstream.calls).toEqual([]);
+
+    // And the right ones are each renewed once between them (single flight), after the check, and carried on.
+    const own = await request(r.app).post("/_test/form").set("Cookie", person.cookie).type("form").send({ _csrf: csrf, note: "x" });
+    expect(own.status).toBe(200);
+    const ownV1 = await request(r.app).post("/v1/investigations").set("Cookie", person.cookie).type("form").send({ _csrf: csrf, name: "x" });
+    expect(ownV1.status).toBe(200);
+    expect(r.fake.refreshes.map((x) => x.status)).toEqual([200]);
+    expect(r.upstream.calls.map((c) => c.status)).toEqual([200]);
   });
 });
