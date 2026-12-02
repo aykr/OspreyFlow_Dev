@@ -184,7 +184,10 @@ describe("one dashboard chosen: drawn by the page's script, said in words with s
     expect(links(page)).toContainEqual({ text: "See this case's figures, drawn without a script", href: "/reports?case=c-harbour" });
     // The route was asked once, for the frame's address; its pass and the dashboard's own id never reach the page.
     expect(page.calls).toEqual([LIST, RIGHTS, "POST /v1/reports/dashboards/harbour-weekly/guest-token", ...FRAME_READS]);
-    expect(page.html).not.toContain("synthetic-pass-never-in-the-page");
+    const pass = (recording("reports-dashboards-two").answers.find((a) => a.request === PASS)?.body as { token: string }).token;
+    expect(pass.split(".")).toHaveLength(3);
+    expect(page.html).not.toContain(pass);
+    expect(page.html).not.toContain(pass.split(".")[1] as string);
     expect(page.html).not.toContain("0b6c1f2e-5d3a-4c8e-9f10-2a3b4c5d6e7f");
     const data = JSON.parse(/<script type="application\/json" id="page-data"[^>]*>([^<]*)<\/script>/.exec(page.html)?.[1] ?? "{}") as Record<string, unknown>;
     expect(data).toEqual({ page: "reports-dashboards", dashboard: "harbour-weekly", title: "Harbour weekly figures", origin: ORIGIN });

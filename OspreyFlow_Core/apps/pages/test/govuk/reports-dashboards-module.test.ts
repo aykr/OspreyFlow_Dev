@@ -13,6 +13,7 @@
  *  - the dashboard mounted with its title or chart menus shown, in another mode, or from another address      -> RM3, RM4
  *  - the first pass asked twice, or a later pass not asked again                                              -> RM5
  *  - a dashboard left on screen after the route stops giving passes for it                                    -> RM6
+ *  - a pass the SDK cannot read left as "Drawing…" for ever, or said as drawn                                -> RM8
  *  - the mode not sent once mounted (Superset 6.1 ignores the address's `themeMode`: ADR-111 Amendment 4, 8)  -> RM3
  */
 import { describe, expect, it } from "vitest";
@@ -23,6 +24,20 @@ import type { DrawOptions, Embed, EmbedParams } from "../../modules/dashboards/e
 const ORIGIN = "https://dashboards.example.test";
 const CSRF = "page-anti-forgery-token";
 
+/** A pass shaped as the route's are: a JWT (the SDK reads its `exp` for when to ask again), signed by nothing. Synthetic. */
+function passNumbered(n: number): string {
+  const part = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString("base64url");
+  return `${part({ alg: "none", typ: "JWT" })}.${part({ type: "guest", exp: 1795000000, n })}.synthetic`;
+}
+
+/** What the real SDK does with each pass before it sends one on (`getGuestTokenRefreshTiming`, `jwt-decode`): a pass that is not a
+ * JWT with a JSON body is refused, and the embedding fails. */
+function readAsTheSdkDoes(pass: string): void {
+  const parts = pass.split(".");
+  if (parts.length !== 3) throw new Error("Invalid token specified: must be a string with three parts");
+  JSON.parse(Buffer.from(parts[1] ?? "", "base64url").toString("utf8"));
+}
+
 interface RoutesOptions {
   rights?: string[];
   openable?: string[];
@@ -31,6 +46,8 @@ interface RoutesOptions {
   /** A pass number past which the route stops giving one (the dashboard was withdrawn from this person). */
   withdrawnAfter?: number;
   withdrawnAs?: "gone" | "right";
+  /** A pass that is not a JWT: the route never gives one, and the SDK refuses it. */
+  opaque?: boolean;
 }
 
 /** The two routes as the Conduit answers them through the forwarder, refusing what each refuses. Records every call. */
@@ -55,7 +72,7 @@ function routes(options: RoutesOptions = {}) {
     if (!(options.openable ?? ["harbour-weekly"]).includes(slug)) return json(404, { detail: "no such dashboard" });
     if (options.service === "refusing") return json(502, { error: "superset_refused", detail: "Superset refused the service user" });
     given += 1;
-    return json(200, { token: `pass-${given}`, uuid: "0b6c1f2e-5d3a-4c8e-9f10-2a3b4c5d6e7f", superset_origin: ORIGIN });
+    return json(200, { token: options.opaque === true ? `opaque-${given}` : passNumbered(given), uuid: "0b6c1f2e-5d3a-4c8e-9f10-2a3b4c5d6e7f", superset_origin: ORIGIN });
   };
   return { fetcher, calls };
 }
@@ -67,7 +84,7 @@ function fakeSdk() {
   let unmounted = 0;
   const embed: Embed = async (params) => {
     asked.push(params);
-    await params.fetchGuestToken();
+    readAsTheSdkDoes(await params.fetchGuestToken());
     return { unmount: () => void (unmounted += 1), setThemeMode: (mode) => void modes.push(mode) };
   };
   return { embed, asked, modes, unmounts: () => unmounted };
@@ -82,7 +99,7 @@ describe("the Dashboards page's script", () => {
   it("RM1: asks for a pass by POST to the one route, with the page's anti-forgery token, as the person on the page's own origin", async () => {
     const { fetcher, calls } = routes();
     const pass = await askPass("harbour-weekly", CSRF, fetcher);
-    expect(pass).toEqual({ kind: "pass", token: "pass-1", uuid: "0b6c1f2e-5d3a-4c8e-9f10-2a3b4c5d6e7f", origin: ORIGIN });
+    expect(pass).toEqual({ kind: "pass", token: passNumbered(1), uuid: "0b6c1f2e-5d3a-4c8e-9f10-2a3b4c5d6e7f", origin: ORIGIN });
     expect(calls).toEqual([{ url: "/v1/reports/dashboards/harbour-weekly/guest-token", method: "POST", csrf: CSRF, credentials: "same-origin", body: undefined }]);
     expect(passUrl("a.b_c-d")).toBe("/v1/reports/dashboards/a.b_c-d/guest-token");
     // Without the page's token the forwarder refuses it; it is never said as a right.
@@ -143,8 +160,8 @@ describe("the Dashboards page's script", () => {
     await drawDashboard(options({ embed: sdk.embed, fetcher }));
     expect(calls).toHaveLength(1);
     const again = sdk.asked[0]?.fetchGuestToken;
-    expect(await again?.()).toBe("pass-2");
-    expect(await again?.()).toBe("pass-3");
+    expect(await again?.()).toBe(passNumbered(2));
+    expect(await again?.()).toBe(passNumbered(3));
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(Array(3).fill("POST /v1/reports/dashboards/harbour-weekly/guest-token"));
   });
 
@@ -178,5 +195,13 @@ describe("the Dashboards page's script", () => {
     expect(themeModeOf(undefined)).toBe("default");
     expect(themeModeOf("light")).toBe("default");
     expect(themeModeOf("dark")).toBe("dark");
+  });
+
+  it("RM8: a pass the SDK cannot read is said as a failure, never as drawn (found in the browser: the SDK reads each pass as a JWT)", async () => {
+    const sdk = fakeSdk();
+    const o = options({ embed: sdk.embed, fetcher: routes({ opaque: true }).fetcher });
+    expect(await drawDashboard(o)).toBe("refused");
+    expect(o.said.at(-1)).toMatch(/could not be drawn just now/);
+    expect(sdk.modes).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@
     {
       "request": "POST /v1/reports/dashboards/harbour-weekly/guest-token",
       "status": 200,
-      "body": { "token": "synthetic-pass-never-in-the-page", "uuid": "0b6c1f2e-5d3a-4c8e-9f10-2a3b4c5d6e7f", "superset_origin": "https://dashboards.example.test" }
+      "body": { "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ0eXBlIjoiZ3Vlc3QiLCJleHAiOjE3OTUwMDAwMDAsIm5vdGUiOiJzeW50aGV0aWMtcGFzcy1uZXZlci1pbi10aGUtcGFnZSJ9.synthetic", "uuid": "0b6c1f2e-5d3a-4c8e-9f10-2a3b4c5d6e7f", "superset_origin": "https://dashboards.example.test" }
     }
   ]
 }
