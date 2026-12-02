@@ -80,7 +80,13 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
   },
   {
     heading: "The case's data",
-    parts: [{ path: "/studio", text: "Load data for this case", hint: "The sources, pipelines and model of the data this case reads." }],
+    parts: [
+      { path: "/studio", text: "Load data for this case", hint: "The sources, pipelines and model of the data this case reads." },
+      // Batch 2's page (B11, R9), met at landing (both reviews' W6). It opens with the case alone and lists the case's link types to any
+      // reader; only its form needs `propose_types` and an Editor's level, and the page itself says which a person lacks (REQ-044), so
+      // the link carries no right of its own.
+      { path: "/cases/link-types", text: "Link types in this case", hint: "The kinds of link this case can hold, and proposing a new one." },
+    ],
   },
 ];
 
