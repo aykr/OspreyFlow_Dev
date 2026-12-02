@@ -206,9 +206,10 @@ export const ALERT_MONITORING_WORDS = {
     caption: "Records by POLE class",
     columns: ["POLE class", "Records"],
     title: "Bar chart: records by POLE class",
-    desc: "One bar for each POLE class, and one for the types this ontology does not know; the longest bar is the class with most records.",
+    // REQ-058 (0.7.5 batch 4): "domain model", the screens' word, where React's card said "ontology".
+    desc: "One bar for each POLE class, and one for the types this domain model does not know; the longest bar is the class with most records.",
     classes: { person: "Person", object: "Object", location: "Location", event: "Event", organisation: "Organisation" } as Record<string, string>,
-    other: "Other (not in this ontology)",
+    other: "Other (not in this domain model)",
     typesCaption: "Records by type",
     typesColumns: ["Type", "POLE class", "Records"],
     links: (n: number): string => `Links: ${formatNumber(n)}`,

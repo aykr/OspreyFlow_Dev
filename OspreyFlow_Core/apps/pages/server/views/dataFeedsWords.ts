@@ -21,7 +21,8 @@ export const DATA_FEEDS_WORDS = {
   byHand: "Run by hand",
   paused: "Paused",
   notRun: "Not run yet",
-  stopped: "Stopped: the ontology changed since it was published",
+  // REQ-058 (0.7.5 batch 4): the screens say "domain model" (ADR-140 Amendment 9 decision 1), where React's tab said "ontology".
+  stopped: "Stopped: the domain model changed since it was published",
   nothing: "—",
   withheld: "some of what it loaded is above your clearance or restricted to another unit",
   outcomes: { running: "Running", succeeded: "Succeeded", failed: "Failed", refused: "Refused", blocked: "Blocked", skipped: "Skipped", missed: "Missed" } as Record<string, string>,

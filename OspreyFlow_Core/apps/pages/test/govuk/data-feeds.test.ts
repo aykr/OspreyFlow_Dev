@@ -106,7 +106,7 @@ function tableOf(html: string): Table | undefined {
 const WHEN = (iso: string | null | undefined): string => (iso ? new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/London" }) : "—");
 const OUTCOME: Record<string, string> = { running: "Running", succeeded: "Succeeded", failed: "Failed", refused: "Refused", blocked: "Blocked", skipped: "Skipped", missed: "Missed" };
 const WITHHELD = "some of what it loaded is above your clearance or restricted to another unit";
-const STOPPED = "Stopped: the ontology changed since it was published";
+const STOPPED = "Stopped: the domain model changed since it was published";
 
 interface Run {
   outcome: string;
@@ -167,7 +167,7 @@ describe("data feeds (the govuk tree)", () => {
     expect(table?.rows.map((r) => r.cells[2])).toContain("Not run yet");
   });
 
-  it("DF2: a flagged feed says under its name that it stopped because the ontology changed", async () => {
+  it("DF2: a flagged feed says under its name that it stopped because the domain model changed", async () => {
     const v = await visit("official-editor");
     const flagged = feedsOf("official-editor").find((f) => f.flagged) as Feed;
     const row = tableOf((await v.get(page())).text)?.rows.find((r) => r.head.startsWith(flagged.label));

@@ -147,11 +147,11 @@ function poleProblems(html: string, pole: Pole): string[] {
   const section = sectionOf(html, "POLE summary");
   if (section === "") return ["the page has no POLE summary"];
   const otherTotal = pole.other.reduce((n, t) => n + t.count, 0);
-  const expected = [...pole.classes.map((c) => [CLASS_NAMES[c.pole_class] ?? c.pole_class, NUMBER.format(c.total)]), ...(pole.other.length > 0 ? [["Other (not in this ontology)", NUMBER.format(otherTotal)]] : [])];
+  const expected = [...pole.classes.map((c) => [CLASS_NAMES[c.pole_class] ?? c.pole_class, NUMBER.format(c.total)]), ...(pole.other.length > 0 ? [["Other (not in this domain model)", NUMBER.format(otherTotal)]] : [])];
   const [classes, types] = tablesOf(section);
   if (JSON.stringify(classes?.rows) !== JSON.stringify(expected)) found.push(`the classes are ${JSON.stringify(classes?.rows)}, not the route's ${JSON.stringify(expected)}, in its order`);
   if (JSON.stringify(barsOf(section)) !== JSON.stringify(expected)) found.push("the chart's bars are not the classes' table");
-  const typeRows = [...pole.classes.flatMap((c) => c.types.map((t) => [t.entity_type, CLASS_NAMES[c.pole_class] ?? c.pole_class, NUMBER.format(t.count)])), ...pole.other.map((t) => [t.entity_type, "Other (not in this ontology)", NUMBER.format(t.count)])];
+  const typeRows = [...pole.classes.flatMap((c) => c.types.map((t) => [t.entity_type, CLASS_NAMES[c.pole_class] ?? c.pole_class, NUMBER.format(t.count)])), ...pole.other.map((t) => [t.entity_type, "Other (not in this domain model)", NUMBER.format(t.count)])];
   if (JSON.stringify(types?.rows) !== JSON.stringify(typeRows)) found.push(`the types are ${JSON.stringify(types?.rows)}, not the route's`);
   const text = textOf(section);
   if (!text.includes(`Links: ${NUMBER.format(pole.links)}`)) found.push("the links are not said");
