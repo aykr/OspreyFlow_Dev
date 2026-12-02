@@ -14,3 +14,45 @@ export const MAP_CHOOSE_WORDS = {
   noneNext: "Save a view on the case's page, then come back to see its places on a map.",
   toCase: "Back to this case",
 } as const;
+
+/**
+ * Slice M3: the heat layer and the hotspot cells (acceptance A2 and A3; `spec/08` "Implementation note — A2's mechanism"; REQ-067).
+ *
+ * **`MAP_HEAT.reads` is off until the analytics fix A1 (slice SE9m) is in.** The routes these layers read (`POST /v1/analytics/geobins`
+ * and `/histogram`) count, bucket and name events by an end the reader may not see (GG5c's conformance case, red on DuckDB, 29 November
+ * 2026), and the owner ruled that the fix is the Vault's, "never a page filter" (GG5c Q2 (a), 27 November 2026). So until A1 lands the
+ * page asks neither route and says the layers are not available yet. The security batch turns it on in the same change that lands A1;
+ * `test/batch6/map-heat.test.ts` HM0 pins it off until then. It is a constant of the code, not a deployment's setting: no deployment
+ * may turn on a read that leaks.
+ */
+export const MAP_HEAT: { reads: boolean; readonly precision: number } = { reads: false, precision: 9 };
+
+const counted = (n: number): string => n.toLocaleString("en-GB");
+const events = (n: number): string => (n === 1 ? "1 event" : `${counted(n)} events`);
+const share = (n: number, total: number): string => (total === 0 ? "0%" : `${Math.round((n / total) * 100)}%`);
+
+export const MAP_HEAT_WORDS = {
+  notYet: "Hotspot cells and the heat layer are not available yet.",
+  hotspotsHeading: "Hotspot cells",
+  hotspotsLede: "The places in this view where the most events happened, busiest first. Choose a place to show it alone and centre the map on it.",
+  total: (n: number): string => `This view's items have ${events(n)} in all.`,
+  barsHeading: "Events at each place, busiest first",
+  hotspotsCaption: "Events at each place in this view",
+  hotspotHeaders: { place: "Place", events: "Events", share: "Share of this view's events" },
+  shown: "Shown on the map",
+  bar: (name: string, n: number): string => `${name}: ${events(n)}`,
+  share,
+  elsewhere: (n: number): string => `${n === 1 ? "1 event is" : `${counted(n)} events are`} at items that are not places in this view, so not in a cell.`,
+  noHotspots: "None of this view's places has an event.",
+  showing: (name: string, n: number, total: number): string => `Showing one hotspot cell: ${name}, with ${events(n)} (${share(n, total)} of this view's events). The map is centred on it.`,
+  showAll: "Show every cell",
+  badCell: "That is not one of this view's hotspot cells, so every cell is shown.",
+  hotspotsFailed: "The hotspot cells could not be read just now. Reload the page to try again; the map and the places are shown.",
+  heatHeading: "Where events are densest",
+  heatLede: "The map's heat layer, as a table: each area's centre and its count of events, densest first.",
+  heatCaption: "Areas by count of events",
+  heatHeaders: { where: "Centre of the area", events: "Events" },
+  noHeat: "No event of this view's items has a map position.",
+  heatFailed: "The heat layer could not be read just now. Reload the page to try again; the map and the places are shown.",
+  rightNeeded: (right: string): string => `You need the right “${right}” to see the hotspot cells and the heat layer. Ask an administrator to give it to you.`,
+} as const;
