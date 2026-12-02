@@ -6,6 +6,10 @@ update. Work not yet in a release is listed under *Unreleased*.
 
 ## Unreleased
 
+**0.7.5 is a fresh install only. There is no upgrade from 0.7.0**, nor from 0.6.x, although 0.7.0's notes said an upgrade from
+0.7.0 was intended. `ospreyflow update`, an install over an existing deployment and the cloud runbook all refuse a 0.7.0 deployment
+before changing anything. To move to 0.7.5: back up, uninstall and install 0.7.5 as a new deployment.
+
 Towards 0.7.5. The foundation is built; the pages are converted in batches that follow.
 
 **Read this first.**
