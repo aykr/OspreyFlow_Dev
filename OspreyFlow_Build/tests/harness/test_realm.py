@@ -290,7 +290,7 @@ def test_the_admin_role_has_one_name_across_the_realm_and_the_conduit() -> None:
     assert ADMIN_ROLE == CONDUIT_ADMIN_ROLE == "osprey-admin"
 
 
-# --- The Admin console's own client, retired (0.7.5, R12: the guided set-up and its console are removed) ---
+# --- The Admin console's own client, retired (0.7.5, R12: the guided set-up is removed) ---
 
 
 def test_the_realm_registers_no_harness_client() -> None:

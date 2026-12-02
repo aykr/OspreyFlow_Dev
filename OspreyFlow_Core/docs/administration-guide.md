@@ -50,7 +50,7 @@ fullest account, with what holds each constraint today and what is "coming".
 
 | Version | Date | What changed |
 | --- | --- | --- |
-| 2.48 | 2026-12-01 | Appendix A: the `pages` section and `pages.enabled` are gone (0.7.5, the owner's ruling F1 of 1 December 2026: the page service is the front end of every install and there is no switch; a `pages:` key is now refused as unknown), and `network.public_origin`'s default is `https://ospreyflow.localhost`, as a Lite install writes it. §13: Lite's own certificate authority (`pki/`) is in no backup set, its key above all (the owner's ruling R13 of 2 December 2026); a restore says which root to trust, and a `pki/` without its key is given a new authority at the next apply. §1, §1a, §4.1, §5a, §6a, §8.2, §10 and §13: there is no guided install page (R12, the owner's ruling of 2 December 2026); §4.1 says so, and every install is answered in the terminal, by flags or from an answers file. Version set at merge. |
+| 2.48 | 2026-12-01 | Appendix A: the `pages` section and `pages.enabled` are gone (0.7.5, the owner's ruling F1 of 1 December 2026: the page service is the front end of every install and there is no switch; a `pages:` key is now refused as unknown), and `network.public_origin`'s default is `https://ospreyflow.localhost`, as a Lite install writes it. §13: Lite's own certificate authority (`pki/`) is in no backup set, its key above all (the owner's ruling R13 of 2 December 2026); a restore says which root to trust, and a `pki/` without its key is given a new authority at the next apply. §1, §1a, §4.1, §5a, §6a, §8.2, §10 and §13: there is no guided install page (R12, the owner's ruling of 2 December 2026); §4.1 says so, and every install is answered in the terminal, by flags or from an answers file. §1 and §1a.1: Lite serves HTTPS at `https://ospreyflow.localhost` (a named deployment at `https://<name>.localhost:<port>`) with a certificate authority the install makes on this computer for the deployment alone, whose root you trust once (B20; the owner's ruling R2 of 1 December 2026); "Lite serves plain HTTP" and "Lite has no HTTPS option" are struck, and plain HTTP is refused for a `.localhost` name. Version set at merge. |
 | 2.47 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
 | 2.46 | 2026-11-30 | *Admin › Themes* (ADR-152 Amendment 6): §8's command table has `ospreyflow appearance show` and `ospreyflow appearance reset`; §6a.8 backs up and restores the appearance settings (`appearance-settings`); Appendix A, from the schema, has the wider list's keys (`appearance.header_links`, `appearance.footer_links`, `appearance.footer_statement`, `appearance.sign_in_sentence`, `appearance.accessibility_statement`, `appearance.privacy_notice`, `appearance.cookies`). Each of the two link lists holds at most 8 links, each its words (`text`) and its address (`href`). `ospreyflow appearance show` says which appearance is in force and whether *Admin › Themes* set it. `ospreyflow appearance reset` removes the settings and the logo that *Admin › Themes* saved, so the `appearance` section of `osprey.yaml` is in force again; it is audited as `appearance_reset`, by the machine account that ran it. Both commands need the Conduit running. The appearance settings are backed up beside the model settings and the map settings. PDF made again. |
 | 2.45 | 2026-11-25 | Appendix A: the `pages` section's row, the `pages` service's app-registration row (`cloud_platform.claims.pages_client_id`) and the 2.35 row below now say what the `pages.enabled` row says: the setting exists, is off and is not for use yet. No sentence in a guide or the release notes says it is turned on. The rows come from the schema and the options tool. Version set at merge, after 2.44. |
@@ -289,7 +289,7 @@ language, a source system's identifier or an unfiltered count reach the Glass.
 | --- | --- | --- | --- | --- |
 | Where it runs | One computer (a laptop or a workstation) | One cloud server (AWS or Azure) | One Linux server you provide, inside your own network | A Kubernetes cluster (EKS or AKS), three or more nodes |
 | Who looks after the data | You, with `ospreyflow backup` | The cloud: managed PostgreSQL, S3 or Blob, daily backups | You: every store is in a container on the server's disk (section 5a) | The cloud, for its managed services; the graph store in the cluster is not yet backed up (section 13) |
-| Its address | `http://ospreyflow.localhost` | `https://<your domain>` | `https://<a name in your network>`, with your organisation's certificate | `https://<your domain>` |
+| Its address | `https://ospreyflow.localhost`, with a certificate authority made on this computer | `https://<your domain>` | `https://<a name in your network>`, with your organisation's certificate | `https://<your domain>` |
 | First sign-in | Demo accounts, passwords in `deployment.env` | A first administrator, by a one-time code | A first administrator, by a one-time code | A first administrator, by a one-time code |
 | Built with | `ospreyflow install --mode lite` | `ospreyflow install --mode small --cloud aws\|azure`, from your own computer | `ospreyflow install --mode small --config install.yaml` with a `server:` section, on the server | `ospreyflow install --mode enterprise --cloud aws\|azure`, from your own computer, or onto a cluster you already have |
 
@@ -305,12 +305,25 @@ installed by `ospreyflow install` (section 6a).
 
 ### HTTP or HTTPS
 
-- **Lite serves plain HTTP** at a `localhost` address: `http://ospreyflow.localhost`, or a named
-  deployment's `http://<name>.localhost:<port>` (section 1a.1). That is deliberate. Lite is for one
-  computer, its traffic is meant to stay on that machine, and browsers treat `localhost` as a secure
-  context, so sign-in works without a certificate.
-- **Lite has no HTTPS option.** The install and every starter give it an
-  `http://…localhost` address, and Lite is not built or tested with a certificate.
+- **Lite serves HTTPS** at a `.localhost` address: `https://ospreyflow.localhost`, or a named
+  deployment's `https://<name>.localhost:<port>` (section 1a.1). The install writes the address;
+  nothing in `osprey.yaml` needs changing by hand. The certificate is signed by a certificate
+  authority the install makes on this computer, for this deployment alone, in the deployment's
+  `pki/` folder: `root.pem` is its public root, and `root-key.pem` its private key, readable by
+  your account alone and given to no container. The authority can vouch only for names ending in
+  `.localhost`, which a browser sends to this computer alone, so a root you have trusted cannot be
+  used for any other site.
+- **Trust the authority once.** At the end of the install, `ospreyflow install` names `root.pem` and
+  says how to trust it on macOS, Windows, Linux and in Firefox. Do that before you open the
+  deployment: until you do, the browser warns that the site is not trusted, and sign-in does not
+  work. The file holds no secret. The front proxy's certificate lasts about 397 days and is made
+  again at an `ospreyflow apply` within thirty days of its end; the authority itself is kept, so you
+  trust it only once. It is in no backup (section 13): after a restore the deployment has a new
+  authority, and you trust its root once more.
+- **Plain HTTP is refused for a `.localhost` name.** The page service signs people in only over HTTPS,
+  or over plain HTTP on `localhost`, `127.0.0.1` or `::1` exactly; a `.localhost` name is not
+  treated as this computer for that purpose, so `ospreyflow apply` refuses an `http://…localhost`
+  address with a name in front, and says so.
 - **Lite answers on this computer only.** Every port a Lite deployment publishes — the front proxy's,
   the graph store's and, when `network.expose_conduit` is on, the Conduit's — is bound to this
   computer's own address (`127.0.0.1`), so other machines on a network cannot reach it, whatever
@@ -410,7 +423,8 @@ Each one has:
   rendered from it and its `deployment.env` (readable by your account alone, `600`; the folder is
   `700`);
 - its own Compose project and volumes, named `<name>`: no case, account or index is shared;
-- its own address — `--address`, by default `http://<name>.localhost:<the next free port>` from 8090
+- its own address — `--address`, by default `https://<name>.localhost:<the next free port>` from 8090,
+  served with its own certificate authority as section 1 describes
   — and its own graph-store port on this computer (`deployment.graph_port`, from 2500).
 
 A name that Docker already knows as another folder's Compose project is refused, before anything is

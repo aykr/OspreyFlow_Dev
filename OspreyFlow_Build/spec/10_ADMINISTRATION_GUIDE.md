@@ -50,7 +50,7 @@ fullest account, with what holds each constraint today and what is "coming".
 | --- | --- | --- | --- | --- |
 | Where it runs | One computer (a laptop or a workstation) | One cloud server (AWS or Azure) | One Linux server you provide, inside your own network | A Kubernetes cluster (EKS or AKS), three or more nodes |
 | Who looks after the data | You, with `ospreyflow backup` | The cloud: managed PostgreSQL, S3 or Blob, daily backups | You: every store is in a container on the server's disk (section 5a) | The cloud, for its managed services; the graph store in the cluster is not yet backed up (section 13) |
-| Its address | `http://ospreyflow.localhost` | `https://<your domain>` | `https://<a name in your network>`, with your organisation's certificate | `https://<your domain>` |
+| Its address | `https://ospreyflow.localhost`, with a certificate authority made on this computer | `https://<your domain>` | `https://<a name in your network>`, with your organisation's certificate | `https://<your domain>` |
 | First sign-in | Demo accounts, passwords in `deployment.env` | A first administrator, by a one-time code | A first administrator, by a one-time code | A first administrator, by a one-time code |
 | Built with | `ospreyflow install --mode lite` | `ospreyflow install --mode small --cloud aws\|azure`, from your own computer | `ospreyflow install --mode small --config install.yaml` with a `server:` section, on the server | `ospreyflow install --mode enterprise --cloud aws\|azure`, from your own computer, or onto a cluster you already have |
 
@@ -66,12 +66,25 @@ installed by `ospreyflow install` (section 6a).
 
 ### HTTP or HTTPS
 
-- **Lite serves plain HTTP** at a `localhost` address: `http://ospreyflow.localhost`, or a named
-  deployment's `http://<name>.localhost:<port>` (section 1a.1). That is deliberate. Lite is for one
-  computer, its traffic is meant to stay on that machine, and browsers treat `localhost` as a secure
-  context, so sign-in works without a certificate.
-- **Lite has no HTTPS option.** The install and every starter give it an
-  `http://…localhost` address, and Lite is not built or tested with a certificate.
+- **Lite serves HTTPS** at a `.localhost` address: `https://ospreyflow.localhost`, or a named
+  deployment's `https://<name>.localhost:<port>` (section 1a.1). The install writes the address;
+  nothing in `osprey.yaml` needs changing by hand. The certificate is signed by a certificate
+  authority the install makes on this computer, for this deployment alone, in the deployment's
+  `pki/` folder: `root.pem` is its public root, and `root-key.pem` its private key, readable by
+  your account alone and given to no container. The authority can vouch only for names ending in
+  `.localhost`, which a browser sends to this computer alone, so a root you have trusted cannot be
+  used for any other site.
+- **Trust the authority once.** At the end of the install, `ospreyflow install` names `root.pem` and
+  says how to trust it on macOS, Windows, Linux and in Firefox. Do that before you open the
+  deployment: until you do, the browser warns that the site is not trusted, and sign-in does not
+  work. The file holds no secret. The front proxy's certificate lasts about 397 days and is made
+  again at an `ospreyflow apply` within thirty days of its end; the authority itself is kept, so you
+  trust it only once. It is in no backup (section 13): after a restore the deployment has a new
+  authority, and you trust its root once more.
+- **Plain HTTP is refused for a `.localhost` name.** The page service signs people in only over HTTPS,
+  or over plain HTTP on `localhost`, `127.0.0.1` or `::1` exactly; a `.localhost` name is not
+  treated as this computer for that purpose, so `ospreyflow apply` refuses an `http://…localhost`
+  address with a name in front, and says so.
 - **Lite answers on this computer only.** Every port a Lite deployment publishes — the front proxy's,
   the graph store's and, when `network.expose_conduit` is on, the Conduit's — is bound to this
   computer's own address (`127.0.0.1`), so other machines on a network cannot reach it, whatever
@@ -171,7 +184,8 @@ Each one has:
   rendered from it and its `deployment.env` (readable by your account alone, `600`; the folder is
   `700`);
 - its own Compose project and volumes, named `<name>`: no case, account or index is shared;
-- its own address — `--address`, by default `http://<name>.localhost:<the next free port>` from 8090
+- its own address — `--address`, by default `https://<name>.localhost:<the next free port>` from 8090,
+  served with its own certificate authority as section 1 describes
   — and its own graph-store port on this computer (`deployment.graph_port`, from 2500).
 
 A name that Docker already knows as another folder's Compose project is refused, before anything is

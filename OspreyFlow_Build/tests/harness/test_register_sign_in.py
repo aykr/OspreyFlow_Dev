@@ -313,7 +313,8 @@ def test_registering_adds_the_demo_admin_exactly_as_the_realm_renders_it_and_no_
 ) -> None:
     """Catches a registration that hand-writes its own copy of the subject: the running deployment
     would then differ from the one a fresh apply builds, and only on the machine that was there
-    before. And the guided set-up's client (`osprey-harness`), retired with it (R12), is not added."""
+    before. And the guided set-up's client (`osprey-harness`), retired with it (R12), is not
+    added."""
     env = _env(tmp_path)
     _register(env)
 
