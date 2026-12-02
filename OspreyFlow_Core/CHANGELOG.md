@@ -6,7 +6,31 @@ update. Work not yet in a release is listed under *Unreleased*.
 
 ## Unreleased
 
-Nothing yet.
+Towards 0.7.5. The foundation is built; the pages are converted in batches that follow.
+
+**Read this first.**
+
+- **The server-rendered pages are the front end, on every install** (a laptop, Small and the cluster). There is no switch: the
+  `pages.enabled` setting is gone, and a `pages:` key in `osprey.yaml` is refused.
+- **React is removed** from the product: the React workspace, its image and its service are deleted. The Set-up console of
+  `ospreyflow install --gui` is the one React screen left, pending the owner's ruling.
+- **One design system, GOV.UK**, delivered as the GOV.UK theme's pack. The default look is gone. The crown, the GOV.UK logotype and
+  the GOV.UK typeface show only with `appearance.govuk_identity` on and the service on a gov.uk address; otherwise the pages use the
+  plain GOV.UK-style look.
+- **0.7.5 is a fresh install.** There is no upgrade from 0.6.x or 0.7.0: back up, uninstall and install 0.7.5. Later releases upgrade
+  from 0.7.5.
+- **A laptop signs in over HTTPS.** A local-lite install makes its own certificate authority, limited to `localhost` names, and serves
+  `https://ospreyflow.localhost` (or `https://<name>.localhost:<port>`). The installer says where its root certificate is: trust it once
+  in your browser or system. Its private key stays in the deployment's folder; a backup of that folder carries it.
+- **The places carry task names:** Analyse networks, Load data, and Rules and alerts.
+- **Known build gap: the cloud-platform shape.** It needs organisation sign-in (Entra), which is not in 0.7.5, so its installer still
+  refuses it, as in 0.7.0.
+
+**Fixed.**
+
+- An upload no longer acts before its anti-forgery check: the access token is not renewed, and the rest of the body is not read, for
+  a request whose token has not been checked.
+- The alert queue says an ended session as one, not as the "could not be read" or not-found page.
 
 ## v0.7.0 — 2026-12-01
 
