@@ -257,7 +257,7 @@ describe("what raises alerts (the govuk tree)", () => {
       ["Synthetic sanctions list OFAC SDN list (US Treasury) · synthetic Licence: Public domain (US government work)", "2026-11-20", "1,250", "20 November 2026",
         "Up to date with its last refresh.", "Refreshed every day at 06:00; next 24 November 2026"],
       ["Synthetic UN list UN Security Council consolidated list · synthetic Licence: Synthetic, made for OspreyFlow Synthetic lists only: no open licence was found for the UN consolidated list, and the UN's general terms allow personal, non-commercial use only.",
-        "—", "0", "—", "Not yet read: it is refreshed in the Ingest Studio's Sources.", "By hand only"],
+        "—", "0", "—", "Not yet read: it is refreshed in Load data's Sources.", "By hand only"],
     ]);
     // The only form is the filter (a GET); nothing subscribes, refreshes or posts.
     const forms = [...mainOf(res.text).matchAll(/<form\b[^>]*>/g)].map((m) => m[0]);
