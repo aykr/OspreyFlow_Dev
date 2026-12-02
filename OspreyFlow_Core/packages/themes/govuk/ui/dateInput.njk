@@ -8,7 +8,7 @@
   fieldset: { legend: { text: p.legend, classes: "govuk-fieldset__legend--s" } },
   hint: { text: p.hint } if p.hint else none, errorMessage: { text: p.error } if p.error else false,
   items: [
-    { name: "day", label: "Day", value: p.day, classes: "govuk-input--width-2" + errored },
+    { name: "day", label: "Day", value: p.day, classes: "govuk-input--width-2" + errored, attributes: { "aria-describedby": p.id + "-error" } if p.error else none },
     { name: "month", label: "Month", value: p.month, classes: "govuk-input--width-2" + errored },
     { name: "year", label: "Year", value: p.year, classes: "govuk-input--width-4" + errored }
   ] }) }}
