@@ -109,6 +109,7 @@ describe("Trends against the UX rows (batch 4, R5)", () => {
       ["Packs", "/packs?case=case-estuary"],
       ["Published", "/reports/published?case=case-estuary"],
       ["Data feeds", "/reports/data-feeds?case=case-estuary"],
+      ["Dashboards", "/reports/dashboards?case=case-estuary"], // merged with the dashboards builder: its place, last
     ]);
     const opened = await follow(page, "Ferry crossings");
     expect(opened.status).toBe(200);

@@ -71,6 +71,8 @@ describe("Data feeds against the UX rows (batch 4, R1)", () => {
       { text: "Packs", href: "/packs?case=case-wing" },
       { text: "Published", href: "/reports/published?case=case-wing" },
       { text: "Data feeds", href: null },
+      // Merged with the dashboards builder: Dashboards, the place for holders of read_reports, last.
+      { text: "Dashboards", href: "/reports/dashboards?case=case-wing" },
     ]);
     const figures = await follow(page, "Figures");
     expect(figures.status).toBe(200);

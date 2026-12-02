@@ -80,6 +80,7 @@ describe("Trends shown together against the UX rows (batch 4, R4)", () => {
       ["Packs", null],
       ["Published", "/reports/published?case=case-estuary"],
       ["Data feeds", "/reports/data-feeds?case=case-estuary"],
+      ["Dashboards", "/reports/dashboards?case=case-estuary"], // merged with the dashboards builder: its place, last
     ]);
     const back = await follow(page, "Back to the pack");
     expect(back.url).toBe("/packs?case=case-estuary&pack=pack-order");

@@ -78,6 +78,7 @@ describe("Figures against the UX rows (batch 4, R6)", () => {
       ["Packs", "/packs?case=case-wing"],
       ["Published", "/reports/published?case=case-wing"],
       ["Data feeds", "/reports/data-feeds?case=case-wing"],
+      ["Dashboards", "/reports/dashboards?case=case-wing"], // merged with the dashboards builder: its place, last
     ]);
     const four = await follow(page, "Last 4 weeks");
     expect(four.status).toBe(200);

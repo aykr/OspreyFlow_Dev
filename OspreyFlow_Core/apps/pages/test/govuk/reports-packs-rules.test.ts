@@ -137,6 +137,7 @@ describe("Packs against the UX rows (batch 4, R3)", () => {
       ["Packs", null],
       ["Published", "/reports/published?case=case-estuary"],
       ["Data feeds", "/reports/data-feeds?case=case-estuary"],
+      ["Dashboards", "/reports/dashboards?case=case-estuary"], // merged with the dashboards builder: its place, last
     ]);
     const opened = await follow(page, "Quayside review");
     expect(opened.status).toBe(200);

@@ -113,12 +113,13 @@ describe("Published packs against the UX rows (batch 4, R2)", () => {
       ["Packs", "/packs?case=case-estuary"],
       ["Published", null],
       ["Data feeds", "/reports/data-feeds?case=case-estuary"],
+      ["Dashboards", "/reports/dashboards?case=case-estuary"], // merged with the dashboards builder: its place, last
     ]);
     const first = /<a href="(\/reports\/published\?case=case-estuary&amp;pack=pack-pub-a)">([^<]+)<\/a>/.exec(page.html);
     expect(first, "the list links pack-pub-a").not.toBeNull();
     const opened = await follow(page, (first?.[2] ?? "").replace(/&#39;/g, "'").replace(/&amp;/g, "&"));
     expect(opened.status).toBe(200);
-    expect(reportsPlaces(opened.html).length).toBe(5);
+    expect(reportsPlaces(opened.html).length).toBe(6); // with Dashboards (the dashboards builder)
     const back = await follow(opened, "All published packs of this case");
     expect(back.url).toBe(list());
   });
