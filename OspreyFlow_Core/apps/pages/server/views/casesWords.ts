@@ -31,7 +31,9 @@ export { utcStampOf };
 
 export const CASES_WORDS = {
   listTitle: "Your cases",
-  lede: "The cases you hold a level on.",
+  lede: "The cases you hold a level on. Open a case to work on it: its name takes you to its page.",
+  // REQ-064 (slice C3): beside the name of the case the person last opened.
+  lastOpened: "You last opened this case",
   caption: "Your cases",
   columns: ["Case", "Your level", "Domains", "Datasets", "Made"],
   closed: "You closed this case's tab",

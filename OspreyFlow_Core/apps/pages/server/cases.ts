@@ -574,7 +574,9 @@ async function casesGet(req: Request, res: Response): Promise<void> {
     const rights = await ask(conduit, { path: v1("me", "rights") });
     if (rights?.status === 401) return ended(res, title, rights.json);
     const may = rights?.status === 200 ? mayMakeCases(rights.json) : undefined;
-    res.render("cases", context(title, view, { offerNewCase: may === true, rightsUnread: may === undefined }));
+    // REQ-064 (slice C3): the case this person last opened is marked in words, the list keeping the Conduit's order.
+    const last = req.session.lastCaseId;
+    res.render("cases", context(title, view, { offerNewCase: may === true, rightsUnread: may === undefined, lastHref: last === undefined ? undefined : caseHref(last) }));
     return;
   }
 

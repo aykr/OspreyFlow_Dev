@@ -36,7 +36,7 @@
 </tr>
 </thead>
 <tbody>
-{% for row in view.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a>{% if row.closed %}<p>{{ words.closed }}</p>{% endif %}</th><td>{{ row.level }}</td><td>{{ row.domains }}</td><td>{% if row.datasets.length %}<ul>{% for dataset in row.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>{% else %}{{ words.noDatasets }}{% endif %}</td><td>{{ row.made }}</td></tr>
+{% for row in view.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a>{% if lastHref and row.href == lastHref %} <p>{{ words.lastOpened }}</p>{% endif %}{% if row.closed %}<p>{{ words.closed }}</p>{% endif %}</th><td>{{ row.level }}</td><td>{{ row.domains }}</td><td>{% if row.datasets.length %}<ul>{% for dataset in row.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>{% else %}{{ words.noDatasets }}{% endif %}</td><td>{{ row.made }}</td></tr>
 {% endfor %}</tbody>
 </table>
 <p><a href="/">{{ words.back }}</a></p>
