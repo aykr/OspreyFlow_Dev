@@ -1,9 +1,12 @@
 {#- Help: the roles, the places, the levels in a case, teams and Authors, and what each right lets a person do (slice GR2a; scenario HP).
-    Static words from the shared package, complete without a script: headings, a captioned table for the roles and one for the rights
-    (a column header is a th with scope col, the first cell of a row a th with scope row), definition lists for the places and the
-    levels, a list of the section links, and one way back. No form, no control and no call of its own. Since slice WL1 (the owner's
-    O-H1 (b)) the canvas's keys and the user guide's link, Welcome's, are its last section, at `#keys`. -#}
+    Static words from the shared package, complete without a script: headings, a captioned table for the roles and one for the rights,
+    definition lists for the places and the levels, a list of the section links, and one way back.
+    No form, no control and no call of its own. Since slice WL1 (the owner's O-H1 (b)) the canvas's keys and the user guide's link, Welcome's, are its last section, at `#keys`.
+    0.7.5 batch 5 (slice C1): moved to `views/` on the design-system pack's table and summary list, so its tables draw at full contrast;
+    a key's name is in the page's one typeface (REQ-009). The words are `server/views/helpWords.ts`'s. -#}
 {% extends "layout.njk" %}
+{% from "ui/summaryList.njk" import summaryList %}
+{% from "ui/table.njk" import table %}
 {% block content %}
 <h1>{{ words.title }}</h1>
 <p>{{ words.lede }}</p>
@@ -25,17 +28,9 @@
 </section>
 <section aria-labelledby="{{ words.roles.id }}">
 <h2 id="{{ words.roles.id }}">{{ words.roles.heading }}</h2>
-<table class="table">
-<caption class="caption">{{ words.roles.caption }}</caption>
-<thead>
-<tr>{% for column in words.roles.columns %}<th scope="col">{{ column }}</th>{% endfor %}
-</tr>
-</thead>
-<tbody>
-{% for role in help.roles %}<tr><th scope="row">{{ role.name }}</th><td>{{ role.says }}</td><td>{{ role.places }}</td>
-</tr>
-{% endfor %}</tbody>
-</table>
+{% set head = [] %}{% for column in words.roles.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for role in help.roles %}{% set rows = (rows.push([{ text: role.name }, { text: role.says }, { text: role.places }]), rows) %}{% endfor %}
+{{ table({ caption: words.roles.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
 </section>
 <section aria-labelledby="{{ words.levels.id }}">
 <h2 id="{{ words.levels.id }}">{{ words.levels.heading }}</h2>
@@ -51,23 +46,14 @@
 </section>
 <section aria-labelledby="{{ words.rights.id }}">
 <h2 id="{{ words.rights.id }}">{{ words.rights.heading }}</h2>
-<table class="table">
-<caption class="caption">{{ words.rights.caption }}</caption>
-<thead>
-<tr>{% for column in words.rights.columns %}<th scope="col">{{ column }}</th>{% endfor %}
-</tr>
-</thead>
-<tbody>
-{% for right in help.rights %}<tr><th scope="row">{{ right.name }}</th><td>{{ right.says }}</td>
-</tr>
-{% endfor %}</tbody>
-</table>
+{% set head = [] %}{% for column in words.rights.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for right in help.rights %}{% set rows = (rows.push([{ text: right.name }, { text: right.says }]), rows) %}{% endfor %}
+{{ table({ caption: words.rights.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
 </section>
 <section aria-labelledby="{{ words.keys.id }}">
 <h2 id="{{ words.keys.id }}">{{ words.keys.heading }}</h2>
-<dl class="govuk-summary-list">
-{% for k in help.keys %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key"><kbd>{{ k.key }}</kbd></dt><dd class="govuk-summary-list__value">{{ k.what }}</dd></div>
-{% endfor %}</dl>
+{% set rows = [] %}{% for k in help.keys %}{% set rows = (rows.push({ key: k.key, value: k.what }), rows) %}{% endfor %}
+{{ summaryList({ rows: rows }) }}
 <p><a href="{{ words.keys.guideHref }}">{{ words.keys.guide }}</a></p>
 </section>
 <p><a href="/">{{ words.back }}</a></p>

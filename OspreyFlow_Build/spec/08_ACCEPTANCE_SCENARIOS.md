@@ -2359,7 +2359,7 @@ scripts-off case of the GOV.UK tree's folder, or `packages/glass-shared/src/inge
 | HP11 | Help's last section, at `#keys`, is the canvas's keys worth knowing, in the React Welcome's words, as a definition list, and the user guide's link (the owner's O-H1 (b), 28 November 2026). | `apps/workspace/src/welcome/WorkspaceWelcome.tsx` "Keys worth knowing" | `help.test.ts` | GOV.UK |
 | HP12 | **Access control:** the keys section reads nothing of the Conduit: Help's words are static; the guide's link is a link, and its route decides who may read the guide. | `services/api/app.py` "Home's link is a convenience, never the gate." | `help.test.ts` | GOV.UK |
 | HP13 | The section draws no count and no history: those are the case's page's (GR1e). | `apps/pages/server/cases.ts` "history" | `help.test.ts` | GOV.UK |
-| HP14 | The guide's link and the contents link to `#keys` are plain links, in the page's order, with scripts on or off. | `apps/pages/tree-govuk/help.njk` "No form, no control and no call of its own." | `help.test.ts` | GOV.UK |
+| HP14 | The guide's link and the contents link to `#keys` are plain links, in the page's order, with scripts on or off. | `apps/pages/views/help.njk` "No form, no control and no call of its own." | `help.test.ts` | GOV.UK |
 
 **What each is read from.** A row's words are in the file it names: change that file and the row's check fails until the row is read again. A row that says "none" is a duty of the page with no counterpart in a source, and says why.
 
