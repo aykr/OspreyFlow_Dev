@@ -88,7 +88,7 @@ environment:
   OSPREY_MODEL_TIMEOUT_SECONDS: '900'
   OSPREY_HOSTED_MODEL_TIMEOUT_SECONDS: '120'
 files:
-  Caddyfile: "# Rendered from osprey.yaml's network.public_origin (ADR-114 Amendment 4).\n{\n\tadmin off\n\tpersist_config off\n}\n\nhttps://osprey.example.org {\n\t@pages path /session /session/* /assets/pages /assets/pages/* /help /help/* /admin /admin/* /reports /reports/* /packs/trends /packs/trends/* /cases /cases/* /cases/boards /cases/boards/* /alert-queue /alert-queue/* /cases/search /cases/search/* /cases/ask /cases/ask/* /studio/pipelines /studio/pipelines/* /cases/document /cases/document/* /cases/ownership /cases/ownership/* /cases/views /cases/views/* /cases/graph /cases/graph/* /cases/graph/batch /cases/graph/batch/* /cases/graph/add /cases/graph/add/* /accessibility-statement /accessibility-statement/* /account /account/* /cases/map /cases/map/* /cases/sites /cases/sites/* /reports/data-feeds /reports/data-feeds/* /alerts /alerts/* /packs /packs/* /reports/published /reports/published/* /rules /rules/* /watches /watches/* /connection-strength /connection-strength/* /reports/trends /reports/trends/* /studio /studio/* /studio/releases /studio/releases/* /studio/dataset-map /studio/dataset-map/* /studio/model /studio/model/* /studio/model/proposals /studio/model/proposals/* /studio/load-rules /studio/load-rules/* /studio/publish /studio/publish/* /studio/runs /studio/runs/* /studio/runs/promotions /studio/runs/promotions/* /studio/runs/drawn-merge /studio/runs/drawn-merge/* /studio/runs/external /studio/runs/external/* /studio/verify /studio/verify/* /studio/sources /studio/sources/* /cases/timeline /cases/timeline/* /cases/risk /cases/risk/* /cases/explore /cases/explore/* /cases/connections /cases/connections/* /cases/paths /cases/paths/* /cases/patterns /cases/patterns/* /studio/screening-lists /studio/screening-lists/* /studio/connect /studio/connect/* /studio/pipelines/canvas /studio/pipelines/canvas/* /studio/pipelines/map /studio/pipelines/map/* /studio/pipelines/preview /studio/pipelines/preview/* /cases/assessment /cases/assessment/* /cases/history /cases/history/*\n\thandle @pages {\n\t\treverse_proxy pages:8090\n\t}\n\thandle {\n\t\treverse_proxy workspace:8080\n\t}\n}\n\nhttps://id.osprey.example.org {\n\thandle /assets/govuk/* {\n\t\treverse_proxy workspace:8080\n\t}\n\thandle {\n\t\treverse_proxy keycloak:8080\n\t}\n}\n\nhttps://bi.osprey.example.org {\n\treverse_proxy superset:8088\n}\n\nhttp://:80 {\n\trespond /healthz 200\n\trespond 404\n}\n"
+  Caddyfile: "# Rendered from osprey.yaml's network.public_origin (ADR-114 Amendment 4).\n{\n\tadmin off\n\tpersist_config off\n}\n\nhttps://osprey.example.org {\n\thandle {\n\t\treverse_proxy pages:8090\n\t}\n}\n\nhttps://id.osprey.example.org {\n\thandle /assets/govuk/* {\n\t\treverse_proxy pages:8090\n\t}\n\thandle {\n\t\treverse_proxy keycloak:8080\n\t}\n}\n\nhttps://bi.osprey.example.org {\n\treverse_proxy superset:8088\n}\n\nhttp://:80 {\n\trespond /healthz 200\n\trespond 404\n}\n"
   glass.json: "{\n  \"identity_provider\": \"https://id.osprey.example.org\",\n  \"realm\": \"osprey\",\n  \"marking\": \"PUBLIC\",\n  \"organisation_sign_in\": null,\n  \"organisation_label\": null,\n  \"welcome\": {\n    \"about\": true,\n    \"links\": {}\n  },\n  \"appearance\": {\n    \"brand\": \"govuk\",\n    \"service_name\": \"Example Service\",\n    \"organisation\": \"Example Organisation\",\n    \"phase\": \"beta\"\n  },\n  \"version\": \"dev-0123456\",\n  \"reports_url\": \"https://bi.osprey.example.org\"\n}\n"
   osprey.yaml: "profile: cluster\ncomponents:\n  graph_store: arcadedb\n  analytics_engine: clickhouse\n  post_ingest_resolution: true\n  search: opensearch\n  storage:\n    data: /var/lib/osprey/data\n    staging: /var/lib/osprey/staging\n    backups: /var/lib/osprey/backups\n    ingest: /var/lib/osprey/ingest\n    tiles: /var/lib/osprey/tiles\nmodels:\n  local_only: true\n  sendable_handling_codes: []\n  providers: []\n  defaults: {}\n  extraction: qwen2.5:7b-instruct\n  vision: moondream:1.8b-v2-q4_K_M\n  transcription: Systran/faster-whisper-tiny.en\n  embedding: all-minilm:22m-l6-v2-fp16\ngovernance:\n  identity_provider: keycloak\n  handling_scheme: uk-law-enforcement\n  ontology: default\n  real_data_exceptions: config/real_data_exceptions.yaml\ncluster:\n  hosts: []\n  namespace: ospreyflow\n  shared_storage_class: efs-sc\nnetwork:\n  expose_conduit: false\n  public_origin: https://osprey.example.org\n  redirect_http: false\nreporting:\n  sync: true\n  sync_interval_seconds: 900\n  sync_memory: 256m\n  superset: true\n  superset_memory: 2g\nmonitoring:\n  hotlist_audience: only_me\n  hotlist_audience_editable: true\nconnectors:\n  private_hosts: []\n  secrets: []\nwelcome:\n  about: true\ndeployment: {}\nappearance:\n  brand: govuk\n  service_name: Example Service\n  organisation: Example Organisation\n  phase: beta\ngrading:\n  scheme: 5x5x5\nexternal:\n  postgres:\n    host: db.example.internal\n    port: 5432\n    database: ospreyflow\n    user: osprey\n    sslmode: require\n  object_store:\n    endpoint: s3.eu-west-2.amazonaws.com\n    region: eu-west-2\n    credentials: instance\n    bucket_prefix: ospreyflow-\n  valkey:\n    host: cache.example.internal\n    port: 6380\n    tls: true\n  search:\n    url: https://search-osprey.eu-west-2.es.amazonaws.com\nresources:\n  gpu: none\n"
   litellm.yaml: "model_list:\n- model_name: qwen2.5:7b-instruct\n  litellm_params:\n    model: ollama_chat/qwen2.5:7b-instruct\n    api_base: http://ollama:11434\n    num_ctx: 32768\n- model_name: qwen2.5:0.5b-instruct\n  litellm_params:\n    model: ollama_chat/qwen2.5:0.5b-instruct\n    api_base: http://ollama:11434\n- model_name: all-minilm:22m-l6-v2-fp16\n  litellm_params:\n    model: ollama/all-minilm:22m-l6-v2-fp16\n    api_base: http://ollama:11434\n- model_name: moondream:1.8b-v2-q4_K_M\n  litellm_params:\n    model: ollama_chat/moondream:1.8b-v2-q4_K_M\n    api_base: http://ollama:11434\n- model_name: Systran/faster-whisper-tiny.en\n  litellm_params:\n    model: openai/Systran/faster-whisper-tiny.en\n    api_base: http://whisper:8000/v1\n    api_key: not-needed\ngeneral_settings:\n  master_key: os.environ/LITELLM_MASTER_KEY\n  store_model_in_db: true\n  database_connection_pool_limit: 10\n"
@@ -140,49 +140,6 @@ files:
     currentColor\\\" d=\\\"M421.5 142.8V.1l-50.7 32.3v161.1h112.4v-50.7zm-122.3-9.6A47.12 47.12 0 0 1 221 97.8c0-26 21.1-47.1 47.1-47.1 16.7 0 31.4 8.7 39.7 21.8l42.7-27.2A97.63 97.63 0 0 0 268.1 0c-36.5 0-68.3 20.1-85.1 49.7A98 98 0 0 0 97.8 0C43.9 0 0 43.9 0 97.8s43.9 97.8 97.8 97.8c36.5 0 68.3-20.1 85.1-49.7a97.76 97.76 0 0 0 149.6 25.4l19.4 22.2h3v-87.8h-80l24.3 27.5zM97.8 145c-26 0-47.1-21.1-47.1-47.1s21.1-47.1 47.1-47.1 47.2 21 47.2 47S123.8 145 97.8 145\\\"></path></svg><span class=\\\"govuk-footer__licence-description\\\">All content is available under the <a class=\\\"govuk-footer__link\\\" href=\\\"https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/\\\" rel=\\\"license\\\">Open Government Licence v3.0</a>, except where otherwise stated</span></div><div class=\\\"govuk-footer__meta-item\\\"><a class=\\\"govuk-footer__link govuk-footer__copyright-logo\\\" href=\\\"https://www.nationalarchives.gov.uk/information-management/re-using-public-sector-information/uk-government-licensing-framework/crown-copyright/\\\">\xA9 Crown copyright</a></div></div></div></div>\";\n\n  var settings = window.OSPREY_GOVUK;\n  var root = document.documentElement;\n  if (!settings || root.getAttribute(\"data-brand\") !== \"govuk\") return;\n\n  function fragment(html) {\n    var holder = document.createElement(\"div\");\n    holder.innerHTML = html;\n    return holder;\n  }\n\n  /* A link to one of the Glass's own pages, which live at its address, not the sign-in page's. */\n  function onGlass(link) {\n    var href = link.getAttribute(\"href\");\n    if (href && href.charAt(0) === \"/\") link.setAttribute(\"href\", settings.glassOrigin + href);\n  }\n\n  /* The page title names the service, as text (ADR-132 Amendment 5). */\n  document.title = (settings.serviceName || settings.organisation || \"OspreyFlow\") + \" \\u2013 GOV.UK\";\n\n  function mount() {\n    var body = document.body;\n    var main = document.querySelector(\"main\") || document.getElementById(\"kc-form-login\");\n    if (main && !main.id) main.id = \"main-content\";\n    if (main) main.setAttribute(\"tabindex\", \"-1\");\n\n    var top = document.createElement(\"div\");\n    top.className = \"osprey-govuk-top\";\n    var skip = document.createElement(\"a\");\n    skip.className = \"govuk-skip-link\";\n    skip.setAttribute(\"data-module\", \"govuk-skip-link\");\n    skip.setAttribute(\"href\", \"#\" + (main ? main.id : \"main-content\"));\n    skip.textContent = \"Skip to main content\";\n    top.appendChild(skip);\n\n    var header = fragment(HEADER);\n    while (header.firstChild) top.appendChild(header.firstChild);\n\n    // ADR-132 Amendment 7: the deployment's own words replace the default ones, and with no phase\n    // they are shown alone. Set as text, never as markup.\n    var phased = settings.phase === \"alpha\" || settings.phase === \"beta\";\n    var own = typeof settings.bannerText === \"string\" && settings.bannerText.trim() ? settings.bannerText : null;\n    if (phased || own) {\n      var banner = document.createElement(\"div\");\n      banner.className = \"govuk-phase-banner govuk-width-container\";\n      banner.setAttribute(\"role\", \"region\");\n      banner.setAttribute(\"aria-label\", \"Service phase\");\n      var content = document.createElement(\"p\");\n      content.className = \"govuk-phase-banner__content\";\n      if (phased) {\n        var tag = document.createElement(\"strong\");\n        tag.className = \"govuk-tag govuk-phase-banner__content__tag\";\n        tag.textContent = settings.phase === \"alpha\" ? \"Alpha\" : \"Beta\";\n        content.appendChild(tag);\n      }\n      var words = document.createElement(\"span\");\n      words.className = \"govuk-phase-banner__text\";\n      words.textContent = own || \"This is a new service.\";\n      content.appendChild(words);\n      banner.appendChild(content);\n      top.appendChild(banner);\n    }\n    var host = window.location.hostname.toLowerCase();\n    // ADR-152 decision 14, invariant I9: the crown and the GOV.UK logotype need the identity switch\n    // (`appearance.govuk_identity`,\
     \ off by default) as well as, for the crown, a gov.uk address.\n    // The harness writes the switch into the settings every time (true or false). Fail closed (the owner's ruling of\n    // 23 November 2026): a settings object with no key, or any value but a real true, is off. A deployment made before the\n    // switch existed draws no GOV.UK identity until its theme is next written (a refresh or an apply writes it).\n    var identity = settings.govukIdentity === true;\n    var onGovUk = identity && (host === \"gov.uk\" || host.slice(-7) === \".gov.uk\");\n    if (!identity) {\n      // Off: no logotype and no crown; the organisation's (or the service's) name, as text, and the service's after it, in the logo's\n      // place, as `GovukHeader.tsx` draws it with `identity` false.\n      var logoLink = top.querySelector(\".govuk-header__homepage-link\");\n      if (logoLink) {\n        var nameplate = document.createElement(\"span\");\n        nameplate.className = \"govuk-header__homepage-link govuk-header__organisation-name\";\n        nameplate.textContent = settings.organisation || settings.serviceName || \"OspreyFlow\";\n        logoLink.parentNode.replaceChild(nameplate, logoLink);\n        // ADR-152 decision 14: the department's name \"with the service name\"; one name is drawn once.\n        if (settings.organisation && settings.serviceName && settings.serviceName !== settings.organisation) {\n          var service = document.createElement(\"span\");\n          service.className = \"govuk-header__service-name\";\n          service.textContent = settings.serviceName;\n          nameplate.parentNode.insertBefore(service, nameplate.nextSibling);\n        }\n      }\n    }\n    // ADR-132 Amendment 8 (the owner's ruling of 13 November 2026): off gov.uk the header draws no crown,\n    // as the footer draws none (Amendment 7); the GOV.UK word mark stays, cropped to it. On gov.uk, as it was.\n    if (identity && !onGovUk) {\n      var logotype = top.querySelector(\".govuk-header__logotype\");\n      var crown = logotype && logotype.querySelector(\"g\");\n      if (crown) {\n        crown.parentNode.removeChild(crown);\n        logotype.setAttribute(\"viewBox\", \"70 0 254 60\");\n        logotype.setAttribute(\"width\", \"127\");\n      }\n    }\n    body.insertBefore(top, body.firstChild);\n\n    var footer = fragment(FOOTER);\n    // ADR-132 Amendment 7 (the owner's ruling of 13 November 2026): off gov.uk, nothing of the Crown:\n    // no crown, no Open Government Licence line and no Crown copyright. On gov.uk, as it was.\n    if (!onGovUk) {\n      var crownly = footer.querySelectorAll(\n        \".govuk-footer__crown, .govuk-footer__licence-logo, .govuk-footer__licence-description\"\n      );\n      for (var c = 0; c < crownly.length; c++) crownly[c].parentNode.removeChild(crownly[c]);\n      var copyright = footer.querySelector(\".govuk-footer__copyright-logo\");\n      if (copyright) {\n        var item = copyright.closest(\".govuk-footer__meta-item\") || copyright;\n        item.parentNode.removeChild(item);\n      }\n    }\n    var links = footer.querySelectorAll(\"a[href]\");\n    for (var i = 0; i < links.length; i++) onGlass(links[i]);\n    if (settings.organisation) {\n      var list = footer.querySelector(\".govuk-footer__inline-list\");\n      var run = document.createElement(\"p\");\n      run.className = \"govuk-body-s\";\n      run.textContent = \"Run by \" + settings.organisation;\n      if (list && list.parentNode) list.parentNode.insertBefore(run, list.nextSibling);\n    }\n    while (footer.firstChild) body.appendChild(footer.firstChild);\n  }\n\n  if (document.body) mount();\n  else document.addEventListener(\"DOMContentLoaded\", mount);\n})();\n"
 workloads:
-- name: workspace
-  image: ghcr.io/ospreyflow/workspace:0123456789abcdef0123456789abcdef01234567@sha256:ff094c266c13518d4376850a4be75891940a89e4955285762b302592e9e91713
-  egress: false
-  envFrom: true
-  probe:
-    exec:
-    - wget
-    - -q
-    - -O
-    - /dev/null
-    - http://127.0.0.1:8080/
-    periodSeconds: 5
-    timeoutSeconds: 5
-    failureThreshold: 3
-  files:
-  - key: glass.json
-    mountPath: /usr/share/nginx/html/deployment.json
-  shared:
-  - subPath: tiles/fonts
-    mountPath: /usr/share/nginx/fonts
-    readOnly: true
-  kind: Deployment
-  replicas: 2
-  ports:
-  - port: 8080
-    target: 8080
-  env:
-  - &id001
-    name: OSPREY_LITELLM_SALT_SECRET
-    value: ''
-  - &id002
-    name: OSPREY_LITELLM_DB_PASSWORD
-    value: ''
-  - &id003
-    name: OSPREY_LITELLM_MASTER_SECRET
-    value: ''
-  - &id004
-    name: OSPREY_LITELLM_TOKENS_READ_PASSWORD
-    value: ''
-  - name: POD_NAMESPACE
-    field: metadata.namespace
-  - name: OSPREY_CONDUIT_HOST
-    value: api.$(POD_NAMESPACE).svc.cluster.local
 - name: api
   image: ghcr.io/ospreyflow/api:0123456789abcdef0123456789abcdef01234567@sha256:2c0ab0d4d90a4f8294ea90127fe305966b8ed1bf4662c3b34808e35cb030847e
   egress: true
@@ -209,8 +166,12 @@ workloads:
     value: http://ollama:11434
   - name: OSPREY_RECOGNISER_URL
     value: http://ner:8000
-  - *id001
-  - *id002
+  - &id001
+    name: OSPREY_LITELLM_SALT_SECRET
+    value: ''
+  - &id002
+    name: OSPREY_LITELLM_DB_PASSWORD
+    value: ''
   envFrom: true
   probe:
     exec:
@@ -276,8 +237,12 @@ workloads:
   env:
   - *id001
   - *id002
-  - *id003
-  - *id004
+  - &id003
+    name: OSPREY_LITELLM_MASTER_SECRET
+    value: ''
+  - &id004
+    name: OSPREY_LITELLM_TOKENS_READ_PASSWORD
+    value: ''
 - name: pages
   image: ghcr.io/ospreyflow/pages:0123456789abcdef0123456789abcdef01234567@sha256:5667b96db1688ceee6eccb1e08061a7cfe01b63a1153ccdb9b53bf72fa49624e
   egress: true
@@ -329,7 +294,7 @@ workloads:
     mountPath: /srv/glyphs
     readOnly: true
   kind: Deployment
-  replicas: 1
+  replicas: 2
   ports:
   - port: 8090
     target: 8090

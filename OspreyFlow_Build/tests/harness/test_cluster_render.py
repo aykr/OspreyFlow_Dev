@@ -83,7 +83,7 @@ def test_no_workload_runs_what_the_cloud_runs() -> None:
 def test_the_replicas_are_the_specifications() -> None:
     workloads = _workloads(values_for(cluster_config()))
     assert {name: workloads[name]["replicas"] for name in REPLICAS} == {
-        "workspace": 2, "api": 2, "report-sync": 2, "superset": 2, "worker": 3, "proxy": 2,
+        "pages": 2, "api": 2, "report-sync": 2, "superset": 2, "worker": 3, "proxy": 2,
         "keycloak": 2, "arcadedb": 3, "clickhouse": 2, "clickhouse-keeper": 3,
     }  # fmt: skip
 
@@ -246,7 +246,8 @@ def test_the_speech_server_waits_for_its_download_to_be_marked_done() -> None:
 def test_the_proxy_opens_no_loopback_door_on_a_cluster() -> None:
     caddyfile = values_for(cluster_config())["files"]["Caddyfile"]
     assert "arcadedb:2480" not in caddyfile and "http://:2480" not in caddyfile
-    assert "reverse_proxy workspace:8080" in caddyfile
+    assert "reverse_proxy pages:8090" in caddyfile
+    assert "workspace" not in caddyfile
 
 
 def test_the_evidence_folder_is_read_only_but_its_upload_folder() -> None:
@@ -312,17 +313,6 @@ def test_the_load_balancer_reaches_the_port_caddy_listens_on(
     assert proxy["ports"] == ports
     probed = re.search(r"127\.0\.0\.1:(\d+)/healthz", proxy["probe"]["exec"][-1])
     assert probed is not None and int(probed[1]) in {p["target"] for p in ports}
-
-
-def test_the_workspace_names_the_conduit_by_its_full_service_name() -> None:
-    """nginx's resolver applies no search domain, so `api` alone resolves nowhere on a cluster
-    (`test_workspace_proxy.py`); the namespace is the pod's own."""
-    workspace = _workloads(values_for(cluster_config()))["workspace"]
-    # Beside the gateway's secrets, blanked (ADR-135 Amendment 2 decision 3).
-    assert [e for e in workspace["env"] if e.get("value") != ""] == [
-        {"name": "POD_NAMESPACE", "field": "metadata.namespace"},
-        {"name": "OSPREY_CONDUIT_HOST", "value": "api.$(POD_NAMESPACE).svc.cluster.local"},
-    ]
 
 
 def test_no_workload_but_the_gateway_reads_its_encryption_key_or_database_password() -> None:

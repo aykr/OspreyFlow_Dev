@@ -13,7 +13,6 @@ Generated for this deployment. Regenerate rather than edit.
 
 | Service | Image |
 | --- | --- |
-| `workspace` | `ghcr.io/ospreyflow/workspace:0123456789abcdef0123456789abcdef01234567` |
 | `api` | `ghcr.io/ospreyflow/api:0123456789abcdef0123456789abcdef01234567` |
 | `ingest` | `ghcr.io/ospreyflow/ingest:0123456789abcdef0123456789abcdef01234567` |
 | `ner` | `ghcr.io/ospreyflow/ner:0123456789abcdef0123456789abcdef01234567` |

@@ -173,7 +173,7 @@ def test_the_tables_are_printed_from_the_manifest_alone(listed: dict[str, Any]) 
     assert "ospreyflow/superset" in text and "db.t4g.large" in text and "1000" in text
     assert "superset" in text and "report-sync" in text and "OpenSearch" in text
     # Totals from the manifest's own rows, v0.5.2's additions in them.
-    assert "| **Total** | | **11** |" in text
+    assert "| **Total** | | **10** |" in text
     listed["workloads"]["superset"]["requests"]["memory"] = "3Gi"
     assert manifest.tables(listed) != text  # nothing printed is held anywhere else
     # The release the manifest describes is the one the code is (`OspreyFlow_Core/VERSION`, set at the rename).

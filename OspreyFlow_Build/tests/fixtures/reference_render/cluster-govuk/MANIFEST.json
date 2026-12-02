@@ -77,13 +77,13 @@
     },
     {
       "path": "values.yaml",
-      "sha256": "d154f8799814fe5d246cb1dc20550f30ed51b63aa5344ce7163769caf7123073",
-      "size": 86909
+      "sha256": "fc9957beefa825017f30983d971a667ac4706318489dd8c70c5d1b69cb1e2dfe",
+      "size": 84194
     },
     {
       "path": "versions.lock",
-      "sha256": "fb97d5c6084446fe5fa80c84bfcc0e7595c4c8e61b208409ed35c9b81d1638f6",
-      "size": 3939
+      "sha256": "19e589a678094b282ec51100e75c9a8e667b1f20785ddde07c08a67b3e972cda",
+      "size": 3715
     }
   ]
 }

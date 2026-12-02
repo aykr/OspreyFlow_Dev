@@ -225,7 +225,7 @@ def test_pull_mode_renders_owned_images_with_no_build_stanza_and_a_locked_digest
     owned_services = {i.service for i in service_images(pull_config) if i.owned}
     # ner: ADR-098 decision 2; litellm: the model gateway, built from the publisher's MIT files
     # alone (the owner's ruling of 21 November 2026).
-    assert owned_services == {"pages", "workspace", "api", "ingest", "ner", "litellm"}
+    assert owned_services == {"pages", "api", "ingest", "ner", "litellm"}
 
     with pytest.raises(UnpinnedImagesError) as excinfo:
         render(pull_config, resolver=lambda _image: None)
@@ -713,7 +713,7 @@ def test_owned_services_render_a_build_context_and_third_party_ones_do_not(
     compose = yaml.safe_load(rendered.artefacts["compose.yaml"])
     services = compose["services"]
 
-    for owned in ("workspace", "api", "ingest"):
+    for owned in ("pages", "api", "ingest"):
         assert "build" in services[owned], f"{owned} is ours and must build from the tree"
         assert services[owned]["build"]["dockerfile"].endswith("Dockerfile")
         assert services[owned]["image"].startswith("osprey/"), (
@@ -778,7 +778,7 @@ def test_owned_images_are_recorded_as_local_builds_with_the_commit_they_came_fro
     rows = yaml.safe_load(rendered.artefacts["versions.lock"])["images"]
     lock = {row["service"]: row for row in rows}
 
-    for owned in ("workspace", "api", "ingest"):
+    for owned in ("pages", "api", "ingest"):
         row = lock[owned]
         assert row["source"] == "local-build"
         assert row["digest"] == "local-build"
@@ -802,10 +802,10 @@ def test_every_published_port_is_overridable_with_the_spec_s_own_default(
     compose = yaml.safe_load(rendered.artefacts["compose.yaml"])
     env = rendered.artefacts["deployment.env"]
 
-    # ADR-114 Amendment 4: the workspace is reached through the front proxy, which publishes the
-    # public origin's own port; moving it is an edit to `network.public_origin`. The fixture is
+    # ADR-114 Amendment 4: the page service is reached through the front proxy, which publishes
+    # the public origin's own port; moving it is an edit to `network.public_origin`. The fixture is
     # Small on HTTPS: 80 and 443 on every interface, the graph store on this machine only.
-    assert "ports" not in compose["services"]["workspace"]
+    assert "ports" not in compose["services"]["pages"]
     assert compose["services"]["proxy"]["ports"] == [
         "80:80", "443:443", "127.0.0.1:${OSPREY_ARCADEDB_PORT:-2480}:2480"
     ]  # fmt: skip
@@ -928,7 +928,7 @@ def test_the_build_context_resolves_to_the_repository_root_from_the_output_direc
             f"{name}'s build context resolves to {context}, not {expected} — compose "
             "resolves it relative to the compose file"
         )
-        owned = {"api", "ingest", "pages", "workspace", "ner", "litellm"}
+        owned = {"api", "ingest", "pages", "ner", "litellm"}
         assert (context / spec["build"]["dockerfile"]).parent.name in owned
 
 
@@ -975,7 +975,7 @@ def test_the_batch_loader_is_not_started_by_up(rendered: RenderResult) -> None:
 
     assert compose["services"]["ingest"]["profiles"] == ["batch"]
     assert compose["services"]["ingest"]["restart"] == "no"
-    for always_on in ("api", "workspace", "arcadedb", "keycloak"):
+    for always_on in ("api", "pages", "arcadedb", "keycloak"):
         assert "profiles" not in compose["services"][always_on], (
             f"{always_on} must start with `up`; a profile would silently exclude it"
         )
@@ -1539,19 +1539,6 @@ def test_the_conduit_gets_the_tiles_folder_read_only_where_the_provider_source_p
     volumes = document["services"]["api"]["volumes"]
 
     assert f"{config.components.storage.tiles}:/data/tiles:ro" in volumes
-
-
-def test_the_workspace_gets_the_basemap_glyphs_read_only_where_its_nginx_serves_them(
-    rendered: RenderResult, config: OspreyConfig
-) -> None:
-    """The map's place names need glyph files at `/fonts/` on the Glass's origin (the bundled
-    style's `glyphs` URL). They are kept with the basemap, in the tiles folder's `fonts/`, and the
-    workspace's nginx serves them from this mount (9 October 2026: none were served, so every
-    map drew without a single name). Read-only: the workspace serves them and never writes."""
-    document = yaml.safe_load(rendered.artefacts["compose.yaml"])
-    volumes = document["services"]["workspace"]["volumes"]
-
-    assert f"{config.components.storage.tiles}/fonts:/usr/share/nginx/fonts:ro" in volumes
 
 
 # --- ADR-067 (amends R6): the one writable door inside the ingest root --------------------------

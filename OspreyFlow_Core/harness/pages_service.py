@@ -11,8 +11,12 @@ both by `harness.page_addresses`). What it adds:
   translated from it): its image is the owned `pages` image, its two secrets by reference to the
   names `apply` and the cluster's install mint (`harness.realm`), never a value, and **only those
   two**: the service reads no `env_file` (it has no use for the stores' passwords);
-* the route table for the deployment's brand (`route_paths`);
-* `OSPREY_PAGES_TREE` and the rest of the service's variables (`service_environment`).
+* every path of the deployment's own name, at the front proxy (`harness.site`): there is no
+  React workspace (the owner's rulings of 1 December 2026, slice D2), so decision 7's route table
+  is the whole site. `/v1` goes through the service's own forwarder (`apps/pages/server/forward.ts`)
+  and the live stream through its own proxy (`stream.ts`), as the workspace's nginx once did;
+* `OSPREY_PAGES_TREE`, always `govuk` (one design system), and the rest of the service's
+  variables (`service_environment`).
 
 **Its addresses are not worked out here.** The origin, the issuer, the sign-in variables, the
 trust file, the identity alias and the identity listener's port are
@@ -31,51 +35,18 @@ PAGES_PORT = 8090
 UPSTREAM = f"{SERVICE}:{PAGES_PORT}"
 #: Where the service reads the map's label glyphs (`OSPREY_PAGES_GLYPHS_DIR`,
 #: `apps/pages/server/glyphs.ts`; slice GG5b1): the tiles folder's `fonts/`, mounted read-only
-#: by `harness.render` beside the workspace's own mount of it.
+#: by `harness.render`.
 GLYPHS_CONTAINER_PATH = "/srv/glyphs"
 #: The image's Dockerfile, relative to the checkout (`apps/pages/Dockerfile`).
 DOCKERFILE = "apps/pages/Dockerfile"
-#: What the workspace listens on, which decision 7's table sends every other path to.
-WORKSPACE_UPSTREAM = "workspace:8080"
-
-#: The paths decision 7 sends to `pages` whichever the theme: the service's own (`/session/…`
-#: sign-in and its callback, `/assets/pages/…` its assets). Each also matches its own folder
-#: (`/session`), as the front proxy's `path` matcher does not match a bare folder for `/session/*`.
-OWN_PATHS = ("/session", "/assets/pages")
-#: The Studio's paths, on the default theme (decision 7: "on the default theme, the Studio's paths
-#: (`/studio/…`)"). On the GOV.UK theme a function's path goes to `pages` once its tree has it.
-STUDIO_PATHS = ("/studio",)
 
 
 def tree(config: OspreyConfig) -> str:
-    """`OSPREY_PAGES_TREE`: the tree the service loads, from the deployment's brand (decision 7)."""
-    return "govuk" if config.appearance.brand == "govuk" else "default"
-
-
-def route_paths(config: OspreyConfig) -> list[str]:
-    """The paths the front door sends to `pages` while the workspace still serves the rest: the
-    service's own, the Studio's on the default theme, and on the GOV.UK theme each function's path
-    once its tree has it (decision 7: `apps/pages/tree-govuk/routes.yaml` is that tree's list,
-    read through `scripts.tree_parity.govuk_tree_routes`; none is rendered until the first function
-    has its page)."""
-    paths = list(OWN_PATHS)
-    if config.appearance.brand != "govuk":
-        return [*STUDIO_PATHS, *paths]
-    from scripts import tree_parity
-
-    for route in tree_parity.govuk_tree_routes():
-        path = route.rstrip("/") or "/"
-        if path not in paths:
-            paths.append(path)
-    return paths
-
-
-def caddy_matcher(paths: list[str]) -> str:
-    """The front proxy's named `path` matcher for `paths`: each path and everything under it (the
-    root, `/`, being every path, is `/*`: a `//*` would match nothing)."""
-    return "@pages path " + " ".join(
-        "/ /*" if path == "/" else f"{path} {path}/*" for path in paths
-    )
+    """`OSPREY_PAGES_TREE`: the tree the service loads. Always `govuk`: one design system, GOV.UK
+    (the owner's ruling of 1 December 2026), whatever `appearance.brand` says; the default tree is
+    deleted by a later slice."""
+    del config
+    return "govuk"
 
 
 def frame_environment(config: OspreyConfig) -> dict[str, str]:

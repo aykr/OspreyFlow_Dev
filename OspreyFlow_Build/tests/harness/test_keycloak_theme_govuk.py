@@ -109,7 +109,7 @@ def test_under_govuk_the_sign_in_name_serves_the_gov_uk_assets_from_the_glass() 
     caddyfile = render_caddyfile(_config({"brand": "govuk"}))
     site = caddyfile[caddyfile.index("https://id.govuk.ospreyflow.localhost") :]
     site = site[: site.index("\n}\n")]
-    assert "handle /assets/govuk/* {\n\t\treverse_proxy workspace:8080\n\t}" in site
+    assert "handle /assets/govuk/* {\n\t\treverse_proxy pages:8090\n\t}" in site
     assert "handle {\n\t\treverse_proxy keycloak:8080\n\t}" in site
 
 

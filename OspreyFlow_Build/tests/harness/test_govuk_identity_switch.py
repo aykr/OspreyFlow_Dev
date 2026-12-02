@@ -324,7 +324,7 @@ def _workspace_build(appearance: dict[str, object], **components: object) -> dic
         {"components": {"source_path": ".", **components}, "appearance": appearance}
     )
     return dict(
-        compose_services(config, service_images(config, build_context="../../.."))["workspace"][
+        compose_services(config, service_images(config, build_context="../../.."))["pages"][
             "build"
         ]
     )
@@ -343,7 +343,7 @@ def test_the_switch_means_nothing_under_the_ospreyflow_brand_in_the_build() -> N
 
 
 # ----- the image is per deployment as the switch is: round 4's finding. Every deployment built from source tagged its
-# workspace image `osprey/workspace:local`, so a switch-on build and a default build shared one tag, and whichever was
+# workspace image `osprey/pages:local`, so a switch-on build and a default build shared one tag, and whichever was
 # built last was what a start that does not rebuild ran: the default deployment served the face's files, or the GOV.UK
 # one fell back to arial in silence.
 
@@ -353,7 +353,7 @@ def _workspace_image(appearance: dict[str, object], **components: object) -> str
         {"components": {"source_path": ".", **components}, "appearance": appearance}
     )
     images = service_images(config, build_context="../../..")
-    return str(compose_services(config, images)["workspace"]["image"])
+    return str(compose_services(config, images)["pages"]["image"])
 
 
 def test_a_default_deployment_and_one_with_the_identity_on_never_share_a_workspace_image_tag() -> (
@@ -362,7 +362,7 @@ def test_a_default_deployment_and_one_with_the_identity_on_never_share_a_workspa
     default = _workspace_image({"brand": "govuk"})
     switched_on = _workspace_image({"brand": "govuk", "govuk_identity": True})
     assert (
-        default == "osprey/workspace:local"
+        default == "osprey/pages:local"
     )  # what it was: a default deployment renders byte for byte as before
     assert switched_on != default
     # Every other deployment on the machine that is not GOV.UK with the switch on keeps the default's tag, wherever the
@@ -380,7 +380,7 @@ def test_the_other_images_of_a_deployment_with_the_identity_on_keep_their_tags()
         return {k: str(v["image"]) for k, v in compose_services(config, images).items()}
 
     on, off = tags({"brand": "govuk", "govuk_identity": True}), tags({"brand": "govuk"})
-    assert {k for k in on if on[k] != off[k]} == {"pages", "workspace"}
+    assert {k for k in on if on[k] != off[k]} == {"pages"}
 
 
 def test_a_cloud_platform_pushes_the_workspace_with_the_identity_on_under_its_own_tag() -> None:
@@ -391,7 +391,7 @@ def test_a_cloud_platform_pushes_the_workspace_with_the_identity_on_under_its_ow
         return next(
             str(i["target"])
             for i in _images_plan(**appearance)
-            if "/workspace:" in str(i["target"])
+            if "/pages:" in str(i["target"])
         )
 
     assert target(brand="govuk", govuk_identity=True) != target(brand="govuk")
@@ -450,7 +450,7 @@ def test_the_identity_on_builds_with_the_argument_when_apply_builds_from_the_che
     load (before the flag was applied) made the switch unusable on the CLI's own build route."""
     code, compose = _apply(tmp_path, monkeypatch, "--build")
     assert code == 0
-    assert compose["services"]["workspace"]["build"]["args"] == {"OSPREY_GOVUK_IDENTITY": "1"}
+    assert compose["services"]["pages"]["build"]["args"] == {"OSPREY_GOVUK_IDENTITY": "1"}
 
 
 def test_the_identity_off_builds_with_no_argument_when_apply_builds_from_the_checkout(
@@ -460,7 +460,7 @@ def test_the_identity_off_builds_with_no_argument_when_apply_builds_from_the_che
         tmp_path, monkeypatch, "--build", osprey_yaml="appearance:\n  brand: govuk\n"
     )
     assert code == 0
-    assert "args" not in compose["services"]["workspace"]["build"]
+    assert "args" not in compose["services"]["pages"]["build"]
 
 
 def test_the_identity_on_with_the_releases_images_is_refused_in_words_and_nothing_is_written(
@@ -472,7 +472,7 @@ def test_the_identity_on_with_the_releases_images_is_refused_in_words_and_nothin
     said = capsys.readouterr()
     assert code != 0 and compose == {}
     assert "appearance.govuk_identity is on" in said.out + said.err
-    assert "pulls the workspace image" in said.out + said.err
+    assert "pulls the page service's image" in said.out + said.err
 
 
 def test_the_file_with_the_identity_on_and_no_source_path_still_loads() -> None:
@@ -486,7 +486,7 @@ def test_a_render_that_pulls_the_workspace_refuses_the_identity_in_words() -> No
     from harness.render import GovukIdentityNeedsABuild, render
 
     pulled = OspreyConfig.model_validate({"appearance": {"brand": "govuk", "govuk_identity": True}})
-    with pytest.raises(GovukIdentityNeedsABuild, match="pulls the workspace image"):
+    with pytest.raises(GovukIdentityNeedsABuild, match="pulls the page service's image"):
         render(pulled, allow_unpinned=True)
     # Off, or under the other brand (where it means nothing), a pulled render is as it was.
     render(OspreyConfig.model_validate({"appearance": {"brand": "govuk"}}), allow_unpinned=True)
@@ -505,7 +505,7 @@ def test_a_cluster_that_pulls_the_releases_images_refuses_the_identity() -> None
     from tests.harness.test_cluster_render import AWS, _resolver, cluster_config
 
     config = cluster_config(AWS, appearance={"brand": "govuk", "govuk_identity": True})
-    with pytest.raises(GovukIdentityNeedsABuild, match="pulls the workspace image"):
+    with pytest.raises(GovukIdentityNeedsABuild, match="pulls the page service's image"):
         render(config, resolver=_resolver)
     # The same cluster with the switch off renders, so the refusal is the switch's.
     render(cluster_config(AWS, appearance={"brand": "govuk"}), resolver=_resolver)
@@ -537,14 +537,14 @@ def test_a_cloud_platform_builds_the_workspace_with_the_argument_when_the_identi
     workspace = next(
         i
         for i in _images_plan(brand="govuk", govuk_identity=True)
-        if "/workspace:" in str(i["target"])
+        if "/pages:" in str(i["target"])
     )
     assert workspace["build_args"] == {"OSPREY_GOVUK_IDENTITY": "1"}
-    # Only the workspace's and the page service's: no other image of ours is told.
+    # Only the page service's: no other image of ours is told.
     others = [
         i
         for i in _images_plan(brand="govuk", govuk_identity=True)
-        if "/workspace:" not in str(i["target"]) and "/pages:" not in str(i["target"])
+        if "/pages:" not in str(i["target"])
     ]
     assert all("OSPREY_GOVUK_IDENTITY" not in dict(i.get("build_args", {})) for i in others)
 
@@ -555,7 +555,7 @@ def test_a_cloud_platform_builds_the_workspace_with_the_argument_when_the_identi
 def test_a_cloud_platform_builds_the_default_workspace_when_the_identity_is_off(
     appearance: dict[str, object],
 ) -> None:
-    workspace = next(i for i in _images_plan(**appearance) if "/workspace:" in str(i["target"]))
+    workspace = next(i for i in _images_plan(**appearance) if "/pages:" in str(i["target"]))
     assert "OSPREY_GOVUK_IDENTITY" not in dict(workspace.get("build_args", {}))
 
 

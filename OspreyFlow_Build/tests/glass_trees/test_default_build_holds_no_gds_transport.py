@@ -319,10 +319,11 @@ def test_a_dockerfile_that_never_passes_the_switch_on_is_refused() -> None:
 
 
 def _workspace_build(appearance: dict[str, object]) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
-    """The workspace's compose `build` stanza and every service's, as the renderer writes them for this appearance."""
+    """The page service's compose `build` stanza and every service's, as the renderer writes them for this appearance
+    (the workspace's, until 0.7.5 removed it: slice D2)."""
     config = OspreyConfig.model_validate({"components": {"source_path": "."}, "appearance": appearance})
     services = compose_services(config, service_images(config, build_context="../../.."))
-    return services["workspace"]["build"], {n: s.get("build", {}) for n, s in services.items()}
+    return services["pages"]["build"], {n: s.get("build", {}) for n, s in services.items()}
 
 
 def render_problems(workspace_build: dict[str, Any], every_build: dict[str, dict[str, Any]], *, on: bool) -> list[str]:

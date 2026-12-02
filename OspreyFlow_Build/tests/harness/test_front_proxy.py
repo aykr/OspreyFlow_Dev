@@ -179,8 +179,6 @@ def test_the_glass_learns_its_identity_provider_at_run_time() -> None:
         # report" opens it at its `bi.` name.
         "reports_url": "https://bi.a.test:8444",
     }
-    volumes = _compose(artefacts)["workspace"]["volumes"]
-    assert "./glass.json:/usr/share/nginx/html/deployment.json:ro" in volumes
 
 
 def test_the_marking_floor_is_the_deployments_own_and_one_its_scheme_knows() -> None:

@@ -15,13 +15,6 @@ shape: poc
 
 # One of each (the poc shape's DEVELOPMENT_REPLICAS); Superset and the report sync too (the owner, 13 Nov).
 workloads:
-  workspace:
-    kind: Deployment
-    count: 1
-    image: ospreyflow/workspace
-    requests: {cpu: 100m, memory: 128Mi}
-    limits: {cpu: 500m, memory: 256Mi}
-    readiness: {check: "http://127.0.0.1:8080/", every_seconds: 5}
   # The page service: the front end of every install (0.7.5, the owner's ruling F1). The shape's
   # render is refused until it has organisation sign-in; this is what it renders when it has.
   pages:
@@ -155,7 +148,6 @@ jobs:
 
 # Each image's repository in the client's ECR, which `ospreyflow images push` fills.
 images:
-  ospreyflow/workspace: {ours: true, built_from: apps/workspace/Dockerfile}
   ospreyflow/pages: {ours: true, built_from: apps/pages/Dockerfile}
   ospreyflow/api: {ours: true, built_from: services/api/Dockerfile}
   ospreyflow/worker: {ours: true, built_from: services/worker/Dockerfile}

@@ -85,12 +85,12 @@ def render_caddyfile(config: OspreyConfig, *, doors: bool = True) -> str:
     other name refused. Admin API off; on plain HTTP, no certificates at all. A cluster has no host
     to open the loopback doors to (`doors=False`)."""
     names = sites(config)
-    # ADR-152 Amendment 3 and decision 7: the paths of the page service's route table go to `pages`
-    # on every install (there is no switch: the owner's ruling F1 of 1 December 2026).
+    # ADR-152 decision 7, with no React workspace (the owner's rulings of 1 December 2026, slices
+    # P1 and D2): the deployment's own name is the page service's, every path of it. `/v1` and the
+    # live stream reach the Conduit through the service's own forwarder (`apps/pages/server/
+    # forward.ts`, `stream.ts`), as they once did through the workspace's nginx.
     derived = page_addresses.require(config)
-    no_workspace = False
-    glass = pages_service.WORKSPACE_UPSTREAM
-    pages_paths = pages_service.route_paths(config)
+    glass = pages_service.UPSTREAM
     routes = [(names.host, glass), (names.identity_host, "keycloak:8080")]
     if config.reporting.superset:
         routes.append((names.dashboards_host, "superset:8088"))
@@ -127,7 +127,8 @@ def render_caddyfile(config: OspreyConfig, *, doors: bool = True) -> str:
     for name, upstream in routes:
         if name == names.identity_host and config.appearance.brand == "govuk":
             # ADR-132 Amendment 2: the sign-in page's GOV.UK stylesheet and fonts come from the
-            # Glass, on the sign-in page's own name, so they are same-origin there.
+            # Glass, on the sign-in page's own name, so they are same-origin there: the page
+            # service's own (`apps/pages/server/signinAssets.ts`).
             handlers = [
                 "\thandle /assets/govuk/* {",
                 f"\t\treverse_proxy {glass}",
@@ -136,26 +137,10 @@ def render_caddyfile(config: OspreyConfig, *, doors: bool = True) -> str:
                 f"\t\treverse_proxy {upstream}",
                 "\t}",
             ]
-        elif name == names.host and no_workspace:
+        elif name == names.host:
             handlers = ["\thandle {", f"\t\treverse_proxy {upstream}", "\t}"]
-        elif name == names.host and pages_paths:
-            handlers = [
-                "\thandle @pages {",
-                f"\t\treverse_proxy {pages_service.UPSTREAM}",
-                "\t}",
-                "\thandle {",
-                f"\t\treverse_proxy {upstream}",
-                "\t}",
-            ]
         else:
             handlers = [f"\treverse_proxy {upstream}"]
-        # The matcher is the site's own, outside the key's `route` (a named matcher is declared in
-        # the site block and used inside it).
-        matchers = (
-            ["\t" + pages_service.caddy_matcher(pages_paths)]
-            if name == names.host and pages_paths
-            else []
-        )
         if gate:
             handlers = _behind_the_key(
                 names.host, identity=name == names.identity_host, handlers=handlers
@@ -166,7 +151,7 @@ def render_caddyfile(config: OspreyConfig, *, doors: bool = True) -> str:
             # origin's port: the proxy listens there for this name too (the compose proxy alone:
             # `doors`, which a cluster, with no alias, does not have). The port is `derive`'s.
             address = f"{address}, {address}:{derived.extra_listener}"
-        lines += ["", f"{address} {{", *given, *matchers, *handlers, "}"]
+        lines += ["", f"{address} {{", *given, *handlers, "}"]
     # ADR-114 Amendment 7: the doors this machine alone uses, through the proxy, so the services
     # behind them need no published port — and so no route out (measured: a published port needs
     # a network that reaches the internet).

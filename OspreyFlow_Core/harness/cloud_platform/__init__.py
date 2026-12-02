@@ -95,7 +95,7 @@ READERS = frozenset({"api", "worker", "report-sync", "superset"})
 
 #: Decision 5: one of each in development.
 DEVELOPMENT_REPLICAS = {
-    "workspace": 1, "api": 1, "report-sync": 1, "superset": 1, "worker": 1,
+    "pages": 1, "api": 1, "report-sync": 1, "superset": 1, "worker": 1,
     "arcadedb": 1, "clickhouse": 1, "clickhouse-keeper": 1,
 }  # fmt: skip
 
@@ -550,7 +550,7 @@ class _Copies:
         self.registry, self.ours_prefix, self.resolver = registry, ours_prefix, resolver
         self.ours = (profile or load_profile()).ours
         #: Arguments the deployment adds to an image of ours' build, by service: the GOV.UK
-        #: identity switch's, for the workspace (ADR-152 decision 14; `harness.render`).
+        #: identity switch's, for the page service (ADR-152 decision 14; `harness.render`).
         self.build_args = build_args or {}
         self.plan: dict[str, dict[str, Any]] = {}
         self.unresolved: list[str] = []
@@ -957,40 +957,24 @@ def _ingress(
         annotations[nginx + directive.replace("_", "-")] = str(seconds)
     annotations[nginx + "proxy-body-size"] = _nginx_size(upload_cap_bytes(environment))
     rules = []
-    # ADR-152 Amendment 3 and decision 7: with the page service on, the paths of its route table go
-    # to `pages` ahead of the Glass's own, and once a GOV.UK tree is complete the Glass's door is
-    # `pages` itself (I22: no workspace, no route to one). Off, the doors are the profile's.
-    pages_here = pages_service.SERVICE in names
-    no_workspace = False
+    # ADR-152 decision 7, with no React workspace (0.7.5, slice D2): the Glass's door is the page
+    # service's (the profile's `doors`), every path of it.
     for door in profile.doors:
         site, service, port = door.site, door.workload, door.port
-        if site == "glass" and no_workspace and pages_here:
-            service, port = pages_service.SERVICE, pages_service.PAGES_PORT
         if service in names:
             host = getattr(where, site).removeprefix("https://").split("/")[0].split(":")[0]
             paths = [{"path": "/", "service": service, "port": port}]
-            if site == "glass" and pages_here and not no_workspace:
-                paths = [
-                    *(
-                        {
-                            "path": path,
-                            "service": pages_service.SERVICE,
-                            "port": pages_service.PAGES_PORT,
-                        }
-                        for path in pages_service.route_paths(config)
-                    ),
-                    *paths,
-                ]
             if site == "identity" and config.appearance.brand == "govuk":
                 # As Caddy does (`harness.site`; ADR-132 Amendment 2): the sign-in page's GOV.UK
-                # stylesheet and fonts from the Glass, on the sign-in page's own name.
-                # With the workspace removed (I22), the same assets come from `pages`.
-                assets = (
-                    (pages_service.SERVICE, pages_service.PAGES_PORT)
-                    if no_workspace
-                    else ("workspace", 8080)
+                # stylesheet and fonts from the page service, on the sign-in page's own name.
+                paths.insert(
+                    0,
+                    {
+                        "path": "/assets/govuk",
+                        "service": pages_service.SERVICE,
+                        "port": pages_service.PAGES_PORT,
+                    },
                 )
-                paths.insert(0, {"path": "/assets/govuk", "service": assets[0], "port": assets[1]})
             rules.append({"host": host, "service": service, "port": port, "paths": paths})
     tls_secret = _cp(config).tls_secret
     wildcard = platform.ingress.wildcard
@@ -1203,8 +1187,8 @@ def render_cloud_platform(
         ]) from None  # fmt: skip
     values = yaml.safe_load(rendered["values.yaml"].split("\n", 3)[-1])
     variables = managed_variables(config)
-    # The workspace image is built here, so the switch reaches it as the argument the Dockerfile
-    # reads: the same one `compose_services` writes for a build from a checkout.
+    # The page service's image is built here, so the switch reaches it as the argument the
+    # Dockerfile reads: the same one `compose_services` writes for a build from a checkout.
     copies = _Copies(
         registry,
         ours_prefix,

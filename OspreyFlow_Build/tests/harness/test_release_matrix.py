@@ -35,14 +35,15 @@ def test_a_pulled_small_deployment_names_only_images_the_release_builds() -> Non
     )
     compose = render(config, resolver=_resolver).artefacts["compose.yaml"]
     named = _owned(compose)
-    assert {"api", "pages", "workspace", "superset"} <= named
+    assert {"api", "pages", "superset"} <= named and "workspace" not in named
     assert named <= _built_by_the_release()
 
 
 def test_a_cluster_names_only_images_the_release_builds() -> None:
     values = render(cluster_config(), resolver=_resolver).artefacts["values.yaml"]
     named = _owned(values)
-    assert {"api", "pages", "workspace", "worker", "report-sync", "superset", "ner"} <= named
+    assert {"api", "pages", "worker", "report-sync", "superset", "ner"} <= named
+    assert "workspace" not in named
     assert named <= _built_by_the_release()
 
 

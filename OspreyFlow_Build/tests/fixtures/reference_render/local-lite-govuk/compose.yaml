@@ -4,21 +4,6 @@
 
 name: osprey-local-lite
 services:
-  workspace:
-    restart: unless-stopped
-    image: ghcr.io/ospreyflow/workspace:0123456789abcdef0123456789abcdef01234567
-    env_file:
-    - deployment.env
-    volumes:
-    - /var/lib/osprey/tiles/fonts:/usr/share/nginx/fonts:ro
-    - ./glass.json:/usr/share/nginx/html/deployment.json:ro
-    environment:
-      OSPREY_LITELLM_SALT_SECRET: ''
-      OSPREY_LITELLM_DB_PASSWORD: ''
-      OSPREY_LITELLM_MASTER_SECRET: ''
-      OSPREY_LITELLM_TOKENS_READ_PASSWORD: ''
-    networks:
-    - osprey
   api:
     restart: unless-stopped
     image: ghcr.io/ospreyflow/api:0123456789abcdef0123456789abcdef01234567

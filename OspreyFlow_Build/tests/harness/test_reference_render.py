@@ -241,22 +241,19 @@ def test_a_new_service_block_in_the_compose_output_is_red(shape: str, brand: str
 @pytest.mark.parametrize("brand", ref.BRANDS)
 @pytest.mark.parametrize("shape", COMPOSE)
 def test_a_new_handle_block_in_the_caddyfile_is_red(shape: str, brand: str) -> None:
-    """(b) A `handle /studio` block in the front proxy's site block for the workspace, as Caddy
-    would be told to route a path to a new service: written into `render_caddyfile`'s own output,
-    in the place it writes the workspace's `reverse_proxy`."""
+    """(b) A `handle /studio` block in the front proxy's site block for the deployment's own name,
+    as Caddy would be told to route a path to a new service: written into `render_caddyfile`'s own
+    output, ahead of the place it writes the page service's `handle`."""
     import harness.render as render_module
 
     real = render_module.render_caddyfile
 
     def with_studio(config: Any, **kwargs: Any) -> str:
         text = real(config, **kwargs)
-        upstream = "\treverse_proxy workspace:8080\n"
-        assert upstream in text, "the real Caddyfile has no workspace route to plant beside"
+        handle = "\thandle {\n\t\treverse_proxy pages:8090\n\t}\n"
+        assert handle in text, "the real Caddyfile has no page service route to plant beside"
         return text.replace(
-            upstream,
-            "\thandle /studio* {\n\t\treverse_proxy pages:3000\n\t}\n"
-            "\thandle {\n\t\treverse_proxy workspace:8080\n\t}\n",
-            1,
+            handle, "\thandle /studio* {\n\t\treverse_proxy studio:3000\n\t}\n" + handle, 1
         )
 
     _plant_red_then_green(

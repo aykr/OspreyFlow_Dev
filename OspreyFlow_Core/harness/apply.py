@@ -1127,7 +1127,7 @@ def _like_the_installed(config: OspreyConfig, out_dir: Path) -> tuple[OspreyConf
     lock = out_dir / "versions.lock"
     pinned = any(
         isinstance(s, dict) and s.get("image") and "@sha256:" in str(s["image"])
-        and name in ("api", "workspace")
+        and name in ("api", "pages")
         for name, s in services.items()
     )  # fmt: skip
     if not builds and pinned and lock.is_file():

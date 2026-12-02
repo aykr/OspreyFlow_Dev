@@ -15,18 +15,18 @@ from pathlib import Path
 
 import pytest
 import yaml
+from harness.pages_service import GLYPHS_CONTAINER_PATH
 from harness.preflight import basemap
 from harness.preflight.context import PreflightContext
 from harness.render import (
-    GLYPHS_CONTAINER_PATH,
     INGEST_CONTAINER_PATH,
     INGEST_UPLOAD_SUBDIR,
     render,
     write,
 )
 from pydantic import ValidationError
-
 from schemas.deployment import TILES_CONTAINER_PATH, OspreyConfig
+
 from tests.harness.test_cluster_render import cluster_config
 
 GIB = 1024**3

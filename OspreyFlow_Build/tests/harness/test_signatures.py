@@ -68,9 +68,9 @@ def test_keyless_names_the_user_repositorys_release_workflow_at_that_tag() -> No
 
 
 def test_only_the_owned_images_are_checked_and_each_by_digest() -> None:
-    lock = _lock(workspace=D, api=E, ingest=D, ner=E, arcadedb=D)
+    lock = _lock(pages=D, api=E, ingest=D, ner=E, arcadedb=D)
     assert owned_references(lock) == [
-        f"ghcr.io/acme/workspace@{D}", f"ghcr.io/acme/api@{E}",
+        f"ghcr.io/acme/pages@{D}", f"ghcr.io/acme/api@{E}",
         f"ghcr.io/acme/ingest@{D}", f"ghcr.io/acme/ner@{E}",
     ]  # fmt: skip
 
@@ -78,27 +78,27 @@ def test_only_the_owned_images_are_checked_and_each_by_digest() -> None:
 @pytest.mark.parametrize("digest", ["local-build", "unresolved", "sha256:short"])
 def test_an_owned_image_without_a_real_digest_is_refused_by_name(digest: str) -> None:
     with pytest.raises(SignatureRefused, match="api has no digest"):
-        owned_references(_lock(workspace=D, api=digest, ingest=D, ner=D))
+        owned_references(_lock(pages=D, api=digest, ingest=D, ner=D))
 
 
 def test_a_lock_missing_an_owned_image_is_refused() -> None:
     with pytest.raises(SignatureRefused, match="ner"):
-        owned_references(_lock(workspace=D, api=D, ingest=D))
+        owned_references(_lock(pages=D, api=D, ingest=D))
 
 
 def test_every_image_is_checked_and_every_failure_named_not_only_the_first() -> None:
-    lock = _lock(workspace=D, api=E, ingest=D, ner=E)
-    cosign = _FakeCosign({f"ghcr.io/acme/workspace@{D}", f"ghcr.io/acme/ingest@{D}"})
+    lock = _lock(pages=D, api=E, ingest=D, ner=E)
+    cosign = _FakeCosign({f"ghcr.io/acme/pages@{D}", f"ghcr.io/acme/ingest@{D}"})
     with pytest.raises(SignatureRefused) as refused:
         verify_release(lock, Keyless("acme", "ospreyflow", "v0.5.0"), Cosign(cosign))
     said = str(refused.value)
     assert f"ghcr.io/acme/api@{E}" in said and f"ghcr.io/acme/ner@{E}" in said
-    assert "workspace" not in said
+    assert "pages" not in said
     assert len(cosign.asked) == 4
 
 
 def test_a_release_whose_images_are_all_signed_passes() -> None:
-    lock = _lock(workspace=D, api=E, ingest=D, ner=E)
+    lock = _lock(pages=D, api=E, ingest=D, ner=E)
     refs = set(owned_references(lock))
     verify_release(lock, Keyless("acme", "ospreyflow", "v0.5.0"), Cosign(_FakeCosign(refs)))
 
@@ -107,12 +107,12 @@ def test_superset_is_checked_like_every_owned_image_once_the_lock_names_it() -> 
     """Build order step 20a: the release's lock names Superset (built and signed by the release), so
     its signature is checked as the other owned images' are — not trusted on the lock's digest
     alone. A lock that names no Superset (one from before) is not refused for it."""
-    lock = _lock(workspace=D, api=E, ingest=D, ner=E, superset=E, arcadedb=D)
+    lock = _lock(pages=D, api=E, ingest=D, ner=E, superset=E, arcadedb=D)
     assert f"ghcr.io/acme/superset@{E}" in owned_references(lock)
-    unsigned = _FakeCosign(set(owned_references(_lock(workspace=D, api=E, ingest=D, ner=E))))
+    unsigned = _FakeCosign(set(owned_references(_lock(pages=D, api=E, ingest=D, ner=E))))
     with pytest.raises(SignatureRefused, match="superset"):
         verify_release(lock, Keyless("acme", "ospreyflow", "v0.5.0"), Cosign(unsigned))
-    assert "superset" not in " ".join(owned_references(_lock(workspace=D, api=E, ingest=D, ner=E)))
+    assert "superset" not in " ".join(owned_references(_lock(pages=D, api=E, ingest=D, ner=E)))
 
 
 def test_cosign_is_pinned_by_digest_with_an_image_id_for_each_platform() -> None:
@@ -147,7 +147,7 @@ def test_the_command_line_says_the_answer_and_exits_non_zero_on_a_refusal(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     lock = tmp_path / "versions.lock"
-    lock.write_text(_lock(workspace=D, api=E, ingest=D, ner=E))
+    lock.write_text(_lock(pages=D, api=E, ingest=D, ner=E))
     unsigned = _FakeCosign(set())
     assert main(["--lock", str(lock), "--repository", "acme/ospreyflow", "--tag", "v0.5.0"],
                 cosign=Cosign(unsigned)) == 1  # fmt: skip
@@ -212,7 +212,7 @@ def test_the_command_line_also_checks_the_locks_own_signature(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     lock = tmp_path / "versions.lock"
-    lock.write_text(_lock(workspace=D, api=E, ingest=D, ner=E))
+    lock.write_text(_lock(pages=D, api=E, ingest=D, ner=E))
     (tmp_path / "versions.lock.sigstore.json").write_text("{}")
     signed = set(owned_references(lock.read_text()))
 
@@ -232,7 +232,7 @@ def test_another_signed_file_of_the_release_is_checked_too(tmp_path: Path) -> No
     """ADR-114 Amendment 11: the release's install page is verified, as an install will verify it,
     before the release is published."""
     lock = tmp_path / "versions.lock"
-    lock.write_text(_lock(workspace=D, api=E, ingest=D, ner=E))
+    lock.write_text(_lock(pages=D, api=E, ingest=D, ner=E))
     page, bundle = tmp_path / "install-page.tar.gz", tmp_path / "install-page.tar.gz.sigstore.json"
     page.write_bytes(b"page")
     bundle.write_text("{}")
@@ -261,7 +261,7 @@ def test_every_signed_file_of_the_release_is_checked_not_only_the_first(tmp_path
     """ADR-114 Amendment 17: the release carries the install page and the chart, each with its
     bundle; each is verified before the release is published, and an unsigned one refuses it."""
     lock = tmp_path / "versions.lock"
-    lock.write_text(_lock(workspace=D, api=E, ingest=D, ner=E))
+    lock.write_text(_lock(pages=D, api=E, ingest=D, ner=E))
     files = {name: tmp_path / name for name in ("install-page.tar.gz", "ospreyflow-0.5.0.tgz")}
     for path in files.values():
         path.write_bytes(b"x")
@@ -290,7 +290,7 @@ def test_an_oci_artifact_of_the_release_is_checked_like_an_image(
     """ADR-114 Amendment 17: the chart pushed to the registry, verified by digest against the
     release workflow's identity, as every owned image is."""
     lock = tmp_path / "versions.lock"
-    lock.write_text(_lock(workspace=D, api=E, ingest=D, ner=E))
+    lock.write_text(_lock(pages=D, api=E, ingest=D, ner=E))
     refs = set(owned_references(lock.read_text()))
     asked: list[list[str]] = []
 
@@ -312,7 +312,7 @@ def test_an_oci_artifact_of_the_release_is_checked_like_an_image(
 
 def test_a_blob_without_its_signature_is_refused(tmp_path: Path) -> None:
     lock = tmp_path / "versions.lock"
-    lock.write_text(_lock(workspace=D, api=E, ingest=D, ner=E))
+    lock.write_text(_lock(pages=D, api=E, ingest=D, ner=E))
     with pytest.raises(SystemExit):
         main(["--lock", str(lock), "--repository", "acme/ospreyflow", "--tag", "v0.5.0",
               "--blob", "a", "--blob", "b", "--blob-signature", "a.json"])  # fmt: skip
@@ -367,7 +367,7 @@ def test_a_release_signed_by_the_withdrawn_homes_workflow_is_refused(tmp_path: P
 
     host = real_host(tmp_path / "deployment", _checkout_cloned_from_the_products_home(tmp_path))
     identity = host.identity("v0.4.3")
-    lock = _lock(workspace=D, api=E, ingest=D, ner=E)
+    lock = _lock(pages=D, api=E, ingest=D, ner=E)
     with pytest.raises(SignatureRefused):
         verify_release(lock, identity, Cosign(_cosign_holding_a_signature_by(WITHDRAWN_HOME, "v0.4.3")))
     verify_release(lock, identity, Cosign(_cosign_holding_a_signature_by(HOME, "v0.4.3")))

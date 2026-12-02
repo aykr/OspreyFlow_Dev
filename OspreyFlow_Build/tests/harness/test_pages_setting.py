@@ -29,11 +29,9 @@ no other folder; the render helpers it imports glob only what is named here.
 
 from __future__ import annotations
 
-import contextlib
 import json
 import re
-from collections.abc import Callable, Iterator
-from pathlib import Path
+from collections.abc import Callable
 from typing import Any
 from unittest import mock
 from urllib.parse import urlsplit
@@ -70,14 +68,10 @@ def _on(shape: str) -> dict[str, Any]:
     return ON
 
 
-#: `OSPREY_PAGES_TREE`, from `appearance.brand` (ADR-152 decision 7).
-TREE = {"ospreyflow": "default", "govuk": "govuk"}
+#: `OSPREY_PAGES_TREE`: always `govuk`, one design system (0.7.5, slice D2).
+TREE = {"ospreyflow": "govuk", "govuk": "govuk"}
 #: Where `pages` listens (`apps/pages/server/config.ts`'s default `OSPREY_PAGES_PORT`).
 PAGES_PORT = "8090"
-#: The paths decision 7 sends to `pages` while a GOV.UK tree is not complete: its own on both
-#: themes, and the Studio's on the default theme.
-OWN_PATHS = {"/session", "/assets/pages"}
-STUDIO_PATHS = {"/studio"}
 SHAPE_BRANDS = [(shape, brand) for shape in SHAPES for brand in BRANDS]
 IDS = [f"{shape}-{brand}" for shape, brand in SHAPE_BRANDS]
 ON_SHAPE_BRANDS = [(shape, brand) for shape in ON_SHAPES for brand in BRANDS]
@@ -212,10 +206,11 @@ def on_findings(shape: str, brand: str, files: dict[str, bytes], config: Any = N
             found.append("pages is not given its session secret")
         if service["env_file"]:
             found.append("pages reads the whole env file (it needs two secrets, not all of them)")
-    wanted = set(OWN_PATHS) | (STUDIO_PATHS if brand == "ospreyflow" else set())
-    routed = pages_paths(shape, files)
-    # Every path goes to `pages` once a GOV.UK tree is complete (`/`), which covers the rest.
-    found += [f"no route {path} to pages" for path in sorted(wanted - routed) if "/" not in routed]
+    # Every path of the deployment's own name goes to `pages` (no React workspace: slice D2).
+    if "/" not in pages_paths(shape, files):
+        found.append("no route / to pages")
+    if has_a_workspace(shape, files):
+        found.append("a workspace service or a route to one")
     return found
 
 
@@ -262,8 +257,9 @@ def _no_pages_service(real: Callable[..., Any]) -> Callable[..., Any]:
     return planted
 
 
-#: The text the renderer writes for the route, in the form it writes it (a named matcher and a
-#: `handle` that proxies to `pages`), and what stands in its place without it.
+#: The text the renderer writes for the route, in the form it writes it (a `handle` that proxies
+#: every path to `pages`), and a named matcher and its `handle` planted ahead of it.
+PAGES_HANDLE = "\thandle {\n\t\treverse_proxy pages:8090\n\t}\n"
 STUDIO_HANDLE = (
     "\t@pages path /studio /studio/*\n\thandle @pages {\n\t\treverse_proxy pages:8090\n\t}\n"
 )
@@ -272,21 +268,19 @@ STUDIO_HANDLE = (
 def _a_studio_handle(real: Callable[..., Any]) -> Callable[..., Any]:
     def planted(config: Any, **kwargs: Any) -> str:
         text: str = real(config, **kwargs)
-        upstream = "\treverse_proxy workspace:8080\n"
-        assert upstream in text, "the real Caddyfile has no workspace route to plant beside"
-        return text.replace(upstream, STUDIO_HANDLE + "\thandle {\n\t" + upstream + "\t}\n", 1)
+        assert PAGES_HANDLE in text, "the real Caddyfile has no route to the page service"
+        return text.replace(PAGES_HANDLE, STUDIO_HANDLE + PAGES_HANDLE, 1)
 
     return planted
 
 
 def _no_pages_handle(real: Callable[..., Any]) -> Callable[..., Any]:
+    """The site's every path sent back to the workspace, as it was before slice D2."""
+
     def planted(config: Any, **kwargs: Any) -> str:
         text: str = real(config, **kwargs)
-        return re.sub(
-            r"(?m)^\t@pages path .*\n\thandle @pages \{\n\t\treverse_proxy pages:\d+\n\t\}\n",
-            "",
-            text,
-        )
+        assert PAGES_HANDLE in text, "the real Caddyfile has no route to the page service"
+        return text.replace(PAGES_HANDLE, PAGES_HANDLE.replace("pages:8090", "workspace:8080"), 1)
 
     return planted
 
@@ -468,19 +462,20 @@ def signin_assets_upstreams(caddyfile: str) -> list[str]:
 
 
 @pytest.mark.parametrize("shape", ON_COMPOSE)
-def test_sg22_the_sign_in_assets_reach_the_glass(shape: str) -> None:
-    """Slice SA1, scenario SG22: the sign-in page's `/assets/govuk/*` goes to the Glass's front end
-    on the sign-in page's own name. Planted: the route sent elsewhere."""
+def test_sg22_the_sign_in_assets_reach_the_page_service(shape: str) -> None:
+    """Slice SA1, scenario SG22: with no workspace (0.7.5, slice D2), the sign-in page's
+    `/assets/govuk/*` goes to the page service, which serves it, on the sign-in page's own name.
+    Planted: the route left on the workspace."""
     from harness import pages_service as ps
 
     caddyfile = _render(shape, "govuk", **_on(shape))["Caddyfile"].decode("utf-8")
-    assert signin_assets_upstreams(caddyfile) == [ps.WORKSPACE_UPSTREAM]
+    assert signin_assets_upstreams(caddyfile) == [ps.UPSTREAM]
     planted = caddyfile.replace(
-        f"handle /assets/govuk/* {{\n\t\treverse_proxy {ps.WORKSPACE_UPSTREAM}",
-        "handle /assets/govuk/* {\n\t\treverse_proxy keycloak:8080",
+        f"handle /assets/govuk/* {{\n\t\treverse_proxy {ps.UPSTREAM}",
+        "handle /assets/govuk/* {\n\t\treverse_proxy workspace:8080",
     )
     assert planted != caddyfile
-    assert signin_assets_upstreams(planted) != [ps.WORKSPACE_UPSTREAM]
+    assert signin_assets_upstreams(planted) != [ps.UPSTREAM]
 
 
 # ---- 6. what the page service refuses at start-up (rule 15: the fake must refuse what it does) ----
@@ -1746,12 +1741,12 @@ def _with_key(brand: str) -> dict[str, bytes]:
 
 
 def _pages_handled_ahead_of_the_key(real: Callable[..., Any]) -> Callable[..., Any]:
-    """The renderer with the page service's `handle @pages` written ahead of the key's `route`, at
-    the site (the shape a change that emits it before wrapping the rest would write)."""
+    """The renderer with the page service's `handle` written ahead of the key's `route`, at the
+    site (the shape a change that emits it before wrapping the rest would write)."""
 
     def planted(host: str, *, identity: bool, handlers: list[str]) -> list[str]:
-        if handlers[:1] == ["\thandle @pages {"]:
-            return [*handlers[:3], *real(host, identity=identity, handlers=handlers[3:])]
+        if not identity and "\t\treverse_proxy pages:8090" in handlers:
+            return [*handlers, *real(host, identity=identity, handlers=[])]
         return list(real(host, identity=identity, handlers=handlers))
 
     return planted
@@ -1760,13 +1755,6 @@ def _pages_handled_ahead_of_the_key(real: Callable[..., Any]) -> Callable[..., A
 def _route_never_closed(real: Callable[..., Any]) -> Callable[..., Any]:
     def planted(host: str, *, identity: bool, handlers: list[str]) -> list[str]:
         return list(real(host, identity=identity, handlers=handlers))[:-1]
-
-    return planted
-
-
-def _without_the_matcher(real: Callable[..., Any]) -> Callable[..., Any]:
-    def planted(paths: list[str]) -> str:
-        return ""
 
     return planted
 
@@ -1810,9 +1798,6 @@ def test_the_key_check_is_red_for_a_caddyfile_that_is_not_well_formed(brand: str
     with _patched("harness.site", "_behind_the_key", _route_never_closed):
         found = _key_findings(_with_key(brand))
     assert any("not well formed" in line for line in found), found
-    with _patched("harness.pages_service", "caddy_matcher", _without_the_matcher):
-        found = _key_findings(_with_key(brand))
-    assert any("never declared" in line for line in found), found
 
 
 @pytest.mark.parametrize("brand", BRANDS)
@@ -1889,105 +1874,6 @@ def test_the_cluster_install_check_is_red_when_the_two_are_not_minted() -> None:
         with pytest.raises(ClusterInstallFailed, match="OSPREY_PAGES_CLIENT_SECRET"):
             _install(config, values)
     _install(config, values)
-
-
-# ---- 7. a GOV.UK function's path goes to `pages` once the tree has it (decision 7) --------------
-
-
-@contextlib.contextmanager
-def a_partial_govuk_tree(root: Path, routes: list[str]) -> Iterator[None]:
-    """A tree of two functions with a page for each route in `routes` (the one function that has
-    no route yet keeps it partial)."""
-    from scripts import tree_parity
-
-    (root / "FUNCTIONS.yaml").write_text(
-        "functions:\n"
-        "  - id: example\n    route: /studio/example\n    status: planned\n"
-        "  - id: pending\n    route: ''\n    status: planned\n",
-        encoding="utf-8",
-    )
-    listed = "".join(f"  - {route}\n" for route in routes)
-    # An empty list is written as the file's own `routes: []`: a bare `routes:` is no list.
-    text = f"routes:\n{listed}" if routes else "routes: []\n"
-    (root / "routes.yaml").write_text(text, encoding="utf-8")
-    with (
-        mock.patch.object(tree_parity, "FUNCTIONS", root / "FUNCTIONS.yaml"),
-        mock.patch.object(tree_parity, "ROUTE_LIST", root / "routes.yaml"),
-        mock.patch.object(tree_parity, "EXCEPTIONS", root / "PARITY_EXCEPTIONS.yaml"),
-    ):
-        assert tree_parity.govuk_tree_state() == tree_parity.PARTIAL
-        yield
-
-
-@pytest.mark.parametrize("shape", ON_SHAPES)
-def test_a_govuk_function_with_its_page_is_routed_to_pages_and_the_rest_stays(
-    shape: str, tmp_path: Path
-) -> None:
-    """Partial tree with one route listed, setting on: that path goes to `pages` (the Caddyfile's
-    matcher, or the Ingress's path) beside the service's own; the workspace is still there."""
-    with a_partial_govuk_tree(tmp_path, ["/studio/example"]):
-        files = _render(shape, "govuk", **_on(shape))
-        routed = pages_paths(shape, files)
-        assert routed >= {"/studio/example"} | OWN_PATHS, routed
-        assert "/" not in routed and has_a_workspace(shape, files)
-        assert on_findings(shape, "govuk", files) == []
-
-
-@pytest.mark.parametrize("shape", ON_SHAPES)
-def test_with_no_function_page_yet_only_the_services_own_paths_go_to_pages(
-    shape: str, tmp_path: Path
-) -> None:
-    """A tree whose route list is empty: `pages`' own paths and nothing else."""
-    with a_partial_govuk_tree(tmp_path, []):
-        files = _render(shape, "govuk", **_on(shape))
-        assert pages_paths(shape, files) == OWN_PATHS
-        assert has_a_workspace(shape, files)
-
-
-@pytest.mark.parametrize("shape", ON_SHAPES)
-def test_the_real_govuk_tree_routes_help_to_pages_and_not_the_home_page(shape: str) -> None:
-    """The tree as the repository has it now (its real `routes.yaml`, patched by nothing): every
-    path in the list, and no other, goes to `pages` beside the service's own (an alert's own
-    address, `/alerts`, is the page service's since RM1c, under the owner's question O5's option (a): its page answers `/alerts/<id>` with a
-    303; the alert queue's page is `/alert-queue`; Rules and Monitoring's address, `/rules`, is the page service's since RM2a1, under
-    O5 (a) too; Watches', `/watches`, since RM3a; Connection strength's, `/connection-strength`, since RM4a; Trends', `/reports/trends`, since GR4d1), `/` is not routed (the tree switch decides which tree
-    draws it, not the front proxy: ADR-152 decision 7), and the workspace stays. The Caddyfile's
-    matcher (`_caddy_pages_paths`) is what `pages_paths` reads for both shapes this case runs on."""
-    files = _render(shape, "govuk", **_on(shape))
-    routed = pages_paths(shape, files)
-    from scripts import tree_parity
-
-    listed = tree_parity._routes(tree_parity.ROUTE_LIST)
-    assert "/help" in listed and listed.count("/alerts") == 1 and listed.count("/rules") == 1 and listed.count("/watches") == 1 and listed.count("/connection-strength") == 1 and listed.count("/reports/trends") == 1, listed
-    assert routed == OWN_PATHS | set(listed), routed
-    assert "/" not in routed and has_a_workspace(shape, files)
-    assert on_findings(shape, "govuk", files) == []
-
-
-@pytest.mark.parametrize("shape", ON_SHAPES)
-def test_the_default_brand_reads_no_govuk_route_list(shape: str, tmp_path: Path) -> None:
-    """The route list is the GOV.UK tree's: the default theme's table is the Studio's and the
-    service's own, whatever that list holds."""
-    with a_partial_govuk_tree(tmp_path, ["/studio/example"]):
-        routed = pages_paths(shape, _render(shape, "ospreyflow", **_on(shape)))
-    assert routed == OWN_PATHS | STUDIO_PATHS
-
-
-@pytest.mark.parametrize("shape", ON_SHAPES)
-def test_the_route_check_is_red_when_the_listed_path_stays_with_the_workspace(
-    shape: str, tmp_path: Path
-) -> None:
-    """The fault named: the table as it was written before it read the tree's list (own paths
-    only). The same case, with that table planted, fails naming the path."""
-    from harness import pages_service as service
-
-    def own_only(config: Any) -> list[str]:
-        return list(service.OWN_PATHS)
-
-    with a_partial_govuk_tree(tmp_path, ["/studio/example"]):
-        with mock.patch.object(service, "route_paths", own_only):
-            routed = pages_paths(shape, _render(shape, "govuk", **_on(shape)))
-    assert "/studio/example" not in routed
 
 
 # ---- 11. Round 9: the page service's real start-up check, and every value the render passes ------
@@ -2414,9 +2300,8 @@ BUDGET_HANDLE = "\t@budget path /perf/budget /perf/budget/*\n\thandle @budget {\
 def _a_budget_handle(real: Callable[..., Any]) -> Callable[..., Any]:
     def planted(config: Any, **kwargs: Any) -> str:
         text: str = real(config, **kwargs)
-        upstream = "\treverse_proxy workspace:8080\n"
-        assert upstream in text, "the real Caddyfile has no workspace route to plant beside"
-        return text.replace(upstream, BUDGET_HANDLE + "\thandle {\n\t" + upstream + "\t}\n", 1)
+        assert PAGES_HANDLE in text, "the real Caddyfile has no route to the page service"
+        return text.replace(PAGES_HANDLE, BUDGET_HANDLE + PAGES_HANDLE, 1)
 
     return planted
 

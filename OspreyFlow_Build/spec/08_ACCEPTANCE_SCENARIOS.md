@@ -4032,7 +4032,7 @@ in step.
 | SG19 | A build with the GOV.UK identity on serves the faces and the crest there, so SG18 cannot pass by an empty folder. | `packages/themes/govuk/signinAssets.mjs` "the package's fonts and images as well" | `signin-assets.test.ts` | GOV.UK |
 | SG20 | An unknown file, a dot segment, an encoded escape, a file of another type or another method under `/assets/govuk/` is the plain 404. | `apps/pages/server/signinAssets.ts` "every other request the same plain-text 404" | `signin-assets.test.ts` | GOV.UK |
 | SG21 | **Access control:** the sign-in assets read no session and ask the Conduit nothing, and no page of the service is reached under the path. | `apps/pages/server/signinAssets.ts` "No session is read" | `signin-assets.test.ts` | GOV.UK |
-| SG22 | On a complete GOV.UK render, with no workspace, the front proxy sends the sign-in page's `/assets/govuk/*` to the page service; while the tree is partial, to the workspace. | `harness/site.py` "the sign-in page's GOV.UK stylesheet and fonts come from the" | `test_pages_setting.py` | GOV.UK |
+| SG22 | The front proxy sends the sign-in page's `/assets/govuk/*` to the page service, on every GOV.UK render (there is no workspace since 0.7.5, slice D2; until then, only on a complete GOV.UK tree's). | `harness/site.py` "the sign-in page's GOV.UK stylesheet and fonts come from the" | `test_pages_setting.py` | GOV.UK |
 | SG23 | The sign-in page's chrome script is the GOV.UK theme's, `packages/themes/govuk/govuk_chrome.js`, moved there whole; the old file is gone and the Keycloak theme reads the new one. | `spec/06_DECISIONS.md` "the sign-in theme's stylesheet and `govuk_chrome.js`" | `signin-assets.test.ts` | GOV.UK |
 
 ---

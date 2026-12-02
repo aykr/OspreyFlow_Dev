@@ -36,7 +36,7 @@ def _lock(digest: str, *, arcadedb: str = OLD) -> str:
     rows = [
         {"service": s, "repository": f"{REG}/{s}", "tag": "x", "digest": digest,
          "source": "registry"}
-        for s in ("workspace", "api", "ingest", "ner")
+        for s in ("pages", "api", "ingest", "ner")
     ]  # fmt: skip
     rows.append({"service": "arcadedb", "repository": "arcadedata/arcadedb", "tag": "26.10.1",
                  "digest": arcadedb, "source": "registry"})  # fmt: skip
@@ -45,7 +45,7 @@ def _lock(digest: str, *, arcadedb: str = OLD) -> str:
 
 def _compose(digest: str, *, build: bool = False, opensearch: bool = False) -> dict[str, Any]:
     services: dict[str, Any] = {
-        s: {"image": f"{REG}/{s}@{digest}"} for s in ("workspace", "api", "ingest", "ner")
+        s: {"image": f"{REG}/{s}@{digest}"} for s in ("pages", "api", "ingest", "ner")
     }
     services["report-sync"] = {"image": f"{REG}/api@{digest}"}  # the Conduit's image, no build
     services["arcadedb"] = {"image": "arcadedata/arcadedb:26.10.1"}
@@ -566,7 +566,7 @@ def _from_bundle(fake: _Host, tmp_path: Path) -> update.Host:
     from harness.bundle import BundleRefused
 
     configs = {_repo_of(s): "sha256:" + str(i) * 64 for i, s in
-               enumerate(("workspace", "api", "ingest", "ner", "arcadedb"), 3)}  # fmt: skip
+               enumerate(("pages", "api", "ingest", "ner", "arcadedb"), 3)}  # fmt: skip
 
     def open_bundle(path: Path) -> dict[str, Any]:
         fake.actions.append(f"open {path.name}")

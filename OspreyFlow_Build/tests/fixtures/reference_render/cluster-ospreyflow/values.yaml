@@ -88,7 +88,7 @@ environment:
   OSPREY_MODEL_TIMEOUT_SECONDS: '900'
   OSPREY_HOSTED_MODEL_TIMEOUT_SECONDS: '120'
 files:
-  Caddyfile: "# Rendered from osprey.yaml's network.public_origin (ADR-114 Amendment 4).\n{\n\tadmin off\n\tpersist_config off\n}\n\nhttps://osprey.example.org {\n\t@pages path /studio /studio/* /session /session/* /assets/pages /assets/pages/*\n\thandle @pages {\n\t\treverse_proxy pages:8090\n\t}\n\thandle {\n\t\treverse_proxy workspace:8080\n\t}\n}\n\nhttps://id.osprey.example.org {\n\treverse_proxy keycloak:8080\n}\n\nhttps://bi.osprey.example.org {\n\treverse_proxy superset:8088\n}\n\nhttp://:80 {\n\trespond /healthz 200\n\trespond 404\n}\n"
+  Caddyfile: "# Rendered from osprey.yaml's network.public_origin (ADR-114 Amendment 4).\n{\n\tadmin off\n\tpersist_config off\n}\n\nhttps://osprey.example.org {\n\thandle {\n\t\treverse_proxy pages:8090\n\t}\n}\n\nhttps://id.osprey.example.org {\n\treverse_proxy keycloak:8080\n}\n\nhttps://bi.osprey.example.org {\n\treverse_proxy superset:8088\n}\n\nhttp://:80 {\n\trespond /healthz 200\n\trespond 404\n}\n"
   glass.json: "{\n  \"identity_provider\": \"https://id.osprey.example.org\",\n  \"realm\": \"osprey\",\n  \"marking\": \"PUBLIC\",\n  \"organisation_sign_in\": null,\n  \"organisation_label\": null,\n  \"welcome\": {\n    \"about\": true,\n    \"links\": {}\n  },\n  \"appearance\": {\n    \"brand\": \"ospreyflow\",\n    \"service_name\": null,\n    \"organisation\": null,\n    \"phase\": \"none\"\n  },\n  \"version\": \"dev-0123456\",\n  \"reports_url\": \"https://bi.osprey.example.org\"\n}\n"
   osprey.yaml: "profile: cluster\ncomponents:\n  graph_store: arcadedb\n  analytics_engine: clickhouse\n  post_ingest_resolution: true\n  search: opensearch\n  storage:\n    data: /var/lib/osprey/data\n    staging: /var/lib/osprey/staging\n    backups: /var/lib/osprey/backups\n    ingest: /var/lib/osprey/ingest\n    tiles: /var/lib/osprey/tiles\nmodels:\n  local_only: true\n  sendable_handling_codes: []\n  providers: []\n  defaults: {}\n  extraction: qwen2.5:7b-instruct\n  vision: moondream:1.8b-v2-q4_K_M\n  transcription: Systran/faster-whisper-tiny.en\n  embedding: all-minilm:22m-l6-v2-fp16\ngovernance:\n  identity_provider: keycloak\n  handling_scheme: uk-law-enforcement\n  ontology: default\n  real_data_exceptions: config/real_data_exceptions.yaml\ncluster:\n  hosts: []\n  namespace: ospreyflow\n  shared_storage_class: efs-sc\nnetwork:\n  expose_conduit: false\n  public_origin: https://osprey.example.org\n  redirect_http: false\nreporting:\n  sync: true\n  sync_interval_seconds: 900\n  sync_memory: 256m\n  superset: true\n  superset_memory: 2g\nmonitoring:\n  hotlist_audience: only_me\n  hotlist_audience_editable: true\nconnectors:\n  private_hosts: []\n  secrets: []\nwelcome:\n  about: true\ndeployment: {}\nappearance:\n  brand: ospreyflow\n  phase: none\ngrading:\n  scheme: 5x5x5\nexternal:\n  postgres:\n    host: db.example.internal\n    port: 5432\n    database: ospreyflow\n    user: osprey\n    sslmode: require\n  object_store:\n    endpoint: s3.eu-west-2.amazonaws.com\n    region: eu-west-2\n    credentials: instance\n    bucket_prefix: ospreyflow-\n  valkey:\n    host: cache.example.internal\n    port: 6380\n    tls: true\n  search:\n    url: https://search-osprey.eu-west-2.es.amazonaws.com\nresources:\n  gpu: none\n"
   litellm.yaml: "model_list:\n- model_name: qwen2.5:7b-instruct\n  litellm_params:\n    model: ollama_chat/qwen2.5:7b-instruct\n    api_base: http://ollama:11434\n    num_ctx: 32768\n- model_name: qwen2.5:0.5b-instruct\n  litellm_params:\n    model: ollama_chat/qwen2.5:0.5b-instruct\n    api_base: http://ollama:11434\n- model_name: all-minilm:22m-l6-v2-fp16\n  litellm_params:\n    model: ollama/all-minilm:22m-l6-v2-fp16\n    api_base: http://ollama:11434\n- model_name: moondream:1.8b-v2-q4_K_M\n  litellm_params:\n    model: ollama_chat/moondream:1.8b-v2-q4_K_M\n    api_base: http://ollama:11434\n- model_name: Systran/faster-whisper-tiny.en\n  litellm_params:\n    model: openai/Systran/faster-whisper-tiny.en\n    api_base: http://whisper:8000/v1\n    api_key: not-needed\ngeneral_settings:\n  master_key: os.environ/LITELLM_MASTER_KEY\n  store_model_in_db: true\n  database_connection_pool_limit: 10\n"
@@ -136,49 +136,6 @@ files:
   theme--login--resources--js--osprey-sign-in.js: "window.OSPREY_RESET_BY_EMAIL = false;\n/* The sign-in card's behaviour on Keycloak's own pages (ADR-115, Phase E stage E2).\n *\n * The Glass never takes a password (ADR-115 decision 4), so the handoff's email-or-username form is\n * Keycloak's, and this script gives it the handoff's behaviour: validation on submit, never on\n * keystroke, in the handoff's own words, each field in error marked for assistive technology; the\n * reset page's button saying what it sends; \"Check your email\" after a reset is sent; and, where the\n * deployment has no mail server, the way back named where the reset link would be (decision 6).\n *\n * Written against Keycloak 26.0.8's `keycloak.v2` markup, measured: `#kc-form-login` with\n * `#username`, `#password`; `#kc-reset-password-form` with `#username`; `#kc-page-title`.\n * `window.OSPREY_RESET_BY_EMAIL` is written before this file by `harness/keycloak_theme.py`.\n */\n(function () {\n  \"use strict\";\n\n  /* Under the GOV.UK brand the page is the service's, not OspreyFlow's (ADR-132 Amendment 2): the\n     theme marks it before this runs, and the words name no product. */\n  var PRODUCT = document.documentElement.getAttribute(\"data-brand\") === \"govuk\" ? \"\" : \"OspreyFlow \";\n\n  var SAY = {\n    emptyIdentifier: \"Enter your email address or username.\",\n    badAddress: \"Enter an email address in the format name@organisation.gov.uk, or use your username.\",\n    badUsername: \"Usernames use letters, numbers, dots, hyphens and underscores, with no spaces.\",\n    emptyPassword: \"Enter your password.\",\n    noReset:\n      \"Forgot your password? Ask your \" + PRODUCT + \"administrator to reset your sign-in. They'll give you a one-time code.\",\n    foot: \"No account yet? Your \" + PRODUCT + \"administrator invites people and assigns roles.\",\n    sendReset: \"Send reset link\",\n    checkEmail: \"Check your email\",\n    signIn: \"Sign in\",\n    back: \"Back to sign in\",\n    sentStarts: \"If an \" + PRODUCT + \"account matches\",\n  };\n\n  function identifierProblem(value) {\n    var v = value.trim();\n    if (!v) return SAY.emptyIdentifier;\n    if (v.indexOf(\"@\") !== -1) return /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(v) ? null : SAY.badAddress;\n    return /^[A-Za-z0-9._-]{2,64}$/.test(v) ? null : SAY.badUsername;\n  }\n\n  function clearErrors(form) {\n    var shown = form.querySelectorAll(\".osprey-field-error\");\n    for (var i = 0; i < shown.length; i++) shown[i].parentNode.removeChild(shown[i]);\n    var marked = form.querySelectorAll(\"[aria-invalid]\");\n    for (var j = 0; j < marked.length; j++) {\n      marked[j].removeAttribute(\"aria-invalid\");\n      marked[j].removeAttribute(\"aria-describedby\");\n    }\n  }\n\n  function showError(field, message) {\n    var id = field.id + \"-osprey-error\";\n    var said = document.createElement(\"span\");\n    said.id = id;\n    said.className = \"osprey-field-error\";\n    said.textContent = message;\n    // Directly under the field's own box (the password's box and its show button are one group),\n    // before any help that follows it.\n    var box = field.closest(\".pf-v5-c-input-group\") || field.closest(\".pf-v5-c-form-control\") || field;\n    box.parentNode.insertBefore(said, box.nextSibling);\n    field.setAttribute(\"aria-invalid\", \"true\");\n    field.setAttribute(\"aria-describedby\", id);\n  }\n\n  function guard(form, checks) {\n    form.noValidate = true;\n    form.addEventListener(\"submit\", function (event) {\n      clearErrors(form);\n      var first = null;\n      for (var i = 0; i < checks.length; i++) {\n        var field = form.querySelector(\"#\" + checks[i].id);\n        if (!field) continue;\n        var problem = checks[i].problem(field.value);\n        if (problem) {\n          showError(field, problem);\n          first = first || field;\n        }\n      }\n      if (first) {\n        event.preventDefault();\n        // Keycloak's own `onsubmit` has already disabled its button (measured on 26.0.8); a refused\n        // submit gives\
     \ it back, or the corrected form could not be sent.\n        var buttons = form.querySelectorAll(\"[type=submit]\");\n        for (var b = 0; b < buttons.length; b++) buttons[b].disabled = false;\n        if (first.focus) first.focus();\n      }\n    });\n  }\n\n  function addAfter(form, className, text) {\n    var line = document.createElement(\"p\");\n    line.className = className;\n    line.textContent = text;\n    form.parentNode.insertBefore(line, form.nextSibling);\n    return line;\n  }\n\n  function sentAlert() {\n    var alerts = document.querySelectorAll(\".pf-v5-c-alert.pf-m-success, .alert-success\");\n    for (var i = 0; i < alerts.length; i++) {\n      if (alerts[i].textContent.trim().indexOf(SAY.sentStarts) === 0) return alerts[i];\n    }\n    return null;\n  }\n\n  function start() {\n    var login = document.getElementById(\"kc-form-login\");\n    var reset = document.getElementById(\"kc-reset-password-form\");\n    var title = document.getElementById(\"kc-page-title\");\n\n    if (login) {\n      guard(login, [\n        { id: \"username\", problem: identifierProblem },\n        { id: \"password\", problem: function (v) { return v ? null : SAY.emptyPassword; } },\n      ]);\n      if (!window.OSPREY_RESET_BY_EMAIL) {\n        var password = login.querySelector(\"#password\");\n        var group = password && (password.closest(\".pf-v5-c-form__group\") || password.parentNode);\n        if (group) {\n          var help = document.createElement(\"p\");\n          help.className = \"osprey-no-reset\";\n          help.textContent = SAY.noReset;\n          group.appendChild(help);\n        }\n      }\n      addAfter(login, \"osprey-card-foot\", SAY.foot);\n\n      if (sentAlert() && title) {\n        login.hidden = true;\n        title.textContent = SAY.checkEmail;\n        var back = document.createElement(\"button\");\n        back.type = \"button\";\n        back.className = \"pf-v5-c-button pf-m-secondary osprey-back\";\n        back.textContent = SAY.back;\n        back.addEventListener(\"click\", function () {\n          login.hidden = false;\n          title.textContent = SAY.signIn;\n          var alert = sentAlert();\n          if (alert) alert.hidden = true;\n          back.parentNode.removeChild(back);\n        });\n        login.parentNode.insertBefore(back, login);\n      }\n    }\n\n    if (reset) {\n      // Keycloak puts the instruction after the form; the handoff's card has it under the title.\n      var info = document.getElementById(\"kc-info\");\n      if (info) {\n        info.classList.add(\"osprey-lead\");\n        reset.parentNode.insertBefore(info, reset);\n      }\n      guard(reset, [{ id: \"username\", problem: identifierProblem }]);\n      var submit = reset.querySelector(\"[type=submit]\");\n      if (submit) {\n        if (submit.tagName === \"INPUT\") submit.value = SAY.sendReset;\n        else submit.textContent = SAY.sendReset;\n      }\n    }\n  }\n\n  if (document.readyState === \"loading\") document.addEventListener(\"DOMContentLoaded\", start);\n  else start();\n})();\n"
 workloads:
-- name: workspace
-  image: ghcr.io/ospreyflow/workspace:0123456789abcdef0123456789abcdef01234567@sha256:ff094c266c13518d4376850a4be75891940a89e4955285762b302592e9e91713
-  egress: false
-  envFrom: true
-  probe:
-    exec:
-    - wget
-    - -q
-    - -O
-    - /dev/null
-    - http://127.0.0.1:8080/
-    periodSeconds: 5
-    timeoutSeconds: 5
-    failureThreshold: 3
-  files:
-  - key: glass.json
-    mountPath: /usr/share/nginx/html/deployment.json
-  shared:
-  - subPath: tiles/fonts
-    mountPath: /usr/share/nginx/fonts
-    readOnly: true
-  kind: Deployment
-  replicas: 2
-  ports:
-  - port: 8080
-    target: 8080
-  env:
-  - &id001
-    name: OSPREY_LITELLM_SALT_SECRET
-    value: ''
-  - &id002
-    name: OSPREY_LITELLM_DB_PASSWORD
-    value: ''
-  - &id003
-    name: OSPREY_LITELLM_MASTER_SECRET
-    value: ''
-  - &id004
-    name: OSPREY_LITELLM_TOKENS_READ_PASSWORD
-    value: ''
-  - name: POD_NAMESPACE
-    field: metadata.namespace
-  - name: OSPREY_CONDUIT_HOST
-    value: api.$(POD_NAMESPACE).svc.cluster.local
 - name: api
   image: ghcr.io/ospreyflow/api:0123456789abcdef0123456789abcdef01234567@sha256:2c0ab0d4d90a4f8294ea90127fe305966b8ed1bf4662c3b34808e35cb030847e
   egress: true
@@ -205,8 +162,12 @@ workloads:
     value: http://ollama:11434
   - name: OSPREY_RECOGNISER_URL
     value: http://ner:8000
-  - *id001
-  - *id002
+  - &id001
+    name: OSPREY_LITELLM_SALT_SECRET
+    value: ''
+  - &id002
+    name: OSPREY_LITELLM_DB_PASSWORD
+    value: ''
   envFrom: true
   probe:
     exec:
@@ -272,14 +233,18 @@ workloads:
   env:
   - *id001
   - *id002
-  - *id003
-  - *id004
+  - &id003
+    name: OSPREY_LITELLM_MASTER_SECRET
+    value: ''
+  - &id004
+    name: OSPREY_LITELLM_TOKENS_READ_PASSWORD
+    value: ''
 - name: pages
   image: ghcr.io/ospreyflow/pages:0123456789abcdef0123456789abcdef01234567@sha256:5667b96db1688ceee6eccb1e08061a7cfe01b63a1153ccdb9b53bf72fa49624e
   egress: true
   env:
   - name: OSPREY_PAGES_TREE
-    value: default
+    value: govuk
   - name: OSPREY_PAGES_PORT
     value: '8090'
   - name: OSPREY_PAGES_PUBLIC_ORIGIN
@@ -319,7 +284,7 @@ workloads:
     mountPath: /srv/glyphs
     readOnly: true
   kind: Deployment
-  replicas: 1
+  replicas: 2
   ports:
   - port: 8090
     target: 8090

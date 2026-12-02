@@ -491,7 +491,7 @@ def test_it_restarts_only_the_services_whose_rendered_files_changed(
     # own environment now blanks the key (ADR-135). Not a store, not the identity provider, not the
     # proxy, not the local models, and not the run-once `ingest` job (which reads deployment.env
     # whole, but is never started by `up`: its next `compose run` reads the new settings).
-    assert deployment.compose.restarted() == {"litellm", "api", "workspace", "ner"}
+    assert deployment.compose.restarted() == {"litellm", "api", "ner"}
     (up,) = deployment.compose.ups()
     assert "--force-recreate" in up and "--no-deps" in up
 

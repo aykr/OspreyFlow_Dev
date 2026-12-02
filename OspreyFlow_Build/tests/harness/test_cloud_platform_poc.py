@@ -582,7 +582,7 @@ def test_the_pinned_render_needs_ours_only_in_the_namespace_s_registry() -> None
     values = yaml.safe_load(artefacts["values.yaml"])
     images = {w["name"]: w["image"] for w in values["workloads"]}
     lock = {e["service"]: e for e in yaml.safe_load(artefacts["versions.lock"])["images"]}
-    for name in ("api", "workspace", "worker"):
+    for name in ("api", "pages", "worker"):
         reference, digest = images[name].split("@")
         assert reference.startswith(_REGISTRY + "ospreyflow/"), images[name]
         assert digest == _resolver(reference), images[name]
@@ -626,7 +626,7 @@ def test_every_workload_that_serves_a_port_says_when_it_is_ready(poc: dict[str, 
     assert unready == []
     by_name = _by_name(poc)
     assert "127.0.0.1:8000/healthz" in " ".join(by_name["api"]["probe"]["exec"])
-    assert "127.0.0.1:8080/" in " ".join(by_name["workspace"]["probe"]["exec"])
+    assert "127.0.0.1:8090/healthz" in " ".join(by_name["pages"]["probe"]["exec"])
 
 
 

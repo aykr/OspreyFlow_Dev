@@ -14,12 +14,8 @@
 
 https://reference.ospreyflow.localhost {
 	tls /certs/cert.pem /certs/key.pem
-	@pages path /studio /studio/* /session /session/* /assets/pages /assets/pages/*
-	handle @pages {
-		reverse_proxy pages:8090
-	}
 	handle {
-		reverse_proxy workspace:8080
+		reverse_proxy pages:8090
 	}
 }
 

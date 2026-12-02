@@ -524,11 +524,11 @@ def test_the_front_door_is_the_platform_s_ingress() -> None:
     assert ingress["annotations"]["nginx.ingress.kubernetes.io/enable-modsecurity"] == "true"
     # No identity door: people sign in at Entra ID (P10 part 2).
     assert {(r["host"], r["service"]) for r in ingress["rules"]} == {
-        ("ospreyflow-dev.apps.example.org", "workspace"),
+        ("ospreyflow-dev.apps.example.org", "pages"),
     }
     # No dashboards door either: Superset is not on this profile until its step (P10 part 2).
     prod = {r["service"] for r in _values(_config("production"))["ingress"]["rules"]}
-    assert prod == {"workspace"}
+    assert prod == {"pages"}
     assert not [w for w in _values(_config()).get("workloads", []) if w.get("public")]
 
 
@@ -536,15 +536,15 @@ def test_the_front_door_is_the_platform_s_ingress() -> None:
 
 
 def test_there_is_no_sign_in_page_of_ours_to_serve_even_for_govuk() -> None:
-    """Caddy sends `id.<host>/assets/govuk/*` to the workspace for Keycloak's GOV.UK sign-in page
+    """Caddy sends `id.<host>/assets/govuk/*` to the page service for Keycloak's GOV.UK sign-in page
     (ADR-132 Amendment 2). With Entra ID's sign-in (P10 part 2) there is no page of ours there, so
     no `id.` host is routed, whatever the brand."""
     govuk = _config("development", appearance={"brand": "govuk"})
     rules = {r["host"]: r for r in _values(govuk)["ingress"]["rules"]}
     assert "id.ospreyflow-dev.apps.example.org" not in rules
-    paths = rules["ospreyflow-dev.apps.example.org"]["paths"]
-    assert paths[-1] == {"path": "/", "service": "workspace", "port": 8080}
-    assert all(p["service"] == "pages" for p in paths[:-1]), paths
+    assert rules["ospreyflow-dev.apps.example.org"]["paths"] == [
+        {"path": "/", "service": "pages", "port": 8090}
+    ]
 
 
 def test_a_certificate_secret_is_named_or_the_platform_s_is_used() -> None:
@@ -568,7 +568,7 @@ def test_a_host_the_platform_s_wildcard_does_not_cover_needs_a_certificate_named
     )
     monkeypatch.setattr(cp, "load_platform", lambda _name: covering)
     assert "tlsSecret" not in _values(_config("production"))["ingress"]
-    door = {"site": "dashboards", "workload": "workspace", "port": 8080}
+    door = {"site": "dashboards", "workload": "pages", "port": 8090}
     _profile(tmp_path, monkeypatch, lambda raw: raw["doors"].append(door))
     with pytest.raises(CloudPlatformNotRenderable, match="bi.ospreyflow.apps.example.org"):
         _artefacts(_config("production"))
@@ -786,7 +786,7 @@ def test_a_door_group_zero_and_an_always_host_are_rows(
     raw = yaml.safe_load((FIXTURES / "production.yaml").read_text(encoding="utf-8"))
     raw["cloud_platform"]["egress_nets"]["login.example.org"] = ["198.51.100.9/32"]
     values = _values(OspreyConfig.model_validate(raw))
-    assert {r["service"] for r in values["ingress"]["rules"]} == {"workspace"}
+    assert {r["service"] for r in values["ingress"]["rules"]} == {"pages"}
     assert _hosts(values)["login.example.org"] == ["198.51.100.9/32"]
 
 

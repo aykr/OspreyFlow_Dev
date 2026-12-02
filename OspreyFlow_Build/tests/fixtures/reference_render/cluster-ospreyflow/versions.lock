@@ -3,11 +3,6 @@
 # `python -m harness.render --check` as drift, naming this path.
 
 images:
-- service: workspace
-  repository: ghcr.io/ospreyflow/workspace
-  tag: 0123456789abcdef0123456789abcdef01234567
-  digest: sha256:ff094c266c13518d4376850a4be75891940a89e4955285762b302592e9e91713
-  source: local-docker-daemon
 - service: api
   repository: ghcr.io/ospreyflow/api
   tag: 0123456789abcdef0123456789abcdef01234567
