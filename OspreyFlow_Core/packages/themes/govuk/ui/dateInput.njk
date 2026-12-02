@@ -1,0 +1,15 @@
+{#- dateInput: id (the fields are `<id>-day`, `<id>-month`, `<id>-year`, and the summary's link is `#<id>-day`), legend; day,
+    month, year (what was typed); hint; error (the group's own message, REQ-008); namePrefix (the fields' names' prefix, the id by
+    default). Day, month and year sit on one line (REQ-013), each a whole number checked as text (REQ-007). -#}
+{% from "govuk/components/date-input/macro.njk" import govukDateInput %}
+{% macro dateInput(p) -%}
+{% set errored = " govuk-input--error" if p.error else "" %}
+{{ govukDateInput({ id: p.id, namePrefix: p.namePrefix or p.id,
+  fieldset: { legend: { text: p.legend, classes: "govuk-fieldset__legend--s" } },
+  hint: { text: p.hint } if p.hint else none, errorMessage: { text: p.error } if p.error else false,
+  items: [
+    { name: "day", label: "Day", value: p.day, classes: "govuk-input--width-2" + errored },
+    { name: "month", label: "Month", value: p.month, classes: "govuk-input--width-2" + errored },
+    { name: "year", label: "Year", value: p.year, classes: "govuk-input--width-4" + errored }
+  ] }) }}
+{%- endmacro %}
