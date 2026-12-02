@@ -524,7 +524,7 @@ const callProblems = (made: string[], want: string[]): string[] => (JSON.stringi
 
 // ------------------------------------------------------------------------------------------------ the sources
 
-const SOURCES = ["server/boards.ts", "server/views/boardsWords.ts", "server/views/boardPicture.ts", "tree-govuk/boards.njk", "views/boards/list.njk", "views/board-picture.njk"];
+const SOURCES = ["server/boards.ts", "server/views/boardsWords.ts", "server/views/boardPicture.ts", "tree-govuk/boards.njk", "views/boards/list.njk", "views/boards/board.njk", "views/boards/forms.njk", "views/boards/pages.njk", "views/board-picture.njk"];
 const sourcesOfThePage = (): { name: string; text: string }[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 /** The page does not choose what is drawn: no call in its code removes, cuts, sorts or turns a row round (decision 5). The census's own
@@ -1248,12 +1248,12 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       const real = (await getAs(w, boardOfPath("b-quay"))).text;
       expect(boardProblems(real, w, "b-quay")).toEqual([]);
       expect(boardProblems(real.replace(">A11 (5x5x5)<", "><"), w, "b-quay")).not.toEqual([]);
-      expect(boardProblems(real.replace(/(Unknown male “Tall”[\s\S]*?<td>Person<\/td><td>)OFFICIAL/, "$1"), w, "b-quay")).not.toEqual([]);
+      expect(boardProblems(real.replace(/(Unknown male “Tall”[\s\S]*?<td\b[^>]*>Person<\/td>\s*<td\b[^>]*>)OFFICIAL/, "$1"), w, "b-quay")).not.toEqual([]);
       // A link's end looked up outside the route's items: the end said by an identifier, or as unknown.
-      expect(boardProblems(real.replace(/(<td>KNOWS<\/td><td>Unknown male “Tall”<\/td><td>)Rowan Hale/, "$1n-owner"), w, "b-quay")).not.toEqual([]);
-      expect(boardProblems(real.replace(/(<td>KNOWS<\/td><td>Unknown male “Tall”<\/td><td>)Rowan Hale/, "$1An item you cannot see"), w, "b-quay")).not.toEqual([]);
+      expect(boardProblems(real.replace(/(<td\b[^>]*>KNOWS<\/td>\s*<td\b[^>]*>Unknown male “Tall”<\/td>\s*<td\b[^>]*>)Rowan Hale/, "$1n-owner"), w, "b-quay")).not.toEqual([]);
+      expect(boardProblems(real.replace(/(<td\b[^>]*>KNOWS<\/td>\s*<td\b[^>]*>Unknown male “Tall”<\/td>\s*<td\b[^>]*>)Rowan Hale/, "$1An item you cannot see"), w, "b-quay")).not.toEqual([]);
       // A link drawn twice.
-      const linkRow = /<tr><th scope="row">Seen with<\/th>[\s\S]*?<\/tr>/.exec(real)?.[0] as string;
+      const linkRow = /<tr\b[^>]*>\s*<th scope="row"[^>]*>Seen with<\/th>[\s\S]*?<\/tr>/.exec(real)?.[0] as string;
       expect(linkRow).toBeDefined();
       expect(boardProblems(real.replace(linkRow, `${linkRow}\n${linkRow}`), w, "b-quay")).not.toEqual([]);
       // A hidden item said, as a count, a row or a line.
@@ -1278,12 +1278,12 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       const w = await sourceWorld();
       const real = (await getAs(w, boardOfPath("b-sources"))).text;
       expect(sourceProblems(real)).toEqual([]);
-      const inCell = (said: string): string => real.replace("<td>OFFICIAL</td>", `<td>${said}</td>`);
+      const inCell = (said: string): string => real.replace('<td class="govuk-table__cell">OFFICIAL</td>', `<td class="govuk-table__cell">${said}</td>`);
       for (const value of NOTES_AND_DOCUMENTS) expect(sourceProblems(inCell(value)), value).toContain(`the page holds ${JSON.stringify(value)}`);
       // Anywhere in the whole HTML, not only in a table: a title, an attribute.
       expect(sourceProblems(real.replace("<table", '<table data-from="doc-pilot-log"'))).toContain('the page holds "doc-pilot-log"');
       for (const said of ["No note given", "Source note", "A dataset this case reads"]) expect(sourceProblems(inCell(said)), said).not.toEqual([]);
-      const header = real.replace('<th scope="col">Grading</th>', '<th scope="col">Grading</th><th scope="col">Source note</th>');
+      const header = real.replace('<th scope="col" class="govuk-table__header">Grading</th>', '<th scope="col" class="govuk-table__header">Grading</th><th scope="col">Source note</th>');
       expect(header).not.toBe(real);
       expect(sourceProblems(header)).toContain('the table "Drawn items on this board" says "Source"');
       expect(sourceProblems(real.replace(`>${BOARDS_WORDS.linksCaption}</caption>`, ">Links</caption>"))).not.toEqual([]);
@@ -1370,7 +1370,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       expect(choosingProblems(planted("server/views/boardsWords.ts", (t) => `${t}\nconst x = [].sort();\n`))).not.toEqual([]);
       expect(choosingProblems(planted("server/views/boardsWords.ts", (t) => `${t}\nconst y = [1].slice(0, 1);\n`))).not.toEqual([]);
       expect(choosingProblems(planted("views/boards/list.njk", (t) => t.replace("in view.rows %}", 'in view.rows | sort(attribute="name") %}')))).not.toEqual([]);
-      expect(choosingProblems(planted("tree-govuk/boards.njk", (t) => t.replace("in view.links %}", 'in view.links | reject("odd") %}')))).not.toEqual([]);
+      expect(choosingProblems(planted("views/boards/board.njk", (t) => t.replace("in view.links %}", 'in view.links | reject("odd") %}')))).not.toEqual([]);
     });
 
     it("BD17: the fixture Conduit refuses what the real routes refuse, in their order", async () => {

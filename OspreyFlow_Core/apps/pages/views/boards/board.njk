@@ -1,0 +1,109 @@
+{#- One board (slices GG4a, GG4c to GG4f3; 0.7.5 batch 3, slices B3 and M5), included by `boards.njk`: what a drawing write did, said once
+    (the pack's notification); the board's name, who can see it and when it was made; its picture (`board-picture.njk`), then its drawn
+    items, its loaded items and its links, each a table of the pack's in the order sent, each row's first cell its header; its pictures;
+    the suggested matches, each a suggestion with its tag; its promotions; drawing's links and the reader's own items, each with its
+    three actions named in its own words; and the creator's share (a grey button: not the page's main action) and delete. -#}
+{% from "ui/button.njk" import button %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/table.njk" import table %}
+{% from "ui/tag.njk" import tag %}
+{#- A table of the pack's: `columns` its head, `rows` each [{ text } or { html }], the first cell each row's header. -#}
+{% macro boardTable(caption, columns, rows) %}
+{% set head = [] %}{% for column in columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{{ table({ caption: caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% endmacro %}
+{% if said %}
+{% if (saidMore and saidMore.length) or (saidList and saidList.length) %}
+{% set saidHtml %}<p>{{ said }}</p>{% for line in saidMore %}<p>{{ line }}</p>{% endfor %}{% if saidList and saidList.length %}<h3>{{ words.leftOutTitle }}</h3><dl>{% for l in saidList %}<dt>{{ l.label }}</dt><dd>{{ l.why }}</dd>{% endfor %}</dl>{% endif %}{% endset %}
+{{ notification({ kind: "success", title: words.bannerTitle, html: saidHtml }) }}
+{% else %}{{ notification({ kind: "success", title: words.bannerTitle, text: said }) }}
+{% endif %}
+{% endif %}
+<h1>{{ view.name }}</h1>
+<h2>{{ words.about }}</h2>
+<dl>
+<dt>{{ words.sharedLabel }}</dt><dd>{{ view.shared }}</dd>
+<dt>{{ words.made }}</dt><dd>{{ view.made }}</dd>
+</dl>
+{% if view.withdrawn %}<p>{{ view.withdrawn }}</p>{% endif %}
+{% if view.empty %}
+<p>{{ words.emptyBoard }}</p>
+{% else %}
+{% include "board-picture.njk" %}
+{% if moves %}<p class="board-picture__said" id="board-moves" role="status" aria-live="polite"></p>{% endif %}
+<h2>{{ words.drawnCaption }}</h2>
+{% if view.drawn.length %}
+{% set rows = [] %}{% for r in view.drawn %}{% set row = [{ html: (r.label | escape) ~ '<p>' ~ (words.drawnNote | escape) ~ '</p>' }] %}{% for cell in r.cells %}{% set row = (row.push({ text: cell }), row) %}{% endfor %}{% set rows = (rows.push(row), rows) %}{% endfor %}
+{{ boardTable(words.drawnCaption, words.drawnColumns, rows) }}
+{% if view.watchesUnread %}<p>{{ words.watchesUnread }}</p>{% endif %}
+{% else %}
+<p>{{ words.nothingDrawn }}</p>
+{% endif %}
+<h2>{{ words.loadedCaption }}</h2>
+{% if view.loaded.length %}
+{% set rows = [] %}{% for r in view.loaded %}{% set rows = (rows.push([{ html: (r.label | escape) ~ '<p>' ~ (words.loadedNote | escape) ~ '</p>' }, { text: r.type }, { text: r.marking }]), rows) %}{% endfor %}
+{{ boardTable(words.loadedCaption, words.loadedColumns, rows) }}
+{% else %}
+<p>{{ words.nothingLoaded }}</p>
+{% endif %}
+<h2>{{ words.linksCaption }}</h2>
+{% if view.links.length %}
+{% set rows = [] %}{% for r in view.links %}{% set row = [{ text: r.label }] %}{% for cell in r.cells %}{% set row = (row.push({ text: cell }), row) %}{% endfor %}{% set rows = (rows.push(row), rows) %}{% endfor %}
+{{ boardTable(words.linksCaption, words.linkColumns, rows) }}
+{% else %}
+<p>{{ words.noLinks }}</p>
+{% endif %}
+{% endif %}
+{% if picturesUnread %}<p>{{ words.picturesUnread }}</p>
+{% elif pictures.length %}
+<h2>{{ words.picturesTitle }}</h2>
+<ul>
+{% for p in pictures %}<li><img class="board-picture" src="{{ p.src }}" alt="{{ p.alt }}"></li>
+{% endfor %}</ul>
+{% endif %}
+<h2>{{ words.matchesTitle }}</h2>
+<p>{{ words.matchesLede }}</p>
+{% if matchesUnread %}<p>{{ words.matchesUnread }}</p>
+{% elif matches.suggestions.length %}
+<ul>
+{% for m in matches.suggestions %}<li class="board-match"><p>{{ m.says }} {{ tag({ text: words.suggested, kind: "neutral" }) }}</p>{% if m.same %}<p><a href="{{ m.same }}">{{ m.sameWords }}</a></p><p><a href="{{ m.different }}">{{ m.differentWords }}</a></p>{% endif %}</li>
+{% endfor %}</ul>
+{% else %}<p>{{ words.noneAlike }}</p>
+{% endif %}
+{% if matches and matches.more %}<p>{{ words.moreAlike }}</p>{% endif %}
+<p>{{ words.doesNothing }}</p>
+<h2>{{ words.promotionsTitle }}</h2>
+{% if promotionsUnread %}<p>{{ words.promotionsUnread }}</p>
+{% elif promotions.length %}
+{% set rows = [] %}{% for r in promotions %}{% set row = [{ text: r.label }] %}{% for cell in r.cells %}{% set row = (row.push({ text: cell }), row) %}{% endfor %}{% set rows = (rows.push(row), rows) %}{% endfor %}
+{{ boardTable(words.promotionsTitle, words.promotionsColumns, rows) }}
+{% else %}<p>{{ words.noPromotions }}</p>
+{% endif %}
+{% if view.promoteHref %}<p><a href="{{ view.promoteHref }}">{{ words.promoteLink }}</a></p>{% endif %}
+{% if view.draw %}
+<h2>{{ words.drawTitle }}</h2>
+<ul>
+<li><a href="{{ view.draw.addHref }}">{{ words.addItem }}</a></li>
+{% if view.draw.linkHref %}<li><a href="{{ view.draw.linkHref }}">{{ words.drawLink }}</a></li>
+{% endif %}</ul>
+{% if view.draw.mine.length %}
+<h3>{{ words.yourItems }}</h3>
+<dl class="board-mine">
+{% for m in view.draw.mine %}<dt>{{ m.label }}</dt><dd>{{ m.type }}</dd><dd><ul><li><a href="{{ m.changeHref }}">{{ words.change }} {{ m.label }}</a></li><li><a href="{{ m.pictureHref }}">{{ words.pictureAction }} {{ m.label }}</a></li><li><a href="{{ m.withdrawHref }}">{{ words.withdraw }} {{ m.label }}</a></li></ul></dd>
+{% endfor %}</dl>
+{% endif %}
+{% endif %}
+{% if view.own %}
+{% if view.own.share %}
+<h2>{{ words.shareTitle }}</h2>
+<p>{{ words.shareSentence }}</p>
+<form method="post" action="{{ view.own.here }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="share">
+{{ button({ text: words.shareButton, kind: "secondary" }) }}
+</form>
+{% endif %}
+<p><a href="{{ view.own.confirm }}">{{ words.deleteLink }}</a></p>
+{% endif %}
+<p><a href="{{ view.toBoards }}">{{ words.toBoards }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>

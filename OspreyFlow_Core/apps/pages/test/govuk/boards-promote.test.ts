@@ -180,8 +180,8 @@ function errorSaid(html: string): string[] {
 }
 /** The *Promotions from this board* table's rows: what it added, its status, the dataset, when. */
 const promotionRows = (html: string): string[][] => {
-  const table = /<caption class="caption">Promotions from this board<\/caption>([\s\S]*?)<\/table>/.exec(mainOf(html))?.[1] ?? "";
-  return [...table.matchAll(/<tr><th scope="row">([\s\S]*?)<\/th>([\s\S]*?)<\/tr>/g)].map((r) => [unescape(textOf(r[1] as string)).trim(), ...[...(r[2] as string).matchAll(/<td>([\s\S]*?)<\/td>/g)].map((c) => unescape(textOf(c[1] as string)).trim())]);
+  const table = /<caption\b[^>]*>Promotions from this board<\/caption>([\s\S]*?)<\/table>/.exec(mainOf(html))?.[1] ?? "";
+  return [...table.matchAll(/<tr\b[^>]*>\s*<th scope="row"[^>]*>([\s\S]*?)<\/th>([\s\S]*?)<\/tr>/g)].map((r) => [unescape(textOf(r[1] as string)).trim(), ...[...(r[2] as string).matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((c) => unescape(textOf(c[1] as string)).trim())]);
 };
 const notFoundProblems = (res: { status: number; text: string }, unknown: { status: number; text: string }): string[] =>
   res.status === 404 && unknown.status === 404 && withoutNonce(res.text) === withoutNonce(unknown.text) ? [] : ["not the page of a path nothing serves"];

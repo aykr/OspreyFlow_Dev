@@ -266,7 +266,7 @@ const bannerOf = (html: string): string | undefined =>
 
 /** The labels the reader's own items' summary list holds, in order. */
 const ownListed = (html: string): string[] =>
-  [...mainOf(html).matchAll(/<dt class="govuk-summary-list__key">([\s\S]*?)<\/dt>/g)].map((m) => unescape(textOf(m[1] as string)).trim());
+  [...(/<dl class="board-mine">([\s\S]*?)<\/dl>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<dt>([\s\S]*?)<\/dt>/g)].map((m) => unescape(textOf(m[1] as string)).trim());
 
 // ------------------------------------------------------------------------------------------------ the checks (BD47 plants on each)
 
@@ -1022,7 +1022,7 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
       const page = (await getAs(w, boardOf())).text;
       const mine = [{ label: "Tall man", item: "i-tall" }, { label: "Lark", item: "i-sensitive" }];
       expect(offeredProblems(page, mine, true)).toEqual([]);
-      expect(offeredProblems(page.replace("</dl>", `<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Night crew</dt><dd><a href="${changeOf("i-crew").replaceAll("&", "&amp;")}">Change</a></dd></div></dl>`), mine, true)).not.toEqual([]);
+      expect(offeredProblems(page.replace(/(<dl class="board-mine">[\s\S]*?)<\/dl>/, `$1<dt>Night crew</dt><dd><a href="${changeOf("i-crew").replaceAll("&", "&amp;")}">Change</a></dd></dl>`), mine, true)).not.toEqual([]);
       expect(offeredProblems(page.replace("</main>", "<p>i-tall</p></main>"), mine, true)).not.toEqual([]);
       expect(nothingOfferedProblems(page)).not.toEqual([]);
       const res = await addItem(w, "Person", ASHDOWN);

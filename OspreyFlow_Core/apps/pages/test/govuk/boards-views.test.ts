@@ -50,6 +50,7 @@ describe("the boards templates are in views/, on the pack's components", () => {
     expect(placed("boards/board.njk")).toEqual({ views: true, tree: false, problems: [] });
     const tree = readFileSync(join(PAGES_DIR, "tree-govuk", "boards.njk"), "utf8");
     expect(tree).toContain('{% include "boards/board.njk" %}');
-    expect(tree).not.toMatch(/govuk-summary-list|govuk-tag|<table/);
+    // None of the board's own parts is drawn there: its tables, its suggestions, the reader's own items.
+    expect(tree).not.toMatch(/view\.drawn|view\.loaded|matches\.suggestions|view\.draw\.mine/);
   });
 });

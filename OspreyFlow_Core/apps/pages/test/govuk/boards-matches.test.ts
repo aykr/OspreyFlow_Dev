@@ -149,14 +149,14 @@ const matchPart = (html: string): string => /<h2>Suggested matches in the case&#
 const said = (html: string): { text: string; tagged: boolean }[] =>
   [...matchPart(html).matchAll(/<li class="board-match">([\s\S]*?)<\/li>/g)].map((m) => ({
     text: unescape(textOf((m[1] as string).replace(/<strong class="govuk-tag govuk-tag--grey">[\s\S]*?<\/strong>/, "").replace(/<a\b[\s\S]*?<\/a>/g, ""))).trim(),
-    tagged: new RegExp(`<strong class="govuk-tag govuk-tag--grey">${TAG}</strong>`).test(m[1] as string),
+    tagged: new RegExp(`<strong class="govuk-tag govuk-tag--grey">\\s*${TAG}\\s*</strong>`).test(m[1] as string),
   }));
 /** The drawn items table's Watched column, by the item's label. */
 const watched = (html: string): Record<string, string> => {
-  const table = /<caption class="caption">Drawn items on this board<\/caption>([\s\S]*?)<\/table>/.exec(mainOf(html))?.[1] ?? "";
+  const table = /<caption\b[^>]*>Drawn items on this board<\/caption>([\s\S]*?)<\/table>/.exec(mainOf(html))?.[1] ?? "";
   return Object.fromEntries(
-    [...table.matchAll(/<tr><th scope="row">([\s\S]*?)<p>[\s\S]*?<\/th>([\s\S]*?)<\/tr>/g)].map((r) => {
-      const cells = [...(r[2] as string).matchAll(/<td>([\s\S]*?)<\/td>/g)].map((c) => unescape(textOf(c[1] as string)).trim());
+    [...table.matchAll(/<tr\b[^>]*>\s*<th scope="row"[^>]*>([\s\S]*?)<p>[\s\S]*?<\/th>([\s\S]*?)<\/tr>/g)].map((r) => {
+      const cells = [...(r[2] as string).matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((c) => unescape(textOf(c[1] as string)).trim());
       return [unescape(textOf(r[1] as string)).trim(), cells[3] ?? "(no cell)"];
     }),
   );
@@ -469,7 +469,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
       const want = ["R. Halloran may be the same as Rory Halloran, an item in the case's data (the same passport number, 100%)", "Tall man may be the same as Tallis, an item in the case's data (a name alike, 80%)"];
       expect(suggestionProblems(real, want)).toEqual([]);
       for (const planted of [
-        real.replace(`<strong class="govuk-tag govuk-tag--grey">${TAG}</strong>`, ""),
+        real.replace(new RegExp(`<strong class="govuk-tag govuk-tag--grey">\\s*${TAG}\\s*</strong>`), ""),
         real.replace("</main>", "<p>n-rory</p></main>"),
         real.replace(/<li class="board-match">[\s\S]*?<\/li>/, ""),
       ]) {
@@ -496,7 +496,7 @@ describe("a board's drawn watches and its matches on the GOV.UK tree (scenario B
       const w = await world();
       const real = (await getAs(w, boardOf())).text;
       expect(watched(real)["Night crew"]).toBe("Yes");
-      const planted = real.replace(/(<th scope="row">Night crew<p>[\s\S]*?<\/th>(?:<td>[\s\S]*?<\/td>){3})<td>Yes<\/td>/, `$1<td>${YOURS}</td>`);
+      const planted = real.replace(/(<th scope="row"[^>]*>Night crew<p>[\s\S]*?<\/th>(?:\s*<td\b[^>]*>[\s\S]*?<\/td>){3}\s*)<td\b([^>]*)>Yes<\/td>/, `$1<td$2>${YOURS}</td>`);
       expect(planted).not.toBe(real);
       expect(watched(planted)["Night crew"]).not.toBe("Yes");
       expect(real.replace("</main>", `<p>${BLAKE}</p></main>`)).toMatch(/acct-/);
