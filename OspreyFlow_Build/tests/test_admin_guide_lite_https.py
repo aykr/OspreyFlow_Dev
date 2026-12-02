@@ -3,9 +3,9 @@ ruling R2 of 1 December 2026; rule 12).
 
 Lite is served over HTTPS with a certificate authority the install makes on the computer: the
 install writes `https://ospreyflow.localhost` (`ospreyflow.home.LITE_ORIGIN`), and a named
-deployment `https://<name>.localhost:<port>` (`ospreyflow.deployments.default_address`). The guide said "Lite
-serves plain HTTP" and "Lite has no HTTPS option" after both had stopped being true. Each address is
-read from the code, so the guide and the install cannot disagree again unseen.
+deployment `https://<name>.localhost:<port>` (`ospreyflow.deployments.default_address`). The guide
+said "Lite serves plain HTTP" and "Lite has no HTTPS option" after both had stopped being true. Each
+address is read from the code, so the guide and the install cannot disagree again unseen.
 """
 
 from __future__ import annotations
