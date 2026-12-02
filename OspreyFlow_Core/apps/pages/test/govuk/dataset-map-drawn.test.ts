@@ -384,5 +384,5 @@ describe("the drawing leads the map, its detail beside it (batch 1, slice 4; gap
     expect(boxes(filtered.html).filter((b) => b.key.startsWith("pipeline:")).map((b) => b.key)).toEqual(["pipeline:r-depot-visits"]);
     await checkPage(filtered);
     await checkPage(await worldPage(w, `${PATH}&chosen=pipeline:r-depot-visits`));
-  });
+  }, 20_000); // Three passes of the accessibility check, each a full page.
 });

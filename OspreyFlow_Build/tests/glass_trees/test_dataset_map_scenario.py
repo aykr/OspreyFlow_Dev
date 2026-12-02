@@ -90,6 +90,8 @@ DRAWN_ROWS: dict[str, str] = {
     "DM49": DRAWN_SCRIPTS_OFF_NAME,
     # The whole domain model on the map (batch 1, slice 2; ruling R9).
     **{f"DM{n}": DRAWN_NAME for n in range(50, 61)},
+    # The chosen pipeline's tabs (batch 1, slice 5).
+    **{f"DM{n}": PANEL_NAME for n in range(61, 64)},
 }
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 #: The page's own path, the row's route since slice GS2.
@@ -171,6 +173,10 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the chosen box's detail beside it; marked, joined kept, the rest faded": ("DM58",),
     "a filter on the pipelines drawn, said, the table whole": ("DM59",),
     "the filter with scripts off; every every-page rule": ("DM60",),
+    # The chosen pipeline's tabs (batch 1, slice 5; the gaps' row 22).
+    "the tabs Row template, Checks and Definition; no database commands yet (R6)": ("DM61",),
+    "the Row template tab in words, from the map's own read": ("DM62",),
+    "the Checks tab to the load rules, the Definition tab to the definition": ("DM63",),
 }
 
 #: A row that is a duty of the page with no counterpart in a source says so, with a reason; no other row may.
