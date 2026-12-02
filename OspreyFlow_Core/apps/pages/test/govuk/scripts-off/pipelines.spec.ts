@@ -27,12 +27,12 @@ test.describe("the Pipelines page with scripts switched off", () => {
       await expect(page.getByText("Fed by: step 1, Gate log; step 2, Officer list.")).toBeVisible();
       expect(await tabOrder(page)).toEqual([
         "a: Skip to main content",
-        "a: Ingest Studio",
+        // The place's task name (0.7.5's glossary, REQ-050): stale here until batch 1.
+        "a: Load data",
         "button: Sign out",
         "a: Your account",
-        // Since slice IS4d the pipeline links to its definition, first.
+        // Since slice IS4d the pipeline links to its definition, first. The workspace's link went with the workspace (0.7.5, D3).
         "a: Definition",
-        "a: To change one, open the Studio in the workspace",
         "a: Step 1 Source Gate log",
         "a: Step 2 Source Officer list",
         "a: Step 3 Join Visits with officers",

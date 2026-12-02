@@ -7,7 +7,8 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { CASE_ID, FRAME_TAB_ORDER, OTHER_CASE, openStudio, withStudio } from "../studioServer.js";
+import { DATASET_NAME } from "../../support/studioWorld.js";
+import { CASE_ID, FRAME_TAB_ORDER, OTHER_CASE, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -21,19 +22,22 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
   test("GF1 (SF6): Tab reaches the switch, the help, the reminder and the five places, in order", async ({ page }) => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ingest Studio");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Load data · ${DATASET_NAME}`);
       expect(await tabOrder(page)).toEqual(FRAME_TAB_ORDER);
     });
   });
 
-  test("GF2 (SF2): the select switches the dataset when it changes, and Switch dataset is there for the same press", async ({ page }) => {
+  test("GF2 (SF2): the arrow keys choose the other dataset among the radios, and Enter on Switch dataset switches to it", async ({ page }) => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
-      await expect(page.getByRole("button", { name: "Switch dataset" })).toBeVisible();
-      await page.getByLabel("Dataset", { exact: true }).focus();
-      // The other dataset by type-ahead ("S": Second dataset), which picks on a closed select on every platform. ArrowDown
-      // does not: on macOS it opens the list and the value stays.
-      await page.keyboard.type("S");
+      // Radios (batch 1, slice 14; REQ-006): choosing one does not navigate on its own, as GOV.UK advises; the button switches.
+      await page.getByRole("radio", { name: DATASET_NAME }).focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(page.getByRole("radio", { name: OTHER_DATASET_NAME })).toBeChecked();
+      expect(page.url()).toBe(`${base}/studio?case=${CASE_ID}`);
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Switch dataset" })).toBeFocused();
+      await page.keyboard.press("Enter");
       await page.waitForURL(`${base}/studio?case=${OTHER_CASE}`);
       await expect(page.getByText("Working through the case “Other work”")).toBeVisible();
     });
@@ -43,10 +47,11 @@ test.describe("the GOV.UK Studio frame by keyboard", () => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
       const before = page.url();
-      await page.locator("#studio-help > summary").focus();
+      const help = page.locator("details", { has: page.locator("summary", { hasText: "Roles, teams and Authors" }) });
+      await help.locator("summary").focus();
       await page.keyboard.press("Enter");
-      await expect(page.locator("#studio-help")).toHaveAttribute("open", "");
-      await expect(page.locator("#studio-help").getByText("data_engineer")).toBeVisible();
+      await expect(help).toHaveAttribute("open", "");
+      await expect(help.getByText("data_engineer")).toBeVisible();
       expect(page.url()).toBe(before);
     });
   });

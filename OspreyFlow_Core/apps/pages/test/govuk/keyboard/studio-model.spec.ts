@@ -67,9 +67,10 @@ test.describe("the Model step on the GOV.UK tree by keyboard", () => {
         await pin.focus();
         await page.keyboard.press("ControlOrMeta+A");
         await page.keyboard.type("5");
-        await page.locator("#studio-help > summary").focus();
+        const help = page.locator("details", { has: page.locator("summary", { hasText: "Roles, teams and Authors" }) });
+        await help.locator("summary").focus();
         await page.keyboard.press("Enter");
-        await expect(page.locator("#studio-help")).toHaveAttribute("open", "");
+        await expect(help).toHaveAttribute("open", "");
         await expect(pin).toHaveValue("5");
       },
       MODEL_PERSON,

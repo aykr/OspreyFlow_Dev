@@ -53,8 +53,7 @@ export const SOURCES_TAB_ORDER = [
   "a: Load data",
   "button: Sign out",
   "a: Your account",
-  "select: Dataset",
-  "button: Switch dataset",
+  // One dataset: named in the heading, no switch (batch 1, slice 14).
   "summary: Roles, teams and Authors",
   "a: 1 Model",
   "a: 2 Sources",

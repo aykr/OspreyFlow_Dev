@@ -46,7 +46,7 @@
 {% if help.rights %}<ul>{% for right in help.rights %}<li>{{ right }}</li>{% else %}<li>{{ words.help.nothing }}</li>{% endfor %}</ul>
 {% else %}<p>{{ words.rightsUnreadable }}</p>{% endif %}
 {%- endset -%}
-{{ frameDetails({ summary: words.help.title, html: helpHtml }) }}
+{{ frameDetails({ id: "studio-help", summary: words.help.title, html: helpHtml }) }}
 {% if f.pipelinesProblem %}{% if f.pipelinesProblem.refused %}<p role="note">{{ f.pipelinesProblem.words }}</p>{% else %}<p role="alert">{{ f.pipelinesProblem.words }}</p>{% endif %}{% endif %}
 {% if f.openingNote %}<div role="status">{{ frameInset({ text: f.openingNote }) }}</div>{% endif %}
 {% if f.reminder %}<div class="studio-proposals-reminder">{{ frameInset({ html: '<p><a href="' + (f.reminder.href | escape) + '" aria-describedby="studio-proposals-tip">' + (f.reminder.text | escape) + '</a></p><p id="studio-proposals-tip" role="note">' + (f.reminder.tip | escape) + '</p>' }) }}</div>

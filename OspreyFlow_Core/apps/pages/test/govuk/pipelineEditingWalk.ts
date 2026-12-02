@@ -190,7 +190,9 @@ export async function actionsWalk(page: Page, base: string): Promise<void> {
   await page.goto(`${base}/session/sign-in`);
   await page.goto(`${base}/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit#editor`);
   await expect(page.locator(":target")).toBeFocused();
-  // The actions come first in the editor, before its changes: the next Tab is Test.
+  // Back to the dataset map first (batch 1, slice 8), then the actions, before the editor's changes: the second Tab is Test.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Back to the dataset map" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Test", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");

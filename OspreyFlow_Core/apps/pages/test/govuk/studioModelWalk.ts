@@ -67,10 +67,12 @@ export async function focusedName(page: Page): Promise<string> {
 
 export async function modelTabOrder(page: Page): Promise<string[]> {
   const seen: string[] = [];
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 60; i += 1) {
     await page.keyboard.press("Tab");
     const name = await focusedName(page);
-    if (name === "(page)" || seen.includes(name)) break;
+    // The page wrapped round to its first stop, or left: two stops may share a name (the link form's two ends both start with
+    // the same entity type: batch 1), so a repeat alone is not the end.
+    if (name === "(page)" || name === seen[0]) break;
     seen.push(name);
   }
   return seen;
@@ -85,8 +87,7 @@ export const MODEL_TAB_ORDER: string[] = [
   "a: Load data",
   "button: Sign out",
   "a: Your account",
-  "select: Dataset",
-  "button: Switch dataset",
+  // One dataset: named in the heading, no switch (batch 1, slice 14).
   "summary: Roles, teams and Authors",
   "a: 1 Model",
   "a: 2 Sources",
@@ -102,6 +103,17 @@ export const MODEL_TAB_ORDER: string[] = [
   PIN("Cyber threat analytics (STIX 2.1)"),
   "button: Save draft",
   "button: Discard draft",
+  // Batch 1, slice 1: the draft's holder adds an entity type, then a link type (each radio group is one stop, at its first choice).
+  "input: Name of the entity type",
+  "input: Person",
+  "input: Identifiers (optional)",
+  "input: Find a record already held by (optional)",
+  "input: Use the record already held",
+  "button: Add the entity type",
+  "input: Name of the link type",
+  "input: Location",
+  "input: Location",
+  "button: Add the link type",
   // Slice IS2c1: under the live model's table, the link to the version history.
   "a: See the version history",
   ...FOOTER_TAB_STOPS,
