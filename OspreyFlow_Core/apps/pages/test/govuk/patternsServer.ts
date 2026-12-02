@@ -3,6 +3,8 @@
  * and scripts-off specs (slice GG4i1; scenario PQ17). The world is `patternsWorld.json`'s, read by the analyst, who holds the case at the
  * Editor level, so the add and the save are offered. The fixture refuses as the real routes do.
  */
+import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
@@ -24,11 +26,15 @@ export const ASKED = (WORLD.asks["lines"] as { question: string }).question;
  * `ask_model`, so the form is offered above the pattern; GG4i1's list gained these two), the part's type and its button, the find's words
  * and its button, each saved pattern's *Load*, the way to start again, the way back to the case and the way back to Home. */
 export const EMPTY_TAB_ORDER = [
+  // The frame's stops, as every other GOV.UK page's walk lists them since the 0.7.5 foundation (batch 2 brings this list up to date).
   "a: Skip to main content",
+  ...GLASS_PLACE_STOPS,
   "button: Sign out",
+  "a: Your account",
   "input: ",
   "button: Propose a pattern",
-  "select: EndpointPersonOrder",
+  // Batch 2 (0.7.5, REQ-006): three types are radios; the group is one stop, its chosen radio.
+  "input: ",
   "button: Add the part",
   "input: ",
   "button: Find",
@@ -36,6 +42,7 @@ export const EMPTY_TAB_ORDER = [
   "a: Start again",
   "a: Back to the case",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];
 
 /** Tab through the builder once and say each stop as `helpServer.ts`'s `tabOrder` says it, stopping when focus leaves the page or comes back
