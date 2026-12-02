@@ -72,6 +72,22 @@ const puts = (w: World) => w.conduit.calls.filter((c) => c.method === "PUT" && c
 
 const VEHICLE = { type_name: "Vehicle", pole_class: "object", identifiers: "registration, vin", match_on: "registration", on_match: "reference" };
 
+/** The link form: its fields by name (each a radio's values, a select's options, or a text field's value). */
+function linkForm(html: string): { fields: Map<string, string[]>; buttons: string[] } | undefined {
+  const doc = new JSDOM(html).window.document;
+  const form = Array.from(doc.querySelectorAll("form")).find((f) => f.querySelector("input[name='action'][value='add-link-type']"));
+  if (!form) return undefined;
+  const fields = new Map<string, string[]>();
+  for (const el of Array.from(form.querySelectorAll("input:not([type='hidden']), select"))) {
+    const name = el.getAttribute("name") ?? "";
+    const values = el.tagName === "SELECT" ? Array.from(el.querySelectorAll("option")).map((o) => o.getAttribute("value") ?? "").filter((v) => v !== "") : [el.getAttribute("value") ?? ""];
+    fields.set(name, [...(fields.get(name) ?? []), ...values]);
+  }
+  return { fields, buttons: Array.from(form.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim()) };
+}
+
+const LINK = { link_name: "Registered to", from_type: "Vessel", to_type: "Person" };
+
 describe("adding an entity type on the Model step (slice 1)", () => {
   it("AT1: the draft's holder is offered the form: name, the five classes as radios, identifiers and the matching rule", async () => {
     const w = await make();
@@ -154,5 +170,63 @@ describe("adding an entity type on the Model step (slice 1)", () => {
     expect(after.status).toBe(200);
     expect(puts(w)).toHaveLength(1);
     expect(announced(after.html)).toContain("Vehicle is added to the draft");
+  });
+});
+
+describe("adding a link type on the Model step (slice 1; ruling R9: its name and its two ends)", () => {
+  it("AT8: the draft's holder is offered the link form: a name, and the entity type it goes from and to, chosen from the model's and the draft's", async () => {
+    const w = await make();
+    const form = linkForm((await w.get(PATH)).text);
+    expect(form?.buttons).toEqual(["Add the link type"]);
+    // The deployment's entity types (the fake's: Person, Vehicle, Location) and the draft's own (Berth, Vessel), in name order.
+    const ends = ["Berth", "Location", "Person", "Vehicle", "Vessel"];
+    expect(form?.fields.get("from_type")).toEqual(ends);
+    expect(form?.fields.get("to_type")).toEqual(ends);
+    expect([...(form?.fields.keys() ?? [])]).toEqual(["link_name", "from_type", "to_type"]);
+  });
+
+  it("AT9: the link type is added with its ends, named as the store keeps a link (REGISTERED_TO), and the result announced", async () => {
+    const w = await make();
+    const res = await w.post("/studio/model", { case: CASE_ID, action: "add-link-type", expected_version: "2", expected_revision: REV, ...LINK });
+    expect(res.status).toBe(200);
+    const sent = puts(w);
+    expect(sent).toHaveLength(1);
+    expect((sent[0]?.["extensions"] as unknown[]).at(-1)).toEqual(
+      ext({ name: "REGISTERED_TO", kind: "link_type", added_in: 2, from_type: "Vessel", to_type: "Person" }),
+    );
+    expect(announced(res.text)).toContain("REGISTERED_TO, from Vessel to Person, is added to the draft, version 2.");
+  });
+
+  it("AT10: a missing name or end is said at its own field and in the summary, and nothing is sent", async () => {
+    const w = await make();
+    const res = await w.post("/studio/model", { case: CASE_ID, action: "add-link-type", expected_version: "2", expected_revision: REV, link_name: "", from_type: "", to_type: "" });
+    expect(res.status).toBe(422);
+    expect(puts(w)).toEqual([]);
+    await checkPage({ html: res.text, url: PATH });
+    const summary = Array.from(new JSDOM(res.text).window.document.querySelectorAll(".govuk-error-summary a")).map((a) => [a.getAttribute("href"), (a.textContent ?? "").trim()]);
+    expect(summary).toEqual([
+      ["#link_name", "Enter the name of the link type"],
+      ["#from_type", "Choose the entity type the link goes from"],
+      ["#to_type", "Choose the entity type the link goes to"],
+    ]);
+  });
+
+  it("AT11: an end the store does not know is refused in the store's words, and what was typed is kept", async () => {
+    const w = await make();
+    const res = await w.post("/studio/model", { case: CASE_ID, action: "add-link-type", expected_version: "2", expected_revision: REV, ...LINK, to_type: "Quay" });
+    expect(res.status).toBe(409);
+    expect(textOf(res.text)).toContain("REGISTERED_TO goes to Quay, which is no entity type in the core, the packs or this draft");
+    expect(new JSDOM(res.text).window.document.querySelector<HTMLInputElement>("input[name='link_name']")?.getAttribute("value")).toBe("Registered to");
+  });
+
+  it("AT12: with scripts off the link form is sent as served, and a name already in the draft is refused at its field", async () => {
+    const w = await make();
+    const page = await worldPage(w, PATH);
+    const after = await submit(page, { button: "Add the link type" }, LINK);
+    expect(after.status).toBe(200);
+    expect(puts(w)).toHaveLength(1);
+    const twice = await w.post("/studio/model", { case: CASE_ID, action: "add-link-type", expected_version: "2", expected_revision: String(w.conduit.models.get(DATASET)?.draft?.revision), ...LINK });
+    expect(twice.status).toBe(422);
+    expect(textOf(twice.text)).toContain("REGISTERED_TO is already in the draft: choose another name");
   });
 });
