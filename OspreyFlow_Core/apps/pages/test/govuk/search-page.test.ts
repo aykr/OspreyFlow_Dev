@@ -81,7 +81,8 @@ describe("the case's search page through the kit", () => {
       expect(page.status, name).toBe(status);
       await expect(checkPage(page), name).resolves.toBeUndefined();
     }
-  });
+    // Nine pages opened and each checked for accessibility: past the five-second default under a loaded run.
+  }, 60_000);
 
   it("SR1b: the page and the add's answer page are drawn from views/ on the pack's components: one main action per form, no raw control or product class", async () => {
     for (const name of ["search", "graph-seed"]) {

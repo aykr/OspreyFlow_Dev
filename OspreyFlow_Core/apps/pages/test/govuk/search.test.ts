@@ -381,7 +381,7 @@ function countProblems(html: string, exact: boolean, total: string, counted: str
 function errorProblems(html: string, message: string, field: string): string[] {
   const main = mainOf(html);
   const found: string[] = [];
-  const summary = /<div class="error-summary" role="alert">([\s\S]*?)<\/div>/.exec(main)?.[1] ?? "";
+  const summary = /<div class="govuk-error-summary"[^>]*>\s*<div role="alert">([\s\S]*?)<\/ul>/.exec(main)?.[1] ?? "";
   if (!unescape(textOf(summary)).includes("There is a problem")) found.push("there is no error summary");
   if (!summary.includes(`<a href="#${field}">`) || !unescape(textOf(summary)).includes(message)) found.push(`the summary does not say ${JSON.stringify(message)} with a link to #${field}`);
   if (!new RegExp(`\\sid="${field}"`).test(main)) found.push(`nothing on the page has the id ${field}`);
@@ -738,7 +738,7 @@ async function censusProblems(census: Census): Promise<string[]> {
 
 // ------------------------------------------------------------------------------------------------ the sources
 
-const SOURCES = ["server/search.ts", "server/views/searchWords.ts", "tree-govuk/search.njk"];
+const SOURCES = ["server/search.ts", "server/views/searchWords.ts", "views/search.njk"];
 const sourcesOfThePage = (): { name: string; text: string }[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 /** The page does not choose what is drawn: no call in its code removes, cuts, sorts or turns a result round (decision 5, rule 3). */
@@ -1167,7 +1167,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
   });
 
   describe("SP17: each check is red against the real page with one thing changed", () => {
-    const rowsOf = (html: string): string[] => [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? "").matchAll(/<tr>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+    const rowsOf = (html: string): string[] => [...(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? "").matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
     const planted = (real: string, plants: [string, string][], problems: (html: string) => string[]): void => {
       expect(problems(real)).toEqual([]);
       for (const [label, html] of plants) {
@@ -1181,7 +1181,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       const real = (await getAs(w, pageOf("c-harbour", { q: "kestrel" }))).text;
       const rows = rowsOf(real);
       expect(rows).toHaveLength(5);
-      const withRows = (next: string[]): string => real.replace(rows.join("\n"), next.join("\n"));
+      const withRows = (next: string[]): string => real.replace(/(<tbody\b[^>]*>)[\s\S]*?(<\/tbody>)/, (_whole, open: string, close: string) => `${open}${next.join("\n")}${close}`);
       planted(
         real,
         [
@@ -1218,7 +1218,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       planted(
         refused,
         [
-          ["a 422 shown as no results", refused.replace(/<div class="error-summary"[\s\S]*?<\/div>/, `<p>${SEARCH_WORDS.none}</p>`)],
+          ["a 422 shown as no results", refused.replace(/<div class="govuk-error-summary"[\s\S]*?<\/ul>/, `<p>${SEARCH_WORDS.none}</p>`)],
           ["an empty table", refused.replace("</main>", "<table></table></main>")],
         ],
         (html) => errorProblems(html, "Enter the words to search for", "search-words"),
@@ -1252,8 +1252,8 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       planted(
         real,
         [
-          ["a record's id in a cell", real.replace("<td>Organisation</td>", "<td>Organisation nd-7f3a-vessel</td>")],
-          ["a record's id in a hook", real.replace("<tr><th", '<tr data-id="nd-0aa1-memo"><th')],
+          ["a record's id in a cell", real.replace('<td class="govuk-table__cell">Organisation</td>', '<td class="govuk-table__cell">Organisation nd-7f3a-vessel</td>')],
+          ["a record's id in a hook", real.replace(/<tbody\b[^>]*>\s*<tr class="govuk-table__row">/, '<tbody><tr class="govuk-table__row" data-id="nd-0aa1-memo">')],
           ["a dataset's id as its name", real.replace("<li>Quay ledger</li>", "<li>ds-quay</li>")],
         ],
         (html) => idProblems(html, ["nd-7f3a-vessel", "nd-0aa1-memo"], ["c-harbour", "ds-quay"]),
@@ -1282,9 +1282,9 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
         real,
         [
           // The search form's own button, not the layout's sign-out, which comes first on the page.
-          ["the submit out of the tab order", real.replace('<button type="submit" class="btn btn--primary"', '<button type="submit" tabindex="-1" class="btn btn--primary"')],
-          ["a button that submits nothing", real.replace('<button type="submit" class="btn btn--primary"', '<button type="button" class="btn btn--primary"')],
-          ["a field with no label", real.replace(/<label for="search-words">[\s\S]*?<\/label>/, "")],
+          ["the submit out of the tab order", real.replace('<button type="submit" data-prevent-double-click="true" class="govuk-button" data-module="govuk-button"', '<button type="submit" tabindex="-1" data-prevent-double-click="true" class="govuk-button" data-module="govuk-button"')],
+          ["a button that submits nothing", real.replace('<button type="submit" data-prevent-double-click="true" class="govuk-button" data-module="govuk-button"', '<button type="button" data-prevent-double-click="true" class="govuk-button" data-module="govuk-button"')],
+          ["a field with no label", real.replace(/<label class="govuk-label" for="search-words">[\s\S]*?<\/label>/, "")],
           ["the words cut", real.replace('id="search-words"', 'id="search-words" maxlength="200"')],
           ["a POST form", real.replace('method="get"', 'method="post"')],
           ["a table with no caption", real.replace(/<caption[\s\S]*?<\/caption>/, "")],
@@ -1356,7 +1356,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       const change = (name: string, add: (text: string) => string): { name: string; text: string }[] => sources.map((s) => (s.name === name ? { ...s, text: add(s.text) } : s));
       expect(choosingProblems(change("server/views/searchWords.ts", (t) => `${t}\nexport const x = [].sort();\n`))).not.toEqual([]);
       expect(choosingProblems(change("server/search.ts", (t) => `${t}\nexport const y = [].filter(Boolean);\n`))).not.toEqual([]);
-      expect(choosingProblems(change("tree-govuk/search.njk", (t) => `${t}\n{% for r in view.rows | sort(attribute="label") %}{% endfor %}`))).not.toEqual([]);
+      expect(choosingProblems(change("views/search.njk", (t) => `${t}\n{% for r in view.rows | sort(attribute="label") %}{% endfor %}`))).not.toEqual([]);
     });
 
     it("SP17: the fixture Conduit refuses what the real route refuses, in its order", async () => {

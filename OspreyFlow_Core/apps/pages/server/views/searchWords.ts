@@ -51,6 +51,8 @@ export const SEARCH_WORDS = {
   unnamedDataset: "A dataset not named here",
   none: "No results match this search.",
   nonePage: "There are no results on this page.",
+  /** REQ-040: an empty result's next step, a search begun again. */
+  again: "Start a new search",
   pages: "Pages",
   previous: "Previous page",
   next: "Next page",
@@ -334,6 +336,8 @@ export interface ResultsView {
   caption: string;
   rows: ResultRow[];
   nothing: string | undefined;
+  /** REQ-040: where "Start a new search" goes when there is nothing to show: this case's search, nothing chosen. */
+  again: string;
   page: string;
   previous: string | undefined;
   next: string | undefined;
@@ -418,6 +422,7 @@ export function resultsView(caseId: string, chosen: Chosen, response: SearchResp
       datasets: datasetNames(result.datasets, names),
     })),
     nothing: response.results.length > 0 ? undefined : response.page === 1 ? SEARCH_WORDS.none : SEARCH_WORDS.nonePage,
+    again: `/cases/search?${new URLSearchParams({ case: caseId }).toString()}`,
     page: SEARCH_WORDS.page(response.page),
     previous: response.page > 1 ? searchHref(caseId, chosen, response.page - 1) : undefined,
     // Only the route's `more` says there is another page: never worked out from a count.

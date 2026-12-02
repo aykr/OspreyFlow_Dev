@@ -253,6 +253,6 @@ describe("Add to the case's graph on a search hit (scenario GW and SP)", () => {
     expect(addFormsOf(page.replace(/<form method="post"[^>]*class="search-add">[\s\S]*?<\/form>/, ""))).toHaveLength(1);
     const viewer = (await getAs(w, searchPath("c-viewer"))).text;
     expect(addFormsOf(viewer)).toEqual([]);
-    expect(addFormsOf(viewer.replace("</td></tr>", '</td></tr><form method="post" action="/cases/search?case=c-viewer" class="search-add"><input type="hidden" name="node" value="n-pier-office"><button aria-label="Add Pier office to the case\'s graph">Add</button></form>'))).not.toEqual([]);
+    expect(addFormsOf(viewer.replace("</tbody>", '<form method="post" action="/cases/search?case=c-viewer" class="search-add"><input type="hidden" name="node" value="n-pier-office"><button aria-label="Add Pier office to the case\'s graph">Add</button></form></tbody>'))).not.toEqual([]);
   });
 });
