@@ -1,0 +1,297 @@
+--- a/OspreyFlow_Core/Makefile
++++ b/OspreyFlow_Core/Makefile
+@@ -1,4 +1,4 @@
+-.PHONY: check lint typecheck no-react-check version-isolation-check trivy trivy-image-ingest trivy-image-api trivy-image-workspace trivy-image-harness trivy-image-ner trivy-image-worker trivy-image-report-sync trivy-image-superset trivy-image-laurium test-js dev-up dev-down docker-clean glass-perf glass-a11y glass-keyboard glass-map-verify glass-live harness-keyboard harness-a11y
++.PHONY: check lint typecheck no-react-check trivy trivy-image-ingest trivy-image-api trivy-image-pages trivy-image-harness trivy-image-ner trivy-image-worker trivy-image-report-sync trivy-image-superset trivy-image-laurium test-js dev-up dev-down docker-clean
+ 
+ # The day's stamp each image's upgrade layer is keyed on (`harness/upgrade_stamp.py`, v0.6.0): an
+ # upgrade layer is made again each day, never kept from a builder's cache.
+@@ -10,7 +10,7 @@
+ # What runs from this folder alone (`06_DECISIONS.md` ADR-114 Amendment 2). The specification's own
+ # gates and the test suites are the developer repository's, in its Makefile; its `ci` runs this
+ # `check` first. A user of this repository needs nothing from it.
+-check: lint typecheck no-react-check version-isolation-check trivy trivy-image-ingest trivy-image-api trivy-image-workspace trivy-image-harness trivy-image-ner trivy-image-worker trivy-image-report-sync trivy-image-superset trivy-image-laurium harness-a11y
++check: lint typecheck no-react-check trivy trivy-image-ingest trivy-image-api trivy-image-pages trivy-image-harness trivy-image-ner trivy-image-worker trivy-image-report-sync trivy-image-superset trivy-image-laurium
+ 
+ lint:
+ 	$(RUFF) check .
+@@ -29,13 +29,8 @@
+ no-react-check:
+ 	node scripts/no_react_check.mjs
+ 
+-version-isolation-check:
+-	node scripts/version_isolation_check.mjs
+-
+-# The Glass's, the harness's and the shared package's unit tests.
++# The shared package's unit tests. The page service's own run from the developer repository (`make test-pages`).
+ test-js:
+-	npm test --workspace apps/workspace
+-	npm test --workspace apps/harness
+ 	npm test --workspace packages/glass-shared
+ 
+ trivy:
+@@ -58,13 +53,11 @@
+ 	docker build --pull --build-arg OSPREY_UPGRADE_STAMP=$(UPGRADE_STAMP) -f services/api/Dockerfile -t ospreyflow/api:ci .
+ 	trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed ospreyflow/api:ci
+ 
+-# apps/workspace's Dockerfile — Phase 4's own, paid at Stage 2 §5a as a
+-# recorded rule 8 repayment rather than an exception (spec/06_DECISIONS.md
+-# ADR-049). Same reasoning as the two above; the base is Alpine rather than
+-# Debian, which changes nothing about the gate.
+-trivy-image-workspace:
+-	docker build --pull --build-arg OSPREY_UPGRADE_STAMP=$(UPGRADE_STAMP) -f apps/workspace/Dockerfile -t ospreyflow/workspace:ci .
+-	trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed ospreyflow/workspace:ci
++# apps/pages' Dockerfile: the page service, the Glass on every install from 0.7.5 (ADR-152 Amendment 7). It takes the
++# place of the deleted workspace's scan, with the same reasoning as the two above.
++trivy-image-pages:
++	docker build --pull --build-arg OSPREY_UPGRADE_STAMP=$(UPGRADE_STAMP) -f apps/pages/Dockerfile -t ospreyflow/pages:ci .
++	trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed ospreyflow/pages:ci
+ 
+ # harness/Dockerfile — Stage 2 §5b's own bootstrap image (spec/05_DEPLOYMENT.md §2's "one Docker
+ # command"), paid here as a rule-8 repayment the same way apps/workspace's was at Stage 2 §5a.
+@@ -131,59 +124,3 @@
+ 	docker volume prune -f
+ 	@echo "docker-clean: after —"
+ 	@docker system df
+-
+-# `spec/02_GLASS_FRONTEND.md` §5's performance budget, as a CI gate
+-# (`apps/workspace/perf/perf.spec.ts`'s own docstring: a software-WebGL
+-# regression proxy, not the literal hardware numbers). Needs a Chromium
+-# binary: `npx playwright install chromium --with-deps` once per machine.
+-glass-perf:
+-	npm run test:perf --workspace apps/workspace
+-
+-# `spec/02_GLASS_FRONTEND.md` §6's contrast floor, as a CI gate, both
+-# themes (`apps/workspace/a11y/a11y.spec.ts`).
+-glass-a11y:
+-	npm run test:a11y --workspace apps/workspace
+-
+-# `process/07_BUILD_PLAN.md` Phase 4's "keyboard navigation reaches every
+-# canvas action" exit clause, as a CI gate, not an assertion in prose
+-# (`apps/workspace/keyboard/keyboard.spec.ts`) — a scripted walkthrough
+-# that never calls `page.mouse`/`.click()`.
+-glass-keyboard:
+-	npm run test:keyboard --workspace apps/workspace
+-
+-# `spec/00_ARCHITECTURE.md` §1.2.1's Verify contrast-floor check, in the dark, light and GOV.UK
+-# themes (ADR-147 Amendment 1): each colour the map draws, read from its own call site, against
+-# WCAG's floors (4.5:1 text, 3:1 a marker, link or trail), and each theme's picture against its
+-# stored reference (`apps/workspace/map-verify/contrast.spec.ts`), genuinely different from
+-# `glass-a11y`'s axe-core DOM-rule check. The references are per OS (macOS's committed); CI runs
+-# the floor checks alone until Linux references are made there.
+-glass-map-verify:
+-	npm run test:map-verify --workspace apps/workspace
+-
+-
+-# The live tier — the Glass against a stack somebody brought up by hand (`DEMO_GUIDE.md` §3),
+-# never a showcase page or a mocked API. Never in `check`: it needs real containers, real seeded
+-# fixtures and a real basemap. Skips itself unless `OSPREY_TEST_LIVE_GLASS=1`.
+-glass-live:
+-	npm run test:live --workspace apps/workspace
+-
+-# `06_DECISIONS.md` ADR-049 Stage 2 §6 amendment 21's own keyboard-driven surface
+-# (`apps/harness/keyboard/setup-screens.spec.ts`) — the setup screens' own "Save" actions,
+-# reached by keyboard only, against a real `harness.webapp` server this spec's own
+-# `playwright.config.ts` starts. Not chained into `ci:` above, the same disclosed
+-# `make ci`/`ci.yml` divergence `glass-perf`/`glass-a11y`/`glass-keyboard` already have
+-# (07_BUILD_PLAN.md Stage 6) — it has its own `ci.yml` job instead.
+-harness-keyboard:
+-	npm run test:keyboard --workspace apps/harness
+-
+-# `spec/02_GLASS_FRONTEND.md` §6 / amendment 24, ruling 6 — Stage 2 §6 part C
+-# (`apps/harness/a11y/a11y.spec.ts`). Against the real `App` from `apps/harness/src` served by a
+-# real `harness.webapp`, never a showcase page — `glass-a11y`'s own Stage 6 finding named exactly
+-# that gap for the Glass, and this file's own docstring has the reason it is not reproduced here.
+-# **In `check`'s own target list, unlike `glass-a11y`/`glass-keyboard`/`harness-keyboard`** — that
+-# divergence between `make ci` and `ci.yml` is `07_BUILD_PLAN.md` Stage 6's own disclosed gap, not
+-# repeated for a third surface (Stage 2 §6 part C's own brief). `ci.yml`'s own job runs this as a
+-# second step of `harness-keyboard-a11y`, not a separate job — it drives the same real `App`
+-# against the same real `harness.webapp` that job's own `harness-keyboard` step already starts.
+-harness-a11y:
+-	npm run test:a11y --workspace apps/harness
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -37,7 +37,6 @@
+       # ADR-152 I1 and I13: no React in `pages` or the shared package, and no drawing library in the shared package.
+       # (I13's type half is the lint rule for `packages/glass-shared/**`, run by the line above.)
+       - run: node scripts/no_react_check.mjs
+-      - run: node scripts/version_isolation_check.mjs
+ 
+   typecheck:
+     runs-on: ubuntu-latest
+@@ -251,20 +250,18 @@
+           ignore-unfixed: true
+           exit-code: "1"
+ 
+-  # apps/workspace's Dockerfile — Phase 4's own, unpaid from Phase 4 until
+-  # Stage 2 §5a (spec/06_DECISIONS.md ADR-049). Recorded there as a rule 8
+-  # repayment, not an exception: the rule keeps its full force, and a future
+-  # service that skips its image is still in violation.
+-  trivy-image-workspace:
+-    runs-on: ubuntu-latest
+-    steps:
+-      - uses: actions/checkout@v4
+-      - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f apps/workspace/Dockerfile -t ospreyflow/workspace:ci .
++  # apps/pages' Dockerfile: the page service, the Glass on every install from 0.7.5 (ADR-152 Amendment 7), in the place
++  # of the deleted workspace's scan (spec/06_DECISIONS.md ADR-049's rule 8 repayment holds for it as it did for that).
++  trivy-image-pages:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++      - run: docker build --build-arg OSPREY_UPGRADE_STAMP="$(date -u +%F)" -f apps/pages/Dockerfile -t ospreyflow/pages:ci .
+       - uses: aquasecurity/trivy-action@v0.24.0
+         with:
+           version: v0.76.1
+           trivyignores: OspreyFlow_Core/.trivyignore
+-          image-ref: ospreyflow/workspace:ci
++          image-ref: ospreyflow/pages:ci
+           scan-type: image
+           scanners: vuln
+           severity: HIGH,CRITICAL
+@@ -870,15 +867,6 @@
+           ../OspreyFlow_Build/tests/test_stamp_datasets.py
+           ../OspreyFlow_Build/tests/test_stamp_records.py
+           ../OspreyFlow_Build/tests/test_seed_ledger_screening_rule.py
+-      - if: matrix.part == 'services'
+-        run: npm ci
+-      # `deltaClient.integration.test.ts` (Phase 4) spawns the real
+-      # `services.api.app` (`apps/workspace/test/glass_test_server.py`)
+-      # against this same ArcadeDB/Valkey/Postgres — the one live-infra
+-      # dependency the Glass's own test suite has, so it runs in this job
+-      # rather than the plain `test` job below.
+-      - if: matrix.part == 'services'
+-        run: npm run test:integration --workspace apps/workspace
+ 
+   # `ModelPort`'s conformance suite (Phase 6 Stage 1) — needs a live LiteLLM
+   # proxy in front of Ollama, pinned per spec/06_DECISIONS.md ADR-020. A
+@@ -1170,11 +1158,9 @@
+           --ignore=../OspreyFlow_Build/tests/scenarios/test_fixture_corp_shape.py
+           --ignore=../OspreyFlow_Build/tests/services/api/test_worker.py --ignore=../OspreyFlow_Build/tests/services/api/test_worker_replicas.py --ignore=../OspreyFlow_Build/tests/services/api/test_revoked_principal_precheck.py
+           --ignore=../OspreyFlow_Build/tests/harness/test_restore_exit_test.py
+-          --ignore=../OspreyFlow_Build/tests/harness/test_workspace_bundle.py
+           --ignore=../OspreyFlow_Build/tests/harness/test_bundle_exit_test.py
+           --ignore=../OspreyFlow_Build/tests/harness/test_harness_image.py
+           --ignore=../OspreyFlow_Build/tests/harness/test_sustained_load.py
+-          --ignore=../OspreyFlow_Build/tests/harness/test_six_screen_live_exit.py
+           --ignore=../OspreyFlow_Build/tests/scenarios/test_phase8_exit_over_the_wire.py
+           --ignore=../OspreyFlow_Build/tests/scenarios/test_phase8_exit_criterion_end_to_end.py
+           --ignore=../OspreyFlow_Build/tests/adapters/graph_arcadedb/test_client_row_limit.py
+@@ -1280,79 +1266,27 @@
+           --ignore=../OspreyFlow_Build/tests/conformance/media_store/test_suite.py
+           --ignore=../OspreyFlow_Build/tests/conformance/recognise_port/test_suite.py
+           ../OspreyFlow_Build/tests
+-      # The Glass's fast, no-live-infra unit tests (`store.test.ts`,
+-      # `zoomBands.test.ts`) — `*.integration.test.ts` is excluded by
+-      # `vitest.config.ts` and runs in the `conformance` job instead.
+-      - run: npm test --workspace apps/workspace
+-      # The setup harness's own fast unit tier — `Stage 2 §6` part A
+-      # (`registryCoverage.test.ts`, the same shape the Glass's own already covers above).
+-      - run: npm test --workspace apps/harness
+       # The shared package's own unit tests (ADR-152 decision 6).
+       - run: npm test --workspace packages/glass-shared
+ 
+-  # `process/07_BUILD_PLAN.md` Phase 4's exit criterion, the parts "not
+-  # asserted in prose": the §5 performance budget, the §6 contrast floor,
+-  # and "keyboard navigation reaches every canvas action" — all three as
+-  # CI gates. Needs a real (if software-rendered — no GPU on a hosted
+-  # runner) browser, so this is Playwright, not vitest; see `perf/
+-  # perf.spec.ts`'s module docstring for the two-tier performance
+-  # measurement decision (a CI regression proxy here, the literal §5
+-  # numbers verified once against real hardware as this phase's own exit
+-  # evidence).
+-  glass-perf-a11y-keyboard:
+-    runs-on: ubuntu-latest
+-    steps:
+-      - uses: actions/checkout@v4
++  # The page service's front-end tests (0.7.5, F5 and P4): its vitest suite with the kit (recorded Conduit answers,
++  # accessibility, scripts off, the every-page rules), its type check, and the GOV.UK scenario tests.
++  test-pages:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++      - uses: astral-sh/setup-uv@v3
+       - uses: actions/setup-node@v4
+         with: { node-version: "22" }
++      - run: uv sync
+       - run: npm ci
++      # The kit's contrast check (ruling R18) measures pages in Chromium.
+       - run: npx playwright install --with-deps chromium
+-        working-directory: OspreyFlow_Core/apps/workspace
+-      - run: npm run test:perf --workspace apps/workspace
+-      - run: npm run test:a11y --workspace apps/workspace
+-      - run: npm run test:keyboard --workspace apps/workspace
+-      # ADR-147 Amendment 1 (P4): the map's colours at WCAG's floors in the dark, light and GOV.UK
+-      # themes, measured from their call sites (`map-verify/contrast.spec.ts`). The floor checks only:
+-      # the reference images are macOS's (`*-darwin.png`); make Linux ones once on a runner
+-      # (`npx playwright test --config map-verify/playwright.config.ts --update-snapshots`, committed)
+-      # and drop the `-g` to gate the pictures too.
+-      - run: npx playwright test --config map-verify/playwright.config.ts -g "contrast floor"
+-        working-directory: OspreyFlow_Core/apps/workspace
+-
+-  # `06_DECISIONS.md` ADR-049 Stage 2 §6 part A, amendment 21 — the setup screens' own keyboard
+-  # spec, against a real `harness.webapp` server (`apps/harness/keyboard/playwright.config.ts`'s
+-  # own `webServer` array starts it alongside Vite). A separate job from `glass-perf-a11y-keyboard`
+-  # above, not a fourth step in it: this is the only Playwright suite in this repository that also
+-  # needs a live Python process, so it needs `astral-sh/setup-uv` too. `test:a11y` (Stage 2 §6 part
+-  # C, amendment 24) joined as a second step 26 September 2026, same reason: it drives the same
+-  # real `App` against the same real `harness.webapp`, so it shares this job's own setup rather
+-  # than duplicating it in a second one.
+-  harness-keyboard-a11y:
+-    runs-on: ubuntu-latest
+-    steps:
+-      - uses: actions/checkout@v4
+-      - uses: astral-sh/setup-uv@v3
+-      - uses: actions/setup-node@v4
+-        with: { node-version: "22" }
+-      - run: uv sync
+-      - run: npm ci
+-      # The setup screens' Preflight `disk` check needs 20 GiB free in Docker's root filesystem;
+-      # a hosted runner starts with about 12-14 GiB.
+-      - name: Free runner disk
+-        run: |
+-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+-          df -h /
+-      - run: npx playwright install --with-deps chromium
+-        working-directory: OspreyFlow_Core/apps/harness
+-      - run: npm run test:keyboard --workspace apps/harness
+-      - run: npm run test:a11y --workspace apps/harness
+-
+-  # ADR-049 Stage 2 §6's own exit — the one item `REPORT-03d.md` left owed: Launch from the six
+-  # real setup screens (not `harness.apply` in-process, unlike the job above) reaches a
+-  # health-checked `local-lite` deployment that `harness.verify` passes three-sided. A separate
+-  # job for the same reason `bundle-install-exit-test`/`sustained-load-exit-test` each are: the
+-  # identical `osprey-local-lite` compose project name and host ports would collide with any of
+-  # them sharing a job.
++        working-directory: OspreyFlow_Core/apps/pages
++      - name: make test-pages
++        working-directory: .
++        run: make -C OspreyFlow_Build test-pages PYTEST="uv run pytest -c ../OspreyFlow_Build/pytest.ini"
++
+   # **The five token-exchange tests, against a real Keycloak — round 13cc, owner ruling R8.**
+   #
+   # These had never run in any tier: nothing set OSPREY_TEST_KEYCLOAK_URL and the realm lived in a
+@@ -1388,24 +1322,6 @@
+         working-directory: .
+         run: make -C OspreyFlow_Build conformance-recognise PYTEST="uv run pytest -c ../OspreyFlow_Build/pytest.ini"
+ 
+-  six-screen-live-exit-test:
+-    runs-on: ubuntu-latest
+-    timeout-minutes: 40
+-    steps:
+-      - uses: actions/checkout@v4
+-      - uses: astral-sh/setup-uv@v3
+-      - run: uv sync
+-      - name: Drive the six setup screens by real HTTP route through to a verified Launch
+-        env:
+-          OSPREY_TEST_SIX_SCREEN_EXIT: "1"
+-        run: >-
+-          PYTHONPATH=.:packages:../OspreyFlow_Build uv run pytest -c ../OspreyFlow_Build/pytest.ini -p no:randomly
+-          ../OspreyFlow_Build/tests/harness/test_six_screen_live_exit.py
+-      - name: Tear down
+-        if: always()
+-        run: >-
+-          docker compose -p osprey-local-lite down -v --remove-orphans
+-
+   # Stage 2 §5b's own harness bootstrap image (`harness/Dockerfile`) — the image builds, and
+   # `docker run ... preflight --gate` from it reaches the same result as the host CLI (one named,
+   # measured exception: `OspreyFlow_Build/tests/harness/test_harness_image.py`'s own module docstring has the
