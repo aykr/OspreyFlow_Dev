@@ -112,9 +112,9 @@ export async function placesGet(req: Request, res: Response): Promise<void> {
   const raw = (body as { rights?: unknown } | undefined)?.rights;
   const rights = Array.isArray(raw) && raw.every((r) => typeof r === "string") ? new Set(raw as string[]) : null;
   const served = (req.app.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set<string>();
-  const tiles =
+  const launcherTiles =
     rights === null
       ? null
       : cardsFor(placesFor(rights), null, served).map((card) => ({ title: card.name, href: card.href, lead: card.who, text: card.what }));
-  res.render("places", { title: FRONT_DOOR_WORDS.placesTitle, page: "places", words: FRONT_DOOR_WORDS, tiles });
+  res.render("places", { title: FRONT_DOOR_WORDS.placesTitle, page: "places", words: FRONT_DOOR_WORDS, launcherTiles });
 }

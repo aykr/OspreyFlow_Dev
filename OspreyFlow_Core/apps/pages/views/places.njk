@@ -1,13 +1,14 @@
 {#- The launcher (0.7.5 foundation, slice H5): a page of the places, each one the person's rights open, by its task name, with what it
-    is for. -#}
+    is for. The data is `launcherTiles` (`places` is the frame's own, in `app.locals`) and the macro is imported as `drawTiles`: an
+    imported macro hides a context variable of its own name (`test/kit/template-shadowing.test.ts`). -#}
 {% extends "layout.njk" %}
-{% from "ui/tiles.njk" import tiles %}
+{% from "ui/tiles.njk" import tiles as drawTiles %}
 {% from "ui/emptyState.njk" import emptyState %}
 {% block content %}
 <h1>{{ words.placesTitle }}</h1>
-{% if tiles === null %}<p role="alert">{{ words.rightsUnread }}</p>
-{% elif not tiles.length %}{{ emptyState({ text: words.noPlace }) }}
+{% if launcherTiles === null %}<p role="alert">{{ words.rightsUnread }}</p>
+{% elif not launcherTiles.length %}{{ emptyState({ text: words.noPlace }) }}
 {% else %}<p>{{ words.placesLead }}</p>
-{{ tiles({ items: tiles }) }}
+{{ drawTiles({ items: launcherTiles }) }}
 <p><a href="/needs-you">{{ words.needsYouTitle }}</a></p>
 {% endif %}{% endblock %}
