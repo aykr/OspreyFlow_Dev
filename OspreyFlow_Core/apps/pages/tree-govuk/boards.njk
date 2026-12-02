@@ -99,6 +99,8 @@
 {{ newBoard(make, csrfToken, words) }}
 {% elif rightsUnread %}
 <p>{{ words.rightsUnread }}</p>
+{% elif noMake %}
+<p>{{ noMake }}</p>
 {% endif %}
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
@@ -110,6 +112,8 @@
 {{ newBoard(make, csrfToken, words) }}
 {% elif rightsUnread %}
 <p>{{ words.rightsUnread }}</p>
+{% elif noMake %}
+<p>{{ noMake }}</p>
 {% endif %}
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
@@ -367,7 +371,10 @@
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "cannot" %}
 <h1>{{ view.says or words.cannot }}</h1>
-<p><a href="{{ view.toBoards }}">{{ words.toBoards }}</a></p>
+{% if view.todo %}<p>{{ view.todo }}</p>
+{% endif %}{% if view.toBoards %}<p><a href="{{ view.toBoards }}">{{ words.toBoards }}</a></p>
+{% elif view.toCase %}<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+{% endif %}
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "too-large" %}
 <h1>{{ words.tooLargeTitle }}</h1>

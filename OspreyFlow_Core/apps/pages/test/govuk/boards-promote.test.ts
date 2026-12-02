@@ -365,17 +365,20 @@ describe("Promote… and Promotions from this board, GOV.UK tree (scenario BD, s
     expect(errorSaid(failed.text)).toEqual([`Grey van cannot be promoted: ${DEPLOYMENT}.`]);
   });
 
-  it("BD97: another's sheet, a level too low, the right wanting, and an item not on the sheet are the board's 404 page", async () => {
+  it("BD97: another's sheet, a level too low, and an item not on the sheet are the board's 404 page; the right wanting is said (REQ-044)", async () => {
     const w = await world();
     const unknown = await getAs(w, NOWHERE);
     expect(notFoundProblems(await getAs(w, sheetOf("b-shift")), unknown)).toEqual([]);
     expect(notFoundProblems(await promote(w, ["i-crew"], boardOf("b-shift")), unknown)).toEqual([]);
     expect(notFoundProblems(await promote(w, ["i-nowhere"]), unknown)).toEqual([]);
-    for (const options of [{ editorCases: [CASE] }, { rights: ["investigate", "draw_on_boards"] }] as WorldOptions[]) {
-      const o = await world(options);
-      const u = await getAs(o, NOWHERE);
-      expect(notFoundProblems(await promote(o, ["i-tall"]), u), JSON.stringify(options)).toEqual([]);
-    }
+    const o = await world({ editorCases: [CASE] });
+    expect(notFoundProblems(await promote(o, ["i-tall"]), await getAs(o, NOWHERE))).toEqual([]);
+    // 0.7.5 batch 3, REQ-044 (the F1 look's finding 3): the right wanting is said in words, with whom to ask, never as a missing page.
+    const unrighted = await world({ rights: ["investigate", "draw_on_boards"] });
+    const refused = await promote(unrighted, ["i-tall"]);
+    expect(refused.status).toBe(403);
+    expect(mainOf(refused.text)).toContain("You need the right to promote to a dataset. Ask an administrator to give it to you.");
+    expect(mainOf(refused.text)).not.toMatch(/promote_to_dataset|right_required/);
     expect(w.conduit.audits).toEqual([]);
   });
 

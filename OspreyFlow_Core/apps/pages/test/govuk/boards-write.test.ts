@@ -448,8 +448,11 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
         bodies.push(mainText(res.text));
       }
     }
-    // The right and the level are told alike.
-    expect(new Set(bodies).size).toBe(1);
+    // 0.7.5 batch 3, REQ-044 (the F1 look's finding 3): the right and the level are each said with what is needed and whom to ask, so
+    // they are no longer told alike: the right by its words (never its code), the level as the Editor level.
+    expect(new Set(bodies).size).toBe(2);
+    for (const body of bodies.slice(0, 3)) expect(body).toContain("You need the right to draw on boards. Ask an administrator to give it to you.");
+    for (const body of bodies.slice(3)) expect(body).toContain("You need the Editor level on this case. Ask the case's Author to give it to you.");
   });
 
   it("BD22: the creator shares with the case, told it cannot be undone: one POST, 303, the board shown as shared, a reload sending nothing", async () => {

@@ -893,10 +893,17 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       expect(refusalProblems(res, unknown), query).toEqual([]);
       expect(calls(w.conduit), query).toEqual([]);
     }
-    // A reader without the right to investigate: the same page, for the list and for a board; and any other 4xx but a 401 and the cap's.
+    // A reader without the right to investigate: since 0.7.5 (batch 3, REQ-044; the F1 look's finding 3) the right is said, with whom to
+    // ask, and never the missing page; the route checks the right before the case, so a case that does not exist is told the same, and
+    // nothing more is asked (boards-rights.test.ts RR1 and RR2 hold the words). Any other 4xx but a 401 and the cap's stays the 404.
     const unrighted = await world({ rights: [] });
-    const unknown2 = await getAs(unrighted, NOWHERE);
-    for (const path of [listOf(), boardOfPath("b-quay")]) expect(refusalProblems(await getAs(unrighted, path), unknown2), path).toEqual([]);
+    for (const path of [listOf(), boardOfPath("b-quay"), listOf("c-no-such-case")]) {
+      unrighted.conduit.calls.splice(0);
+      const res = await getAs(unrighted, path);
+      expect(res.status, path).toBe(403);
+      expect(mainText(res.text), path).toContain("You need the right to investigate. Ask an administrator to give it to you.");
+      expect(calls(unrighted.conduit), path).toHaveLength(1);
+    }
     for (const status of [403, 404, 409, 422]) {
       const w3 = await world({ list_answer: { status, body: { detail: "refused" } }, board_answer: { status, body: { error: "not_the_boards_creator" } } });
       const unknown3 = await getAs(w3, NOWHERE);

@@ -71,7 +71,7 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { BOARDS_WORDS, boardHref, boardView, boardsHref, limitView, listView, madeBoardId, matchesView, mayMakeBoards, meIdOf, nameFits, newBoardForm, picturesView, promotionsView, refusesTheName, refusesTheView, startViewsOf, watchesOf, withWatches } from "./views/boardsWords.js";
+import { BOARDS_WORDS, boardHref, cannotView, boardView, boardsHref, limitView, listView, madeBoardId, matchesView, mayMakeBoards, meIdOf, missingMakeRight, nameFits, newBoardForm, picturesView, promotionsView, refusesTheName, refusesTheView, rightRequired, startViewsOf, watchesOf, withWatches } from "./views/boardsWords.js";
 import type { BoardView, NewBoardForm, StartView } from "./views/boardsWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
@@ -138,6 +138,14 @@ async function conduitAs(req: Request, unreadable: (status?: number) => void): P
   }
 }
 
+/** A read the route refused (a 4xx but a 401): for want of a right, the right said in words and to ask an administrator (REQ-044: the
+ * route checks the right before the case's gate, so this says nothing of a case); anything else, the page of a path nothing serves. */
+function refusedRead(res: Response, caseId: string, reply: Reply): void {
+  const right = reply.status === 403 ? rightRequired(reply.json) : undefined;
+  if (right === undefined) return notFound(res);
+  res.status(403).render("boards", context(BOARDS_WORDS.cannotSee, { kind: "cannot", says: BOARDS_WORDS.cannotSee, todo: BOARDS_WORDS.needsRight(right), toCase: caseHref(caseId) }));
+}
+
 /** One board read and drawn as a view, or `undefined` once the page has answered that it cannot be (a 404, the cap's 409, a 502, a 401). */
 async function readBoard(conduit: Conduit, res: Response, caseId: string, boardId: string, unreadable: (status?: number) => void, ended: (body?: unknown) => void): Promise<BoardView | undefined> {
   const back = { toCase: caseHref(caseId), toBoards: boardsHref(caseId) };
@@ -151,7 +159,7 @@ async function readBoard(conduit: Conduit, res: Response, caseId: string, boardI
     res.status(409).render("boards", context(BOARDS_WORDS.tooLargeTitle, { ...limit, ...back }));
     return undefined;
   }
-  if (refused(opened)) return void notFound(res);
+  if (refused(opened)) return void refusedRead(res, caseId, opened);
   const view = opened.status === 200 ? boardView(caseId, boardId, opened.json) : undefined;
   if (view === undefined) return void unreadable();
   return view;
@@ -208,7 +216,7 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
     const list = await ask(conduit, { path: v1("investigations", caseId, "boards") });
     if (list === undefined) return unreadable();
     if (list.status === 401) return ended(list.json);
-    if (refused(list)) return notFound(res);
+    if (refused(list)) return refusedRead(res, caseId, list);
     const view = list.status === 200 ? listView(caseId, list.json) : undefined;
     if (view === undefined) return unreadable();
     // Asked once the list is the reader's to see. Rights that cannot be read offer nothing, and the page says so.
@@ -225,7 +233,10 @@ async function boardsGet(req: Request, res: Response): Promise<void> {
     // The delete's banner: said once, by the list of the case it was deleted from, and only when that list is drawn.
     const deleted = req.method === "GET" && req.session.boardDeleted === caseId;
     if (deleted) delete req.session.boardDeleted;
-    res.render("boards", context(BOARDS_WORDS.listTitle, view, { make, rightsUnread: mayMake === undefined, deleted }));
+    // A person without a right a new board needs is told which, and whom to ask (REQ-044), in place of the form.
+    const missing = mayMake === false && rights?.status === 200 ? missingMakeRight(rights.json) : undefined;
+    const noMake = missing === undefined ? undefined : BOARDS_WORDS.needsRightToMake(missing);
+    res.render("boards", context(BOARDS_WORDS.listTitle, view, { make, rightsUnread: mayMake === undefined, noMake, deleted }));
     return;
   }
 
@@ -362,7 +373,7 @@ async function boardsPost(req: Request, res: Response): Promise<void> {
   if (reply.status === 403) {
     // A non-creator was never offered the write: told what they are told of a board that is not there.
     if ((reply.json as Record<string, unknown> | null | undefined)?.["error"] === "not_the_boards_creator") return notFound(res);
-    res.status(403).render("boards", context(BOARDS_WORDS.cannot, { kind: "cannot", ...back }));
+    res.status(403).render("boards", context(BOARDS_WORDS.cannot, cannotView(BOARDS_WORDS.cannot, reply.json, back.toBoards)));
     return;
   }
   // A view gone since the form was drawn (someone else's private view, another case's, none: one refusal) is said on its choice.

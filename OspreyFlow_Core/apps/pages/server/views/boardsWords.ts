@@ -40,12 +40,21 @@
  * into the items drawn and the items loaded, by the route's own `drawn` list: each item is in exactly one of the two tables. Plain words,
  * British English.
  */
-import { STATUS_WORDS, addsInWords, startingTicks, utcStampOf } from "@ospreyflow/glass-shared";
+import { STATUS_WORDS, addsInWords, rightName, startingTicks, utcStampOf } from "@ospreyflow/glass-shared";
 
 import { BOARD_SURFACE_HEIGHT, boardPicture } from "./boardPicture.js";
 import type { BoardPicture, Place } from "./boardPicture.js";
 import { savedViewOf } from "./caseViewsWords.js";
 import { caseBoardsHref, caseHref } from "./casesWords.js";
+
+/** A right as the sentence "You need the right to …" says it (REQ-044): the boards' own rights in their own words, any other by the shared
+ * package's name for it. */
+const RIGHT_SAID: Readonly<Record<string, string>> = {
+  investigate: "investigate",
+  draw_on_boards: "draw on boards",
+  promote_to_dataset: "promote to a dataset",
+};
+const rightSaid = (right: string): string => RIGHT_SAID[right] ?? rightName(right).toLowerCase();
 
 export const BOARDS_WORDS = {
   listTitle: "Drawing boards in this case",
@@ -116,6 +125,12 @@ export const BOARDS_WORDS = {
   nameError: "Enter a board name of 1 to 200 characters",
   rightsUnread: "Whether you can make a board here could not be checked just now.",
   cannot: "You cannot make boards in this case",
+  // A refusal for want of a right or a level (0.7.5 batch 3, REQ-044): what is needed, in words, and whom to ask. Never the right's code.
+  cannotSee: "You cannot see this case's boards",
+  cannotPromote: "You cannot promote from this board",
+  needsRight: (right: string): string => `You need the right to ${rightSaid(right)}. Ask an administrator to give it to you.`,
+  needsRightToMake: (right: string): string => `To make a board here, you need the right to ${rightSaid(right)}. Ask an administrator to give it to you.`,
+  needsEditor: "You need the Editor level on this case. Ask the case's Author to give it to you.",
   shareTitle: "Share this board",
   // What the route says of a share (`share_board`); there is no unshare route, so the page says it cannot be undone.
   shareSentence: "Everyone on the case can then see this board, and what is on it at their own level. Sharing cannot be undone.",
@@ -844,6 +859,30 @@ export function mayMakeBoards(body: unknown): boolean | undefined {
   if (!isObject(body) || !isTexts(body["rights"])) return undefined;
   const rights: string[] = body["rights"];
   return rights.includes("draw_on_boards") && rights.includes("investigate");
+}
+
+/** The first right a new board needs that the person's rights (`GET /v1/me/rights`) do not hold, for the sentence that says so (REQ-044);
+ * `undefined` when they hold both or the body is not the route's. */
+export function missingMakeRight(body: unknown): string | undefined {
+  if (!isObject(body) || !isTexts(body["rights"])) return undefined;
+  const rights: string[] = body["rights"];
+  return ["draw_on_boards", "investigate"].find((right) => !rights.includes(right));
+}
+
+/** The right a route's `403` says is wanting (`{"detail": {"error": "right_required", "right": <right>}}`), or `undefined` when the
+ * refusal is not for a right (a level, a creator, anything else). */
+export function rightRequired(body: unknown): string | undefined {
+  const detail = isObject(body) ? body["detail"] : undefined;
+  if (!isObject(detail) || detail["error"] !== "right_required") return undefined;
+  const right = detail["right"];
+  return typeof right === "string" && /^[a-z_]+$/.test(right) ? right : undefined;
+}
+
+/** A write the route refused for a right or the case's level (REQ-044): the page's title, with what is needed and whom to ask. A refusal
+ * that is not for a right is the case's level (the writes' only other `403` the page says: the creator's is the missing page's). */
+export function cannotView(title: string, body: unknown, toBoards: string): { kind: "cannot"; says: string; todo: string; toBoards: string } {
+  const right = rightRequired(body);
+  return { kind: "cannot", says: title, todo: right === undefined ? BOARDS_WORDS.needsEditor : BOARDS_WORDS.needsRight(right), toBoards };
 }
 
 /** A name the route takes (`BoardInput.name`: 1 to 200 characters, counted as the route counts them, by code point). */

@@ -28,7 +28,7 @@ import type { Request, Response } from "express";
 
 import { v1 } from "./conduit.js";
 import type { Call, Reply } from "./conduit.js";
-import { BOARDS_WORDS, addTypeHref, boardHref, boardsHref, nextPlace, placeOf } from "./views/boardsWords.js";
+import { BOARDS_WORDS, addTypeHref, boardHref, boardsHref, cannotView, nextPlace, placeOf } from "./views/boardsWords.js";
 import type { BoardView, DrawView, OwnItem, Position } from "./views/boardsWords.js";
 
 declare module "express-session" {
@@ -556,7 +556,7 @@ export async function drawPost(ctx: DrawContext, action: string): Promise<void> 
     // Someone else's board or item: told what they are told of one that is not there. The right or the level: the page's own words.
     const code = codeOf(reply.json);
     if (code === "not_the_boards_creator" || code === "not_your_item") return ctx.notFound();
-    return ctx.render(BOARDS_WORDS.cannotDraw, { kind: "cannot", says: BOARDS_WORDS.cannotDraw, toBoards: boardsHref(ctx.caseId) }, 403);
+    return ctx.render(BOARDS_WORDS.cannotDraw, cannotView(BOARDS_WORDS.cannotDraw, reply.json, boardsHref(ctx.caseId)), 403);
   }
   if (reply.status === 404) return ctx.notFound();
   if (reply.status === 409 || reply.status === 422) return redraw([refusalOf(reply.json)], reply.status);
