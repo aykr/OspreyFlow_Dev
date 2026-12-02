@@ -141,15 +141,16 @@ function rightRefused(reply: { status: number; json: unknown }): string | undefi
 }
 
 /**
- * The person's door to the Conduit, watched for a `right_required` refusal: the last right the Conduit refused, for a section that then
- * answers "not found". It reads nothing of its own and changes no answer the section is given.
+ * The person's door to the Conduit, watched for a `right_required` refusal: the right the Conduit's LAST answer refused, if it was one,
+ * for a section that then answers "not found" (it stopped on that answer). A right refused earlier and passed over by the section names
+ * nothing: an item's 404 after it stays the 404 page (the review of slice A11; RF8). It reads nothing of its own and changes no answer.
  */
-function watched(access: Access): { access: Access; refusedRight: () => string | undefined } {
+export function watched(access: Access): { access: Access; refusedRight: () => string | undefined } {
   if (!("conduit" in access)) return { access, refusedRight: () => undefined };
   let right: string | undefined;
   const conduit: Conduit = async (call) => {
     const reply = await access.conduit(call);
-    right = rightRefused(reply) ?? right;
+    right = rightRefused(reply);
     return reply;
   };
   return { access: { conduit }, refusedRight: () => right };

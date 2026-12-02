@@ -74,7 +74,8 @@ async function placesPost(req: Request, access: Access): Promise<SectionOutcome>
   if (missing(now) || refused(now)) return { kind: "not-found" };
   const held = now.status === 200 ? placesView(now.json) : undefined;
   if (held === undefined) return message(502, W.notDone);
-  const hidden = held.items.map((i) => i.value).filter((id) => !ticked.has(id));
+  // What the page names, as ticked; what it does not name, as the Conduit holds it (the review of slice A13; PS5).
+  const hidden = [...held.items.map((i) => i.value).filter((id) => !ticked.has(id)), ...held.unknownHidden];
   const reply = await write(access.conduit, { method: "PUT", path: ROUTE, json: { hidden } });
   if (reply === undefined) return message(502, W.notDone);
   if (reply.status === 401) return ended();

@@ -41,6 +41,8 @@ export const ADMIN_PLACES_WORDS = {
 export interface PlacesView {
   items: { value: string; text: string; checked: boolean }[];
   unknown: number;
+  /** The ids this page does not name that the Conduit holds hidden: sent back hidden on save, so they are kept as they are. */
+  unknownHidden: string[];
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -54,7 +56,8 @@ export function placesView(body: unknown): PlacesView | undefined {
     held.set(entry["id"], entry["shown"]);
   }
   const items = PLACE_NAMES.filter((p) => held.has(p.id)).map((p) => ({ value: p.id, text: p.name, checked: held.get(p.id) === true }));
-  return { items, unknown: [...held.keys()].filter((id) => !PLACE_NAMES.some((p) => p.id === id)).length };
+  const unknown = [...held.keys()].filter((id) => !PLACE_NAMES.some((p) => p.id === id));
+  return { items, unknown: unknown.length, unknownHidden: unknown.filter((id) => held.get(id) === false) };
 }
 
 /** The names of what the saved answer hides, in the page's order. */
