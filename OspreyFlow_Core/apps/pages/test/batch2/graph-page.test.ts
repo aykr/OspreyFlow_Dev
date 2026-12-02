@@ -14,9 +14,13 @@ import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { closeAll, openPage, recording } from "../kit/page.js";
-import type { Recording } from "../kit/page.js";
+import { announced } from "../kit/pageRules.js";
+import { request } from "../support/http.js";
+import { bodyConduit, closeBodies, forwardTo } from "./bodyConduit.js";
+import type { Answer, Recording } from "../kit/page.js";
 
 afterEach(closeAll);
+afterEach(closeBodies);
 
 const GRAPH = "/cases/graph?case=c-harbour";
 
@@ -39,6 +43,8 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
     expect(tools).not.toBeNull();
     expect(tools?.closest("[hidden]")).toBeNull();
     expect(linksIn(tools)).toEqual([
+      // REQ-035 (batch 2; the owner's R24): Where to start, first, on every case and with scripts off.
+      ["Where to start: the most connected items and starter questions", "/cases/explore?case=c-harbour#starters"],
       ["Build a query, with measures and cross-filter (query builder)", "/cases/patterns?case=c-harbour"],
       ["Explore the case", "/cases/explore?case=c-harbour"],
       ["Find connections between two items", "/cases/connections?case=c-harbour"],
@@ -88,6 +94,41 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
     const said = mainOf(page.html).querySelector("#live-graph-scripts-off");
     expect(said?.textContent).toContain("Without scripts, open a saved view to see it as tables.");
     expect(linksIn(said)).toContainEqual(["open a saved view", "/cases/views?case=c-harbour"]);
+  });
+});
+
+describe("a starter question's answer put on the graph (REQ-035; the owner's R24)", () => {
+  /** Posts the run as Explore's form does, with the graph page's own anti-forgery token, and follows the 303. */
+  async function run(answer: Answer): Promise<{ conduit: Awaited<ReturnType<typeof bodyConduit>>; posted: number; page: string }> {
+    const rec = recording("graph");
+    const conduit = await bodyConduit({ ...rec, answers: [answer, ...rec.answers] });
+    const page = await openPage(GRAPH, { recording: "graph", app: { forward: forwardTo(conduit) } });
+    const csrf = /name="_csrf" value="([^"]+)"/.exec(page.html)?.[1] ?? "";
+    const posted = await request(page.app).post(GRAPH).set("Cookie", page.cookie).type("form").send(new URLSearchParams({ _csrf: csrf, starter: "q-supply" }).toString());
+    expect(posted.status).toBe(303);
+    expect(posted.headers["location"]).toBe(GRAPH);
+    const after = await request(page.app).get(GRAPH).set("Cookie", page.cookie);
+    return { conduit, posted: posted.status, page: after.text };
+  }
+  const RUN = "POST /v1/investigations/c-harbour/explore/starter-questions/q-supply/run";
+
+  it("B2W3: one POST to the run route, with nothing of the form sent on; the graph says once what was put on it", async () => {
+    const { conduit, page } = await run({ request: RUN, status: 200, body: { delta: { seq: 4, nodes: [], edges: [] }, added_nodes: 3, added_links: 2 } });
+    expect(conduit.sent.filter((c) => c.request.startsWith("POST "))).toEqual([{ request: RUN, body: undefined }]);
+    expect(announced(page)).toContain("The starter question put 3 items and 2 links on the graph.");
+  });
+
+  it("B2W4: each refusal is said in words, and that nothing was put on the graph", async () => {
+    const cases: [Answer, string][] = [
+      [{ request: RUN, status: 409, body: { error: "too_many_matches", at_least: 1000 } }, "At least 1,000 items match that question, more than can be shown, so nothing was put on the graph."],
+      [{ request: RUN, status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 50000, would_be: 61000, options: [] } }, "That would put more on the graph than it can hold, so nothing was put on it."],
+      [{ request: RUN, status: 404, body: { error: "not_offered" } }, "That starter question is no longer offered for this case, so nothing was put on the graph."],
+      [{ request: RUN, status: 403, body: { detail: "Editor level required" } }, "You need to be an Editor of this case to put a question's answer on the graph."],
+    ];
+    for (const [answer, words] of cases) {
+      const { page } = await run(answer);
+      expect(announced(page), words).toContain(words);
+    }
   });
 });
 

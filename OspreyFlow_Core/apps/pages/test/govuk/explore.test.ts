@@ -95,6 +95,8 @@ const READS = (caseId: string, o: { top?: number; type?: string; typeOffset?: nu
   `GET ${ex(caseId, "busiest-days")}?limit=10&offset=${o.days ?? 0}`,
   `GET ${ex(caseId, "groups")}`,
   `GET ${ex(caseId, "whats-new")}`,
+  // Batch 2 (REQ-035): the starter questions, Where to start's own block.
+  `GET ${ex(caseId, "starter-questions")}`,
   ...FRAME_READS,
 ];
 
@@ -155,6 +157,34 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
   });
 
   // ---------------------------------------------------------------------------------------------- REQ-065 (batch 2; the owner's R24)
+  // ---------------------------------------------------------------------------------------------- REQ-035 (batch 2; the owner's R24)
+  it("B2W1: the starter questions are listed against how many suit the case; an Editor puts one's answer on the graph by a form", async () => {
+    const starters = [{ id: "q-supply", question: "Supplier → Order, by “Placed with”" }, { id: "q-mail", question: "Endpoint → Endpoint, by “Communicated with”" }];
+    const editor = await world({ cases: [depotCase({ starters })], levels: { [CASE]: "editor" } });
+    const res = await getAs(editor, pageOf(CASE));
+    expect(res.status).toBe(200);
+    await checkPage({ html: res.text, url: pageOf(CASE) });
+    const block = sectionOf(res.text, "starters");
+    expect(paragraphsOf(block)).toContain("2 starter questions suit this case.");
+    const forms = [...block.matchAll(/<form method="post" action="([^"]*)"[^>]*>([\s\S]*?)<\/form>/g)];
+    expect(forms.map((f) => f[1])).toEqual([`/cases/graph?case=${CASE}`, `/cases/graph?case=${CASE}`]);
+    expect(forms.map((f) => /name="starter" value="([^"]*)"/.exec(f[2] as string)?.[1])).toEqual(["q-supply", "q-mail"]);
+    expect(forms[0]?.[2]).toContain("Put its answer on the graph");
+    expect(block).toContain("Supplier → Order, by “Placed with”");
+    // A Viewer is shown the questions, and told who may run them, with no form.
+    const viewer = await world({ cases: [depotCase({ starters })] });
+    const seen = sectionOf((await getAs(viewer, pageOf(CASE))).text, "starters");
+    expect(seen).not.toContain("<form");
+    expect(paragraphsOf(seen)).toContain("An Editor of the case can put a question's answer on the graph.");
+  });
+
+  it("B2W2: with no starter question for the case's types, it says so and offers the query builder", async () => {
+    const w = await world();
+    const block = sectionOf((await getAs(w, pageOf(CASE))).text, "starters");
+    expect(block).toContain("No starter question suits this case's types.");
+    expect(block).toContain(`href="/cases/patterns?case=${CASE}"`);
+  });
+
   it("B2X1: each item of a ranking is a link that opens it in the Inspector, by the product's own id in the address alone", async () => {
     const w = await world();
     const res = await getAs(w, pageOf(CASE));

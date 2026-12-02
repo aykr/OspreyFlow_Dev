@@ -72,6 +72,8 @@ export interface ExploreCase {
   nodes: FixtureNode[];
   edges: FixtureEdge[];
   days?: FixtureDay[];
+  /** Batch 2 (REQ-035): the starter questions that suit the case, as `GET …/explore/starter-questions` sends them; none unless given. */
+  starters?: { id: string; question: string }[];
   /** The groups' answer, as the route sends it (or its 409); the fixture does not compute communities. */
   groups?: Canned;
   /** What's new, as the route sends it but with each entry's node by id: the fixture drops an entry whose node the reader may not see
@@ -97,7 +99,7 @@ export interface Canned {
   body: unknown;
 }
 
-export type RouteName = "paths" | "case" | "counts" | "most-connected" | "busiest-links" | "busiest-days" | "groups" | "whats-new" | "suggest" | "connections";
+export type RouteName = "paths" | "case" | "counts" | "most-connected" | "busiest-links" | "busiest-days" | "groups" | "whats-new" | "suggest" | "connections" | "starter-questions";
 
 export interface ExploreConduitOptions {
   readers: Reader[];
@@ -125,7 +127,7 @@ export const CONNECTIONS_SHOWN = 10;
 const EXPLORE = /^\/v1\/investigations\/([^/]+)\/explore\/([^/]+)$/;
 const CASE_POST = /^\/v1\/investigations\/([^/]+)\/(suggest|connections|paths)$/;
 const ONE_CASE = /^\/v1\/investigations\/([^/]+)$/;
-const READS = new Set(["counts", "most-connected", "busiest-links", "busiest-days", "groups", "whats-new"]);
+const READS = new Set(["counts", "most-connected", "busiest-links", "busiest-days", "groups", "whats-new", "starter-questions"]);
 
 const unprocessable = (msg: string, loc: (string | number)[]): Canned => ({ status: 422, body: { detail: [{ type: "value_error", loc, msg, input: null }] } });
 
@@ -251,6 +253,15 @@ export async function exploreConduit(options: ExploreConduitOptions): Promise<Ex
       if (!who) return { status: 401, body: { detail: "Not authenticated" } };
       return { status: 200, body: { rights: [...who.rights].sort() } };
     }
+    // Batch 2 (REQ-035): the reader's own cases and their level on each (`GET /v1/investigations`), never another unit's.
+    if (path === "/v1/investigations") {
+      if (method !== "GET") return { status: 500, body: { detail: "the fixture Conduit does not model this route" } };
+      const bearer = headers.authorization;
+      const who = bearer?.startsWith("Bearer ") ? options.readers.find((r) => r.token === bearer.slice("Bearer ".length)) : undefined;
+      if (!who) return { status: 401, body: { detail: "Not authenticated" } };
+      const listed = options.cases.filter((c) => c.owning_unit === who.unit && who.levels[c.id] !== undefined).map((c) => ({ id: c.id, name: c.name, level: who.levels[c.id] }));
+      return { status: 200, body: listed };
+    }
     const explore = EXPLORE.exec(path);
     const posted = CASE_POST.exec(path);
     let route: RouteName;
@@ -352,6 +363,13 @@ export async function exploreConduit(options: ExploreConduitOptions): Promise<Ex
     if (route === "groups") {
       if (replaced) return replaced;
       return theCase.groups ?? { status: 200, body: { groups: [], total_groups: 0, not_shown_groups: 0, bridges: [], total_bridges: 0, computed_at } };
+    }
+    if (route === "starter-questions") {
+      if (replaced) return replaced;
+      const offered = theCase.starters ?? [];
+      // `StarterQuestions`: the first few and how many suit the case in all; each question's pattern as the route sends one.
+      const questions = offered.slice(0, 5).map((q) => ({ id: q.id, question: q.question, pattern: { nodes: [], edges: [], limit: 1000 } }));
+      return { status: 200, body: { questions, total: offered.length } };
     }
     if (route === "whats-new") {
       if (replaced) return replaced;
