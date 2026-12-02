@@ -32,8 +32,11 @@ function withAnswer(name: string, request: string, status: number, body?: unknow
   return { ...base, answers: [{ request, status, body }, ...base.answers.filter((a) => a.request !== request)] };
 }
 
+/** The page's own escapes undone: `&`, `'` and `"` as the template wrote them. */
+const unescape = (text: string): string => text.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+
 function links(page: OpenedPage): { text: string; href: string }[] {
-  return Array.from(page.html.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)).map((m) => ({ href: (m[1] ?? "").replace(/&amp;/g, "&"), text: (m[2] ?? "").trim() }));
+  return Array.from(page.html.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)).map((m) => ({ href: unescape(m[1] ?? ""), text: unescape(m[2] ?? "").trim() }));
 }
 
 const servedPaths = (page: OpenedPage): ReadonlySet<string> => page.app.locals["pagePaths"] as ReadonlySet<string>;
@@ -87,7 +90,8 @@ describe("the Dashboards page lists the dashboards the person may open (scripts 
     expect(page.text).toContain("Ask an administrator to give you the right, then try again.");
     expect(page.text).not.toContain("Page not found");
     expect(links(page)).toContainEqual({ text: "See what each right lets you do", href: "/help" });
-    expect(page.calls).toEqual([LIST, ...FRAME_READS]);
+    // A refusal makes neither of the frame's reads (FR27, SB4).
+    expect(page.calls).toEqual([LIST]);
   });
 
   it("RD5: any other refusal of the list is the page of a path nothing serves, saying nothing the Conduit said", async () => {

@@ -1,0 +1,45 @@
+{#- The dashboards a person may open (0.7.5 batch 4; FUNCTIONS row `reports-dashboards`; ADR-111 Amendments 3 and 4). The list is drawn
+    on the server, each dashboard a link; a chosen one is drawn by the page's script (`modules/reports-dashboards.ts`) in a frame, and
+    with scripts off the page says so in words and links to the figures, which are drawn without a script. The Reports places are drawn
+    above when the page was reached from a case. No pass for a dashboard is ever in this page: the script asks for its own. The words
+    are `server/views/reportsDashboardsWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% from "ui/problem.njk" import problem %}
+{% block content %}
+{% if view.kind == "list" or view.kind == "chosen" %}
+<h1>{{ view.chosen.title if view.kind == "chosen" else words.title }}</h1>
+{% include "reports-nav.njk" %}
+{% if view.kind == "chosen" %}
+{% if view.failed %}
+<div role="alert"><p>{{ words.failed }} <a href="{{ view.figures.href }}">{{ view.figures.text }}</a></p></div>
+{% else %}
+<p id="dashboard-status" role="status" aria-live="polite"></p>
+<p id="dashboard-needs-script">{{ words.needsScript }} <a href="{{ view.figures.href }}">{{ view.figures.text }}</a></p>
+<div class="embedded-dashboard" id="dashboard-mount"></div>
+{% endif %}
+{% else %}
+<p>{{ words.lede }}</p>
+{% endif %}
+{% if view.links.length > 0 %}
+<h2>{{ words.listHeading if view.kind == "list" else words.title }}</h2>
+<ul>
+{% for link in view.links %}<li>{% if link.current %}<strong aria-current="page">{{ link.title }}</strong>{% else %}<a href="{{ link.href }}">{{ link.title }}</a>{% endif %}</li>
+{% endfor %}</ul>
+{% else %}
+{{ emptyState({ text: words.empty, next: view.next }) }}
+{% endif %}
+{% elif view.kind == "right" %}
+<h1>{{ rightWords.title }}</h1>
+{{ problem(view.problem) }}
+{% elif view.kind == "ended" %}
+<h1>{{ words.title }}</h1>
+<div role="alert"><p>{{ view.ended }}</p></div>
+{% else %}
+<h1>{{ words.title }}</h1>
+<p>{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}
+{% block page_data %}{% if pageData %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block scripts %}{% if pageData %}{% set drawing = assetIfBuilt('modules/reports-dashboards.ts') %}{% if drawing %}<script type="module" src="{{ drawing }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}{% endblock %}
