@@ -1,4 +1,4 @@
-.PHONY: check lint typecheck no-react-check version-isolation-check trivy trivy-image-ingest trivy-image-api trivy-image-workspace trivy-image-harness trivy-image-ner trivy-image-worker trivy-image-report-sync trivy-image-superset trivy-image-laurium test-js dev-up dev-down docker-clean glass-perf glass-a11y glass-keyboard glass-map-verify glass-live harness-keyboard harness-a11y
+.PHONY: check lint typecheck no-react-check trivy trivy-image-ingest trivy-image-api trivy-image-pages trivy-image-harness trivy-image-ner trivy-image-worker trivy-image-report-sync trivy-image-superset trivy-image-laurium test-js dev-up dev-down docker-clean
 
 # The day's stamp each image's upgrade layer is keyed on (`harness/upgrade_stamp.py`, v0.6.0): an
 # upgrade layer is made again each day, never kept from a builder's cache.
@@ -10,7 +10,7 @@ MYPY := .venv/bin/mypy
 # What runs from this folder alone (`06_DECISIONS.md` ADR-114 Amendment 2). The specification's own
 # gates and the test suites are the developer repository's, in its Makefile; its `ci` runs this
 # `check` first. A user of this repository needs nothing from it.
-check: lint typecheck no-react-check version-isolation-check trivy trivy-image-ingest trivy-image-api trivy-image-workspace trivy-image-harness trivy-image-ner trivy-image-worker trivy-image-report-sync trivy-image-superset trivy-image-laurium harness-a11y
+check: lint typecheck no-react-check trivy trivy-image-ingest trivy-image-api trivy-image-pages trivy-image-harness trivy-image-ner trivy-image-worker trivy-image-report-sync trivy-image-superset trivy-image-laurium
 
 lint:
 	$(RUFF) check .
@@ -29,13 +29,8 @@ typecheck:
 no-react-check:
 	node scripts/no_react_check.mjs
 
-version-isolation-check:
-	node scripts/version_isolation_check.mjs
-
-# The Glass's, the harness's and the shared package's unit tests.
+# The shared package's unit tests. The page service's own run from the developer repository (`make test-pages`).
 test-js:
-	npm test --workspace apps/workspace
-	npm test --workspace apps/harness
 	npm test --workspace packages/glass-shared
 
 trivy:
@@ -58,13 +53,11 @@ trivy-image-api:
 	docker build --pull --build-arg OSPREY_UPGRADE_STAMP=$(UPGRADE_STAMP) -f services/api/Dockerfile -t ospreyflow/api:ci .
 	trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed ospreyflow/api:ci
 
-# apps/workspace's Dockerfile — Phase 4's own, paid at Stage 2 §5a as a
-# recorded rule 8 repayment rather than an exception (spec/06_DECISIONS.md
-# ADR-049). Same reasoning as the two above; the base is Alpine rather than
-# Debian, which changes nothing about the gate.
-trivy-image-workspace:
-	docker build --pull --build-arg OSPREY_UPGRADE_STAMP=$(UPGRADE_STAMP) -f apps/workspace/Dockerfile -t ospreyflow/workspace:ci .
-	trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed ospreyflow/workspace:ci
+# apps/pages' Dockerfile: the page service, the Glass on every install from 0.7.5 (ADR-152 Amendment 7). It takes the
+# place of the deleted workspace's scan, with the same reasoning as the two above.
+trivy-image-pages:
+	docker build --pull --build-arg OSPREY_UPGRADE_STAMP=$(UPGRADE_STAMP) -f apps/pages/Dockerfile -t ospreyflow/pages:ci .
+	trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed ospreyflow/pages:ci
 
 # harness/Dockerfile — Stage 2 §5b's own bootstrap image (spec/05_DEPLOYMENT.md §2's "one Docker
 # command"), paid here as a rule-8 repayment the same way apps/workspace's was at Stage 2 §5a.
@@ -131,59 +124,3 @@ docker-clean:
 	docker volume prune -f
 	@echo "docker-clean: after —"
 	@docker system df
-
-# `spec/02_GLASS_FRONTEND.md` §5's performance budget, as a CI gate
-# (`apps/workspace/perf/perf.spec.ts`'s own docstring: a software-WebGL
-# regression proxy, not the literal hardware numbers). Needs a Chromium
-# binary: `npx playwright install chromium --with-deps` once per machine.
-glass-perf:
-	npm run test:perf --workspace apps/workspace
-
-# `spec/02_GLASS_FRONTEND.md` §6's contrast floor, as a CI gate, both
-# themes (`apps/workspace/a11y/a11y.spec.ts`).
-glass-a11y:
-	npm run test:a11y --workspace apps/workspace
-
-# `process/07_BUILD_PLAN.md` Phase 4's "keyboard navigation reaches every
-# canvas action" exit clause, as a CI gate, not an assertion in prose
-# (`apps/workspace/keyboard/keyboard.spec.ts`) — a scripted walkthrough
-# that never calls `page.mouse`/`.click()`.
-glass-keyboard:
-	npm run test:keyboard --workspace apps/workspace
-
-# `spec/00_ARCHITECTURE.md` §1.2.1's Verify contrast-floor check, in the dark, light and GOV.UK
-# themes (ADR-147 Amendment 1): each colour the map draws, read from its own call site, against
-# WCAG's floors (4.5:1 text, 3:1 a marker, link or trail), and each theme's picture against its
-# stored reference (`apps/workspace/map-verify/contrast.spec.ts`), genuinely different from
-# `glass-a11y`'s axe-core DOM-rule check. The references are per OS (macOS's committed); CI runs
-# the floor checks alone until Linux references are made there.
-glass-map-verify:
-	npm run test:map-verify --workspace apps/workspace
-
-
-# The live tier — the Glass against a stack somebody brought up by hand (`DEMO_GUIDE.md` §3),
-# never a showcase page or a mocked API. Never in `check`: it needs real containers, real seeded
-# fixtures and a real basemap. Skips itself unless `OSPREY_TEST_LIVE_GLASS=1`.
-glass-live:
-	npm run test:live --workspace apps/workspace
-
-# `06_DECISIONS.md` ADR-049 Stage 2 §6 amendment 21's own keyboard-driven surface
-# (`apps/harness/keyboard/setup-screens.spec.ts`) — the setup screens' own "Save" actions,
-# reached by keyboard only, against a real `harness.webapp` server this spec's own
-# `playwright.config.ts` starts. Not chained into `ci:` above, the same disclosed
-# `make ci`/`ci.yml` divergence `glass-perf`/`glass-a11y`/`glass-keyboard` already have
-# (07_BUILD_PLAN.md Stage 6) — it has its own `ci.yml` job instead.
-harness-keyboard:
-	npm run test:keyboard --workspace apps/harness
-
-# `spec/02_GLASS_FRONTEND.md` §6 / amendment 24, ruling 6 — Stage 2 §6 part C
-# (`apps/harness/a11y/a11y.spec.ts`). Against the real `App` from `apps/harness/src` served by a
-# real `harness.webapp`, never a showcase page — `glass-a11y`'s own Stage 6 finding named exactly
-# that gap for the Glass, and this file's own docstring has the reason it is not reproduced here.
-# **In `check`'s own target list, unlike `glass-a11y`/`glass-keyboard`/`harness-keyboard`** — that
-# divergence between `make ci` and `ci.yml` is `07_BUILD_PLAN.md` Stage 6's own disclosed gap, not
-# repeated for a third surface (Stage 2 §6 part C's own brief). `ci.yml`'s own job runs this as a
-# second step of `harness-keyboard-a11y`, not a separate job — it drives the same real `App`
-# against the same real `harness.webapp` that job's own `harness-keyboard` step already starts.
-harness-a11y:
-	npm run test:a11y --workspace apps/harness
