@@ -208,7 +208,7 @@ ospreyflow update --from ospreyflow-v1.2.0.tar                         # on the 
 
 ## Where things are
 
-- **`apps/`** — the Glass (`apps/workspace`) and the guided install page (`apps/harness`).
+- **`apps/`** — the Glass, as server-rendered pages (`apps/pages`), and the guided install page (`apps/harness`).
 - **`services/`, `packages/`** — the Conduit, the workers, and the shared schemas, ports and
   adapters.
 - **`harness/`** — what renders, starts, checks, backs up and restores a deployment; the

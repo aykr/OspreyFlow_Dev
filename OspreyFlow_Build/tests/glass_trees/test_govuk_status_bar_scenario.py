@@ -29,6 +29,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -88,7 +89,8 @@ def _source(cited: str) -> str | None:
     for base in (BUILD, CORE, ROOT):
         if (base / cited).is_file():
             return read(base / cited)
-    return None
+    recorded = react_record.find(cited)
+    return read(recorded) if recorded is not None else None
 
 
 # ------------------------------------------------------------------------------------------------ the problems

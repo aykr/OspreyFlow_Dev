@@ -25,7 +25,6 @@ from pathlib import Path
 
 from tools.layout import CORE, PAGES_COPY_ROOTS, REPO
 
-GLASS_SRC = CORE / "apps" / "workspace" / "src"
 #: The design tokens' own folder (ADR-152 decision 6); `tokens.css` is exempt in it by name.
 DESIGN_PACKAGE = CORE / "packages" / "design"
 #: The shared package's source (ADR-152 decision 6): the plain leaves and stores that moved out of
@@ -46,7 +45,6 @@ TOKENS_FILES = frozenset({"tokens.css"})
 #: them (`scanned_count`) is said on every run and held not to fall by
 #: `tests/glass_trees/test_design_tokens_location.py` and `test_glass_shared_leaves.py`.
 SCANNED: tuple[tuple[Path, frozenset[str]], ...] = (
-    (GLASS_SRC, frozenset()),
     (DESIGN_PACKAGE, TOKENS_FILES),
     (SHARED_SRC, MIRRORS),
     *((root, frozenset()) for root in PAGES_ROOTS),
@@ -144,13 +142,13 @@ def main() -> int:
     allowed = _load_allowlist()
     drift = []
     for root, mirrors in SCANNED:
-        held = allowed if root == GLASS_SRC else None
-        found = find_drift(root, palette, mirrors=mirrors, allowed=held)
+        found = find_drift(root, palette, mirrors=mirrors, allowed=None)
         drift += found
         for path, number, literal in found:
             where = root.relative_to(CORE).as_posix()
             print(f"{where}/{path}:{number}: {literal} is not in DESIGN.md")
-    stale = stale_allowlist(GLASS_SRC, palette, allowed)
+    # The allowlist excused literals in the React workspace's source, deleted in 0.7.5 slice D3: every line of it is stale now.
+    stale = sorted(allowed)
     for path, literal in stale:
         print(f"{ALLOWLIST_PATH.name}: {path} {literal} excuses nothing now; remove the line")
     if drift or stale:

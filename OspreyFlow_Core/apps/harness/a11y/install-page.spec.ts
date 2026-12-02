@@ -12,7 +12,7 @@
 // uses: `wcag2a`/`wcag2aa` alone never run `target-size` (2.5.8) or `label-content-name-mismatch`
 // (2.5.3). An automated scan finds only part of WCAG; a pass here is not a claim of conformance.
 import AxeBuilder from "@axe-core/playwright";
-import { checkUndecidedContrast } from "../../workspace/a11y/undecidedContrast";
+import { checkUndecidedContrast } from "./undecidedContrast";
 import { expect, test, type Page } from "@playwright/test";
 
 import { INSTALL_BASE, INSTALL_TOKEN } from "./installPage";

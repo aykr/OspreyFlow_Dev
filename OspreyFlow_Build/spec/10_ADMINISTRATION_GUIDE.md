@@ -1149,7 +1149,7 @@ entry marked *pending* is one the release adds that is not yet rendered.
 
 | ECR repository | Ours or upstream | From |
 |---|---|---|
-| `ospreyflow/workspace` | ours | built from `apps/workspace/Dockerfile` |
+| `ospreyflow/pages` | ours | built from `apps/pages/Dockerfile` |
 | `ospreyflow/api` | ours | built from `services/api/Dockerfile` |
 | `ospreyflow/worker` | ours | built from `services/worker/Dockerfile` |
 | `ospreyflow/ner` | ours | built from `services/ner/Dockerfile` |
@@ -3152,7 +3152,7 @@ Made from the deployment's own schema. Settings marked *section* hold the settin
 | `components.storage.backups` | str | `/var/lib/osprey/backups` | Where backups are written. |
 | `components.storage.ingest` | str | `/var/lib/osprey/ingest` | The host folder of source files the Ingest Studio lists (read-only to it; uploads go to its uploaded/ folder). A relative path is read from the folder osprey.yaml is in. |
 | `components.storage.tiles` | str | `/var/lib/osprey/tiles` | The host folder a built basemap lives in. A relative path is read from the folder osprey.yaml is in. |
-| `components.source_path` | str or none | none | The owned services (workspace, api, ingest) are PULLED, by the digest recorded in versions.lock, from the registry reference harness/render.py's own service_images names. This is the operator path: the harness image itself carries no services/ or apps/workspace source, and a review found that the documented one-command bootstrap could not Launch without it — a clean laptop has no checkout. Set to a checkout root containing services/api/Dockerfile, services/ingest/Dockerfile and apps/workspace/Dockerfile (this repository's own root, for a developer/CI run) to BUILD owned images from source instead. Declared and the Dockerfiles absent is refused by name (harness.render.MissingDockerfileError) — never silently treated as the pull path. |
+| `components.source_path` | str or none | none | The owned services (pages, api, ingest) are PULLED, by the digest recorded in versions.lock, from the registry reference harness/render.py's own service_images names. This is the operator path: the harness image itself carries no services/ or apps/ source, and a review found that the documented one-command bootstrap could not Launch without it — a clean laptop has no checkout. Set to a checkout root containing services/api/Dockerfile, services/ingest/Dockerfile and apps/pages/Dockerfile (this repository's own root, for a developer/CI run) to BUILD owned images from source instead. Declared and the Dockerfiles absent is refused by name (harness.render.MissingDockerfileError) — never silently treated as the pull path. |
 | `models` | section | — | The local models, and the client's own model providers (engines) if any are enabled. |
 | `models.local_only` | bool | true | No hosted fallback |
 | `models.hosted_fallback` | str or none | none | A provider name, never a credential. |

@@ -18,8 +18,9 @@ from __future__ import annotations
 import re
 
 from tests.test_guides_cloud_platform import CORE, USER, section
+from tests import react_record
 
-SRC = CORE / "apps/workspace/src"
+SRC = react_record.path("src")
 RAIL = (SRC / "shell/railLayout.ts").read_text(encoding="utf-8")
 BANNER = (SRC / "shell/ContextBanner.tsx").read_text(encoding="utf-8")
 WORDS = (SRC / "canvas/selectionActions.ts").read_text(encoding="utf-8")

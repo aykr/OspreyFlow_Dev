@@ -4,8 +4,9 @@
 // domains only) only with the switch on **and** on a gov.uk address.
 //
 // What the page is made of is the real thing, not a copy of it: `packages/design/tokens.css`; the GOV.UK Frontend
-// stylesheet and fonts as `apps/workspace/scripts/sync_govuk_assets.mjs` writes them, run here once with the switch off (a
-// default build) and once with it on; the page's marks from `applyBrand` in `packages/glass-shared`, bundled; and the header
+// stylesheet and fonts as the GOV.UK theme's sign-in assets build writes them (`packages/themes/govuk/signinAssets.mjs`; the
+// React workspace's `sync_govuk_assets.mjs` until 0.7.5 slice D3), run here once with the switch off (a default build) and once
+// with it on; the page's marks from `applyBrand` in `packages/glass-shared`, bundled; and the header
 // and footer from `packages/themes/govuk/govuk_chrome.js`, the sign-in page's own script (moved there by slice SA1). The browser is told the page is at a gov.uk
 // address or not by request interception (no network is used), so `window.location.hostname` is the real thing the code reads.
 //
@@ -13,8 +14,7 @@
 // header's logotype and crown by their own markup, and every request the page made (a default build must ask for no face).
 //
 //   npm run test:govuk --workspace apps/pages        (its CI job is `ci-wiring.patch` beside this file, for the owner to apply)
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, existsSync } from "node:fs";
+import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +24,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { buildIdentity } from "../../scripts/identity.mjs";
+import { buildSigninAssets } from "../../../../packages/themes/govuk/signinAssets.mjs";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import { generateSecret } from "../support/secret.js";
@@ -31,25 +32,21 @@ import { buildScratchAssets } from "./helpServer.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CORE = resolve(HERE, "..", "..", "..", "..");
-const WORKSPACE_SCRIPT = join(CORE, "apps", "workspace", "scripts", "sync_govuk_assets.mjs");
 
 const GOV_UK = "https://service.gov.uk";
 const ELSEWHERE = "https://other.example.test";
 
 const TYPES: Record<string, string> = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2", ".woff": "font/woff", ".svg": "image/svg+xml" };
 
-/** What `sync_govuk_assets.mjs` writes under `public/assets/govuk/`, for a build with the switch as given (run in a scratch
- * copy of the folder with `node_modules` linked, so the checkout is never written to). */
+/** What the theme's sign-in assets build writes for `/assets/govuk/`, for a build with the switch as given, into a scratch folder
+ * (the checkout is never written to). Returns the folder `/assets/govuk/...` is served from. */
 function syncedAssets(scratch: string, switchOn: boolean): string {
-  const app = join(scratch, "apps", "workspace");
-  mkdirSync(join(app, "scripts"), { recursive: true });
-  cpSync(WORKSPACE_SCRIPT, join(app, "scripts", "sync_govuk_assets.mjs"));
-  symlinkSync(join(CORE, "node_modules"), join(scratch, "node_modules"));
-  const env = { ...process.env };
+  const root = join(scratch, "public");
+  const env: Record<string, string | undefined> = { ...process.env };
   delete env["OSPREY_GOVUK_IDENTITY"];
   if (switchOn) env["OSPREY_GOVUK_IDENTITY"] = "1";
-  execFileSync(process.execPath, [join("scripts", "sync_govuk_assets.mjs")], { cwd: app, env, stdio: "pipe" });
-  return join(app, "public");
+  buildSigninAssets(join(root, "assets", "govuk"), env);
+  return root;
 }
 
 let defaultBuild = "";

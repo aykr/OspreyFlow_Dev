@@ -1378,7 +1378,7 @@ def copy_reduced_core() -> dict[str, str | bytes]:
         "package-lock.json",
         "scripts/no_react_check.mjs",
         "scripts/lib/glass_trees.mjs",
-        "apps/workspace/package.json",
+        "apps/pages/package.json",
         "apps/harness/package.json",
     ]
     names += [

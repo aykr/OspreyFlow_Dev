@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from tests import react_record
 
 CORE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core"
-SRC = CORE / "apps" / "workspace" / "src"
+SRC = react_record.path("src")
 
 
 def fold(text: str) -> str:

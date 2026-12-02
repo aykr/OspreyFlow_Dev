@@ -14,12 +14,10 @@ export const SOURCES = [
   "apps/harness/src",
   "apps/harness/index.html",
   "apps/harness/package.json",
-  "apps/workspace/src/design",
   "packages/design",
-  "apps/workspace/src/theme",
   // The theme, the brand and the product's statement the install page imports by `@ospreyflow/glass-shared` (PL4
-  // slice D1): they were under `apps/workspace/src/theme` and `brand` and `welcome`, and a change to one must still
-  // make a page built before it stale.
+  // slice D1): a change to one must still make a page built before it stale. (The React workspace's design and theme
+  // folders were listed here until 0.7.5 slice D3 deleted the workspace; the theme toggle is the harness's own now.)
   "packages/glass-shared/src",
 ];
 

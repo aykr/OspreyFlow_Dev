@@ -67,7 +67,7 @@ def _under(path: Path, roots: list[Path]) -> bool:
 def test_each_gate_s_roots_hold_the_three_files() -> None:
     gates = {
         "design_check": [Path(p) for p in design_check.SCANNED],
-        "ui_words_check": [ui_words_check.GLASS_SRC, ui_words_check.DESIGN_PACKAGE],
+        "ui_words_check": [ui_words_check.DESIGN_PACKAGE],
         "no_branches_check": [CORE / top for top in no_branches_check.SCANNED],
     }
     for name in THE_THREE:
@@ -102,7 +102,6 @@ def test_the_ui_words_check_reads_packages_design(
     planted: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(ui_words_check, "DESIGN_PACKAGE", planted.parent)
-    monkeypatch.setattr(ui_words_check, "GLASS_SRC", planted.parent.parent / "no-src")
     planted.write_text('.planted::after {\n  content: "Target model";\n}\n', encoding="utf-8")
     assert ui_words_check.main() == 1
     assert f"packages/design/{PLANT}:2:" in capsys.readouterr().out
@@ -188,7 +187,7 @@ def test_a_banned_word_in_the_govuk_tree_is_flagged_by_the_words_check(
 ) -> None:
     roots = tuple(_moved(p, govuk_core) for p in ui_words_check.PAGES_ROOTS)
     monkeypatch.setattr(ui_words_check, "PAGES_ROOTS", roots)
-    for name in ("GLASS_SRC", "DESIGN_PACKAGE", "SHARED_SRC"):
+    for name in ("DESIGN_PACKAGE", "SHARED_SRC"):
         monkeypatch.setattr(ui_words_check, name, govuk_core / "none")
     assert ui_words_check.main() == 0, "the real tree-govuk is not clean"
     capsys.readouterr()

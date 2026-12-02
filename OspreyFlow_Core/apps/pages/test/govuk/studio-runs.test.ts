@@ -29,7 +29,7 @@ interface Shared {
   rowCells(runs: readonly RunRow[], days: readonly string[], scheduled: boolean): { day: string; state: string; runs: RunRow[] }[];
   STATE_WORDS: Record<string, string>;
 }
-const REACT_GRID = new URL("../../../workspace/src/ingest/runs/runsGrid.ts", import.meta.url).href;
+const REACT_GRID = new URL("../react-record/runsGrid.ts", import.meta.url).href;
 let shared: Shared;
 beforeAll(async () => {
   shared = (await import(/* @vite-ignore */ REACT_GRID)) as Shared;

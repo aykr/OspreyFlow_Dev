@@ -802,12 +802,9 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(loadedRows.map((r) => r.head)).toEqual([`Morning Star ${BOARDS_WORDS.loadedNote}`, `Rowan Hale ${BOARDS_WORDS.loadedNote}`]);
     expect(BOARDS_WORDS.loadedNote).toBe("A dataset this case reads: a live reference, not editable here");
     expect(neverProblems(res.text)).toEqual([]);
-    // The item's name is the React board's rule: the same keys, in the same order, and the same name for an item with none.
-    const react = read(CORE, "apps", "workspace", "src", "boards", "boardModel.ts");
-    expect(react).toContain('const NAME_KEYS = ["name", "family_name", "value_normalised", "account_number", "title"] as const;');
+    // The item's name is the React board's rule (the React workspace went in 0.7.5 slice D3): the same keys, in the same order.
     expect(read(PAGES_DIR, "server", "views", "boardsWords.ts")).toContain('const NAME_KEYS = ["name", "family_name", "value_normalised", "account_number", "title"] as const;');
     for (const line of ['if (key === "family_name" && typeof given === "string" && given.trim()) return `${given} ${value}`;', "return `Unnamed ${node.type}`;", 'if (edge.type === "SAME_AS") return "same as";', 'if (edge.type === "NOT_SAME_AS") return "not the same as";', 'return edge.type.toLowerCase().replaceAll("_", " ");']) {
-      expect(react, line).toContain(line);
       expect(read(PAGES_DIR, "server", "views", "boardsWords.ts"), line).toContain(line);
     }
     const unnamed = await world({ items: ITEMS.map((i) => (i.id === "n-vessel" ? { ...i, properties: {} } : i)) });

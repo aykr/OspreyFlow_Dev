@@ -10,8 +10,9 @@ from __future__ import annotations
 import re
 
 from tests.test_guides_cloud_platform import CORE
+from tests import react_record
 
-SRC = CORE / "apps/workspace/src"
+SRC = react_record.path("src")
 #: GG4i2 (ASK2) moved the strength words to the shared package, for the page service's Ranking section.
 SHARED = CORE / "packages/glass-shared/src"
 #: What the guides said before V3: the composition, its scale, the measure and the influencers' note.

@@ -61,6 +61,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -84,7 +85,7 @@ APP = CORE / "services" / "api" / "app.py"
 SEARCH_SERVICE = CORE / "services" / "api" / "search_service.py"
 INDEX_QUERY = CORE / "services" / "api" / "search_index_query.py"
 LABELS = CORE / "packages" / "glass-shared" / "src" / "canvas" / "defaultLabel.ts"
-REACT_RESULTS = CORE / "apps" / "workspace" / "src" / "search" / "SearchResults.tsx"
+REACT_RESULTS = react_record.path("src/search/SearchResults.tsx")
 PANEL_ORDER = CORE / "packages" / "glass-shared" / "src" / "layout" / "panelOrder.ts"
 
 SECTION = "## Scenario SP "
@@ -148,7 +149,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return None
+    return react_record.find(name)
 
 
 # ---------------------------------------------------------------------------------------------------- reading the inputs

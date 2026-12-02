@@ -88,6 +88,7 @@ from schemas.domain import (
     SourceRef,
     Subgraph,
 )
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -106,7 +107,7 @@ SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "ownership.spec.ts
 PAGE_MODULE = PAGES / "server" / "ownership.ts"
 WORDS = PAGES / "server" / "views" / "ownershipWords.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
-PLACE = CORE / "apps" / "workspace" / "src" / "ownership" / "OwnershipPlace.tsx"
+PLACE = react_record.path("src/ownership/OwnershipPlace.tsx")
 SHARED = CORE / "packages" / "glass-shared" / "src"
 SHARED_WORDS = SHARED / "ownership" / "words.ts"
 SHARED_API = SHARED_WORDS.with_name("api.ts")
@@ -212,7 +213,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return None
+    return react_record.find(name)
 
 
 def world() -> dict[str, Any]:

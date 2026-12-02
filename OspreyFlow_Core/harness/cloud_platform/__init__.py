@@ -121,9 +121,9 @@ SHARED_LABEL = "ospreyflow.io/shared"
 
 CORE = Path(__file__).resolve().parents[2]
 #: Where the Ingress's settings are read from, so they follow their sources, never a copy of them:
-#: the Glass's own proxy's timeouts for the Conduit's routes (its WebSocket among them), and the
-#: Conduit's upload cap.
-WORKSPACE_NGINX = CORE / "apps" / "workspace" / "nginx.conf.template"
+#: the page service's live-updates proxy's idle time (the WebSocket it holds open; until 0.7.5 slice
+#: D3 the React workspace's nginx timeouts), and the Conduit's upload cap.
+PAGES_CONFIG = CORE / "apps" / "pages" / "server" / "config.ts"
 CONDUIT_UPLOADS = CORE / "services" / "api" / "ingest_sources.py"
 #: The variable a deployment may set the upload cap by (`ingest_sources.max_upload_bytes`).
 UPLOAD_CAP_VARIABLE = "OSPREY_INGEST_MAX_UPLOAD_BYTES"
@@ -877,20 +877,20 @@ def _covered(host: str, wildcard: str) -> bool:
     return bool(head) and rest == wildcard.removeprefix("*.")
 
 
-_NGINX_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 
 
-def _nginx_seconds(path: Path, directive: str) -> int:
-    """`directive`'s time (`1h`, `90s`, `300`) in the Glass's own proxy's configuration, in
-    seconds, as the platform's ingress controller takes it. Refused in words if it is not there."""
-    found = re.search(rf"^\s*{directive}\s+(\d+)([smhd]?)\s*;", path.read_text(encoding="utf-8"),
+def _stream_idle_seconds(path: Path) -> int:
+    """The page service's default idle time for a live-updates socket (`DEFAULT_STREAM_IDLE_SECONDS`
+    in its `config.ts`), in seconds: the platform's ingress must hold the socket open as long.
+    Refused in words if it is not there."""
+    found = re.search(r"^const DEFAULT_STREAM_IDLE_SECONDS = (\d+);", path.read_text(encoding="utf-8"),
                       flags=re.MULTILINE)  # fmt: skip
     if found is None:
         raise CloudPlatformNotRenderable(
-            f"{path.name} sets no {directive}, which the platform's ingress must match for the "
-            "Glass's WebSocket to stay open: set it there"
+            f"{path.name} sets no DEFAULT_STREAM_IDLE_SECONDS, which the platform's ingress must "
+            "match for the pages' live-updates socket to stay open: set it there"
         )
-    return int(found.group(1)) * _NGINX_SECONDS[found.group(2) or "s"]
+    return int(found.group(1))
 
 
 def _constant_int(node: ast.expr) -> int:
@@ -948,12 +948,12 @@ def _ingress(
     annotations = dict(platform.ingress.annotations)
     if _cp(config).allow_from:
         annotations[platform.ingress.allow_list_annotation] = ",".join(_cp(config).allow_from)
-    # The Glass holds its delta stream (a WebSocket) open as long as its own proxy lets it, and
-    # sends an upload as large as the Conduit takes: the platform's controller, in front of both,
-    # must not close the one sooner or refuse the other (its defaults are 60 s and 1 MiB).
+    # The page service holds its live-updates stream (a WebSocket) open until it has been idle its
+    # own time, and sends an upload as large as the Conduit takes: the platform's controller, in front
+    # of both, must not close the one sooner or refuse the other (its defaults are 60 s and 1 MiB).
     nginx = "nginx.ingress.kubernetes.io/"
+    seconds = _stream_idle_seconds(PAGES_CONFIG)
     for directive in ("proxy_read_timeout", "proxy_send_timeout"):
-        seconds = _nginx_seconds(WORKSPACE_NGINX, directive)
         annotations[nginx + directive.replace("_", "-")] = str(seconds)
     annotations[nginx + "proxy-body-size"] = _nginx_size(upload_cap_bytes(environment))
     rules = []

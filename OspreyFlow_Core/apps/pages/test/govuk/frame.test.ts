@@ -353,8 +353,9 @@ describe("the statements page", () => {
     // The row's route is this page since GF2, the row's last part (the owner's P7 (a)).
     const row = /^ {2}- id: govuk-frame\n([\s\S]*?)(?=^ {2}- id:|^#)/m.exec(read(PAGES_DIR, "FUNCTIONS.yaml"))?.[1] ?? "";
     expect(row).toMatch(/^ {4}route: "\/accessibility-statement"$/m);
-    // Its words are the workspace's two files' headings and words, copied (question 3 (a)).
-    const ws = join(PAGES_DIR, "..", "workspace", "public");
+    // Its words are the workspace's two files' headings and words, copied (question 3 (a)): the files as they were when 0.7.5
+    // slice D3 deleted the workspace, kept in `test/react-record/`.
+    const ws = join(PAGES_DIR, "test", "react-record");
     for (const [file, words] of [["accessibility-statement.html", STATEMENTS_WORDS.accessibility], ["cookies.html", STATEMENTS_WORDS.cookies]] as const) {
       const text = read(ws, file);
       expect(text).toContain(`<h1>${words.heading}</h1>`);

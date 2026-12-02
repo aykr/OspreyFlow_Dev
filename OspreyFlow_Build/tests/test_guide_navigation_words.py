@@ -20,10 +20,11 @@ import re
 from pathlib import Path
 
 from tools.layout import PAGES_COPY_ROOTS
+from tests import react_record
 
 CORE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core"
 DOCS = CORE / "docs"
-SRC = CORE / "apps" / "workspace" / "src"
+SRC = react_record.path("src")
 LAYOUT = (SRC / "shell" / "railLayout.ts").read_text(encoding="utf-8")
 USER_GUIDE = DOCS / "user-guide.md"
 SITES_BUILD = Path(__file__).resolve().parents[1] / "marketing_site" / "sites" / "build.py"

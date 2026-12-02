@@ -32,9 +32,10 @@ from tools.layout import PAGES_COPY_ROOTS
 import principal_auth
 from principal_auth import OwnerNotHeld, OwnerRecordUnavailable
 from schemas.admin import PersonAccessInput
+from tests import react_record
 
 CORE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core"
-SECTIONS = CORE / "apps/workspace/src/admin/sections.json"
+SECTIONS = react_record.path("src/admin/sections.json")
 #: "Admin › People" (or ">" or the ASCII "->", any spacing, across a line break) not followed by "and roles".
 ALONE = re.compile(r"Admin\s*(?:›|->|>)\s*People(?!\s+and\s+roles)")
 VERSION_ROW = re.compile(r"^\| \d+\.\d+ \|")

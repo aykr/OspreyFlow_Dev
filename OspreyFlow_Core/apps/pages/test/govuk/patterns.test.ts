@@ -797,11 +797,9 @@ describe("structure, keyboard and the moved logic", () => {
     expect(spec).toContain('assertAllCovered("QUERY_BUILDER_ACTIONS", OFFERED_PATTERN_ACTIONS)');
   });
 
-  it("PQ18: the pattern logic is the shared package's alone, and the panel and the page import it from there", () => {
-    expect(() => read(CORE, "apps", "workspace", "src", "patterns", "store.ts")).toThrow();
+  it("PQ18: the pattern logic is the shared package's alone, and the page imports it from there", () => {
     expect(read(CORE, "packages", "glass-shared", "src", "patterns", "store.test.ts")).toContain("unpinnedSecondaryRoots");
     expect(read(CORE, "packages", "glass-shared", "src", "index.ts")).toContain('export * from "./patterns/store";');
-    expect(read(CORE, "apps", "workspace", "src", "patterns", "QueryBuilderPanel.tsx")).not.toMatch(/from "\.\/store"/);
     expect(read(PAGES_DIR, "server", "views", "patternsWords.ts") + read(PAGES_DIR, "server", "patterns.ts")).toMatch(/unpinnedSecondaryRoots[^;]*from "@ospreyflow\/glass-shared"/);
     // The behaviour the page relies on, unchanged: a removed part takes its links, and B19's shape has no open second root.
     expect(removeElement(b19(), "c").edges).toEqual([]);

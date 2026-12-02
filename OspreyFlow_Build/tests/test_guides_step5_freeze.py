@@ -17,6 +17,7 @@ from __future__ import annotations
 import ast
 import re
 from pathlib import Path
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[1]
 CORE = BUILD.parent / "OspreyFlow_Core"
@@ -32,7 +33,9 @@ def guide(name: str) -> str:
 
 
 def read(path: str) -> str:
-    return (CORE / path).read_text(encoding="utf-8")
+    """A product file, or a cited file of the deleted React workspace from its record (`tests/react_record.py`)."""
+    found = react_record.find(path)
+    return (found if found is not None else CORE / path).read_text(encoding="utf-8")
 
 
 def function(path: str, name: str) -> str:

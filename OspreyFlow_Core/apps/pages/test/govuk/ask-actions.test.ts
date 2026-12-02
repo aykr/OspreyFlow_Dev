@@ -457,24 +457,19 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(calls(w.conduit)).not.toEqual([]);
   });
 
-  it("AC69: answerIds and answerViewName are the shared package's; the workspace's file imports them and writes neither again (I11)", () => {
+  it("AC69: answerIds and answerViewName are the shared package's; the page imports them (I11)", () => {
     const shared = read("packages", "glass-shared", "src", "questions", "answerActions.ts");
     const index = read("packages", "glass-shared", "src", "index.ts");
-    const react = read("apps", "workspace", "src", "questions", "AnswerActions.tsx");
-    const problems = (tsx: string): string[] => {
+    const problems = (sharedText: string): string[] => {
       const found: string[] = [];
-      for (const fn of ["answerIds", "answerViewName"]) {
-        if (!shared.includes(`export function ${fn}(`)) found.push(`the shared package does not define ${fn}`);
-        if (tsx.includes(`function ${fn}(`)) found.push(`the workspace writes ${fn} again`);
-      }
-      if (!/import \{[^}]*\banswerIds\b[^}]*\banswerViewName\b[^}]*\} from "@ospreyflow\/glass-shared";/.test(tsx)) found.push("the workspace does not import the two from the package");
+      for (const fn of ["answerIds", "answerViewName"]) if (!sharedText.includes(`export function ${fn}(`)) found.push(`the shared package does not define ${fn}`);
       if (!index.includes('export * from "./questions/answerActions";')) found.push("the package's index does not export them");
       return found;
     };
-    expect(problems(react)).toEqual([]);
+    expect(problems(shared)).toEqual([]);
     expect(answerViewName("Who is Vance linked to?")).toBe(shownName);
-    // The plant: the function written again in the workspace's file.
-    expect(problems(`${react}\nexport function answerIds(entry: unknown) { return entry; }\n`)).not.toEqual([]);
+    // The plant: the function taken out of the package (the React workspace that also imported them went in 0.7.5 slice D3).
+    expect(problems(shared.replace("export function answerIds(", "function answerIdsGone("))).not.toEqual([]);
   });
 
   it("AC70: each action's form is a stop in the page's order, its name labelled, and the page needs no script", async () => {

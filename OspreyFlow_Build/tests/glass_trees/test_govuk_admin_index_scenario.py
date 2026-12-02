@@ -44,6 +44,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -55,7 +56,7 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "admin-index.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "admin-index.spec.ts"
 ADMIN = PAGES / "server" / "admin"
-SECTIONS_JSON = CORE / "apps" / "workspace" / "src" / "admin" / "sections.json"
+SECTIONS_JSON = react_record.path("src/admin/sections.json")
 APP = CORE / "services" / "api" / "app.py"
 
 SECTION = "## Scenario AX"
@@ -81,7 +82,7 @@ def _find_file(name: str) -> Path | None:
     for base in (BUILD, CORE, ROOT):
         if (base / name).is_file():
             return base / name
-    return None
+    return react_record.find(name)
 
 
 def section_of(spec_08: str) -> str:

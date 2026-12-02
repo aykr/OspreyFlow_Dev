@@ -37,10 +37,8 @@ def _product(tmp_path: Path) -> Path:
         "apps/harness/package.json": json.dumps({"name": "x"}),
         "packages/design/tokens.css": ":root{}",
         "packages/design/primitives.css": ".btn{}",
-        "apps/workspace/src/design/primitives/Button.tsx": "export const Button = 1;\n",
-        "apps/workspace/src/theme/ThemeToggle.tsx": "export const t = 1;\n",
         "packages/glass-shared/src/theme/theme.ts": "export const t = 1;\n",
-        "apps/workspace/src/other/not-a-source.ts": "x",
+        "apps/pages/other/not-a-source.ts": "x",
     }.items():
         target = root / path
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -71,7 +69,7 @@ def test_junk_and_other_folders_do_not_count(tmp_path: Path) -> None:
     root = _product(tmp_path)
     before = page.source_hash(root)
     (root / "apps/harness/src/.DS_Store").write_text("other junk", encoding="utf-8")
-    (root / "apps/workspace/src/other/not-a-source.ts").write_text("y", encoding="utf-8")
+    (root / "apps/pages/other/not-a-source.ts").write_text("y", encoding="utf-8")
     assert page.source_hash(root) == before
 
 

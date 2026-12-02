@@ -28,6 +28,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -126,7 +127,7 @@ def _find_file(path: str) -> Path | None:
             return base / path
         if path.startswith("OspreyFlow_Build/") and (ROOT / path).is_file():
             return ROOT / path
-    return None
+    return react_record.find(path)
 
 
 def citation_problems(data: dict[str, Any]) -> list[str]:

@@ -67,7 +67,7 @@ _OWNED_IMAGES: tuple[tuple[str, str], ...] = (
     ("osprey/api:local", "services/api/Dockerfile"),
     ("osprey/ingest:local", "services/ingest/Dockerfile"),
     ("osprey/ner:local", "services/ner/Dockerfile"),
-    ("osprey/workspace:local", "apps/workspace/Dockerfile"),
+    ("osprey/pages:local", "apps/pages/Dockerfile"),
     ("osprey/litellm:local", "deploy/litellm/Dockerfile"),
     ("osprey/harness:local", "harness/Dockerfile"),
 )

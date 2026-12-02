@@ -44,6 +44,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -171,7 +172,7 @@ def resolve(path: str) -> Path | None:
     for base in (CORE, BUILD):
         if (base / path).is_file():
             return base / path
-    return None
+    return react_record.find(path)
 
 
 def without_comments(name: str, body: str) -> str:

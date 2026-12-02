@@ -842,7 +842,7 @@ def _design_files(roots: Iterable[Path]) -> int:
 
 
 def _ui_words_files() -> int:
-    roots = [ui_words_check.GLASS_SRC, ui_words_check.DESIGN_PACKAGE, ui_words_check.SHARED_SRC]
+    roots = [ui_words_check.DESIGN_PACKAGE, ui_words_check.SHARED_SRC]
     return sum(
         1
         for root in roots
@@ -932,7 +932,6 @@ def test_the_ui_words_check_reports_a_plant_in_a_moved_file(
     empty = shared_copy.parent.parent / "no-src"
     empty.mkdir()
     monkeypatch.setattr(ui_words_check, "SHARED_SRC", shared_copy)
-    monkeypatch.setattr(ui_words_check, "GLASS_SRC", empty)
     monkeypatch.setattr(ui_words_check, "DESIGN_PACKAGE", empty)
     assert ui_words_check.main() == 0, "the clean copy of the package is already reported"
     capsys.readouterr()

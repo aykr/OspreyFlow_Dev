@@ -6,7 +6,8 @@
 //   node scripts/same_drawing_versions_check.mjs [root] --release   the same, and refused while the window lists anything
 //
 // root defaults to the checkout this script is in. What it reads is the resolved tree, not the ranges: every entry of
-// `package-lock.json`'s `packages`, from each front end (`apps/workspace`, `apps/pages`) outwards, by the rule Node and
+// `package-lock.json`'s `packages`, from each front end (`apps/pages`, the one since 0.7.5 slice D3 deleted the React
+// workspace) outwards, by the rule Node and
 // npm resolve a name with (the nearest `node_modules/<name>` from the requiring package's own folder upwards, a
 // workspace link followed to its folder). So a copy npm nested under one package (`node_modules/x/node_modules/sigma`)
 // counts for the front end that reaches it through `x`, exactly as the bundler would load it.
@@ -33,10 +34,10 @@ const args = process.argv.slice(2);
 const release = args.includes("--release");
 const root = resolve(args.find((a) => !a.startsWith("--")) ?? join(HERE, ".."));
 
-export const FRONT_ENDS = ["apps/workspace", "apps/pages"];
+export const FRONT_ENDS = ["apps/pages"];
 export const WINDOW_FILE = "apps/pages/VERSION_WINDOW.yaml";
 const DRAWING = /^(sigma|@sigma\/[^/]+|maplibre-gl|graphology)$/;
-const ENTRY_KEYS = ["package", "apps/workspace", "apps/pages", "opened"];
+const ENTRY_KEYS = ["package", ...FRONT_ENDS, "opened"];
 /** Each plugin that binds to a drawing library's own instances, and the libraries it binds to (slice GG5f). */
 export const BOUND = { "@sigma/layer-maplibre": ["sigma", "maplibre-gl"] };
 
@@ -202,11 +203,12 @@ function main() {
       } else single[front].set(name, [...versions.keys()][0]);
     }
   }
-  // Between the two: the same, or written in the window.
+  // Between two front ends: the same, or written in the window. With one front end (since 0.7.5) there is nothing to
+  // differ, so the window must be empty: an entry in it is one that outlived its difference.
   const [a, b] = FRONT_ENDS;
   const listed = new Map(window.entries.map((e) => [e.package, e]));
   const differing = new Set();
-  for (const [name, va] of single[a]) {
+  for (const [name, va] of b === undefined ? [] : single[a]) {
     const vb = single[b].get(name);
     if (vb === undefined || vb === va) continue;
     differing.add(name);

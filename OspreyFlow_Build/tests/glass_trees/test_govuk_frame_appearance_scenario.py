@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -75,7 +76,7 @@ def _find(name: str) -> Path | None:
     for base in (CORE, BUILD, ROOT):
         if (base / name).is_file():
             return base / name
-    return None
+    return react_record.find(name)
 
 
 def _joined(text: str) -> str:

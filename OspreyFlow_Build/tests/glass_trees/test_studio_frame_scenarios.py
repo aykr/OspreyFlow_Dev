@@ -50,6 +50,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 CORE = BUILD.parent / "OspreyFlow_Core"
@@ -277,7 +278,7 @@ def real() -> tuple[str, dict[str, str], dict[str, str], list[dict[str, str]]]:
     wanted: set[str] = set()
     for cells in rows_of(spec).values():
         wanted.update(path for path, _ in cited(cells[2]))
-    react = {path: read(CORE / path) for path in wanted if (CORE / path).is_file()}
+    react = {path: read(react_record.cited(CORE, path)) for path in wanted if react_record.cited(CORE, path).is_file()}
     functions = yaml.safe_load(read(FUNCTIONS))["functions"]
     return spec, tests, react, functions
 

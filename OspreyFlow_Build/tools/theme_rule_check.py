@@ -72,7 +72,7 @@ from tools.layout import BUILD, CORE
 ALLOWLIST_PATH = BUILD / "tests" / "fixtures" / "theme_rule_allowlist.txt"
 #: The recorded count, kept a second time (see the module's "The ratchet"). Lower it with the
 #: allowlist's first line when a slice removes a rule; never raise it without the owner's word.
-RATCHET_CEILING = 71
+RATCHET_CEILING = 14
 
 #: Where themes live, relative to `OspreyFlow_Core` (ADR-152 Amendment 4, item 1).
 THEMES_DIR = "packages/themes"
@@ -81,8 +81,6 @@ SCAN_ROOTS = (
     "packages/design",
     THEMES_DIR,
     "packages/glass-shared/src",
-    "apps/workspace/src",
-    "apps/workspace/scripts",
     "apps/pages",
     "apps/harness/src",
 )
@@ -93,10 +91,8 @@ PRUNED = frozenset({"node_modules", ".git", "__pycache__"})
 #: Generated, gitignored output, by its exact path under `OspreyFlow_Core` (never by a folder's
 #: name alone: a committed `dist` or `assets/govuk` folder elsewhere is read like any other).
 GENERATED = (
-    "apps/workspace/dist",
     "apps/harness/dist",
     "apps/pages/dist",
-    "apps/workspace/public/assets/govuk",
 )
 #: A scan root that may be absent (no theme has moved into its folder yet); any other must exist.
 OPTIONAL_ROOTS = frozenset({THEMES_DIR})

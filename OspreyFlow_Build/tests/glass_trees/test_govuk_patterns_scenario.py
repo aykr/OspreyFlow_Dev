@@ -115,6 +115,7 @@ from schemas.domain import (
 )
 from tests.services.api.test_pattern_ask import RecordingModel
 from tests.services.api.working_set.fakes import FakeWorkingSetStore
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -133,7 +134,7 @@ SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "patterns.spec.ts"
 PAGE_MODULE = PAGES / "server" / "patterns.ts"
 WORDS = PAGES / "server" / "views" / "patternsWords.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
-PANEL = CORE / "apps" / "workspace" / "src" / "patterns" / "QueryBuilderPanel.tsx"
+PANEL = react_record.path("src/patterns/QueryBuilderPanel.tsx")
 OLD_STORE = PANEL.with_name("store.ts")
 OLD_STORE_TEST = PANEL.with_name("store.test.ts")
 SHARED = CORE / "packages" / "glass-shared" / "src"
@@ -239,7 +240,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return None
+    return react_record.find(name)
 
 
 def world() -> dict[str, Any]:

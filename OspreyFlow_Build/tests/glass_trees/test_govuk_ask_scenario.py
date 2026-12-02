@@ -119,6 +119,7 @@ from schemas.case_views import CaseViewInput
 from schemas.questions import ReadSummary, UnusableEngine, WillRead
 from tests.services.api.test_email_extraction import InMemoryCandidates
 from tests.services.api.working_set.fakes import FakeGraphPort, FakeWorkingSetStore
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -138,10 +139,10 @@ WORDS = PAGES / "server" / "views" / "askWords.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 APP = CORE / "services" / "api" / "app.py"
 RIGHTS = CORE / "packages" / "schemas" / "rights.py"
-PANEL = CORE / "apps" / "workspace" / "src" / "questions" / "QuestionsPanel.tsx"
-ENGINES = CORE / "apps" / "workspace" / "src" / "models" / "engines.tsx"
-ANSWER_ACTIONS = CORE / "apps" / "workspace" / "src" / "questions" / "AnswerActions.tsx"
-WORKSPACE_APP = CORE / "apps" / "workspace" / "src" / "App.tsx"
+PANEL = react_record.path("src/questions/QuestionsPanel.tsx")
+ENGINES = react_record.path("src/models/engines.tsx")
+ANSWER_ACTIONS = react_record.path("src/questions/AnswerActions.tsx")
+WORKSPACE_APP = react_record.path("src/App.tsx")
 
 SECTION = "## Scenario AC "
 ID = re.compile(r"^AC\d+$")
@@ -293,7 +294,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return None
+    return react_record.find(name)
 
 
 # ---------------------------------------------------------------------------------------------------- the real route

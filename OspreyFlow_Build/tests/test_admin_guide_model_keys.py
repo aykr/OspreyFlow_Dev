@@ -11,6 +11,7 @@ from __future__ import annotations
 import ast
 import re
 from pathlib import Path
+from tests import react_record
 
 CORE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core"
 #: What the guide said before this correction.
@@ -39,7 +40,7 @@ def old_words(text: str) -> list[str]:
 
 
 def test_a_key_is_entered_in_admin_models_as_the_guide_says() -> None:
-    models = fold((CORE / "apps/workspace/src/admin/sections/Models.tsx").read_text(encoding="utf-8"))
+    models = fold((react_record.path("src/admin/sections/Models.tsx")).read_text(encoding="utf-8"))
     assert '{engine.key_state === "set" ? "Rotate key" : "Enter key"}' in models
     assert '{engine.key_state === "set" ? "Rotate the key" : "Set the key"}' in models
     assert 'type="password"' in models

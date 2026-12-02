@@ -44,6 +44,7 @@ from schemas.domain import Principal
 from tests.services.api.screening_cleanup import remove_screening_lists
 
 from .corpus_counts import field_names_reachable
+from tests import react_record
 
 ANALYST = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-a", roles=["analyst"])
 # ADR-146 Amendment 2: the lists are Rules and Monitoring's, so their loader also opens the place (an
@@ -422,7 +423,7 @@ def test_the_glass_says_the_same_closed_list_words_as_the_conduit() -> None:
     from services.api.screening_refresh import CLOSED_LISTS
     from tools.layout import CORE
 
-    panel = (CORE / "apps" / "workspace" / "src" / "alerts" / "ListsPanel.tsx").read_text(encoding="utf-8")
+    panel = (react_record.path("src/alerts/ListsPanel.tsx")).read_text(encoding="utf-8")
     block = panel[panel.index("export const CLOSED_LISTS"):]
     block = block[: block.index("};")]
     assert sorted(CLOSED_LISTS) == ["ofsi_consolidated"]
@@ -437,7 +438,7 @@ def test_the_glass_says_the_same_licence_reasons_as_the_conduit() -> None:
     from services.api.screening_refresh import LICENCE_NOT_CONFIRMED
     from tools.layout import CORE
 
-    panel = (CORE / "apps" / "workspace" / "src" / "alerts" / "ListsPanel.tsx").read_text(encoding="utf-8")
+    panel = (react_record.path("src/alerts/ListsPanel.tsx")).read_text(encoding="utf-8")
     block = panel[panel.index("export const LICENCE_NOT_CONFIRMED"):]
     block = block[: block.index("};")]
     assert sorted(LICENCE_NOT_CONFIRMED) == ["opensanctions", "un_consolidated"]

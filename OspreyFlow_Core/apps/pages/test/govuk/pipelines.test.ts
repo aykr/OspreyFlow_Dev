@@ -323,7 +323,7 @@ describe("one pipeline's page", () => {
     it(`PP3: ${tree}: each join the pipeline has is one line from its step to the step it feeds, and each step says in words what feeds it`, async () => {
       const w = await make(tree, person({ pipelines: [recipe({ pipeline: GRAPH })] }));
       const place = placeOf(tree, (await w.get(one("r-visits"))).text);
-      expect(drawingProblems(place, CSS, tree)).toEqual([]);
+      expect(drawingProblems(place, CSS)).toEqual([]);
       // The six joins between steps that are there; the join from `ghost`, which is no step, is not drawn.
       expect(joinsOf(place)).toEqual([
         { from: 1, to: 4 },
@@ -374,7 +374,7 @@ describe("one pipeline's page", () => {
         ["Map", "Map"],
         ["Load", "Load"],
       ]);
-      expect(drawingProblems(placeOf(tree, chain.text), CSS, tree)).toEqual([]);
+      expect(drawingProblems(placeOf(tree, chain.text), CSS)).toEqual([]);
       const settings = await w.get(one("r-visits"));
       expect(stepsOf(placeOf(tree, settings.text)).map((s) => s.kind)).toEqual(["Source", "SQL transform", "Load"]);
       for (const res of [chain, settings]) expect(res.text).not.toContain("SENTINEL");
@@ -386,7 +386,7 @@ describe("one pipeline's page", () => {
       const res = await w.get(one("r-visits"));
       const place = placeOf(tree, res.text);
       expect(controlProblems(res.text)).toEqual([]);
-      expect(drawingProblems(place, CSS, tree)).toEqual([]);
+      expect(drawingProblems(place, CSS)).toEqual([]);
       // On the GOV.UK tree each step's stop opens its drawer (slice IS4b); on the Default tree it is the step's own place.
       const stops = [...place.matchAll(/<a class="pipeline-step"[^>]*\bhref="([^"]+)"/g)].map((m) => m[1]);
       expect(stops).toEqual(stepsOf(place).map((s) => s.href));

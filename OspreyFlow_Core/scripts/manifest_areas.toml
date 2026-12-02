@@ -96,11 +96,6 @@ generator = "scripts/superset_theme.py"
 command = "python -m scripts.superset_theme"
 
 [[generated]]
-paths = ["apps/workspace/PL4_BASELINE.json"]
-generator = "scripts/dist_compare.mjs"
-command = "node scripts/dist_compare.mjs rebaseline"
-
-[[generated]]
 paths = ["docs/pdf"]
 generator = ""
 note = "built by the document build, whose script is kept in the developer repository, not in this tree"
@@ -147,10 +142,6 @@ paths = ["packages/design"]
 [[area]]
 name = "schemas"
 paths = ["packages/schemas"]
-
-[[area]]
-name = "React workspace"
-paths = ["apps/workspace"]
 
 [[area]]
 name = "Conduit"

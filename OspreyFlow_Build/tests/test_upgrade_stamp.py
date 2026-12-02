@@ -52,7 +52,7 @@ UPGRADE = re.compile(
 #: `pages` joined it with its own Dockerfile (ADR-152 R1, slice PL3): a Node image on Debian that takes the
 #: day's fixes like the others. `litellm`, the model gateway's own image on Wolfi, takes `apk
 #: upgrade`.
-EXPECTED = {"api", "ingest", "workspace", "harness", "laurium", "ner", "worker", "report_sync",
+EXPECTED = {"api", "ingest", "harness", "laurium", "ner", "worker", "report_sync",
             "superset", "pages", "litellm"}  # fmt: skip
 #: The day the four builder cases build on: pinned, and never a day this file is collected on. A
 #: day read at import is not the day a case runs on once the suite crosses UTC midnight (CI #490:

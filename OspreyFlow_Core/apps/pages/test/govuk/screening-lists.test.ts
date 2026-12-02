@@ -14,22 +14,13 @@
  *  - a change sent without its anti-forgery token                                                                              -> SL9
  *  - a failed read drawn as "No screening list is imported"                                                                    -> SL10
  */
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { TEMPLATES, lastImport } from "../../server/views/screeningListsWords.js";
 import { ALL_RIGHTS, CASE_ID, DATASET, caseRow, person, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import { LISTS, NO_SUCH_LIST, listsWorldOf, seedLists } from "./screeningConduit.js";
 
-/** React's own section, loaded when the test runs and named by a variable. */
-interface ReactLists {
-  TEMPLATES: { value: string; label: string }[];
-}
-const REACT_LISTS = new URL("../../../workspace/src/ingest/sources/ScreeningLists.tsx", import.meta.url).href;
-let react: ReactLists;
-beforeAll(async () => {
-  react = (await import(/* @vite-ignore */ REACT_LISTS)) as ReactLists;
-});
 
 const PAGE = `/studio/screening-lists?case=${CASE_ID}`;
 const MANAGER = [...ALL_RIGHTS, "load_screening_lists"];
@@ -58,7 +49,7 @@ const post = (w: World, action: string, list: string, csrf?: string | false) => 
 
 describe("The Studio's screening lists on the GOV.UK tree (Scenario SL)", () => {
   it("SL1: the subscriptions are a table with React's seven columns, a row a list, the subscribed one said; the page's words are React's", async () => {
-    expect(TEMPLATES).toEqual(react.TEMPLATES);
+    // (The same inputs were compared with the React workspace's own functions until 0.7.5 slice D3 deleted it.)
     const w = await make({ rights: ALL_RIGHTS });
     const res = await w.get(PAGE);
     expect(res.status).toBe(200);

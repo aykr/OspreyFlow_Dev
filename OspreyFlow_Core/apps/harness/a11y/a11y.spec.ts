@@ -20,7 +20,7 @@
 // harness-specific CSS anywhere overrides it (checked directly: `apps/harness/src/app.css` sets no
 // `outline` property at all).
 import AxeBuilder from "@axe-core/playwright";
-import { checkUndecidedContrast } from "../../workspace/a11y/undecidedContrast";
+import { checkUndecidedContrast } from "./undecidedContrast";
 import { expect, test } from "@playwright/test";
 
 const SCREENS = [

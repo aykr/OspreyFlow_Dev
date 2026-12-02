@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -222,7 +221,8 @@ def test_the_generated_sign_in_script_draws_the_crown_with_the_switch_on_on_gov_
 
 # ----------------------------------------------- the build: the stylesheet's own stacks follow the address too
 
-SYNC = CORE / "apps" / "workspace" / "scripts" / "sync_govuk_assets.mjs"
+#: The GOV.UK theme's stylesheet rules (the React workspace's `sync_govuk_assets.mjs` until 0.7.5 slice D3).
+SYNC = CORE / "packages" / "themes" / "govuk" / "govukCss.mjs"
 PACKAGE_CSS = CORE / "node_modules" / "govuk-frontend" / "dist" / "govuk" / "govuk-frontend.min.css"
 
 
@@ -263,57 +263,6 @@ def test_a_build_with_the_switch_on_names_the_typeface_at_the_head_of_no_stack()
     assert "font-family:var(--govuk-typeface,)arial,sans-serif" in css
     # The face is still declared (the rules are what the marker's variable names), and nothing defines the variable here.
     assert "@font-face" in css and "--govuk-typeface:" not in css
-
-
-def _sync_in_scratch(scratch: Path, script: str) -> subprocess.CompletedProcess[str]:
-    """The sync step, as text given, run with the switch on in a scratch copy of the workspace folder (as
-    `test_default_build_holds_no_gds_transport.py` runs it), with `node_modules` linked so the package resolves."""
-    assert NODE
-    app = scratch / "apps" / "workspace"
-    (app / "scripts").mkdir(parents=True)
-    (app / "scripts" / SYNC.name).write_text(script, "utf-8")
-    (scratch / "node_modules").symlink_to(CORE / "node_modules")
-    env = {**os.environ, "OSPREY_GOVUK_IDENTITY": "1"}
-    return subprocess.run(  # noqa: S603
-        [NODE, str(Path("scripts") / SYNC.name)],
-        cwd=app,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
-
-
-def test_the_build_step_is_red_when_a_stack_is_left_naming_the_face(tmp_path: Path) -> None:
-    """Rule 15: the real script, with the gating made to leave every stack as the package wrote it (the way a build would
-    ship if the gating were lost), run with the switch on: it must refuse, not write a stylesheet that draws GDS Transport
-    at every address. The same script, as it is, is shown to run green first, so the red is the plant's."""
-    real = SYNC.read_text("utf-8")
-    ok = _sync_in_scratch(tmp_path / "real", real)
-    assert ok.returncode == 0, ok.stdout + ok.stderr
-    written = (
-        tmp_path
-        / "real"
-        / "apps"
-        / "workspace"
-        / "public"
-        / "assets"
-        / "govuk"
-        / "govuk-frontend.css"
-    ).read_text("utf-8")
-    assert "font-family:GDS Transport," not in written and "var(--govuk-typeface,)" in written
-    planted, n = re.subn(
-        r"export function gateTypefaceOnTheAddress\(css\) \{.*?\n\}\n",
-        "export function gateTypefaceOnTheAddress(css) { return { css, stacks: 1 }; }\n",
-        real,
-        flags=re.S,
-    )
-    assert n == 1, (
-        "the script has no `gateTypefaceOnTheAddress` function the plant can replace: update this test"
-    )
-    bad = _sync_in_scratch(tmp_path / "planted", planted)
-    assert bad.returncode != 0 and "did not rewrite cleanly" in bad.stderr, bad.stdout + bad.stderr
 
 
 # --------------------------------------------------------------- the renderer and the schema: what the switch reaches

@@ -35,6 +35,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 CORE = BUILD.parent / "OspreyFlow_Core"
@@ -55,7 +56,7 @@ TESTS = {
 WALK = PAGES / "test" / "govuk" / "pipelineCanvasWalk.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "pipeline-canvas.njk"
 MODULE = PAGES / "modules" / "pipeline-canvas.ts"
-REACT_LAYOUT_TESTS = CORE / "apps" / "workspace" / "src" / "ingest" / "dag" / "PipelineCanvas.test.tsx"
+REACT_LAYOUT_TESTS = react_record.path("src/ingest/dag/PipelineCanvas.test.tsx")
 BRIEF: dict[str, str] = {
     **{f"PC{n}": "pipeline-canvas.test.ts" for n in range(1, 11)},
     "PC11": "govuk/keyboard/pipeline-canvas.spec.ts",
@@ -125,7 +126,7 @@ def resolve(path: str) -> Path | None:
     for base in (CORE, BUILD):
         if (base / path).is_file():
             return base / path
-    return None
+    return react_record.find(path)
 
 
 def without_comments(body: str) -> str:

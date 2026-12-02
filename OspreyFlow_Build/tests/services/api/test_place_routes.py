@@ -42,8 +42,9 @@ from fastapi.testclient import TestClient
 from schemas.domain import Principal
 from schemas.ingest import StudioRole
 from schemas.rights import LEGACY_ROLE_RIGHTS, ROLE_RIGHTS, SUPER_USER_PRESET, Right, rights_for
+from tests import react_record
 
-WORKSPACE_SRC = Path(__file__).resolve().parents[4] / "OspreyFlow_Core/apps/workspace/src"
+WORKSPACE_SRC = react_record.path("src")
 #: The Conduit clients of the Studio, the sources, the releases and Admin's maps and models moved
 #: here (ADR-152 decision 6, PL4 slice D2), and the screens import them by the package's name: the
 #: scan reads the package's source as well, or the calls those clients make would be read nowhere

@@ -26,10 +26,11 @@ import re
 from pathlib import Path
 
 import pytest
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[1]
 CORE = BUILD.parent / "OspreyFlow_Core"
-WORKSPACE = CORE / "apps" / "workspace" / "src"
+WORKSPACE = react_record.path("src")
 #: The roles' words and the record of the places each role opens live in the shared package (ADR-152 R2, PL4 slice D3e);
 #: the welcome page is a React file and stays in the workspace.
 SHARED = CORE / "packages" / "glass-shared" / "src"

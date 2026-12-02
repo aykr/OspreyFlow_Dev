@@ -1,5 +1,5 @@
 """The harness image builds its own frontend (`apps/harness`) from a build context that copies only
-named parts of `apps/workspace`, of `packages/design` and of `packages/glass-shared/src`
+named parts of `packages/design` and of `packages/glass-shared/src` (and, until 0.7.5 slice D3, of the React workspace)
 (`harness/Dockerfile`'s `frontend-builder` stage). Every file of those folders the harness frontend
 reaches by import must be under one of those `COPY` lines, or the image stops building while every
 local build, which sees the whole tree, still passes. (`packages/design` joined the walk with PL4b,
@@ -28,7 +28,6 @@ from tools.layout import CORE
 
 DOCKERFILE = CORE / "harness" / "Dockerfile"
 HARNESS_SRC = CORE / "apps" / "harness" / "src"
-WORKSPACE = CORE / "apps" / "workspace"
 DESIGN = CORE / "packages" / "design"
 SHARED = CORE / "packages" / "glass-shared" / "src"
 HARNESS_KEYBOARD = CORE / "apps" / "harness" / "keyboard"
@@ -62,8 +61,8 @@ def _resolve(importer: Path, spec: str) -> Path | None:
 
 
 def _reached_workspace_files() -> set[Path]:
-    """Every file under `apps/workspace` or `packages/design` the harness frontend's non-test sources
-    reach by import."""
+    """Every file under `packages/design` or `packages/glass-shared/src` the harness frontend's non-test sources
+    reach by import (the React workspace's were read too until 0.7.5 slice D3 deleted it)."""
     pending = [
         path
         for folder in (HARNESS_SRC, HARNESS_KEYBOARD)
@@ -90,21 +89,20 @@ def _reached_workspace_files() -> set[Path]:
             target = _resolve(current, spec)
             if target is None:
                 continue
-            if any(target.is_relative_to(root.resolve()) for root in (WORKSPACE, DESIGN, SHARED)):
+            if any(target.is_relative_to(root.resolve()) for root in (DESIGN, SHARED)):
                 reached.add(target)
             pending.append(target)
     return reached
 
 
 def _copied_paths(dockerfile: str | None = None) -> list[Path]:
-    """The `apps/workspace/...`, `packages/design...` and `packages/glass-shared/src...` sources the
-    frontend-builder stage copies."""
+    """The `packages/design...` and `packages/glass-shared/src...` sources the frontend-builder stage copies."""
     text = dockerfile if dockerfile is not None else DOCKERFILE.read_text(encoding="utf-8")
     stage = text.split("AS frontend-builder", 1)[1].split("\nFROM ", 1)[0]
     return [
         (CORE / source).resolve()
         for source in re.findall(
-            r"^COPY\s+(apps/workspace/\S+|packages/design(?:/\S*)?|packages/glass-shared/src(?:/\S*)?)\s+\S+\s*$",
+            r"^COPY\s+(packages/design(?:/\S*)?|packages/glass-shared/src(?:/\S*)?)\s+\S+\s*$",
             stage,
             re.M,
         )
@@ -138,7 +136,6 @@ def test_the_walk_reaches_primitives_css_and_the_two_it_imports_in_packages_desi
     reached = {str(p.relative_to(CORE.resolve())) for p in _reached_workspace_files()}
     for name in ("primitives.css", "scale.css", "panelType.css"):
         assert f"packages/design/{name}" in reached, f"the walk does not reach {name}"
-        assert f"apps/workspace/src/design/{name}" not in reached
 
 
 def test_the_stage_without_its_copy_of_packages_design_is_found() -> None:
@@ -158,14 +155,11 @@ def test_the_stage_without_its_copy_of_packages_design_is_found() -> None:
 def test_the_walk_reaches_the_theme_module_the_admin_console_shares() -> None:
     """The case above is only as good as its walk: it must reach what the harness really imports.
     The theme module, the brand and the product's statement are in the shared package since PL4
-    slice D1, so the walk reaches them there; the toggle button that uses the theme stays in the
-    workspace's `theme` folder."""
+    slice D1, so the walk reaches them there; the toggle button that uses the theme is the harness's own
+    since 0.7.5 slice D3 (`apps/harness/src/theme/ThemeToggle.tsx`), copied with the rest of `apps/harness`."""
     reached = {str(p.relative_to(CORE.resolve())) for p in _reached_workspace_files()}
     for name in MOVED_TO_THE_PACKAGE:
         assert name in reached, f"the walk does not reach {name}"
-        old = name.replace("packages/glass-shared/src/", "apps/workspace/src/")
-        assert old not in reached, f"{old} is reached at its old place"
-    assert "apps/workspace/src/theme/ThemeToggle.tsx" in reached
 
 
 def test_the_walk_reaches_the_package_the_harness_imports() -> None:
@@ -197,9 +191,7 @@ def test_the_stage_without_its_copy_of_the_shared_package_s_source_is_found() ->
 def test_the_package_copy_removed_misses_the_theme_the_brand_and_the_statement() -> None:
     """Red for the line a moved file now needs (PL4 slice D1, rule 15): the real stage with only
     the package's `COPY` taken out, as the Dockerfile writes it, is missing the three modules the
-    install page imports (the theme, the brand the theme reads, the statement), and nothing of
-    the workspace's. With the `theme` folder's own line taken out instead, only the toggle is
-    missing."""
+    install page imports (the theme, the brand the theme reads, the statement)."""
     real = DOCKERFILE.read_text(encoding="utf-8")
     reached = _reached_workspace_files()
     line = "COPY packages/glass-shared/src ./packages/glass-shared/src\n"
@@ -207,9 +199,4 @@ def test_the_package_copy_removed_misses_the_theme_the_brand_and_the_statement()
     missing = _missing(_copied_paths(real.replace(line, "", 1)), reached)
     for name in MOVED_TO_THE_PACKAGE:
         assert name in missing, f"{name} is not found missing"
-    assert not [m for m in missing if m.startswith("apps/workspace/")]
-    theme = "COPY apps/workspace/src/theme ./apps/workspace/src/theme\n"
-    assert theme in real
-    assert _missing(_copied_paths(real.replace(theme, "", 1)), reached) == [
-        "apps/workspace/src/theme/ThemeToggle.tsx"
-    ]
+    assert all(m.startswith("packages/glass-shared/src/") for m in missing)

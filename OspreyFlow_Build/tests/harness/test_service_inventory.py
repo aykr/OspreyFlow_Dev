@@ -99,9 +99,8 @@ def test_the_rule_8_debt_names_a_directory_that_is_deployable_and_was_created_be
 
 
 def test_the_glass_dockerfile_can_reach_tokens_css() -> None:
-    """`tokens.css` is in `packages/design` (ADR-152 decision 6; it was in `apps/workspace` until then, and
-    under the private `docs/` tree before round 14a, ADR-034 §B8), reached by `apps/workspace/Dockerfile`'s own
-    `COPY packages/design ./packages/design` line — no `.dockerignore` negation. Asserts the file is present,
+    """`tokens.css` is in `packages/design` (ADR-152 decision 6), reached by the page service's Dockerfile's own
+    `COPY packages/design ./packages/design` line (the React workspace's until 0.7.5 slice D3) — no `.dockerignore` negation. Asserts the file is present,
     not excluded from the build context, and that the Dockerfile's own copy actually reaches it (not a
     narrower `COPY packages/design/other` or similar that would silently miss it)."""
     pathspec = pytest.importorskip("pathspec")
@@ -114,7 +113,7 @@ def test_the_glass_dockerfile_can_reach_tokens_css() -> None:
     assert not spec.match_file("packages/design/tokens.css"), (
         "tokens.css is excluded from the build context, so the Glass image cannot build"
     )
-    dockerfile = (REPO_ROOT / "apps" / "workspace" / "Dockerfile").read_text(encoding="utf-8")
+    dockerfile = (REPO_ROOT / "apps" / "pages" / "Dockerfile").read_text(encoding="utf-8")
     assert "COPY packages/design ./packages/design" in dockerfile, (
         "no COPY line reaches packages/design/tokens.css any more"
     )
@@ -177,14 +176,6 @@ def test_the_worker_finding_is_still_true() -> None:
     assert not (REPO_ROOT / "services" / "api" / "__main__.py").is_file()
 
 
-def test_the_glass_serves_as_a_single_page_application() -> None:
-    """A deep link into an investigation must survive a refresh. Asserted against the nginx config
-    the image actually ships rather than against the running container, so it holds in CI."""
-    conf = (REPO_ROOT / "apps" / "workspace" / "nginx.conf.template").read_text(encoding="utf-8")
-    assert "try_files $uri $uri/ /index.html" in conf
-    assert "listen 8080" in conf, "05 §7 requires non-root, which cannot bind a privileged port"
-
-
 def test_the_inventory_is_importable_without_docker(tmp_path: Path) -> None:
     """The enumeration is a property of the tree, not of a daemon — CI must be able to check it
     with no Docker at all."""
@@ -192,16 +183,3 @@ def test_the_inventory_is_importable_without_docker(tmp_path: Path) -> None:
     assert discover(tmp_path) == {entry.directory: Kind.PLACEHOLDER for entry in INVENTORY}
 
 
-def test_the_workspace_serves_the_basemap_glyphs_from_their_mount_and_404s_a_missing_one() -> None:
-    """The map's labels ask the Glass's origin for `/fonts/{fontstack}/{range}.pbf`. Served from
-    the read-only glyph mount the renderer gives the workspace (`GLYPHS_CONTAINER_PATH`), and a
-    missing range is a 404, not the Glass's own page: the SPA fallback answered every `/fonts/`
-    request with index.html, which MapLibre cannot read (9 October 2026)."""
-    from harness.render import GLYPHS_CONTAINER_PATH
-
-    conf = (REPO_ROOT / "apps" / "workspace" / "nginx.conf.template").read_text(encoding="utf-8")
-    block = conf[conf.index("location /fonts/") :]
-    block = block[: block.index("\n    }") + 6]  # the location's own brace, not `types { }`
-    assert f"alias {GLYPHS_CONTAINER_PATH}/;" in block
-    assert "try_files $uri =404;" in block
-    assert "application/x-protobuf" in block

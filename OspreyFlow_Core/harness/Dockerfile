@@ -92,30 +92,19 @@ FROM node:22-slim AS frontend-builder
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/harness/package.json apps/harness/package.json
-COPY apps/workspace/package.json apps/workspace/package.json
 COPY packages/glass-shared/package.json packages/glass-shared/package.json
 RUN npm ci
 COPY apps/harness ./apps/harness
 # The design tokens this app's own CSS imports reach (`apps/harness/src/main.tsx`,
-# `apps/harness/keyboard/setup-harness.tsx`), now in `packages/design` (ADR-152 decision 6) — not the whole
-# of `apps/workspace`, which this build does not need and should not pull into this image's own build
-# context. `tests/harness/test_harness_frontend_copies.py` follows the imports into that folder too.
+# `apps/harness/keyboard/setup-harness.tsx`), now in `packages/design` (ADR-152 decision 6). (The theme
+# toggle and the React workspace's design folder were copied from `apps/workspace` until 0.7.5 slice D3 deleted it;
+# the toggle is the harness's own now.) `tests/harness/test_harness_frontend_copies.py` follows the imports into that folder too.
 COPY packages/design ./packages/design
 # The shared package's source (PL4 slices C and D1): `apps/harness/keyboard/actions.ts` imports the keyboard
 # registry, and the install page imports the theme and the statement, by `@ospreyflow/glass-shared`. The walk in
 # `tests/harness/test_harness_frontend_copies.py` follows that import into the package, so a file it reaches that
 # is not copied here fails that test, not this image's build.
 COPY packages/glass-shared/src ./packages/glass-shared/src
-# The workspace's design folder, for the primitives' stylesheet (`apps/harness/src/main.tsx` imports it).
-COPY apps/workspace/src/design ./apps/workspace/src/design
-# The theme toggle the admin console shares with the Glass (`apps/harness/src/SummaryRail.tsx` imports
-# `../../workspace/src/theme/ThemeToggle`): without it this image stopped building the day the theme was first
-# imported — found 9 October 2026, building the welcome service (ADR-107). The theme module, the brand and the
-# product's statement it and the install page read are in `packages/glass-shared/src` since PL4 slice D1 (copied
-# above), so only the toggle's own folder is copied here. `tests/harness/test_harness_frontend_copies.py`
-# follows the harness frontend's imports (the third time a new import broke this stage is what it is for) and
-# fails on any file no COPY here covers, and on any COPY of a workspace path that no import reaches.
-COPY apps/workspace/src/theme ./apps/workspace/src/theme
 RUN npm run build --workspace apps/harness
 
 FROM python:3.12-slim

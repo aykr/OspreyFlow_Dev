@@ -11,8 +11,9 @@ from __future__ import annotations
 import re
 
 from tests.test_guides_cloud_platform import CORE, USER, section
+from tests import react_record
 
-SRC = CORE / "apps/workspace/src"
+SRC = react_record.path("src")
 
 
 def fold(text: str) -> str:

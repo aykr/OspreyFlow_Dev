@@ -193,7 +193,7 @@ async function checkSharedPackage() {
   for (const { module } of found.values()) failures.push(`glass-shared reaches ${relative(root, module)}`);
 }
 
-await checkFrontEnd("apps/workspace", ["src/main.tsx"], { required: true });
+// The React workspace (`apps/workspace`, entry `src/main.tsx`) was checked here until 0.7.5 slice D3 deleted it.
 // `pages`' drawing modules: one folder each under `apps/pages/modules`, each with an `index.ts`. Until the first
 // exists there is nothing of `pages` that draws, and nothing to check.
 const pagesModules = walk(join(root, "apps/pages/modules"), (path) => /\/index\.ts$/.test(path)).map((path) =>

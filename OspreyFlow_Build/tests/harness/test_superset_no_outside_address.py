@@ -94,7 +94,6 @@ PAGES_SERVER = CORE / "apps" / "pages" / "server"
 # pack's frame (`packages/themes/govuk/frame.njk`) is not read here: under the GOV.UK identity its header links www.gov.uk,
 # which is the pack's to answer for (a finding for the batch that owns the pack, not this scan's).
 PAGES_VIEWS = CORE / "apps" / "pages" / "tree-govuk"
-WORKSPACE = CORE / "apps" / "workspace"
 
 # --- the policy ---------------------------------------------------------------------------------
 
@@ -462,8 +461,7 @@ def addresses_in_headers(text: str) -> list[tuple[str, str]]:
 
 def _served_files() -> dict[str, Path]:
     views = sorted(PAGES_VIEWS.glob("*.njk"))
-    static = sorted((WORKSPACE / "public").glob("*.html"))
-    files = [*views, PAGES_SERVER / "headers.ts", WORKSPACE / "index.html", *static]
+    files = [*views, PAGES_SERVER / "headers.ts"]
     return {str(f.relative_to(CORE)): f for f in files}
 
 
@@ -474,7 +472,6 @@ def test_the_scan_reads_the_files_it_claims_to() -> None:
         "apps/pages/tree-govuk/home.njk",
         "apps/pages/tree-govuk/error.njk",
         "apps/pages/server/headers.ts",
-        "apps/workspace/index.html",
     } <= names
     assert all(path.read_text(encoding="utf-8").strip() for path in _served_files().values())
 

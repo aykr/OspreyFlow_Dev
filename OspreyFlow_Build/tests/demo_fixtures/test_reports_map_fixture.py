@@ -9,10 +9,11 @@ import json
 from pathlib import Path
 
 import yaml
+from tests import react_record
 
 CORE = Path(__file__).resolve().parents[3] / "OspreyFlow_Core"
 RECIPE = CORE / "packages/demo_fixtures/pid_intel_reports_recipe.yaml"
-COPY = CORE / "apps/workspace/keyboard/fixtures/pid_intel_reports_map.json"
+COPY = react_record.path("keyboard/fixtures/pid_intel_reports_map.json")
 PARTS = ("row_template", "unmapped_fields", "deduplicate")
 
 

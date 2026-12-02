@@ -52,6 +52,7 @@ import pytest
 import yaml
 from tools import colour_drift_check, design_check, no_branches_check, ui_words_check
 from tools.layout import PAGES_COPY_ROOTS
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -423,7 +424,7 @@ def resolve(path: str) -> Path | None:
     for base in (CORE, BUILD):
         if (base / path).is_file():
             return base / path
-    return None
+    return react_record.find(path)
 
 
 def real() -> tuple[str, str, str, dict[str, str], list[dict[str, str]], dict[str, str]]:
@@ -717,7 +718,7 @@ def _words(
 ) -> tuple[int, str]:
     none = core / "none"
     mp.setattr(ui_words_check, "PAGES_ROOTS", tuple(core / r for r in PAGES_COPY_ROOTS))
-    for name in ("GLASS_SRC", "DESIGN_PACKAGE", "SHARED_SRC"):
+    for name in ("DESIGN_PACKAGE", "SHARED_SRC"):
         mp.setattr(ui_words_check, name, none)
     code = ui_words_check.main()
     return code, capsys.readouterr().out

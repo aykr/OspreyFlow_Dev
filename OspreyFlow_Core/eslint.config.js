@@ -37,8 +37,6 @@ export default [
       "**/node_modules/**",
       "packages/schemas/generated/**",
       ".venv/**",
-      "apps/workspace/dist/**",
-      "apps/workspace/map-build/dist/**",
       "apps/harness/dist/**",
       "apps/pages/dist/**",
       "packages/glass-shared/dist/**",
@@ -47,14 +45,10 @@ export default [
     ],
   },
   {
-    // `apps/workspace/compute-tier1/harness.mjs` (ADR-028's own "small Node script... headless")
-    // joined this block 26 September 2026 — a plain Node script like `scripts/**/*.mjs`, just
-    // under `apps/workspace/` rather than the repo root, and needing the same globals for the
-    // same reason.
+    // Plain Node scripts. (The React workspace's `compute-tier1/harness.mjs` was here until 0.7.5 slice D3 deleted the workspace.)
     files: [
       "scripts/**/*.mjs",
       "tools/**/*.mjs", // the Build folder's checks, linted from there (ADR-054)
-      "apps/workspace/compute-tier1/**/*.mjs",
       "apps/harness/scripts/**/*.mjs",
       "apps/pages/scripts/**/*.mjs",
     ],
@@ -74,19 +68,14 @@ export default [
     },
     rules: { "no-unused-vars": ["error", { caughtErrors: "none" }] },
   },
-  // The Glass (`apps/workspace`) and the setup harness (`apps/harness`, `Stage 2 §6`) — both
-  // Vite/React/TypeScript, per `spec/02_GLASS_FRONTEND.md` §1 and `05_DEPLOYMENT.md` §2. One
-  // shared `files` glob rather than two near-identical blocks: both packages are the same
-  // toolchain by the same ruling (`DECISIONS.md` R1: "the same React/Vite/TypeScript toolchain
-  // and design tokens as apps/workspace"). Covers `src/`, `test/` (the delta-client integration
-  // harness), `perf/`, `a11y/` and `keyboard/` (the CI-gate Playwright/Vitest suites) — every
-  // `.ts`/`.tsx` file in either package, not just the shipped app.
+  // The setup harness (`apps/harness`, `Stage 2 §6`): Vite/React/TypeScript, per `05_DEPLOYMENT.md` §2. (The React workspace
+  // shared this block until 0.7.5 slice D3 deleted it.) Covers every `.ts`/`.tsx` file in the package, not just the shipped app.
   ...tseslint.configs.recommended.map((config) => ({
     ...config,
-    files: ["apps/workspace/**/*.{ts,tsx}", "apps/harness/**/*.{ts,tsx}"],
+    files: ["apps/harness/**/*.{ts,tsx}"],
   })),
   {
-    files: ["apps/workspace/**/*.{ts,tsx}", "apps/harness/**/*.{ts,tsx}"],
+    files: ["apps/harness/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
     languageOptions: {
       parserOptions: { ecmaFeatures: { jsx: true } },

@@ -76,6 +76,7 @@ from schemas.domain import (
     Subgraph,
 )
 from tests.services.api.working_set.fakes import FakeWorkingSetStore
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -97,7 +98,7 @@ EXPLAIN_VIEW = SHARED / "resolution" / "explainView.ts"
 EXPLAIN_TEST = SHARED / "resolution" / "explainView.test.ts"
 SHARED_INDEX = SHARED / "index.ts"
 OLD_VIEW = CORE / "apps" / "workspace" / "src" / "resolution" / "explainView.ts"
-OVERLAY = CORE / "apps" / "workspace" / "src" / "canvas" / "ClusterExplainOverlay.tsx"
+OVERLAY = react_record.path("src/canvas/ClusterExplainOverlay.tsx")
 
 SECTION = "## Scenario RS"
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(RS\d+)[:a-z]""")
@@ -125,7 +126,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return None
+    return react_record.find(name)
 
 
 def world() -> dict[str, Any]:

@@ -53,6 +53,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -160,7 +161,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return None
+    return react_record.find(name)
 
 
 def section_of(spec_08: str) -> str:
@@ -214,7 +215,7 @@ def inputs() -> dict[str, Any]:
         "known": read(KNOWN_LIST),
         "generated": {name: read(GENERATED / file) for name, file in CENSUS_TYPES.items()},
         "citation_diff": read(CITATION_DIFF),
-        "cited_files": {name: read(CORE / name) for name in CITED_LINES},
+        "cited_files": {name: read(react_record.cited(CORE, name)) for name in CITED_LINES},
     }
 
 

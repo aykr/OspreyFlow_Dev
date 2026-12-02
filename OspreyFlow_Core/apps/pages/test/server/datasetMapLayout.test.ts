@@ -24,7 +24,7 @@ interface Placed {
 }
 
 /** The workspace's own file, loaded when the test runs and named by a variable, so that the compiler does not read it. */
-const LAYOUT = new URL("../../../workspace/src/ingest/dag/pipelineLayout.ts", import.meta.url).href;
+const LAYOUT = new URL("../react-record/pipelineLayout.ts", import.meta.url).href;
 let canvas: (graph: Graph) => Placed[];
 beforeAll(async () => {
   canvas = ((await import(/* @vite-ignore */ LAYOUT)) as { pipelineLayout: (graph: Graph) => Placed[] }).pipelineLayout;

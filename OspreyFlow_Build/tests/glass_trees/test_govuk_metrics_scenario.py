@@ -82,6 +82,7 @@ from schemas.domain import (
 )
 from schemas.strength import CaseInfluencersInput, LinkStrength, RarityResult
 from tests.services.api.working_set.fakes import FakeWorkingSetStore
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -141,7 +142,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return None
+    return react_record.find(name)
 
 
 def world() -> dict[str, Any]:

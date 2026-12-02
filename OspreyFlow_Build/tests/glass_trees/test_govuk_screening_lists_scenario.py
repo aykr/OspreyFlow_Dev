@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 CORE = BUILD.parent / "OspreyFlow_Core"
@@ -137,8 +138,8 @@ def inputs() -> dict[str, Any]:
     sources: dict[str, str] = {}
     for cells in rows_of(spec).values():
         for path, _ in cited(cells[2]):
-            if (CORE / path).is_file():
-                sources[path] = read(CORE / path)
+            if react_record.cited(CORE, path).is_file():
+                sources[path] = read(react_record.cited(CORE, path))
     return {
         "spec": spec,
         "tests": {name: read(path) for name, path in PAGE_TESTS.items() if path.is_file()},

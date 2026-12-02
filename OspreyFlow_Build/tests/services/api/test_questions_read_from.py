@@ -57,6 +57,7 @@ from .test_questions_graph_facts import (
     _person,
 )
 from .working_set.test_visible_link import edge, node
+from tests import react_record
 
 ABOUT_DANA = email_document_id("ev-1")  # the fixture's email, its text from event ev-1
 FAR_DOC = "doc-far-31c9"
@@ -455,8 +456,7 @@ def test_the_panel_says_whole_cases_line_in_the_servers_own_words() -> None:
     from pathlib import Path
 
     panel = (
-        Path(__file__).resolve().parents[4]
-        / "OspreyFlow_Core/apps/workspace/src/questions/QuestionsPanel.tsx"
+        react_record.path("src/questions/QuestionsPanel.tsx")
     ).read_text(encoding="utf-8")
     assert f'"{WHOLE_CASE_LINE}"' in " ".join(panel.split())
 

@@ -521,21 +521,9 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     expect(res.text).not.toContain("geometry_ref");
   });
 
-  it("MP33: the plain geometry steps live once, in glass-shared; the workspace imports them, with no copy and no old relative import", () => {
+  it("MP33: the plain geometry steps live once, in glass-shared; the one home of them (the React workspace went in 0.7.5 slice D3)", () => {
     for (const name of ["placeableTypes", "geometryRefOf", "locationGeometryRefs", "coordinatesFrom", "polygonCentroid"] as const) {
       expect(typeof (shared as Record<string, unknown>)[name], name).toBe("function");
-    }
-    const workspace = read(CORE, "apps", "workspace", "src", "map", "geometries.ts");
-    for (const name of ["placeableTypes", "geometryRefOf", "locationGeometryRefs", "polygonCentroid"]) {
-      expect(workspace, name).not.toMatch(new RegExp(`function ${name}\\b`));
-    }
-    const test = read(CORE, "apps", "workspace", "src", "map", "geometries.test.ts");
-    const app = read(CORE, "apps", "workspace", "src", "App.tsx");
-    const fromOld = /import\s*\{([^}]*)\}\s*from\s*"\.\/(?:map\/)?geometries"/g;
-    for (const text of [test, app]) {
-      for (const match of text.matchAll(fromOld)) {
-        for (const name of ["placeableTypes", "locationGeometryRefs", "polygonCentroid"]) expect(match[1], name).not.toMatch(new RegExp(`\\b${name}\\b`));
-      }
     }
   });
 

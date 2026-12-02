@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from tests import react_record
 
 CORE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core"
-SCREEN = re.sub(r"\s+", " ", (CORE / "apps/workspace/src/ingest/runs/drawnMerge.tsx").read_text(encoding="utf-8"))
+SCREEN = re.sub(r"\s+", " ", (react_record.path("src/ingest/runs/drawnMerge.tsx")).read_text(encoding="utf-8"))
 SERVICE = re.sub(r"\s+", " ", (CORE / "services/api/drawn_merge.py").read_text(encoding="utf-8"))
 ROUTES = (CORE / "services/api/app.py").read_text(encoding="utf-8")
 

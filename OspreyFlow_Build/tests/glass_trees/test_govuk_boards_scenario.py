@@ -75,6 +75,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -111,8 +112,8 @@ PICTURE_FILES: dict[str, Path] = {
     "partial": PAGES / "tree-govuk" / "board-picture.njk",
     "sheet": CORE / "packages" / "design" / "primitives.css",
     "assets_build": PAGES / "scripts" / "assets.mjs",
-    "react_css": CORE / "apps" / "workspace" / "src" / "boards" / "boards.css",
-    "react_model": CORE / "apps" / "workspace" / "src" / "boards" / "boardModel.ts",
+    "react_css": react_record.path("src/boards/boards.css"),
+    "react_model": react_record.path("src/boards/boardModel.ts"),
     "boards_service": CORE / "services" / "api" / "boards.py",
 }
 PAGE_MODULE = PAGES / "server" / "boards.ts"
@@ -362,7 +363,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return None
+    return react_record.find(name)
 
 
 # ---------------------------------------------------------------------------------------------------- reading the inputs

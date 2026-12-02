@@ -355,12 +355,6 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     // Matched on the canonical path alone: another spelling is not the logo.
     const spelled = await getAs(w.app, who.cookie, "/v1/Appearance/logo");
     expect(spelled.headers["content-security-policy"] ?? "").not.toBe(LOGO_POLICY);
-    // Before the cutover the workspace's nginx is the door: its /v1 location adds no header and hides none, so the Conduit's pass.
-    const nginx = readFileSync(join(CORE, "apps", "workspace", "nginx.conf.template"), "utf8");
-    const v1 = /location \/v1\/ \{([\s\S]*?)\n {4}\}/.exec(nginx)?.[1] ?? "";
-    expect(v1).toContain("proxy_pass");
-    expect(v1).not.toMatch(/^\s*(add_header|proxy_hide_header|more_clear_headers)\b/m);
-    expect(nginx).not.toMatch(/^\s{0,4}add_header\b/m);
   });
 
   it("TH49: every setting is escaped: a service name of markup and a banner of template syntax are printed as text", async () => {

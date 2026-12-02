@@ -23,8 +23,8 @@ process to run.
 to get its Dockerfile and `trivy image` scan in the phase that created it. A library package under
 `services/` is not a service in that sense and never owed an image — so the four directories
 previously recorded as a rule 8 violation (`extract`, `resolve`, `geocoder`, `compute`) are not one.
-The real, unpaid rule 8 debt is `apps/workspace`, which is a deployable process with no image,
-created in Phase 4. See this module's own `RULE_8_DEBT`.
+The one real rule 8 debt was the React workspace (a deployable process from Phase 4 with no image
+until Stage 2 §5a), deleted in 0.7.5 slice D3. See this module's own `RULE_8_DEBT`.
 """
 
 from __future__ import annotations
@@ -178,17 +178,6 @@ INVENTORY: tuple[ServiceEntry, ...] = (
         ),
     ),
     ServiceEntry(
-        directory="apps/workspace",
-        kind=Kind.DEPLOYABLE,
-        entrypoint="vite build, served as static files",
-        imported_by=(),
-        created_in="Phase 4",
-        note=(
-            "The Glass. Had no Dockerfile from Phase 4 until Stage 2 §5a — the one real standing "
-            "rule 8 debt this enumeration found."
-        ),
-    ),
-    ServiceEntry(
         directory="apps/pages",
         kind=Kind.DEPLOYABLE,
         entrypoint="node apps/pages/dist/server/main.js",
@@ -221,10 +210,10 @@ INVENTORY: tuple[ServiceEntry, ...] = (
 )
 
 #: Standing rule 8: "Each service gets its Dockerfile, and a `trivy image` CI scan, in the phase
-#: that creates it — never batched into Phase 8." One directory in this tree owed one and did not
-#: have it. The four library directories never owed one, so they are not a debt and not an
-#: exception — they are simply not services in rule 8's sense.
-RULE_8_DEBT: tuple[tuple[str, str], ...] = (("apps/workspace", "Phase 4"),)
+#: that creates it — never batched into Phase 8." The one directory that owed one (the React
+#: workspace, from Phase 4) was deleted in 0.7.5 slice D3, so none is owed now. The library
+#: directories never owed one, so they are not a debt and not an exception.
+RULE_8_DEBT: tuple[tuple[str, str], ...] = ()
 
 #: `05_DEPLOYMENT.md` §3 lists "the workspace, one Conduit, three workers" among the twelve
 #: containers a `local-lite` launch produces. The tree has one worker *implementation*

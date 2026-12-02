@@ -819,15 +819,16 @@ def test_the_ingress_keeps_the_glass_s_websocket_open_and_takes_its_uploads() ->
 def test_the_ingress_s_settings_follow_their_sources(
     tmp_path: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Read from the Glass's nginx template and the Conduit's `ingest_sources.py`, never copied:
-    each changed at its source (in the text the render reads), the annotation follows."""
+    """Read from the page service's `config.ts` (its live-updates idle time; the React workspace's nginx template until
+    0.7.5 slice D3) and the Conduit's `ingest_sources.py`, never copied: each changed at its source (in the text the
+    render reads), the annotation follows."""
     import harness.cloud_platform as cp
 
-    nginx = tmp_path / "nginx.conf.template"
-    nginx.write_text(
-        cp.WORKSPACE_NGINX.read_text(encoding="utf-8")
-        .replace("proxy_read_timeout 1h;", "proxy_read_timeout 2h;")
-        .replace("proxy_send_timeout 1h;", "proxy_send_timeout 90m;"),
+    pages_config = tmp_path / "config.ts"
+    pages_config.write_text(
+        cp.PAGES_CONFIG.read_text(encoding="utf-8").replace(
+            "const DEFAULT_STREAM_IDLE_SECONDS = 3600;", "const DEFAULT_STREAM_IDLE_SECONDS = 7200;"
+        ),
         encoding="utf-8",
     )
     uploads = tmp_path / "ingest_sources.py"
@@ -838,14 +839,14 @@ def test_the_ingress_s_settings_follow_their_sources(
         ),
         encoding="utf-8",
     )
-    monkeypatch.setattr(cp, "WORKSPACE_NGINX", nginx)
+    monkeypatch.setattr(cp, "PAGES_CONFIG", pages_config)
     monkeypatch.setattr(cp, "CONDUIT_UPLOADS", uploads)
     annotations = _values(_config())["ingress"]["annotations"]
     assert annotations[NGINX + "proxy-read-timeout"] == "7200"
-    assert annotations[NGINX + "proxy-send-timeout"] == "5400"
+    assert annotations[NGINX + "proxy-send-timeout"] == "7200"
     assert annotations[NGINX + "proxy-body-size"] == "2048m"
-    nginx.write_text("server { listen 8080; }\n", encoding="utf-8")
-    with pytest.raises(CloudPlatformNotRenderable, match="sets no proxy_read_timeout"):
+    pages_config.write_text("export const nothing = 1;\n", encoding="utf-8")
+    with pytest.raises(CloudPlatformNotRenderable, match="sets no DEFAULT_STREAM_IDLE_SECONDS"):
         _artefacts(_config())
 
 

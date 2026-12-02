@@ -15,21 +15,6 @@
   },
   "include": [
     "packages/schemas/generated/**/*.ts",
-    "apps/workspace/src/**/*.ts",
-    "apps/workspace/src/**/*.tsx",
-    // Round 12d: the Glass's spec trees were outside `tsc --noEmit` entirely, so a spec could
-    // reference a helper that did not exist and `make typecheck` stayed green — found exactly
-    // that way, when a deleted helper surfaced only as a `ReferenceError` at run time against a
-    // real stack. `apps/harness/keyboard` was already included; the Glass's own equivalents were
-    // not, which is an asymmetry rather than a deliberate exemption.
-    //
-    // **Only `live/` is added here, and the rest is a disclosed gap, not an oversight.** Adding
-    // `keyboard/`, `perf/` and `a11y/` as well surfaces four *pre-existing* type errors
-    // (`query-builder-harness.tsx`'s `"thing"` PoleClass, `registryCoverage.test.ts`'s
-    // possibly-undefined argument, and two `window.__PERF__` accesses with no declaration).
-    // None is this round's to fix, and silencing them to widen the include would be worse than
-    // saying so: they are recorded in `07_BUILD_PLAN.md` as their own item.
-    "apps/workspace/live/**/*.ts",
     "apps/harness/src/**/*.ts",
     "apps/harness/src/**/*.tsx",
     "apps/harness/keyboard/**/*.ts",
@@ -40,7 +25,7 @@
     // that is not there fails `make typecheck`, not only a run.
     "apps/pages/keyboard/**/*.ts",
     // The pages' client modules (ADR-152 decision 6) run in a browser: the DOM library and the bundler's resolution, as the
-    // workspace's code has. `apps/pages/scripts/assets.mjs` bundles them; this reads their types, imports of the shared package included.
+    // React workspace's code had until 0.7.5 slice D3. `apps/pages/scripts/assets.mjs` bundles them; this reads their types, imports of the shared package included.
     "apps/pages/modules/**/*.ts",
     // The shared package (ADR-152 decision 6): plain TypeScript, kept once for both front ends.
     // Every extension a source file may have: a file the compiler never reads is a file whose imports nothing checks.

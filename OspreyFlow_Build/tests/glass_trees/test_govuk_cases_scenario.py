@@ -88,6 +88,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -129,7 +130,7 @@ HISTORY_KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "case-history.sp
 HISTORY_SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "case-history.spec.ts"
 HISTORY_MODULE = PAGES / "server" / "caseHistory.ts"
 SETTINGS_WORDS = PAGES / "server" / "views" / "caseSettingsWords.ts"
-CASE_DOMAINS = CORE / "apps" / "workspace" / "src" / "investigation" / "CaseDomains.tsx"
+CASE_DOMAINS = react_record.path("src/investigation/CaseDomains.tsx")
 
 #: Each closed field's allowed values: the page's list (in `casesWords.ts`) and where the model's own are defined (an enum's members'
 #: values, or a `Literal` alias), so a value added to a model fails here and never reaches a reader's page as "could not be read".
@@ -279,7 +280,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return None
+    return react_record.find(name)
 
 
 # ---------------------------------------------------------------------------------------------------- reading the inputs

@@ -643,7 +643,6 @@ def _run_the_check(
 ) -> tuple[int, str]:
     src, design = tmp_path / "apps" / "workspace" / "src", tmp_path / "packages" / "design"
     monkeypatch.setattr(colour_drift_check, "CORE", tmp_path)
-    monkeypatch.setattr(colour_drift_check, "GLASS_SRC", src)
     monkeypatch.setattr(colour_drift_check, "DESIGN_PACKAGE", design)
     monkeypatch.setattr(
         colour_drift_check,

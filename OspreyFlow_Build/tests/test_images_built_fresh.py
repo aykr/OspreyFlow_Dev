@@ -138,18 +138,6 @@ def test_the_local_release_pulls_the_bases(monkeypatch: pytest.MonkeyPatch) -> N
     assert builds and all("--pull" in c for c in builds)
 
 
-def test_the_glass_is_served_by_a_maintained_nginx() -> None:
-    dockerfile = (CORE / "apps" / "workspace" / "Dockerfile").read_text(
-        encoding="utf-8"
-    )
-    ((major, minor),) = {
-        (int(a), int(b))
-        for a, b in re.findall(r"^FROM nginx:(\d+)\.(\d+)", dockerfile, re.MULTILINE)
-    }
-    assert (major, minor) >= OLDEST_MAINTAINED_NGINX
-    assert minor % 2 == 0, "a stable line (even minor), not mainline"
-
-
 def test_every_trivy_scan_in_the_workflows_names_its_version() -> None:
     for workflow in WORKFLOWS:
         steps = [

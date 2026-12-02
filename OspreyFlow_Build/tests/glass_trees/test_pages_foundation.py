@@ -435,18 +435,15 @@ def test_the_pages_roots_are_the_ones_the_layout_names() -> None:
 PLANTS = {
     "ui_words": {
         "apps/pages/tree-govuk/x.njk": "{% block content %}\n<h1>Review the target model</h1>\n{% endblock %}\n",
-        "apps/pages/tree-govuk/x.njk": "{% block content %}\n<h1>Review the target model</h1>\n{% endblock %}\n",
         "apps/pages/modules/x.ts": 'export const label = "Target model";\n',
         "apps/pages/server/views/x.njk": "<p>Edit the\n   target model here.</p>\n",
     },
     "colour_drift": {
         "apps/pages/tree-govuk/x.njk": '<svg><path fill="#ff00aa" d="M0 0"/></svg>\n',
-        "apps/pages/tree-govuk/x.njk": '<svg><path fill="#ff00aa" d="M0 0"/></svg>\n',
         "apps/pages/modules/x.ts": 'export const stripe = "rgba(12, 34, 56, 0.5)";\n',
         "apps/pages/server/views/x.njk": '<rect fill="#12ab34"/>\n',
     },
     "no_branches": {
-        "apps/pages/tree-govuk/x.njk": '<a href="/v1/investigations/{{ id }}/branch-by-filter">Branch</a>\n',
         "apps/pages/tree-govuk/x.njk": '<a href="/v1/investigations/{{ id }}/branch-by-filter">Branch</a>\n',
         "apps/pages/modules/x.ts": "export const branchNodes = () => [];\n",
         "apps/pages/server/views/x.njk": "<li>Branch of {{ name }}</li>\n",
@@ -459,7 +456,7 @@ def _words_found(
 ) -> tuple[int, str]:
     none = core / "none"
     monkeypatch.setattr(ui_words_check, "PAGES_ROOTS", tuple(core / r for r in PAGES_ROOTS))
-    for name in ("GLASS_SRC", "DESIGN_PACKAGE", "SHARED_SRC"):
+    for name in ("DESIGN_PACKAGE", "SHARED_SRC"):
         monkeypatch.setattr(ui_words_check, name, none)
     code = ui_words_check.main()
     return code, capsys.readouterr().out
@@ -574,7 +571,6 @@ def test_the_design_detector_reads_a_module_and_a_template_through_main(
 
 CLIENT_PLANTS = {
     "apps/pages/tree-govuk/x.njk": f"<p>Prepared for {SYNTHETIC_CLIENT}.</p>\n",
-    "apps/pages/tree-govuk/x.njk": f"<p>Prepared for {SYNTHETIC_CLIENT}.</p>\n",
     "apps/pages/modules/x.ts": f'export const label = "{SYNTHETIC_CLIENT}";\n',
     "apps/pages/server/views/x.njk": f"<p>{SYNTHETIC_CLIENT}</p>\n",
 }
@@ -603,7 +599,6 @@ def test_the_client_name_check_reads_the_pages_roots(
 
 
 COPY_PLANTS = {
-    "apps/pages/tree-govuk/x.njk": "<p>The client's connection strength is to be confirmed.</p>\n",
     "apps/pages/tree-govuk/x.njk": "<p>The client's connection strength is to be confirmed.</p>\n",
     "apps/pages/modules/x.ts": 'export const note = "TBC with the owner";\n',
     "apps/pages/server/views/x.njk": "<p>Not confirmed.</p>\n",

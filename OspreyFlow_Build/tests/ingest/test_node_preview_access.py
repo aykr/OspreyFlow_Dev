@@ -32,10 +32,10 @@ from schemas.domain import Principal
 from tests.ingest.recipe_test_support import ValidatingGraph
 from tests.ingest.test_handling_from_columns import ONTOLOGY, SCHEME
 from tests.ingest.test_handling_read_paths import CLEARED, OFFICIAL, ROWS, _draft
+from tests import react_record
 
 _NODE_PREVIEW = (
-    Path(__file__).resolve().parents[3]
-    / "OspreyFlow_Core/apps/workspace/src/ingest/dag/NodePreview.tsx"
+    react_record.path("src/ingest/dag/NodePreview.tsx")
 )
 #: The drawer's own cap, read from the one place it is written (`NodePreview.tsx`).
 _CAP = re.search(r"export const PREVIEW_ROWS = (\d+);", _NODE_PREVIEW.read_text())

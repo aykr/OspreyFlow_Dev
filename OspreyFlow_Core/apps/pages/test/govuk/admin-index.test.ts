@@ -186,7 +186,7 @@ interface JsonSection {
   right: string;
   coming?: string;
 }
-const SECTIONS_JSON = JSON.parse(read(CORE, "apps", "workspace", "src", "admin", "sections.json")) as { groups: { label: string; sections: JsonSection[] }[] };
+const SECTIONS_JSON = JSON.parse(read(PAGES_DIR, "test", "react-record", "admin-sections.json")) as { groups: { label: string; sections: JsonSection[] }[] };
 
 /** A section of the GOV.UK tree alone, which the React place does not list: Admin › Themes, last in Running (slice AD4b; the owner's
  * T-5 (a) of 29 November 2026, no React part). `test_govuk_admin_index_scenario.py` holds the same entry. */

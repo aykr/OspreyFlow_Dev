@@ -2,7 +2,7 @@
 
 `spec/06_DECISIONS.md` ADR-028's own decision: this suite exercises Tier 1 as a plain Node
 script, never a browser or a `Worker` — the correctness claim owed here is algorithmic
-(`apps/workspace/compute-tier1/harness.mjs`'s numbers agree with `rustworkx`'s on the same input),
+(`apps/pages/compute-tier1/harness.mjs`'s numbers agree with `rustworkx`'s on the same input),
 not a threading one. Every method shells out to that script: writes `{"method", "request"}` as
 JSON on stdin, reads one JSON result object back from stdout, per invocation — no persistent
 process, matching the ADR's own "a small Node script... headless" characterisation. `shortest_
@@ -31,11 +31,11 @@ from schemas.compute import (
 from schemas.domain import CliqueScore, CommunityId, NodeId, PathRequest
 from schemas.domain import Path as GraphPath
 
-#: `apps/workspace/compute-tier1/harness.mjs`, resolved from this file's own location rather than
-#: assumed relative to the caller's working directory — this adapter is imported from `pytest`
-#: (repo root) today, but nothing pins that.
+#: `apps/pages/compute-tier1/harness.mjs` (the React workspace's until 0.7.5 slice D3 deleted it), resolved
+#: from this file's own location rather than assumed relative to the caller's working directory — this
+#: adapter is imported from `pytest` (repo root) today, but nothing pins that.
 _HARNESS_PATH = (
-    Path(__file__).resolve().parents[3] / "apps" / "workspace" / "compute-tier1" / "harness.mjs"
+    Path(__file__).resolve().parents[3] / "apps" / "pages" / "compute-tier1" / "harness.mjs"
 )
 
 

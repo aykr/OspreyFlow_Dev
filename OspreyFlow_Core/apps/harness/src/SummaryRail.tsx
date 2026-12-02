@@ -1,4 +1,4 @@
-import { ThemeToggle } from "../../workspace/src/theme/ThemeToggle";
+import { ThemeToggle } from "./theme/ThemeToggle";
 import { FUTURE_SCREEN_NAMES, SCREEN_NAMES } from "./store";
 
 export function SummaryRail({

@@ -31,9 +31,7 @@ SOURCES = (
     "apps/harness/src",
     "apps/harness/index.html",
     "apps/harness/package.json",
-    "apps/workspace/src/design",
     "packages/design",
-    "apps/workspace/src/theme",
     "packages/glass-shared/src",
 )
 DIST = Path("apps/harness/dist")

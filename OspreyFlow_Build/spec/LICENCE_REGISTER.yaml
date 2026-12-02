@@ -449,8 +449,8 @@ rows:
     name: "Atkinson Hyperlegible Next"
     pin: "@fontsource/atkinson-hyperlegible-next 5.3.0"
     ships: >-
-      Default: bundled into the Glass build (weights 400, 600, 700).
-    named_in: [packages/design/fonts.json, apps/workspace/package.json]
+      Default: bundled into the page service's stylesheet (weights 400, 600, 700).
+    named_in: [packages/design/fonts.json, apps/pages/package.json]
     licence: OFL-1.1
     where_read: >-
       The npm tarball @fontsource/atkinson-hyperlegible-next-5.3.0.tgz (its integrity,
@@ -465,8 +465,8 @@ rows:
     name: "IBM Plex Mono"
     pin: "@fontsource/ibm-plex-mono 5.3.0"
     ships: >-
-      Default: bundled into the Glass build (weights 400, 600).
-    named_in: [packages/design/fonts.json, apps/workspace/package.json]
+      Default: bundled into the page service's stylesheet (weights 400, 600).
+    named_in: [packages/design/fonts.json, apps/pages/package.json]
     licence: OFL-1.1
     where_read: >-
       The npm tarball @fontsource/ibm-plex-mono-5.3.0.tgz (its integrity, sha512-eTgnZjZEGk1Q…, is the
@@ -483,7 +483,7 @@ rows:
       only when appearance.govuk_identity is on: the faces (bold, light) are used and self-hosted under
       /assets/govuk/ only for a GOV.UK identity, which is on GOV.UK domains (fonts.json: `only_when`,
       `only_on`).
-    named_in: [packages/design/fonts.json, apps/workspace/package.json]
+    named_in: [packages/design/fonts.json, apps/pages/package.json]
     licence: Restricted to services on GOV.UK domains; not OFL
     where_read: >-
       The repository's own statement, packages/design/fonts.json (`licence`, citing
@@ -531,13 +531,13 @@ rows:
     name: "govuk-frontend"
     pin: "govuk-frontend 6.6.0"
     ships: >-
-      Not shipped by the pages service yet: `apps/pages` does not depend on it, and the GOV.UK tree takes its macros and styles with
-      the first page that needs them (ADR-152 decision 2: "govuk-frontend (GOV.UK tree only)"). Today it is a dependency of the React
-      workspace's GOV.UK look. The package's code is MIT. **The crown, the GOV.UK logotype and GDS Transport are used only under the
+      A build-time package of the pages service (`apps/pages/package.json`): the GOV.UK pack's components and stylesheet
+      (ADR-152 decision 2: "govuk-frontend (GOV.UK tree only)"); the React workspace that also depended on it was deleted in 0.7.5
+      slice D3. The package's code is MIT. **The crown, the GOV.UK logotype and GDS Transport are used only under the
       identity switch** (`appearance.govuk_identity`, ADR-152 decision 14), **on gov.uk addresses**: the crown and the logotype are
       the Crown's marks, GDS Transport is restricted to services on GOV.UK domains (row F3), and none of them is shown by a service
       with the switch off or on any other address (invariant I9; the owner's ruling of 24 November 2026).
-    named_in: [apps/workspace/package.json]
+    named_in: [apps/pages/package.json]
     licence: MIT
     where_read: >-
       The installed package's own `package.json` (`"license": "MIT"`, `"version": "6.6.0"`, the one `package-lock.json` resolves),
@@ -811,9 +811,9 @@ rows:
     name: node
     pin: "22-slim"
     ships: >-
-      Default: the build stage of the workspace, pages and harness images, and the base of the pages
-      runtime (a moving tag: the release build passes `--pull`).
-    named_in: [apps/workspace/Dockerfile, apps/pages/Dockerfile, harness/Dockerfile]
+      Default: the build stage of the pages and harness images, and the base of the pages runtime (a
+      moving tag: the release build passes `--pull`).
+    named_in: [apps/pages/Dockerfile, harness/Dockerfile]
     licence: MIT
     where_read: >-
       https://raw.githubusercontent.com/nodejs/node/v22.23.5/LICENSE (`NODE_VERSION=22.23.5` in the
@@ -828,26 +828,6 @@ rows:
         The npm packages are checked: `tools/licence_check.mjs` reads the declared licences. The
         Debian packages in the base are not listed or checked. trivy `scanners: vuln` runs on the built
         images and reads no licence.
-
-  - id: B15
-    kind: image
-    name: nginx
-    pin: "1.30-alpine"
-    ships: >-
-      Default: the workspace image's runtime.
-    named_in: [apps/workspace/Dockerfile]
-    licence: BSD-2-Clause
-    where_read: >-
-      https://raw.githubusercontent.com/nginx/nginx/release-1.30.7/LICENSE (`NGINX_VERSION=1.30.7` in
-      the image's config): the two-clause BSD licence. The tag resolved to index sha256:caf4e1e032a2…
-      on 21 November 2026.
-    test: osi-software
-    status: confirmed
-    os_packages:
-      scan: "no"
-      covered_by: >-
-        The workspace image built on it is scanned by trivy `scanners: vuln` (CVEs); no scan reads the
-        Alpine packages' licences, nor the njs and ACME modules the image carries.
 
   - id: B16
     kind: image

@@ -58,7 +58,7 @@ SKIPPED_PAPERS = (
 #: Places that are still checked, each with the same broken citation.
 STILL_CHECKED = (
     "spec/06_DECISIONS.md",
-    "apps/workspace/README.md",
+    "apps/pages/x.md",
     "tools/x.md",
     "scripts/x.md",
     f"{LANE}/slice-line/README.md",

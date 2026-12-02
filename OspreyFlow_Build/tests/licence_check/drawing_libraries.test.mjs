@@ -67,14 +67,14 @@ test("the one shared Sigma 4, installed at the root, is the one the gate read", 
   const info = report[`sigma@${PINS.sigma}`];
   assert.equal(relative(realpathSync(CORE), realpathSync(info.path)), SHARED);
   assert.equal(manifestIn(info.path).version, PINS.sigma);
-  assert.equal(realpathSync(sigmaLoadedBy("apps/workspace")), realpathSync(info.path));
+  // (The React workspace loaded this copy until 0.7.5 slice D3 deleted it.)
 });
 
 test("every installed copy of Sigma is the one the gate read: tarball, version and declared licence", () => {
   const lock = JSON.parse(readFileSync(join(CORE, "package-lock.json"), "utf8")).packages;
   const copies = Object.keys(lock).filter((path) => /(^|\/)node_modules\/sigma$/.test(path));
   assert.ok(copies.includes(SHARED), `the lockfile has no ${SHARED}`);
-  for (const app of ["apps/workspace", "apps/pages"]) {
+  for (const app of ["apps/pages"]) {
     const loaded = relative(realpathSync(CORE), realpathSync(sigmaLoadedBy(app)));
     assert.ok(copies.includes(loaded), `${app} loads ${loaded}, which is not a copy the lockfile installs`);
   }

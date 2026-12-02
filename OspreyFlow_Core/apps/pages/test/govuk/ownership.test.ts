@@ -875,10 +875,7 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
     expect(res.status).toBe(502);
   });
 
-  it("OW16: the moved words are the package's: the page's chains and notes are describeChain's and ownerNotes', and the React place imports them", async () => {
-    const place = read(CORE, "apps", "workspace", "src", "ownership", "OwnershipPlace.tsx");
-    expect(place).not.toMatch(/function (describeChain|ownerNotes|percent)\(/);
-    expect(place).toMatch(/import \{[^}]*\bdescribeChain\b[^}]*\bownerNotes\b[^}]*\} from "@ospreyflow\/glass-shared";/);
+  it("OW16: the moved words are the package's: the page's chains and notes are describeChain's and ownerNotes', (the React place that also imported them went in 0.7.5 slice D3)", async () => {
     const shared = read(CORE, "packages", "glass-shared", "src", "ownership", "words.ts");
     expect(shared).toMatch(/^export function describeChain\(/m);
     expect(shared).toMatch(/^export function ownerNotes\(/m);

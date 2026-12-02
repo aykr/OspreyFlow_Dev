@@ -70,6 +70,7 @@ from pathlib import Path
 
 import pytest
 from tools.layout import CORE
+from tests import react_record
 
 LIST_REL = "packages/design/fonts.json"
 LIST = CORE / LIST_REL
@@ -453,6 +454,15 @@ def map_style_violations(rel: str, text: str, data: dict) -> list[str]:
 def front_end_violations(core: Path, data: dict) -> Scan:
     """The workspace and the harnesses, against the list; and every listed `@fontsource` weight imported."""
     result = scan(core, data, FRONT_END_WALK)
+    if not (core / "apps" / "workspace" / "package.json").is_file():
+        # The React workspace, which declared and imported the faces, was deleted in 0.7.5 slice D3: on a tree without it the
+        # page service declares them (`apps/pages/package.json`) and its build takes them from the list itself (`assets.mjs`).
+        pages = core / "apps" / "pages" / "package.json"
+        declared = set(FONTSOURCE_SPEC.findall(pages.read_text(encoding="utf-8"))) if pages.is_file() else set()
+        for entry in fontsource_entries(data):
+            if entry["source"] not in declared:
+                result.violations.append(f"apps/pages/package.json: does not declare {entry['source']}, which the list names")
+        return result
     for entry in fontsource_entries(data):
         if entry["source"] not in result.declared:
             result.violations.append(f"apps/workspace/package.json: does not declare {entry['source']}, which the list names")
@@ -504,15 +514,11 @@ def test_the_list_names_only_faces_tokens_css_names() -> None:
 
 
 def test_the_workspace_and_the_harness_load_only_what_the_list_names() -> None:
+    """The harnesses and the design package against the list, and the page service's manifest declaring every listed face (the
+    React workspace's imports and manifest were read here until 0.7.5 slice D3 deleted it)."""
     result = front_end_violations(CORE, load_list())
     assert result.violations == []
-    # The scan is not empty: it read the one file that holds the imports, and the workspace's package.json.
-    assert FONTS_TS_REL in result.read
-    assert "apps/workspace/package.json" in result.read
     assert "apps/harness/src/main.tsx" in result.read
-    assert result.imported == {
-        (e["source"], w) for e in fontsource_entries(load_list()) for w in e["weights"]
-    }
 
 
 def test_pages_loads_no_font_the_list_does_not_name_and_no_gds_transport() -> None:
@@ -543,7 +549,7 @@ def test_the_installed_govuk_stylesheet_names_only_listed_families() -> None:
 
 
 def test_fonts_test_ts_reads_the_list_and_does_not_restate_it() -> None:
-    text = FONTS_TEST_TS.read_text(encoding="utf-8")
+    text = react_record.cited(CORE, FONTS_TEST_TS.relative_to(CORE).as_posix()).read_text(encoding="utf-8")
     assert fonts_test_restates_the_list(text) == []
 
 
@@ -560,7 +566,9 @@ def fonts_test_restates_the_list(text: str) -> list[str]:
 
 
 def _real(rel: str) -> str:
-    return (CORE / rel).read_text(encoding="utf-8")
+    """A file of the checkout, or of the deleted React workspace from its record (`tests/react_record.py`): the planted cases run
+    the scanner on a scratch tree shaped as the workspace was, so the rules it holds stay shown red."""
+    return react_record.cited(CORE, rel).read_text(encoding="utf-8")
 
 
 #: The two `@font-face` rules `govuk-frontend` 6.6.0 ships for GDS Transport, as the generator rewrites them.
@@ -834,7 +842,7 @@ def test_the_list_check_is_red_for_each_planted_fault(case: str, plant: Callable
 
 def test_fonts_test_ts_restating_the_list_is_red() -> None:
     """The line the old file held, put back, and the file that stopped reading the list."""
-    text = FONTS_TEST_TS.read_text(encoding="utf-8")
+    text = react_record.cited(CORE, FONTS_TEST_TS.relative_to(CORE).as_posix()).read_text(encoding="utf-8")
     assert fonts_test_restates_the_list(text) == []
     restated = text + '\nconst OLD = [\n  "@fontsource/ibm-plex-mono/600.css",\n];\n'
     assert fonts_test_restates_the_list(restated) == ['fonts.test.ts restates "@fontsource/ibm-plex-mono/600.css"']
@@ -866,12 +874,10 @@ def fetch_violations(text: str, data: dict) -> list[str]:
 
 
 def test_map_styles_name_only_the_listed_glyphs_and_serve_them_themselves() -> None:
-    """The real tree: the workspace's style names Noto Sans Regular and its glyphs are `/fonts/`, its own origin's; the
-    scan read it; the fetch script installs exactly what the list names."""
+    """The workspace's style (from its record, since 0.7.5 slice D3) names Noto Sans Regular and its glyphs are `/fonts/`, its own
+    origin's; the fetch script installs exactly what the list names."""
     data = load_list()
     assert map_glyph_families(data) == {"Noto Sans Regular"}
-    result = front_end_violations(CORE, data)
-    assert STYLE_TS_REL in result.read
     assert map_style_violations(STYLE_TS_REL, _real(STYLE_TS_REL), data) == []
     assert TEXT_FONT.search(_real(STYLE_TS_REL)) and GLYPHS_TEMPLATE.search(_real(STYLE_TS_REL)), "the scan no longer reads style.ts's shape"
     assert fetch_violations(FETCH_GLYPHS.read_text(encoding="utf-8"), data) == []

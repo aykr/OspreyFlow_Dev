@@ -11,10 +11,11 @@ from __future__ import annotations
 import ast
 import re
 from pathlib import Path
+from tests import react_record
 
 CORE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core"
 GUIDE = (CORE / "docs" / "user-guide.md").read_text(encoding="utf-8")
-SRC = CORE / "apps" / "workspace" / "src"
+SRC = react_record.path("src")
 API = CORE / "services" / "api"
 
 

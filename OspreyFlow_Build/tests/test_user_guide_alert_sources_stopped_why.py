@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from tests import react_record
 
 CORE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core"
 
@@ -31,7 +32,7 @@ def test_the_guide_says_what_raises_alerts_shows_why_and_a_rule_says_nothing_mor
 
 def test_the_code_does_what_the_guide_says() -> None:
     panel = _fold(
-        (CORE / "apps/workspace/src/alerts/AlertSourcesPanel.tsx").read_text(encoding="utf-8")
+        (react_record.path("src/alerts/AlertSourcesPanel.tsx")).read_text(encoding="utf-8")
     )
     assert 'key === "state" && s.state === "stopped" && s.stopped_why' in panel
     inventory = _fold((CORE / "services/api/alert_sources.py").read_text(encoding="utf-8"))

@@ -263,11 +263,8 @@ describe("the places in the GOV.UK header", () => {
     // one render of a case's page makes, and the frame's rights read is the only one added.
   });
 
-  it("FR32: the places' table is kept once, in the shared package, and the React workspace reads it from there", () => {
+  it("FR32: the places' table is kept once, in the shared package, (the React workspace that also read it went in 0.7.5 slice D3)", () => {
     expect(existsSync(join(CORE, "packages", "glass-shared", "src", "shell", "places.json"))).toBe(true);
-    expect(existsSync(join(CORE, "apps", "workspace", "src", "shell", "places.json"))).toBe(false);
-    expect(existsSync(join(CORE, "apps", "workspace", "src", "shell", "places.ts"))).toBe(false);
-    expect(read(CORE, "apps", "workspace", "src", "rights", "visibility.ts")).toMatch(/from "@ospreyflow\/glass-shared"/);
     expect(PLACES.map((p) => p.id)).toEqual(["glass", "ingest", "rules", "admin"]);
   });
 

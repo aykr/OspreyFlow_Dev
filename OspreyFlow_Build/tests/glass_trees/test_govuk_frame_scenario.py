@@ -29,6 +29,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -97,7 +98,7 @@ def _source(cited: str) -> Path | None:
     for base in (BUILD, CORE, ROOT):
         if (base / cited).is_file():
             return base / cited
-    return None
+    return react_record.find(cited)
 
 
 def _joined(text: str) -> str:

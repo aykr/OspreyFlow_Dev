@@ -38,6 +38,7 @@ from rule_standards import (
     to_dmn,
 )
 from schemas.sentences import RuleSentence, SentenceRuleInput
+from tests import react_record
 
 DATASET = "ds-prison"
 
@@ -325,8 +326,7 @@ def test_a_blank_the_sentence_refuses_is_refused_in_words() -> None:
 #: The `.bpmn` the workspace's *Show as BPMN* tests and harness draw: the codec's own output, so the
 #: drawing is tested against what the export route really sends (rule 15), never a hand-written file.
 WORKSPACE_FIXTURE = (
-    Path(__file__).resolve().parents[3]
-    / "OspreyFlow_Core/apps/workspace/src/alerts/ruleStandards/fixtures/visits-to-listed-people.bpmn"
+    react_record.path("src/alerts/ruleStandards/fixtures/visits-to-listed-people.bpmn")
 )
 
 

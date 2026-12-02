@@ -9,8 +9,9 @@ from __future__ import annotations
 import re
 
 from tests.test_guides_cloud_platform import CORE, USER, section
+from tests import react_record
 
-SRC = CORE / "apps/workspace/src"
+SRC = react_record.path("src")
 #: The answer's actions moved to the shared package (ASK2), for the page service's answer block.
 SHARED = CORE / "packages/glass-shared/src"
 

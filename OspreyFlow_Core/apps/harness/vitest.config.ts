@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-import SlowestReporter from "../workspace/src/testing/slowestReporter";
+import SlowestReporter from "./src/testing/slowestReporter";
 
 export default defineConfig({
   plugins: [react()],

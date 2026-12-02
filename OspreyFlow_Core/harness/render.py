@@ -97,8 +97,6 @@ from schemas.deployment import (
     load_osprey_yaml,
 )
 
-#: Where the workspace's nginx serves the basemap's glyph files from
-#: (`apps/workspace/nginx.conf.template`).
 #: The search page's own words when search answers without an index, as the Conduit says them
 #: (`services/api/search_service.py`'s `LIMITED_REASONS`; the harness does not import the Conduit,
 #: so `tests/harness/test_search_fallback_words.py` holds the two to the fallback's real answer).
@@ -106,7 +104,6 @@ _NO_INDEX = "Search is limited to exact identifiers: this deployment has no sear
 _UNREACHABLE = (
     "Search is limited to exact identifiers just now: the search index cannot be reached."
 )
-GLYPHS_CONTAINER_PATH = "/usr/share/nginx/fonts"
 
 #: **Where the ingest root is mounted inside the Conduit — fixed, not configurable** (owner ruling
 #: R6, 27 September 2026). The *host* side is `components.storage.ingest` and an operator moves it

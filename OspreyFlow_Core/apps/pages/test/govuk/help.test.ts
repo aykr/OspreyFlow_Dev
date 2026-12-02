@@ -284,10 +284,9 @@ describe("the tree's own Help page (the govuk tree)", () => {
     const tables = [...mainOf(res.text).matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/g)];
     expect(tables.length).toBe(2);
     expect([...(tables[1]?.[1] as string).matchAll(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/g)].flatMap((b) => [...(b[1] as string).matchAll(/<tr\b/g)]).length).toBe(Object.keys(RIGHT_WORDS).length);
-    // The React page's section headings are this page's, in the same order.
-    const react = read(CORE, "apps", "workspace", "src", "help", "RolesHelpPage.tsx");
-    const reactHeadings = [...react.matchAll(/<h3 id="help-[a-z]+">([^<]+)<\/h3>/g)].map((m) => m[1]);
-    expect(reactHeadings.length).toBe(5);
+    // The React page's section headings are this page's, in the same order: as the React page had them when 0.7.5 slice D3
+    // deleted it (`RolesHelpPage.tsx`'s five `h3`s).
+    const reactHeadings = ["The places", "Roles", "Your level in a case", "Teams, leads and Authors", "What each right lets you do"];
     // Then (slice WL1, the owner's O-H1 (b)) Welcome's keys, the page's last section.
     expect(headings(mainOf(res.text)).filter((h) => h.level === 2).map((h) => h.text)).toEqual([...reactHeadings, "Keys worth knowing"]);
   });
@@ -686,10 +685,6 @@ describe("the canvas's keys on Help", () => {
     const pairs = [...section.matchAll(/<dt[^>]*>([\s\S]*?)<\/dt><dd[^>]*>([\s\S]*?)<\/dd>/g)].map((m) => [textOf(m[1] as string), textOf(m[2] as string)]);
     expect(pairs).toEqual(CANVAS_KEYS.map(([key, what]) => [key.replace(/&/g, "&amp;"), what].map((t) => textOf(t))));
     expect(section).toContain(`<a href="/v1/guides/user">${GUIDE_FOR_PLACE.glass?.words}</a>`);
-    // The React Welcome reads the same table: nothing of it is written again there.
-    const welcome = readFileSync(join(CORE, "apps", "workspace", "src", "welcome", "WorkspaceWelcome.tsx"), "utf8");
-    expect(welcome).toMatch(/const KEYS = CANVAS_KEYS;/);
-    expect(welcome).not.toContain("Expand the focused node by one hop");
   });
 
   it("HP12: access control: Help reads nothing of the Conduit for the section; the frame's own reads are all", async () => {
