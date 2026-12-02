@@ -218,7 +218,8 @@ export async function draw(req: Request, res: Response, frame: Frame, over: Fini
     const typed = (one(req.query["pipelines"]) ?? "").trim().slice(0, 80);
     const drawn = typed === "" ? pipelines : pipelines.filter((p) => String(p.label ?? "").toLowerCase().includes(typed.toLowerCase()));
     view.filter = typed === "" ? null : { text: typed, shown: drawn.length, of: pipelines.length, clearHref: here };
-    const model = frame.conduit === undefined ? null : await readDomainModel(frame.conduit, datasetId);
+    // The frame's own read of the model, where it made one (slice 14): the map never reads it twice.
+    const model = frame.domainModel !== undefined ? frame.domainModel : frame.conduit === undefined ? null : await readDomainModel(frame.conduit, datasetId);
     view.modelUnread = model === null;
     // Add a pipeline (slice 3): a new pipeline's Connect form, offered to a holder of Edit pipelines (or where rights are unknown).
     const addHref = frame.rights === null || frame.rights.has("edit_pipelines") ? `/studio/connect?${new URLSearchParams({ case: frame.caseId ?? "" }).toString()}` : null;

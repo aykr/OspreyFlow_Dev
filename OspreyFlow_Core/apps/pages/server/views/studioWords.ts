@@ -226,8 +226,10 @@ export function studioHeading(frame: { caseId: string | null; datasetId: string 
 }
 
 /** The strip's items as the one line of state under the heading: "Domain model: …", then the rest, joined (the design's row 2). */
-export function stateLine(items: readonly string[]): string {
-  return items.map((item, i) => (i === 0 ? item.replace(/^Model: /, "Domain model: ") : item)).join(" · ");
+export function stateLine(items: readonly string[], mapped?: { mapped: number; of: number }): string {
+  const line = items.map((item, i) => (i === 0 ? item.replace(/^Model: /, "Domain model: ") : item));
+  if (mapped !== undefined) line.push(`${mapped.mapped} of ${mapped.of} types mapped`);
+  return line.join(" · ");
 }
 
 /** What each of the strip's four items is about, for a tree that draws the strip as a summary list (the GOV.UK tree: slice GS0). */

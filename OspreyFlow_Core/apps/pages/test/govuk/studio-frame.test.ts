@@ -142,7 +142,8 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const res = await w.get(`/studio?case=${CASE_ID}`);
     const line = new JSDOM(res.text).window.document.querySelector("main p.studio-state");
     expect(line?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-      "Domain model: POLE core + Crime case analysis (NIEM) · 1 source · 1 file not registered · 2 pipelines · 1 untested · last run 20 Nov 2026, 09:05 UTC, success",
+      // The pipelines here write nothing, so none of the fake model's three types is mapped (slice 14's count; SF4b).
+      "Domain model: POLE core + Crime case analysis (NIEM) · 1 source · 1 file not registered · 2 pipelines · 1 untested · last run 20 Nov 2026, 09:05 UTC, success · 0 of 3 types mapped",
     );
     expect(res.text).not.toContain("govuk-summary-list");
     expect(res.text).not.toMatch(/http-equiv="refresh"/i);
@@ -318,6 +319,8 @@ describe("the GOV.UK frame's access control (rules 3 and 4)", () => {
         `/v1/investigations/${CASE_ID}/ingest/recipe-registry`,
         `/v1/investigations/${CASE_ID}/ingest/recipes/r1/runs`,
         `/v1/datasets/${DATASET}/sources`,
+        // The model's types, for the state line's count (batch 1, slice 14), as the person.
+        `/v1/datasets/${DATASET}/ontology`,
       ].sort(),
     );
     for (const call of w.conduit.calls) {
