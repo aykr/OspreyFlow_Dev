@@ -31,6 +31,7 @@ export const LIVE_WORDS = {
     define: "Define a new link type",
   },
   matrixEntry: "Matrix view: the graph as two tables",
+  rankingEntry: "Ranking: measures such as betweenness",
   defineForLink: "Define a new link type for this link",
   closeMessage: "Close the message",
   withoutScripts: "Without scripts,",

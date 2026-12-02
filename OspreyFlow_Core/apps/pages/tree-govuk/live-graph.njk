@@ -28,7 +28,8 @@
     but for the Inspector, which GG3d1 draws (with scripts off, open from the address's `&link=` or `&node=`). -#}
 {% call(part) panelFrame(frame) %}{% if part == "main" %}
 <div class="live-graph__graph" id="live-graph" data-groups-worker="{{ assetIfBuilt('modules/communities-worker.ts') }}" hidden>
-<p class="live-graph__matrix-entry"><a href="#live-matrix">{{ words.matrixEntry }}</a></p>
+{#- Batch 2 (REQ-033): the main controls, reached from above the canvas without searching the page. -#}
+<ul class="live-graph__jumps" id="live-graph-jumps"><li><a href="#live-matrix">{{ words.matrixEntry }}</a></li><li><a href="#live-metrics">{{ words.rankingEntry }}</a></li><li><a href="#live-graph-communities">{{ words.communities }}</a></li></ul>
 <p class="live-graph__status" id="live-graph-status" role="status" aria-live="polite">{{ words.connecting }}</p>
 {#- GG2f3: the case past the cap. Shown by the module on the stream's over-cap frame, never with scripts off (the page cannot know). The
     types are the ontology's, put in by the module from its read; the form posts to the saved view page's own path. -#}
@@ -187,7 +188,7 @@
 <fieldset class="govuk-fieldset" id="live-graph-bubbles-by" hidden><legend class="govuk-fieldset__legend">{{ words.bubblesBy }}</legend><div class="govuk-radios govuk-radios--small"><div class="govuk-radios__item"><input class="govuk-radios__input" id="live-graph-bubbles-by-type" name="bubbles-by" type="radio" value="type" checked> <label class="govuk-label govuk-radios__label" for="live-graph-bubbles-by-type">{{ words.byType }}</label></div><div class="govuk-radios__item"><input class="govuk-radios__input" id="live-graph-bubbles-by-community" name="bubbles-by" type="radio" value="community"> <label class="govuk-label govuk-radios__label" for="live-graph-bubbles-by-community">{{ words.byCommunity }}</label></div></div></fieldset>
 </div>
 <ul id="live-graph-bubbles" aria-label="{{ words.bubbles }}" hidden></ul>
-<div class="live-graph__groups" role="group" aria-label="{{ words.groupsTitle }}">
+<div class="live-graph__groups" id="live-graph-communities" role="group" aria-label="{{ words.groupsTitle }}">
 <button type="button" class="govuk-button govuk-button--secondary" data-action="communities" aria-pressed="false">{{ words.communities }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="collapse-all" hidden>{{ words.collapseAll }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="expand-all" hidden>{{ words.expandAll }}</button>
