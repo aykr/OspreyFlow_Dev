@@ -38,10 +38,11 @@ DEMO_ADMIN_ROLES = [ADMIN_ROLE, "analyst", "data_engineer"]
 SECRET_SHAPED = "s3cret-value-that-must-never-be-printed"
 
 
-def _config() -> OspreyConfig:
-    return OspreyConfig.model_validate(
-        yaml.safe_load("network:\n  public_origin: http://localhost:9999\n")
-    )
+def _config(*, superset: bool = False) -> OspreyConfig:
+    text = "network:\n  public_origin: http://localhost:9999\n"
+    if superset:
+        text += "reporting:\n  superset: true\n"
+    return OspreyConfig.model_validate(yaml.safe_load(text))
 
 
 class FakeKeycloak:
@@ -243,8 +244,10 @@ def _env(tmp_path: Path, *lines: str) -> Path:
     return env
 
 
-def _register(env: Path) -> list[str]:
-    return register_sign_in.register(issuer=ISSUER, realm="osprey", env_path=env, config=_config())
+def _register(env: Path, config: OspreyConfig | None = None) -> list[str]:
+    return register_sign_in.register(
+        issuer=ISSUER, realm="osprey", env_path=env, config=config or _config()
+    )
 
 
 def _env_values(env: Path) -> dict[str, str]:
@@ -659,13 +662,33 @@ def test_superset_gets_its_sign_in_client_only_when_it_is_configured(tmp_path: P
     assert "osprey-superset" not in {c["clientId"] for c in keycloak.clients.values()}
 
     lines = _register(_env(tmp_path, "SUPERSET_OIDC_CLIENT_SECRET=superset-secret",
-                           "SUPERSET_PUBLIC_ORIGIN=http://localhost:8088"))  # fmt: skip
+                           "SUPERSET_PUBLIC_ORIGIN=http://localhost:8088"),
+                      _config(superset=True))  # fmt: skip
     (client,) = [c for c in keycloak.clients.values() if c["clientId"] == "osprey-superset"]
     assert client["publicClient"] is False and client["secret"] == "superset-secret"
     assert client["redirectUris"] == ["http://localhost:8088/oauth-authorized/keycloak"]
     assert "roles" in {m["name"] for m in client["protocolMappers"]}
     assert any(line.startswith("sign-in client osprey-superset") for line in lines)
     assert "superset-secret" not in "\n".join(lines), "a secret is never printed"
+
+
+def test_a_secret_left_from_superset_is_ignored_once_superset_is_turned_off(
+    tmp_path: Path, keycloak: FakeKeycloak
+) -> None:
+    """Found on the preview: `deployment.env` keeps `SUPERSET_OIDC_CLIENT_SECRET` from before
+    Superset was turned off, while `SUPERSET_PUBLIC_ORIGIN` is written only while it is on, and
+    registration failed with `KeyError: 'SUPERSET_PUBLIC_ORIGIN'`. Whether the deployment runs
+    Superset is its setting (`reporting.superset`), not a leftover secret: off, no client and no
+    failure, whatever the file still holds."""
+    leftover = _env(tmp_path, "SUPERSET_OIDC_CLIENT_SECRET=superset-secret")
+    lines = _register(leftover)
+    assert "osprey-superset" not in {c["clientId"] for c in keycloak.clients.values()}
+    assert not any("osprey-superset" in line for line in lines)
+
+    both = _env(tmp_path, "SUPERSET_OIDC_CLIENT_SECRET=superset-secret",
+                "SUPERSET_PUBLIC_ORIGIN=http://localhost:8088")  # fmt: skip
+    _register(both)
+    assert "osprey-superset" not in {c["clientId"] for c in keycloak.clients.values()}
 
 
 # --- ADR-113 decision 8: four distinct demo personas ---
@@ -783,7 +806,7 @@ def test_a_cloud_deployments_identity_is_configured_without_demo_accounts(
         issuer=ISSUER, admin_user="admin", admin_password=ADMIN_PASSWORD
     )
     lines = register_sign_in.ensure_identity(
-        issuer=ISSUER, realm="osprey", token=token, config=_config(),
+        issuer=ISSUER, realm="osprey", token=token, config=_config(superset=True),
         values={"SUPERSET_OIDC_CLIENT_SECRET": "superset-secret",
                 "SUPERSET_PUBLIC_ORIGIN": "https://bi.osprey.example.org"},
     )  # fmt: skip
@@ -806,8 +829,8 @@ def test_without_demo_accounts_registration_makes_none_and_writes_nothing(
                "SUPERSET_PUBLIC_ORIGIN=https://bi.osprey.example.org")  # fmt: skip
     before = env.read_text(encoding="utf-8")
     config = tmp_path / "osprey.yaml"
-    config.write_text("profile: small\nnetwork: {public_origin: 'https://osprey.example.org'}\n",
-                      encoding="utf-8")
+    config.write_text("profile: small\nnetwork: {public_origin: 'https://osprey.example.org'}\n"
+                      "reporting: {superset: true}\n", encoding="utf-8")
     code = register_sign_in.main(["--profile", "small", "--out-root", str(out), "--config",
                                   str(config), "--keycloak-url", ISSUER, "--no-demo-accounts"])  # fmt: skip
     assert code == 0
@@ -905,8 +928,8 @@ def test_a_small_without_demo_accounts_is_never_given_them_by_a_repair_or_a_rebu
     env = _env(out / "small")
     before = env.read_text(encoding="utf-8")
     config = tmp_path / "osprey.yaml"
-    config.write_text("profile: small\nnetwork: {public_origin: 'https://osprey.example.org'}\n",
-                      encoding="utf-8")  # fmt: skip
+    config.write_text("profile: small\nnetwork: {public_origin: 'https://osprey.example.org'}\n"
+                      "reporting: {superset: true}\n", encoding="utf-8")  # fmt: skip
     code = register_sign_in.main(["--profile", "small", "--out-root", str(out), "--config",
                                   str(config), "--keycloak-url", ISSUER])  # fmt: skip
     assert code == 0
