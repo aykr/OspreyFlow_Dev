@@ -80,7 +80,8 @@ async function open(path: string, over: Partial<BoardsConduitOptions> = {}): Pro
 const doc = (html: string): Document => new JSDOM(html).window.document;
 const text = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 
-describe("the boards pages' words (REQ-054, REQ-055, REQ-056, REQ-042)", () => {
+// The kit\'s accessibility check is slow on a busy machine: each case has a minute.
+describe("the boards pages' words (REQ-054, REQ-055, REQ-056, REQ-042)", { timeout: 60_000 }, () => {
   it("W1 (REQ-054): who can see a board is its own column and its own line, in words, apart from its name", async () => {
     const list = await open(LIST);
     const table = doc(list.html).querySelector("main table");

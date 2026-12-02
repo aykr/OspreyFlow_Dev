@@ -200,7 +200,7 @@ const linksOf = (html: string): { href: string; text: string }[] =>
   [...mainOf(html).matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map((m) => ({ href: attr(m[1] as string, "href") ?? "", text: unescape(textOf(m[2] as string)) }));
 
 /** The names of the boards the list's table holds. */
-const listed = (html: string): string[] => [...mainOf(html).matchAll(/<th scope="row"><a\b[^>]*>([\s\S]*?)<\/a><\/th>/g)].map((m) => unescape(textOf(m[1] as string)));
+const listed = (html: string): string[] => [...mainOf(html).matchAll(/<th scope="row"[^>]*>\s*<a\b[^>]*>([\s\S]*?)<\/a>\s*<\/th>/g)].map((m) => unescape(textOf(m[1] as string)));
 
 /** Every stop of the page, in its order: a link, a button, a field that is not hidden. */
 function stops(html: string): string[] {

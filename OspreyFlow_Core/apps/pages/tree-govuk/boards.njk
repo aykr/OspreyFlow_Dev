@@ -90,48 +90,8 @@
 <div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ said }}</p>{% for line in saidMore %}<p class="govuk-body">{{ line }}</p>{% endfor %}{% if saidList and saidList.length %}<h3 class="govuk-heading-s">{{ words.leftOutTitle }}</h3><dl class="govuk-summary-list">{% for l in saidList %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ l.label }}</dt><dd class="govuk-summary-list__value">{{ l.why }}</dd></div>{% endfor %}</dl>{% endif %}</div>
 </div>
 {% endif %}
-{% if deleted %}
-<div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="boards-banner-title">
-<div class="govuk-notification-banner__header"><h2 class="govuk-notification-banner__title" id="boards-banner-title">{{ words.bannerTitle }}</h2></div>
-<div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ words.deleted }}</p></div>
-</div>
-{% endif %}
-{% if view.kind == "table" %}
-<h1>{{ words.listTitle }}</h1>
-<p>{{ words.lede }}</p>
-<table class="table">
-<caption class="caption">{{ words.caption }}</caption>
-<thead>
-<tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}
-</tr>
-</thead>
-<tbody>
-{% for row in view.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th><td>{{ row.shared }}</td><td>{{ row.drawn }}</td><td>{{ row.made }}</td></tr>
-{% endfor %}</tbody>
-</table>
-{% if make %}
-<h2>{{ words.newTitle }}</h2>
-{{ newBoard(make, csrfToken, words) }}
-{% elif rightsUnread %}
-<p>{{ words.rightsUnread }}</p>
-{% elif noMake %}
-<p>{{ noMake }}</p>
-{% endif %}
-<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
-<p><a href="/">{{ words.back }}</a></p>
-{% elif view.kind == "empty" %}
-<h1>{{ words.listTitle }}</h1>
-<p>{{ words.noBoards }}</p>
-{% if make %}
-<h2>{{ words.newTitle }}</h2>
-{{ newBoard(make, csrfToken, words) }}
-{% elif rightsUnread %}
-<p>{{ words.rightsUnread }}</p>
-{% elif noMake %}
-<p>{{ noMake }}</p>
-{% endif %}
-<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
-<p><a href="/">{{ words.back }}</a></p>
+{% if view.kind == "table" or view.kind == "empty" %}
+{% include "boards/list.njk" %}
 {% elif view.kind == "board" %}
 <h1>{{ view.name }}</h1>
 <h2>{{ words.about }}</h2>

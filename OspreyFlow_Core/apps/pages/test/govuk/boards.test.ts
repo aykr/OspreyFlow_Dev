@@ -524,7 +524,7 @@ const callProblems = (made: string[], want: string[]): string[] => (JSON.stringi
 
 // ------------------------------------------------------------------------------------------------ the sources
 
-const SOURCES = ["server/boards.ts", "server/views/boardsWords.ts", "server/views/boardPicture.ts", "tree-govuk/boards.njk", "views/board-picture.njk"];
+const SOURCES = ["server/boards.ts", "server/views/boardsWords.ts", "server/views/boardPicture.ts", "tree-govuk/boards.njk", "views/boards/list.njk", "views/board-picture.njk"];
 const sourcesOfThePage = (): { name: string; text: string }[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 /** The page does not choose what is drawn: no call in its code removes, cuts, sorts or turns a row round (decision 5). The census's own
@@ -1222,10 +1222,12 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       const real = (await getAs(w, listOf())).text;
       expect(listProblems(real, w, ALEXS)).toEqual([]);
       expect(structureProblems(real)).toEqual([]);
-      const rowsOf = (html: string): string[] => [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? "").matchAll(/<tr>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+      const rowsOf = (html: string): string[] => [...(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? "").matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
       const rows = rowsOf(real);
       expect(rows).toHaveLength(3);
-      const withRows = (next: string[]): string => real.replace(rows.join("\n"), next.join("\n"));
+      // The table's body as served (the pack's table puts its own spacing between rows), with the rows given in its place.
+      const body = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(real)?.[1] as string;
+      const withRows = (next: string[]): string => real.replace(body, next.join("\n"));
       const plants: [string, string][] = [
         // The page counting the opened board's nodes (five: three drawn, two loaded) in place of the route's `drawn`.
         ["the opened board's nodes counted in place of drawn", real.replace(">3 drawn items<", ">5 drawn items<")],
@@ -1367,7 +1369,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       const planted = (name: string, change: (text: string) => string): { name: string; text: string }[] => sources.map((s) => (s.name === name ? { ...s, text: change(s.text) } : s));
       expect(choosingProblems(planted("server/views/boardsWords.ts", (t) => `${t}\nconst x = [].sort();\n`))).not.toEqual([]);
       expect(choosingProblems(planted("server/views/boardsWords.ts", (t) => `${t}\nconst y = [1].slice(0, 1);\n`))).not.toEqual([]);
-      expect(choosingProblems(planted("tree-govuk/boards.njk", (t) => t.replace("in view.rows %}", 'in view.rows | sort(attribute="name") %}')))).not.toEqual([]);
+      expect(choosingProblems(planted("views/boards/list.njk", (t) => t.replace("in view.rows %}", 'in view.rows | sort(attribute="name") %}')))).not.toEqual([]);
       expect(choosingProblems(planted("tree-govuk/boards.njk", (t) => t.replace("in view.links %}", 'in view.links | reject("odd") %}')))).not.toEqual([]);
     });
 

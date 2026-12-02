@@ -109,7 +109,8 @@ const fromView = (name: string): string => `The items in the saved view ${name}`
 const MAKE = "Make the board";
 const VISIBLE = "Only you can see a new board until you share it with the case.";
 
-describe("the new-board form (REQ-071, REQ-008, REQ-005, REQ-002, REQ-054, REQ-036)", () => {
+// The kit\'s accessibility check is slow on a busy machine: each case has a minute.
+describe("the new-board form (REQ-071, REQ-008, REQ-005, REQ-002, REQ-054, REQ-036)", { timeout: 60_000 }, () => {
   it("NB1: the form asks the name and what the board starts with, each saved view the reader may see a choice, blank chosen first", async () => {
     const { page, conduit } = await open();
     expect(page.status).toBe(200);

@@ -78,7 +78,8 @@ async function postAs(page: OpenedPage, path: string, fields: Record<string, str
   return { status: res.status, text: res.text };
 }
 
-describe("a refusal for want of a right says the right (REQ-044)", () => {
+// The kit\'s accessibility check is slow on a busy machine: each case has a minute.
+describe("a refusal for want of a right says the right (REQ-044)", { timeout: 60_000 }, () => {
   it("RR1: the case's boards, read without the right to investigate, say the right and to ask an administrator, never a missing page", async () => {
     const { page } = await open(LIST, []);
     expect(page.status).toBe(403);

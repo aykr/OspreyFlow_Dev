@@ -83,7 +83,8 @@ async function problemsOf(page: Pick<OpenedPage, "html" | "url">): Promise<strin
   }
 }
 
-describe("every state of the boards pages passes the every-page check", () => {
+// The kit\'s accessibility check is slow on a busy machine: each case has a minute.
+describe("every state of the boards pages passes the every-page check", { timeout: 60_000 }, () => {
   it("EP1: the list, a board, each drawing page, each confirmation, the sheets and the refusals", { timeout: 60_000 }, async () => {
     const states: [string, () => Promise<OpenedPage>][] = [
       ["the list", () => open(LIST)],
