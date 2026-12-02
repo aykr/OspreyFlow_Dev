@@ -1,0 +1,41 @@
+{
+  "about": "Admin › themes, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=themes",
+  "answers": [
+    {
+      "request": "GET /v1/appearance",
+      "status": 200,
+      "body": {
+        "brand": "govuk",
+        "govuk_identity": false,
+        "service_name": "Supplier deliveries",
+        "organisation": "A UK government department",
+        "phase": "beta"
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 404,
+      "body": {
+        "detail": "Not Found"
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "administer_system",
+          "manage_people",
+          "manage_dashboards",
+          "operate_schedules",
+          "manage_ontology",
+          "manage_geospatial",
+          "read_audit",
+          "read_export_ledger",
+          "manage_models",
+          "manage_people"
+        ]
+      }
+    }
+  ]
+}

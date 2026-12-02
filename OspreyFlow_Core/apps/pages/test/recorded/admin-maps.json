@@ -1,0 +1,204 @@
+{
+  "about": "Admin › maps, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=maps /admin?section=maps&provider=local-streets /admin?section=maps&provider=hosted-synthetic /admin?section=maps&provider=ogc-synthetic /admin?section=maps&add=1 /admin?section=maps&verify=1 /admin?section=maps&area=new /admin?section=maps&area=Depot%20north&action=remove /admin?section=maps&area=Supplier%20yard&action=remove /admin?section=maps&schedule=1 /admin?section=maps&prefetch=1 /admin?section=maps&provider=local-streets&edit=1 /admin?section=maps&provider=hosted-synthetic&action=remove-key /admin?section=maps&provider=hosted-synthetic&edit=1 /admin?section=maps&provider=hosted-synthetic&action=remove /admin?section=maps&provider=ogc-synthetic&edit=1 /admin?section=maps&provider=ogc-synthetic&action=remove",
+  "answers": [
+    {
+      "request": "GET /v1/admin/maps",
+      "status": 200,
+      "body": {
+        "default": "local-streets",
+        "providers": [
+          {
+            "provider": {
+              "id": "local-streets",
+              "label": "Local streets",
+              "kind": "vector",
+              "licence": {
+                "id": "ODbL-1.0",
+                "redistributable": true,
+                "client_scope": "deployment",
+                "note": "© OpenStreetMap contributors"
+              },
+              "source": "file://basemap-synthetic.pmtiles",
+              "attribution": "© OpenStreetMap contributors",
+              "proxy": "none",
+              "style": "bundled:osprey-dark"
+            },
+            "tier": 1,
+            "key_state": "none",
+            "needs_key": false,
+            "key_set_at": null,
+            "key_set_by": null,
+            "state": "Ready",
+            "ready": true
+          },
+          {
+            "provider": {
+              "id": "hosted-synthetic",
+              "label": "Hosted tiles (synthetic)",
+              "kind": "raster",
+              "licence": {
+                "id": "Synthetic-Terms-1",
+                "redistributable": true,
+                "client_scope": "deployment",
+                "note": null
+              },
+              "source": "https://tiles.example.test/{z}/{x}/{y}.png?key={credential}",
+              "attribution": "Synthetic Tiles Ltd",
+              "proxy": "required",
+              "style": "bundled:osprey-light",
+              "cache": {
+                "ttl_days": 30,
+                "prefetch_areas": []
+              }
+            },
+            "tier": 3,
+            "key_state": "set",
+            "needs_key": true,
+            "key_set_at": "2026-11-21T08:00:00Z",
+            "key_set_by": "Keyholder Synthetic",
+            "state": "Ready",
+            "ready": true
+          },
+          {
+            "provider": {
+              "id": "ogc-synthetic",
+              "label": "OGC service (synthetic)",
+              "kind": "raster",
+              "licence": {
+                "id": "OGL-UK-3.0",
+                "redistributable": true,
+                "client_scope": "deployment",
+                "note": null
+              },
+              "service": "wmts",
+              "endpoint": "https://ogc.example.test/wmts",
+              "layer": "base",
+              "attribution": "Synthetic Survey",
+              "credential": "env:OGC_SYNTHETIC_KEY",
+              "proxy": "required",
+              "style": null
+            },
+            "tier": 4,
+            "key_state": "env",
+            "needs_key": true,
+            "key_set_at": null,
+            "key_set_by": null,
+            "state": "A key is named in osprey.yaml",
+            "ready": true
+          }
+        ],
+        "changed_in_admin": true,
+        "basemap": {
+          "basemaps": [
+            {
+              "provider_id": "local-streets",
+              "file": "basemap-synthetic.pmtiles",
+              "built": true,
+              "size_bytes": 52400000,
+              "built_at": "2026-11-20T06:00:00Z"
+            }
+          ],
+          "glyphs_installed": true,
+          "glyph_fonts": [
+            "Noto Sans Regular"
+          ],
+          "builder_ready": true,
+          "builder_state": "The map builder is ready.",
+          "regions": [
+            "synthetic-county"
+          ]
+        },
+        "areas": [
+          {
+            "area": {
+              "name": "Depot north",
+              "provider_id": "hosted-synthetic",
+              "west": -1.5,
+              "south": 52.4,
+              "east": -1.4,
+              "north": 52.5,
+              "zoom_min": 10,
+              "zoom_max": 14
+            },
+            "tiles": 1234,
+            "last_run": {
+              "area": "Depot north",
+              "provider_id": "hosted-synthetic",
+              "at": "2026-11-28T02:00:00Z",
+              "tiles_fetched": 200,
+              "tiles_already_cached": 1034,
+              "failed": null
+            }
+          },
+          {
+            "area": {
+              "name": "Supplier yard",
+              "provider_id": "hosted-synthetic",
+              "west": -0.2,
+              "south": 51.4,
+              "east": -0.1,
+              "north": 51.5,
+              "zoom_min": 12,
+              "zoom_max": 13
+            },
+            "tiles": 96,
+            "last_run": null
+          }
+        ],
+        "schedule": {
+          "every_hours": 24
+        },
+        "next_run_at": "2026-11-30T02:00:00Z"
+      }
+    },
+    {
+      "request": "GET /v1/admin/maps/history",
+      "status": 200,
+      "body": {
+        "entries": [
+          {
+            "at": "2026-11-21T08:00:00Z",
+            "by": "Keyholder Synthetic",
+            "action": "key_set",
+            "provider": "hosted-synthetic",
+            "changes": {},
+            "outcome": "set"
+          },
+          {
+            "at": "2026-11-22T09:30:00Z",
+            "by": "Mapper Synthetic",
+            "action": "areas_changed",
+            "provider": null,
+            "changes": {},
+            "outcome": "saved"
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 404,
+      "body": {
+        "detail": "Not Found"
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "administer_system",
+          "manage_dashboards",
+          "manage_geospatial",
+          "manage_models",
+          "manage_ontology",
+          "manage_people",
+          "manage_people",
+          "operate_schedules",
+          "read_audit",
+          "read_export_ledger"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "about": "Admin › demo-packs, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=demo-packs",
+  "answers": [
+    {
+      "request": "GET /v1/admin/demo-packs",
+      "status": 200,
+      "body": [
+        {
+          "id": "supplier-orders",
+          "title": "Supplier orders (synthetic)",
+          "shows": "Orders and deliveries between invented suppliers, for a first look at the canvas.",
+          "delivery": "seed",
+          "licence": "CC0-1.0",
+          "attribution": null,
+          "case_name": "Supplier orders demo",
+          "loaded_case_id": "case-supplier-orders",
+          "command": "ospreyflow demo add supplier-orders",
+          "source_page": null,
+          "size_bytes": null,
+          "real_data": false
+        },
+        {
+          "id": "depot-mail",
+          "title": "Depot mail (synthetic, flagged as real)",
+          "shows": "A mailbox of invented depot staff, flagged as real data to show the warning.",
+          "delivery": "download",
+          "licence": "Synthetic-Licence-1",
+          "attribution": "Synthetic Archive",
+          "case_name": "Depot mail demo",
+          "loaded_case_id": null,
+          "command": "ospreyflow demo add depot-mail --file <the downloaded depot-mail-synthetic.tar.gz>",
+          "source_page": "https://archive.example.test/depot-mail",
+          "size_bytes": 12000000,
+          "real_data": true
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 404,
+      "body": {
+        "detail": "Not Found"
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "administer_system",
+          "manage_dashboards",
+          "manage_geospatial",
+          "manage_models",
+          "manage_ontology",
+          "manage_people",
+          "manage_people",
+          "operate_schedules",
+          "read_audit",
+          "read_export_ledger"
+        ]
+      }
+    }
+  ]
+}

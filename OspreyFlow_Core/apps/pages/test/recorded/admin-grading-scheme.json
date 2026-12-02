@@ -1,0 +1,58 @@
+{
+  "about": "Admin › grading-scheme, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=grading-scheme",
+  "answers": [
+    {
+      "request": "GET /v1/grading-scheme",
+      "status": 200,
+      "body": {
+        "scheme": "5x5x5",
+        "source": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E"
+        ],
+        "intelligence": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ],
+        "handling": [
+          "P",
+          "C",
+          "H",
+          "M",
+          "L"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 404,
+      "body": {
+        "detail": "Not Found"
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "administer_system",
+          "manage_dashboards",
+          "manage_geospatial",
+          "manage_models",
+          "manage_ontology",
+          "manage_people",
+          "manage_people",
+          "operate_schedules",
+          "read_audit",
+          "read_export_ledger"
+        ]
+      }
+    }
+  ]
+}

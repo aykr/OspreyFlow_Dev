@@ -1,0 +1,123 @@
+{
+  "about": "Admin › system, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=system",
+  "answers": [
+    {
+      "request": "GET /v1/admin/settings/dataset-owners",
+      "status": 200,
+      "body": {
+        "owners_may_be": "people_and_teams"
+      }
+    },
+    {
+      "request": "GET /v1/admin/system",
+      "status": 200,
+      "body": {
+        "version": "v0.7.0",
+        "components": [
+          {
+            "name": "Graph store",
+            "ok": true,
+            "millis": 12,
+            "detail": null,
+            "notice": null
+          },
+          {
+            "name": "Case store",
+            "ok": false,
+            "millis": 5000,
+            "detail": "connection to db-01.internal:5432 refused",
+            "notice": null
+          },
+          {
+            "name": "Identity provider",
+            "ok": false,
+            "millis": 30,
+            "detail": "401 from the token endpoint",
+            "notice": "The Conduit cannot act for people: run `ospreyflow repair-sign-in`"
+          }
+        ],
+        "models": [
+          {
+            "role": "extraction",
+            "model": "local-extractor-synthetic",
+            "runs_at": "this deployment",
+            "local_model": null
+          },
+          {
+            "role": "vision",
+            "model": "provider-vision-synthetic",
+            "runs_at": "Provider Synthetic",
+            "local_model": "local-vision-synthetic"
+          }
+        ],
+        "engines": [
+          {
+            "name": "local",
+            "label": "This deployment",
+            "models": {
+              "extraction": "local-extractor-synthetic"
+            },
+            "default_for": [
+              "extraction"
+            ],
+            "key_present": true,
+            "privacy_contract": false,
+            "contract_reference": null
+          },
+          {
+            "name": "provider-synthetic",
+            "label": "Provider Synthetic",
+            "models": {
+              "vision": "provider-vision-synthetic"
+            },
+            "default_for": [],
+            "key_present": false,
+            "privacy_contract": true,
+            "contract_reference": "DPA-0000-synthetic"
+          }
+        ],
+        "model_notice": "Pictures are sent to Provider Synthetic for reading.",
+        "update": {
+          "current": "v0.7.0",
+          "checked_at": "2026-11-27T09:00:00Z",
+          "latest": "v0.7.0",
+          "update_available": false,
+          "notes": null,
+          "url": null,
+          "problem": null
+        },
+        "converted_views": {
+          "views": 2,
+          "cases": 1,
+          "problem": null
+        },
+        "highest_marking": "OFFICIAL-SENSITIVE"
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 404,
+      "body": {
+        "detail": "Not Found"
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "administer_system",
+          "manage_dashboards",
+          "manage_geospatial",
+          "manage_models",
+          "manage_ontology",
+          "manage_people",
+          "manage_people",
+          "operate_schedules",
+          "read_audit",
+          "read_export_ledger"
+        ]
+      }
+    }
+  ]
+}

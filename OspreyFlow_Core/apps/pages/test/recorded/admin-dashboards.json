@@ -1,0 +1,63 @@
+{
+  "about": "Admin › dashboards, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=dashboards /admin?section=dashboards&remove=osprey-dashboard-orders /admin?section=dashboards&new=1",
+  "answers": [
+    {
+      "request": "GET /v1/admin/dashboards",
+      "status": 200,
+      "body": [
+        {
+          "client_id": "osprey-dashboard-orders",
+          "account_id": "svc-orders-0001",
+          "name": "orders",
+          "clearance": "OFFICIAL",
+          "org_unit": "North unit",
+          "receivable_handling_codes": [
+            "P"
+          ],
+          "last_pulled": "2026-11-28T09:15:00Z",
+          "last_failure": null,
+          "failed_at": null,
+          "cases_pulled": 2,
+          "removal_pending": false
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/admin/dashboards/sign-in",
+      "status": 200,
+      "body": {
+        "kind": "keycloak"
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ],
+        "handling_codes": []
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "administer_system",
+          "manage_dashboards",
+          "manage_geospatial",
+          "manage_models",
+          "manage_ontology",
+          "manage_people",
+          "manage_people",
+          "operate_schedules",
+          "read_audit",
+          "read_export_ledger"
+        ]
+      }
+    }
+  ]
+}

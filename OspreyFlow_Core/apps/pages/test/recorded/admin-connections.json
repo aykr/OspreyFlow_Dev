@@ -1,0 +1,83 @@
+{
+  "about": "Admin › connections, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=connections /admin?section=connections&new=1",
+  "answers": [
+    {
+      "request": "GET /v1/admin/connections",
+      "status": 200,
+      "body": [
+        {
+          "id": "conn-files",
+          "kind": "files",
+          "name": "Files",
+          "created_by": "system",
+          "created_at": "2026-11-20T09:00:00Z",
+          "settings": null,
+          "datasets": []
+        },
+        {
+          "id": "conn-sql",
+          "kind": "sql",
+          "name": "Supplier database",
+          "created_by": "namer-0000-synthetic",
+          "created_at": "2026-11-20T09:00:00Z",
+          "settings": {
+            "kind": "sql",
+            "host": "db.example.org",
+            "port": 5432,
+            "database": "suppliers",
+            "user": "reader",
+            "secret": "READER_PASSWORD",
+            "tls": "verify-full",
+            "ca_certificate": "-----BEGIN CERTIFICATE-----SYNTHETIC",
+            "schemas": [
+              "public"
+            ]
+          },
+          "datasets": [
+            "ds-suppliers"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/admin/datasets",
+      "status": 200,
+      "body": [
+        {
+          "id": "ds-suppliers",
+          "name": "Suppliers",
+          "owning_unit": "North unit",
+          "egress": "none",
+          "highest_marking": null,
+          "kind": "source",
+          "promotion_policy": "author_promotes"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 404,
+      "body": {
+        "detail": "Not Found"
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "administer_system",
+          "manage_dashboards",
+          "manage_geospatial",
+          "manage_models",
+          "manage_ontology",
+          "manage_people",
+          "manage_people",
+          "operate_schedules",
+          "read_audit",
+          "read_export_ledger"
+        ]
+      }
+    }
+  ]
+}

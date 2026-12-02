@@ -1,0 +1,222 @@
+{
+  "about": "Admin › people, captured by test/batch5/record-admin.test.ts from test/govuk/ fixture Conduit for the section, as an administrator holding every administration right. Pages opened: /admin?section=people /admin?section=people&invite=1 /admin?section=people&person=p-alex /admin?section=people&person=p-blake /admin?section=people&person=p-drew /admin?section=people&person=p-alex&disable=plan /admin?section=people&person=p-alex&reset=confirm /admin?section=people&person=p-alex&remove=confirm /admin?section=people&person=p-blake&disable=plan /admin?section=people&person=p-blake&reset=confirm /admin?section=people&person=p-blake&remove=confirm /admin?section=people&person=p-drew&reset=confirm /admin?section=people&person=p-drew&remove=confirm",
+  "answers": [
+    {
+      "request": "GET /v1/admin/organisation-arrivals",
+      "status": 200,
+      "body": []
+    },
+    {
+      "request": "GET /v1/admin/people",
+      "status": 200,
+      "body": [
+        {
+          "enabled": true,
+          "roles": [
+            "analyst"
+          ],
+          "clearance": null,
+          "org_unit": null,
+          "email": null,
+          "receivable_handling_codes": [],
+          "must_set_password": false,
+          "system_account": false,
+          "organisation_linked": false,
+          "signed_in": true,
+          "guest": false,
+          "access_read_at": null,
+          "id": "p-alex",
+          "username": "alex.example",
+          "name": "Alex Example"
+        },
+        {
+          "enabled": true,
+          "roles": [
+            "osprey-admin"
+          ],
+          "clearance": null,
+          "org_unit": null,
+          "email": null,
+          "receivable_handling_codes": [],
+          "must_set_password": false,
+          "system_account": false,
+          "organisation_linked": false,
+          "signed_in": true,
+          "guest": false,
+          "access_read_at": null,
+          "id": "p-blake",
+          "username": "blake.sample",
+          "name": "Blake Sample"
+        },
+        {
+          "enabled": false,
+          "roles": [
+            "data_engineer"
+          ],
+          "clearance": null,
+          "org_unit": null,
+          "email": null,
+          "receivable_handling_codes": [],
+          "must_set_password": false,
+          "system_account": false,
+          "organisation_linked": false,
+          "signed_in": true,
+          "guest": false,
+          "access_read_at": null,
+          "id": "p-drew",
+          "username": "drew.placeholder",
+          "name": "Drew Placeholder"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/admin/people/p-alex/disable-plan",
+      "status": 200,
+      "body": {
+        "person": "p-alex",
+        "items": [],
+        "not_yet_listed": []
+      }
+    },
+    {
+      "request": "GET /v1/admin/people/p-blake/disable-plan",
+      "status": 200,
+      "body": {
+        "person": "p-blake",
+        "items": [],
+        "not_yet_listed": []
+      }
+    },
+    {
+      "request": "GET /v1/admin/people/rows",
+      "status": 200,
+      "body": {
+        "rows": [],
+        "without_author": []
+      }
+    },
+    {
+      "request": "GET /v1/admin/roles",
+      "status": 200,
+      "body": {
+        "built_in": [
+          {
+            "id": "analyst",
+            "label": "Analyst",
+            "rights": [
+              "create_case",
+              "read_reports",
+              "record_assessment"
+            ],
+            "gives": []
+          },
+          {
+            "id": "data_engineer",
+            "label": "Data Engineer",
+            "rights": [
+              "add_ingest_files",
+              "edit_pipelines",
+              "run_pipelines"
+            ],
+            "gives": []
+          },
+          {
+            "id": "osprey-admin",
+            "label": "Admin",
+            "rights": [
+              "administer_system",
+              "manage_people",
+              "read_audit"
+            ],
+            "gives": []
+          },
+          {
+            "id": "reports_viewer",
+            "label": "Reports Viewer",
+            "rights": [
+              "read_reports"
+            ],
+            "gives": []
+          },
+          {
+            "id": "rule_author",
+            "label": "Rule author",
+            "rights": [
+              "author_rules"
+            ],
+            "gives": []
+          },
+          {
+            "id": "super_user",
+            "label": "Super user",
+            "rights": [
+              "create_case",
+              "add_ingest_files",
+              "author_rules"
+            ],
+            "gives": []
+          }
+        ],
+        "custom": []
+      }
+    },
+    {
+      "request": "GET /v1/admin/sign-in",
+      "status": 200,
+      "body": {
+        "kind": "keycloak",
+        "administrator_sets": []
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic-scheme",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ],
+        "handling_codes": {
+          "OPEN": {},
+          "RESTRICTED": {},
+          "PARTNER": {}
+        },
+        "action_codes": {},
+        "sanitisation_codes": {}
+      }
+    },
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": {
+        "id": "id-eyJxJn",
+        "clearance": "OFFICIAL-SENSITIVE",
+        "org_unit": "unit-north",
+        "roles": [],
+        "receivable_handling_codes": [
+          "OPEN"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "administer_system",
+          "manage_dashboards",
+          "manage_geospatial",
+          "manage_models",
+          "manage_ontology",
+          "manage_people",
+          "manage_people",
+          "operate_schedules",
+          "read_audit",
+          "read_export_ledger"
+        ]
+      }
+    }
+  ]
+}
