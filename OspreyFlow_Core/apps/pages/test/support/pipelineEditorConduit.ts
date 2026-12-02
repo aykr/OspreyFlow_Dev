@@ -214,7 +214,9 @@ function answerEditor(inner: FakeConduit, req: IncomingMessage, body: string, re
   const failure = seed.fail?.[route];
   if (failure !== undefined) return void send(res, failure.status, failure.body), true;
   const rows = seed.rows ?? [];
-  if (route === "profile") return void send(res, 200, seed.profile ?? { rows_sampled: rows.length, sample_is_whole_source: true, values_masked: seed.masked === true, columns: [], anomalies: [] }), true;
+  // The profile's columns are the sample's own, as the real profile reads them (rule 15; batch 1, slice 10 reads their names).
+  const profiled = Object.keys(rows[0] ?? {}).map((name) => ({ name, sample_size: rows.length, null_count: 0, distinct_count: rows.length, inferred_type: "string", type_confidence: 1, sample_values: [], pattern_matches: [] }));
+  if (route === "profile") return void send(res, 200, seed.profile ?? { rows_sampled: rows.length, sample_is_whole_source: true, values_masked: seed.masked === true, columns: profiled, anomalies: [] }), true;
   if (route === "sample") {
     const at = Number(found[4]);
     if (at < 0 || at >= Math.min(rows.length, 10_000)) return void send(res, 404, { error: "row_index_out_of_range", detail: `row ${at} is past the sample` }), true;

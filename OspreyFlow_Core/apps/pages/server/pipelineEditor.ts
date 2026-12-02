@@ -49,6 +49,20 @@ import { PREVIEW_WORDS, previewOf } from "./pipelinePreview.js";
 import { ConduitUnreachable, v1 } from "./conduit.js";
 import { readProfile } from "./views/sourcePageWords.js";
 
+/** The pipeline's own source's columns, from its own profile (`GET …/profile`) as the person may read it (slice 10); null when not read. */
+async function ownProfileColumns(conduit: Conduit, at: { caseId: string; pipelineId: string }): Promise<string[] | null> {
+  try {
+    const reply = await conduit({ path: v1("investigations", at.caseId, "ingest", "recipes", at.pipelineId, "profile") });
+    const json = reply.json as { columns?: unknown } | undefined;
+    if (reply.status !== 200 || !Array.isArray(json?.columns)) return null;
+    const names = (json.columns as unknown[]).map((c) => (c as { name?: unknown } | null)?.name).filter((n): n is string => typeof n === "string");
+    return names.length > 0 ? names : null;
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return null;
+    throw error;
+  }
+}
+
 /** A registered source's columns, from its profile as the person may read it (batch 1, slice 10); null when not read. */
 async function profileColumns(conduit: Conduit, datasetId: string, sourceId: string): Promise<string[] | null> {
   try {
@@ -616,8 +630,9 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
       const first = (graph.nodes ?? []).find((m) => m.kind === "source")?.id === n.id;
       const sourceId = str(n.config?.["source_id"]);
       if (first) {
-        const c = await columnsOf(at.conduit, where, edited.graph, n.id);
-        if (c.kind === "known") boxColumns[n.id] = c.columns;
+        // The pipeline's own profile (not a sample row, which the Map step reads and counts as its own).
+        const named = await ownProfileColumns(at.conduit, where);
+        if (named !== null) boxColumns[n.id] = named;
       } else if (sourceId !== "") {
         const named = await profileColumns(at.conduit, at.datasetId, sourceId);
         if (named !== null) boxColumns[n.id] = named;
