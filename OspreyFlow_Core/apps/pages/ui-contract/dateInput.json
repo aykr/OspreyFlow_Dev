@@ -1,0 +1,19 @@
+{
+  "params": {
+    "id": "from",
+    "legend": "From",
+    "hint": "For example, 27 3 2026",
+    "error": "Enter a real date",
+    "day": "27",
+    "month": "3",
+    "year": "2026"
+  },
+  "shows": [
+    "From",
+    "For example, 27 3 2026",
+    "Enter a real date",
+    "Day",
+    "Month",
+    "Year"
+  ]
+}
