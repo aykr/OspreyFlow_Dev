@@ -21,6 +21,7 @@ import { JSDOM } from "jsdom";
 import { closeAll, openPage, recording } from "../kit/page.js";
 import type { Recording } from "../kit/page.js";
 import { announced, checkPage } from "../kit/pageRules.js";
+import { follow } from "../kit/scriptsOff.js";
 
 afterEach(closeAll);
 
@@ -163,6 +164,23 @@ describe("one item's documents, the dossier (slice DS)", () => {
       expect(res.text, bad).toBe(nowhere.text);
       expect(res.calls.filter((c) => c.includes("/investigations/")), bad).toEqual([]);
     }
+  });
+
+  it("DS10: each result of the case's search links to its item's documents, and the link opens this page with no script", async () => {
+    const results = await openPage("/cases/search?case=c-quay&q=harbour", { recording: "search-results" });
+    expect(results.status).toBe(200);
+    const links = Array.from(mainOf(results.html).querySelectorAll("a")).filter((a) => (a.textContent ?? "").replace(/\s+/g, " ").trim() === "Documents that mention Harbour office");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/cases/dossier?case=c-quay&node=nd-harbour-office"]);
+    await checkPage(results);
+    // Followed with scripts off, against the read's recorded answer for that item.
+    const rec = recording("search-results");
+    const item = recording("dossier-item").answers[0];
+    rec.answers.push({ ...item, request: "GET /v1/investigations/c-quay/nodes/nd-harbour-office/documents" } as (typeof rec.answers)[number]);
+    const withRead = await openPage("/cases/search?case=c-quay&q=harbour", { recording: rec });
+    const opened = await follow(withRead, "Documents that mention Harbour office");
+    expect(opened.status).toBe(200);
+    expect(opened.url).toBe("/cases/dossier?case=c-quay&node=nd-harbour-office");
+    expect(opened.text).toContain("Documents that mention Quay crane 4");
   });
 
   it("DS9: the page has no script of its own and no form: every way on is a link", async () => {
