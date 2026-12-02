@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { JSDOM } from "jsdom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { rightName } from "../../server/views/helpWords.js";
 import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
@@ -29,6 +29,8 @@ import { follow, submit } from "../kit/scriptsOff.js";
 import { checkForms } from "../support/formRules.js";
 
 afterEach(closeAll);
+// Each state is drawn, then checked for accessibility: a case of several states takes some seconds on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 const CASE = "c-quay";
 const PAGE = `/cases/timeline?case=${CASE}`;

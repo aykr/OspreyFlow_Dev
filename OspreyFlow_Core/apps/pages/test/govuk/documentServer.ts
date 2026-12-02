@@ -222,28 +222,28 @@ export async function markByKeyboard(page: Page, base: string): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mark words as an entity");
   await tabUntil(page, page.locator("#mark-words"));
   await page.keyboard.type("Ada Quill");
-  await tabUntil(page, page.locator("#mark-type-1"));
+  await tabUntil(page, page.locator("#mark-type"));
   await page.keyboard.press("Space");
   await tabUntil(page, page.getByRole("button", { name: "Mark the words" }));
   await page.keyboard.press("Enter");
-  await expect(page.getByText("The words are marked as a Person.")).toBeVisible();
+  await expect(page.getByText("The words are marked as a person.")).toBeVisible();
   await expect(page.locator("mark", { hasText: "Ada Quill" })).toBeVisible();
   await openDocument(page, base, "k-twice");
   await tabUntil(page, page.getByRole("link", { name: "Mark words as an entity" }));
   await page.keyboard.press("Enter");
   await tabUntil(page, page.locator("#mark-words"));
   await page.keyboard.type("Ada Quill");
-  await tabUntil(page, page.locator("#mark-type-1"));
+  await tabUntil(page, page.locator("#mark-type"));
   await page.keyboard.press("Space");
   await tabUntil(page, page.getByRole("button", { name: "Mark the words" }));
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Which place in the document?");
-  await tabUntil(page, page.locator("#mark-place-1"));
+  await tabUntil(page, page.locator("#mark-place"));
   await page.keyboard.press("ArrowDown");
   await expect(page.locator("#mark-place-2")).toBeChecked();
   await tabUntil(page, page.getByRole("button", { name: "Mark the words here" }));
   await page.keyboard.press("Enter");
-  await expect(page.getByText("The words are marked as a Person.")).toBeVisible();
+  await expect(page.getByText("The words are marked as a person.")).toBeVisible();
 }
 
 /** A document's findings by keyboard alone (slice GG3f2; DR62): *Quick scan* and *Deep read*, one accepted, one rejected, and the two

@@ -18,23 +18,30 @@ export const MAX_WORDS = 500;
 /** How many characters of the text are said either side of a place offered. */
 const CONTEXT = 40;
 
+/** Each type as the notice of a mark says it (`MARK_WORDS.marked`). */
+const MARK_TYPE_NOUNS: Readonly<Record<string, string>> = { Person: "a person", Organisation: "an organisation", Location: "a location", Endpoint: "a phone number or address" };
+
 export const MARK_WORDS = {
   link: "Mark words as an entity",
   title: "Mark words as an entity",
-  lede: "Type or paste the words as they are in the document, and say what they are. They are marked in the document and added to the case as your own, asserted.",
+  // REQ-058: "asserted" was the provenance's code; the sentence says what it means.
+  lede: "Type or paste the words as they are in the document, and say what they are. They are marked in the document and added to the case as marked by you.",
   wordsLabel: "Words",
   wordsHint: "As they are in the document's text, at most 500 characters.",
   typeLegend: "What the words are",
-  types: { Person: "A person", Organisation: "An organisation", Location: "A location", Endpoint: "An endpoint, such as a phone number or an email address" },
+  // REQ-058: "Endpoint" is the model's name for a phone number, an email address or another way of reaching someone.
+  types: { Person: "A person", Organisation: "An organisation", Location: "A location", Endpoint: "A phone number, an email address or another way of reaching someone" },
   find: "Mark the words",
   placesTitle: "Which place in the document?",
   placesLede: (n: number): string => `Those words are in the document ${n} times. Choose the place you mean.`,
   placesLegend: "The place",
   markPlace: "Mark the words here",
   cancel: "Cancel",
-  cannot: "You need the right to mark words in files, at the Editor level, to do this.",
+  // REQ-044: what a person without the right to extract from files was doing; and the level, said apart from the right.
+  rightDoing: "mark words in a document",
+  editorOnly: "Only an editor of this case can mark words in its documents. Ask the case's author to make you an editor.",
   rightsUnread: "Your rights could not be read just now, so no form is offered.",
-  marked: (type: string): string => `The words are marked as a ${type}.`,
+  marked: (type: string): string => `The words are marked as ${MARK_TYPE_NOUNS[type] ?? "an entity"}.`,
   errorTitle: "There is a problem",
   errorPrefix: "Error:",
   enterWords: "Enter the words to mark.",

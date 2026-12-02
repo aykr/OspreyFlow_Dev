@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { JSDOM } from "jsdom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ADD_WORDS, DOCUMENT_WORDS } from "../../server/views/documentWords.js";
 import { MARK_WORDS } from "../../server/views/documentMarkWords.js";
@@ -32,6 +32,8 @@ import { csrfFromPage, request } from "../support/http.js";
 import { textOf } from "../support/studioWorld.js";
 
 afterEach(closeAll);
+// Each state is drawn, then checked for accessibility: a case of several states takes some seconds on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 const CASE = "c-quay";
 const READER = `/cases/document?case=${CASE}&document=d-gate`;

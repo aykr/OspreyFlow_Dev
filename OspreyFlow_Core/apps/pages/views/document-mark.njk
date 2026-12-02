@@ -1,0 +1,67 @@
+{#- Marking words in a document as an entity (slice GG3f1; scenario DR's rows DR37 to DR49), drawn on the server and complete without a
+    script, on the pack's components (0.7.5 batch 3, slice D2). The form: the words in a text area and what they are as radios; where
+    the words are in the text more than once, a page offering each place, with the words either side of it, as radios. Every form posts
+    to the reader page's own address with this session's anti-forgery token; no place is ever a field the browser fills (the owner's D1
+    (a)): the server finds it. A problem is in the error summary, linked to its field, and said at that field (REQ-008). Without the
+    right to extract from files the page names it (REQ-044); below the Editor level it says an editor marks words. The words are
+    `server/views/documentMarkWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/textarea.njk" import textarea %}
+{% block content %}
+{% if problems and problems.length %}
+{% set errors = [] %}{% for p in problems %}{% set errors = (errors.push({ text: p.text, href: "#" + p.field }), errors) %}{% endfor %}
+{{ errorSummary({ title: words.errorTitle, errors: errors }) }}
+{% endif %}
+{% if view.kind == "form" %}
+<h1>{{ words.title }}</h1>
+<p>{{ words.lede }}</p>
+<form method="post" action="{{ formAction }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="mark">
+{{ textarea({ id: "mark-words", name: "words", label: words.wordsLabel, hint: words.wordsHint, value: view.words, rows: 2, error: beside["mark-words"] }) }}
+{% set kinds = [] %}{% for t in types %}{% set kinds = (kinds.push({ value: t.value, text: t.label, checked: t.value == view.type }), kinds) %}{% endfor %}
+{{ radios({ id: "mark-type", name: "type", legend: words.typeLegend, items: kinds, error: beside["mark-type"] }) }}
+{{ button({ text: words.find }) }}
+</form>
+<p><a href="{{ documentHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "places" %}
+<h1>{{ words.placesTitle }}</h1>
+<p>{{ words.placesLede(view.places.length) }}</p>
+<form method="post" action="{{ formAction }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="mark-place">
+<input type="hidden" name="words" value="{{ view.words }}">
+<input type="hidden" name="type" value="{{ view.type }}">
+{% set places = [] %}{% for p in view.places %}{% set places = (places.push({ value: p.number, text: p.before + "“" + view.words + "”" + p.after }), places) %}{% endfor %}
+{{ radios({ id: "mark-place", name: "place", legend: words.placesLegend, items: places, error: beside["mark-place"] }) }}
+{{ button({ text: words.markPlace }) }}
+</form>
+<p><a href="{{ documentHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "right" %}
+<h1>{{ title }}</h1>
+{{ problem(needed) }}
+{% elif view.kind == "cannot" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.editorOnly }}</p>
+<p><a href="{{ documentHref }}">{{ words.toDocument }}</a></p>
+{% elif view.kind == "rights-unread" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.rightsUnread }}</p>
+<p><a href="{{ documentHref }}">{{ words.toDocument }}</a></p>
+{% elif view.kind == "failed" %}
+<h1>{{ words.failedTitle }}</h1>
+<p role="alert">{{ words.failed }}</p>
+<p><a href="{{ documentHref }}">{{ words.toDocument }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ ended }}</p>
+{% else %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+<p><a href="{{ documentHref }}">{{ words.toDocument }}</a></p>
+{% endif %}
+{% endblock %}
