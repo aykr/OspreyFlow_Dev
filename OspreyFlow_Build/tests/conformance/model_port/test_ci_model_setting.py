@@ -543,7 +543,9 @@ def test_where_the_job_builds_our_own_gateway_the_capture_is_held_to_its_litellm
     """PL13b's CI patch, which waits for the owner, builds the job's gateway from `deploy/litellm`
     and runs it under a name of the job's own. The capture then holds by the LiteLLM release that
     Dockerfile installs, so applying that patch asks for no new capture while the release is the
-    same. The job is changed here as the patch changes it, in memory."""
+    same, and asks for one, by name, when it is not (since 2 December 2026 the Dockerfile installs
+    1.101.3 for CVE-2026-114612 while CI's job still runs the publisher's 1.101.0 image, which the
+    capture measured). The job is changed here as the patch changes it, in memory."""
     changed, _ = _workflows(tmp_path)
     ours = json.loads(json.dumps(changed, default=str))
     started = 0
@@ -559,7 +561,11 @@ def test_where_the_job_builds_our_own_gateway_the_capture_is_held_to_its_litellm
         assert _gateway_release(changed)[0] == "litellm_version"
     release = _gateway_release(ours)
     assert release[0] == "litellm_version"
-    assert _cap_faults(_capture(), release, _routes()) == []
+    faults = _cap_faults(_capture(), release, _routes())
+    if _capture()["litellm_version"] == release[1]:
+        assert faults == []
+    else:
+        assert faults == [f"CI runs another gateway than the one captured: {release[1]}"], faults
 
 
 # --- the owner's diff ----------------------------------------------------------------------------

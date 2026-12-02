@@ -1,4 +1,4 @@
-# OspreyFlow's own model gateway (ADR-135; the owner's ruling of 21 November 2026): LiteLLM 1.101.0
+# OspreyFlow's own model gateway (ADR-135; the owner's ruling of 21 November 2026): LiteLLM 1.101.3
 # built from the MIT-licensed files PyPI publishes, in a fresh image of ours, without the
 # publisher's commercially licensed folder or its proprietary package. It is never derived from the
 # publisher's image: a later `rm` over that image would hide the folder and leave its layers in what
@@ -33,7 +33,7 @@ COPY constraints.txt overrides.txt publisher-resolution.txt ./
 RUN uv venv /app/.venv --python python3.13 \
     && uv pip install --python /app/.venv/bin/python --constraint constraints.txt --override overrides.txt \
         --override publisher-resolution.txt \
-        "litellm[proxy,proxy-runtime,extra_proxy,semantic-router,saml,bedrock-realtime]==1.101.0" \
+        "litellm[proxy,proxy-runtime,extra_proxy,semantic-router,saml,bedrock-realtime]==1.101.3" \
         "litellm-proxy-extras==0.4.94"
 
 # The gate, over what was just installed (it stops this build on the commercial package, or on any
@@ -85,7 +85,7 @@ ENV PATH="/app/.venv/bin:${PATH}" \
     HOME=/home/litellm
 LABEL org.opencontainers.image.title="OspreyFlow model gateway" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.description="LiteLLM 1.101.0 from PyPI's MIT files, without the publisher's commercially licensed folder or package"
+      org.opencontainers.image.description="LiteLLM 1.101.3 from PyPI's MIT files, without the publisher's commercially licensed folder or package"
 
 # Only what the gateway runs on, and only from the builder's five paths: the venv, the entrypoint
 # scripts, the schema, the migration script (run by its source path) and the Prisma command line

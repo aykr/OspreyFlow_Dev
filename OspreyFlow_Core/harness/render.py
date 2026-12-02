@@ -733,7 +733,7 @@ def service_images(config: OspreyConfig, *, build_context: str = "../../..") -> 
             # `localhost:4000` inside its own container, so every extraction returned a bare 500
             # (`httpx.ConnectError: All connection attempts failed`, measured over the wire).
             # **OspreyFlow's own image, built from the publisher's MIT files alone** (the owner's
-            # ruling of 21 November 2026): `deploy/litellm/Dockerfile` installs LiteLLM 1.101.0 from
+            # ruling of 21 November 2026): `deploy/litellm/Dockerfile` installs LiteLLM 1.101.3 from
             # PyPI, held to the versions its pinned image was measured with, and leaves out the
             # publisher's commercially licensed folder and package (the build's own licence gate
             # fails on either). It is released, scanned and signed like the other owned images and
@@ -1821,7 +1821,7 @@ _FUNCTIONS_CLOSED = (
 #:
 #: **And the read-only role (Amendment 15).** `litellm_token_reader` holds `SELECT` on exactly two
 #: columns of the token table, `token` (the stored SHA-256 hash: `PrismaClient.insert_data` of the
-#: pinned LiteLLM 1.101.0 hashes before it stores, and the proxy refuses a bearer that does not
+#: pinned LiteLLM 1.101.3 hashes before it stores, and the proxy refuses a bearer that does not
 #: start `sk-`) and `metadata` (the engine's tag), by a grant on those columns so that the database
 #: itself refuses `key_name` (part of a key), every other column, every other table and every write.
 #: The role cannot log in with a password the step does not set, is read-only by default, and holds

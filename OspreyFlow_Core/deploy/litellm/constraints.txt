@@ -20,6 +20,12 @@
 # PyJWT 2.13.0 -> 2.14.0, pypdf 6.16.2 -> 6.21.4, tornado 6.5.8 -> 6.5.9, urllib3 2.7.0 -> 2.8.0, and
 # yarl 1.23.0 -> 1.25.1 (aiohttp 3.14.4 needs it). The one finding left is litellm itself (see the
 # build's report): it is named in the Dockerfile, not held here.
+#
+# RE-READ ON 2 DECEMBER 2026 for litellm 1.101.3 (CVE-2026-114612, HIGH, fixed there; the release
+# workflow's scan refused 1.101.0): PyPI's metadata for 1.101.3 declares exactly the dependencies
+# 1.101.0 does, its pyproject.toml pins litellm-proxy-extras 0.4.94 and carries the same two
+# overrides, and its wheel's licence and proxy/schema.prisma are byte for byte 1.101.0's. Nothing
+# here moves.
 a2a-sdk==1.1.0
 aiofiles==24.1.0
 aiohappyeyeballs==2.6.1
