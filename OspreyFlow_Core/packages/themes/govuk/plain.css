@@ -1,15 +1,22 @@
 /* The GOV.UK pack's plain type scale (0.7.5 foundation, F4; REQ-010, REQ-004): a page's own headings, paragraphs, lists and links,
    written as plain HTML inside the main landmark, take GOV.UK Frontend's sizes, weights and link colours without naming a GOV.UK class.
-   Each selector is wrapped in :where(), so a component's own GOV.UK class always wins. Values are GOV.UK Frontend 6.6.0's. */
+   Each selector is wrapped in :where(), so a component's own GOV.UK class always wins, except the body's colour and the links' (below).
+   Values are GOV.UK Frontend 6.6.0's. */
+/* The GOV.UK tree's text colour (ruling R18, 2 December 2026). The design files give `body` the Default tree's dark-theme text
+   colour, near-white, and GOV.UK Frontend gives this body a white background: a plain heading or paragraph, which names no GOV.UK
+   class, inherited the near-white (1.19:1). A class outranks `body`, and this file comes after the design files. */
+.govuk-template__body { color: var(--govuk-text-colour, #0b0c0c); }
 :where(main) :where(h1) { font-weight: 700; font-size: 2rem; line-height: 1.09375; margin: 0 0 30px; }
 :where(main) :where(h2) { font-weight: 700; font-size: 1.5rem; line-height: 1.0416666667; margin: 0 0 15px; }
 :where(main) :where(h3) { font-weight: 700; font-size: 1.125rem; line-height: 1.1111111111; margin: 0 0 15px; }
 :where(main) :where(p, ul, ol, dl) { font-size: 1rem; line-height: 1.25; margin: 0 0 15px; }
 :where(main) :where(ul, ol) { padding-left: 20px; }
-:where(main) :where(a:link) { color: var(--govuk-link-colour, #1a65a6); text-decoration: underline; }
-:where(main) :where(a:visited) { color: var(--govuk-link-visited-colour, #54319f); }
-:where(main) :where(a:hover) { color: var(--govuk-link-hover-colour, #0f385c); }
-:where(main) :where(a:focus) { outline: 3px solid transparent; color: var(--govuk-focus-text-colour, #0b0c0c); background-color: var(--govuk-focus-colour, #fd0); box-shadow: 0 -2px var(--govuk-focus-colour, #fd0), 0 4px var(--govuk-focus-text-colour, #0b0c0c); text-decoration: none; }
+/* A plain link's colours outrank the design files' own `a` rule (the Default tree's brass, 3:1 on white: ruling R18), so these carry
+   the specificity of an element and a pseudo-class; a component's GOV.UK class (`.govuk-link:link`) still outranks them. */
+:where(main) a:link { color: var(--govuk-link-colour, #1a65a6); text-decoration: underline; border-bottom: 0; }
+:where(main) a:visited { color: var(--govuk-link-visited-colour, #54319f); border-bottom: 0; }
+:where(main) a:hover { color: var(--govuk-link-hover-colour, #0f385c); }
+:where(main) a:focus { outline: 3px solid transparent; color: var(--govuk-focus-text-colour, #0b0c0c); background-color: var(--govuk-focus-colour, #fd0); box-shadow: 0 -2px var(--govuk-focus-colour, #fd0), 0 4px var(--govuk-focus-text-colour, #0b0c0c); text-decoration: none; }
 @media (min-width: 40.0625em) {
   :where(main) :where(h1) { font-size: 3rem; line-height: 1.0416666667; margin-bottom: 50px; }
   :where(main) :where(h2) { font-size: 2.25rem; line-height: 1.1111111111; margin-bottom: 20px; }
