@@ -33,6 +33,7 @@ import { caseHref, documentHref } from "./views/documentWords.js";
 import { MARK_TYPES, MARK_WORDS, designationOf, editsCase, markPostOf, markProblems, mayExtract, placesIn, refusalSentence } from "./views/documentMarkWords.js";
 import type { MarkPost, MarkProblem, Place } from "./views/documentMarkWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 declare module "express-session" {
@@ -49,6 +50,12 @@ interface Settings {
 
 const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== "..";
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
+/** REQ-044: a refusal for want of a right, naming it, with the way back to the document; true of the person whatever the case. */
+const needsRight = (res: Response, caseId: string, documentId: string, right: string): void =>
+  void res.status(403).render(
+    "document-mark",
+    context(caseId, documentId, { kind: "right" }, { title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, MARK_WORDS.rightDoing, { text: MARK_WORDS.toDocument, href: documentHref(caseId, documentId) }) }),
+  );
 
 async function ask(conduit: Conduit, call: Parameters<Conduit>[0]): Promise<Reply | undefined> {
   try {
@@ -92,6 +99,8 @@ async function conduitAs(req: Request, unable: (status?: number) => void): Promi
 async function textFor(res: Response, conduit: Conduit, caseId: string, documentId: string, unable: () => void, ended: () => void): Promise<string | undefined> {
   const reply = await ask(conduit, { path: v1("investigations", caseId, "documents", documentId, "reader") });
   if (reply?.status === 401) return void ended();
+  const right = reply === undefined ? undefined : rightRequired(reply.status, reply.json);
+  if (right !== undefined) return void needsRight(res, caseId, documentId, right);
   if (reply?.status === 403 || reply?.status === 404) return void notFound(res);
   const text = reply?.status === 200 && typeof reply.json === "object" && reply.json !== null ? (reply.json as Record<string, unknown>)["text"] : undefined;
   if (typeof text !== "string") return void unable();
@@ -118,7 +127,9 @@ async function drawForm(res: Response, conduit: Conduit, caseId: string, documen
   const extract = rights?.status === 200 ? mayExtract(rights.json) : undefined;
   const edits = list?.status === 200 ? editsCase(list.json, caseId) : undefined;
   if (extract === undefined || edits === undefined) return void res.render("document-mark", context(caseId, documentId, { kind: "rights-unread" }));
-  if (!extract || !edits) return void res.render("document-mark", context(caseId, documentId, { kind: "cannot" }));
+  // REQ-044: the right not held is named; below the Editor level is said apart from it.
+  if (!extract) return needsRight(res, caseId, documentId, "extract_files");
+  if (!edits) return void res.status(403).render("document-mark", context(caseId, documentId, { kind: "cannot" }));
   const problems = kept?.problems ?? [];
   const beside: Record<string, string> = {};
   for (const p of problems) beside[p.field] ??= p.text;
@@ -196,6 +207,8 @@ async function send(
     res.redirect(303, documentHref(caseId, documentId));
     return;
   }
+  const right = rightRequired(reply.status, reply.json);
+  if (right !== undefined) return needsRight(res, caseId, documentId, right);
   if (reply.status === 403) return void res.status(403).render("document-mark", context(caseId, documentId, { kind: "cannot" }));
   if (reply.status === 404) return notFound(res);
   const sentence = refusalSentence(reply.json);

@@ -1,0 +1,150 @@
+{
+  "about": "A gate log's findings for an Editor holding extract_files: two not yet reviewed (a person, a number typed msisdn), one accepted, one rejected; each action answered, the bulk accept with one refusal in the route's own words. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations/c-quay/documents/d-gate/reader",
+      "status": 200,
+      "body": {
+        "document_id": "d-gate",
+        "title": "Gate log, night of 3 March",
+        "text": "Ada Volkov called 07700 900123 about Harbour Freight's late berth.",
+        "truncated": false,
+        "spans": [],
+        "sent_at": null,
+        "media_kind": null,
+        "has_file": false,
+        "sender_id": null,
+        "recipient_id": null,
+        "edge_id": null,
+        "event_id": null
+      }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "c-quay",
+          "name": "Quay lights",
+          "level": "editor",
+          "created_at": "2026-10-02T09:05:00Z",
+          "created_by": "sub-kit-case",
+          "domains": [],
+          "tab_hidden": false,
+          "datasets": [],
+          "dataset_ids": []
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "extract_files",
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-quay/ingest/candidates",
+      "status": 200,
+      "body": [
+        {
+          "id": "f-ada",
+          "document_id": "d-gate",
+          "entity_type": "Person",
+          "properties": {
+            "name": "Ada Volkov"
+          },
+          "confidence": 0.8,
+          "model": "recogniser-1",
+          "locator": "char span 0-1",
+          "status": "pending"
+        },
+        {
+          "id": "f-num",
+          "document_id": "d-gate",
+          "entity_type": "msisdn",
+          "properties": {
+            "value": "07700 900123"
+          },
+          "confidence": 0.8,
+          "model": "recogniser-1",
+          "locator": "char span 0-1",
+          "status": "pending"
+        },
+        {
+          "id": "f-hf",
+          "document_id": "d-gate",
+          "entity_type": "Organisation",
+          "properties": {
+            "name": "Harbour Freight"
+          },
+          "confidence": 0.8,
+          "model": "recogniser-1",
+          "locator": "char span 0-1",
+          "status": "accepted"
+        },
+        {
+          "id": "f-old",
+          "document_id": "d-gate",
+          "entity_type": "Location",
+          "properties": {
+            "name": "Pier 4"
+          },
+          "confidence": 0.8,
+          "model": "recogniser-1",
+          "locator": "char span 0-1",
+          "status": "rejected"
+        }
+      ]
+    },
+    {
+      "request": "POST /v1/investigations/c-quay/documents/d-gate/candidates/f-ada/accept",
+      "status": 200,
+      "body": {
+        "node_id": "n-ada"
+      }
+    },
+    {
+      "request": "POST /v1/investigations/c-quay/documents/d-gate/candidates/f-ada/reject",
+      "status": 200,
+      "body": {}
+    },
+    {
+      "request": "POST /v1/investigations/c-quay/documents/d-gate/candidates/accept",
+      "status": 200,
+      "body": {
+        "accepted": [
+          "f-ada"
+        ],
+        "refusals": [
+          {
+            "candidate_id": "f-num",
+            "words": "no such pending finding, or not one this principal may act on"
+          }
+        ]
+      }
+    },
+    {
+      "request": "POST /v1/investigations/c-quay/documents/d-gate/extract",
+      "status": 200,
+      "body": {
+        "candidates": 2
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "about": "A case with no dated events, whose datasets' events no other case holds. Synthetic.",
+  "answers": [
+    {
+      "request": "POST /v1/analytics/histogram",
+      "status": 200,
+      "body": {
+        "bucketing": "fixed_interval",
+        "buckets": [],
+        "total": 0
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-quay/events/holders",
+      "status": 200,
+      "body": {
+        "has_events": false,
+        "held_by": []
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}

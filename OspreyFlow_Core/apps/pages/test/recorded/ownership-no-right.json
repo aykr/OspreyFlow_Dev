@@ -1,0 +1,58 @@
+{
+  "about": "The Ownership place asked by a Data Engineer, who does not hold trace_ownership; the routes refuse an entity's due diligence and trace naming the right. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-harbour",
+      "status": 200,
+      "body": {
+        "id": "c-harbour",
+        "name": "Harbour watch",
+        "created_at": "2026-08-01T09:00:00Z",
+        "created_by": "acct-analyst",
+        "owning_unit": "harbour-unit",
+        "domains": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-harbour/kyc/n-halcyon",
+      "status": 403,
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "trace_ownership"
+        }
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-harbour/ownership/n-account?threshold=25",
+      "status": 403,
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "trace_ownership"
+        }
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}

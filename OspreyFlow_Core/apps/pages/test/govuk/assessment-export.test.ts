@@ -32,6 +32,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { ASSESSMENT_WORDS } from "../../server/views/assessmentWords.js";
+import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
@@ -214,9 +215,9 @@ describe("the assessment page's export (scenario AS, AE2)", () => {
     reader.conduit.calls.splice(0);
     const forged = await exportAs(reader, "subgraph");
     expect(exportsOf(reader.conduit.calls)).toHaveLength(1);
-    const unknown = await getAs(reader, NOWHERE);
-    expect(forged.status).toBe(404);
-    expect(textOf(bytesOf(forged))).toBe(textOf(unknown.text));
+    // Since 0.7.5 (REQ-044, slice A1) the route's 403 right_required names the right, a 403, never "Page not found".
+    expect(forged.status).toBe(403);
+    expect(textOf(bytesOf(forged))).toContain(RIGHT_NEEDED_WORDS.happened("export", ASSESSMENT_WORDS.rightDoing.export));
     const viewer = await signedIn({ as: "viewer" });
     expect((await getAs(viewer, WITH_VIEW)).text).toContain('name="kind"');
     const refused = await exportAs(viewer, "subgraph");
@@ -313,7 +314,9 @@ describe("the assessment page's export (scenario AS, AE2)", () => {
     const w = await signedIn({ gateHides: ["n-order"] });
     const res = await exportAs(w, "subgraph");
     expect(blockedProblems(res, [ASSESSMENT_WORDS.blockedHard, "Order: Order 4471 — access denied"], false, false)).toEqual([]);
-    expect(bytesOf(res)).toContain('<a href="#export"');
+    // Since 0.7.5 (slice A1) a block is said above the page with what to do, not as a summary line linked to a heading (REQ-008).
+    expect(bytesOf(res)).not.toContain('<a href="#export"');
+    expect(textOf(bytesOf(res))).toContain(ASSESSMENT_WORDS.formProblemTodo);
     // A report citing a judgement whose evidence the exporter may no longer see: "evidence not verifiable", never overridable.
     const report = await signedIn({ gateHides: ["n-order-old"] });
     const refused = await exportAs(report, "report");
@@ -346,7 +349,9 @@ describe("the assessment page's export (scenario AS, AE2)", () => {
     const res = await exportAs(w, "subgraph");
     expect(blockedProblems(res, ["Order: Order 4471 — consult originator"], false, true)).toEqual([]);
     const forged = await exportAs(w, "subgraph", [["justification", "Because"], ["originator_reference", "REF-1"]]);
-    expect(forged.status).toBe(404);
+    // Since 0.7.5 (REQ-044, slice A1) the route's 403 right_required names the right.
+    expect(forged.status).toBe(403);
+    expect(textOf(bytesOf(forged))).toContain(RIGHT_NEEDED_WORDS.happened("export_override", ASSESSMENT_WORDS.rightDoing.export_override));
     expect(w.conduit.ledger).toEqual([]);
     // Planted: the fields drawn for every reader.
     expect(blockedProblems({ ...res, body: bytesOf(res).replace("</main>", '<textarea name="justification"></textarea></main>') }, ["Order: Order 4471 — consult originator"], false, true)).not.toEqual([]);
@@ -418,13 +423,14 @@ describe("the assessment page's export (scenario AS, AE2)", () => {
   it("AS32: the export is plain HTML: radios and a button in a form, the override's fields labelled, no script needed", async () => {
     const w = await signedIn({ consult: ["n-order"] });
     const page = await getAs(w, WITH_VIEW);
-    expect(page.text).toContain('<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">What to export</legend>');
-    expect(page.text).toContain('for="export-kind-1">A subgraph (JSON)</label>');
-    expect(page.text).toContain('for="export-kind-2">The assessment as a report (HTML)</label>');
+    // The pack's radios, text area, text field and button (0.7.5 batch 3, slice A1): the first choice named by the group's id.
+    expect(page.text).toMatch(/<legend class="govuk-fieldset__legend[^"]*">\s*What to export\s*<\/legend>/);
+    expect(page.text).toMatch(/for="export-kind">\s*A subgraph \(JSON\)\s*<\/label>/);
+    expect(page.text).toMatch(/for="export-kind-2">\s*The assessment as a report \(HTML\)\s*<\/label>/);
     const blocked = bytesOf(await exportAs(w, "subgraph"));
-    expect(blocked).toContain('<label class="govuk-label" for="export-justification">Justification</label>');
-    expect(blocked).toContain('<label class="govuk-label" for="export-reference">Originator reference</label>');
-    expect(blocked).toContain(`<button type="submit" class="btn btn--primary">${ASSESSMENT_WORDS.overrideButton}</button>`);
+    expect(blocked).toMatch(/<label class="govuk-label" for="export-justification">\s*Justification\s*<\/label>/);
+    expect(blocked).toMatch(/<label class="govuk-label" for="export-reference">\s*Originator reference\s*<\/label>/);
+    expect(blocked).toMatch(new RegExp(`<button\\b[^>]*class="govuk-button"[^>]*>\\s*${ASSESSMENT_WORDS.overrideButton}\\s*</button>`));
     expect(blocked).not.toMatch(/<script(?![^>]*application\/json)/);
   });
 });

@@ -129,6 +129,16 @@ export const ASSESSMENT_WORDS = {
   editorOnly: "Only an editor of this case can export.",
   exportFailedTitle: "Nothing was exported",
   exportFailed: "The export could not be made just now. Nothing was exported. Try again in a few minutes.",
+  // REQ-044: what a person without each right was doing (a right not named here is said as "do this").
+  rightDoing: {
+    investigate: "read a case's assessment",
+    record_assessment: "record an assessment in a case",
+    export: "export from a case",
+    export_override: "export past an originator's block",
+  },
+  rightDoingOther: "do this",
+  // A problem with the whole form, not one field (REQ-008: the summary links only to fields), and what to do about it (REQ-044).
+  formProblemTodo: "Change what is needed below and send it again.",
   toPage: "Back to the assessment",
   toCase: "Back to the case",
   back: "Back to Home",

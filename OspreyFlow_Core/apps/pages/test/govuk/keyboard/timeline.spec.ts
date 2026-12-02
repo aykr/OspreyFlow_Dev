@@ -32,15 +32,17 @@ test.describe("the timeline page with scripts", () => {
       await expect(page.locator("#timeline-window-said")).toHaveText("From 3 March 2026 to 7 March 2026");
       // The 4th's and the 7th's events alone.
       await expect(page.getByRole("table", { name: "Events in each period" }).getByRole("rowheader")).toHaveText(["Wednesday 4 March 2026", "Saturday 7 March 2026"]);
-      await page.getByRole("link", { name: "Light these dates on the graph" }).focus();
-      await expect(page.getByRole("link", { name: "Light these dates on the graph" })).toHaveAttribute("href", `/cases/graph?case=${CASE_ID}&from=2026-03-03&to=2026-03-07`);
+      await page.getByRole("link", { name: "Show these dates on the graph" }).focus();
+      await expect(page.getByRole("link", { name: "Show these dates on the graph" })).toHaveAttribute("href", `/cases/graph?case=${CASE_ID}&from=2026-03-03&to=2026-03-07`);
       // A wrong window is said in the summary, which has the focus.
       await page.getByRole("textbox", { name: "To" }).focus();
       await page.keyboard.press("Control+A");
       await page.keyboard.type("2026-03-01");
       await page.keyboard.press("Enter");
-      await expect(page.locator(".govuk-error-summary")).toBeFocused();
+      // The summary's block takes the focus as the page arrives (0.7.5 batch 3, slice T1), and the summary links to the field.
+      await expect(page.locator("[data-part=window-problem]")).toBeFocused();
       await expect(page.locator(".govuk-error-summary")).toContainText("The window ends before it starts.");
+      await expect(page.locator(".govuk-error-summary a")).toHaveAttribute("href", "#timeline-window-to");
     });
   });
 

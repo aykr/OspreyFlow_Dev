@@ -1,41 +1,60 @@
 /**
  * A document's findings page's words and functions (slice GG3f2; scenario DR's rows DR50 to DR62). Nothing here is a call. A finding is
- * named as the Ask page names a proposal (`candidateLabel`, the shared package's, "Person · Ada Volkov"); its state in words; who made or
- * reviewed it is never kept (who made it is left out for 0.7.0). Rule 5: an accepted finding is said "Accepted, inferred", never
- * confirmed. *Accept all* sends exactly the ids the page showed as pending (ADR-108 ruling Q1), never a filter.
+ * named by its name and its type in words, "Ada Volkov (Person)" (0.7.5 batch 3, slice D3, REQ-058: the shared package's
+ * `candidateLabel`, "Person · Ada Volkov", put the type's code first, `msisdn` among them); its state in words; who made or reviewed it
+ * is never kept (who made it is left out for 0.7.0). Rule 5: an accepted finding is said "Accepted, not yet confirmed", never
+ * confirmed. *Accept all* sends exactly the ids the page showed as pending (ADR-108 ruling Q1), never a filter. A finding the route
+ * would not accept is named, with why in the page's own words, never the route's (REQ-058: "a rejected row is shown readably").
  */
-import { candidateLabel } from "@ospreyflow/glass-shared";
-import type { EmailCandidate } from "@ospreyflow/glass-shared";
+import { typeWords } from "./entityTypeWords.js";
 
 export const FINDINGS_WORDS = {
   link: "Findings from this document",
   title: "Findings from this document",
-  lede: "What the recogniser or the model found in this document. A finding is only a suggestion until a person accepts it.",
-  rule5: "An accepted finding is added as inferred, linked to the document, and stays inferred until someone confirms it.",
+  // REQ-058: no tool named, and no provenance code: "inferred" is said as what it means.
+  lede: "What a quick scan or a deep read found in this document. A finding is only a suggestion until a person accepts it.",
+  rule5: "An accepted finding is added to the case, linked to the document, and stays not yet confirmed until someone confirms it.",
   caption: "Findings in this document",
   columns: ["Finding", "State", "Review"],
   noFindings: "Nothing has been found in this document yet.",
-  states: { pending: "Not yet reviewed", accepted: "Accepted, inferred", rejected: "Rejected" },
+  // REQ-040: the next step, to the scan's forms.
+  noFindingsNext: "Look for findings",
+  states: { pending: "Not yet reviewed", accepted: "Accepted, not yet confirmed", rejected: "Rejected" },
   scanHeading: "Look for findings",
   quick: "Quick scan",
-  quickHint: "The fast recogniser: names, places, numbers and addresses.",
+  quickHint: "Finds names, places, numbers and addresses quickly.",
   deep: "Deep read",
-  deepHint: "The language model reads the whole document. This can take a few minutes: press it once.",
-  accept: "Accept as inferred",
+  deepHint: "Reads the whole document closely. This can take a few minutes: press it once.",
+  // REQ-073: Accept and Reject are the same kind of control, each named for a screen reader with the finding it is for.
+  accept: "Accept",
   reject: "Reject",
-  acceptAll: (n: number): string => `Accept all ${n} pending`,
-  cannotSee: "You need the right to extract from files to see this document's findings.",
-  cannotAct: "You need the right to extract from files, at the Editor level, to do this.",
+  acceptOne: (label: string): string => `Accept ${label}`,
+  rejectOne: (label: string): string => `Reject ${label}`,
+  acceptAll: (n: number): string => `Accept all ${n} not yet reviewed`,
+  // REQ-044: what a person without the right to extract from files was doing; the level said apart from it.
+  rightDoing: "see and review a document's findings",
+  cannotAct: "Only an editor of this case can review its findings. Ask the case's author to make you an editor.",
   rightsUnread: "Your rights could not be read just now, so no findings are shown.",
   listUnread: "This document's findings could not be read just now. Nothing has changed. Try again in a few minutes.",
   done: {
     scanned: "The document was scanned. Its findings are listed below.",
-    accepted: "The finding is accepted as inferred.",
+    accepted: "The finding is accepted. It is not yet confirmed.",
     rejected: "The finding is rejected.",
-    acceptedAll: (n: number): string => `${n} ${n === 1 ? "finding is" : "findings are"} accepted as inferred.`,
+    acceptedAll: (n: number): string => `${n} ${n === 1 ? "finding is" : "findings are"} accepted. They are not yet confirmed.`,
   },
   notPending: "That finding has already been accepted or rejected.",
+  notPendingTodo: "Someone else may have reviewed it first. Its state now is in the list below.",
   refusedItems: "These findings could not be accepted:",
+  // A finding the route would not accept, in the page's words (REQ-058), by the route's own sentence for it.
+  refusal: {
+    gone: "it has already been reviewed, or you may not review it.",
+    decided: "it has already been accepted or rejected.",
+    elsewhere: "it is not a finding of this document.",
+    other: "it could not be accepted.",
+  },
+  refusedOne: (label: string, why: string): string => `${label}: ${why}`,
+  aFinding: "A finding",
+  noName: "No name",
   bannerTitle: "Success",
   errorTitle: "There is a problem",
   failedTitle: "Nothing was changed",
@@ -57,6 +76,20 @@ export interface FindingRow {
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const plainId = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
 
+/** A finding as the page names it: its name (the properties `candidateLabel` reads, in its order), then its type in words. */
+export function findingLabel(type: string, p: Record<string, unknown>): string {
+  const parts = [p["family_name"], p["given_names"], p["name"], p["title"], p["value_normalised"], p["value"]].filter((v): v is string => typeof v === "string" && v.trim() !== "");
+  return `${parts.length > 0 ? parts.join(", ") : FINDINGS_WORDS.noName} (${typeWords(type)})`;
+}
+
+/** Why the route would not accept a finding, in the page's words, from the route's own sentence (`document_content.py`'s). */
+export function refusalWhy(words: string): string {
+  if (words.startsWith("no such pending finding")) return FINDINGS_WORDS.refusal.gone;
+  if (words.startsWith("already decided")) return FINDINGS_WORDS.refusal.decided;
+  if (words.startsWith("not a finding of this document")) return FINDINGS_WORDS.refusal.elsewhere;
+  return FINDINGS_WORDS.refusal.other;
+}
+
 /** The list route's answer as the page draws it, in the order sent; `undefined` when it is not the route's. */
 export function findingsOf(body: unknown): FindingRow[] | undefined {
   if (!Array.isArray(body)) return undefined;
@@ -64,7 +97,7 @@ export function findingsOf(body: unknown): FindingRow[] | undefined {
   for (const row of body as unknown[]) {
     if (!isObject(row) || !plainId(row["id"]) || typeof row["entity_type"] !== "string" || !isObject(row["properties"]) || !STATES.includes(row["status"] as string)) return undefined;
     const status = row["status"] as FindingState;
-    out.push({ id: row["id"] as string, label: candidateLabel(row as unknown as EmailCandidate), state: FINDINGS_WORDS.states[status], pending: status === "pending" });
+    out.push({ id: row["id"] as string, label: findingLabel(row["entity_type"] as string, row["properties"] as Record<string, unknown>), state: FINDINGS_WORDS.states[status], pending: status === "pending" });
   }
   return out;
 }

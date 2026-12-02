@@ -35,6 +35,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ASSESSMENT_WORDS, CENSUS } from "../../server/views/assessmentWords.js";
+import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
@@ -136,7 +137,8 @@ function readsProblems(text: string, sent: string[], hidden: string[]): string[]
 
 /** AS2: a gap's linked entities said as the number sent, and nothing more. */
 function gapProblems(text: string, question: string, linked: string): string[] {
-  const row = new RegExp(`<tr><th scope="row">${question.replace(/[?.]/g, "\\$&")}</th><td>[^<]*</td><td>([^<]*)</td></tr>`).exec(text);
+  // The pack's table component (0.7.5 batch 3, slice A1): a row's and a cell's own classes and spacing.
+  const row = new RegExp(`<tr\\b[^>]*>\\s*<th scope="row"[^>]*>${question.replace(/[?.]/g, "\\$&")}</th>\\s*<td\\b[^>]*>[^<]*</td>\\s*<td\\b[^>]*>([^<]*)</td>\\s*</tr>`).exec(text);
   if (row === null) return [`the gap "${question}" has no row`];
   return row[1] === linked ? [] : [`the gap's linked entities are said as "${row[1]}", not "${linked}"`];
 }
@@ -166,10 +168,10 @@ function bandProblems(text: string, bands: string[]): string[] {
 }
 
 /** AS10 and AS11: a refused write asked the Conduit, once, and nothing is said saved. */
-function refusedWriteProblems(page: { status: number; text: string; location?: string }, calls: Call[], path: string): string[] {
+function refusedWriteProblems(page: { status: number; text: string; location?: string }, calls: Call[], path: string, status = 404): string[] {
   const found: string[] = [];
   if (saves(calls).filter((c) => c.url === path).length !== 1) found.push(`the Conduit was not asked once to save (${saves(calls).length} saves)`);
-  if (page.status !== 404) found.push(`the status is ${page.status}, not 404`);
+  if (page.status !== status) found.push(`the status is ${page.status}, not ${status}`);
   if (page.location !== undefined) found.push("the page sends the reader on as though saved");
   if (page.text.includes(ASSESSMENT_WORDS.bannerTitle)) found.push("the banner is drawn");
   return found;
@@ -246,7 +248,7 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
   it("AS3: access control, an assumption's hidden judgement: left out, with no placeholder and no id drawn", async () => {
     const junior = await signedIn({ as: "junior" });
     const low = await getAs(junior, THE_PAGE);
-    const row = /<tr><th scope="row">The supplier&#39;s ledger is complete<\/th>[\s\S]*?<\/tr>/.exec(low.text)?.[0] ?? "";
+    const row = /<tr\b[^>]*>\s*<th scope="row"[^>]*>The supplier&#39;s ledger is complete<\/th>[\s\S]*?<\/tr>/.exec(low.text)?.[0] ?? "";
     expect(row).toContain("Order totals are understated");
     expect(row).toContain("<li>Northgate supplied order 4471</li>");
     expect(row).not.toContain("Delivery 88");
@@ -256,8 +258,15 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
     expect(idProblems(low.text.replace("</main>", "<p>j-diverted</p></main>"), junior.conduit.world)).not.toEqual([]);
   });
 
-  it("AS4: access control, no right or no case: the 404 page of a path nothing serves, after one call; unsigned to sign-in", async () => {
-    for (const as of ["noright", "outsider", "elsewhere"]) {
+  it("AS4: access control, no case: the 404 page of a path nothing serves, after one call; no right: the right in words; unsigned to sign-in", async () => {
+    // No right: since 0.7.5 (REQ-044, slice A1) the judgements' 403 right_required names the right (a 403), after the same one call; it is
+    // true of the person whatever the case (assessment-ux.test.ts AX2 holds the words).
+    const unrighted = await signedIn({ as: "noright" });
+    const refused = await getAs(unrighted, THE_PAGE);
+    expect(said(unrighted.conduit)).toEqual([`GET /v1/investigations/${CASE}/judgements`]);
+    expect(refused.status).toBe(403);
+    expect(textOf(refused.text)).toContain(RIGHT_NEEDED_WORDS.happened("investigate", ASSESSMENT_WORDS.rightDoing.investigate));
+    for (const as of ["outsider", "elsewhere"]) {
       const w = await signedIn({ as });
       const page = await getAs(w, THE_PAGE);
       expect(said(w.conduit), as).toEqual([`GET /v1/investigations/${CASE}/judgements`]);
@@ -288,14 +297,14 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
   it("AS6: the flag's reason, replaced evidence, and the evidence counted as React counts it", async () => {
     const w = await signedIn();
     const page = await getAs(w, THE_PAGE);
-    const rowOf = (statement: string): string => new RegExp(`<tr><th scope="row">${statement}</th>[\\s\\S]*?</tr>`).exec(page.text)?.[0] ?? "";
+    const rowOf = (statement: string): string => new RegExp(`<tr\\b[^>]*>\\s*<th scope="row"[^>]*>${statement}</th>[\\s\\S]*?</tr>`).exec(page.text)?.[0] ?? "";
     expect(textOf(rowOf("The order was paid late"))).toContain("Flagged for review: a supporting item was corrected");
     expect(textOf(rowOf("The first order entry was cancelled"))).toContain("Rests on evidence that has since been replaced");
     expect(textOf(rowOf("Northgate supplied order 4471"))).toContain("2 supporting items");
     expect(textOf(rowOf("Northgate supplied order 4471"))).toContain("Not flagged");
     expect(textOf(rowOf("Northgate supplied order 4471"))).not.toContain("replaced");
     expect(textOf(rowOf("The order was paid late"))).toContain("1 supporting item");
-    expect(rowOf("The order was paid late")).toContain("<td>highly likely</td>");
+    expect(rowOf("The order was paid late")).toMatch(/<td\b[^>]*>highly likely<\/td>/);
     // A contradicting item the reader may not see flags the judgement at the read, in the route's own words.
     const world = assessmentWorld();
     world.judgements.push({ id: "j-contra", statement: "Depot 3 is the only depot", probability_band: "unlikely", supporting: ["n-depot"], contradicting: ["n-delivery"], author: "acct-senior", created_at: "2026-11-02T09:00:00Z", flagged_for_review: false, flag_reason: null });
@@ -344,7 +353,7 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
     expect(bandProblems(page.text, [...bands].reverse())).not.toEqual([]);
   });
 
-  it("AS10: access control, a write by a reader without record_assessment: no form; a forged post asks the Conduit, and is the 404 page", async () => {
+  it("AS10: access control, a write by a reader without record_assessment: no form; a forged post asks the Conduit, whose refusal names the right", async () => {
     const w = await signedIn({ as: "reader" });
     const page = await getAs(w, WITH_VIEW);
     expect(page.status).toBe(200);
@@ -359,10 +368,12 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
       w.conduit.calls.splice(0);
       const res = await postAs(w, WITH_VIEW, fields);
       const answered = { status: res.status, text: res.text, location: res.headers["location"] as string | undefined };
-      expect(refusedWriteProblems(answered, w.conduit.calls, path)).toEqual([]);
-      expect(refusalProblems(answered, unknown)).toEqual([]);
+      // Since 0.7.5 (REQ-044, slice A1) the route's 403 right_required names the right, a 403, never "Page not found".
+      expect(refusedWriteProblems(answered, w.conduit.calls, path, 403)).toEqual([]);
+      expect(textOf(answered.text)).toContain(RIGHT_NEEDED_WORDS.happened("record_assessment", ASSESSMENT_WORDS.rightDoing.record_assessment));
+      expect(answered.text).not.toBe(unknown.text);
       // Planted: the page refusing by its own list and never asking.
-      expect(refusedWriteProblems(answered, w.conduit.calls.filter((c) => c.method !== "POST"), path)).not.toEqual([]);
+      expect(refusedWriteProblems(answered, w.conduit.calls.filter((c) => c.method !== "POST"), path, 403)).not.toEqual([]);
     }
     expect(w.conduit.world.judgements).toHaveLength(4);
   });
@@ -384,7 +395,7 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
     const w = await signedIn();
     const page = await getAs(w, WITH_VIEW);
     expect(page.text).toContain('Evidence is listed from the saved view &quot;Orders this month&quot;.');
-    expect(page.text).toContain('<label class="govuk-label govuk-checkboxes__label" for="judgement-supporting-2">Order: Order 4471</label>');
+    expect(page.text).toMatch(/<label class="govuk-label govuk-checkboxes__label" for="judgement-supporting-2">\s*Order: Order 4471\s*<\/label>/);
     w.conduit.calls.splice(0);
     const res = await postAs(w, WITH_VIEW, JUDGEMENT(["n-order"], ["n-delivery"]));
     expect(res.status).toBe(303);
@@ -411,7 +422,8 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
     expect(res.status).toBe(422);
     expect(saves(w.conduit.calls)).toEqual([]);
     expect(res.text).toContain('<a href="#judgement-supporting">Choose at least one item of supporting evidence.</a>');
-    expect(res.text).toContain('<p id="judgement-supporting-error" class="govuk-error-message">Error: Choose at least one item of supporting evidence.</p>');
+    // The pack's error message: the prefix hidden but read, as GOV.UK writes it (0.7.5 batch 3, slice A1).
+    expect(res.text).toMatch(/<p id="judgement-supporting-error" class="govuk-error-message">\s*<span class="govuk-visually-hidden">Error:<\/span> Choose at least one item of supporting evidence\.\s*<\/p>/);
     expect(res.text).toContain(">Kept &lt;words&gt;</textarea>");
     expect(res.text).toMatch(/id="judgement-contradicting-2" name="contradicting" type="checkbox" value="n-order" checked>/);
     expect(res.text).toMatch(/id="judgement-band-5" name="band" type="radio" value="likely" checked>/);
@@ -479,9 +491,9 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
     expect(bodyProblems(w.conduit.calls, `/v1/investigations/${CASE}/assumptions`, { investigation_id: CASE, statement: "The ledger is current", if_false_impact: "Late orders are missed", linked_judgements: ["j-supplied", "j-paid"] })).toEqual([]);
     const after = await getAs(w, THE_PAGE);
     expect(after.text).toContain(ASSESSMENT_WORDS.done.assumption);
-    expect(after.text).toMatch(/<th scope="row">The ledger is current<\/th><td>Late orders are missed<\/td><td><ul><li>Northgate supplied order 4471<\/li><li>The order was paid late<\/li><\/ul>/);
+    expect(after.text).toMatch(/<th scope="row"[^>]*>The ledger is current<\/th>\s*<td\b[^>]*>Late orders are missed<\/td>\s*<td\b[^>]*><ul><li>Northgate supplied order 4471<\/li><li>The order was paid late<\/li><\/ul>/);
     // The gap's and the assumption's forms need no view: the assumption's checkboxes are the judgements the page was sent.
-    expect(after.text).toContain('for="assumption-judgements-1">Northgate supplied order 4471</label>');
+    expect(after.text).toMatch(/for="assumption-judgements">\s*Northgate supplied order 4471\s*<\/label>/);
     // Planted: a status field offered and sent.
     const sent = saves(w.conduit.calls)[0]!;
     expect(bodyProblems([{ ...sent, body: { ...(sent.body as object), status: "tasked" } }], `/v1/investigations/${CASE}/assumptions`, { investigation_id: CASE, statement: "The ledger is current", if_false_impact: "Late orders are missed", linked_judgements: ["j-supplied", "j-paid"] })).not.toEqual([]);
@@ -512,7 +524,8 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
     }
     // The view's list is the chooser: the reader's own and the shared, in the order sent, the one chosen selected.
     const chosen = await getAs(w, WITH_VIEW);
-    expect(chosen.text).toContain('<select class="govuk-select" id="evidence-view" name="view"><option value="v-orders" selected>Orders this month</option><option value="v-all">Every delivery</option></select>');
+    // Below seven views the chooser is radios (0.7.5 batch 3, slice A1; REQ-006), in the order sent, the one chosen checked.
+    expect([...chosen.text.matchAll(/name="view" type="radio" value="([^"]+)"( checked)?/g)].map((m) => [m[1], m[2] !== undefined])).toEqual([["v-orders", true], ["v-all", false]]);
     // What the junior may see of the same view: only their nodes.
     const junior = await signedIn({ as: "junior" });
     const low = await getAs(junior, WITH_VIEW);
@@ -564,12 +577,12 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
     expect(levels.filter((l) => l === 1)).toHaveLength(1);
     for (let i = 1; i < levels.length; i += 1) expect(levels[i]! - levels[i - 1]!).toBeLessThanOrEqual(1);
     expect(page.text).toContain('<form method="get" action="/cases/assessment">');
-    expect(page.text).toContain(`<button type="submit" class="btn">${ASSESSMENT_WORDS.chooseButton}</button>`);
+    expect(page.text).toMatch(new RegExp(`<button\\b[^>]*class="govuk-button govuk-button--secondary"[^>]*>\\s*${ASSESSMENT_WORDS.chooseButton}\\s*</button>`));
     for (const id of [...page.text.matchAll(/<(?:input|textarea|select) class="[^"]*" id="([^"]+)"/g)].map((m) => m[1])) expect(page.text, id).toContain(`for="${id}"`);
     // The three forms, and for this holder of `export` the export's (slice AE2).
     expect(page.text.match(/<form method="post" action="\/cases\/assessment\?case=c-supply&amp;view=v-orders" novalidate>/g)).toHaveLength(4);
     // Each table has its caption and its column headers.
-    expect(page.text.match(/<caption class="caption">/g)).toHaveLength(3);
+    expect(page.text.match(/<caption class="govuk-table__caption[^"]*">/g)).toHaveLength(3);
   });
 });
 
