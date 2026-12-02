@@ -160,7 +160,8 @@ describe("Admin › Audit (the govuk tree)", () => {
     expect(asked(r.conduit)).toEqual(["GET /v1/admin/audit/models?offset=0&limit=50"]);
     // The form draws what was asked, and offers the people the page sent, by name.
     const form = await getAs(w, `${SECTION}&record=case_and_admin&person=Ben%20Synthetic`);
-    expect(mainOf(form.text)).toContain('<option value="Ben Synthetic" selected>Ben Synthetic</option>');
+    // 0.7.5 batch 5: a short list of people is radios (REQ-006), the one asked for chosen.
+    expect(mainOf(form.text)).toMatch(/<input[^>]*name="person"[^>]*value="Ben Synthetic"[^>]*checked/);
     expect(mainOf(form.text)).toMatch(/<form method="get" action="\/admin">/);
   });
 

@@ -64,7 +64,7 @@ const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(
 const steady = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"').replace(/(name="csrf-token" content=|name="_csrf" value=)"[^"]*"/g, '$1"T"');
 const notFoundProblems = (a: { status: number; text: string }, b: { status: number; text: string }): string[] =>
   a.status === 404 && b.status === 404 && steady(a.text) === steady(b.text) ? [] : [`the answer (${a.status}) is not the page of a path nothing serves`];
-const cardsOf = (html: string): string[] => [...mainOf(html).matchAll(/<section class="summary-card"[^>]*>([\s\S]*?)<\/section>/g)].map((m) => m[1] as string);
+const cardsOf = (html: string): string[] => [...mainOf(html).matchAll(/<section aria-label="[^"]*">([\s\S]*?)<\/section>/g)].map((m) => m[1] as string);
 
 describe("Admin › Demo packs (the govuk tree)", () => {
   it("DP1: one card a pack, in React's words, each command exactly as the Conduit built it, and the download link", async () => {
@@ -97,7 +97,8 @@ describe("Admin › Demo packs (the govuk tree)", () => {
   it("DP3: a pack flagged as real data says so as a warning", async () => {
     const res = await getAs(await world(), SECTION);
     const cards = cardsOf(res.text);
-    expect(cards[1]).toMatch(/<div class="warning-text"[^>]*>/);
+    // 0.7.5 batch 5: the pack's warning component.
+    expect(cards[1]).toMatch(/<div class="govuk-warning-text"[^>]*>/);
     expect(textOf(cards[1] ?? "")).toContain(ADMIN_DEMO_PACKS_WORDS.realData);
     expect(cards[0]).not.toContain("warning-text");
   });
