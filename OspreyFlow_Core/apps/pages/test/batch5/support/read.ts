@@ -1,0 +1,79 @@
+/**
+ * Reading a served Admin page as facts, whatever the design system draws (0.7.5 batch 5). The Admin tests written for the tree's raw
+ * templates read their markup with patterns (`<div class="notification-banner" role="status">`, `<input type="text" id=…`); once the
+ * templates are on the pack's components (slices A2 to A14), the same facts are read from the page's DOM here, so each case keeps what
+ * it asserts and stops pinning one design system's markup.
+ */
+import { JSDOM } from "jsdom";
+
+const words = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+
+function main(html: string): Document {
+  return new JSDOM(html).window.document;
+}
+
+/** The main landmark, or the whole body when `html` is the landmark's inside alone (as the Admin tests' `mainOf` gives it). */
+function scope(doc: Document): Element {
+  return doc.querySelector("main") ?? doc.body;
+}
+
+/** Each body row of the main landmark's first table (or of the table captioned `caption`), as its cells' words. */
+export function rowsIn(html: string, caption?: string): string[][] {
+  const doc = main(html);
+  const tables = Array.from(scope(doc).querySelectorAll("table"));
+  const table = caption === undefined ? tables[0] : tables.find((t) => words(t.querySelector("caption")) === caption);
+  return Array.from(table?.querySelectorAll("tbody tr") ?? []).map((tr) => Array.from(tr.querySelectorAll("th, td")).map((c) => words(c)));
+}
+
+/** The words of the success or information banner(s) in the main landmark, without the banner's own title. */
+export function bannerWords(html: string): string[] {
+  const doc = main(html);
+  return Array.from(scope(doc).querySelectorAll(".govuk-notification-banner")).map((b) => words(b.querySelector(".govuk-notification-banner__content")));
+}
+
+/** The error summary's title and its items' words, or `null` when the page has none. */
+export function errorSummaryOf(html: string): { title: string; items: { words: string; href: string | null }[] } | null {
+  const doc = main(html);
+  const summary = scope(doc).querySelector(".govuk-error-summary");
+  if (summary === null) return null;
+  return {
+    title: words(summary.querySelector(".govuk-error-summary__title")),
+    items: Array.from(summary.querySelectorAll(".govuk-error-summary__list li")).map((li) => ({ words: words(li), href: li.querySelector("a")?.getAttribute("href") ?? null })),
+  };
+}
+
+/** A field's own message (its `<id>-error`), without the hidden "Error:" GOV.UK puts before it. */
+export function fieldError(html: string, id: string): string | null {
+  const el = main(html).getElementById(`${id}-error`);
+  return el === null ? null : words(el).replace(/^Error:\s*/, "");
+}
+
+/** The text field (or textarea) whose id is `id`: its name, value and label's words, or `null`. */
+export function fieldOf(html: string, id: string): { name: string; value: string; label: string; type: string } | null {
+  const doc = main(html);
+  const el = doc.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
+  if (el === null || !["INPUT", "TEXTAREA"].includes(el.tagName)) return null;
+  return { name: el.getAttribute("name") ?? "", value: el.value, label: words(doc.querySelector(`label[for="${id}"]`)), type: el.tagName === "TEXTAREA" ? "textarea" : (el.getAttribute("type") ?? "text") };
+}
+
+/** The radios (or checkboxes) named `name`: each value, its label's words and whether it is chosen, in page order. */
+export function choicesOf(html: string, name: string): { value: string; label: string; checked: boolean }[] {
+  const doc = main(html);
+  return Array.from(scope(doc).querySelectorAll(`input[name="${name}"]`))
+    .filter((i) => ["radio", "checkbox"].includes(i.getAttribute("type") ?? ""))
+    .map((i) => ({ value: i.getAttribute("value") ?? "", label: words(doc.querySelector(`label[for="${i.id}"]`)), checked: (i as HTMLInputElement).checked }));
+}
+
+/** The legend of the fieldset that holds the control named `name`. */
+export function legendOf(html: string, name: string): string {
+  const doc = main(html);
+  return words(scope(doc).querySelector(`input[name="${name}"]`)?.closest("fieldset")?.querySelector("legend"));
+}
+
+/** Every button in the main landmark: its words and its kind ("main", "secondary" or "warning"). */
+export function buttonsIn(html: string): { words: string; kind: "main" | "secondary" | "warning" }[] {
+  return Array.from(scope(main(html)).querySelectorAll("button")).map((b) => ({
+    words: words(b),
+    kind: b.classList.contains("govuk-button--warning") ? "warning" : b.classList.contains("govuk-button--secondary") ? "secondary" : "main",
+  }));
+}

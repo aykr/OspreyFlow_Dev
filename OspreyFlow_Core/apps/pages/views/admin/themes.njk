@@ -1,0 +1,70 @@
+{#- Admin › Themes (slice AD4b; ADR-152 Amendment 6; scenario TH's GOV.UK rows): the brand and the GOV.UK identity as facts in words (they
+    are set when the deployment is set up, never here), the names and wording as one plain form, and the logo: drawn only as an image element of
+    its own address, never inlined, uploaded by a form of its own (multipart) and removed after a question. Forms and links only; every
+    setting is escaped. The words are `server/views/adminThemesWords.ts`'s.
+    0.7.5 batch 5 (slice A4): moved to `views/` on the design-system pack's named components; REQ-002: each form's own action is its one
+    green button, and removing the logo is red. A refusal that names one link of a list is shown at that link's own field (REQ-008). -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/fieldGroup.njk" import fieldGroup %}
+{% from "ui/fileUpload.njk" import fileUpload %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/textarea.njk" import textarea %}
+{% from "ui/textField.njk" import textField %}
+{% block section %}
+{% if view.kind == "themes" %}
+{% set err = view.error %}{% set at = err.anchor if err else none %}
+{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}{% if err or view.logoError %}{% set list = [] %}{% if err %}{% set list = (list.push({ text: err.words, href: ("#" + at) if at else none }), list) %}{% endif %}{% if view.logoError %}{% set list = (list.push({ text: words.logoNotChanged + " " + view.logoError, href: "#logo" }), list) %}{% endif %}{{ errorSummary({ title: words.errorTitle, errors: list }) }}
+{% endif %}<h2>{{ words.facts }}</h2>
+<p>{{ words.brand(view.brand) }}</p>
+<p>{{ words.identity(view.govukIdentity) }}</p>
+<h2>{{ words.names }}</h2>
+<form method="post" action="{{ sectionHref }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="save">
+{% for f in [{ name: "organisation", label: words.organisation, hint: words.organisationHint }, { name: "service_name", label: words.serviceName, hint: words.serviceNameHint }] %}{{ textField({ name: f.name, label: f.label, hint: f.hint, value: view.values[f.name], error: err.words if at == f.name else none }) }}
+{% endfor %}{% set items = [] %}{% for p in phases %}{% set items = (items.push({ value: p.value, text: p.label, checked: p.value == view.values.phase }), items) %}{% endfor %}
+{{ radios({ name: "phase", legend: words.phase, hint: words.phaseHint, items: items, error: err.words if (err and err.field == "phase") else none }) }}
+{{ textField({ name: "banner_text", label: words.banner, hint: words.bannerHint, value: view.values.banner_text, error: err.words if at == "banner_text" else none }) }}
+{#- The wider list (slice AD4e): 8 fixed pairs of fields for each link list, so it works with scripts off; blank pairs are left out. -#}
+{% for list in [{ name: "header_links", which: "header", legend: words.headerLinks }, { name: "footer_links", which: "footer", legend: words.footerLinks }] %}{% set pairs %}{% for pair in view.values[list.name] %}{% set n = loop.index %}{% set textId = list.name + "-" + n + "-text" %}{% set hrefId = list.name + "-" + n + "-href" %}{{ textField({ name: textId, label: words.linkText(list.which, n), value: pair.text, error: err.words if at == textId else none }) }}{{ textField({ name: hrefId, label: words.linkAddress(list.which, n), value: pair.href, error: err.words if at == hrefId else none }) }}{% endfor %}{% endset %}
+{{ fieldGroup({ id: list.name, legend: list.legend, hint: words.linksHint, html: pairs }) }}
+{% endfor %}{% for f in [{ name: "footer_statement", label: words.footerStatement, hint: words.footerStatementHint }, { name: "sign_in_sentence", label: words.signInSentence, hint: words.signInSentenceHint }] %}{{ textarea({ name: f.name, label: f.label, hint: f.hint, value: view.values[f.name], rows: 3, error: err.words if at == f.name else none }) }}
+{% endfor %}{% set statements %}{% for f in [{ name: "accessibility_statement", label: words.accessibility, hint: words.statementHint }, { name: "privacy_notice", label: words.privacy, hint: words.privacyHint }, { name: "cookies", label: words.cookies, hint: words.statementHint }] %}{{ textField({ name: f.name, label: f.label, hint: f.hint, value: view.values[f.name], error: err.words if at == f.name else none }) }}{% endfor %}{% endset %}
+{{ fieldGroup({ id: "statement-links", legend: words.statementLinks, html: statements }) }}
+<p>{{ words.signInNote }}</p>
+{{ button({ text: words.save }) }}
+</form>
+<h2>{{ words.logo }}</h2>
+{% if view.logo %}<p>{{ words.logoInUse(view.logo) }}</p>
+<p><img src="/v1/appearance/logo" alt=""></p>
+<p><a href="{{ removeHref }}">{{ words.removeLogo }}</a></p>
+{% else %}<p>{{ words.logoNone }}</p>
+{% endif %}<form method="post" action="{{ sectionHref }}" enctype="multipart/form-data">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="logo">
+{{ fileUpload({ name: "logo", label: words.upload, hint: words.logoLimits, error: (words.logoNotChanged + " " + view.logoError) if view.logoError else none }) }}
+{{ button({ text: words.uploadButton }) }}
+</form>
+{% elif view.kind == "remove-logo" %}
+<h2>{{ words.removeQuestion }}</h2>
+<form method="post" action="{{ sectionHref }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="remove-logo">
+<input type="hidden" name="confirm" value="yes">
+{{ button({ text: words.removeConfirm, kind: "warning" }) }}
+</form>
+<p><a href="{{ sectionHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "message" %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ sectionHref }}">{{ words.backToThemes }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ adminWords.back }}</a></p>
+{% endblock %}

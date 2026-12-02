@@ -35,6 +35,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, ANSWERS, IDENTITY_WORDS, logoFile, themesConduit, WIDER_TABLE, wideRefusal } from "./adminThemesConduit.js";
 import type { ThemesConduit, ThemesConduitOptions } from "./adminThemesConduit.js";
+import { choicesOf, errorSummaryOf, fieldError, fieldOf } from "../batch5/support/read.js";
 import { readFileSync } from "node:fs";
 
 const SECTION = "/admin?section=themes";
@@ -148,10 +149,11 @@ describe("Admin › Themes (the govuk tree)", () => {
     expect(text).toContain("No logo is set.");
     expect(text).toContain("A PNG or an SVG, at most 256 KB and 2,000 by 2,000 pixels.");
     expect(text).toContain("You can enter up to 200 characters.");
-    expect(main).toMatch(/id="organisation" name="organisation" value="A UK government department"/);
-    expect(main).toMatch(/id="service_name" name="service_name" value="Supplier deliveries"/);
-    expect(main).toMatch(/value="beta" checked/);
-    expect(main).toMatch(/id="banner_text" name="banner_text" value="Orders are synthetic\."/);
+    // 0.7.5 batch 5: the fields are read as facts from the pack's markup (`test/batch5/support/read.ts`).
+    expect(fieldOf(main, "organisation")).toMatchObject({ name: "organisation", value: "A UK government department" });
+    expect(fieldOf(main, "service_name")).toMatchObject({ name: "service_name", value: "Supplier deliveries" });
+    expect(choicesOf(main, "phase").filter((c) => c.checked).map((c) => c.value)).toEqual(["beta"]);
+    expect(fieldOf(main, "banner_text")).toMatchObject({ name: "banner_text", value: "Orders are synthetic." });
     // The identity and the brand are words, never a control.
     expect(main).not.toMatch(/name="(brand|govuk_identity)"/);
     expect(calls(w.conduit)).toEqual(["GET /v1/me/rights", "GET /v1/appearance", "GET /v1/me/rights", ...FRAME_READS]);
@@ -178,7 +180,7 @@ describe("Admin › Themes (the govuk tree)", () => {
     });
     const after = await getAs(w, SECTION);
     expect(textOf(mainOf(after.text))).toContain(ADMIN_THEMES_WORDS.saved);
-    expect(mainOf(after.text)).toMatch(/value="live" checked/);
+    expect(choicesOf(mainOf(after.text), "phase").filter((c) => c.checked).map((c) => c.value)).toEqual(["live"]);
     expect(textOf(mainOf((await getAs(w, SECTION)).text))).not.toContain(ADMIN_THEMES_WORDS.saved);
     // An empty field is sent as none, so the Conduit's default holds.
     const blank = await world();
@@ -196,8 +198,7 @@ describe("Admin › Themes (the govuk tree)", () => {
       const res = await post(w, fields);
       expect(res.status).toBe(422);
       const main = mainOf(res.text);
-      expect(main).toContain('class="error-summary"');
-      expect(main).toContain(`<a href="#${field}">${words}</a>`);
+      expect(errorSummaryOf(main)?.items).toEqual([{ words, href: `#${field}` }]);
       expect(main).toContain(`id="${field}-error"`);
       expect(main).toContain('value="Order tracking"');
       expect(writes(w.conduit).length).toBe(1);
@@ -322,16 +323,16 @@ describe("Admin › Themes (the govuk tree)", () => {
     const page = mainOf((await getAs(w, SECTION)).text);
     for (const list of ["header_links", "footer_links"]) {
       for (let n = 1; n <= 8; n += 1) {
-        expect(page, `${list} ${n}`).toMatch(new RegExp(`<input type="text" id="${list}-${n}-text" name="${list}-${n}-text"`));
-        expect(page, `${list} ${n}`).toMatch(new RegExp(`<input type="text" id="${list}-${n}-href" name="${list}-${n}-href"`));
+        expect(fieldOf(page, `${list}-${n}-text`), `${list} ${n}`).toMatchObject({ name: `${list}-${n}-text`, type: "text" });
+        expect(fieldOf(page, `${list}-${n}-href`), `${list} ${n}`).toMatchObject({ name: `${list}-${n}-href`, type: "text" });
       }
       expect(page).not.toContain(`id="${list}-9-text"`);
     }
     // Filled from what is in force, each pair in its place.
-    expect(page).toMatch(/id="header_links-1-text" name="header_links-1-text" value="Help"/);
-    expect(page).toMatch(/id="header_links-1-href" name="header_links-1-href" value="\/help"/);
-    expect(page).toMatch(/id="privacy_notice" name="privacy_notice" value="https:\/\/www.example.gov.uk\/privacy"/);
-    for (const area of ["footer_statement", "sign_in_sentence"]) expect(page).toMatch(new RegExp(`<textarea id="${area}" name="${area}"`));
+    expect(fieldOf(page, "header_links-1-text")?.value).toBe("Help");
+    expect(fieldOf(page, "header_links-1-href")?.value).toBe("/help");
+    expect(fieldOf(page, "privacy_notice")?.value).toBe("https://www.example.gov.uk/privacy");
+    for (const area of ["footer_statement", "sign_in_sentence"]) expect(fieldOf(page, area)).toMatchObject({ name: area, type: "textarea" });
     expect(textOf(page)).toContain(ADMIN_THEMES_WORDS.statementHint);
     expect(textOf(page)).toContain(ADMIN_THEMES_WORDS.privacyHint);
     expect(page).not.toMatch(/<script|\son[a-z]+=/);
@@ -357,8 +358,9 @@ describe("Admin › Themes (the govuk tree)", () => {
     const bad = await post(w, { ...FULL, "footer_links-1-text": "Help", "footer_links-1-href": "/help", "footer_links-3-text": "Elsewhere", "footer_links-3-href": "javascript:alert(1)" });
     expect(bad.status).toBe(422);
     const said = mainOf(bad.text);
-    expect(said).toContain('<a href="#footer_links-3-href">Footer link 3: the address must start with / or https://.</a>');
-    expect(said).toMatch(/id="footer_links-3-href" name="footer_links-3-href" value="javascript:alert\(1\)"/);
+    expect(errorSummaryOf(said)?.items).toEqual([{ words: "Footer link 3: the address must start with / or https://.", href: "#footer_links-3-href" }]);
+    expect(fieldOf(said, "footer_links-3-href")?.value).toBe("javascript:alert(1)");
+    expect(fieldError(said, "footer_links-3-href")).toBe("Footer link 3: the address must start with / or https://.");
   });
 
   it("TH60: the fixture Conduit refuses the wider list as the real check does, row by row of the shared table", () => {

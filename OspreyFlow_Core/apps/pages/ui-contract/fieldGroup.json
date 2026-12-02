@@ -1,0 +1,15 @@
+{
+  "params": {
+    "id": "header_links",
+    "legend": "Links in the header",
+    "hint": "Each link's words and its address.",
+    "error": "Give each link both its words and its address.",
+    "html": "<p>The group's own fields</p>"
+  },
+  "shows": [
+    "Links in the header",
+    "Each link's words and its address.",
+    "Give each link both its words and its address.",
+    "The group's own fields"
+  ]
+}

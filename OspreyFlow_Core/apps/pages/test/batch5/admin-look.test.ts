@@ -15,7 +15,8 @@
  * Which test fails if it is broken (rule 12):
  *  - an Admin template left in the tree's legacy folder, or a `govuk-` class written into one in `views/admin/`        -> AL1
  *  - a page breaking an every-page rule, or a raw button, a grey-only form, two green buttons in one form, a non-GOV.UK
- *    checkbox, a control with no words or a disabled button, on any section's page or sub-page                      -> AL2 (one case a section)
+ *    checkbox, a control with no words, a disabled button or markup drawn as words, on any section's page or
+ *    sub-page                                                                                                         -> AL2 (one case a section)
  *  - the index breaking the same                                                                                      -> AL3
  *  - text on a section's page failing WCAG 2.2 AA contrast with the stylesheet the build writes                        -> AL4
  */
@@ -26,7 +27,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { closeAll, openPage, recording } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { builtStylesheet, contrastProblems, saidOf } from "../kit/contrast.js";
-import { buttonProblems, checkboxProblems, labelProblems } from "./support/controls.js";
+import { buttonProblems, checkboxProblems, escapedMarkup, labelProblems } from "./support/controls.js";
 
 afterEach(closeAll);
 
@@ -50,7 +51,7 @@ async function problemsOn(path: string, rec: string): Promise<string[]> {
   } catch (error) {
     found.push((error as Error).message);
   }
-  found.push(...buttonProblems(page.html), ...checkboxProblems(page.html), ...labelProblems(page.html));
+  found.push(...buttonProblems(page.html), ...checkboxProblems(page.html), ...labelProblems(page.html), ...escapedMarkup(page.html));
   return found.map((p) => `${path}: ${p}`);
 }
 

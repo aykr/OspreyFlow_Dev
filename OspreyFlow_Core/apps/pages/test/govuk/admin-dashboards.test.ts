@@ -41,6 +41,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { bannerWords, buttonsIn, choicesOf, errorSummaryOf, fieldOf, legendOf, rowsIn } from "../batch5/support/read.js";
 import { FAKE_DASHBOARD_SECRET, MANAGE_DASHBOARDS, dashboardsConduit } from "./adminDashboardsConduit.js";
 import type { DashboardWorld, DashboardsConduit, DashboardsConduitOptions } from "./adminDashboardsConduit.js";
 
@@ -111,10 +112,8 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
   const nowhere = await getAs(w, NOWHERE);
   return res.status === 404 && steady(res.text) === steady(nowhere.text);
 }
-const rowsOf = (html: string): string[][] =>
-  [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((r) =>
-    [...(r[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1] as string)),
-  );
+// 0.7.5 batch 5: the table, the banner, the fields and the buttons are read as facts from the pack's markup (`test/batch5/support/read.ts`).
+const rowsOf = (html: string): string[][] => rowsIn(html);
 const navLabels = (html: string): string[] => [...(/<nav class="admin-nav"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "").matchAll(/<a href="[^"]*"[^>]*>([^<]+)<\/a>/g)].map((m) => m[1] as string);
 const register = (w: World, fields: Record<string, string> = {}) => post(w, { action: "register", name: "Supplier figures", clearance: "OFFICIAL", unit: "North unit", ...fields });
 const REMOVE_ORDERS = `${LIST}&remove=osprey-dashboard-orders`;
@@ -129,7 +128,7 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
       ["osprey-dashboard-orders", "svc-orders-0001", "OFFICIAL · North unit", "Pulled 2026-11-28 09:15 UTC · 2 cases", "Remove osprey-dashboard-orders"],
       ["osprey-dashboard-deliveries", "svc-deliveries-0002", "OFFICIAL-SENSITIVE · South unit", "Failing since 2026-11-27 07:30 UTC: the feed was refused (403); last good pull 2026-11-20 08:00 UTC", "Remove osprey-dashboard-deliveries"],
     ]);
-    expect(mainOf(res.text)).toContain("<td><code>svc-orders-0001</code></td>");
+    expect(mainOf(res.text)).toContain("<code>svc-orders-0001</code>");
     expect(mainOf(res.text)).toContain(`<a href="/admin?section=dashboards&amp;remove=osprey-dashboard-orders">Remove osprey-dashboard-orders</a>`);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/dashboards", "GET /v1/me/rights", ...FRAME_READS]);
     expect(navLabels(res.text)).toContain("Dashboard identities");
@@ -150,7 +149,7 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     const res = await getAs(holder, NEW);
     expect(res.status).toBe(200);
     expect(asked(holder.conduit)).toEqual(["GET /v1/admin/dashboards/sign-in", "GET /v1/handling-scheme", "GET /v1/me/rights", ...FRAME_READS]);
-    expect([...mainOf(res.text).matchAll(/<input type="radio" id="clearance-\d+" name="clearance" value="([^"]+)"/g)].map((m) => m[1])).toEqual(["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"]);
+    expect(choicesOf(res.text, "clearance").map((c) => c.value)).toEqual(["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"]);
   });
 
   it("DI4: register on Keycloak (A-O-A9 (a)): one POST with exactly {name, clearance, org_unit}; the answer is its own 200 with the secret once; it is in no session, address, log line, hidden field or later page", async () => {
@@ -177,7 +176,7 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
   it("DI5: on Entra ID the form asks the application id and sends it; no secret is answered, so the list says React's Entra words once; on Keycloak there is no such field", async () => {
     expect(mainOf((await getAs(await world(), NEW)).text)).not.toContain(W.applicationId);
     const w = await world({ kind: "entra" });
-    expect(mainOf((await getAs(w, NEW)).text)).toContain(`<label for="application_id">${W.applicationId}</label>`);
+    expect(fieldOf((await getAs(w, NEW)).text, "application_id")?.label).toBe(W.applicationId);
     w.conduit.calls.splice(0);
     const app = "0a1b2c3d-0000-4000-8000-00000000abcd";
     const res = await register(w, { application_id: app });
@@ -206,7 +205,7 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
       const w = await world(options);
       const res = await register(w, fields);
       expect(res.status, code).toBeGreaterThanOrEqual(400);
-      expect(mainOf(res.text), code).toMatch(/<div class="error-summary" role="alert" tabindex="-1"><h2>There is a problem<\/h2>/);
+      expect(errorSummaryOf(res.text)?.title, code).toBe("There is a problem");
       expect(textOf(mainOf(res.text)), code).toContain(words);
       expect(res.text, code).not.toContain(code);
       expect(res.text, code).not.toContain(FAKE_DASHBOARD_SECRET);
@@ -225,7 +224,7 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     expect(res.headers["location"]).toBe(LIST);
     expect(writes(w.conduit)).toEqual(["DELETE /v1/admin/dashboards/osprey-dashboard-orders"]);
     const after = await getAs(w, LIST);
-    expect(mainOf(after.text)).toContain(`<div class="notification-banner" role="status"><p>${W.removed("osprey-dashboard-orders")}</p></div>`);
+    expect(bannerWords(after.text)).toEqual([W.removed("osprey-dashboard-orders")]);
     expect(rowsOf(after.text).map((r) => r[0])).toEqual(["osprey-dashboard-deliveries"]);
     const stuck = await world({ mart_unreachable: true });
     const refused = await post(stuck, { action: "remove", dashboard: "osprey-dashboard-orders" });
@@ -272,10 +271,11 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     for (const path of [LIST, NEW, REMOVE_ORDERS]) expect(mainOf((await getAs(w, path)).text), path).not.toMatch(/<script|\son[a-z]+=|\sstyle=/i);
     expect(mainOf((await register(w)).text)).not.toMatch(/<script|\son[a-z]+=|\sstyle=|<input/i);
     const form = mainOf((await getAs(w, NEW)).text);
-    expect(form).toMatch(/<fieldset id="clearance">\n<legend>Reads at clearance<\/legend>/);
-    for (const label of [W.name, W.unit]) expect(form).toContain(`>${label}</label>`);
-    expect(form).toMatch(/<button type="submit" class="btn">Register<\/button>/);
+    const served = (await getAs(w, NEW)).text;
+    expect(legendOf(served, "clearance")).toBe("Reads at clearance");
+    expect([fieldOf(served, "name")?.label, fieldOf(served, "unit")?.label]).toEqual([W.name, W.unit]);
+    expect(buttonsIn(served)).toEqual([{ words: "Register", kind: "main" }]);
     expect(form).not.toMatch(/type="password"/);
-    expect(mainOf((await getAs(w, REMOVE_ORDERS)).text)).toMatch(/<button type="submit" class="btn btn--warning">Remove osprey-dashboard-orders<\/button>/);
+    expect(buttonsIn((await getAs(w, REMOVE_ORDERS)).text)).toEqual([{ words: "Remove osprey-dashboard-orders", kind: "warning" }]);
   });
 });

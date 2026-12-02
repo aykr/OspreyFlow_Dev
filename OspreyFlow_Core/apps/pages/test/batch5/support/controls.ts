@@ -52,6 +52,16 @@ export function checkboxProblems(html: string): string[] {
     .map((box) => `the checkbox "${box.getAttribute("name") ?? ""}" is not a GOV.UK checkbox`);
 }
 
+/**
+ * Markup drawn as words: a component handed a page's markup that escaped it (`&lt;input …` shown to the person). Found building
+ * Themes' link lists (slice A4), which the other checks passed because the escaped fields were simply absent.
+ */
+export function escapedMarkup(html: string): string[] {
+  const doc = new JSDOM(html).window.document;
+  const said = (doc.querySelector("main")?.textContent ?? "").replace(/\s+/g, " ");
+  return [...said.matchAll(/<\/?(?:input|textarea|select|button|a|label|div|p|span|table|tr|td|th|ul|li|fieldset|legend)\b[^>]{0,40}/gi)].map((m) => `markup drawn as words: "${m[0]}"`);
+}
+
 /** Every REQ-012 fault, and every disabled button (REQ-003's disabled state). */
 export function labelProblems(html: string): string[] {
   const doc = new JSDOM(html).window.document;

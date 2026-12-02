@@ -1,0 +1,58 @@
+{#- Admin › Dashboard identities (slice AD3g; scenario DI): every identity as a table with a caption (its name, its account to give a case's
+    Author, what it reads at, its figures' freshness in React's words, and *Remove {name}*); *Register a dashboard*, a plain form whose
+    clearance is radios in a fieldset; the registration's own page, which shows a Keycloak dashboard's secret ONCE, in a `code` element
+    after React's words (the owner's ruling A-O-A9 (a)): no form, no field and no link carries it; and a removal's confirmation. Plain
+    forms only: no script. The words are `server/views/adminDashboardsWords.ts`'s.
+    0.7.5 batch 5 (slice A4): moved to `views/` on the design-system pack's named components; REQ-002: Register is its form's green
+    button, and a removal's button is red (it destroys). An account id and the secret are raw values shown on purpose (REQ-009). -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% from "ui/warning.njk" import warning %}
+{% macro summaryOf(errors) %}{% set list = [] %}{% for e in errors %}{% set list = (list.push({ text: e.words, href: none if e.field == "form" else "#" + e.field }), list) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: list }) }}{% endmacro %}
+{% block section %}
+{% if view.kind == "table" %}
+{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}<p>{{ words.intro }}</p>
+{% if view.rows | length %}{% set head = [] %}{% for c in words.columns %}{% set head = (head.push({ text: c }), head) %}{% endfor %}
+{% set rows = [] %}{% for d in view.rows %}{% set accountCell %}<span data-raw><code>{{ d.accountId }}</code></span>{% endset %}{% set removeCell %}<a href="{{ d.remove.href }}">{{ d.remove.words }}</a>{% endset %}{% set rows = (rows.push([{ text: d.clientId }, { html: accountCell }, { text: d.readsAt }, { text: d.figures }, { html: removeCell }]), rows) %}{% endfor %}
+{{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% else %}<p>{{ words.noDashboards }}</p>
+{% endif %}<p><a href="{{ view.newHref }}">{{ words.registerLink }}</a></p>
+{% elif view.kind == "form" %}
+{% if view.errors | length %}{{ summaryOf(view.errors) }}
+{% endif %}<p>{{ words.intro }}</p>
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="register">
+{{ textField({ name: "name", label: words.name, value: view.name, error: view.errorOn.name, autocomplete: "off", attributes: { maxlength: "60" } }) }}
+{% set items = [] %}{% for l in view.levels %}{% set items = (items.push({ value: l.value, text: l.value, checked: l.checked }), items) %}{% endfor %}
+{{ radios({ name: "clearance", legend: words.clearance, items: items, error: view.errorOn.clearance }) }}
+{{ textField({ name: "unit", label: words.unit, value: view.unit, error: view.errorOn.unit, autocomplete: "off" }) }}
+{% if view.entra %}{{ textField({ name: "application_id", label: words.applicationId, value: view.applicationId, error: view.errorOn.application_id, autocomplete: "off" }) }}
+{% endif %}{{ button({ text: words.register }) }}
+</form>
+<p><a href="{{ listHref }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "registered" %}
+{% set secretHtml %}<p>{{ view.words }}</p><p data-raw><code>{{ view.secret }}</code></p>{% endset %}
+{{ notification({ html: secretHtml, kind: "success" }) }}
+<p>{{ words.secretKept }}</p>
+<p><a href="{{ listHref }}">{{ words.back }}</a></p>
+{% elif view.kind == "remove" %}
+{% if view.errors | length %}{{ summaryOf(view.errors) }}
+{% endif %}{{ warning({ text: view.says }) }}
+<form method="post" action="{{ action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="remove">
+<input type="hidden" name="dashboard" value="{{ view.id }}">
+{{ button({ text: view.button, kind: "warning" }) }}
+</form>
+<p><a href="{{ listHref }}">{{ words.cancel }}</a></p>
+{% else %}
+<p role="alert">{{ view.words }}</p>
+{% endif %}
+{% endblock %}
