@@ -1,10 +1,13 @@
 // The Studio's enhancements (slice IS5a). Every one only saves a press: the page does its job with this script never
 // loaded (a button submits each form), so nothing here is needed to use it. Plain TypeScript, no framework, no inline code.
 //
-//   the dataset select      changing it switches the dataset, as the React screen's select did
-//   the folder input        choosing the folder reads it, as the React screen read it on change
-//   the replace-my-draft box ticking it checks again at once, as the React screen did
-//   a link to Model         following it asks the workspace to open on Model, as the Needs-you jump does
+//   the dataset select      changing it switches the dataset (seven datasets or more; fewer are radios, which a button
+//                           switches, so choosing one never navigates on its own: batch 1, slice 14)
+//   the folder input        choosing the folder reads it
+//   the replace-my-draft box ticking it checks again at once
+//
+// The workspace is gone (0.7.5, D3): the reminder of proposed link types is a plain link to the Studio's own proposals page, and
+// nothing here hands off to another screen (batch 1, slice 18).
 //
 // Each submits its own form as its own first button does (`requestSubmit` with that button as the submitter, so the button's
 // name and value go too: the replace form's button says which step it is), so the form's own checks and its anti-forgery
