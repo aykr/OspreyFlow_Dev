@@ -334,7 +334,8 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     const w = await world();
     const res = await getAs(w, listOf());
     expect(res.status).toBe(200);
-    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}`, RIGHTS_READ, ...FRAME_READS]);
+    // And, once the form is offered, the case's saved views, for what a new board starts with (REQ-071).
+    expect(lines(w.conduit.calls)).toEqual([`GET ${base()}`, RIGHTS_READ, `GET /v1/investigations/${CASE}/views`, ...FRAME_READS]);
     const form = formFor(res.text, "make");
     expect(form).toBeDefined();
     expect(form?.method).toBe("post");
@@ -401,12 +402,14 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
   });
 
   it("BD20: an empty name or one of 201 characters is the GOV.UK error summary with the words kept, and nothing is sent", async () => {
+    // Nothing is written: the one call is the read of the case's saved views, to draw the form's choice again (REQ-071, 0.7.5).
+    const VIEWS_READ = [`GET /v1/investigations/${CASE}/views`];
     for (const name of ["", "a".repeat(201), `${"b".repeat(150)}"<x>&'${"c".repeat(100)}`]) {
       const w = await world();
       const res = await make(w, name);
       expect(res.status, name.slice(0, 20)).toBe(422);
       expect(errorProblems(res.text, name), name.slice(0, 20)).toEqual([]);
-      expect(lines(w.conduit.calls), name.slice(0, 20)).toEqual([]);
+      expect(lines(w.conduit.calls), name.slice(0, 20)).toEqual(VIEWS_READ);
       const form = formFor(res.text, "make");
       expect(form?.action).toBe(listOf());
       expect(form?.hidden["_csrf"]).toBe(w.csrf);
@@ -416,7 +419,7 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     const none = await world();
     const unnamed = await postAs(none, listOf(), { _csrf: none.csrf, action: "make" });
     expect(errorProblems(unnamed.text, "")).toEqual([]);
-    expect(lines(none.conduit.calls)).toEqual([]);
+    expect(lines(none.conduit.calls)).toEqual(VIEWS_READ);
     // Were the route to refuse the name (422 naming it), the same summary, with the words kept and none of its detail.
     const detail = { detail: [{ type: "string_too_long", loc: ["body", "name"], msg: "String should have at most 200 characters" }] };
     const w = await world({ write_answer: { status: 422, body: detail } });
@@ -645,7 +648,7 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     const w = await world();
     const list = await getAs(w, listOf());
     expect(formProblems(list.text, w.csrf)).toEqual([]);
-    expect(stops(list.text)).toEqual(["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: Quay sketch", "a: Night shift", "input: name", "button: Make a blank board", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(stops(list.text)).toEqual(["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: Quay sketch", "a: Night shift", "input: name", "button: Make the board", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     const board = await getAs(w, boardOfPath("b-quay"));
     expect(formProblems(board.text, w.csrf)).toEqual([]);
     // Drawing's links (slice GG4d) come before the board's own writes: one item shown, so no link is offered.
@@ -655,7 +658,7 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     expect(stops(asked.text)).toEqual(["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "button: Delete board", "a: Cancel and go back to the board", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     const wrong = await make(w, "");
     expect(formProblems(wrong.text, w.csrf)).toEqual([]);
-    expect(stops(wrong.text).slice(3)).toEqual([expect.stringMatching(/^a: /), "input: name", "button: Make a blank board", "a: Back to this case's boards", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(stops(wrong.text).slice(3)).toEqual([expect.stringMatching(/^a: /), "input: name", "button: Make the board", "a: Back to this case's boards", "a: Back to Home", ...FOOTER_TAB_STOPS]);
   });
 
   it("BD29: with scripts off every write completes by form: no script but the data block, no handler, no inline style on any page", async () => {

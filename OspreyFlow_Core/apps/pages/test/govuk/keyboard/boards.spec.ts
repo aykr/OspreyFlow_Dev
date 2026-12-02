@@ -11,7 +11,7 @@ import { assertAllCovered, registerCovered } from "../../../../provedActions.js"
 import { OFFERED_BOARD_ACTIONS } from "../../../modules/board/move.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { BOARD_TAB_ORDER, CONFIRM_TAB_ORDER, DRAWS, DRAW_BOARD_TAB_ORDER, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, openBoards, withBoards } from "../boardsServer.js";
+import { BOARD_TAB_ORDER, CONFIRM_TAB_ORDER, DRAWS, DRAW_BOARD_TAB_ORDER, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, VIEW_WORLD, openBoards, withBoards } from "../boardsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -96,7 +96,7 @@ test.describe("the boards page with scripts", () => {
       await openBoards(page, base);
       expect(await tabOrder(page)).toEqual(DRAW_LIST_TAB_ORDER);
       await openBoards(page, base);
-      await tabTo(page, page.getByRole("button", { name: "Make a blank board" }));
+      await tabTo(page, page.getByRole("button", { name: "Make the board" }));
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert")).toContainText("There is a problem");
       await tabTo(page, page.getByRole("link", { name: "Enter a board name of 1 to 200 characters" }));
@@ -106,12 +106,37 @@ test.describe("the boards page with scripts", () => {
       await expect(field).toBeFocused();
       await page.keyboard.type("Supply routes");
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Make a blank board" })).toBeFocused();
+      await expect(page.getByRole("button", { name: "Make the board" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=b-made-1$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Supply routes");
       registerCovered("BOARD_ACTIONS", "make-a-blank-board-by-keyboard");
     }, DRAWS);
+  });
+
+  // 0.7.5 batch 3, REQ-071 (rule 13): starting a board from a saved view, by keyboard alone. The action has no id of its own in the shared
+  // registry (`packages/glass-shared`, not this batch's to edit): the lead is asked to add one, and this case to register it.
+  test("BK4b: a board is made from a saved view by keyboard: the arrow keys choose the view, Enter makes it, and its item is on it", async ({ page }) => {
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base);
+        await tabTo(page, page.getByRole("textbox", { name: "Board name" }));
+        await page.keyboard.type("From the berths");
+        // The choice is one tab stop, on the radio chosen (a blank board); the arrow key moves to the view and chooses it.
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("radio", { name: "A blank board" })).toBeFocused();
+        await page.keyboard.press("ArrowDown");
+        await expect(page.getByRole("radio", { name: "The items in the saved view Night berths" })).toBeChecked();
+        await tabTo(page, page.getByRole("button", { name: "Make the board" }));
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=b-made-1$`));
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("From the berths");
+        await expect(page.getByRole("table", { name: "Loaded items on this board" }).getByRole("rowheader")).toHaveText([/^Evening Tide/]);
+      },
+      DRAWS,
+      VIEW_WORLD(),
+    );
   });
 
   test("BK5: a board is shared by keyboard: Enter on Share with the case shows it shared, with no share left to press", async ({ page }) => {

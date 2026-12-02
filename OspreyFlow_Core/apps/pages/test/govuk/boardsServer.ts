@@ -15,7 +15,7 @@ import type { Page } from "@playwright/test";
 import type { Assets } from "./helpServer.js";
 import { boardsConduit } from "./boardsConduit.js";
 import { casesConduit } from "./casesConduit.js";
-import type { Board, Item, Link } from "./boardsConduit.js";
+import type { Board, Item, Link, SavedView } from "./boardsConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
@@ -55,7 +55,7 @@ export const BOARD_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS,
 
 /** The stops of the list and of the board not yet shared, for a person who may draw: the writes' controls in their places. */
 // The helper names a stop by its own text, and a text field has none: its label is checked by name where it is typed into (BK4).
-export const DRAW_LIST_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: Quay sketch", "a: Empty start", "input: ", "button: Make a blank board", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const DRAW_LIST_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: Quay sketch", "a: Empty start", "input: ", "button: Make the board", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 // The empty board offers drawing's one link that needs no item (slice GG4d), before the board's own writes.
 export const DRAW_BOARD_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "a: Add an item", "button: Share with the case", "a: Delete this board", "a: Back to this case's boards", "a: Back to Home", ...FOOTER_TAB_STOPS];
 export const CONFIRM_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "button: Delete board", "a: Cancel and go back to the board", "a: Back to Home", ...FOOTER_TAB_STOPS];
@@ -75,7 +75,12 @@ export interface BoardsWorld {
   layout_calls?: string[];
   /** The suggestions the matches route sends (slice GG4f1): none unless given. */
   matches?: { drawn: string; loaded: string; score: number; why: string }[];
+  /** The case's saved views a new board may start from (REQ-071, 0.7.5): when given, the views' list is the boards fixture's, which
+   * also makes a board from one; otherwise the cases fixture's, which holds none. */
+  views?: SavedView[];
 }
+/** The keyboard world with one saved view of the loaded vessel (REQ-071). */
+export const VIEW_WORLD = (): BoardsWorld => ({ ...KEYBOARD_WORLD, views: [{ id: "k-night", case_id: CASE, name: "Night berths", created_by: ME, shared: false, node_ids: ["k-vessel"] }] });
 export const KEYBOARD_WORLD: BoardsWorld = { boards: BOARDS, items: ITEMS, links: LINKS, matches: [{ drawn: "k-tall", loaded: "k-mann", score: 0.8, why: "a name alike" }] };
 export const KEYBOARD_CASE = CASE;
 export const KEYBOARD_PERSON = ME;
@@ -91,6 +96,7 @@ export async function withBoards(assets: Assets, run: (base: string) => Promise<
     ...(world.layout_answer ? { layout_answer: world.layout_answer } : {}),
     ...(world.layout_calls ? { layout_calls: world.layout_calls } : {}),
     matches: world.matches ?? [],
+    ...(world.views ? { views: world.views } : {}),
   });
   const cases = await casesConduit({
     readers: [{ token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "author" } }],
@@ -99,7 +105,8 @@ export async function withBoards(assets: Assets, run: (base: string) => Promise<
   // Each request to whichever fixture models its route: the boards' routes to the boards fixture, every other to the cases fixture.
   const front = createServer((req, res) => {
     // Drawing's routes too (slice GG4d): a drawn item's own (`board-items`) and the model (`/v1/ontology`).
-    const target = new URL(/^\/v1\/(?:investigations\/[^/]+\/(?:boards|board-items)(?:\/|$|\?)|me\/rights$|ontology$)/.test(req.url ?? "") ? conduit.url : cases.url);
+    const views = world.views !== undefined && /^\/v1\/investigations\/[^/]+\/views$/.test(req.url ?? "");
+    const target = new URL(views || /^\/v1\/(?:investigations\/[^/]+\/(?:boards|board-items)(?:\/|$|\?)|me\/rights$|ontology$)/.test(req.url ?? "") ? conduit.url : cases.url);
     const onward = forward({ host: target.hostname, port: target.port, path: req.url, method: req.method, headers: req.headers }, (answer) => {
       res.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(res);

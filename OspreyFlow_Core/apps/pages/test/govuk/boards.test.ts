@@ -972,7 +972,8 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
   it("BD9: the Conduit is asked as the person, each route exactly once per render, nothing of the browser's, no write, nothing unsigned", async () => {
     const w = await world();
     await getAs(w, listOf()).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    expect(callProblems(calls(w.conduit), [listCall(), "GET /v1/me/rights", ...FRAME_READS])).toEqual([]);
+    // The case's saved views, once, when the person may make a board (REQ-071, 0.7.5).
+    expect(callProblems(calls(w.conduit), [listCall(), "GET /v1/me/rights", `GET /v1/investigations/${CASE}/views`, ...FRAME_READS])).toEqual([]);
     w.conduit.calls.splice(0);
     await getAs(w, boardOfPath("b-quay")).set("Origin", "http://example.invalid");
     // Since GG4f1 a board also reads its matches, the case's drawn watches and the person's own id, once each, after the board.
@@ -1379,8 +1380,9 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       // A route the real Conduit serves and the fixture does not model: never a 404 the real router would not give.
       // Drawing's routes are modelled since GG4d: a GET of the items route is the real router's 405, never a 404.
       expect(await ask(`${base}/b-quay/items`, as)).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
-      // The matches and the drawn watches are modelled since GG4f1; the case's views and brief are not.
-      expect((await ask(`/v1/investigations/${CASE}/views`, as)).status).toBe(500);
+      // The matches and the drawn watches are modelled since GG4f1, and the list of the case's views since REQ-071 (0.7.5); saving a
+      // view and the brief are not.
+      expect((await ask(`/v1/investigations/${CASE}/views`, { method: "POST", ...as })).status).toBe(500);
       expect((await ask(`/v1/investigations/${CASE}/brief`, as)).status).toBe(500);
       expect(await ask("/v1/boards", as)).toEqual({ status: 404, body: { detail: "Not Found" } });
       // The right is checked before the case's gate and the board, as the route-level dependency runs first.

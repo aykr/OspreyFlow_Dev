@@ -99,8 +99,9 @@ function startChoices(html: string): { kind: "radios" | "select" | "none"; choic
   return { kind: "none", choices: [] };
 }
 
+/** The writes the page sent (the sign-in's own report, `POST /v1/session-events`, is not the page's). */
 const posts = (conduit: BoardsConduit): { url: string; body: unknown }[] =>
-  conduit.calls.filter((c) => c.method === "POST").map((c) => ({ url: c.url, body: JSON.parse(c.body) as unknown }));
+  conduit.calls.filter((c) => c.method === "POST" && c.url !== "/v1/session-events").map((c) => ({ url: c.url, body: JSON.parse(c.body) as unknown }));
 
 const START_LEGEND = "What the board starts with";
 const BLANK = "A blank board";
@@ -186,11 +187,12 @@ describe("the new-board form (REQ-071, REQ-008, REQ-005, REQ-002, REQ-054, REQ-0
   });
 
   it("NB5: with no saved view, or views that cannot be read, the form says it starts blank and still makes one", async () => {
-    for (const [over, says] of [
+    const cases: [Partial<BoardsConduitOptions>, string][] = [
       [{ views: [] }, "A new board starts blank: this case has no saved views to start one from."],
       [{ views_answer: { status: 500, body: {} } }, "The case's saved views could not be read just now, so a new board starts blank."],
       [{ views_answer: { status: 200, body: [{ id: "v-x" }] } }, "The case's saved views could not be read just now, so a new board starts blank."],
-    ] as const) {
+    ];
+    for (const [over, says] of cases) {
       const { page, conduit } = await open(over);
       expect(page.status).toBe(200);
       expect(startChoices(page.html).kind).toBe("none");

@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { BOARD_TAB_ORDER, DRAWS, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, openBoards, withBoards } from "../boardsServer.js";
+import { BOARD_TAB_ORDER, DRAWS, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, VIEW_WORLD, openBoards, withBoards } from "../boardsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -78,6 +78,22 @@ test.describe("the boards page with scripts switched off", () => {
       await expect(page.getByRole("link", { name: "Supply routes" })).toBeVisible();
       await expect(page.getByRole("link", { name: "Empty start" })).toHaveCount(0);
     }, DRAWS);
+  });
+
+  test("BO3b: a board is made from a saved view by its form with no script (0.7.5, REQ-071)", async ({ page }) => {
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base);
+        await page.getByRole("textbox", { name: "Board name" }).fill("From the berths");
+        await page.getByRole("radio", { name: "The items in the saved view Night berths" }).check();
+        await page.getByRole("button", { name: "Make the board" }).click();
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("From the berths");
+        await expect(page.getByRole("table", { name: "Loaded items on this board" }).getByRole("rowheader")).toHaveText([/^Evening Tide/]);
+      },
+      DRAWS,
+      VIEW_WORLD(),
+    );
   });
 
   test("BO4: drawing completes by its forms with no script: an item added, then withdrawn after asking (slice GG4d, BD45)", async ({ page }) => {
