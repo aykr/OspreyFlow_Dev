@@ -6,6 +6,8 @@
  * the live graph page. Each stop is reached by Tab (each page's tab order proved whole) and activated by Enter: no `page.mouse`, no
  * `.click()`, no `.focus()`.
  */
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -17,9 +19,10 @@ const CASE = "k-harbour";
 const RESTORE = "Restore the step Seeded, 2 Oct 2026 09:10 UTC";
 
 /** The history page's stops: the skip link, the sign-out, the one step's *Restore*, the ways back. */
-export const HISTORY_TAB_ORDER = ["a: Skip to main content", "button: Sign out", `a: ${RESTORE}`, "a: Back to the case's graph", "a: Back to the case", "a: Back to Home"];
+// The frame's place, the account link and the footer, since the foundation's frame (0.7.5; slice C5 brings these lists up to it).
+export const HISTORY_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", `a: ${RESTORE}`, "a: Back to the case's graph", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 /** The asking page's: the button, then *Cancel*. */
-export const ASK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Restore the graph", "a: Cancel"];
+export const ASK_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "button: Restore the graph", "a: Cancel", ...FOOTER_TAB_STOPS];
 
 /** The focused element as `tabOrder` names it. */
 const focusedStop = (page: Page): Promise<string> =>

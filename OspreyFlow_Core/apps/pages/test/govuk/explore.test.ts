@@ -34,6 +34,7 @@ import { fileURLToPath } from "node:url";
 
 import type * as Real from "@ospreyflow/glass-shared";
 import { afterEach, describe, expect, it } from "vitest";
+import { casePartLinks } from "../../server/views/casePartsWords.js";
 
 import { PAGES } from "../../server/pageList.js";
 import { caseView } from "../../server/views/casesWords.js";
@@ -480,7 +481,8 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       [{ id: CASE, name: "Depot deliveries", created_at: "2026-10-02T09:05:00Z", created_by: "acct", domains: [], tab_hidden: false, datasets: [], dataset_ids: [], level: "viewer" }],
     );
     expect(view?.explore).toBe(pageOf(CASE));
-    expect(read(PAGES_DIR, "tree-govuk", "cases.njk")).toContain('<p><a href="{{ view.explore }}">{{ words.explore }}</a></p>');
+    // Slice C1: the case page's link comes from casePartsWords.ts and the pages served (case-parts.test.ts).
+    expect(casePartLinks("c", new Set(["/cases/explore"])).flatMap((g) => g.links.map((l) => l.href))).toEqual(["/cases/explore?case=c"]);
     const g = await world();
     for (const method of ["post", "put", "patch", "delete"] as const) {
       const r = await request(g.app)[method](pageOf(CASE)).set("Cookie", g.cookie).set("X-CSRF-Token", g.csrf).type("form").send({ _csrf: g.csrf });
