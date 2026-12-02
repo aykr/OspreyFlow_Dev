@@ -17,7 +17,8 @@
 <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="4"></rect>
 <text class="pipeline-canvas__kind" x="{{ b.x + 10 }}" y="{{ b.y + 20 }}">{{ b.lines[0] }}</text>
 <text class="pipeline-canvas__name" x="{{ b.x + 10 }}" y="{{ b.y + 40 }}">{{ b.lines[1] }}</text>
-</a>
+{% for c in b.columns %}<text class="pipeline-canvas__column" x="{{ b.x + 10 }}" y="{{ c.y }}">{{ c.text }}</text>{% if c.dot %}<circle class="pipeline-canvas__column-dot" cx="{{ b.x + b.w - 8 }}" cy="{{ c.y - 4 }}" r="3"></circle>{% endif %}
+{% endfor %}</a>
 {% endfor %}{% if cv.warning %}<text class="pipeline-canvas__warning" x="{{ cv.warning.x }}" y="{{ cv.warning.y }}">{{ cv.warning.text }}</text>
 {% endif %}</svg>
 </div>

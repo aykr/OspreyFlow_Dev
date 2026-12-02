@@ -1058,6 +1058,9 @@
 .pipeline-canvas__box:focus rect, .pipeline-canvas__box:hover rect { stroke: var(--focus); }
 .pipeline-canvas__kind { fill: var(--text-secondary); font-size: var(--fs-12); }
 .pipeline-canvas__name { fill: var(--text-primary); font-size: var(--fs-13); }
+/* Batch 1 of 0.7.5, slice 10: a source's or a Join's columns, each on its own line with its dot. */
+.pipeline-canvas__column { fill: var(--text-secondary); font-size: var(--fs-12); }
+.pipeline-canvas__column-dot { fill: var(--border-strong); }
 .pipeline-canvas__warning { fill: var(--text-primary); font-size: var(--fs-13); font-weight: 600; }
 .pipeline-canvas__head { color: var(--border-strong); }
 /* The editor's palette (slice IS4g2a), drawn by `modules/pipeline-canvas.ts` beside the canvas: each item a button. */

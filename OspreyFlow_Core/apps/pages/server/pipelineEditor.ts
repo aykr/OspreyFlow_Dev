@@ -46,6 +46,20 @@ import { catalogueOf, columnsOf as mapColumnsOf, handlingOf, mapActionOf, mapCar
 import type { MapState, MapView, Template as MapTemplate } from "./mapStep.js";
 import type { ActionsView } from "./pipelineActions.js";
 import { PREVIEW_WORDS, previewOf } from "./pipelinePreview.js";
+import { ConduitUnreachable, v1 } from "./conduit.js";
+import { readProfile } from "./views/sourcePageWords.js";
+
+/** A registered source's columns, from its profile as the person may read it (batch 1, slice 10); null when not read. */
+async function profileColumns(conduit: Conduit, datasetId: string, sourceId: string): Promise<string[] | null> {
+  try {
+    const reply = await conduit({ path: v1("datasets", datasetId, "sources", sourceId, "profile") });
+    const profile = reply.status === 200 ? readProfile(reply.json) : undefined;
+    return profile === undefined ? null : profile.columns.map((c) => c.name);
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return null;
+    throw error;
+  }
+}
 import type { PreviewView } from "./pipelinePreview.js";
 
 type Graph = { nodes?: { id: string; kind: string; label: string; config?: Record<string, unknown> }[]; edges?: { source: string; target: string }[] };
@@ -594,6 +608,25 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
         : openLink !== undefined
           ? `link:${Number(openTarget?.slice(5)) + 1}`
           : null;
+  // Each box's columns as the person may read them (batch 1, slice 10): the pipeline's own source's sample, a registered source's
+  // profile, a Join's output once both its sides are joined. A read refused or failed lists none; nothing is guessed.
+  const boxColumns: Record<string, string[]> = {};
+  for (const n of graph.nodes ?? []) {
+    if (n.kind === "source") {
+      const first = (graph.nodes ?? []).find((m) => m.kind === "source")?.id === n.id;
+      const sourceId = str(n.config?.["source_id"]);
+      if (first) {
+        const c = await columnsOf(at.conduit, where, edited.graph, n.id);
+        if (c.kind === "known") boxColumns[n.id] = c.columns;
+      } else if (sourceId !== "") {
+        const named = await profileColumns(at.conduit, at.datasetId, sourceId);
+        if (named !== null) boxColumns[n.id] = named;
+      }
+    } else if (n.kind === "join" && str(n.config?.["left"]) !== "" && str(n.config?.["right"]) !== "") {
+      const c = await columnsOf(at.conduit, where, edited.graph, n.id);
+      if (c.kind === "known") boxColumns[n.id] = c.columns;
+    }
+  }
   const nouns: Record<string, string> = {};
   for (const s of view.add.sources ?? []) nouns[s.value] = withArticle(s.label).replace(/^an? /, "the source ");
   for (const s of view.add.steps) nouns[s.value] = withArticle(s.label);
@@ -609,7 +642,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
       here: at.here,
       datasetName: at.datasetName,
       chosen: chosenKey,
-      edit: { expertRight: expert, named: nouns, tips, focus: focusAfter(action, edited, targeted, working as Graph, chosenKey), inputs: inputsOf(edited.graph as Graph), linkTypes: linkTypesOf(kept, model) },
+      edit: { expertRight: expert, named: nouns, tips, columns: boxColumns, focus: focusAfter(action, edited, targeted, working as Graph, chosenKey), inputs: inputsOf(edited.graph as Graph), linkTypes: linkTypesOf(kept, model) },
     },
   );
   const refused = edited.refused || problems.length > 0 || (targeted.notice !== null && !(targeted.newLink !== undefined && targeted.notice === TARGET_WORDS.noLinkType));

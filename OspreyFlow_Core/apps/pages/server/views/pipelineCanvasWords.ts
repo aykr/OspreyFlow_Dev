@@ -29,6 +29,9 @@ const { canvasLayout } = pipelineCanvas;
 export const MAX_BOXES = 60;
 
 export const CANVAS_WORDS = {
+  // A box's columns (batch 1, slice 10).
+  moreColumns: (n: number) => `and ${n} more ${n === 1 ? "column" : "columns"}`,
+  hasColumns: (box: string, columns: readonly string[]) => `${box} has the columns ${columns.join(", ")}.`,
   caption: "The pipeline, drawn left to right: each box is a source, a step, an item, a link or the load; each line joins a box to one it feeds. Each box opens its drawer. The list of steps below says the same.",
   tooLarge: `This pipeline has more than ${MAX_BOXES} boxes, so it is not drawn: the list of its steps below shows it whole.`,
   expert: "Expert step",
@@ -103,6 +106,8 @@ export interface CanvasEditing {
   tips?: Record<string, string>;
   /** Each step's lines as its drawer lists them, by the box each comes from (slice IS4g2b): the lines Remove this line takes. */
   inputs: Record<string, string[]>;
+  /** Each box's columns as the person may read them (batch 1, slice 10): a source's sample or profile, a Join's output. */
+  columns?: Record<string, string[]>;
   /** The link types the domain model allows from one item to another, by `<from ref>|<to ref>` (slice IS4g2c). */
   linkTypes: Record<string, string[]>;
 }
@@ -132,6 +137,8 @@ export interface DrawnBox {
   remove: string | null;
   /** In the editor, a step that reads two boxes, each on its own side (a Join, a fuzzy match): its input dots are two. */
   sides: boolean;
+  /** The box's columns, each drawn on a line of its own with its dot (batch 1, slice 10); "and n more columns" past the eighth. */
+  columns: { text: string; y: number; dot: boolean }[];
 }
 export interface DrawnLine {
   from: string;
@@ -159,6 +166,9 @@ const EXPERT_KINDS = new Set(["sql", "fuzzy_match"]);
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const clip = (s: string, n: number): string => (s.length <= n ? s : `${s.slice(0, n - 1)}…`);
+/** The most columns a box lists (batch 1, slice 10); past it, how many more is said, never cut silently (rule 2). */
+const MAX_COLUMNS = 8;
+const COLUMN_H = 16;
 
 /**
  * The canvas of one pipeline as its own read answered it (`body`), or `"tooLarge"`, or `null` for one with nothing to draw.
@@ -188,6 +198,11 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
     return text(byId.get(id)?.["label"]) || id;
   };
   const writesNothing = entities.length === 0 && links.length === 0;
+  // A box listing its columns is taller; every box of the canvas takes the same height, so the rows stay a grid (slice 10).
+  const columnsOf = (b: { kind: string; id: string }): string[] => (b.kind === "step" ? (at.edit?.columns?.[b.id] ?? []) : []);
+  const tallest = Math.max(0, ...layout.boxes.map((b) => Math.min(columnsOf(b).length, MAX_COLUMNS + 1)));
+  const boxH = BOX_H + (tallest > 0 ? tallest * COLUMN_H + 8 : 0);
+  const rowH = ROW_H + (boxH - BOX_H);
   const extra = writesNothing ? 1 : 0;
   const columns = layout.columns + extra;
   const shift = (column: number, kind: string): number => (writesNothing && kind === "end" ? column + 1 : column);
@@ -232,9 +247,16 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
       title,
       lines: [clip(unchosen ? CANVAS_WORDS.chooseShort : kindName, 22), clip(label, 22)],
       x: PAD + shift(b.column, b.kind) * COL_W,
-      y: PAD + b.row * ROW_H,
+      y: PAD + b.row * rowH,
       w: BOX_W,
-      h: BOX_H,
+      h: boxH,
+      columns: (() => {
+        const all = columnsOf(b);
+        const shown = all.length > MAX_COLUMNS ? all.slice(0, MAX_COLUMNS) : all;
+        const lines = shown.map((c) => ({ text: clip(c, 22), dot: true }));
+        if (all.length > MAX_COLUMNS) lines.push({ text: CANVAS_WORDS.moreColumns(all.length - MAX_COLUMNS), dot: false });
+        return lines.map((l, i) => ({ ...l, y: PAD + b.row * rowH + BOX_H + 4 + (i + 1) * COLUMN_H - 4 }));
+      })(),
       classes: ["pipeline-canvas__box", `pipeline-canvas__box--${b.kind}`, b.expert ? "pipeline-canvas__box--expert" : "", unchosen ? "pipeline-canvas__box--unchosen" : "", chosen ? "pipeline-canvas__box--chosen" : ""].filter(Boolean).join(" "),
       open,
       remove,
@@ -261,9 +283,14 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
   }
   const lastStepColumn = Math.max(0, ...layout.boxes.filter((b) => b.kind === "step").map((b) => b.column));
   const warning = writesNothing ? { x: PAD + (lastStepColumn + 1) * COL_W, y: PAD + BOX_H / 2, text: CANVAS_WORDS.writesNothing } : null;
+  // The columns in words too, so the figure's text equivalent holds them (slice 10).
+  for (const b of layout.boxes) {
+    const all = columnsOf(b);
+    if (all.length > 0) said.push(CANVAS_WORDS.hasColumns(name(b.key), all));
+  }
   return {
     width: PAD * 2 + Math.max(1, columns) * COL_W - (COL_W - BOX_W),
-    height: PAD * 2 + Math.max(1, layout.rows) * ROW_H - (ROW_H - BOX_H),
+    height: PAD * 2 + Math.max(1, layout.rows) * rowH - (rowH - boxH),
     boxes,
     lines,
     said,

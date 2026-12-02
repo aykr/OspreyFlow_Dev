@@ -44,7 +44,8 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CASE_ID, PIPELINE_ID, TEMPLATE, editor, editorCase, editorConduit, supplierOrders } from "../support/pipelineEditorConduit.js";
+import { CASE_ID, PIPELINE_ID, TEMPLATE, deliveryRow, editor, editorCase, editorConduit, seedPreview, supplierOrders } from "../support/pipelineEditorConduit.js";
+import { seed, source } from "./studioSourcesConduit.js";
 import { ALL_RIGHTS, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
@@ -740,8 +741,6 @@ describe("source and join boxes listing their columns (batch 1, slice 10; the de
   };
 
   it("PC48: the pipeline's own source lists its sample's columns, a registered source its profile's, each with a column dot; one not read lists none", async () => {
-    const { seedPreview, deliveryRow } = await import("../support/pipelineEditorConduit.js");
-    const { seed, source } = await import("./studioSourcesConduit.js");
     const graph = JSON.parse(JSON.stringify(supplierOrders()["pipeline"])) as Graph;
     for (const n of graph.nodes) if (n.id === "suppliers") n.config = { ...n.config, source_id: "src-suppliers" };
     const me = seedPreview(
@@ -759,7 +758,6 @@ describe("source and join boxes listing their columns (batch 1, slice 10; the de
   });
 
   it("PC49: a Join with both its sides joined lists the columns it gives; a box with more than eight says how many more, never cut silently", async () => {
-    const { seedPreview, deliveryRow } = await import("../support/pipelineEditorConduit.js");
     const many = Array.from({ length: 11 }, (_, i) => `col_${i + 1}`);
     const me = seedPreview(editor(), { rows: [deliveryRow(0)], staging: { join_suppliers: { step: "join_suppliers", problems: [], columns: many, rows: [], rows_sampled: 1, values_masked: false } } });
     const w = await make(me);
@@ -768,7 +766,6 @@ describe("source and join boxes listing their columns (batch 1, slice 10; the de
   });
 
   it("PC50: the canvas's words say each box's columns, so the drawing's text equivalent holds them too", async () => {
-    const { seedPreview, deliveryRow } = await import("../support/pipelineEditorConduit.js");
     const w = await make(seedPreview(editor(), { rows: [deliveryRow(0)] }));
     const html = (await w.get(EDIT)).text;
     const said = [...(/<ul class="govuk-list pipeline-canvas__said">([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => decode(m[1] as string));

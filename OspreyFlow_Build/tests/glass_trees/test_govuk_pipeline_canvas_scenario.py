@@ -72,6 +72,8 @@ BRIEF: dict[str, str] = {
     "PC44": "govuk/scripts-off/pipeline-canvas.spec.ts",
     # Batch 1 of 0.7.5, slice 9: the palette's four groups, their counts and the items' tooltips.
     **{f"PC{n}": "pipeline-canvas-edit.test.ts" for n in range(45, 48)},
+    # Batch 1 of 0.7.5, slice 10: source and Join boxes listing their columns.
+    **{f"PC{n}": "pipeline-canvas-edit.test.ts" for n in range(48, 51)},
 }
 #: Rows proved by a case whose title is not the row's id: several rows one case (PC8 and PC10), or a ported file.
 UNTITLED = {"PC8", "PC10", "PC13"}
