@@ -1,0 +1,130 @@
+{
+  "about": "One case's page for its Author, who holds investigate, trace_ownership and extract_files: a brief, no history, one saved view of their own. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations/c-quay",
+      "status": 200,
+      "body": {
+        "id": "c-quay",
+        "name": "Quay lights",
+        "created_at": "2026-10-02T09:05:00Z",
+        "created_by": "sub-kit-case",
+        "owning_unit": "unit-1",
+        "domains": [
+          "fibo"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-quay/brief",
+      "status": 200,
+      "body": {
+        "priority": "Who moves the cargo at night?",
+        "requirements": [
+          {
+            "id": "r-1",
+            "text": "Which vessels berth after dark?",
+            "status": "open",
+            "answered_at": null,
+            "attachments": []
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-quay/history",
+      "status": 200,
+      "body": []
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "c-quay",
+          "name": "Quay lights",
+          "level": "author",
+          "created_at": "2026-10-02T09:05:00Z",
+          "created_by": "sub-kit-case",
+          "domains": [
+            "fibo"
+          ],
+          "tab_hidden": false,
+          "datasets": [
+            "Quay ledger"
+          ],
+          "dataset_ids": [
+            "ds-quay"
+          ]
+        },
+        {
+          "id": "c-ferry",
+          "name": "Ferry routes",
+          "level": "viewer",
+          "created_at": "2026-11-20T16:00:00Z",
+          "created_by": "sub-kit-other",
+          "domains": [],
+          "tab_hidden": false,
+          "datasets": [],
+          "dataset_ids": []
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/c-quay/views",
+      "status": 200,
+      "body": [
+        {
+          "id": "v-night",
+          "case_id": "c-quay",
+          "name": "Night berths",
+          "created_by": "sub-kit-case",
+          "created_at": "2026-10-03T08:00:00Z",
+          "shared": false,
+          "filter": null,
+          "window": null,
+          "threshold": null,
+          "drawing": false,
+          "converted_from_case": null,
+          "merged_load": null,
+          "chosen": 1,
+          "first_item": "Quay crane 4"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": {
+        "id": "sub-kit-case",
+        "clearance": "OFFICIAL",
+        "org_unit": "unit-1",
+        "roles": [],
+        "receivable_handling_codes": []
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "extract_files",
+          "investigate",
+          "trace_ownership"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}
