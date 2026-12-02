@@ -29,6 +29,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { MANAGE_MODELS, READ_AUDIT, READ_RULE_AUDIT, STREAM_NOTE, auditConduit, streamEntries } from "./adminAuditConduit.js";
 import type { AuditConduit, Canned, Reader } from "./adminAuditConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
@@ -114,9 +115,10 @@ describe("Admin › Audit (the govuk tree)", () => {
     expect(textOf(mainOf(none.text))).toContain(ADMIN_AUDIT_WORDS.noEntries);
   });
 
-  it("AU2: a person without the right to read the audit: the stream refused, the 404 page, nothing drawn, nothing more asked", async () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right names the right, where it was the 404 page.
+  it("AU2: a person without the right to read the audit: the stream refused, the right named, nothing drawn, nothing more asked", async () => {
     const w = await world({ reader: { rights: ["administer_system"] } });
-    expect(notFoundProblems(await getAs(w, SECTION), await getAs(w, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(await getAs(w, SECTION), READ_AUDIT)).toEqual([]);
     expect(w.conduit.calls).toEqual(["GET /v1/admin/audit?offset=0&limit=50"]);
   });
 
@@ -139,9 +141,9 @@ describe("Admin › Audit (the govuk tree)", () => {
     expect(asked(a.conduit)).toEqual([]);
   });
 
-  it("AU4: the engines' history without the right to manage models is the 404 page; with it, its note", async () => {
+  it("AU4: the engines' history without the right to manage models names that right; with it, its note", async () => {
     const w = await world({ reader: { rights: [READ_AUDIT] } });
-    expect(notFoundProblems(await getAs(w, `${SECTION}&record=models`), await getAs(w, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(await getAs(w, `${SECTION}&record=models`), MANAGE_MODELS)).toEqual([]);
     const m = await world({ reader: { rights: [READ_AUDIT, MANAGE_MODELS] } });
     const res = await getAs(m, `${SECTION}&record=models`);
     expect(res.status).toBe(200);

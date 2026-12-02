@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import { buttonProblems, checkboxProblems, escapedMarkup, labelProblems } from "./support/controls.js";
 import { bannerWords, buttonsIn, choicesOf, errorSummaryOf, fieldError, fieldOf, rowsIn } from "./support/read.js";
+import { rightRefusalProblems } from "./support/refusal.js";
 
 const page = (body: string): string => `<!DOCTYPE html><html lang="en"><head><title>t</title></head><body><main>${body}</main></body></html>`;
 const green = `<button type="submit" class="govuk-button" data-module="govuk-button">Save</button>`;
@@ -69,5 +70,14 @@ describe("batch 5's checks", () => {
     expect(rowsIn(served, "Second")).toEqual([["b"]]);
     expect(buttonsIn(served)).toEqual([{ words: "Remove", kind: "warning" }]);
     expect(errorSummaryOf(page("<p>Fine</p>"))).toBeNull();
+  });
+
+  it("CK6: the right's refusal reader finds a 404, an unnamed or other right, a drawn side navigation, and the 404 page's words", () => {
+    const good = { status: 403, text: "<h1>Admin: Datasets</h1><p>You need the right Administer system to open Admin: Datasets.</p>" };
+    expect(rightRefusalProblems(good, "administer_system")).toEqual([]);
+    expect(rightRefusalProblems({ ...good, status: 404 }, "administer_system")).toEqual(["answered 404, not 403"]);
+    expect(rightRefusalProblems(good, "manage_people")).toEqual(["does not name the right Manage people"]);
+    expect(rightRefusalProblems({ ...good, text: `${good.text}<nav class="admin-nav"></nav>` }, "administer_system")).toEqual(["draws the side navigation"]);
+    expect(rightRefusalProblems({ status: 404, text: "<h1>Page not found</h1>" }, "administer_system")).toEqual(["answered 404, not 403", "does not name the right Administer system", 'says "Page not found"']);
   });
 });

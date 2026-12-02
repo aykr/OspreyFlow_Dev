@@ -28,6 +28,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { fieldError } from "../batch5/support/read.js";
 import { BUILT_IN_RIGHTS, MANAGE_PEOPLE, ONE_TIME_CODE, account, adminConduit } from "./adminPeopleConduit.js";
 import type { AdminConduit, AdminConduitOptions, Reader } from "./adminPeopleConduit.js";
@@ -141,16 +142,20 @@ describe("inviting a person (the govuk tree)", () => {
     expect(roles.filter((r) => r.value !== "osprey-admin").every((r) => !r.disabled)).toBe(true);
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AP14: a person without the right who opens the form: the sign-in kind refused, the 404 page, nothing more asked", async () => {
     const w = await world({ reader: { rights: ["administer_system"] } });
-    expect(notFoundProblems(await getAs(w, FORM), await getAs(w, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(await getAs(w, FORM), "manage_people")).toEqual([]);
     expect(calls(w.conduit)).toEqual(["GET /v1/admin/sign-in"]);
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AP15: the invitation posted by a person without the right is refused by the Conduit, and it is the 404 page", async () => {
     const w = await world({ reader: { rights: ["administer_system"] } });
     const sent = await post(w, VALID);
-    expect(notFoundProblems(sent, await getAs(w, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(sent, "manage_people")).toEqual([]);
     expect(textOf(mainOf(sent.text))).not.toMatch(/right_required|manage_people/);
   });
 

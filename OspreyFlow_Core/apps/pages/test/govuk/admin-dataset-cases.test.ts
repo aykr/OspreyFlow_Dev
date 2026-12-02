@@ -32,6 +32,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { bannerWords, buttonsIn, errorSummaryOf, tablesIn } from "../batch5/support/read.js";
 import { ADMINISTER_SYSTEM, LAYER_DELETED_WORDS, datasetsConduit } from "./adminDatasetsConduit.js";
 import type { DatasetWorld, DatasetsConduit, DatasetsConduitOptions } from "./adminDatasetsConduit.js";
@@ -114,9 +115,11 @@ const dry = (w: World, dataset: string, kase: string, which: "merge" | "delete")
 const DRY_PATH = (dataset: string, kase: string, which: string): string => `/v1/admin/datasets/${dataset}/cases/${kase}/${which}/dry-run`;
 
 describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("DS22: access control, the cases' read: for a person the Conduit refuses the list, the dataset's page is the 404 page and the cases are never asked; a holder's page reads them after the Authors", async () => {
     const w = await world({ rights: ["manage_people"] });
-    expect(await isNotFound(w, await getAs(w, SUPPLIERS))).toBe(true);
+    expect(rightRefusalProblems(await getAs(w, SUPPLIERS), "administer_system")).toEqual([]);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets"]);
     const holder = await world();
     await getAs(holder, SUPPLIERS);
@@ -226,10 +229,12 @@ describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
     expect(writes(w.conduit)).toEqual([`POST ${DRY_PATH("ds-suppliers", "c-via", "delete")}`, "POST /v1/admin/datasets/ds-suppliers/cases/c-bare/delete"]);
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("DS30: access control, the writes: a dry run or delete by a person without the right is the 404 page and nothing is sent; so is a case the dataset's cases do not hold, or a dry run that is neither", async () => {
     const w = await world({ rights: ["manage_people"] });
     for (const res of [await dry(w, "ds-suppliers", "c-gone", "delete"), await post(w, { action: "delete-layer", dataset: "ds-suppliers", case: "c-gone" })]) {
-      expect(await isNotFound(w, res)).toBe(true);
+      expect(rightRefusalProblems(res, "administer_system")).toEqual([]);
     }
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();

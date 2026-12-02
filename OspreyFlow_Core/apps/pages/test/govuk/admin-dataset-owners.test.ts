@@ -28,6 +28,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { bannerWords, buttonsIn, errorSummaryOf, fieldOf, legendOf } from "../batch5/support/read.js";
 import { ADMINISTER_SYSTEM, datasetsConduit } from "./adminDatasetsConduit.js";
 import type { DatasetWorld, DatasetsConduit, DatasetsConduitOptions } from "./adminDatasetsConduit.js";
@@ -96,9 +97,11 @@ const authorsList = (html: string): string[] => [...(/<ul aria-label="Authors of
 const owners = (w: World, people: string) => post(w, { action: "owners", dataset: "ds-suppliers", people });
 
 describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("DS12: access control, the Authors' read: for a person the Conduit refuses the list, the dataset's page and its owners' form are the 404 page, and no Author is asked", async () => {
     const w = await world({ rights: ["manage_people"] });
-    for (const path of [SUPPLIERS, OWNERS]) expect(await isNotFound(w, await getAs(w, path)), path).toBe(true);
+    for (const path of [SUPPLIERS, OWNERS]) expect(rightRefusalProblems(await getAs(w, path), "administer_system"), path).toEqual([]);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets"]);
     // A holder sees the Authors by name, never an id, and the link to change them.
     const holder = await world();
@@ -181,9 +184,11 @@ describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () =>
     expect(textOf(mainOf(res.text))).toContain("This dataset is not live yet: who answers for it is asked at its first Make live.");
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("DS19: access control, the write: by a person without the right it is the 404 page and nothing is written; to another unit's dataset it is said in words and changes nothing", async () => {
     const w = await world({ rights: ["manage_people"] });
-    expect(await isNotFound(w, await owners(w, "acct-ash"))).toBe(true);
+    expect(rightRefusalProblems(await owners(w, "acct-ash"), "administer_system")).toEqual([]);
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();
     const other = await getAs(holder, `${DATASETS}&dataset=ds-deliveries&owners=1`);

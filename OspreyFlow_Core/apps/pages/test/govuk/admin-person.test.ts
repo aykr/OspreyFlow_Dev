@@ -26,6 +26,7 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { choicesOf } from "../batch5/support/read.js";
 import { BUILT_IN_RIGHTS, MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
 import type { Account, AdminConduit, AdminConduitOptions, Reader } from "./adminPeopleConduit.js";
@@ -111,9 +112,11 @@ describe("a person's page (the govuk tree)", () => {
     }
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AP26: a person without the right: the list refused, the 404 page, nothing more asked", async () => {
     const w = await world({ reader: { rights: ["administer_system"] } });
-    expect(notFoundProblems(await getAs(w, BLAKE), await getAs(w, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(await getAs(w, BLAKE), "manage_people")).toEqual([]);
     expect(calls(w.conduit)).toEqual(["GET /v1/admin/people"]);
   });
 
@@ -204,10 +207,11 @@ describe("a person's page (the govuk tree)", () => {
     expect(notFoundProblems(await post(v, { action: "access", clearance: "OFFICIAL" }), await getAs(v, NOWHERE))).toEqual([]);
   });
 
-  it("AP33: both writes by a person without the right are the 404 page", async () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): the right named, where it was the 404 page.
+  it("AP33: both writes by a person without the right name the right", async () => {
     for (const fields of [{ action: "roles", roles: ["analyst"] }, { action: "access", clearance: "OFFICIAL", org_unit: "unit-north" }] as Record<string, string | string[]>[]) {
       const w = await world({ reader: { rights: ["administer_system"] } });
-      expect(notFoundProblems(await post(w, fields), await getAs(w, NOWHERE)), String(fields["action"])).toEqual([]);
+      expect(rightRefusalProblems(await post(w, fields), "manage_people"), String(fields["action"])).toEqual([]);
       expect(writes(w.conduit)).toEqual([]);
     }
   });

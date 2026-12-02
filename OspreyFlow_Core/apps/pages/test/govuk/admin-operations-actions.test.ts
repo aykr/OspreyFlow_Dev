@@ -27,6 +27,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { ADMINISTER_SYSTEM, OPERATE_SCHEDULES, PAUSER_ID, operationsConduit, rollupBody, scheduleBody } from "./adminOperationsConduit.js";
 import type { OperationsConduit, OperationsConduitOptions } from "./adminOperationsConduit.js";
 
@@ -86,6 +87,8 @@ const formsOf = (html: string): { method: string; action: string; fields: string
 const quotaForms = (html: string) => formsOf(html).filter((f) => f.fields.includes("runs_per_day"));
 
 describe("Admin › Operations, the actions (the govuk tree)", () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("OP13: the change form reads the schedules first; a refusal or an unlisted schedule is the 404 page", async () => {
     const w = await world();
     const res = await getAs(w, CHANGE);
@@ -96,7 +99,7 @@ describe("Admin › Operations, the actions (the govuk tree)", () => {
     expect(mainOf(res.text)).toContain('value="0 6 * * 1-5"');
     expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/schedules", "/v1/me/rights", ...FRAME_READS.map((read) => read.slice("GET ".length))]);
     const refusedWorld = await world({ rights: ["manage_people"] });
-    expect(notFoundProblems(await getAs(refusedWorld, CHANGE), await getAs(refusedWorld, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(await getAs(refusedWorld, CHANGE), "operate_schedules")).toEqual([]);
     expect(notFoundProblems(await getAs(w, `${SECTION}&schedule=pl-unknown&change=1`), await getAs(w, NOWHERE))).toEqual([]);
     expect(notFoundProblems(await getAs(w, `${SECTION}&schedule=pl-harbour&change=yes`), await getAs(w, NOWHERE))).toEqual([]);
   });
@@ -154,7 +157,7 @@ describe("Admin › Operations, the actions (the govuk tree)", () => {
     // The offer is not the control: posted anyway by a holder of one right, the route refuses, and it is the 404 page.
     const w = await world({ rights: [OPERATE_SCHEDULES] });
     const sent = await post(w, { action: "quota", scope: "dataset", key: "harbour-extract", share: "0.75", runs_per_day: "10" });
-    expect(notFoundProblems(sent, await getAs(w, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(sent, "administer_system")).toEqual([]);
   });
 
   it("OP18: a quota's save is one PUT with exactly the runs a day and the row's own alert share", async () => {
@@ -197,6 +200,8 @@ describe("Admin › Operations, the actions (the govuk tree)", () => {
     expect(textOf(mainOf((await getAs(w, SECTION)).text))).toContain("Reviewers and administrators are now alerted after 7 days.");
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("OP21: every write by a person without its right is the 404 page", async () => {
     for (const fields of [
       { action: "pause", schedule: "pl-harbour" },
@@ -208,7 +213,8 @@ describe("Admin › Operations, the actions (the govuk tree)", () => {
     ] as Record<string, string>[]) {
       const w = await world({ rights: ["manage_people"] });
       const sent = await post(w, fields);
-      expect(notFoundProblems(sent, await getAs(w, NOWHERE)), fields["action"]).toEqual([]);
+      // 0.7.5 batch 5 (slice A11; REQ-044): the right named, where it was the 404 page; a quota's route asks Administer system first.
+      expect(rightRefusalProblems(sent, fields["action"] === "quota" ? "administer_system" : "operate_schedules"), fields["action"]).toEqual([]);
       expect(textOf(mainOf(sent.text))).not.toMatch(/right_required|operate_schedules/);
     }
   });

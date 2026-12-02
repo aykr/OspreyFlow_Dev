@@ -24,6 +24,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_MAPS_WORDS } from "../../server/views/adminMapsWords.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { PREFETCH_RUNNING, mapRefused } from "./adminMapsConduit.js";
 import type { MapsConduit } from "./adminMapsConduit.js";
 import { NOWHERE, SECTION, calls, formsOf, getAs, inputNamed, mainOf, mapsWorld, notFoundProblems, postAs, strip, writes } from "./adminMapsWorld.js";
@@ -56,6 +57,8 @@ const newArea = (over: Record<string, string> = {}): Record<string, string> => (
 });
 
 describe("Admin › Maps, prefetch areas, the schedule, prefetch and verify (the govuk tree)", () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("MG21: the area form, the schedule, prefetch and verify read the view first, as the person; a refusal is the 404 page", async () => {
     const w = await world();
     for (const path of [NEW_AREA, SCHEDULE, PREFETCH, VERIFY, REMOVE_DEPOT]) {
@@ -73,7 +76,7 @@ describe("Admin › Maps, prefetch areas, the schedule, prefetch and verify (the
     const refused = await world({ rights: ["administer_system"] });
     for (const path of [NEW_AREA, SCHEDULE, PREFETCH, VERIFY, REMOVE_DEPOT]) {
       refused.conduit.calls.splice(0);
-      expect(notFoundProblems(await getAs(refused, path), await getAs(refused, NOWHERE)), path).toEqual([]);
+      expect(rightRefusalProblems(await getAs(refused, path), "manage_geospatial"), path).toEqual([]);
       expect(calls(refused.conduit), path).toEqual(["GET /v1/admin/maps"]);
     }
     for (const path of [`${SECTION}&area=Unknown&action=remove`, `${SECTION}&area=new&action=remove`, `${SECTION}&schedule=yes`, `${SECTION}&prefetch=1&verify=1`, `${SECTION}&area=Depot%20north`]) {
@@ -204,6 +207,8 @@ describe("Admin › Maps, prefetch areas, the schedule, prefetch and verify (the
     expect(textOf(mainOf((await postAs(p, VERIFY, {})).text))).toContain(ADMIN_MAPS_WORDS.verifyPassed);
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("MG30: every write by a person without the right: the 404 page, nothing sent", async () => {
     for (const [path, fields] of [
       [NEW_AREA, newArea()],
@@ -213,7 +218,7 @@ describe("Admin › Maps, prefetch areas, the schedule, prefetch and verify (the
       [VERIFY, {}],
     ] as const) {
       const w = await world({ rights: ["administer_system"] });
-      expect(notFoundProblems(await postAs(w, path, fields), await getAs(w, NOWHERE)), path).toEqual([]);
+      expect(rightRefusalProblems(await postAs(w, path, fields), "manage_geospatial"), path).toEqual([]);
       expect(writes(w.conduit), path).toEqual([]);
       expect(calls(w.conduit), path).toEqual(["GET /v1/admin/maps"]);
     }

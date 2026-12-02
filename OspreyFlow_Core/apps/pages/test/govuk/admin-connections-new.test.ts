@@ -39,6 +39,7 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { bannerWords, buttonsIn, choicesOf, errorSummaryOf, fieldError, fieldLabelsIn, fieldOf, formsIn, legendOf } from "../batch5/support/read.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { ADMINISTER_SYSTEM, connectionsConduit } from "./adminConnectionsConduit.js";
 import type { ConnectionWorld, ConnectionsConduit, ConnectionsConduitOptions } from "./adminConnectionsConduit.js";
 
@@ -131,9 +132,10 @@ const SQL_FIELDS: Record<string, string | string[]> = {
 };
 
 describe("Admin › Connections: naming a connection (the govuk tree)", () => {
-  it("CX10: access control, the form's read: a person the Conduit refuses the datasets gets the 404 page at either step, and nothing more is asked", async () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right names the right, where it was the 404 page.
+  it("CX10: access control, the form's read: a person the Conduit refuses the datasets is told the right at either step, and nothing more is asked", async () => {
     const w = await world({ rights: ["manage_people"] });
-    for (const path of [NEW, SQL]) expect(await isNotFound(w, await getAs(w, path)), path).toBe(true);
+    for (const path of [NEW, SQL]) expect(rightRefusalProblems(await getAs(w, path), "administer_system"), path).toEqual([]);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets"]);
     const holder = await world();
     await getAs(holder, SQL);
@@ -265,9 +267,9 @@ describe("Admin › Connections: naming a connection (the govuk tree)", () => {
     expect(writes(w.conduit)).toEqual([]);
   });
 
-  it("CX20: access control, the write: by a person without the right it is the 404 page and nothing is sent; with no anti-forgery token it is refused and nothing is sent", async () => {
+  it("CX20: access control, the write: by a person without the right the right is named and nothing is sent; with no anti-forgery token it is refused and nothing is sent", async () => {
     const w = await world({ rights: ["manage_people"] });
-    expect(await isNotFound(w, await post(w, SQL_FIELDS))).toBe(true);
+    expect(rightRefusalProblems(await post(w, SQL_FIELDS), "administer_system")).toEqual([]);
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();
     const bare = await request(holder.app).post(LIST).set("Cookie", holder.cookie).type("form").send(SQL_FIELDS);

@@ -42,6 +42,7 @@ import { FOOTER_HREFS, FOOTER_TEXTS } from "../support/footerStops.js";
 import { CONDUIT_DISABLED_DETAIL, DISABLED_ACCOUNT_WORDS } from "@ospreyflow/glass-shared";
 import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
 import type { AdminConduit, AdminConduitOptions } from "./adminPeopleConduit.js";
 
@@ -246,11 +247,14 @@ describe("the Admin index (the govuk tree)", () => {
     expect(navOf(planted)?.groups.find((g) => g.heading === "Policies")?.items[1]?.href).toBe("/admin?section=approval-rights");
   });
 
-  it("AX3: a person who holds none of the listed sections' rights gets the page of a path nothing serves", async () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): Admin offered to nobody says it needs an administration right, where it was the 404 page.
+  it("AX3: a person who holds none of the listed sections' rights is told Admin needs an administration right", async () => {
     const w = await world({ rights: ["create_case"] });
     const res = await getAs(w, INDEX);
     const nowhere = await getAs(w, NOWHERE);
-    expect(notFoundProblems(res, nowhere)).toEqual([]);
+    expect(res.status).toBe(403);
+    expect(textOf(res.text)).toContain("Admin needs an administration right, such as Manage people or Administer system.");
+    expect(res.text).not.toContain('class="admin-nav"');
     expect(calls(w.conduit)).toEqual(["GET /v1/me/rights"]);
     // Planted: an index drawn empty, saying there are no sections.
     const empty = { status: 200, text: nowhere.text.replace("That page could not be found.", "There are no sections for you.") };
@@ -261,10 +265,10 @@ describe("the Admin index (the govuk tree)", () => {
 // ------------------------------------------------------------------------------------------------ access control and addresses
 
 describe("who may open a section, and which addresses are pages", () => {
-  it("AX4: a person without the right who opens People by its address: the Conduit is asked and refuses, the 404 page, and nothing more is asked", async () => {
+  it("AX4: a person without the right who opens People by its address: the Conduit is asked and refuses, the right named, and nothing more is asked", async () => {
     const w = await world({ rights: [ADMINISTER_SYSTEM] });
     const res = await getAs(w, PEOPLE);
-    expect(notFoundProblems(res, await getAs(w, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(res, "manage_people")).toEqual([]);
     expect(calls(w.conduit)).toEqual(["GET /v1/admin/people"]);
   });
 

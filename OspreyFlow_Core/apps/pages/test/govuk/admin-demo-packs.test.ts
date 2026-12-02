@@ -23,6 +23,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { ADMINISTER_SYSTEM, demoPacksConduit, packsBody } from "./adminDemoPacksConduit.js";
 import type { Canned, DemoPacksConduit } from "./adminDemoPacksConduit.js";
 
@@ -87,9 +88,10 @@ describe("Admin › Demo packs (the govuk tree)", () => {
     expect(second).toContain(ADMIN_DEMO_PACKS_WORDS.download("Depot", 12, true));
   });
 
-  it("DP2: a person without the right to administer the system: the list refused, the 404 page, nothing drawn", async () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right names the right, where it was the 404 page.
+  it("DP2: a person without the right to administer the system: the list refused, the right named, nothing drawn", async () => {
     const w = await world({ rights: ["manage_models"] });
-    expect(notFoundProblems(await getAs(w, SECTION), await getAs(w, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(await getAs(w, SECTION), "administer_system")).toEqual([]);
     expect(w.conduit.calls).toEqual(["GET /v1/admin/demo-packs"]);
     expect(notFoundProblems(await getAs(await world(), `${SECTION}&pack=supplier-orders`), await getAs(w, NOWHERE))).toEqual([]);
   });

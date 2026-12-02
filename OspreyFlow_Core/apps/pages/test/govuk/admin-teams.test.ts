@@ -26,6 +26,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { buttonsIn, choicesOf, errorSummaryOf, fieldOf, legendsIn } from "../batch5/support/read.js";
 import { CHANGED_BY, MANAGE_PEOPLE, rolesConduit } from "./adminRolesConduit.js";
 import type { CustomRoleWorld, PersonWorld, RolesConduit, RolesConduitOptions } from "./adminRolesConduit.js";
@@ -93,9 +94,11 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
 const radios = (html: string, name: string): string[] => choicesOf(html, name).map((c) => `${c.label}${c.checked ? " (chosen)" : ""}`);
 
 describe("Admin › Roles' teams (the govuk tree)", () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AR13: access control: a role's page, and its team, for a reader the Conduit refuses is the 404 page; a role it does not hold too", async () => {
     const w = await world({ rights: ["administer_system"] });
-    expect(await isNotFound(w, await getAs(w, DESK))).toBe(true);
+    expect(rightRefusalProblems(await getAs(w, DESK), "manage_people")).toEqual([]);
     expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/roles"]);
     const holder = await world();
     expect(await isNotFound(holder, await getAs(holder, `${ROLES}&role=role-nowhere`))).toBe(true);
@@ -205,6 +208,8 @@ describe("Admin › Roles' teams (the govuk tree)", () => {
     }
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AR20: access control: every team write by a reader without the right is the 404 page, and nothing is written; a lead for a role that is no team too", async () => {
     const w = await world({ rights: ["administer_system"] });
     const tries: Record<string, string>[] = [
@@ -214,7 +219,7 @@ describe("Admin › Roles' teams (the govuk tree)", () => {
       { action: "end-cover", role: "role-desk" },
     ];
     for (const fields of tries) {
-      expect(await isNotFound(w, await post(w, fields)), fields["action"]).toBe(true);
+      expect(rightRefusalProblems(await post(w, fields), "manage_people"), fields["action"]).toEqual([]);
     }
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();

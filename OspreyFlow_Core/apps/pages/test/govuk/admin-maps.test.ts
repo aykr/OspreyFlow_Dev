@@ -22,6 +22,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { MANAGE_GEOSPATIAL, mapsConduit, mapsHistoryBody, mapsViewBody } from "./adminMapsConduit.js";
 import type { MapsConduit, MapsConduitOptions } from "./adminMapsConduit.js";
 import type * as Real from "@ospreyflow/glass-shared";
@@ -102,9 +103,11 @@ describe("Admin › Maps (the govuk tree)", () => {
     expect(textOf(mainOf(res.text))).toContain(ADMIN_MAPS_WORDS.changedHere);
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("MG2: a person without the right: the view refused, the 404 page, the history not asked", async () => {
     const w = await world({ rights: ["administer_system"] });
-    expect(notFoundProblems(await getAs(w, SECTION), await getAs(w, NOWHERE))).toEqual([]);
+    expect(rightRefusalProblems(await getAs(w, SECTION), "manage_geospatial")).toEqual([]);
     expect(calls(w.conduit)).toEqual(["GET /v1/admin/maps"]);
   });
 

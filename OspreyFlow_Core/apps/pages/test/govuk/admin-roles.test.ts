@@ -29,6 +29,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { buttonsIn, choicesOf, errorSummaryOf, fieldOf, legendsIn, rowsIn, tablesIn } from "../batch5/support/read.js";
 import { CHANGED_BY, MANAGE_PEOPLE, rolesConduit } from "./adminRolesConduit.js";
 import type { CustomRoleWorld, RolesConduit, RolesConduitOptions } from "./adminRolesConduit.js";
@@ -122,14 +123,16 @@ describe("Admin › Roles (the govuk tree)", () => {
     expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/roles", "/v1/me/rights", "/v1/me/rights", "/v1/handling-scheme"]);
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AR2: access control: a reader the Conduit refuses gets the 404 page, and the side navigation never offers Roles to them", async () => {
     const w = await world({ rights: ["administer_system"] });
-    expect(await isNotFound(w, await getAs(w, ROLES))).toBe(true);
+    expect(rightRefusalProblems(await getAs(w, ROLES), "manage_people")).toEqual([]);
     expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/roles"]);
     // The form's pages too: the catalogue decides, and the giver's rights are not asked.
     for (const q of ["&role=new", "&role=new&copy=analyst", "&role=role-north&edit=1"]) {
       w.conduit.calls.splice(0);
-      expect(await isNotFound(w, await getAs(w, `${ROLES}${q}`)), q).toBe(true);
+      expect(rightRefusalProblems(await getAs(w, `${ROLES}${q}`), "manage_people"), q).toEqual([]);
       expect(w.conduit.calls.map((c) => c.url), q).toEqual(["/v1/admin/roles"]);
     }
     const index = await getAs(w, "/admin");
@@ -139,9 +142,11 @@ describe("Admin › Roles (the govuk tree)", () => {
     expect(mainOf((await getAs(holder, "/admin")).text)).toContain('<a href="/admin?section=roles">Roles</a>');
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AR3: access control: the versions of a role for a reader the Conduit refuses, or of a role it does not hold, are the 404 page", async () => {
     const w = await world({ rights: ["administer_system"] });
-    expect(await isNotFound(w, await getAs(w, `${ROLES}&role=role-north&versions=1`))).toBe(true);
+    expect(rightRefusalProblems(await getAs(w, `${ROLES}&role=role-north&versions=1`), "manage_people")).toEqual([]);
     expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/roles/role-north/versions"]);
     const holder = await world();
     expect(await isNotFound(holder, await getAs(holder, `${ROLES}&role=role-nowhere&versions=1`))).toBe(true);
@@ -253,11 +258,13 @@ describe("Admin › Roles (the govuk tree)", () => {
     expect(w.conduit.calls.map((c) => c.url)).toEqual(["/v1/admin/roles/role-north/versions", "/v1/me/rights", "/v1/me/rights", "/v1/handling-scheme"]);
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("AR10: access control: a write by a reader without the right is the 404 page, and nothing is written", async () => {
     const w = await world({ rights: ["administer_system"] });
     const tries: Record<string, string | string[]>[] = [{ action: "save", name: "Southern desk", rights: ["read_reports"] }, { action: "save", role: "role-north", name: "Northern desk", rights: ["read_reports"] }];
     for (const fields of tries) {
-      expect(await isNotFound(w, await post(w, fields))).toBe(true);
+      expect(rightRefusalProblems(await post(w, fields), "manage_people")).toEqual([]);
     }
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();

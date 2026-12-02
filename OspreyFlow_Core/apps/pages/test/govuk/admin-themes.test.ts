@@ -33,6 +33,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { ADMINISTER_SYSTEM, ANSWERS, IDENTITY_WORDS, logoFile, themesConduit, WIDER_TABLE, wideRefusal } from "./adminThemesConduit.js";
 import type { ThemesConduit, ThemesConduitOptions } from "./adminThemesConduit.js";
 import { choicesOf, errorSummaryOf, fieldError, fieldOf } from "../batch5/support/read.js";
@@ -126,13 +127,15 @@ describe("Admin › Themes (the govuk tree)", () => {
     expect(calls(w.conduit).every((c) => c === "GET /v1/me/rights")).toBe(true);
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("TH30: the Conduit decides even so: a holder whose write the Conduit refuses 403 gets the 404 page, and no banner", async () => {
     const refusedAll = { status: 403, body: { detail: { error: "right_required", right: ADMINISTER_SYSTEM } } };
     const w = await world({ answers: { "PUT /v1/appearance": refusedAll, "PUT /v1/appearance/logo": refusedAll, "DELETE /v1/appearance/logo": refusedAll } });
     const nowhere = await getAs(w, NOWHERE);
-    expect(notFoundProblems(await post(w, FULL), nowhere)).toEqual([]);
-    expect(notFoundProblems(await upload(w, "deliveries-unit.png", logoFile("deliveries-unit.png")), nowhere)).toEqual([]);
-    expect(notFoundProblems(await post(w, { action: "remove-logo", confirm: "yes" }), nowhere)).toEqual([]);
+    expect(rightRefusalProblems(await post(w, FULL), ADMINISTER_SYSTEM)).toEqual([]);
+    expect(rightRefusalProblems(await upload(w, "deliveries-unit.png", logoFile("deliveries-unit.png")), ADMINISTER_SYSTEM)).toEqual([]);
+    expect(rightRefusalProblems(await post(w, { action: "remove-logo", confirm: "yes" }), ADMINISTER_SYSTEM)).toEqual([]);
     const after = await getAs(w, SECTION);
     expect(textOf(mainOf(after.text))).not.toContain(ADMIN_THEMES_WORDS.saved);
   });

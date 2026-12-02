@@ -29,6 +29,7 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { buttonsIn, formsIn, headsIn, rowsIn } from "../batch5/support/read.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { announced } from "../kit/pageRules.js";
 import { ADMINISTER_SYSTEM, NAMED_BY, connectionsConduit } from "./adminConnectionsConduit.js";
 import type { ConnectionWorld, ConnectionsConduit, ConnectionsConduitOptions } from "./adminConnectionsConduit.js";
@@ -133,9 +134,10 @@ describe("Admin › Connections (the govuk tree)", () => {
     expect(navLabels(res.text)).toContain("Connections");
   });
 
-  it("CX2: access control, the list: a person without the right gets the 404 page, the datasets are never asked, and Connections is never offered", async () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right names the right, where it was the 404 page.
+  it("CX2: access control, the list: a person without the right is told the right, the datasets are never asked, and Connections is never offered", async () => {
     const w = await world({ rights: ["manage_people"] });
-    expect(await isNotFound(w, await getAs(w, CONNECTIONS))).toBe(true);
+    expect(rightRefusalProblems(await getAs(w, CONNECTIONS), ADMINISTER_SYSTEM)).toEqual([]);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/connections"]);
     expect(navLabels((await getAs(w, "/admin")).text)).not.toContain("Connections");
   });
@@ -182,9 +184,9 @@ describe("Admin › Connections (the govuk tree)", () => {
     expect(rowsOf(broken.text)[1]?.[5]).toBe(`Test connection: Supplier database Not connected ${W.notTested}`);
   });
 
-  it("CX7: access control, the test: by a person without the right it is the 404 page and no test is sent; so is a connection the list does not hold, Files, or an action the section has not", async () => {
+  it("CX7: access control, the test: by a person without the right the right is named and no test is sent; a connection the list does not hold, Files, or an action the section has not is the 404 page", async () => {
     const w = await world({ rights: ["manage_people"] });
-    expect(await isNotFound(w, await test(w, "conn-sql"))).toBe(true);
+    expect(rightRefusalProblems(await test(w, "conn-sql"), ADMINISTER_SYSTEM)).toEqual([]);
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();
     for (const res of [await test(holder, "conn-nowhere"), await test(holder, "conn-files"), await post(holder, { action: "rename", connection: "conn-sql" })]) {
@@ -192,9 +194,9 @@ describe("Admin › Connections (the govuk tree)", () => {
     }
     expect(writes(holder.conduit)).toEqual([]);
     for (const path of [`${CONNECTIONS}&connection=conn-sql`, `${CONNECTIONS}&x=1`]) expect(await isNotFound(holder, await getAs(holder, path)), path).toBe(true);
-    // The right withdrawn between the list and the test: the Conduit's 403 at the test is the 404 page too, never a result.
+    // The right withdrawn between the list and the test: the Conduit's 403 at the test names the right, never a result.
     const withdrawn = await world({ test_refused: true });
-    expect(await isNotFound(withdrawn, await test(withdrawn, "conn-sql"))).toBe(true);
+    expect(rightRefusalProblems(await test(withdrawn, "conn-sql"), ADMINISTER_SYSTEM)).toEqual([]);
   });
 
   it("CX8: a test with no anti-forgery token is refused and sends nothing", async () => {

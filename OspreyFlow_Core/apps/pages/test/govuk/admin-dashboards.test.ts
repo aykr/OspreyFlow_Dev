@@ -42,6 +42,7 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { bannerWords, buttonsIn, choicesOf, errorSummaryOf, fieldOf, legendOf, rowsIn } from "../batch5/support/read.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { FAKE_DASHBOARD_SECRET, MANAGE_DASHBOARDS, dashboardsConduit } from "./adminDashboardsConduit.js";
 import type { DashboardWorld, DashboardsConduit, DashboardsConduitOptions } from "./adminDashboardsConduit.js";
 
@@ -134,16 +135,17 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     expect(navLabels(res.text)).toContain("Dashboard identities");
   });
 
-  it("DI2: access control, the list: a person without the right gets the 404 page, the sign-in kind is never asked, and Dashboard identities is never offered", async () => {
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right names the right, where it was the 404 page.
+  it("DI2: access control, the list: a person without the right is told the right, the sign-in kind is never asked, and Dashboard identities is never offered", async () => {
     const w = await world({ rights: ["administer_system"] });
-    expect(await isNotFound(w, await getAs(w, LIST))).toBe(true);
+    expect(rightRefusalProblems(await getAs(w, LIST), MANAGE_DASHBOARDS)).toEqual([]);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/dashboards"]);
     expect(navLabels((await getAs(w, "/admin")).text)).not.toContain("Dashboard identities");
   });
 
-  it("DI3: access control, the register form's reads: the sign-in kind decides first; for a person the Conduit refuses it, the form is the 404 page and the scheme is never asked", async () => {
+  it("DI3: access control, the register form's reads: the sign-in kind decides first; for a person the Conduit refuses it, the right is named and the scheme is never asked", async () => {
     const w = await world({ rights: ["administer_system"] });
-    expect(await isNotFound(w, await getAs(w, NEW))).toBe(true);
+    expect(rightRefusalProblems(await getAs(w, NEW), MANAGE_DASHBOARDS)).toEqual([]);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/dashboards/sign-in"]);
     const holder = await world();
     const res = await getAs(holder, NEW);
@@ -233,10 +235,10 @@ describe("Admin › Dashboard identities (the govuk tree)", () => {
     expect(refused.text).not.toContain("reporting_mart_unreachable");
   });
 
-  it("DI8: access control, the writes: a register or a remove by a person without the right is the 404 page and nothing is sent; so is a remove of an identity the list does not hold, or an action the section has not", async () => {
+  it("DI8: access control, the writes: a register or a remove by a person without the right names the right and nothing is sent; a remove of an identity the list does not hold, or an action the section has not, is the 404 page", async () => {
     const w = await world({ rights: ["administer_system"] });
     for (const res of [await register(w), await post(w, { action: "remove", dashboard: "osprey-dashboard-orders" }), await getAs(w, REMOVE_ORDERS)]) {
-      expect(await isNotFound(w, res)).toBe(true);
+      expect(rightRefusalProblems(res, MANAGE_DASHBOARDS)).toEqual([]);
     }
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();

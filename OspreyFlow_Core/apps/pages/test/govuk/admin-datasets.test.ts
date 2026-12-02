@@ -29,6 +29,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { rightRefusalProblems } from "../batch5/support/refusal.js";
 import { bannerWords, buttonsIn, choicesOf, errorSummaryOf, headsIn, legendOf, rowsIn } from "../batch5/support/read.js";
 import { ADMINISTER_SYSTEM, COMPOSITE_WORDS, datasetsConduit } from "./adminDatasetsConduit.js";
 import type { DatasetWorld, DatasetsConduit, DatasetsConduitOptions } from "./adminDatasetsConduit.js";
@@ -118,18 +119,22 @@ describe("Admin › Datasets (the govuk tree)", () => {
     expect(navLabels(res.text)).toContain("Datasets");
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("DS2: access control, the list: a person without the right to administer the system gets the 404 page, and is never offered Datasets", async () => {
     const w = await world({ rights: ["manage_people"] });
-    expect(await isNotFound(w, await getAs(w, DATASETS))).toBe(true);
+    expect(rightRefusalProblems(await getAs(w, DATASETS), "administer_system")).toEqual([]);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets"]);
     const people = await getAs(w, "/admin");
     expect(navLabels(people.text)).not.toContain("Datasets");
     expect(navLabels((await getAs(await world(), "/admin")).text)).toContain("Datasets");
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("DS3: access control, the Authors: the same person at a dataset's page gets the 404 page, and the Authors are never asked", async () => {
     const w = await world({ rights: ["manage_people"] });
-    expect(await isNotFound(w, await getAs(w, SUPPLIERS))).toBe(true);
+    expect(rightRefusalProblems(await getAs(w, SUPPLIERS), "administer_system")).toEqual([]);
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets"]);
     // A holder: the list, then the Authors, then (since slice AD3j) the linked cases, then the rights.
     const holder = await world();
@@ -242,10 +247,12 @@ describe("Admin › Datasets (the govuk tree)", () => {
     expect(textOf(mainOf((await getAs(unitless, SUPPLIERS)).text))).toContain(ADMIN_DATASETS_WORDS.otherUnit("Suppliers", "North unit"));
   });
 
+  // 0.7.5 batch 5 (slice A11; REQ-044): a refusal for want of a right now names the right (rightRefusalProblems); "the 404 page" in this
+  // title stays true only for an item the person may not see, a write the section has not, or a refusal that is not the right's.
   it("DS9: access control, the writes: by a person without the right each is the 404 page and nothing is written; so is a write to a dataset not in the list, or an action the section has not", async () => {
     const w = await world({ rights: ["manage_people"] });
     for (const fields of SUPPLIER_WRITES) {
-      expect(await isNotFound(w, await post(w, fields)), fields["action"]).toBe(true);
+      expect(rightRefusalProblems(await post(w, fields), "administer_system"), fields["action"]).toEqual([]);
     }
     expect(writes(w.conduit)).toEqual([]);
     const holder = await world();
