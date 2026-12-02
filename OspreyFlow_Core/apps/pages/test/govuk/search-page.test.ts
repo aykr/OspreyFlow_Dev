@@ -10,6 +10,8 @@
  *  - a date of the filter as one box, or its day, month and year not one group on one line with a legend and a hint (REQ-013)       -> SR2a
  *  - a date's parts lost from the form after a search by the form, or a refused date not linked to its own day field               -> SR2b
  *  - (what the Conduit is sent from the parts is `search.test.ts` SP1's, which reads the body)
+ *  - an add from a hit that leaves the person with no way back to the same search, with its words (REQ-069)                       -> SR3a
+ *  - the add's message not naming what was added and what to do next, not announced, set over the results, or said twice (REQ-028) -> SR3b
  */
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -18,10 +20,11 @@ import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { checkPage } from "../kit/pageRules.js";
+import { announced, checkPage } from "../kit/pageRules.js";
 import { closeAll, openPage, recording } from "../kit/page.js";
 import type { Answer, OpenedPage, Recording } from "../kit/page.js";
 import { submit } from "../kit/scriptsOff.js";
+import { request } from "../support/http.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CASE = "c-quay";
@@ -160,5 +163,58 @@ describe("the date filter as a day, a month and a year (REQ-013)", () => {
     expect(d.getElementById("search-from-error")?.textContent).toContain("The From date must be a real date");
     expect(datesOf(refused)[0]?.fields.map(([, , value]) => value)).toEqual(["31", "2", "2026"]);
     await checkPage(refused);
+  });
+});
+
+/** The first hit's *Add to the case's graph* (its button's words: each hit's own name is its label for a screen reader). */
+const addFirst = (page: OpenedPage): Promise<OpenedPage> => submit(page, { button: "Add to the case's graph" }, {});
+
+/** Where the add's message sits: inside the main landmark, before the table of results, and not a dialog or a pop-over. */
+function messagePlace(page: OpenedPage, words: string): string {
+  const d = doc(page);
+  const main = d.querySelector("main") as HTMLElement;
+  const holder = Array.from(main.querySelectorAll("p, div")).find((el) => (el.textContent ?? "").replace(/\s+/g, " ").includes(words) && el.querySelector("p, div") === null);
+  if (!holder) return "not on the page";
+  if (holder.closest("dialog, [role='dialog'], [popover]")) return "in a dialog";
+  const table = main.querySelector("table");
+  if (table && !(holder.compareDocumentPosition(table) & 4)) return "after the results";
+  return "before the results";
+}
+
+describe("after Add to the case's graph (REQ-069 and REQ-028)", () => {
+  it("SR3a: the add leaves the person on the same search, with its words, and a link that opens the case's graph", async () => {
+    const page = await openPage(RESULTS, { recording: "search-results" });
+    page.conduit.calls.splice(0);
+    const after = await addFirst(page);
+    expect(page.conduit.calls.filter((c) => c === ADD)).toHaveLength(1);
+    // The fault confirmed on 2 December: the add went to the case's graph, whose page links only to Home.
+    expect(after.url).toBe(RESULTS);
+    expect(after.status).toBe(200);
+    expect(doc(after).querySelector("main table caption")?.textContent).toContain("Results for ‘harbour’");
+    expect((doc(after).querySelector("main input[name='q']") as HTMLInputElement).value).toBe("harbour");
+    const graph = Array.from(doc(after).querySelectorAll("main a")).find((a) => (a.textContent ?? "").trim() === "Open the case's graph");
+    expect(graph?.getAttribute("href")).toBe(`/cases/graph?case=${CASE}`);
+    await checkPage(after);
+  });
+
+  it("SR3b: the message names what was added, or what could not be and that nothing needs doing; it is announced, sits before the results, and is said once", async () => {
+    const added = await addFirst(await openPage(RESULTS, { recording: "search-results" }));
+    const addedWords = "Harbour office has been added to the case's graph.";
+    expect(announced(added.html)).toContain(addedWords);
+    expect(messagePlace(added, addedWords)).toBe("before the results");
+    await checkPage(added);
+    const again = await request(added.app).get(RESULTS).set("Cookie", added.cookie);
+    expect(again.text).not.toContain("has been added");
+
+    const notShown = changed({ request: ADD, status: 200, body: { not_shown: 1, outcome: { delta: { nodes: [], links: [] } } } });
+    const refused = await addFirst(await openPage(RESULTS, { recording: notShown }));
+    const refusedWords = "Harbour office could not be added to the case's graph. Nothing has changed, and there is nothing you need to do.";
+    expect(refused.url).toBe(RESULTS);
+    expect(announced(refused.html)).toContain(refusedWords);
+    expect(messagePlace(refused, refusedWords)).toBe("before the results");
+    expect(refused.text).not.toMatch(/nd-harbour|hidden|not found|not shown/i);
+    await checkPage(refused);
+    const later = await request(refused.app).get(RESULTS).set("Cookie", refused.cookie);
+    expect(later.text).not.toContain("could not be added");
   });
 });
