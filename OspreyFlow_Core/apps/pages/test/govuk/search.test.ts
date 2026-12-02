@@ -949,7 +949,8 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     // Every line the page can say of a refusal is one a case above asks for: a new line with no case fails here.
     const lines = Object.values(SEARCH_WORDS.errors).map((line) => (typeof line === "function" ? line(200) : line));
     expect([...new Set([...refusals, ...shapes].map((each) => each.message).filter((said) => lines.includes(said)))].sort()).toEqual([...lines].sort());
-  });
+    // Twelve worlds, each a server and a page: past five seconds in a loaded run.
+  }, 30_000);
 
   it("SP7: no level, another unit, no such case, a level too low: the very page of a path nothing serves; no right to investigate: said, alike for every case", async () => {
     // REQ-044 (0.7.5): the want of the right is said in words with whom to ask, a 403, never the 404 page. The route checks it before

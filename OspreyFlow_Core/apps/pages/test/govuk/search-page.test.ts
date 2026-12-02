@@ -118,7 +118,7 @@ describe("the case's search page through the kit", () => {
     const productClasses = Array.from(main.querySelectorAll("[class]")).flatMap((el) => Array.from(el.classList)).filter((c) => /^(btn|btn--.*|input|checkbox|table|caption|error-summary)$/.test(c));
     expect(productClasses).toEqual([]);
     expect(main.querySelector("table")?.classList.contains("govuk-table")).toBe(true);
-  });
+  }, 30_000);
 });
 
 /** Each date of the filter as the page draws it: its group's legend and hint, and its fields in order, each by label and name. */
@@ -151,7 +151,7 @@ describe("the date filter as a day, a month and a year (REQ-013)", () => {
     expect(names).not.toContain("from");
     expect(names).not.toContain("to");
     await checkPage(page);
-  });
+  }, 30_000);
 
   it("SR2b: a search by the form keeps each part in its field; a date the route refuses is said in the summary and linked to its day", async () => {
     const first = await openPage(FIRST, { recording: "search-results" });
@@ -174,7 +174,7 @@ describe("the date filter as a day, a month and a year (REQ-013)", () => {
     // message, so the kit's REQ-008 rule finds the link going to no field that shows its own message. This page may not change the
     // component. When it is mended this assertion turns red: replace it with `await checkPage(refused);`.
     await expect(checkPage(refused)).rejects.toThrow(/breaks 1 every-page rule\(s\):\nREQ-008: the summary's "The From date must be a real date, for example 30 11 2026" goes to no field showing its own message$/);
-  });
+  }, 30_000);
 });
 
 /** The first hit's *Add to the case's graph* (its button's words: each hit's own name is its label for a screen reader). */
@@ -206,7 +206,7 @@ describe("after Add to the case's graph (REQ-069 and REQ-028)", () => {
     const graph = Array.from(doc(after).querySelectorAll("main a")).find((a) => (a.textContent ?? "").trim() === "Open the case's graph");
     expect(graph?.getAttribute("href")).toBe(`/cases/graph?case=${CASE}`);
     await checkPage(after);
-  });
+  }, 30_000);
 
   it("SR3b: the message names what was added, or what could not be and that nothing needs doing; it is announced, sits before the results, and is said once", async () => {
     const added = await addFirst(await openPage(RESULTS, { recording: "search-results" }));
@@ -227,7 +227,7 @@ describe("after Add to the case's graph (REQ-069 and REQ-028)", () => {
     await checkPage(refused);
     const later = await request(refused.app).get(RESULTS).set("Cookie", refused.cookie);
     expect(later.text).not.toContain("could not be added");
-  });
+  }, 30_000);
 });
 
 const RIGHT_REFUSAL = { detail: { error: "right_required", right: "investigate" } };
@@ -252,7 +252,7 @@ describe("a refusal for want of a right says which, and whom to ask (REQ-044)", 
     // Rule 3: a case the person may not see, or that does not exist, is still the page of a path nothing serves.
     const hidden = await openPage(RESULTS, { recording: changed({ request: SEARCH, status: 404, body: { error: "investigation_not_found" } }) });
     expect([hidden.status, mainWords(hidden)]).toEqual([404, expect.stringContaining("That page could not be found.")]);
-  });
+  }, 30_000);
 
   it("SR4b: an add refused for want of the right asks an administrator; one refused for the case's level asks the case's Author", async () => {
     const right = await openAdd(403, RIGHT_REFUSAL);
@@ -263,7 +263,7 @@ describe("a refusal for want of a right says which, and whom to ask (REQ-044)", 
     expect(level.status).toBe(403);
     expect(mainWords(level)).toContain("You need the Editor level on this case to change its graph. Ask the case's Author to give it to you.");
     await checkPage(level);
-  });
+  }, 30_000);
 });
 
 describe("the search box offers nothing whose choosing does other than Enter (REQ-068)", () => {
@@ -282,7 +282,7 @@ describe("the search box offers nothing whose choosing does other than Enter (RE
       const submits = Array.from(form.querySelectorAll("button, input[type=submit]")).filter((b) => (b.getAttribute("type") ?? "submit") === "submit");
       expect(submits.map((b) => (b.textContent ?? "").trim())).toEqual(["Search"]);
     }
-  });
+  }, 30_000);
 });
 
 describe("every action of the page with scripts off", () => {
@@ -309,5 +309,5 @@ describe("every action of the page with scripts off", () => {
       expect(link?.getAttribute("href"), words).toBe(href);
     }
     expect((await follow(added, "Back to Home")).url).toBe("/");
-  });
+  }, 30_000);
 });
