@@ -11,8 +11,8 @@ What a mistake would do, and the case that catches it:
   `test_a_node_above_the_principals_clearance_is_told_held_exactly_as_a_miss`;
 - the rows told cut short silently (rule 2), or every row of a large sample told:
   `test_only_the_first_rows_are_told_and_the_report_says_how_many`;
-- a matched value shown to a reader who may not clear the source:
-  `test_a_reader_who_may_not_clear_the_source_sees_the_value_shape_masked`;
+- a row's outcome or matched value given to a reader who may not clear the source:
+  `test_a_reader_who_may_not_clear_the_source_is_told_no_row`;
 - the generated TypeScript without the new shape: `test_the_generated_typescript_carries_the_row_outcomes`.
 
 Synthetic suppliers and their contacts only."""
@@ -30,7 +30,11 @@ from services.ingest.engine import ROW_OUTCOME_ROWS, dry_run_recipe
 
 from schemas.domain import Principal
 from schemas.ingest import RowTemplate, StudioRecipeDraft, StudioRecipeStatus
-from tests.ingest.recipe_test_support import ValidatingGraph
+from services.ingest.recipe_rules import RecipeRuleError
+from tests.ingest.recipe_test_support import (  # noqa: F401 (the autouse fixture)
+    ValidatingGraph,
+    local_staging,
+)
 from tests.ingest.test_use_it_only import (
     GENERATED,
     LOADER,
@@ -115,16 +119,16 @@ def _secret_draft() -> StudioRecipeDraft:
 
 
 @pytest.mark.usefixtures("_reports")
-async def test_a_reader_who_may_not_clear_the_source_sees_the_value_shape_masked() -> None:
+async def test_a_reader_who_may_not_clear_the_source_is_told_no_row() -> None:
+    """Rule 3: a reader who may not clear the source's own marking is given nothing of the run (Test withheld, as it already
+    is), so no row's outcome and no matched value reach them; a reader who may is told each row with its value."""
     official = Principal(id="author-o", clearance="OFFICIAL", org_unit="unit-1")
     cleared = Principal(id="author-s", clearance="SECRET", org_unit="unit-1")
-    masked = await run_verify(_secret_draft(), official, SCHEME, ValidatingGraph(ONTOLOGY), ONTOLOGY)  # type: ignore[arg-type]
+    with pytest.raises(RecipeRuleError):
+        await run_verify(_secret_draft(), official, SCHEME, ValidatingGraph(ONTOLOGY), ONTOLOGY)  # type: ignore[arg-type]
     plain = await run_verify(_secret_draft(), cleared, SCHEME, ValidatingGraph(ONTOLOGY), ONTOLOGY)  # type: ignore[arg-type]
-    assert masked.values_masked is True
-    assert [o.value for o in plain.row_outcomes] == ["Open report", "Second report"]
-    assert [o.outcome for o in masked.row_outcomes] == ["created", "created"]
-    assert all(o.value not in {"Open report", "Second report"} and o.value for o in masked.row_outcomes)
-    assert masked.row_outcome_rows == 2
+    assert [(o.outcome, o.value) for o in plain.row_outcomes] == [("created", "Open report"), ("created", "Second report")]
+    assert plain.row_outcome_rows == 2
 
 
 def test_the_generated_typescript_carries_the_row_outcomes() -> None:

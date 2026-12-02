@@ -81,6 +81,7 @@ from schemas.domain import (
 )
 from schemas.ingest import (
     HANDLING_BINDABLE,
+    VerifyRowOutcome,
     DeduplicateConfig,
     FieldBinding,
     LoadReport,
@@ -441,6 +442,28 @@ async def _use_it_only_miss(
             reason=use_it_only_reason(entity, properties),
         )
     return None
+
+
+def _held_outcome(
+    staged_row: StagedRow, item: str, recipe: Recipe, ontology: OntologySchema
+) -> VerifyRowOutcome:
+    """Slice 12: the "use it only" item a row would be held for, with the value it was looked for by."""
+    for staged_entity in staged_row.entities:
+        if staged_entity.ref != item:
+            continue
+        resolved = _staged_entity_to_resolved(staged_entity, recipe)
+        entity = resolved.entity
+        value: str | None = None
+        if resolved.properties is not None:
+            own_text = (
+                resolved.content["value"] if holds_own_text(entity) and resolved.content else None
+            )
+            key = _match_key(entity, _coerced_properties(entity, resolved.properties, ontology, own_text))
+            value = None if key is None else str(key[2])
+        return VerifyRowOutcome(
+            row_index=staged_row.row_index, item=item, type=entity.type, outcome="held", value=value
+        )
+    return VerifyRowOutcome(row_index=staged_row.row_index, item=item, outcome="held")
 
 
 def _held_by_item(unmatched: Sequence[UnmatchedRow]) -> dict[str, int]:
@@ -2174,6 +2197,10 @@ def _as_str(value: object) -> str | None:
 # below re-derives or loosens it.
 
 
+#: Batch 1 of 0.7.5, slice 12: how many of the sample's first rows Test tells item by item.
+ROW_OUTCOME_ROWS = 10
+
+
 @dataclass
 class DryRunEntityCount:
     created: int = 0
@@ -2209,6 +2236,9 @@ class DryRunResult:
     #: IS4f: the rows a load would hold because a "use it only" item is not found, by item. Test
     #: holds nothing; it says what the load would.
     would_hold: dict[str, int] = field(default_factory=dict)
+    #: Slice 12: each item of the first `ROW_OUTCOME_ROWS` rows, found, created or held, and the rows they cover.
+    row_outcomes: list[VerifyRowOutcome] = field(default_factory=list)
+    row_outcome_rows: int = 0
 
 
 @dataclass
@@ -2235,6 +2265,8 @@ class _DryRunState:
     fuzzy: Any = None
     #: IS4f: the rows a load would hold because a "use it only" item is not found, by item.
     would_hold: dict[str, int] = field(default_factory=dict)
+    #: Slice 12: the value the last entity was matched on, as `_dry_run_entity` keyed it.
+    last_match: str | None = None
 
 
 def _fuzzy_problems(recipe: Recipe) -> None:
@@ -2313,6 +2345,7 @@ async def _dry_run_entity(
     own_text = resolved.content["value"] if holds_own_text(entity) and resolved.content else None
     properties = _coerced_properties(entity, resolved.properties, state.ontology, own_text)
     match_key = _match_key(entity, properties)
+    state.last_match = None if match_key is None else str(match_key[2])
     counts = state.entities_by_type.setdefault(entity.type, DryRunEntityCount())
 
     if match_key is not None:
@@ -2512,6 +2545,8 @@ async def dry_run_recipe(
         row_refs=row_refs,
         fuzzy=_fuzzy_plan(recipe, sample),
     )
+    row_outcomes: list[VerifyRowOutcome] = []
+    row_outcome_rows = 0
     for staged_row in staged_rows:
         miss = await _use_it_only_miss(
             staged_row,
@@ -2522,8 +2557,13 @@ async def dry_run_recipe(
             local_index=state.local_index,
             found=lambda node: state.nodes.__setitem__(node.id, node),
         )
+        told = staged_row.row_index < ROW_OUTCOME_ROWS
+        if told:
+            row_outcome_rows += 1
         if miss is not None:
             state.would_hold[miss.item] = state.would_hold.get(miss.item, 0) + 1
+            if told:
+                row_outcomes.append(_held_outcome(staged_row, miss.item, recipe, ontology))
             continue
         refs: dict[str, NodeId] = {}
         handlings: dict[str, Handling] = {}
@@ -2534,11 +2574,22 @@ async def dry_run_recipe(
                     recipe.defaults.handling, _row_override(resolved_entity, resolved_entity.entity)
                 )
             )
+            made_before = len(state.created_node_ids)
             node_id = await _dry_run_entity(
                 resolved_entity, row_index=staged_row.row_index, state=state
             )
             if node_id is not None:
                 refs[staged_entity.ref] = node_id
+                if told:
+                    row_outcomes.append(
+                        VerifyRowOutcome(
+                            row_index=staged_row.row_index,
+                            item=staged_entity.ref,
+                            type=resolved_entity.entity.type,
+                            outcome="created" if len(state.created_node_ids) > made_before else "found",
+                            value=state.last_match,
+                        )
+                    )
         for staged_edge in staged_row.edges:
             resolved_edge = _staged_edge_to_resolved(staged_edge)
             _dry_run_edge(resolved_edge, refs, row_index=staged_row.row_index, state=state)
@@ -2562,6 +2613,8 @@ async def dry_run_recipe(
         rows_deduplicated=rows_deduplicated,
         rows_already_loaded=resolved.rows_already_loaded,
         would_hold=state.would_hold,
+        row_outcomes=row_outcomes,
+        row_outcome_rows=row_outcome_rows,
         entities_by_type=state.entities_by_type,
         edges_by_type=state.edges_by_type,
         rejections=rejections,
