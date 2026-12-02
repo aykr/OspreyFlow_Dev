@@ -42,13 +42,14 @@ describe("Home, through the pack", () => {
     const may = await openPage("/", { recording: withRights(["investigate", "create_case"]) });
     expect(may.html).toMatch(/No cases to show yet\.\s*<a[^>]*href="\/cases\?new=1"[^>]*>Start a case<\/a>/);
     const mayNot = await openPage("/", { recording: "home" });
-    expect(mayNot.text).toContain("No cases to show yet.");
+    expect(new JSDOM(mayNot.html).window.document.querySelector("main")?.textContent ?? "").toContain("No cases to show yet.");
     expect(mayNot.html).not.toContain("/cases?new=1");
   });
 
   it("H2d: Needs you, in the glossary's words, with what waits", async () => {
     const page = await openPage("/", { recording: "home" });
     expect(page.html).toMatch(/<h2 id="needs-you">Needs you<\/h2>/);
-    expect(page.text).toContain("Harbour records");
+    // In the page's own `<main>`, not anywhere the frame could say it (rule 15).
+    expect(new JSDOM(page.html).window.document.querySelector("main")?.textContent ?? "").toContain("Harbour records");
   });
 });
