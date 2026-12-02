@@ -127,7 +127,7 @@ def test_the_built_in_schemes_names_are_listed_once() -> None:
     five, three = (re.compile(rf"""["']{n}["']""") for n in ("5x5x5", "3x5x2"))
     owners = sorted(
         str(path.relative_to(core))
-        for folder in ("packages", "services", "scripts", "cli", "harness", "apps/workspace/src")
+        for folder in ("packages", "services", "scripts", "cli", "harness", "apps/pages/server", "apps/pages/modules")
         for suffix in ("*.py", "*.ts", "*.tsx")
         for path in (core / folder).rglob(suffix)
         if not {"node_modules", ".venv", "generated"} & set(path.parts)

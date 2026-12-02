@@ -41,13 +41,6 @@ __pycache__/
 
 # Node
 node_modules/
-/OspreyFlow_Core/apps/workspace/dist/
-/OspreyFlow_Core/apps/workspace/test-results/
-/OspreyFlow_Core/apps/workspace/playwright-report/
-/OspreyFlow_Core/apps/workspace/.env.local
-/OspreyFlow_Core/apps/harness/dist/
-/OspreyFlow_Core/apps/harness/test-results/
-/OspreyFlow_Core/apps/harness/playwright-report/
 .playwright-mcp/
 
 # macOS — no leading slash: matches at every directory level, not only the

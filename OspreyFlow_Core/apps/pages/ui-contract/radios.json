@@ -1,0 +1,22 @@
+{
+  "params": {
+    "name": "level",
+    "legend": "Who can see it",
+    "items": [
+      {
+        "value": "me",
+        "text": "Only you",
+        "checked": true
+      },
+      {
+        "value": "team",
+        "text": "Your team"
+      }
+    ]
+  },
+  "shows": [
+    "Who can see it",
+    "Only you",
+    "Your team"
+  ]
+}

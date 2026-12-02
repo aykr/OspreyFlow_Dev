@@ -1,0 +1,30 @@
+{
+  "params": {
+    "caption": "Cases",
+    "head": [
+      {
+        "text": "Name"
+      },
+      {
+        "text": "People",
+        "numeric": true
+      }
+    ],
+    "rows": [
+      [
+        {
+          "text": "Quay watch"
+        },
+        {
+          "text": "12",
+          "numeric": true
+        }
+      ]
+    ]
+  },
+  "shows": [
+    "Cases",
+    "Quay watch",
+    "12"
+  ]
+}

@@ -3,7 +3,7 @@
 // that differs from React's, is what `tests/glass_trees/test_govuk_pipeline_editing_scenario.py` (PE14) finds.
 import { describe, expect, it } from "vitest";
 
-import FIXTURE from "../../../../apps/workspace/keyboard/fixtures/visits_and_contacts_pipeline.json";
+import FIXTURE from "./fixtures/visits_and_contacts_pipeline.json";
 import { addExtractAfter, addItem, addLink, addSourceChain, addStagingStep, connectNodes, linkTypesBetween, removeItem, removeNode, removeStagingStep, renameItem, rewireStaging, stepInputs, tablesFor, withStepRecord, writesSomething, type PipelineGraph, type RowTemplate, type StagingKind } from "./pipelineEdit.js";
 
 const CHAIN: PipelineGraph = {

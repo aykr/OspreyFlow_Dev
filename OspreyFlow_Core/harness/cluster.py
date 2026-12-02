@@ -44,7 +44,9 @@ SECRET_NAME = "ospreyflow-secrets"
 
 #: 05 §3b's table.
 REPLICAS: dict[str, int] = {
-    "workspace": 2,
+    # The front end of the whole site (no React workspace since 0.7.5: slice D2), two as the
+    # workspace was.
+    "pages": 2,
     "api": 2,
     "report-sync": 2,
     "superset": 2,
@@ -63,7 +65,6 @@ STATEFUL = frozenset({"keycloak", "arcadedb", "clickhouse", "clickhouse-keeper",
 #: The ports each service answers on inside the cluster, which its Service publishes. Compose needs
 #: none (the network reaches every port); a Kubernetes Service names them.
 PORTS: dict[str, list[int]] = {
-    "workspace": [8080],
     "pages": [pages_service.PAGES_PORT],
     "api": [8000],
     "superset": [8088],
@@ -200,14 +201,13 @@ class _Translator:
 #: A readiness check for a service that serves a port with no compose healthcheck to translate
 #: (R1 on kind, finding 14): without one a pod is ready the moment its container starts, so
 #: `rollout status` and `helm --wait` pass before it listens, and the door answers 503 meanwhile.
-#: The Conduit by its own `/healthz`; the Glass by its own page (its `/healthz` is the Conduit's).
+#: The Conduit by its own `/healthz`. (The page service's compose health check is translated.)
 READY_WITHOUT_HEALTHCHECK: dict[str, list[str]] = {
     "api": [
         "python",
         "-c",
         "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=5)",
     ],
-    "workspace": ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"],
 }
 
 
@@ -649,9 +649,6 @@ def render_cluster(
         "imagePullSecrets": [],
         "environment": environment,
         "files": files,
-        # ADR-152 Amendment 3 item 3: the chart's own record that the page service runs here.
-        # Written only with the setting on; with it off the values hold no such key.
-        **({"pages": {"enabled": True}} if pages_service.enabled(config) else {}),
         "workloads": workloads,
         "jobs": jobs,
     }
@@ -767,10 +764,3 @@ def _cluster_changes(workload: dict[str, Any]) -> None:
         workload["jgroups"] = True
     if name == "proxy":
         workload["public"] = True
-    if name == "workspace":
-        # Its nginx resolves the Conduit with no search domain: the Service's full name.
-        workload["env"] = [
-            *workload.get("env", []),
-            {"name": "POD_NAMESPACE", "field": "metadata.namespace"},
-            {"name": "OSPREY_CONDUIT_HOST", "value": "api.$(POD_NAMESPACE).svc.cluster.local"},
-        ]

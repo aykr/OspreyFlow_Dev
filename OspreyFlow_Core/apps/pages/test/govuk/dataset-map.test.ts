@@ -275,7 +275,7 @@ describe("the dataset map (Scenario DM)", () => {
     expect(table?.rows).toHaveLength(2);
     expect(table?.rows.every((r) => r[0]?.tag === "th" && /\bscope="row"/.test(r[0].attrs) && r.slice(1).every((c) => c.tag === "td"))).toBe(true);
     expect(tableProblems(res.text)).toEqual([]);
-    expect(res.text).toMatch(/<title>Ingest Studio · Dataset map · OspreyFlow<\/title>/);
+    expect(res.text).toMatch(/<title>Ingest Studio · Dataset map<\/title>/);
     // Drawn complete with no script: the table is in the first response, and the build's script is not what puts it there.
     expect(res.text).not.toMatch(/<script[^>]*src="[^"]*dataset-map/);
   });
@@ -894,14 +894,14 @@ describe("the dataset map on the GOV.UK tree: what that tree adds", () => {
     const w = await make(person({ pipelines: ORDERED }));
     seed(w, 3, { "r-calls": ["r-visits"] });
     const res = await w.get(PATH);
-    expect(res.text).toMatch(/<html lang="en-GB" data-tree="govuk">/);
+    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
     expect(res.text).toContain('<table class="govuk-table">');
     expect(res.text).toContain(`<caption class="govuk-table__caption govuk-table__caption--m">Pipelines loading ${DATASET_NAME}</caption>`);
     expect(res.text).toMatch(/<th scope="row" class="govuk-table__header">Calls<\/th>/);
     const groups = groupsOf(formOf(res.text) as string);
     expect(groups.map((g) => g.legend)).toEqual(["Calls runs after", "Report runs after", "Visits runs after"]);
     expect(res.text).toContain('<button type="submit" class="govuk-button">');
-    const main = /<main id="main"[^>]*>([\s\S]*)<\/main>/.exec(res.text)?.[1] ?? "";
+    const main = /<main\b[^>]*\bid="main"[^>]*>([\s\S]*)<\/main>/.exec(res.text)?.[1] ?? "";
     expect(main).not.toMatch(/class="(?:btn|caption|label|input|tabs|table|select)\b/);
     expect(tabsHref(res.text, "1 Model")).toBe(`/studio/model?case=${CASE_ID}`);
   });

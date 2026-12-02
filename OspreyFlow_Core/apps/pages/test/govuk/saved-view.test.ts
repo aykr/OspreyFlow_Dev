@@ -151,7 +151,7 @@ interface WorldOptions extends Partial<Omit<SavedViewConduitOptions, "readers">>
   clearances?: Reader["clearance"][];
   cases?: SavedViewConduitOptions["cases"];
   levels?: string[];
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
   withAssets?: boolean;
 }
@@ -610,17 +610,12 @@ describe("the saved view page (scenario GV)", () => {
     }
   });
 
-  it("GV15: /cases/views is in the route list once; the GOV.UK tree serves it; the Default tree answers it as a path nothing serves", async () => {
+  it("GV15: /cases/views is in the route list once; the GOV.UK tree serves it", async () => {
     const routes = (read(PAGES_DIR, "tree-govuk", "routes.yaml").match(/^\s*-\s*(\S+)\s*$/gm) ?? []).map((line) => line.replace(/^\s*-\s*/, "").trim());
     expect(routes.filter((route) => route === PATH)).toHaveLength(1);
     const page = PAGES.find((p) => p.path === PATH);
     // GET, and the POST of *Save a smaller view* (slice GG2f3), on the same path.
     expect(page).toMatchObject({ id: "saved-view", methods: ["GET", "POST"], trees: ["govuk"] });
-    const w = await world({ tree: "default" });
-    const res = await getAs(w, viewPath("v-small"));
-    expect(res.status).toBe(404);
-    expect(withoutNonce(res.text)).toBe(await notFoundPage(w));
-    expect(w.conduit.calls).toEqual([]);
     const govuk = await world();
     expect((await getAs(govuk, viewPath("v-small"))).status).toBe(200);
     // No write: a POST with no token is refused before the page, and the page answers GET alone.

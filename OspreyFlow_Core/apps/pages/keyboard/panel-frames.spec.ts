@@ -1,6 +1,6 @@
 // The pages' panel frame, mounted on a page, by keyboard alone (slice PL8b; `CLAUDE.md` rule 13; ADR-152 decisions 3, 7 and 8;
 // spec/02_GLASS_FRONTEND.md, "The ten panel actions"). One case per id of `PANEL_FRAME_ACTIONS` with scripts and one with
-// scripts switched off, in each of the two trees, then the frame-scroll case (the owner's ruling of 24 November 2026) and the
+// scripts switched off, in the GOV.UK tree (the one tree since 0.7.5, slice D4), then the frame-scroll case (the owner's ruling of 24 November 2026) and the
 // cases the brief's answers name: a page with no frame, a page that passes no timeline and no Details, and a browser whose
 // shared storage names panels the Glass does not know.
 //
@@ -109,7 +109,7 @@ const fixturePage = (id: string, path: string, view: string, frame?: unknown): P
   id,
   path,
   methods: ["GET"],
-  trees: ["default", "govuk"],
+  trees: ["govuk"],
   handler: (_req, res) => {
     res.render(view, { frame });
   },
@@ -124,7 +124,7 @@ const FIXTURE_PAGES: readonly PageModule[] = [
 
 // ------------------------------------------------------------------------------------------------------------- the server
 
-const TREES: readonly PagesTree[] = ["default", "govuk"];
+const TREES: readonly PagesTree[] = ["govuk"];
 const servers = new Map<PagesTree, { base: string; stop(): Promise<void> }>();
 let scratch = "";
 
@@ -298,7 +298,7 @@ function covered(tree: PagesTree, scripts: "on" | "off", id: (typeof PANEL_FRAME
   registerCovered(`PANEL_FRAME_ACTIONS (${tree} tree, scripts ${scripts})`, id);
 }
 
-const BUTTON_CLASS: Record<PagesTree, RegExp> = { default: /(^| )btn( |$)/, govuk: /(^| )govuk-button( |$)/ };
+const BUTTON_CLASS: Record<PagesTree, RegExp> = { govuk: /(^| )govuk-button( |$)/ };
 
 // ------------------------------------------------------------------------------------------------------------ with scripts
 

@@ -1,6 +1,6 @@
 /**
  * Slice IS5a0, round 2: `apps/pages/scripts/build.mjs`, the step the image runs, writes the layout the production service resolves
- * its own files from. The server finds its templates at `dist/tree-default`, the function list at `dist/FUNCTIONS.yaml` and
+ * its own files from. The server finds its templates at `dist/tree-govuk` (`dist/tree-default` until slice D4), the function list at `dist/FUNCTIONS.yaml` and
  * the asset manifest at `dist/assets/manifest.json`, all relative to where its code is; nothing else tests that the build
  * writes them there (every other test runs the sources). So this runs the real build into a scratch folder, then starts the
  * BUILT `createApp` with one page whose id only the built `FUNCTIONS.yaml` can vouch for, and signs in and renders it.
@@ -17,7 +17,7 @@
  * the real `build.mjs` with the copy taken out, it refuses to start in words, so no build can quietly answer every glyph 404
  * (and leave every map without its labels' own font).
  *
- * Which test fails if the invariant is broken (rule 12): drop the `cpSync` of `tree-default` and the page's render fails;
+ * Which test fails if the invariant is broken (rule 12): drop the `cpSync` of `tree-govuk` and the page's render fails;
  * drop the one of `FUNCTIONS.yaml` and start-up refuses the page ("could not be read"); move the manifest and the layout
  * links no stylesheet. Each is shown below by building without it (the last case), at the call site the build really has.
  */
@@ -62,7 +62,8 @@ describe("the build's layout", () => {
     for (const path of [
       "server/main.js",
       "server/app.js",
-      "tree-default/layout.njk",
+      "views/home.njk",
+      "views/layout.njk",
       "FUNCTIONS.yaml",
       "assets/manifest.json",
     ]) {
@@ -89,7 +90,7 @@ describe("the build's layout", () => {
   });
 
   it("the check is red for a build that leaves a path out: no function list, no tree", async () => {
-    for (const missing of ["FUNCTIONS.yaml", "tree-default"]) {
+    for (const missing of ["FUNCTIONS.yaml", "tree-govuk"]) {
       const broken = mkdtempSync(join(SCRATCH_PARENT, "build-layout-broken-"));
       try {
         runBuild(broken);
@@ -109,9 +110,15 @@ describe("the build's layout", () => {
 
 describe("the build's GOV.UK tree steps (slice GR2a)", () => {
   it("writes the GOV.UK tree's templates, and a Help page's words that import no workspace package", () => {
-    for (const file of ["layout.njk", "help.njk", "home.njk", "error.njk", "routes.yaml"]) {
+    // Home moved to the pack-neutral views/ in 0.7.5 (slice H2).
+    expect(existsSync(join(out, "views", "home.njk")), "views/home.njk").toBe(true);
+    for (const file of ["help.njk", "error.njk", "routes.yaml"]) {
       expect(existsSync(join(out, "tree-govuk", file)), file).toBe(true);
     }
+    // The layout (0.7.5, S3): `views/layout.njk`, searched first, which is the pack's frame, copied beside the pack's components.
+    expect(existsSync(join(out, "tree-govuk", "layout.njk")), "the tree's old layout").toBe(false);
+    expect(existsSync(join(out, "views", "layout.njk")), "views/layout.njk").toBe(true);
+    expect(existsSync(join(out, "packs", "govuk", "frame.njk")), "packs/govuk/frame.njk").toBe(true);
     const words = readFileSync(join(out, "server", "views", "helpWords.js"), "utf8");
     expect(bareImports(words)).toEqual([]);
     // Every server file that imports the shared package is bundled the same way, at the path `tsc` wrote it to (the build finds them by

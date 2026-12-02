@@ -144,7 +144,7 @@ interface WorldOptions extends Partial<Omit<BoardsConduitOptions, "readers">> {
   as?: string;
   rights?: string[];
   levels?: string[];
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
   unknownBearer?: boolean;
 }
@@ -802,12 +802,9 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(loadedRows.map((r) => r.head)).toEqual([`Morning Star ${BOARDS_WORDS.loadedNote}`, `Rowan Hale ${BOARDS_WORDS.loadedNote}`]);
     expect(BOARDS_WORDS.loadedNote).toBe("A dataset this case reads: a live reference, not editable here");
     expect(neverProblems(res.text)).toEqual([]);
-    // The item's name is the React board's rule: the same keys, in the same order, and the same name for an item with none.
-    const react = read(CORE, "apps", "workspace", "src", "boards", "boardModel.ts");
-    expect(react).toContain('const NAME_KEYS = ["name", "family_name", "value_normalised", "account_number", "title"] as const;');
+    // The item's name is the React board's rule (the React workspace went in 0.7.5 slice D3): the same keys, in the same order.
     expect(read(PAGES_DIR, "server", "views", "boardsWords.ts")).toContain('const NAME_KEYS = ["name", "family_name", "value_normalised", "account_number", "title"] as const;');
     for (const line of ['if (key === "family_name" && typeof given === "string" && given.trim()) return `${given} ${value}`;', "return `Unnamed ${node.type}`;", 'if (edge.type === "SAME_AS") return "same as";', 'if (edge.type === "NOT_SAME_AS") return "not the same as";', 'return edge.type.toLowerCase().replaceAll("_", " ");']) {
-      expect(react, line).toContain(line);
       expect(read(PAGES_DIR, "server", "views", "boardsWords.ts"), line).toContain(line);
     }
     const unnamed = await world({ items: ITEMS.map((i) => (i.id === "n-vessel" ? { ...i, properties: {} } : i)) });
@@ -1170,7 +1167,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
     expect(hrefs(list.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...ALEXS.map((id) => boardOfPath(id)), `/cases?case=${CASE}`, "/", ...FOOTER_HREFS]);
     expect(hrefs(one.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", listOf(), "/", ...FOOTER_HREFS]);
-    expect(focusable(list.text).map((s) => s.text).slice(-4)).toEqual([BOARDS_WORDS.toCase, BOARDS_WORDS.back, ...FOOTER_TEXTS]);
+    expect(focusable(list.text).map((s) => s.text).slice(-(2 + FOOTER_TEXTS.length))).toEqual([BOARDS_WORDS.toCase, BOARDS_WORDS.back, ...FOOTER_TEXTS]);
     expect(focusable(one.text).map((s) => s.text).slice(3 + GLASS_PLACE_HREFS.length)).toEqual([BOARDS_WORDS.toBoards, BOARDS_WORDS.back, ...FOOTER_TEXTS]);
     // The fifth second-level heading is GG4f1's *Looks like a loaded item*, the sixth GG4f3's *Promotions from this board*.
     expect(headings(mainOf(one.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, 2, 2, 2]);
@@ -1188,15 +1185,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(scriptsOffProblems((await getAs(capped, boardOfPath("b-quay"))).text)).toEqual([]);
   });
 
-  it("BD16: the GOV.UK tree serves the page and the Default tree does not; the lists name it; the case links to it; its words are British", async () => {
-    const w = await world({ tree: "default" });
-    const unknown = await getAs(w, NOWHERE);
-    for (const path of [listOf(), boardOfPath("b-quay")]) {
-      const res = await getAs(w, path);
-      expect(res.status, path).toBe(404);
-      expect(withoutNonce(res.text)).toBe(withoutNonce(unknown.text));
-    }
-    expect(calls(w.conduit)).toEqual([]);
+  it("BD16: the GOV.UK tree serves the page; the lists name it; the case links to it; its words are British", async () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("drawing-boards");
     expect(page?.trees).toEqual(["govuk"]);
@@ -1335,7 +1324,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       expect(structureProblems(real.replace(/<caption[^>]*>[^<]*<\/caption>/, ""))).not.toEqual([]);
       expect(structureProblems(real.replace('scope="row"', ""))).not.toEqual([]);
       expect(structureProblems(real.replace("</h1>", "</h1><h3>Skipped</h3>"))).not.toEqual([]);
-      const hrefs = focusable(real.replace('<a class="skip-link" href="#main">Skip to main content</a>', "")).map((s) => s.href);
+      const hrefs = focusable(real.replace('<a href="#main" class="govuk-skip-link" data-module="govuk-skip-link">Skip to main content</a>', "")).map((s) => s.href);
       expect(hrefs[0]).not.toBe("#main");
       expect(scriptsOffProblems(real.replace("</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
       expect(scriptsOffProblems(real.replace("<table", '<table style="color: red"'))).not.toEqual([]);

@@ -61,7 +61,6 @@ from harness.apply import stage_deployment
 from harness.realm import (
     CONDUIT_CLIENT_ID,
     GLASS_CLIENT_ID,
-    HARNESS_CLIENT_ID,
     PAGES_CLIENT_ID,
     PAGES_CLIENT_SECRET_KEY,
     PAGES_SESSION_SECRET_KEY,
@@ -280,7 +279,8 @@ def test_the_back_channel_address_is_the_services_own_route() -> None:
 #: (`cluster`). Local-lite is refused over its plain-HTTP or self-signed address, and the cloud-platform
 #: shapes have no sign-in for it (`PageServiceNotOnThisShape`): `test_the_other_shapes_refuse_the_service`.
 ON_SHAPES = ("small", "cluster")
-PAGES_ON = {"pages": {"enabled": True}}
+#: The page service runs on every install (0.7.5, slice P1): nothing is added to turn it on.
+PAGES_ON: dict[str, object] = {}
 _RAW: dict[str, dict[str, Any]] = {
     "small": {"profile": "small", "network": {"public_origin": "https://osprey.example.org"}},
     "cluster": {
@@ -450,7 +450,8 @@ def test_an_existing_deployments_realm_document_is_unchanged() -> None:
     registered through the admin API instead (`register_sign_in`), beside the Glass and Superset."""
     clients = {c["clientId"] for c in render_realm(_config(), demo_analyst=True)["clients"]}
     assert PAGES_CLIENT_ID not in clients
-    assert clients == {CONDUIT_CLIENT_ID, "osprey-unprivileged", GLASS_CLIENT_ID, HARNESS_CLIENT_ID}
+    # `osprey-harness` is retired with the guided set-up (0.7.5, R12).
+    assert clients == {CONDUIT_CLIENT_ID, "osprey-unprivileged", GLASS_CLIENT_ID}
 
 
 # --- registered on an existing realm ---

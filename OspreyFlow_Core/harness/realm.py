@@ -70,21 +70,15 @@ DEMO_ANALYST_SUBJECT = "osprey-demo-analyst"
 
 #: Clients a deployment once registered that nothing uses any more. Keycloak keeps its realm across
 #: restarts (ADR-114 Amendment 5), so `register_sign_in` removes them: `osprey-launcher` was the
-#: launcher's (ADR-051), removed with the launcher in stage B2d.
-RETIRED_CLIENT_IDS = ("osprey-launcher",)
+#: launcher's (ADR-051), removed with the launcher in stage B2d; `osprey-harness` was the guided
+#: set-up's and the Admin console's (ADR-051), removed with them in 0.7.5 (the owner's ruling R12).
+RETIRED_CLIENT_IDS = ("osprey-launcher", "osprey-harness")
 
-#: ADR-051 — the Admin console's own **public** client, on the same terms as the launcher's: PKCE,
-#: no secret, no Conduit audience, an exact loopback redirect.
-HARNESS_CLIENT_ID = "osprey-harness"
-#: The harness's own port — where `python -m harness` serves the setup screens and, in console
-#: mode, `/admin` (`05_DEPLOYMENT.md` §2 and §2.5). One definition: the runbook prints it,
-#: `harness.webapp`'s `--port` default reads it, and this client's redirect is built from it, so
-#: none can disagree. The admin console is *not* a page the workspace serves — the workspace's
-#: proxy carries only `/v1/`. (`harness.render` re-exports it.) Not 7000: that is macOS's own
-#: AirPlay Receiver, on by default, and the console then exits at start-up (found on a real Mac).
+#: The harness's own port — where `python -m harness` served the setup screens and, in console
+#: mode, `/admin` (`05_DEPLOYMENT.md` §2 and §2.5), both removed in 0.7.5 (R12) with their sign-in
+#: client; kept so a test can hold that the runbook no longer names it. Not 7000: that is macOS's
+#: own AirPlay Receiver, on by default, and the console then exited at start-up (found on a Mac).
 HARNESS_PORT = 7100
-HARNESS_ORIGIN = f"http://localhost:{HARNESS_PORT}"
-HARNESS_REDIRECT_URI = f"{HARNESS_ORIGIN}/callback"
 
 #: The role that opens the Admin console, and the Conduit's admin routes. One definition:
 #: `harness/webapp_auth.py` imports it and `services/api/app.py` names the same string, a test
@@ -314,32 +308,6 @@ def _glass_client(config: OspreyConfig) -> dict[str, Any]:
 def glass_client(config: OspreyConfig) -> dict[str, Any]:
     """The Glass's client as the realm renders it, for registration on a realm already running."""
     return _glass_client(config)
-
-
-def _loopback_public_client(client_id: str, origin: str, redirect_uri: str) -> dict[str, Any]:
-    """A public client for a tool that runs on the operator's own machine (ADR-051). Exact loopback
-    redirect and post-logout URIs (no wildcard, the Glass's own rule); PKCE S256; no password grant;
-    the claim mappers so its ID token carries `roles`, and deliberately **no** audience mapper, so
-    a token minted here is refused by the Conduit's `verify_aud` if it ever leaks."""
-    return {
-        "clientId": client_id,
-        "enabled": True,
-        "publicClient": True,
-        "serviceAccountsEnabled": False,
-        "standardFlowEnabled": True,
-        "directAccessGrantsEnabled": False,
-        "attributes": {
-            "pkce.code.challenge.method": "S256",
-            "post.logout.redirect.uris": f"{origin}/",
-        },
-        "redirectUris": [redirect_uri],
-        "webOrigins": [origin],
-        "protocolMappers": _claim_mappers(),
-    }
-
-
-def _harness_client() -> dict[str, Any]:
-    return _loopback_public_client(HARNESS_CLIENT_ID, HARNESS_ORIGIN, HARNESS_REDIRECT_URI)
 
 
 #: ADR-111 Amendment 2: Superset's sign-in client.
@@ -818,7 +786,6 @@ def render_realm(
                 "standardFlowEnabled": False,
             },
             _glass_client(config),
-            _harness_client(),
         ],
         "users": users,
     }

@@ -1,0 +1,9 @@
+{
+  "params": {
+    "name": "plan",
+    "label": "Site plan"
+  },
+  "shows": [
+    "Site plan"
+  ]
+}

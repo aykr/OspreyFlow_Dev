@@ -30,6 +30,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -118,6 +120,8 @@ def citation_problems(spec: str, read_source: Callable[[str], str | None]) -> li
         if not cites:
             problems.append(f"{sb} cites no path and words")
         for path, words in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = read_source(path)
             if text is None:
                 problems.append(f"{sb} cites {path}, which is not a file")
@@ -212,12 +216,12 @@ def test_each_check_is_red() -> None:
 
 
 def _small(**settings: Any) -> Any:
-    from schemas.deployment import OspreyConfig
     from tools.reference_render import raw_config
+
+    from schemas.deployment import OspreyConfig
 
     raw = raw_config("small")
     raw["appearance"] = {"brand": "govuk"}
-    raw["pages"] = {"enabled": True}
     raw.update(settings)
     return OspreyConfig.model_validate(raw)
 

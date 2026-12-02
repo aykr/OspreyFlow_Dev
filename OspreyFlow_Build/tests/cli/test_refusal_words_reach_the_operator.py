@@ -65,6 +65,28 @@ def _without(folder: Path, name: str) -> None:
     )
 
 
+def _over_https(directory: Path) -> None:
+    """The v0.4.12 install's plain-HTTP Lite address moved to HTTPS: the page service, on every
+    install since 0.7.5, refuses plain HTTP before any variable is asked about (that refusal's own
+    words are `test_page_service_everywhere.py`'s)."""
+    config = directory / "osprey.yaml"
+    text = config.read_text(encoding="utf-8")
+    assert "public_origin: http://ospreyflow.localhost" in text
+    config.write_text(
+        text.replace("public_origin: http://", "public_origin: https://"), encoding="utf-8"
+    )
+    # And what a 0.7.5 `apply` adds for it: the page service's two secrets and its session store's
+    # host, and the proxy's account for Lite's own certificate (values that are not real).
+    env = directory / "deployment.env"
+    env.write_text(
+        env.read_text(encoding="utf-8")
+        + "OSPREY_PAGES_CLIENT_SECRET=held-pages-client\n"
+        + "OSPREY_PAGES_SESSION_SECRET=held-pages-session\n"
+        + "VALKEY_HOST=valkey\nOSPREY_PROXY_UID=1000\nOSPREY_PROXY_GID=1000\n",
+        encoding="utf-8",
+    )
+
+
 def _start_build(directory: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
     """What `ospreyflow start --build` runs (main.py `_start`), through what main.py runs it
     with."""
@@ -91,6 +113,7 @@ def test_start_build_shows_the_unset_required_refusal_naming_the_variable(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     _after_the_gateway_database(deployment)
+    _over_https(deployment)
     _without(deployment, "OSPREY_POSTGRES_PASSWORD")
     code, said = _start_build(deployment, capsys)
     assert code == 1
@@ -110,6 +133,7 @@ def test_update_shows_the_files_step_s_refusal_naming_the_variable(
     `OSPREY_POSTGRES_PASSWORD`, its failure read as update reads it (`_ok_real`); update's own
     printed lines (the failure and the rollback) are replayed by a child through the runner."""
     _after_the_gateway_database(deployment)
+    _over_https(deployment)
     _without(deployment, "OSPREY_POSTGRES_PASSWORD")
     code, child_said = update._subprocess(
         [sys.executable, "-m", "scripts.refresh", "--files-only"],

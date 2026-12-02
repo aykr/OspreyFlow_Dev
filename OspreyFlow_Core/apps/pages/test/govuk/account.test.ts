@@ -184,7 +184,7 @@ describe("the account page", () => {
       expect(all[at + 1], path).toBe("a: Your account");
     }
     const html = strip((await get(w, "/help")).text);
-    expect(/<a class="app-header__account-link" href="\/account">Your account<\/a>/.test(html)).toBe(true);
+    expect(/<a class="govuk-service-navigation__link app-account__link" href="\/account">Your account<\/a>/.test(html)).toBe(true);
   });
 
   it("SG7: the page needs no script and holds no control of its own; it answers GET alone", async () => {

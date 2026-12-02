@@ -318,11 +318,6 @@ OTHER_ROUTE_FILES: dict[str, str] = {
     "and answers; it holds no case and sends nothing out (its calls are SE8a's model-call record)",
     "services/ner/app.py": "the same: a recogniser inside the deployment, answering what it is "
     "asked (SE8a's)",
-    "harness/webapp.py": "the installer's page on the operator's own machine, before any case "
-    "exists: its downloads are the deployment's own configuration files, never case data",
-    "harness/webapp_signin.py": "the installer page's sign-in; no data",
-    "harness/install_page.py": "the first-install page: settings and a check of the machine; "
-    "no case data",
 }
 
 #: Not routes: what leaves the product as a file, by an operator's command or the chart's cron job.

@@ -8,7 +8,7 @@
 # What the Ingress serves (decision 2), by `harness.site.sites`' names: the site's attribute, the
 # workload behind it and the workload's port. A door whose workload is not rendered is left out.
 doors:
-  - {site: glass, workload: workspace, port: 8080}
+  - {site: glass, workload: pages, port: 8090}
   - {site: dashboards, workload: superset, port: 8088}
 
 # An image built for any user in group 0 (OpenShift's convention) that writes into its own folders
@@ -22,8 +22,7 @@ group_zero: []
 # and its build arguments. The Conduit without Java on this profile (decision 12). An image of
 # ours the render meets with no row here is refused in words.
 ours:
-  workspace: {dockerfile: apps/workspace/Dockerfile, context: .}
-  # ADR-152 Amendment 3: the page service, rendered only with `pages.enabled` on.
+  # The page service: the front end of every install (0.7.5; no React workspace, slice D2).
   pages: {dockerfile: apps/pages/Dockerfile, context: .}
   api: {dockerfile: services/api/Dockerfile, context: ., build_args: {CONDUIT_JAVA: omitted}}
   ner: {dockerfile: services/ner/Dockerfile, context: .}
@@ -93,7 +92,6 @@ egress:
   # (the Glass the Conduit; the Conduit its stores, the identity provider, the gateway, the
   # recogniser and the dashboards; a store its own replicas). A workload not rendered is left out.
   paths:
-    workspace: [api]
     # The page service forwards a person's `/v1` calls and live updates to the Conduit (PL10).
     pages: [api]
     api: [arcadedb, clickhouse, litellm, ner, superset, laurium]
@@ -130,7 +128,6 @@ egress:
 # **Proposals, not measurements**: no load has been run on the platform (P7a measures them).
 resources:
   default: {cpu: 100m, memory: 256Mi, memory_limit: 512Mi}  # init containers, and any not named
-  workspace: {cpu: 100m, memory: 128Mi, memory_limit: 256Mi}
   pages: {cpu: 100m, memory: 256Mi, memory_limit: 512Mi}
   api: {cpu: 500m, memory: 2Gi, memory_limit: 4Gi}
   worker: {cpu: 500m, memory: 2Gi, memory_limit: 4Gi}
@@ -175,7 +172,6 @@ poc:
   # container's request (checked at render).
   cpu_limits:
     default: 500m
-    workspace: 500m
     api: "2"
     worker: "2"
     ner: "1"

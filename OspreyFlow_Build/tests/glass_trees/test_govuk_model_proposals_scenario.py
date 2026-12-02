@@ -32,6 +32,8 @@ from typing import Any
 
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 CORE = BUILD.parent / "OspreyFlow_Core"
 PAGES = CORE / "apps" / "pages"
@@ -170,6 +172,8 @@ def problems(data: dict[str, Any]) -> list[str]:
         if not cites:
             found.append(f"{sid} cites no source")
         for path, quoted in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = data["sources"].get(path)
             if text is None:
                 found.append(f"{sid} cites {path}, which is not a file this test reads")
@@ -279,9 +283,9 @@ def test_a_page_test_renamed_is_caught() -> None:
 
 def test_cited_words_that_are_not_in_the_source_are_caught() -> None:
     data = planted()
-    path = "apps/workspace/src/linktypes/ModelProposals.tsx"
-    data["sources"][path] = data["sources"][path].replace("That proposal is no longer there to decide.", "Gone.")
-    assert any("MP7 cites" in p and "no longer there" in p for p in problems(data))
+    path = "services/api/link_types.py"
+    data["sources"][path] = data["sources"][path].replace("You proposed this type, so another data engineer of the dataset decides it.", "Planted words.")
+    assert any("MP6 cites" in p and "You proposed this type, " in p for p in problems(data))
 
 
 def test_a_row_on_another_tree_is_caught() -> None:

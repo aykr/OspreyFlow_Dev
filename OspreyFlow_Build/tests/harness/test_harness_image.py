@@ -345,14 +345,14 @@ def test_the_image_runs_read_only_and_non_root_without_crashing(built_image: str
             "python",
             built_image,
             "-c",
-            "import harness.webapp",
+            "import harness.__main__, harness.render, harness.apply",
         ],
         capture_output=True,
         text=True,
         timeout=30,
     )
     assert import_check.returncode == 0, (
-        "harness.webapp could not even be imported under --read-only: "
+        "the entrypoint's modules could not even be imported under --read-only: "
         + import_check.stdout
         + import_check.stderr
     )

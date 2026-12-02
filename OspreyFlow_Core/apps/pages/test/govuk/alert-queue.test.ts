@@ -43,6 +43,7 @@ import { TYPOLOGY_LABELS, typologyLabel } from "@ospreyflow/glass-shared";
 
 import type { QueuedAlert } from "../../../../packages/schemas/generated/QueuedAlert.js";
 import { PAGES } from "../../server/pageList.js";
+import { treesOf } from "../../server/pages.js";
 import { queueRows, typologyWords } from "../../server/views/alertQueueWords.js";
 import { build } from "../support/build.js";
 import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
@@ -104,7 +105,7 @@ interface Person {
 interface World {
   conduit: GoldenConduit;
   /** Signs a reader in to a service of their own (their bearer is the one their sessions carry), for a tree. */
-  as(reader: Who | { token: string }, tree?: "govuk" | "default"): Promise<Person>;
+  as(reader: Who | { token: string }, tree?: "govuk"): Promise<Person>;
 }
 
 async function world(): Promise<World> {
@@ -609,9 +610,11 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(bare.status).toBe(302);
     expect(bare.headers["location"]).toBe("/session/sign-in");
     expect(w.conduit.calls.length).toBe(before);
-    // The Conduit does not know the person's bearer at all (401): the same words, and nothing of the answer.
+    // The Conduit does not know the person's bearer at all (401): the session's words, as every page says them (0.7.5, slice A3;
+    // the line's backlog row 75, SI2: it used to be the not-found page), and nothing of the Conduit's answer.
     const lost = await (await w.as({ token: "tok-nobody-knows-this-one" })).get(queueUrl(WING));
-    expect(lost.status).toBe(404);
+    expect(lost.status).toBe(401);
+    expect(lost.text).toContain("Your session has ended");
     expect(lost.text).not.toContain("Not authenticated");
   });
 
@@ -722,28 +725,19 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, "/account", ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/", ...FOOTER_HREFS]);
   });
 
-  it("AQ10: the route is in the tree's list and in its table of pages, the govuk tree serves it and the default tree does not", async () => {
+  it("AQ10: the route is in the tree's list and in its table of pages, the govuk tree serves it", async () => {
     const list = read("tree-govuk", "routes.yaml");
     const listed = [...list.matchAll(/^\s+-\s+(\S+)\s*$/gm)].map((m) => m[1]);
     // This page's path, once; the list and the tree's pages are the same (and HP9 holds them), so a page added to the tree edits nothing here.
     expect(listed.filter((r) => r === "/alert-queue")).toEqual(["/alert-queue"]);
     listed.sort();
-    const govuk = PAGES.filter((page) => (page.trees ?? ["default"]).includes("govuk")).map((page) => [page.id, page.path, [...page.methods]]);
+    const govuk = PAGES.filter((page) => treesOf(page).includes("govuk")).map((page) => [page.id, page.path, [...page.methods]]);
     expect(govuk).toContainEqual(["alerts-rules-watches", "/alert-queue", ["GET"]]);
     expect(govuk.map((g) => g[1] as string).sort()).toEqual(listed);
     expect(PAGES.filter((page) => page.path === "/alert-queue").map((page) => page.trees)).toEqual([["govuk"]]);
     // RM1f: the row is narrowed to the queue and its filters, which this page now makes whole, so the row carries its route (a row with a
     // route is read as a function whose GOV.UK page exists, `tree_parity.py`); the alert's page, the rules and the rest have rows of their own.
     expect(read("FUNCTIONS.yaml")).toMatch(/- id: alerts-rules-watches\n(?: {4}.*\n)*? {4}route: "\/alert-queue"\n/);
-    // The default tree answers it as a path nothing serves, signed in or not, and asks the Conduit nothing.
-    const w = await world();
-    const other = await w.as("official-analyst", "default");
-    const here = await other.get(queueUrl(WING));
-    const nowhere = await other.get(NOWHERE);
-    expect(here.status).toBe(404);
-    expect(sameFor(here.text, other.signed.csrf)).toBe(sameFor(nowhere.text, other.signed.csrf));
-    expect(w.conduit.calls).toEqual([]);
-    expect((await request(other.app).get("/alert-queue")).headers["location"]).toBeUndefined();
   });
 
   it("AQ10: the page's own words are in server/views/alertQueueWords.ts, in British English, and none is written again in the template", async () => {
@@ -788,7 +782,7 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(headerProblems(seen?.headers ?? {}, p.token)).toEqual([]);
     const hidden = hiddenRow().alert.id;
     const plants: [string, string[], string][] = [
-      ["no skip link", structureProblems(real.replace(/<a class="skip-link"[^>]*>[^<]*<\/a>/, "")), "first stop"],
+      ["no skip link", structureProblems(real.replace(/<a [^>]*class="govuk-skip-link"[^>]*>[^<]*<\/a>/, "")), "first stop"],
       ["a second heading of the first level", structureProblems(real.replace("<table", "<h1>Again</h1><table")), "headings of the first level"],
       ["a skipped heading level", structureProblems(real.replace("<table", "<h3>Skipped</h3><table")), "skips from level"],
       ["a table with no caption", structureProblems(real.replace(/<caption[\s\S]*?<\/caption>/, "")), "no caption"],

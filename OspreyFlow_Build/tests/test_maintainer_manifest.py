@@ -810,7 +810,7 @@ def test_a_wildcard_in_the_shipped_rules_would_turn_that_case_red(tmp_path: Path
     wild = wild.replace(
         'paths = ["packages/adapters"]', 'paths = ["packages/adapters", "packages/*"]'
     )
-    wild = wild.replace('paths = ["apps/harness"]', 'paths = ["apps/harness", "apps/*"]')
+    wild = wild.replace('paths = ["apps/pages/modules"]', 'paths = ["apps/pages/modules", "apps/*"]')
     assert wild.count("/*") == 3, "the plant did not land in the real file's shape"
     rules = write_rules(tmp_path / "wild.toml", wild)
     for planted in ("services/newone/x.py", "packages/newthing/x.py", "apps/newapp/x.ts"):
@@ -1378,8 +1378,7 @@ def copy_reduced_core() -> dict[str, str | bytes]:
         "package-lock.json",
         "scripts/no_react_check.mjs",
         "scripts/lib/glass_trees.mjs",
-        "apps/workspace/package.json",
-        "apps/harness/package.json",
+        "apps/pages/package.json",
     ]
     names += [
         str(p.relative_to(CORE))
@@ -1452,7 +1451,9 @@ def test_the_real_tree_images_come_from_the_release_matrix_and_the_dockerfiles(r
     assert by["services/laurium/app.py"]["release_images"] == "none (not released)", (
         "the optional engine's paths are shown"
     )
-    assert by["apps/pages/server/app.ts"]["release_images"] == "none (not released)"
+    # 0.7.5: the page service is released (`release.yml`'s matrix builds `pages`), and its server is compiled into the image
+    # by esbuild rather than copied as it is, so the manifest says it cannot tell, rather than guess.
+    assert by["apps/pages/server/app.ts"]["release_images"] == "not determined"
     assert by["services/api/app.py"]["release_images"] == "api;ingest;report-sync;worker", (
         "whole trees are copied"
     )
@@ -1475,7 +1476,6 @@ def test_the_real_tree_generated_evidence(real: Made) -> None:
     assert len(generated) > 100 and {r["is_generated"] for r in generated} == {"yes"}
     assert named("user-guide.pdf")["is_generated"] == "no evidence in this tree"
     assert named("placesByRole.json")["is_generated"] == "no evidence in this tree"
-    assert named("PL4_BASELINE.json")["is_generated"] == "yes"
     assert named("osprey_theme.json")["is_generated"] == "yes"
 
 

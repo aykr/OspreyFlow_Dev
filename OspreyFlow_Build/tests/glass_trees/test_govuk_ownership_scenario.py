@@ -88,6 +88,7 @@ from schemas.domain import (
     SourceRef,
     Subgraph,
 )
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -106,7 +107,6 @@ SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "ownership.spec.ts
 PAGE_MODULE = PAGES / "server" / "ownership.ts"
 WORDS = PAGES / "server" / "views" / "ownershipWords.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
-PLACE = CORE / "apps" / "workspace" / "src" / "ownership" / "OwnershipPlace.tsx"
 SHARED = CORE / "packages" / "glass-shared" / "src"
 SHARED_WORDS = SHARED / "ownership" / "words.ts"
 SHARED_API = SHARED_WORDS.with_name("api.ts")
@@ -123,10 +123,8 @@ PATH = "/cases/ownership"
 EXPECTED_IDS = [f"OW{n}" for n in range(1, 22)]
 ROW = "ownership"
 ROW_NAME = "Ownership view: who owns or controls an entity, and its due diligence"
-ROW_WHERE = "apps/workspace/src/ownership/"
 MATRIX_ROW = "matrix-ownership"
 MATRIX_NAME = "Matrix view"
-MATRIX_WHERE = "apps/workspace/src/matrix/"
 
 #: Each model the page reads, and the file it is defined in.
 MODELS: dict[str, Path] = {
@@ -177,28 +175,9 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "each check red against the real page with one thing changed": ("OW21",),
 }
 
-#: The sentences the page takes from the React place or its client, each with the file it must still be in (I11: never written
-#: again in other words). A sentence the place changes fails here until the page follows it.
+#: The sentences the page takes from the shared package's client, each with the file it must still be in (I11: never written again
+#: in other words). Until 0.7.5 slice D3 the React place's own sentences were held here too; they went with the workspace.
 WORKSPACE_WORDS: dict[str, Path] = {
-    "Nothing by that name in this case.": PLACE,
-    "The threshold is a percentage above 0 and at most 100.": PLACE,
-    "Organisation, account or person": PLACE,
-    "Beneficial owner at (%)": PLACE,
-    "Trace again": PLACE,
-    "Who stands behind": PLACE,
-    "Beneficial owners at": PLACE,
-    "or holds control, in what you can see.": PLACE,
-    "A circle of cross-holdings:": PLACE,
-    "traced once, not round and round.": PLACE,
-    "Every owner and controller": PLACE,
-    "Cumulative share": PLACE,
-    ", possibly more": PLACE,
-    "at least ": PLACE,
-    " — control": PLACE,
-    " — share unknown": PLACE,
-    "none you can see": PLACE,
-    "Verifying documents:": PLACE,
-    "Due diligence: ": PLACE,
     "This structure is not traced: ": SHARED_API,
 }
 
@@ -654,7 +633,6 @@ def inputs() -> dict[str, Any]:
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "words": read(WORDS),
-        "place": read(PLACE),
         "shared_words": read(SHARED_WORDS),
         "shared_index": read(SHARED_INDEX),
         "workspace": {path: read(path) for path in set(WORKSPACE_WORDS.values())},
@@ -729,6 +707,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -751,13 +731,13 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row has the route {row['route']!r}: the function is not complete (the canvas action is GG2f's), so its route stays empty")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
-    if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
-        found.append(f"the {ROW} row's name or where is not the Ownership view's")
+    if row["name"] != ROW_NAME:
+        found.append(f"the {ROW} row's name is not the Ownership view's")
     matrix = rows.get(MATRIX_ROW)
     if matrix is None:
         found.append(f"the {MATRIX_ROW} row is missing: it stays, narrowed to the Matrix (GG2d's)")
-    elif matrix["name"] != MATRIX_NAME or matrix["where"] != MATRIX_WHERE:
-        found.append(f"the {MATRIX_ROW} row is not narrowed to the Matrix: {matrix['name']!r}, {matrix['where']!r}")
+    elif matrix["name"] != MATRIX_NAME:
+        found.append(f"the {MATRIX_ROW} row is not narrowed to the Matrix: {matrix['name']!r}")
     # Which other rows carry a route is each of those pages' own scenario test's to say (main's convention since RULES1: pinning the
     # whole list broke this file each time another page's function closed or opened); what holds for every row is that Help keeps its.
     if "/help" not in {r["route"] for r in data["functions"] if r.get("route")}:
@@ -847,18 +827,13 @@ MOVED = ("describeChain", "ownerNotes")
 
 def move_problems(data: dict[str, Any]) -> list[str]:
     """`describeChain` and `ownerNotes` are the package's alone (the brief's question 6, I11): defined there, exported by its index,
-    imported from it by the React place and by the page's words, and written again in neither."""
+    imported from it by the page's words, and not written again there."""
     found: list[str] = []
     for name in MOVED:
         if not re.search(rf"^export function {name}\(", data["shared_words"], flags=re.MULTILINE):
             found.append(f"packages/glass-shared/src/ownership/words.ts does not define {name}")
-        if re.search(rf"function {name}\(", data["place"]):
-            found.append(f"the React place still defines {name}: it is the package's")
         if re.search(rf"function {name}\(", data["words"]):
             found.append(f"the page's words define {name} again: it is the package's")
-        imports = re.findall(r'import \{([^}]*)\} from "@ospreyflow/glass-shared";', data["place"])
-        if not any(re.search(rf"\b{name}\b", line) for line in imports):
-            found.append(f"the React place does not import {name} from the package")
         page_imports = re.findall(r'import \{([^}]*)\} from "@ospreyflow/glass-shared";', data["words"])
         if not any(re.search(rf"\b{name}\b", line) for line in page_imports):
             found.append(f"the page's words do not import {name} from the package")
@@ -1096,14 +1071,13 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a field taken off the wire that the reader still requires", _model("KycStatus", "    risk_score: int = 0\n", "    risk_score: int = Field(default=0, exclude=True)\n"), census_problems, "never on the wire"),
     ("a path kind added to the model", _source(COMPUTE, 'kind: Literal["ownership", "unknown", "control"]', 'kind: Literal["ownership", "unknown", "control", "nominee"]'), values_problems, "OwnershipPath.kind holds"),
     ("a band dropped from the page", _replace("words", 'export const BANDS = ["low", "medium", "high"] as const;', 'export const BANDS = ["low", "high"] as const;'), values_problems, "the page's BANDS"),
-    ("describeChain written again in the place", _replace("place", "import { useState }", "export function describeChain(a: string[]) { return a.join(); }\nimport { useState }"), move_problems, "still defines describeChain"),
     ("ownerNotes left out of the package", _replace("shared_words", "export function ownerNotes(", "function ownerNotes("), move_problems, "does not define ownerNotes"),
     ("the index without the words", _replace("shared_index", 'export * from "./ownership/words";', ""), move_problems, "does not export ownership/words"),
     ("the page asking the canvas's write", _replace("page_module", 'path: v1("investigations", caseId, "ownership", node)', 'path: v1("investigations", caseId, "ownership", node, "canvas")'), module_problems, "asks the canvas route"),
     ("the React client's body changed", _workspace(SHARED_API, 'limit: 10, mode: "contains"', 'limit: 25, mode: "contains"'), suggest_body_problems, "the React client's"),
     ("the world's body not the React client's", lambda d: d["world"]["suggest_body"].update(ignore_case=False), suggest_body_problems, "the world's suggestion body"),
-    ("a workspace sentence changed", _workspace(PLACE, "Nothing by that name in this case.", "No match in this case."), workspace_words_problems, "no longer holds"),
-    ("the page's own words for a workspace sentence", _replace("words", "traced once, not round and round.", "traced only once."), workspace_words_problems, "do not hold the workspace's"),
+    ("a client sentence changed", _workspace(SHARED_API, "This structure is not traced: ", "This structure was not traced: "), workspace_words_problems, "no longer holds"),
+    ("the page's own words for a client sentence", _replace("words", "This structure is not traced: ", "This structure was not traced: "), workspace_words_problems, "do not hold the workspace's"),
 ]
 
 

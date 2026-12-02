@@ -1,14 +1,14 @@
 """The page service's addresses, derived in one place (ADR-152 Amendment 3, decisions 4 and 7; build
 id PL7, slice PL7f; the owner's rulings of 23 and 24 November 2026).
 
-With `pages.enabled` on, the page service is given an issuer, a public origin, a sign-in client and,
+The page service, which every deployment runs (the owner's ruling F1 of 1 December 2026: there
+is no switch), is given an issuer, a public origin, a sign-in client and,
 where it needs one, a trust file; the front proxy answers to the identity name inside the network
 and listens for it on one more port. Each was once worked out where it was used, and each round of
 the first build found a new place where two of them disagreed. **`derive` is the only place that
 computes any of them.** It returns the issuer, the public origin (its default port removed), the
 identity alias, the identity listener's port, the trust variable and the three sign-in variables, as
-a `PageAddresses`, or a `Refusal` in plain words that names `pages.enabled` and the cause, or `None`
-where the setting is off and there is nothing to derive or refuse.
+a `PageAddresses`, or a `Refusal` in plain words that names the cause.
 
 The page-service render module (`harness.pages_service`), the front proxy's module
 (`harness.site`: the Caddyfile and the ports it publishes), the compose renderer
@@ -24,9 +24,11 @@ every Caddyfile that follows loads in the proxy image's own Caddy
 has no page-service sign-in yet), the form of `network.public_origin` (more than an origin, an IP
 address or a bracketed host, a name the service cannot make an identity name from), plain HTTP, a
 port the front proxy already uses, a cluster's port its load balancer does not publish, the proxy's
-own authority, the organisation's own certificate with no `ca`. Each check is a function of its own
-that returns a `Refusal` or `None`, so a test can take one out and show what stands behind it
-(rule 15).
+own authority (never Lite over HTTPS, which has an authority of its own whose public root the
+service is given: `harness.local_ca`, B20), the organisation's own certificate with no `ca`. Lite
+over plain HTTP is refused as before: a `.localhost` name is never taken for loopback. Each check is
+a function of its own that returns a `Refusal` or `None`, so a test can take one out and show what
+stands behind it (rule 15).
 
 **The table of cases** is `tests/fixtures/page_addresses_cases.json`, read by the Python tests, the
 node test and the real-Caddy test.
@@ -41,14 +43,16 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
+from harness import local_ca
 from schemas.deployment import OspreyConfig, Profile
 
 if TYPE_CHECKING:
     from harness.site import ProxyPort, Sites
 
-#: Where the organisation's CA (`network.tls.ca`) is mounted into the service, read-only, and what
-#: node's `NODE_EXTRA_CA_CERTS` names: the service's discovery, key set and token request go to the
-#: identity name, whose certificate is the organisation's. Node keeps its own roots beside it.
+#: Where the organisation's CA (`network.tls.ca`), or a Lite deployment's own root
+#: (`harness.local_ca`, B20), is mounted into the service, read-only, and what node's
+#: `NODE_EXTRA_CA_CERTS` names: the service's discovery, key set and token request go to the
+#: identity name, whose certificate is signed by it. Node keeps its own roots beside it.
 CA_IN_SERVICE = "/etc/ssl/organisation-ca.pem"
 
 #: The three variables that sign people in, and the one that carries the trust file, by name.
@@ -63,46 +67,41 @@ TRUST_VARIABLE = "NODE_EXTRA_CA_CERTS"
 
 
 class PageServiceNeedsHttps(ValueError):
-    """The page service is on, and its sign-in has no address the service accepts: the identity
+    """The page service's sign-in has no address the service accepts: the identity
     address is neither https nor loopback (the owner's ruling of 23 November 2026)."""
 
 
 class PageServiceNeedsTrust(ValueError):
-    """The page service is on, and the identity name's certificate is one the service cannot verify:
+    """The identity name's certificate is one the page service cannot verify:
     the front proxy signs that name itself, with its own internal authority, which node does not
     trust (round 5 of PL7a2b: the service's certificate check is not weakened or switched off)."""
 
 
 class PageServiceNeedsCa(ValueError):
-    """The page service is on, and the identity name is served with the organisation's own
+    """The identity name is served with the organisation's own
     certificate (`network.tls`) that names no CA: the certificate may come from a private root,
     which node trusts only where `NODE_EXTRA_CA_CERTS` names it, and the render cannot tell by the
     name (rounds 7 and 8 of PL7a2b)."""
 
 
 class PageServiceNeedsAnOrigin(ValueError):
-    """The page service is on, and `network.public_origin` is written in a form the service refuses
+    """`network.public_origin` is written in a form the page service refuses
     to start on, or cannot make its identity address from (a path, a query, a user name, an IP
     address or a bracketed host, a name that is not plain ASCII DNS)."""
 
 
 class PageServiceNeedsAnotherPort(ValueError):
-    """The page service is on, and the origin's port is one the front proxy already uses (the owner,
+    """The origin's port is one the front proxy already uses (the owner,
     24 November 2026: any port it publishes but its own HTTPS port, and its plain-HTTP ports in
     every shape), which Caddy refuses to load or Docker refuses to publish twice (round 9 of
     PL7a2b)."""
 
 
 class PageServiceNotOnThisShape(ValueError):
-    """The page service is on for the cloud-platform shape, which has no sign-in for it yet (the
+    """The page service would run on the cloud-platform shape, which has no sign-in for it yet (the
     owner's ruling of 23 November 2026, PL7a2b case C: ADR-148 Amendment 23 item 1 needs the chart's
     egress to the identity provider and the page service's own Entra registration, a part of its
     own, PL7e)."""
-
-
-class PageServiceNotEnabled(ValueError):
-    """A GOV.UK deployment whose tree is complete would lose its workspace with nothing to take its
-    place (ADR-152 Amendment 3 item 4)."""
 
 
 #: A refusal's key (as the table of cases names it) and the error it is raised as.
@@ -113,15 +112,13 @@ ERRORS: dict[str, type[ValueError]] = {
     "needs_origin": PageServiceNeedsAnOrigin,
     "port_taken": PageServiceNeedsAnotherPort,
     "cloud_platform": PageServiceNotOnThisShape,
-    "cutover": PageServiceNotEnabled,
 }
 
 
 @dataclass(frozen=True)
 class Refusal:
     """What `derive` returns where the page service cannot be given an address that works: the key
-    that says which rule, and the words, in plain English, that name `pages.enabled` (the cutover's
-    are the amendment's own) and the cause."""
+    that says which rule, and the words, in plain English, that name the cause and what to do."""
 
     key: str
     words: str
@@ -150,7 +147,8 @@ class PageAddresses:
     #: The port the proxy itself listens on for HTTPS inside its container (443; 8443 beside the
     #: organisation's certificate); None where the shape has no proxy of this kind.
     proxy_https_port: int | None
-    #: `NODE_EXTRA_CA_CERTS`'s value: where the organisation's CA is mounted in the service.
+    #: `NODE_EXTRA_CA_CERTS`'s value: where the organisation's CA, or Lite's own root, is mounted
+    #: in the service.
     trust: str | None
 
     def sign_in(self) -> dict[str, str]:
@@ -176,69 +174,62 @@ class PageAddresses:
 
 # ---- the words ----------------------------------------------------------------------------------
 
-#: The words of the cutover refusal, as the amendment gives them.
-CUTOVER = (
-    "the GOV.UK tree is complete, so the workspace would be removed, and the page service is not "
-    "enabled for this deployment"
-)
-
 NEEDS_SIGN_IN_ON_CLOUD_PLATFORM = (
-    "pages.enabled is on, but the page service cannot run on the cloud-platform shape yet: people "
-    "would have no way to sign in to it there (the chart gives it no egress to the identity "
-    "provider, and it has no registration with the organisation's Entra ID: ADR-148 Amendment 23). "
-    "Leave pages.enabled off for this deployment until the page service is offered on the "
-    "cloud-platform shape"
+    "the page service, the front end of every deployment, cannot run on the cloud-platform shape "
+    "yet: people would have no way to sign in to it there (the chart gives it no egress to the "
+    "identity provider, and it has no registration with the organisation's Entra ID: ADR-148 "
+    "Amendment 23). The cloud-platform shape is not offered in this release: install as small or "
+    "cluster"
 )
 
 NEEDS_HTTPS = (
-    "pages.enabled is on, but the identity address {identity} is neither https nor a loopback "
-    "address, and the page service does not sign people in over plain HTTP: serve the identity "
-    "address over HTTPS with a certificate the page service trusts, or leave pages.enabled off"
+    "the identity address {identity} is neither https nor a loopback address,"
+    " and the page service does not sign people in over plain HTTP: serve the identity "
+    "address over HTTPS with a certificate the page service trusts"
 )
 
 NEEDS_TRUST = (
-    "pages.enabled is on, but the identity address {identity} is served with a certificate from "
-    "the front proxy's own internal authority, which the page service does not trust, so people "
+    "the identity address {identity} is served with a certificate from the front"
+    " proxy's own internal authority, which the page service does not trust, so people "
     "could not sign in: give the deployment an address with a certificate the page service trusts "
-    "(a public name, or network.tls on a Small), or leave pages.enabled off"
+    "(a public name, or network.tls on a Small)"
 )
 
 NEEDS_CA = (
-    "pages.enabled is on, but the identity address {identity} is served with the deployment's own "
-    "certificate (network.tls), which names no CA, so the page service cannot tell which root to "
+    "the identity address {identity} is served with the deployment's own certificate"
+    " (network.tls), which names no CA, so the page service cannot tell which root to "
     "trust for it and people could not sign in: give network.tls a ca (the root certificate that "
-    "signed it; a public authority's root will do), or leave pages.enabled off"
+    "signed it; a public authority's root will do)"
 )
 
 NEEDS_ORIGIN = (
-    "pages.enabled is on, but network.public_origin {problem}, and the page service refuses to "
-    "start on an address written that way, so people could not sign in: {fix}, or leave "
-    "pages.enabled off"
+    "network.public_origin {problem}, and the page service refuses to start"
+    " on an address written that way, so people could not sign in: {fix}"
 )
 
 #: A port the proxy serves as plain HTTP inside its container in this shape: the words of round 9.
 NEEDS_ANOTHER_PORT = (
-    "pages.enabled is on, but network.public_origin gives the identity address {identity} the port "
-    ":{port}, which the front proxy already serves as plain HTTP inside its container ({use}), and "
+    "network.public_origin gives the identity address {identity} the port :{port}"
+    ", which the front proxy already serves as plain HTTP inside its container ({use}), and "
     "one port cannot serve both plain HTTP and HTTPS, so the front proxy would not start: give "
-    "network.public_origin a different port, or leave pages.enabled off"
+    "network.public_origin a different port"
 )
 
 #: Any other port the proxy uses: published for a door or a redirect, or its plain-HTTP port in
 #: another shape (the owner, 24 November 2026).
 NEEDS_ANOTHER_PORT_ELSEWHERE = (
-    "pages.enabled is on, but network.public_origin gives the identity address {identity} the port "
-    ":{port}, which the front proxy uses ({use}), and an HTTPS address cannot share a port with "
+    "network.public_origin gives the identity address {identity} the port :{port}"
+    ", which the front proxy uses ({use}), and an HTTPS address cannot share a port with "
     "plain HTTP or with a port the proxy publishes, so the front proxy would not start or could "
-    "not be reached: give network.public_origin a different port, or leave pages.enabled off"
+    "not be reached: give network.public_origin a different port"
 )
 
 #: The cluster's HTTPS origin on a port its load balancer does not publish (PL7f round 9).
 NEEDS_A_PUBLISHED_PORT = (
-    "pages.enabled is on, but network.public_origin gives the identity address {identity} the port "
-    ":{port}, which the cluster's load balancer does not publish (it publishes {published}, and "
+    "network.public_origin gives the identity address {identity} the port :{port}"
+    ", which the cluster's load balancer does not publish (it publishes {published}, and "
     "the only HTTPS port among them is :443), so nothing would answer there and people could not "
-    "sign in: write network.public_origin with no port (or :443), or leave pages.enabled off"
+    "sign in: write network.public_origin with no port (or :443)"
 )
 
 #: What is wrong with the origin and what to write, for the two forms the owner named.
@@ -283,56 +274,27 @@ def default_port(scheme: str) -> int:
     return 443 if scheme == "https" else 80
 
 
-def written_port(config: OspreyConfig) -> int | None:
-    """The port `network.public_origin` names, or None where it names none."""
-    return urlsplit(config.network.public_origin.rstrip("/")).port
-
-
-def keeps_the_written_port(config: OspreyConfig) -> bool:
-    """Whether an origin written with its scheme's default port (`https://host:443`) keeps it in the
-    addresses the deployment writes: **only with the page service off.** Off, nothing derives an
-    address for the service and every rendered file is what it was before PL7f (ADR-152
-    Amendment 3 item 2; the release note says so; `test_pages_setting.py` pins it against main's
-    own render): Keycloak's issuer, the env file's origins and the Glass's identity provider keep
-    the `:443`. On, `derive` hands the service the origin the way its own check wants it
-    (`raw === new URL(raw).origin`, which drops the default port) and every address agrees."""
-    from harness import pages_service
-
-    return written_port(config) is not None and not pages_service.enabled(config)
-
-
 def address(config: OspreyConfig, scheme: str, host: str, port: int) -> str:
     """`<scheme>://<host>`, with the port only where it is not the scheme's own (the form the
-    service accepts and a browser sends), or where the setting is off and the origin wrote it
-    (`keeps_the_written_port`)."""
-    shown = port != default_port(scheme) or keeps_the_written_port(config)
+    service accepts and a browser sends)."""
+    del config  # every address is written one way since there is no switch (0.7.5, slice P1)
+    shown = port != default_port(scheme)
     return f"{scheme}://{host}" + (f":{port}" if shown else "")
 
 
 def client_origin(config: OspreyConfig) -> str:
     """The origin the Glass's and the page service's sign-in clients, and the sign-in page's link
-    back, are given: the origin as `derive` reads it where the service is on (the string it builds
-    its callback from, matched exactly), and the origin as written, untouched, where it is off (what
-    the clients registered before PL7f: the setting off changes nothing)."""
-    from harness import pages_service
-
-    if pages_service.enabled(config):
-        return address(config, *parse_origin(config))
-    return config.network.public_origin
+    back, are given: the origin as `derive` reads it (the string the service builds its callback
+    from, matched exactly)."""
+    return address(config, *parse_origin(config))
 
 
 def broker_identity(config: OspreyConfig) -> str:
     """The identity address the organisation's provider is told to send people back to
     (`harness.realm.organisation_redirect_uris`): `<scheme>://id.<host>[:port]` as `address` writes
-    it where the service is on; as it was written before PL7f (the origin's own authority, case and
-    all) where it is off."""
-    from harness import pages_service
-
-    if pages_service.enabled(config):
-        scheme, host, port = parse_origin(config)
-        return address(config, scheme, identity_name(host), port)
-    origin = urlsplit(config.network.public_origin)
-    return f"{origin.scheme}://id.{origin.netloc}"
+    it."""
+    scheme, host, port = parse_origin(config)
+    return address(config, scheme, identity_name(host), port)
 
 
 def identity_name(host: str) -> str:
@@ -529,12 +491,19 @@ def _caddy_signs_itself(host: str) -> bool:
 
 
 def _needs_trust(config: OspreyConfig) -> Refusal | None:
-    """An https identity address the proxy signs itself (local-lite's `.localhost` name: Lite has no
-    `network.tls`) is served with an authority node does not trust, so discovery would fail at
-    sign-in; no trust path is given (it would take the authority's root out of the proxy's data
-    volume, which holds its private key) and the service's check is not touched."""
+    """An https identity address the proxy signs itself (a `.localhost`, `.internal` or other
+    internal name with neither `network.tls` nor the deployment's own authority) is served with an
+    authority node does not trust, so discovery would fail at sign-in; no trust path is given (it
+    would take the authority's root out of the proxy's data volume, which holds its private key)
+    and the service's check is not touched. Lite over HTTPS is not among them: it is served with
+    its own authority, whose public root the service is given (`harness.local_ca`, B20)."""
     names = _sites(config)
-    if names.scheme == "https" and config.network.tls is None and _caddy_signs_itself(names.host):
+    if (
+        names.scheme == "https"
+        and config.network.tls is None
+        and not local_ca.applies(config)
+        and _caddy_signs_itself(names.host)
+    ):
         return Refusal("needs_trust", NEEDS_TRUST.format(identity=names.identity))
     return None
 
@@ -556,25 +525,16 @@ def _needs_ca(config: OspreyConfig) -> Refusal | None:
 # ---- the one place -----------------------------------------------------------------------------
 
 
-def derive(config: OspreyConfig, *, with_sign_in: bool = True) -> PageAddresses | Refusal | None:
-    """Every address the page service is given, or the refusal in plain words, or None.
-
-    * The setting off: None, or the cutover's refusal where a GOV.UK deployment's tree is complete
-      (ADR-152 Amendment 3, item 4: a deployment with neither front end).
-    * On: a `PageAddresses`, or the first refusal of `_on_cloud_platform`, `_origin_problem`,
-      `_needs_https` (with sign-in), `_port_taken`, `_not_published`, `_needs_trust` and
-      `_needs_ca` (with sign-in).
+def derive(config: OspreyConfig, *, with_sign_in: bool = True) -> PageAddresses | Refusal:
+    """Every address the page service is given, or the refusal in plain words: the first refusal
+    of `_on_cloud_platform`, `_origin_problem`, `_needs_https` (with sign-in), `_port_taken`,
+    `_not_published`, `_needs_trust` and `_needs_ca` (with sign-in), or a `PageAddresses`.
 
     `with_sign_in` is whether the deployment runs the identity provider the service signs in
     against: where it does, the service is given **all three** sign-in variables or it is refused,
     never fewer."""
-    from harness import pages_service
     from harness.site import PROXY_HTTPS_PORT, REALM
 
-    if not pages_service.enabled(config):
-        if pages_service.govuk_tree_is_complete(config):
-            return Refusal("cutover", CUTOVER)
-        return None
     in_order: tuple[Callable[[OspreyConfig], Refusal | None], ...] = (
         _on_cloud_platform,
         _origin_problem,
@@ -591,10 +551,13 @@ def derive(config: OspreyConfig, *, with_sign_in: bool = True) -> PageAddresses 
     names = _sites(config)
     tls = config.network.tls
     has_proxy = config.profile in (Profile.LOCAL_LITE, Profile.SMALL)
-    own_port = PROXY_HTTPS_PORT if tls is not None else 443
+    # Lite over HTTPS is served with its own authority (B20), as a Small with `network.tls` is with
+    # the organisation's certificate: on the proxy's own port, its root given to the service.
+    own_authority = local_ca.applies(config)
+    own_port = PROXY_HTTPS_PORT if tls is not None or own_authority else 443
     proxy_https_port = own_port if has_proxy and names.scheme == "https" else None
     extra = names.port if proxy_https_port is not None and names.port != proxy_https_port else None
-    has_ca = config.profile is Profile.SMALL and tls is not None and bool(tls.ca)
+    has_ca = (config.profile is Profile.SMALL and tls is not None and bool(tls.ca)) or own_authority
     trust = CA_IN_SERVICE if has_ca else None
     issuer = f"{names.identity}/realms/{REALM}"
     return PageAddresses(
@@ -609,7 +572,7 @@ def derive(config: OspreyConfig, *, with_sign_in: bool = True) -> PageAddresses 
     )
 
 
-def require(config: OspreyConfig, *, with_sign_in: bool = True) -> PageAddresses | None:
+def require(config: OspreyConfig, *, with_sign_in: bool = True) -> PageAddresses:
     """`derive`, with a refusal raised as the error that names it (`ERRORS`), in its words: what
     every renderer calls, so that a deployment whose page service cannot sign anyone in is refused
     at render time, in words, and nothing is rendered."""

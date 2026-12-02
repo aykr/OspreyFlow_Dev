@@ -154,7 +154,7 @@ describe("data feeds (the govuk tree)", () => {
     const v = await visit("official-editor");
     const res = await v.get(page());
     expect(res.status).toBe(200);
-    expect(/<title>Data feeds · OspreyFlow<\/title>/.test(res.text)).toBe(true);
+    expect(/<title>Data feeds<\/title>/.test(res.text)).toBe(true);
     expect(words(res.text)).toContain("The pipelines that load into this case's data, and when each last ran. A run's counts are shown only where its source is within your clearance.");
     const table = tableOf(res.text);
     expect(table?.caption).toBe("Data feeds");

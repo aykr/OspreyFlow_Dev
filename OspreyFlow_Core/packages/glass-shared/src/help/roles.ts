@@ -14,9 +14,9 @@ export type Right = BuiltInRole["rights"][number];
 
 /** The four places (ADR-145 Amendment 4 decision 1). */
 export const PLACE_WORDS = {
-  glass: { name: "The Glass", says: "Investigate a case: search, expand, map, read its figures and its boards." },
-  ingest: { name: "Ingest Studio", says: "Bring data in: sources, pipelines, the domain model, held rows and releases." },
-  rules: { name: "Rules and Monitoring", says: "Work the alerts that rules and watches raise, in one queue, and see what raises them." },
+  glass: { name: "Analyse networks", says: "Investigate a case: search, expand, map, read its figures and its boards." },
+  ingest: { name: "Load data", says: "Bring data in: sources, pipelines, the domain model, held rows and releases." },
+  rules: { name: "Rules and alerts", says: "Work the alerts that rules and watches raise, in one queue, and see what raises them." },
   admin: { name: "Admin", says: "Run the deployment: people, roles, teams, datasets, models, maps and operations." },
 } as const;
 

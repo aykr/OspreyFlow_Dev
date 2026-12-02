@@ -3,8 +3,11 @@
  * one page that says who is signed in. Built by a factory so that a test drives the real thing with an
  * in-memory store and a fake identity provider; `main.ts` builds it with Valkey.
  */
+import { aboutHandler } from "./about.js";
+import { needsYouGet, placesGet, welcomeGet } from "./frontDoor.js";
+import { DEFAULT_PACK, packTemplateFolders } from "./pack.js";
 import express from "express";
-import type { ErrorRequestHandler, Express, Request, Response, Router } from "express";
+import type { ErrorRequestHandler, Express, NextFunction, Request, Response, Router } from "express";
 import session from "express-session";
 import type { SessionData } from "express-session";
 import nunjucks from "nunjucks";
@@ -16,7 +19,7 @@ import { DEFAULT_BODY_STALL_MS, pageBodyStall } from "./bodyStall.js";
 import { SessionEnded, accessTokenFor, createRenewal } from "./accessToken.js";
 import type { Renewal, RenewalOptions } from "./accessToken.js";
 import type { ForwardSettings, PagesTree } from "./config.js";
-import { csrfProtection } from "./csrf.js";
+import { csrfDeferred, csrfProtection, formKind } from "./csrf.js";
 import { forwarder, v1Gate } from "./forward.js";
 import { GLYPHS_PREFIX, glyphsHandler, mapGlyphFontstacks } from "./glyphs.js";
 import { PagesSessionStore } from "./expressStore.js";
@@ -48,7 +51,7 @@ import type { SessionStore } from "./sessionStore.js";
 import { SIGNED_OUT_WORDS, isV1Path, rawPathOf, refuseJson } from "./v1.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import type { FrameSettings } from "./config.js";
-import { IDENTITY_PREFIX, frameView, govukIdentityFiles, withWider } from "./frame.js";
+import { ABOUT_PATH, IDENTITY_PREFIX, frameView, govukIdentityFiles, withWider } from "./frame.js";
 import type { FrameView } from "./frame.js";
 import { LOGO_PATH, settingsInForce } from "./appearance.js";
 import type { AppearanceAnswer, AppearanceSource } from "./appearance.js";
@@ -88,7 +91,7 @@ export interface AppDeps {
   pages?: readonly PageModule[];
   /**
    * The tree this service serves (`OSPREY_PAGES_TREE`, read once in `config.ts`): its templates are the folder the views are
-   * searched in, and its pages are the ones of `pages` that name it. The default tree when left out.
+   * searched in, and its pages are the ones of `pages` that name it. The GOV.UK tree, the only one (slice D4), when left out.
    */
   tree?: PagesTree;
   /** The `FUNCTIONS.yaml` ids a page may name, when a test wants its own list instead of the file's. */
@@ -120,7 +123,7 @@ export interface AppDeps {
   /**
    * The appearance in force, read from `GET /v1/appearance` and kept for at most 30 seconds (slice AD4c, `appearance.ts`): on the GOV.UK
    * tree its Themes keys take the place of `frame`'s, whole, and its logo is drawn in the header. `start.ts` makes it on the GOV.UK tree
-   * when the Conduit's address is set. Absent, or under the Default tree, the frame is `frame`'s alone and nothing is read for it.
+   * when the Conduit's address is set. Absent, the frame is `frame`'s alone and nothing is read for it.
    */
   appearance?: AppearanceSource;
   /**
@@ -160,6 +163,8 @@ const LOGOUT_JTI_SECONDS = LOGOUT_TOKEN_MAX_AGE_SECONDS * 2 + 60;
 
 /** A tree's templates (ADR-152 decisions 6 and 7: one tree per deployment). `dist/tree-<name>` in the build, which copies each. */
 const treeFolder = (tree: PagesTree): string => fileURLToPath(new URL(`../tree-${tree}`, import.meta.url));
+/** The pack-neutral pages (0.7.5, F4): each batch moves its pages here from `tree-govuk/` as it converts them. */
+const VIEWS_FOLDER = fileURLToPath(new URL("../views", import.meta.url));
 
 /** `Secure` and `HttpOnly` always, `SameSite=Lax`, no `Domain`: the cookie holds one signed, opaque identifier. */
 const COOKIE_OPTIONS = { httpOnly: true, secure: true, sameSite: "lax", path: "/" } as const;
@@ -197,7 +202,7 @@ function wantsJson(req: Request): boolean {
 /** The GOV.UK tree's ended-session page's words (slice SI2; O-S1 (a)): React's prompt (`SessionPrompt.tsx`). */
 export const SESSION_ENDED_PAGE = { title: "Your session has ended", message: "Sign in again to carry on.", signIn: "Sign in again" } as const;
 
-function answerEnded(req: Request, res: Response, ended: SessionEnded, tree: PagesTree = "default"): void {
+function answerEnded(req: Request, res: Response, ended: SessionEnded, tree: PagesTree = "govuk"): void {
   if (res.headersSent) return;
   if (wantsJson(req)) {
     refuseJson(res, 401, SIGNED_OUT_WORDS);
@@ -213,7 +218,7 @@ function answerEnded(req: Request, res: Response, ended: SessionEnded, tree: Pag
   if (req.method === "GET" || req.method === "HEAD") {
     const back = req.originalUrl;
     const signIn = safeReturnTo(back) === back && back !== "/" ? `/session/sign-in?returnTo=${encodeURIComponent(back)}` : "/session/sign-in";
-    // The GOV.UK tree says why, on a page of its own (O-S1 (a)); the Default tree is sent straight to sign in, as before.
+    // The GOV.UK tree says why, on a page of its own (O-S1 (a)).
     if (tree === "govuk") {
       res.status(401).render("session-ended", { ...SESSION_ENDED_PAGE, signInHref: signIn });
       return;
@@ -242,8 +247,10 @@ export function createApp(deps: AppDeps): Express {
         })
       : undefined);
   // Checked before anything is built: two pages on one path, or an id that is no row of FUNCTIONS.yaml, stops the start.
-  const tree = deps.tree ?? "default";
+  const tree = deps.tree ?? "govuk";
   const mountPages = deps.pages ? registerPages(deps.pages, deps.functionIds, tree) : undefined;
+  // The upload pages' paths: their anti-forgery check is their own reader's (`upload.ts`), so nothing acts before it (slice A1).
+  const uploadPaths: ReadonlySet<string> = deps.pages ? uploadPathsOf(deps.pages.filter((page) => servedBy(page, tree))) : new Set<string>();
   const app = express();
 
   if (sessionEvents) app.locals["sessionEvents"] = sessionEvents;
@@ -265,7 +272,10 @@ export function createApp(deps: AppDeps): Express {
   // The GOV.UK identity (slice GF2): only on the GOV.UK tree, only with the deployment's own switch on, and only from a build that
   // holds its files. Read before the templates are configured, so its two templates are found only when it is on.
   const identity = tree === "govuk" && deps.frame?.govukIdentity !== undefined ? govukIdentityFiles(deps.identityDir) : undefined;
-  nunjucks.configure([deps.treeDir ?? treeFolder(tree), ...(identity ? [identity.templates] : []), ...(deps.viewDirs ?? [])], { autoescape: true, express: app, noCache: false });
+  // 0.7.5 (F4): on the GOV.UK tree the pack-neutral pages (`views/`) come first, then the design-system pack's own templates (its
+  // frame and its components), then the tree's pages not yet moved to `views/`.
+  const packed = tree === "govuk" ? [VIEWS_FOLDER, ...packTemplateFolders(DEFAULT_PACK)] : [];
+  nunjucks.configure([...packed, deps.treeDir ?? treeFolder(tree), ...(identity ? [identity.templates] : []), ...(deps.viewDirs ?? [])], { autoescape: true, express: app, noCache: false });
   app.set("view engine", "njk");
   // What the Studio pages (slice IS5a) read from the app: the Conduit's address and limits, the store that holds a staged
   // release folder, the clock and the log. Settings, never a request's own.
@@ -298,7 +308,7 @@ export function createApp(deps: AppDeps): Express {
   // What the layout links to and a page's template names: the stylesheet, and `asset('modules/<name>.ts')` for a script.
   const manifest = deps.assets?.manifest;
   // The frame's settings (slice GF1), worked out once and the same for every request and every reader: the GOV.UK layout draws
-  // them, so no page module does; the Default tree's layout reads none of them.
+  // them, so no page module does.
   const frame = frameView(deps.frame, identity?.stylesheet);
   app.use((_req, res, next) => {
     res.locals["frame"] = frame;
@@ -427,6 +437,25 @@ export function createApp(deps: AppDeps): Express {
   // refusal by the provider is answered here, before any page or script runs, and not inside a handler that would take it for
   // a failure of its own. A call to `accessTokenFor` later in the request renews in the same way. Nothing under `/session` is
   // bound: sign-out must not wait for a token, and sign-in has no session to renew.
+  // 0.7.5 (slice A1, review M4; backlog A10): check first, then renew. A safe request is renewed here; an unsafe one is bound here and
+  // renewed only once `csrfProtection` (below) has passed it, so a forged post, a wrong `X-CSRF-Token` header or a form whose token
+  // is wrong makes no exchange with the provider. One whose check `csrf.ts` leaves to a later reader is held until that reader has
+  // checked it (`holdUntilChecked`), and renewed when its handler asks for the token after that.
+  const renewHere = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      await accessTokenFor(req.session.auth as NonNullable<typeof req.session.auth>);
+    } catch (error) {
+      if (error instanceof SessionEnded) {
+        answerEnded(req, res, error, tree);
+        return;
+      }
+      next(error);
+      return;
+    }
+    next();
+  };
+  const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
+  const bindsRenewal = (req: Request): boolean => renewal !== undefined && req.session?.auth !== undefined && !isSessionPath(req);
   app.use(async (req, res, next) => {
     const auth = req.session?.auth;
     if (renewal === undefined || auth === undefined || isSessionPath(req)) {
@@ -454,17 +483,11 @@ export function createApp(deps: AppDeps): Express {
         res.clearCookie(COOKIE_NAME, COOKIE_OPTIONS);
       },
     });
-    try {
-      await accessTokenFor(auth);
-    } catch (error) {
-      if (error instanceof SessionEnded) {
-        answerEnded(req, res, error, tree);
-        return;
-      }
-      next(error);
+    if (!SAFE_METHODS.has(req.method)) {
+      next();
       return;
     }
-    next();
+    await renewHere(req, res, next);
   });
   // The live-update proxy (`stream.ts`) is attached to the server and handles an upgrade outside Express, so the middleware above
   // never runs for it. It is given this instead: the same renewal (so one exchange for a session however many requests and
@@ -515,16 +538,36 @@ export function createApp(deps: AppDeps): Express {
     next();
   });
   // The places in the GOV.UK header and the context banner (slice HM2): read inside a page's own render, after it has decided, and
-  // never for the 404 page or any refusal. The Default tree reads and draws none.
+  // never for the 404 page or any refusal.
   if (tree === "govuk") {
     // The marking strip's scheme read (slice SB2), wrapped first so that the places' rights are read before it in each render.
     app.use(markingInFrame({ forward: deps.forward, floor: deps.frame?.marking ?? null }));
     app.use(placesInFrame({ forward: deps.forward, served: servedRoutes(deps.treeDir ?? treeFolder(tree)), log: deps.log ?? ((): void => undefined) }));
   }
-  app.use(csrfProtection({ uploadPaths: deps.pages ? uploadPathsOf(deps.pages.filter((page) => servedBy(page, tree))) : new Set<string>() }));
+  // An upload answered before its body is read (a bad id's 404, a refusal) closes its connection (0.7.5, slice A1; backlog A10):
+  // a kept connection would have Node read the rest of the body first, with no limit. A browser opens a new one for its next request.
+  app.use((req, res, next) => {
+    if (req.method === "POST" && formKind(req.headers["content-type"]) === "multipart" && uploadPaths.has(rawPathOf(req))) res.setHeader("Connection", "close");
+    next();
+  });
+  app.use(csrfProtection({ uploadPaths }));
+  // An unsafe request `csrf.ts` has passed is renewed now (a deferred one is held for its reader: `accessToken.ts`).
+  app.use(async (req, res, next) => {
+    if (SAFE_METHODS.has(req.method) || !bindsRenewal(req) || csrfDeferred(req)) {
+      next();
+      return;
+    }
+    await renewHere(req, res, next);
+  });
 
-  // The GOV.UK tree's Home (slice HM1) reads the person's places and figures; the Default tree's `/` is as it was.
+  // The GOV.UK tree's Home (slice HM1) reads the person's places and figures.
   const govukHome = tree === "govuk" ? homeHandler(servedRoutes(deps.treeDir ?? treeFolder(tree))) : undefined;
+  // The Welcome's settings (0.7.5, slice H4), the deployment's own, the same for everyone.
+  app.locals["welcome"] = {
+    about: deps.frame?.welcomeAbout !== false,
+    ...(deps.frame?.accountHelp === undefined ? {} : { accountHelp: deps.frame.accountHelp }),
+    ...(deps.frame?.serviceStatus === undefined ? {} : { serviceStatus: deps.frame.serviceStatus }),
+  };
   app.get("/", (req, res, next) => {
     if (govukHome) {
       govukHome(req, res).catch(next);
@@ -538,6 +581,20 @@ export function createApp(deps: AppDeps): Express {
     // The person's name and the anti-forgery token for the sign-out form: nothing else of the session.
     res.render("home", { displayName: auth.displayName, csrfToken: auth.csrfToken });
   });
+
+  // About this service (0.7.5, REQ-062): the one page that names the product.
+  if (tree === "govuk") app.get(ABOUT_PATH, aboutHandler);
+  // The front door's pages (0.7.5, slices H3 to H5): Needs you, the launcher, and the Welcome before sign-in, which reads nothing
+  // and shows nothing of anyone's (whether it becomes the landing page for a person with no session waits on the owner, with B8).
+  if (tree === "govuk") {
+    app.get("/welcome", welcomeGet);
+    app.get("/needs-you", (req, res, next) => {
+      needsYouGet(req, res).catch(next);
+    });
+    app.get("/places", (req, res, next) => {
+      placesGet(req, res).catch(next);
+    });
+  }
 
   const unavailable = (res: Response): void => {
     res.status(503).render("error", {

@@ -6,7 +6,7 @@
 # set (a single source of truth, not a second hand-pruned manifest to drift from it), and only the
 # source directories this image's own entrypoint actually reaches are copied in. Checked directly,
 # not assumed: tracing every module `harness.render`, `harness.apply`, `harness.backup`,
-# `harness.restore`, `harness.preflight.__main__`, `harness.webapp` (`Stage 2 §6` part A) and
+# `harness.restore`, `harness.preflight.__main__` and
 # `tools.osprey_bundle` import, recursively, touches exactly six project-tree roots —
 # `harness`, `packages/schemas`, `packages/principal_auth`, `packages/ontology`,
 # `packages/demo_fixtures`, `scripts` — and nothing under `services/`. (It said "three" while
@@ -22,24 +22,11 @@
 # The fix inverted the dependency (`packages/principal_auth`) rather than vendoring `services/`
 # in, so the boundary this comment describes still holds — it is simply one package wider.
 #
-# **Now also the browser setup harness's own server, `Stage 2 §6` part A — the "future no-
-# subcommand mode" this comment used to name as not built yet.** `harness/__main__.py`'s own
-# subcommand dispatch (`render`, `preflight`, `apply`, `backup`, `restore`, `bundle`) still runs a
-# single command and exits; no subcommand instead starts `harness.webapp`, a long-lived process
-# for the setup screens and, later, the post-launch admin console (`spec/05_DEPLOYMENT.md` §2.5).
-# The docker-socket privilege §2.5 describes is still runtime-scoped, not baked in here — see the
-# `ENTRYPOINT` comment below for what does and does not change between the two modes.
-#
-# **The privilege drop (amendment 22, part B) is two container invocations of this one image, not
-# a flag inside it.** `harness.webapp.create_app`'s own `mode` parameter (`--mode setup|console`)
-# is an *application*-level boundary — which routes exist — and cannot express or enforce a
-# *container*-level property: whether `/var/run/docker.sock` is mounted, or whether the root
-# filesystem is writable, are both facts about the `docker run` invocation, not about the process
-# running inside it. So: the same image, the same non-root `osprey` user (already true for either
-# mode, below), run once *with* the socket mount for setup mode (Launch needs `docker compose`) and
-# once *without* it, plus `--read-only` (and a `--tmpfs /tmp` for Python's own bytecode cache), for
-# console mode after Launch has handed off. Never faked with an in-image flag pretending the socket
-# or the writable root are gone when the container was actually started with them.
+# **No server, and no front end (0.7.5, R12: the owner's ruling of 2 December 2026).** This image
+# once also served the set-up console's screens (`harness.webapp`) and built their React app
+# (`apps/harness`) in a stage of its own; both went with the guided install page. Every
+# subcommand runs once and exits. The Docker socket is mounted only where a subcommand needs
+# `docker compose` (`apply`), and the image runs non-root and under `--read-only` otherwise.
 FROM python:3.12-slim AS builder
 
 RUN pip install --no-cache-dir uv==0.5.14
@@ -81,43 +68,6 @@ COPY scripts ./scripts
 # neither is copied into the final image below, so neither is this image's own exposure.
 FROM docker:29-cli AS dockercli
 
-# `apps/harness`'s own build — `Stage 2 §6` part A, ruling R1: "the same React/Vite/TypeScript
-# toolchain and design tokens as apps/workspace", served by `harness.webapp` inside this image
-# (ruling R1's own "no second image"), not from a separate static-file image the way
-# `apps/workspace/Dockerfile` builds one. That is also why `apps/harness` is recorded as a
-# `Kind.LIBRARY` in `harness/service_inventory.py`, not `Kind.DEPLOYABLE` — its built output ships
-# inside this image rather than running as its own process.
-FROM node:22-slim AS frontend-builder
-
-WORKDIR /app
-COPY package.json package-lock.json ./
-COPY apps/harness/package.json apps/harness/package.json
-COPY apps/workspace/package.json apps/workspace/package.json
-COPY packages/glass-shared/package.json packages/glass-shared/package.json
-RUN npm ci
-COPY apps/harness ./apps/harness
-# The design tokens this app's own CSS imports reach (`apps/harness/src/main.tsx`,
-# `apps/harness/keyboard/setup-harness.tsx`), now in `packages/design` (ADR-152 decision 6) — not the whole
-# of `apps/workspace`, which this build does not need and should not pull into this image's own build
-# context. `tests/harness/test_harness_frontend_copies.py` follows the imports into that folder too.
-COPY packages/design ./packages/design
-# The shared package's source (PL4 slices C and D1): `apps/harness/keyboard/actions.ts` imports the keyboard
-# registry, and the install page imports the theme and the statement, by `@ospreyflow/glass-shared`. The walk in
-# `tests/harness/test_harness_frontend_copies.py` follows that import into the package, so a file it reaches that
-# is not copied here fails that test, not this image's build.
-COPY packages/glass-shared/src ./packages/glass-shared/src
-# The workspace's design folder, for the primitives' stylesheet (`apps/harness/src/main.tsx` imports it).
-COPY apps/workspace/src/design ./apps/workspace/src/design
-# The theme toggle the admin console shares with the Glass (`apps/harness/src/SummaryRail.tsx` imports
-# `../../workspace/src/theme/ThemeToggle`): without it this image stopped building the day the theme was first
-# imported — found 9 October 2026, building the welcome service (ADR-107). The theme module, the brand and the
-# product's statement it and the install page read are in `packages/glass-shared/src` since PL4 slice D1 (copied
-# above), so only the toggle's own folder is copied here. `tests/harness/test_harness_frontend_copies.py`
-# follows the harness frontend's imports (the third time a new import broke this stage is what it is for) and
-# fails on any file no COPY here covers, and on any COPY of a workspace path that no import reaches.
-COPY apps/workspace/src/theme ./apps/workspace/src/theme
-RUN npm run build --workspace apps/harness
-
 FROM python:3.12-slim
 
 # Base-image OS packages lag the upstream image's own last-published point release; picking up
@@ -157,10 +107,6 @@ COPY --from=builder --chown=osprey:osprey /app/scripts ./scripts
 # Readable by any user too: on Linux the image runs as the operator's own (`docker run --user`) so
 # it can write their mounted folder, and that user is not `osprey`.
 RUN chmod -R a+rX ./harness ./packages ./scripts
-# `harness/webapp.py`'s own `FRONTEND_DIST` — `apps/harness/dist` relative to this image's own
-# `/app` root, the same path a bare checkout's `npx vite build` produces, so `create_app` needs no
-# image-specific branch to find it.
-COPY --from=frontend-builder --chown=osprey:osprey /app/apps/harness/dist ./apps/harness/dist
 
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONPATH="/app:/app/packages" \
@@ -193,11 +139,8 @@ USER 10001:10001
 # `docker run` time, in `05_DEPLOYMENT.md` §2's own worked example, and nowhere does this image
 # hold that socket, or any other elevated privilege, beyond what that run command grants.
 #
-# **No `HEALTHCHECK` here — correct for the subcommand modes, a disclosed gap for the no-
-# subcommand one.** Every subcommand (`render`, `preflight`, `apply`, `backup`, `restore`,
-# `bundle`) still runs once and exits, the same "no long-running health to report" shape
-# `services/ingest/Dockerfile` already has none for. No subcommand (`Stage 2 §6` part A) now runs
-# `harness.webapp` indefinitely instead, which does have a real liveness endpoint to check
-# (`GET /api/config`) — a `HEALTHCHECK` for that mode alone is real, undone work, left to whichever
-# part actually wires this image into a deployment's own health-checked stack.
+# **No `HEALTHCHECK` here.** Every subcommand (`render`, `preflight`, `apply`, `backup`,
+# `restore`) runs once and exits, the same "no long-running health to report" shape
+# `services/ingest/Dockerfile` already has none for. No subcommand is a refusal: the set-up
+# console's server that once ran there, and the guided install page after it, went in 0.7.5 (R12).
 ENTRYPOINT ["python", "-m", "harness"]

@@ -13,10 +13,10 @@ Generated for this deployment. Regenerate rather than edit.
 
 | Service | Image |
 | --- | --- |
-| `workspace` | `ghcr.io/ospreyflow/workspace:0123456789abcdef0123456789abcdef01234567` |
 | `api` | `ghcr.io/ospreyflow/api:0123456789abcdef0123456789abcdef01234567` |
 | `ingest` | `ghcr.io/ospreyflow/ingest:0123456789abcdef0123456789abcdef01234567` |
 | `ner` | `ghcr.io/ospreyflow/ner:0123456789abcdef0123456789abcdef01234567` |
+| `pages` | `ghcr.io/ospreyflow/pages:0123456789abcdef0123456789abcdef01234567` |
 | `arcadedb` | `arcadedata/arcadedb:26.10.1` |
 | `valkey` | `valkey/valkey:8.0` |
 | `objectstore` | `chrislusf/seaweedfs:4.48` |
@@ -50,10 +50,10 @@ published but what is listed here.
 
 | Service | URL |
 | --- | --- |
-| Workspace | `http://reference.ospreyflow.localhost:8081` |
-| Identity provider | `http://id.reference.ospreyflow.localhost:8081` |
+| Workspace | `https://reference.ospreyflow.localhost:8443` |
+| Identity provider | `https://id.reference.ospreyflow.localhost:8443` |
 | Graph store (this machine only) | `http://127.0.0.1:2480` |
-| Admin area | `http://reference.ospreyflow.localhost:8081` — *Admin* on Start, for an administration right |
+| Admin area | `https://reference.ospreyflow.localhost:8443` — *Admin* on Start, for an administration right |
 
 ## Governance
 

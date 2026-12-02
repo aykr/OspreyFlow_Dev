@@ -68,7 +68,7 @@ interface World {
   cookie: string;
 }
 
-async function world(options: { tree?: "govuk" | "default"; conduitUrl?: string; views_answer?: { status: number; body: unknown } } = {}): Promise<World> {
+async function world(options: { tree?: "govuk"; conduitUrl?: string; views_answer?: { status: number; body: unknown } } = {}): Promise<World> {
   const token = bearer();
   const reader: Reader = { token, unit: UNIT, rights: ["investigate"], levels: { [CASE]: "viewer", "c-empty": "author", "c-elsewhere": "author" } };
   const conduit = await casesConduit({ readers: [reader], cases: CASES, views: VIEWS, ...(options.views_answer ? { views_answer: options.views_answer } : {}) });
@@ -350,15 +350,11 @@ describe("the live graph page (scenario GW)", () => {
     expect(spec).toContain("FIXTURE_NODE_COUNT");
   });
 
-  it("GW14: /cases/graph is in the route list once; the GOV.UK tree serves it; the Default tree answers it as a path nothing serves", async () => {
+  it("GW14: /cases/graph is in the route list once; the GOV.UK tree serves it", async () => {
     const routes = (read(PAGES_DIR, "tree-govuk", "routes.yaml").match(/^\s*-\s*(\S+)\s*$/gm) ?? []).map((l) => l.replace(/^\s*-\s*/, "").trim());
     expect(routes.filter((r) => r === PATH)).toHaveLength(1);
     // GG3d2: the inspector's note forms, and GG4i3: the Match strictness form (`match-strictness.test.ts`), post to the page's own path.
     expect(PAGES.find((p) => p.path === PATH)).toMatchObject({ id: "working-set", methods: ["GET", "POST"], trees: ["govuk"] });
-    const w = await world({ tree: "default" });
-    const res = await getAs(w, `${PATH}?case=${CASE}`);
-    expect(res.status).toBe(404);
-    expect(w.conduit.calls).toEqual([]);
     const ended = await world();
     expect(mainText((await request(ended.app).get(`${PATH}?case=${CASE}`)).text)).not.toContain(refusalWords(401, undefined, ""));
   });

@@ -94,14 +94,14 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/** Where a place not yet on the pages opens: the Studio in the workspace, on the same case. */
-export function workspaceStudioHref(caseId: string): string {
-  return `/?investigation=${encodeURIComponent(caseId)}&from=case&view=ingest`;
+/** The GOV.UK Studio's own page for a case (0.7.5, slice D5: there is no workspace to hand off to). */
+export function studioHomeHref(caseId: string): string {
+  return `/studio?case=${encodeURIComponent(caseId)}`;
 }
 
-/** The address of a place, for a case: the path of the page that is the place in this tree, or the workspace's Studio when none is (`undefined`). */
+/** The address of a place, for a case: the path of the page that is the place, or the Studio's own page when none is (`undefined`). */
 export function placeHref(path: string | undefined, caseId: string): string {
-  return path === undefined ? workspaceStudioHref(caseId) : `${path}?case=${encodeURIComponent(caseId)}`;
+  return path === undefined ? studioHomeHref(caseId) : `${path}?case=${encodeURIComponent(caseId)}`;
 }
 
 // -------------------------------------------------------------------------------------------- datasets and the case

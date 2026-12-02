@@ -10,6 +10,7 @@
  * Two clocks move together: the service's (the session's lifetimes, the renewal margin) and the provider's (when its tokens end).
  * `advance` moves both.
  */
+import type { PageModule } from "../../server/pages.js";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -32,6 +33,7 @@ import type { TestClock } from "./clock.js";
 import { startFakeKeycloak } from "./fakeKeycloak.js";
 import type { FakeKeycloak, FakeKeycloakOptions } from "./fakeKeycloak.js";
 import { TEST_SESSION_SECRET, cookieFrom, csrfFromPage, idFrom, request, setCookies } from "./http.js";
+import { PLAIN_PAGE, plainPage } from "./plainPage.js";
 import { generateSecret } from "./secret.js";
 
 export const CLIENT_ID = "osprey-pages";
@@ -106,8 +108,11 @@ export interface RigOptions {
   wrapFlow?: (flow: CodeFlowProvider) => CodeFlowProvider;
   /** Without a code flow at all: the one-shot seam's app. */
   noCodeFlow?: boolean;
-  /** The tree the service serves (slice SI2: the GOV.UK tree's ended-session page); the Default tree when left out. */
+  /** The tree the service serves (slice SI2: the GOV.UK tree's ended-session page); the GOV.UK tree, the only one, when left out. */
   tree?: PagesTree;
+  /** Pages in the route-module convention, with the ids they may name (0.7.5, slice A1: a test's own upload page). */
+  pages?: readonly PageModule[];
+  functionIds?: ReadonlySet<string>;
 }
 
 export interface Rig {
@@ -164,10 +169,13 @@ export async function rig(options: RigOptions = {}): Promise<Rig> {
     },
     ...(options.renewal ? { renewal: options.renewal } : {}),
     ...(options.tree ? { tree: options.tree } : {}),
+    ...(options.pages ? { pages: options.pages } : {}),
+    ...(options.functionIds ? { functionIds: options.functionIds } : {}),
     extraRoutes: (router) => {
       router.all("/_test/echo", (_req, res) => {
         res.status(200).type("text/plain").send("accepted");
       });
+      plainPage(router);
       // A form's page: it answers with the field it was sent, so that a test sees the body was read whole and not lost.
       router.post("/_test/form", (req, res) => {
         const body = req.body as Record<string, unknown>;
@@ -232,10 +240,10 @@ export async function signInAs(
   return { cookie: cookieFrom(callback), id: idFrom(callback), sid: issued.sid, issuedAt: r.fake.issued.length - 1, username };
 }
 
-/** The anti-forgery token of a signed-in person, read off their home page. */
+/** The anti-forgery token of a signed-in person, read off a plain page (`plainPage.ts`: it reads nothing from the Conduit). */
 export async function csrfOf(r: Rig, person: Pick<Person, "cookie">): Promise<string> {
-  const page = await request(r.app).get("/").set("Cookie", person.cookie);
-  if (page.status !== 200) throw new Error(`the home page answered ${page.status}`);
+  const page = await request(r.app).get(PLAIN_PAGE).set("Cookie", person.cookie);
+  if (page.status !== 200) throw new Error(`the plain page answered ${page.status}`);
   return csrfFromPage(page.text);
 }
 

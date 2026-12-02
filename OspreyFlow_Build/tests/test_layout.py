@@ -11,7 +11,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from tools import layout
 
 
@@ -25,7 +24,7 @@ from tools import layout
         ("CLAUDE.md", "OspreyFlow_Build"),
         ("graphify-out/graph.json", "OspreyFlow_Build"),
         ("harness/apply.py", "core"),
-        ("apps/workspace/src/App.tsx", "core"),
+        ("apps/pages/server/app.ts", "core"),
         ("scripts/refresh.py", "core"),
         ("osprey.yaml", "core"),
         ("OspreyFlow_Data/enron/x.csv", ""),
@@ -44,7 +43,7 @@ def test_each_logical_name_is_mapped_to_its_folder(logical: str, folder: str) ->
 
 def test_the_logical_root_maps_a_first_segment_and_leaves_the_rest_alone() -> None:
     assert layout.REPO / "spec" / "06_DECISIONS.md" == layout.BUILD / "spec" / "06_DECISIONS.md"
-    assert layout.REPO / "apps/workspace/src" == layout.CORE / "apps" / "workspace" / "src"
+    assert layout.REPO / "apps/pages/server" == layout.CORE / "apps" / "pages" / "server"
 
 
 def test_a_path_maps_back_to_its_logical_name() -> None:

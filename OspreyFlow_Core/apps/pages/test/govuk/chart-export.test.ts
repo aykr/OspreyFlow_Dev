@@ -297,21 +297,22 @@ describe("exporting the chart from the live graph (scenario AS, AE3)", () => {
     expect(read(PAGES_DIR, "modules", "graph", "liveChartCapture.ts")).toContain('await import("@sigma/export-image")');
   });
 
-  it("AS40: @sigma/export-image resolves to one version in both front ends, or the window names the difference with its day", () => {
+  it("AS40: @sigma/export-image resolves to the one version the page service pins (one front end since 0.7.5 slice D3)", () => {
     const pinned = (JSON.parse(read(PAGES_DIR, "package.json")) as { devDependencies: Record<string, string> }).devDependencies["@sigma/export-image"];
     expect(pinned).toMatch(/^\d+\.\d+\.\d+$/);
     const check = join(CORE, "scripts", "same_drawing_versions_check.mjs");
     expect(execFileSync("node", [check, CORE], { encoding: "utf8" })).toContain("PASS");
-    // Red: WS4b closed the window (both front ends on 4.0.0), so the fault is the one the check exists for: the same lock with the
-    // workspace's copy (the root's) moved to another version, the window unchanged, fails naming the library (the ASM1 catch-up,
-    // 30 November 2026; AE3's first plant took the window's own line out, which a closed window no longer has).
+    // The lock holds the package once, at the pinned version, wherever npm placed it (the page service's own folder, or the root).
+    const lock = JSON.parse(read(CORE, "package-lock.json")) as { packages: Record<string, { version?: string }> };
+    const copies = Object.entries(lock.packages).filter(([key]) => key.endsWith("node_modules/@sigma/export-image"));
+    expect(copies.map(([, entry]) => entry.version)).toEqual([pinned]);
+    // Red: the same lock with a copy of the renderer nested under the plugin, at another version, is two versions of sigma in one
+    // front end (the plugin would draw with a renderer the page never made), which the check refuses (the scratch copy is all it reads).
     const scratch = mkdtempSync(join(tmpdir(), "ae3-i20-"));
     try {
       mkdirSync(join(scratch, "apps", "pages"), { recursive: true });
-      const lock = JSON.parse(read(CORE, "package-lock.json")) as { packages: Record<string, { version?: string }> };
-      const root = lock.packages["node_modules/@sigma/export-image"];
-      expect(root?.version).toBe(pinned);
-      lock.packages["node_modules/@sigma/export-image"] = { ...root, version: "3.0.0" };
+      const [key] = copies[0] as [string, { version?: string }];
+      lock.packages[`${key}/node_modules/sigma`] = { version: "3.0.3" };
       writeFileSync(join(scratch, "package-lock.json"), JSON.stringify(lock));
       copyFileSync(join(PAGES_DIR, "VERSION_WINDOW.yaml"), join(scratch, "apps", "pages", "VERSION_WINDOW.yaml"));
       let said = "";

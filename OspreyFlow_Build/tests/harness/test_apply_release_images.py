@@ -14,7 +14,7 @@ from harness.apply import ApplyFailed, _parse_args, pin_release_images, release_
 D = "sha256:" + "a" * 64
 LOCK = "# GENERATED\n" + yaml.safe_dump({"images": [
     {"service": "api", "repository": "ghcr.io/acme/api", "tag": "c0ffee", "digest": D},
-    {"service": "workspace", "repository": "ghcr.io/acme/workspace", "tag": "c0ffee", "digest": D},
+    {"service": "pages", "repository": "ghcr.io/acme/pages", "tag": "c0ffee", "digest": D},
     {"service": "arcadedb", "repository": "arcadedata/arcadedb", "tag": "26.10.1", "digest": D},
 ]}, sort_keys=False)  # fmt: skip
 
@@ -69,7 +69,7 @@ def test_the_render_step_pins_the_release_s_images_when_given_its_lock(
     render_deployment(load_config(path), tmp_path / "out", images_from=lock)
     services = yaml.safe_load((tmp_path / "out" / "compose.yaml").read_text())["services"]
     assert services["api"]["image"] == f"ghcr.io/acme/api@{D}"
-    assert services["workspace"]["image"] == f"ghcr.io/acme/workspace@{D}"
+    assert services["pages"]["image"] == f"ghcr.io/acme/pages@{D}"
     render_deployment(load_config(path), tmp_path / "plain", images_from=None)
     plain = yaml.safe_load((tmp_path / "plain" / "compose.yaml").read_text())["services"]
     assert "@" not in plain["api"]["image"]

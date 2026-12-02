@@ -29,6 +29,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -122,6 +124,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
         for part in cells[1].split(";"):
             paths, words = re.findall(r"`([^`]+)`", part), re.findall(r'"([^"]+)"', part)
             if not paths or not words:
+                continue
+            if react_citation.withdrawn(paths[0]):
                 continue
             source = _find(paths[0])
             if source is None:
@@ -242,8 +246,8 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a row removed", lambda d: d.update(spec_08="\n".join(l for l in d["spec_08"].splitlines() if not l.startswith("| AL7 |"))),
      scenario_problems, "titled AL7"),
     ("a row on the other tree", _replace("spec_08", "| alert.test.ts | GOV.UK |", "| alert.test.ts | Default |"), scenario_problems, "GOV.UK tree"),
-    ("cited words not in the source", _replace("spec_08", '`apps/workspace/src/alerts/address.ts`: "There is no alert',
-                                              '`apps/workspace/src/alerts/address.ts`: "No such alert'), citation_problems, "does not hold"),
+    ("cited words not in the source", _replace("spec_08", '`services/api/alert_queue.py`: "The finding in words',
+                                              '`services/api/alert_queue.py`: "The finding in prose'), citation_problems, "does not hold"),
     ("the section moved after another", _move_section, placement_problems, "not directly after Scenario B"),
     ("the row given its route early", _row(route=ROUTE), function_problems, "stays empty"),
     ("the row without a scenario", _row(scenario="AL1"), function_problems, "does not name"),

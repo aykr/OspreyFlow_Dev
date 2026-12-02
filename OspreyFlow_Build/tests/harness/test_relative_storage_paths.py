@@ -15,10 +15,10 @@ from pathlib import Path
 
 import pytest
 import yaml
+from harness.pages_service import GLYPHS_CONTAINER_PATH
 from harness.preflight import basemap
 from harness.preflight.context import PreflightContext
 from harness.render import (
-    GLYPHS_CONTAINER_PATH,
     INGEST_CONTAINER_PATH,
     INGEST_UPLOAD_SUBDIR,
     render,
@@ -70,7 +70,10 @@ def _bind_sources(out: Path) -> dict[str, Path]:
     found: dict[str, Path] = {}
     for service in compose["services"].values():
         for volume in service.get("volumes", []):
-            source, target = volume.split(":")[:2]
+            if isinstance(volume, dict):  # the long form (Lite's own root: `harness.local_ca`)
+                source, target = str(volume["source"]), str(volume["target"])
+            else:
+                source, target = volume.split(":")[:2]
             if source.startswith((".", "/")) and not source.startswith("./glass.json"):
                 found[target] = Path(os.path.normpath(out / source))
     return found

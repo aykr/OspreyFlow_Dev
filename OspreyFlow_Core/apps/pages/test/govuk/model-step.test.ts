@@ -277,7 +277,7 @@ describe("the Model step (Scenario MS)", () => {
     // The draft is said to be whose it is and since when, and the packs in words.
     expect(text).toContain(`Draft version 2, opened by ${ME} on ${OPENED_WORDS}.`);
     expect(text).toContain("Built on: POLE core + Crime case analysis (NIEM)");
-    expect(res.text).toMatch(/<title>Ingest Studio · Model · OspreyFlow<\/title>/);
+    expect(res.text).toMatch(/<title>Ingest Studio · Model<\/title>/);
     // The matching rules the engine knows are said as words, and a retired type says so.
     const other = await mine(
       model({
@@ -848,7 +848,7 @@ describe("the Model step on the GOV.UK tree: what that tree adds", () => {
     expect(tab?.[1]).not.toContain("data-opens-model");
     expect(map.text).toContain(`which is on <a class="govuk-link" href="/studio/model?case=${CASE_ID}">1 Model</a>.`);
     const here = await w.get(PATH);
-    expect(here.text).toMatch(/<html lang="en-GB" data-tree="govuk">/);
+    expect(here.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
     expect(here.text).toMatch(/<a class="govuk-link" href="\/studio\/model\?case=[^"]*" aria-current="page">1 Model<\/a>/);
   });
 
@@ -859,7 +859,7 @@ describe("the Model step on the GOV.UK tree: what that tree adds", () => {
     expect(res.text).toMatch(/<label class="govuk-label" for="pack-niem">[^<]*Crime case analysis \(NIEM\)[^<]*<\/label>\s*<input class="govuk-input[^"]*" type="text" inputmode="numeric" id="pack-niem" name="pack_niem" value="3">/);
     expect(res.text).toMatch(/<fieldset class="govuk-fieldset">\s*<legend class="govuk-fieldset__legend[^"]*">/);
     expect(res.text).toMatch(/<button type="submit" class="govuk-button">[^<]+<\/button>/);
-    const main = /<main id="main"[^>]*>([\s\S]*)<\/main>/.exec(res.text)?.[1] ?? "";
+    const main = /<main\b[^>]*\bid="main"[^>]*>([\s\S]*)<\/main>/.exec(res.text)?.[1] ?? "";
     expect(main).not.toMatch(/class="(?:btn|caption|label|input|tabs|table|select)\b/);
   });
 });

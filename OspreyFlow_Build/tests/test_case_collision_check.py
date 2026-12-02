@@ -11,14 +11,14 @@ from tools.case_collision_check import case_collisions, tracked_paths
 
 def test_a_pair_that_differs_only_in_case_is_flagged() -> None:
     paths = [
-        "apps/workspace/src/inspector/LinkHistory.tsx",
-        "apps/workspace/src/inspector/linkHistory.ts",
-        "apps/workspace/src/inspector/LinkNotes.tsx",
+        "apps/pages/modules/inspector/LinkHistory.tsx",
+        "apps/pages/modules/inspector/linkHistory.ts",
+        "apps/pages/modules/inspector/LinkNotes.tsx",
     ]
     assert case_collisions(paths) == [
         (
-            "apps/workspace/src/inspector/LinkHistory.tsx",
-            "apps/workspace/src/inspector/linkHistory.ts",
+            "apps/pages/modules/inspector/LinkHistory.tsx",
+            "apps/pages/modules/inspector/linkHistory.ts",
         )
     ]
 

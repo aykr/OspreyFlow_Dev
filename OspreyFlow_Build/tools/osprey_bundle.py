@@ -31,10 +31,12 @@ identifier) and ADR-035 §C2 (no internal-class demo data) alike. A bundle that 
 never written to a tarball at all; `RuntimeError` is the refusal, named, per `06_DECISIONS.md`
 ADR-035 §C2's own "An assertion on the packaging step, failing the build."
 
-**With `--images`, the workspace image is also layered with the same `docs-site/` the tarball
-carries**, at `/usr/share/nginx/html/docs` — item 3's own "into both the tarball and the workspace
-image at `/docs`" — via `_docker_build_docs_layer`, whose build context is the rendered `docs-site/`
-directory alone, never the repository root, so the new layer can only ever contain what
+**With `--images`, the pages image is also layered with the same `docs-site/` the tarball
+carries**, at `/app/docs` (`DOCS_IN_IMAGE`) — item 3's own "into both the tarball and the workspace
+image at `/docs`", read for 0.7.5 as the pages image, which serves the Glass since D3 deleted the
+React workspace (the page service does not yet serve `/docs` itself: the tarball's `docs-site/` is
+the copy a reader opens) — via `_docker_build_docs_layer`, whose build context is the rendered
+`docs-site/` directory alone, never the repository root, so the new layer can only ever contain what
 `doc_site.render_doc_site` already wrote and already checked clean.
 
 No `osprey` CLI yet (`CLAUDE.md`'s own Conventions) — a plain, directly-runnable script, the same
@@ -167,11 +169,19 @@ def _docker_save(image: ImageRef, out_path: Path) -> None:
     subprocess.run(["docker", "save", "-o", str(out_path), image], check=True, timeout=1200)
 
 
+#: Where the docs layer puts the rendered site in the pages image: its own working folder, `/app`.
+#: The image is Node (`apps/pages/Dockerfile`), so an nginx root would be a folder nothing reads.
+DOCS_IN_IMAGE = "/app/docs/"
+#: The one bundled image the docs site is layered onto: the page service, which serves the Glass.
+DOCS_IMAGE_SERVICE = "pages"
+
+
 def _docker_build_docs_layer(base_image: ImageRef, docs_site_dir: Path, tag: ImageRef) -> None:
     """Layers the bundle's own already-rendered, already-gate-checked `docs-site/` onto a real,
     already-present local image — the other half of item 3's "into both the tarball and the
-    workspace image at `/docs`". The build context is `docs_site_dir` alone, never the repository
-    root: this is what guarantees the new layer can only ever contain what
+    workspace image at `/docs`" (the pages image since 0.7.5). The build context is
+    `docs_site_dir` alone, never the repository root: this is what guarantees the new layer can
+    only ever contain what
     `doc_site.render_doc_site` already wrote and already ran `assert_no_private_tree_names`
     against, not a second, independent chance for a private-tree file to reach an image layer.
 
@@ -182,7 +192,7 @@ def _docker_build_docs_layer(base_image: ImageRef, docs_site_dir: Path, tag: Ima
     """
     dockerfile_path = docs_site_dir.parent / "Dockerfile.docs-layer"
     dockerfile_path.write_text(
-        f"FROM {base_image}\nCOPY . /usr/share/nginx/html/docs/\n", encoding="utf-8"
+        f"FROM {base_image}\nCOPY . {DOCS_IN_IMAGE}\n", encoding="utf-8"
     )
     try:
         # No `--pull`, unlike every other image build: `base_image` is the local image just built
@@ -292,7 +302,7 @@ def build_bundle(
                 # actually is here, so the archive `docker load` restores matches what the
                 # bundle's own rendered compose file names, not a tag nothing local answers to.
                 docker_tag(f"osprey/{entry.service}:local", entry.image)
-            if entry.service == "workspace":
+            if entry.service == DOCS_IMAGE_SERVICE:
                 docker_build_docs_layer(entry.image, staging_dir / "docs-site", entry.image)
             archive_relpath = f"images/{entry.service}.tar"
             docker_save(entry.image, staging_dir / archive_relpath)

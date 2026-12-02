@@ -1,0 +1,18 @@
+{
+  "params": {
+    "items": [
+      {
+        "text": "Home",
+        "href": "/"
+      },
+      {
+        "text": "Cases",
+        "href": "/cases"
+      }
+    ]
+  },
+  "shows": [
+    "Home",
+    "Cases"
+  ]
+}

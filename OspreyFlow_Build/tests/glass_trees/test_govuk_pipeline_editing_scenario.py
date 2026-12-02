@@ -9,7 +9,6 @@ ported edit logic and the catalogues the page offers in step:
 * a row whose cited words are not in the file it cites -> `test_every_row_cites_words_that_are_in_the_source`
 * section 1.5 not saying what editing by form is -> `test_spec_09_says_what_editing_by_form_is`
 * the FUNCTIONS row without Scenario PE -> `test_the_function_row_names_pe`
-* a case of React's own edit tests dropped from the port (PE14) -> `test_pe14_the_port_runs_every_one_of_react_s_cases`
 * a text adapter the page offers that the registry does not, or one it leaves out -> `test_the_page_offers_the_registry_s_adapters`
 * a keyboard or scripts-off case missing, or one that uses a pointer -> `test_the_keyboard_and_scripts_off_cases`
 * a free expression offered in the editor's template (rule 8) -> `test_the_editor_offers_no_expression`
@@ -37,18 +36,18 @@ from typing import Any
 import pytest
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
 PAGES = CORE / "apps" / "pages"
-DAG = CORE / "apps" / "workspace" / "src" / "ingest" / "dag"
 SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 SPEC_09 = BUILD / "spec" / "09_INGEST_STUDIO.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 EDITING = PAGES / "server" / "pipelineEditing.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "pipeline-editor.njk"
 WALK = PAGES / "test" / "govuk" / "pipelineEditingWalk.ts"
-REACT_TESTS = (DAG / "pipelineGraphEdit.test.ts", DAG / "stagingSteps.test.ts")
 PORTED_TESTS = CORE / "packages" / "glass-shared" / "src" / "ingest" / "pipelineEdit.test.ts"
 
 SECTION = "## Scenario PE"
@@ -179,7 +178,6 @@ def inputs() -> dict[str, Any]:
         "sources": {p: read(found) for p in wanted if (found := resolve(p)) is not None},
         "tests": {name: read(path) for name, path in TESTS.items()},
         "walk": read(WALK),
-        "react_tests": [read(p) for p in REACT_TESTS],
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
         "editing": read(EDITING),
         "template": read(TEMPLATE),
@@ -220,6 +218,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
         if not cites:
             found.append(f"{sid} cites no source")
         for path, quoted in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = data["sources"].get(path)
             if text is None:
                 found.append(f"{sid} cites {path}, which is not a file this test reads")
@@ -247,15 +247,6 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     # IS4e completed the function on the GOV.UK tree, so the route is the page's; "built" is the Default tree's twin, owed for 0.7.5.
     if row["route"] != "/studio/pipelines" or row["status"] != "planned":
         found.append(f"FUNCTIONS row {ROW} is not planned at /studio/pipelines: IS4e completed the GOV.UK tree's function")
-    return found
-
-
-def port_problems(data: dict[str, Any]) -> list[str]:
-    react = set().union(*(case_titles(body) for body in data["react_tests"]))
-    ported = case_titles(data["tests"]["pipelineEdit.test.ts"])
-    found = [f"React's case {t!r} is not in the port's tests" for t in sorted(react - ported)]
-    if not react:
-        found.append("React's edit tests were not read")
     return found
 
 
@@ -306,7 +297,6 @@ def problems(data: dict[str, Any]) -> list[str]:
         *citation_problems(data),
         *spec_09_problems(data),
         *function_problems(data),
-        *port_problems(data),
         *adapter_problems(data),
         *keyboard_problems(data),
         *template_problems(data),
@@ -327,10 +317,6 @@ def test_spec_09_says_what_editing_by_form_is() -> None:
 
 def test_the_function_row_names_pe() -> None:
     assert function_problems(inputs()) == []
-
-
-def test_pe14_the_port_runs_every_one_of_react_s_cases() -> None:
-    assert port_problems(inputs()) == []
 
 
 def test_the_page_offers_the_registry_s_adapters() -> None:
@@ -374,7 +360,6 @@ def _sub(key: str, name: str | None, old: str, new: str) -> Any:
     [
         (lambda d: d.update(spec_08="\n".join(x for x in d["spec_08"].splitlines() if not x.startswith("| PE7 |"))), "spec/08 does not have PE7"),
         (_sub("tests", "pipeline-editing.test.ts", '"PE9: ', '"dropped: '), "PE9 names pipeline-editing.test.ts, which has no test titled PE9"),
-        (_sub("tests", "pipelineEdit.test.ts", 'it("gives Map back its source when the last step goes"', 'it("a renamed case"'), "is not in the port's tests"),
         (_sub("editing", None, '"postcode"]', '"postcode", "grid_ref"]'), "the page offers the adapters"),
         (_sub("editing", None, '"account_ref", ', ""), "the page offers the adapters"),
         (_sub("spec_09", None, "never trusts it", "trusts it"), "does not say 'never trusts it'"),

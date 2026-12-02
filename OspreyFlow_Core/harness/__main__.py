@@ -11,9 +11,9 @@ bundle is a release step of the developer repository, not something a deployment
 (`06_DECISIONS.md` ADR-114 Amendment 2).
 
 **No subcommand starts nothing** (`06_DECISIONS.md` ADR-114 decision 3, the owner's ruling "Remove
-them outright"): the Set-up console's screens are the guided install page, served by `ospreyflow
-install --gui` only while an install runs. A test that needs the screens' server runs
-`python -m harness.webapp` by name.
+them outright"): the Set-up console's screens became the guided install page, and that page went
+in 0.7.5 with its option (R12, the owner's ruling of 2 December 2026). An install is answered in
+the terminal, or from an answers file: `ospreyflow install`.
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ def _usage() -> str:
     return (
         "usage: python -m harness [<subcommand> [args...]]\n"
         f"subcommands: {names}\n"
-        "(no subcommand: see `ospreyflow install --gui` — ADR-114 decision 3)"
+        "(no subcommand: install with `ospreyflow install` — ADR-114 decision 3, R12)"
     )
 
 
@@ -53,12 +53,12 @@ def main(argv: list[str] | None = None) -> int:
         print(_usage())
         return 0
     if not argv or argv[0].startswith("-"):
-        # The Set-up console no longer listens for good (`06_DECISIONS.md` ADR-114 decision 3, the
-        # owner's ruling "Remove them outright"): its screens are the guided install page, served
-        # by `ospreyflow install --gui` only while an install runs. A test server that needs the
-        # screens runs `python -m harness.webapp` by name.
+        # The Set-up console no longer listens (`06_DECISIONS.md` ADR-114 decision 3, the owner's
+        # ruling "Remove them outright"), and the guided install page that replaced it went in
+        # 0.7.5 (R12): an install is answered in the terminal or from an answers file.
         print(
-            "The set-up screens are now the guided install page: run `ospreyflow install --gui`.\n"
+            "Install with `ospreyflow install`: it asks its questions here, or reads an answers "
+            "file (`--config install.yaml`).\n"
             "To start, stop or open an installed deployment: `ospreyflow start`, "
             "`ospreyflow stop`, `ospreyflow open`.",
             file=sys.stderr,

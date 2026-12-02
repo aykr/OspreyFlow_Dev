@@ -2,9 +2,8 @@
 6's carried list): each is brought under the rule or shown not rendered on the cloud-platform
 profile.
 
-- `harness/webapp_auth.py`'s `require_admin_role` (the set-up console's `/admin`): an Entra ID token
-  (one carrying `tid`) is refused (404, as every refusal there), whatever app role it carries. The
-  console is the Keycloak realm's and is no workload of the cloud-platform render.
+- The set-up console's `/admin` (`harness/webapp_auth.py`) was one; it went with the guided
+  install page (R12, the owner's ruling of 2 December 2026), and with it its case here.
 - `harness/oidc.py`'s `verify_id_token` (the launcher's and the Admin console's sign-in): an Entra
   ID token is refused (`entra_token`).
 - `deploy/superset/superset_config.py`: on Entra ID sign-in (`SUPERSET_SIGN_IN=entra`, rendered on
@@ -25,38 +24,12 @@ import types
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 from harness.oidc import SignInRefused
-from harness.webapp import create_app
 
-from tests.conftest import default_claims, sign_token
 from tests.harness.test_oidc import _finish, idp  # noqa: F401 (the fixture)
 
 TENANT = "00000000-1111-4222-8333-444444444444"
 CORE = Path(__file__).resolve().parents[3] / "OspreyFlow_Core"
-
-
-# --- the set-up console's /admin ---
-
-
-def _console(tmp_path: Path) -> TestClient:
-    return TestClient(
-        create_app(config_path=tmp_path / "osprey.yaml", mode="console"),
-        client=("127.0.0.1", 51000),
-    )
-
-
-@pytest.mark.parametrize(("tid", "status"), [(TENANT, 404), (None, 200)], ids=["entra", "control"])
-def test_the_consoles_admin_refuses_an_entra_token_with_the_admin_role(
-    tmp_path, jwks_url, keypair, monkeypatch, tid, status
-) -> None:
-    monkeypatch.setenv("OIDC_JWKS_URL", jwks_url)
-    claims = default_claims(roles=["osprey-admin"])
-    if tid:
-        claims["tid"] = tid
-    token = sign_token(keypair[0], claims)
-    response = _console(tmp_path).get("/admin", headers={"Authorization": f"Bearer {token}"})
-    assert response.status_code == status
 
 
 # --- the launcher's and the Admin console's sign-in ---

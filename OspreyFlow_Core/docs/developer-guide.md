@@ -41,6 +41,7 @@ what is "coming".
 
 | Version | Date | What changed |
 | --- | --- | --- |
+| 1.46 | 2026-12-02 | §9: an `osprey.yaml` saved whole is one the guided page of a release before 0.7.5 wrote; 0.7.5 has no guided page (R12, the owner's ruling of 2 December 2026). Version set at merge. |
 | 1.45 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
 | 1.44 | 2026-11-21 | §1: the lead-in to the tiers and ports no longer says everything between the tiers crosses one of four ports. It says what crosses the four ports, that three narrower ports sit beside them, and that the relational store, the working-set store and the search index are not behind a port (DC1c round 7). PDF made again. |
 | 1.43 | 2026-11-21 | *Why OspreyFlow is built this way*: the licence line says the gate checks the build's package list against an allowlist on every change and does not yet reach every package inside the images, in place of saying every software dependency is under an open-source licence; the line names which stores and engines sit behind ports and says an adapter is the unit of replacement for those (DC1c, round 5). PDF made again. |
@@ -1002,9 +1003,9 @@ do, an install and an `apply` refused with nothing changed, and the real probe a
 programs on `PATH`); and `tests/cli/test_answers.py`'s `test_server_gpu_*`.
 
 **A saved `osprey.yaml` keeps the 7b.** An `osprey.yaml` saved by the setup harness or by the
-guided page (`ospreyflow install --gui`) is the whole schema written out with its defaults, so it
+guided page of a release before 0.7.5 is the whole schema written out with its defaults, so it
 names `models.extraction: qwen2.5:7b-instruct`. On a GPU it then keeps the 7b until that line is
-removed. Changing what the page writes is not part of the amendment.
+removed.
 
 ### 9.5 Where the stores keep their data
 

@@ -86,7 +86,7 @@ def test_each_starters_demo_packs_are_seeded_with_its_case_domains(
     """ADR-138's table: the domain sets the demo case's `domains` — so the HMP case of a crime
     starter is `niem`, not the seed's own `fibo, niem`, and Fixture Corp's is `fibo`, not POLE."""
     _offering_every_pack(rig)
-    assert _install(rig, f"ospreyflow-{domain}") == 0
+    assert _install(rig, f"govuk-{domain}") == 0
     seeds = _seeds(rig)
     assert seeds
     for argv in seeds:
@@ -95,7 +95,7 @@ def test_each_starters_demo_packs_are_seeded_with_its_case_domains(
 
 def test_blank_makes_no_demo_case_and_no_demo_account(rig: Rig, capsys: pytest.CaptureFixture[str]) -> None:
     _offering_every_pack(rig)
-    assert _install(rig, "ospreyflow-blank") == 0
+    assert _install(rig, "govuk-blank") == 0
     (apply,) = rig.runner.argvs()
     assert "harness.apply" in apply and "--demo-analyst" not in apply
     assert not rig.runner.with_word("harness.register_sign_in")
@@ -171,7 +171,10 @@ def test_a_starter_answer_can_still_be_changed(rig: Rig, tmp_path: Path) -> None
     _offering_every_pack(rig)
     answers = tmp_path / "install.yaml"
     answers.write_text(
-        yaml.safe_dump({"mode": "lite", "starter": "ospreyflow-crime", "demo_packs": ["hmp"]}),
+        yaml.safe_dump(
+            {"mode": "lite", "starter": "govuk-crime", "demo_packs": ["hmp"],
+             "appearance": {"service_name": SERVICE}}
+        ),  # fmt: skip
         encoding="utf-8",
     )
     assert rig("install", "--mode", "lite", "--config", str(answers), "--force") == 0
@@ -180,7 +183,7 @@ def test_a_starter_answer_can_still_be_changed(rig: Rig, tmp_path: Path) -> None
 
 def test_the_starter_is_a_comment_not_a_setting(rig: Rig) -> None:
     _offering_every_pack(rig)
-    assert _install(rig, "ospreyflow-aml") == 0
+    assert _install(rig, "govuk-aml") == 0
     assert "starter" not in rig.config()
 
 
@@ -198,7 +201,7 @@ def test_a_cyber_starter_on_a_checkout_without_its_pack_says_so(
 ) -> None:
     """ADR-138's table: until `cyber-intrusion` exists the cyber starter loads no demo case and
     says so — still true of an older checkout."""
-    assert _install(rig, "ospreyflow-cyber") == 0
+    assert _install(rig, "govuk-cyber") == 0
     assert _seeds(rig) == []
     assert "no cyber-intrusion demo pack" in capsys.readouterr().out
 
@@ -217,7 +220,7 @@ def test_the_starters_are_listed_with_one_command_each(
 def test_install_without_a_mode_is_refused_in_words(
     rig: Rig, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert rig("install", "--starter", "ospreyflow-crime", "--yes") == 1
+    assert rig("install", "--starter", "govuk-crime", "--yes") == 1
     assert "--mode lite" in capsys.readouterr().err
 
 
@@ -238,3 +241,13 @@ def test_the_guided_pages_draft_gets_the_starters_look(rig: Rig, tmp_path: Path)
     assert (rig.product / "osprey.yaml").read_text(encoding="utf-8").startswith(
         "# Starter: govuk-crime"
     )
+
+
+def test_every_starter_is_a_govuk_one_and_the_default_looks_are_gone() -> None:
+    """0.7.5 slice D4 (the owner's ruling F3 of 1 December 2026: one design system, GOV.UK): the
+    starters of the default look (`ospreyflow-<domain>`) are gone, and a name of one is refused."""
+    assert starters.names() and all(name.startswith("govuk-") for name in starters.names())
+    assert list(starters.THEMES) == ["govuk"]
+    for domain in starters.DOMAINS:
+        with pytest.raises(starters.UnknownStarter):
+            starters.parse(f"ospreyflow-{domain}")

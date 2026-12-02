@@ -127,7 +127,7 @@ Then:
 
 ```
 ospreyflow doctor                      # are the prerequisites in place?
-ospreyflow install --mode lite         # asks a few questions; --gui opens the guided page instead
+ospreyflow install --mode lite         # asks a few questions in the terminal
 ospreyflow open                        # the Glass in your browser
 ```
 
@@ -139,7 +139,7 @@ rebuild from this checkout), `stop`, `logs`, `demo list` and `demo add`, `backup
 Every operator task is an `ospreyflow`
 verb; `make` targets are for developers working on OspreyFlow itself.
 
-**Command line or guided page.** Use the command line (`ospreyflow install`) where the installing computer must itself run no React either. A GOV.UK install from the command line is headless. The guided page (`ospreyflow install --gui`) also installs a GOV.UK starter; it runs only on the computer doing the installing and leaves nothing in the deployment. The administration guide's sections 1a, 4.1 and 6a say the same.
+**The command line alone.** Every install is answered in the terminal, by flags or from an answers file; there is no guided install page (it went in 0.7.5 with the last React in the product). A GOV.UK install from the command line is headless. The administration guide's sections 1a, 4.1 and 6a say the same.
 
 **Demo packs** load into cases of their own: three synthetic ones generated here, and two you
 download — PaySim (simulated) and the **Enron email corpus, which is real people's data**: you fetch
@@ -186,8 +186,8 @@ Run it whenever you like, or add it to this computer's scheduler (`0 8 * * 1 osp
 --check` in cron, each Monday). A private repository needs `GITHUB_TOKEN` set to a token that can
 read it.
 
-**Updating** depends on how you installed. v0.6.0 itself is installed fresh: no earlier deployment
-is moved to it, and what follows is how a v0.6.0 deployment moves to a later release.
+**Updating** depends on how you installed. v0.7.5 itself is installed fresh: no earlier deployment
+(0.6.x or 0.7.0) is moved to it, and what follows is how a v0.7.5 deployment moves to a later release.
 
 | Your install | Update it with |
 | --- | --- |
@@ -208,7 +208,7 @@ ospreyflow update --from ospreyflow-v1.2.0.tar                         # on the 
 
 ## Where things are
 
-- **`apps/`** — the Glass (`apps/workspace`) and the guided install page (`apps/harness`).
+- **`apps/`** — the Glass, as server-rendered pages (`apps/pages`).
 - **`services/`, `packages/`** — the Conduit, the workers, and the shared schemas, ports and
   adapters.
 - **`harness/`** — what renders, starts, checks, backs up and restores a deployment; the

@@ -1,8 +1,9 @@
 """The People section's name and the Entra refusal's words, as a person reads them (ADR-148 Amendment 19; v0.5.2,
 route W, from docs' sweep, 14 November 2026).
 
-1. The Admin section people are sent to is "People and roles": the label the Glass's side list takes from
-   `apps/workspace/src/admin/sections.json`, read here from that file, never typed. No user-facing string says
+1. The Admin section people are sent to is "People and roles": the label the page service's Admin side navigation takes
+   from the section's own module (`apps/pages/server/admin/people.ts`, since 0.7.5 slice D3 deleted the React place's
+   `sections.json`), read here from that file, never typed. No user-facing string says
    "Admin › People" alone. That covers a refusal, an error body, a log line, a route's OpenAPI description, a
    schema description (and its generated TypeScript), the CLI, the harness and its runbooks, the Glass's own
    strings and the shipped guides. Comments, test names and module docstrings are not read by users and are not
@@ -20,7 +21,6 @@ from __future__ import annotations
 
 import ast
 import asyncio
-import json
 import re
 from pathlib import Path
 from types import SimpleNamespace
@@ -34,21 +34,33 @@ from principal_auth import OwnerNotHeld, OwnerRecordUnavailable
 from schemas.admin import PersonAccessInput
 
 CORE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core"
-SECTIONS = CORE / "apps/workspace/src/admin/sections.json"
+#: The People section's own module in the page service: its `label` is what the Admin side navigation draws.
+PEOPLE_SECTION_MODULE = CORE / "apps" / "pages" / "server" / "admin" / "people.ts"
 #: "Admin › People" (or ">" or the ASCII "->", any spacing, across a line break) not followed by "and roles".
 ALONE = re.compile(r"Admin\s*(?:›|->|>)\s*People(?!\s+and\s+roles)")
 VERSION_ROW = re.compile(r"^\| \d+\.\d+ \|")
 ROUTE_VERBS = {"get", "post", "put", "patch", "delete"}
 
 
-def _rail_label(screen: str) -> str:
-    groups = json.loads(SECTIONS.read_text(encoding="utf-8"))["groups"]
-    [label] = [s["label"] for g in groups for s in g["sections"] if s.get("screen") == screen]
+def _section_label(module: Path) -> str:
+    text = module.read_text(encoding="utf-8")
+    assert re.search(r'^  id: "people",$', text, re.MULTILINE), f"{module.name} is not the People section"
+    [label] = re.findall(r'^  label: "([^"]+)",$', text, re.MULTILINE)
     return label
 
 
 def test_the_people_section_s_name_is_the_one_the_side_list_draws() -> None:
-    assert getattr(principal_auth, "PEOPLE_SECTION", None) == f"Admin › {_rail_label('admin/sections/People.tsx')}"
+    assert getattr(principal_auth, "PEOPLE_SECTION", None) == f"Admin › {_section_label(PEOPLE_SECTION_MODULE)}"
+
+
+def test_a_relabelled_people_section_is_read_as_its_new_name(tmp_path: Path) -> None:
+    """Rule 15: the real module with its label changed, as a slice renaming the section would change it, reads as the new
+    name, so the comparison above fails for it."""
+    real = PEOPLE_SECTION_MODULE.read_text(encoding="utf-8")
+    planted = tmp_path / "people.ts"
+    planted.write_text(real.replace('  label: "People and roles",', '  label: "People",', 1), encoding="utf-8")
+    assert _section_label(planted) == "People"
+    assert getattr(principal_auth, "PEOPLE_SECTION", None) != f"Admin › {_section_label(planted)}"
 
 
 def _is_route(node: ast.AST) -> bool:
@@ -94,10 +106,10 @@ def _text(text: str, *, comments: bool = False, template: bool = False) -> list[
     return found
 
 
-#: Where the Glass's own strings are: the workspace, and the package that holds the Conduit clients and the rest of what
-#: moved out of it (ADR-152 decision 6; PL4d2 moved six clients whose errors and headlines a person reads); and the
-#: pages service's templates and modules, the same words drawn on the server (IS5a0 brief item 6).
-GLASS_ROOTS = ("apps/workspace/src", "packages/glass-shared/src", *PAGES_COPY_ROOTS)
+#: Where the Glass's own strings are: the package that holds the Conduit clients (ADR-152 decision 6; PL4d2 moved six clients
+#: whose errors and headlines a person reads), and the pages service's templates and modules, the words drawn on the server
+#: (IS5a0 brief item 6).
+GLASS_ROOTS = ("packages/glass-shared/src", *PAGES_COPY_ROOTS)
 
 
 def _glass_files(roots: tuple[Path, ...] | None = None) -> list[Path]:
@@ -165,13 +177,12 @@ MOVED_CLIENTS = tuple(f"{folder}/{stem}.ts" for folder, stems in _MOVED.items() 
 
 
 def test_the_scan_reaches_the_clients_that_moved_to_the_shared_package() -> None:
-    """The six clients left `apps/workspace/src` in PL4d2; the guard once read only that folder, and a name planted in
+    """The six clients moved to the shared package in PL4d2; the guard once read only the folder they left, and a name planted in
     one of them stayed green (found in review). Each is read, and a plant in a copy of each, at the line a person's
     words sit on, is found: the same copy, clean, finds nothing."""
     read = {p.relative_to(CORE).as_posix() for p in _glass_files()}
     for client in MOVED_CLIENTS:
         assert f"packages/glass-shared/src/{client}" in read, client
-        assert f"apps/workspace/src/{client}" not in read, client
 
 
 @pytest.mark.parametrize("client", MOVED_CLIENTS)
@@ -197,10 +208,10 @@ def _found(files: list[Path]) -> list[int]:
 
 def test_the_scan_reaches_the_pages_roots() -> None:
     """The pages service's templates and modules are user-visible copy (ADR-152 decision 6; IS5a0 brief item 6): the
-    Default tree's own layout is read by the real scan, and each pages root is one of its roots."""
+    GOV.UK tree's own Home is read by the real scan, and each pages root is one of its roots."""
     assert set(PAGES_COPY_ROOTS) <= set(GLASS_ROOTS)
     read = {p.relative_to(CORE).as_posix() for p in _glass_files()}
-    assert "apps/pages/tree-default/layout.njk" in read
+    assert "apps/pages/views/home.njk" in read
 
 
 @pytest.mark.parametrize("root", PAGES_COPY_ROOTS)

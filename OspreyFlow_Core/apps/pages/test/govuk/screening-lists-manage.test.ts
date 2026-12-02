@@ -28,7 +28,7 @@ import { NOT_OFFERED_WORDS, OUTSIDE_WORDS, WEEKLY_WORDS } from "./screeningManag
 import { FILES_CONNECTION, seedRegister } from "./sourceRegisterConduit.js";
 
 /** React's section's own module, loaded when the test runs: its exported forms are not called, only its file read for its constants. */
-const REACT_SOURCE = new URL("../../../workspace/src/ingest/sources/ScreeningLists.tsx", import.meta.url);
+const REACT_SOURCE = new URL("../react-record/ScreeningLists.tsx.txt", import.meta.url);
 let reactText: string;
 beforeAll(() => {
   reactText = readFileSync(REACT_SOURCE, "utf8");

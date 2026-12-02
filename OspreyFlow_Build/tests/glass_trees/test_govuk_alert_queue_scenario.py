@@ -47,6 +47,8 @@ import pytest
 import yaml
 from scripts import tree_parity
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -232,6 +234,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -269,11 +273,9 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the tree's state does not count the {ROW} row as having its page, which RM1f made whole")
     if row["name"] != ROW_NAME:
         found.append(f"the {ROW} row's name is {row['name']!r}, not the queue's: {ROW_NAME!r}")
-    for named in ("apps/pages/server/alertQueue.ts", "apps/workspace/src/alerts/AlertQueue.tsx"):
-        if named not in row["where"]:
-            found.append(f"the {ROW} row's `where` does not name the page, {named}")
-    if "apps/workspace/src/watches/" in row["where"] or "apps/workspace/src/strength/" in row["where"]:
-        found.append(f"the {ROW} row's `where` still names the watches or strength, which have rows of their own")
+    # The React files the row also names are a record of where the queue was read from (0.7.5 slice D3): only the page is held.
+    if "apps/pages/server/alertQueue.ts" not in row["where"]:
+        found.append(f"the {ROW} row's `where` does not name the page, apps/pages/server/alertQueue.ts")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}: rows stay planned until the owner's release")
     # Which other rows carry a route is each of those pages' own scenario test's to say (a row is routed when its function is whole:
@@ -556,7 +558,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a row run on the other tree", _in_section("| GOV.UK |", "| Default |"), scenario_problems, "GOV.UK tree's"),
     ("the which-scenario answer left out", _replace("spec_08", "the queue page proves: none", "the queue page proves B14"), scenario_problems, "proves: none"),
     ("the one-case-at-a-time sentence left out", _replace("spec_08", "for **one case at a time**", "for **all cases**"), scenario_problems, "one case at a time"),
-    ("words a source does not hold", _replace("spec_08", '"Watched pattern"', '"Watched rumour"'), citation_problems, "does not hold"),
+    ("words a source does not hold", _replace("spec_08", '`packages/glass-shared/src/alerts/names.ts` "Rapid movement"', '`packages/glass-shared/src/alerts/names.ts` "Rapid motion"'), citation_problems, "does not hold"),
     ("the row's route emptied (RM1f)", _row(ROW, route=""), function_problems, "narrowed it to the queue"),
     ("the row's route emptied: the tree does not count it", _row(ROW, route=""), function_problems, "does not count"),
     ("the row's old name put back", _row(ROW, name="Alerts, rules, watches, connection strength"), function_problems, "not the queue's"),
@@ -568,7 +570,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the scenario silent on the row's route", _in_section_all("row's route", "row's way"), route_claim_problems, "says nothing of"),
     ("the row on the wrong slice", _row(ROW, slice="R7"), function_problems, "RM1"),
     ("the row that lost the watches' scenarios before their row takes them", _row(ROW, scenario=", ".join(f"AQ{n}" for n in range(1, 21))), function_problems, "B12"),
-    ("the row that does not name the page", _row(ROW, where="apps/workspace/src/alerts/"), function_problems, "does not name the page"),
+    ("the row that does not name the page", _row(ROW, where="apps/pages/server/"), function_problems, "does not name the page"),
     ("a row marked built while its halves are not", _row(ROW, status="built"), function_problems, "status"),
     ("a second row given a route", _row("panel-frames", route="/panels"), function_problems, "not in the route list"),
     ("the route left out of the list", lambda d: d["routes"].remove(ROUTE), route_problems, "not once"),

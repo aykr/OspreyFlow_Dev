@@ -350,12 +350,7 @@ describe("Find connections on the GOV.UK tree (scenario EX)", () => {
     expect(focusable(found.text).map((s) => `${s.tag}: ${s.text}`).slice(3)).toEqual(["input: ", "input: ", "button: Find matches", "a: Show routes at 3 degrees", "a: Find paths", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
   });
 
-  it("EX19: the GOV.UK tree serves the page and the Default tree does not; the lists and the case page name it", async () => {
-    const d = await world({ tree: "default" });
-    const res = await getAs(d, q(ROUTE_CASE));
-    expect(res.status).toBe(404);
-    expect(withoutNonce(res.text)).toBe(withoutNonce((await getAs(d, NOWHERE)).text));
-    expect(calls(d.conduit)).toEqual([]);
+  it("EX19: the GOV.UK tree serves the page; the lists and the case page name it", async () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("find-connections");
     expect(page?.trees).toEqual(["govuk"]);

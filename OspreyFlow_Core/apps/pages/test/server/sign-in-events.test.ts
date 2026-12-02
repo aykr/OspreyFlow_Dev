@@ -58,6 +58,7 @@ import { startFakeKeycloak } from "../support/fakeKeycloak.js";
 import type { FakeKeycloak } from "../support/fakeKeycloak.js";
 import { unusedFlowParts } from "../support/flowStubs.js";
 import { TEST_SESSION_SECRET, cookieFrom, csrfFromPage, request, setCookies } from "../support/http.js";
+import { PLAIN_PAGE, plainPage } from "../support/plainPage.js";
 import { generateSecret } from "../support/secret.js";
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -264,6 +265,7 @@ async function rig(options: RigOptions = {}): Promise<Rig> {
     ...(options.noConduit ? {} : { forward: forwardTo(options.conduitUrl ?? conduit.url) }),
     ...(options.timeoutMs === undefined ? {} : { sessionEventTimeoutMs: options.timeoutMs }),
     ...(options.reporter ? { sessionEvents: options.reporter } : {}),
+    extraRoutes: plainPage,
     log: (message) => {
       logged.push(message);
     },
@@ -285,7 +287,7 @@ async function signInOnce(r: Rig): Promise<{ cookie: string; csrf: string; token
   const res = await request(r.app).get("/session/sign-in");
   expect(res.status).toBe(302);
   const cookie = cookieFrom(res);
-  const page = await request(r.app).get("/").set("Cookie", cookie);
+  const page = await request(r.app).get(PLAIN_PAGE).set("Cookie", cookie);
   return { cookie, csrf: csrfFromPage(page.text), token: r.minted[r.minted.length - 1] as string };
 }
 
@@ -657,7 +659,7 @@ describe("nothing but the bearer: no token, cookie, code, state, secret or addre
     const done = await callback(r, trip.callbackPath, trip.loginCookie);
     expect(done.status).toBe(302);
     const sessionCookie = cookieFrom(done);
-    const home = await request(r.app).get("/").set("Cookie", sessionCookie);
+    const home = await request(r.app).get(PLAIN_PAGE).set("Cookie", sessionCookie);
     const csrf = csrfFromPage(home.text);
     await reported(r, 1);
     const out = await signOut(r, { cookie: sessionCookie, csrf });

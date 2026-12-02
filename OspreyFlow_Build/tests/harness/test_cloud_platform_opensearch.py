@@ -77,7 +77,7 @@ def test_the_conduit_and_the_worker_read_the_address_and_sign() -> None:
     for name in ("api", "worker"):
         url = _env(_containers(values, name)[0])["OPENSEARCH_URL"]
         assert url["secretKeyRef"] == {"name": "opensearch-output", "key": "proxy_url"}, name
-    for name in ("workspace", "ner", "litellm", "arcadedb", "clickhouse", "laurium"):
+    for name in ("pages", "ner", "litellm", "arcadedb", "clickhouse", "laurium"):
         assert "OPENSEARCH_URL" not in _env(_containers(values, name)[0]), name
     environment = values["environment"]
     assert environment["OPENSEARCH_SIGNING"] == "sigv4"

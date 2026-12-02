@@ -35,10 +35,10 @@ import tempfile
 from pathlib import Path
 
 import pytest
-
-from tests.harness.deployment_guard import refuse_to_touch_a_real_deployment
 from tools.layout import BUILD, CORE
 from tools.osprey_bundle import HARNESS_IMAGE
+
+from tests.harness.deployment_guard import refuse_to_touch_a_real_deployment
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("OSPREY_TEST_DIST_BUNDLE") != "1",
@@ -67,7 +67,7 @@ _OWNED_IMAGES: tuple[tuple[str, str], ...] = (
     ("osprey/api:local", "services/api/Dockerfile"),
     ("osprey/ingest:local", "services/ingest/Dockerfile"),
     ("osprey/ner:local", "services/ner/Dockerfile"),
-    ("osprey/workspace:local", "apps/workspace/Dockerfile"),
+    ("osprey/pages:local", "apps/pages/Dockerfile"),
     ("osprey/litellm:local", "deploy/litellm/Dockerfile"),
     ("osprey/harness:local", "harness/Dockerfile"),
 )

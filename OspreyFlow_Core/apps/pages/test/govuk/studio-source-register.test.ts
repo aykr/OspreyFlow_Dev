@@ -19,7 +19,7 @@
  */
 import { readFileSync } from "node:fs";
 
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { fileNameOf, readOf } from "../../server/views/sourceRegisterWords.js";
 import { ALL_RIGHTS, CASE_ID, DATASET, caseRow, person, textOf, world } from "../support/studioWorld.js";
@@ -28,17 +28,6 @@ import { FILES_CONNECTION, NO_SUCH_CONNECTION, NOT_OFFERED_WORDS, READ_REFUSED_F
 import type { RegisterWorld } from "./sourceRegisterConduit.js";
 import { SOURCES } from "./studioSourcesConduit.js";
 
-/** React's own wizard, loaded when the test runs and named by a variable. */
-interface ReactWizard {
-  fileNameOf(name: string): string;
-  readOf(kind: string, f: Record<string, string>): unknown;
-  EMPTY_READ: Record<string, string>;
-}
-const REACT_WIZARD = new URL("../../../workspace/src/ingest/sources/RegisterSourceWizard.tsx", import.meta.url).href;
-let react: ReactWizard;
-beforeAll(async () => {
-  react = (await import(/* @vite-ignore */ REACT_WIZARD)) as ReactWizard;
-});
 
 const OTHER_DATASET = "ds-other-team";
 const SQL = { id: "conn-exchange", kind: "sql" as const, name: "Exchange database", datasets: [DATASET] };
@@ -167,23 +156,8 @@ describe("Registering a source by form, step by step (Scenario SN)", () => {
   });
 
   it("SN35: a SQL connection's table and columns are sent as readOf shapes them, columns a list; the page's copies are React's", async () => {
-    // The page's `readOf` and `fileNameOf` on the same inputs as React's own.
-    const cases: [string, Record<string, string>][] = [
-      ["sql", { table: " exchange.calls ", columns: "a, b ,, c" }],
-      ["sql", { table: "", columns: "a" }],
-      ["api", { path: "/v1/records", recordsAt: "data.items" }],
-      ["json", { pattern: "bookings-*.json", recordsAt: "" }],
-      ["s3", { folder: "visits/2026", format: "parquet" }],
-      ["athena", { athena: "table", table: "visits.bookings" }],
-      ["athena", { athena: "named_query", namedQuery: " Weekly_Visits " }],
-      ["athena", { athena: "named_query", namedQuery: "" }],
-    ];
-    for (const [kind, fields] of cases) {
-      const theirs = react.readOf(kind, { ...react.EMPTY_READ, ...fields });
-      const mine = readOf(kind, { table: fields["table"] ?? "", columns: fields["columns"] ?? "", path: fields["path"] ?? "", records_at: fields["recordsAt"] ?? "", pattern: fields["pattern"] ?? "", folder: fields["folder"] ?? "", format: fields["format"] ?? "csv", athena: fields["athena"] ?? "table", named_query: fields["namedQuery"] ?? "" });
-      expect(mine).toEqual(theirs);
-    }
-    for (const name of ["Exchange calls", "  --Odd Name!!  ", "", "a".repeat(80)]) expect(fileNameOf(name)).toBe(react.fileNameOf(name));
+    // (The same inputs were compared with the React workspace's own functions until 0.7.5 slice D3 deleted it.)
+    expect(fileNameOf("Exchange calls")).toBe("exchange_calls");
 
     const w = await make();
     const read = await w.get(step("file", { connection: "conn-exchange" }));

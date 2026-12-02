@@ -188,7 +188,7 @@ interface World {
 interface WorldOptions extends Partial<Omit<DocumentConduitOptions, "readers">> {
   rights?: string[];
   levels?: Reader["levels"];
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
   unknownBearer?: boolean;
 }
@@ -912,13 +912,7 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
     expect(await censusProblems(CENSUS)).toEqual([]);
   }, CENSUS_LIMIT_MS);
 
-  it("DR18: the GOV.UK tree serves the page and the Default tree does not; the lists name it; its words are its own and British", async () => {
-    const w = await world({ tree: "default" });
-    const unknown = await getAs(w, NOWHERE);
-    const res = await getAs(w, pageOf(CASE, LEDGER.id));
-    expect(res.status).toBe(404);
-    expect(withoutNonce(res.text)).toBe(withoutNonce(unknown.text));
-    expect(calls(w.conduit)).toEqual([]);
+  it("DR18: the GOV.UK tree serves the page; the lists name it; its words are its own and British", async () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("documents");
     expect(page?.trees).toEqual(["govuk"]);
@@ -1043,7 +1037,7 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
       expect(structureProblems(ledger.replace("</h1>", "</h1><h3>Skipped</h3>"))).not.toEqual([]);
       expect(structureProblems(ledger.replace('scope="row"', ""))).not.toEqual([]);
       expect(structureProblems(ledger.replace(/<caption[^>]*>[^<]*<\/caption>/, ""))).not.toEqual([]);
-      expect(focusable(ledger.replace('<a class="skip-link" href="#main">Skip to main content</a>', "")).map((s) => s.href)[0]).not.toBe("#main");
+      expect(focusable(ledger.replace('<a href="#main" class="govuk-skip-link" data-module="govuk-skip-link">Skip to main content</a>', "")).map((s) => s.href)[0]).not.toBe("#main");
       expect(scriptsOffProblems(ledger.replace("</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
       expect(scriptsOffProblems(ledger.replace("<mark>", '<mark style="color: red">'))).not.toEqual([]);
       expect(scriptsOffProblems(ledger.replace("<a ", '<a onclick="x()" '))).not.toEqual([]);

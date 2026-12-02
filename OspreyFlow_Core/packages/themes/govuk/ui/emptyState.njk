@@ -1,0 +1,5 @@
+{#- emptyState: text (what is empty); next { text, href } (what to do about it, REQ-040). Leave `next` out only where there truly is
+    no next step. -#}
+{% macro emptyState(p) -%}
+<p class="govuk-body app-empty">{{ p.text }}{% if p.next %} <a class="govuk-link" href="{{ p.next.href }}">{{ p.next.text }}</a>{% endif %}</p>
+{%- endmacro %}

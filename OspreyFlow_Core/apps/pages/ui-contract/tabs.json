@@ -1,0 +1,22 @@
+{
+  "params": {
+    "id": "views",
+    "items": [
+      {
+        "id": "list",
+        "label": "List",
+        "html": "<p>The list</p>"
+      },
+      {
+        "id": "map",
+        "label": "Map",
+        "html": "<p>The map</p>"
+      }
+    ]
+  },
+  "shows": [
+    "List",
+    "The list",
+    "The map"
+  ]
+}

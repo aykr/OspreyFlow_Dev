@@ -239,15 +239,16 @@ def _profile(profile: str, origin: str | None) -> dict[str, object]:
 
 @pytest.mark.parametrize("profile", ["small", "cluster"])
 @pytest.mark.parametrize(
-    "origin", ["http://osprey.example.org", "http://ospreyflow.localhost", "http://10.0.0.5:8080", None]
+    "origin", ["http://osprey.example.org", "http://ospreyflow.localhost", "http://10.0.0.5:8080"]
 )
 def test_small_and_enterprise_refuse_a_plain_http_address_in_words(
     profile: str, origin: str | None
 ) -> None:
     """S11: Small and Enterprise are reached by other people over a network, so their address is
     HTTPS, with the certificate the front proxy obtains. An edited `osprey.yaml` could serve either
-    over plain HTTP; it is refused, saying why and what to write instead. No address at all is the
-    Lite default, plain HTTP, and is refused the same way."""
+    over plain HTTP; it is refused, saying why and what to write instead. (No address at all is the
+    Lite default, `https://ospreyflow.localhost` since 0.7.5: a Small there is refused at render,
+    by the page service's trust check, not here.)"""
     assert OspreyConfig.model_validate(_profile(profile, HTTPS["public_origin"])).profile.value == profile
     with pytest.raises(ValidationError) as refused:
         OspreyConfig.model_validate(_profile(profile, origin))

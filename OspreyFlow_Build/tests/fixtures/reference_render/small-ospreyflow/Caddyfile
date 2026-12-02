@@ -9,7 +9,9 @@
 }
 
 https://osprey.example.org {
-	reverse_proxy workspace:8080
+	handle {
+		reverse_proxy pages:8090
+	}
 }
 
 https://id.osprey.example.org {

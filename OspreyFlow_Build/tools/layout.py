@@ -26,12 +26,12 @@ DATA = ROOT / "OspreyFlow_Data"
 CORE = ROOT / "OspreyFlow_Core"
 
 #: The pages service's copy and styling, relative to `CORE` (ADR-152 decision 6; slices IS5a0 and GR2a): the
-#: Default tree's templates, the GOV.UK tree's, the client modules, and the server's own views. The gates
-#: that read the Glass's words and styles read these four too
+#: GOV.UK tree's templates, the client modules, and the server's own views (the Default tree's templates went
+#: in 0.7.5, slice D4). The gates that read the Glass's words and styles read these three too
 #: (`tests/glass_trees/test_design_gates_reach.py` holds that none drops one).
 PAGES_COPY_ROOTS = (
-    "apps/pages/tree-default",
     "apps/pages/tree-govuk",
+    "apps/pages/views",
     "apps/pages/modules",
     "apps/pages/server/views",
 )

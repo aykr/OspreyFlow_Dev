@@ -53,9 +53,9 @@ def test_a_release_without_the_styles_font_is_refused(tmp_path: Path) -> None:
 
 
 def test_the_font_matches_the_one_the_bundled_style_asks_for() -> None:
+    # The case map's own style (the React workspace's `src/map/style.ts` until 0.7.5 slice D3) names its glyphs' font once.
     style = (
-        Path(__file__).resolve().parents[2]
-        / "OspreyFlow_Core" / "apps" / "workspace" / "src" / "map" / "style.ts"
+        Path(__file__).resolve().parents[2] / "OspreyFlow_Core" / "apps" / "pages" / "modules" / "map" / "caseMapLogic.ts"
     ).read_text(encoding="utf-8")
     for font in STYLE_FONTS:
-        assert f'"text-font": ["{font}"]' in style
+        assert f'export const GLYPH_FONT = "{font}";' in style

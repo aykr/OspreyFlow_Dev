@@ -6,6 +6,7 @@ import type { Response, Test } from "supertest";
 
 import { COOKIE_NAME } from "../../server/sessionPolicy.js";
 import { SENTINEL_SUBJECT, SENTINEL_TOKENS } from "./fakeProvider.js";
+import { PLAIN_PAGE } from "./plainPage.js";
 import { generateSecret } from "./secret.js";
 
 /** Made at run time, random, held in memory and written nowhere: the signing secret every test app is built with. */
@@ -97,7 +98,9 @@ export async function signIn(app: Express): Promise<Signed> {
   if (res.status !== 302) throw new Error(`sign-in answered ${res.status}`);
   const id = idFrom(res);
   const cookie = cookieFrom(res);
-  const page = await request(app).get("/").set("Cookie", cookie);
+  // The test apps' plain page (`plainPage.ts`), which reads nothing from the Conduit, where the app has one; else the Home.
+  const plain = await request(app).get(PLAIN_PAGE).set("Cookie", cookie);
+  const page = plain.status === 200 ? plain : await request(app).get("/").set("Cookie", cookie);
   return { cookie, id, csrf: csrfFromPage(page.text) };
 }
 

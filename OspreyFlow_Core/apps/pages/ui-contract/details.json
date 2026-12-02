@@ -1,0 +1,9 @@
+{
+  "params": {
+    "summary": "What is a pipeline?",
+    "text": "A set of steps that load a source"
+  },
+  "shows": [
+    "What is a pipeline?"
+  ]
+}

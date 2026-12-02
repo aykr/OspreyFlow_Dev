@@ -174,7 +174,7 @@ interface WorldOptions extends Partial<Omit<CasesConduitOptions, "readers">> {
   rights?: string[];
   levels?: Reader["levels"];
   hidden?: string[];
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
   unknownBearer?: boolean;
 }
@@ -810,17 +810,7 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     }
   });
 
-  it("CS14: the GOV.UK tree serves the page and the Default tree does not; the lists name it; its words are its own and British", async () => {
-    for (const tree of ["default"] as const) {
-      const w = await world({ tree });
-      const unknown = await getAs(w, NOWHERE);
-      for (const path of [PATH, pageOf("c-harbour")]) {
-        const res = await getAs(w, path);
-        expect(res.status, path).toBe(404);
-        expect(withoutNonce(res.text)).toBe(withoutNonce(unknown.text));
-      }
-      expect(calls(w.conduit)).toEqual([]);
-    }
+  it("CS14: the GOV.UK tree serves the page; the lists name it; its words are its own and British", async () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("cases-and-views");
     expect(page?.trees).toEqual(["govuk"]);
@@ -910,7 +900,7 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
       expect(structureProblems(real.replace("<caption", "<caption hidden").replace(/<caption[^>]*>[^<]*<\/caption>/, ""))).not.toEqual([]);
       expect(structureProblems(real.replace('scope="row"', ""))).not.toEqual([]);
       expect(structureProblems(real.replace("</h1>", "</h1><h3>Skipped</h3>"))).not.toEqual([]);
-      const hrefs = focusable(real.replace('<a class="skip-link" href="#main">Skip to main content</a>', "")).map((s) => s.href);
+      const hrefs = focusable(real.replace('<a href="#main" class="govuk-skip-link" data-module="govuk-skip-link">Skip to main content</a>', "")).map((s) => s.href);
       expect(hrefs[0]).not.toBe("#main");
       expect(scriptsOffProblems(real.replace("</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
       expect(scriptsOffProblems(real.replace("<table", '<table style="color: red"'))).not.toEqual([]);

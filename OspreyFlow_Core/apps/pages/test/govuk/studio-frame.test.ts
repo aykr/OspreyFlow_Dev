@@ -62,7 +62,7 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     const w = await make();
     const res = await w.get("/studio");
     expect(res.status).toBe(200);
-    expect(res.text).toMatch(/<html lang="en-GB" data-tree="govuk">/);
+    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
     expect(res.text).toMatch(/<h1 class="govuk-heading-l">Ingest Studio<\/h1>/);
     expect(textOf(res.text)).toContain(NO_CASE);
     expect(res.text).not.toContain("<select");
@@ -190,8 +190,6 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     // The frame alone has no place open.
     expect(tabs.some((t) => t.attrs.includes("aria-current"))).toBe(false);
     expect(textOf(res.text)).toContain("Choose a place to work in: Model, Sources, Pipelines, Runs or Releases.");
-    // And the paths the Default tree serves are not this tree's: they answer as paths nothing serves.
-    // (Every Studio page serves both trees since slice GS1: none is left to answer as a path nothing serves.)
   });
 
   it("SF6: a place that is a GOV.UK page (a throw-away one here) is its tab, marked when open", async () => {
@@ -338,16 +336,6 @@ describe("the GOV.UK frame's access control (rules 3 and 4)", () => {
     expect(res.text).not.toContain("edit_pipelines");
     expect(textOf(res.text)).not.toContain("Try again in a few minutes");
     expect(textOf(res.text)).toContain("pipelines could not be read");
-  });
-
-  it("SF11: the Default tree's frame is still the Default tree's: its own layout and classes, and no GOV.UK markup", async () => {
-    const w = await make(person({ proposals: [{ dataset_id: DATASET, dataset_name: DATASET_NAME, to_decide: 1 }] }), { tree: "default" });
-    const res = await w.get(`/studio?case=${CASE_ID}`);
-    expect(res.status).toBe(200);
-    expect(res.text).not.toContain('data-tree="govuk"');
-    expect(res.text).not.toMatch(/class="[^"]*\bgovuk-/);
-    expect(res.text).toContain('<ul aria-label="Where this dataset stands" class="studio-strip">');
-    expect(res.text).toContain('<ul class="tabs">');
   });
 
   it("SF11: GET only: a POST to the frame is not answered as a page", async () => {

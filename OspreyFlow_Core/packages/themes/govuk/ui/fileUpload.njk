@@ -1,0 +1,5 @@
+{#- fileUpload: name, label; id; hint; error. The form around it is multipart. -#}
+{% from "govuk/components/file-upload/macro.njk" import govukFileUpload %}
+{% macro fileUpload(p) -%}
+{{ govukFileUpload({ id: p.id or p.name, name: p.name, label: { text: p.label }, hint: { text: p.hint } if p.hint else none, errorMessage: { text: p.error } if p.error else false }) }}
+{%- endmacro %}

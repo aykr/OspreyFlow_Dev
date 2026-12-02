@@ -255,10 +255,7 @@ describe("the pathfinder page on the GOV.UK tree (scenario EX)", () => {
     expect(failedProblems(fail.replace('<p role="alert">', '<h2 id="routes">Routes</h2><p>No route of at most 6 links between them.</p><p role="alert">'))).not.toEqual([]);
   });
 
-  it("EX36: B21 on the GOV.UK tree: the service started for it serves the page, the Default tree does not, and the page finds the routes end to end", async () => {
-    const d = await world({ tree: "default" });
-    expect((await getAs(d, q(ROUTE_CASE))).status).toBe(404);
-    expect(calls(d.conduit)).toEqual([]);
+  it("EX36: B21 on the GOV.UK tree: the service started for it serves the page and the page finds the routes end to end", async () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("pathfinder");
     expect(page?.trees).toEqual(["govuk"]);

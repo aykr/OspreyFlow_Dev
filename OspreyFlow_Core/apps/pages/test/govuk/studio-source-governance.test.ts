@@ -14,7 +14,7 @@
  *  - a refused read or write drawn with what it refused; a composite told as "not available"                                         -> SN29
  *  - an edit not checked for its anti-forgery token                                                                                   -> SN30
  */
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { governanceBody, governanceFormOf } from "../../server/views/sourceGovernanceWords.js";
 import { ALL_RIGHTS, CASE_ID, DATASET, person, textOf, world } from "../support/studioWorld.js";
@@ -22,16 +22,6 @@ import type { World } from "../support/studioWorld.js";
 import { seedGovernance } from "./sourceGovernanceConduit.js";
 import { SOURCES, source } from "./studioSourcesConduit.js";
 
-/** React's own `GovernanceFields.tsx`, loaded when the test runs and named by a variable. */
-interface ReactFields {
-  handlingOf(g: Record<string, unknown>): Record<string, unknown>;
-  governanceOf(handling: Record<string, unknown>, legalBasis: string | null | undefined): Record<string, unknown>;
-}
-const REACT_FIELDS = new URL("../../../workspace/src/ingest/sources/GovernanceFields.tsx", import.meta.url).href;
-let reactFields: ReactFields;
-beforeAll(async () => {
-  reactFields = (await import(/* @vite-ignore */ REACT_FIELDS)) as ReactFields;
-});
 
 const RIGHTS = [...ALL_RIGHTS];
 const MARKED = (): Record<string, unknown> =>
@@ -88,20 +78,7 @@ describe("A source's governance and default marking by form (Scenario SN)", () =
   });
 
   it("SN23: Edit governance sends one PATCH of exactly the form's SourceGovernanceInput; 303; the banner names the pipelines needing attention", async () => {
-    // The page's copies of React's `handlingOf` and `governanceOf`, on the same inputs.
-    for (const handling of [{ classification: "OFFICIAL", handling_code: "HC-1", originator: " a ", owning_unit: "b", units: ["x", "y"] }, { classification: "SECRET" }, {}]) {
-      const g = reactFields.governanceOf(handling, "basis");
-      const mine = governanceFormOf(handling, "basis");
-      expect({ classification: mine.classification, handlingCode: mine.handling_code, originator: mine.originator, owningUnit: mine.owning_unit, units: mine.units, legalBasis: mine.legal_basis }).toEqual({
-        classification: g["classification"],
-        handlingCode: g["handlingCode"],
-        originator: g["originator"],
-        owningUnit: g["owningUnit"],
-        units: g["units"],
-        legalBasis: g["legalBasis"],
-      });
-      expect(governanceBody({ ...FORM, classification: mine.classification, handling_code: mine.handling_code, originator: mine.originator, owning_unit: mine.owning_unit, units: mine.units }).handling).toEqual(reactFields.handlingOf(g));
-    }
+    // (The same inputs were compared with the React workspace's own functions until 0.7.5 slice D3 deleted it.)
 
     const w = await make();
     const form = placeOf((await w.get(edit("governance"))).text);

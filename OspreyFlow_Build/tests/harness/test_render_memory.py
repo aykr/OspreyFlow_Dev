@@ -38,7 +38,8 @@ def _own_server(memory: int | None = 32, **resources: Any) -> OspreyConfig:
         "profile": "small",
         "network": {"public_origin": "https://osprey.example.internal",
                     "tls": {"certificate": "/etc/ospreyflow/tls/osprey.crt",
-                            "key": "/etc/ospreyflow/tls/osprey.key"}},
+                            "key": "/etc/ospreyflow/tls/osprey.key",
+                            "ca": "/etc/ospreyflow/tls/org-root.pem"}},
     }  # fmt: skip
     if memory is not None or resources:
         raw["resources"] = {**({"memory_gib": memory} if memory else {}), **resources}

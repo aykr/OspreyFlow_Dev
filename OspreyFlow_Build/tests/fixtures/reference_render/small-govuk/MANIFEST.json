@@ -2,18 +2,18 @@
   "files": [
     {
       "path": "Caddyfile",
-      "sha256": "469dac9e2e3b31f1e5dedcd019ff9a42d9caf0c738508e060aac33e1c57c6546",
-      "size": 634
+      "sha256": "1b4d6970c672542e2dc943efdb739fe390d2bc91bb6ed897a83bf5a2482b4151",
+      "size": 640
     },
     {
       "path": "RUNBOOK.md",
-      "sha256": "c3602448f3e9c9f621adb4dda1e16432beaf5a8f8f154104e38976783728d799",
-      "size": 2670
+      "sha256": "d8293217715d118c223c95880e8602566406ca656ecdf969c1e162cc7f53f584",
+      "size": 2662
     },
     {
       "path": "compose.yaml",
-      "sha256": "f39314591a29a20f46057458c8f5f3642353758ccae61134234f7599db15675f",
-      "size": 23722
+      "sha256": "201674e3c705d3510646e4018ece1dbab2814ae243bcb1b349b61bb5575dbb40",
+      "size": 24763
     },
     {
       "path": "deployment.env",
@@ -37,8 +37,8 @@
     },
     {
       "path": "keycloak-theme/osprey/login/resources/js/govuk-chrome.js",
-      "sha256": "19c3b690c1a5c13911de7742261bf2e914e21b2dd93e5060cd9842ed88d75caf",
-      "size": 15358
+      "sha256": "ad878b136cc258b1f34bf01e669e15acd04c31976e85e7bd85767e9f2edf3743",
+      "size": 15380
     },
     {
       "path": "keycloak-theme/osprey/login/resources/js/osprey-sign-in.js",
@@ -62,13 +62,13 @@
     },
     {
       "path": "realm.json",
-      "sha256": "42dc057e482739377f16b46afabf085e7c6365a7be2c324f84789ec48d31d4a5",
-      "size": 8351
+      "sha256": "997ab6f151e686d02437d00b0a4c0dac165f15255dabe2374acfe9b640d01c63",
+      "size": 6090
     },
     {
       "path": "versions.lock",
-      "sha256": "658cb73f865aecd5fafae6214961e5cc38ab213b41dddaedcb49e1dfd62cb396",
-      "size": 2903
+      "sha256": "1cda437f8553c271b82873fcf52247af40f5f8d042487e4d33d149061c7442f6",
+      "size": 2895
     }
   ]
 }

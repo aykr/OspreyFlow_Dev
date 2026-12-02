@@ -60,7 +60,7 @@ SHA-256, that never travels inside an artefact (`06_DECISIONS.md` ADR-114 Amendm
 | --- | --- | --- | --- |
 | **Scenario A, steps A1–A11** (HMP fixture) | `shipped` | **Built and exit-verified** (automated CI — `glass-perf`/`glass-keyboard`/`glass-map-verify` and the acceptance-scenario test suite). **Live-walkthrough verification through a running Glass: recorded in an internal rehearsal log** for exactly which sub-steps have actually been driven through a browser and which have not | Timeline, map, cross-filtering, boundary and site-grid filters, the weekend and time-of-day findings, the site hotspot |
 | **The Ingest Studio**, Connect → Publish (CDR fixture) | `shipped` | **Built and exit-verified** | Onboarding a new source without touching the ontology: profiling, row-template mapping, dry-run verify, publish with versioning |
-| Scenario A, A12 (Clique Metric) | `shipped` | **Built and verified through the Glass** — computed and ranked after a real keyboard-driven expansion (`apps/workspace/live/scenario-a-a12-a15.spec.ts`, and an internal rehearsal log) | Ranking the insular subgroup |
+| Scenario A, A12 (Clique Metric) | `shipped` | **Built and verified through the Glass** — computed and ranked after a real keyboard-driven expansion (the React workspace's live walk until 0.7.5 removed it, and an internal rehearsal log) | Ranking the insular subgroup |
 | Scenario A, A13–A15 (assessment, export) | `shipped` | **Built; partly verified through the Glass** — the assessment composer opens from the Inspector and the export drawer offers all three kinds, both asserted live. **Submitting a judgement end to end, and the S2-marked-item blocked-then-justified path, are still not walked through a browser** (recorded in an internal rehearsal log, §4) | — |
 | Scenario B (comms and identity pivot) | `shipped` | Partly built; the remaining work is split across several build stages by ADR-022 | — |
 | **Extraction and entity resolution** | `shipped` | Built, **API only** | Demonstrable to engineers through the API; there are no screens yet |
@@ -241,10 +241,13 @@ PYTHONPATH=.:packages OIDC_JWKS_URL=http://localhost:8888/jwks.json \
 ### 3.6 Start the Glass
 
 ```
-VITE_API_BASE_URL=http://127.0.0.1:8000 \
-VITE_DEV_BEARER_TOKEN=<the token scripts/mint_dev_token.py printed in §2> \
-  npm run dev --workspace apps/workspace
+npm run build --workspace apps/pages
+OSPREY_PAGES_CONDUIT_URL=http://127.0.0.1:8000 npm run start --workspace apps/pages
 ```
+
+(Since 0.7.5 the Glass is the page service, `apps/pages`: the React workspace this section used to start is gone. A
+deployment started with `ospreyflow start` runs the page service for you; the line above is a developer's own start, and
+needs the page service's other settings, `apps/pages/README.md`.)
 
 Then open `http://localhost:5173/?investigation=<the id from 3.3>` — **`localhost`, never
 `127.0.0.1`** (this section's own opening note). The `?investigation=` parameter is read once on
@@ -300,7 +303,7 @@ Conduit (§3.2/§3.5), which is what the 26 September run did.
 
 Once built and registered, the Map view renders tiles from it and shows the provider's own
 credit, "© OpenMapTiles © OpenStreetMap contributors", in the bottom right. That is asserted
-end to end by `apps/workspace/live/basemap.spec.ts` — see §3.8.
+end to end by the React workspace's live walk until 0.7.5 removed it — see §3.8.
 
 ### 3.7 Checking the bring-up actually worked, without clicking through it
 
@@ -521,7 +524,7 @@ whether a particular subgroup is unusually insular.
 **Corrected.** This section previously ended with "what to avoid promising: the Clique Metric [...]
 is not yet built. The assessment objects, export and handling gate are not yet built either." All
 of it is now built, and §1's own table had already said so — §4 was left contradicting it.
-Steps 7 and 8 above are now walked by `apps/workspace/live/scenario-a-a12-a15.spec.ts` against a
+Steps 7 and 8 above were walked by the React workspace's live walk (removed in 0.7.5) against a
 real stack (an internal rehearsal log).
 
 **What to avoid promising.** Entity resolution's threshold control and `explain` work, but
@@ -618,8 +621,8 @@ addendum has the table.
 **The pathfinder, by keyboard.** Search one
 ring member, search another, then from the canvas: `Ctrl`/`Cmd`+`Shift`+`ArrowRight` to walk to
 the second node, `Space` to add it to the selection, `\` to open the menu, and "Find paths to"
-is there. Two members of one ring are one hop apart. Asserted end to end by
-`apps/workspace/live/fixture-corp.spec.ts`.
+is there. Two members of one ring are one hop apart. (Asserted end to end by the React workspace's live walk until
+0.7.5 removed it.)
 
 **`explain` on a merged cluster, by keyboard** — demonstrable, and the
 order matters. Search `QQ118439C`, then `QQ843781D`, so both halves of the identical pair are in
@@ -982,7 +985,7 @@ long to show live. This is the same map made by hand, for a rehearsal or a data 
 It makes the seeded draft's map, but not its pipeline: a new pipeline has no domain-model step, so its
 Deploy pins no pack where the seeded draft pins NIEM v3 (Amendment 10 records the difference). `keyboard/ingest-studio.spec.ts` walks these steps
 by keys alone and checks the saved map equals `pid_intel_reports_recipe.yaml`'s; they were walked
-live on 8 November (`apps/workspace/live/studio-reports-walk.spec.ts`, Amendment 10 has the figures).
+live on 8 November (in the React workspace, removed in 0.7.5; Amendment 10 has the figures).
 1. On the **2 Sources** tab, **Register a source**, **Next**, choose `pid_intel_reports.csv` under
    **File**, **Next**. Give it its marking (*OFFICIAL*, handling code *P*, originator and owning unit
    `fenwick-moor-security`), the units its rows may name (`fenwick-moor-security, regional-intel-unit`)

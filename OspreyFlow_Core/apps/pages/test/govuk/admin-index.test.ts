@@ -186,7 +186,7 @@ interface JsonSection {
   right: string;
   coming?: string;
 }
-const SECTIONS_JSON = JSON.parse(read(CORE, "apps", "workspace", "src", "admin", "sections.json")) as { groups: { label: string; sections: JsonSection[] }[] };
+const SECTIONS_JSON = JSON.parse(read(PAGES_DIR, "test", "react-record", "admin-sections.json")) as { groups: { label: string; sections: JsonSection[] }[] };
 
 /** A section of the GOV.UK tree alone, which the React place does not list: Admin › Themes, last in Running (slice AD4b; the owner's
  * T-5 (a) of 29 November 2026, no React part). `test_govuk_admin_index_scenario.py` holds the same entry. */
@@ -395,7 +395,8 @@ describe("People inside the side navigation", () => {
       ["a script", html.replace("</main>", "<script>x=1</script></main>")],
       ["a handler", html.replace(/<a /, '<a onclick="go()" ')],
       ["an inline style", html.replace(/<nav\b/, '<nav style="color:red"')],
-      ["a skipped heading", html.replace(/<h2\b([^>]*)>/, "<h3$1>").replace(/<\/h2>/, "</h3>")],
+      // The page's own first heading of the second level, inside the main landmark: the frame's banner holds one of its own above it.
+      ["a skipped heading", html.replace(/(<main\b[\s\S]*?)<h2\b([^>]*)>([\s\S]*?)<\/h2>/, "$1<h3$2>$3</h3>")],
     ] as const) {
       expect(pageProblems(planted), name).not.toEqual([]);
     }

@@ -12,7 +12,8 @@
  * form's token is still to be checked, so anti-forgery is said first). The forwarder streams a raw upload to the same four.
  *
  * ANTI-FORGERY. When the form's token is its only proof (`pending`: `csrf.ts` deferred it), the token must be the form's FIRST part and
- * right, or nothing is read: no field is taken and no byte of a file is read without it. `_csrf` is never copied into the query. Every
+ * right, or nothing is read: no field is taken and no byte of a file is read without it, and the session is not renewed before it (the
+ * caller asks for the person's token in `open`, after the check: `accessToken.ts`). `_csrf` is never copied into the query. Every
  * field must come before the file (the query goes before the bytes); one file only; a file must be chosen.
  *
  * LIMITS. A declared length over the cap (with the form's envelope) is refused before a byte is read; a file past the cap is refused as it
@@ -24,10 +25,12 @@
  */
 import type { ClientRequest } from "node:http";
 
+import { tokenChecked } from "./accessToken.js";
 import { CSRF_REFUSED, tokensMatch } from "./csrf.js";
 import { MultipartRefusal, boundaryOf, readMultipart } from "./multipart.js";
 import type { FileSink } from "./multipart.js";
 import { BodyStalled } from "./bodyStall.js";
+import type { SessionRecord } from "./sessionPolicy.js";
 
 /**
  * The raw-body upload routes of the Conduit (`services/api/app.py`): the body is the file's bytes and its name is in the query. This table
@@ -82,8 +85,8 @@ export interface FormUpload {
   declared: number | undefined;
   /** The form's token is its only proof (`csrfDeferred`): it must be the first part, and right. */
   pending: boolean;
-  /** The session's own token. */
-  csrfToken: string | undefined;
+  /** The person's session: its anti-forgery token, and the record whose renewal waits for this check (`accessToken.ts`). */
+  session: SessionRecord;
   /** The most bytes a file may have. */
   maxBytes: number;
   /** The words for a file over `maxBytes`. */
@@ -92,10 +95,22 @@ export interface FormUpload {
   body: () => AsyncIterable<Buffer>;
   /** Asked once the fields are in and before the file's first byte: a refusal refuses the upload. */
   beforeFile?: (fields: URLSearchParams, filename: string) => MultipartRefusal | undefined;
-  /** Opens the call to the Conduit with the route's method and the query (the fields and the name): the file's bytes are written to it. */
-  open: (method: "POST" | "PUT", query: string) => ClientRequest;
+  /**
+   * Opens the call to the Conduit with the route's method and the query (the fields and the name): the file's bytes are written to it.
+   * Asked only after the form's token has been checked, so this is where a caller asks for the person's token (a renewal). What it
+   * throws, `translateFormUpload` throws.
+   */
+  open: (method: "POST" | "PUT", query: string) => ClientRequest | Promise<ClientRequest>;
   /** Whether the answer to the browser has begun: the rest of the file is then read and dropped. */
   settled: () => boolean;
+}
+
+/** The caller's `open` failed (the person's token could not be had, say): its own error is thrown on, not taken for a browser gone. */
+class OpenFailed extends Error {
+  constructor(readonly reason: unknown) {
+    super("the call to the Conduit could not be opened");
+    this.name = "OpenFailed";
+  }
 }
 
 export type FormUploadOutcome =
@@ -130,8 +145,9 @@ export async function translateFormUpload(u: FormUpload): Promise<FormUploadOutc
         if (name === "_csrf") {
           // Never copied into the query or the body. Where the token is the form's only proof, it must be the first part and right.
           if (!verified) {
-            if (!first || !tokensMatch(value, u.csrfToken)) throw new MultipartRefusal(403, CSRF_REFUSED);
+            if (!first || !tokensMatch(value, u.session.csrfToken)) throw new MultipartRefusal(403, CSRF_REFUSED);
             verified = true;
+            tokenChecked(u.session);
           }
           return;
         }
@@ -140,7 +156,7 @@ export async function translateFormUpload(u: FormUpload): Promise<FormUploadOutc
         if (fileSeen) throw new MultipartRefusal(422, FORM_UPLOAD_WORDS.fieldsFirst);
         fields.append(name, value);
       },
-      file(_name, filename): FileSink {
+      async file(_name, filename): Promise<FileSink> {
         // Before a byte of the file is read: no proof, no upload.
         if (!verified) throw new MultipartRefusal(403, CSRF_REFUSED);
         if (fileSeen) throw new MultipartRefusal(422, FORM_UPLOAD_WORDS.oneFile);
@@ -150,7 +166,12 @@ export async function translateFormUpload(u: FormUpload): Promise<FormUploadOutc
         if (filename === "") throw new MultipartRefusal(422, FORM_UPLOAD_WORDS.noFileChosen);
         fileSeen = true;
         fields.set("name", filename);
-        const up = u.open(route.method, fields.toString());
+        let up: ClientRequest;
+        try {
+          up = await u.open(route.method, fields.toString());
+        } catch (error) {
+          throw new OpenFailed(error);
+        }
         return {
           async write(chunk) {
             size += chunk.length;
@@ -166,6 +187,7 @@ export async function translateFormUpload(u: FormUpload): Promise<FormUploadOutc
       },
     });
   } catch (error) {
+    if (error instanceof OpenFailed) throw error.reason;
     if (error instanceof MultipartRefusal) return { kind: "refused", status: error.status, detail: error.detail };
     if (error instanceof BodyStalled) return { kind: "stalled" };
     // The browser went away mid-form: what the Conduit has is not a whole upload, so it is abandoned, not ended.

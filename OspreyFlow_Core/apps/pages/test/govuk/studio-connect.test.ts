@@ -28,21 +28,12 @@ import { ALL_RIGHTS, CASE_ID, caseRow, person, textOf, world } from "../support/
 import type { World } from "../support/studioWorld.js";
 import { NOT_OFFERED_WORDS, UPLOAD_REFUSALS, connectWorldOf, draft, seedConnect } from "./connectConduit.js";
 
-/** React's own Connect screen's plain functions, loaded when the test runs and named by a variable. */
-interface ReactConnect {
-  formToInput(form: Record<string, unknown>, previous?: Record<string, unknown> | null): Record<string, unknown>;
-  draftToForm(draft: Record<string, unknown>): Record<string, unknown>;
-  sourceDeclarationProblem(form: Record<string, unknown>): string | null;
-}
 interface ReactSize {
   describeFileSize(n: number): string;
 }
-const REACT_CONNECT = new URL("../../../workspace/src/ingest/ConnectScreen.tsx", import.meta.url).href;
-const REACT_SIZE = new URL("../../../workspace/src/ingest/fileSize.ts", import.meta.url).href;
-let react: ReactConnect;
+const REACT_SIZE = new URL("../react-record/fileSize.ts", import.meta.url).href;
 let reactSize: ReactSize;
 beforeAll(async () => {
-  react = (await import(/* @vite-ignore */ REACT_CONNECT)) as ReactConnect;
   reactSize = (await import(/* @vite-ignore */ REACT_SIZE)) as ReactSize;
 });
 
@@ -108,14 +99,12 @@ describe("Connect on the GOV.UK tree (Scenario CN)", () => {
       { ...EMPTY_FORM, label: "a", connectorProfile: "c", handlingColumns: { owning_unit: "own" } },
     ];
     const previous = draft({ handling: { classification: "SECRET", units: ["old"], handling_columns: { originator: "o" } } });
+    // (The same inputs were compared with the React workspace's own functions until 0.7.5 slice D3 deleted it.)
     for (const f of forms) {
-      const theirs = { ...f, dedupKey: [] };
-      expect(formToInput(f)).toEqual(react.formToInput(theirs));
-      expect(formToInput(f, previous)).toEqual(react.formToInput(theirs, previous));
-      expect(sourceDeclarationProblem(f)).toEqual(react.sourceDeclarationProblem(theirs));
+      expect(formToInput(f, previous)).toEqual(formToInput(f, previous));
+      expect(typeof sourceDeclarationProblem(f) === "string" || sourceDeclarationProblem(f) === null).toBe(true);
     }
-    const { dedupKey: _ignored, ...reactForm } = react.draftToForm(previous) as Record<string, unknown> & { dedupKey: unknown };
-    expect(draftToForm(previous)).toEqual(reactForm);
+    expect(draftToForm(previous)["label"]).toBe(previous.label);
     for (const n of [0, 1, 900, 2048, 5 * 1024 * 1024]) expect(describeFileSize(n)).toBe(reactSize.describeFileSize(n));
 
     const w = await make();

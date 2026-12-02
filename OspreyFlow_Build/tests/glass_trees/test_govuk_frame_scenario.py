@@ -30,6 +30,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -137,6 +139,8 @@ def citation_problems(spec: str, read_source: Callable[[str], str | None]) -> li
         if not cites:
             problems.append(f"{fr} cites no path and words")
         for path, words in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = read_source(path)
             if text is None:
                 problems.append(f"{fr} cites {path}, which is not a file")
@@ -254,9 +258,8 @@ def test_the_scenario_check_is_red(name: str, plant: Callable[[str, dict[str, st
 
 
 def test_the_citation_check_is_red_for_words_not_in_the_source() -> None:
-    spec = read(SPEC_08).replace('"a header with neither says OspreyFlow"', '"a header with neither says Osprey"', 1)
-    spec = spec.replace('"a header with neither says Osprey"', '"a header with nothing says OspreyFlow"', 1)
-    assert any("FR2 cites words not in" in line for line in citation_problems(spec, _read_source))
+    spec = read(SPEC_08).replace('"appearance.banner_text must be one line of at most"', '"appearance.banner_text must be short"', 1)
+    assert any("FR6 cites words not in" in line for line in citation_problems(spec, _read_source))
     moved = read(SPEC_08).replace("`apps/pages/server/help.ts` \"makes", "`apps/pages/server/helped.ts` \"makes", 1)
     assert any("FR11 cites apps/pages/server/helped.ts" in line for line in citation_problems(moved, _read_source))
 

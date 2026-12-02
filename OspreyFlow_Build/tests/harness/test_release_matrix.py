@@ -11,8 +11,8 @@ import re
 
 import yaml
 from harness.render import OWNED_IMAGE_REGISTRY, REPO_ROOT, render
-from schemas.deployment import OspreyConfig
 
+from schemas.deployment import OspreyConfig
 from tests.harness.test_cluster_render import _resolver, cluster_config
 
 RELEASE = REPO_ROOT / ".github" / "workflows" / "release.yml"
@@ -35,14 +35,15 @@ def test_a_pulled_small_deployment_names_only_images_the_release_builds() -> Non
     )
     compose = render(config, resolver=_resolver).artefacts["compose.yaml"]
     named = _owned(compose)
-    assert {"api", "workspace", "superset"} <= named
+    assert {"api", "pages", "superset"} <= named and "workspace" not in named
     assert named <= _built_by_the_release()
 
 
 def test_a_cluster_names_only_images_the_release_builds() -> None:
     values = render(cluster_config(), resolver=_resolver).artefacts["values.yaml"]
     named = _owned(values)
-    assert {"api", "workspace", "worker", "report-sync", "superset", "ner"} <= named
+    assert {"api", "pages", "worker", "report-sync", "superset", "ner"} <= named
+    assert "workspace" not in named
     assert named <= _built_by_the_release()
 
 

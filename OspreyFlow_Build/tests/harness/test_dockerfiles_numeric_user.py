@@ -29,7 +29,7 @@ def test_every_dockerfile_is_found() -> None:
     assert {
         "services/api/Dockerfile", "services/ingest/Dockerfile", "services/worker/Dockerfile",
         "services/report_sync/Dockerfile", "services/ner/Dockerfile", "harness/Dockerfile",
-        "apps/workspace/Dockerfile", "deploy/superset/Dockerfile",
+        "apps/pages/Dockerfile", "deploy/superset/Dockerfile",
     } <= names  # fmt: skip
 
 

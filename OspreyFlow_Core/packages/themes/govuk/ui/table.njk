@@ -1,0 +1,8 @@
+{#- table: head [{ text, numeric }], rows [[{ text or html, numeric }]]; caption; firstCellIsHeader. A cell's html is the page's
+    own markup, already escaped where it holds data. -#}
+{% from "govuk/components/table/macro.njk" import govukTable %}
+{% macro table(p) -%}
+{% set head = [] %}{% for h in p.head %}{% set head = (head.push({ text: h.text, format: "numeric" if h.numeric else none }), head) %}{% endfor %}
+{% set rows = [] %}{% for r in p.rows %}{% set cells = [] %}{% for c in r %}{% set cells = (cells.push({ text: c.text, html: c.html, format: "numeric" if c.numeric else none }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
+{{ govukTable({ caption: p.caption, captionClasses: "govuk-table__caption--m" if p.caption else none, firstCellIsHeader: p.firstCellIsHeader, head: head, rows: rows }) }}
+{%- endmacro %}
