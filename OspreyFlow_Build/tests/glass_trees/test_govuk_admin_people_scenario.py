@@ -42,7 +42,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -117,7 +117,6 @@ BRIEF: dict[str, tuple[str, ...]] = {
 
 #: The `admin` row's own columns, as they stood before this slice, apart from `scenario`: nothing else of the row moves.
 ADMIN_ROW_NAME_STARTS = "Admin: every section in"
-ADMIN_ROW_WHERE = "apps/workspace/src/admin/ except needsYou (6,326), plus apps/workspace/src/models/ (458)"
 
 
 def read(path: Path) -> str:
@@ -129,7 +128,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return react_record.find(name)
+    return None
 
 
 # ---------------------------------------------------------------------------------------------------- reading the scenario
@@ -247,6 +246,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -281,13 +282,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the admin row has the route {admin['route']!r}, not {PATH}: slice AD3g closed it")
     if admin["status"] != "planned":
         found.append(f"the admin row's status is {admin['status']!r}, not planned")
-    if (
-        not admin["name"].startswith(ADMIN_ROW_NAME_STARTS)
-        or admin["where"] != ADMIN_ROW_WHERE
-    ):
-        found.append(
-            "the admin row's name or where has moved: only its scenario is this slice's to fill"
-        )
+    if not admin["name"].startswith(ADMIN_ROW_NAME_STARTS):
+        found.append("the admin row's name has moved: only its scenario is this slice's to fill")
     # Since NY1 the needs-you row is Home's (scenario HO, borrowing `/`, the owner's P7 (a)): it is not this slice's to fill.
     needs = rows.get("needs-you")
     if needs is None or not str(needs["scenario"]).startswith("HO") or needs["route"] != "/":
@@ -536,8 +532,8 @@ PLANTS: list[
         "words a source does not hold",
         _replace(
             "spec_08",
-            '.tsx` "People and their roles"',
-            '.tsx` "People and their duties"',
+            '`services/api/app.py` "Every person in the realm with their roles, clearance and unit"',
+            '`services/api/app.py` "Every person in the realm with their duties"',
         ),
         citation_problems,
         "does not hold",
@@ -555,8 +551,8 @@ PLANTS: list[
         "slice AD3g closed it",
     ),
     (
-        "the admin row's where moved",
-        _row("admin", where="apps/workspace/src/admin/"),
+        "the admin row's name moved",
+        _row("admin", name="Administration"),
         function_problems,
         "has moved",
     ),

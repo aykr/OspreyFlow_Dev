@@ -198,11 +198,15 @@ def conditional_files(rows: list[dict[str, object]], fonts: dict) -> list[tuple[
 
 
 def register_problems(rows: list[dict[str, object]], fonts: dict, files: dict[str, bytes]) -> list[str]:
+    """Each file of a conditional font in a build's output: one of the stems its entry owns, in a `fonts/` folder. The folder is
+    not the entry's `self_hosted_under` alone: the page service's build writes the face under folders of its own
+    (`govuk-identity/public/<hash>/fonts/`, `govuk-signin/fonts/`), and a check held to `/assets/govuk/` alone, the React
+    workspace's folder until 0.7.5 slice D3, found nothing in it, so its red case could not be red."""
     out = []
     for row_id, folder, stems in conditional_files(rows, fonts):
         for rel in sorted(files):
             base = rel.rsplit("/", 1)[-1]
-            under = ("/" + rel).startswith(folder.rstrip("/") + "/")
+            under = ("/" + rel).startswith(folder.rstrip("/") + "/") or "/fonts/" in "/" + rel
             if under and any(base.startswith(stem + "-") for stem in stems):
                 out.append(f"{row_id} is conditional and its file {rel} is in the default build")
     return out

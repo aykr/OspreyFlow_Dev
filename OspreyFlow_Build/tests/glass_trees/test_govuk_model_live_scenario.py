@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 CORE = BUILD.parent / "OspreyFlow_Core"
@@ -147,8 +147,8 @@ def inputs() -> dict[str, Any]:
     sources: dict[str, str] = {}
     for cells in rows_of(spec).values():
         for path, _ in cited(cells[2]):
-            if react_record.cited(CORE, path).is_file():
-                sources[path] = read(react_record.cited(CORE, path))
+            if (CORE / path).is_file():
+                sources[path] = read(CORE / path)
     return {
         "spec": spec,
         "tests": {name: read(path) for name, path in PAGE_TESTS.items() if path.is_file()},
@@ -191,6 +191,8 @@ def problems(data: dict[str, Any]) -> list[str]:
         if not cites:
             found.append(f"{sid} cites no source")
         for path, quoted in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = data["sources"].get(path)
             if text is None:
                 found.append(f"{sid} cites {path}, which is not a file this test reads")

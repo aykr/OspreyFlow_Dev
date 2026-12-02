@@ -26,17 +26,15 @@ A theme's name is the brand's value, or `govuk` for the word and for GDS Transpo
 of theme A under theme B's folder is one too.
 
 **What is scanned.** Under `OspreyFlow_Core`: `packages/design`, `packages/themes`,
-`packages/glass-shared/src`, `apps/workspace/src`, `apps/workspace/scripts`, `apps/pages`,
-`apps/harness/src` (the `.css` files, the `<style>` blocks of `.njk` and `.html` files, and
+`packages/glass-shared/src`, `apps/pages`, `apps/harness/src` (the `.css` files, the `<style>` blocks of `.njk` and `.html` files, and
 `fonts*.json`); and, as strings, `harness/keycloak_theme.py` and `packages/themes/govuk/govuk_chrome.js` (moved there by slice SA1) by name.
 `node_modules` and `__pycache__` (at any depth) and the gitignored generated output, by exact path
-(`GENERATED`: `apps/{workspace,harness,pages}/dist`, `apps/workspace/public/assets/govuk`), are
+(`GENERATED`: `apps/{harness,pages}/dist`), are
 never read; a committed folder that merely shares a name (`dist`, `assets/govuk`) is read. Nor
 are the marketing sites or `OspreyFlow_Build`. A scan root that is missing is an error (the
 themes folder, absent until a theme moves, is the one exception).
 
-**What it cannot see.** A component's class strings (the 56 React files that branch on the brand are
-code, not CSS rules), a theme named only in TypeScript or in a `.mjs` build script, an `@import` of
+**What it cannot see.** A component's class strings (code, not CSS rules), a theme named only in TypeScript or in a `.mjs` build script, an `@import` of
 a GOV.UK stylesheet, a rule in a JavaScript regular expression or a template literal's `${…}`, and
 a stylesheet held only in a string outside the two named sign-in files. Python strings are read
 through `ast`, so a docstring or a comment is never a rule; JavaScript strings are read by a small

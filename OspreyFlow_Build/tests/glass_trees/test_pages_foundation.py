@@ -271,17 +271,14 @@ def _local_sources(dockerfile: str, stage: str) -> list[str]:
 BUILDER_SOURCES = [
     "package.json",
     "package-lock.json",
-    "apps/workspace/package.json",
     "apps/harness/package.json",
     "apps/pages/package.json",
     "packages/glass-shared/package.json",
     "packages/design",
     "packages/glass-shared/src",
     "packages/schemas/generated",
-    # The GOV.UK sign-in page's assets (slice SA1): the theme's builder, and the one workspace script whose stylesheet rules it
-    # imports, by name (never the workspace's source).
+    # The GOV.UK sign-in page's assets (slice SA1): the theme's builder.
     "packages/themes",
-    "apps/workspace/scripts/sync_govuk_assets.mjs",
     "apps/pages",
 ]
 
@@ -289,10 +286,10 @@ BUILDER_SOURCES = [
 def test_the_builder_stage_copies_what_the_bundle_needs_and_no_more() -> None:
     sources = _local_sources(DOCKERFILE, "builder")
     assert sorted(sources) == sorted(BUILDER_SOURCES), sorted(set(sources) ^ set(BUILDER_SOURCES))
-    # Nothing broad, and nothing of the workspace's source or the Conduit's: the image is built from what it needs.
+    # Nothing broad, and nothing of the Conduit's or the harness's: the image is built from what it needs.
     for source in sources:
-        assert source not in {".", "./", "apps", "packages", "apps/workspace", "services"}, source
-        assert not source.startswith(("apps/workspace/src", "services", "harness")), source
+        assert source not in {".", "./", "apps", "packages", "services"}, source
+        assert not source.startswith(("services", "harness")), source
     # The sources come after the manifests, so `npm ci` still caches across a source-only change.
     install = DOCKERFILE.index("RUN npm ci --workspace apps/pages")
     for late in (

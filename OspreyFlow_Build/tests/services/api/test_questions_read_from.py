@@ -57,7 +57,6 @@ from .test_questions_graph_facts import (
     _person,
 )
 from .working_set.test_visible_link import edge, node
-from tests import react_record
 
 ABOUT_DANA = email_document_id("ev-1")  # the fixture's email, its text from event ev-1
 FAR_DOC = "doc-far-31c9"
@@ -451,14 +450,13 @@ async def test_asks_refusal_names_no_dataset_to_a_caller_the_store_names_none_to
 
 
 def test_the_panel_says_whole_cases_line_in_the_servers_own_words() -> None:
-    """One wording for what *Whole case* does (ADR-098 Amendment 9): the panel's line, shown before
-    anything is asked, is the server's."""
-    from pathlib import Path
+    """One wording for what *Whole case* does (ADR-098 Amendment 9): the page's line (`askWords.ts`'s
+    `wholeCaseLine`, which the React panel's was until 0.7.5 slice D3), shown before anything is
+    asked, is the server's."""
+    from tools.layout import CORE
 
-    panel = (
-        react_record.path("src/questions/QuestionsPanel.tsx")
-    ).read_text(encoding="utf-8")
-    assert f'"{WHOLE_CASE_LINE}"' in " ".join(panel.split())
+    words = (CORE / "apps" / "pages" / "server" / "views" / "askWords.ts").read_text(encoding="utf-8")
+    assert f'wholeCaseLine: "{WHOLE_CASE_LINE}",' in " ".join(words.split())
 
 
 # --- the routes -------------------------------------------------------------------------------

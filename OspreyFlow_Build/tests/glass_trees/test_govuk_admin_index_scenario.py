@@ -2,8 +2,11 @@
 ADR-145 decisions 5 and 13; ADR-152 decisions 5, 7 and 12; the owner's rulings D295 and D297 of 28 November 2026).
 
 **There is no React-first proof** (decision 12 asks for one only "where one exists"): the React Admin place has no scenario in
-`spec/08`. The scenario is written first, from the React place's section list (`apps/workspace/src/admin/sections.json`), the Conduit's
-routes and the ADR's text, and the page test (`apps/pages/test/govuk/admin-index.test.ts`) is the proof.
+`spec/08`. The scenario was written first, from the React place's section list, the Conduit's routes and the ADR's text, and the page test
+(`apps/pages/test/govuk/admin-index.test.ts`) is the proof. The React workspace was deleted in 0.7.5 slice D3 (the owner's ruling
+F3 of 1 December 2026): a row's citation of it is a record of where the words were first read and is no longer held to a source,
+and the section table is no longer held to the React place's (its labels, groups, places, rights and coming sentences are the
+page service's own now).
 
 This file holds the document, the page test, the `admin` function row, the route list and the section table in step:
 
@@ -18,16 +21,16 @@ This file holds the document, the page test, the `admin` function row, the route
   Conduit has a parametrised `DELETE /v1/admin/people/{user_id}`,
   which Starlette's router prefers to the rows route's method-only
   match (catch-up, 29 November 2026)                                  -> `test_ax15_says_where_a_delete_on_the_rows_path_goes`
-* a section of the table that is not the React place's (its label,
-  group, place or right), a coming section that is not one of its two,
-  or two entries with one id                                          -> `test_the_section_table_is_the_react_place_s`
+* a section module that does not say its id, label, group, order and
+  right once, a group that is not one, or two entries with one id,
+  or People not listed                                                -> `test_the_section_table_is_whole`
 
 THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It reads named files only, by path, and plants every fault in an
 in-memory copy of what it read. The files, from the repository's root: `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,03_CONDUIT_MIDDLEWARE,06_DECISIONS}.md`,
 and under `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`,
 `apps/pages/test/govuk/admin-index.test.ts`, `apps/pages/test/govuk/keyboard/admin-index.spec.ts`,
 `apps/pages/server/admin/{sections,coming,people,page}.ts`, `apps/pages/server/{pages,cases}.ts`,
-`apps/pages/server/views/notFoundWords.ts`, `apps/workspace/src/admin/sections.json`, `services/api/app.py`.
+`apps/pages/server/views/notFoundWords.ts`, `services/api/app.py`.
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through.
 """
@@ -36,7 +39,6 @@ Every planted fault is the real inputs with one thing changed (rule 15), run thr
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -44,7 +46,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -56,7 +58,6 @@ ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 PAGE_TEST = PAGES / "test" / "govuk" / "admin-index.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "admin-index.spec.ts"
 ADMIN = PAGES / "server" / "admin"
-SECTIONS_JSON = react_record.path("src/admin/sections.json")
 APP = CORE / "services" / "api" / "app.py"
 
 SECTION = "## Scenario AX"
@@ -67,11 +68,6 @@ EXPECTED_IDS = [f"AX{n}" for n in range(1, 16)]
 #: Scenario AP's ids: AP1 to AP11, the invite's AP12 to AP24 (slice AD3d), and AD3e1 to AD3e3's AP25 to AP64.
 AP_IDS = [f"AP{n}" for n in range(1, 65)]
 GROUPS = ["People", "Data", "Running", "Policies", "Audit", "Demo packs"]
-#: A section of the GOV.UK tree alone, which the React place does not have and never will in 0.7.0, held to this table instead of
-#: `sections.json`: Admin › Themes (slice AD4b; the owner's T-5 (a) of 29 November 2026: "no React part, and AD4d is not built").
-GOVUK_ONLY: dict[str, dict[str, Any]] = {
-    "themes": {"id": "themes", "label": "Themes", "group": "Running", "order": 5, "right": "administer_system"},
-}
 
 
 def read(path: Path) -> str:
@@ -82,7 +78,7 @@ def _find_file(name: str) -> Path | None:
     for base in (BUILD, CORE, ROOT):
         if (base / name).is_file():
             return base / name
-    return react_record.find(name)
+    return None
 
 
 def section_of(spec_08: str) -> str:
@@ -131,7 +127,6 @@ def inputs() -> dict[str, Any]:
         "page_test": read(PAGE_TEST),
         "sections": {name: read(ADMIN / f"{module}.ts") for name, module in listed},
         "coming": read(ADMIN / "coming.ts"),
-        "react": json.loads(read(SECTIONS_JSON)),
         "app": read(APP),
     }
 
@@ -181,6 +176,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -215,14 +212,8 @@ def route_problems(data: dict[str, Any]) -> list[str]:
 
 
 def section_table_problems(data: dict[str, Any]) -> list[str]:
-    """Each listed section and each coming one is the React place's: the same label, group, place in its group and right."""
-    react: dict[str, dict[str, Any]] = {}
-    for group in data["react"]["groups"]:
-        for order, s in enumerate(group["sections"], 1):
-            react[s["id"]] = {**s, "group": group["label"], "order": order}
-    for section_id, entry in GOVUK_ONLY.items():
-        assert section_id not in react, f"{section_id} is in the React place's list: it is no longer the GOV.UK tree's alone"
-        react[section_id] = entry
+    """Each listed section module says its id, label, group, order and right once, in one of the groups; no two sections, listed
+    or coming, claim one id; and People is listed. (Until 0.7.5 slice D3 each was also held to the React place's own entry.)"""
     found: list[str] = []
     seen: list[str] = []
     built = [(name, entries(text)) for name, text in data["sections"].items()]
@@ -232,30 +223,13 @@ def section_table_problems(data: dict[str, Any]) -> list[str]:
             continue
         seen.append(found_entries[0]["id"])
     for entry in [e for _, es in built for e in es[:1]] + entries(data["coming"]):
-        r = react.get(entry["id"])
-        if r is None:
-            found.append(f"the Admin section {entry['id']!r} is not one of the React place's")
-            continue
-        for key in ("label", "group", "right"):
-            if entry[key] != r[key]:
-                found.append(f"the Admin section {entry['id']!r} has the {key} {entry[key]!r}, not the React place's {r[key]!r}")
-        if int(entry["order"]) != r["order"]:
-            found.append(f"the Admin section {entry['id']!r} is at {entry['order']} in its group, not the React place's {r['order']}")
         if entry["group"] not in GROUPS:
             found.append(f"the Admin section {entry['id']!r} names the group {entry['group']!r}, which is not one")
-        if (entry.get("coming") is not None) != ("coming" in r):
-            found.append(f"the Admin section {entry['id']!r} is coming on one side and built on the other")
-        elif entry.get("coming") is not None and entry["coming"] != r["coming"]:
-            found.append(f"the coming section {entry['id']!r} does not say the React place's sentence")
     coming_ids = [e["id"] for e in entries(data["coming"])]
-    if sorted(coming_ids) != sorted(s for s, r in react.items() if "coming" in r):
-        found.append(f"the coming sections are {coming_ids}, not the React place's")
     every = seen + coming_ids
     found += [f"two Admin sections claim the id {i!r}" for i in sorted({i for i in every if every.count(i) > 1})]
     if "people" not in seen:
         found.append("People is not a listed section")
-    # The row closes (slice AD3g): every section of the React place but the coming ones is a section here, listed in `sections.ts`.
-    found += [f"the React place's section {i!r} has no page here: the admin row cannot close" for i, r in react.items() if "coming" not in r and i not in seen]
     return found
 
 
@@ -313,7 +287,7 @@ def test_ax15_says_where_a_delete_on_the_rows_path_goes() -> None:
     assert rows_delete_problems(inputs()) == []
 
 
-def test_the_section_table_is_the_react_place_s() -> None:
+def test_the_section_table_is_whole() -> None:
     assert section_table_problems(inputs()) == []
 
 
@@ -354,23 +328,16 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a row removed", _without_row("AX4"), scenario_problems, "not ['AX1'"),
     ("a case retitled", _replace("page_test", 'it("AX6: ', 'it("AX66: '), scenario_problems, "titled AX6"),
     ("the offer called the control", _replace("spec_08", "**That offer is never the control**", "**That offer is the control**"), prose_problems, "not the control"),
-    ("words a source does not hold", _replace("spec_08", '`apps/workspace/src/admin/sections.json` "Approval rights"', '`apps/workspace/src/admin/sections.json` "Approval duties"'), citation_problems, "does not hold"),
+    ("words a source does not hold", _replace("spec_08", '`apps/pages/server/views/notFoundWords.ts` "That page could not be found."', '`apps/pages/server/views/notFoundWords.ts` "That page was not found."'), citation_problems, "does not hold"),
     ("the admin row without AX", _admin(scenario=", ".join(AP_IDS)), function_problems, "AP's ids then AX's"),
     ("the admin row left unrouted", _admin(route=""), function_problems, "slice AD3g closed it"),
     ("/admin left out of the route list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the old address kept", lambda d: d["routes"].append("/admin/people"), route_problems, "old address"),
-    ("a section relabelled", _in_section("people", 'label: "People and roles"', 'label: "People"'), section_table_problems, "the label"),
-    ("a section in another group", _in_section("people", 'group: "People"', 'group: "Data"'), section_table_problems, "the group"),
-    ("a section out of its place", _in_section("people", "order: 1", "order: 3"), section_table_problems, "at 3 in its group"),
-    # AD4b: the GOV.UK tree's own section is held to its own table, as a React one is to the React place's.
-    ("Themes out of its place", _in_section("themes", "order: 5", "order: 2"), section_table_problems, "'themes' is at 2 in its group"),
-    ("Themes on another right", _in_section("themes", 'right: "administer_system"', 'right: "manage_people"'), section_table_problems, "'themes' has the right"),
-    ("a section offered on another right", _in_section("people", 'right: "manage_people"', 'right: "administer_system"'), section_table_problems, "the right"),
-    ("a coming section's sentence changed", _replace("coming", "and the formats accepted.", "and the sizes accepted."), section_table_problems, "sentence"),
+    ("a section in a group that is not one", _in_section("people", 'group: "People"', 'group: "Persons"'), section_table_problems, "which is not one"),
+    ("People not listed", lambda d: d["sections"].pop("people"), section_table_problems, "People is not a listed section"),
     ("AX15 back to its 405", _replace("spec_08", "reaches the person's removal", "is 405; it reaches the person's removal"), rows_delete_problems, "is 405"),
     ("the real route's DELETE gone", _replace("app", '@app.delete(\n    "/v1/admin/people/{user_id}"', '@app.post(\n    "/v1/admin/people/{user_id}"'), rows_delete_problems, "re-probe"),
     ("a coming section dropped", _replace("coming", 'id: "uploads"', 'id: "people"'), section_table_problems, "two Admin sections claim"),
-    ("a section of the React place not listed (the planted twin)", lambda d: d["sections"].pop("dashboards"), section_table_problems, "'dashboards' has no page here"),
 ]
 
 

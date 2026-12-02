@@ -114,9 +114,9 @@
 //   react, react-dom, react/jsx-runtime        no React, so `pages` can use it (ADR-152 decision 1)
 //   zustand (the main entry), zustand/react    they import React: only `zustand/vanilla` is named here
 //   sigma, @sigma/*, maplibre-gl               the drawing libraries are bound by each front end's own modules
-// Two checks hold that: `scripts/no_react_check.mjs` and `scripts/version_isolation_check.mjs` (what a bundle
-// reaches) and the `no-restricted-imports` block for this folder in `eslint.config.js` (what a source file
-// names, a type import included: a bundler drops a type-only import, so only the lint rule sees it).
+// Two checks hold that: `scripts/no_react_check.mjs` (what a bundle reaches of React) and the
+// `no-restricted-imports` block for this folder in `eslint.config.js` (what a source file names, a value or a type
+// import: a bundler drops a type-only import, so only the lint rule sees it).
 // `package.json` declares `sideEffects: false`: the registry registers itself at import, which a bundler would keep
 // in every bundle that imports the package for one function (`src/manifest.test.ts` holds the flag).
 export * from "./keyboard/actionRegistry";

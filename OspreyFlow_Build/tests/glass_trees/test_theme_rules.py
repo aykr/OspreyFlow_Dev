@@ -9,8 +9,7 @@ this file is where it is shown red (rule 15).
 
 **Which folders this file walks (the scan row is written from this).** Only to build a *copy* of the
 style-bearing files the check reads, in a temporary folder: under `OspreyFlow_Core`,
-`packages/design`, `packages/glass-shared/src`, `apps/workspace/src`, `apps/workspace/scripts`,
-`apps/pages` and `apps/harness/src` (the stylesheets, the templates, `fonts*.json`; `node_modules`
+`packages/design`, `packages/glass-shared/src`, `apps/pages` and `apps/harness/src` (the stylesheets, the templates, `fonts*.json`; `node_modules`
 and `__pycache__` pruned by name, the gitignored build output by exact path), and the two sign-in
 theme files in `harness/` by name. Every plant is written into that copy under `tmp_path`; no real
 file is written. The real-tree cases run the check itself over `OspreyFlow_Core`, which reads the
@@ -38,8 +37,6 @@ ALLOWLIST = BUILD / "tests" / "fixtures" / "theme_rule_allowlist.txt"
 WALKED = (
     "packages/design",
     "packages/glass-shared/src",
-    "apps/workspace/src",
-    "apps/workspace/scripts",
     "apps/pages",
     "apps/harness/src",
 )
@@ -48,10 +45,8 @@ SIGN_IN_FILES = ("harness/keycloak_theme.py", "packages/themes/govuk/govuk_chrom
 #: three, by exact path for the generated output).
 PRUNED = {"node_modules", ".git", "__pycache__"}
 GENERATED = {
-    "apps/workspace/dist",
     "apps/harness/dist",
     "apps/pages/dist",
-    "apps/workspace/public/assets/govuk",
 }
 
 
@@ -129,11 +124,6 @@ def test_the_real_tree_holds_the_rules_the_scouts_read() -> None:
         "packages/design/primitives.css",
         "packages/design/panelType.css",
         "packages/design/fonts.json",
-        "apps/workspace/src/admin/admin.css",
-        "apps/workspace/src/shell/places.css",
-        "apps/workspace/src/views/views.css",
-        "apps/workspace/src/search/searchResults.css",
-        "apps/workspace/src/questions/askPage.css",
         "harness/keycloak_theme.py",
     } <= found
 
@@ -235,20 +225,23 @@ def test_iii_a_govuk_rule_in_a_python_string_in_a_second_themes_folder_is_found(
     ]
 
 
+#: The shared component sheet, and one of its allowlisted GOV.UK rules, as it writes it.
+PRIMITIVES = "packages/design/primitives.css"
+LISTED_RULE = '[data-brand="govuk"] .classification-strip { position: sticky; top: 0; }\n'
+LISTED_ENTRY = (PRIMITIVES, '[data-brand="govuk"] .classification-strip', "rule")
+
+
 def test_iv_a_new_govuk_rule_in_a_component_stylesheet_is_found(core: Path) -> None:
-    sheet = core / "apps/workspace/src/search/searchResults.css"
+    sheet = core / PRIMITIVES
     original = sheet.read_text(encoding="utf-8")
     assert_clean(core)
     sheet.write_text(
-        original + "\n.search-results--govuk .search-results__zz { margin: 0; }\n", encoding="utf-8"
+        original + "\n.classification-strip--govuk .classification-strip__zz { margin: 0; }\n",
+        encoding="utf-8",
     )
     result = judged(core)
     assert triples(result.new) == [
-        (
-            "apps/workspace/src/search/searchResults.css",
-            ".search-results--govuk .search-results__zz",
-            "rule",
-        )
+        (PRIMITIVES, ".classification-strip--govuk .classification-strip__zz", "rule")
     ]
     sheet.write_text(original, encoding="utf-8")
     assert_clean(core)
@@ -257,39 +250,31 @@ def test_iv_a_new_govuk_rule_in_a_component_stylesheet_is_found(core: Path) -> N
 def test_iv_a_second_copy_of_an_allowlisted_rule_is_a_new_rule(core: Path) -> None:
     """The real tree repeats a selector (the brand block is in `tokens.css` three times), so a rule
     already on the allowlist, written again, is one more rule and not excused by the first."""
-    sheet = core / "apps/workspace/src/search/searchResults.css"
+    sheet = core / PRIMITIVES
     original = sheet.read_text(encoding="utf-8")
-    rule = ".search-results--govuk .search-results__back { margin: 0; }"
-    assert rule in original
-    sheet.write_text(original + "\n" + rule + "\n", encoding="utf-8")
+    assert LISTED_RULE in original
+    sheet.write_text(original + "\n" + LISTED_RULE, encoding="utf-8")
     result = judged(core)
-    assert triples(result.new) == [
-        (
-            "apps/workspace/src/search/searchResults.css",
-            ".search-results--govuk .search-results__back",
-            "rule",
-        )
-    ]
+    assert triples(result.new) == [LISTED_ENTRY]
 
 
 def test_v_an_allowlist_entry_for_a_rule_that_no_longer_exists_is_stale(core: Path) -> None:
-    sheet = core / "apps/workspace/src/admin/admin.css"
+    sheet = core / PRIMITIVES
     original = sheet.read_text(encoding="utf-8")
-    rule = ".admin-nav--govuk { width: 220px; }\n"
-    assert rule in original
-    sheet.write_text(original.replace(rule, ""), encoding="utf-8")  # the rule is removed
+    assert LISTED_RULE in original
+    sheet.write_text(original.replace(LISTED_RULE, ""), encoding="utf-8")  # the rule is removed
     result = judged(core)
     assert result.new == []
-    assert result.stale == [("apps/workspace/src/admin/admin.css", ".admin-nav--govuk", "rule")]
+    assert result.stale == [LISTED_ENTRY]
     assert not result.ok
     sheet.write_text(original, encoding="utf-8")
     assert_clean(core)
 
 
 def test_v_an_entry_for_a_file_that_is_gone_is_stale(core: Path) -> None:
-    (core / "apps/workspace/src/questions/askPage.css").unlink()
+    (core / "packages/design/panelType.css").unlink()
     result = judged(core)
-    assert {path for path, _, _ in result.stale} == {"apps/workspace/src/questions/askPage.css"}
+    assert {path for path, _, _ in result.stale} == {"packages/design/panelType.css"}
     assert result.new == []
 
 
@@ -301,15 +286,11 @@ def _write_allowlist(path: Path, count: int, entries: list[tuple[str, str, str]]
 
 
 def test_vi_an_entry_added_without_raising_the_count_fails(core: Path, tmp_path: Path) -> None:
-    sheet = core / "apps/workspace/src/search/searchResults.css"
+    sheet = core / PRIMITIVES
     original = sheet.read_text(encoding="utf-8")
-    sheet.write_text(original + "\n.search-results--govuk .zz { margin: 0; }\n", encoding="utf-8")
+    sheet.write_text(original + "\n.classification-strip--govuk .zz { margin: 0; }\n", encoding="utf-8")
     real = trc.load_allowlist(ALLOWLIST)
-    entry = (
-        "apps/workspace/src/search/searchResults.css",
-        ".search-results--govuk .zz",
-        "rule",
-    )
+    entry = (PRIMITIVES, ".classification-strip--govuk .zz", "rule")
     edited = _write_allowlist(tmp_path / "allow.txt", real.recorded, [*real.entries, entry])
     result = judged(core, edited)
     # The rule is excused by its entry and nothing is stale: only the count says one was added.
@@ -322,13 +303,13 @@ def test_vi_an_entry_added_without_raising_the_count_fails(core: Path, tmp_path:
 def test_vi_an_entry_added_with_the_count_raised_with_it_hits_the_ceiling(
     core: Path, tmp_path: Path
 ) -> None:
-    sheet = core / "apps/workspace/src/search/searchResults.css"
+    sheet = core / PRIMITIVES
     sheet.write_text(
-        sheet.read_text(encoding="utf-8") + "\n.search-results--govuk .zz { margin: 0; }\n",
+        sheet.read_text(encoding="utf-8") + "\n.classification-strip--govuk .zz { margin: 0; }\n",
         encoding="utf-8",
     )
     real = trc.load_allowlist(ALLOWLIST)
-    entry = ("apps/workspace/src/search/searchResults.css", ".search-results--govuk .zz", "rule")
+    entry = (PRIMITIVES, ".classification-strip--govuk .zz", "rule")
     edited = _write_allowlist(tmp_path / "allow.txt", real.recorded + 1, [*real.entries, entry])
     result = judged(core, edited)
     assert result.new == [] and result.stale == []
@@ -354,14 +335,11 @@ def test_vi_an_entry_and_its_rule_deleted_without_lowering_the_count_fails(
     """The count stays at the ceiling while the list shrinks: only the branch that compares the
     recorded count with the entries held can see it (the ceiling is met, nothing is new or stale),
     so a slice cannot leave headroom for a later entry to be added back unnoticed."""
-    sheet = core / "apps/workspace/src/admin/admin.css"
-    sheet.write_text(
-        sheet.read_text(encoding="utf-8").replace(".admin-nav--govuk { width: 220px; }\n", ""),
-        encoding="utf-8",
-    )
+    sheet = core / PRIMITIVES
+    sheet.write_text(sheet.read_text(encoding="utf-8").replace(LISTED_RULE, ""), encoding="utf-8")
     real = trc.load_allowlist(ALLOWLIST)
     assert real.recorded == trc.RATCHET_CEILING  # the count is at the ceiling, as it must be
-    gone = ("apps/workspace/src/admin/admin.css", ".admin-nav--govuk", "rule")
+    gone = LISTED_ENTRY
     entries = list(real.entries)
     entries.remove(gone)
     edited = _write_allowlist(tmp_path / "allow.txt", real.recorded, entries)
@@ -379,13 +357,10 @@ def test_the_count_may_fall_when_an_entry_is_deleted_with_its_rule(
     core: Path, tmp_path: Path
 ) -> None:
     """The ratchet's good path: a slice removes a rule, deletes its line and lowers the count."""
-    sheet = core / "apps/workspace/src/admin/admin.css"
-    sheet.write_text(
-        sheet.read_text(encoding="utf-8").replace(".admin-nav--govuk { width: 220px; }\n", ""),
-        encoding="utf-8",
-    )
+    sheet = core / PRIMITIVES
+    sheet.write_text(sheet.read_text(encoding="utf-8").replace(LISTED_RULE, ""), encoding="utf-8")
     real = trc.load_allowlist(ALLOWLIST)
-    gone = ("apps/workspace/src/admin/admin.css", ".admin-nav--govuk", "rule")
+    gone = LISTED_ENTRY
     entries = list(real.entries)
     entries.remove(gone)
     edited = _write_allowlist(tmp_path / "allow.txt", real.recorded - 1, entries)
@@ -640,7 +615,6 @@ def test_a_stylesheet_with_a_block_that_never_closes_is_an_error_not_a_pass(
     "relative",
     [
         "apps/pages/dist/assets/zz.css",
-        "apps/workspace/dist/assets/zz.css",
         "apps/harness/dist/assets/zz.css",
         "apps/pages/node_modules/govuk-frontend/zz.css",
         "packages/design/node_modules/x/zz.css",
@@ -655,11 +629,11 @@ def test_gitignored_and_installed_output_is_not_scanned(core: Path, relative: st
     "relative",
     [
         "apps/pages/public/assets/govuk/theme.css",
-        "apps/workspace/src/assets/govuk/x.css",
-        "apps/workspace/src/public/assets/govuk/govuk-frontend.css",
+        "apps/harness/src/assets/govuk/x.css",
+        "apps/harness/src/public/assets/govuk/govuk-frontend.css",
         "apps/pages/server/dist/zz.css",
         "packages/design/dist/zz.css",
-        "apps/workspace/src/dist/zz.css",
+        "apps/harness/src/dist/zz.css",
     ],
 )
 def test_a_committed_folder_that_only_shares_a_generated_folders_name_is_scanned(
@@ -680,13 +654,11 @@ def test_the_generated_paths_the_tool_skips_are_the_ones_the_gitignore_names() -
 
 # ------------------------------------------------------- every scan root is read, and must exist
 
-#: One planted stylesheet per root the brief names, and where it goes (`apps/workspace/scripts`
-#: holds only `.mjs` and `.d.mts` today, so a `.css` there is what shows the root is read).
+#: One planted stylesheet per root the brief names, and where it goes (`packages/glass-shared/src`
+#: holds only TypeScript today, so a `.css` there is what shows the root is read).
 ROOT_PLANTS = {
     "packages/design": "packages/design/zz_plant.css",
     "packages/glass-shared/src": "packages/glass-shared/src/zz_plant.css",
-    "apps/workspace/src": "apps/workspace/src/zz_plant.css",
-    "apps/workspace/scripts": "apps/workspace/scripts/zz_plant.css",
     "apps/pages": "apps/pages/zz_plant.css",
     "apps/harness/src": "apps/harness/src/zz_plant.css",
 }
@@ -733,11 +705,10 @@ def test_the_themes_folder_may_be_absent_until_a_theme_moves_into_it(core: Path)
     assert_clean(core)
 
 
-def test_each_scan_root_exists_on_the_real_tree_and_only_two_yield_no_file_today() -> None:
-    """The real roots are folders. `apps/workspace/scripts` (only `.mjs` and `.d.mts`, read only
-    inside a theme folder) and `packages/glass-shared/src` (only TypeScript) hold no stylesheet
-    today, so they yield no file: a recorded fact, not a silent blindness. The plants above show
-    a stylesheet landing in either is read; the other four roots must still yield files."""
+def test_each_scan_root_exists_on_the_real_tree_and_only_one_yields_no_file_today() -> None:
+    """The real roots are folders. `packages/glass-shared/src` (only TypeScript) holds no
+    stylesheet today, so it yields no file: a recorded fact, not a silent blindness. The plants
+    above show a stylesheet landing there is read; the other roots must still yield files."""
     by_root = {root: 0 for root in ROOT_PLANTS}
     for path, _how in trc.scanned_files(CORE):
         relative = path.relative_to(CORE).as_posix()
@@ -747,7 +718,7 @@ def test_each_scan_root_exists_on_the_real_tree_and_only_two_yield_no_file_today
     for root in ROOT_PLANTS:
         assert (CORE / root).is_dir(), root
     empty = {root for root, n in by_root.items() if n == 0}
-    assert empty <= {"apps/workspace/scripts", "packages/glass-shared/src"}, by_root
+    assert empty <= {"packages/glass-shared/src"}, by_root
 
 
 def test_a_file_outside_the_scan_roots_is_not_scanned(core: Path) -> None:
@@ -860,7 +831,7 @@ def _allowlist_text(tmp_path: Path, text: str) -> Path:
     return path
 
 
-GOOD_ENTRY = "apps/workspace/src/admin/admin.css\t.admin-nav--govuk\trule"
+GOOD_ENTRY = "packages/design/primitives.css\t.admin-nav--govuk\trule"
 
 
 @pytest.mark.parametrize(
@@ -909,13 +880,13 @@ def test_an_allowlist_whose_first_line_is_not_a_count_is_refused(
 @pytest.mark.parametrize(
     ("entry", "why"),
     [
-        ("apps/workspace/src/admin/admin.css\t.admin-nav--govuk", "two fields"),
-        ("apps/workspace/src/admin/admin.css\t.admin-nav--govuk\trule\textra", "four fields"),
-        ("apps/workspace/src/admin/admin.css .admin-nav--govuk rule", "spaces, not tabs"),
-        ("apps/workspace/src/admin/admin.css\t\trule", "an empty key"),
+        ("packages/design/primitives.css\t.admin-nav--govuk", "two fields"),
+        ("packages/design/primitives.css\t.admin-nav--govuk\trule\textra", "four fields"),
+        ("packages/design/primitives.css .admin-nav--govuk rule", "spaces, not tabs"),
+        ("packages/design/primitives.css\t\trule", "an empty key"),
         ("\t.admin-nav--govuk\trule", "an empty path"),
-        ("apps/workspace/src/admin/admin.css\t.admin-nav--govuk\t", "an empty kind"),
-        ("apps/workspace/src/admin/admin.css", "one field"),
+        ("packages/design/primitives.css\t.admin-nav--govuk\t", "an empty kind"),
+        ("packages/design/primitives.css", "one field"),
     ],
 )
 def test_an_allowlist_entry_without_three_tab_separated_fields_is_refused_and_named(

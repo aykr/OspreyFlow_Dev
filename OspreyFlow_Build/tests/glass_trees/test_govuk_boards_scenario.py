@@ -58,8 +58,8 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `packages/glass-shared/src/canvas/capSentence.ts` (the cap sentence, moved there from `ViewOverCapDialog.tsx` by GG2f1a),
 `apps/workspace/src/boards/{BoardsPlace,BoardEditor}.tsx`, and for the picture `apps/pages/test/govuk/board-picture.test.ts`,
 `apps/pages/test/csp/{board-picture.spec,playwright.config}.ts`, `apps/pages/server/views/boardPicture.ts`,
-`apps/pages/tree-govuk/{boards,board-picture}.njk`, `packages/design/primitives.css`, `apps/pages/scripts/assets.mjs` and
-`apps/workspace/src/boards/{boards.css,boardModel.ts}`.
+`apps/pages/tree-govuk/{boards,board-picture}.njk`, `packages/design/primitives.css` and `apps/pages/scripts/assets.mjs`. (A row's
+citation of the deleted React workspace is a record and is not read: 0.7.5 slice D3.)
 
 Every planted fault is the real inputs with one thing changed (rule 15), run through the same `problems` the real inputs go through,
 which finds nothing in them.
@@ -75,7 +75,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -112,8 +112,6 @@ PICTURE_FILES: dict[str, Path] = {
     "partial": PAGES / "tree-govuk" / "board-picture.njk",
     "sheet": CORE / "packages" / "design" / "primitives.css",
     "assets_build": PAGES / "scripts" / "assets.mjs",
-    "react_css": react_record.path("src/boards/boards.css"),
-    "react_model": react_record.path("src/boards/boardModel.ts"),
     "boards_service": CORE / "services" / "api" / "boards.py",
 }
 PAGE_MODULE = PAGES / "server" / "boards.ts"
@@ -163,7 +161,6 @@ def _test_file(row_id: str) -> str:
 TEST_FILES: dict[str, str] = {row_id: _test_file(row_id) for row_id in EXPECTED_IDS}
 ROW = "drawing-boards"
 ROW_NAME = "Drawing boards (and a watch or alert drawn from them)"
-ROW_WHERE = "apps/workspace/src/boards/"
 
 #: Each model the page reads, and the file it is defined in.
 MODELS: dict[str, Path] = {
@@ -363,7 +360,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return react_record.find(name)
+    return None
 
 
 # ---------------------------------------------------------------------------------------------------- reading the inputs
@@ -597,6 +594,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -619,8 +618,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row has the route {row['route']!r}: the function is not complete, so its route stays empty")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
-    if row["name"] != ROW_NAME or row["where"] != ROW_WHERE or row["slice"] != "GG4":
-        found.append(f"the {ROW} row's name, where or slice has moved: only its scenario is this slice's to fill")
+    if row["name"] != ROW_NAME or row["slice"] != "GG4":
+        found.append(f"the {ROW} row's name or slice has moved: only its scenario is this slice's to fill")
     # A row carries a route once its function is complete, and that route is a path of the GOV.UK route list. Which rows are
     # complete is each page's own test's to hold, so a row that closes edits nothing here (slice GS3 closed `studio-releases`;
     # this check had named the routed rows).
@@ -1037,13 +1036,8 @@ def picture_problems(data: dict[str, Any]) -> list[str]:
     for name, figure in PICTURE_FIGURES.items():
         if not re.search(rf"\bconst {name} = {figure};", data["picture_module"]):
             found.append(f"the view model's {name} is not {figure}")
-    surface = re.search(r"\.board__surface \{([^}]*)\}", data["react_css"])
-    if surface is None or f"height: {PICTURE_FIGURES['SURFACE_HEIGHT']}px;" not in surface.group(1):
-        found.append("the React board's surface is no longer as high as the picture's")
-    if "return Math.min(0.95, Math.max(0.05, value));" not in data["react_model"]:
-        found.append("the React board no longer keeps a place within 0.05 and 0.95")
     if "Math.min(0.95, Math.max(0.05, " not in data["picture_module"]:
-        found.append("the view model does not keep a place within 0.05 and 0.95, as the React board does")
+        found.append("the view model does not keep a place within 0.05 and 0.95")
     if "if k in set(shown)" not in data["boards_service"]:
         found.append("the route no longer sends the places of the items shown alone")
     if not data["partial"]:
@@ -1067,8 +1061,6 @@ def picture_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"a drawn {part} is not dashed on var(--warning)")
     if re.search(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgb|hsl)a?\(", sheet):
         found.append("the picture's stylesheet holds a literal colour")
-    if ".board__line--drawn { stroke: var(--warning); stroke-width: 2; stroke-dasharray: 6 4; }" not in data["react_css"]:
-        found.append("the React board no longer dashes a drawn link on var(--warning)")
     # The sheet is named alone (`join(DESIGN, "primitives.css")`) or, since PL8b, in the list of the design files the bundle imports, each
     # joined to DESIGN (`["tokens.css", "primitives.css", "panelFrame.css"].map((name) => … join(DESIGN, name) …)`).
     built = data["assets_build"]
@@ -1577,13 +1569,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     ("the limit raised", _replace("picture_module", "const PICTURE_LIMIT = 500;", "const PICTURE_LIMIT = 5000;"), picture_problems, "PICTURE_LIMIT is not 500"),
     ("the surface changed", _replace("picture_module", "const SURFACE_WIDTH = 960;", "const SURFACE_WIDTH = 1200;"), picture_problems, "SURFACE_WIDTH is not 960"),
-    ("the React surface changed", _replace("react_css", "height: 480px;", "height: 600px;"), picture_problems, "no longer as high"),
-    (
-        "the React clamp changed",
-        _replace("react_model", "Math.max(0.05, value)", "Math.max(0, value)"),
-        picture_problems,
-        "React board no longer keeps",
-    ),
+    ("the clamp changed", _replace("picture_module", "Math.min(0.95, Math.max(0.05, ", "Math.min(1, Math.max(0, "), picture_problems, "keep a place within 0.05 and 0.95"),
     ("the route sending every place", _replace("boards_service", "if k in set(shown)", "if k"), picture_problems, "items shown alone"),
     ("a style on a line", _replace("partial", "<line ", '<line style="stroke-width: 9" '), picture_problems, "holds an inline style"),
     ("an item in the tab order", _replace("partial", "<rect ", '<rect tabindex="0" '), picture_problems, "holds a tab stop"),

@@ -4,7 +4,8 @@ import tseslint from "typescript-eslint";
 
 // What `packages/glass-shared` must never name (ADR-152 I1 and I13, D46): no React, so `pages` can use it, and no drawing library,
 // so each front end binds its own. Value or type: `allowTypeImports: false`, because a bundler drops a type-only import and
-// `scripts/version_isolation_check.mjs` therefore cannot see one; this rule is the only thing that does.
+// no bundle-reading check can see one; this rule is the only thing that does (and, since 0.7.5 slice D3 removed
+// `scripts/version_isolation_check.mjs` with the React workspace, the only check of a value import of a drawing library too).
 const SHARED_BANNED_NAMES = [
   ["react", "no React in the shared package (I1)"],
   ["react-dom", "no React in the shared package (I1)"],

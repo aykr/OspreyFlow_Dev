@@ -19,7 +19,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -76,7 +76,7 @@ def _find(name: str) -> Path | None:
     for base in (CORE, BUILD, ROOT):
         if (base / name).is_file():
             return base / name
-    return react_record.find(name)
+    return None
 
 
 def _joined(text: str) -> str:
@@ -115,6 +115,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
         if not cited:
             found.append(f"{row_id} cites no path and words")
         for path, words in cited:
+            if react_citation.withdrawn(path):
+                continue
             source = _find(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")

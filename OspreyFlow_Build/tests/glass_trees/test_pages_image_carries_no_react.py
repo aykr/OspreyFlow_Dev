@@ -231,11 +231,11 @@ def test_the_runtime_install_losing_its_scope_is_refused() -> None:
     "plant",
     [
         lambda t: t.replace("--workspace apps/pages && npm cache", "&& npm cache"),
-        lambda t: t.replace("--workspace apps/pages", "--workspace apps/workspace"),
+        lambda t: t.replace("--workspace apps/pages", "--workspace apps/harness"),
         lambda t: t.replace(
-            "--workspace apps/pages", "--workspace apps/pages --workspace apps/workspace"
+            "--workspace apps/pages", "--workspace apps/pages --workspace apps/harness"
         ),
-        lambda t: t.replace("--workspace apps/pages", "-w apps/workspace"),
+        lambda t: t.replace("--workspace apps/pages", "-w apps/harness"),
         lambda t: t.replace("--omit=dev ", ""),
         lambda t: t.replace("npm ci --omit=dev --workspace apps/pages", "npm install --omit=dev"),
         lambda t: t.replace("AS runtime-deps", "AS something-else"),

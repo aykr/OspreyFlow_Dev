@@ -34,7 +34,6 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_record
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -364,7 +363,7 @@ def _row(key: str, value: str) -> Callable[[dict[str, Any]], None]:
 
 def _cited(path: str, old: str, new: str) -> Callable[[dict[str, Any]], None]:
     def plant(data: dict[str, Any]) -> None:
-        source = read(react_record.cited(CORE, path))
+        source = read(CORE / path)
         assert old in source, old
         data["sources"][path] = source.replace(old, new)
 

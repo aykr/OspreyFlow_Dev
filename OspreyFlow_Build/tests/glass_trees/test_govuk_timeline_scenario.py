@@ -47,7 +47,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -82,7 +82,6 @@ EXPECTED_IDS = [f"TL{n}" for n in range(1, 22)]
 JOURNEYS = ["A4", "A5", "A11", "B16", "B17", "B18"]
 ROW = "timeline-playback"
 ROW_NAME = "Timeline and playback"
-ROW_WHERE = "apps/workspace/src/timeline/, apps/workspace/src/playback/"
 
 #: Each model the page reads, and the file it is defined in.
 MODELS: dict[str, Path] = {
@@ -144,7 +143,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return react_record.find(name)
+    return None
 
 
 # ---------------------------------------------------------------------------------------------------- reading the inputs
@@ -298,6 +297,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -320,8 +321,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row has the route {row['route']!r}: the function is not complete, so its route stays empty")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
-    if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
-        found.append(f"the {ROW} row's name or where has moved: only its scenario is this slice's to fill")
+    if row["name"] != ROW_NAME:
+        found.append(f"the {ROW} row's name has moved: only its scenario is this slice's to fill")
     if PATH in [r.get("route") for r in data["functions"]]:
         found.append(f"a row has the route {PATH}: the timeline function is not complete")
     return found
@@ -602,7 +603,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the row without its scenario", _row(ROW, scenario=", ".join(JOURNEYS)), function_problems, "scenario"),
     ("the row without its journeys", _row(ROW, scenario=", ".join(EXPECTED_IDS)), function_problems, "scenario"),
     ("the row routed while incomplete", _row(ROW, route=PATH), function_problems, "stays empty"),
-    ("the row's where moved", _row(ROW, where="apps/workspace/src/timeline/"), function_problems, "has moved"),
+    ("the row's name moved", _row(ROW, name="Another function"), function_problems, "has moved"),
     ("the page's path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the page's path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/timeline"'), module_problems, "its path"),

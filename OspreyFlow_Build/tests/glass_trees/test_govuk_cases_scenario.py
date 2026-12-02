@@ -70,7 +70,7 @@ in-memory copy of what it read; it never writes into the repository. The files, 
 `apps/workspace/src/investigation/CaseBrief.tsx`, `apps/workspace/src/history/HistoryPanel.tsx`,
 `packages/schemas/case_views.py`, `apps/pages/server/views/caseViewsWords.ts`, `apps/pages/test/govuk/case-views.test.ts` (slice GR1d),
 `apps/pages/server/views/caseSettingsWords.ts`, `apps/pages/test/govuk/case-settings.test.ts`,
-`apps/workspace/src/investigation/CaseDomains.tsx` (slice GR1f1), `apps/pages/test/govuk/case-datasets-change.test.ts` (slice GR1f3),
+`apps/pages/test/govuk/case-datasets-change.test.ts` (slice GR1f3),
 `apps/pages/server/caseHistory.ts`, `apps/pages/test/govuk/case-history.test.ts`, `apps/pages/test/govuk/keyboard/case-history.spec.ts`,
 `apps/pages/test/govuk/scripts-off/case-history.spec.ts` (slice GR1e2).
 
@@ -88,7 +88,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -130,7 +130,6 @@ HISTORY_KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "case-history.sp
 HISTORY_SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "case-history.spec.ts"
 HISTORY_MODULE = PAGES / "server" / "caseHistory.ts"
 SETTINGS_WORDS = PAGES / "server" / "views" / "caseSettingsWords.ts"
-CASE_DOMAINS = react_record.path("src/investigation/CaseDomains.tsx")
 
 #: Each closed field's allowed values: the page's list (in `casesWords.ts`) and where the model's own are defined (an enum's members'
 #: values, or a `Literal` alias), so a value added to a model fails here and never reaches a reader's page as "could not be read".
@@ -174,7 +173,6 @@ NEW_LEFT_OUT = "**Left out of the new case form, by field name.**"
 JOURNEYS = ["A7", "B14", "B21"]
 ROW = "cases-and-views"
 ROW_NAME = "Cases, case brief, saved views, history (also access, settings, datasets, domains, new case)"
-ROW_WHERE = "apps/workspace/src/investigation/, apps/workspace/src/views/, apps/workspace/src/history/"
 
 #: Each model the page reads, and the file it is defined in.
 MODELS: dict[str, Path] = {
@@ -280,7 +278,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return react_record.find(name)
+    return None
 
 
 # ---------------------------------------------------------------------------------------------------- reading the inputs
@@ -395,7 +393,6 @@ def inputs() -> dict[str, Any]:
         "history_scripts_off": read(HISTORY_SCRIPTS_OFF_TEST),
         "history_module": read(HISTORY_MODULE),
         "settings_words": read(SETTINGS_WORDS) if SETTINGS_WORDS.is_file() else "",
-        "case_domains": read(CASE_DOMAINS),
         "views_words": read(VIEWS_WORDS) if VIEWS_WORDS.is_file() else "",
         "view_models": read(CASE_VIEWS),
         "page_module": read(PAGE_MODULE),
@@ -557,6 +554,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -580,8 +579,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row has the route {row['route']!r}, not {PATH}: slice GR1e2 completes the function")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
-    if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
-        found.append(f"the {ROW} row's name or where has moved: only its scenario is this slice's to fill")
+    if row["name"] != ROW_NAME:
+        found.append(f"the {ROW} row's name has moved: only its scenario is this slice's to fill")
     # A row carries a route once its function is complete, and that route is a path of the GOV.UK route list. Which rows are
     # complete is each page's own test's to hold, so a row that closes edits nothing here (slice GS3 closed `studio-releases`;
     # this check had named the routed rows).
@@ -967,14 +966,11 @@ FROM_THE_DATASET_WORDS = "These come from the dataset's domain model, and change
 
 
 def shared_sentence_problems(data: dict[str, Any]) -> list[str]:
-    """The domains' sentence is the shared package's, written once (slice GR1f1): the React panel and the settings page import it."""
+    """The domains' sentence is the shared package's, written once (slice GR1f1): the settings page imports it. (The React panel that
+    imported it too went with the workspace in 0.7.5 slice D3.)"""
     found: list[str] = []
     if f'export const FROM_THE_DATASET = "{FROM_THE_DATASET_WORDS}"' not in data["shared_cases"]:
         found.append("the shared package does not define FROM_THE_DATASET")
-    if FROM_THE_DATASET_WORDS in data["case_domains"]:
-        found.append("CaseDomains.tsx writes the domains' sentence again rather than importing it")
-    if not re.search(r"import \{[^}]*\bFROM_THE_DATASET\b[^}]*\} from \"@ospreyflow/glass-shared\"", data["case_domains"]):
-        found.append("CaseDomains.tsx does not import FROM_THE_DATASET from the shared package")
     if FROM_THE_DATASET_WORDS in data["settings_words"]:
         found.append("caseSettingsWords.ts writes the domains' sentence again rather than importing it")
     return found
@@ -1261,7 +1257,7 @@ async def create_investigation(''',
     ("the history page under another row", _replace("history_module", f'id: "{HISTORY_ROW}"', f'id: "{ROW}"'), module_problems, "history page's module does not name its id"),
     ("the history page not in the table", _replace("page_list", "  caseHistoryPage,\n", ""), module_problems, "does not hold the history page"),
     ("the restore's one call left out", _in_section("**one `POST /v1/investigations/{id}/history/{step}` with no body**", "a `POST`"), prose_problems, "the restore's one call"),
-    ("the row's where moved", _row(ROW, where="apps/workspace/src/investigation/"), function_problems, "has moved"),
+    ("the row's name moved", _row(ROW, name="Another function"), function_problems, "has moved"),
     ("the page's path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the cases path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/case"'), module_problems, "its path"),
@@ -1482,12 +1478,6 @@ PLANTS += [
         _in_section("`promotion_policy` (the Admin area's settings", "the policy (the Admin area's settings"),
         settings_census_problems,
         "the scenario's settings census of Dataset",
-    ),
-    (
-        "the domains' sentence written again in the workspace",
-        _replace("case_domains", "export function CaseDomains", f'export const AGAIN = "{FROM_THE_DATASET_WORDS}";\nexport function CaseDomains'),
-        shared_sentence_problems,
-        "writes the domains' sentence again",
     ),
     (
         "the domains' sentence no longer the shared package's",

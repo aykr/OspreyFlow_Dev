@@ -37,8 +37,8 @@
     },
     {
       "path": "keycloak-theme/osprey/login/resources/js/govuk-chrome.js",
-      "sha256": "1f85c09f48f9f9b22c99c57f3e4bb27b38f381725c919e06535238dfe62af388",
-      "size": 15375
+      "sha256": "f2d35e75c0f7c0f6fa52ef576246ec246aff422f996852df9536a85c94ea4e54",
+      "size": 15397
     },
     {
       "path": "keycloak-theme/osprey/login/resources/js/osprey-sign-in.js",

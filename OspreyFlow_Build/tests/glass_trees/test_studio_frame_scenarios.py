@@ -50,7 +50,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 CORE = BUILD.parent / "OspreyFlow_Core"
@@ -220,6 +220,8 @@ def problems(
         if not sources:
             found.append(f"{sid} cites no React source")
         for path, words in sources:
+            if react_citation.withdrawn(path):
+                continue
             text = react.get(path)
             if text is None:
                 found.append(f"{sid} cites {path}, which is not a file this test reads")
@@ -278,7 +280,7 @@ def real() -> tuple[str, dict[str, str], dict[str, str], list[dict[str, str]]]:
     wanted: set[str] = set()
     for cells in rows_of(spec).values():
         wanted.update(path for path, _ in cited(cells[2]))
-    react = {path: read(react_record.cited(CORE, path)) for path in wanted if react_record.cited(CORE, path).is_file()}
+    react = {path: read(CORE / path) for path in wanted if (CORE / path).is_file()}
     functions = yaml.safe_load(read(FUNCTIONS))["functions"]
     return spec, tests, react, functions
 
@@ -307,6 +309,8 @@ def test_every_row_cites_words_that_are_in_the_react_source() -> None:
         if cells[2].startswith(NONE_PREFIX):
             continue
         for path, words in cited(cells[2]):
+            if react_citation.withdrawn(path):
+                continue
             assert path in react, f"{sid} cites {path}, which is not there"
             for phrase in words:
                 assert norm(phrase) in norm(react[path]), f"{sid}: {phrase!r} is not in {path}"
@@ -421,20 +425,18 @@ def test_a_page_test_removed_is_caught() -> None:
 
 def test_react_words_that_are_not_in_the_screen_are_caught() -> None:
     spec, tests, react, functions = planted()
-    changed = spec.replace(
-        '"Open a case to use the Ingest Studio"', '"Choose a case to use the Ingest Studio"'
-    )
+    changed = spec.replace('"needs rights you do not hold"', '"needs rights you lack"', 1)
     assert changed != spec
     found = problems(changed, tests, react, functions)
-    assert any("SF1 cites" in p and "Choose a case" in p for p in found)
+    assert any("SR3 cites" in p and "needs rights you lack" in p for p in found)
 
 
 def test_a_react_source_that_changed_under_a_row_is_caught() -> None:
     spec, tests, react, functions = planted()
-    path = "apps/workspace/src/ingest/releases/ReleasesTab.tsx"
-    react[path] = react[path].replace("Would write", "Will write")
+    path = "packages/glass-shared/src/ingest/releases/releasesApi.ts"
+    react[path] = react[path].replace("webkitRelativePath", "relativePath")
     found = problems(spec, tests, react, functions)
-    assert any("SR7 cites" in p and "Would write" in p for p in found)
+    assert any("SR6 cites" in p and "webkitRelativePath" in p for p in found)
 
 
 def test_a_line_of_the_brief_with_no_scenario_is_caught() -> None:

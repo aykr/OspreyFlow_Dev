@@ -53,7 +53,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -149,7 +149,6 @@ CENSUS_TYPES = {
 
 #: The page's own row: its name, and where the function is (the React pack view's trend, and this page).
 ROW_NAME = "Reports: trends shown together, a pack's saved trends on one page, read-only"
-ROW_WHERE = "apps/workspace/src/reports/PackItemView.tsx (a pack item's trend, shown in the Packs tab); GOV.UK page apps/pages/server/packTrends.ts"
 
 
 def read(path: Path) -> str:
@@ -161,7 +160,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return react_record.find(name)
+    return None
 
 
 def section_of(spec_08: str) -> str:
@@ -215,7 +214,7 @@ def inputs() -> dict[str, Any]:
         "known": read(KNOWN_LIST),
         "generated": {name: read(GENERATED / file) for name, file in CENSUS_TYPES.items()},
         "citation_diff": read(CITATION_DIFF),
-        "cited_files": {name: read(react_record.cited(CORE, name)) for name in CITED_LINES},
+        "cited_files": {name: read(CORE / name) for name in CITED_LINES},
     }
 
 
@@ -295,6 +294,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -382,8 +383,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row has the route {row['route']!r}, not {PATH}: slice GR4b made the function whole")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
-    if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
-        found.append(f"the {ROW} row's name or where has moved")
+    if row["name"] != ROW_NAME:
+        found.append(f"the {ROW} row's name has moved")
     # Its route is GR3c's and GR3d's (the owner's O1 (a): emptied until GR3d writes it back), so only its ids are this scenario's to check.
     figures = rows.get(GR3A_ROW)
     if figures is None or figures["route"] not in ("", "/reports") or re.search(r"\bTS\d", figures["scenario"]):
@@ -648,7 +649,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the row without its scenario", _row(ROW, scenario=""), function_problems, "scenario"),
     ("the row without its route", _row(ROW, route=""), function_problems, "made the function whole"),
     ("the row's route given to a second row", _row("reports-dashboards", route=PATH), function_problems, "the route of 2 rows"),
-    ("the row's where moved", _row(ROW, where="apps/workspace/src/reports/"), function_problems, "has moved"),
+    ("the row's name moved", _row(ROW, name="Another function"), function_problems, "has moved"),
     ("GR3a's row given this scenario's ids", _row(GR3A_ROW, scenario="TS1"), function_problems, "is not slice GR3a's"),
     ("GR3a's row given another route", _row(GR3A_ROW, route="/packs"), function_problems, "is not slice GR3a's"),
     (

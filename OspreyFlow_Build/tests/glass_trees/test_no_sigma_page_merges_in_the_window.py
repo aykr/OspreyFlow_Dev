@@ -39,7 +39,8 @@ CORE = Path(__file__).resolve().parents[3] / "OspreyFlow_Core"
 PAGES = CORE / "apps" / "pages"
 TREES = ("tree-govuk", "views")  # the Default tree went in 0.7.5 (slice D4); `views/` is the pack-neutral pages
 WINDOW = "VERSION_WINDOW.yaml"
-OPEN = "windows:\n  - package: sigma\n    apps/workspace: 3.0.3\n    apps/pages: 4.0.6\n    opened: 2026-11-28\n"
+#: A window opened in the file's one shape (one front end since 0.7.5 slice D3).
+OPEN = "windows:\n  - package: sigma\n    apps/pages: 4.0.6\n    opened: 2026-11-28\n"
 SHUT = "windows: []\n"
 BUDGET_MODULE = "modules/graph/index.ts"
 

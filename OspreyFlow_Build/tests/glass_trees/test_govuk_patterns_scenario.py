@@ -115,7 +115,7 @@ from schemas.domain import (
 )
 from tests.services.api.test_pattern_ask import RecordingModel
 from tests.services.api.working_set.fakes import FakeWorkingSetStore
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -134,9 +134,6 @@ SCRIPTS_OFF_TEST = PAGES / "test" / "govuk" / "scripts-off" / "patterns.spec.ts"
 PAGE_MODULE = PAGES / "server" / "patterns.ts"
 WORDS = PAGES / "server" / "views" / "patternsWords.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
-PANEL = react_record.path("src/patterns/QueryBuilderPanel.tsx")
-OLD_STORE = PANEL.with_name("store.ts")
-OLD_STORE_TEST = PANEL.with_name("store.test.ts")
 SHARED = CORE / "packages" / "glass-shared" / "src"
 SHARED_STORE = SHARED / "patterns" / "store.ts"
 SHARED_STORE_TEST = SHARED / "patterns" / "store.test.ts"
@@ -240,7 +237,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return react_record.find(name)
+    return None
 
 
 def world() -> dict[str, Any]:
@@ -930,9 +927,6 @@ def inputs() -> dict[str, Any]:
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "words": read(WORDS),
-        "panel": read(PANEL),
-        "old_store": OLD_STORE.is_file(),
-        "old_store_test": OLD_STORE_TEST.is_file(),
         "shared_store": read(SHARED_STORE) if SHARED_STORE.is_file() else "",
         "shared_store_test": read(SHARED_STORE_TEST) if SHARED_STORE_TEST.is_file() else "",
         "shared_index": read(SHARED_INDEX),
@@ -1023,6 +1017,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -1183,26 +1179,18 @@ MOVED = (
 
 def move_problems(data: dict[str, Any]) -> list[str]:
     """`patterns/store.ts` is the package's alone (the brief's question 5 (a), I11): defined there with its tests, exported by the
-    index, imported from the package by the React panel and by the page, and left in the workspace in neither form."""
+    index, and imported from the package by the page (the React panel that imported it too went with the workspace in 0.7.5 slice
+    D3)."""
     found: list[str] = []
-    if data["old_store"] or data["old_store_test"]:
-        found.append("apps/workspace/src/patterns/store.ts (or its test) is still in the workspace: it moved to the package")
     if not data["shared_store_test"]:
         found.append("packages/glass-shared/src/patterns/store.test.ts is missing: the tests move with the logic")
     for name in MOVED:
         if not re.search(rf"^export function {name}\(", data["shared_store"], flags=re.MULTILINE):
             found.append(f"packages/glass-shared/src/patterns/store.ts does not define {name}")
-        if re.search(rf"function {name}\(", data["panel"]):
-            found.append(f"the React panel defines {name}: it is the package's")
         if re.search(rf"function {name}\(", data["page_module"] + data["words"]):
             found.append(f"the page defines {name} again: it is the package's")
     if 'export * from "./patterns/store";' not in data["shared_index"]:
         found.append("the package's index does not export patterns/store")
-    if re.search(r'from "\./store"', data["panel"]):
-        found.append("the React panel still imports ./store")
-    panel_imports = " ".join(re.findall(r'import \{([^}]*)\} from "@ospreyflow/glass-shared";', data["panel"]))
-    if not re.search(r"\bunpinnedSecondaryRoots\b", panel_imports):
-        found.append("the React panel does not import unpinnedSecondaryRoots from the package")
     page_imports = " ".join(re.findall(r'import \{([^}]*)\} from "@ospreyflow/glass-shared";', data["page_module"] + data["words"]))
     if not re.search(r"\bunpinnedSecondaryRoots\b", page_imports):
         found.append("the page does not import unpinnedSecondaryRoots from the package")
@@ -1456,12 +1444,9 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a checked field dropped from the scenario's sentence", _in_section("Of `SavedPattern`: `pattern_id`", "Of `SavedPattern`: "), census_problems, "checked sentence names"),
     ("a field both drawn and left out", _replace("words", 'SavedPatternList: { drawn: ["patterns"], checked: [], left: [] }', 'SavedPatternList: { drawn: ["patterns"], checked: [], left: ["patterns"] }'), census_problems, "in two of its lists"),
     ("a field taken off the wire that the reader still requires", _model("AddedByIds", "    not_shown: int\n", "    not_shown: int = Field(default=0, exclude=True)\n"), census_problems, "never on the wire"),
-    ("store.ts left in the workspace", lambda d: d.update(old_store=True), move_problems, "still in the workspace"),
     ("its tests not moved", lambda d: d.update(shared_store_test=""), move_problems, "the tests move with the logic"),
-    ("a function written again in the panel", _replace("panel", "export function QueryBuilderPanel(", "function removeElement(s: unknown) { return s; }\nexport function QueryBuilderPanel("), move_problems, "the React panel defines removeElement"),
     ("a function left out of the package", _replace("shared_store", "export function removeElement(", "function removeElement("), move_problems, "does not define removeElement"),
     ("the index without the store", _replace("shared_index", 'export * from "./patterns/store";', ""), move_problems, "does not export patterns/store"),
-    ("the panel importing the old path", _replace("panel", '} from "@ospreyflow/glass-shared";\n\nexport interface QueryBuilderPanelProps', '} from "@ospreyflow/glass-shared";\nimport { isPatternRunnable } from "./store";\n\nexport interface QueryBuilderPanelProps'), move_problems, "still imports ./store"),
     ("an offered id with no keyboard case", _replace("keyboard", 'registerCovered("QUERY_BUILDER_ACTIONS", "run-preview")', 'void ("run-preview")'), keyboard_problems, "proves run-preview 0 times"),
     ("the engine's choice offered", _replace("words", '  "choose-the-ask-to-search-engine-by-keyboard": "a later part: choosing the engine",\n', ""), keyboard_problems, "not QUERY_BUILDER_ACTIONS"),
     ("the engine's choice given to this part", _replace("words", '"choose-the-ask-to-search-engine-by-keyboard": "a later part: choosing the engine"', '"choose-the-ask-to-search-engine-by-keyboard": "GA1f"'), keyboard_problems, "the engine's choice as a later part's"),

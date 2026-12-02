@@ -50,7 +50,7 @@ import pytest
 import yaml
 from tools import colour_drift_check, design_check, no_branches_check, ui_words_check
 from tools.layout import PAGES_COPY_ROOTS
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -241,6 +241,8 @@ def problems(
         if not cites:
             found.append(f"{sid} cites no source")
         for path, quoted in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = sources.get(path)
             if text is None:
                 found.append(f"{sid} cites {path}, which is not a file this test reads")
@@ -312,7 +314,7 @@ def resolve(path: str) -> Path | None:
     for base in (CORE, BUILD):
         if (base / path).is_file():
             return base / path
-    return react_record.find(path)
+    return None
 
 
 Inputs = tuple[str, str, str, str, dict[str, str], list[dict[str, str]], dict[str, str]]
@@ -360,6 +362,8 @@ def test_every_row_cites_words_that_are_in_the_source() -> None:
         if cells[2].startswith(NONE_PREFIX):
             continue
         for path, quoted in cited(cells[2]):
+            if react_citation.withdrawn(path):
+                continue
             assert path in sources, f"{sid} cites {path}, which is not there"
             for phrase in quoted:
                 assert norm(phrase) in norm(sources[path]), f"{sid}: {phrase!r} is not in {path}"

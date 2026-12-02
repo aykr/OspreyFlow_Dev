@@ -37,7 +37,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -79,7 +79,7 @@ def _find_file(name: str) -> Path | None:
     for base in (BUILD, CORE, ROOT):
         if (base / name).is_file():
             return base / name
-    return react_record.find(name)
+    return None
 
 
 def section_of(spec: str) -> str:
@@ -196,6 +196,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -365,7 +367,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a scenario row removed", _without_row("WH5"), scenario_problems, "titled WH5, which is no scenario"),
     ("a case retitled", _replace("page_test", 'it("WH7: ', 'it("WH77: '), scenario_problems, "titled WH7"),
     ("a row on the other tree", _in_section("| `watches.test.ts` | GOV.UK |\n| WH2 ", "| `watches.test.ts` | Default |\n| WH2 "), scenario_problems, "WH1 runs on"),
-    ("words a source does not hold", _in_section('`apps/workspace/src/watches/MonitorPanel.tsx` "and as data loads"', '`apps/workspace/src/watches/MonitorPanel.tsx` "and as data arrives"'), citation_problems, "does not hold"),
+    ("words a source does not hold", _in_section('`packages/schemas/domain.py` "a weekly schedule names the day of the week it runs on"', '`packages/schemas/domain.py` "a weekly schedule names the hour it runs at"'), citation_problems, "does not hold"),
     ("the refusal sentence left out", _in_section("a 404 with the very same page as a path nothing serves", "a refusal"), prose_problems, "the refusal"),
     ("a left-out field the type does not have", _in_section("`Monitor.owner_id`", "`Monitor.colour`"), census_problems, "no field colour"),
     ("a left-out field of a type the census does not walk", _in_section("`Monitor.owner_id`", "`PackDraft.marking`"), census_problems, "not a type"),

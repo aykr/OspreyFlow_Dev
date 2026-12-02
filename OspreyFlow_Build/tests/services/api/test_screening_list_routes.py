@@ -44,7 +44,6 @@ from schemas.domain import Principal
 from tests.services.api.screening_cleanup import remove_screening_lists
 
 from .corpus_counts import field_names_reachable
-from tests import react_record
 
 ANALYST = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-a", roles=["analyst"])
 # ADR-146 Amendment 2: the lists are Rules and Monitoring's, so their loader also opens the place (an
@@ -415,35 +414,6 @@ def test_the_closed_ofsi_list_says_so_and_its_successor_does_not(
     successor = shown["uk_sanctions_list"]
     assert successor["closed_note"] is None and successor["licence_confirmed"] is True
     assert successor["licence"].startswith("Open Government Licence v3.0")
-
-
-def test_the_glass_says_the_same_closed_list_words_as_the_conduit() -> None:
-    """The subscribe form says the OFSI list is closed before any list exists, so the Glass holds the
-    words too (`ListsPanel.tsx`'s `CLOSED_LISTS`). Pure: a drift check, opening no connection."""
-    from services.api.screening_refresh import CLOSED_LISTS
-    from tools.layout import CORE
-
-    panel = (react_record.path("src/alerts/ListsPanel.tsx")).read_text(encoding="utf-8")
-    block = panel[panel.index("export const CLOSED_LISTS"):]
-    block = block[: block.index("};")]
-    assert sorted(CLOSED_LISTS) == ["ofsi_consolidated"]
-    for source, words in CLOSED_LISTS.items():
-        assert f'{source}:\n    "{words}",' in block, source
-
-
-def test_the_glass_says_the_same_licence_reasons_as_the_conduit() -> None:
-    """The subscribe form says why a connector's licence is not confirmed before any list exists, so
-    the Glass holds the reasons too (`ListsPanel.tsx`'s `LICENCE_NOT_CONFIRMED`). Pure: a drift
-    check between the two, opening no connection."""
-    from services.api.screening_refresh import LICENCE_NOT_CONFIRMED
-    from tools.layout import CORE
-
-    panel = (react_record.path("src/alerts/ListsPanel.tsx")).read_text(encoding="utf-8")
-    block = panel[panel.index("export const LICENCE_NOT_CONFIRMED"):]
-    block = block[: block.index("};")]
-    assert sorted(LICENCE_NOT_CONFIRMED) == ["opensanctions", "un_consolidated"]
-    for source, reason in LICENCE_NOT_CONFIRMED.items():
-        assert f'{source}:\n    "{reason}",' in block, source
 
 
 # --- a list shown only to whom its marking clears (ADR-146 Amendment 7; the review's item 3) -------

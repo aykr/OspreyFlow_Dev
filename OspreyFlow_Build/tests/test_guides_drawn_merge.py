@@ -1,17 +1,18 @@
 """A drawn dataset merged into another, as the developer guide §7.8 and the architecture guide §5 give it, held to the
-Ingest Studio's screen (`ingest/runs/drawnMerge.tsx`), the Conduit's routes and `services/api/drawn_merge.py`
-(ADR-143 Amendment 2 decisions 6 and 7, Amendment 3, Amendment 7). Both guides called it "Coming" while it was on
-main, screen and all; the docs lane's step 5 sweep read the code before writing it as built (rule 12).
+Conduit's routes and `services/api/drawn_merge.py` (ADR-143 Amendment 2 decisions 6 and 7, Amendment 3, Amendment 7).
+Both guides called it "Coming" while it was on main, screen and all; the docs lane's step 5 sweep read the code before
+writing it as built (rule 12).
+
+Until 0.7.5 slice D3 a case also held §7.8's four steps to the React Ingest Studio's screen (`ingest/runs/drawnMerge.tsx`).
+The React workspace is deleted (the owner's ruling F3 of 1 December 2026), and that case with it.
 """
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
-from tests import react_record
 
 CORE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core"
-SCREEN = re.sub(r"\s+", " ", (react_record.path("src/ingest/runs/drawnMerge.tsx")).read_text(encoding="utf-8"))
 SERVICE = re.sub(r"\s+", " ", (CORE / "services/api/drawn_merge.py").read_text(encoding="utf-8"))
 ROUTES = (CORE / "services/api/app.py").read_text(encoding="utf-8")
 
@@ -28,16 +29,6 @@ def merge_paragraph() -> str:
 
 def test_no_guide_calls_the_merge_coming() -> None:
     assert [g for g in ("developer", "architecture") if re.search(r"\*\*Coming:\*\* merging a drawn dataset", guide(g))] == []
-
-
-def test_section_7_8_names_the_four_steps_as_the_screen_heads_them() -> None:
-    steps = re.findall(r'"label"\}>(\d\. [A-Z][a-z ]+)</h5>', SCREEN)
-    assert steps == ["1. Map the models", "2. Match", "3. Dry run"]
-    assert '{sheet.policy === "author_promotes" ? "4. Merge" : "4. Send for review"}' in SCREEN
-    text = merge_paragraph()
-    assert all(f"**{step}**" in text for step in steps)
-    assert "**4. Merge**, or **4. Send for review** where the target's policy asks for a second person" in text
-    assert "> Merge into a dataset… </" in SCREEN and "In **4 Runs**, *Merge into a dataset…*" in text
 
 
 def merge_routes() -> dict[str, str]:

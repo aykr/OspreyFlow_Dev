@@ -1,8 +1,8 @@
-"""The fonts are listed once, in `packages/design/fonts.json`, and a test fails if either front end loads a font the
-list does not name (ADR-152 decision 6, "tokens.css, primitives.css, fonts; read by the React workspace and tree-default
-alike"; slice PL4b3, the fourth of the PL4 slices; the owner's ruling of 20 November 2026 on "the rest of the design
-folder", item 3: `fonts.ts` may stay in the workspace because it is tied to the Vite bundle, but which families and
-weights are used is stated once in `packages/design`, and both front ends load from that list, each its own way).
+"""The fonts are listed once, in `packages/design/fonts.json`, and a test fails if the page service or a harness loads a font
+the list does not name (ADR-152 decision 6; slice PL4b3, the fourth of the PL4 slices; the owner's ruling of 20 November
+2026 on "the rest of the design folder", item 3: which families and weights are used is stated once in `packages/design`).
+The React workspace, the other front end this once held, was deleted in 0.7.5 slice D3 (the owner's ruling F3 of
+1 December 2026), and its rules went with it: its `fonts.ts` imports, its manifest, its `fonts.test.ts` and its map style.
 
 The list states what the code ships, and no weight in the code changed with it: Atkinson Hyperlegible Next 400, 600 and
 700 and IBM Plex Mono 400 and 600 (SIL OFL 1.1, from `@fontsource`), and GDS Transport (from `govuk-frontend`,
@@ -14,37 +14,34 @@ Which test fails if the invariant is broken (rule 12):
 * the list is malformed, has a field it should not (`subsets`), lacks a licence, or GDS Transport's conditions are
   missing or are on any other entry: `test_the_list_is_well_formed`, `test_gds_transport_carries_both_conditions_and_is_the_only_entry_with_them`
   and `test_the_list_names_only_faces_tokens_css_names`;
-* the workspace (`apps/workspace`) or the keyboard and set-up harnesses (`apps/harness`) load a family or a weight the
-  list does not name, or a listed `@fontsource` weight is imported by nothing, or a listed package is not declared:
-  `test_the_workspace_and_the_harness_load_only_what_the_list_names`;
+* the keyboard and set-up harnesses (`apps/harness`) or the design package load a family or a weight the list does not
+  name, or the page service's manifest does not declare a listed `@fontsource` package:
+  `test_the_harness_loads_only_what_the_list_names`;
 * any of those loads a font from outside the repository (a `<link>` to Google Fonts, as the design handoff files write
   it, an `@import`, a stylesheet from any other host, an external font file), or an `@font-face` of a listed name points
   `src` at a file the list does not own or at a URL: the same test (fonts are self-hosted; spec 00 section 6);
-* the generated GOV.UK stylesheet, or a file in `public/assets/govuk/fonts/`, names a family the list does not (when the
-  generated files exist; and always for the stylesheet the installed `govuk-frontend` ships, which the generator copies):
-  `test_the_workspace_and_the_harness_load_only_what_the_list_names` and
+* the stylesheet the installed `govuk-frontend` ships names a family the list does not:
   `test_the_installed_govuk_stylesheet_names_only_listed_families`;
 * `apps/pages` (sources, views, static files and built output) loads a family or a font file the list does not name, or
   names GDS Transport at all (the font half of ADR-152 I9): `test_pages_loads_no_font_the_list_does_not_name_and_no_gds_transport`;
-* `fonts.test.ts` restates the list instead of reading it: `test_fonts_test_ts_reads_the_list_and_does_not_restate_it`;
 * **the map's label glyphs (ADR-152 Amendment 2 item 6; slice GG5b1).** Noto Sans Regular is listed with the role
   `map-glyphs`, weight 400, OFL-1.1, its source the OpenMapTiles fonts release `scripts/fetch_basemap_glyphs.py` pins (licence
-  register row F4), and is for map styles alone. A map style's `text-font` naming a fontstack the list does not name for that
-  role, in the shape `apps/workspace/src/map/style.ts` writes it (an array of names in a symbol layer's `layout`); a `glyphs`
-  template on another origin; the face loaded as a CSS `@font-face`; the entry at another weight or from another source; and
-  the fetch script installing a font the list does not name: `test_map_styles_name_only_the_listed_glyphs_and_serve_them_themselves`
+  register row F4), and is for map styles alone. The page service's map names it as `GLYPH_FONT` and its `glyphs` template in
+  `apps/pages/modules/map/caseMapLogic.ts`; a font there the list does not name for that role, a `glyphs` template on another
+  origin, the face loaded as a CSS `@font-face`, the entry at another weight or from another source, and the fetch script
+  installing a font the list does not name: `test_map_styles_name_only_the_listed_glyphs_and_serve_them_themselves`
   and `test_the_map_glyph_rules_are_red_for_each_planted_fault`. The `map-glyphs` role is left out of the check that the list
   names only `tokens.css`'s faces.
 
 `apps/pages` loads no font today, so its scan has nothing to find on the real tree. Each rule is shown red on a planted
 fault in the shape the real tree writes it (rule 15): the planted lines are taken from, or written as, the lines the real
-call sites hold (`fonts.ts`'s own imports, the workspace's `package.json` line, `layout.njk`'s `</head>`, the two real
+call sites hold (the harness's own import, the page service's `package.json` line, `layout.njk`'s head, the two real
 `@font-face` rules of `govuk-frontend`), each placed at the path of the file that would hold it. A plant that some other
 rule would also have caught proves nothing, so each case first shows the same tree clean, and then asserts that exactly
 one violation was found, and that it is the one the case is about. A plant of GDS Transport is written as a *listed*
 family, so the list's own rule passes it and only the GDS Transport rule can catch it.
 
-**The folders this test walks** (the conductor's scan-map row): under `OspreyFlow_Core`, `apps/workspace`,
+**The folders this test walks** (the conductor's scan-map row): under `OspreyFlow_Core`,
 `apps/harness`, `apps/pages` and `packages/design`; it reads only the text and font files in them, and never
 `node_modules`, `dist` (except `apps/pages/dist`, the built output), `coverage`, `test-results`, `playwright-report` or,
 for `apps/pages`, its own `test/` folder (a test of the pages may name GDS Transport in order to forbid it). The GDS
@@ -70,17 +67,14 @@ from pathlib import Path
 
 import pytest
 from tools.layout import CORE
-from tests import react_record
 
 LIST_REL = "packages/design/fonts.json"
 LIST = CORE / LIST_REL
-FONTS_TS_REL = "apps/workspace/src/design/fonts.ts"
-FONTS_TEST_TS = CORE / "apps/workspace/src/design/fonts.test.ts"
 TOKENS = CORE / "packages/design/tokens.css"
 INSTALLED_GOVUK_CSS = CORE / "node_modules/govuk-frontend/dist/govuk/govuk-frontend.min.css"
 
 #: Walked under `OspreyFlow_Core`. The pages are walked on their own: their rule is stricter (no GDS Transport at all).
-FRONT_END_WALK = ("apps/workspace", "apps/harness", "packages/design")
+FRONT_END_WALK = ("apps/harness", "packages/design")
 PAGES_WALK = ("apps/pages",)
 #: Never read: dependencies and build or test output. `apps/pages/dist` is the one built output that is read.
 SKIP_DIRS = frozenset({"node_modules", "dist", "coverage", "test-results", "playwright-report", "__pycache__", ".vite"})
@@ -216,10 +210,6 @@ class Scan:
     violations: list[str] = field(default_factory=list)
     #: Files read, relative to the core folder: a scan with nothing to find must still show it looked.
     read: list[str] = field(default_factory=list)
-    #: `(source, weight)` imported from the workspace's own `src`.
-    imported: set[tuple[str, int]] = field(default_factory=set)
-    #: Sources declared in the workspace's `package.json`.
-    declared: set[str] = field(default_factory=set)
 
 
 def walk_files(core: Path, folders: tuple[str, ...], skipped: tuple[str, ...] = ()) -> list[Path]:
@@ -362,14 +352,11 @@ def scan(core: Path, data: dict, folders: tuple[str, ...], skipped: tuple[str, .
             if entry is None:
                 result.violations.append(f"{rel}: loads {spec}, a family the list does not name")
             elif path.name == "package.json":
-                if rel == "apps/workspace/package.json":
-                    result.declared.add(source)
+                pass  # a listed package declared: its weights are held where a file imports them
             elif (weight := _weight(file)) is None:
                 result.violations.append(f"{rel}: loads {spec}, whose weight the list cannot be read against")
             elif weight not in entry["weights"]:
                 result.violations.append(f"{rel}: loads {spec}, weight {weight}, which the list does not name for {entry['family']}")
-            elif rel.startswith("apps/workspace/src/"):
-                result.imported.add((source, weight))
         if is_test_file(path):
             continue  # a fixture about fonts is not a load: nothing serves a test file
         # `@font-face` rules: the family, and the weight it is declared for.
@@ -452,23 +439,14 @@ def map_style_violations(rel: str, text: str, data: dict) -> list[str]:
 
 
 def front_end_violations(core: Path, data: dict) -> Scan:
-    """The workspace and the harnesses, against the list; and every listed `@fontsource` weight imported."""
+    """The harnesses and the design package, against the list; and the page service's manifest declaring every listed
+    `@fontsource` package (its build takes the faces from the list itself, `assets.mjs`)."""
     result = scan(core, data, FRONT_END_WALK)
-    if not (core / "apps" / "workspace" / "package.json").is_file():
-        # The React workspace, which declared and imported the faces, was deleted in 0.7.5 slice D3: on a tree without it the
-        # page service declares them (`apps/pages/package.json`) and its build takes them from the list itself (`assets.mjs`).
-        pages = core / "apps" / "pages" / "package.json"
-        declared = set(FONTSOURCE_SPEC.findall(pages.read_text(encoding="utf-8"))) if pages.is_file() else set()
-        for entry in fontsource_entries(data):
-            if entry["source"] not in declared:
-                result.violations.append(f"apps/pages/package.json: does not declare {entry['source']}, which the list names")
-        return result
+    pages = core / "apps" / "pages" / "package.json"
+    declared = set(FONTSOURCE_SPEC.findall(pages.read_text(encoding="utf-8"))) if pages.is_file() else set()
     for entry in fontsource_entries(data):
-        if entry["source"] not in result.declared:
-            result.violations.append(f"apps/workspace/package.json: does not declare {entry['source']}, which the list names")
-        for weight in entry["weights"]:
-            if (entry["source"], weight) not in result.imported:
-                result.violations.append(f"apps/workspace/src: {entry['family']} {weight} is on the list and nothing imports it")
+        if entry["source"] not in declared:
+            result.violations.append(f"apps/pages/package.json: does not declare {entry['source']}, which the list names")
     return result
 
 
@@ -513,9 +491,8 @@ def test_the_list_names_only_faces_tokens_css_names() -> None:
         assert re.search(rf"""["']{re.escape(entry['family'])}["']""", css), f"tokens.css does not name {entry['family']}"
 
 
-def test_the_workspace_and_the_harness_load_only_what_the_list_names() -> None:
-    """The harnesses and the design package against the list, and the page service's manifest declaring every listed face (the
-    React workspace's imports and manifest were read here until 0.7.5 slice D3 deleted it)."""
+def test_the_harness_loads_only_what_the_list_names() -> None:
+    """The harnesses and the design package against the list, and the page service's manifest declaring every listed face."""
     result = front_end_violations(CORE, load_list())
     assert result.violations == []
     assert "apps/harness/src/main.tsx" in result.read
@@ -548,27 +525,12 @@ def test_the_installed_govuk_stylesheet_names_only_listed_families() -> None:
     assert stems == set(gds["file_stems"])
 
 
-def test_fonts_test_ts_reads_the_list_and_does_not_restate_it() -> None:
-    text = react_record.cited(CORE, FONTS_TEST_TS.relative_to(CORE).as_posix()).read_text(encoding="utf-8")
-    assert fonts_test_restates_the_list(text) == []
-
-
-def fonts_test_restates_the_list(text: str) -> list[str]:
-    out: list[str] = []
-    if "fonts.json" not in text:
-        out.append("fonts.test.ts does not read fonts.json")
-    for literal in re.findall(r"""["'`]@fontsource(?:-variable)?/[^"'`/][^"'`]*["'`]""", text):
-        out.append(f"fonts.test.ts restates {literal}")
-    return out
-
-
 # ----------------------------------------------------------------------------------------- each rule, shown red
 
 
 def _real(rel: str) -> str:
-    """A file of the checkout, or of the deleted React workspace from its record (`tests/react_record.py`): the planted cases run
-    the scanner on a scratch tree shaped as the workspace was, so the rules it holds stay shown red."""
-    return react_record.cited(CORE, rel).read_text(encoding="utf-8")
+    """A file of the checkout: the planted cases run the scanner on a scratch tree holding the real files' text."""
+    return (CORE / rel).read_text(encoding="utf-8")
 
 
 #: The two `@font-face` rules `govuk-frontend` 6.6.0 ships for GDS Transport, as the generator rewrites them.
@@ -586,16 +548,11 @@ REAL_FONTSOURCE_FACE = (
 def build_tree(root: Path) -> Path:
     """A small core folder holding the real text of the files the rules read, at their real paths."""
     files = {
-        FONTS_TS_REL: _real(FONTS_TS_REL),
-        "apps/workspace/package.json": _real("apps/workspace/package.json"),
         "apps/harness/src/main.tsx": _real("apps/harness/src/main.tsx"),
-        "apps/workspace/index.html": _real("apps/workspace/index.html"),
         "apps/harness/index.html": _real("apps/harness/index.html"),
         "apps/pages/views/layout.njk": _real("apps/pages/views/layout.njk"),
         "apps/pages/package.json": _real("apps/pages/package.json"),
-        "apps/workspace/public/assets/govuk/govuk-frontend.css": "/* GENERATED */\n" + REAL_GDS_FACES,
-        "apps/workspace/public/assets/govuk/fonts/light-94a07e06a1-v2.woff2": "",
-        "apps/workspace/public/assets/govuk/fonts/bold-b542beb274-v2.woff2": "",
+        MAP_LOGIC_REL: _real(MAP_LOGIC_REL),
     }
     for rel, text in files.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -654,52 +611,46 @@ def test_the_tree_the_plants_are_made_in_is_clean(tmp_path: Path) -> None:
     assert _pages(core) == []
 
 
+HARNESS_IMPORT = 'import "../../../packages/design/primitives.css";'
+HARNESS_CSS = "apps/harness/src/extra.css"
 FRONT_PLANTS: list[tuple[str, str, Callable[[str], str], str]] = [
-    # An unlisted `@fontsource` import in `fonts.ts`, as `fonts.ts` writes one.
-    ("an unlisted family imported in fonts.ts", FONTS_TS_REL, _append('import "@fontsource/roboto/400.css";'), "loads @fontsource/roboto/400.css, a family the list does not name"),
+    # An unlisted `@fontsource` import beside the harness's own stylesheet import, as a harness would write one.
+    ("an unlisted family imported by a harness", "apps/harness/src/main.tsx", _after(HARNESS_IMPORT, '\nimport "@fontsource/roboto/400.css";'), "loads @fontsource/roboto/400.css, a family the list does not name"),
     # A listed family at a weight the list does not name for it.
-    ("a listed family at an unlisted weight", FONTS_TS_REL, _append('import "@fontsource/ibm-plex-mono/700.css";'), "weight 700, which the list does not name for IBM Plex Mono"),
+    ("a listed family at an unlisted weight", "apps/harness/src/main.tsx", _after(HARNESS_IMPORT, '\nimport "@fontsource/ibm-plex-mono/700.css";'), "weight 700, which the list does not name for IBM Plex Mono"),
     # The bare package (its default weight, 400) of an unlisted family.
-    ("an unlisted family imported bare", "apps/harness/src/main.tsx", _after('import "../../../packages/design/primitives.css";', '\nimport "@fontsource/inter";'), "loads @fontsource/inter, a family the list does not name"),
-    # A variable face from the other scope.
-    ("an unlisted variable family declared", "apps/workspace/package.json", _after('"@fontsource/ibm-plex-mono": "5.3.0",', '\n    "@fontsource-variable/inter": "5.2.0",'), "loads @fontsource-variable/inter, a family the list does not name"),
-    # A listed weight nothing imports any more (the line `fonts.ts` holds).
-    ("a listed weight no longer imported", FONTS_TS_REL, _without('import "@fontsource/ibm-plex-mono/600.css";\n'), "IBM Plex Mono 600 is on the list and nothing imports it"),
-    # A listed package the workspace stopped declaring.
-    ("a listed package no longer declared", "apps/workspace/package.json", _without('    "@fontsource/ibm-plex-mono": "5.3.0",\n'), "does not declare @fontsource/ibm-plex-mono"),
-    # An `@font-face` of an unlisted family, as @fontsource writes its rule, in a workspace stylesheet.
-    ("an unlisted @font-face in the workspace", "apps/workspace/src/design/extra.css", _append(REAL_FONTSOURCE_FACE.replace("Atkinson Hyperlegible Next", "Comic Neue")), "an @font-face for 'Comic Neue', which the list does not name"),
-    # The generated GOV.UK stylesheet gains a face the list does not name.
-    ("an unlisted face in the generated GOV.UK stylesheet", "apps/workspace/public/assets/govuk/govuk-frontend.css", _append(REAL_GDS_FACES.splitlines()[0].replace("GDS Transport", "Comic Neue")), "an @font-face for 'Comic Neue'"),
+    ("an unlisted family imported bare", "apps/harness/src/main.tsx", _after(HARNESS_IMPORT, '\nimport "@fontsource/inter";'), "loads @fontsource/inter, a family the list does not name"),
+    # A listed package the page service stopped declaring (the line its `package.json` holds).
+    ("a listed package no longer declared", "apps/pages/package.json", _without('    "@fontsource/ibm-plex-mono": "5.3.0",\n'), "apps/pages/package.json: does not declare @fontsource/ibm-plex-mono"),
+    # An `@font-face` of an unlisted family, as @fontsource writes its rule, in a harness stylesheet and in the design package.
+    ("an unlisted @font-face in a harness stylesheet", HARNESS_CSS, _append(REAL_FONTSOURCE_FACE.replace("Atkinson Hyperlegible Next", "Comic Neue")), "an @font-face for 'Comic Neue', which the list does not name"),
+    ("an unlisted @font-face in the design package", "packages/design/extra.css", _append(REAL_FONTSOURCE_FACE.replace("Atkinson Hyperlegible Next", "Comic Neue")), "an @font-face for 'Comic Neue', which the list does not name"),
     # GDS Transport at a weight the list does not name for it.
-    ("GDS Transport at an unlisted weight", "apps/workspace/public/assets/govuk/govuk-frontend.css", _append(REAL_GDS_FACES.splitlines()[0].replace("font-weight:400", "font-weight:600")), "an @font-face for GDS Transport at weight 600"),
-    # A file in the generated fonts folder that is not one of GDS Transport's.
-    ("an unlisted file in the generated fonts folder", "apps/workspace/public/assets/govuk/fonts/comic-neue-1a2b3c-v2.woff2", _append("x"), "a font file that no listed family owns"),
-    # A hosted font stylesheet, as the repository's own design handoff files load their faces (a `<link>` in the head),
-    # with the weight (500) and the span (200..800) the list does not name: in the workspace's page, and in a harness's.
-    ("a hosted Google Fonts stylesheet linked from the workspace page", "apps/workspace/index.html", _before("</head>", '<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@200..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">'), "loads https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next"),
+    ("GDS Transport at an unlisted weight", HARNESS_CSS, _append(REAL_GDS_FACES.splitlines()[0].replace("font-weight:400", "font-weight:600")), "an @font-face for GDS Transport at weight 600"),
+    # A font file that no listed family owns, and a listed family's file at a weight the list does not name.
+    ("an unlisted font file in a harness's public folder", "apps/harness/public/fonts/comic-neue-1a2b3c-v2.woff2", _append("x"), "a font file that no listed family owns"),
+    ("a listed family's file at an unlisted weight in a harness's public folder", "apps/harness/public/fonts/ibm-plex-mono-latin-500-normal.woff2", _append("x"), "a font file, weight 500 of IBM Plex Mono, which the list does not name"),
+    # A hosted font stylesheet, as the repository's own design handoff files load their faces (a `<link>` in the head).
     ("a hosted Google Fonts stylesheet linked from a harness page", "apps/harness/index.html", _before("</head>", '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&display=swap">'), "loads https://fonts.googleapis.com/css2?family=IBM+Plex+Mono"),
-    # The same stylesheet pulled in from a workspace stylesheet, and a protocol-relative one.
-    ("a hosted font stylesheet imported by a workspace stylesheet", "apps/workspace/src/design/extra.css", _append('@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400&display=swap");'), "loads https://fonts.googleapis.com/css2?family=Roboto"),
-    ("a protocol-relative hosted font stylesheet", "apps/workspace/index.html", _before("</head>", '<link rel="stylesheet" href="//fonts.bunny.net/css?family=roboto:400">'), "loads //fonts.bunny.net/css?family=roboto:400"),
+    ("a hosted font stylesheet imported by a harness stylesheet", HARNESS_CSS, _append('@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400&display=swap");'), "loads https://fonts.googleapis.com/css2?family=Roboto"),
+    ("a protocol-relative hosted font stylesheet", "apps/harness/index.html", _before("</head>", '<link rel="stylesheet" href="//fonts.bunny.net/css?family=roboto:400">'), "loads //fonts.bunny.net/css?family=roboto:400"),
     # A stylesheet from any other host: it can load any family, so the list cannot name what it loads.
-    ("an external stylesheet that is not a font host", "apps/workspace/index.html", _before("</head>", '<link rel="stylesheet" href="https://cdn.example.test/site.css">'), "pulls in the stylesheet https://cdn.example.test/site.css from outside the repository"),
-    ("an external stylesheet imported by a harness stylesheet", "apps/harness/src/extra.css", _append('@import "https://cdn.example.test/site.css";'), "pulls in the stylesheet https://cdn.example.test/site.css"),
+    ("an external stylesheet that is not a font host", "apps/harness/index.html", _before("</head>", '<link rel="stylesheet" href="https://cdn.example.test/site.css">'), "pulls in the stylesheet https://cdn.example.test/site.css from outside the repository"),
+    ("an external stylesheet imported by a harness stylesheet", HARNESS_CSS, _append('@import "https://cdn.example.test/site.css";'), "pulls in the stylesheet https://cdn.example.test/site.css"),
     # A font file on another host, named outside an `@font-face`.
-    ("an external font file named in a stylesheet", "apps/workspace/src/design/extra.css", _append("a{background:url(https://fonts.example.test/roboto-400.woff2)}"), "names the font file https://fonts.example.test/roboto-400.woff2, from outside the repository"),
+    ("an external font file named in a stylesheet", HARNESS_CSS, _append("a{background:url(https://fonts.example.test/roboto-400.woff2)}"), "names the font file https://fonts.example.test/roboto-400.woff2, from outside the repository"),
     # A listed name over a file the list does not name: the `src` of the rule is held to the list, not only its family.
-    ("a listed family whose @font-face points at a hosted file", "apps/workspace/src/design/extra.css", _append("@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url(https://fonts.gstatic.com/s/roboto/v30/x.woff2)}"), "an @font-face loads https://fonts.gstatic.com/s/roboto/v30/x.woff2, from outside the repository"),
-    ("a listed family whose @font-face points at an unlisted local file", "apps/workspace/src/design/extra.css", _append(REAL_FONTSOURCE_FACE.replace("atkinson-hyperlegible-next-latin-400-normal.woff2", "roboto-latin-400-normal.woff2")), "an @font-face loads ./files/roboto-latin-400-normal.woff2, which no listed family owns"),
+    ("a listed family whose @font-face points at a hosted file", HARNESS_CSS, _append("@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url(https://fonts.gstatic.com/s/roboto/v30/x.woff2)}"), "an @font-face loads https://fonts.gstatic.com/s/roboto/v30/x.woff2, from outside the repository"),
+    ("a listed family whose @font-face points at an unlisted local file", HARNESS_CSS, _append(REAL_FONTSOURCE_FACE.replace("atkinson-hyperlegible-next-latin-400-normal.woff2", "roboto-latin-400-normal.woff2")), "an @font-face loads ./files/roboto-latin-400-normal.woff2, which no listed family owns"),
     # A listed family's own file at a weight or a style the list does not name: the declared weight (400) passes, the file is 500.
-    ("a listed family whose @font-face declares 400 and serves the 500 file", "apps/workspace/src/design/extra.css", _append("@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url(./files/ibm-plex-mono-latin-500-normal.woff2) format('woff2')}"), "an @font-face loads ./files/ibm-plex-mono-latin-500-normal.woff2, weight 500 of IBM Plex Mono, which the list does not name"),
-    ("a listed family whose @font-face serves its italic file", "apps/workspace/src/design/extra.css", _append(REAL_FONTSOURCE_FACE.replace("latin-400-normal", "latin-400-italic")), "the italic style of Atkinson Hyperlegible Next, which the list does not name"),
-    ("a listed family's file at an unlisted weight in the generated fonts folder", "apps/workspace/public/assets/govuk/fonts/ibm-plex-mono-latin-500-normal.woff2", _append("x"), "a font file, weight 500 of IBM Plex Mono, which the list does not name"),
-    ("a listed family whose @font-face points at a file with no font extension", "apps/workspace/src/design/extra.css", _append("@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url(https://fonts.gstatic.com/l/font?kit=abc)}"), "an @font-face loads https://fonts.gstatic.com/l/font?kit=abc, from outside the repository"),
+    ("a listed family whose @font-face declares 400 and serves the 500 file", HARNESS_CSS, _append("@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url(./files/ibm-plex-mono-latin-500-normal.woff2) format('woff2')}"), "an @font-face loads ./files/ibm-plex-mono-latin-500-normal.woff2, weight 500 of IBM Plex Mono, which the list does not name"),
+    ("a listed family whose @font-face serves its italic file", HARNESS_CSS, _append(REAL_FONTSOURCE_FACE.replace("latin-400-normal", "latin-400-italic")), "the italic style of Atkinson Hyperlegible Next, which the list does not name"),
+    ("a listed family whose @font-face points at a file with no font extension", HARNESS_CSS, _append("@font-face{font-family:'IBM Plex Mono';font-weight:400;src:url(https://fonts.gstatic.com/l/font?kit=abc)}"), "an @font-face loads https://fonts.gstatic.com/l/font?kit=abc, from outside the repository"),
 ]
 
 
 @pytest.mark.parametrize(("case", "rel", "change", "expected"), FRONT_PLANTS, ids=[p[0] for p in FRONT_PLANTS])
-def test_the_workspace_scan_is_red_for_each_planted_fault(tmp_path: Path, case: str, rel: str, change: Callable[[str], str], expected: str) -> None:
+def test_the_harness_scan_is_red_for_each_planted_fault(tmp_path: Path, case: str, rel: str, change: Callable[[str], str], expected: str) -> None:
     core = build_tree(tmp_path)
     assert _front(core) == [], "the tree must be clean before the plant"
     _edit(core, rel, change)
@@ -756,24 +707,24 @@ def test_a_listed_face_in_the_pages_is_not_a_fault(tmp_path: Path) -> None:
     assert _pages(core) == []
 
 
-def test_a_test_file_of_the_workspace_may_hold_a_font_face_fixture_but_not_import_a_font(tmp_path: Path) -> None:
-    """`syncGovukAssets.test.ts` holds an `@font-face{src:url(/assets/fonts/a.woff2)}` string to test the URL rewrite: it
-    loads nothing. An `@fontsource` import in a test file is still a load (a harness imports what it draws with)."""
+def test_a_test_file_of_a_harness_may_hold_a_font_face_fixture_but_not_import_a_font(tmp_path: Path) -> None:
+    """A test file may hold an `@font-face{src:url(/assets/fonts/a.woff2)}` string as a fixture: it loads nothing. An
+    `@fontsource` import in a test file is still a load (a harness imports what it draws with)."""
     core = build_tree(tmp_path)
     fixture = '  const css = "@font-face{src:url(/assets/fonts/a.woff2)}";\n'
-    _edit(core, "apps/workspace/src/brand/govuk/syncGovukAssets.test.ts", _append(fixture))
+    _edit(core, "apps/harness/src/fonts.test.ts", _append(fixture))
     assert _front(core) == []
-    _edit(core, "apps/workspace/src/brand/govuk/syncGovukAssets.test.ts", _append('import "@fontsource/roboto/400.css";'))
+    _edit(core, "apps/harness/src/fonts.test.ts", _append('import "@fontsource/roboto/400.css";'))
     found = _front(core)
     assert len(found) == 1 and "loads @fontsource/roboto/400.css" in found[0]
     # The same fixture in a file that is not a test is a fault.
-    _edit(core, "apps/workspace/src/brand/govuk/sync.ts", _append(fixture))
+    _edit(core, "apps/harness/src/sync.ts", _append(fixture))
     assert any("sync.ts: an @font-face for '(no family)'" in line for line in _front(core))
 
 
 def test_a_yaml_record_beside_the_pages_may_name_the_govuk_assets_but_a_view_may_not(tmp_path: Path) -> None:
     core = build_tree(tmp_path)
-    _edit(core, "apps/pages/FUNCTIONS.yaml", _append("  # the proxy sends /assets/govuk/* to the workspace"))
+    _edit(core, "apps/pages/FUNCTIONS.yaml", _append("  # the page service serves /assets/govuk/* only for the GOV.UK identity"))
     assert _pages(core) == []
     _edit(core, "apps/pages/views/home.njk", _append('<link rel="stylesheet" href="/assets/govuk/govuk-frontend.css">'))
     assert len(_pages(core)) == 1
@@ -840,18 +791,24 @@ def test_the_list_check_is_red_for_each_planted_fault(case: str, plant: Callable
     assert any(expected in line for line in found), found
 
 
-def test_fonts_test_ts_restating_the_list_is_red() -> None:
-    """The line the old file held, put back, and the file that stopped reading the list."""
-    text = react_record.cited(CORE, FONTS_TEST_TS.relative_to(CORE).as_posix()).read_text(encoding="utf-8")
-    assert fonts_test_restates_the_list(text) == []
-    restated = text + '\nconst OLD = [\n  "@fontsource/ibm-plex-mono/600.css",\n];\n'
-    assert fonts_test_restates_the_list(restated) == ['fonts.test.ts restates "@fontsource/ibm-plex-mono/600.css"']
-    assert fonts_test_restates_the_list(text.replace("fonts.json", "fonts.txt")) == ["fonts.test.ts does not read fonts.json"]
-
-
 # ------------------------------------------------------------------------------- the map's label glyphs (GG5b1)
 
-STYLE_TS_REL = "apps/workspace/src/map/style.ts"
+#: The page service's map: the fontstack its labels are drawn with and where its glyphs come from (slice GG5b1's map, since
+#: 0.7.5 slice D3 the only one; the React workspace's `style.ts` was the other).
+MAP_LOGIC_REL = "apps/pages/modules/map/caseMapLogic.ts"
+#: The two lines of it the rules read, as the file writes them.
+REAL_GLYPH_FONT = 'export const GLYPH_FONT = "Noto Sans Regular";'
+REAL_GLYPHS = 'export const GLYPH_SOURCE = { glyphs: "/assets/pages/glyphs/{fontstack}/{range}.pbf" } as const;'
+GLYPH_FONT = re.compile(r'export const GLYPH_FONT = (["\'])([^"\']+)\1;')
+
+
+def glyph_font_violations(rel: str, text: str, data: dict) -> list[str]:
+    """The page map's `GLYPH_FONT` against the list's `map-glyphs` families."""
+    found = GLYPH_FONT.search(text)
+    if found is None:
+        return [f"{rel}: names no GLYPH_FONT the list can be read against"]
+    name = found.group(2)
+    return [] if name in map_glyph_families(data) else [f"{rel}: the map's GLYPH_FONT is {name!r}, which the list does not name for map glyphs"]
 
 
 def fetched_fonts(text: str) -> list[str]:
@@ -874,41 +831,50 @@ def fetch_violations(text: str, data: dict) -> list[str]:
 
 
 def test_map_styles_name_only_the_listed_glyphs_and_serve_them_themselves() -> None:
-    """The workspace's style (from its record, since 0.7.5 slice D3) names Noto Sans Regular and its glyphs are `/fonts/`, its own
-    origin's; the fetch script installs exactly what the list names."""
+    """The page map names Noto Sans Regular and its glyphs are under `/assets/pages/glyphs/`, its own origin's; the fetch
+    script installs exactly what the list names."""
     data = load_list()
     assert map_glyph_families(data) == {"Noto Sans Regular"}
-    assert map_style_violations(STYLE_TS_REL, _real(STYLE_TS_REL), data) == []
-    assert TEXT_FONT.search(_real(STYLE_TS_REL)) and GLYPHS_TEMPLATE.search(_real(STYLE_TS_REL)), "the scan no longer reads style.ts's shape"
+    text = _real(MAP_LOGIC_REL)
+    assert REAL_GLYPH_FONT in text and REAL_GLYPHS in text, "the map no longer writes the lines these rules read"
+    assert glyph_font_violations(MAP_LOGIC_REL, text, data) == []
+    assert map_style_violations(MAP_LOGIC_REL, text, data) == []
+    assert GLYPHS_TEMPLATE.search(text), "the scan no longer reads the map's glyphs template"
+    assert MAP_LOGIC_REL in pages_violations(CORE, data).read, "the pages scan does not read the map"
     assert fetch_violations(FETCH_GLYPHS.read_text(encoding="utf-8"), data) == []
 
 
-#: The style's own lines, as `style.ts` writes them.
-REAL_TEXT_FONT = '"text-font": ["Noto Sans Regular"],'
-REAL_GLYPHS = 'glyphs: "/fonts/{fontstack}/{range}.pbf",'
-
-MAP_PLANTS: list[tuple[str, str, Callable[[str], str], str]] = [
-    ("an unlisted fontstack in a style's text-font", STYLE_TS_REL, lambda t: t.replace(REAL_TEXT_FONT, '"text-font": ["Open Sans Bold"],', 1), "text-font names 'Open Sans Bold'"),
-    ("an unlisted fontstack beside the listed one", STYLE_TS_REL, lambda t: t.replace(REAL_TEXT_FONT, '"text-font": ["Noto Sans Regular", "Arial Unicode MS Regular"],', 1), "text-font names 'Arial Unicode MS Regular'"),
-    ("a glyphs template on another origin", STYLE_TS_REL, lambda t: t.replace(REAL_GLYPHS, 'glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",', 1), "glyphs come from 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf'"),
-    ("a protocol-relative glyphs template", STYLE_TS_REL, lambda t: t.replace(REAL_GLYPHS, 'glyphs: "//fonts.example.test/{fontstack}/{range}.pbf",', 1), "not from the deployment's own origin"),
-    ("Noto Sans Regular as an @font-face in a workspace stylesheet", "apps/workspace/src/design/extra.css", _append(REAL_FONTSOURCE_FACE.replace("Atkinson Hyperlegible Next", "Noto Sans Regular").replace("atkinson-hyperlegible-next-latin-400-normal.woff2", "noto.woff2")), "an @font-face for Noto Sans Regular, a map style's glyphs"),
+MAP_PLANTS: list[tuple[str, Callable[[str], str], str]] = [
+    ("a glyphs template on another origin", lambda t: t.replace(REAL_GLYPHS, REAL_GLYPHS.replace('"/assets/pages/glyphs/', '"https://demotiles.maplibre.org/font/'), 1),"glyphs come from 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf'"),
+    ("a protocol-relative glyphs template", lambda t: t.replace(REAL_GLYPHS, REAL_GLYPHS.replace('"/assets/pages/glyphs/', '"//fonts.example.test/'), 1), "not from the deployment's own origin"),
 ]
 
 
-def _with_style(core: Path) -> Path:
-    (core / STYLE_TS_REL).parent.mkdir(parents=True, exist_ok=True)
-    (core / STYLE_TS_REL).write_text(_real(STYLE_TS_REL), encoding="utf-8")
-    return core
-
-
-@pytest.mark.parametrize(("case", "rel", "change", "expected"), MAP_PLANTS, ids=[p[0] for p in MAP_PLANTS])
-def test_the_map_glyph_rules_are_red_for_each_planted_fault(tmp_path: Path, case: str, rel: str, change: Callable[[str], str], expected: str) -> None:
-    core = _with_style(build_tree(tmp_path))
-    assert _front(core) == [], "the tree must be clean before the plant"
-    _edit(core, rel, change)
-    found = _front(core)
+@pytest.mark.parametrize(("case", "change", "expected"), MAP_PLANTS, ids=[p[0] for p in MAP_PLANTS])
+def test_the_map_glyph_rules_are_red_for_each_planted_fault(tmp_path: Path, case: str, change: Callable[[str], str], expected: str) -> None:
+    """Through the pages scan, which reads the map's module: the real line, changed as a fault would change it."""
+    core = build_tree(tmp_path)
+    assert _pages(core) == [], "the tree must be clean before the plant"
+    _edit(core, MAP_LOGIC_REL, change)
+    found = _pages(core)
     assert len(found) == 1 and expected in found[0], found
+
+
+def test_an_unlisted_glyph_font_is_red() -> None:
+    text = _real(MAP_LOGIC_REL)
+    planted = text.replace(REAL_GLYPH_FONT, 'export const GLYPH_FONT = "Open Sans Bold";', 1)
+    assert planted != text
+    assert glyph_font_violations(MAP_LOGIC_REL, planted, load_list()) == [
+        f"{MAP_LOGIC_REL}: the map's GLYPH_FONT is 'Open Sans Bold', which the list does not name for map glyphs"
+    ]
+
+
+def test_noto_sans_as_an_at_font_face_in_a_harness_stylesheet_is_red(tmp_path: Path) -> None:
+    core = build_tree(tmp_path)
+    assert _front(core) == []
+    _edit(core, HARNESS_CSS, _append(REAL_FONTSOURCE_FACE.replace("Atkinson Hyperlegible Next", "Noto Sans Regular").replace("atkinson-hyperlegible-next-latin-400-normal.woff2", "noto.woff2")))
+    found = _front(core)
+    assert len(found) == 1 and "an @font-face for Noto Sans Regular, a map style's glyphs" in found[0], found
 
 
 def test_a_map_glyph_face_in_a_pages_stylesheet_is_red(tmp_path: Path) -> None:

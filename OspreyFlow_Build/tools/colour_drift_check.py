@@ -43,7 +43,7 @@ MIRRORS = frozenset({"color/tokens.ts", "color/palette.ts"})
 TOKENS_FILES = frozenset({"tokens.css"})
 #: Each folder the check walks, with the files in it exempt by name. The count of files scanned in
 #: them (`scanned_count`) is said on every run and held not to fall by
-#: `tests/glass_trees/test_design_tokens_location.py` and `test_glass_shared_leaves.py`.
+#: `tests/glass_trees/test_glass_shared_leaves.py`.
 SCANNED: tuple[tuple[Path, frozenset[str]], ...] = (
     (DESIGN_PACKAGE, TOKENS_FILES),
     (SHARED_SRC, MIRRORS),

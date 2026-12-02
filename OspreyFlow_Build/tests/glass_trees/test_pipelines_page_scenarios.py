@@ -44,7 +44,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -172,7 +172,7 @@ def resolve(path: str) -> Path | None:
     for base in (CORE, BUILD):
         if (base / path).is_file():
             return base / path
-    return react_record.find(path)
+    return None
 
 
 def without_comments(name: str, body: str) -> str:
@@ -247,6 +247,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
         if not cites:
             found.append(f"{sid} cites no source")
         for path, quoted in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = data["sources"].get(path)
             if text is None:
                 found.append(f"{sid} cites {path}, which is not a file this test reads")

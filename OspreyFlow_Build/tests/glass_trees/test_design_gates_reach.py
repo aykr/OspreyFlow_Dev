@@ -3,7 +3,7 @@
 owner's ruling of 20 November 2026 that a move must not silently lower a check's reach).
 
 Four gates walked `apps/workspace/src` and so read the three files while they were there. The
-colour-drift check was extended in PL4b (`test_design_css_location.py` holds it). This file holds
+colour-drift check was extended in PL4b (`test_design_css_location.py` held it until 0.7.5 slice D3). This file holds
 the other three, each by a plant at the shape the gate really sees:
 
 * `make design-check`'s detector (`tools/design_check.py`):

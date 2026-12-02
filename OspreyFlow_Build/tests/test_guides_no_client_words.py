@@ -1,18 +1,18 @@
 """No guide names the client, or a setting still to be confirmed, where the Glass now says neither (the owner's
 exception of 14 November 2026: studio's route V3). The composition the code keys `client_parity` is called by the
-Glass's own label, `COMPOSITION_LABEL.client_parity` in the shared package's `strength/words.ts`; its scale is the raw-sum scale, as the
-Inspector and the sentence builder say; the share measure is called by `MEASURE_LABEL.share`. Held to the code's
+Glass's own label, `COMPOSITION_LABEL.client_parity` in the shared package's `strength/words.ts`; its scale is the raw-sum scale; the
+share measure is called by `MEASURE_LABEL.share`. (Until 0.7.5 slice D3 the scale's words were also held to the React
+Inspector and sentence builder, deleted with the workspace.) Held to the code's
 strings, never its comments (rule 12), and each check shown flagging the guides' own old words (rule 15).
 """
 
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from tests.test_guides_cloud_platform import CORE
-from tests import react_record
 
-SRC = react_record.path("src")
 #: GG4i2 (ASK2) moved the strength words to the shared package, for the page service's Ranking section.
 SHARED = CORE / "packages/glass-shared/src"
 #: What the guides said before V3: the composition, its scale, the measure and the influencers' note.
@@ -30,7 +30,7 @@ def guide(name: str) -> str:
 
 
 def code(path: str) -> str:
-    source = (SRC / path).read_text(encoding="utf-8")
+    source = Path(path).read_text(encoding="utf-8")
     source = re.sub(r"\{/\*.*?\*/\}|/\*.*?\*/", " ", source, flags=re.DOTALL)
     return fold(re.sub(r"(?m)^\s*//.*$", " ", source))
 
@@ -62,10 +62,6 @@ def test_the_user_guide_names_the_composition_its_scale_and_the_measure_as_the_g
     words = code(str(SHARED / "strength/words.ts"))
     composition, measure = label(words, "COMPOSITION_LABEL", "client_parity"), label(words, "MEASURE_LABEL", "share")
     assert composition == "Rarity plus adds" and measure == "share of pair links"
-    inspector = code("inspector/StrengthExplained.tsx")
-    assert 'aria-label="Raw sum on the raw-sum scale"' in inspector
-    builder = code("alerts/SentenceBuilder.tsx")
-    assert '<option value="client">the raw-sum scale (a raw sum, under rarity plus adds)</option>' in builder
     text = guide("user")
     assert f"| **{composition}** | rarity plus the influencers' added boosts, with no count and no recency: a raw sum |" in text
     assert "the Inspector also shows the **raw sum on the raw-sum scale** |" in text

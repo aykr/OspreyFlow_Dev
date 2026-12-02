@@ -10,7 +10,6 @@ layout and the canvas's template in step:
 * section 1.5 not saying what the canvas is -> `test_spec_09_says_what_the_canvas_is`
 * the FUNCTIONS row without Scenario PC, or without its own route, unique and in the tree's route list (IS4g2c)
   -> `test_the_function_row_names_pc`
-* a case of React's layout tests dropped from the port (PC13) -> `test_pc13_the_port_runs_react_s_layout_cases`
 * a keyboard or scripts-off case missing, or one that uses a pointer -> `test_the_keyboard_and_scripts_off_cases`
 * a script, an inline style, a handler, a colour or a tab stop in the canvas's template -> `test_the_canvas_template_is_inert`
 * the editing module sending a request of its own, writing markup from a string, or holding words of its own
@@ -35,7 +34,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 CORE = BUILD.parent / "OspreyFlow_Core"
@@ -56,7 +55,6 @@ TESTS = {
 WALK = PAGES / "test" / "govuk" / "pipelineCanvasWalk.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "pipeline-canvas.njk"
 MODULE = PAGES / "modules" / "pipeline-canvas.ts"
-REACT_LAYOUT_TESTS = react_record.path("src/ingest/dag/PipelineCanvas.test.tsx")
 BRIEF: dict[str, str] = {
     **{f"PC{n}": "pipeline-canvas.test.ts" for n in range(1, 11)},
     "PC11": "govuk/keyboard/pipeline-canvas.spec.ts",
@@ -126,16 +124,12 @@ def resolve(path: str) -> Path | None:
     for base in (CORE, BUILD):
         if (base / path).is_file():
             return base / path
-    return react_record.find(path)
+    return None
 
 
 def without_comments(body: str) -> str:
     body = re.sub(r"/\*.*?\*/|\{#.*?#\}", "", body, flags=re.DOTALL)
     return "\n".join(line for line in body.splitlines() if not line.lstrip().startswith("//"))
-
-
-def case_titles(body: str) -> set[str]:
-    return {a or b for a, b in re.findall(r"""\bit\(\s*"([^"]+)"|\bit\(\s*'([^']+)'""", body)}
 
 
 def inputs() -> dict[str, Any]:
@@ -147,7 +141,6 @@ def inputs() -> dict[str, Any]:
         "sources": {p: read(found) for p in wanted if (found := resolve(p)) is not None},
         "tests": {name: read(path) for name, path in TESTS.items()},
         "walk": read(WALK),
-        "react": read(REACT_LAYOUT_TESTS),
         "functions": yaml.safe_load(read(PAGES / "FUNCTIONS.yaml"))["functions"],
         "template": read(TEMPLATE),
         "routes": read(PAGES / "tree-govuk" / "routes.yaml"),
@@ -178,6 +171,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for sid, cells in rows_of(data["spec_08"]).items():
         for path, quoted in cited(cells[2]):
+            if react_citation.withdrawn(path):
+                continue
             text = data["sources"].get(path)
             if text is None:
                 found.append(f"{sid} cites {path}, which is not a file this test reads")
@@ -212,14 +207,6 @@ def function_problems(data: dict[str, Any]) -> list[str]:
     if "apps/pages/server/views/pipelineCanvasWords.ts" not in row["where"]:
         found.append(f"FUNCTIONS row {ROW}'s `where` does not name pipelineCanvasWords.ts")
     return found
-
-
-def port_problems(data: dict[str, Any]) -> list[str]:
-    block = re.search(r'describe\("pipelineLayout", \(\) => \{(.*?)\n\}\);', data["react"], re.DOTALL)
-    react = case_titles(block.group(1)) if block else set()
-    ported = case_titles(data["tests"]["pipelineLayout.test.ts"])
-    found = [f"React's layout case {t!r} is not in the port's tests" for t in sorted(react - ported)]
-    return found or ([] if react else ["React's layout cases were not read"])
 
 
 def keyboard_problems(data: dict[str, Any]) -> list[str]:
@@ -292,7 +279,6 @@ def problems(data: dict[str, Any]) -> list[str]:
         *citation_problems(data),
         *spec_09_problems(data),
         *function_problems(data),
-        *port_problems(data),
         *keyboard_problems(data),
         *template_problems(data),
     ]
@@ -312,10 +298,6 @@ def test_spec_09_says_what_the_canvas_is() -> None:
 
 def test_the_function_row_names_pc() -> None:
     assert function_problems(inputs()) == []
-
-
-def test_pc13_the_port_runs_react_s_layout_cases() -> None:
-    assert port_problems(inputs()) == []
 
 
 def test_the_keyboard_and_scripts_off_cases() -> None:
@@ -351,7 +333,6 @@ def _sub(key: str, name: str | None, old: str, new: str) -> Any:
     [
         (lambda d: d.update(spec_08="\n".join(x for x in d["spec_08"].splitlines() if not x.startswith("| PC7 |"))), "spec/08 does not have PC7"),
         (_sub("tests", "pipeline-canvas.test.ts", '"PC4: ', '"dropped: '), "PC4 names pipeline-canvas.test.ts, which has no test titled PC4"),
-        (_sub("tests", "pipelineLayout.test.ts", 'it("gives parallel branches their own rows in one column"', 'it("renamed"'), "is not in the port's tests"),
         (_sub("spec_09", None, "adds no tab stop", "adds a tab stop or two"), "does not say 'adds no tab stop'"),
         (_sub("template", None, 'tabindex="-1">', ">"), "is a tab stop"),
         (_sub("template", None, '<rect x="', '<rect fill="#ff0000" x="'), "sets a colour"),

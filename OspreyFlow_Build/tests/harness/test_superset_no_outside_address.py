@@ -508,14 +508,6 @@ def test_an_outside_load_planted_in_a_pages_view_is_red(plant: str) -> None:
     assert addresses_in_markup(name, planted) != []
 
 
-def test_an_outside_image_planted_in_the_glass_index_is_red() -> None:
-    name = "apps/workspace/index.html"
-    real = (CORE / name).read_text(encoding="utf-8")
-    planted = real.replace("</body>", '<img src="https://pixel.example.test/a.gif"></body>')
-    assert planted != real
-    assert addresses_in_markup(name, planted) == ["pixel.example.test"]
-
-
 def test_a_documentation_link_is_a_link_not_a_load() -> None:
     """The exemption's other side: the same address as a link is not found, as a load it is."""
     link = '<a href="https://docs.example.test/guide">Guide</a>'

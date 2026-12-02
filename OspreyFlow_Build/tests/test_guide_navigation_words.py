@@ -1,31 +1,28 @@
-"""The Glass's navigation as the administration, developer and architecture guides and both websites name it, held to
-`railLayout.ts` and Admin's `sections.json` (ADR-145 Amendments 12 and 15; the docs lane's step 5 sweep, part 3). The
-user guide's own navigation is held by `test_user_guide_navigation.py`; these are the other places that name it,
-which nothing held, so the 1.54 rewrite left them behind (rule 12):
+"""The Glass's navigation as the administration, developer and architecture guides and both websites name it (ADR-145
+Amendments 12 and 15; the docs lane's step 5 sweep, part 3), held to the page service's Admin sections (rule 12):
 
-- a view is never said to be on the rail: only `ON_THE_RAIL`'s panel openers are, and a guide naming a view (Reports,
-  Ownership, Connection strength, Matrix, Figures) puts it where `VIEW_SWITCH` or `MORE_VIEWS` does;
-- the questions panel is called by its label (`RAIL_LABELS.questions`, *Ask & Chat*), never by a name it had before
-  Amendment 12 ("Questions", "Ask the case");
-- an Admin section is named as `sections.json` labels it ("Admin → Operations", never "Schedules and runs");
+- the questions panel is called by its label (*Ask & Chat*), never by a name it had before Amendment 12 ("Questions",
+  "Ask the case");
+- an Admin section is named as the page service's section modules label it (`apps/pages/server/admin/*.ts`: "Admin →
+  Operations", never "Schedules and runs");
 - "view" means a saved view alone (ADR-145 Amendment 17, ADR-144 Amendment 6): no guide, the user guide among them,
   names *More views*, *Views in this case*, the graph toolbar's withdrawn *Views* menu or *Clear view*, and nor does
   the Glass, held both ways.
+
+Until 0.7.5 slice D3 the React workspace's `railLayout.ts` and `sections.json` were read too, and a view was never to be said
+to be on its rail. The React workspace is deleted (the owner's ruling F3 of 1 December 2026), and the rail with it: the cases
+that read it were withdrawn, and what the guides say of the page service's frame is owed a check of its own.
 """
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
 from tools.layout import PAGES_COPY_ROOTS
-from tests import react_record
 
 CORE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core"
 DOCS = CORE / "docs"
-SRC = react_record.path("src")
-LAYOUT = (SRC / "shell" / "railLayout.ts").read_text(encoding="utf-8")
 USER_GUIDE = DOCS / "user-guide.md"
 SITES_BUILD = Path(__file__).resolve().parents[1] / "marketing_site" / "sites" / "build.py"
 #: Every place held here, by name.
@@ -42,30 +39,8 @@ OLD_VIEW_NAMES = ("More views", "Views in this case", "**Views ▾**", "**Views*
 OLD_VIEW_WORDS = ("More views", "Views in this case", "Clear view", "Nothing in a view changes the case")
 
 
-def _list(name: str) -> list[str]:
-    m = re.search(rf"export const {name}(?:: [^=]+)? = \[([^\]]*)\]", LAYOUT)
-    assert m, f"railLayout.ts's {name}"
-    return re.findall(r'"([a-z]+)"', m.group(1))
-
-
-def _labels(name: str) -> dict[str, str]:
-    m = re.search(rf"export const {name}: Record<[^>]+> = \{{(.*?)\}};", LAYOUT, re.DOTALL)
-    assert m, f"railLayout.ts's {name}"
-    return dict(re.findall(r'^\s*([a-z]+): "([^"]+)",$', m.group(1), re.MULTILINE))
-
-
-ON_THE_RAIL = _list("ON_THE_RAIL")
-_more = re.search(r'^export const MORE_LABEL = "([^"]+)";$', LAYOUT, re.MULTILINE)
-MORE = _more.group(1) if _more else "(railLayout.ts's MORE_LABEL, not found)"
-VIEW_SWITCH, MORE_VIEWS = _list("VIEW_SWITCH"), _list("MORE_VIEWS")
-RAIL_LABELS, VIEW_LABELS = _labels("RAIL_LABELS"), _labels("VIEW_LABELS")
 ADMIN_SECTIONS = [
-    item["label"]
-    for group in json.loads((SRC / "admin" / "sections.json").read_text(encoding="utf-8"))["groups"]
-    for item in group["sections"]
-] + [
-    # The page service's own Admin sections (`apps/pages/server/admin/*.ts`), each labelled as its section declares it: one
-    # that the React place does not have (Themes, ADR-152 Amendment 6) is a section the guides name too.
+    # The page service's own Admin sections (`apps/pages/server/admin/*.ts`), each labelled as its section declares it.
     m.group(1)
     for p in sorted((CORE / "apps" / "pages" / "server" / "admin").glob("*.ts"))
     for m in re.finditer(r'^  label: "([^"]+)",$', p.read_text(encoding="utf-8"), re.M)
@@ -95,20 +70,6 @@ def read_all() -> dict[str, str]:
     return found
 
 
-def views_said_on_the_rail(texts: dict[str, str]) -> list[str]:
-    """Each sentence that puts a view on the rail: a view's label, bold, with "rail" in the same sentence. Only the
-    panel openers are on the rail."""
-    views = {VIEW_LABELS[v] for v in [*VIEW_SWITCH, *MORE_VIEWS]} | {
-        RAIL_LABELS[e] for e in RAIL_LABELS if e not in ON_THE_RAIL and e != "cases"
-    }
-    found = []
-    for name, text in places(texts).items():
-        for sentence in sentences(text):
-            if re.search(r"\brail\b", sentence):
-                found += [f"{name}: {label} on the rail" for label in sorted(views) if f"**{label}**" in sentence]
-    return found
-
-
 def old_question_names(texts: dict[str, str]) -> list[str]:
     return [f"{name}: {old!r}" for name, text in places(texts).items() for old in OLD_QUESTIONS_NAMES if old in text]
 
@@ -130,16 +91,15 @@ def old_view_words_on_screen(sources: dict[str, str]) -> list[str]:
             if old in re.sub(r"\s+", " ", _screen_text(source))]  # fmt: skip
 
 
-#: The Glass's sources: the workspace, and the shared package that holds what moved out of it (ADR-152 decision 6; the
-#: PL4d2 clients return headlines and errors a person reads), and the pages service's templates and modules, which draw
-#: the same words on the server (IS5a0 brief item 6). A file is named by its place under its root.
-GLASS_ROOTS = (SRC, CORE / "packages" / "glass-shared" / "src", *(CORE / r for r in PAGES_COPY_ROOTS))
+#: The Glass's sources: the shared package (ADR-152 decision 6; the PL4d2 clients return headlines and errors a person reads),
+#: and the pages service's templates and modules, which draw the words on the server (IS5a0 brief item 6). A file is named by
+#: its place under its root.
+GLASS_ROOTS = (CORE / "packages" / "glass-shared" / "src", *(CORE / r for r in PAGES_COPY_ROOTS))
 
 
 def glass_sources(roots: tuple[Path, ...] = GLASS_ROOTS) -> dict[str, str]:
-    """Every source, keyed by its place under its root. A place that two roots both hold (the package's plain half and
-    the workspace's hook of one name: `layout/panelOrder.ts`) is kept under both: the later root's copy is keyed
-    `shared:<place>`, so neither hides the other (found in review: a plain dict key dropped the workspace's four)."""
+    """Every source, keyed by its place under its root. A place that two roots both hold is kept under both: the later
+    root's copy is keyed `shared:<place>`, so neither hides the other (found in review: a plain dict key dropped four)."""
     found: dict[str, str] = {}
     for root in roots:
         for p in sorted({*root.rglob("*.ts*"), *root.rglob("*.njk")}):
@@ -175,13 +135,8 @@ def admin_sections_misnamed(texts: dict[str, str]) -> list[str]:
 # ---------------------------------------------------------------- the rules, against the guides and sites as they are
 
 
-def test_the_layout_is_read() -> None:
-    assert ON_THE_RAIL and VIEW_SWITCH and MORE_VIEWS and RAIL_LABELS and VIEW_LABELS and "Operations" in ADMIN_SECTIONS
-    assert RAIL_LABELS["questions"] == "Ask & Chat"
-
-
-def test_no_guide_or_site_puts_a_view_on_the_rail() -> None:
-    assert views_said_on_the_rail(read_all()) == []
+def test_the_sections_are_read() -> None:
+    assert "Operations" in ADMIN_SECTIONS and "People and roles" in ADMIN_SECTIONS
 
 
 def test_the_questions_panel_is_called_by_its_label() -> None:
@@ -192,11 +147,8 @@ def test_view_means_a_saved_view_in_every_guide_and_in_the_glass() -> None:
     texts = {**read_all(), "user": USER_GUIDE.read_text(encoding="utf-8")}
     assert old_view_names(texts) == []
     sources = glass_sources()
-    assert len(sources) > 100 and "shell/TopBar.tsx" in sources, "the Glass's sources are read"
+    assert len(sources) > 100 and "home.njk" in sources, "the Glass's sources are read"
     assert old_view_words_on_screen(sources) == []
-    # The toolbar's Views menu is withdrawn: nothing draws it.
-    drawn = [n for n, s in glass_sources().items() if n != "views/ViewsMenu.tsx" and re.search(r"<ViewsMenu\b", s)]
-    assert drawn == [], drawn
 
 
 #: The six clients that moved: a folder, then each file's stem. Never written as a path (the old-path scan in
@@ -207,18 +159,17 @@ MOVED_CLIENTS = tuple(f"{folder}/{stem}.ts" for folder, stems in _MOVED.items() 
 
 
 def test_the_glass_s_sources_include_the_clients_that_moved_to_the_shared_package() -> None:
-    """The six clients left `apps/workspace/src` in PL4d2; this guard once read only that folder (found in review)."""
+    """The six clients moved to the shared package in PL4d2; this guard once read only the folder they left (found in review)."""
     sources = glass_sources()
     for client in MOVED_CLIENTS:
         assert client in sources, client
-        assert not (SRC / client).exists(), client
 
 
 def test_an_old_view_word_planted_in_a_moved_client_is_found(tmp_path: Path) -> None:
     """Each moved client, copied; the same copy clean finds nothing, with a word on screen it is found, and in a comment
     (which a person never sees) it is not."""
     for client in MOVED_CLIENTS:
-        real = (GLASS_ROOTS[1] / client).read_text(encoding="utf-8")
+        real = (GLASS_ROOTS[0] / client).read_text(encoding="utf-8")
         copy = tmp_path / "src" / client
         copy.parent.mkdir(parents=True, exist_ok=True)
         copy.write_text(real, encoding="utf-8")
@@ -255,14 +206,8 @@ def test_an_old_view_word_planted_in_a_pages_root_is_found(tmp_path: Path) -> No
 
 
 def test_a_place_both_roots_hold_is_read_from_both(tmp_path: Path) -> None:
-    """The workspace's `layout/panelOrder.ts` (a hook) and the package's (the plain half) are one place under two roots:
-    an old word on screen in either is found, and the real tip reads every such pair."""
-    shared = {p.relative_to(root).as_posix() for root in GLASS_ROOTS[1:2] for p in root.rglob("*.ts*")}
-    both = sorted(n for n in shared if (SRC / n).exists() and ".test." not in n)
-    assert both, "the real tree has places under both roots"
-    sources = glass_sources()
-    for place in both:
-        assert place in sources and f"shared:{place}" in sources, place
+    """One place under two roots (as the React workspace's `layout/panelOrder.ts` hook and the package's plain half were, until
+    0.7.5 slice D3): an old word on screen in either is found."""
     for planted_in in (0, 1):
         roots = (tmp_path / f"a{planted_in}", tmp_path / f"b{planted_in}")
         for n, root in enumerate(roots):
@@ -277,32 +222,7 @@ def test_each_admin_section_is_named_as_admin_labels_it() -> None:
     assert admin_sections_misnamed(read_all()) == []
 
 
-def test_the_views_the_guides_name_are_where_the_layout_puts_them() -> None:
-    """The two places the administration guide names a view say where it is, in the layout's words."""
-    text = prose(read_all()["administration"])
-    assert ("dashboards" in VIEW_SWITCH) and f"**{VIEW_LABELS['dashboards']}** (the top bar's view switch)" in text
-    assert ("strength" in MORE_VIEWS) and (
-        f"**{VIEW_LABELS['strength']}** (the top bar's view switch, under **{MORE}**, or in the switch itself "
-        "for someone offered nothing else there, as the built-in Administrator is)" in text
-    )
-    # splitViews: someone offered none of the switch's views has More's in the switch itself.
-    assert "return main.length > 0 ? { main, more } : { main: more, more: [] };" in LAYOUT
-
-
 # ---------------------------------------------------------------- each check flags what it is for (rule 15)
-
-
-def test_a_view_said_on_the_rail_is_flagged() -> None:
-    """The administration guide's own words before this sweep (§12, §9.6)."""
-    planted = {"administration": "**In the Glass**, the rail's **Dashboards** draws an **Alert monitoring** board itself. "
-               "**Approving influencers.** In the Glass's rail, **Connection strength**, a version waiting."}  # fmt: skip
-    assert views_said_on_the_rail(planted) == [
-        "administration: Dashboards on the rail", "administration: Connection strength on the rail"]  # fmt: skip
-
-
-def test_a_panel_opener_on_the_rail_is_not_flagged() -> None:
-    planted = {"administration": f"The rail's **{RAIL_LABELS['questions']}** opens over the view."}
-    assert views_said_on_the_rail(planted) == []
 
 
 def test_an_old_name_for_the_questions_panel_is_flagged() -> None:

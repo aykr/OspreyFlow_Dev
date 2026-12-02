@@ -45,9 +45,10 @@ HISTORY = (
     "OspreyFlow_Core/apps/pages/functions.d/",
     # The React workspace's own files kept, word for word, as the oracles the page's tests compare the page with.
     "OspreyFlow_Core/apps/pages/test/react-record/",
-    # The deleted folder's record, and the one helper that maps a citation of it to the record (`tests/react_record.py`).
-    "OspreyFlow_Build/tests/fixtures/react_record/",
-    "OspreyFlow_Build/tests/react_record.py",
+    # The one helper that recognises a citation of the deleted folder in the specification, so the scenario guards pass over it
+    # (`tests/react_citation.py`), and its own test, which plants such citations (rule 15).
+    "OspreyFlow_Build/tests/react_citation.py",
+    "OspreyFlow_Build/tests/test_react_citation.py",
     # Allowlists and maps of cited paths that no longer exist: what they hold is the record of a citation, not a path read.
     "OspreyFlow_Build/tests/fixtures/citation_allowlist.txt",
     "OspreyFlow_Build/tools/doc_citations_check.py",
@@ -110,71 +111,12 @@ OWNER_EDITS = (
 )
 
 
-#: Files that still name the deleted folder, owed a rewrite by a later slice and listed so they are not forgotten (0.7.5 slice
-#: D3's report names each and why). Each is a test of the build line: a scenario guard that holds the React source a page was
-#: read from as data (its `where` rows and its planted citations, read from the record), or a gate's own test built on a scratch
-#: tree shaped as the workspace was (the PL4 moves' proofs, the theme and font rules, the drawing-version checks). The list may
-#: only shrink: `test_the_owed_list_names_only_files_that_still_name_the_folder` fails for an entry that no longer does.
-OWED = (
-    "OspreyFlow_Build/tests/fixtures/reference_render/cluster-govuk/values.yaml",
-    "OspreyFlow_Build/tests/glass_trees/test_dataset_map_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_design_css_location.py",
-    "OspreyFlow_Build/tests/glass_trees/test_design_tokens_location.py",
-    "OspreyFlow_Build/tests/glass_trees/test_fonts_list.py",
-    "OspreyFlow_Build/tests/glass_trees/test_glass_shared_admin_clients.py",
-    "OspreyFlow_Build/tests/glass_trees/test_glass_shared_canvas_logic.py",
-    "OspreyFlow_Build/tests/glass_trees/test_glass_shared_case_clients.py",
-    "OspreyFlow_Build/tests/glass_trees/test_glass_shared_clients.py",
-    "OspreyFlow_Build/tests/glass_trees/test_glass_shared_leaves.py",
-    "OspreyFlow_Build/tests/glass_trees/test_glass_shared_link_clients.py",
-    "OspreyFlow_Build/tests/glass_trees/test_glass_shared_plain_clients.py",
-    "OspreyFlow_Build/tests/glass_trees/test_glass_shared_plain_logic.py",
-    "OspreyFlow_Build/tests/glass_trees/test_glass_shared_report_clients.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_admin_index_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_admin_people_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_admin_system_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_alert_queue_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_alert_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_ask_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_assessment_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_boards_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_cases_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_document_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_explore_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_metrics_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_model_proposals_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_ownership_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_pack_trends_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_patterns_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_pipeline_drawer_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_pipeline_editing_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_published_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_resolution_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_rules_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_screening_lists_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_search_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_studio_connect_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_studio_drawn_merge_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_studio_external_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_studio_load_rules_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_studio_promotions_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_studio_publish_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_studio_runs_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_studio_sources_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_studio_verify_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_timeline_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_trends_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_govuk_watches_scenario.py",
-    "OspreyFlow_Build/tests/glass_trees/test_no_sigma_page_merges_in_the_window.py",
-    "OspreyFlow_Build/tests/glass_trees/test_pages_foundation.py",
-    "OspreyFlow_Build/tests/glass_trees/test_pages_image_carries_no_react.py",
-    "OspreyFlow_Build/tests/glass_trees/test_same_drawing_versions.py",
-    "OspreyFlow_Build/tests/glass_trees/test_studio_frame_scenarios.py",
-    "OspreyFlow_Build/tests/glass_trees/test_theme_rules.py",
-    "OspreyFlow_Build/tests/glass_trees/test_version_isolation_check.py",
-    "OspreyFlow_Build/tests/harness/test_superset_no_outside_address.py",
-    "OspreyFlow_Build/tests/test_guides_step5_freeze.py",
-)
+#: Files that still name the deleted folder in code and are owed a rewrite, listed so they are not forgotten. 0.7.5 slice D3 left
+#: 58 here; its follow-up rewrote or deleted every one (the scenario guards no longer read React source, the gates' tests plant
+#: in the page service and the packages, the move proofs whose subject was the workspace were withdrawn), so none is owed. A
+#: record of history belongs in `HISTORY`, not here. The list may only shrink: `test_the_owed_list_names_only_files_that_still_name_the_folder`
+#: fails for an entry that no longer does.
+OWED: tuple[str, ...] = ()
 
 
 def tracked() -> list[str]:

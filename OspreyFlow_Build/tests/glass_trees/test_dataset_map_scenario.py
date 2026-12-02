@@ -52,7 +52,7 @@ import pytest
 import yaml
 from tools import colour_drift_check, design_check, no_branches_check, ui_words_check
 from tools.layout import PAGES_COPY_ROOTS
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -266,6 +266,8 @@ def problems(
             elif sid not in drawn_titled[DRAWN_ROWS[sid]]:
                 found.append(f"{sid} names {DRAWN_ROWS[sid]}, which has no test titled {sid}")
             for path, quoted in cited(source):
+                if react_citation.withdrawn(path):
+                    continue
                 text = sources.get(path)
                 if text is None:
                     found.append(f"{sid} cites {path}, which is not a file this test reads")
@@ -296,6 +298,8 @@ def problems(
         if not cites:
             found.append(f"{sid} cites no source")
         for path, quoted in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = sources.get(path)
             if text is None:
                 found.append(f"{sid} cites {path}, which is not a file this test reads")
@@ -424,7 +428,7 @@ def resolve(path: str) -> Path | None:
     for base in (CORE, BUILD):
         if (base / path).is_file():
             return base / path
-    return react_record.find(path)
+    return None
 
 
 def real() -> tuple[str, str, str, dict[str, str], list[dict[str, str]], dict[str, str]]:
@@ -475,6 +479,8 @@ def test_every_row_cites_words_that_are_in_the_source() -> None:
         if cells[2].startswith(NONE_PREFIX):
             continue
         for path, quoted in cited(cells[2]):
+            if react_citation.withdrawn(path):
+                continue
             assert path in sources, f"{sid} cites {path}, which is not there"
             for phrase in quoted:
                 assert norm(phrase) in norm(sources[path]), f"{sid}: {phrase!r} is not in {path}"
@@ -521,34 +527,6 @@ def test_the_page_s_words_make_no_suggestion_and_draw_the_order_only_when_stored
     assert '"Stages", "Runs after"] as const' in words[WORDS.name]
 
 
-def test_the_page_reads_its_words_from_the_studio_s_own() -> None:
-    """The stage and status words are the Studio's own (`PipelineCanvas.tsx`'s `KIND_NAMES`, `vocabulary.ts`'s
-    `STATUS_WORDS`): each pair is in the page's words, so a changed word in the screen is a change here too."""
-    canvas = read(CORE / "apps/workspace/src/ingest/dag/PipelineCanvas.tsx")
-    vocabulary = read(CORE / "apps/workspace/src/ingest/studio/vocabulary.ts")
-    words = read(WORDS)
-    kinds = dict(re.findall(r'^\s{2}(\w+): "([^"]+)",', canvas[canvas.index("KIND_NAMES") :], re.M))
-    assert {"domain_model", "source", "map", "load", "sql", "fuzzy_match"} <= set(kinds)
-    for kind, label in kinds.items():
-        assert re.search(rf'\b{kind}: "{re.escape(label)}"', words), (
-            f"the page's words do not say {kind} as {label!r}"
-        )
-    statuses = dict(re.findall(r'^\s{2}(\w+): "([^"]+)",', vocabulary, re.M))
-    assert statuses == {
-        "draft": "draft",
-        "published": "deployed",
-        "flagged": "needs attention",
-        "superseded": "previous version",
-    }
-    for status, label in statuses.items():
-        assert re.search(rf'\b{status}: "{re.escape(label)}"', words), (
-            f"the page's words do not say {status} as {label!r}"
-        )
-
-
-# ---------------------------------------------------------------------------- planted faults
-
-
 def planted() -> tuple[str, str, str, dict[str, str], list[dict[str, str]], dict[str, str]]:
     spec_08, spec_09, page_test, sources, functions, words = real()
     return spec_08, spec_09, page_test, dict(sources), [dict(r) for r in functions], dict(words)
@@ -572,11 +550,11 @@ def test_a_page_test_renamed_is_caught() -> None:
 
 def test_cited_words_that_are_not_in_the_source_are_caught() -> None:
     spec_08, spec_09, page_test, sources, functions, words = planted()
-    path = "apps/workspace/src/ingest/studio/vocabulary.ts"
+    path = "spec/06_DECISIONS.md"
     assert path in sources
-    sources[path] = sources[path].replace("needs attention", "needs a look")
+    sources[path] = sources[path].replace("is set by a person on the dataset map", "is set on the dataset map")
     found = problems(spec_08, spec_09, page_test, sources, functions, words)
-    assert any("DM4 cites" in p and "needs attention" in p for p in found)
+    assert any("DM2 cites" in p and "is set by a person" in p for p in found)
 
 
 def test_a_source_that_is_not_read_is_caught() -> None:

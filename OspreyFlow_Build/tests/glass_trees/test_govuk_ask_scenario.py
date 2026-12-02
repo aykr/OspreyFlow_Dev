@@ -22,9 +22,6 @@ comment and the fixture Conduit's answers in step:
 * a value a closed field may take that the page does not allow       -> `test_the_page_allows_exactly_the_models_values`
 * a field the models let be null that the page test does not hold
   the reader to take as null, or the other way round                 -> `test_the_page_test_takes_null_where_the_models_do`
-* a sentence the page says in the workspace's words (who answered,
-  what was read, the headings) that is not the workspace's, on
-  either side                                                       -> `test_the_page_says_the_workspaces_words`
 * routes that do not ask what the rights comment says they ask       -> `test_the_rights_comment_says_what_the_routes_enforce`
 * **the fixture Conduit answering anything the real list route does
   not** (which answers each reader gets, every field of each, and
@@ -56,9 +53,7 @@ fault in an in-memory copy of what it read; it never writes into the repository.
 `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS,02_GLASS_FRONTEND,03_CONDUIT_MIDDLEWARE,06_DECISIONS}.md`, and under
 `OspreyFlow_Core`: `apps/pages/FUNCTIONS.yaml`, `apps/pages/tree-govuk/routes.yaml`, `apps/pages/test/govuk/{ask.test.ts,
 ask-post.test.ts,ask-review.test.ts,ask-view.test.ts,ask-actions.test.ts,askConduit.ts,askWorld.json,keyboard/ask.spec.ts,scripts-off/ask.spec.ts}`, `apps/pages/server/{ask,pageList,pages,conduit}.ts`,
-`apps/pages/server/views/{askWords,notFoundWords}.ts`, `apps/workspace/src/questions/QuestionsPanel.tsx`,
-`apps/workspace/src/models/engines.tsx`, `apps/workspace/src/questions/AnswerActions.tsx`, `apps/workspace/src/App.tsx`,
-`packages/glass-shared/src/inspector/linkEventsApi.ts`, `packages/schemas/case_views.py`,
+`apps/pages/server/views/{askWords,notFoundWords}.ts`, `packages/glass-shared/src/inspector/linkEventsApi.ts`, `packages/schemas/case_views.py`,
 `packages/schemas/rights.py` and `services/api/{app,questions}.py`. It imports the real app and the test fakes
 `tests/services/api/{test_email_extraction.py,working_set/fakes.py}`.
 
@@ -119,7 +114,7 @@ from schemas.case_views import CaseViewInput
 from schemas.questions import ReadSummary, UnusableEngine, WillRead
 from tests.services.api.test_email_extraction import InMemoryCandidates
 from tests.services.api.working_set.fakes import FakeGraphPort, FakeWorkingSetStore
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -139,10 +134,6 @@ WORDS = PAGES / "server" / "views" / "askWords.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 APP = CORE / "services" / "api" / "app.py"
 RIGHTS = CORE / "packages" / "schemas" / "rights.py"
-PANEL = react_record.path("src/questions/QuestionsPanel.tsx")
-ENGINES = react_record.path("src/models/engines.tsx")
-ANSWER_ACTIONS = react_record.path("src/questions/AnswerActions.tsx")
-WORKSPACE_APP = react_record.path("src/App.tsx")
 
 SECTION = "## Scenario AC "
 ID = re.compile(r"^AC\d+$")
@@ -172,7 +163,6 @@ PATH = "/cases/ask"
 EXPECTED_IDS = [f"AC{n}" for n in range(1, 73)]
 ROW = "ask-chat"
 ROW_NAME = "Ask & Chat"
-ROW_WHERE = "apps/workspace/src/questions/ (also uses apps/workspace/src/models/engines.tsx, counted under Admin)"
 
 #: Each model the page reads: the route's own, read as pydantic has them (an inherited field is a field).
 MODELS = {
@@ -294,7 +284,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return react_record.find(name)
+    return None
 
 
 # ---------------------------------------------------------------------------------------------------- the real route
@@ -615,10 +605,6 @@ def inputs() -> dict[str, Any]:
         },
         "app": read(APP),
         "rights": read(RIGHTS),
-        "panel": read(PANEL),
-        "engines": read(ENGINES),
-        "answer_actions": read(ANSWER_ACTIONS),
-        "workspace_app": read(WORKSPACE_APP),
     }
 
 
@@ -744,6 +730,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -768,8 +756,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         )
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
-    if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
-        found.append(f"the {ROW} row's name or where has moved: only its scenario is this slice's to fill")
+    if row["name"] != ROW_NAME:
+        found.append(f"the {ROW} row's name has moved: only its scenario is this slice's to fill")
     return found
 
 
@@ -985,64 +973,6 @@ def nullable_problems(data: dict[str, Any]) -> list[str]:
     ]
 
 
-#: Each sentence the page says in the workspace's words: which workspace file says it, the words as that file writes them, and the
-#: words as the page's words module writes them. The workspace's are React files the shared package does not hold, so the page writes
-#: them again; a change on either side fails here. Who answered is `answeredBy`'s (the local engine's label in lower case inside the
-#: sentence: the owner, 15 November 2026); a hosted engine is named as the answer gives it, as `answeredBy` names an engine its list
-#: does not hold, since this page reads no list of engines.
-WORKSPACE_WORDS: tuple[tuple[str, str, str], ...] = (
-    ("engines", """const LOCAL_LABEL = "This deployment's own model";""", """localEngine: "this deployment's own model","""),
-    ("engines", "const label = offered === LOCAL_LABEL ? `t${LOCAL_LABEL.slice(1)}` : offered;", """answeredBy(engine === "local" ? ASK_WORDS.localEngine : engine"""),
-    ("engines", "(engine === LOCAL_ENGINE ? LOCAL_LABEL : engine)", """engine === "local" ? ASK_WORDS.localEngine : engine"""),
-    ("engines", "return model ? `Answered by ${label} (${model})` : `Answered by ${label}`;", """(model === "" ? `Answered by ${engine}` : `Answered by ${engine} (${model})`)"""),
-    ("panel", '{entry.answer === "" && "The model gave no answer."}', 'noAnswer: "The model gave no answer."'),
-    ("panel", ">Graph facts</span>", 'graphFacts: "Graph facts"'),
-    ("panel", 'aria-label="Sources found in the case"', 'sources: "Sources found in the case"'),
-    ("panel", ">Draws on</span>", 'drawsOn: "Draws on"'),
-    ("panel", 'aria-label="Proposed by the model"', 'proposed: "Proposed by the model"'),
-    ("panel", ": `Read: ${readWords(read)}.`}", "`Read: ${what}.`"),
-    ("panel", "`No documents were read: the answer comes from the links and events (read: ${readWords(read)}).`", "`No documents were read: the answer comes from the links and events (read: ${what}).`"),
-    ("panel", "`Read from the whole case: ${readWords(read)}. ${WHOLE_CASE_LINE}`", "`Read from the whole case: ${what}. ${ASK_WORDS.wholeCaseLine}`"),
-    ("panel", '"Whole case finds things by their names and words, not by what they mean.";', 'wholeCaseLine: "Whole case finds things by their names and words, not by what they mean.",'),
-    ("panel", '"The search\'s counts may be incomplete."', 'countsIncomplete: "The search\'s counts may be incomplete."'),
-    ("panel", "`Only the first ${read.found} matches are read; there are more.`", "`Only the first ${found} matches are read; there are more.`"),
-    ("panel", '    counted(read.documents, "document", "documents"),', 'const parts = [counted(read.documents, "document", "documents"),'),
-    ("panel", '    counted(read.items, "item", "items"),', 'counted(read.items, "item", "items"),'),
-    ("panel", '    counted(read.links, "link", "links"),', 'counted(read.links, "link", "links")]'),
-    ("panel", 'counted(read.events, "event", "events")', 'counted(read.events, "event", "events")'),
-    ("panel", '`${counted(read.documents, "document", "documents")} whole`', '`${counted(read.documents, "document", "documents")} whole`'),
-    ("panel", '`${counted(read.passages, "document", "documents")} by the passage found`', '`${counted(read.passages, "document", "documents")} by the passage found`'),
-    ("panel", 'counted(read.items, "other record", "other records")', 'counted(read.items, "other record", "other records")'),
-    ("panel", '`${counted(read.found, "match", "matches")} found in the case: ${listed(parts.length ? parts : ["nothing to read"])}', '`${counted(read.found, "match", "matches")} found in the case: ${listed(parts.length ? parts : ["nothing to read"])}'),
-    ("panel", '`; ${counted(read.documents_without_text, "document has", "documents have")} no text to read`', '`; ${counted(read.documents_without_text, "document has", "documents have")} no text to read`'),
-    # GA1b: the question's form and what a check says, in the workspace's words.
-    ("panel", '"About: the whole case, searched with your question\'s words"', 'about: "About: the whole case, searched with your question\'s words",'),
-    ("panel", "Your question", 'label: "Your question",'),
-    ("panel", ">Will read: {readWords(will.read)}</p>", "`Will read: ${what}`"),
-    ("panel", '"No document will be read whole: the answer will come from what the search found."', 'noDocumentWhole: "No document will be read whole: the answer will come from what the search found.",'),
-    ("panel", "Will be answered by {will.engine_label}", "`Will be answered by ${label}${model ? ` (${model})` : \"\"}`"),
-    ("panel", '{will.refused ?? "No engine may answer this question."}', 'noEngine: "No engine may answer this question.",'),
-    ("panel", "{`${engine.label}: ${engine.reason}`}", "`${label}: ${reason}`"),
-    # GA1d: a private view is said in the workspace's words.
-    ("panel", ", private to you until you share it.", 'privateView: "This view is private to you until you share it.",'),
-    # GA1e: the two actions and the saved sentence, in the workspace's words.
-    ("answer_actions", "            Show all on graph\n", 'showAll: "Show all on graph",'),
-    ("answer_actions", "            Save as a view\n", 'saveAsView: "Save as a view",'),
-    ("answer_actions", 'aria-label="This answer\'s items"', 'items: "This answer\'s items",'),
-    ("workspace_app", "`Saved as a view: ${saved.view.name}.", "`Saved as a view: ${name}.`"),
-)
-
-
-def workspace_words_problems(data: dict[str, Any]) -> list[str]:
-    found: list[str] = []
-    for source, theirs, ours in WORKSPACE_WORDS:
-        if theirs not in data[source]:
-            found.append(f"the workspace ({source}) no longer says {theirs!r}")
-        if ours not in data["words"]:
-            found.append(f"the page does not say the workspace's words: askWords.ts does not hold {ours!r}")
-    return found
-
-
 CHECKS = (
     scenario_problems,
     prose_problems,
@@ -1055,7 +985,6 @@ CHECKS = (
     sent_census_problems,
     action_sent_problems,
     nullable_problems,
-    workspace_words_problems,
     rights_problems,
 )
 
@@ -1112,10 +1041,6 @@ def test_the_page_allows_exactly_the_models_values() -> None:
 
 def test_the_page_test_takes_null_where_the_models_do() -> None:
     assert nullable_problems(inputs()) == []
-
-
-def test_the_page_says_the_workspaces_words() -> None:
-    assert workspace_words_problems(inputs()) == []
 
 
 def test_the_rights_comment_says_what_the_routes_enforce() -> None:
@@ -2223,7 +2148,7 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
     )
     yield (
         "words a source does not hold",
-        _in_section('"No questions asked in this"', '"Some questions asked in this"'),
+        _in_section('"inferred until a person accepts it"', '"inferred until the model accepts it"'),
         citation_problems,
         "does not hold",
     )
@@ -2294,24 +2219,6 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
         _replace("page_test", '["author_name", "engine",', '["engine",'),
         nullable_problems,
         "of QuestionAnswer be null",
-    )
-    yield (
-        "the workspace's name for the local engine changed",
-        _replace("engines", """const LOCAL_LABEL = "This deployment's own model";""", 'const LOCAL_LABEL = "The local model";'),
-        workspace_words_problems,
-        "no longer says",
-    )
-    yield (
-        "the page's own name for the local engine",
-        _replace("words", """localEngine: "this deployment's own model",""", 'localEngine: "the local model",'),
-        workspace_words_problems,
-        "does not say the workspace's words",
-    )
-    yield (
-        "the workspace's words for what was read changed",
-        _replace("panel", ": `Read: ${readWords(read)}.`}", ": `It read ${readWords(read)}.`}"),
-        workspace_words_problems,
-        "no longer says",
     )
     yield (
         "the comment as it was",
@@ -2385,12 +2292,6 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
         "AC50 names no page test",
     )
     yield (
-        "the private view said in the page's own words",
-        _replace("words", 'privateView: "This view is private to you until you share it.",', 'privateView: "Only you can see this view.",'),
-        workspace_words_problems,
-        "does not say the workspace's words",
-    )
-    yield (
         "a view the reader may not see said apart",
         _in_section("**the same 404 page as a path nothing serves**", "a page that says the view is private"),
         prose_problems,
@@ -2433,12 +2334,6 @@ def _plants() -> Iterator[tuple[str, Callable[[dict[str, Any]], None], Callable[
         prose_problems,
         "the merge order",
     )
-    yield (
-        "the workspace's action word changed on the page",
-        _replace("words", 'showAll: "Show all on graph",', 'showAll: "Show everything on the graph",'),
-        workspace_words_problems,
-        "does not say the workspace's words",
-    )
 
 
 PLANT_NAMES = [
@@ -2467,9 +2362,6 @@ PLANT_NAMES = [
     "a way of reading added",
     "a field the model comes to let be null",
     "the asker's name no longer held as nullable",
-    "the workspace's name for the local engine changed",
-    "the page's own name for the local engine",
-    "the workspace's words for what was read changed",
     "the comment as it was",
     "the conversation's route asking Editor",
     "asking at Viewer",
@@ -2479,7 +2371,6 @@ PLANT_NAMES = [
     "the proxies' timeouts not said",
     "an asking row naming the read-only page's test",
     "a view row naming the review page's test",
-    "the private view said in the page's own words",
     "a view the reader may not see said apart",
     "the conversations not said to be kept apart",
     "an action row naming the view page's test",
@@ -2487,7 +2378,6 @@ PLANT_NAMES = [
     "a field the save sends not said",
     "the cap's three choices without save first",
     "the merge order not said",
-    "the workspace's action word changed on the page",
 ]
 
 

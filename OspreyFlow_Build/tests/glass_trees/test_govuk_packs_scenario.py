@@ -35,7 +35,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -78,7 +78,7 @@ def _find_file(name: str) -> Path | None:
     for base in (BUILD, CORE, ROOT):
         if (base / name).is_file():
             return base / name
-    return react_record.find(name)
+    return None
 
 
 def section_of(spec: str) -> str:
@@ -194,6 +194,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")

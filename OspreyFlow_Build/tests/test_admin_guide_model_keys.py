@@ -1,9 +1,11 @@
 """The administration guide's model keys as the code keeps them (ADR-135 Amendment 2, 8 November 2026; the owner
-followed the guide on 15 November and it said otherwise; rule 12): a key is entered in *Admin › Models*
-(`admin/sections/Models.tsx`), kept by the model gateway alone, and `ospreyflow models key` runs the Conduit's own key
+followed the guide on 15 November and it said otherwise; rule 12): a key is kept by the model gateway alone, and `ospreyflow models key` runs the Conduit's own key
 path inside its container, restarting nothing (`cli/ospreyflow/main.py`'s `_models`); the install hands a key from
 `deployment.env` to the gateway and removes its line (`harness/apply.py`'s `move_model_keys_into_gateway`). Each claim
 read from the code, never its comments, and the guide's old words refused.
+
+Until 0.7.5 slice D3 a case also held the guide's *Admin › Models* key controls to the React workspace's
+`admin/sections/Models.tsx`. The React workspace is deleted (the owner's ruling F3 of 1 December 2026), and that case with it.
 """
 
 from __future__ import annotations
@@ -11,7 +13,6 @@ from __future__ import annotations
 import ast
 import re
 from pathlib import Path
-from tests import react_record
 
 CORE = Path(__file__).resolve().parents[2] / "OspreyFlow_Core"
 #: What the guide said before this correction.
@@ -37,22 +38,6 @@ def function(path: str, name: str) -> str:
 
 def old_words(text: str) -> list[str]:
     return [w for w in OLD_WORDS if w in text]
-
-
-def test_a_key_is_entered_in_admin_models_as_the_guide_says() -> None:
-    models = fold((react_record.path("src/admin/sections/Models.tsx")).read_text(encoding="utf-8"))
-    assert '{engine.key_state === "set" ? "Rotate key" : "Enter key"}' in models
-    assert '{engine.key_state === "set" ? "Rotate the key" : "Set the key"}' in models
-    assert 'type="password"' in models
-    # Neither Enter key nor Remove key for an engine on the gateway's IAM role.
-    assert '{engine.key_state !== "iam_role" && (' in models
-    assert '{engine.key_state !== "none" && engine.key_state !== "iam_role" && (' in models
-    text = guide()
-    assert ("**On a running deployment, a key is entered in Admin › Models** (section 10.1): an engine's row offers "
-            "**Enter key** (**Rotate key** once one is set), which opens a password field and **Set the key** "
-            "(**Rotate the key**).") in text  # fmt: skip
-    assert "**Remove key** removes it." in text
-    assert "keeps no key, and neither is offered for it." in text
 
 
 def test_models_key_runs_the_conduit_s_key_path_and_restarts_nothing() -> None:

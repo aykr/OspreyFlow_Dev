@@ -60,7 +60,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from schemas.domain import Principal
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -129,7 +129,7 @@ def _find_file(name: str) -> Path | None:
         candidate = base / name
         if candidate.is_file():
             return candidate
-    return react_record.find(name)
+    return None
 
 
 def section_of(spec_08: str) -> str:
@@ -223,6 +223,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -755,7 +757,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a page test case with no scenario row", _without_row("AM9"), scenario_problems, "titled AM9"),
     ("a row run on the other tree", _in_section("| GOV.UK |", "| Default |"), scenario_problems, "GOV.UK tree's"),
     ("the 404 sentence left out", _in_section("404", "four hundred and four"), scenario_problems, "'404'"),
-    ("words a source does not hold", _in_section("Raised each week", "Raised every week"), citation_problems, "does not hold"),
+    ("words a source does not hold", _in_section("Every figure is counted as its reader (rule 3).", "Every figure is counted in full."), citation_problems, "does not hold"),
     ("the chart rule left out of spec/02", _in_chart_rule("no inline style", "any style"), spec_02_problems, "no inline style"),
     ("the ruling left out of spec/02", _in_chart_rule("table of the same figures", "table"), spec_02_problems, "same figures"),
     ("the figures row with no scenario", _row("reports-figures", scenario=""), function_problems, "not AM ids"),

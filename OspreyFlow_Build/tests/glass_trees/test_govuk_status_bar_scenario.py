@@ -29,7 +29,7 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_record
+from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -89,8 +89,7 @@ def _source(cited: str) -> str | None:
     for base in (BUILD, CORE, ROOT):
         if (base / cited).is_file():
             return read(base / cited)
-    recorded = react_record.find(cited)
-    return read(recorded) if recorded is not None else None
+    return None
 
 
 # ------------------------------------------------------------------------------------------------ the problems
@@ -120,6 +119,8 @@ def citation_problems(spec: str, read_source: Callable[[str], str | None]) -> li
         if not cites:
             problems.append(f"{sb} cites no path and words")
         for path, words in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = read_source(path)
             if text is None:
                 problems.append(f"{sb} cites {path}, which is not a file")

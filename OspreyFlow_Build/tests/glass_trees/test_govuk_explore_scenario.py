@@ -44,6 +44,7 @@ from typing import Any
 
 import pytest
 import yaml
+from tests import react_citation
 
 from tests.glass_trees.test_govuk_timeline_scenario import _find_file, census_of, cited, left_out_sentence, model_fields
 
@@ -106,10 +107,11 @@ PAGES_OF: dict[str, dict[str, Any]] = {
     },
 }
 #: The new rows' own cells: Find connections (GG4g question 2 (a)), and the pathfinder (GG4g2: one page is one row), each its own
-#: function, as GR4a's board page was given its own row.
+#: function, as GR4a's board page was given its own row. (Their `where`, a record of the React files each was read from, is no
+#: longer held: 0.7.5 slice D3.)
 NEW_ROWS = [
-    {"id": "find-connections", "name": "Find connections", "where": "apps/workspace/src/connections/", "slice": "GG4g"},
-    {"id": "pathfinder", "name": "The pathfinder: the shortest routes between two items", "where": "apps/workspace/src/canvas/PathfinderOverlay.tsx, apps/workspace/src/canvas/PathfinderErrorOverlay.tsx", "slice": "GG4g2"},
+    {"id": "find-connections", "name": "Find connections", "slice": "GG4g"},
+    {"id": "pathfinder", "name": "The pathfinder: the shortest routes between two items", "slice": "GG4g2"},
 ]
 
 #: Each model the pages read, and the file it is defined in.
@@ -271,6 +273,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -305,8 +309,6 @@ def function_problems(data: dict[str, Any]) -> list[str]:
             for key, value in expected.items():
                 if new.get(key) != value:
                     found.append(f"the {expected['id']} row's {key} is {new.get(key)!r}, not {value!r}")
-    if "apps/workspace/src/connections/" in rows.get("graph-extras", {}).get("where", ""):
-        found.append("the graph-extras row still names apps/workspace/src/connections/, which the find-connections row now holds")
     return found
 
 
@@ -546,8 +548,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("the Explore row without its journeys", _row("graph-extras", scenario=", ".join(PAGES_OF["explore"]["ids"])), function_problems, "graph-extras row's scenario"),
     ("the Explore row routed while incomplete", _row("graph-extras", route="/cases/explore"), function_problems, "stays empty"),
     ("the connections row routed while incomplete", _row("find-connections", route="/cases/connections"), function_problems, "stays empty"),
-    ("the connections row's where moved", _row("find-connections", where="apps/workspace/src/explore/"), function_problems, "find-connections row's where"),
-    ("the old row still naming Find connections", _row("graph-extras", where="apps/workspace/src/explore/, apps/workspace/src/connections/"), function_problems, "still names"),
+    ("the connections row renamed", _row("find-connections", name="Connections"), function_problems, "find-connections row's name"),
     ("the connections row removed", lambda d: d.update(functions=[r for r in d["functions"] if r["id"] != "find-connections"]), function_problems, "row is missing"),
     ("the pathfinder row without B21", _row("pathfinder", scenario=", ".join(PAGES_OF["paths"]["ids"])), function_problems, "pathfinder row's scenario"),
     ("the pathfinder page under the Explore row", _module("paths", 'id: "pathfinder"', 'id: "graph-extras"'), module_problems, "its id"),
