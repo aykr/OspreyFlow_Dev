@@ -67,7 +67,7 @@ import { pipeline } from "node:stream";
 
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 
-import { SessionEnded, accessTokenFor } from "./accessToken.js";
+import { SessionEnded, accessTokenFor, tokenChecked } from "./accessToken.js";
 import { LOGO_PATH } from "./appearance.js";
 import { BodyStalled, DEFAULT_BODY_STALL_MS, untilStalled } from "./bodyStall.js";
 import type { ForwardSettings } from "./config.js";
@@ -252,6 +252,8 @@ function drain(req: Request): void {
 }
 
 class UpstreamTimeout extends Error {}
+/** The browser has been answered already (the person's token could not be had): the form is read no further. */
+class Answered extends Error {}
 
 export interface ForwarderDeps {
   settings: ForwardSettings;
@@ -296,23 +298,9 @@ export function forwarder(deps: ForwarderDeps): RequestHandler {
       refuseJson(res, 401, SAFE_WORDS.signedOut);
       return;
     }
+    // The person's token: asked for at once for a request `csrf.ts` has checked, and for a form whose token is checked here only
+    // once that check has passed (0.7.5, slice A1; `accessToken.ts`): a forgery makes no exchange with the identity provider.
     let token: string | undefined;
-    try {
-      token = await accessTokenFor(auth);
-    } catch (error) {
-      // The provider would not renew the token and the session is already ended (`accessToken.ts`): the person is told so.
-      if (error instanceof SessionEnded) {
-        refuseJson(res, 401, SAFE_WORDS.signedOut);
-        return;
-      }
-      log("pages: forward: the person's access could not be prepared (502)");
-      refuseJson(res, 502, SAFE_WORDS.access);
-      return;
-    }
-    if (!token) {
-      refuseJson(res, 401, SAFE_WORDS.signedOut);
-      return;
-    }
 
     /** What is sent upstream for this path: the canonical path, and the query exactly as the browser sent it. */
     const upstreamTarget = (extraQuery = ""): string => {
@@ -364,6 +352,28 @@ export function forwarder(deps: ForwarderDeps): RequestHandler {
       upstream?.destroy();
       if (!began) drain(req);
     };
+
+    /** Asks for the person's token; false when it could not be had, and the browser has been answered. */
+    const prepare = async (): Promise<boolean> => {
+      try {
+        token = await accessTokenFor(auth);
+      } catch (error) {
+        // The provider would not renew the token and the session is already ended (`accessToken.ts`): the person is told so.
+        if (error instanceof SessionEnded) {
+          answer(401, SAFE_WORDS.signedOut);
+          return false;
+        }
+        log("pages: forward: the person's access could not be prepared (502)");
+        answer(502, SAFE_WORDS.access);
+        return false;
+      }
+      if (!token) {
+        answer(401, SAFE_WORDS.signedOut);
+        return false;
+      }
+      return true;
+    };
+    if (!pending && !(await prepare())) return;
 
     const relay = (up: IncomingMessage): void => {
       if (settled) {
@@ -426,19 +436,30 @@ export function forwarder(deps: ForwarderDeps): RequestHandler {
     // ---- a browser's form upload to a raw route: the file's bytes, raw, with the fields in the query ----
     // The reader, the translation and the allow-list are `formUpload.ts`'s (one function, which the document page also calls).
     if (isForm) {
-      const outcome = await translateFormUpload({
-        path,
-        method,
-        contentType,
-        declared,
-        pending,
-        csrfToken: auth.csrfToken,
-        maxBytes: settings.uploadMaxBytes,
-        tooLarge: SAFE_WORDS.fileTooLarge,
-        body: stream,
-        open: (_method, fields) => open(upstreamTarget(fields), headersFor({ "Content-Type": "application/octet-stream" })),
-        settled: () => settled,
-      });
+      let outcome: Awaited<ReturnType<typeof translateFormUpload>>;
+      try {
+        outcome = await translateFormUpload({
+          path,
+          method,
+          contentType,
+          declared,
+          pending,
+          session: auth,
+          maxBytes: settings.uploadMaxBytes,
+          tooLarge: SAFE_WORDS.fileTooLarge,
+          body: stream,
+          // Asked once the form's token has been checked: the person's token then, and not before.
+          open: async (_method, fields) => {
+            if (token === undefined && !(await prepare())) throw new Answered();
+            return open(upstreamTarget(fields), headersFor({ "Content-Type": "application/octet-stream" }));
+          },
+          settled: () => settled,
+        });
+      } catch (error) {
+        if (!(error instanceof Answered)) throw error;
+        drain(req);
+        return;
+      }
       if (outcome.kind === "refused") {
         refuse(outcome.status, outcome.detail);
         return;
@@ -529,6 +550,7 @@ export function forwarder(deps: ForwarderDeps): RequestHandler {
           answer(403, CSRF_REFUSED);
           return;
         }
+        if (pending) tokenChecked(auth);
         body = form.body;
       }
     }
@@ -536,6 +558,7 @@ export function forwarder(deps: ForwarderDeps): RequestHandler {
       answer(403, CSRF_REFUSED); // a form with no body, or one that is not a form we can read: nothing to check it by
       return;
     }
+    if (token === undefined && !(await prepare())) return;
     const up = open(
       upstreamTarget(),
       headersFor({

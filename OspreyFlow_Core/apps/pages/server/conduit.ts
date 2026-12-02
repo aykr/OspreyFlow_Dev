@@ -23,7 +23,7 @@ import { request as httpRequest } from "node:http";
 import type { IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 
-import { accessTokenFor } from "./accessToken.js";
+import { SessionEnded, accessTokenFor } from "./accessToken.js";
 import type { ForwardSettings } from "./config.js";
 import type { SessionRecord } from "./sessionPolicy.js";
 
@@ -79,6 +79,27 @@ export function v1(...segments: string[]): string {
 }
 
 export type Conduit = (call: Call) => Promise<Reply>;
+
+/**
+ * The Conduit as the person, with the person's token asked for at its first call and not before (0.7.5, review M3): for a page that
+ * must hand its upload reader a Conduit before that reader has checked the form's token. A token that cannot be had is the Conduit
+ * unreachable, as `conduitFor`'s callers say it; a session the provider has ended is thrown on, for the app's answer.
+ */
+export function conduitWhenAsked(settings: ForwardSettings, auth: SessionRecord, log: (message: string) => void = () => undefined): Conduit {
+  let ready: Promise<Conduit> | undefined;
+  return async (call) => {
+    ready ??= conduitFor(settings, auth, log);
+    let conduit: Conduit;
+    try {
+      conduit = await ready;
+    } catch (error) {
+      if (error instanceof SessionEnded) throw error;
+      log("pages: the person's access could not be prepared (502)");
+      throw new ConduitUnreachable();
+    }
+    return conduit(call);
+  };
+}
 
 export async function conduitFor(
   settings: ForwardSettings,

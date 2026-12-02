@@ -10,6 +10,7 @@
  */
 import type { Request } from "express";
 
+import { tokenChecked } from "./accessToken.js";
 import { BodyStalled, untilStalled } from "./bodyStall.js";
 import { CSRF_REFUSED, tokensMatch } from "./csrf.js";
 import { MultipartRefusal, boundaryOf, readMultipart } from "./multipart.js";
@@ -81,6 +82,8 @@ export async function readUploadForm(req: Request, options: UploadOptions): Prom
           if (!verified) {
             if (!first || !tokensMatch(value, options.auth.csrfToken)) throw new MultipartRefusal(403, CSRF_REFUSED);
             verified = true;
+            // The session may now be renewed (`accessToken.ts`): its handler asks for the token after this, never before.
+            tokenChecked(options.auth);
           }
           return;
         }

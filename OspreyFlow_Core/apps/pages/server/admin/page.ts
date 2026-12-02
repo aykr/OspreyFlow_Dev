@@ -21,7 +21,7 @@
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "../accessToken.js";
-import { conduitFor, v1 } from "../conduit.js";
+import { conduitFor, conduitWhenAsked, v1 } from "../conduit.js";
 import type { Conduit } from "../conduit.js";
 import type { ForwardSettings } from "../config.js";
 import type { PageModule } from "../pages.js";
@@ -109,10 +109,13 @@ function sectionOf(req: Request): AdminSection | null | undefined {
   return SECTIONS.find((s) => s.id === value);
 }
 
-async function accessFor(req: Request): Promise<Access> {
+async function accessFor(req: Request, options: { whenAsked?: boolean } = {}): Promise<Access> {
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
   if (!auth || !settings.forward) return { failed: 503 };
+  // An upload's section reads its form itself and checks its token first: its Conduit asks for the person's token only when first
+  // called, after that check, so a forgery renews nothing (review M3).
+  if (options.whenAsked === true) return { conduit: conduitWhenAsked(settings.forward, auth, settings.log) };
   try {
     return { conduit: await conduitFor(settings.forward, auth, settings.log) };
   } catch (error) {
@@ -178,7 +181,7 @@ async function adminPage(req: Request, res: Response): Promise<void> {
       drainBody(req);
       return void res.status(403).render("error", { title: "Request not carried out", message: UNCHECKED });
     }
-    const access = await accessFor(req);
+    const access = await accessFor(req, { whenAsked: formKind(req.headers["content-type"]) === "multipart" });
     return draw(res, await section.post(req, access), access, section.id);
   }
   if (section === null) return index(req, res);

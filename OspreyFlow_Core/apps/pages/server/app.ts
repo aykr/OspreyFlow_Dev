@@ -7,7 +7,7 @@ import { aboutHandler } from "./about.js";
 import { needsYouGet, placesGet, welcomeGet } from "./frontDoor.js";
 import { DEFAULT_PACK, packTemplateFolders } from "./pack.js";
 import express from "express";
-import type { ErrorRequestHandler, Express, Request, Response, Router } from "express";
+import type { ErrorRequestHandler, Express, NextFunction, Request, Response, Router } from "express";
 import session from "express-session";
 import type { SessionData } from "express-session";
 import nunjucks from "nunjucks";
@@ -19,7 +19,7 @@ import { DEFAULT_BODY_STALL_MS, pageBodyStall } from "./bodyStall.js";
 import { SessionEnded, accessTokenFor, createRenewal } from "./accessToken.js";
 import type { Renewal, RenewalOptions } from "./accessToken.js";
 import type { ForwardSettings, PagesTree } from "./config.js";
-import { checkIsLater, csrfProtection, formKind } from "./csrf.js";
+import { csrfDeferred, csrfProtection, formKind } from "./csrf.js";
 import { forwarder, v1Gate } from "./forward.js";
 import { GLYPHS_PREFIX, glyphsHandler, mapGlyphFontstacks } from "./glyphs.js";
 import { PagesSessionStore } from "./expressStore.js";
@@ -437,15 +437,31 @@ export function createApp(deps: AppDeps): Express {
   // refusal by the provider is answered here, before any page or script runs, and not inside a handler that would take it for
   // a failure of its own. A call to `accessTokenFor` later in the request renews in the same way. Nothing under `/session` is
   // bound: sign-out must not wait for a token, and sign-in has no session to renew.
+  // 0.7.5 (slice A1, review M4; backlog A10): check first, then renew. A safe request is renewed here; an unsafe one is bound here and
+  // renewed only once `csrfProtection` (below) has passed it, so a forged post, a wrong `X-CSRF-Token` header or a form whose token
+  // is wrong makes no exchange with the provider. One whose check `csrf.ts` leaves to a later reader is held until that reader has
+  // checked it (`holdUntilChecked`), and renewed when its handler asks for the token after that.
+  const renewHere = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      await accessTokenFor(req.session.auth as NonNullable<typeof req.session.auth>);
+    } catch (error) {
+      if (error instanceof SessionEnded) {
+        answerEnded(req, res, error, tree);
+        return;
+      }
+      next(error);
+      return;
+    }
+    next();
+  };
+  const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
+  const bindsRenewal = (req: Request): boolean => renewal !== undefined && req.session?.auth !== undefined && !isSessionPath(req);
   app.use(async (req, res, next) => {
     const auth = req.session?.auth;
     if (renewal === undefined || auth === undefined || isSessionPath(req)) {
       next();
       return;
     }
-    // 0.7.5 (slice A1; backlog A10): a request whose anti-forgery check is left to a later reader is bound to the renewal but not
-    // renewed here, before that check: the renewal happens when its handler asks for the token, after the reader has checked it.
-    const checkLater = checkIsLater(req, uploadPaths);
     let ended = false;
     renewal.bind(auth, {
       persist: () =>
@@ -467,21 +483,11 @@ export function createApp(deps: AppDeps): Express {
         res.clearCookie(COOKIE_NAME, COOKIE_OPTIONS);
       },
     });
-    if (checkLater) {
+    if (!SAFE_METHODS.has(req.method)) {
       next();
       return;
     }
-    try {
-      await accessTokenFor(auth);
-    } catch (error) {
-      if (error instanceof SessionEnded) {
-        answerEnded(req, res, error, tree);
-        return;
-      }
-      next(error);
-      return;
-    }
-    next();
+    await renewHere(req, res, next);
   });
   // The live-update proxy (`stream.ts`) is attached to the server and handles an upgrade outside Express, so the middleware above
   // never runs for it. It is given this instead: the same renewal (so one exchange for a session however many requests and
@@ -545,6 +551,14 @@ export function createApp(deps: AppDeps): Express {
     next();
   });
   app.use(csrfProtection({ uploadPaths }));
+  // An unsafe request `csrf.ts` has passed is renewed now (a deferred one is held for its reader: `accessToken.ts`).
+  app.use(async (req, res, next) => {
+    if (SAFE_METHODS.has(req.method) || !bindsRenewal(req) || csrfDeferred(req)) {
+      next();
+      return;
+    }
+    await renewHere(req, res, next);
+  });
 
   // The GOV.UK tree's Home (slice HM1) reads the person's places and figures.
   const govukHome = tree === "govuk" ? homeHandler(servedRoutes(deps.treeDir ?? treeFolder(tree))) : undefined;
