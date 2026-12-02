@@ -150,6 +150,25 @@ describe("the frame on the GOV.UK tree (Scenario S, frame)", () => {
     expect(textOf((await empty.get(`/studio?case=${CASE_ID}`)).text)).toContain("no run yet");
   });
 
+  it("SF4b: the line ends with how many of the domain model's types are mapped, read once, only for a holder of Edit pipelines (slice 14)", async () => {
+    const pipeline = { recipe_id: "r1", status: "published", dataset_id: "harbour-extract", source_location: "calls.csv", row_template: { entities: [{ ref: "p", type: "Location", pole_class: "location" }], edges: [] } };
+    const w = await make(person({ pipelines: [pipeline] }));
+    const res = await w.get(`/studio?case=${CASE_ID}`);
+    const line = new JSDOM(res.text).window.document.querySelector("main p.studio-state")?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    // The fake deployment's model holds Person, Vehicle and Location; the one pipeline writes Location.
+    expect(line.endsWith("· 1 of 3 types mapped")).toBe(true);
+    expect(w.conduit.calls.filter((c) => c.path === "/v1/datasets/harbour-extract/ontology")).toHaveLength(1);
+    // The dataset map takes the frame's read: still one.
+    const m = await make(person({ pipelines: [pipeline] }));
+    await m.get(`/studio/dataset-map?case=${CASE_ID}`);
+    expect(m.conduit.calls.filter((c) => c.path === "/v1/datasets/harbour-extract/ontology")).toHaveLength(1);
+    // Without Edit pipelines there is no count and no read.
+    const no = await make(person({ rights: ["edit_target_model"], pipelines: [pipeline] }));
+    const plain = await no.get(`/studio?case=${CASE_ID}`);
+    expect(textOf(plain.text)).not.toMatch(/types mapped/);
+    expect(no.conduit.calls.filter((c) => c.path.endsWith("/ontology"))).toEqual([]);
+  });
+
   it("SF4: a sources read that fails is said, never shown as no sources", async () => {
     const w = await make();
     w.conduit.failing.add("/sources");
