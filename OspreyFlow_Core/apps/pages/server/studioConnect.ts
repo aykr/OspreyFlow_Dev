@@ -179,7 +179,7 @@ async function show(
   res: Response,
   frame: Frame,
   recipeId: string | null,
-  over: { problem?: string[]; status?: number; form?: ConnectForm; sourceKind?: "file" | "typed"; units?: string[]; keyRows?: KeyRow[] } = {},
+  over: { problem?: string[]; status?: number; form?: ConnectForm; sourceKind?: "file" | "typed"; units?: string[]; keyRows?: KeyRow[]; source?: string } = {},
 ): Promise<void> {
   const conduit = frame.conduit as Conduit;
   const caseId = frame.caseId as string;
@@ -216,7 +216,8 @@ async function show(
   const chosen = req.session.connectChosen;
   if (chosen !== undefined) delete req.session.connectChosen;
   const picked = chosen !== undefined && chosen.caseId === caseId && over.form === undefined ? chosen : undefined;
-  const stored = over.form ?? (draft === null ? EMPTY_FORM : draftToForm(draft));
+  // A new pipeline started from one of the map's sources (batch 1, slice 3): that file chosen, nothing else filled in.
+  const stored = over.form ?? (draft === null ? (over.source === undefined ? EMPTY_FORM : { ...EMPTY_FORM, sourceLocation: over.source }) : draftToForm(draft));
   const form = picked === undefined ? stored : { ...stored, sourceLocation: picked.location };
   // The case's files on the server: refused is said where they would be (the right to add ingest files, or the role), never as none.
   let files: View["files"] = null;
@@ -331,7 +332,8 @@ async function connectGet(req: Request, res: Response): Promise<void> {
     await showProfile(req, res, frame, recipeId, pageHref(frame.caseId, recipeId));
     return;
   }
-  await show(req, res, frame, recipeId);
+  const source = recipeId === null ? one(req.query["source"]) : undefined;
+  await show(req, res, frame, recipeId, source === undefined || source.length > 1024 ? {} : { source });
 }
 
 /** A file from the person's computer (round 2): streamed through the shared form translation, its answer said here. */

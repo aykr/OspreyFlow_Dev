@@ -56,7 +56,7 @@ export type MapView =
   | { kind: "none" }
   | { kind: "refused" }
   | { kind: "unreadable" }
-  | { kind: "empty" }
+  | { kind: "empty"; drawing?: MapDrawing | "tooLarge" | null; drawnTable?: MapTableRow[]; modelUnread?: boolean; panel?: PanelView | null; panelNotice?: string | null; loneOutcome?: ActionOutcome | null }
   | {
       kind: "table";
       caption: string;
@@ -208,17 +208,19 @@ export async function draw(req: Request, res: Response, frame: Frame, over: Fini
   const read = await readStoredOrder(frame);
   const { view, status } = viewOf(frame, read, over.typed);
   // The drawn map (slice DM1), on the GOV.UK tree, from the pipelines the table already holds: drawn only once the table is.
-  if (view.kind === "table" && req.app.locals["tree"] === "govuk" && frame.registry?.list !== undefined && frame.datasetId !== null) {
+  if ((view.kind === "table" || view.kind === "empty") && req.app.locals["tree"] === "govuk" && frame.registry?.list !== undefined && frame.datasetId !== null) {
     const datasetId = frame.datasetId;
     const pipelines = frame.registry.list.filter((p) => p.dataset_id === datasetId && p.status !== "superseded") as DrawnPipeline[];
     const here = `/studio/dataset-map?${new URLSearchParams({ case: frame.caseId ?? "", dataset: datasetId }).toString()}`;
     const model = frame.conduit === undefined ? null : await readDomainModel(frame.conduit, datasetId);
     view.modelUnread = model === null;
-    view.drawing = mapDrawingOf(pipelines, { here, registered: registeredSources(frame), model });
+    // Add a pipeline (slice 3): a new pipeline's Connect form, offered to a holder of Edit pipelines (or where rights are unknown).
+    const addHref = frame.rights === null || frame.rights.has("edit_pipelines") ? `/studio/connect?${new URLSearchParams({ case: frame.caseId ?? "" }).toString()}` : null;
+    view.drawing = mapDrawingOf(pipelines, { here, registered: registeredSources(frame), model, addHref });
     view.drawnTable = mapTableOf(pipelines);
     // The detail panel (slice DM2): from what the map read, nothing more.
     const chosen = over.chosen !== undefined ? over.chosen : one(req.query["chosen"]) ?? null;
-    const panel = panelOf(chosen, { pipelines, drawing: view.drawing, rows: view.rows, drawsOrder: view.drawsOrder, runs: frame.runsByPipeline, rights: frame.rights, caseId: frame.caseId ?? "", here });
+    const panel = panelOf(chosen, { pipelines, drawing: view.drawing, rows: view.kind === "table" ? view.rows : [], drawsOrder: view.kind === "table" ? view.drawsOrder : false, runs: frame.runsByPipeline, rights: frame.rights, caseId: frame.caseId ?? "", here, addHref });
     view.panel = panel === "notOnMap" ? null : panel;
     view.panelNotice = panel === "notOnMap" ? PANEL_WORDS.notOnMap : null;
     if (over.outcome !== undefined) {

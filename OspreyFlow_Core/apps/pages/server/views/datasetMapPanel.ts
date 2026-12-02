@@ -60,6 +60,8 @@ export interface PanelView {
   actions: ActionsView | null;
   mayOpenSource: boolean;
   outcome: ActionOutcome | null;
+  /** For a source: Add a pipeline from this source (slice 3), a new pipeline's Connect form with its file chosen; null when not offered. */
+  fromSourceHref?: string | null;
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -75,7 +77,7 @@ export const boxSlug = (key: string): string => key.replace(/[^A-Za-z0-9_-]/g, "
  */
 export function panelOf(
   chosen: string | null,
-  at: {
+  at: { addHref?: string | null;
     pipelines: readonly DrawnPipeline[];
     drawing: MapDrawing | "tooLarge" | null;
     rows: readonly MapRow[];
@@ -135,6 +137,8 @@ export function panelOf(
       heading: drawn.title.slice(drawn.title.indexOf(": ") + 2),
       facts: [{ key: PANEL_WORDS.readBy, value: joined(names((p) => table.find((r) => r.name === (text(p.label) || "Unnamed"))?.reads.includes(id) === true)) }],
       mayOpenSource: at.rights?.has("add_ingest_files") === true,
+      // A file a pipeline can be started from: a recorded one, for a holder of Edit pipelines (slice 3).
+      fromSourceHref: at.addHref && !id.includes("/") ? `${at.addHref}&${new URLSearchParams({ source: id }).toString()}` : null,
     };
   }
   const writes = (p: DrawnPipeline): boolean => table.find((r) => r.name === (text(p.label) || "Unnamed"))?.writes.includes(id) === true;

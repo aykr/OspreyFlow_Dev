@@ -89,7 +89,7 @@ DRAWN_ROWS: dict[str, str] = {
     "DM48": DRAWN_KEYBOARD_NAME,
     "DM49": DRAWN_SCRIPTS_OFF_NAME,
     # The whole domain model on the map (batch 1, slice 2; ruling R9).
-    **{f"DM{n}": DRAWN_NAME for n in range(50, 54)},
+    **{f"DM{n}": DRAWN_NAME for n in range(50, 57)},
 }
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 #: The page's own path, the row's route since slice GS2.
@@ -138,7 +138,7 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "no line between two pipelines, order stored or not": ("DM29",),
     "O13 (a): without add_ingest_files, the files as named, no sources read": ("DM30",),
     "O13 (a): with it, the registered names, read once": ("DM31",),
-    "no pipeline: no figure": ("DM32",),
+    "no pipeline: the sources, the model and Add a pipeline drawn, no line": ("DM32",),
     "past the cap: nothing drawn, said, the table whole": ("DM33",),
     "every refusal is DM8's sentence, nothing drawn": ("DM34",),
     "a failed read: the alert, no drawing": ("DM35",),
@@ -162,6 +162,10 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the model read as the person from the dataset's own ontology (R9)": ("DM51",),
     "a type only a hidden pipeline writes: not mapped yet, no line, not counted": ("DM52",),
     "a model that could not be read: said, the pipelines' types drawn, no count": ("DM53",),
+    # Add a pipeline (batch 1, slice 3; the gaps' rows 18 and 20).
+    "Add a pipeline closes the pipelines' column, and is a plain link too": ("DM54",),
+    "Add a pipeline only with Edit pipelines": ("DM55",),
+    "a source chosen: Add a pipeline from this source, Connect with its file": ("DM56",),
 }
 
 #: A row that is a duty of the page with no counterpart in a source says so, with a reason; no other row may.

@@ -82,7 +82,7 @@ functions:
     name: "Studio: dataset map"
     where: "does not exist (no file; grep -ri \"dataset map\" apps/workspace/src/ finds only \"dataset maps\" in a ModelTab sentence); the drawing (GOV.UK tree): apps/pages/server/views/datasetMapDrawing.ts and tree-govuk/studio/dataset-map-drawing.njk (DM1); the detail panel and its actions: apps/pages/server/views/datasetMapPanel.ts, through IS4e's pipelineActions.ts (DM2)"
     slice: "IS3"
-    scenario: "DM1, DM2, DM3, DM4, DM5, DM6, DM7, DM8, DM9, DM10, DM11, DM12, DM13, DM14, DM15, DM16, DM17, DM18, DM19, DM20, DM21, DM22, DM23, DM24, DM25, DM26, DM27, DM28, DM29, DM30, DM31, DM32, DM33, DM34, DM35, DM36, DM37, DM38, DM39, DM40, DM41, DM42, DM43, DM44, DM45, DM46, DM47, DM48, DM49, DM50, DM51, DM52, DM53, DL35, DL36, DL37, DL38, DL39, DL40, DL41, DL42, DL43, DL44, DL45, DL46, DL47, DL48, DL49, DL50"
+    scenario: "DM1, DM2, DM3, DM4, DM5, DM6, DM7, DM8, DM9, DM10, DM11, DM12, DM13, DM14, DM15, DM16, DM17, DM18, DM19, DM20, DM21, DM22, DM23, DM24, DM25, DM26, DM27, DM28, DM29, DM30, DM31, DM32, DM33, DM34, DM35, DM36, DM37, DM38, DM39, DM40, DM41, DM42, DM43, DM44, DM45, DM46, DM47, DM48, DM49, DM50, DM51, DM52, DM53, DM54, DM55, DM56, DL35, DL36, DL37, DL38, DL39, DL40, DL41, DL42, DL43, DL44, DL45, DL46, DL47, DL48, DL49, DL50"
     route: "/studio/dataset-map"
     status: "built"
   - id: studio-pipeline-canvas

@@ -82,6 +82,8 @@
 {{ intro() }}
 <p class="govuk-body">{{ mapWords.empty }}</p>
 </section>
+{#- With no pipeline the map is drawn all the same (batch 1, slice 3): the sources, the model and Add a pipeline. -#}
+{% include "studio/dataset-map-drawing.njk" %}
 {% elif dm.kind == "refused" %}
 <p class="govuk-body" role="note">{{ mapWords.refused }}</p>
 {% elif dm.kind == "unreadable" %}

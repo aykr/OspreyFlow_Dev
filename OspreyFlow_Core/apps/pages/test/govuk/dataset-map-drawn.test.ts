@@ -191,7 +191,8 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
     const html = (await w.get(PATH)).text;
     expect(html).toContain('<figure class="dataset-map-drawing"');
     // The seeded shape's 65, and the fake deployment's three model types no seeded pipeline writes (slice 2: the whole model).
-    expect(boxes(html)).toHaveLength(68);
+    // And Add a pipeline (slice 3).
+    expect(boxes(html)).toHaveLength(69);
   });
 
   it("DM34: every refusal is DM8's one sentence, with no box, no line and no name", async () => {
