@@ -45,6 +45,8 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { CENSUS, DOCUMENT_WORDS, REQUIRED, documentView } from "../../server/views/documentWords.js";
+import { typeWords } from "../../server/views/entityTypeWords.js";
+import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
@@ -425,7 +427,7 @@ function markProblems(html: string, d: Doc): string[] {
   if (!table) return [...found, "the page has no table of marked words"];
   if (table.caption !== DOCUMENT_WORDS.caption) found.push(`the caption is ${JSON.stringify(table.caption)}`);
   if (JSON.stringify(table.columns) !== JSON.stringify(DOCUMENT_WORDS.columns)) found.push(`the columns are ${JSON.stringify(table.columns)}`);
-  const want = spans.map((s) => ({ words: placed(d, s) ? wordsOf(d.text, s) : DOCUMENT_WORDS.notInText, type: s.entity_type, how: HOW[s.provenance_state] }));
+  const want = spans.map((s) => ({ words: placed(d, s) ? wordsOf(d.text, s) : DOCUMENT_WORDS.notInText, type: typeWords(s.entity_type), how: HOW[s.provenance_state] }));
   const said = mainText(html).includes(DOCUMENT_WORDS.someNotPlaced);
   if (said !== spans.some((s) => !placed(d, s))) found.push(`the page ${said ? "says" : "does not say"} that some marked words are not in the text`);
   if (JSON.stringify(table.rows) !== JSON.stringify(want)) found.push(`the rows are ${JSON.stringify(table.rows)}, not ${JSON.stringify(want)}`);
@@ -491,7 +493,7 @@ const callProblems = (made: string[], want: string[]): string[] => (JSON.stringi
 
 // ------------------------------------------------------------------------------------------------ the sources
 
-const SOURCES = ["server/document.ts", "server/views/documentWords.ts", "tree-govuk/document.njk"];
+const SOURCES = ["server/document.ts", "server/views/documentWords.ts", "views/document.njk"];
 const sourcesOfThePage = (): { name: string; text: string }[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 /** The page does not choose what is drawn: no call in its code removes, cuts, sorts or turns a span round (decision 5). The census's own
@@ -691,7 +693,7 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
     expect(/<title>([^<]*)<\/title>/.exec(res.text)?.[1]).toContain("A document with no title");
   });
 
-  it("DR9: hidden, in another case, missing, no level, another unit, no right: the very page of a path nothing serves, after one call", async () => {
+  it("DR9: hidden, in another case, missing, no level, another unit: the very page of a path nothing serves, after one call (no right: its words)", async () => {
     const w = await world();
     const unknown = await getAs(w, NOWHERE);
     expect(unknown.status).toBe(404);
@@ -710,9 +712,13 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
       expect(refusalProblems(res, unknown), `${caseId} ${documentId}`).toEqual([]);
       expect(calls(w.conduit), `${caseId} ${documentId}`).toEqual([`GET ${readerOf(caseId, documentId)}`]);
     }
+    // No right: since 0.7.5 (REQ-044, slice D1) the route's 403 right_required names the right (a 403), never "Page not found"; it is
+    // true of the person whatever the case. document-ux.test.ts DX3 holds the words.
     const unrighted = await world({ rights: [] });
     const res = await getAs(unrighted, pageOf(CASE, LEDGER.id));
-    expect(refusalProblems(res, await getAs(unrighted, NOWHERE))).toEqual([]);
+    expect(res.status).toBe(403);
+    expect(mainText(res.text)).toContain(RIGHT_NEEDED_WORDS.happened("investigate", DOCUMENT_WORDS.rightDoing));
+    expect(mainText(res.text)).not.toContain("Page not found");
     const odd = await world({ reader_answer: { status: 403, body: { detail: "this needs the viewer level on the case" } } });
     expect(refusalProblems(await getAs(odd, pageOf(CASE, LEDGER.id)), await getAs(odd, NOWHERE))).toEqual([]);
     const queries = [
@@ -974,8 +980,9 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
         ["a span's words doubled", real.replace("<mark>Ada Quill</mark>", "<mark>Ada Quill</mark>Ada Quill"), LEDGER],
         ["a span the page was not sent drawn", real.replace("Brook Vale", "<mark>Brook Vale</mark>"), LEDGER],
         ["a span whose place is not in the text left unsaid", stale.replace(DOCUMENT_WORDS.someNotPlaced, ""), STALE],
-        ["a span whose place is not in the text drawn as other words", stale.replace(`<th scope="row">${DOCUMENT_WORDS.notInText}</th>`, '<th scope="row">board.</th>'), STALE],
-        ["a row of the table dropped", real.replace(/<tr><th scope="row">Harbour Board<\/th>[\s\S]*?<\/tr>/, ""), LEDGER],
+        // The table component's own markup (0.7.5 batch 3, slice D1): a row's classes and its first cell's.
+        ["a span whose place is not in the text drawn as other words", stale.replace(new RegExp(`(<th scope="row"[^>]*>)${DOCUMENT_WORDS.notInText}</th>`), "$1board.</th>"), STALE],
+        ["a row of the table dropped", real.replace(/<tr\b[^>]*>\s*<th scope="row"[^>]*>Harbour Board<\/th>[\s\S]*?<\/tr>/, ""), LEDGER],
         ["overlapping spans each marked, the overlap doubled", overlap.replace("<mark>Harbour Board</mark>", "<mark>Harbour Board</mark><mark>Board</mark>"), OVERLAP],
         ["touching spans joined", overlap.replace("<mark>Ada</mark><mark>Quill</mark>", "<mark>AdaQuill</mark>"), OVERLAP],
         ["a line break lost", overlap.replace("<br>", " "), OVERLAP],
@@ -1068,8 +1075,8 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
       const planted = (name: string, change: (text: string) => string): { name: string; text: string }[] => sources.map((s) => (s.name === name ? { ...s, text: change(s.text) } : s));
       expect(choosingProblems(planted("server/views/documentWords.ts", (t) => `${t}\nconst x = [].filter(Boolean);\n`))).not.toEqual([]);
       expect(choosingProblems(planted("server/views/documentWords.ts", (t) => `${t}\nconst y = "".slice(0, 4000);\n`))).not.toEqual([]);
-      expect(choosingProblems(planted("tree-govuk/document.njk", (t) => t.replace("in view.rows %}", 'in view.rows | sort(attribute="type") %}')))).not.toEqual([]);
-      expect(choosingProblems(planted("tree-govuk/document.njk", (t) => t.replace("{{ line }}", "{{ line | truncate(40) }}")))).not.toEqual([]);
+      expect(choosingProblems(planted("views/document.njk", (t) => t.replace("in view.rows %}", 'in view.rows | sort(attribute="type") %}')))).not.toEqual([]);
+      expect(choosingProblems(planted("views/document.njk", (t) => t.replace("{{ line }}", "{{ line | truncate(40) }}")))).not.toEqual([]);
     });
 
     it("DR19: the fixture Conduit refuses what the real routes refuse, in their order", async () => {

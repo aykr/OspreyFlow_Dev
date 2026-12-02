@@ -44,7 +44,7 @@ const dom = (html: string): Document => new JSDOM(html).window.document;
 /** The add form posted as a browser posts it, multipart, its token first, then the fields and the file. */
 async function postAdd(page: OpenedPage, fields: Record<string, string>, file?: { name: string; data: Buffer }): Promise<OpenedPage> {
   const parts = [["_csrf", csrfFromPage(page.html)], ...Object.entries(fields)].map(([name, value]) => `--${BOUNDARY}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`);
-  const chunks = [Buffer.from(parts.join(""))];
+  const chunks: Buffer[] = [Buffer.from(parts.join(""))];
   const named = file ?? { name: "", data: Buffer.alloc(0) };
   chunks.push(Buffer.from(`--${BOUNDARY}\r\nContent-Disposition: form-data; name="file"; filename="${named.name}"\r\nContent-Type: image/png\r\n\r\n`), named.data, Buffer.from(`\r\n--${BOUNDARY}--\r\n`));
   const res = await request(page.app).post(`/cases/document?case=${CASE}`).set("Cookie", page.cookie).set("Content-Type", `multipart/form-data; boundary=${BOUNDARY}`).send(Buffer.concat(chunks));

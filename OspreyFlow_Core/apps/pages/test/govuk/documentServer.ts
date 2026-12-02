@@ -178,7 +178,7 @@ export const ADD_TAB_ORDER = [
   ...GLASS_PLACE_STOPS,
   "button: Sign out",
   "a: Your account",
-  "input#marking-1",
+  "input#marking",
   "input#legal-basis",
   "input#file-to-add",
   "button: Add the file",
