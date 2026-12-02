@@ -29,6 +29,9 @@ import { DEPOT_VISITS, HIDDEN_RETURNS, SUPPLIER_ORDERS, item, node, reader, reci
 import { ALL_RIGHTS, CASE_ID, DATASET, caseRow, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
+import { submit } from "../kit/scriptsOff.js";
+import { checkPage } from "../kit/pageRules.js";
+import { worldPage } from "../support/worldPage.js";
 
 const open: World[] = [];
 async function make(me: Person): Promise<World> {
@@ -329,5 +332,57 @@ describe("Add a pipeline on the map (batch 1, slice 3; gaps rows 18 and 20)", ()
     const radio = doc.querySelector<HTMLInputElement>("input[name='source_file'][value='orders.csv']");
     const typed = doc.querySelector<HTMLInputElement>("input[name='source_typed']");
     expect(radio?.hasAttribute("checked") === true || typed?.getAttribute("value") === "orders.csv").toBe(true);
+  });
+});
+
+describe("the drawing leads the map, its detail beside it (batch 1, slice 4; gaps rows 15, 19 and 20)", () => {
+  const boxClass = (html: string, key: string): string => new RegExp(`<a class="([^"]*)" id="box-[^"]*" data-key="${key.replace(/[.:]/g, "\\$&")}"`).exec(figureOf(html))?.[1] ?? "";
+  const lineClass = (html: string, from: string, to: string): string => new RegExp(`<path class="([^"]*)" data-from="${from.replace(/[.:]/g, "\\$&")}" data-to="${to.replace(/[.:]/g, "\\$&")}"`).exec(figureOf(html))?.[1] ?? "";
+
+  it("DM57: the drawing comes first, before the table of pipelines, the order and the load", async () => {
+    const w = await make(reader());
+    const html = (await w.get(PATH)).text;
+    const at = (needle: string): number => html.indexOf(needle);
+    expect(at('<figure class="dataset-map-drawing"')).toBeGreaterThan(0);
+    expect(at('<figure class="dataset-map-drawing"')).toBeLessThan(at("Pipelines loading"));
+    expect(at('<figure class="dataset-map-drawing"')).toBeLessThan(at("Load this dataset"));
+  });
+
+  it("DM58: the chosen box's detail is beside the drawing; the box is marked, what it joins stays, the rest is faded", async () => {
+    const w = await make(reader());
+    const html = (await w.get(`${PATH}&chosen=pipeline:r-depot-visits`)).text;
+    const layout = /<div class="dataset-map-layout">([\s\S]*?)<\/aside>/.exec(html)?.[1] ?? "";
+    expect(layout).toContain('<figure class="dataset-map-drawing"');
+    expect(layout).toContain('<aside class="dataset-map-panel" id="detail"');
+    expect(boxClass(html, "pipeline:r-depot-visits")).toContain("dataset-map-drawing__box--chosen");
+    // What it reads and writes stays; what it does not touch is faded.
+    for (const joined of ["source:visits.csv", "type:Location", "type:Delivery", "link:AT"]) expect(boxClass(html, joined)).not.toContain("--faded");
+    for (const apart of ["pipeline:r-supplier-orders", "source:orders.csv", "type:Organisation", "link:SUPPLIED_BY"]) expect(boxClass(html, apart)).toContain("dataset-map-drawing__box--faded");
+    expect(lineClass(html, "pipeline:r-depot-visits", "type:Location")).not.toContain("--faded");
+    expect(lineClass(html, "pipeline:r-supplier-orders", "type:Organisation")).toContain("dataset-map-drawing__line--faded");
+    // Nothing is faded with no box chosen.
+    expect((await w.get(PATH)).text).not.toContain("--faded");
+  });
+
+  it("DM59: a filter narrows the pipelines drawn and says what it leaves out; the table below still lists every pipeline", async () => {
+    const w = await make(reader());
+    const html = (await w.get(`${PATH}&pipelines=orders`)).text;
+    const drawn = boxes(html).filter((b) => b.key.startsWith("pipeline:")).map((b) => b.key);
+    expect(drawn).toEqual(["pipeline:r-supplier-orders"]);
+    expect(textOf(html)).toContain("Showing 1 of the 2 pipelines you can see: those whose name holds “orders”.");
+    expect(html).toMatch(/<a[^>]*href="[^"]*dataset-map\?case=[^"]*"[^>]*>Show every pipeline<\/a>/);
+    expect([...tableOf(html).matchAll(/<th scope="row"/g)]).toHaveLength(2);
+    // Unfiltered, nothing is said of a filter.
+    expect(textOf((await w.get(PATH)).text)).not.toContain("Showing");
+  });
+
+  it("DM60: the filter works with scripts off, and the map keeps every every-page rule", async () => {
+    const w = await make(reader());
+    const page = await worldPage(w, PATH);
+    await checkPage(page);
+    const filtered = await submit(page, { button: "Filter the pipelines" }, { pipelines: "visits" });
+    expect(boxes(filtered.html).filter((b) => b.key.startsWith("pipeline:")).map((b) => b.key)).toEqual(["pipeline:r-depot-visits"]);
+    await checkPage(filtered);
+    await checkPage(await worldPage(w, `${PATH}&chosen=pipeline:r-depot-visits`));
   });
 });
