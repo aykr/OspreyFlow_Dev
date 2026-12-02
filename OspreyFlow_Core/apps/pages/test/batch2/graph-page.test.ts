@@ -69,6 +69,20 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
     expect(html.indexOf('href="#live-matrix"')).toBeLessThan(html.indexOf('id="graph"'));
   });
 
+  it("B2L5: the main controls, the ranking by a measure and Communities, are reached from links above the canvas (REQ-033)", async () => {
+    const page = await openPage(GRAPH, { recording: "graph" });
+    const main = mainOf(page.html);
+    const entries = linksIn(main.querySelector("#live-graph-jumps"));
+    expect(entries).toEqual([
+      ["Matrix view: the graph as two tables", "#live-matrix"],
+      ["Ranking: measures such as betweenness", "#live-metrics"],
+      ["Communities", "#live-graph-communities"],
+    ]);
+    for (const [, href] of entries) expect(main.querySelector(href), href).not.toBeNull();
+    const html = main.innerHTML;
+    expect(html.indexOf('id="live-graph-jumps"')).toBeLessThan(html.indexOf('id="graph"'));
+  });
+
   it("B2L4: with scripts off, the page says how to see the case's graph as tables, and links there", async () => {
     const page = await openPage(GRAPH, { recording: "graph" });
     const said = mainOf(page.html).querySelector("#live-graph-scripts-off");
