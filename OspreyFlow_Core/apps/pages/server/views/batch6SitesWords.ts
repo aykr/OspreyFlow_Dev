@@ -19,3 +19,17 @@ export const SITE_LIST_WORDS = {
   rightNeeded: (right: string): string => `You need the right “${right}” to see this case's site plans.`,
   askAdmin: "Ask an administrator to give you the right, then try again.",
 } as const;
+
+/** Slice S2: adding a site plan, the upload-and-calibrate page (`/cases/sites?case=…&add=1`). */
+const STEPS = ["Upload the plan's picture", "Place its four corners on the map", "Draw its grid"] as const;
+
+export const SITE_ADD_WORDS = {
+  title: "Add a site plan",
+  lede: "A site plan is a picture of a site, placed on the map by its four corners, with a grid whose cells are places in this case.",
+  stepsHeading: "The steps",
+  steps: STEPS,
+  upload: "Upload and continue",
+  nextStep: (n: 2 | 3): string => `Step ${n} of 3: ${STEPS[n - 1].toLowerCase()}.`,
+  needsEdit: "You need the right “Edit graph” to add a site plan.",
+  toList: "Back to the site plans",
+} as const;
