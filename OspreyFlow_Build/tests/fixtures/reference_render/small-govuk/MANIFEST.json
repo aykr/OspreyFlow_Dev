@@ -62,8 +62,8 @@
     },
     {
       "path": "realm.json",
-      "sha256": "42dc057e482739377f16b46afabf085e7c6365a7be2c324f84789ec48d31d4a5",
-      "size": 8351
+      "sha256": "997ab6f151e686d02437d00b0a4c0dac165f15255dabe2374acfe9b640d01c63",
+      "size": 6090
     },
     {
       "path": "versions.lock",

@@ -347,7 +347,8 @@ def test_registering_twice_changes_nothing_and_keeps_the_same_password(
 
     _register(env)
 
-    assert len(keycloak.clients) == 1, "the sign-in client once (the launcher's is retired)"
+    # No client of its own: the launcher's and the guided set-up's are retired (R12).
+    assert len(keycloak.clients) == 0, "no sign-in client of its own added"
     assert len(keycloak.users) == 1
     assert _env_values(env)["OSPREY_DEMO_ADMIN_PASSWORD"] == first
     assert keycloak.passwords[DEMO_ADMIN_SUBJECT] == first
@@ -939,7 +940,7 @@ def test_a_fresh_realm_gives_the_glass_no_refresh_token_and_leaves_the_conduits_
     token exchange) are not given it."""
     clients = {c["clientId"]: c for c in render_realm(_config())["clients"]}
     assert clients["osprey-glass"]["attributes"]["use.refresh.tokens"] == "false"
-    for other in ("osprey-conduit", "osprey-unprivileged", "osprey-harness"):
+    for other in ("osprey-conduit", "osprey-unprivileged"):
         assert "use.refresh.tokens" not in (clients[other].get("attributes") or {}), other
 
 

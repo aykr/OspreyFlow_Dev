@@ -2,8 +2,8 @@
 
 `06_DECISIONS.md` ADR-051. A realm import runs only when Keycloak first starts against an empty
 database, so a deployment applied before the launcher had a sign-in holds a realm with no
-`osprey-launcher` or `osprey-harness` client and no `osprey-demo-admin` subject, and re-rendering
-`realm.json` changes nothing there. This registers them through the admin API, from the **same
+`osprey-demo-admin` subject, and re-rendering `realm.json` changes nothing there. This registers
+it through the admin API, from the **same
 rendered realm** a fresh `apply --demo-analyst` builds (`harness.realm.render_realm`), so a running
 deployment cannot drift from a new one.
 
@@ -30,7 +30,6 @@ from harness.realm import (
     DEMO_ENGINEER_SUBJECT,
     DEMO_REPORT_VIEWER_SUBJECT,
     GLASS_CLIENT_ID,
-    HARNESS_CLIENT_ID,
     LOGIN_THEME_NAME,
     PAGES_CLIENT_ID,
     PAGES_CLIENT_SECRET_KEY,
@@ -139,11 +138,6 @@ def register(*, issuer: str, realm: str, env_path: Path, config: OspreyConfig) -
     rendered = render_realm(config, realm_name=realm, demo_analyst=True)
     (admin,) = [u for u in rendered["users"] if u["username"] == DEMO_ADMIN_SUBJECT]
     lines = ensure_identity(issuer=issuer, realm=realm, token=token, config=config, values=values)
-    (client,) = [c for c in rendered["clients"] if c["clientId"] == HARNESS_CLIENT_ID]
-    lines.append(
-        f"sign-in client {HARNESS_CLIENT_ID}: "
-        + keycloak_admin.ensure_client(issuer=issuer, realm=realm, token=token, client=client)
-    )
     lines.append(
         f"account {DEMO_ADMIN_SUBJECT}: "
         + keycloak_admin.ensure_user(issuer=issuer, realm=realm, token=token, user=admin)

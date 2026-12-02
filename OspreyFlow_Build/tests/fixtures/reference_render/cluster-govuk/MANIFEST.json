@@ -77,8 +77,8 @@
     },
     {
       "path": "values.yaml",
-      "sha256": "8b4bbbc6cb5b025ac460f8dbb4e94be5b4383bd343e3427220ef9873efc1af12",
-      "size": 84216
+      "sha256": "fda300bae2ab21a7903f30e747bb5547f6b8c566599411e3e6f73243e83877d6",
+      "size": 81691
     },
     {
       "path": "versions.lock",
