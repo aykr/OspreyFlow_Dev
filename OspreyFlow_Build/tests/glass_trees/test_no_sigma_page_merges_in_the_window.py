@@ -156,7 +156,7 @@ def test_the_check_reads_the_real_budget_module_as_sigma_and_a_real_page_module_
     assert "modules/studio-frame.ts" not in drawing
     # A drawing module's page entry is a module too, and read as Sigma's (slice GG2b's saved view page).
     assert "modules/graph/saved-view.page.ts" in drawing
-    assert "studio-frame.ts" in (PAGES / "tree-govuk" / "studio" / "frame.njk").read_text(encoding="utf-8"), "a real mount to read"
+    assert "studio-frame.ts" in (PAGES / "views" / "studio" / "frame.njk").read_text(encoding="utf-8"), "a real mount to read"
 
 
 # ------------------------------------------------------------------------- planted in a copy of the real page service
