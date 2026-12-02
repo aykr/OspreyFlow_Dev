@@ -15,7 +15,7 @@
 <div role="alert"><p>{{ words.failed }} <a href="{{ view.figures.href }}">{{ view.figures.text }}</a></p></div>
 {% else %}
 <p id="dashboard-status" role="status" aria-live="polite"></p>
-<p id="dashboard-needs-script">{{ words.needsScript }} <a href="{{ view.figures.href }}">{{ view.figures.text }}</a></p>
+<p><span id="dashboard-needs-script">{{ words.needsScript }}</span> <a href="{{ view.figures.href }}">{{ view.figures.text }}</a></p>
 <div class="embedded-dashboard" id="dashboard-mount"></div>
 {% endif %}
 {% else %}
@@ -26,6 +26,7 @@
 <ul>
 {% for link in view.links %}<li>{% if link.current %}<strong aria-current="page">{{ link.title }}</strong>{% else %}<a href="{{ link.href }}">{{ link.title }}</a>{% endif %}</li>
 {% endfor %}</ul>
+{% if view.all %}<p><a href="{{ view.all }}">{{ words.all }}</a></p>{% endif %}
 {% else %}
 {{ emptyState({ text: words.empty, next: view.next }) }}
 {% endif %}

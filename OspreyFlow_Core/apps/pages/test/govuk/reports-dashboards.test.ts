@@ -166,9 +166,9 @@ const PASS = "POST /v1/reports/dashboards/harbour-weekly/guest-token";
 const CHOSEN = "/reports/dashboards?case=c-harbour&dashboard=harbour-weekly";
 const ORIGIN = "https://dashboards.example.test";
 
-/** The policy's directives by name, from the served header. */
+/** The policy's directives by name, from the served header; each response's own nonce written as one word, so two compare. */
 function policyOf(page: OpenedPage): Map<string, string> {
-  const header = String(page.res.headers["content-security-policy"] ?? "");
+  const header = String(page.res.headers["content-security-policy"] ?? "").replace(/'nonce-[^']*'/g, "'nonce'");
   return new Map(header.split(";").map((d) => d.trim()).filter(Boolean).map((d) => [d.split(/\s+/)[0] ?? "", d] as const));
 }
 

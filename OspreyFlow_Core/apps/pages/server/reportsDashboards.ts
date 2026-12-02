@@ -29,7 +29,7 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
-import { DASHBOARDS_WORDS, dashboardsHref, figuresLink, readDashboards } from "./views/reportsDashboardsWords.js";
+import { DASHBOARDS_WORDS, dashboardsHref, figuresLink, frameOrigin, policyFramingOnly, readDashboards } from "./views/reportsDashboardsWords.js";
 import type { DashboardLink } from "./views/reportsDashboardsWords.js";
 import { placesFor, rightsOf } from "./views/reportsNav.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
@@ -99,11 +99,38 @@ async function dashboardsGet(req: Request, res: Response): Promise<void> {
     return unreadable(res);
   }
 
-  // A chosen dashboard is drawn in a later slice; until then no address names one.
-  if (slug !== undefined) return notFound(res);
+  const chosen = slug === undefined ? undefined : dashboards.find((d) => d.slug === slug);
+  // Not offered to this person is the same as not there (the route's own 404 says the same): nothing more is asked.
+  if (slug !== undefined && chosen === undefined) return notFound(res);
   const places = caseId === undefined ? [] : placesFor(servedPaths(req), await rightsFor(conduit), caseId, "dashboards");
-  const links = dashboards.map((d) => ({ title: d.title, href: dashboardsHref(caseId, d.slug), current: false }));
-  return draw(res, 200, { kind: "list", places, links, next: figuresLink(caseId, "none") });
+  const links = dashboards.map((d) => ({ title: d.title, href: dashboardsHref(caseId, d.slug), current: d.slug === slug }));
+  if (chosen === undefined) {
+    return draw(res, 200, { kind: "list", places, links, next: figuresLink(caseId, "none") });
+  }
+
+  // The frame's one address, from the route the script will ask: the pass it comes with is dropped here, unread and unkept.
+  const pass = await ask(conduit, { method: "POST", path: v1("reports", "dashboards", chosen.slug, "guest-token") });
+  if (pass?.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, pass.json, "") });
+  const passRight = pass === undefined ? undefined : rightRequired(pass.status, pass.json);
+  if (passRight !== undefined) return draw(res, 403, { kind: "right", problem: rightNeeded(passRight, DASHBOARDS_WORDS.doing, RIGHTS_HELP) });
+  if (pass !== undefined && pass.status >= 400 && pass.status < 500) return notFound(res);
+  const origin = pass?.status === 200 ? frameOriginOf(pass.json) : undefined;
+  const view = { kind: "chosen", chosen, places, links, figures: figuresLink(caseId, "script"), all: dashboardsHref(caseId) };
+  if (origin === undefined) {
+    if (pass?.status === 200) settings.log("pages: dashboards: the Conduit's answer named no address a dashboard can be framed from (502)");
+    return draw(res, 502, { ...view, failed: true });
+  }
+  const policy = res.getHeader("Content-Security-Policy");
+  if (typeof policy === "string") res.setHeader("Content-Security-Policy", policyFramingOnly(policy, origin));
+  const pageData = JSON.stringify({ page: DASHBOARDS_ID, dashboard: chosen.slug, title: chosen.title, origin }).replace(/</g, "\\u003c");
+  draw(res, 200, view, { pageData });
+}
+
+/** The address of a pass's answer (`{token, uuid, superset_origin}`), only when the whole answer is that shape. */
+function frameOriginOf(body: unknown): string | undefined {
+  if (typeof body !== "object" || body === null) return undefined;
+  const { token, uuid, superset_origin: origin } = body as Record<string, unknown>;
+  return typeof token === "string" && token !== "" && typeof uuid === "string" && uuid !== "" ? frameOrigin(origin) : undefined;
 }
 
 async function rightsFor(conduit: Conduit): Promise<ReadonlySet<string> | undefined> {

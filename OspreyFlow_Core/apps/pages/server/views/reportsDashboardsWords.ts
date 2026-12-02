@@ -18,6 +18,7 @@ export const DASHBOARDS_WORDS = {
   needsScript: "This dashboard is drawn by a script, and your browser is not running scripts on this page.",
   figuresCase: "See this case's figures, drawn without a script",
   figuresNoCase: "Choose a case to see its figures, drawn without a script",
+  all: "See all your dashboards",
   /** The page's script, as it draws. */
   drawing: "Drawing the dashboard…",
   drawn: "The dashboard is drawn below.",
