@@ -55,6 +55,9 @@ PAGE_TESTS = {
     "govuk/studio-source-register.test.ts": PAGES / "test" / "govuk" / "studio-source-register.test.ts",
     "govuk/keyboard/studio-sources.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "studio-sources.spec.ts",
     "govuk/scripts-off/studio-sources.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "studio-sources.spec.ts",
+    # Batch 1 of 0.7.5, slice 7b: the files loaded but not registered, registered in one step.
+    "govuk/studio-sources-register-files.test.ts": PAGES / "test" / "govuk" / "studio-sources-register-files.test.ts",
+    "govuk/keyboard/studio-batch1.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "studio-batch1.spec.ts",
 }
 
 SECTION = "## Scenario SN"
@@ -65,7 +68,7 @@ ID = re.compile(r"^SN\d+$")
 TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(SN\d+)\b""")
 NONE_PREFIX = "none:"
 #: The rows that are a duty of the page with no counterpart in the React screen; no other row may cite none.
-PAGE_ONLY = {"SN10", "SN19", "SN22", "SN30", "SN32", "SN43", "SN45", "SN46"}
+PAGE_ONLY = {"SN10", "SN19", "SN22", "SN30", "SN32", "SN43", "SN45", "SN46", *(f"SN{n}" for n in range(47, 58))}
 #: What the brief asks of the page, each line with its rows: a line with no row is a behaviour nobody will build or test.
 BRIEF: dict[str, tuple[str, ...]] = {
     "the registered sources as a table with five columns": ("SN1",),
@@ -117,6 +120,18 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "the registration by keyboard, React's register case and the six connector cases (rule 13)": ("SN44",),
     "the registration with scripts off": ("SN45",),
     "the row: route /studio/sources, listed once": ("SN46",),
+    # Batch 1 of 0.7.5, slice 7b (the design of 16 November, §5.2; gaps row 14a): the loaded files registered in one step.
+    "the files loaded but not registered, named on the list": ("SN47",),
+    "one form: each file's own governance": ("SN48",),
+    "each ticked file one POST of exactly its answers": ("SN49",),
+    "a missing answer sends no file": ("SN50",),
+    "one file refused, another taken: each said": ("SN51",),
+    "the one-step registration's access control (rule 4)": ("SN52",),
+    "the folder's read failed: said, never none": ("SN53",),
+    "the one-step registration with scripts off": ("SN54",),
+    "the one-step registration's anti-forgery": ("SN55",),
+    "a marking above the registrant's clearance": ("SN56",),
+    "the one-step registration by keyboard (rule 13)": ("SN57",),
 }
 FORBIDDEN = re.compile(r"\brecipe|target\s+model", re.IGNORECASE)
 

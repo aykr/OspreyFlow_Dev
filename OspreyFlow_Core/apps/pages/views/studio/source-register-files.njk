@@ -1,0 +1,54 @@
+{#- The files loaded but not registered, registered in one step (batch 1, slice 7b; the design of 16 November, §5.2; gaps row 14a;
+    scenario SN, rows SN47 to SN56): one form, each file under its own heading with its own name, marking, handling code,
+    originator, owning unit and legal basis, every file ticked to register until unticked. A plain form that carries the anti-forgery
+    token and the case: complete without a script. Each field shows its own message, and the summary links to it (REQ-008).
+    The words are `server/views/sourceRegisterFilesWords.ts`'s; written against the pack's named components (the seam check). -#}
+{% extends "studio/frame.njk" %}
+{% from "ui/backLink.njk" import backLink as filesBack %}
+{% from "ui/errorSummary.njk" import errorSummary as filesErrors %}
+{% from "ui/notification.njk" import notification as filesBanner %}
+{% from "ui/checkboxes.njk" import checkboxes as filesTake %}
+{% from "ui/textField.njk" import textField as filesText %}
+{% from "ui/textarea.njk" import textarea as filesTextarea %}
+{% from "ui/radios.njk" import radios as filesRadios %}
+{% from "ui/select.njk" import select as filesSelect %}
+{% from "ui/button.njk" import button as filesButton %}
+{% block place %}
+{% if fv.kind == "refused" %}
+{#- A refusal by the right, the gate or the role: the one sentence, and nothing of the folder. -#}
+<p role="note">{{ fv.problem }}</p>
+{% else %}
+{{ filesBack({ href: fv.back, text: fw.back }) }}
+{% if fv.banner %}{{ filesBanner({ kind: "success", title: fw.bannerTitle, text: fv.banner }) }}{% endif %}
+<h2>{{ fw.heading }}</h2>
+{% if fv.kind == "unreadable" or fv.kind == "stopped" %}
+<p role="alert">{{ fv.problem }}</p>
+{% elif fv.entries | length == 0 %}
+<p>{{ fw.noneLeft }}</p>
+{% else %}
+{% if fv.errors | length > 0 %}{{ filesErrors({ errors: fv.errors }) }}{% endif %}
+<p>{{ fw.pageIntro }}</p>
+<form method="post" action="/studio/sources" novalidate>
+<p>{{ fw.refreshNote }}</p>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="action" value="register-files">
+{% for e in fv.entries %}
+<section class="studio-register-file" aria-labelledby="register-file-{{ e.n }}">
+<h3 id="register-file-{{ e.n }}">{{ e.file }}</h3>
+<input type="hidden" name="location-{{ e.n }}" value="{{ e.location }}">
+{{ filesTake({ name: "take-" + e.n, legend: fw.takeLegend(e.file), items: [{ value: "yes", text: fw.take, checked: e.take }], error: fv.errorOf["take-" + e.n] }) }}
+{{ filesText({ name: "name-" + e.n, label: fw.name, value: e.answers.name, error: fv.errorOf["name-" + e.n], width: "medium" }) }}
+{{ filesRadios({ name: "classification-" + e.n, legend: fw.classification, items: e.markings, error: fv.errorOf["classification-" + e.n] }) }}
+{% if fv.codesAsSelect %}{{ filesSelect({ name: "handling_code-" + e.n, label: fw.handlingCode, items: e.codes, error: fv.errorOf["handling_code-" + e.n] }) }}
+{% else %}{{ filesRadios({ name: "handling_code-" + e.n, legend: fw.handlingCode, items: e.codes, error: fv.errorOf["handling_code-" + e.n] }) }}{% endif %}
+{{ filesText({ name: "originator-" + e.n, label: fw.originator, value: e.answers.originator, error: fv.errorOf["originator-" + e.n], width: "medium" }) }}
+{{ filesText({ name: "owning_unit-" + e.n, label: fw.owningUnit, value: e.answers.owning_unit, error: fv.errorOf["owning_unit-" + e.n], width: "medium" }) }}
+{{ filesTextarea({ name: "legal_basis-" + e.n, label: fw.legalBasis, value: e.answers.legal_basis, error: fv.errorOf["legal_basis-" + e.n], rows: 2 }) }}
+</section>
+{% endfor %}
+{{ filesButton({ text: fw.button }) }}
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

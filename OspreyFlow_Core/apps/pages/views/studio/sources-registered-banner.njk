@@ -1,0 +1,3 @@
+{#- The files just registered in one step, said once on the list (batch 1, slice 7b; SN49). -#}
+{% from "ui/notification.njk" import notification as registeredBanner %}
+{% if sv.banner %}{{ registeredBanner({ kind: "success", title: fw.bannerTitle, text: sv.banner }) }}{% endif %}

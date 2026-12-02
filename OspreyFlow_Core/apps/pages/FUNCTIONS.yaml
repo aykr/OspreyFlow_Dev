@@ -66,7 +66,7 @@ functions:
     name: "Studio: Sources (register, source page, governance)"
     where: "apps/workspace/src/ingest/studio/SourcesTab.tsx, useRegisteredSources.ts, apps/workspace/src/ingest/sources/ except ScreeningLists; uses apps/workspace/src/content/AddFiles.tsx"
     slice: "IS5b"
-    scenario: "B1, B2, B3, B13, SN1, SN2, SN3, SN4, SN5, SN6, SN7, SN8, SN9, SN10, SN11, SN12, SN13, SN14, SN15, SN16, SN17, SN18, SN19, SN20, SN21, SN22, SN23, SN24, SN25, SN26, SN27, SN28, SN29, SN30, SN31, SN32, SN33, SN34, SN35, SN36, SN37, SN38, SN39, SN40, SN41, SN42, SN43, SN44, SN45, SN46"
+    scenario: "B1, B2, B3, B13, SN1, SN2, SN3, SN4, SN5, SN6, SN7, SN8, SN9, SN10, SN11, SN12, SN13, SN14, SN15, SN16, SN17, SN18, SN19, SN20, SN21, SN22, SN23, SN24, SN25, SN26, SN27, SN28, SN29, SN30, SN31, SN32, SN33, SN34, SN35, SN36, SN37, SN38, SN39, SN40, SN41, SN42, SN43, SN44, SN45, SN46, SN47, SN48, SN49, SN50, SN51, SN52, SN53, SN54, SN55, SN56, SN57"
     route: "/studio/sources"
     status: "planned"
   # C2 (spec/08) is proposed, not owner-ruled, so it is not a scenario.

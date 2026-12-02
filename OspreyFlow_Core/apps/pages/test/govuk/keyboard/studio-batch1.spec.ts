@@ -1,7 +1,7 @@
 // Batch 1's new Studio actions by keyboard, with scripts on (`CLAUDE.md` rule 13: each new action's author adds its own step):
 // an entity type and a link type added on the Model step (slice 1, ruling R9); Add a pipeline on the map (slice 3); the chosen
 // pipeline's tabs (slice 5) and its database commands opened and closed (ADR-003 Amendment 2, rulings R6 and R22); Back to the
-// dataset map from the editor (slice 8). On the GOV.UK service of `../studioServer.ts`, against the fake Conduit.
+// dataset map from the editor (slice 8); the loaded files registered in one step (slice 7b). On the GOV.UK service of `../studioServer.ts`, against the fake Conduit.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -12,6 +12,9 @@ import { MODEL_PERSON, openModel, seedModel } from "../studioModelWalk.js";
 import { PANEL_PERSON } from "../studioDatasetMapWalk.js";
 import { CASE_ID, DATASET } from "../../support/studioWorld.js";
 import { PIPELINE_ID, startEditorService } from "../../support/pipelineEditorConduit.js";
+import { FILES_CONNECTION, seedRegister } from "../sourceRegisterConduit.js";
+import { SOURCES } from "../studioSourcesConduit.js";
+import { caseRow } from "../../support/studioWorld.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -104,6 +107,44 @@ test.describe("batch 1's Studio actions by keyboard", () => {
         await expect(page.locator("#pipeline-database-commands pre")).toHaveCount(0);
       },
       { ...PANEL_PERSON, rights: [...(PANEL_PERSON.rights ?? []), "read_store_commands"] },
+    );
+  });
+
+  test("SN57 (KB6): from Sources, the loaded files' form is reached, one file's governance given by keyboard, and it alone is registered", async ({ page }) => {
+    await withStudio(
+      assets,
+      async (base, conduit) => {
+        for (const person of conduit.people.values()) {
+          seedRegister(person, {
+            connections: [FILES_CONNECTION],
+            files: { [DATASET]: [{ name: "calls_2026.csv", source_location: "ingest/calls_2026.csv" }, { name: "visits.csv", source_location: "ingest/visits.csv" }] },
+          });
+        }
+        await openStudio(page, base, `/studio/sources?case=${CASE_ID}`);
+        await tabTo(page, page.getByRole("link", { name: "Register these files" }));
+        await page.keyboard.press("Enter");
+        await page.waitForURL(`${base}/studio/sources?case=${CASE_ID}&register=files`);
+        // The second file is not registered this time: its tick taken off by Space.
+        await tabTo(page, page.getByRole("group", { name: "Register visits.csv?" }).getByLabel("Register this file"));
+        await page.keyboard.press("Space");
+        const first = page.getByRole("region", { name: "calls_2026.csv" });
+        await tabTo(page, first.getByRole("group", { name: "Marking" }).getByLabel("OFFICIAL", { exact: true }));
+        await page.keyboard.press("Space");
+        await tabTo(page, first.getByRole("group", { name: "Handling code" }).getByLabel("HC-1: Share within the team"));
+        await page.keyboard.press("Space");
+        await tabTo(page, first.getByLabel("Originator"));
+        await page.keyboard.type("Harbour team");
+        await page.keyboard.press("Tab");
+        await page.keyboard.type("unit-1");
+        await page.keyboard.press("Tab");
+        await page.keyboard.type("Synthetic test basis");
+        await tabTo(page, page.getByRole("button", { name: "Register the files" }));
+        await page.keyboard.press("Enter");
+        await page.waitForURL(`${base}/studio/sources?case=${CASE_ID}`);
+        await expect(page.getByRole("alert")).toContainText("Registered 1 source: calls_2026.csv.");
+        await expect(page.getByRole("region", { name: "Files loaded but not registered" }).getByRole("listitem")).toHaveText(["visits.csv"]);
+      },
+      { cases: [caseRow({ domains: [] })], proposals: [], sources: SOURCES().slice(1) },
     );
   });
 

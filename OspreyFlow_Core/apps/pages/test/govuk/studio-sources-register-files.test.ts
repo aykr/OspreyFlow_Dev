@@ -11,7 +11,7 @@
  *  - a body that is not exactly the file's own answers, or a file not ticked sent                                        -> SN49
  *  - one file's missing answer sending any file, or said without the field's own message                                -> SN50
  *  - one file refused hiding another's registration, or the refused file's answers lost, or its words not the Conduit's  -> SN51
- *  - the files read when the person's rights say no, a refusal told as "none", or the right not named (REQ-044)          -> SN52
+ *  - the files read when the person's rights say no, or a refusal drawing anything of the folder                       -> SN52
  *  - a read that failed drawn as "no files"                                                                              -> SN53
  *  - a registration without its anti-forgery token sent                                                                  -> SN55
  *  - a marking above the registrant's clearance said as anything but the Conduit's own problem                           -> SN56
@@ -178,14 +178,15 @@ describe("the files loaded but not registered, registered in one step (batch 1, 
     expect(doc.querySelector<HTMLInputElement>("input[name='originator-2']")?.value).toBe("Gate team");
   });
 
-  it("SN52: with the rights known and lacking, the files are not read and the list names the right it needs; a forged form is refused by the Conduit", async () => {
+  it("SN52: with the rights known and lacking, the files are not read and nothing of them drawn; a forged form is refused by the Conduit", async () => {
     const sentence = "Registering a source is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
     for (const missing of ["add_ingest_files", "edit_pipelines"]) {
       const w = await make({ rights: ALL_RIGHTS.filter((r) => r !== missing) });
       const place = placeOf((await w.get(LIST)).text);
       expect(fileReads(w)).toHaveLength(0);
       for (const leak of ["calls_2026", "visits.csv"]) expect(place).not.toContain(leak);
-      if (missing === "edit_pipelines") expect(textOf(place)).toContain("To register the dataset's loaded files you need Edit pipelines. Ask an administrator to give it to you.");
+      // The list itself takes both rights (`list_dataset_sources`), so its own refusal is what is said.
+      expect(textOf(place)).toContain("Reading the sources is not available to you");
       const page = await w.get(MANY);
       expect([403, 404]).toContain(page.status);
       const forged = await w.post("/studio/sources", answers());

@@ -11,6 +11,9 @@
  *                                                            default-marking
  *   GET  /studio/sources?case=<case>&register=1&step=…       registering a source, a step at a time (IS5b4,
  *                                                            `sourceRegister.ts`), registered by posting `action` register
+ *   GET  /studio/sources?case=<case>&register=files          the files loaded but not registered, registered in one step
+ *                                                            (batch 1, slice 7b, `sourceRegisterFiles.ts`), by posting `action`
+ *                                                            register-files
  *
  * In the Studio's frame, with Sources as the open place. Every read and write is made as the person (`conduit.ts`) and the Conduit
  * authorises each (rules 3 and 4): the right (to add ingest files, or to schedule pipelines for the pause), the dataset's gate, the
@@ -47,6 +50,9 @@ import { editPost, showEdit } from "./sourceGovernance.js";
 import type { EditWhat } from "./sourceGovernance.js";
 import { GOVERNANCE_WORDS } from "./views/sourceGovernanceWords.js";
 import { registerPost, showStep } from "./sourceRegister.js";
+import { filesPost, showFiles, takeRegisteredBanner, unregisteredFor } from "./sourceRegisterFiles.js";
+import type { Unregistered } from "./sourceRegisterFiles.js";
+import { REGISTER_FILES_WORDS } from "./views/sourceRegisterFilesWords.js";
 import { REGISTER_WORDS, STEPS, answersFrom } from "./views/sourceRegisterWords.js";
 import type { Step } from "./views/sourceRegisterWords.js";
 
@@ -76,6 +82,10 @@ interface ListView {
   listsHref?: string;
   /** Connect, for a new pipeline draft from a file (slice IS5f1). */
   connectHref?: string;
+  /** The files loaded but not registered, offered in one step (batch 1, slice 7b); null when there is nothing to say. */
+  unregistered?: Unregistered | null;
+  /** The files just registered in one step, said once. */
+  banner?: string | null;
 }
 
 interface SourceView {
@@ -122,7 +132,7 @@ const refusedStatus = (reply: Reply | undefined): number | null =>
 // ------------------------------------------------------------------------------------------------------ the list (IS5b1)
 
 function renderList(req: Request, res: Response, frame: Frame, view: ListView, status = 200): void {
-  res.status(status).render("studio/sources", context(req, frame, { title: SOURCES_WORDS.title, sv: view, sw: SOURCES_WORDS, rw: REGISTER_WORDS }));
+  res.status(status).render("studio/sources", context(req, frame, { title: SOURCES_WORDS.title, sv: view, sw: SOURCES_WORDS, rw: REGISTER_WORDS, fw: REGISTER_FILES_WORDS }));
 }
 
 async function showList(req: Request, res: Response, frame: Frame): Promise<void> {
@@ -143,8 +153,11 @@ async function showList(req: Request, res: Response, frame: Frame): Promise<void
     return;
   }
   const caseId = frame.caseId;
+  const unregistered = await unregisteredFor(frame, list.map((s) => s.location));
   renderList(req, res, frame, {
     kind: "list",
+    unregistered,
+    banner: takeRegisteredBanner(req, frame.datasetId),
     problem: null,
     rows: list.map((s) => ({ name: s.name, href: sourceHref(caseId, s.id), cells: [fileOf(s.location), markingOf(s), basisOf(s), String(s.version), refreshCell(s.refresh)] })),
     registerHref: `${PATH}?${new URLSearchParams({ case: caseId, register: "1", step: "connection" }).toString()}`,
@@ -295,6 +308,11 @@ async function sourcesGet(req: Request, res: Response): Promise<void> {
     ...(one(req.query["dataset"]) === undefined ? {} : { wantsDataset: one(req.query["dataset"]) as string }),
   });
   if (frame === "sent") return;
+  if (one(req.query["register"]) === "files" && frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
+    // The files loaded but not registered, in one form (batch 1, slice 7b).
+    await showFiles(req, res, frame);
+    return;
+  }
   if (one(req.query["register"]) === "1") {
     // Registering a source (slice IS5b4): a step, with the answers the address carries; the dataset is always the case's.
     if (frame.caseId === null || frame.datasetId === null || frame.conduit === undefined) {
@@ -349,6 +367,11 @@ async function sourcesPost(req: Request, res: Response): Promise<void> {
   if (fields["action"] === "register" && frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
     // Registering a source (slice IS5b4): posted whatever the page guesses, and said on the step it belongs to.
     await registerPost(req, res, frame, answersFrom(fields));
+    return;
+  }
+  if (fields["action"] === "register-files" && frame.caseId !== null && frame.datasetId !== null && frame.conduit !== undefined) {
+    // The files loaded but not registered, each one registration (batch 1, slice 7b): posted whatever the page guesses, and said.
+    await filesPost(req, res, frame, fields);
     return;
   }
   const sourceId = plainId(fields["source"]);
