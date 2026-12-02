@@ -6,7 +6,9 @@
     is `views/datasetMapDrawing.ts`'s `DRAWING_WORDS` (`drawWords`). -#}
 {% if dm.drawing or dm.drawnTable %}<section class="dataset-map-drawn" aria-labelledby="dataset-map-drawn-heading">
 <h2 class="govuk-heading-m" id="dataset-map-drawn-heading">{{ drawWords.heading }}</h2>
-{% if dm.drawing == "tooLarge" %}<p class="govuk-body">{{ drawWords.tooLarge }}</p>
+{% if dm.modelUnread %}<p class="govuk-body" role="alert">{{ drawWords.modelUnread }}</p>
+{% elif dm.drawing and dm.drawing != "tooLarge" and dm.drawing.count %}<p class="govuk-body dataset-map-drawing__count">{{ drawWords.count(dm.drawing.count.mapped, dm.drawing.count.of) }}</p>
+{% endif %}{% if dm.drawing == "tooLarge" %}<p class="govuk-body">{{ drawWords.tooLarge }}</p>
 {% elif dm.drawing %}{% set dw = dm.drawing %}<figure class="dataset-map-drawing" aria-labelledby="dataset-map-drawing-caption">
 <figcaption class="govuk-body" id="dataset-map-drawing-caption">{{ drawWords.caption }}</figcaption>
 <div class="dataset-map-drawing__scroll">
@@ -24,6 +26,8 @@
 <h3 class="govuk-visually-hidden">{{ drawWords.linesHeading }}</h3>
 <ul class="govuk-list dataset-map-drawing__said">{% for s in dw.said %}<li>{{ s }}</li>{% endfor %}</ul>
 </figure>
+{% if dw.notMapped.length > 0 %}<p class="govuk-body">{{ drawWords.notMappedList }} {% for t in dw.notMapped %}{{ t }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+{% endif %}
 {% endif %}{% if dm.panelNotice %}<div class="govuk-inset-text" role="status">{{ dm.panelNotice }}</div>
 {% endif %}{% if dm.loneOutcome %}{% set oc = dm.loneOutcome %}<section class="pipeline-outcome" aria-labelledby="lone-outcome-heading"><h3 class="govuk-heading-s" id="lone-outcome-heading">{{ aw.outcome }}</h3>{% include "studio/action-outcome.njk" %}</section>
 {% endif %}{% set pn = dm.panel %}{% if pn %}<aside class="dataset-map-panel" id="detail" tabindex="-1" aria-label="{{ pn.heading }}">

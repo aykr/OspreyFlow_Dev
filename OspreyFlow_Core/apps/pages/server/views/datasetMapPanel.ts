@@ -143,8 +143,13 @@ export function panelOf(
     kind: kind === "link" ? "link" : "type",
     heading: id,
     facts: [
-      kind === "link" ? { key: PANEL_WORDS.kind, value: PANEL_WORDS.link } : { key: PANEL_WORDS.class, value: drawn.lines[0] },
+      kind === "link" ? { key: PANEL_WORDS.kind, value: PANEL_WORDS.link } : { key: PANEL_WORDS.class, value: classWords(drawn.klass ?? drawn.lines[0]) },
       { key: PANEL_WORDS.writtenBy, value: joined(names(writes)) },
     ],
   };
+}
+
+/** A class as the panel says it: its word with a capital (the ontology keeps `event`; a row template may say `Event`). */
+function classWords(klass: string): string {
+  return klass.charAt(0).toUpperCase() + klass.slice(1);
 }

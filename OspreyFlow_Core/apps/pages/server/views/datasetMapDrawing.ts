@@ -38,7 +38,35 @@ export const DRAWING_WORDS = {
   reads: (source: string, pipeline: string) => `${pipeline} reads ${source}.`,
   writes: (pipeline: string, type: string) => `${pipeline} writes ${type}.`,
   linesHeading: "What each line joins",
+  // The whole domain model (batch 1, slice 2; gaps rows 16 and 17; ruling R9).
+  mapped: "mapped",
+  notMapped: "not mapped yet",
+  count: (mapped: number, of: number) => `${mapped} of ${of} types in the domain model are mapped.`,
+  notMappedList: "Not mapped yet:",
+  modelUnread: "The domain model's types could not be read just now, so only the types a pipeline writes are drawn. Try again in a few minutes.",
 } as const;
+
+/** The dataset's domain model as the map draws it (its own ontology, `GET /v1/datasets/{id}/ontology`): its item types with their
+ * class, and the link types a pipeline could write. */
+export interface DomainModel {
+  items: { type: string; pole: string }[];
+  links: string[];
+}
+
+/** The link types no pipeline may write, whatever the ontology says (`pipelineEdit.linkTypesBetween`'s own list). */
+const NOT_WRITTEN = new Set(["SAME_AS", "NOT_SAME_AS"]);
+
+/** `GET /v1/datasets/{id}/ontology`'s answer as the map draws it, or `null` when it is not one. */
+export function domainModelOf(json: unknown): DomainModel | null {
+  if (!isObject(json) || !Array.isArray(json["entity_types"]) || !Array.isArray(json["edge_types"])) return null;
+  const items = (json["entity_types"] as unknown[]).filter(isObject).map((t) => ({ type: text(t["name"]), pole: text(t["pole_class"]) })).filter((t) => t.type !== "");
+  const links = (json["edge_types"] as unknown[])
+    .filter(isObject)
+    .filter((t) => t["system"] !== true && t["hidden"] !== true && t["basis"] !== "probabilistic" && !NOT_WRITTEN.has(text(t["name"])))
+    .map((t) => text(t["name"]))
+    .filter((n) => n !== "");
+  return { items, links };
+}
 
 /** One pipeline as the registry gives it: what the drawing reads of it. */
 export interface DrawnPipeline {
@@ -62,6 +90,8 @@ export interface MapBox {
   w: number;
   h: number;
   classes: string;
+  /** An item type's class, as the detail panel says it (slice 2: the box's own first line also says whether it is mapped). */
+  klass?: string;
 }
 export interface MapLine {
   from: string;
@@ -76,6 +106,10 @@ export interface MapDrawing {
   boxes: MapBox[];
   lines: MapLine[];
   said: string[];
+  /** How many of the domain model's types a pipeline the person sees writes, of how many; absent when the model was not read. */
+  count?: { mapped: number; of: number };
+  /** The model's types no pipeline the person sees writes, by name: the drawing's twin for them, as they have no line. */
+  notMapped: string[];
 }
 export interface MapTableRow {
   name: string;
@@ -138,18 +172,32 @@ export function mapTableOf(pipelines: readonly DrawnPipeline[]): MapTableRow[] {
  * address with its case and dataset; `registered` names each file by its registered source's name, for a reader who may read
  * the dataset's sources, or is `null`.
  */
-export function mapDrawingOf(pipelines: readonly DrawnPipeline[], at: { here: string; registered: ReadonlyMap<string, string> | null }): MapDrawing | "tooLarge" | null {
+export function mapDrawingOf(
+  pipelines: readonly DrawnPipeline[],
+  at: { here: string; registered: ReadonlyMap<string, string> | null; model?: DomainModel | null },
+): MapDrawing | "tooLarge" | null {
   if (pipelines.length === 0) return null;
   const sorted = [...pipelines].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "en-GB", { numeric: true, sensitivity: "base" }));
   const files: SourceOf[] = [];
   const items = new Map<string, string>();
   const links: string[] = [];
+  const written = new Set<string>();
+  // The whole domain model first (slice 2), then any type a pipeline writes that the model does not hold.
+  for (const i of at.model?.items ?? []) if (!items.has(i.type)) items.set(i.type, i.pole);
+  for (const l of at.model?.links ?? []) if (!links.includes(l)) links.push(l);
   for (const p of sorted) {
     for (const f of sourcesOf(p)) if (!files.some((g) => g.key === f.key)) files.push(f);
     const t = typesOf(p);
-    for (const i of t.items) if (!items.has(i.type)) items.set(i.type, i.pole);
-    for (const l of t.links) if (!links.includes(l)) links.push(l);
+    for (const i of t.items) {
+      written.add(i.type);
+      if (!items.has(i.type)) items.set(i.type, i.pole);
+    }
+    for (const l of t.links) {
+      written.add(l);
+      if (!links.includes(l)) links.push(l);
+    }
   }
+  const status = (type: string): string => (written.has(type) ? DRAWING_WORDS.mapped : DRAWING_WORDS.notMapped);
   const types = [...items.entries()].sort(([a, ca], [b, cb]) => ca.localeCompare(cb) || a.localeCompare(b));
   const count = files.length + sorted.length + types.length + links.length;
   if (count > MAX_BOXES) return "tooLarge";
@@ -168,8 +216,14 @@ export function mapDrawingOf(pipelines: readonly DrawnPipeline[], at: { here: st
     const status = STATUS_WORDS[text(p.status)] ?? text(p.status);
     add(1, i, `pipeline:${text(p.recipe_id)}`, "pipeline", text(p.recipe_id), `${DRAWING_WORDS.pipeline}: ${nameOf(p)} (${status})`, [nameOf(p), status], "pipeline");
   });
-  types.forEach(([type, pole], i) => add(2, i, `type:${type}`, "type", type, `${DRAWING_WORDS.item}: ${type} (${pole})`, [pole, type], "item"));
-  links.forEach((l, i) => add(2, types.length + i, `link:${l}`, "link", l, `${DRAWING_WORDS.link}: ${l}`, [DRAWING_WORDS.links, l], "link"));
+  // A type's box says whether it is mapped (slice 2) only where the whole model was read; otherwise every type drawn is written.
+  const said0 = (type: string): string => (at.model ? `, ${status(type)}` : "");
+  const cls = (base: string, type: string): string => (at.model && !written.has(type) ? `${base} dataset-map-drawing__box--unmapped` : base);
+  types.forEach(([type, pole], i) => {
+    add(2, i, `type:${type}`, "type", type, `${DRAWING_WORDS.item}: ${type} (${pole})${said0(type)}`, [at.model ? `${pole} · ${status(type)}` : pole, type], cls("item", type));
+    (boxes.at(-1) as MapBox).klass = pole;
+  });
+  links.forEach((l, i) => add(2, types.length + i, `link:${l}`, "link", l, `${DRAWING_WORDS.link}: ${l}${said0(l)}`, [at.model ? `${DRAWING_WORDS.links} · ${status(l)}` : DRAWING_WORDS.links, l], cls("link", l)));
 
   const byKey = new Map(boxes.map((b) => [b.key, b]));
   const lines: MapLine[] = [];
@@ -191,7 +245,10 @@ export function mapDrawingOf(pipelines: readonly DrawnPipeline[], at: { here: st
     for (const l of t.links) join(key, `link:${l}`, DRAWING_WORDS.writes(nameOf(p), l));
   }
   const rows = Math.max(1, files.length, sorted.length, types.length + links.length);
+  const modelTypes = at.model ? [...new Set([...at.model.items.map((i) => i.type), ...at.model.links])] : [];
   return {
+    ...(at.model ? { count: { mapped: modelTypes.filter((t) => written.has(t)).length, of: modelTypes.length } } : {}),
+    notMapped: modelTypes.filter((t) => !written.has(t)),
     width: PAD * 2 + 3 * COL_W - (COL_W - BOX_W),
     height: TOP + rows * ROW_H - (ROW_H - BOX_H) + PAD,
     headings: DRAWING_WORDS.columns.map((t, i) => ({ x: PAD + i * COL_W, text: t })),

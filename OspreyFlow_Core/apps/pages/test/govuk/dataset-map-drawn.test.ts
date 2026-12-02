@@ -185,7 +185,8 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
     const w = await make(reader({ pipelines: seeded }));
     const html = (await w.get(PATH)).text;
     expect(html).toContain('<figure class="dataset-map-drawing"');
-    expect(boxes(html)).toHaveLength(65);
+    // The seeded shape's 65, and the fake deployment's three model types no seeded pipeline writes (slice 2: the whole model).
+    expect(boxes(html)).toHaveLength(68);
   });
 
   it("DM34: every refusal is DM8's one sentence, with no box, no line and no name", async () => {
@@ -241,7 +242,7 @@ describe("the whole domain model on the map (batch 1, slice 2; gaps rows 16 and 
   const titleOf = (html: string, key: string): string => boxes(html).find((b) => b.key === key)?.title ?? "";
   const ontologyReads = (w: World) => w.conduit.calls.filter((c) => c.path === `/v1/datasets/${DATASET}/ontology`);
 
-  it("DM39: every type of the dataset's model is drawn, each mapped or not mapped yet, and the map says how many are mapped", async () => {
+  it("DM50: every type of the dataset's model is drawn, each mapped or not mapped yet, and the map says how many are mapped", async () => {
     const w = await make(reader({ ownTypes: { [DATASET]: OWN } }));
     const html = (await w.get(PATH)).text;
     const keys = boxes(html).map((b) => b.key);
@@ -257,7 +258,7 @@ describe("the whole domain model on the map (batch 1, slice 2; gaps rows 16 and 
     expect(lines(html).filter((l) => l.endsWith("type:Wharf") || l.endsWith("link:MOORED_AT"))).toEqual([]);
   });
 
-  it("DM40: the model is read as the person, from the dataset's own ontology (R9: who may open the map may read its types)", async () => {
+  it("DM51: the model is read as the person, from the dataset's own ontology (R9: who may open the map may read its types)", async () => {
     const w = await make(reader({ ownTypes: { [DATASET]: OWN } }));
     await w.get(PATH);
     expect(ontologyReads(w)).toHaveLength(1);
@@ -265,7 +266,7 @@ describe("the whole domain model on the map (batch 1, slice 2; gaps rows 16 and 
     expect(w.conduit.calls.map((c) => c.path)).not.toContain("/v1/ontology");
   });
 
-  it("DM41: a type only a pipeline the reader may not see writes is drawn as not mapped yet, with no line, and not counted as mapped", async () => {
+  it("DM52: a type only a pipeline the reader may not see writes is drawn as not mapped yet, with no line, and not counted as mapped", async () => {
     const parcel = { name: "Parcel", pole_class: "object", channel: "jade", shape: "triangle", identifiers: [], properties: [] };
     const w = await make(reader({ ownTypes: { [DATASET]: { entity_types: [parcel], edge_types: [] } } }));
     const html = (await w.get(PATH)).text;
@@ -275,7 +276,7 @@ describe("the whole domain model on the map (batch 1, slice 2; gaps rows 16 and 
     expect(textOf(html)).toContain("1 of 4 types in the domain model are mapped.");
   });
 
-  it("DM42: a model that could not be read is said; the pipelines' own types are still drawn, and no count is given", async () => {
+  it("DM53: a model that could not be read is said; the pipelines' own types are still drawn, and no count is given", async () => {
     const w = await make(reader());
     w.conduit.planted.set(`/v1/datasets/${DATASET}/ontology`, { status: 500, body: {} });
     const html = (await w.get(PATH)).text;

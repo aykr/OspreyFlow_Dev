@@ -35,8 +35,8 @@ import type { Fieldset, MapRow, StoredOrder } from "./views/datasetMapWords.js";
 import { isLoadView, loadGet, loadPost } from "./datasetLoad.js";
 import { DATASET_LOAD_WORDS } from "./views/datasetLoadWords.js";
 import { refusalWords } from "./views/studioWords.js";
-import { DRAWING_WORDS, mapDrawingOf, mapTableOf } from "./views/datasetMapDrawing.js";
-import type { DrawnPipeline, MapDrawing, MapTableRow } from "./views/datasetMapDrawing.js";
+import { DRAWING_WORDS, domainModelOf, mapDrawingOf, mapTableOf } from "./views/datasetMapDrawing.js";
+import type { DomainModel, DrawnPipeline, MapDrawing, MapTableRow } from "./views/datasetMapDrawing.js";
 import { PANEL_WORDS, panelOf } from "./views/datasetMapPanel.js";
 import type { PanelView } from "./views/datasetMapPanel.js";
 import { ACTION_WORDS, isAction, runAction } from "./pipelineActions.js";
@@ -72,6 +72,8 @@ export type MapView =
       /** The map drawn (slice DM1, the GOV.UK tree): the drawing, or `"tooLarge"` past its cap, with its table; absent elsewhere. */
       drawing?: MapDrawing | "tooLarge" | null;
       drawnTable?: MapTableRow[];
+      /** The dataset's domain model could not be read (slice 2): said, and only the pipelines' own types are drawn. */
+      modelUnread?: boolean;
       /** The detail panel of the box chosen (slice DM2), or the notice for a box the map does not draw, and an outcome with no panel. */
       panel?: PanelView | null;
       panelNotice?: string | null;
@@ -190,6 +192,15 @@ function registeredSources(frame: Frame): ReadonlyMap<string, string> | null {
   return frame.rights?.has("add_ingest_files") === true ? frame.sourceNames : null;
 }
 
+/**
+ * The dataset's domain model, read as the person from its own ontology (batch 1, slice 2; ruling R9: who may open the map may read
+ * its types, and the route asks what the map asks); `null` for a read that did not work, never an empty model.
+ */
+async function readDomainModel(conduit: Conduit, datasetId: string): Promise<DomainModel | null> {
+  const reply = await ask(conduit, { path: v1("datasets", datasetId, "ontology") });
+  return reply?.status === 200 ? domainModelOf(reply.json) : null;
+}
+
 /** Draws the page: the table and the form as the Conduit has them now, with what was said and, when kept, what was ticked. */
 export async function draw(req: Request, res: Response, frame: Frame, over: Finish = {}): Promise<void> {
   // The frame's own note about a pipelines read that did not work is this page's table's to say, once.
@@ -201,7 +212,9 @@ export async function draw(req: Request, res: Response, frame: Frame, over: Fini
     const datasetId = frame.datasetId;
     const pipelines = frame.registry.list.filter((p) => p.dataset_id === datasetId && p.status !== "superseded") as DrawnPipeline[];
     const here = `/studio/dataset-map?${new URLSearchParams({ case: frame.caseId ?? "", dataset: datasetId }).toString()}`;
-    view.drawing = mapDrawingOf(pipelines, { here, registered: registeredSources(frame) });
+    const model = frame.conduit === undefined ? null : await readDomainModel(frame.conduit, datasetId);
+    view.modelUnread = model === null;
+    view.drawing = mapDrawingOf(pipelines, { here, registered: registeredSources(frame), model });
     view.drawnTable = mapTableOf(pipelines);
     // The detail panel (slice DM2): from what the map read, nothing more.
     const chosen = over.chosen !== undefined ? over.chosen : one(req.query["chosen"]) ?? null;

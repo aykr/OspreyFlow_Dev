@@ -88,6 +88,8 @@ DRAWN_ROWS: dict[str, str] = {
     **{f"DM{n}": PANEL_NAME for n in range(39, 48)},
     "DM48": DRAWN_KEYBOARD_NAME,
     "DM49": DRAWN_SCRIPTS_OFF_NAME,
+    # The whole domain model on the map (batch 1, slice 2; ruling R9).
+    **{f"DM{n}": DRAWN_NAME for n in range(50, 54)},
 }
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 #: The page's own path, the row's route since slice GS2.
@@ -155,6 +157,11 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "no anti-forgery token: refused, nothing sent": ("DM47",),
     "by keyboard: the panel, its actions and Close": ("DM48",),
     "with scripts off: the same": ("DM49",),
+    # The whole domain model (batch 1, slice 2; the gaps' rows 16 and 2; ruling R9).
+    "every model type drawn, mapped or not mapped yet, and the count": ("DM50",),
+    "the model read as the person from the dataset's own ontology (R9)": ("DM51",),
+    "a type only a hidden pipeline writes: not mapped yet, no line, not counted": ("DM52",),
+    "a model that could not be read: said, the pipelines' types drawn, no count": ("DM53",),
 }
 
 #: A row that is a duty of the page with no counterpart in a source says so, with a reason; no other row may.
