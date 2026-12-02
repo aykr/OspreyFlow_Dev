@@ -195,7 +195,8 @@ describe("static assets at /assets/pages/*", () => {
     const app = express();
     app.get("/assets/pages/*splat", (req, res) => {
       const rest = (req.params as unknown as { splat: string[] }).splat.join("/");
-      res.sendFile(join(dir, decodeURIComponent(rest)));
+      // `dotfiles: "allow"`, so the planted route leaks wherever `TMPDIR` is, a dot-folder included (review W2).
+      res.sendFile(join(dir, decodeURIComponent(rest)), { dotfiles: "allow" });
     });
     return app;
   }
