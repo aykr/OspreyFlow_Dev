@@ -89,7 +89,7 @@ DRAWN_ROWS: dict[str, str] = {
     "DM48": DRAWN_KEYBOARD_NAME,
     "DM49": DRAWN_SCRIPTS_OFF_NAME,
     # The whole domain model on the map (batch 1, slice 2; ruling R9).
-    **{f"DM{n}": DRAWN_NAME for n in range(50, 57)},
+    **{f"DM{n}": DRAWN_NAME for n in range(50, 61)},
 }
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 #: The page's own path, the row's route since slice GS2.
@@ -166,6 +166,11 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "Add a pipeline closes the pipelines' column, and is a plain link too": ("DM54",),
     "Add a pipeline only with Edit pipelines": ("DM55",),
     "a source chosen: Add a pipeline from this source, Connect with its file": ("DM56",),
+    # The drawing leads the map (batch 1, slice 4; the gaps' rows 15, 19 and 20).
+    "the drawing first, before the table, the order and the load": ("DM57",),
+    "the chosen box's detail beside it; marked, joined kept, the rest faded": ("DM58",),
+    "a filter on the pipelines drawn, said, the table whole": ("DM59",),
+    "the filter with scripts off; every every-page rule": ("DM60",),
 }
 
 #: A row that is a duty of the page with no counterpart in a source says so, with a reason; no other row may.
