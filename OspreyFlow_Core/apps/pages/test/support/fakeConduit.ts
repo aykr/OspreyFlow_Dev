@@ -117,6 +117,8 @@ export interface Person {
    * deployment's ontology for that dataset, as the Conduit composes it from the live model. None when left out.
    */
   ownTypes?: Record<string, { entity_types: Record<string, unknown>[]; edge_types: Record<string, unknown>[] }>;
+  /** What `GET …/pipelines/{id}/store-commands` answers this person (ADR-003 Amendment 2): the adapter's commands by default. */
+  storeCommands?: { described: boolean; language: string | null; text: string | null };
   /**
    * Cases the person's list names but the Conduit will no longer open for them: the registry answers 404 for these, as
    * for a case that does not exist (slice IS3).
@@ -460,6 +462,18 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
     if (path === "/v1/me/rights" && method === "GET") return json(res, 200, { rights: [...person.rights].sort() });
     // The deployment's ontology (`GET /v1/ontology`): any signed-in person, as the real route (batch 1: the Model step's link form).
     if (path === "/v1/ontology" && method === "GET") return json(res, 200, FAKE_ONTOLOGY);
+    // The database commands view (ADR-003 Amendment 2): read_store_commands, then the dataset's own gate, then one of the dataset's
+    // pipelines in the person's own listing (any other 404 alike), as the real route.
+    const commands = /^\/v1\/datasets\/([^/]+)\/pipelines\/([^/]+)\/store-commands$/.exec(path);
+    if (commands && method === "GET") {
+      const dataset = decodeURIComponent(commands[1] as string);
+      const id = decodeURIComponent(commands[2] as string);
+      if (!has("read_store_commands")) return json(res, 403, { detail: { error: "right_required", right: "read_store_commands" } });
+      if (!visibleDataset(dataset)) return json(res, 404, { detail: "Not Found" });
+      const held = (person.pipelines ?? []).find((p) => p["recipe_id"] === id && (p["dataset_id"] ?? dataset) === dataset && (p["owning_unit"] === undefined || p["owning_unit"] === "unit-1"));
+      if (held === undefined) return json(res, 404, { detail: "Not Found" });
+      return json(res, 200, person.storeCommands ?? { described: true, language: "ArcadeDB SQL for items, Gremlin for links", text: "-- Organisation “org”: a new record, or the one already held, by id\nINSERT INTO mx_Organisation SET id = :id, name = :name" });
+    }
     // A dataset's own ontology (B1; `GET /v1/datasets/{id}/ontology`): Edit pipelines, then the dataset's own gate, as the real
     // route; the deployment's ontology with the dataset's own types (`ownTypes`) added.
     const ownOntology = /^\/v1\/datasets\/([^/]+)\/ontology$/.exec(path);
