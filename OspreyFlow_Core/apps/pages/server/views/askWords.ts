@@ -290,6 +290,9 @@ export const ASK_FORM_WORDS = {
   tooLong: "Your question must be 2,000 characters or fewer",
   notAskedAsIs: "Your question could not be asked as it is. Nothing was sent to the model.",
   offerUnread: "Whether you may ask a question in this case could not be read just now. Try again in a few minutes.",
+  // Slice A2 (REQ-044): what the form needs when it is not offered, written in the fix.
+  needsRight: (_right: string): string => "",
+  needsLevel: "",
   cannot: "You cannot ask questions in this case",
   cannotLede: "Asking the model a question needs the right to ask the model and the Editor's or the Author's level on the case.",
   notAskedTitle: "Your question may not have been asked",
