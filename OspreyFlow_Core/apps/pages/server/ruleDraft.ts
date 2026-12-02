@@ -189,7 +189,8 @@ export async function draftGet(req: Request, res: Response, caseId: string): Pro
   if (offer === undefined) return notFound(res);
   drawFrame(res, 200, caseId, draftHref(caseId, ruleId), offer, form.teams, draft.frame, {
     title: DRAFT_WORDS.draftTitle(draft.frame.name),
-    said: req.query["done"] === "saved" ? DRAFT_WORDS.saved : undefined,
+    // Batch 4, REQ-027: what was made, and where to find it.
+    said: req.query["done"] === "saved" ? { text: DRAFT_WORDS.savedAs(draft.frame.name), href: rulesHref(caseId) } : undefined,
     problem: problemWords(req),
   });
 }

@@ -1,0 +1,66 @@
+{#- A rule's frame and its draft (slice RM2b1; scenario RU from RU39; on the pack's components since 0.7.5 batch 4). First the dataset, a GET
+    form of radios; then the frame, a POST form of closed choices and the name, each group a fieldset with its visible legend (REQ-005), a
+    team's member count beside it as its hint; the dataset said, never a choice once chosen. The schedule is a heading over its fields, not a
+    fieldset around fieldsets. One main button per form (REQ-002), the pack's (REQ-003). The frame's own checks are an error summary with
+    each message at its field (REQ-008). A saved draft says what was made and where to find it (REQ-027). No id is drawn as text. The words
+    are `server/views/ruleDraftWords.ts`'s. No script, no handler, no inline style. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/select.njk" import select %}
+{% from "ui/textField.njk" import textField %}
+{% macro group(name, legend, items, hint) -%}
+{% set choices = [] %}{% for i in items %}{% set choices = (choices.push({ value: i.value, text: i.label, hint: i.hint, checked: i.checked }), choices) %}{% endfor %}
+{{ radios({ name: name, legend: legend, items: choices, hint: hint, error: view.errors[name] if view.errors else none }) }}
+{%- endmacro %}
+{% block content %}
+{% if view.kind == "choose" %}
+<h1>{{ words.chooseTitle }}</h1>
+{% if view.offers.length == 0 %}<p>{{ words.noDatasets }}</p>
+{% else %}<form method="get" action="{{ view.action }}" novalidate>
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="new" value="1">
+{{ group("dataset", words.chooseTitle, view.offers, words.chooseHint) }}
+{{ button({ text: words.continue }) }}
+</form>
+{% endif %}
+<p><a href="{{ view.back }}">{{ words.back }}</a></p>
+{% elif view.kind == "frame" %}
+{% if view.errors %}{% set listed = [] %}{% for key, message in view.errors %}{% set listed = (listed.push({ text: message, href: "#" + key }), listed) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: listed }) }}
+{% endif %}
+<h1>{% if view.isNew %}{{ words.newTitle }}{% else %}{{ words.draftTitle(view.frame.name) }}{% endif %}</h1>
+{% if view.said %}{% set savedHtml %}<p>{{ view.said.text }}</p><p>{{ words.savedWhereBefore }} <a href="{{ view.said.href }}">{{ words.savedWhereLink }}</a>{{ words.savedWhereAfter }}</p>{% endset %}{{ notification({ kind: "success", title: words.savedTitle, html: savedHtml }) }}
+{% endif %}{% if view.problem %}<p role="alert">{{ view.problem }}</p>
+{% endif %}
+<p>{{ words.watches(view.offer.name) }}</p>
+<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{% if view.isNew %}<input type="hidden" name="dataset" value="{{ view.offer.id }}">
+{% endif %}{{ textField({ name: "name", label: words.name, hint: words.nameHint, value: view.frame.name, error: view.errors.name if view.errors else none, attributes: { maxlength: "120" } }) }}
+{{ group("subject", words.subject, view.groups.subject) }}
+{{ group("severity", words.severity, view.groups.severity) }}
+{{ group("team", words.team, view.groups.team) }}
+{{ group("runs", words.runs, view.groups.runs) }}
+{{ group("on_hit", words.onHit, view.groups.onHit) }}
+<h2>{{ words.scheduleHeading }}</h2>
+{{ group("every", words.every, view.groups.every) }}
+{% set hours = [{ value: "", text: words.hourChoose }] %}{% for h in view.groups.hours %}{% set hours = (hours.push({ value: h.value, text: h.label, selected: h.selected }), hours) %}{% endfor %}
+{{ select({ name: "hour", label: words.hour, hint: words.hourHint, items: hours, error: view.errors.hour if view.errors else none }) }}
+{% set days = [{ value: "", text: words.weekdayChoose }] %}{% for d in view.groups.weekdays %}{% set days = (days.push({ value: d.value, text: d.label, selected: d.selected }), days) %}{% endfor %}
+{{ select({ name: "weekday", label: words.weekday, items: days, error: view.errors.weekday if view.errors else none }) }}
+{{ group("scope", words.scope, view.groups.scope) }}
+{{ button({ text: words.save }) }}
+</form>
+<p><a href="{{ view.back }}">{{ words.back }}</a></p>
+{% elif view.kind == "refused" %}
+<h1>{{ words.newTitle }}</h1>
+<p role="alert">{{ view.message }}</p>
+<p><a href="{{ view.back }}">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ view.ended }}</p>
+{% else %}
+<p role="alert">{{ view.message }}</p>
+{% endif %}
+{% endblock %}

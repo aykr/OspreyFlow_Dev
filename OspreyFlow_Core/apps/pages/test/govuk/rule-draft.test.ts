@@ -130,7 +130,7 @@ describe("a rule's frame and its draft on the GOV.UK rules page", () => {
     // Rule 15: the anti-forgery token is the service's, never sent on.
     expect(JSON.stringify(writesOf(v))).not.toContain(v.csrf);
     const opened = await v.get(saved.headers["location"] as string);
-    expect(words(opened.text)).toContain("Saved as a draft. A draft never runs.");
+    expect(words(opened.text)).toContain("is saved as a draft. A draft never runs."); // batch 4, REQ-027: the rule named, and where it is
   });
 
   it("RU40: a draft reopened is drawn as saved, its dataset fixed and never a choice; saved again, its severity changed, with the rule's own dataset", async () => {
