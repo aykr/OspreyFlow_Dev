@@ -19,7 +19,7 @@ import { DEFAULT_BODY_STALL_MS, pageBodyStall } from "./bodyStall.js";
 import { SessionEnded, accessTokenFor, createRenewal } from "./accessToken.js";
 import type { Renewal, RenewalOptions } from "./accessToken.js";
 import type { ForwardSettings, PagesTree } from "./config.js";
-import { csrfProtection } from "./csrf.js";
+import { checkIsLater, csrfProtection, formKind } from "./csrf.js";
 import { forwarder, v1Gate } from "./forward.js";
 import { GLYPHS_PREFIX, glyphsHandler, mapGlyphFontstacks } from "./glyphs.js";
 import { PagesSessionStore } from "./expressStore.js";
@@ -249,6 +249,8 @@ export function createApp(deps: AppDeps): Express {
   // Checked before anything is built: two pages on one path, or an id that is no row of FUNCTIONS.yaml, stops the start.
   const tree = deps.tree ?? "govuk";
   const mountPages = deps.pages ? registerPages(deps.pages, deps.functionIds, tree) : undefined;
+  // The upload pages' paths: their anti-forgery check is their own reader's (`upload.ts`), so nothing acts before it (slice A1).
+  const uploadPaths: ReadonlySet<string> = deps.pages ? uploadPathsOf(deps.pages.filter((page) => servedBy(page, tree))) : new Set<string>();
   const app = express();
 
   if (sessionEvents) app.locals["sessionEvents"] = sessionEvents;
@@ -441,6 +443,9 @@ export function createApp(deps: AppDeps): Express {
       next();
       return;
     }
+    // 0.7.5 (slice A1; backlog A10): a request whose anti-forgery check is left to a later reader is bound to the renewal but not
+    // renewed here, before that check: the renewal happens when its handler asks for the token, after the reader has checked it.
+    const checkLater = checkIsLater(req, uploadPaths);
     let ended = false;
     renewal.bind(auth, {
       persist: () =>
@@ -462,6 +467,10 @@ export function createApp(deps: AppDeps): Express {
         res.clearCookie(COOKIE_NAME, COOKIE_OPTIONS);
       },
     });
+    if (checkLater) {
+      next();
+      return;
+    }
     try {
       await accessTokenFor(auth);
     } catch (error) {
@@ -529,7 +538,13 @@ export function createApp(deps: AppDeps): Express {
     app.use(markingInFrame({ forward: deps.forward, floor: deps.frame?.marking ?? null }));
     app.use(placesInFrame({ forward: deps.forward, served: servedRoutes(deps.treeDir ?? treeFolder(tree)), log: deps.log ?? ((): void => undefined) }));
   }
-  app.use(csrfProtection({ uploadPaths: deps.pages ? uploadPathsOf(deps.pages.filter((page) => servedBy(page, tree))) : new Set<string>() }));
+  // An upload answered before its body is read (a bad id's 404, a refusal) closes its connection (0.7.5, slice A1; backlog A10):
+  // a kept connection would have Node read the rest of the body first, with no limit. A browser opens a new one for its next request.
+  app.use((req, res, next) => {
+    if (req.method === "POST" && formKind(req.headers["content-type"]) === "multipart" && uploadPaths.has(rawPathOf(req))) res.setHeader("Connection", "close");
+    next();
+  });
+  app.use(csrfProtection({ uploadPaths }));
 
   // The GOV.UK tree's Home (slice HM1) reads the person's places and figures.
   const govukHome = tree === "govuk" ? homeHandler(servedRoutes(deps.treeDir ?? treeFolder(tree))) : undefined;

@@ -10,6 +10,7 @@
  * Two clocks move together: the service's (the session's lifetimes, the renewal margin) and the provider's (when its tokens end).
  * `advance` moves both.
  */
+import type { PageModule } from "../../server/pages.js";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -109,6 +110,9 @@ export interface RigOptions {
   noCodeFlow?: boolean;
   /** The tree the service serves (slice SI2: the GOV.UK tree's ended-session page); the GOV.UK tree, the only one, when left out. */
   tree?: PagesTree;
+  /** Pages in the route-module convention, with the ids they may name (0.7.5, slice A1: a test's own upload page). */
+  pages?: readonly PageModule[];
+  functionIds?: ReadonlySet<string>;
 }
 
 export interface Rig {
@@ -165,6 +169,8 @@ export async function rig(options: RigOptions = {}): Promise<Rig> {
     },
     ...(options.renewal ? { renewal: options.renewal } : {}),
     ...(options.tree ? { tree: options.tree } : {}),
+    ...(options.pages ? { pages: options.pages } : {}),
+    ...(options.functionIds ? { functionIds: options.functionIds } : {}),
     extraRoutes: (router) => {
       router.all("/_test/echo", (_req, res) => {
         res.status(200).type("text/plain").send("accepted");

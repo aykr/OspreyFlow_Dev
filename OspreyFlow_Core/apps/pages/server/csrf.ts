@@ -31,6 +31,20 @@ export function formKind(contentType: string | undefined): "multipart" | "urlenc
 }
 
 /** Requests on a `/v1` path whose token is in the form body: the forwarder reads it, and must check it before sending anything on. */
+/**
+ * Whether this request's anti-forgery check is left to a later reader, before any middleware has read it (0.7.5, slice A1): an
+ * unsafe request with no token header whose body is a form that only a later reader may read, either an upload to an upload page
+ * (its token is the form's first part, `upload.ts`) or a scripts-off form to `/v1` (the forwarder reads it). Nothing may act for
+ * such a request before that reader has checked the token: not the access token's renewal, and not a read of the whole body.
+ */
+export function checkIsLater(req: Parameters<RequestHandler>[0], uploadPaths: ReadonlySet<string>): boolean {
+  if (SAFE_METHODS.has(req.method) || headerToken(req) !== undefined) return false;
+  const kind = formKind(req.headers["content-type"]);
+  if (kind === undefined) return false;
+  const path = rawPathOf(req);
+  return isV1Path(path) || (kind === "multipart" && uploadPaths.has(path));
+}
+
 const deferred = new WeakSet<object>();
 export function csrfDeferred(req: object): boolean {
   return deferred.has(req);
