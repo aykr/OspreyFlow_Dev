@@ -8,7 +8,9 @@ The tests ADR-003 Amendment 2 names, each here (the last two of its seven are th
 
 - a person without the right reading them: `test_store_commands_are_refused_without_read_store_commands`;
 - a person reading a pipeline of a dataset none of their cases reads, or telling it from one that does not exist:
-  `test_store_commands_are_refused_for_a_pipeline_of_a_dataset_the_reader_cannot_open`;
+  `test_store_commands_are_refused_for_a_pipeline_of_a_dataset_the_reader_cannot_open`, and, for a reader in the pipeline's
+  own unit whose cases read another dataset (the dataset gate's own job, the review's M2),
+  `test_store_commands_are_refused_to_a_reader_of_the_same_unit_whose_cases_do_not_read_the_dataset`;
 - a row's value or a source's identifier in the text: `test_store_commands_carry_no_row_value_and_no_source_identifier`;
 - a route that takes a command to send: `test_no_route_accepts_a_store_command` (shown red by
   `test_the_route_check_finds_a_planted_command_field`);
@@ -48,8 +50,10 @@ PEOPLE = {
     "holder": Principal(id="hol-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer", "right:read_store_commands"]),
     "engineer": Principal(id="eng-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"]),
     "stranger": Principal(id="str-1", clearance="SECRET", org_unit="unit-2", roles=["data_engineer", "right:read_store_commands"]),
+    # The holder's own unit and the right, but their cases read another of the unit's datasets: only the dataset's gate refuses.
+    "neighbour": Principal(id="nbr-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer", "right:read_store_commands"]),
 }
-CASES = {"hol-1": {"case-h": [DATASET]}, "eng-1": {"case-e": [DATASET]}, "str-1": {"case-s": ["ds-s"]}}
+CASES = {"hol-1": {"case-h": [DATASET]}, "eng-1": {"case-e": [DATASET]}, "str-1": {"case-s": ["ds-s"]}, "nbr-1": {"case-n": ["ds-b"]}}
 
 
 def _template() -> RowTemplate:
@@ -70,7 +74,11 @@ def _pipeline(recipe_id: str, dataset_id: str, unit: str = "unit-1") -> SimpleNa
 
 
 class _Registry:
-    """The pipeline store's listing as the registry route reads it: the reader's own unit's pipelines."""
+    """The pipeline store's listing as the registry route reads it: the reader's own unit's pipelines.
+
+    Unit only, on purpose: the real `StudioRecipeStore.list_all` also keeps to the reader's datasets (`reach_clause`), a
+    second refusal, so a double that modelled it would leave the dataset gate with no case that fails without it (the
+    review's M2). The store's own refusal is proved in `test_store_commands_route_store.py`."""
 
     def __init__(self) -> None:
         self.held = [_pipeline("r-calls", DATASET), _pipeline("r-other", "ds-s", unit="unit-2"), _pipeline("r-b", "ds-b")]
@@ -143,6 +151,20 @@ def test_store_commands_are_refused_for_a_pipeline_of_a_dataset_the_reader_canno
     elsewhere, missing = _get(world, "holder", pipeline="r-b"), _get(world, "holder", pipeline="r-none")
     assert elsewhere.status_code == 404
     assert (missing.status_code, missing.json()) == (elsewhere.status_code, elsewhere.json())
+
+
+def test_store_commands_are_refused_to_a_reader_of_the_same_unit_whose_cases_do_not_read_the_dataset(world: SimpleNamespace) -> None:
+    """The dataset gate's own job (the review's M2; rule 15: the shape the route receives). The neighbour's unit owns the
+    pipeline, so the unit's listing holds it, and they hold the right; none of their cases reads the dataset. Shown red with
+    `StudioDatasetDep` taken off the route (batch 1's review report, 2 December 2026)."""
+    # They are let read their own dataset's pipeline, so the refusal below is the dataset's, not the right's.
+    assert _get(world, "neighbour", pipeline="r-b", dataset="ds-b").status_code == 200
+    near, nowhere = _get(world, "neighbour"), _get(world, "neighbour", dataset="ds-none")
+    assert near.status_code == 404
+    assert "INSERT" not in near.text and "addE" not in near.text
+    assert (nowhere.status_code, nowhere.json()) == (near.status_code, near.json())
+    # Only the read they were let make is audited.
+    assert len([e for e in world.audit.entries if e["action"] == "read_store_commands"]) == 1
 
 
 def test_store_commands_carry_no_row_value_and_no_source_identifier(world: SimpleNamespace) -> None:

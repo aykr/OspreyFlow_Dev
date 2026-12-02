@@ -95,3 +95,16 @@ async def test_on_postgres_store_commands_are_refused_for_a_pipeline_of_a_datase
     missing = _get(pg_world, "holder", "no-such-pipeline")
     assert elsewhere.status_code == 404
     assert (missing.status_code, missing.json()) == (elsewhere.status_code, elsewhere.json())
+
+
+async def test_on_postgres_store_commands_are_refused_to_a_reader_of_the_same_unit_whose_cases_do_not_read_the_dataset(
+    pg_world: SimpleNamespace,
+) -> None:
+    """The review's M2 on the real store: the neighbour is in the pipeline's unit and holds the right; their cases read `ds-b`.
+    On Postgres the listing also keeps to the reader's datasets (`reach_clause`), so the gate is one of two refusals here."""
+    assert _get(pg_world, "neighbour", pg_world.recipes.elsewhere, dataset="ds-b").status_code == 200
+    near = _get(pg_world, "neighbour", pg_world.recipes.here)
+    nowhere = _get(pg_world, "neighbour", pg_world.recipes.here, dataset="ds-none")
+    assert near.status_code == 404
+    assert "INSERT" not in near.text
+    assert (nowhere.status_code, nowhere.json()) == (near.status_code, near.json())
