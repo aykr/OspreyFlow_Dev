@@ -8,6 +8,8 @@
 // never matched, on the same page where the real one is.
 import { expect, test } from "@playwright/test";
 
+import { CASE_MAP_WORDS } from "../../server/views/caseMapWords.js";
+
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
 import { NONE_PATH, READY, TWELVE_PATH, openMap, withCaseMap } from "./caseMapServer.js";
@@ -61,7 +63,9 @@ test.describe("the case map with scripts", () => {
       const archive = calls().filter((c) => c.url.startsWith("/v1/map/local-source/"));
       expect(archive.length).toBeGreaterThan(0);
       for (const read of archive) expect(read.range, read.url).toMatch(/^bytes=\d+-\d+$/);
-      expect(calls().filter((c) => !c.url.startsWith("/v1/map/local-source/")).map((c) => `${c.method} ${c.url}`)).toEqual([
+      // From the view's read on: the sign-in's landing on Home and the frame's own reads come before it (the 0.7.5 foundation's frame).
+      const own = calls().filter((c) => !c.url.startsWith("/v1/map/local-source/")).map((c) => `${c.method} ${c.url}`);
+      expect(own.slice(own.indexOf("GET /v1/investigations/k-depots/views/k-twelve"))).toEqual([
         "GET /v1/investigations/k-depots/views/k-twelve",
         "GET /v1/ontology",
         "GET /v1/map/providers",
@@ -70,7 +74,12 @@ test.describe("the case map with scripts", () => {
         "GET /v1/me/rights",
         "GET /v1/investigations/k-depots/map/gazetteers",
         "GET /v1/investigations/k-depots/datasets",
+        // The frame's own two reads as the page is drawn (the 0.7.5 foundation's frame).
+        "GET /v1/me/rights",
+        "GET /v1/handling-scheme",
       ]);
+      // 0.7.5 batch 6: the heat layer and the hotspot cells ask nothing until the analytics fix A1 is in (map-heat.test.ts HM0).
+      expect(own.filter((c) => c === "POST /v1/analytics/geobins" || c === "POST /v1/analytics/histogram")).toEqual([]);
       expect(refused).toEqual([]);
       await expect(page.locator("#case-map-status")).toHaveText("The map shows 12 places.");
     });
@@ -82,7 +91,7 @@ test.describe("the case map with scripts", () => {
       async ({ base }) => {
         await openMap(page, base);
         const status = page.locator("#case-map-status");
-        await expect(status).toHaveText("The map's basemap has not been built. The table below shows the same places.");
+        await expect(status).toHaveText(CASE_MAP_WORDS.basemapNotBuilt);
         await expect(status).toHaveAttribute("role", "alert");
         await expect(page.locator("#map")).toHaveAttribute("data-map-state", "not-built");
         await expect(page.getByRole("region", { name: MAP })).toBeHidden();
@@ -127,13 +136,17 @@ test.describe("the case map with scripts", () => {
       await openMap(page, base);
       await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
       await page.locator("body").focus();
-      expect(await tabStops(page, 12)).toEqual([
-        "a: Skip to main content",
-        "button: Sign out",
+      // The page's own stops, from its skip link to its last way on; the frame's come first (the 0.7.5 foundation's frame).
+      const stops = await tabStops(page, 40);
+      expect(stops[0]).toBe("a: Skip to main content");
+      expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual([
         "a: Skip to the table of places",
         "button: Zoom in",
         "button: Zoom out",
         `canvas: ${MAP}`,
+        // 0.7.5 batch 6 (slice M4): Draw a boundary, straight after the map (REQ-066).
+        "textarea: ",
+        "button: Draw boundary",
         // GG5f's links table's way to the view's Matrix, after the table of places.
         "a: See this view's links in its Matrix",
         // GG5d1's place search, after the table of places.
@@ -177,7 +190,10 @@ test.describe("the case map with scripts off", () => {
       await openMap(page, base);
       await page.locator("body").focus();
       // GG5f's links table's way to the view's Matrix is a stop with scripts off too, after the table of places.
-      expect(await tabStops(page, 9)).toEqual(["a: Skip to main content", "button: Sign out", "a: Skip to the table of places", "a: See this view's links in its Matrix", "input: ", "button: Find", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
+      // The page's own stops; the frame's come first. 0.7.5 batch 6 (slice M4): Draw a boundary, after the hidden map.
+      const stops = await tabStops(page, 40);
+      expect(stops[0]).toBe("a: Skip to main content");
+      expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual(["a: Skip to the table of places", "textarea: ", "button: Draw boundary", "a: See this view's links in its Matrix", "input: ", "button: Find", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
     });
   });
 });
