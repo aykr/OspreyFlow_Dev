@@ -158,3 +158,43 @@ describe("the dataset map's detail panel (Scenario DM, rows DM39 to DM49)", () =
     void RECIPES;
   });
 });
+
+describe("the chosen pipeline's tabs on the map (batch 1, slice 5; gaps row 22)", () => {
+  const tabsOf = (html: string): { label: string; href: string }[] =>
+    [...panelOf(html).matchAll(/<a class="govuk-tabs__tab" href="([^"]+)">([\s\S]*?)<\/a>/g)].map((m) => ({ href: m[1] as string, label: textOf(m[2] as string) }));
+  const tabPanel = (html: string, id: string): string => new RegExp(`<div class="govuk-tabs__panel[^"]*" id="${id}">([\\s\\S]*?)</div>`).exec(panelOf(html))?.[1] ?? "";
+  const CHOSEN = `${MAP}&chosen=pipeline:r-supplier-orders`;
+
+  it("DM61: a chosen pipeline's panel has the tabs Row template, Checks and Definition, each a link to its own panel, every panel there with scripts off", async () => {
+    const w = await make(actor());
+    const html = (await w.get(CHOSEN)).text;
+    expect(tabsOf(html)).toEqual([
+      { label: "Row template", href: "#pipeline-row-template" },
+      { label: "Checks", href: "#pipeline-checks" },
+      { label: "Definition", href: "#pipeline-definition" },
+    ]);
+    for (const id of ["pipeline-row-template", "pipeline-checks", "pipeline-definition"]) expect(tabPanel(html, id)).not.toBe("");
+    // Database commands waits for the owner's word on the amendment to rule 7 (ruling R6): no tab, no word of it.
+    expect(panelOf(html)).not.toMatch(/Database commands|Gremlin/);
+  });
+
+  it("DM62: the Row template tab says each item and each link the pipeline writes, in words, from what the map already read", async () => {
+    const w = await make(actor());
+    await w.get(MAP);
+    const plain = w.conduit.calls.length;
+    w.conduit.calls.length = 0;
+    const html = (await w.get(CHOSEN)).text;
+    expect(w.conduit.calls.length).toBe(plain);
+    const said = textOf(tabPanel(html, "pipeline-row-template"));
+    expect(said).toContain("Organisation “org”: a new record for every row");
+    expect(said).toContain("Delivery “delivery”: a new record for every row");
+    expect(said).toContain("SUPPLIED_BY: from “delivery” to “org”");
+  });
+
+  it("DM63: the Checks tab leads to the pipeline's load rules, and the Definition tab to its definition", async () => {
+    const w = await make(actor());
+    const html = (await w.get(CHOSEN)).text;
+    expect(tabPanel(html, "pipeline-checks")).toContain(`href="/studio/load-rules?case=${CASE_ID}&amp;pipeline=r-supplier-orders"`);
+    expect(tabPanel(html, "pipeline-definition")).toContain(`href="/studio/pipelines?case=${CASE_ID}&amp;pipeline=r-supplier-orders&amp;view=definition"`);
+  });
+});
