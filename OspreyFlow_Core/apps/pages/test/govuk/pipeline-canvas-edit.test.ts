@@ -213,7 +213,8 @@ describe("editing on the pipeline canvas: the palette, adding, choosing and remo
     const w = await make();
     await load((await w.get(EDIT)).text);
     box("step:join_suppliers").dispatchEvent(new FocusEvent("focus"));
-    expect(describedAs(item("Filter"))).toBe("Adds a Filter reading Orders with suppliers");
+    // The item's description is its tooltip (slice 9), then what pressing it adds.
+    expect(describedAs(item("Filter"))).toMatch(/ Adds a Filter reading Orders with suppliers$/);
     // Enter on a button is its click.
     item("Filter").click();
     expect(own).toEqual([]);
@@ -224,7 +225,7 @@ describe("editing on the pipeline canvas: the palette, adding, choosing and remo
     const w = await make();
     const page = (await w.get(EDIT)).text;
     await load(page);
-    expect(describedAs(item("Filter"))).toBe("Adds a Filter reading nothing yet: choose a box on the canvas first");
+    expect(describedAs(item("Filter"))).toMatch(/ Adds a Filter reading nothing yet: choose a box on the canvas first$/);
     drag(item("Filter"), document.querySelector("figure.pipeline-canvas svg") as Element);
     expect(last()).toEqual(addFormSends({ add: "step:filter", reads: "" }));
     const after = await post(w, last());
@@ -295,11 +296,11 @@ describe("editing on the pipeline canvas: the palette, adding, choosing and remo
   it("PC18: a person without the right to add files has no Sources in the palette, as the form has none", async () => {
     const withRight = await make();
     await load((await withRight.get(EDIT)).text);
-    expect(Array.from(document.querySelectorAll(".pipeline-palette h3")).map((h) => h.textContent?.trim())).toContain("Sources");
+    expect(Array.from(document.querySelectorAll(".pipeline-palette summary")).map((h) => h.textContent?.replace(/ \(\d+\)$/, "").trim())).toContain("Sources");
     const w = await make(editor({ rights: [...ALL_RIGHTS.filter((r) => r !== "add_ingest_files"), "verify_pipelines"] }));
     await load((await w.get(EDIT)).text);
     expect(palette()).not.toBeNull();
-    expect(Array.from(document.querySelectorAll(".pipeline-palette h3")).map((h) => h.textContent?.trim())).not.toContain("Sources");
+    expect(Array.from(document.querySelectorAll(".pipeline-palette summary")).map((h) => h.textContent?.replace(/ \(\d+\)$/, "").trim())).not.toContain("Sources");
     expect(document.querySelector(".pipeline-palette button[data-add^='source:']")).toBeNull();
   });
 

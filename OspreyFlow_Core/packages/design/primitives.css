@@ -1108,6 +1108,11 @@
 /* Slice 17: the editor's window for the chosen box sits on the right on a wide screen, the forms flowing beside it. */
 @media (min-width: 64em) { .pipeline-editor > .pipeline-drawer { float: right; clear: right; width: 26rem; margin: 0 0 var(--sp-24) var(--sp-24); padding: var(--sp-16); border: 1px solid var(--border-strong); background: var(--surface-raised); } }
 .pipeline-editor::after { content: ""; display: block; clear: both; }
+/* Slice 9: the palette's tooltips, shown on focus and pointing, put away by Escape (`data-tip-away`); always in the description. */
+.pipeline-palette__items li { position: relative; }
+.pipeline-palette__tip { display: none; position: absolute; left: 0; top: 100%; z-index: 2; max-width: 20rem; padding: var(--sp-8); border: 1px solid var(--border-strong); background: var(--surface-raised); color: var(--text-primary); font-size: var(--fs-13); }
+.pipeline-palette__item:hover:not([data-tip-away]) + .pipeline-palette__tip, .pipeline-palette__item:focus:not([data-tip-away]) + .pipeline-palette__tip { display: block; }
+.pipeline-palette__group > summary { cursor: pointer; font-weight: 600; margin-bottom: var(--sp-4); }
 /* Slice 7b: each loaded file's governance in its own box on the one form. */
 .studio-register-file { border-left: 4px solid var(--border-strong); padding-left: var(--sp-16); margin-bottom: var(--sp-24); }
 /* The Map step's row template, drawn by the graph module (slice IS4m2a): the canvas's height, and its focus. */

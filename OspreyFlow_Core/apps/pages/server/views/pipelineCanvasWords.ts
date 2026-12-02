@@ -69,7 +69,28 @@ export const CANVAS_EDIT_WORDS = {
   dotLink: "Link dot of {box}",
   heldLink: "{dot} chosen: now choose another item's link dot, or press Escape.",
   noLinkType: "No ontology edge type connects these two entity types.",
+  // The palette's four groups (batch 1, slice 9; the design's §5.4): each folds, and counts what it holds.
+  groupSources: "Sources",
+  groupSteps: "Transformations",
+  groupItems: "Domain model: items",
+  groupLinks: "Domain model: links",
+  groupCount: "{group} ({n})",
 } as const;
+
+/** What each transformation is, for its tooltip in the palette (batch 1, slice 9; the design's §8 question 10). */
+export const STEP_TIPS: Record<string, string> = {
+  lookup: "Lookup: adds columns from one of the dataset's reference lists, matched on a column you choose.",
+  join: "Join: joins the rows of two boxes on a declared key on each side.",
+  filter: "Filter: keeps the rows that pass every test you set, and says how many of how many it kept.",
+  derive: "Derive: makes a new column from others, by an operation you choose.",
+  union: "Union: puts the rows of two boxes one after the other.",
+  dedupe: "Dedupe: keeps one row for each value of the columns you choose.",
+  fuzzy_match: "Fuzzy match: finds rows that probably mean the same thing. What it finds is inferred until a person confirms it.",
+  sql: "SQL transform: a SELECT over the boxes it reads, checked and run in a sandbox.",
+};
+export const SOURCE_TIP = (name: string): string => `${name}: a source registered for this dataset, with its own marking. Its rows feed the steps that read it.`;
+export const ITEM_TIP = (type: string, klass: string): string => `An item of the domain model: ${type}, a kind of ${klass}.`;
+export const LINK_TIP = "A link between two items, of a type the domain model allows between them.";
 
 /** The editor's mode of the canvas: whether the person may change expert steps (the drawer offers Remove to a holder alone). */
 export interface CanvasEditing {
@@ -78,6 +99,8 @@ export interface CanvasEditing {
   named: Record<string, string>;
   /** The box to give the focus once the page is drawn, after a change. */
   focus: string | null;
+  /** What each value of the Add form is, for its tooltip in the palette (batch 1, slice 9). */
+  tips?: Record<string, string>;
   /** Each step's lines as its drawer lists them, by the box each comes from (slice IS4g2b): the lines Remove this line takes. */
   inputs: Record<string, string[]>;
   /** The link types the domain model allows from one item to another, by `<from ref>|<to ref>` (slice IS4g2c). */
@@ -245,6 +268,6 @@ export function canvasOf(body: Record<string, unknown>, at: { here: string; data
     lines,
     said,
     warning,
-    editing: at.edit === undefined ? null : { words: JSON.stringify({ ...CANVAS_EDIT_WORDS, named: at.edit.named, linkTypes: at.edit.linkTypes }), focus: at.edit.focus },
+    editing: at.edit === undefined ? null : { words: JSON.stringify({ ...CANVAS_EDIT_WORDS, named: at.edit.named, linkTypes: at.edit.linkTypes, tips: at.edit.tips ?? {} }), focus: at.edit.focus },
   };
 }

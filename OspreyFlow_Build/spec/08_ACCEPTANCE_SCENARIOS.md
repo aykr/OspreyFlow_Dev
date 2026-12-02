@@ -2163,6 +2163,9 @@ scripts-off case of the GOV.UK tree's folder.
 | PC42 | The canvas's row has a route of its own, `/studio/pipelines/canvas`, which opens the pipeline's editor and reads nothing itself; no two rows share a route. | `scripts/tree_parity.py` "one route belongs to one function" | `pipeline-canvas-edit.test.ts` | GOV.UK |
 | PC43 | By keyboard alone, in a browser: an item added from the palette and its choice set, and a link drawn between two items by their link dots. | `spec/02_GLASS_FRONTEND.md` "Every canvas action reachable by keyboard." | `govuk/keyboard/pipeline-canvas.spec.ts` | GOV.UK |
 | PC44 | With scripts off there is no palette and no dot, and the editor's own forms add the item and the link. | `apps/pages/PARITY_EXCEPTIONS.yaml` "scripts-off-drawn-canvas" | `govuk/scripts-off/pipeline-canvas.spec.ts` | GOV.UK |
+| PC45 | The palette is four groups (Sources, Transformations, Domain model: items, Domain model: links), each folding by its own summary, which counts its items; every item of the Add form once, in its order (batch 1, slice 9). | `spec/ingest_studio_design_2026-11-16/SPEC_INGEST_STUDIO.md` "in four collapsible groups with counts" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC46 | Each item has a tooltip saying what it is, read as its description before what pressing it adds, shown on focus and pointing, and put away by Escape (batch 1, slice 9). | `spec/ingest_studio_design_2026-11-16/SPEC_INGEST_STUDIO.md` "Tooltips appear on focus as well as on pointing" | `pipeline-canvas-edit.test.ts` | GOV.UK |
+| PC47 | A group folded away stays folded when the page is drawn again, for the rest of the session; the others stay as they were (batch 1, slice 9). | `spec/ingest_studio_design_2026-11-16/SPEC_INGEST_STUDIO.md` "Groups stay as the person left them" | `pipeline-canvas-edit.test.ts` | GOV.UK |
 
 
 ## Scenario MF — The Map step's bindings by form, on the GOV.UK tree (slices IS4m1a, IS4m1b, IS4m2a and IS4m2b)

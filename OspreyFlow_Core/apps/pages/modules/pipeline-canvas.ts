@@ -43,6 +43,12 @@ interface Words {
   dotLink: string;
   heldLink: string;
   noLinkType: string;
+  groupSources?: string;
+  groupSteps?: string;
+  groupItems?: string;
+  groupLinks?: string;
+  groupCount?: string;
+  tips?: Record<string, string>;
   named: Record<string, string>;
   linkTypes?: Record<string, string[]>;
 }
@@ -201,16 +207,42 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
   paletteHint.className = "govuk-hint";
   paletteHint.textContent = words.paletteHint;
   palette.append(heading, paletteHint);
+  // Four groups (batch 1, slice 9; the design's §5.4): the Add form's items by kind, in its order, each group folding by its own
+  // summary, which counts it; a group stays as the person left it for the rest of the session. Each item has a tooltip saying what
+  // it is, shown on focus and pointing (the stylesheet), read through the item's description, and put away by Escape.
+  const kinds: { label: string; holds: (value: string) => boolean }[] = [
+    { label: words.groupSources ?? "Sources", holds: (v) => v.startsWith("source:") },
+    { label: words.groupSteps ?? "Transformations", holds: (v) => v.startsWith("step:") },
+    { label: words.groupItems ?? "Domain model: items", holds: (v) => v.startsWith("item:") },
+    { label: words.groupLinks ?? "Domain model: links", holds: (v) => v === "link" },
+  ];
+  const options = Array.from(what.querySelectorAll("option"));
+  const remembered = (label: string): string | null => {
+    try {
+      return window.sessionStorage.getItem(`pipeline-palette:${label}`);
+    } catch {
+      return null;
+    }
+  };
   let n = 0;
-  for (const group of Array.from(what.querySelectorAll("optgroup"))) {
-    const holder = document.createElement("div");
+  for (const kind of kinds) {
+    const held = options.filter((o) => kind.holds(o.value));
+    if (held.length === 0) continue;
+    const holder = document.createElement("details");
     holder.className = "pipeline-palette__group";
-    const title = document.createElement("h3");
-    title.className = "govuk-body govuk-!-font-weight-bold govuk-!-margin-bottom-1";
-    title.textContent = group.label;
+    holder.open = remembered(kind.label) !== "closed";
+    const title = document.createElement("summary");
+    title.textContent = fill(words.groupCount ?? "{group} ({n})", { group: kind.label, n: String(held.length) });
+    holder.addEventListener("toggle", () => {
+      try {
+        window.sessionStorage.setItem(`pipeline-palette:${kind.label}`, holder.open ? "open" : "closed");
+      } catch {
+        // A browser that keeps nothing for the session: the group opens again next time, and nothing else changes.
+      }
+    });
     const list = document.createElement("ul");
     list.className = "govuk-list pipeline-palette__items";
-    for (const option of Array.from(group.querySelectorAll("option"))) {
+    for (const option of held) {
       n += 1;
       const li = document.createElement("li");
       const button = document.createElement("button");
@@ -219,11 +251,20 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
       button.setAttribute("draggable", "true");
       button.setAttribute("data-add", option.value);
       button.textContent = option.textContent?.trim() ?? option.value;
+      const tip = document.createElement("span");
+      tip.className = "pipeline-palette__tip";
+      tip.setAttribute("role", "tooltip");
+      tip.id = `pipeline-palette-tip-${n}`;
+      tip.textContent = words.tips?.[option.value] ?? button.textContent;
       const said = document.createElement("span");
       said.className = "govuk-visually-hidden";
       said.id = `pipeline-palette-says-${n}`;
-      button.setAttribute("aria-describedby", said.id);
-      li.append(button, said);
+      button.setAttribute("aria-describedby", `${tip.id} ${said.id}`);
+      button.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") button.setAttribute("data-tip-away", "");
+      });
+      button.addEventListener("blur", () => button.removeAttribute("data-tip-away"));
+      li.append(button, tip, said);
       list.appendChild(li);
       items.push(button);
     }
@@ -238,7 +279,8 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
     for (const item of items) {
       const value = item.getAttribute("data-add") ?? "";
       const named = words.named[value] ?? item.textContent ?? value;
-      const said = document.getElementById(item.getAttribute("aria-describedby") ?? "");
+      // The item's description is its tooltip, then what pressing it would add (slice 9): the second is the one said here.
+      const said = document.getElementById((item.getAttribute("aria-describedby") ?? "").split(" ").pop() ?? "");
       if (said === null) continue;
       said.textContent = !readsABox(value) ? fill(words.addsAlone, { what: named }) : box === null ? fill(words.addsNothing, { what: named }) : fill(words.addsReading, { what: named, box: nameOf(box) });
     }

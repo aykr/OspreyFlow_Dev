@@ -89,7 +89,7 @@ functions:
     name: "Studio: pipeline editor canvas"
     where: "apps/workspace/src/ingest/dag/PipelineCanvas.tsx (read-only, :1–4), pipelineLayout.ts, pipelineGraphEdit.ts; pages: packages/glass-shared/src/ingest/pipelineLayout.ts, apps/pages/server/views/pipelineCanvasWords.ts and tree-govuk/studio/pipeline-canvas.njk (the canvas drawn by the server, read-only, GOV.UK tree: IS4g1); apps/pages/modules/pipeline-canvas.ts (the palette, boxes added, chosen and removed, through the editor's forms: IS4g2a; the dots, lines joined and removed through the line form: IS4g2b; items dropped and links drawn, and the canvas's own address, /studio/pipelines/canvas, which opens the editor: IS4g2c)"
     slice: "IS4"
-    scenario: "PC1, PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9, PC10, PC11, PC12, PC13, PC14, PC15, PC16, PC17, PC18, PC19, PC20, PC21, PC22, PC23, PC24, PC25, PC26, PC27, PC28, PC29, PC30, PC31, PC32, PC33, PC34, PC35, PC36, PC37, PC38, PC39, PC40, PC41, PC42, PC43, PC44"
+    scenario: "PC1, PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9, PC10, PC11, PC12, PC13, PC14, PC15, PC16, PC17, PC18, PC19, PC20, PC21, PC22, PC23, PC24, PC25, PC26, PC27, PC28, PC29, PC30, PC31, PC32, PC33, PC34, PC35, PC36, PC37, PC38, PC39, PC40, PC41, PC42, PC43, PC44, PC45, PC46, PC47"
     route: "/studio/pipelines/canvas"
     status: "planned"
   # Slice IS4a built the first part, read-only, in both trees: a dataset's pipelines, and one pipeline's steps in order (scenario PP).

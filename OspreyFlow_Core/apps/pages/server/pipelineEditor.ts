@@ -36,7 +36,7 @@ import type { Columns, Edited, Gate, OfferedList, Source } from "./pipelineEditi
 import { KIND_NAMES } from "./views/datasetMapWords.js";
 import { DERIVE_OPERATIONS, FUZZY_BLOCKS, FUZZY_METHODS, KEY_LABELS, SETTING_LABELS, drawerOf } from "./views/pipelineWords.js";
 import { readPipeline } from "./views/pipelinesWords.js";
-import { canvasOf, withArticle } from "./views/pipelineCanvasWords.js";
+import { ITEM_TIP, LINK_TIP, SOURCE_TIP, STEP_TIPS, canvasOf, withArticle } from "./views/pipelineCanvasWords.js";
 import type { CanvasView } from "./views/pipelineCanvasWords.js";
 import type { DrawnStep } from "./views/pipelinesWords.js";
 import { TARGET_WORDS, addTargetItem, addTargetLink, applyItem, chooseLink, lineIntoTargets, modelOf, readTemplate, removeTarget, tableName, templateIn, writesSomething } from "./pipelineTargets.js";
@@ -598,13 +598,18 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   for (const s of view.add.sources ?? []) nouns[s.value] = withArticle(s.label).replace(/^an? /, "the source ");
   for (const s of view.add.steps) nouns[s.value] = withArticle(s.label);
   for (const g of targets.types ?? []) for (const o of g.options) nouns[o.value] = withArticle(o.label);
+  // What each is, for its tooltip in the palette (batch 1, slice 9).
+  const tips: Record<string, string> = { link: LINK_TIP };
+  for (const s of view.add.sources ?? []) tips[s.value] = SOURCE_TIP(s.label);
+  for (const s of view.add.steps) tips[s.value] = STEP_TIPS[s.value.slice(5)] ?? s.label;
+  for (const g of targets.types ?? []) for (const o of g.options) tips[o.value] = ITEM_TIP(o.label, g.group);
   view.canvas = canvasOf(
     { ...at.body, pipeline: graph, row_template: kept },
     {
       here: at.here,
       datasetName: at.datasetName,
       chosen: chosenKey,
-      edit: { expertRight: expert, named: nouns, focus: focusAfter(action, edited, targeted, working as Graph, chosenKey), inputs: inputsOf(edited.graph as Graph), linkTypes: linkTypesOf(kept, model) },
+      edit: { expertRight: expert, named: nouns, tips, focus: focusAfter(action, edited, targeted, working as Graph, chosenKey), inputs: inputsOf(edited.graph as Graph), linkTypes: linkTypesOf(kept, model) },
     },
   );
   const refused = edited.refused || problems.length > 0 || (targeted.notice !== null && !(targeted.newLink !== undefined && targeted.notice === TARGET_WORDS.noLinkType));
