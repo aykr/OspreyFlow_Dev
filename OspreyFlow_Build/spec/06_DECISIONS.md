@@ -237,6 +237,58 @@ adapter and compare, rather than migrating. Revisit sooner if an open-source eng
 candidate set declares GQL conformance, at which point the `dialects` capability above turns a
 migration into a configuration change.
 
+### ADR-003, Amendment 2 (2 December 2026) — the Studio's database commands view: one read-only exception to "never leaves the Vault" — Accepted by the owner, 2 December 2026 (ruling R22, on ruling R6)
+
+The owner's ruling R6 (1 December 2026): the dataset map's database commands (the design of 16 November, S3; ADR-140
+Amendment 22 item 2) are built, read-only, folded away by default and only for holders of the right, once this amendment
+is approved. It amends the main decision's "never leaves the Vault" and `process/CLAUDE.md` rule 7 ("The Glass never sees
+Gremlin") for this one view and no other. The main decision's reason stands untouched: no caller ever *sends* a
+hand-written traversal, because none could be access-filtered.
+
+1. **What is shown.** For one pipeline, the write commands OspreyFlow sends to the graph store to load one row of that
+   pipeline's row template, as the configured graph adapter renders them from the pipeline's compiled load plan. Every
+   value is a named parameter (`$name`), never a value from a row. The view is labelled with the language the adapter
+   actually sends (for example "Gremlin" or "ArcadeDB SQL"), not assumed to be Gremlin.
+2. **Read-only, and never an input.** No route accepts a command. Nothing in the view can be edited, saved, or sent back.
+   The pipeline's own definition file stays the thing a person edits (S3). The main decision's "no free-form Gremlin from
+   any caller" is unchanged.
+3. **Who sees it.** A new right, `read_store_commands` (D13), granted singly by an administrator
+   (`right:read_store_commands`) or in a custom role. No built-in role holds it (the same pattern as
+   `write_sql_transforms`, ADR-112 Amendment 8). The reader must also be able to open the dataset map for the pipeline's
+   dataset. Without the right, the tab is not offered, and the route answers 403 naming the right (REQ-044), never 404.
+4. **Folded away by default.** The tab is closed when the map opens. Opening it is the person's act each time, by a
+   control that works with scripts off. The open state is not remembered.
+5. **What it may never contain.** No value from any row, no source-system identifier, no clearance, compartment or
+   handling code given as a literal, and no count. Type and property names are the dataset's own domain model, which the
+   map already shows (ruling R9).
+6. **Behind the port.** `GraphPort` gains `describe_load(plan) -> StoreCommands | None` (`language`, `text`). An adapter
+   that cannot describe its writes returns `None`, and the tab says "This store does not describe its commands". The view
+   keeps working if a store is replaced by another adapter (the design's §6). The Conduit adds nothing to the text the
+   adapter returns.
+7. **The route.** `GET /v1/datasets/{dataset}/pipelines/{pipeline}/store-commands` is a new read path. Its access-control
+   test is written at the route with one store container in the same batch as the route (ruling R16; rule 4). Each
+   successful read is written to the audit stream (who, which pipeline, when), so `read_audit` shows who looked.
+
+**`process/CLAUDE.md` rule 7 becomes:** "**The Glass never sees Gremlin**, a source-system identifier, or an unfiltered
+count. The one exception is the Studio's read-only database commands view (ADR-003 Amendment 2), folded away and shown
+only to holders of `read_store_commands`. It shows commands; it never accepts one."
+
+**Tests that would fail:**
+- `test_store_commands_are_refused_without_read_store_commands`, at the route (403, naming the right);
+- `test_store_commands_are_refused_for_a_pipeline_of_a_dataset_the_reader_cannot_open`, at the route;
+- `test_store_commands_carry_no_row_value_and_no_source_identifier`: a planted value and a planted source id in the
+  pipeline's sample rows, asserted absent from the text;
+- `test_no_route_accepts_a_store_command`: every `POST`, `PUT` and `PATCH` route's body schema has no field that is
+  passed to the store as text;
+- `test_an_adapter_that_cannot_describe_its_writes_gives_none`, in the `GraphPort` conformance suite;
+- `dataset-map-panel.test.ts`: the Database commands tab is closed by default, opens with scripts off, and is not
+  offered to a person without the right;
+- `keyboard/studio-dataset-map.spec.ts`: the tab opens and closes by keyboard (rule 13).
+
+**Cost.** One right, one port method per adapter, one read path with its audit entry, and one exception written into a
+rule that had none. The risk the exception adds is disclosure of the store's schema to a named, audited few, not a way
+in.
+
 ---
 
 ## ADR-004 — Valkey, not Redis; OpenSearch, not Elasticsearch · **override**
