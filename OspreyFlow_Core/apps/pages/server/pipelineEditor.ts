@@ -354,7 +354,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   if (unmapped === undefined) return { kind: "tampered" };
   let mapState: MapState | null = posted ? mapCarried(form) : at.mapAsked;
   let mapSaid: string | null = null;
-  const model = await modelOf(at.conduit);
+  const model = await modelOf(at.conduit, at.datasetId);
   let targeted: TargetEdit = { template, changed: false, notice: null, open: null };
 
   const rights = (await rightsOf(at.conduit)) ?? [];

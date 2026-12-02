@@ -517,9 +517,9 @@ export const TRANSFORMS = [
 type Item = { ref: string; type: string; on_match?: string; match_on?: string | null; properties?: Record<string, unknown> };
 
 /** The rules `check_recipe_rules` applies at a Map save that the fake models, in their words (`services/ingest/recipe_rules.py`). */
-export function templateProblems(template: { entities?: Item[]; edges?: { type: string; from: string; to: string }[] }): string[] {
+export function templateProblems(template: { entities?: Item[]; edges?: { type: string; from: string; to: string }[] }, ontology: typeof ONTOLOGY = ONTOLOGY): string[] {
   const problems: string[] = [];
-  const types = new Map(ONTOLOGY.entity_types.map((t) => [t.name, t]));
+  const types = new Map(ontology.entity_types.map((t) => [t.name, t]));
   const items = new Map((template.entities ?? []).map((e) => [e.ref, e]));
   for (const e of template.entities ?? []) {
     const def = types.get(e.type);
@@ -546,13 +546,20 @@ export function templateProblems(template: { entities?: Item[]; edges?: { type: 
   for (const l of template.edges ?? []) {
     const from = items.get(l.from);
     const to = items.get(l.to);
-    const def = ONTOLOGY.edge_types.find((t) => t.name === l.type);
+    const def = ontology.edge_types.find((t) => t.name === l.type);
     if (from === undefined || to === undefined) problems.push(`link ${l.type}: it joins an item the template does not hold`);
     else if (def === undefined || def.system || !(def.from.includes(from.type) || def.from[0] === "*") || !(def.to.includes(to.type) || def.to[0] === "*")) {
       problems.push(`a ${l.type} link may not join ${from.type} to ${to.type}`);
     }
   }
   return problems;
+}
+
+/** The deployment's ontology with `dataset`'s own types added, as the Conduit composes it (B1). */
+function ontologyOf(person: Person, dataset: string): typeof ONTOLOGY {
+  const own = person.ownTypes?.[dataset];
+  if (own === undefined) return ONTOLOGY;
+  return { ...ONTOLOGY, entity_types: [...ONTOLOGY.entity_types, ...(own.entity_types as typeof ONTOLOGY.entity_types)], edge_types: [...ONTOLOGY.edge_types, ...(own.edge_types as typeof ONTOLOGY.edge_types)] };
 }
 
 /**
@@ -572,13 +579,23 @@ function answerTargets(inner: FakeConduit, req: IncomingMessage, body: string, r
     return void send(res, 200, TRANSFORMS), true;
   }
   const save = /^\/v1\/investigations\/([^/]+)\/ingest\/recipes\/([^/]+)\/row-template$/.exec(target.pathname);
-  if (!(target.pathname === "/v1/ontology" && method === "GET") && !(save && method === "PUT")) return false;
+  const own = /^\/v1\/datasets\/([^/]+)\/ontology$/.exec(target.pathname);
+  if (!(target.pathname === "/v1/ontology" && method === "GET") && !(own && method === "GET") && !(save && method === "PUT")) return false;
   inner.calls.push({ method, url: req.url ?? "", path: target.pathname, query: target.searchParams, headers: req.headers, rawHeaders: req.rawHeaders, body });
   const header = req.headers["authorization"];
   const person = typeof header === "string" && header.startsWith("Bearer ") ? inner.people.get(header.slice(7)) : undefined;
   if (!person) return void send(res, 401, { detail: "Not authenticated" }), true;
   const planted = inner.planted.get(target.pathname);
   if (planted !== undefined && planted !== "dropped") return void send(res, planted.status, planted.body), true;
+  if (own) {
+    // The real route's order (B1): the bearer, Edit pipelines, then the dataset's own gate (404 as for none, for a dataset none
+    // of the person's cases reads, or one denied them).
+    const dataset = decodeURIComponent(own[1] as string);
+    if (!person.rights.includes("edit_pipelines")) return void send(res, 403, { detail: { error: "right_required", right: "edit_pipelines" } }), true;
+    const reads = person.cases.some((c) => (c.dataset_ids ?? []).includes(dataset)) && !(person.datasetsDenied ?? []).includes(dataset);
+    if (!reads) return void send(res, 404, { detail: "Not Found" }), true;
+    return void send(res, 200, ontologyOf(person, dataset)), true;
+  }
   if (!save) return void send(res, 200, ONTOLOGY), true;
   if (!person.rights.includes("edit_pipelines")) return void send(res, 403, { detail: { error: "right_required", right: "edit_pipelines" } }), true;
   if (person.datasetKind === "composite") return void send(res, 409, { error: "composite_read_only", detail: "This case reads a composite dataset, which is read-only: nothing is loaded into it." }), true;
@@ -601,7 +618,8 @@ function answerTargets(inner: FakeConduit, req: IncomingMessage, body: string, r
   if (typeof sent?.row_template !== "object" || sent.row_template === null || !Array.isArray(sent.row_template.entities)) {
     return void send(res, 422, { detail: [{ type: "missing", loc: ["body", "row_template"], msg: "Field required" }] }), true;
   }
-  const problems = templateProblems(sent.row_template);
+  // The recipe's own dataset's ontology (B1): its own types are checked as the core's are.
+  const problems = templateProblems(sent.row_template, ontologyOf(person, String(recipe["dataset_id"] ?? DATASET)));
   if (problems.length > 0) return void send(res, 422, { error: "recipe_rule", problems }), true;
   // `validate_handling_tightens` (`services/api/studio_map.py`): an element's override may tighten the source's marking, never
   // loosen it (422 `handling_loosened`, its words in `detail`).

@@ -118,11 +118,16 @@ export interface Model {
   edgeTypes: pipelineEdit.EdgeTypeShape[];
 }
 
-/** The domain model's types and link types (`GET /v1/ontology`, as the person), or `null` for a failed read. */
-export async function modelOf(conduit: Conduit): Promise<Model | null> {
+/**
+ * The domain model's types and link types, as the person: the pipeline's own dataset's ontology (`GET /v1/datasets/{id}/ontology`;
+ * backlog B1, ADR-140 Amendment 24, draft, decision 4), which holds the types the dataset's live model adds and no other dataset's;
+ * `null` for a failed read, or for a pipeline the page cannot place in a dataset.
+ */
+export async function modelOf(conduit: Conduit, datasetId: string | null): Promise<Model | null> {
+  if (datasetId === null) return null;
   let answer: { status: number; json: unknown };
   try {
-    const reply = await conduit({ path: v1("ontology") });
+    const reply = await conduit({ path: v1("datasets", datasetId, "ontology") });
     answer = { status: reply.status, json: reply.json };
   } catch (error) {
     if (error instanceof ConduitUnreachable) return null;

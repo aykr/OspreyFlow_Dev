@@ -203,7 +203,8 @@ describe("target items and links on the GOV.UK editor (Scenario PE, IS4c3)", () 
   });
 
   it("PE46 (B1): the dataset's own entity type is offered as a target in its editor, and saved; another dataset's is not offered", async () => {
-    const w = await make(editor({ ownTypes: { [DATASET]: { entity_types: [BERTH], edge_types: [] } } }));
+    // A pipeline whose template holds nothing yet, so the save judges the new item alone.
+    const w = await make(editor({ pipelines: [supplierOrders({ row_template: { entities: [], edges: [] } })], ownTypes: { [DATASET]: { entity_types: [BERTH], edge_types: [] } } }));
     const page = (await w.get(EDIT)).text;
     expect(optionsOf(page, "add")).toContain("item:Berth");
     const added = (await act(w, page, { action: "add", add: "item:Berth" })).text;
@@ -211,7 +212,7 @@ describe("target items and links on the GOV.UK editor (Scenario PE, IS4c3)", () 
     expect(templateOf(added).entities.at(-1)).toMatchObject({ type: "Berth", pole_class: "location" });
     const applied = (await act(w, added, { action: `apply-item:${ref}`, s_ref: "berth", s_on_match: "reference", s_match_on: "berth_code" })).text;
     const saved = await act(w, applied, { action: "save" });
-    expect(saved.status).toBeLessThan(400);
+    expect(saved.status, textOf(editorOf(saved.text)).slice(0, 600)).toBeLessThan(400);
     expect(puts(w, TEMPLATE_PATH)).toHaveLength(1);
     expect(JSON.stringify(storedTemplate(w))).toContain('"type":"Berth"');
     const other = await make(editor({ ownTypes: { "another-dataset": { entity_types: [BERTH], edge_types: [] } } }));
