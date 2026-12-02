@@ -8,7 +8,7 @@
  *    `{"detail": "Method Not Allowed"}`. The methods are the real routes': `.../boards` GET and POST (a new board), `.../boards/{id}` GET
  *    and DELETE, `.../boards/{id}/share` POST, `/v1/me/rights` GET (any signed-in person: the rights they hold, sorted) and
  *    `/v1/handling-scheme` GET (any signed-in person: the scheme's classifications, lowest first; slice SB2). Every other
- *    path under a case or a board (`/views`, `/brief`, `/drawn-watches`, `/boards/{id}/items`, `/layout`, `/pictures`, `/matches` and the
+ *    path under a case or a board (saving a view (its list is modelled since REQ-071), `/brief`, `/drawn-watches`, `/boards/{id}/items`, `/layout`, `/pictures`, `/matches` and the
  *    rest the real Conduit serves) is NOT modelled: 500, recorded, never a 404 the real router would not give;
  *  - then who the bearer is: none is 401 `{"detail": "Not authenticated"}`; one it does not know is 401 with the resolver's own reason;
  *  - then the route-level rights (`_READS_BOARDS`, `_DRAWS`, run before the case's gate): reading needs `investigate`; a new board and a
@@ -95,6 +95,17 @@ export interface Reader {
 export interface Case {
   id: string;
   owning_unit: string;
+}
+
+/** A saved view of a case (0.7.5 batch 3, REQ-071: a new board starts from one), as the views store holds it: its chosen items by
+ * element id. The list route sends it as `CaseView`, counting only the chosen items the reader may see, and never their ids. */
+export interface SavedView {
+  id: string;
+  case_id: string;
+  name: string;
+  created_by: string;
+  shared: boolean;
+  node_ids: string[];
 }
 
 export interface Assertion {
@@ -257,6 +268,11 @@ export interface BoardsConduitOptions {
   /** The case's ceiling (the strictest highest marking of its datasets): SECRET when not given. */
   caseCeiling?: Marking;
   list_no_answer?: boolean;
+  /** The case's saved views (REQ-071): none when not given. `GET .../views` lists those the reader may see; a new board from one
+   * (`start: "view"`) names a view the reader may see in that case, or is 404 `view_not_found`, as `CaseViews.get` refuses it. */
+  views?: SavedView[];
+  views_answer?: Canned;
+  views_no_answer?: boolean;
   board_no_answer?: boolean;
   rights_no_answer?: boolean;
   write_no_answer?: boolean;
@@ -1214,6 +1230,46 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
       }
       return send(outcome.status, outcome.body);
     }
+    // The case's saved views (REQ-071; `list_case_views`): the router, the bearer, then the case's Viewer gate (no right of its own), then
+    // each view the reader may see, as `CaseView`: `chosen` counts only the chosen items the reader may see, and no id is sent.
+    const viewsMatch = /^\/v1\/investigations\/([^/]+)\/views$/.exec(path);
+    if (viewsMatch) {
+      if (method !== "GET") return send(500, { detail: "the fixture Conduit does not model saving a view" });
+      const header = req.headers["authorization"];
+      const token = typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7) : undefined;
+      if (token === undefined) return send(401, { detail: "Not authenticated" });
+      const reader = options.readers.find((r) => r.token === token);
+      if (!reader) return send(401, { detail: UNKNOWN_BEARER });
+      const found = options.cases.find((c) => c.id === viewsMatch[1]);
+      if (!found || found.owning_unit !== reader.unit || !reader.cases.includes(found.id)) return send(404, NOT_FOUND_CASE);
+      const seen = (id: string): boolean => {
+        const item = options.items.find((i) => i.id === id);
+        return item !== undefined && item.withdrawn !== true && clears(reader, item.marking);
+      };
+      return canned(options.views_answer, options.views_no_answer, () =>
+        send(
+          200,
+          (options.views ?? [])
+            .filter((v) => v.case_id === found.id && (v.shared || v.created_by === reader.id))
+            .map((v) => ({
+              id: v.id,
+              case_id: v.case_id,
+              name: v.name,
+              created_by: v.created_by,
+              created_at: "2026-11-01T09:00:00Z",
+              shared: v.shared,
+              chosen: v.node_ids.filter(seen).length,
+              first_item: null,
+              filter: null,
+              window: null,
+              threshold: null,
+              drawing: false,
+              converted_from_case: null,
+              merged_load: null,
+            })),
+        ),
+      );
+    }
     // The router answers first, as FastAPI's does.
     const rightsPath = path === "/v1/me/rights";
     const schemePath = path === "/v1/handling-scheme";
@@ -1249,12 +1305,16 @@ export async function boardsConduit(options: BoardsConduitOptions): Promise<Boar
     if (route === "list") {
       const refused = boardInputRefusal(req.headers["content-type"], sent);
       if (refused) return send(refused.status, refused.body);
-      const given = JSON.parse(sent) as { name: string; start?: string };
+      const given = JSON.parse(sent) as { name: string; start?: string; view_id?: string };
       const start = given.start ?? "blank";
-      if (start !== "blank") return send(500, { detail: "the fixture Conduit does not model a board from a view or a selection" });
+      if (start === "selection") return send(500, { detail: "the fixture Conduit does not model a board from a selection" });
+      // `Boards.make` (REQ-071): a view the reader may see in this case (`CaseViews.get`: someone else's private view, another case's and
+      // none at all alike), its chosen items as the board's references; the open shows only those the reader may see.
+      const from = start === "view" ? (options.views ?? []).find((v) => v.id === given.view_id && v.case_id === found.id && (v.shared || v.created_by === reader.id)) : undefined;
+      if (start === "view" && from === undefined) return send(404, { error: "view_not_found" });
       return canned(options.write_answer, options.write_no_answer, () => {
         made += 1;
-        const board: Board = { id: `b-made-${made}`, case_id: found.id, name: given.name, created_by: reader.id, created_at: "2026-11-26T10:00:00Z", shared: false, references: [], drawn: [] };
+        const board: Board = { id: `b-made-${made}`, case_id: found.id, name: given.name, created_by: reader.id, created_at: "2026-11-26T10:00:00Z", shared: false, references: [...(from?.node_ids ?? [])], drawn: [] };
         options.boards.push(board);
         audits.push({ action: "make_board", board_id: board.id, start });
         send(201, boardOf(board, reader, options));
