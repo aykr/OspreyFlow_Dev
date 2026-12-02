@@ -49,9 +49,8 @@ test.describe("the case search page with scripts", () => {
       await page.getByRole("checkbox", { name: "Gate camera log (11)" }).focus();
       await page.keyboard.press("Space");
       await expect(page.getByRole("checkbox", { name: "Gate camera log (11)" })).toBeChecked();
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Tab");
+      // Each date's day, month and year (REQ-013), then the button.
+      for (let i = 0; i < 6 + 1; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Search" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.getByText("Found 11 results.")).toBeVisible();

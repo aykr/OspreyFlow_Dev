@@ -3,7 +3,12 @@
  * FUNCTIONS row `search`, its first part; scenario SP; the owner's rulings of 26 November 2026):
  *
  *   GET  /cases/search?case=<id>                                            the search form, nothing searched yet
- *   GET  /cases/search?case=<id>&q=<words>[&group=][&dataset=…][&from=][&to=][&page=]   the form and one page of results
+ *   GET  /cases/search?case=<id>&q=<words>[&group=][&dataset=…][&from-day=&from-month=&from-year=][&to-…][&page=]
+ *                                                                           the form and one page of results
+ *
+ * Each date of the filter is a day, a month and a year (REQ-013, 0.7.5), joined into the one date the route was always sent
+ * (`dateOf` in `views/searchWords.ts`). An address of the old form, `from=` and `to=`, is not read: nothing but this page's own form
+ * and pager ever wrote one.
  *
  * The case is in the query, the form of the cases page's address (`/cases?case=<id>`): a page's path is a plain path (`pages.ts`).
  * The form is a `GET`, since a search changes nothing: the result can be linked and the back button works. This server half turns one
@@ -45,8 +50,8 @@ import type { PageModule } from "./pages.js";
 import { SEED_WORDS, searchAddress, seedPost } from "./graphSeed.js";
 import { caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
-import { NOTHING_CHOSEN, SEARCH_WORDS, formOf, readResponse, refusalErrors, requestBody, resultsView } from "./views/searchWords.js";
-import type { Chosen, Form, SearchView } from "./views/searchWords.js";
+import { NOTHING_CHOSEN, SEARCH_WORDS, datePartNames, formOf, readResponse, refusalErrors, requestBody, resultsView } from "./views/searchWords.js";
+import type { Chosen, DateParts, Form, SearchView } from "./views/searchWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 interface Settings {
@@ -71,14 +76,23 @@ function once(value: unknown): string | undefined {
 function chosenOf(query: Request["query"]): Chosen | undefined {
   const q = once(query["q"]);
   const group = once(query["group"]);
-  const from = once(query["from"]);
-  const to = once(query["to"]);
+  const from = dateIn(query, `from`);
+  const to = dateIn(query, "to");
   const page = once(query["page"]);
   const dataset: unknown = query["dataset"] ?? [];
   const datasets: unknown[] = Array.isArray(dataset) ? (dataset as unknown[]) : [dataset];
   if (q === undefined || group === undefined || from === undefined || to === undefined || page === undefined) return undefined;
   if (!datasets.every((each): each is string => typeof each === "string")) return undefined;
   return { q, group, datasets, from, to, page };
+}
+
+/** A date of the filter as the address gives it (REQ-013): its day, month and year, each given at most once; `undefined` otherwise. */
+function dateIn(query: Request["query"], end: "from" | "to"): DateParts | undefined {
+  const names = datePartNames(end);
+  const day = once(query[names.day]);
+  const month = once(query[names.month]);
+  const year = once(query[names.year]);
+  return day === undefined || month === undefined || year === undefined ? undefined : { day, month, year };
 }
 
 async function searchGet(req: Request, res: Response): Promise<void> {

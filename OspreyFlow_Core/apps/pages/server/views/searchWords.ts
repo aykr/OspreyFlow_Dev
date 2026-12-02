@@ -35,7 +35,11 @@ export const SEARCH_WORDS = {
   keptDataset: (n: number): string => `A dataset you chose (${n}), not offered with these results`,
   from: "From date",
   to: "To date",
-  dateHint: "Year, month and day, for example 2026-11-30",
+  // REQ-013: each date is a day, a month and a year, side by side, under its legend (GOV.UK's date input).
+  dateHint: "For example, 30 11 2026",
+  day: "Day",
+  month: "Month",
+  year: "Year",
   search: "Search",
   results: "Results",
   limited: "Results are limited.",
@@ -63,8 +67,8 @@ export const SEARCH_WORDS = {
     longWords: (max: number): string => `The words to search for must be ${max} characters or fewer`,
     words: "The words to search for were refused",
     group: "Choose a group from the list",
-    from: "Enter the From date as year, month and day, for example 2026-11-30",
-    to: "Enter the To date as year, month and day, for example 2026-11-30",
+    from: "The From date must be a real date, for example 30 11 2026",
+    to: "The To date must be a real date, for example 30 11 2026",
     datasets: "Choose fewer datasets",
     otherDataset: "A chosen dataset is not one of this case's datasets. Untick it and search again.",
     page: "That page of results cannot be asked for",
@@ -100,26 +104,55 @@ export const SOURCES = ["index", "fallback"] as const;
 
 // ------------------------------------------------------------------------------------------------ what was asked
 
+/** A date of the filter as the form sends it (REQ-013): its day, month and year, each as typed. */
+export interface DateParts {
+  day: string;
+  month: string;
+  year: string;
+}
+
+export const NO_DATE: DateParts = { day: "", month: "", year: "" };
+
+/** The names a date's parts have in the address: `from-day`, `from-month`, `from-year`, and the same for `to`. */
+export const datePartNames = (end: "from" | "to"): Record<keyof DateParts, string> => ({ day: `${end}-day`, month: `${end}-month`, year: `${end}-year` });
+
+/**
+ * The one date the route is sent for a date's parts, as it was sent when the form had one box for it: empty when no part is typed
+ * (no filter), otherwise year, month and day joined by hyphens, a month or a day of one digit given its leading zero and the space
+ * around each part taken off. Nothing else is checked here: a part missing, or not a number, makes a date the route refuses, and its
+ * refusal is said beside the date (rule: what the route refuses is refused by the route).
+ */
+export function dateOf(parts: DateParts): string {
+  const day = parts.day.trim();
+  const month = parts.month.trim();
+  const year = parts.year.trim();
+  if (day === "" && month === "" && year === "") return "";
+  const two = (part: string): string => (/^\d$/.test(part) ? `0${part}` : part);
+  return [year, two(month), two(day)].join("-");
+}
+
 /** The search as the address says it: each value as typed, kept in the form whatever the Conduit answers. */
 export interface Chosen {
   q: string;
   /** Empty for every group. */
   group: string;
   datasets: string[];
-  from: string;
-  to: string;
+  from: DateParts;
+  to: DateParts;
   page: string;
 }
 
-export const NOTHING_CHOSEN: Chosen = { q: "", group: "", datasets: [], from: "", to: "", page: "" };
+export const NOTHING_CHOSEN: Chosen = { q: "", group: "", datasets: [], from: NO_DATE, to: NO_DATE, page: "" };
 
-/** The body of `POST /v1/investigations/{id}/search` (`SearchPageRequest`). A filter left empty is not sent; nothing typed is cut,
- * trimmed or checked here, so that what the route refuses is refused by the route. */
+/** The body of `POST /v1/investigations/{id}/search` (`SearchPageRequest`). A filter left empty is not sent; nothing typed is cut
+ * or checked here, so that what the route refuses is refused by the route. */
 export function requestBody(chosen: Chosen): Record<string, unknown> {
   const filters: Record<string, unknown> = {};
+  const from = dateOf(chosen.from);
+  const to = dateOf(chosen.to);
   if (chosen.datasets.length > 0) filters["datasets"] = chosen.datasets;
-  if (chosen.from !== "") filters["date_from"] = chosen.from;
-  if (chosen.to !== "") filters["date_to"] = chosen.to;
+  if (from !== "") filters["date_from"] = from;
+  if (to !== "") filters["date_to"] = to;
   // A page that is not a whole number goes as written, for the route to refuse.
   const page = chosen.page === "" ? 1 : /^\d{1,15}$/.test(chosen.page) ? Number(chosen.page) : chosen.page;
   return { query: chosen.q, group: chosen.group === "" ? null : chosen.group, filters, page, page_size: PAGE_SIZE };
@@ -133,8 +166,10 @@ export function searchHref(caseId: string, chosen: Chosen, page: number): string
   const query = new URLSearchParams({ case: caseId, q: chosen.q });
   if (chosen.group !== "") query.set("group", chosen.group);
   for (const dataset of chosen.datasets) query.append("dataset", dataset);
-  if (chosen.from !== "") query.set(`from`, chosen.from);
-  if (chosen.to !== "") query.set("to", chosen.to);
+  for (const [end, parts] of [[`from`, chosen.from], ["to", chosen.to]] as const) {
+    const names = datePartNames(end);
+    if (dateOf(parts) !== "") for (const part of ["day", "month", "year"] as const) query.set(names[part], parts[part]);
+  }
   query.set("page", String(page));
   return `/cases/search?${query.toString()}`;
 }
@@ -313,15 +348,15 @@ export interface ResultRow {
 
 export interface ErrorLine {
   /** The id of the part of the form the line links to. */
-  field: "search-words" | "search-group" | "search-datasets" | "search-from" | "search-to";
+  field: "search-words" | "search-group" | "search-datasets" | "search-from-day" | "search-to-day";
   message: string;
 }
 
 export interface Form {
   caseId: string;
   q: string;
-  from: string;
-  to: string;
+  from: DateParts;
+  to: DateParts;
   groups: Option[];
   datasets: Option[];
   /** The message beside each field the Conduit refused, by the field's id. */
@@ -452,8 +487,9 @@ function listedError(entry: unknown): ErrorLine {
     return { field: "search-words", message };
   }
   if (field === "group") return { field: "search-group", message: SEARCH_WORDS.errors.group };
-  if (field === "filters" && inner === "date_from") return { field: `search-from`, message: SEARCH_WORDS.errors.from };
-  if (field === "filters" && inner === "date_to") return { field: "search-to", message: SEARCH_WORDS.errors.to };
+  // A refused date is linked to its first field, the day (GOV.UK's date input), which shows the date's own message.
+  if (field === "filters" && inner === "date_from") return { field: `search-from-day`, message: SEARCH_WORDS.errors.from };
+  if (field === "filters" && inner === "date_to") return { field: "search-to-day", message: SEARCH_WORDS.errors.to };
   if (field === "filters" && inner === "datasets") return { field: "search-datasets", message: SEARCH_WORDS.errors.datasets };
   if (field === "page") return { field: "search-words", message: SEARCH_WORDS.errors.page };
   return { field: "search-words", message: SEARCH_WORDS.errors.other };
@@ -465,7 +501,7 @@ export function refusalErrors(body: unknown): ErrorLine[] {
   if (Array.isArray(detail) && detail.length > 0) return (detail as unknown[]).map(listedError);
   if (isText(detail)) {
     if (TOO_DEEP.test(detail)) return [{ field: "search-words", message: capitalised(detail) }];
-    if (detail === DATES_BACKWARDS) return [{ field: `search-from`, message: capitalised(detail) }];
+    if (detail === DATES_BACKWARDS) return [{ field: `search-from-day`, message: capitalised(detail) }];
     if (detail.startsWith(NOT_A_DATASET)) return [{ field: "search-datasets", message: SEARCH_WORDS.errors.otherDataset }];
   }
   return [{ field: "search-words", message: SEARCH_WORDS.errors.other }];

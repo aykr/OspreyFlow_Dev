@@ -83,6 +83,10 @@ function pageOf(caseId: string, params: Params = {}): string {
   return `${PATH}?${query.toString()}`;
 }
 
+/** REQ-013: a date of the filter as the form sends it, its day, month and year (`from-day`, `from-month`, `from-year`, and `to-…`). */
+const dated = (end: "from" | "to", day: string, month: string, year: string): Params => ({ [`${end}-day`]: day, [`${end}-month`]: month, [`${end}-year`]: year });
+const DATE_FIELDS = ["from-day", "from-month", "from-year", "to-day", "to-month", "to-year"];
+
 // ------------------------------------------------------------------------------------------------ the world
 
 const conduits: SearchConduit[] = [];
@@ -815,12 +819,12 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
 
   it("SP2: the second page is the route's second page, and Next is drawn only while the route says more", async () => {
     const w = await world();
-    const chosen: Params = { q: "berth", group: "Organisation", dataset: "ds-quay", from: "2026-01-01", to: "" };
+    const chosen: Params = { q: "berth", group: "Organisation", dataset: "ds-quay", ...dated("from", "1", "1", "2026"), ...dated("to", "", "", "") };
     const first = await getAs(w, pageOf("c-many", chosen));
     expect(labelsOf(first.text)).toEqual(MANY.slice(0, 20).map((h) => h.records[0]?.properties["name"]));
     expect(pagerProblems(first.text, 1, true)).toEqual([]);
     const next = linkTo(first.text, "Next page") as string;
-    expect(Object.fromEntries(new URL(next, "https://osprey.test").searchParams)).toEqual({ case: "c-many", q: "berth", group: "Organisation", dataset: "ds-quay", from: "2026-01-01", page: "2" });
+    expect(Object.fromEntries(new URL(next, "https://osprey.test").searchParams)).toEqual({ case: "c-many", q: "berth", group: "Organisation", dataset: "ds-quay", ...dated("from", "1", "1", "2026"), page: "2" });
     w.conduit.calls.splice(0);
     const second = await getAs(w, next);
     expect((sentTo(w.conduit) as { page: number }).page).toBe(2);
@@ -847,8 +851,8 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     expect(res.status).toBe(200);
     expect(tableOf(res.text)?.rows).toHaveLength(5);
     expect(limitedProblems(res.text, LIMITED_REASON)).toEqual([]);
-    const dated = await getAs(w, pageOf("c-harbour", { q: "kestrel", from: "2026-01-01" }));
-    expect(limitedProblems(dated.text, `${LIMITED_REASON} The date filter is not applied.`)).toEqual([]);
+    const withDate = await getAs(w, pageOf("c-harbour", { q: "kestrel", ...dated("from", "1", "1", "2026") }));
+    expect(limitedProblems(withDate.text, `${LIMITED_REASON} The date filter is not applied.`)).toEqual([]);
     const none = await getAs(w, pageOf("c-harbour", { q: "zzzz" }));
     expect(limitedProblems(none.text, LIMITED_REASON)).toEqual([]);
     expect(mainText(none.text)).toContain("No results match this search.");
@@ -865,7 +869,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     expect(countProblems(inexact.text, false, "5 results", ["All (about 5)", "People (about 1)", "Quay ledger (about 3)"])).toEqual([]);
     const exact = await getAs(await world(), pageOf("c-harbour", { q: "kestrel" }));
     expect(countProblems(exact.text, true, "5 results", ["All (5)", "People (1)", "Quay ledger (3)"])).toEqual([]);
-    const one = await getAs(await world(), pageOf("c-harbour", { q: "kestrel", dataset: "ds-gate", from: "2026-02-01" }));
+    const one = await getAs(await world(), pageOf("c-harbour", { q: "kestrel", dataset: "ds-gate", ...dated("from", "1", "2", "2026") }));
     expect(mainText(one.text)).toContain("Found 1 result.");
   });
 
@@ -893,9 +897,10 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     const refusals: { params: Params; message: string; field: string }[] = [
       { params: { q: "" }, message: "Enter the words to search for", field: "search-words" },
       { params: { q: long }, message: "The words to search for must be 200 characters or fewer", field: "search-words" },
-      { params: { q: "kestrel", from: "yesterday" }, message: "Enter the From date as year, month and day, for example 2026-11-30", field: "search-from" },
-      { params: { q: "kestrel", to: "2026-13-01" }, message: "Enter the To date as year, month and day, for example 2026-11-30", field: "search-to" },
-      { params: { q: "kestrel", from: "2026-02-01", to: "2026-01-01" }, message: "The date filter ends before it starts", field: "search-from" },
+      { params: { q: "kestrel", ...dated("from", "yesterday", "", "") }, message: "The From date must be a real date, for example 30 11 2026", field: "search-from-day" },
+      { params: { q: "kestrel", ...dated("from", "31", "2", "2026") }, message: "The From date must be a real date, for example 30 11 2026", field: "search-from-day" },
+      { params: { q: "kestrel", ...dated("to", "1", "13", "2026") }, message: "The To date must be a real date, for example 30 11 2026", field: "search-to-day" },
+      { params: { q: "kestrel", ...dated("from", "1", "2", "2026"), ...dated("to", "1", "1", "2026") }, message: "The date filter ends before it starts", field: "search-from-day" },
       { params: { q: "kestrel", dataset: "ds-not-the-cases" }, message: "A chosen dataset is not one of this case's datasets. Untick it and search again.", field: "search-datasets" },
       { params: { q: "kestrel", dataset: manyDatasets(201) }, message: "Choose fewer datasets", field: "search-datasets" },
       { params: { q: "kestrel", page: "51" }, message: "Results are listed 1000 deep at most; narrow the search to see further", field: "search-words" },
@@ -909,7 +914,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       expect(res.status, message).toBe(422);
       expect(errorProblems(res.text, message, field), message).toEqual([]);
       expect(wordsKept(res.text), message).toBe(params["q"]);
-      for (const name of ["from", "to"]) expect(named(res.text, name)[0]?.value, message).toBe(params[name] ?? "");
+      for (const name of DATE_FIELDS) expect(named(res.text, name)[0]?.value, message).toBe(params[name] ?? "");
       if (typeof params["group"] === "string") expect(optionsOf(res.text, "group").filter((o) => o.checked).map((o) => o.value), message).toEqual([params["group"]]);
       if (params["dataset"] !== undefined) {
         const asked = [params["dataset"]].flat();
@@ -984,8 +989,9 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       "?case=c-harbour/views&q=kestrel",
       "?case=c-harbour&q=a&q=b",
       "?case=c-harbour&q=a&group=Person&group=Alert",
-      "?case=c-harbour&q=a&from=2026-01-01&from=2026-01-02",
-      "?case=c-harbour&q=a&to=2026-01-01&to=2026-01-02",
+      "?case=c-harbour&q=a&from-day=1&from-day=2",
+      "?case=c-harbour&q=a&from-month=1&from-month=2",
+      "?case=c-harbour&q=a&to-year=2026&to-year=2027",
       "?case=c-harbour&q=a&page=1&page=2",
     ]) {
       w.conduit.calls.splice(0);
@@ -1098,7 +1104,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     const nodeIds = FIVE.flatMap((h) => h.records.map((r) => r.id));
     for (const options of [{}, { fallback: true }] as WorldOptions[]) {
       const w = await world(options);
-      for (const params of [{ q: "kestrel" }, { q: "kestrel", dataset: ["ds-gate", "ds-quay"] }, { q: "kestrel", from: "2026-02-01", to: "2026-01-01", dataset: "ds-gate" }] as Params[]) {
+      for (const params of [{ q: "kestrel" }, { q: "kestrel", dataset: ["ds-gate", "ds-quay"] }, { q: "kestrel", ...dated("from", "1", "2", "2026"), ...dated("to", "1", "1", "2026"), dataset: "ds-gate" }] as Params[]) {
         const res = await getAs(w, pageOf("c-harbour", params));
         expect(idProblems(res.text, nodeIds, ["c-harbour", "ds-quay", "ds-gate", "ds-layer"]), JSON.stringify(params)).toEqual([]);
         expect(res.text).not.toContain("loader-fixture");
@@ -1128,8 +1134,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       "q",
       "group", "group", "group", "group", "group", "group",
       "dataset", "dataset",
-      "from",
-      "to",
+      ...DATE_FIELDS,
       "button",
     ]);
   });
