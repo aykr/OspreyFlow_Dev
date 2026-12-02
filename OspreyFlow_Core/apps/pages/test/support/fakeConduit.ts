@@ -113,6 +113,11 @@ export interface Person {
    */
   datasetsDenied?: string[];
   /**
+   * Each dataset's own types (backlog B1; ADR-140 Amendment 24, draft): what `GET /v1/datasets/{id}/ontology` adds to the
+   * deployment's ontology for that dataset, as the Conduit composes it from the live model. None when left out.
+   */
+  ownTypes?: Record<string, { entity_types: Record<string, unknown>[]; edge_types: Record<string, unknown>[] }>;
+  /**
    * Cases the person's list names but the Conduit will no longer open for them: the registry answers 404 for these, as
    * for a case that does not exist (slice IS3).
    */
