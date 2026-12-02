@@ -127,11 +127,13 @@ describe("every state of the boards pages passes the every-page check", { timeou
     expect(found).toEqual([]);
   });
 
-  it("EP2: an error on a radios group raises only the kit's REQ-008, and the message is on the group as GOV.UK marks it", async () => {
+  it("EP2: an error on a radios group is on the group as GOV.UK marks it, and the kit raises nothing", async () => {
     const person = await open(`${QUAY}&add=item&type=Person`);
     const wrong = await submit(person, { button: "Add to board" }, { label: "Tall man", "property.family_name": "Tallis", "grade.source": "B", "grade.intelligence": "2", "grade.handling": "1", source_note: "Seen at the gate" });
     expect(wrong.status).toBe(422);
     expect(wrong.html).toMatch(/<fieldset[^>]*aria-describedby="[^"]*item-marking-error/);
-    expect(pageRuleProblems(wrong.html).map((p) => p.rule)).toEqual(["REQ-008"]);
+    // The kit once raised REQ-008 here, looking for the message on the linked radio; since batch 1's kit fix (5ae434559, in batch 2 as
+    // 76f9c3c71) it finds the message through the group's fieldset, as GOV.UK marks it, so nothing is raised.
+    expect(pageRuleProblems(wrong.html).map((p) => p.rule)).toEqual([]);
   });
 });

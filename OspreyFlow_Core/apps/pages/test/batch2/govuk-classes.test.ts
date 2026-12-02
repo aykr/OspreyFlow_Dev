@@ -15,7 +15,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const TEMPLATES = ["live-graph", "patterns", "explore", "connections", "paths", "add-by-list", "batch-expansion", "connection-strength", "case-history", "saved-view", "inspector", "graph-seed"].map((n) => `tree-govuk/${n}.njk`);
+const TEMPLATES = ["live-graph", "patterns", "explore", "connections", "paths", "add-by-list", "batch-expansion", "connection-strength", "case-history", "saved-view", "inspector"].map((n) => `tree-govuk/${n}.njk`).concat(
+  // The graph's seed page moved to views/, on the pack's components, with batch 3's SR1 (a105e2f4f); it is still the family's.
+  "views/graph-seed.njk",
+);
 const MODULES = ["live-graph.page.ts", "liveExpandUi.ts", "liveExplainUi.ts", "liveMetricsUi.ts", "liveLinkChange.ts", "liveInspector.ts", "choice.ts"].map((n) => `modules/graph/${n}`);
 const PRODUCT = new Set(["btn", "btn--quiet", "btn-secondary", "btn--primary", "table", "input", "label", "caption"]);
 

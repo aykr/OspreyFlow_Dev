@@ -220,8 +220,8 @@ describe("the new-board form (REQ-071, REQ-008, REQ-005, REQ-002, REQ-054, REQ-0
     expect(startChoices(gone.html).choices.map((c) => c.value)).not.toContain("v-8");
     await checkPage(gone);
     // With fewer views, the same message on the radios' fieldset (GOV.UK's own markup: the summary links to the first radio and the
-    // fieldset names the message). The kit's REQ-008 check looks for the message on the linked input itself, so it flags this one
-    // shape: that is the kit's to learn (reported to the lead), and the test pins that it is the only rule it raises.
+    // fieldset names the message). The kit's REQ-008 check once looked for the message on the linked input alone and flagged this
+    // shape; since batch 1's kit fix (5ae434559, in batch 2 as 76f9c3c71) it reads the fieldset, so the page raises no rule at all.
     const few = VIEWS.slice(0, 2).map((v) => ({ ...v }));
     const short = await open({ views: few });
     few.splice(1, 1);
@@ -232,6 +232,6 @@ describe("the new-board form (REQ-071, REQ-008, REQ-005, REQ-002, REQ-054, REQ-0
     expect(fieldset?.getAttribute("aria-describedby") ?? "").toMatch(/\bboard-view-error\b/);
     expect(domOf(refused.html).getElementById("board-view-error")?.textContent).toContain(message);
     expect(startChoices(refused.html).choices.map((c) => c.value)).toEqual(["", "v-night"]);
-    expect(pageRuleProblems(refused.html).map((p) => p.rule)).toEqual(["REQ-008"]);
+    expect(pageRuleProblems(refused.html).map((p) => p.rule)).toEqual([]);
   });
 });

@@ -3,8 +3,6 @@
  * and scripts-off specs (slice GG4i1; scenario PQ17). The world is `patternsWorld.json`'s, read by the analyst, who holds the case at the
  * Editor level, so the add and the save are offered. The fixture refuses as the real routes do.
  */
-import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
-import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
