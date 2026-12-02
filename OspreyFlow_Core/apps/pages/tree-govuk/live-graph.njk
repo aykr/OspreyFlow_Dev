@@ -112,6 +112,8 @@
 <div class="live-graph__canvas network-canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help"></div>
 <p class="live-graph__announce" id="live-graph-announce" role="status" aria-live="polite"></p>
 <p class="live-graph__notice" id="live-graph-notice" role="status" aria-live="polite"></p>
+{#- Batch 2 (REQ-028): the short message's obvious close, shown by the module while there is a message. -#}
+<p><button type="button" class="govuk-button govuk-button--secondary" data-action="notice-close" hidden>{{ words.closeMessage }}</button></p>
 <div class="live-graph__selection" id="live-graph-selection" role="region" aria-label="{{ words.selection }}" hidden>
 <p id="live-graph-selection-count" role="status" aria-live="polite"></p>
 <p id="live-graph-selection-actions"></p>

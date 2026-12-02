@@ -32,6 +32,7 @@ export const LIVE_WORDS = {
   },
   matrixEntry: "Matrix view: the graph as two tables",
   defineForLink: "Define a new link type for this link",
+  closeMessage: "Close the message",
   withoutScripts: "Without scripts,",
   openSaved: "open a saved view",
   asTables: "to see it as tables.",

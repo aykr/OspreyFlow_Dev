@@ -94,7 +94,8 @@ export function linksAmongNotice(
   routes?: LinksAmongRoutes,
 ): string {
   if (!routes || routes.degree <= 1) {
-    if (added === 0) return "No more links among these.";
+    // 0.7.5 batch 2 (REQ-028): what happened, and whether anything needs doing.
+    if (added === 0) return "No links were added: every link among these items is already on the graph. Nothing needs doing.";
     return `${plural(added, "link", "links")} added among these.`;
   }
   const within = `within ${routes.degree} degrees`;

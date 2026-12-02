@@ -405,6 +405,19 @@ function start(): void {
 
   // ------------------------------------------------------------------------------------------ arranging and clearing (GG2g2)
   const noticeBox = byId("live-graph-notice");
+  // Batch 2 (REQ-028): whatever writes a short message, its close is shown while there is one; Close clears it and the focus goes
+  // back to the canvas.
+  const noticeClose = region.querySelector<HTMLButtonElement>('button[data-action="notice-close"]');
+  if (noticeBox && noticeClose) {
+    const showClose = (): void => {
+      noticeClose.hidden = (noticeBox.textContent ?? "") === "";
+    };
+    new MutationObserver(showClose).observe(noticeBox, { childList: true, characterData: true, subtree: true });
+    noticeClose.addEventListener("click", () => {
+      noticeBox.textContent = "";
+      canvas.focus();
+    });
+  }
   const dataOf = (id: string) => (graph()?.hasNode(id) ? graph()?.getNodeAttribute(id, "data") : undefined);
   /** The selection's items that may be taken off the graph: never one drawn on a board (ADR-143 C15). */
   /** The bar's actions; a lone drawn item is offered no Expand (ADR-143 C15, GG2g4). */
