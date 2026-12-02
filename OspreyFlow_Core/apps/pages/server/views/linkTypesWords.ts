@@ -47,7 +47,7 @@ export const LINK_TYPES_WORDS = {
   enterLabel: "Enter the name of the link type",
   labelShort: "Use at least three letters or digits in the name of the link type",
   labelLong: "The name of the link type must be 48 characters or fewer",
-  chooseFrom: "Choose what the link can start from",
+  chooseFrom: "Choose one or more types of item for the start of the link",
   chooseTo: "Choose what the link can go to",
   enterReason: "Say why no link type fits",
   reasonLong: "Say why no link type fits in 2,000 characters or fewer",

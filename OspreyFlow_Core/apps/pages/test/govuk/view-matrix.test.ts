@@ -198,8 +198,8 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     const res = await getAs(w, viewPath("v-forty"));
     const entities = table(res.text, "matrix-entities");
     const links = table(res.text, "matrix-links");
-    expect(entities?.headers).toEqual(["Name", "Type", "Marking", "Where it came from", "Links in view"]);
-    expect(links?.headers).toEqual(["Link", "From", "To", "Marking", "Where it came from"]);
+    expect(entities?.headers).toEqual(["Name", "Type", "Marking", "Source", "Links in view"]);
+    expect(links?.headers).toEqual(["Link", "From", "To", "Marking", "Source"]);
     expect(entities?.caption).toMatch(/^Items in this view, 40\./);
     expect(entities?.rows[0]?.[3]).toBe("Recorded");
     for (const word of ["Asserted", "Provenance", "Entities"]) expect(res.text, word).not.toMatch(new RegExp(`>[^<]*\\b${word}\\b`));
@@ -211,8 +211,8 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(res.status).toBe(200);
     const entities = table(res.text, "matrix-entities");
     const links = table(res.text, "matrix-links");
-    expect(entities?.headers).toEqual(["Name", "Type", "Marking", "Where it came from", "Links in view"]);
-    expect(links?.headers).toEqual(["Link", "From", "To", "Marking", "Where it came from"]);
+    expect(entities?.headers).toEqual(["Name", "Type", "Marking", "Source", "Links in view"]);
+    expect(links?.headers).toEqual(["Link", "From", "To", "Marking", "Source"]);
     expect(entities?.rows).toHaveLength(40);
     expect(links?.rows).toHaveLength(60);
     const linksOfFirst = SIXTY.filter((l) => l.source === "fn-0" || l.target === "fn-0").length;

@@ -66,7 +66,7 @@ export const TABLES_TAB_ORDER = [
   "button: Sign out",
   "a: Your account",
   "a: Skip to the Matrix",
-  ...["Name", "Type", "Marking", "Where it came from", "Links in view", "Link", "From", "To", "Marking", "Where it came from"].map((h) => `a: ${h}`),
+  ...["Name", "Type", "Marking", "Source", "Links in view", "Link", "From", "To", "Marking", "Source"].map((h) => `a: ${h}`),
   "a: Back to this case",
   "a: Back to Home",
   ...FOOTER_TAB_STOPS,

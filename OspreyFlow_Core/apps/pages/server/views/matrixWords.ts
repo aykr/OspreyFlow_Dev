@@ -48,7 +48,7 @@ export const MATRIX_WORDS = {
   strengthLeftOut: "Sorting links by connection strength is offered on the live graph.",
   // Batch 2 (0.7.5, REQ-058): plain words in place of internal ones, in both matrices (the live graph's imports these).
   entities: "Items",
-  provenance: "Where it came from",
+  provenance: "Source",
   links: "Links",
   noEntities: SAVED_VIEW_WORDS.noNodes,
   noLinks: SAVED_VIEW_WORDS.noLinks,
@@ -83,7 +83,7 @@ export const ENTITY_COLUMNS: readonly Column<EntityRow>[] = [
   { key: "name", header: "Name", cell: (r) => r.name },
   { key: "type", header: "Type", cell: (r) => r.type },
   { key: "marking", header: "Marking", cell: (r) => r.marking ?? "" },
-  { key: "provenance", header: "Where it came from", cell: (r) => provenanceWords(r.provenance) },
+  { key: "provenance", header: "Source", cell: (r) => provenanceWords(r.provenance) },
   { key: "links", header: "Links in view", numeric: true, cell: (r) => COUNT.format(r.links) },
 ];
 
@@ -92,7 +92,7 @@ export const LINK_COLUMNS: readonly Column<LinkRow>[] = [
   { key: "from", header: "From", cell: (r) => r.from },
   { key: "to", header: "To", cell: (r) => r.to },
   { key: "marking", header: "Marking", cell: (r) => r.marking ?? "" },
-  { key: "provenance", header: "Where it came from", cell: (r) => provenanceWords(r.provenance) },
+  { key: "provenance", header: "Source", cell: (r) => provenanceWords(r.provenance) },
 ];
 
 export const ENTITY_SORTS: readonly string[] = ENTITY_COLUMNS.map((c) => c.key);

@@ -146,7 +146,7 @@ describe("the live graph's read-only actions and live Matrix (scenario GW, GG2e2
 
   it("B2M2: the live matrix keeps internal and tool names off the screen (REQ-058), in the saved view's words", () => {
     const m = matrixOf(storeOf(forty(), []).graph);
-    expect(m.entities.headers).toEqual(["Name", "Type", "Marking", "Where it came from", "Links in view"]);
+    expect(m.entities.headers).toEqual(["Name", "Type", "Marking", "Source", "Links in view"]);
     expect(m.entities.caption).toMatch(/^Items in this view, 40\./);
     expect(m.entities.rows.map((r) => r.cells[3])).toContain("Recorded");
     expect(JSON.stringify(m)).not.toMatch(/Asserted|Provenance|Entities/);
