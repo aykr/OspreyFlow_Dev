@@ -146,7 +146,7 @@ async function showList(req: Request, res: Response, frame: Frame): Promise<void
   renderList(req, res, frame, {
     kind: "list",
     problem: null,
-    rows: list.map((s) => ({ name: s.name, href: sourceHref(caseId, s.id), cells: [fileOf(s.location), markingOf(s), basisOf(s), String(s.version)] })),
+    rows: list.map((s) => ({ name: s.name, href: sourceHref(caseId, s.id), cells: [fileOf(s.location), markingOf(s), basisOf(s), String(s.version), refreshCell(s.refresh)] })),
     registerHref: `${PATH}?${new URLSearchParams({ case: caseId, register: "1", step: "connection" }).toString()}`,
     addFilesHref: `/cases/document?${new URLSearchParams({ case: caseId, add: "1" }).toString()}`,
     listsHref: `/studio/screening-lists?${new URLSearchParams({ case: caseId }).toString()}`,
@@ -205,6 +205,13 @@ function defaultLineOf(s: SourceDetail): string {
 }
 
 const lineageOf = (rows: LineageRow[]): SourceView["lineage"] => rows.map((l) => ({ label: l.label, cells: [String(l.version), statusWords(l.status)] }));
+
+/** A source's refresh in a word or two, for the table (batch 1, slice 7): by hand, watched for a file, or paused and why. */
+function refreshCell(refresh: { trigger?: unknown; pattern?: unknown; paused?: unknown; paused_reason?: unknown } | undefined): string {
+  if (refresh === undefined || refresh.trigger !== "watch") return SOURCES_WORDS.refreshByHand;
+  if (refresh.paused === true) return SOURCES_WORDS.refreshPaused(typeof refresh.paused_reason === "string" ? refresh.paused_reason : null);
+  return SOURCES_WORDS.refreshWatched(typeof refresh.pattern === "string" ? refresh.pattern : "");
+}
 
 /**
  * Reads the source, its profile and its lineage (three reads, side by side) and draws the page. A refusal of any of them is the one
