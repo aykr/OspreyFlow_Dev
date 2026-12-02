@@ -161,9 +161,9 @@ const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(
 const unescape = (s: string): string => s.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const mainText = (html: string): string => unescape(textOf(mainOf(html)));
 function rowsOf(html: string, id: string): string[][] {
-  const table = new RegExp(`<table\\b[^>]*id="${id}"[^>]*>([\\s\\S]*?)</table>`).exec(strip(html))?.[1];
+  const table = new RegExp(`id="${id}"[^>]*>\\s*<table\\b[^>]*>([\\s\\S]*?)</table>`).exec(strip(html))?.[1];
   if (table === undefined) return [];
-  const body = /<tbody>([\s\S]*?)<\/tbody>/.exec(table)?.[1] ?? "";
+  const body = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(table)?.[1] ?? "";
   return [...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((row) => [...(row[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((cell) => unescape(textOf(cell[1] as string)).trim()));
 }
 const dataOf = (html: string): Record<string, unknown> => JSON.parse(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "{}") as Record<string, unknown>;
