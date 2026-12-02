@@ -395,7 +395,7 @@ describe("a saved view's own conversation on the GOV.UK Ask & Chat page, scripts
     ];
     expect(links(page.text)).toEqual(want);
     // Each in its own view's row.
-    const rows = [...strip(page.text).matchAll(/<tr><th scope="row">([\s\S]*?)<\/tr>/g)].map((m) => unescape(m[1] as string));
+    const rows = [...strip(page.text).matchAll(/<tr\b[^>]*>\s*<th scope="row"[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => unescape(m[1] as string));
     for (const v of want) expect(rows.filter((r) => r.includes(`href="${v.href}"`) && r.includes(`>${v.name.slice(W.askAbout.length + 1)}</a></th>`)), v.href).toHaveLength(1);
     // The plant: a link carrying the view's name in place of its id.
     const named = planted(page.text, `/cases/ask?case=${CASE}&amp;view=${OWN}"`, `/cases/ask?case=${CASE}&amp;view=Berth%20four%20watch"`);
