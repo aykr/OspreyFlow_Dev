@@ -486,6 +486,14 @@ export const ACTION_WORDS = {
   notSavedAsIs: "The view could not be saved as it is. Nothing was saved.",
 } as const;
 
+/** A marker chosen in an answer (slice A3), written in the fix. */
+export const MARKER_WORDS = {
+  heading: (_label: string): string => "",
+  willChange: (_label: string): string => "",
+  show: "",
+  close: "",
+};
+
 /** What each of the two writes sends of its request model, and what it leaves out (Scenario AC's "Sent, by field name" sentence names the
  * same, and the scenario test holds both to the models' fields). */
 export const ACTION_SENT = {
