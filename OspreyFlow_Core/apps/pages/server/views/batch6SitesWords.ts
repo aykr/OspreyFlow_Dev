@@ -16,4 +16,6 @@ export const SITE_LIST_WORDS = {
   unavailable: "This service cannot list a case's site plans yet. A plan you add is opened from its own page, whose address you can keep.",
   failed: "This case's site plans could not be read just now. Reload the page to try again.",
   needsEdit: "You need the right “Edit graph” to add a site plan. Ask an administrator to give it to you.",
+  rightNeeded: (right: string): string => `You need the right “${right}” to see this case's site plans.`,
+  askAdmin: "Ask an administrator to give you the right, then try again.",
 } as const;

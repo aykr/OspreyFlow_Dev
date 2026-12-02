@@ -35,6 +35,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { planBearing } from "@ospreyflow/glass-shared";
 
 import { CORNERS, SITE_WORDS, bearingSentence } from "../../server/views/sitePlansWords.js";
+import { SITE_LIST_WORDS } from "../../server/views/batch6SitesWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
@@ -393,11 +394,11 @@ describe("site plans (scenario MP, GG5e1)", () => {
     const without = await world();
     const res = await getAs(without, `/cases/sites?case=${CASE}`);
     expect(res.status).toBe(200);
-    expect(mainText(res.text)).toContain(SITE_WORDS.listUnavailable);
+    expect(mainText(res.text)).toContain(SITE_LIST_WORDS.unavailable);
     expect(mainText(res.text)).not.toContain(SITE_WORDS.noSites);
     const withRoute = await world({ listRoute: true });
     const listed = await getAs(withRoute, `/cases/sites?case=${CASE}`);
-    const links = [...listed.text.matchAll(/<a href="(\/cases\/sites\?case=c-yard&amp;site=[^"]+)">([^<]+)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2]]);
+    const links = [...listed.text.matchAll(/<a href="(\/cases\/sites\?case=c-yard&amp;site=[^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2]]);
     expect(links).toEqual([[`/cases/sites?case=${CASE}&site=site-yard`, "North yard"]]);
     expect(listed.text).not.toContain("site-elsewhere");
     expect(listed.text).not.toContain("site-other-case");

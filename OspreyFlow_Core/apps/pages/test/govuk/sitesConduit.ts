@@ -9,7 +9,8 @@
  *    Amendment 2) of the scheme's classifications, else 422 `not_a_marking`, and within the reader's clearance, else 409
  *    `above_your_clearance`, both before the picture is judged; the picture checked by its
  *    own bytes as `image_dimensions` does, PNG or JPEG alone, else 422 `unsupported image format`; 201 with the `Site`;
- *  - `GET .../sites` — **the amendment's route** (`GG5E1_SITES_ROUTE.diff`, not applied): modelled only when `listRoute` is set; without
+ *  - `GET .../sites` — **the amendment's route** (`GG5E1_SITES_ROUTE.diff`, not applied; backlog A11, the security batch's), in the shape
+ *    0.7.5 batch 6 wrote first (`[{id, label, marking, calibrated, grid_drawn}]`): modelled only when `listRoute` is set; without
  *    it the path answers GET with 405, as today's Conduit does (the path has a POST and no GET);
  *  - `GET .../sites/{site}` and `.../image`: `investigate`, the site's Viewer gate (`SiteViewerDep`: another unit's or another case's site
  *    is the same 404 as none);
@@ -181,7 +182,12 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
             return send(
               res,
               200,
-              options.sites.filter((s) => s.investigation_id === caseId && s.owning_unit === reader.unit).map((s) => ({ id: s.id, label: s.label, calibrated: s.control_points !== null, grid_drawn: s.grid_rows !== null })),
+              // 0.7.5 batch 6 (slice S1): the A11 route's shape, with each plan's marking; a plan marked above the reader's clearance is
+              // left out in the route's own WHERE, as the site's own read refuses it (rule 15: the fixture refuses what the route will).
+              options.sites
+                .filter((s) => s.investigation_id === caseId && s.owning_unit === reader.unit)
+                .filter((s) => s.marking === undefined || CLASSIFICATIONS.indexOf(s.marking) <= CLASSIFICATIONS.indexOf(reader.clearance ?? "SECRET"))
+                .map((s) => ({ id: s.id, label: s.label, marking: s.marking ?? "OFFICIAL", calibrated: s.control_points !== null, grid_drawn: s.grid_rows !== null })),
             );
           }
           if (method !== "POST") return send(res, 405, { detail: "Method Not Allowed" });

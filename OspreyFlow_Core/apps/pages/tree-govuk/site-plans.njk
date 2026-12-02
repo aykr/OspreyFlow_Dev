@@ -4,14 +4,25 @@
     (`modules/map/site-plan.page.ts`) shows the map region and draws the picture at its four points over the basemap. The words are
     `server/views/sitePlansWords.ts`'s. -#}
 {% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/table.njk" import table %}
 {% block content %}
 {% if view.kind == "list" %}
+{% set lw = view.listWords %}
 <h1>{{ words.listTitle }}</h1>
+{#- A refusal for want of a right (0.7.5 batch 6, slice S1; REQ-044): which right, and what to do. -#}
+{% if view.refused %}{{ problem({ happened: view.refused.happened, todo: view.refused.todo, next: { text: words.toCase, href: view.toCase } }) }}
+{% else %}
 <p>{{ words.listLede }}</p>
+{% if view.addHref %}{{ button({ text: lw.add, href: view.addHref }) }}{% endif %}
 {% if view.says %}<p>{{ view.says }}</p>{% endif %}
-{% if view.sites and view.sites.length %}<ul class="govuk-list">
-{% for s in view.sites %}<li><a href="{{ s.href }}">{{ s.label }}</a></li>
-{% endfor %}</ul>{% endif %}
+{#- The list, to the A11 route's answer (slice S1): each plan's name a link to it, its marking, whether it is on the map, its grid. -#}
+{% if view.sites and view.sites.length %}{% set rows = [] %}{% for s in view.sites %}{% set nameCell %}<a href="{{ s.href }}">{{ s.label }}</a>{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: s.marking }, { text: s.onMap }, { text: s.grid }]), rows) %}{% endfor %}
+<div id="site-plans">{{ table({ caption: lw.caption, head: [{ text: lw.headers.name }, { text: lw.headers.marking }, { text: lw.headers.map }, { text: lw.headers.grid }], rows: rows, firstCellIsHeader: true }) }}</div>{% endif %}
+{% if view.needsEdit %}<p>{{ view.needsEdit }}</p>{% endif %}
+<p><a href="{{ view.toMap }}">{{ lw.toMap }}</a></p>
+{% endif %}
 {% if view.markingsFailed %}<p>{{ words.markingsFailed }}</p>{% endif %}
 {% if view.mayEdit %}<h2>{{ words.uploadHeading }}</h2>
 {% if view.problem %}<p class="govuk-error-message" role="alert">{{ view.problem }}</p>{% endif %}
