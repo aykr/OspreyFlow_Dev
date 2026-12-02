@@ -22,6 +22,14 @@ export const ACCOUNT_WORDS = {
   otherRole: "A role this page does not name",
   unreadable: { title: "Your account's details could not be read", message: "Your account's details could not be read. Try again in a few minutes." },
   ended: { title: "Your session has ended", message: "Your session has ended, or your access could not be checked. Sign in again." },
+  // 0.7.5 batch 5 (slice B2; REQ-043): what an administrator changes, and how to ask: the deployment's own help with accounts
+  // (`welcome.account_help`) when it names one, otherwise whom to ask.
+  changeHeading: "Changing your account",
+  setByAdministrator: "Your clearance, unit, handling codes and roles are set by an administrator.",
+  askWith: "To ask for a change:",
+  askWithout: "To ask for a change, ask the person who looks after accounts on this service.",
+  helpLink: "Help with your account",
+  whatRolesDo: "What each role lets you do",
 } as const;
 
 /** `MeResponse` (`packages/schemas/rights.py`): every field of the model, each of its type, or `undefined`. */
