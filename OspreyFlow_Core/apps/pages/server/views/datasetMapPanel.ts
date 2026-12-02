@@ -34,6 +34,14 @@ export const PANEL_WORDS = {
   checksLink: "Open its load rules",
   definitionSay: "The definition is the pipeline's steps and their settings, as the Studio keeps them.",
   definitionLink: "Open its definition",
+  // The database commands tab (ADR-003 Amendment 2; rulings R6 and R22): folded away, read-only, for holders of its right.
+  commands: "Database commands",
+  commandsHidden: "Hidden by default. For debugging: the Studio writes these commands, and they are never edited here.",
+  commandsShow: "Show database commands",
+  commandsHide: "Hide database commands",
+  commandsLanguage: (language: string) => `As the store is sent them: ${language}. Every value is a named parameter, never a row's value.`,
+  commandsNotDescribed: "This store does not describe its commands.",
+  commandsUnread: "The database commands could not be read just now. Try again in a few minutes.",
   heading: "Detail",
   close: "Close",
   notOnMap: "That is not on this dataset's map.",
@@ -78,6 +86,11 @@ export interface PanelView {
   fromSourceHref?: string | null;
   /** For a pipeline, its tabs (slice 5): its row template in words, and where its checks and its definition are. */
   tabs?: { items: string[]; links: string[]; loadRulesHref: string; definitionHref: string };
+  /**
+   * The database commands tab (ADR-003 Amendment 2), for a holder of `read_store_commands` alone: closed, with the link that opens it;
+   * or open, with what the Conduit answered (the commands, a store that cannot describe them, or why they were not read).
+   */
+  commands?: { showHref: string; hideHref: string; open: false } | { showHref: string; hideHref: string; open: true; language: string | null; text: string | null; said: string | null };
 }
 
 /** A row template's items and links, in words (slice 5), from what the registry gave the map: no read of its own (DM39). */

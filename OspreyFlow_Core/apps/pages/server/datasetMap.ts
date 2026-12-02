@@ -34,7 +34,7 @@ import { DATASET_MAP_WORDS, drawsOrder, fieldsets, mapRows, orderLine, parseLink
 import type { Fieldset, MapRow, StoredOrder } from "./views/datasetMapWords.js";
 import { isLoadView, loadGet, loadPost } from "./datasetLoad.js";
 import { DATASET_LOAD_WORDS } from "./views/datasetLoadWords.js";
-import { refusalWords } from "./views/studioWords.js";
+import { STUDIO_WORDS, refusalWords, rightName } from "./views/studioWords.js";
 import { DRAWING_WORDS, domainModelOf, mapDrawingOf, mapTableOf } from "./views/datasetMapDrawing.js";
 import type { DomainModel, DrawnPipeline, MapDrawing, MapTableRow } from "./views/datasetMapDrawing.js";
 import { PANEL_WORDS, panelOf } from "./views/datasetMapPanel.js";
@@ -228,6 +228,27 @@ export async function draw(req: Request, res: Response, frame: Frame, over: Fini
     view.drawnTable = mapTableOf(pipelines);
     const panel = panelOf(chosen, { pipelines, drawing: view.drawing, rows: view.kind === "table" ? view.rows : [], drawsOrder: view.kind === "table" ? view.drawsOrder : false, runs: frame.runsByPipeline, rights: frame.rights, caseId: frame.caseId ?? "", here, addHref });
     view.panel = panel === "notOnMap" ? null : panel;
+    // The database commands tab (ADR-003 Amendment 2): offered to a holder of read_store_commands alone (rights unread: not
+    // offered, since the tab shows the store's own commands); read only when the person asks, each time (`&commands=1`).
+    if (view.panel?.kind === "pipeline" && view.panel.pipelineId !== null && frame.rights?.has("read_store_commands") === true && frame.conduit !== undefined) {
+      const id = view.panel.pipelineId;
+      const at = `${here}&${new URLSearchParams({ chosen: `pipeline:${id}` }).toString()}`;
+      const hrefs = { showHref: `${at}&commands=1#pipeline-database-commands`, hideHref: `${at}#pipeline-database-commands` };
+      if (one(req.query["commands"]) !== "1") view.panel.commands = { ...hrefs, open: false };
+      else {
+        const reply = await ask(frame.conduit, { path: v1("datasets", datasetId, "pipelines", id, "store-commands") });
+        const body = (reply?.status === 200 ? reply.json : undefined) as { described?: unknown; language?: unknown; text?: unknown } | undefined;
+        const said =
+          reply === undefined || (reply.status >= 500 && reply.status < 600)
+            ? PANEL_WORDS.commandsUnread
+            : reply.status !== 200
+              ? STUDIO_WORDS.readNeeds("Reading the database commands", rightName("read_store_commands"))
+              : body?.described !== true
+                ? PANEL_WORDS.commandsNotDescribed
+                : null;
+        view.panel.commands = { ...hrefs, open: true, said, language: said === null && typeof body?.language === "string" ? body.language : null, text: said === null && typeof body?.text === "string" ? body.text : null };
+      }
+    }
     view.panelNotice = panel === "notOnMap" ? PANEL_WORDS.notOnMap : null;
     if (over.outcome !== undefined) {
       if (view.panel !== null && view.panel !== undefined) view.panel.outcome = over.outcome;

@@ -1097,6 +1097,8 @@
 .dataset-map-drawing__line--faded { color: var(--border); }
 .dataset-map-drawing__box--unmapped rect { stroke-dasharray: 4 3; }
 .dataset-map-drawing__box--add rect { fill: var(--surface-sunken); stroke-dasharray: 6 4; }
+/* The database commands tab (ADR-003 Amendment 2): read-only text that scrolls within the panel. */
+.dataset-map-commands { overflow-x: auto; max-height: 24rem; padding: var(--sp-8); background: var(--surface-sunken); }
 /* The Map step's row template, drawn by the graph module (slice IS4m2a): the canvas's height, and its focus. */
 .map-template__canvas { position: relative; height: 280px; border: 1px solid var(--border); background: var(--surface-raised); }
 .map-template__canvas:focus { outline: 3px solid var(--focus); outline-offset: 0; }
