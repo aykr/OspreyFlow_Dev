@@ -331,7 +331,8 @@ describe("site plans (scenario MP, GG5e1)", () => {
     expect(res.text).toMatch(/<img [^>]*src="\/v1\/investigations\/c-yard\/sites\/site-yard\/image"/);
     const svg = /<svg[^>]*id="site-plan-grid"[\s\S]*?<\/svg>/.exec(res.text)?.[0] ?? "";
     expect((svg.match(/<line /g) ?? []).length).toBe(4 + 1 + 5 + 1);
-    const rows = [...(/<table[^>]*id="site-plan-points"[\s\S]*?<\/table>/.exec(res.text)?.[0] ?? "").matchAll(/<tr><th scope="row"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
+    // The pack's table takes no id since 0.7.5 batch 6 (slice S4): a wrapper carries it.
+    const rows = [...(/id="site-plan-points"[\s\S]*?<\/table>/.exec(res.text)?.[0] ?? "").matchAll(/<tr\b[^>]*>\s*<th scope="row"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
     expect(rows).toEqual(CORNERS.map((c) => SITE_WORDS.cornerName[c]));
     // The picture is read through the forwarder, as the person.
     const image = await getAs(w, "/v1/investigations/c-yard/sites/site-yard/image");

@@ -2,11 +2,15 @@
     plan's picture with its grid drawn over it as lines (`site-plan-grid`, an SVG in the picture's own pixels) and the table of its four
     points; the points' four steps and the grid as plain forms, for a reader holding `edit_graph`. With scripts on, the map module
     (`modules/map/site-plan.page.ts`) shows the map region and draws the picture at its four points over the basemap. The words are
-    `server/views/sitePlansWords.ts`'s. -#}
+    `server/views/sitePlansWords.ts`'s.
+    0.7.5 batch 6 (slice S4): moved to `views/` on the design-system pack's named components, with no design system's class of its own;
+    REQ-002: each form's own action is its one green button, and the map's turn and tilt buttons are grey. -#}
 {% extends "layout.njk" %}
 {% from "ui/button.njk" import button %}
+{% from "ui/inset.njk" import inset %}
 {% from "ui/problem.njk" import problem %}
 {% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
 {% block content %}
 {% if view.kind == "list" %}
 {% set lw = view.listWords %}
@@ -29,36 +33,31 @@
 {% elif view.kind == "site" %}
 <h1>{{ words.title(view.label) }}</h1>
 {% if view.nextStep %}<p id="site-next-step"><strong>{{ view.nextStep }}</strong></p>{% endif %}
-{% if view.said %}<div class="govuk-inset-text"><p>{{ view.said }}</p></div>{% endif %}
+{% if view.said %}{{ inset({ text: view.said }) }}{% endif %}
 {% if view.points %}<div class="site-plan__map" id="site-plan-map" hidden>
 <p class="site-plan__status" id="site-plan-status">{{ words.drawing }}</p>
 <div class="site-plan__turn" role="group" aria-label="{{ words.turnGroup }}">
-{% if not view.mirrored %}<button type="button" class="btn" data-turn="plan">{{ words.turnToPlan }}</button>
-{% endif %}<button type="button" class="btn" data-turn="north">{{ words.northUp }}</button>
-<button type="button" class="btn" data-turn="left">{{ words.turnLeft }}</button>
-<button type="button" class="btn" data-turn="right">{{ words.turnRight }}</button>
-<button type="button" class="btn" data-tilt="30">{{ words.tilt30 }}</button>
-<button type="button" class="btn" data-tilt="60">{{ words.tilt60 }}</button>
-<button type="button" class="btn" data-tilt="0">{{ words.flat }}</button>
+{% if not view.mirrored %}{{ button({ text: words.turnToPlan, type: "button", kind: "secondary", attributes: { "data-turn": "plan" } }) }}
+{% endif %}{{ button({ text: words.northUp, type: "button", kind: "secondary", attributes: { "data-turn": "north" } }) }}
+{{ button({ text: words.turnLeft, type: "button", kind: "secondary", attributes: { "data-turn": "left" } }) }}
+{{ button({ text: words.turnRight, type: "button", kind: "secondary", attributes: { "data-turn": "right" } }) }}
+{{ button({ text: words.tilt30, type: "button", kind: "secondary", attributes: { "data-tilt": "30" } }) }}
+{{ button({ text: words.tilt60, type: "button", kind: "secondary", attributes: { "data-tilt": "60" } }) }}
+{{ button({ text: words.flat, type: "button", kind: "secondary", attributes: { "data-tilt": "0" } }) }}
 </div>
 <div id="site-map" role="region" aria-label="{{ words.mapLabel }}"></div>
 </div>{% endif %}
 {% if view.bearingSays %}<p>{{ view.bearingSays }}</p>{% endif %}
-{% if view.mirrored %}<p class="govuk-inset-text">{{ words.mirrored }}</p>{% endif %}
-{% if view.badTurn %}<p class="govuk-inset-text">{{ words.badTurn }}</p>{% endif %}
+{% if view.mirrored %}{{ inset({ text: words.mirrored }) }}{% endif %}
+{% if view.badTurn %}{{ inset({ text: words.badTurn }) }}{% endif %}
 <figure class="site-plan__picture">
 {#- The picture as uploaded; then, once a grid is drawn, the same picture with the grid's lines over it, in one SVG (its own pixels, no
     stylesheet needed to lay one over the other; the lines take the text's colour, `currentColor`, so no colour is written here). -#}
 <img src="{{ view.image }}" alt="{{ words.pictureAlt(view.label) }}" width="{{ view.width }}" height="{{ view.height }}">
 {% if view.lines.length %}<svg id="site-plan-grid" class="site-plan__grid" viewBox="0 0 {{ view.width }} {{ view.height }}" width="{{ view.width }}" height="{{ view.height }}" role="img" aria-label="{{ words.gridLabel }}"><image href="{{ view.image }}" x="0" y="0" width="{{ view.width }}" height="{{ view.height }}" />{% for l in view.lines %}<line x1="{{ l.x1 }}" y1="{{ l.y1 }}" x2="{{ l.x2 }}" y2="{{ l.y2 }}" stroke="currentColor" stroke-width="2" />{% endfor %}</svg>{% endif %}
 </figure>
-{% if view.points %}<table class="table govuk-table" id="site-plan-points">
-<caption class="caption govuk-table__caption">{{ words.pointsCaption }}</caption>
-<thead><tr><th scope="col" class="govuk-table__header">{{ words.pointsHeaders.corner }}</th><th scope="col" class="govuk-table__header">{{ words.pointsHeaders.across }}</th><th scope="col" class="govuk-table__header">{{ words.pointsHeaders.down }}</th><th scope="col" class="govuk-table__header">{{ words.pointsHeaders.where }}</th></tr></thead>
-<tbody>
-{% for p in view.points %}<tr><th scope="row" class="govuk-table__header">{{ p.corner }}</th><td class="govuk-table__cell">{{ p.px }}</td><td class="govuk-table__cell">{{ p.py }}</td><td class="govuk-table__cell">{{ p.where }}</td></tr>
-{% endfor %}</tbody>
-</table>{% else %}<p>{{ words.notCalibrated }}</p>{% endif %}
+{% if view.points %}{% set rows = [] %}{% for p in view.points %}{% set rows = (rows.push([{ text: p.corner }, { text: p.px, numeric: true }, { text: p.py, numeric: true }, { text: p.where }]), rows) %}{% endfor %}
+<div id="site-plan-points">{{ table({ caption: words.pointsCaption, head: [{ text: words.pointsHeaders.corner }, { text: words.pointsHeaders.across, numeric: true }, { text: words.pointsHeaders.down, numeric: true }, { text: words.pointsHeaders.where }], rows: rows, firstCellIsHeader: true }) }}</div>{% else %}<p>{{ words.notCalibrated }}</p>{% endif %}
 {% if view.offerPoints %}<h2>{{ words.pointsHeading }}</h2>
 <form method="post" action="/cases/sites">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
@@ -67,42 +66,36 @@
 <input type="hidden" name="action" value="point">
 <input type="hidden" name="step" value="{{ view.step }}">
 {% for c in view.carried %}<input type="hidden" name="{{ c.name }}" value="{{ c.value }}">
-{% endfor %}<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ view.stepTitle }}</legend>
-{% if view.stepProblem %}<p class="govuk-error-message" role="alert">{{ view.stepProblem }}</p>{% endif %}
-<p class="govuk-hint">{{ words.pickHint }}</p>
+{% endfor %}<fieldset><legend>{{ view.stepTitle }}</legend>
+{% if view.stepProblem %}<div role="alert"><p>{{ view.stepProblem }}</p></div>{% endif %}
+<p>{{ words.pickHint }}</p>
 <input type="image" name="pick" src="{{ view.image }}" alt="{{ view.stepTitle }}" width="{{ view.width }}" height="{{ view.height }}" tabindex="-1">
-<label class="govuk-label" for="site-px">{{ words.pixelX }}</label>
-<input class="govuk-input" id="site-px" name="px" type="text" inputmode="numeric">
-<label class="govuk-label" for="site-py">{{ words.pixelY }}</label>
-<input class="govuk-input" id="site-py" name="py" type="text" inputmode="numeric">
-<label class="govuk-label" for="site-where">{{ words.where }}</label>
-<p class="govuk-hint">{{ words.whereHint }}</p>
-<input class="govuk-input" id="site-where" name="where" type="text">
+{{ textField({ id: "site-px", name: "px", label: words.pixelX, numeric: true, width: "short" }) }}
+{{ textField({ id: "site-py", name: "py", label: words.pixelY, numeric: true, width: "short" }) }}
+{{ textField({ id: "site-where", name: "where", label: words.where, hint: words.whereHint, width: "medium" }) }}
 </fieldset>
-<button type="submit" class="btn" data-site="point">{% if view.step < 4 %}{{ words.next }}{% else %}{{ words.save }}{% endif %}</button>
+{{ button({ text: words.next if view.step < 4 else words.save, attributes: { "data-site": "point" } }) }}
 </form>
 {% endif %}
-{% if view.gridProblem and not view.offerGrid %}<p class="govuk-error-message" role="alert">{{ view.gridProblem }}</p>{% endif %}
+{% if view.gridProblem and not view.offerGrid %}<div role="alert"><p>{{ view.gridProblem }}</p></div>{% endif %}
 {% if view.mayEdit and not view.points %}<p>{{ words.needsPoints }}</p>{% endif %}
 {% if view.offerGrid %}<h2>{{ words.gridHeading }}</h2>
-{% if view.gridProblem %}<p class="govuk-error-message" role="alert">{{ view.gridProblem }}</p>{% endif %}
+{% if view.gridProblem %}<div role="alert"><p>{{ view.gridProblem }}</p></div>{% endif %}
 <form method="post" action="/cases/sites">
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="case" value="{{ view.caseId }}">
 <input type="hidden" name="site" value="{{ view.siteId }}">
 <input type="hidden" name="action" value="grid">
-<label class="govuk-label" for="site-rows">{{ words.rows }}</label>
-<input class="govuk-input" id="site-rows" name="rows" type="text" inputmode="numeric" value="10">
-<label class="govuk-label" for="site-cols">{{ words.cols }}</label>
-<input class="govuk-input" id="site-cols" name="cols" type="text" inputmode="numeric" value="10">
-<button type="submit" class="btn" data-site="grid">{{ words.draw }}</button>
+{{ textField({ id: "site-rows", name: "rows", label: words.rows, value: "10", numeric: true, width: "short" }) }}
+{{ textField({ id: "site-cols", name: "cols", label: words.cols, value: "10", numeric: true, width: "short" }) }}
+{{ button({ text: words.draw, attributes: { "data-site": "grid" } }) }}
 </form>{% endif %}
 <p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "ended" %}
 <h1>{{ words.changeFailed }}</h1>
-<div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>
+<div role="alert"><p>{{ ended }}</p></div>
 <p><a href="/">{{ words.back }}</a></p>
 {% else %}
 <h1>{{ view.says }}</h1>
