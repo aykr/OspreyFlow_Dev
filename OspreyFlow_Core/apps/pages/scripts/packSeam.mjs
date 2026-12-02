@@ -3,8 +3,10 @@
 // button, no visible input, no select, no textarea, no table. A hidden input (the anti-forgery token, a carried value) is plain
 // data and is allowed.
 //
-// It covers `apps/pages/views/`, the pack-neutral pages. Each batch moves its pages there from `tree-govuk/` as it converts them
-// (the owner's ruling of 1 December 2026), so `tree-govuk/` shrinks to nothing and the check comes to cover every page.
+// It covers `apps/pages/views/`, the pack-neutral pages. Each batch moves its pages there from `tree-govuk/` as it converts them,
+// so `tree-govuk/` shrinks to nothing and the check comes to cover every page. That is the S2 plan put to the owner as question 3
+// of Part 1 (the check covers the converted folder; each batch moves its pages out of `tree-govuk/`), which the owner agreed in
+// his answers of 1 December 2026, item 3 ("Your S2 plan is agreed").
 //
 //   node scripts/packSeam.mjs [folder]   lists each problem and exits 1 when there is one (default: views/)
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
