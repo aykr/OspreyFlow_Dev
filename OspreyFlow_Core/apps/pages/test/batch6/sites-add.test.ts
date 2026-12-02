@@ -19,7 +19,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { SITE_ADD_WORDS, SITE_LIST_WORDS } from "../../server/views/batch6SitesWords.js";
 import { SITE_WORDS } from "../../server/views/sitePlansWords.js";
 import { closeAll, openPage } from "../kit/page.js";
-import { checkPage } from "../kit/pageRules.js";
+import { accessibilityProblems } from "../kit/accessible.js";
+import { checkPage, pageRuleProblems } from "../kit/pageRules.js";
 import { follow } from "../kit/scriptsOff.js";
 import { buttonProblems, mainActions } from "./support/buttons.js";
 import { submitUpload } from "./support/upload.js";
@@ -75,7 +76,17 @@ describe("adding a site plan: the upload-and-calibrate page (slice S2)", () => {
     for (const [fields, withFile, problem, field] of cases) {
       const sent = await submitUpload(page, SITE_ADD_WORDS.upload, fields, withFile ? { field: "image", name: "yard.png", data: PNG } : undefined);
       expect(sent.status, problem).toBe(422);
-      await checkPage({ html: sent.html, url: ADD });
+      if (field !== "site-marking") await checkPage({ html: sent.html, url: ADD });
+      else {
+        // The foundation's REQ-008 rule reads a radio's own `aria-describedby`, where GOV.UK Frontend puts it on the fieldset. Batches 1
+        // and 2 each fix the kit identically (`pageRules.ts`, blob a7fbe8192); batch 6 may not edit that shared file, so until one of
+        // them lands, this case checks every other rule, and REQ-008 through the radios' fieldset itself.
+        const others = pageRuleProblems(sent.html).filter((p) => !(p.rule === "REQ-008" && p.detail.includes(problem)));
+        expect(others, problem).toEqual([]);
+        expect(await accessibilityProblems(sent.html), problem).toEqual([]);
+        const described = (doc(sent.html).getElementById(field)?.closest("fieldset")?.getAttribute("aria-describedby") ?? "").split(/\s+/);
+        expect(described, problem).toContain(`${field}-error`);
+      }
       expect(doc(sent.html).querySelector("main h1")?.textContent?.trim(), problem).toBe(SITE_ADD_WORDS.title);
       const link = doc(sent.html).querySelector(`.govuk-error-summary a[href='#${field}']`);
       expect(link?.textContent ?? "", problem).toContain(problem);

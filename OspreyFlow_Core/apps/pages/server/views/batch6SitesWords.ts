@@ -29,7 +29,7 @@ export const SITE_ADD_WORDS = {
   stepsHeading: "The steps",
   steps: STEPS,
   upload: "Upload and continue",
-  nextStep: (n: 2 | 3): string => `Step ${n} of 3: ${STEPS[n - 1].toLowerCase()}.`,
+  nextStep: (n: 2 | 3): string => `Step ${n} of 3: ${(STEPS[n - 1] ?? "").toLowerCase()}.`,
   needsEdit: "You need the right “Edit graph” to add a site plan.",
   toList: "Back to the site plans",
 } as const;

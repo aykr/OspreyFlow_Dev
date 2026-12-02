@@ -23,25 +23,12 @@
 {% if view.needsEdit %}<p>{{ view.needsEdit }}</p>{% endif %}
 <p><a href="{{ view.toMap }}">{{ lw.toMap }}</a></p>
 {% endif %}
-{% if view.markingsFailed %}<p>{{ words.markingsFailed }}</p>{% endif %}
-{% if view.mayEdit %}<h2>{{ words.uploadHeading }}</h2>
-{% if view.problem %}<p class="govuk-error-message" role="alert">{{ view.problem }}</p>{% endif %}
-<form method="post" action="/cases/sites" enctype="multipart/form-data">
-<input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="case" value="{{ view.caseId }}">
-<label class="govuk-label" for="site-label">{{ words.labelField }}</label>
-<input class="govuk-input" id="site-label" name="label" type="text">
-<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.markingField }}</legend>
-{% for m in view.markings %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="site-marking{% if not loop.first %}-{{ loop.index }}{% endif %}" name="marking" type="radio" value="{{ m }}"><label class="govuk-label govuk-radios__label" for="site-marking{% if not loop.first %}-{{ loop.index }}{% endif %}">{{ m }}</label></div>
-{% endfor %}</fieldset>
-<label class="govuk-label" for="site-image">{{ words.fileField }}</label>
-<input class="govuk-file-upload" id="site-image" name="image" type="file" accept="image/png,image/jpeg">
-<button type="submit" class="btn" data-site="upload">{{ words.uploadButton }}</button>
-</form>{% endif %}
+{#- The upload moved to its own page, `&add=1` (0.7.5 batch 6, slice S2): the list's main action, "Add a site plan", goes there. -#}
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "site" %}
 <h1>{{ words.title(view.label) }}</h1>
+{% if view.nextStep %}<p id="site-next-step"><strong>{{ view.nextStep }}</strong></p>{% endif %}
 {% if view.said %}<div class="govuk-inset-text"><p>{{ view.said }}</p></div>{% endif %}
 {% if view.points %}<div class="site-plan__map" id="site-plan-map" hidden>
 <p class="site-plan__status" id="site-plan-status">{{ words.drawing }}</p>
