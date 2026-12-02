@@ -1099,6 +1099,14 @@
 .dataset-map-drawing__box--add rect { fill: var(--surface-sunken); stroke-dasharray: 6 4; }
 /* The database commands tab (ADR-003 Amendment 2): read-only text that scrolls within the panel. */
 .dataset-map-commands { overflow-x: auto; max-height: 24rem; padding: var(--sp-8); background: var(--surface-sunken); }
+/* Batch 1 of 0.7.5, slice 15: the Model step's three panels side by side, the types in a column a class. */
+.studio-model-panels { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr) minmax(12rem, 1fr); gap: var(--sp-16); align-items: stretch; margin-bottom: var(--sp-24); }
+@media (max-width: 64em) { .studio-model-panels { grid-template-columns: minmax(0, 1fr); } }
+.studio-model-panels > section { border: 1px solid var(--border-strong); padding: var(--sp-16); background: var(--surface-raised); }
+.studio-model-classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: var(--sp-8); }
+.studio-model-class h4 { border-bottom: 2px solid var(--border-strong); }
+/* Slice 7b: each loaded file's governance in its own box on the one form. */
+.studio-register-file { border-left: 4px solid var(--border-strong); padding-left: var(--sp-16); margin-bottom: var(--sp-24); }
 /* The Map step's row template, drawn by the graph module (slice IS4m2a): the canvas's height, and its focus. */
 .map-template__canvas { position: relative; height: 280px; border: 1px solid var(--border); background: var(--surface-raised); }
 .map-template__canvas:focus { outline: 3px solid var(--focus); outline-offset: 0; }

@@ -86,7 +86,8 @@ describe("a dataset's reference lists on the GOV.UK Model page (Scenario ML)", (
   it("ML22: the dataset's own lists are a GOV.UK table; the deployment-wide lists it subscribes to are only named", async () => {
     const w = await make();
     const model = await w.get(MODEL);
-    const link = /<a class="govuk-link" href="([^"]*)">Reference lists<\/a>/.exec(placeOf(model.text));
+    // The Model step's Reference lists panel links to them (batch 1, slice 15).
+    const link = /<a href="([^"]*)">Reference lists, and adding one from a file<\/a>/.exec(placeOf(model.text));
     expect(link?.[1]?.replace(/&amp;/g, "&")).toBe(VIEW);
     const res = await w.get(VIEW);
     expect(res.status).toBe(200);

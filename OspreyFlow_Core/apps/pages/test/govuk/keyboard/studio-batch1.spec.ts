@@ -1,7 +1,7 @@
 // Batch 1's new Studio actions by keyboard, with scripts on (`CLAUDE.md` rule 13: each new action's author adds its own step):
 // an entity type and a link type added on the Model step (slice 1, ruling R9); Add a pipeline on the map (slice 3); the chosen
 // pipeline's tabs (slice 5) and its database commands opened and closed (ADR-003 Amendment 2, rulings R6 and R22); Back to the
-// dataset map from the editor (slice 8); the loaded files registered in one step (slice 7b). On the GOV.UK service of `../studioServer.ts`, against the fake Conduit.
+// dataset map from the editor (slice 8); the loaded files registered in one step (slice 7b); the Model step's starting point (slice 15). On the GOV.UK service of `../studioServer.ts`, against the fake Conduit.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -145,6 +145,26 @@ test.describe("batch 1's Studio actions by keyboard", () => {
         await expect(page.getByRole("region", { name: "Files loaded but not registered" }).getByRole("listitem")).toHaveText(["visits.csv"]);
       },
       { cases: [caseRow({ domains: [] })], proposals: [], sources: SOURCES().slice(1) },
+    );
+  });
+
+  test("MP11 (KB7): a pack is ticked in the starting point by Space and saved by Enter, pinned at the deployment's own version", async ({ page }) => {
+    await withStudio(
+      assets,
+      async (base, conduit) => {
+        seedModel(conduit);
+        conduit.planted.set("/v1/ontology", { status: 200, body: { version: 1, entity_types: [], edge_types: [], packs: { fibo: 2, niem: 3, stix: 1 }, type_packs: {} } });
+        await openModel(page, base);
+        const start = page.getByRole("region", { name: "Starting point" });
+        await tabTo(page, start.getByLabel("Financial fraud and AML (FIBO)"));
+        await page.keyboard.press("Space");
+        await tabTo(page, start.getByRole("button", { name: "Save the starting point" }));
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("status")).toContainText("Draft saved as version");
+        const put = conduit.calls.filter((c) => c.method === "PUT").pop();
+        expect(JSON.parse(put?.body ?? "{}").packs).toMatchObject({ fibo: 2 });
+      },
+      MODEL_PERSON,
     );
   });
 

@@ -1,0 +1,60 @@
+{#- The Model step's three panels (batch 1, slice 15; the design of 16 November, §5.1 and M1): the starting point (the core, always
+    on, and the packs as tick boxes for the draft's holder, in words for anyone else), the entity and link types under the class each
+    sits in with what is new in the draft said in words, and the reference lists; then See the impact and Make live, and the
+    versions. Included by `studio/model.njk`; the words are `server/views/modelPanels.ts`'s. Written against the pack's named
+    components (the seam check). Complete without a script. -#}
+{% from "ui/checkboxes.njk" import checkboxes as panelPacks %}
+{% from "ui/button.njk" import button as panelButton %}
+{% set pw = panelWords %}
+<div class="studio-model-panels">
+<section aria-labelledby="panel-start-heading">
+<h3 id="panel-start-heading">{{ pw.startHeading }}</h3>
+{% if mv.draft and mv.draft.mine %}
+<p>{{ pw.core }}</p>
+<form method="post" action="/studio/model" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="action" value="save-starting-point">
+<input type="hidden" name="expected_version" value="{{ mv.draft.version }}">
+<input type="hidden" name="expected_revision" value="{{ mv.draft.revision }}">
+{%- set packItems = [] -%}
+{%- for p in mv.panels.packs -%}{%- set packItems = (packItems.push({ value: p.name, text: p.label, hint: p.hint, checked: p.on }), packItems) -%}{%- endfor -%}
+{{ panelPacks({ name: "packs", id: "panel-packs", legend: pw.packsLegend, hint: pw.packsHint, items: packItems }) }}
+{{ panelButton({ text: pw.saveStart, kind: "secondary" }) }}
+</form>
+{% else %}
+<ul>
+<li>{{ pw.core }}</li>
+{% for p in mv.panels.packs %}{% if p.line %}<li>{{ p.line }}</li>{% endif %}{% endfor %}
+</ul>
+<p>{{ pw.packsHint }}</p>
+{% endif %}
+</section>
+<section aria-labelledby="panel-types-heading">
+<h3 id="panel-types-heading">{{ pw.typesHeading }}</h3>
+{% if mv.panels.classes %}
+<div class="studio-model-classes">
+{% for c in mv.panels.classes %}<div class="studio-model-class">
+<h4>{{ c.label }}</h4>
+<ul>{% for t in c.types %}<li>{{ t }}</li>{% endfor %}</ul>
+</div>
+{% endfor %}</div>
+<div class="studio-model-links">
+<h4>{{ pw.linksHeading }}</h4>
+{% if mv.panels.links | length %}<ul>{% for l in mv.panels.links %}<li>{{ l }}</li>{% endfor %}</ul>{% else %}<p>{{ pw.noLinks }}</p>{% endif %}
+</div>
+{% else %}
+<p role="alert">{{ pw.typesUnread }}</p>
+{% endif %}
+</section>
+<section aria-labelledby="panel-lists-heading">
+<h3 id="panel-lists-heading">{{ pw.listsHeading }}</h3>
+{% if mv.panels.lists | length %}<ul>{% for l in mv.panels.lists %}<li>{{ l }}</li>{% endfor %}</ul>{% else %}<p>{{ pw.noLists }}</p>{% endif %}
+{% if listsHref %}<p><a href="{{ listsHref }}">{{ pw.listsLink }}</a></p>{% endif %}
+</section>
+</div>
+{% if offerMakeLive and (makeLiveHref or versionsHref) %}<nav class="studio-model-actions" aria-label="{{ pw.actionsLabel }}"><ul>
+{% if makeLiveHref and mv.draft %}<li><a href="{{ makeLiveHref }}">{{ pw.impact }}</a></li>{% endif %}
+{% if versionsHref %}<li><a href="{{ versionsHref }}">{{ pw.versions }}</a></li>{% endif %}
+</ul></nav>
+{% endif %}

@@ -94,8 +94,15 @@ export const MODEL_TAB_ORDER: string[] = [
   "a: 3 Pipelines",
   "a: 4 Runs",
   "a: 5 Releases",
-  // Slice IS2c2: under the page's opening words, the link to the dataset's reference lists.
-  "a: Reference lists",
+  // Batch 1, slice 15: the three panels. The starting point's packs as tick boxes and their save; the types (no stop); the
+  // reference lists' page; then See the impact and make it live, and the versions.
+  "input: Financial fraud and AML (FIBO)",
+  "input: Crime case analysis (NIEM)",
+  "input: Cyber threat analytics (STIX 2.1)",
+  "button: Save the starting point",
+  "a: Reference lists, and adding one from a file",
+  "a: See the impact and make it live",
+  "a: Versions, newest first",
   // Batch 1, slice 6: the draft's YAML, folded away under its table.
   "summary: Show YAML",
   // Slice IS2b: under the draft's table, the link to make the draft live.
@@ -138,10 +145,8 @@ export async function proveTheTables(page: Page): Promise<void> {
 
 /** A pin typed and saved, then the draft discarded, by keyboard alone: the Conduit carries out what the keys asked for. */
 export async function saveThenDiscard(page: Page, conduit: FakeConduit): Promise<void> {
-  await page.getByRole("link", { name: "5 Releases" }).focus();
-  await page.keyboard.press("Tab"); // Reference lists (slice IS2c2)
-  await page.keyboard.press("Tab"); // Show YAML of the draft (batch 1, slice 6)
-  await page.keyboard.press("Tab"); // Make this draft live (slice IS2b)
+  // From the link to make the draft live (slice IS2b), under the draft's table and its YAML: the three panels come before it.
+  await page.getByRole("link", { name: "Make this draft live" }).focus();
   await page.keyboard.press("Tab"); // FIBO
   await page.keyboard.press("Tab"); // NIEM
   expect(await focusedName(page)).toBe(PIN("Crime case analysis (NIEM)"));
@@ -176,10 +181,7 @@ export async function saveThenDiscard(page: Page, conduit: FakeConduit): Promise
 export async function staleSave(page: Page, conduit: FakeConduit): Promise<void> {
   const current = conduit.models.get(DATASET);
   if (!current) throw new Error("no model seeded");
-  await page.getByRole("link", { name: "5 Releases" }).focus();
-  await page.keyboard.press("Tab"); // Reference lists (slice IS2c2)
-  await page.keyboard.press("Tab"); // Show YAML of the draft (batch 1, slice 6)
-  await page.keyboard.press("Tab"); // Make this draft live (slice IS2b)
+  await page.getByRole("link", { name: "Make this draft live" }).focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab"); // NIEM
   await page.keyboard.press("ControlOrMeta+A");
@@ -189,6 +191,6 @@ export async function staleSave(page: Page, conduit: FakeConduit): Promise<void>
   await page.keyboard.press("Tab"); // Save draft
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alert")).toContainText("Your copy of the draft was out of date: it is now version 3. Nothing was saved.");
-  await expect(page.getByLabel(/Crime case analysis \(NIEM\)/)).toHaveValue("9");
+  await expect(page.getByLabel("Version of the Crime case analysis (NIEM) pack (leave blank to leave it out)", { exact: true })).toHaveValue("9");
   expect(conduit.models.get(DATASET)?.draft?.packs).toEqual({ niem: 3 });
 }

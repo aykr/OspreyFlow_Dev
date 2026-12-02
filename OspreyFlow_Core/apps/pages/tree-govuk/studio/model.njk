@@ -46,8 +46,7 @@
 {% endif %}{% if notice %}<div class="govuk-inset-text" role="status">{{ notice }}</div>{% endif %}
 {% if f.proposed > 0 and f.datasetId %}{% set proposalsPage = pageHref("studio-model-proposals") %}<p class="govuk-body">{{ modelWords.proposals(f.proposed) }} {% if proposalsPage %}<a class="govuk-link" href="{{ proposalsPage }}">{{ modelWords.proposalsLink }}</a>{% endif %}</p>
 {% endif %}
-{% if offerMakeLive and listsHref %}<p class="govuk-body"><a class="govuk-link" href="{{ listsHref }}">{{ liveWords.listsLink }}</a></p>
-{% endif %}
+{% include "studio/model-panels.njk" %}
 <section aria-labelledby="draft-heading">
 <h3 class="govuk-heading-s" id="draft-heading">{{ modelWords.draftHeading }}</h3>
 {% if mv.draft %}

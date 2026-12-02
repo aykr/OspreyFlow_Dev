@@ -66,6 +66,8 @@ import type { Frame } from "./studio.js";
 import { refusalWords } from "./views/studioWords.js";
 import { readImpact, readVersions } from "./views/modelImpact.js";
 import { LIVE_WORDS } from "./views/modelLiveWords.js";
+import { PANEL_WORDS, ontologyRead, packsTicked, panelsOf } from "./views/modelPanels.js";
+import type { OntologyRead, Panels } from "./views/modelPanels.js";
 import { MODEL_WORDS, PACK_FIELDS, packsFrom, pinsOf, readModel, revisionOf, storeWords, typeRows, versionOf, whenWords } from "./views/modelWords.js";
 import type { ModelRead, ModelVersion, TypeRow } from "./views/modelWords.js";
 import { modelYaml } from "./views/modelYaml.js";
@@ -115,7 +117,7 @@ export type ModelView =
   | { kind: "none" }
   | { kind: "refused" }
   | { kind: "unreadable" }
-  | { kind: "model"; draft: DraftView | null; live: LiveView | null; kept: KeptLine[] };
+  | { kind: "model"; draft: DraftView | null; live: LiveView | null; kept: KeptLine[]; panels: Panels };
 
 /** One thing the person typed that no form on the page holds now (the draft is gone, or is another person's). */
 interface KeptLine {
@@ -132,11 +134,10 @@ interface Shown {
 }
 
 /** The deployment's entity types' names (`GET /v1/ontology`, as the person), or `null` for a read that did not work. */
-async function entityNames(conduit: Conduit): Promise<string[] | null> {
+/** The deployment's ontology as the person reads it (`GET /v1/ontology`): the link form's ends and the panels' types; null when unread. */
+async function readOntology(conduit: Conduit): Promise<OntologyRead | null> {
   const reply = await ask(conduit, { path: v1("ontology") });
-  const types = (reply?.json as { entity_types?: unknown } | undefined)?.entity_types;
-  if (reply?.status !== 200 || !Array.isArray(types)) return null;
-  return types.map((t) => (t as { name?: unknown }).name).filter((n): n is string => typeof n === "string");
+  return reply?.status === 200 ? ontologyRead(reply.json) : null;
 }
 
 // --------------------------------------------------------------------------------------------------------------- reading
@@ -205,9 +206,11 @@ async function showModel(frame: Frame, typed?: Record<string, string>): Promise<
   const read = reply?.status === 200 ? readModel(reply.json) : undefined;
   if (read === undefined) return { view: { kind: "unreadable" }, status: 502, read: undefined };
   const draft = read.draft === null ? null : draftView(frame, read.draft, typed);
-  // The link form's ends (batch 1, R9): read only for the draft's holder, who alone is offered the form.
-  const deployment = draft?.mine ? await entityNames(frame.conduit) : null;
+  // The deployment's ontology: the panels' types (batch 1, slice 15) and, for the draft's holder, the link form's ends (R9).
+  const ontology = await readOntology(frame.conduit);
+  const deployment = ontology === null ? null : ontology.entities.map((t) => t.name);
   const ends = draft?.mine ? { names: linkEnds(deployment ?? [], read.draft), unread: deployment === null } : undefined;
+  const shownModel = read.draft ?? read.live;
   return {
     ...(ends === undefined ? {} : { ends }),
     view: {
@@ -217,6 +220,7 @@ async function showModel(frame: Frame, typed?: Record<string, string>): Promise<
       // What was typed is drawn back into the save form; where there is no form (no draft, or one that is not theirs) it is
       // listed, so a save that could not be made never loses what the person typed.
       kept: typed !== undefined && (draft === null || !draft.mine) ? keptLines(typed) : [],
+      panels: panelsOf(shownModel ?? { packs: {}, extensions: [], reference_lists: [] }, read.live, read.draft !== null, ontology),
     },
     status: 200,
     read,
@@ -233,6 +237,7 @@ function render(req: Request, res: Response, frame: Frame, shown: Shown, extra: 
       mv: shown.view,
       modelWords: MODEL_WORDS,
       liveWords: LIVE_WORDS,
+      panelWords: PANEL_WORDS,
       makeLiveHref: frame.caseId === null ? null : `/studio/model?${new URLSearchParams({ case: frame.caseId, view: "make-live" }).toString()}`,
       versionsHref: frame.caseId === null ? null : `/studio/model?${new URLSearchParams({ case: frame.caseId, view: "versions" }).toString()}`,
       listsHref: frame.caseId === null ? null : listsHref(frame.caseId),
@@ -904,6 +909,28 @@ async function modelPost(req: Request, res: Response): Promise<void> {
   if (fields["action"] === "add-link-type" && onGovuk(req)) {
     await addLinkPost(req, res, frame, fields, conduit, datasetId);
     return;
+  }
+  if (fields["action"] === "save-starting-point" && onGovuk(req)) {
+    // The starting point's tick boxes (batch 1, slice 15): each ticked pack at its pin, or at the version the deployment carries;
+    // then the save it always was, with the same version, revision and the draft's own types and lists.
+    const ticked = ([] as unknown[]).concat((req.body as { packs?: unknown } | undefined)?.packs ?? []).filter((p): p is string => typeof p === "string");
+    const [current, ontology] = await Promise.all([ask(conduit, { path: modelPath(datasetId) }), readOntology(conduit)]);
+    if (outcomeOf(current) === "refused") {
+      refused(req, res, frame);
+      return;
+    }
+    const pins = (outcomeOf(current) === "ok" ? readModel(current?.json) : undefined)?.draft?.packs ?? {};
+    if (ontology === null) {
+      await finish(req, res, frame, { status: 502, problem: PANEL_WORDS.ontologyUnread });
+      return;
+    }
+    const chosen = packsTicked(ticked, pins, ontology);
+    if ("problem" in chosen) {
+      await finish(req, res, frame, { status: 422, problem: chosen.problem });
+      return;
+    }
+    for (const pack of PACK_FIELDS) fields[pack.field] = chosen.packs[pack.name] === undefined ? "" : String(chosen.packs[pack.name]);
+    fields["action"] = "save";
   }
   const action = ACTIONS.find((a) => a === fields["action"]) as Action | undefined;
   if (action === undefined) {

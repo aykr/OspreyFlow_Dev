@@ -633,7 +633,8 @@ describe("the Model step (Scenario MS)", () => {
     const res = await w.get(PATH);
     expect(tablesOf(res.text)).toHaveLength(2);
     const forms = formsOf(res.text);
-    expect(forms.map((f) => f.hidden["action"]).sort()).toEqual(["add-entity-type", "add-link-type", "discard", "save"]);
+    // The starting point's tick boxes are a save of their own (batch 1, slice 15).
+    expect(forms.map((f) => f.hidden["action"]).sort()).toEqual(["add-entity-type", "add-link-type", "discard", "save", "save-starting-point"]);
     for (const form of forms) {
       expect(form.method).toBe("post");
       expect(form.action).toBe("/studio/model");
@@ -729,12 +730,16 @@ describe("the Model step (Scenario MS)", () => {
     const makeLive = /<a class="govuk-link" href="\/studio\/model\?case=[^"&]*&amp;view=make-live">Make this draft live<\/a>/;
     const history = /<a class="govuk-link" href="\/studio\/model\?case=[^"&]*&amp;view=versions">See the version history<\/a>/;
     expect(placeOf(res.text)).toMatch(makeLive);
-    const lists = /<a class="govuk-link" href="\/studio\/model\?case=[^"&]*&amp;view=lists">Reference lists<\/a>/;
+    // The three panels (batch 1, slice 15): the reference lists' page, See the impact and Make live, and the versions.
+    const lists = /<a href="\/studio\/model\?case=[^"&]*&amp;view=lists">Reference lists, and adding one from a file<\/a>/;
+    const impact = /<a href="\/studio\/model\?case=[^"&]*&amp;view=make-live">See the impact and make it live<\/a>/;
+    const versions = /<a href="\/studio\/model\?case=[^"&]*&amp;view=versions">Versions, newest first<\/a>/;
     expect(placeOf(res.text)).toMatch(history);
-    expect(placeOf(res.text)).toMatch(lists);
-    expect(placeOf(res.text).replace(makeLive, "").replace(history, "").replace(lists, "")).not.toMatch(/<(?:select|textarea|a)\b/i);
-    // Text fields and radios alone: the add-type form's (batch 1, slice 1). One dataset offers no switch (slice 14).
-    expect(placeOf(res.text)).not.toMatch(/<input\b(?![^>]*type="hidden")(?![^>]*type="(?:text|radio)")/i);
+    for (const link of [lists, impact, versions]) expect(placeOf(res.text)).toMatch(link);
+    expect([makeLive, history, lists, impact, versions].reduce((html, link) => html.replace(link, ""), placeOf(res.text))).not.toMatch(/<(?:select|textarea|a)\b/i);
+    // Text fields and radios: the add-type form's (batch 1, slice 1); tick boxes: the starting point's (slice 15). One dataset offers
+    // no switch (slice 14).
+    expect(placeOf(res.text)).not.toMatch(/<input\b(?![^>]*type="hidden")(?![^>]*type="(?:text|radio|checkbox)")/i);
     expect(res.text).not.toMatch(/Content-Security-Policy[^>]*unsafe-inline/i);
     for (const refused of [await w.post("/studio/model", { case: CASE_ID, action: "discard", expected_version: "9", expected_revision: REV }), await w.get(`${PATH}&dataset=no-such-dataset`)]) {
       expect(controlProblems(refused.text)).toEqual([]);

@@ -63,7 +63,7 @@ test.describe("the Model step on the GOV.UK tree by keyboard", () => {
       async (base, conduit) => {
         seedModel(conduit);
         await openModel(page, base);
-        const pin = page.getByLabel(/Crime case analysis \(NIEM\)/);
+        const pin = page.getByLabel("Version of the Crime case analysis (NIEM) pack (leave blank to leave it out)", { exact: true });
         await pin.focus();
         await page.keyboard.press("ControlOrMeta+A");
         await page.keyboard.type("5");
