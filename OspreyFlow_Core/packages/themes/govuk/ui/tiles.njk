@@ -1,0 +1,13 @@
+{#- tiles: items [{ title, href, lead, text, facts [text] }]; headingLevel (2 by default). One tile per thing a person can open, each
+    a section with its own heading, the heading a link when there is somewhere to go (Home's places: REQ-060). No icon (REQ-061). -#}
+{% macro tiles(p) -%}
+{% set level = p.headingLevel or 2 %}
+<ul class="govuk-list app-tiles">
+{% for t in p.items %}<li class="app-tile"><section aria-labelledby="tile-{{ loop.index }}">
+<h{{ level }} class="govuk-heading-m" id="tile-{{ loop.index }}">{% if t.href %}<a class="govuk-link" href="{{ t.href }}">{{ t.title }}</a>{% else %}{{ t.title }}{% endif %}</h{{ level }}>
+{% if t.lead %}<p class="govuk-body govuk-!-font-weight-bold">{{ t.lead }}</p>{% endif %}
+{% if t.text %}<p class="govuk-body">{{ t.text }}</p>{% endif %}
+{% if t.facts and t.facts.length %}<ul class="govuk-list govuk-list--bullet">{% for f in t.facts %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+</section></li>
+{% endfor %}</ul>
+{%- endmacro %}

@@ -36,11 +36,12 @@ export const HOME_WORDS = {
   noPlace: "Your account opens no place yet. Ask an administrator to give you a role.",
   rightsUnread: "What your account may open could not be read just now, so no place is offered. Sign in again, or try again shortly.",
   recent: "Recent cases",
-  noCases: "No cases to show.",
+  noCases: "No cases to show yet.",
+  startCase: "Start a case",
   casesUnread: "Your cases could not be read just now.",
   columns: ["Case", "Your level", "Entities", "Created"],
   figureUnread: "Its figures could not be read just now.",
-  needsYou: "Needs your attention",
+  needsYou: "Needs you",
   needsYouUnread: "What needs you could not be read.",
 } as const;
 
@@ -209,6 +210,9 @@ export function homeHandler(served: ReadonlySet<string>) {
       view: {
         identity: HOME_WORDS.signedIn(auth.displayName, clearance),
         cards: cardsFor(places, summary, served),
+        // 0.7.5 (slice H2): the tiles the pack draws, one per place (REQ-060), and where a first case is started (REQ-040).
+        tiles: cardsFor(places, summary, served).map((card) => ({ title: card.name, href: card.href, lead: card.who, text: card.what, facts: card.facts.map((f) => f.text) })),
+        newCaseHref: rights?.has("create_case") ? "/cases?new=1" : null,
         rightsUnread: rights === null,
         recent,
         needs: needsYouView(needs, served),

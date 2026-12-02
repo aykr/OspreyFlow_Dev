@@ -47,6 +47,7 @@ WEIGHTS = CORE / "packages" / "ontology" / "weights"
 #: server's own views (ADR-152 decision 6).
 PAGES_COPY_ROOTS = (
     "apps/pages/tree-govuk",
+    "apps/pages/views",
     "apps/pages/modules",
     "apps/pages/server/views",
 )

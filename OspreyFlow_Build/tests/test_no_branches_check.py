@@ -93,7 +93,7 @@ def test_one_branch_word_planted_in_the_glass_fails_the_gate(
     with one line of a real page given the React selection bar's old button. The gate exits 1 and names
     that line, and only it."""
     real = tree_files()
-    path = "apps/pages/tree-govuk/home.njk"
+    path = "apps/pages/views/home.njk"
     assert path in real
     planted = {**real, path: real[path] + "          Branch to a new case\n"}
     monkeypatch.setattr(check, "tree_files", lambda: planted)

@@ -1,0 +1,9 @@
+{
+  "params": {
+    "items": [
+      { "title": "Analyse networks", "href": "/cases", "lead": "For analysts", "text": "Open a case and read its network.", "facts": ["2 cases open to you"] },
+      { "title": "Admin", "text": "Look after people and roles." }
+    ]
+  },
+  "shows": ["Analyse networks", "For analysts", "Open a case and read its network.", "2 cases open to you", "Admin"]
+}

@@ -1,5 +1,5 @@
 /**
- * The GOV.UK Home at the service's own `/` (slice HM1; FUNCTIONS row `top-bar-home`; scenario HO, HO1 to HO9): a card for each place the
+ * The GOV.UK Home at the service's own `/` (slice HM1; through the pack's tiles and table since 0.7.5, slice H2; FUNCTIONS row `top-bar-home`; scenario HO, HO1 to HO9): a card for each place the
  * person's rights open with its figures, read through the shared `loadHome` with this service's own Conduit call, a 403 leaving a
  * figure out, and the recent cases.
  *
@@ -114,13 +114,13 @@ const pageCalls = (w: World): string[] => w.conduit.calls.filter((c) => c !== "P
 const home = (w: World) => request(w.app).get("/").set("Cookie", w.cookie);
 const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
 const cardsOf = (html: string): { name: string; href: string | undefined; facts: string[] }[] =>
-  [...mainOf(html).matchAll(/<li class="govuk-home-card">([\s\S]*?)<\/section><\/li>/g)].map((m) => {
+  [...mainOf(html).matchAll(/<li class="app-tile">([\s\S]*?)<\/section><\/li>/g)].map((m) => {
     const card = m[1] as string;
     const heading = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(card)?.[1] ?? "";
     return {
       name: textOf(heading),
       href: /href="([^"]*)"/.exec(heading)?.[1],
-      facts: [...card.matchAll(/<ul class="govuk-home-card__facts">([\s\S]*?)<\/ul>/g)].flatMap((f) => [...(f[1] as string).matchAll(/<li>([\s\S]*?)<\/li>/g)].map((li) => textOf(li[1] as string))),
+      facts: [...card.matchAll(/<ul class="govuk-list govuk-list--bullet">([\s\S]*?)<\/ul>/g)].flatMap((f) => [...(f[1] as string).matchAll(/<li>([\s\S]*?)<\/li>/g)].map((li) => textOf(li[1] as string))),
     };
   });
 
@@ -179,7 +179,7 @@ describe("the GOV.UK Home", () => {
   it("HO6: the recent cases are links to each case's page, newest first as the shared summary orders them, with no id in the visible text", async () => {
     const w = await world(["investigate"]);
     const main = mainOf((await home(w)).text);
-    const rows = [...main.matchAll(/<th scope="row"><a href="([^"]*)">([\s\S]*?)<\/a><\/th>/g)].map((m) => [m[1], textOf(m[2] as string)]);
+    const rows = [...main.matchAll(/<th scope="row"[^>]*>\s*<a href="([^"]*)">([\s\S]*?)<\/a>\s*<\/th>/g)].map((m) => [m[1], textOf(m[2] as string)]);
     expect(rows).toEqual([
       ["/cases?case=c-ferry-0002", "Ferry routes"],
       ["/cases?case=c-quay-0001", "Quay watch"],

@@ -469,7 +469,7 @@ def test_the_scan_reads_the_files_it_claims_to() -> None:
     """A moved folder must not turn this into a scan of nothing (rule 12)."""
     names = set(_served_files())
     assert {
-        "apps/pages/tree-govuk/home.njk",
+        "apps/pages/views/home.njk",
         "apps/pages/tree-govuk/error.njk",
         "apps/pages/server/headers.ts",
     } <= names
@@ -500,7 +500,7 @@ def test_no_served_source_file_names_an_outside_host() -> None:
     ids=["img", "stylesheet", "script", "import", "css-url", "form-action"],
 )
 def test_an_outside_load_planted_in_a_pages_view_is_red(plant: str) -> None:
-    name = "apps/pages/tree-govuk/home.njk"
+    name = "apps/pages/views/home.njk"
     real = (CORE / name).read_text(encoding="utf-8")
     planted = real.replace("{% endblock %}", f"{plant}\n{{% endblock %}}", 1)
     assert planted != real

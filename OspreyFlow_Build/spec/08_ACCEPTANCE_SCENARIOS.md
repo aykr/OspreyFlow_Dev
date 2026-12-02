@@ -4069,14 +4069,14 @@ be read" on its card alone. The `top-bar-home` row borrows `/` (the owner's P7 (
 | HO6 | The recent cases are links to each case's page, in the shared summary's order, with no case id in the visible text. | `apps/pages/server/home.ts` "the recent cases" | `home.test.ts` | GOV.UK |
 | HO7 | One render reads each route once overall and once per case, as the person. | `packages/glass-shared/src/home/homeData.ts` "only from routes the reader's rights open" | `home.test.ts` | GOV.UK |
 | HO8 | There is one tree (0.7.5, slice D4; the owner's ruling F3 of 1 December 2026): the Default tree is gone, and a service asked for it (`OSPREY_PAGES_TREE=default`) refuses to start, in words. (Until D4: the Default tree's `/` was unchanged and read nothing.) | `apps/pages/server/config.ts` "the Default tree was removed in 0.7.5" | `home.test.ts` | GOV.UK |
-| HO9 | Every card's way in is a plain link, opened by Enter with scripts on or off; the page has no control of its own. | `apps/pages/tree-govuk/home.njk` "no control but links, no script" | `home.test.ts` | GOV.UK |
+| HO9 | Every card's way in is a plain link, opened by Enter with scripts on or off; the page has no control of its own. | `apps/pages/views/home.njk` "no control but links, no script" | `home.test.ts` | GOV.UK |
 | HO10 | Under the cards, *Needs your attention* lists the reader's overdue promotions, their schedule notices and the datasets with proposals to decide, in the React control's order and words, and says the notices not listed when the total exceeds them. | `packages/glass-shared/src/admin/needsYou/needsYouApi.ts` "more notices" | `home-needs-you.test.ts` | GOV.UK |
 | HO11 | With every list empty nothing is drawn: no heading and no list. | `apps/pages/server/home.ts` "`null` when every list is empty, as React hides it" | `home-needs-you.test.ts` | GOV.UK |
 | HO12 | **Access control:** one `GET /v1/me/needs-you` as the person, and what it sent for that reader is drawn whole; the page filters and adds nothing. | `packages/schemas/admin.py` "served only while they are still a" | `home-needs-you.test.ts` | GOV.UK |
 | HO13 | **Access control:** a reader the route sends no proposals to sees none. | `packages/schemas/admin.py` "for a holder of `accept_types`" | `home-needs-you.test.ts` | GOV.UK |
 | HO14 | The read failing says "What needs you could not be read." on its own, and the rest of Home is drawn. | `apps/pages/server/home.ts` "What needs you could not be read." | `home-needs-you.test.ts` | GOV.UK |
 | HO15 | A row whose page the tree does not serve (Admin's Operations, the Studio's Model step) is its words with no link; once served, it links there. | `apps/pages/server/home.ts` "a link to a path nothing serves is a dead link" | `home-needs-you.test.ts` | GOV.UK |
-| HO16 | The rows are plain list items and links: no control and no script. | `apps/pages/tree-govuk/home.njk` "no control but links, no script" | `home-needs-you.test.ts` | GOV.UK |
+| HO16 | The rows are plain list items and links: no control and no script. | `apps/pages/views/home.njk` "no control but links, no script" | `home-needs-you.test.ts` | GOV.UK |
 
 ---
 

@@ -31,6 +31,7 @@ CORE = ROOT / "OspreyFlow_Core"
 #: (`tests/glass_trees/test_design_gates_reach.py` holds that none drops one).
 PAGES_COPY_ROOTS = (
     "apps/pages/tree-govuk",
+    "apps/pages/views",
     "apps/pages/modules",
     "apps/pages/server/views",
 )

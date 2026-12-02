@@ -211,7 +211,7 @@ def test_the_scan_reaches_the_pages_roots() -> None:
     GOV.UK tree's own Home is read by the real scan, and each pages root is one of its roots."""
     assert set(PAGES_COPY_ROOTS) <= set(GLASS_ROOTS)
     read = {p.relative_to(CORE).as_posix() for p in _glass_files()}
-    assert "apps/pages/tree-govuk/home.njk" in read
+    assert "apps/pages/views/home.njk" in read
 
 
 @pytest.mark.parametrize("root", PAGES_COPY_ROOTS)
