@@ -19,6 +19,8 @@ import { depotCase, routeCase } from "./exploreWorld.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
 
@@ -26,10 +28,13 @@ const UNIT = "north-unit";
 export const CASE_ID = "k-depot";
 export const ROUTE_ID = "k-route";
 
-/** The Explore page's stops: the skip link, the sign-out, each block's next link and each type, the ways back. */
+/** The Explore page's stops: the skip link, the frame's (the reader's place, the sign-out, the account link), each block's next link
+ *  and each type, the ways back, and the footer's. */
 export const EXPLORE_TAB_ORDER = [
   "a: Skip to main content",
+  ...GLASS_PLACE_STOPS,
   "button: Sign out",
+  "a: Your account",
   "a: Show the next 10 most connected",
   "a: Order · 3,200",
   "a: Endpoint · 2",
@@ -40,9 +45,10 @@ export const EXPLORE_TAB_ORDER = [
   "a: Find paths",
   "a: Back to the case",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];
-/** Find connections' first step: the two names and Find matches, then the ways back. */
-export const CONNECTIONS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "input: From", "input: To", "button: Find matches", "a: Find paths", "a: Back to the case", "a: Back to Home"];
+/** Find connections' first step: the frame's stops, the two names and Find matches, then the ways back and the footer's. */
+export const CONNECTIONS_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "input: From", "input: To", "button: Find matches", "a: Find paths", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withExplore(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();

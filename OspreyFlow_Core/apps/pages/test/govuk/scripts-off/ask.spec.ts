@@ -21,7 +21,7 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
       // Five questions, then the question's form's own heading (slice GA1b).
-      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(6);
+      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveCount(6);
       for (const words of ["The ledger names berth four [1].", "Answered by anthropic (claude-test)", "proposed by the model, not yet reviewed", "The model that answered was not recorded."]) {
         await expect(page.getByText(words).first()).toBeVisible();
       }

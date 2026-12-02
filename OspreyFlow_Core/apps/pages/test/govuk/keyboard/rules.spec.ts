@@ -148,8 +148,8 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
         await page.goto(`${base}/rules?case=case-rulebook&rule=rulebook-sentence`);
         expect(await stops(page)).toEqual([
           "a: Skip to main content",
-          "a: The Glass",
-          "a: Rules and Monitoring",
+          "a: Analyse networks",
+          "a: Rules and alerts",
           "button: Sign out",
           "a: Your account",
           "a: Download as BPMN",
@@ -189,9 +189,9 @@ test.describe("held rows with scripts (RM6)", () => {
         const second = "1 row of harbour-payments-week-2.csv, held 22 November 2026, 08:15 UTC";
         expect(order.slice(0, 13)).toEqual([
           "a: Skip to main content",
-          "a: The Glass",
-          "a: Ingest Studio",
-          "a: Rules and Monitoring",
+          "a: Analyse networks",
+          "a: Load data",
+          "a: Rules and alerts",
           "a: Admin",
           "button: Sign out",
           "a: Your account",
@@ -202,7 +202,8 @@ test.describe("held rows with scripts (RM6)", () => {
           `button: Release and load: ${second}`,
           `button: Reject: ${second}`,
         ]);
-        expect(order.slice(-3)).toEqual(["a: Back to what raises alerts", ...FOOTER_TAB_STOPS]);
+        // The tail's length follows the footer's (S3 added its third link).
+        expect(order.slice(-(1 + FOOTER_TAB_STOPS.length))).toEqual(["a: Back to what raises alerts", ...FOOTER_TAB_STOPS]);
         await page.locator("section.held__load").first().getByRole("button", { name: /^Release and load/ }).focus();
         await page.keyboard.press("Enter");
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Release and load 2 rows of harbour-payments.csv, held 22 November 2026, 07:30 UTC?");

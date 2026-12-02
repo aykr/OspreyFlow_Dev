@@ -35,7 +35,7 @@ test.beforeEach(async ({ context }) => {
 const TAB_ORDER = [
   "a: Skip to main content",
   // The frame's place for this reader (HM2).
-  "a: The Glass",
+  "a: Analyse networks",
   "button: Sign out", "a: Your account",
   // GR6a1: the Published place, for the Reports Viewer, once its page is served.
   "a: Published",

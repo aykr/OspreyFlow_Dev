@@ -21,7 +21,7 @@ test.describe("trends shown together with scripts", () => {
     await withTrends(assets, async (base) => {
       await openTrends(page, base);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Trends shown together");
-      await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Harbour meetings"]);
+      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Harbour meetings"]);
       await expect(page.getByRole("img", { name: /^Harbour meetings: one bar for each of/ })).toHaveCount(1);
       expect(await tabOrder(page)).toEqual(TRENDS_TAB_ORDER);
     });
@@ -57,7 +57,7 @@ test.describe("trends shown together with scripts", () => {
 
 // Arranging (slice GR4b; scenario TS28; rule 13: a case per new action). The working pack's moves, over the pack routes' goldens: each
 // button is a native stop in the page's order, and Enter on it moves the trend, the page coming back at the moved trend's heading.
-const titles = async (page: import("@playwright/test").Page): Promise<string[]> => page.getByRole("heading", { level: 2 }).allTextContents();
+const titles = async (page: import("@playwright/test").Page): Promise<string[]> => page.getByRole("main").getByRole("heading", { level: 2 }).allTextContents();
 
 test.describe("arranging the trends shown together with scripts", () => {
   test("TK4: Tab reaches each move in the page's order, the first trend with no move up and the last with no move down", async ({ page }) => {

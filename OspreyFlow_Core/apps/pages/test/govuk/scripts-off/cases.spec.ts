@@ -6,6 +6,7 @@
 // reads (slice GR1f3; scenario CS84): CO7 chooses a dataset and sends the change with no script.
 import { expect, test } from "@playwright/test";
 
+import { WHERE_YOU_ARE_HEADING } from "../../support/footerStops.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { ASKING_TAB_ORDER, CASE_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, openCases, withCases } from "../casesServer.js";
@@ -20,11 +21,12 @@ test.beforeEach(async ({ context }) => {
 test.use({ javaScriptEnabled: false });
 
 test.describe("the places in the header with scripts switched off (slice HM2; scenario FR33)", () => {
-  test("PO1: Enter on the Glass in the header opens the cases list from a case's page, with no script", async ({ page }) => {
+  test("PO1: Enter on Analyse networks in the header opens the cases list from a case's page, with no script", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      await expect(page.getByRole("region", { name: "Where you are" })).toHaveText("You are in the Glass · Harbour watch");
-      await page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "The Glass" }).focus();
+      // The place by its task name (H1); the banner under its own heading.
+      await expect(page.getByRole("region", { name: WHERE_YOU_ARE_HEADING })).toHaveText(`${WHERE_YOU_ARE_HEADING} You are in Analyse networks · Harbour watch`);
+      await page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "Analyse networks" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases$`));
     });

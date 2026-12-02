@@ -7,3 +7,5 @@ export const FOOTER_TEXTS = ["Accessibility statement", "Cookies", "About this s
 export const FOOTER_HREFS = ["/accessibility-statement", "/accessibility-statement#cookies", "/about"] as const;
 /** As `tag: text`, the shape the keyboard specs and most page tests pin. */
 export const FOOTER_TAB_STOPS = ["a: Accessibility statement", "a: Cookies", "a: About this service"] as const;
+/** The heading of the frame's "Where you are" banner (HM2), which also names its region: the banner's text starts with it. */
+export const WHERE_YOU_ARE_HEADING = "Where you are" as const;

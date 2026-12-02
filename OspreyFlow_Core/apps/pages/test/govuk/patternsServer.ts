@@ -10,6 +10,8 @@ import { patternsConduit, patternsWorld } from "./patternsConduit.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
 
@@ -22,10 +24,13 @@ export const ASKED = (WORLD.asks["lines"] as { question: string }).question;
 
 /** The empty builder's stops: the skip link, the layout's sign-out, the ask's question and its button (slice GA1f: the analyst holds
  * `ask_model`, so the form is offered above the pattern; GG4i1's list gained these two), the part's type and its button, the find's words
- * and its button, each saved pattern's *Load*, the way to start again, the way back to the case and the way back to Home. */
+ * and its button, each saved pattern's *Load*, the way to start again, the way back to the case and the way back to Home. The frame's
+ * own stops come around them: the reader's place and the account link after the skip link (HM2, SI1), the footer's last (S3). */
 export const EMPTY_TAB_ORDER = [
   "a: Skip to main content",
+  ...GLASS_PLACE_STOPS,
   "button: Sign out",
+  "a: Your account",
   "input: ",
   "button: Propose a pattern",
   "select: EndpointPersonOrder",
@@ -36,6 +41,7 @@ export const EMPTY_TAB_ORDER = [
   "a: Start again",
   "a: Back to the case",
   "a: Back to Home",
+  ...FOOTER_TAB_STOPS,
 ];
 
 /** Tab through the builder once and say each stop as `helpServer.ts`'s `tabOrder` says it, stopping when focus leaves the page or comes back

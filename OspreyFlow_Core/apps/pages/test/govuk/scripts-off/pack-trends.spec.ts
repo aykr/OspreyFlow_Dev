@@ -50,7 +50,7 @@ test.describe("trends shown together with scripts switched off", () => {
       await page.getByRole("button", { name: "Move 'Harbour meetings' down" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/#pack-trend-2$/);
-      await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Ferry crossings", "Harbour meetings", "Toll payments"]);
+      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Ferry crossings", "Harbour meetings", "Toll payments"]);
     });
   });
 });

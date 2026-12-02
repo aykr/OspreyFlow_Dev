@@ -22,8 +22,8 @@ test.describe("the Ask & Chat page with scripts", () => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ask & Chat");
-      // Five questions, then the question's form's own heading (slice GA1b).
-      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(6);
+      // Five questions, then the question's form's own heading (slice GA1b): the page's own, in its main (the frame's are outside it).
+      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveCount(6);
       expect(await askTabOrder(page)).toEqual(ASK_TAB_ORDER);
     });
   });

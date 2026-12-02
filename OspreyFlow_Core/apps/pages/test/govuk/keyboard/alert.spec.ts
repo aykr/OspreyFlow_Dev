@@ -42,9 +42,10 @@ test.describe("an alert's own page with scripts", () => {
       // The skip link and the sign-out first; then Claim (RM1d1) and the close form's fields (RM1d2); the links last, in the page's order.
       const order = await tabOrder(page);
       // The frame (FRM1): the reader's two places (HM2), then the sign-out and the account link (SI1).
-      expect(order.slice(0, 6)).toEqual(["a: Skip to main content", "a: The Glass", "a: Rules and Monitoring", "button: Sign out", "a: Your account", "button: Claim"]);
+      expect(order.slice(0, 6)).toEqual(["a: Skip to main content", "a: Analyse networks", "a: Rules and alerts", "button: Sign out", "a: Your account", "button: Claim"]);
       expect(order).toContain("button: Close the alert");
-      expect(order.slice(-5)).toEqual(["a: See the trend", "a: Back to the queue", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      // The tail's length follows the footer's (S3 added its third link).
+      expect(order.slice(-(3 + FOOTER_TAB_STOPS.length))).toEqual(["a: See the trend", "a: Back to the queue", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     });
   });
 

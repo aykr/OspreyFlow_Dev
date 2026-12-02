@@ -15,6 +15,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { WHERE_YOU_ARE_HEADING } from "../../support/footerStops.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { ASKING_TAB_ORDER, CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, SHARER_SETTINGS_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, focused, openCases, withCases } from "../casesServer.js";
@@ -45,19 +46,19 @@ test.describe("the account link in the header, by keyboard (slice SI1; scenario 
 });
 
 test.describe("the places in the header, by keyboard (slice HM2; scenario FR33)", () => {
-  test("PK1: the Glass is the stop after the skip link, marked as the current place, and Enter on it from a case's page opens the cases list", async ({ page }) => {
+  test("PK1: Analyse networks is the stop after the skip link, marked as the current place, and Enter on it from a case's page opens the cases list", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      // The banner names the place and the case, from the page's own view.
-      await expect(page.getByRole("region", { name: "Where you are" })).toHaveText("You are in the Glass · Harbour watch");
+      // The banner names the place (by its task name since H1) and the case, from the page's own view, under its own heading.
+      await expect(page.getByRole("region", { name: WHERE_YOU_ARE_HEADING })).toHaveText(`${WHERE_YOU_ARE_HEADING} You are in Analyse networks · Harbour watch`);
       await page.keyboard.press("Tab");
       await page.keyboard.press("Tab");
-      const glass = page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "The Glass" });
+      const glass = page.getByRole("navigation", { name: "Places" }).getByRole("link", { name: "Analyse networks" });
       await expect(glass).toBeFocused();
       await expect(glass).toHaveAttribute("aria-current", "page");
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases$`));
-      await expect(page.getByRole("region", { name: "Where you are" })).toHaveText("You are in the Glass");
+      await expect(page.getByRole("region", { name: WHERE_YOU_ARE_HEADING })).toHaveText(`${WHERE_YOU_ARE_HEADING} You are in Analyse networks`);
     });
   });
 });
@@ -181,8 +182,8 @@ test.describe("New case by keyboard", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?new=1$`));
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("New case");
         await tabTo(page, "a: Skip to main content");
-        // The frame's places (slice HM2): this reader's rights open the Glass.
-        await tabTo(page, "a: The Glass");
+        // The frame's places (slice HM2): this reader's rights open the Glass, named by its task since H1.
+        await tabTo(page, "a: Analyse networks");
         await tabTo(page, "button: Sign out");
         await tabTo(page, "a: Your account");
         await tabTo(page, "input: Case name");
@@ -241,8 +242,8 @@ test.describe("New case by keyboard", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=c-made-1$`));
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Untitled case");
         await tabTo(page, "a: Skip to main content");
-        // The frame's places (slice HM2): this reader's rights open the Glass.
-        await tabTo(page, "a: The Glass");
+        // The frame's places (slice HM2): this reader's rights open the Glass, named by its task since H1.
+        await tabTo(page, "a: Analyse networks");
         await tabTo(page, "button: Sign out");
         await tabTo(page, "a: Your account");
         await tabTo(page, "a: Open the Ingest Studio");
@@ -344,7 +345,8 @@ test.describe("a case's saved views with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings and access");
-      await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Data this case reads", "Domain models", "Who can open this case"]);
+      // The page's own headings, in its main: the frame's (the banner's and the footer's) are outside it.
+      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText(["Data this case reads", "Domain models", "Who can open this case"]);
       await expect(page.getByText("Quay ledger · ds-k")).toBeVisible();
       expect(await caseTabOrder(page)).toEqual(SETTINGS_TAB_ORDER);
       await page.getByRole("link", { name: "Back to the case" }).focus();

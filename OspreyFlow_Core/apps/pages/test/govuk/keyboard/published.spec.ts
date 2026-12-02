@@ -25,7 +25,7 @@ test.describe("published packs with scripts", () => {
       await page.goto(`${base}/reports/published?case=case-estuary`);
       expect(await tabOrder(page)).toEqual([
         "a: Skip to main content",
-        "a: The Glass",
+        "a: Analyse networks",
         "button: Sign out",
         "a: Your account",
         "a: Figures",

@@ -12,14 +12,18 @@ import type { Page } from "@playwright/test";
 import { tabOrder } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
 import { openCases, withCases } from "./casesServer.js";
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 
 const CASE = "k-harbour";
 const RESTORE = "Restore the step Seeded, 2 Oct 2026 09:10 UTC";
+/** The frame's stops before the page's own: the reader's place, the sign-out and the account link (HM2, SI1). */
+const FRAME_TOP = [...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account"];
 
-/** The history page's stops: the skip link, the sign-out, the one step's *Restore*, the ways back. */
-export const HISTORY_TAB_ORDER = ["a: Skip to main content", "button: Sign out", `a: ${RESTORE}`, "a: Back to the case's graph", "a: Back to the case", "a: Back to Home"];
-/** The asking page's: the button, then *Cancel*. */
-export const ASK_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "button: Restore the graph", "a: Cancel"];
+/** The history page's stops: the skip link, the frame's, the one step's *Restore*, the ways back, the footer's (S3). */
+export const HISTORY_TAB_ORDER = ["a: Skip to main content", ...FRAME_TOP, `a: ${RESTORE}`, "a: Back to the case's graph", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+/** The asking page's: the frame's, the button, then *Cancel*, then the footer's. */
+export const ASK_TAB_ORDER = ["a: Skip to main content", ...FRAME_TOP, "button: Restore the graph", "a: Cancel", ...FOOTER_TAB_STOPS];
 
 /** The focused element as `tabOrder` names it. */
 const focusedStop = (page: Page): Promise<string> =>
