@@ -1401,7 +1401,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         write_problems,
         "forbids an extra field",
     ),
-    ("the form passed through", _replace("page_module", 'json: { name, start: "blank" }', "json: req.body"), write_problems, "passes a form through"),
+    ("the form passed through", _replace("page_module", 'json: viewId === "" ? { name, start: "blank" } : { name, start: "view", view_id: viewId }', "json: req.body"), write_problems, "passes a form through"),
     (
         "the refusal's words changed",
         _replace("words", '"You cannot make boards in this case"', '"You are not allowed to make boards"'),
