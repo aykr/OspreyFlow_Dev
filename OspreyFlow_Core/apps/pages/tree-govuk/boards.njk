@@ -24,65 +24,6 @@
 </div>
 </div>
 {% endmacro %}
-{#- A choice of one (0.7.5 batch 3, REQ-006): radios for fewer than seven choices, the "Choose" placeholder left out; a select past that.
-    `f`: id, name, label, options [{ value, text, selected }] (the placeholder's value empty), error; `inline` for a grade's part. -#}
-{% macro choice(f, words, inline) %}
-{% set real = [] %}{% for o in f.options %}{% if o.value != "" %}{% set real = (real.push(o), real) %}{% endif %}{% endfor %}
-{% if real.length < 7 %}
-<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
-<fieldset class="govuk-fieldset"{% if f.error %} aria-describedby="{{ f.id }}-error"{% endif %}>
-<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ f.label }}</legend>
-{% if f.error %}<p id="{{ f.id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
-{% endif %}<div class="govuk-radios{% if inline %} govuk-radios--inline{% endif %}">
-{% for o in real %}{% set oid = f.id if loop.first else f.id + "-" + loop.index %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ oid }}" name="{{ f.name }}" type="radio" value="{{ o.value }}"{% if o.selected %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="{{ oid }}">{{ o.text }}</label></div>
-{% endfor %}</div>
-</fieldset>
-</div>
-{% else %}
-<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
-<label class="govuk-label" for="{{ f.id }}">{{ f.label }}</label>
-{% if f.error %}<p id="{{ f.id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
-{% endif %}<select class="govuk-select" id="{{ f.id }}" name="{{ f.name }}"{% if f.error %} aria-describedby="{{ f.id }}-error"{% endif %}>{% for o in f.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.text }}</option>{% endfor %}</select>
-</div>
-{% endif %}
-{% endmacro %}
-{#- One field of a drawing form, as `boardsDraw.ts` describes it. -#}
-{% macro drawField(f, words) %}
-{% if f.kind == "text" %}
-<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
-<label class="govuk-label" for="{{ f.id }}">{{ f.label }}</label>
-{% if f.error %}<p id="{{ f.id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
-{% endif %}<input class="input govuk-input{% if f.error %} govuk-input--error{% endif %}" id="{{ f.id }}" name="{{ f.name }}" type="text" value="{{ f.value }}"{% if f.error %} aria-describedby="{{ f.id }}-error"{% endif %}>
-</div>
-{% elif f.kind == "textarea" %}
-<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
-<label class="govuk-label" for="{{ f.id }}">{{ f.label }}</label>
-<p id="{{ f.id }}-hint" class="govuk-hint">{{ f.hint }}</p>
-{% if f.error %}<p id="{{ f.id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
-{% endif %}<textarea class="govuk-textarea{% if f.error %} govuk-textarea--error{% endif %}" id="{{ f.id }}" name="{{ f.name }}" rows="3" aria-describedby="{{ f.id }}-hint{% if f.error %} {{ f.id }}-error{% endif %}">{{ f.value }}</textarea>
-</div>
-{% elif f.kind == "select" %}
-{{ choice(f, words, false) }}
-{% elif f.kind == "radios" %}
-<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
-<fieldset class="govuk-fieldset"{% if f.error %} aria-describedby="{{ f.id }}-error"{% endif %}>
-<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ f.legend }}</legend>
-{% if f.error %}<p id="{{ f.id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
-{% endif %}<div class="govuk-radios">
-{% for o in f.options %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ o.id }}" name="{{ f.name }}" type="radio" value="{{ o.value }}"{% if o.checked %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="{{ o.id }}">{{ o.text or o.value }}</label></div>
-{% endfor %}</div>
-</fieldset>
-</div>
-{% elif f.kind == "grades" %}
-<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
-<fieldset class="govuk-fieldset">
-<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ f.legend }}</legend>
-{#- The grade's problem is said on its first part, which the error summary links to. -#}
-{% for g in f.selects %}{{ choice({ id: g.id, name: g.name, label: g.label, options: g.options, error: f.error if loop.first else undefined }, words, true) }}
-{% endfor %}</fieldset>
-</div>
-{% endif %}
-{% endmacro %}
 {% block content %}
 {% if said %}
 <div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="board-said-title">
@@ -213,49 +154,8 @@
 {% endif %}
 <p><a href="{{ view.toBoards }}">{{ words.toBoards }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
-{% elif view.kind == "draw-form" %}
-{% if view.errors.length %}{{ errorSummary(view.errors, words) }}{% endif %}
-<h1>{{ view.title }}</h1>
-<form method="post" action="{{ view.action }}" novalidate>
-<input type="hidden" name="_csrf" value="{{ csrfToken }}">
-{% for h in view.hidden %}<input type="hidden" name="{{ h.name }}" value="{{ h.value }}">
-{% endfor %}{% for f in view.fields %}{{ drawField(f, words) }}{% endfor %}
-<button type="submit" class="btn btn--primary">{{ view.button }}</button>
-</form>
-<p><a href="{{ view.back }}">{{ words.toBoard }}</a></p>
-<p><a href="/">{{ words.back }}</a></p>
-{% elif view.kind == "picture" %}
-{% if view.errors.length %}{{ errorSummary(view.errors, words) }}{% endif %}
-<h1>{{ view.title }}</h1>
-<h2>{{ words.uploadTitle }}</h2>
-<form method="post" action="{{ view.here }}" enctype="multipart/form-data" novalidate>
-<input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="action" value="upload-picture">
-<input type="hidden" name="node" value="{{ view.node }}">
-{{ drawField(view.upload.marking, words) }}{{ drawField(view.upload.note, words) }}
-<div class="govuk-form-group{% if view.upload.fileError %} govuk-form-group--error{% endif %}">
-<label class="govuk-label" for="picture-file">{{ words.fileLabel }}</label>
-<p id="picture-file-hint" class="govuk-hint">{{ words.fileHint }}</p>
-{% if view.upload.fileError %}<p id="picture-file-error" class="govuk-error-message">{{ words.errorPrefix }} {{ view.upload.fileError }}</p>
-{% endif %}<input class="govuk-file-upload" id="picture-file" name="file" type="file" aria-describedby="picture-file-hint">
-</div>
-<button type="submit" class="btn btn--primary">{{ words.uploadButton }}</button>
-</form>
-<h2>{{ words.chooseTitle }}</h2>
-{% if view.choose %}
-<p>{{ words.chooseMarked }}</p>
-<form method="post" action="{{ view.here }}" novalidate>
-<input type="hidden" name="_csrf" value="{{ csrfToken }}">
-<input type="hidden" name="action" value="choose-picture">
-<input type="hidden" name="node" value="{{ view.node }}">
-{{ drawField(view.choose.images, words) }}{{ drawField(view.choose.marking, words) }}
-<button type="submit" class="btn">{{ words.chooseButton }}</button>
-</form>
-{% else %}
-<p>{{ words.noImages }}</p>
-{% endif %}
-<p><a href="{{ view.here }}">{{ words.toBoard }}</a></p>
-<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "draw-form" or view.kind == "picture" %}
+{% include "boards/forms.njk" %}
 {% elif view.kind == "promote-sheet" %}
 {% if view.errors.length %}{{ errorSummary(view.errors, words) }}{% endif %}
 <h1>{{ view.title }}</h1>

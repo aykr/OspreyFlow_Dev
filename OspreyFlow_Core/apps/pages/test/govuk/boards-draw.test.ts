@@ -1094,7 +1094,8 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
         page.replace('for="item-label"', 'for="other"'),
         page.replace('for="item-marking"', 'for="other"'),
         // The form's own button, in the main landmark (the layout's sign-out comes first in the page, outside it).
-        page.replace('<button type="submit" class="btn btn--primary">', '<button type="submit" class="btn btn--primary" tabindex="-1">'),
+        // (The pack's button since 0.7.5, M4: the first button after the main landmark opens.)
+        page.replace(/(<main\b[\s\S]*?<button type="submit")/, '$1 tabindex="-1"'),
         page.replace(`name="_csrf" value="${w.csrf}">\n<input type="hidden" name="action" value="add-item"`, 'name="_csrf" value="">\n<input type="hidden" name="action" value="add-item"'),
         page.replace("</main>", '<script src="/x.js"></script></main>'),
         page.replace(/<legend\b[^>]*>[\s\S]*?<\/legend>/, ""),
