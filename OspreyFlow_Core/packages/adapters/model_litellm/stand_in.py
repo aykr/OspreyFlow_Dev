@@ -4,7 +4,8 @@ grants).
 
 **Every behaviour below was measured** against the image the product then pinned
 (the publisher's gateway image at the digest `sha256:d295634e…`, LiteLLM 1.101.0; the product's
-own image is now built from PyPI's files of 1.101.3, the same line's patch release, since 2 December 2026), on 8 November 2026 under the platform
+own image is now built from PyPI's files of 1.101.3, the same line's patch release, since
+2 December 2026), on 8 November 2026 under the platform
 lease on test stack a, with its own database and a stand-in provider (ADR-135 Amendment 2,
 "Measured first"):
 
