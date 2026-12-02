@@ -160,7 +160,9 @@ describe("the risk page", () => {
   it("a malformed address is the 404 page, and nothing is asked", async () => {
     const [alex] = await signedIn(world(), [TRACER]);
     const nowhere = await getAs(alex!, "/nothing-is-served-here");
-    for (const path of ["/cases/risk", `/cases/risk?case=${CASE}`, `/cases/risk?node=n-pier`, `/cases/risk?case=${CASE}&node=..`, `/cases/risk?case=${CASE}&node=a%2Fb`, `/cases/risk?case=${CASE}&node=n-pier&node=n-quiet`, `/cases/risk?case=${CASE}&node=n-pier&extra=1`, `/cases/risk?case=${CASE}&node=n-pier&name=${"x".repeat(201)}`]) {
+    // Batch 2 (0.7.5): the case alone is the page that finds the item (`test/batch2/risk-and-views.test.ts`), not a malformed address;
+    // a repeated or unknown field beside it still is.
+    for (const path of ["/cases/risk", `/cases/risk?case=${CASE}&q=ab&q=cd`, `/cases/risk?case=${CASE}&extra=1`, `/cases/risk?node=n-pier`, `/cases/risk?case=${CASE}&node=..`, `/cases/risk?case=${CASE}&node=a%2Fb`, `/cases/risk?case=${CASE}&node=n-pier&node=n-quiet`, `/cases/risk?case=${CASE}&node=n-pier&extra=1`, `/cases/risk?case=${CASE}&node=n-pier&name=${"x".repeat(201)}`]) {
       const res = await getAs(alex!, path);
       expect(res.status, path).toBe(404);
       expect(text(res.text), path).toBe(text(nowhere.text));

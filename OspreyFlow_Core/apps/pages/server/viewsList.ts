@@ -1,0 +1,70 @@
+/**
+ * A case's saved views as a page of their own (batch 2, 0.7.5): `GET /cases/views?case=<id>`, the saved view page's path with the case
+ * alone. The F1 look of 2 December 2026 found it registered and a 404 even with a case, because the page needed a view (`&view=`).
+ *
+ * Three reads, as the person, each once: the case's gate (`GET /v1/investigations/{id}`: refused is the 404 page of a path nothing serves
+ * and nothing more is asked), its saved views (`GET .../views`) and `GET /v1/me` (whose views are the reader's own), read with the case
+ * page's own strict reader (`viewsPart`, `views/caseViewsWords.ts`). The page draws the views the Conduit sent, in its order, each a link
+ * to its own page: it removes, sorts and counts nothing (rules 2 and 3). Saving, sharing and deleting stay on the case's page, where the
+ * forms are; an empty list links there (REQ-040).
+ */
+import type { Request, Response } from "express";
+
+import { SessionEnded } from "./accessToken.js";
+import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
+import type { Conduit, Reply } from "./conduit.js";
+import type { ForwardSettings } from "./config.js";
+import { caseNameOf } from "./views/liveGraphWords.js";
+import { viewsPart } from "./views/caseViewsWords.js";
+import { caseHref } from "./views/casesWords.js";
+import { NOT_FOUND } from "./views/notFoundWords.js";
+import { refusalWords } from "./views/studioWords.js";
+import { VIEWS_LIST_WORDS } from "./views/viewsListWords.js";
+
+interface Settings {
+  forward: ForwardSettings | undefined;
+  log: (message: string) => void;
+}
+
+async function readAs(conduit: Conduit, path: string): Promise<Reply | "unreachable"> {
+  try {
+    return await conduit({ path });
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return "unreachable";
+    throw error;
+  }
+}
+
+/** The page, for a `case` already checked plain and nothing else in the address. */
+export async function viewsListGet(req: Request, res: Response, caseId: string): Promise<void> {
+  const toCase = caseHref(caseId);
+  const graph = `/cases/graph?case=${encodeURIComponent(caseId)}`;
+  const page = (status: number, title: string, view: Record<string, unknown>): void =>
+    void res.status(status).render("saved-views", { title, page: "saved-views", words: VIEWS_LIST_WORDS, view: { toCase, graph, ...view } });
+  const unreadable = (status = 502): void => page(status, VIEWS_LIST_WORDS.unreadable, { kind: "unreadable" });
+  const ended = (): void => page(401, VIEWS_LIST_WORDS.unreadable, { kind: "ended", ended: refusalWords(401, undefined, "") });
+  const settings = req.app.locals["studio"] as Settings;
+  const auth = req.session.auth;
+  if (!auth || !settings.forward) return unreadable(503);
+  let conduit: Conduit;
+  try {
+    conduit = await conduitFor(settings.forward, auth, settings.log);
+  } catch (error) {
+    if (error instanceof SessionEnded) throw error;
+    return unreadable();
+  }
+  const gate = await readAs(conduit, v1("investigations", caseId));
+  if (gate === "unreachable") return unreadable();
+  if (gate.status === 401) return ended();
+  if (gate.status === 403 || gate.status === 404) return void res.status(404).render("error", { ...NOT_FOUND });
+  const name = gate.status === 200 ? caseNameOf(caseId, gate.json) : undefined;
+  if (name === undefined) return unreadable();
+  const [views, me] = await Promise.all([readAs(conduit, v1("investigations", caseId, "views")), readAs(conduit, v1("me"))]);
+  if (views === "unreachable" || me === "unreachable") return unreadable();
+  if (views.status === 401 || me.status === 401) return ended();
+  if (views.status === 403 || views.status === 404) return void res.status(404).render("error", { ...NOT_FOUND });
+  const part = views.status === 200 && me.status === 200 ? viewsPart(caseId, views.json, me.json) : undefined;
+  if (part === undefined) return unreadable();
+  const rows = part.rows.map((row) => ({ name: row.name, href: row.href, who: row.who, shows: row.shows.join(" "), saved: row.saved }));
+  page(200, VIEWS_LIST_WORDS.title(name), { kind: "list", heading: VIEWS_LIST_WORDS.title(name), rows, saveHref: `${toCase}#saved-views` });
+}

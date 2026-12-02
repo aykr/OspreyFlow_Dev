@@ -391,7 +391,9 @@ describe("the saved view page (scenario GV)", () => {
       expect(w.conduit.calls, path).toHaveLength(1);
       for (const word of [NOT_FOUND_CASE.error, NOT_FOUND_VIEW.error]) expect(res.text).not.toContain(word);
     }
-    for (const path of [PATH, `${PATH}?case=${CASE}`, `${PATH}?view=v-small`, `${PATH}?case=&view=v-small`, `${PATH}?case=${CASE}&view=`, `${PATH}?case=${CASE}&view=.`, `${PATH}?case=..&view=v-small`, `${PATH}?case=${CASE}&view=v-small&view=v-big`, `${PATH}?case=${CASE}&view=v-small%2Fshare`]) {
+    // Batch 2 (0.7.5): the case alone is the case's saved views page (`test/batch2/risk-and-views.test.ts`), not a malformed address;
+    // a case beside an unknown field still is.
+    for (const path of [PATH, `${PATH}?case=${CASE}&extra=1`, `${PATH}?view=v-small`, `${PATH}?case=&view=v-small`, `${PATH}?case=${CASE}&view=`, `${PATH}?case=${CASE}&view=.`, `${PATH}?case=..&view=v-small`, `${PATH}?case=${CASE}&view=v-small&view=v-big`, `${PATH}?case=${CASE}&view=v-small%2Fshare`]) {
       w.conduit.calls.splice(0);
       const res = await getAs(w, path);
       expect(res.status, path).toBe(404);

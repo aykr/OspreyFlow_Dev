@@ -1,0 +1,52 @@
+{#- A node's neighbourhood risk (slice GG3d3; scenario IN, rows IN34 to IN45), moved to the pack in batch 2 (0.7.5). Drawn on the server,
+    complete with scripts off: the score, the rule in the answer's own words, and the contributions as a table, by name, never by id.
+    With a case alone (batch 2: it was a 404), a GET form finds the item, and each match is a link to its own risk. A reader without
+    the right is told which right (REQ-044). The words are `server/views/riskWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/inset.njk" import inset %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% block content %}
+{% if view.kind == "find" %}
+{% if view.error %}{{ errorSummary({ errors: [{ text: view.error, href: "#q" }] }) }}{% endif %}
+<h1>{{ words.title }}</h1>
+<p>{{ words.findLede }}</p>
+<form method="get" action="/cases/risk" novalidate>
+<input type="hidden" name="case" value="{{ view.caseId }}">
+{{ textField({ name: "q", label: words.findLabel, value: view.typed, error: view.error }) }}
+{{ button({ text: words.find }) }}
+</form>
+{% if view.items %}{% if view.items.length %}<h2>{{ words.chooseCaption }}</h2>
+<ul>{% for item in view.items %}<li><a href="{{ item.href }}">{{ item.text }}</a></li>{% endfor %}</ul>
+{% endif %}{% if view.said %}<p role="status">{{ view.said }}</p>{% endif %}{% endif %}
+{% elif view.kind == "scored" %}
+<h1>{{ words.title }}</h1>
+<p>{{ view.of }}</p>
+<p><strong>{{ view.score }}</strong></p>
+<p>{{ view.rule }}</p>
+{{ inset({ text: words.yours }) }}
+{% if view.rows.length %}
+{% set rows = [] %}{% for row in view.rows %}{% set rows = (rows.push([{ text: row.name }, { text: row.hops, numeric: true }, { text: row.contribution, numeric: true }, { text: row.summaries }]), rows) %}{% endfor %}
+{{ table({ caption: words.caption, firstCellIsHeader: true, head: [{ text: words.entity }, { text: words.away, numeric: true }, { text: words.contribution, numeric: true }, { text: words.alerts }], rows: rows }) }}
+{% else %}
+<p>{{ words.noAlerts }}</p>
+{% endif %}
+<p><a href="{{ view.again }}">{{ words.again }}</a></p>
+{% elif view.kind == "too-large" %}
+<h1>{{ words.tooLargeTitle }}</h1>
+<p>{{ view.said }}</p>
+{% elif view.kind == "needs-right" %}
+<h1>{{ words.title }}</h1>
+{{ problem({ happened: words.needsRight, todo: words.needsRightTodo }) }}
+{% elif view.kind == "ended" %}
+<h1>{{ words.title }}</h1>
+{{ problem({ happened: view.ended, todo: "" }) }}
+{% else %}
+<h1>{{ words.title }}</h1>
+<p>{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="{{ view.back }}">{{ words.back }}</a></p>
+{% endblock %}
