@@ -25,7 +25,7 @@
  * sorts or counts (decision 5). What a reader may see is the route's to decide (`QuestionsService.history`, rule 3). Plain words,
  * British English.
  */
-import { MODEL_DEADLINE_MS, MODEL_DEADLINE_WORDS, answerIds, answerViewName, candidateLabel, candidateSource, utcStampOf } from "@ospreyflow/glass-shared";
+import { MODEL_DEADLINE_MS, MODEL_DEADLINE_WORDS, answerIds, answerViewName, candidateLabel, candidateSource, rightName, utcStampOf } from "@ospreyflow/glass-shared";
 import type { AnswerIds, EmailCandidate } from "@ospreyflow/glass-shared";
 
 import { ADD_WORDS } from "./batchWords.js";
@@ -265,6 +265,34 @@ export function askView(body: unknown): AskView | undefined {
  * deadline's sentence is the shared package's (`MODEL_DEADLINE_WORDS`), imported. The rest are this page's own: the form's, the error
  * summary's (the GOV.UK pattern's own "There is a problem"), and what the page says when a post does not get an answer.
  */
+/** Who gives a right (REQ-044). */
+const ADMINISTRATOR = "Ask an administrator to give it to you.";
+
+/**
+ * A refusal for want of a right (slice A2; REQ-044, the F1 look's finding 3). The routes check the right before the case's gate
+ * (`require_right`), so the route's 403 `right_required` is the same for any case, one that does not exist included: naming the right
+ * reveals nothing of the case. Each page says what was refused, the right by its name (never its code: REQ-058) and who gives it.
+ */
+export type RefusedFor = "read" | "ask" | "show" | "save" | "review";
+export const RIGHT_WORDS: Record<RefusedFor, { title: string; toDo: string; nothing: string }> = {
+  read: { title: "You cannot read this case's conversation", toDo: "read a case's conversation with the model", nothing: "" },
+  ask: { title: "You cannot ask questions in this case", toDo: "ask the model a question", nothing: " Nothing was sent to the model." },
+  show: { title: "You cannot change this case's graph", toDo: "put an answer's items on a case's graph", nothing: " Nothing was added." },
+  save: { title: "You cannot save views in this case", toDo: "save a view", nothing: " Nothing was saved." },
+  review: { title: "You cannot review the model's proposals in this case", toDo: "review the model's proposals", nothing: " Nothing was changed." },
+};
+export const needsRightWords = (name: string, refused: RefusedFor): { happened: string; todo: string } => ({
+  happened: `You need the right “${name}” to ${RIGHT_WORDS[refused].toDo}.${RIGHT_WORDS[refused].nothing}`,
+  todo: ADMINISTRATOR,
+});
+
+/** The right a 403 names (`{"detail": {"error": "right_required", "right": "<right>"}}`), in words; `undefined` for any other answer. */
+export function rightRequired(body: unknown): string | undefined {
+  if (!isObject(body) || !isObject(body["detail"])) return undefined;
+  const detail = body["detail"];
+  return detail["error"] === "right_required" && isText(detail["right"]) && detail["right"] !== "" ? rightName(detail["right"] as string) : undefined;
+}
+
 export const ASK_FORM_WORDS = {
   heading: "Ask a question",
   about: "About: the whole case, searched with your question's words",
@@ -290,9 +318,10 @@ export const ASK_FORM_WORDS = {
   tooLong: "Your question must be 2,000 characters or fewer",
   notAskedAsIs: "Your question could not be asked as it is. Nothing was sent to the model.",
   offerUnread: "Whether you may ask a question in this case could not be read just now. Try again in a few minutes.",
-  // Slice A2 (REQ-044): what the form needs when it is not offered, written in the fix.
-  needsRight: (_right: string): string => "",
-  needsLevel: "",
+  // Slice A2 (REQ-044): what the form needs when it is not offered: the right by the name the Admin console gives it (`rightName`, the
+  // shared package's), and who gives it; or the case's level, which the case's Authors give.
+  needsRight: (name: string): string => `To ask a question you need the right “${name}”. ${ADMINISTRATOR}`,
+  needsLevel: "To ask a question you need the Editor's or the Author's level on this case. An Author of the case can give it to you.",
   cannot: "You cannot ask questions in this case",
   cannotLede: "Asking the model a question needs the right to ask the model and the Editor's or the Author's level on the case.",
   notAskedTitle: "Your question may not have been asked",
@@ -371,15 +400,17 @@ export const EXTRACT_FILES = "extract_files";
  * Editor or Author (`GET /v1/investigations`, as the case's page reads the level). `undefined` when either body is not the route's:
  * nothing is offered, and it is said. Words only: the routes refuse a post all the same.
  */
-export function offers(rights: unknown, cases: unknown, caseId: string): { ask: boolean; review: boolean; show: boolean; save: boolean } | undefined {
+export function offers(rights: unknown, cases: unknown, caseId: string): { ask: boolean; askNeeds: string[]; review: boolean; show: boolean; save: boolean } | undefined {
   if (!isObject(rights) || !isTexts(rights["rights"])) return undefined;
   if (!Array.isArray(cases) || !(cases as unknown[]).every((row) => isObject(row) && isText(row["id"]) && oneOf(LEVELS)(row["level"]))) return undefined;
   const held = rights["rights"] as string[];
   const level = (cases as Record<string, unknown>[]).some((row) => row["id"] === caseId && ASKING_LEVELS.includes(row["level"] as string));
   const anyLevel = (cases as Record<string, unknown>[]).some((row) => row["id"] === caseId);
+  // Slice A2 (REQ-044): when the form is not offered, what it needs, the right first (an administrator gives it), then the level.
+  const askNeeds = [...(held.includes(ASK_MODEL) ? [] : [ASK_FORM_WORDS.needsRight(rightName(ASK_MODEL))]), ...(level ? [] : [ASK_FORM_WORDS.needsLevel])];
   // Slice GA1e, as the routes are: *Show all on graph* adds to the case's graph (`investigate` at Editor or Author, `InvestigationEditorDep`);
   // *Save as a view* saves a view private to its maker (`investigate`, the Viewer's gate).
-  return { ask: level && held.includes(ASK_MODEL), review: level && held.includes(EXTRACT_FILES), show: level && held.includes(INVESTIGATE), save: anyLevel && held.includes(INVESTIGATE) };
+  return { ask: level && held.includes(ASK_MODEL), askNeeds, review: level && held.includes(EXTRACT_FILES), show: level && held.includes(INVESTIGATE), save: anyLevel && held.includes(INVESTIGATE) };
 }
 
 /** The right both of an answer's writes ask (slice GA1e). */

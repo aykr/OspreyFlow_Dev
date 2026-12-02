@@ -25,6 +25,7 @@
 {% from "ui/details.njk" import details %}
 {% from "ui/errorSummary.njk" import errorSummary %}
 {% from "ui/notification.njk" import notification %}
+{% from "ui/problem.njk" import problem %}
 {% from "ui/textarea.njk" import textarea %}
 {% from "ui/textField.njk" import textField %}
 {% macro saveForm(id, at, name, forQuestion, error, kind) -%}
@@ -111,6 +112,8 @@
 {% elif view.kind == "cannot-save" %}
 <p>{{ actionWords.cannotSave }}</p>
 <p><a href="{{ askHref }}">{{ formWords.toConversation }}</a></p>
+{% elif view.kind == "needs-right" %}
+{{ problem({ happened: view.happened, todo: view.todo }) }}
 {% elif view.kind == "ended" %}
 <p role="alert">{{ ended }}</p>
 {% else %}
@@ -132,7 +135,9 @@
 </form>
 {% elif offer and offer.kind == "unread" %}
 <p>{{ formWords.offerUnread }}</p>
-{% endif %}
+{% elif offer and offer.kind == "none" %}
+{% for need in offer.needs %}<p>{{ need }}</p>
+{% endfor %}{% endif %}
 <p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% endblock %}

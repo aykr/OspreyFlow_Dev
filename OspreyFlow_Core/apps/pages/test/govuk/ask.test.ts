@@ -626,11 +626,20 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
   });
 
   it("AC8: no level, another unit, no such case, no right to investigate: the very page of a path nothing serves, after the one read", async () => {
+    // 0.7.5 slice A2 (REQ-044; the F1 look's finding 3): the right to investigate is no longer the not-found page but says the right, a
+    // 403. The route checks it before the case's gate, so it is the same for a case that does not exist: it reveals nothing of the case.
+    for (const address of [CASE, "c-no-such-case"]) {
+      const w = await signedIn({ as: "no-right" });
+      const res = await getAs(w, pageOf(address));
+      expect(res.status, address).toBe(403);
+      expect(mainText(res.text), address).toContain("You need the right “Investigate” to read a case's conversation with the model. Ask an administrator to give it to you.");
+      expect(mainText(res.text), address).not.toContain("That page could not be found");
+      expect(calls(w.conduit), address).toEqual([`GET /v1/investigations/${address}/questions`]);
+    }
     for (const [as, address, key] of [
       ["unshared", CASE, "unshared"],
       ["elsewhere", CASE, "elsewhere"],
       ["senior", "c-no-such-case", "no_case"],
-      ["no-right", CASE, "no_right"],
     ] as const) {
       const w = await signedIn({ as });
       const unknown = await getAs(w, NOWHERE);

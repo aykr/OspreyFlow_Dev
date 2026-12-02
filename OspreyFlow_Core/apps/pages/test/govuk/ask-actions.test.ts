@@ -427,7 +427,9 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(mainText(unsaved.text)).not.toContain("Saved as a view:");
     const noRight = await save(await signedIn({ save_answer: WORLD.saving.refusals.no_right }), SHOWN, shownName);
     expect(noRight.status).toBe(403);
-    expect(mainText(noRight.text)).toContain(W.cannotSave);
+    // 0.7.5 slice A2 (REQ-044): the route's 403 names the right it wants, so the page says that right in words and who gives it.
+    expect(mainText(noRight.text)).toContain("You need the right “Investigate” to save a view. Nothing was saved.");
+    expect(mainText(noRight.text)).toContain("Ask an administrator to give it to you.");
     const ended = await show(await signedIn({ add_answer: { status: 401, body: { detail: "Not authenticated" } } }), SHOWN);
     expect(ended.status).toBe(401);
     const gone = await show(await signedIn({ add_answer: WORLD.adding.refusals.no_case }), SHOWN);

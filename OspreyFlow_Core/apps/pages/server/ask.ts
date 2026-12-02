@@ -100,8 +100,8 @@ import { ConduitDeadline, ConduitUnreachable, conduitFor, v1 } from "./conduit.j
 import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { ACTION_WORDS, ASK_DEADLINE_MS, answerName, ASK_FORM_WORDS, ASK_WORDS, MAX_VIEW_ID, MAX_VIEW_NODES, REVIEW_WORDS, VIEW_WORDS, actionFields, answerNamed, askBody, askFields, askView, conduitWords, notShownOf, offers, questionProblems, reviewFields, viewNameProblem, willReadLines } from "./views/askWords.js";
-import type { ActionKind, AskView, Problem } from "./views/askWords.js";
+import { ACTION_WORDS, ASK_DEADLINE_MS, answerName, ASK_FORM_WORDS, ASK_WORDS, MAX_VIEW_ID, MAX_VIEW_NODES, REVIEW_WORDS, RIGHT_WORDS, VIEW_WORDS, actionFields, answerNamed, askBody, askFields, askView, conduitWords, needsRightWords, notShownOf, offers, questionProblems, reviewFields, rightRequired, viewNameProblem, willReadLines } from "./views/askWords.js";
+import type { ActionKind, AskView, Problem, RefusedFor } from "./views/askWords.js";
 import { capOf } from "./views/batchWords.js";
 import { savedViewOf, viewNamed } from "./views/caseViewsWords.js";
 import { caseHref } from "./views/casesWords.js";
@@ -131,7 +131,8 @@ const inView = (at: At): { query?: { view_id: string } } => (at.viewId === undef
 type Offer =
   | { kind: "form"; typed: string; problems: Problem[]; beside: string | undefined; will: string[] | undefined }
   | { kind: "unread" }
-  | { kind: "none" };
+  /** Not offered, and what it needs (slice A2, REQ-044): the right, the level, or both. */
+  | { kind: "none"; needs: string[] };
 
 interface Over {
   status?: number;
@@ -212,6 +213,12 @@ const notAdded = (res: Response, at: At): void => render(res, at, 502, ACTION_WO
 const notSaved = (res: Response, at: At): void => render(res, at, 502, ACTION_WORDS.notSavedTitle, { kind: "not-saved" });
 const cannotAdd = (res: Response, at: At): void => render(res, at, 403, ACTION_WORDS.cannotAddTitle, { kind: "cannot-add" });
 const cannotSave = (res: Response, at: At): void => render(res, at, 403, ACTION_WORDS.cannotSaveTitle, { kind: "cannot-save" });
+/** A refusal for want of a right (slice A2; REQ-044): the right by its name and who gives it, never "Page not found". The routes check the
+ * right before the case's gate, so this says nothing of whether the case exists. */
+const needsRight = (res: Response, at: At, refused: RefusedFor, right: string): void =>
+  render(res, at, 403, RIGHT_WORDS[refused].title, { kind: "needs-right", ...needsRightWords(right, refused) } as { kind: string });
+/** The right a reply's 403 names, in words, or `undefined`. */
+const rightOf = (reply: Reply): string | undefined => (reply.status === 403 ? rightRequired(reply.json) : undefined);
 
 /** The Conduit, asked as the person; `undefined` when the page has already answered that it cannot ask it. */
 async function conduitAs(req: Request, fail: () => void): Promise<Conduit | undefined> {
@@ -238,6 +245,9 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, at: At, o
   const reply = await ask(conduit, { path: v1("investigations", caseId, "questions"), ...inView(at) });
   if (reply === undefined) return unreadable(res, at);
   if (reply.status === 401) return ended(res, at);
+  // Slice A2: a 403 for want of a right says the right; every other refusal is the page of a path nothing serves (rule 3).
+  const readRight = rightOf(reply);
+  if (readRight !== undefined) return needsRight(res, at, "read", readRight);
   if (refused(reply)) return notFound(res);
   const view = reply.status === 200 ? askView(reply.json) : undefined;
   if (view === undefined) return unreadable(res, at);
@@ -270,7 +280,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, at: At, o
       ? { kind: "unread" }
       : may
         ? { kind: "form", typed: over.typed ?? "", problems, beside: problems.length > 0 && problems[0]?.href !== undefined ? problems[0].text : undefined, will: over.will }
-        : { kind: "none" };
+        : { kind: "none", needs: offered?.askNeeds ?? [] };
   // What a review did, said once: taken from the session as the page is drawn (slice GA1c), on the page it was made on alone.
   const done = req.session.askReviewed;
   let banner: string | undefined;
@@ -305,6 +315,8 @@ async function reviewPost(req: Request, res: Response, at: At, fields: { action:
     return void res.redirect(303, `${askHref(at)}#answer-${fields.answer}`);
   }
   if (reply.status === 401) return ended(res, at);
+  const reviewRight = rightOf(reply);
+  if (reviewRight !== undefined) return needsRight(res, at, "review", reviewRight);
   if (reply.status === 403) return cannotReview(res, at);
   // Another unit's candidate is the route's same 404 as a missing one, and the page's the same as a path nothing serves; so is a view the
   // reader may not see, and a view's proposal reviewed without that view named (slice GA1d).
@@ -328,6 +340,8 @@ async function actionPost(req: Request, res: Response, at: At, fields: { action:
   const read = await ask(conduit, { path: v1("investigations", caseId, "questions") });
   if (read === undefined) return unreadable(res, at);
   if (read.status === 401) return ended(res, at);
+  const readRight = rightOf(read);
+  if (readRight !== undefined) return needsRight(res, at, "read", readRight);
   if (refused(read)) return notFound(res);
   const found = read.status === 200 ? answerNamed(read.json, fields.answerId) : undefined;
   if (found === undefined) return unreadable(res, at);
@@ -353,6 +367,8 @@ async function actionPost(req: Request, res: Response, at: At, fields: { action:
       const save = nodeIds.length > 0 ? { id: fields.answerId, at: found.at, name: answerName(found.question), forQuestion: ACTION_WORDS.forQuestion(found.question) } : undefined;
       return render(res, at, 409, ACTION_WORDS.capTitle, { kind: "cap", says: cap, save, saveSmaller: `/cases?case=${encodeURIComponent(caseId)}#saved-views` } as { kind: string });
     }
+    const showRight = rightOf(reply);
+    if (showRight !== undefined) return needsRight(res, at, "show", showRight);
     if (reply.status === 403) return cannotAdd(res, at);
     if (reply.status === 404) return notFound(res);
     return drawPage(req, res, conduit, at, { status: 422, alert: ACTION_WORDS.notAddedAsIs });
@@ -373,6 +389,8 @@ async function actionPost(req: Request, res: Response, at: At, fields: { action:
     return void res.redirect(303, `${askHref(at)}#answer-${found.at}`);
   }
   if (reply.status === 201 || reply.status === 200) return notSaved(res, at);
+  const saveRight = rightOf(reply);
+  if (saveRight !== undefined) return needsRight(res, at, "save", saveRight);
   if (reply.status === 403) return cannotSave(res, at);
   if (reply.status === 404) return notFound(res);
   drawPage(req, res, conduit, at, { status: 422, alert: ACTION_WORDS.notSavedAsIs });
@@ -381,6 +399,7 @@ async function actionPost(req: Request, res: Response, at: At, fields: { action:
 /** A post the Conduit refused, said as the page says it; `false` when it is a fault with no words, which the caller says. */
 async function saidRefusal(res: Response, reply: Reply, at: At, again: (over: Over) => Promise<void>, typed: string): Promise<boolean> {
   if (reply.status === 401) ended(res, at);
+  else if (rightOf(reply) !== undefined) needsRight(res, at, "ask", rightOf(reply) as string);
   else if (reply.status === 403) cannot(res, at);
   else if (reply.status === 404) notFound(res);
   else if (conduitWords(reply.json) !== undefined) await again({ status: reply.status, typed, problems: [{ text: conduitWords(reply.json) as string }] });
