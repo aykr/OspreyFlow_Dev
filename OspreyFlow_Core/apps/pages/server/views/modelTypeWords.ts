@@ -53,6 +53,71 @@ export const TYPE_WORDS = {
 } as const;
 
 export const ENTITY_FIELDS = ["type_name", "pole_class", "identifiers", "match_on", "on_match"] as const;
+export const LINK_FIELDS = ["link_name", "from_type", "to_type"] as const;
+
+export const LINK_WORDS = {
+  heading: "Add a link type",
+  intro: "A link type is a kind of connection between two entity types, such as a vehicle registered to a person. It is added to the draft; nothing that runs changes until the draft is made live.",
+  name: "Name of the link type",
+  nameHint: "For example, Registered to. It is kept in capitals, joined by underscores: REGISTERED_TO.",
+  from: "It goes from",
+  to: "It goes to",
+  add: "Add the link type",
+  added: (key: string, from: string, to: string, version: number) =>
+    `${key}, from ${from} to ${to}, is added to the draft, version ${version}. Nothing that runs changes until the draft is made live.`,
+  noName: "Enter the name of the link type",
+  badName: "The name must start with a letter, for example Registered to",
+  noFrom: "Choose the entity type the link goes from",
+  noTo: "Choose the entity type the link goes to",
+  endsUnread: "The domain model's entity types could not be read just now, so only the draft's own are offered. Try again in a few minutes.",
+} as const;
+
+/** A link type's name as the store keeps a link (`REGISTERED_TO`): capitals, words joined by underscores. */
+export function linkKey(name: string): string {
+  return name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
+
+/** The link fields as sent, trimmed. */
+export function typedLink(fields: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(LINK_FIELDS.map((f) => [f, (fields[f] ?? "").trim()]));
+}
+
+/** The entity types a link may go from and to: the deployment's and the draft's own in force, once each, in name order. */
+export function linkEnds(deployment: readonly string[], draft: ModelVersion | null): string[] {
+  const own = (draft?.extensions ?? []).filter((e) => e.kind === "entity_type" && (e.retired_in ?? null) === null).map((e) => e.name);
+  return [...new Set([...deployment, ...own])].sort((a, b) => a.localeCompare(b));
+}
+
+/** The link type the person asked for, with its ends, added in the draft's own version; or each field's problem. */
+export function linkExtension(typed: Record<string, string>, draft: ModelVersion): { extension: Extension } | { errors: FieldError[] } {
+  const errors: FieldError[] = [];
+  const name = typed["link_name"] ?? "";
+  const key = linkKey(name);
+  if (name === "") errors.push({ field: "link_name", text: LINK_WORDS.noName });
+  else if (!/^[A-Z][A-Z0-9_]*$/.test(key) || key.length > MAX_NAME) errors.push({ field: "link_name", text: LINK_WORDS.badName });
+  else if (draft.extensions.some((e) => e.name === key)) errors.push({ field: "link_name", text: TYPE_WORDS.already(key) });
+  const from = typed["from_type"] ?? "";
+  const to = typed["to_type"] ?? "";
+  if (from === "") errors.push({ field: "from_type", text: LINK_WORDS.noFrom });
+  if (to === "") errors.push({ field: "to_type", text: LINK_WORDS.noTo });
+  if (errors.length > 0) return { errors };
+  return {
+    extension: {
+      name: key,
+      kind: "link_type",
+      on_type: null,
+      added_in: draft.version,
+      retired_in: null,
+      pole_class: null,
+      identifiers: [],
+      matching: null,
+      value_type: null,
+      indexed: false,
+      from_type: from,
+      to_type: to,
+    } as Extension,
+  };
+}
 
 export interface FieldError {
   field: string;

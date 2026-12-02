@@ -30,7 +30,8 @@
 {% endif %}{% endmacro %}
 {% block place %}
 {% from "ui/errorSummary.njk" import errorSummary %}
-{% if addType and addType.errorList.length %}{{ errorSummary({ errors: addType.errorList }) }}
+{% set fieldErrors = (addType.errorList if addType else []).concat(addLink.errorList if addLink else []) %}
+{% if fieldErrors.length %}{{ errorSummary({ errors: fieldErrors }) }}
 {% endif %}
 {% if problem %}{{ problemSummary(problem) }}
 {% endif %}
@@ -82,6 +83,7 @@
 <button type="submit" class="govuk-button govuk-button--warning">{{ modelWords.discard }}</button>
 </form>
 {% if addType %}{% include "studio/model-add-type.njk" %}{% endif %}
+{% if addLink %}{% include "studio/model-add-link.njk" %}{% endif %}
 {% else %}
 <p class="govuk-body">{{ mv.draft.notYours }}</p>
 {{ kept(mv.kept, modelWords) }}

@@ -26,6 +26,9 @@ export interface MatchingRule {
 
 /** An extension as `ModelExtension` serialises it: every field of it, the ones that do not apply null or empty. */
 export interface Extension {
+  /** A link type's ends (B1; ADR-140 Amendment 24, draft, decision 1); absent on an entity type or a property. */
+  from_type?: string | null;
+  to_type?: string | null;
   name: string;
   kind: string;
   on_type?: string | null;

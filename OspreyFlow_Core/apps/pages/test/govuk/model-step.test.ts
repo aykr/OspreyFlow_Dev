@@ -633,7 +633,7 @@ describe("the Model step (Scenario MS)", () => {
     const res = await w.get(PATH);
     expect(tablesOf(res.text)).toHaveLength(2);
     const forms = formsOf(res.text);
-    expect(forms.map((f) => f.hidden["action"]).sort()).toEqual(["add-entity-type", "discard", "save"]);
+    expect(forms.map((f) => f.hidden["action"]).sort()).toEqual(["add-entity-type", "add-link-type", "discard", "save"]);
     for (const form of forms) {
       expect(form.method).toBe("post");
       expect(form.action).toBe("/studio/model");

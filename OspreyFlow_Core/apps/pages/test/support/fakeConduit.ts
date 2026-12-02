@@ -217,6 +217,37 @@ export interface FakeModelState {
   draft: FakeModel | null;
 }
 
+/** The deployment's ontology the fake answers (`GET /v1/ontology`): three entity types, as the core has them, and no link. */
+export const FAKE_ONTOLOGY = {
+  version: 1,
+  entity_types: [
+    { name: "Person", pole_class: "person", channel: "indigo", shape: "circle", identifiers: [], properties: [] },
+    { name: "Vehicle", pole_class: "object", channel: "jade", shape: "triangle", identifiers: [], properties: [] },
+    { name: "Location", pole_class: "location", channel: "ochre", shape: "pin", identifiers: [], properties: [] },
+  ],
+  edge_types: [],
+};
+
+/**
+ * The store's rule for a new link type's ends (`target_models._refuse_a_link_without_known_ends`; B1): both or neither, each an
+ * entity type of the deployment or of the draft; a link type already live is never refused for them. Its words, or null.
+ */
+function linkEndRefusal(live: Record<string, unknown>[], given: Record<string, unknown>[]): string | null {
+  const held = new Set(live.map((e) => String(e["name"])));
+  const known = new Set([...FAKE_ONTOLOGY.entity_types.map((t) => t.name), ...given.filter((e) => e["kind"] === "entity_type" && e["retired_in"] == null).map((e) => String(e["name"]))]);
+  for (const e of given) {
+    if (e["kind"] !== "link_type" || e["retired_in"] != null || held.has(String(e["name"]))) continue;
+    const from = e["from_type"] ?? null;
+    const to = e["to_type"] ?? null;
+    if (from === null && to === null) continue;
+    if (from === null || to === null) return `${String(e["name"])} needs both its ends: the entity type it goes from and the one it goes to`;
+    for (const [way, end] of [["from", from], ["to", to]] as const) {
+      if (!known.has(String(end))) return `${String(e["name"])} goes ${way} ${String(end)}, which is no entity type in the core, the packs or this draft`;
+    }
+  }
+  return null;
+}
+
 /** The words the store gives (`services/api/target_models.py`), copied so a change there is a change here. */
 export const MODEL_WORDS = {
   second: (version: number) => `this dataset already has a draft, version ${version}: save or discard it first`,
@@ -427,6 +458,8 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
       return json(res, 200, { id: person.id ?? "analyst-1", clearance: person.clearance ?? "OFFICIAL", org_unit: "unit-1", roles: person.roles ?? [], receivable_handling_codes: [] });
     }
     if (path === "/v1/me/rights" && method === "GET") return json(res, 200, { rights: [...person.rights].sort() });
+    // The deployment's ontology (`GET /v1/ontology`): any signed-in person, as the real route (batch 1: the Model step's link form).
+    if (path === "/v1/ontology" && method === "GET") return json(res, 200, FAKE_ONTOLOGY);
     if (path === "/v1/investigations" && method === "GET") return json(res, 200, person.cases);
     if (path === "/v1/me/needs-you" && method === "GET") {
       return json(res, 200, {
@@ -871,6 +904,8 @@ export async function fakeConduit(people: Person[]): Promise<FakeConduit> {
         res.end();
         return;
       }
+      const endWords = linkEndRefusal(state.live?.extensions ?? [], content.extensions as Record<string, unknown>[]);
+      if (endWords !== null) return refuse(endWords);
       state.draft = { ...draft, revision: freshRevision(), packs: content.packs as Record<string, number>, extensions: content.extensions as Record<string, unknown>[], reference_lists: content.reference_lists as string[] };
       return json(res, 200, state.draft);
     }
