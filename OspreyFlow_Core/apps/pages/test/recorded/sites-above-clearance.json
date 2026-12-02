@@ -1,0 +1,41 @@
+{
+  "about": "Batch 6, the clearance case: an OFFICIAL reader asks for site-annex, a SECRET plan, and for site-none, which does not exist. The Conduit folds both into the same 404 (SiteStore.get_authorized; ADR-010 Amendment 2). Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate",
+          "edit_graph"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-harbour/sites/site-annex",
+      "status": 404,
+      "body": {
+        "detail": "site not found"
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-harbour/sites/site-none",
+      "status": 404,
+      "body": {
+        "detail": "site not found"
+      }
+    }
+  ]
+}
