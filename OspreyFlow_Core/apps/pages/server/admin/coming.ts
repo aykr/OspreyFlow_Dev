@@ -22,4 +22,14 @@ export const COMING: readonly ComingSection[] = [
     right: "administer_system",
     coming: "The largest picture an analyst may add, and the formats accepted.",
   },
+  // 0.7.5 batch 5 (slice A13; REQ-075): the section is built (`places.ts`, served at `/admin?section=places`, not offered) and waits on its
+  // Conduit route, the security batch's. When the route lands, this entry goes and `places.ts` drops `offered: false`, in one change.
+  {
+    id: "places-and-views",
+    label: "Places and views",
+    group: "Running",
+    order: 6,
+    right: "administer_system",
+    coming: "Choose which places and views this deployment shows, for everyone. It waits on a change to the service.",
+  },
 ];

@@ -192,7 +192,11 @@ const SECTIONS_JSON = JSON.parse(read(PAGES_DIR, "test", "react-record", "admin-
 /** A section of the GOV.UK tree alone, which the React place does not list: Admin › Themes, last in Running (slice AD4b; the owner's
  * T-5 (a) of 29 November 2026, no React part). `test_govuk_admin_index_scenario.py` holds the same entry. */
 const GOVUK_ONLY: Record<string, { id: string; label: string; right: string; coming?: string }[]> = {
-  Running: [{ id: "themes", label: "Themes", right: "administer_system" }],
+  // 0.7.5 batch 5 (slice A13; REQ-075): Places and views is offered as coming until its Conduit route lands (`coming.ts`).
+  Running: [
+    { id: "themes", label: "Themes", right: "administer_system" },
+    { id: "places-and-views", label: "Places and views", right: "administer_system", coming: "Choose which places and views this deployment shows, for everyone. It waits on a change to the service." },
+  ],
 };
 function expectedNav(rights: string[], built: readonly string[], current?: string): Nav["groups"] {
   return SECTIONS_JSON.groups

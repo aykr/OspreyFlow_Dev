@@ -57,7 +57,8 @@ describe("Admin › Places and views (REQ-075)", () => {
     const page = await openPage(SECTION, { recording: { answers: [{ request: "GET /v1/admin/places-shown", status: 404, body: { detail: "Not Found" } }, ...FRAME] } });
     expect(page.status).toBe(200);
     expect(page.text).toContain("Choosing the places and views this deployment shows is not available yet.");
-    expect(page.html).not.toMatch(/<form[^>]*method="post"/);
+    // Within the main landmark: the frame's own sign-out is a form of its own, outside it.
+    expect(page.html.slice(page.html.indexOf("<main"))).not.toMatch(/<form[^>]*method="post"/);
     await checkPage(page);
   });
 

@@ -70,7 +70,7 @@ export interface NavGroup {
 
 /** The side navigation for a person with `rights`: their sections in ADR-145's order (group, then place), whatever the list's lines. */
 export function navGroups(rights: readonly string[], current: string | undefined, sections: readonly AdminSection[] = SECTIONS): NavGroup[] {
-  const offered = [...sections, ...COMING]
+  const offered = [...sections.filter((s) => s.offered !== false), ...COMING]
     .filter((s) => rights.includes(s.right))
     .sort((a, b) => ADMIN_GROUPS.indexOf(a.group) - ADMIN_GROUPS.indexOf(b.group) || a.order - b.order);
   const groups: NavGroup[] = [];
