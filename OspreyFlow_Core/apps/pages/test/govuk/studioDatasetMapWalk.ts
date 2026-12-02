@@ -50,8 +50,9 @@ export const MAP_TAB_ORDER = [
   "button: Filter the pipelines",
   "a: Source: File not recorded Source File not recorded",
   "a: Source: File not recorded Source File not recorded",
-  "a: Pipeline: Calls (draft) Calls draft",
-  "a: Pipeline: Visits (deployed) Visits deployed",
+  // Each pipeline's last run, in words (slice 16): neither has run.
+  "a: Pipeline: Calls (draft), not run Calls draft · not run",
+  "a: Pipeline: Visits (deployed), not run Visits deployed · not run",
   "a: Add a pipeline Add a pipeline",
   "a: Domain model item: Location (location), not mapped yet location · not mapped yet Location",
   "a: Domain model item: Vehicle (object), not mapped yet object · not mapped yet Vehicle",

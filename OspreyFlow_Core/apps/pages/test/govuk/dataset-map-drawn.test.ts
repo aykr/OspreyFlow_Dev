@@ -83,7 +83,8 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
     );
     // Each box is a link to the map with it chosen (DM2's panel), its title its kind and name.
     const orders = drawn.find((b) => b.key === "pipeline:r-supplier-orders");
-    expect(orders?.title).toBe("Pipeline: Supplier orders (deployed)");
+    // Deployed and never run: said so (batch 1, slice 16).
+    expect(orders?.title).toBe("Pipeline: Supplier orders (deployed), not run");
     expect(orders?.href).toBe(`/studio/dataset-map?case=${CASE_ID}&dataset=${DATASET}&chosen=pipeline:r-supplier-orders#detail`);
   });
 

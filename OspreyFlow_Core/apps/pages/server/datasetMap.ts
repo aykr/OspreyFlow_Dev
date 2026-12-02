@@ -225,7 +225,7 @@ export async function draw(req: Request, res: Response, frame: Frame, over: Fini
     const addHref = frame.rights === null || frame.rights.has("edit_pipelines") ? `/studio/connect?${new URLSearchParams({ case: frame.caseId ?? "" }).toString()}` : null;
     // The detail panel (slice DM2): from what the map read, nothing more.
     const chosen = over.chosen !== undefined ? over.chosen : one(req.query["chosen"]) ?? null;
-    view.drawing = mapDrawingOf(drawn, { here, registered: registeredSources(frame), model, addHref, chosen });
+    view.drawing = mapDrawingOf(drawn, { here, registered: registeredSources(frame), model, addHref, chosen, runs: frame.runsByPipeline });
     view.drawnTable = mapTableOf(pipelines);
     const panel = panelOf(chosen, { pipelines, drawing: view.drawing, rows: view.kind === "table" ? view.rows : [], drawsOrder: view.kind === "table" ? view.drawsOrder : false, runs: frame.runsByPipeline, rights: frame.rights, caseId: frame.caseId ?? "", here, addHref });
     view.panel = panel === "notOnMap" ? null : panel;

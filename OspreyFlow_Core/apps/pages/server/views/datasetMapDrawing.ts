@@ -52,6 +52,11 @@ export const DRAWING_WORDS = {
   chooseHint: "Choose a box on the map to see its detail here.",
   // Add a pipeline (batch 1, slice 3; gaps rows 18 and 20).
   addPipeline: "Add a pipeline",
+  // After a load (batch 1, slice 16): each pipeline's last run, in words.
+  ran: "last run ran",
+  failed: "last run failed",
+  running: "running",
+  notRun: "not run",
   addFromSource: "Add a pipeline from this source",
 } as const;
 
@@ -185,6 +190,31 @@ export function typesMapped(pipelines: readonly DrawnPipeline[], model: DomainMo
   return { mapped: modelTypes.filter((t) => written.has(t)).length, of: modelTypes.length };
 }
 
+/** The outcomes a run has (`RunRow["outcome"]`), as the map says them after a load (batch 1, slice 16). */
+const WENT: Record<string, string> = {
+  succeeded: DRAWING_WORDS.ran,
+  failed: DRAWING_WORDS.failed,
+  refused: DRAWING_WORDS.failed,
+  blocked: DRAWING_WORDS.failed,
+  running: DRAWING_WORDS.running,
+  skipped: DRAWING_WORDS.notRun,
+  missed: DRAWING_WORDS.notRun,
+};
+const DEPLOYED = new Set(["published", "flagged"]);
+
+/**
+ * How a pipeline's last run went, in words (slice 16): not run for one not deployed or never run; the last run's outcome for one
+ * whose runs were read; nothing at all for one whose runs the person may not read, or that could not be read (never a guess).
+ */
+function lastRunWords(p: DrawnPipeline, runs: Record<string, { status: number; list: unknown[] | undefined }> | null): string | null {
+  if (!DEPLOYED.has(text(p.status))) return DRAWING_WORDS.notRun;
+  const read = runs?.[text(p.recipe_id)];
+  if (read === undefined || read.list === undefined) return null;
+  const last = read.list[0];
+  if (!isObject(last)) return DRAWING_WORDS.notRun;
+  return WENT[text(last["outcome"])] ?? null;
+}
+
 /** The table of the same: a row a pipeline, by name, what it reads and what it writes, in words. */
 export function mapTableOf(pipelines: readonly DrawnPipeline[]): MapTableRow[] {
   return [...pipelines]
@@ -202,7 +232,15 @@ export function mapTableOf(pipelines: readonly DrawnPipeline[]): MapTableRow[] {
  */
 export function mapDrawingOf(
   pipelines: readonly DrawnPipeline[],
-  at: { here: string; registered: ReadonlyMap<string, string> | null; model?: DomainModel | null; addHref?: string | null; chosen?: string | null },
+  at: {
+    here: string;
+    registered: ReadonlyMap<string, string> | null;
+    model?: DomainModel | null;
+    addHref?: string | null;
+    chosen?: string | null;
+    /** Each deployed pipeline's runs, as the frame read them (slice 16): its status and its list when it was read. */
+    runs?: Record<string, { status: number; list: unknown[] | undefined }> | null;
+  },
 ): MapDrawing | "tooLarge" | null {
   const addHref = at.addHref ?? null;
   // With no pipeline, the map is drawn all the same when it has something to show (slice 3): the sources, the model, Add a pipeline.
@@ -246,7 +284,8 @@ export function mapDrawingOf(
   });
   sorted.forEach((p, i) => {
     const status = STATUS_WORDS[text(p.status)] ?? text(p.status);
-    add(1, i, `pipeline:${text(p.recipe_id)}`, "pipeline", text(p.recipe_id), `${DRAWING_WORDS.pipeline}: ${nameOf(p)} (${status})`, [nameOf(p), status], "pipeline");
+    const went = lastRunWords(p, at.runs ?? null);
+    add(1, i, `pipeline:${text(p.recipe_id)}`, "pipeline", text(p.recipe_id), `${DRAWING_WORDS.pipeline}: ${nameOf(p)} (${status})${went === null ? "" : `, ${went}`}`, [nameOf(p), went === null ? status : `${status} · ${went}`], "pipeline");
   });
   if (addHref !== null) {
     add(1, sorted.length, "add:pipeline", "add", "pipeline", DRAWING_WORDS.addPipeline, ["", DRAWING_WORDS.addPipeline], "add");
