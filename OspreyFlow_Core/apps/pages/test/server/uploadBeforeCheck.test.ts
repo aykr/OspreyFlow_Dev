@@ -18,6 +18,7 @@ import type { AddressInfo } from "node:net";
 import type { Request, Response } from "express";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { RenewalHeld, accessTokenFor } from "../../server/accessToken.js";
 import type { PageModule } from "../../server/pages.js";
 import { UploadRefusal, readUploadForm } from "../../server/upload.js";
 import { request } from "../support/http.js";
@@ -151,6 +152,7 @@ describe("an upload does nothing before its anti-forgery check", () => {
  *  - a wrong `X-CSRF-Token` header renews the session before it is refused                                       -> A1d
  *  - a scripts-off form whose token `csrf.ts` or the forwarder checks renews the session before it is refused     -> A1e
  *  - the fix went too far: the right token, after the token's end, is not renewed or not carried on              -> A1f
+ *  - the hold is gone: a page that asks for the token before its reader makes an exchange for a forgery          -> A1g
  */
 interface RealUpload {
   name: string;
@@ -268,6 +270,51 @@ describe("every real upload page checks the form's token before it renews anythi
       expect(r.upstream.calls.map((c) => c.status), `${u.name}: every call carried the renewed token`).toEqual(r.upstream.calls.map(() => 200));
     });
   }
+});
+
+/** A page that asks for the person's token before its reader has checked the form: the hold (`accessToken.ts`) is what stops it. */
+const asksFirstPage: PageModule = {
+  id: "kit-upload",
+  path: "/_test/upload",
+  methods: ["POST"],
+  trees: ["govuk"],
+  upload: true,
+  handler: async (req: Request, res: Response) => {
+    const auth = req.session.auth;
+    if (!auth) return void res.status(401).send("no session");
+    let held = false;
+    try {
+      await accessTokenFor(auth);
+    } catch (error) {
+      if (!(error instanceof RenewalHeld)) throw error;
+      held = true;
+    }
+    try {
+      await readUploadForm(req, { auth, maxBytes: 1_000_000, maxFiles: 1, stallMs: 2_000, tooLarge: "too large", tooMany: "too many" });
+    } catch (error) {
+      if (error instanceof UploadRefusal) return void res.status(error.token ? 403 : error.status).send(error.token ? "refused" : error.words);
+      throw error;
+    }
+    // After the check the token may be asked for, and is renewed.
+    await accessTokenFor(auth);
+    res.status(200).send(held ? "held, then uploaded" : "uploaded");
+  },
+};
+
+describe("a request whose check is a later reader's is held: no exchange is made for it before that check", () => {
+  it("A1g: a page that asks for the token before its reader, after the token's end, is refused the exchange until the token is checked", async () => {
+    const r = await rig({ pages: [asksFirstPage], functionIds: new Set(["kit-upload"]) });
+    const person = await signInAs(r);
+    const csrf = await csrfOf(r, person);
+    r.advance(LIFE + 30);
+    const forged = await request(r.app).post("/_test/upload").set("Cookie", person.cookie).field("_csrf", "not-the-token").attach("file", Buffer.from("x"), "x.txt");
+    expect(forged.status).toBe(403);
+    expect(r.fake.refreshes, "the hold refused the early ask: no exchange").toEqual([]);
+
+    const own = await request(r.app).post("/_test/upload").set("Cookie", person.cookie).field("_csrf", csrf).attach("file", Buffer.from("x"), "x.txt");
+    expect(own.text).toBe("held, then uploaded");
+    expect(r.fake.refreshes.map((x) => x.status), "one exchange, after the check").toEqual([200]);
+  });
 });
 
 describe("a form whose token is checked after the renewal middleware is not renewed for a forgery", () => {
