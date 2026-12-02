@@ -33,4 +33,8 @@ describe("the boards templates are in views/, on the pack's components", () => {
   it("M2: the case's list of boards (its table, its empty state, the new-board form and the delete's banner)", () => {
     expect(placed("boards/list.njk")).toEqual({ views: true, tree: false, problems: [] });
   });
+
+  it("M3: the pages that ask before a write, the choice of type, and the refusals", () => {
+    expect(placed("boards/pages.njk")).toEqual({ views: true, tree: false, problems: [] });
+  });
 });
