@@ -1,5 +1,5 @@
 {
-  "about": "One case's page for its Author, who holds investigate, trace_ownership and extract_files: a brief, no history, one saved view of their own. Synthetic.",
+  "about": "One case's page for its Author, who holds create_case, extract_files, investigate, share_case and trace_ownership: a brief, no history, one saved view of their own; the unit's two datasets and the case's access, for New case and the settings page. Synthetic.",
   "answers": [
     {
       "request": "GET /v1/investigations/c-quay",
@@ -108,8 +108,10 @@
       "status": 200,
       "body": {
         "rights": [
+          "create_case",
           "extract_files",
           "investigate",
+          "share_case",
           "trace_ownership"
         ]
       }
@@ -124,6 +126,71 @@
           "OFFICIAL-SENSITIVE",
           "SECRET"
         ]
+      }
+    },
+    {
+      "request": "GET /v1/datasets",
+      "status": 200,
+      "body": [
+        {
+          "id": "ds-quay",
+          "name": "Quay ledger",
+          "owning_unit": "unit-1",
+          "created_at": "2026-09-01T08:00:00Z",
+          "created_by": "acct-dataset",
+          "egress": "none",
+          "kind": "source",
+          "members": [],
+          "layer_of": null,
+          "highest_marking": null,
+          "promotion_policy": "author_promotes"
+        },
+        {
+          "id": "ds-gate",
+          "name": "Gate camera log",
+          "owning_unit": "unit-1",
+          "created_at": "2026-09-01T08:00:00Z",
+          "created_by": "acct-dataset",
+          "egress": "none",
+          "kind": "source",
+          "members": [],
+          "layer_of": null,
+          "highest_marking": null,
+          "promotion_policy": "author_promotes"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/c-quay/datasets",
+      "status": 200,
+      "body": [
+        {
+          "id": "ds-quay",
+          "name": "Quay ledger",
+          "owning_unit": "unit-1",
+          "created_at": "2026-09-01T08:00:00Z",
+          "created_by": "acct-dataset",
+          "egress": "none",
+          "kind": "source",
+          "members": [],
+          "layer_of": null,
+          "highest_marking": null,
+          "promotion_policy": "author_promotes"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/c-quay/access",
+      "status": 200,
+      "body": {
+        "your_level": "author",
+        "unit_level": "viewer",
+        "grants": {
+          "sub-kit-case": "author"
+        },
+        "names": {
+          "sub-kit-case": "Kit Case"
+        }
       }
     }
   ]
