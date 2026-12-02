@@ -368,6 +368,7 @@ from schemas.ingest import (
     PipelineRunReportView,
     PipelineYaml,
     PublishRecipeInput,
+    RowTemplate,
     RowTemplateUpdateInput,
     RunRecipeInput,
     SchedulePreview,
@@ -377,6 +378,7 @@ from schemas.ingest import (
     SqlCheckInput,
     StagingPreview,
     StagingPreviewInput,
+    StoreCommandsView,
     StudioRecipeDraft,
     StudioRecipeStatus,
     StudioRole,
@@ -1137,6 +1139,7 @@ from .sources import (
     governance_marking_problems,
     marking_problems,
 )
+from .store_commands import describe_load_of
 from .strength_influencers import (
     InfluencerChangeRefused,
     InfluencerRefused,
@@ -12467,6 +12470,48 @@ async def read_dataset_ontology(
     the person's cases reads is answered as one that does not exist). Schema metadata: no node, no
     value, no count (rule 7)."""
     return await dataset_ontology_of(dataset_id, ontology, models)
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/pipelines/{pipeline_id}/store-commands",
+    dependencies=[Depends(require_right(Right.READ_STORE_COMMANDS))],
+)
+async def read_store_commands(
+    dataset_id: StudioDatasetDep,
+    pipeline_id: str,
+    principal: PrincipalDep,
+    studio_recipes: StudioRecipesDep,
+    graph: GraphDep,
+    audit: AuditDep,
+) -> StoreCommandsView:
+    """The Studio's database commands view (ADR-003 Amendment 2; rulings R6 and R22): the write
+    commands the graph adapter sends to load one row of the pipeline's row template, every value a
+    named parameter, as the adapter renders them; `described` false where it cannot. Read-only: no
+    route accepts a command. Behind `read_store_commands` (granted singly or in a custom role, held
+    by no built-in role) and the dataset's own gate; the pipeline is one of this dataset's in the
+    reader's own listing (the registry's), and any other, or one that does not exist, is answered
+    alike (404). Each read is audited, so `read_audit` shows who looked."""
+    listed = await studio_recipes.list_all(principal)
+    found = next(
+        (p for p in listed if p.recipe_id == pipeline_id and p.dataset_id == dataset_id), None
+    )
+    if found is None or found.row_template is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    template = (
+        found.row_template
+        if isinstance(found.row_template, RowTemplate)
+        else RowTemplate.model_validate(found.row_template)
+    )
+    described = describe_load_of(graph, template)
+    await audit.record(
+        principal=principal,
+        action="read_store_commands",
+        resolved_query={"dataset_id": dataset_id, "pipeline_id": pipeline_id},
+        result_cardinality=1,
+    )
+    if described is None:
+        return StoreCommandsView(described=False)
+    return StoreCommandsView(described=True, language=described.language, text=described.text)
 
 
 @app.get("/v1/datasets/{dataset_id}/model/versions", dependencies=_EDITS_THE_MODEL)

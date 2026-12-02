@@ -98,7 +98,7 @@ from schemas.explore import (
     SharedContacts,
     TypeCounts,
 )
-from schemas.ingest import LinkPriorState, stored_digest
+from schemas.ingest import LinkPriorState, RowTemplate, StoreCommands, stored_digest
 from schemas.mapconfig import GAZETTEER_ONLY_IDENTIFIERS
 from schemas.merge import merge_datasets, merge_interval, merge_properties, merge_provenance
 from schemas.strength import (
@@ -1977,6 +1977,53 @@ class GraphArcadeDBAdapter:
                 )
                 for r in await self._client.gremlin(queries["edges"])
             ],
+        )
+
+    # --- the database commands view (ADR-003 Amendment 2) --------------------
+
+    #: What `upsert_nodes` sets on every node beside the type's own properties
+    #: (`serialization.node_write_to_properties`), in its order.
+    _NODE_KEYS_BEFORE = (
+        "id", "handling_classification", "handling_code", "owning_unit", "originator", "reverted",
+        "datasets",
+    )  # fmt: skip
+    _NODE_KEYS_AFTER = ("properties", "provenance", "handling", "resolution", "audit")
+    #: And on every link beside its own (`serialization.edge_write_to_properties`).
+    _EDGE_KEYS = (
+        "id", "source", "target", "handling_classification", "handling_code", "owning_unit",
+        "originator", "reverted", "datasets", "properties", "occurrences", "weight",
+        "weight_components", "provenance", "handling", "audit",
+    )  # fmt: skip
+
+    def describe_load(self, template: RowTemplate) -> StoreCommands:
+        """The commands `upsert_nodes` and `upsert_edges` send for one row of `template`, as they
+        build them: an item is written by ArcadeDB SQL, a new one by `INSERT` and one already held
+        by `UPDATE` on its id; a link by a Gremlin `addE` between its two ends. Every value is a
+        named parameter (`:name` in SQL, `prop_name` in Gremlin), never a row's value, and a column
+        a property is bound to is not named. Read-only and pure: nothing is sent (ADR-003
+        Amendment 2)."""
+        lines: list[str] = []
+        for entity in template.entities:
+            type_name = groovy_identifier(physical_type_name(entity.type))
+            keys = [*self._NODE_KEYS_BEFORE, *sorted(entity.properties), *self._NODE_KEYS_AFTER]
+            set_clause = ", ".join(f"{key} = :{key}" for key in keys)
+            lines += [
+                f"-- {entity.type} “{entity.ref}”: a new record, or the one already held, by id",
+                f"INSERT INTO {type_name} SET {set_clause}",
+                f"UPDATE {type_name} SET {set_clause} WHERE id = :id",
+                "",
+            ]
+        for edge in template.edges:
+            type_name = groovy_identifier(physical_type_name(edge.type))
+            keys = [*self._EDGE_KEYS[:9], *sorted(edge.properties), *self._EDGE_KEYS[9:]]
+            steps = "".join(f".property({key!r}, prop_{key})" for key in keys)
+            lines += [
+                f"// {edge.type} from “{edge.from_ref}” to “{edge.to_ref}”",
+                f'g.V(src).as("__src").V(tgt).addE("{type_name}").from("__src"){steps}',
+                "",
+            ]
+        return StoreCommands(
+            language="ArcadeDB SQL for items, Gremlin for links", text="\n".join(lines).rstrip()
         )
 
     # --- schema ------------------------------------------------------------

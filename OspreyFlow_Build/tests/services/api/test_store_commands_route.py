@@ -19,6 +19,7 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It imports the
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -26,6 +27,7 @@ from typing import Any
 
 import pytest
 from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from ontology.handling import load_uk_le_scheme
 from ontology.packs import load_deployment_ontology
@@ -119,8 +121,9 @@ def test_a_holder_reads_the_commands_of_one_row_each_value_a_parameter_and_the_r
     body = answer.json()
     assert body["described"] is True
     assert "SQL" in body["language"] and "Gremlin" in body["language"]
-    assert "INSERT INTO Person SET" in body["text"] and "family_name = :family_name" in body["text"]
-    assert 'addE("USES")' in body["text"]
+    # The store's own type name (`physical_type_name`), as the adapter sends it.
+    assert "INSERT INTO mx_Person SET" in body["text"] and "family_name = :family_name" in body["text"]
+    assert re.search(r'addE\("[A-Za-z_]*USES"\)', body["text"])
     assert [e["action"] for e in world.audit.entries if e["action"] == "read_store_commands"] == ["read_store_commands"]
 
 
@@ -165,20 +168,23 @@ def test_no_route_accepts_a_store_command() -> None:
     assert routes_taking_a_command(app) == []
 
 
+class _PlantedStep(BaseModel):
+    gremlin: str
+
+
+class _PlantedBody(BaseModel):
+    label: str
+    step: _PlantedStep
+
+
+_PLANTED = FastAPI()
+
+
+@_PLANTED.post("/v1/planted")
+async def _planted_route(body: _PlantedBody) -> None: ...
+
+
 def test_the_route_check_finds_a_planted_command_field() -> None:
-    """Rule 15, red: a route whose body carries a command to send is found, nested or not."""
-    from fastapi import FastAPI
-
-    class Inner(BaseModel):
-        gremlin: str
-
-    class Body(BaseModel):
-        label: str
-        step: Inner
-
-    planted = FastAPI()
-
-    @planted.post("/v1/planted")
-    async def planted_route(body: Body) -> None: ...
-
-    assert routes_taking_a_command(planted) == ["POST /v1/planted: gremlin"]
+    """Rule 15, red: a route whose body carries a command to send is found, nested in a step as a
+    pipeline's own steps are."""
+    assert routes_taking_a_command(_PLANTED) == ["POST /v1/planted: gremlin"]

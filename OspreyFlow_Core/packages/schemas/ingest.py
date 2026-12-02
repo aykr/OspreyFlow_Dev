@@ -759,6 +759,24 @@ class RowTemplate(BaseModel):
     edges: list[RecipeEdge] = Field(default_factory=list)
 
 
+class StoreCommands(BaseModel):
+    """The write commands a graph adapter sends to load one row of a row template (ADR-003
+    Amendment 2 point 1): every value a named parameter, never a value from a row; `language` the
+    language the adapter really sends. Read-only: no route accepts one (point 2)."""
+
+    language: str
+    text: str
+
+
+class StoreCommandsView(BaseModel):
+    """`GET /v1/datasets/{id}/pipelines/{pipeline}/store-commands`'s answer: the commands, or
+    `described` false where the store's adapter cannot describe its writes (point 6)."""
+
+    described: bool
+    language: str | None = None
+    text: str | None = None
+
+
 # --- Map (09_INGEST_STUDIO.md §4) -----------------------------------------
 
 

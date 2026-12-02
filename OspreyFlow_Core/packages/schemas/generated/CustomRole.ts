@@ -44,6 +44,7 @@ export type Right =
   | "accept_types"
   | "merge_datasets"
   | "write_sql_transforms"
+  | "read_store_commands"
   | "read_reports"
   | "read_report_feed"
   | "read_data_feeds"
