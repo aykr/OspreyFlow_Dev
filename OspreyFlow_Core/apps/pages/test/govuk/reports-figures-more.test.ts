@@ -441,12 +441,13 @@ describe("each check of GR3c is red against the real page with one thing changed
     const v = await visit("official-editor");
     const html = (await v.get(`/reports?case=${CARDS}`)).text;
     const pole = bodyOf("cards", "official-editor")["pole"] as Pole;
-    const person = /<tr><th scope="row">Person<\/th><td>12<\/td><\/tr>/;
-    const object = /<tr><th scope="row">Object<\/th><td>11<\/td><\/tr>/;
+    // 0.7.5 batch 4: the plants follow the pack's table, its classes and its line breaks between cells.
+    const person = /<tr\b[^>]*>\s*<th scope="row"[^>]*>Person<\/th>\s*<td\b[^>]*>12<\/td>\s*<\/tr>/;
+    const object = /<tr\b[^>]*>\s*<th scope="row"[^>]*>Object<\/th>\s*<td\b[^>]*>11<\/td>\s*<\/tr>/;
     expect(person.test(html) && object.test(html)).toBe(true);
     const sorted = html.replace(person, "@@").replace(object, '<tr><th scope="row">Person</th><td>12</td></tr>').replace("@@", '<tr><th scope="row">Object</th><td>11</td></tr>');
     expect(poleProblems(sorted, pole).join()).toMatch(/not the route's/);
-    expect(poleProblems(html.replace(/<tr><th scope="row">Informant<\/th>[\s\S]*?<\/tr>/, ""), pole).join()).toMatch(/the types are/);
+    expect(poleProblems(html.replace(/<tr\b[^>]*>\s*<th scope="row"[^>]*>Informant<\/th>[\s\S]*?<\/tr>/, ""), pole).join()).toMatch(/the types are/);
     expect(poleProblems(html.replace(/counted at [^;]*;/, "counted;"), pole).join()).toMatch(/day the records were counted/);
   });
 

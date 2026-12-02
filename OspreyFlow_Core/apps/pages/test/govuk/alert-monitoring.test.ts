@@ -1127,7 +1127,8 @@ describe("each check is red against the real page with one thing changed (AM11)"
     ["a chart that says 5 where its table says 4", (h) => h.replace(firstValue(h), firstValue(h).replace(/>4</, ">5<")), chartProblems, /the chart says "5" for/],
     ["a bar a third as wide as its figure", (h) => h.replace(`width="${WIDEST}"`, 'width="80"'), chartProblems, /not in proportion/],
     ["a bar with no class", (h) => h.replace('<rect class="figure-chart__bar"', "<rect"), chartProblems, /has no class figure-chart__bar/],
-    ["a table row dropped", (h) => h.replace(/<tr><th scope="row">[^<]*<\/th><td>4<\/td><\/tr>/, ""), chartProblems, /bars for/],
+    // 0.7.5 batch 4: the plants follow the pack's table, its classes and its line breaks between cells.
+    ["a table row dropped", (h) => h.replace(/<tr\b[^>]*>\s*<th scope="row"[^>]*>[^<]*<\/th>\s*<td\b[^>]*>4<\/td>\s*<\/tr>/, ""), chartProblems, /bars for/],
     ["a chart with no title", (h) => h.replace(/(<svg\b[^>]*>\s*)<title\b[^>]*>[^<]*<\/title>/, "$1"), chartProblems, /no text alternative/],
     ["a chart that is not an image to a reader", (h) => h.replace(' role="img"', ""), chartProblems, /not role="img"/],
     ["a chart that comes after its table", (h) => h.replace(/(<section\b[^>]*>)([\s\S]*?)(<svg[\s\S]*?<\/svg>)([\s\S]*?)(<table[\s\S]*?<\/table>)/, "$1$2$5$3$4"), chartProblems, /comes after its table/],
@@ -1136,12 +1137,12 @@ describe("each check is red against the real page with one thing changed (AM11)"
     ["a handler on a link", (h) => h.replace("<main", '<main onclick="x()"'), scriptsOffProblems, /event-handler/],
     ["a chart that fetches a font from another address", (h) => h.replace("<svg", '<svg><image href="https://cdn.example/x.svg"/><svg'), scriptsOffProblems, /another origin/],
     ["a table with no caption", (h) => h.replace(/<caption\b[^>]*>[^<]*<\/caption>/, ""), structureProblems, /no caption/],
-    ["a column header with no scope", (h) => h.replace('<th scope="col">', "<th>"), structureProblems, /scope="col"/],
-    ["a row header with no scope", (h) => h.replace('<th scope="row">', "<th>"), structureProblems, /scope="row"/],
+    ["a column header with no scope", (h) => h.replace('<th scope="col"', "<th"), structureProblems, /scope="col"/],
+    ["a row header with no scope", (h) => h.replace('<th scope="row"', "<th"), structureProblems, /scope="row"/],
     ["a second heading of the first level", (h) => h.replace("</main>", "<h1>Again</h1></main>"), structureProblems, /exactly one heading of the first level/],
     // The main landmark's first heading of the second level: the frame's banner holds one of its own above it.
     ["a skipped heading level", (h) => h.replace(/(<main\b[\s\S]*?)<h2\b/, "$1<h4"), structureProblems, /skips from level/],
-    ["an open alerts count that is not its table", (h) => h.replace(/<tr><th scope="row">Hotlists<\/th><td>0<\/td><td>0<\/td><td>1<\/td>/, '<tr><th scope="row">Hotlists</th><td>0</td><td>0</td><td>4</td>'), openProblems, /adds up to/],
+    ["an open alerts count that is not its table", (h) => h.replace(/(<th scope="row"[^>]*>Hotlists<\/th>\s*<td\b[^>]*>0<\/td>\s*<td\b[^>]*>0<\/td>\s*<td\b[^>]*>)1(<\/td>)/, "$14$2"), openProblems, /adds up to/],
     ["a hidden rule in the official reader's page", (h) => h.replace("</main>", "<p>Circular flow 7</p></main>"), (h) => leakProblems(h, ["Circular flow"]), /Circular flow/],
   ];
 

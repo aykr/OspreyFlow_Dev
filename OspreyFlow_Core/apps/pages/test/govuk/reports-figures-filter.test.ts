@@ -78,7 +78,12 @@ const rowsOf = (fragment: string): string[][] =>
 /** The filter's choices as `value text`, the chosen one marked. */
 function optionsOf(html: string): string[] {
   const select = /<select\b[^>]*name="rule"[^>]*>([\s\S]*?)<\/select>/.exec(mainOf(html))?.[1] ?? "";
-  return [...select.matchAll(/<option\b([^>]*)>([^<]*)<\/option>/g)].map((m) => `${/\sselected\b/.test(m[1] as string) ? "* " : ""}${attr(m[1] as string, "value") ?? ""} ${m[2] as string}`);
+  const options = [...select.matchAll(/<option\b([^>]*)>([^<]*)<\/option>/g)].map((m) => `${/\sselected\b/.test(m[1] as string) ? "* " : ""}${attr(m[1] as string, "value") ?? ""} ${m[2] as string}`);
+  // 0.7.5 batch 4 (REQ-006): under seven choices the filter is radios, each its input and its label, read the same way.
+  const radios = [...mainOf(html).matchAll(/<input\b([^>]*name="rule"[^>]*type="radio"[^>]*)>\s*<label\b[^>]*>([\s\S]*?)<\/label>/g)].map(
+    (m) => `${/\schecked\b/.test(m[1] as string) ? "* " : ""}${attr(m[1] as string, "value") ?? ""} ${(m[2] as string).trim().replace(/&amp;/g, "&")}`,
+  );
+  return [...options, ...radios];
 }
 
 /** The newest alerts as `href words · age`, in the page's order; and the link to the rest. */
@@ -143,7 +148,7 @@ describe("the rule filter (the govuk tree)", () => {
     expect(attr(form?.[1] ?? "", "method")).toBe("get");
     expect(attr(form?.[1] ?? "", "action")).toBe("/reports");
     expect(form?.[2]).toMatch(/<input type="hidden" name="case" value="case-wing">/);
-    expect(form?.[2]).toMatch(/<button[^>]*>Show<\/button>/);
+    expect(form?.[2]).toMatch(/<button[^>]*>\s*Show\s*<\/button>/);
     expect(mainOf(html)).toContain(`href="/reports?case=${MAIN}&amp;weeks=4&amp;rule=typology%3Astructuring"`);
     expect(v.conduit.calls.filter((c) => c.path.endsWith("/reports")).map((c) => c.query.toString())).toEqual(["weeks=12"]);
   });
@@ -261,7 +266,8 @@ describe("each check of GR3d is red against the real page with one thing changed
   it("AM19: the offered-groups check is red for a select of every group of the deployment", async () => {
     const v = await visit("official-editor");
     const html = (await v.get(`/reports?case=${MAIN}`)).text;
-    const planted = html.replace(/(<select\b[^>]*name="rule"[^>]*>)/, '$1<option value="typology:circular_flow">Circular flow</option>');
+    // 0.7.5 batch 4: the filter of this page is radios (under seven choices); the plant is one more choice of the same markup.
+    const planted = html.replace(/(<div class="govuk-radios__item">)/, '$1<input class="govuk-radios__input" id="planted" name="rule" type="radio" value="typology:circular_flow"> <label class="govuk-label govuk-radios__label" for="planted">Circular flow</label></div><div class="govuk-radios__item">');
     expect(optionsOf(planted).join()).toContain("circular");
   });
 });

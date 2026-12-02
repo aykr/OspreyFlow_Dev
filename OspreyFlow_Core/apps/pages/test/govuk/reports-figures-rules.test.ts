@@ -6,7 +6,7 @@
  * Which test fails if a row is broken:
  *  - a state that breaks an every-page or a review rule (a short select, the product's own button, a raw table), or the template not on
  *    the pack                                                                                                                  -> RFG1
- *  - a refusal for want of `read_reports`, or of `read_report_feed` for the CSV, said as not found, or the right not named (REQ-044) -> RFG2
+ *  - a refusal for want of `read_reports`, or of `read_report_feed` for the CSV, answered as anything but the one 404 (ADR-152 I15)  -> RFG2
  *  - a case not there said as anything but not found (rule 3)                                                                   -> RFG3
  *  - nothing raised said with no next step and its link (REQ-040)                                                               -> RFG4
  *  - the places missing, or a period, the filter or the queue's link that does not work with scripts off                        -> RFG5
@@ -37,20 +37,26 @@ async function keeps(page: Pick<OpenedPage, "html" | "url">): Promise<void> {
 
 describe("Figures against the UX rows (batch 4, R6)", () => {
   it("RFG1: every state keeps the every-page and review rules, on the pack's components in views/", async () => {
-    for (const path of [at("case-wing"), at("case-wing", "&from=alert-1"), at("case-quiet"), at("case-busy"), at("case-locked")]) {
+    for (const path of [at("case-wing"), at("case-wing", "&from=alert-1"), at("case-quiet"), at("case-busy")]) {
       await keeps(await openPage(path, { recording: REC }));
     }
     expect(existsSync(join(PAGES_DIR, "views", "alert-monitoring.njk"))).toBe(true);
     expect(existsSync(join(PAGES_DIR, "tree-govuk", "alert-monitoring.njk"))).toBe(false);
   }, 30_000);
 
-  it("RFG2: a reader without the right to read reports, or to download the figures, is told the right by name and to ask an administrator", async () => {
+  // REQ-044 is not applied here: ADR-152 invariant I15 (the owner's ruling of 24 November 2026, item 7, corrected 25 November) holds that a
+  // reader without read_reports gets the page a missing report gets, a 404, and names its test
+  // (`alert-monitoring.test.ts`, test_the_dashboard_page_answers_a_reader_without_read_reports_as_a_missing_report). An accepted decision
+  // is not worked round (CLAUDE.md): the conflict is reported for the owner, and this case holds the page to I15 meanwhile, the download's
+  // refusal with it (AM16), so the page has one answer for every refusal.
+  it("RFG2: a reader without the right to read reports, or to download the figures, gets the one not-found page (ADR-152 I15), naming no right", async () => {
     const page = await openPage(at("case-locked"), { recording: REC });
-    expect(page.status).toBe(403);
-    expect(rightRefusal(page.html, "Read reports")).toBe(true);
+    expect(page.status).toBe(404);
+    expect(isNotFound(page.html)).toBe(true);
+    expect(rightRefusal(page.html, "Read reports")).toBe(false);
     const csv = await openPage(at("case-locked", "&weeks=12&format=csv"), { recording: REC });
-    expect(csv.status).toBe(403);
-    expect(rightRefusal(csv.html, "Read report feed")).toBe(true);
+    expect(csv.status).toBe(404);
+    expect(isNotFound(csv.html)).toBe(true);
   });
 
   it("RFG3: a case that is not there stays the one not-found page", async () => {
