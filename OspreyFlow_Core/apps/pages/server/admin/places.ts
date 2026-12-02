@@ -88,7 +88,7 @@ async function placesPost(req: Request, access: Access): Promise<SectionOutcome>
 
 export const places: AdminSection = {
   id: "places",
-  label: W.label,
+  label: "Places and views",
   group: "Running",
   order: 6,
   right: "administer_system",
