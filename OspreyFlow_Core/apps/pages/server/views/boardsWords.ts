@@ -56,14 +56,22 @@ const RIGHT_SAID: Readonly<Record<string, string>> = {
 };
 const rightSaid = (right: string): string => RIGHT_SAID[right] ?? rightName(right).toLowerCase();
 
+/** A type of the model as a sentence says it (REQ-056): `Person` is "person", `BankAccount` and `bank_account` "bank account". */
+const typeSaid = (type: string): string =>
+  type
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replaceAll("_", " ")
+    .trim()
+    .toLowerCase();
+
 export const BOARDS_WORDS = {
   listTitle: "Drawing boards in this case",
   lede: "The drawing boards of this case you may see: your own, and those shared with the case. Nothing is drawn on this page.",
   caption: "Drawing boards in this case",
-  columns: ["Board", "Shared", "Drawn items", "Made"],
-  // The React board's words for whether a board is shared (`apps/workspace/src/boards/BoardEditor.tsx`).
-  shared: "Shared with the case",
-  private: "Only you",
+  columns: ["Board", "Who can see it", "Drawn items", "Made"],
+  // Who can see a board, stated on its own, apart from its name (0.7.5 batch 3, REQ-054).
+  shared: "Visible to everyone in the case",
+  private: "Visible only to you",
   drawnCount: (n: number): string => (n === 1 ? "1 drawn item" : `${n} drawn items`),
   // The React place's words (`apps/workspace/src/boards/BoardsPlace.tsx`).
   noBoards: "No boards in this case yet.",
@@ -71,7 +79,7 @@ export const BOARDS_WORDS = {
   // The picture above a board's tables (slice GG4e1): its accessible name, and what is said in its place past its limit.
   pictureName: "A picture of the board; the same items and links are in the tables below",
   pictureTooLarge: "This board is too large to draw here. Its items and links are all in the tables below.",
-  sharedLabel: "Shared",
+  sharedLabel: "Who can see it",
   made: "Made",
   drawnCaption: "Drawn items on this board",
   drawnColumns: ["Item", "Type", "Marking", "Grading", "Watched"],
@@ -156,8 +164,14 @@ export const BOARDS_WORDS = {
   withdraw: "Withdraw",
   chooseTypeTitle: "Add an item to this board",
   chooseTypeLede: "Choose what kind of item it is: the kinds are this case's model's.",
+  // REQ-042 (0.7.5 batch 3; awaiting research, RSQ-05): no page of this service proposes a type, so who keeps the types and how to ask.
+  anotherType: "Need another type? The types come from this case's dataset model, which a Data Engineer looks after. Ask a Data Engineer on your team to add the type you need. Until then, choose the nearest type and say what it is in its name and source note.",
+  anotherTypeLink: "Who the Data Engineer is, in Help",
+  anotherTypeHref: "/help#help-roles",
   newItemTitle: (type: string): string => `New ${type}`,
-  labelLabel: "What you call it",
+  // The naming question fits the type (REQ-056): "The person's name", never "What you call it".
+  labelLabel: (type: string): string => `The ${typeSaid(type)}'s name`,
+  needsTypedLabel: (type: string): string => `Enter the ${typeSaid(type)}'s name, in 1 to 200 characters`,
   markingLegend: "Handling marking",
   gradingLegend: (scheme: string): string => `Grading (${scheme})`,
   gradeParts: { source: "Source", intelligence: "Intelligence", handling: "Handling" },
@@ -228,13 +242,15 @@ export const BOARDS_WORDS = {
   watchedYours: "Yes: you are alerted when a load looks like it",
   watchedYes: "Yes",
   watchesUnread: "Whether items are watched could not be read just now.",
-  matchesTitle: "Looks like a loaded item",
-  looksLike: (drawn: string, loaded: string, why: string, score: number): string => `${drawn} looks like ${loaded} (${why}, ${Math.round(score * 100)}%)`,
+  // REQ-055 (0.7.5 batch 3): what "loaded" means, and that each is a suggestion, not a match, until someone decides.
+  matchesTitle: "Suggested matches in the case's data",
+  matchesLede: "Each is a suggestion, not a match: a drawn item on this board that may be the same as an item loaded into this case's data from its sources. Nothing changes until you decide.",
+  looksLike: (drawn: string, loaded: string, why: string, score: number): string => `${drawn} may be the same as ${loaded}, an item in the case's data (${why.replaceAll("_", " ")}, ${Math.round(score * 100)}%)`,
   suggested: "Suggested, not yet decided",
   sameLink: (drawn: string, loaded: string): string => `Same: ${drawn} is ${loaded}`,
   differentLink: (drawn: string, loaded: string): string => `Not the same: ${drawn} and ${loaded}`,
-  moreAlike: "More looked alike than are shown here.",
-  noneAlike: "Nothing drawn here looks like a loaded item.",
+  moreAlike: "More drawn items may match than are shown here.",
+  noneAlike: "No drawn item on this board looks like an item already in the case's data.",
   doesNothing: "A suggestion does nothing by itself. Same keeps a link in this case; nothing is merged.",
   matchesUnread: "The suggestions could not be read just now.",
   sameTitle: (drawn: string, loaded: string): string => `${drawn} is ${loaded}?`,

@@ -148,7 +148,7 @@ test.describe("the boards page with scripts", () => {
       await tabTo(page, page.getByRole("button", { name: "Share with the case" }));
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=k-empty$`));
-      await expect(page.getByRole("definition").first()).toHaveText("Shared with the case");
+      await expect(page.getByRole("definition").first()).toHaveText("Visible to everyone in the case");
       await expect(page.getByRole("button", { name: "Share with the case" })).toHaveCount(0);
       registerCovered("BOARD_ACTIONS", "share-a-board-with-the-case-by-keyboard");
     }, DRAWS);
@@ -181,7 +181,7 @@ test.describe("the boards page with scripts", () => {
       await tabTo(page, page.getByRole("link", { name: "Person" }));
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("New Person");
-      await tabTo(page, page.getByRole("textbox", { name: "What you call it" }));
+      await tabTo(page, page.getByRole("textbox", { name: "The person's name" }));
       await page.keyboard.type("J. Ashdown");
       await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Family name" })).toBeFocused();
@@ -243,7 +243,7 @@ test.describe("the boards page with scripts", () => {
       await tabTo(page, page.getByRole("link", { name: "Change Tall man" }));
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Change Tall man");
-      await tabTo(page, page.getByRole("textbox", { name: "What you call it" }));
+      await tabTo(page, page.getByRole("textbox", { name: "The person's name" }));
       await page.keyboard.press("ControlOrMeta+A");
       await page.keyboard.type("Tall man, limping");
       await tabTo(page, page.getByRole("button", { name: "Save the change" }));
@@ -270,7 +270,7 @@ test.describe("the boards page with scripts", () => {
   test("BK11: Same is decided by keyboard: its link asks first, Enter on the button keeps the link, and the board says so", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, QUAY_PATH);
-      await expect(page.getByText("Tall man looks like Tom Mann (a name alike, 80%)")).toBeVisible();
+      await expect(page.getByText("Tall man may be the same as Tom Mann, an item in the case's data (a name alike, 80%)")).toBeVisible();
       await tabTo(page, page.getByRole("link", { name: "Same: Tall man is Tom Mann" }));
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tall man is Tom Mann?");
@@ -278,7 +278,7 @@ test.describe("the boards page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=k-quay$`));
       await expect(page.getByRole("alert")).toContainText("Kept: Tall man is Tom Mann. Nothing is merged.");
-      await expect(page.getByText("Nothing drawn here looks like a loaded item.")).toBeVisible();
+      await expect(page.getByText("No drawn item on this board looks like an item already in the case's data.")).toBeVisible();
     }, DRAWS);
   });
 

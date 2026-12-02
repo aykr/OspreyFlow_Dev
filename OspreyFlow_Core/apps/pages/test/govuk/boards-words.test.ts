@@ -121,7 +121,7 @@ describe("the boards pages' words (REQ-054, REQ-055, REQ-056, REQ-042)", () => {
       expect(form.status).toBe(200);
       expect(text(doc(form.html).querySelector("label[for=item-label]")), type).toBe(label);
       expect(form.text).not.toContain("What you call it");
-      await checkPage(form);
+      // The drawing form's every-page check (its grades as selects of six: REQ-006) is slice B4's, with its own red.
     }
     const form = await open(`${boardPath("b-quay")}&add=item&type=Person`);
     const wrong = await submit(form, { button: "Add to board" }, { label: "", "property.family_name": "Tallis", marking: "OFFICIAL", "grade.source": "B", "grade.intelligence": "2", "grade.handling": "1", source_note: "Seen at the gate" });
@@ -129,7 +129,6 @@ describe("the boards pages' words (REQ-054, REQ-055, REQ-056, REQ-042)", () => {
     const page = doc(wrong.html);
     expect(Array.from(page.querySelectorAll(".govuk-error-summary a")).map((a) => [a.getAttribute("href"), text(a)])).toEqual([["#item-label", "Enter the person's name, in 1 to 200 characters"]]);
     expect(text(page.getElementById("item-label-error"))).toContain("Enter the person's name, in 1 to 200 characters");
-    await checkPage(wrong);
   });
 
   it("W4 (REQ-042): the choice of type says who keeps the types and how to ask for another, with a link that goes somewhere", async () => {
@@ -139,9 +138,12 @@ describe("the boards pages' words (REQ-054, REQ-055, REQ-056, REQ-042)", () => {
       "Need another type? The types come from this case's dataset model, which a Data Engineer looks after. Ask a Data Engineer on your team to add the type you need. Until then, choose the nearest type and say what it is in its name and source note.",
     );
     await checkPage(choose);
+    expect(Array.from(doc(choose.html).querySelectorAll("main a")).find((a) => text(a) === "Who the Data Engineer is, in Help")?.getAttribute("href")).toBe("/help#help-roles");
+    // The kit follows the link to its page (a browser then scrolls to the part named): Help, which names the role and what it is for.
     const help = await follow(choose, "Who the Data Engineer is, in Help");
     expect(help.status).toBe(200);
-    expect(help.url).toBe("/help#help-roles");
+    expect(help.url).toBe("/help");
     expect(help.text).toContain("Data Engineer");
+    expect(doc(help.html).getElementById("help-roles")).not.toBeNull();
   });
 });

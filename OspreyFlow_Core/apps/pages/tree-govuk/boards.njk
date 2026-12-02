@@ -185,6 +185,7 @@
 {% endfor %}</ul>
 {% endif %}
 <h2>{{ words.matchesTitle }}</h2>
+<p>{{ words.matchesLede }}</p>
 {% if matchesUnread %}<p>{{ words.matchesUnread }}</p>
 {% elif matches.suggestions.length %}
 <ul class="govuk-list">
@@ -260,6 +261,8 @@
 <ul class="govuk-list">
 {% for t in view.types %}<li><a href="{{ t.href }}">{{ t.text }}</a></li>
 {% endfor %}</ul>
+<p>{{ words.anotherType }}</p>
+<p><a href="{{ words.anotherTypeHref }}">{{ words.anotherTypeLink }}</a></p>
 <p><a href="{{ view.back }}">{{ words.toBoard }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "draw-form" %}

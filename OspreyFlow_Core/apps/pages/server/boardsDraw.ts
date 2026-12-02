@@ -181,9 +181,13 @@ function assertedFields(prefix: string, draw: DrawView, kept: Kept, markings: st
 const errorsOf = (prefix: string, problems: Problem[]): { href: string; text: string }[] =>
   problems.map((p) => ({ href: `#${p.field.startsWith("#") ? p.field.slice(1) : `${prefix}-${p.field === "grade" ? "grade-source" : p.field.replace(".", "-")}`}`, text: p.text }));
 
+/** An item's name missing or too long, said in the words its type takes (REQ-056: "Enter the person's name"), on the form of that type. */
+const typedProblems = (problems: Problem[], type: string): Problem[] =>
+  problems.map((p) => (p.field === "label" && p.text === BOARDS_WORDS.needsLabel ? { ...p, text: BOARDS_WORDS.needsTypedLabel(type) } : p));
+
 function itemForm(ctx: DrawContext, draw: DrawView, type: string, required: Property[], kept: Kept, place: Position, problems: Problem[]): DrawForm {
   const said = (field: string): string | undefined => problems.find((p) => p.field === field)?.text;
-  const [label, ...rest] = assertedFields("item", draw, kept, draw.markings, problems, BOARDS_WORDS.labelLabel, BOARDS_WORDS.noteHint);
+  const [label, ...rest] = assertedFields("item", draw, kept, draw.markings, typedProblems(problems, type), BOARDS_WORDS.labelLabel(type), BOARDS_WORDS.noteHint);
   const properties: Field[] = required.map((p) =>
     p.values === undefined
       ? { kind: "text", id: `item-property-${p.name}`, name: `property.${p.name}`, label: inWords(p.name), value: kept[`property.${p.name}`] ?? "", error: said(`property.${p.name}`) }
@@ -211,7 +215,7 @@ function itemForm(ctx: DrawContext, draw: DrawView, type: string, required: Prop
     fields: [label as Field, ...properties, ...rest],
     button: BOARDS_WORDS.addButton,
     back: boardHref(ctx.caseId, ctx.boardId),
-    errors: errorsOf("item", problems),
+    errors: errorsOf("item", typedProblems(problems, type)),
   };
 }
 
@@ -261,10 +265,10 @@ function changeForm(ctx: DrawContext, draw: DrawView, own: OwnItem, kept: Kept, 
       { name: "was.marking", value: own.marking },
       ...PARTS.map((part) => ({ name: `was.${part}`, value: own.grading[part] })),
     ],
-    fields: assertedFields("change", draw, kept, markings, problems, BOARDS_WORDS.labelLabel, BOARDS_WORDS.keepNoteHint),
+    fields: assertedFields("change", draw, kept, markings, typedProblems(problems, own.type), BOARDS_WORDS.labelLabel(own.type), BOARDS_WORDS.keepNoteHint),
     button: BOARDS_WORDS.changeButton,
     back: boardHref(ctx.caseId, ctx.boardId),
-    errors: errorsOf("change", problems),
+    errors: errorsOf("change", typedProblems(problems, own.type)),
   };
 }
 

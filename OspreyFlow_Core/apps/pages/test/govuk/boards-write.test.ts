@@ -474,7 +474,7 @@ describe("making, sharing and deleting a drawing board on the GOV.UK tree (scena
     expect(w.conduit.audits).toEqual([{ action: "share_board", board_id: "b-quay" }]);
     w.conduit.calls.splice(0);
     const after = await getAs(w, boardOfPath("b-quay"));
-    expect(mainText(after.text)).toContain("Shared with the case");
+    expect(mainText(after.text)).toContain("Visible to everyone in the case");
     // A shared board has nothing to share again; it may still be deleted.
     expect(formFor(after.text, "share")).toBeUndefined();
     expect(mainText(after.text)).not.toContain(NOT_UNDONE);

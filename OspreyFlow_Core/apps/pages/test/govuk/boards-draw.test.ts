@@ -449,7 +449,7 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
     expect(lines(w.conduit.calls)).toEqual([`GET ${base}/boards/b-quay`, "GET /v1/ontology", ...FRAME_READS]);
     const form = formFor(page.text, "add-item");
     expect(form?.action).toBe(boardOf());
-    expect(labelled(form)).toEqual({ label: "What you call it", "property.family_name": "Family name", "grade.source": "Source", "grade.intelligence": "Intelligence", "grade.handling": "Handling", source_note: "Source note" });
+    expect(labelled(form)).toEqual({ label: "The person's name", "property.family_name": "Family name", "grade.source": "Source", "grade.intelligence": "Intelligence", "grade.handling": "Handling", source_note: "Source note" });
     // The board's markings, cut to the reader, none chosen: never the ceiling's list (SECRET is the case's ceiling, above Alex).
     // That no form reads the ceiling the answer names is the next case's.
     expect(radios(form, "marking")).toEqual([{ value: "OFFICIAL", checked: false }, { value: "OFFICIAL-SENSITIVE", checked: false }]);
@@ -532,8 +532,8 @@ describe("drawing on a board on the GOV.UK tree (scenario BD, slice GG4d)", () =
 
   it("BD36: the page's own checks, before anything is sent: label, note, marking, grade and a required property, each in the error summary", async () => {
     const cases: [string, Record<string, string>, string, string][] = [
-      ["no label", { label: "" }, "Say what you call it, in 1 to 200 characters", "label"],
-      ["a label too long", { label: "a".repeat(201) }, "Say what you call it, in 1 to 200 characters", "label"],
+      ["no label", { label: "" }, "Enter the person's name, in 1 to 200 characters", "label"],
+      ["a label too long", { label: "a".repeat(201) }, "Enter the person's name, in 1 to 200 characters", "label"],
       ["no note", { source_note: "  " }, NEEDS_NOTE, "source_note"],
       ["a note too long", { source_note: "n".repeat(2001) }, "Keep the source note to 2,000 characters", "source_note"],
       ["no marking", { marking: "" }, "Choose a handling marking", "label"],

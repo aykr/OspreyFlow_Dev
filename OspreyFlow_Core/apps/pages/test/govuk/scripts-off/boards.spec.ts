@@ -68,7 +68,7 @@ test.describe("the boards page with scripts switched off", () => {
       await openBoards(page, base, EMPTY_PATH);
       await page.getByRole("button", { name: "Share with the case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("definition").first()).toHaveText("Shared with the case");
+      await expect(page.getByRole("definition").first()).toHaveText("Visible to everyone in the case");
       await page.getByRole("link", { name: "Delete this board" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete this board?");
@@ -100,7 +100,7 @@ test.describe("the boards page with scripts switched off", () => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, `${QUAY_PATH}&add=item&type=Organisation`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("New Organisation");
-      await page.getByRole("textbox", { name: "What you call it" }).focus();
+      await page.getByRole("textbox", { name: "The organisation's name" }).focus();
       await page.keyboard.type("Harbour Lines Ltd");
       await page.getByRole("radio", { name: "OFFICIAL" }).focus();
       await page.keyboard.press("Space");

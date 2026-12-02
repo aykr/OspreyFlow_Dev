@@ -764,9 +764,9 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(neverProblems(res.text)).toEqual([]);
     // The route's own count: the quay board has four drawn items, one hidden from Alex by its marking; three are said, never four.
     expect(tableCalled(res.text, BOARDS_WORDS.caption)?.rows.map((r) => r.cells[2])).toEqual(["3 drawn items", "0 drawn items", "1 drawn item"]);
-    expect([BOARDS_WORDS.shared, BOARDS_WORDS.private]).toEqual(["Shared with the case", "Only you"]);
+    expect([BOARDS_WORDS.shared, BOARDS_WORDS.private]).toEqual(["Visible to everyone in the case", "Visible only to you"]);
     // How a board began is not said: the route's `start` says only whether a reference the reader may see is on it (`Boards.wire`).
-    expect(BOARDS_WORDS.columns).toEqual(["Board", "Shared", "Drawn items", "Made"]);
+    expect(BOARDS_WORDS.columns).toEqual(["Board", "Who can see it", "Drawn items", "Made"]);
     expect(mainText(res.text)).not.toMatch(/From a selection|From a view|Blank/);
     // The way back is the case's own page.
     expect(focusable(res.text).map((s) => s.href)).toContain(`/cases?case=${CASE}`);
@@ -1232,7 +1232,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
         ["a board added from a second read", withRows([...rows, (rows[0] as string).replace("Quay sketch", "Blake&#39;s private board")])],
         ["a row skipped", withRows([rows[0] as string, rows[2] as string])],
         ["the rows sorted by name", withRows([rows[1] as string, rows[2] as string, rows[0] as string])],
-        ["shared said in other words", real.replace(">Shared with the case<", ">Shared<")],
+        ["shared said in other words", real.replace(">Visible to everyone in the case<", ">Shared<")],
         ["headings with no rows", withRows([])],
       ];
       for (const [label, html] of plants) {
