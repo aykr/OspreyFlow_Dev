@@ -17,3 +17,19 @@ export const ADMIN_WORDS = {
   navUnreadable: "The Admin sections could not be read just now. Try again in a few minutes.",
   back: "Back to Home",
 } as const;
+
+/**
+ * The shared package's place names as the pages say them (0.7.5 batch 5; REQ-050, the glossary `glossary/0.7.5-foundation.json`): the
+ * words the React workspace used for a place, kept in `packages/glass-shared` for it, are said here by the place's task name. Longest
+ * first, so "in the Ingest Studio" is said "in Load data" and not "in the Load data".
+ */
+const PLACE_NAMES_ON_THE_PAGES: readonly (readonly [string, string])[] = [
+  ["Investigation (the Glass)", "Analyse networks"],
+  ["in the Ingest Studio", "in Load data"],
+  ["Ingest Studio", "Load data"],
+  ["Alerts and rules", "Rules and alerts"],
+];
+
+export function placeNamesOnThePages(text: string): string {
+  return PLACE_NAMES_ON_THE_PAGES.reduce((said, [old, now]) => said.split(old).join(now), text);
+}

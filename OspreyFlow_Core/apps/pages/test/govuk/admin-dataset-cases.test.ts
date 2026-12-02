@@ -169,7 +169,7 @@ describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Delete Old orders review's layer (dry run)");
     const main = mainOf(res.text);
     expect(textOf(main)).toContain(
-      "Old orders review's layer holds 5 items and 2 links (700 bytes). Deleting it withdraws those not promoted; promoted items are never touched. Nothing has been written. You may delete it below; one of the dataset's Authors may also delete it in the Ingest Studio, under 4 Runs.",
+      "Old orders review's layer holds 5 items and 2 links (700 bytes). Deleting it withdraws those not promoted; promoted items are never touched. Nothing has been written. You may delete it below; one of the dataset's Authors may also delete it in Load data, under 4 Runs.",
     );
     expect(buttonsIn(main)).toContainEqual({ words: "Delete Old orders review's layer now", kind: "warning" });
     expect(textOf(main)).toContain(W.cannotUndo);
@@ -184,7 +184,7 @@ describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
     expect(res.status).toBe(200);
     const main = mainOf(res.text);
     expect(textOf(main)).toContain(
-      "Would merge 5 items and 2 links (700 bytes) from Old orders review's layer into Suppliers, as one load under its promotion policy (the Author promotes). Nothing has been written. One of the dataset's Authors merges it in the Ingest Studio, under 4 Runs, after their own dry run.",
+      "Would merge 5 items and 2 links (700 bytes) from Old orders review's layer into Suppliers, as one load under its promotion policy (the Author promotes). Nothing has been written. One of the dataset's Authors merges it in Load data, under 4 Runs, after their own dry run.",
     );
     expect(main).not.toMatch(/<form\b/);
     expect(main).not.toContain("now<");

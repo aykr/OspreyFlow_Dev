@@ -10,6 +10,7 @@
  * never by their id (rule 7), which travels in a radio's value only.
  */
 import { ADMINISTRATION_RIGHTS, ROLES, groupsFor, rightName, rightSays } from "@ospreyflow/glass-shared";
+import { placeNamesOnThePages } from "./adminWords.js";
 
 export const ADMIN_ROLES_WORDS = {
   title: "Admin: Roles",
@@ -245,7 +246,8 @@ export interface Box {
 export function formGroups(catalogue: Catalogue, chosen: readonly string[], giver: ReadonlySet<string>): { label: string; boxes: Box[] }[] {
   const all = [...new Set(catalogue.builtIn.flatMap((r) => r.rights))].sort();
   return groupsFor(all).map((g) => ({
-    label: g.label,
+    // 0.7.5 batch 5: the group's place said by its task name (REQ-050).
+    label: placeNamesOnThePages(g.label),
     boxes: g.rights.map((right) => {
       const may = mayGive(right, giver);
       return { value: right, label: rightName(right), says: rightSays(right), checked: may && chosen.includes(right), withheld: may ? null : ADMIN_ROLES_WORDS.cannotGive(rightName(right)) };

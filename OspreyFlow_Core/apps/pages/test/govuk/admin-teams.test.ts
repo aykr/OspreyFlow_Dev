@@ -26,6 +26,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { buttonsIn, choicesOf, errorSummaryOf, fieldOf, legendsIn } from "../batch5/support/read.js";
 import { CHANGED_BY, MANAGE_PEOPLE, rolesConduit } from "./adminRolesConduit.js";
 import type { CustomRoleWorld, PersonWorld, RolesConduit, RolesConduitOptions } from "./adminRolesConduit.js";
 
@@ -88,8 +89,8 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
   const nowhere = await getAs(w, NOWHERE);
   return res.status === 404 && steady(res.text) === steady(nowhere.text);
 }
-const radios = (html: string, name: string): string[] =>
-  [...mainOf(html).matchAll(new RegExp(`<input type="radio" id="${name}-\\d+" name="${name}" value="[^"]+"( checked)?> <label for="${name}-\\d+">([^<]+)</label>`, "g"))].map((m) => `${m[2] as string}${m[1] ? " (chosen)" : ""}`);
+// 0.7.5 batch 5: the form is read as facts from the pack's markup (`test/batch5/support/read.ts`).
+const radios = (html: string, name: string): string[] => choicesOf(html, name).map((c) => `${c.label}${c.checked ? " (chosen)" : ""}`);
 
 describe("Admin › Roles' teams (the govuk tree)", () => {
   it("AR13: access control: a role's page, and its team, for a reader the Conduit refuses is the 404 page; a role it does not hold too", async () => {
@@ -112,7 +113,7 @@ describe("Admin › Roles' teams (the govuk tree)", () => {
     const w = await world();
     const plain = mainOf((await getAs(w, PLAIN)).text);
     expect(textOf(plain)).toContain(ADMIN_ROLES_WORDS.notATeam);
-    expect(plain).toMatch(/<button type="submit" class="btn">Make a team<\/button>/);
+    expect(buttonsIn(plain)).toContainEqual({ words: "Make a team", kind: "main" });
     const res = await post(w, { action: "team", role: "role-plain", display_name: "Plain team", mailbox: "plain@example.org" });
     expect(res.status).toBe(303);
     expect(res.headers["location"]).toBe(PLAIN);
@@ -120,7 +121,7 @@ describe("Admin › Roles' teams (the govuk tree)", () => {
     const after = await getAs(w, PLAIN);
     expect(textOf(mainOf(after.text))).toContain("Made a team.");
     expect(textOf(mainOf((await getAs(w, PLAIN)).text))).not.toContain("Made a team.");
-    expect(mainOf(after.text)).toMatch(/<button type="submit" class="btn">Save team<\/button>/);
+    expect(buttonsIn(mainOf(after.text))).toContainEqual({ words: "Save team", kind: "main" });
     await post(w, { action: "team", role: "role-plain", display_name: "Plain team two", mailbox: "plain@example.org" });
     expect(textOf(mainOf((await getAs(w, PLAIN)).text))).toContain("Team saved.");
   });
@@ -130,7 +131,7 @@ describe("Admin › Roles' teams (the govuk tree)", () => {
     for (const [name, mailbox, said] of [["Plain team", "not-an-address", ADMIN_ROLES_WORDS.mailboxWrong], ["", "plain@example.org", ADMIN_ROLES_WORDS.nameMissingTeam], ["Plain team", "two words@example.org", ADMIN_ROLES_WORDS.mailboxWrong]] as const) {
       const res = await post(w, { action: "team", role: "role-plain", display_name: name, mailbox });
       expect(res.status, mailbox).toBe(422);
-      expect(mainOf(res.text)).toMatch(/<div class="error-summary" role="alert" tabindex="-1"><h2>There is a problem<\/h2>/);
+      expect(errorSummaryOf(res.text)?.title).toBe("There is a problem");
       expect(textOf(mainOf(res.text))).toContain(said);
       expect(mainOf(res.text)).toContain(`value="${mailbox}"`);
     }
@@ -142,7 +143,7 @@ describe("Admin › Roles' teams (the govuk tree)", () => {
     const res = await getAs(w, DESK);
     expect(radios(res.text, "lead")).toEqual(["Ash Example (chosen)", "Bo Sample", "A member without a name", "Off Person"]);
     for (const id of ["p-ash", "p-bo", "p-nameless", "nameless.person"]) expect(textOf(mainOf(res.text)), id).not.toContain(id);
-    expect(mainOf(res.text)).toMatch(/<button type="submit" class="btn">Hand over<\/button>/);
+    expect(buttonsIn(mainOf(res.text))).toContainEqual({ words: "Hand over", kind: "main" });
     const handed = await post(w, { action: "lead", role: "role-desk", lead: "p-bo" });
     expect(handed.status).toBe(303);
     expect(writes(w.conduit)).toEqual([`PUT /v1/admin/teams/role-desk/lead ${JSON.stringify({ lead: "p-bo" })}`]);
@@ -236,10 +237,10 @@ describe("Admin › Roles' teams (the govuk tree)", () => {
     const w = await world();
     const main = mainOf((await getAs(w, DESK)).text);
     expect(main).not.toMatch(/<script|\son[a-z]+=/i);
-    expect(main).toMatch(/<label for="display_name">Team name<\/label>/);
-    expect(main).toMatch(/<label for="mailbox">Team mailbox<\/label>/);
-    expect([...main.matchAll(/<legend>([^<]+)<\/legend>/g)].map((m) => m[1])).toEqual(["Lead", "Cover", "Last day"]);
-    for (const part of ["Day", "Month", "Year"]) expect(main).toMatch(new RegExp(`<label for="until-${part.toLowerCase()}">${part}</label> <input type="text" id="until-${part.toLowerCase()}"`));
+    expect(fieldOf(main, "display_name")?.label).toBe("Team name");
+    expect(fieldOf(main, "mailbox")?.label).toBe("Team mailbox");
+    expect(legendsIn(main)).toEqual(["Lead", "Cover", "Last day"]);
+    for (const part of ["Day", "Month", "Year"]) expect(fieldOf(main, `until-${part.toLowerCase()}`)).toMatchObject({ label: part, type: "text" });
     expect(main).toContain('value="31"');
   });
 });

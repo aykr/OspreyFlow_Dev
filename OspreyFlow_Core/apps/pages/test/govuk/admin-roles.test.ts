@@ -29,6 +29,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { buttonsIn, choicesOf, errorSummaryOf, fieldOf, legendsIn, rowsIn, tablesIn } from "../batch5/support/read.js";
 import { CHANGED_BY, MANAGE_PEOPLE, rolesConduit } from "./adminRolesConduit.js";
 import type { CustomRoleWorld, RolesConduit, RolesConduitOptions } from "./adminRolesConduit.js";
 
@@ -98,8 +99,9 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
   const nowhere = await getAs(w, NOWHERE);
   return res.status === 404 && steady(res.text) === steady(nowhere.text);
 }
-const checkedOf = (html: string): string[] => [...mainOf(html).matchAll(/<input type="checkbox" id="right-[^"]+" name="rights" value="([^"]+)" checked/g)].map((m) => m[1] as string).sort();
-const nameOf = (html: string): string | undefined => /<input type="text" id="name" name="name" value="([^"]*)"/.exec(mainOf(html))?.[1];
+// 0.7.5 batch 5: the form is read as facts from the pack's markup (`test/batch5/support/read.ts`).
+const checkedOf = (html: string): string[] => choicesOf(html, "rights").filter((c) => c.checked).map((c) => c.value).sort();
+const nameOf = (html: string): string | undefined => fieldOf(html, "name")?.value;
 
 describe("Admin › Roles (the govuk tree)", () => {
   it("AR1: the catalogue: the built-in roles and the preset with their rights in words, then the custom roles with v{n}, rights and holders; no id and no changer", async () => {
@@ -109,7 +111,7 @@ describe("Admin › Roles (the govuk tree)", () => {
     const main = mainOf(res.text);
     const text = textOf(main);
     expect(text).toContain(ADMIN_ROLES_WORDS.intro);
-    expect(main).toMatch(/<caption class="caption">Built-in roles<\/caption>/);
+    expect(tablesIn(main).map((t) => t.caption)).toContain("Built-in roles");
     expect(text).toContain("Analyst Create case, Promote to dataset, Record assessment Copy Analyst into a new role");
     expect(text).toContain("Super user A preset: gives Analyst, Data Engineer, Rule author together");
     expect(text).toContain("Northern desk v3 Create case, Read reports 3 people Edit Northern desk Copy Northern desk into a new role Versions of Northern desk");
@@ -191,7 +193,7 @@ describe("Admin › Roles (the govuk tree)", () => {
       const res = await post(w, fields);
       expect(res.status, code).toBe(409);
       const main = mainOf(res.text);
-      expect(main, code).toMatch(/<div class="error-summary" role="alert" tabindex="-1"><h2>There is a problem<\/h2>/);
+      expect(errorSummaryOf(main)?.title, code).toBe("There is a problem");
       expect(textOf(main), code).toContain(words);
       expect(res.text, code).not.toContain(code);
       expect(nameOf(res.text), code).toBe(fields["name"]);
@@ -210,9 +212,11 @@ describe("Admin › Roles (the govuk tree)", () => {
   it("AR7: a right the giver lacks is drawn disabled with its sentence; a post of it by hand is the Conduit's refusal, said", async () => {
     const w = await world({ rights: [MANAGE_PEOPLE] });
     const form = mainOf((await getAs(w, `${ROLES}&role=new`)).text);
-    expect(form).toMatch(/<input type="checkbox" id="right-administer_system" name="rights" value="administer_system" disabled aria-describedby="right-administer_system-says right-administer_system-withheld">/);
+    expect(choicesOf(form, "rights").find((c) => c.value === "administer_system")?.disabled).toBe(true);
+    expect(form).toMatch(/value="administer_system" disabled aria-describedby="[^"]+-item-hint"/);
     expect(textOf(form)).toContain("You cannot give Administer system here: you do not hold it.");
-    expect(form).toMatch(/<input type="checkbox" id="right-manage_people" name="rights" value="manage_people" aria-describedby/);
+    expect(choicesOf(form, "rights").find((c) => c.value === "manage_people")?.disabled).toBe(false);
+    expect(form).toMatch(/value="manage_people" aria-describedby="[^"]+-item-hint"/);
     const copy = await getAs(w, `${ROLES}&role=new&copy=osprey-admin`);
     expect(checkedOf(copy.text)).toEqual(["manage_people"]);
     const res = await post(w, { action: "save", name: "Sneaky", rights: ["administer_system"] });
@@ -239,7 +243,7 @@ describe("Admin › Roles (the govuk tree)", () => {
     const res = await getAs(w, `${ROLES}&role=role-north&versions=1`);
     expect(res.status).toBe(200);
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Versions of Northern desk");
-    const rows = [...mainOf(res.text).matchAll(/<tr><th scope="row">([\s\S]*?)<\/tr>/g)].map((m) => textOf(m[1] as string));
+    const rows = rowsIn(res.text).map((r) => r.join(" "));
     expect(rows).toEqual([
       "v1 North desk Create case 1 Nov 2026 09:00 UTC",
       "v2 Northern desk Create case, Run pipelines 10 Nov 2026 09:00 UTC",
@@ -278,10 +282,11 @@ describe("Admin › Roles (the govuk tree)", () => {
       expect(main, path).not.toMatch(/<script|\son[a-z]+=/i);
     }
     const form = mainOf((await getAs(w, `${ROLES}&role=new`)).text);
-    const legends = [...form.matchAll(/<legend>([^<]+)<\/legend>/g)].map((m) => m[1]);
-    expect(legends).toEqual(["Cases", "Investigation (the Glass)", "Alerts and rules", "Ingest Studio", "Reporting", "Administration"]);
-    expect(form).toMatch(/<label for="name">Role name<\/label>/);
-    expect(form).toMatch(/<label for="right-read_reports">Read reports<\/label> <span class="hint" id="right-read_reports-says">/);
-    expect(form).toMatch(/<button type="submit" class="btn">Save<\/button>/);
+    // 0.7.5 batch 5: each place said by its task name (REQ-050), read as facts from the pack's markup.
+    expect(legendsIn(form)).toEqual(["Cases", "Analyse networks", "Rules and alerts", "Load data", "Reporting", "Administration"]);
+    expect(fieldOf(form, "name")?.label).toBe("Role name");
+    expect(choicesOf(form, "rights").find((c) => c.value === "read_reports")?.label).toBe("Read reports");
+    expect(form).toMatch(/value="read_reports" aria-describedby="[^"]+-item-hint"/);
+    expect(buttonsIn(form)).toEqual([{ words: "Save", kind: "main" }]);
   });
 });

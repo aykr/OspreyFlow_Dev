@@ -70,6 +70,11 @@ export function choicesOf(html: string, name: string): { value: string; label: s
     .map((i) => ({ value: i.getAttribute("value") ?? "", label: words(doc.querySelector(`label[for="${i.id}"]`)), checked: (i as HTMLInputElement).checked, disabled: (i as HTMLInputElement).disabled }));
 }
 
+/** Every fieldset's legend in the main landmark, in page order. */
+export function legendsIn(html: string): string[] {
+  return Array.from(scope(main(html)).querySelectorAll("legend")).map((l) => words(l));
+}
+
 /** The legend of the fieldset that holds the control named `name`. */
 export function legendOf(html: string, name: string): string {
   const doc = main(html);
