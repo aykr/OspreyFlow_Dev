@@ -6,7 +6,7 @@
  * Which test fails if this is broken (rule 15): a boards template left in `tree-govuk/`, or one in `views/` that names a design system's
  * class or writes a raw control -> the template's own case (the seam check itself is shown red in `test/kit/seam.test.ts`).
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,5 +36,13 @@ describe("the boards templates are in views/, on the pack's components", () => {
 
   it("M3: the pages that ask before a write, the choice of type, and the refusals", () => {
     expect(placed("boards/pages.njk")).toEqual({ views: true, tree: false, problems: [] });
+  });
+
+  it("M4: the drawing forms and a drawn item's picture page, drawn by the boards page from views/", () => {
+    expect(placed("boards/forms.njk")).toEqual({ views: true, tree: false, problems: [] });
+    // Drawn from there: the boards page includes it, and writes no drawing field of its own.
+    const tree = readFileSync(join(PAGES_DIR, "tree-govuk", "boards.njk"), "utf8");
+    expect(tree).toContain('{% include "boards/forms.njk" %}');
+    expect(tree).not.toMatch(/macro drawField|govuk-file-upload/);
   });
 });
