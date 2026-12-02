@@ -1,0 +1,72 @@
+{
+  "about": "Marking words: the designation route refuses for want of extract_files (the right taken away since the form was drawn). Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations/c-quay/documents/d-gate/reader",
+      "status": 200,
+      "body": {
+        "document_id": "d-gate",
+        "title": "Gate log, night of 3 March",
+        "text": "Harbour Freight called Harbour Control at night about the late berth.",
+        "truncated": false,
+        "spans": [],
+        "sent_at": null,
+        "media_kind": null,
+        "has_file": false,
+        "sender_id": null,
+        "recipient_id": null,
+        "edge_id": null,
+        "event_id": null
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "extract_files",
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "c-quay",
+          "name": "Quay lights",
+          "level": "editor",
+          "created_at": "2026-10-02T09:05:00Z",
+          "created_by": "sub-kit-case",
+          "domains": [],
+          "tab_hidden": false,
+          "datasets": [],
+          "dataset_ids": []
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "POST /v1/investigations/c-quay/documents/d-gate/designations",
+      "status": 403,
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "extract_files"
+        }
+      }
+    }
+  ]
+}

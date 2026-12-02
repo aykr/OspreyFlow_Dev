@@ -26,7 +26,7 @@ import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
 import { closeAll, openPage } from "../kit/page.js";
 import type { OpenedPage } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
-import { follow } from "../kit/scriptsOff.js";
+import { follow, submit } from "../kit/scriptsOff.js";
 import { checkForms, checkPageWithGroups } from "../support/formRules.js";
 import { csrfFromPage, request } from "../support/http.js";
 import { textOf } from "../support/studioWorld.js";
@@ -126,5 +126,72 @@ describe("the document reader and adding a file, and the UX rows (batch 3, slice
   it("DX6: the template is in views/, on the pack's components", () => {
     expect(existsSync(join(PAGES_DIR, "views", "document.njk"))).toBe(true);
     expect(existsSync(join(PAGES_DIR, "tree-govuk", "document.njk"))).toBe(false);
+  });
+});
+
+/**
+ * Marking words as an entity (slice D2). Which test fails if this is broken:
+ *  - a state of the form, its problems or its places that breaks an every-page rule or a review rule   -> DY1
+ *  - "asserted" or "Endpoint" on the form; the notice of a mark that reads "as a Organisation"        -> DY2
+ *  - no extract_files, or the route's 403 right_required, said without the right; a Viewer told nothing of the level -> DY3
+ *  - marking, or choosing among the places, that needs a script                                       -> DY4
+ *  - the template still in tree-govuk/                                                                -> DY5
+ */
+const MARK = `${READER}&mark=1`;
+
+describe("marking words in a document, and the UX rows (batch 3, slice D2)", () => {
+  it("DY1: the form, its problems, its places and its refusals keep the every-page rows and the review's rules", async () => {
+    for (const recording of ["document-mark", "document-mark-no-right", "document-mark-viewer"]) {
+      const page = await openPage(MARK, { recording });
+      await checkPage(page);
+      checkForms(page);
+    }
+    const form = await openPage(MARK, { recording: "document-mark" });
+    const problems = await submit(form, { button: MARK_WORDS.find }, { words: "" });
+    expect(problems.status).toBe(422);
+    await checkPageWithGroups(problems);
+    checkForms(problems);
+    const places = await submit(form, { button: MARK_WORDS.find }, { words: "Harbour", type: "Organisation" });
+    expect(places.status).toBe(200);
+    await checkPage(places);
+    checkForms(places);
+    const unchosen = await submit(places, { button: MARK_WORDS.markPlace }, {});
+    expect(unchosen.status).toBe(422);
+    await checkPageWithGroups(unchosen);
+  });
+
+  it("DY2: no internal name on the form, and the mark's notice names the type in words", async () => {
+    const form = await openPage(MARK, { recording: "document-mark" });
+    expect(form.text).not.toMatch(/\basserted\b|\bEndpoint\b/i);
+    const done = await submit(form, { button: MARK_WORDS.find }, { words: "Harbour Freight", type: "Organisation" });
+    expect(done.url).toBe(READER);
+    expect(done.text).toContain("The words are marked as an organisation.");
+  });
+
+  it("DY3: without extract_files, or refused it by the route, the right is named; a Viewer is told an editor marks words", async () => {
+    const unrighted = await openPage(MARK, { recording: "document-mark-no-right" });
+    expect(unrighted.status).toBe(403);
+    expect(unrighted.text).toContain(RIGHT_NEEDED_WORDS.happened("extract_files", MARK_WORDS.rightDoing));
+    expect(unrighted.text).toContain(RIGHT_NEEDED_WORDS.todo);
+    const refused = await submit(await openPage(MARK, { recording: "document-mark-refused" }), { button: MARK_WORDS.find }, { words: "Harbour Freight", type: "Person" });
+    expect(refused.status).toBe(403);
+    expect(refused.text).toContain(RIGHT_NEEDED_WORDS.happened("extract_files", MARK_WORDS.rightDoing));
+    const viewer = await openPage(MARK, { recording: "document-mark-viewer" });
+    expect(viewer.text).toContain(MARK_WORDS.editorOnly);
+    expect(viewer.text).not.toContain("Page not found");
+  });
+
+  it("DY4: with scripts off, words that are in the text twice are marked at the place chosen", async () => {
+    const form = await openPage(MARK, { recording: "document-mark" });
+    const places = await submit(form, { button: MARK_WORDS.find }, { words: "Harbour", type: "Location" });
+    expect(places.text).toContain(MARK_WORDS.placesLede(2));
+    const done = await submit(places, { button: MARK_WORDS.markPlace }, { place: "2" });
+    expect(done.url).toBe(READER);
+    expect(done.text).toContain("The words are marked as a location.");
+  });
+
+  it("DY5: the template is in views/, on the pack's components", () => {
+    expect(existsSync(join(PAGES_DIR, "views", "document-mark.njk"))).toBe(true);
+    expect(existsSync(join(PAGES_DIR, "tree-govuk", "document-mark.njk"))).toBe(false);
   });
 });
