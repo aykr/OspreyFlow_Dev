@@ -31,6 +31,9 @@ export const settingsHref = caseSettingsHref;
 
 export const SETTINGS_WORDS = {
   title: "Settings and access",
+  // Where a case's domain models come from, in the glossary's word for the place (REQ-050, slice C4): the shared package's sentence,
+  // `FROM_THE_DATASET`, names the Ingest Studio.
+  domainsFrom: "These come from the dataset's domain model, and change there, in Load data.",
   caseIs: (name: string): string => `Case: ${name}`,
   /** The case's page's link to this page. */
   link: "Settings and access",
@@ -226,7 +229,7 @@ export function settingsView(caseId: string, investigation: unknown, list: unkno
     readIds: reads.map((r) => r.id),
     author: listed.level === "author",
     domains: domainLabels(read.domains),
-    domainsFrom: FROM_THE_DATASET,
+    domainsFrom: SETTINGS_WORDS.domainsFrom,
     level: LEVEL_WORDS[listed.level].name,
     access: held ?? undefined,
   };

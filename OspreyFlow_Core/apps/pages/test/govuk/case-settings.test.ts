@@ -273,7 +273,7 @@ function domainsProblems(html: string, labels: string): string[] {
   if (part === "") return ["no part headed Domain models"];
   const found: string[] = [];
   const paragraphs = [...part.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].map((m) => tidy(unescape(textOf(m[1] as string))));
-  if (JSON.stringify(paragraphs) !== JSON.stringify([labels, FROM_THE_DATASET])) found.push(`the domains' part says ${JSON.stringify(paragraphs)}`);
+  if (JSON.stringify(paragraphs) !== JSON.stringify([labels, SETTINGS_WORDS.domainsFrom])) found.push(`the domains' part says ${JSON.stringify(paragraphs)}`);
   return found;
 }
 
@@ -439,7 +439,9 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
     expect(domainsProblems(harbour.text, domainLabels(["fibo"]))).toEqual([]);
     const composite = await getAs(w, s, settingsOf("c-composite"));
     expect(domainsProblems(composite.text, domainLabels([]))).toEqual([]);
-    expect(FROM_THE_DATASET).toBe("These come from the dataset's domain model, and change there, in the Ingest Studio.");
+    // Slice C4 (REQ-050): the page says the glossary's "Load data", not the shared sentence's "Ingest Studio".
+    expect(SETTINGS_WORDS.domainsFrom).toBe("These come from the dataset's domain model, and change there, in Load data.");
+    expect(FROM_THE_DATASET).toContain("Ingest Studio");
     for (const page of [harbour.text, composite.text]) expect(controlProblems(page)).toEqual([]);
   });
 
@@ -643,7 +645,7 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
       // No unit line; the list's level not drawn; a row with no row header.
       expect(ok(real.replace(/<dt\b[^>]*>Everyone in your unit<\/dt>\s*<dd\b[^>]*>Viewer<\/dd>/, ""))).not.toEqual([]);
       expect(ok(real.replace(/<dt\b[^>]*>Your level<\/dt>\s*<dd\b[^>]*>Author<\/dd>/, ""))).not.toEqual([]);
-      expect(ok(real.replace('<th scope="row">', "<td>"))).not.toEqual([]);
+      expect(ok(real.replace(/<th scope="row"[^>]*>/, "<td>"))).not.toEqual([]);
       // The Viewer: the 403 drawn as a failure in place of their level, or someone else's grants drawn.
       expect(accessProblems(viewer, [`${SETTINGS_WORDS.yourLevel}: Viewer`], undefined)).toEqual([]);
       expect(accessProblems(viewer.replace(/<dl>[\s\S]*?<\/dl>/, `<p>${SETTINGS_WORDS.unreadable}</p>`), [`${SETTINGS_WORDS.yourLevel}: Viewer`], undefined)).not.toEqual([]);
@@ -660,7 +662,7 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
       expect(datasetsProblems(noRight.replace(SETTINGS_WORDS.noDatasets, "None"), [])).not.toEqual([]);
       // The domains' sentence left out; a control offered.
       expect(domainsProblems(real, domainLabels(["fibo"]))).toEqual([]);
-      expect(domainsProblems(real.replace(FROM_THE_DATASET.replace(/'/g, "&#39;"), ""), domainLabels(["fibo"]))).not.toEqual([]);
+      expect(domainsProblems(real.replace(SETTINGS_WORDS.domainsFrom.replace(/'/g, "&#39;"), ""), domainLabels(["fibo"]))).not.toEqual([]);
       expect(controlProblems(real.replace("</h1>", '</h1><form method="post" action="/cases"><button>Change</button></form>'))).not.toEqual([]);
       expect(controlProblems(real.replace("</dl>", '</dl><select id="level"></select>'))).not.toEqual([]);
     });

@@ -192,7 +192,7 @@ function formsOf(html: string): Form[] {
     typed += [...inner.matchAll(/<(select|textarea)\b/g)].length;
     const button = /<button\b[^>]*>([\s\S]*?)<\/button>/.exec(inner);
     const legend = /<legend\b[^>]*>([\s\S]*?)<\/legend>/.exec(inner);
-    const said = /<p id="change-says"[^>]*>([\s\S]*?)<\/p>/.exec(inner);
+    const said = /<(?:p|div) id="dataset-hint"[^>]*>([\s\S]*?)<\/(?:p|div)>/.exec(inner);
     return {
       method: attr(f[1] as string, "method") ?? "",
       action: attr(f[1] as string, "action") ?? "",
@@ -248,7 +248,7 @@ function formProblems(html: string, caseId: string, labels: string[], values: st
   if (f.radios.some((r) => r.name !== "dataset")) found.push("a radio is not named dataset");
   const on = f.radios.filter((r) => r.checked).map((r) => r.value);
   if (JSON.stringify(on) !== JSON.stringify([checked])) found.push(`the radios checked are ${JSON.stringify(on)}, not ${checked}`);
-  if (f.radios.some((r, i) => r.id !== `dataset-${i + 1}`)) found.push("a radio's id is not its place in the list");
+  if (f.radios.some((r, i) => r.id !== (i === 0 ? "dataset" : `dataset-${i + 1}`))) found.push("a radio's id is not its place in the list");
   if (f.legend !== SETTINGS_WORDS.chooseLegend) found.push(`the legend is ${JSON.stringify(f.legend)}`);
   if (f.says !== SETTINGS_WORDS.changeSays) found.push(`the form says ${JSON.stringify(f.says)}`);
   if (f.button !== SETTINGS_WORDS.changeButton) found.push(`the button says ${JSON.stringify(f.button)}`);
@@ -268,8 +268,8 @@ function problemProblems(html: string, text: string, linked: boolean): string[] 
   if (summary === undefined) return [`no error summary says ${JSON.stringify(text)}`];
   if (summary.title !== SETTINGS_WORDS.problem) found.push(`the summary is headed ${JSON.stringify(summary.title)}`);
   if (JSON.stringify(summary.problems.map((p) => p.text)) !== JSON.stringify([text])) found.push(`the summary says ${JSON.stringify(summary.problems)}`);
-  if (linked && summary.problems[0]?.href !== "#dataset-1") found.push("the summary's problem does not link to the first radio");
-  if (linked && !/<p id="change-error"[^>]*>[\s\S]*?<\/p>/.test(mainOf(html))) found.push("the problem is not said beside the choice");
+  if (linked && summary.problems[0]?.href !== "#dataset") found.push("the summary's problem does not link to the first radio");
+  if (linked && !/<p id="dataset-error"[^>]*>[\s\S]*?<\/p>/.test(mainOf(html))) found.push("the problem is not said beside the choice");
   if (!/<title>Error: /.test(html)) found.push("the title does not say Error:");
   return found;
 }
@@ -410,7 +410,7 @@ describe("changing what a case reads on the GOV.UK tree (GR1f3)", () => {
     const w = await world();
     const s = await w.as("author");
     const res = await getAs(w, s, settingsOf("c-harbour"));
-    expect(mainText(res.text)).toContain(FROM_THE_DATASET);
+    expect(mainText(res.text)).toContain(SETTINGS_WORDS.domainsFrom);
     expect(mainOf(res.text)).not.toMatch(/name="domains?"|value="(fibo|niem|stix)"/);
     for (const form of formsOf(res.text)) expect(Object.keys(form.hidden)).not.toContain("domains");
     await postAs(w, s, { ...changeOf("ds-logs"), domains: "stix" });
@@ -555,9 +555,11 @@ describe("changing what a case reads on the GOV.UK tree (GR1f3)", () => {
       const real = (await getAs(w, s, settingsOf("c-harbour"))).text;
       const ok = (html: string): string[] => formProblems(html, "c-harbour", OFFERED, OFFERED_IDS, "ds-quay");
       expect(ok(real)).toEqual([]);
-      const radios = [...mainOf(real).matchAll(/<div><input type="radio"[\s\S]*?<\/div>/g)].map((m) => m[0]);
+      const radios = [...mainOf(real).matchAll(/<div class="govuk-radios__item">[\s\S]*?<\/div>/g)].map((m) => m[0]);
       expect(radios).toHaveLength(4);
-      const joined = radios.join("\n");
+      // The run of items as served, from the first item's start to the last's end (GOV.UK's radios put whitespace between them).
+      const run = (html: string, items: string[]): string => html.slice(html.indexOf(items[0] as string), html.indexOf(items[items.length - 1] as string) + (items[items.length - 1] as string).length);
+      const joined = run(real, radios);
       // The radios reversed; one left out. Sorted by their label: on an answer the route sent in another order than the store's (the
       // store's own order is by name, so a sort could not show itself on it).
       expect(ok(real.replace(joined, [...radios].reverse().join("\n")))).not.toEqual([]);
@@ -565,9 +567,10 @@ describe("changing what a case reads on the GOV.UK tree (GR1f3)", () => {
       const other = (await getAs(w2, await w2.as("author"), settingsOf("c-harbour"))).text;
       const okOther = (html: string): string[] => formProblems(html, "c-harbour", [...OFFERED].reverse(), [...OFFERED_IDS].reverse(), "ds-quay");
       expect(okOther(other)).toEqual([]);
-      const otherRadios = [...mainOf(other).matchAll(/<div><input type="radio"[\s\S]*?<\/div>/g)].map((m) => m[0]);
+      const otherRadios = [...mainOf(other).matchAll(/<div class="govuk-radios__item">[\s\S]*?<\/div>/g)].map((m) => m[0]);
       const sorted = [...otherRadios].sort((a, b) => (tidy(textOf(a)) < tidy(textOf(b)) ? -1 : 1));
-      expect(okOther(other.replace(otherRadios.join("\n"), sorted.join("\n")))).not.toEqual([]);
+      expect(run(other, otherRadios)).toContain(otherRadios[1] as string);
+      expect(okOther(other.replace(run(other, otherRadios), sorted.join("\n")))).not.toEqual([]);
       expect(ok(real.replace(radios[0] as string, ""))).not.toEqual([]);
       // An id out of a label; a typed field; another checked; a domains field; the token's field gone; the sentence gone.
       expect(ok(real.replace("Harbour logs 2026 · ds-logs", "Harbour logs 2026"))).not.toEqual([]);
@@ -582,15 +585,15 @@ describe("changing what a case reads on the GOV.UK tree (GR1f3)", () => {
       const refused = (await postAs(w, s, changeOf(undefined))).text;
       expect(problemProblems(refused, SETTINGS_WORDS.chooseOne, true)).toEqual([]);
       expect(problemProblems(refused.replace(`>${SETTINGS_WORDS.chooseOne}</a>`, ">dataset_ids: Input should be a valid list</a>"), SETTINGS_WORDS.chooseOne, true)).not.toEqual([]);
-      expect(problemProblems(refused.replace('href="#dataset-1"', 'href="#main"'), SETTINGS_WORDS.chooseOne, true)).not.toEqual([]);
-      expect(problemProblems(refused.replace(/<p id="change-error"[^>]*>[\s\S]*?<\/p>/, ""), SETTINGS_WORDS.chooseOne, true)).not.toEqual([]);
+      expect(problemProblems(refused.replace('href="#dataset"', 'href="#main"'), SETTINGS_WORDS.chooseOne, true)).not.toEqual([]);
+      expect(problemProblems(refused.replace(/<p id="dataset-error"[^>]*>[\s\S]*?<\/p>/, ""), SETTINGS_WORDS.chooseOne, true)).not.toEqual([]);
       expect(problemProblems(refused.replace("<title>Error: ", "<title>"), SETTINGS_WORDS.chooseOne, true)).not.toEqual([]);
       // The page: a script, a handler, a radio with no label, the radios out of their fieldset, a stop out of order.
       expect(pageProblems(real.replace("</main>", '<script src="/x.js"></script></main>'))).not.toEqual([]);
       expect(pageProblems(real.replace("<button ", '<button onclick="x()" '))).not.toEqual([]);
-      expect(pageProblems(real.replace(/<label class="label" for="dataset-2">/, '<label class="label">'))).not.toEqual([]);
+      expect(pageProblems(real.replace(/<label class="govuk-label govuk-radios__label" for="dataset-2">/, '<label class="govuk-label govuk-radios__label">'))).not.toEqual([]);
       expect(pageProblems(real.replace(/<\/?fieldset\b[^>]*>/g, "").replace(/<legend\b[\s\S]*?<\/legend>/, ""))).not.toEqual([]);
-      expect(pageProblems(real.replace('<input type="radio"', '<input tabindex="3" type="radio"'))).not.toEqual([]);
+      expect(pageProblems(real.replace('<input class="govuk-radios__input"', '<input tabindex="3" class="govuk-radios__input"'))).not.toEqual([]);
       expect(pageProblems(real.replace("<h3", "<h4").replace("</h3>", "</h4>"))).not.toEqual([]);
     });
   });
