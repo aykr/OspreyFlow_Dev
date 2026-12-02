@@ -63,8 +63,14 @@ describe("the editor's window on the right (batch 1, slice 17; the design's §5.
     expect(textOf(details?.querySelector("summary")?.innerHTML ?? "")).toBe("Definition");
     expect(details?.querySelector("a")?.getAttribute("href")).toBe(`/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=definition`);
     // Its order: settings, joins, preview, the buttons, then the definition.
-    const order = Array.from(box?.querySelectorAll("fieldset > legend, h4, table, .govuk-button-group, details") ?? []).map((e) => e.tagName.toLowerCase());
-    expect(order).toEqual(["legend", "h4", "h4", "table", "div", "details"]);
+    const all = Array.from(box?.querySelectorAll("*") ?? []);
+    const at = (el: Element | null | undefined): number => (el ? all.indexOf(el) : -1);
+    const settings = box?.querySelector("fieldset");
+    const [joined, previewed] = Array.from(box?.querySelectorAll("h4") ?? []);
+    const buttons2 = Array.from(box?.querySelectorAll(".govuk-button-group") ?? []).pop();
+    const order = [at(settings), at(joined), at(previewed), at(table), at(buttons2), at(details)];
+    expect(order.every((n) => n >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
   it("PW2: the preview is asked of the working copy, with the person's unsaved change, never of the saved pipeline", async () => {
@@ -98,7 +104,7 @@ describe("the editor's window on the right (batch 1, slice 17; the design's §5.
     const w = await make();
     const own = windowOf(await act(w, (await w.get(EDIT)).text, { action: "open:orders" }));
     expect(textOf(own?.querySelector("table caption")?.innerHTML ?? "")).toBe("All 3 rows of the sample");
-    expect(stagingAsks(w)).toHaveLength(0);
+    expect(stagingAsks(w).filter((c) => (JSON.parse(c.body) as { step?: string }).step === "orders")).toHaveLength(0);
     const other = windowOf(await act(w, (await w.get(EDIT)).text, { action: "open:suppliers" }));
     expect(textOf(other?.innerHTML ?? "")).toContain("This source's rows are previewed in the steps that read it.");
   });

@@ -55,8 +55,12 @@ async function act(w: World, html: string, fields: Record<string, string>): Prom
   const res = await w.post("/studio/pipelines", { ...carried(html), ...fields });
   return { status: res.status, text: res.text };
 }
-const optionsOf = (html: string, name: string): string[] =>
-  [...(new RegExp(`<select class="govuk-select" id="[^"]*" name="${name}"[^>]*>([\\s\\S]*?)</select>`).exec(editorOf(html))?.[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => decode(m[1] as string));
+// A choice among few is radios, among many a select (REQ-006; batch 1, slice 17): its choices either way, in order.
+const optionsOf = (html: string, name: string): string[] => {
+  const select = new RegExp(`<select class="govuk-select" id="[^"]*" name="${name}"[^>]*>([\\s\\S]*?)</select>`).exec(editorOf(html));
+  if (select) return [...(select[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => decode(m[1] as string));
+  return [...editorOf(html).matchAll(new RegExp(`<input class="govuk-radios__input" id="[^"]*" name="${name}" type="radio" value="([^"]*)"`, "g"))].map((m) => decode(m[1] as string));
+};
 const gateOf = (html: string): string[] =>
   [...(/<ul class="govuk-list govuk-list--bullet pipeline-editor__gate">([\s\S]*?)<\/ul>/.exec(editorOf(html))?.[1] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => decode(m[1] as string));
 const nonGets = (w: World) => w.conduit.calls.filter((c) => c.method !== "GET" && !c.path.endsWith("/staging-preview")).map((c) => `${c.method} ${c.path}`);
@@ -87,7 +91,7 @@ describe("Edit as SQL and the fuzzy match on the GOV.UK editor (Scenario PE, IS4
     expect(textOf(drawer)).toContain("Keeps the deliveries more than three days late.");
     expect(drawer).toContain("<pre class=\"pipeline-drawer__code\"><code>SELECT _ref, order_ref FROM dedupe_orders WHERE days_late &gt; 3</code></pre>");
     expect(drawer).not.toMatch(/<(textarea|input class="govuk-input"|select)\b/);
-    expect(drawer).not.toContain("Remove selected");
+    expect(drawer).not.toContain("Remove from the canvas");
     expect(drawer).not.toContain("Apply step settings");
     const fuzzy = (await act(w, page, { action: "open:fuzzy_names" })).text;
     expect(textOf(editorOf(fuzzy))).toContain("supplier with supplier_name: Name similarity (Jaro-Winkler)");

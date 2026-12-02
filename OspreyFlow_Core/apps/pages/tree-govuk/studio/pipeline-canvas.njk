@@ -21,7 +21,7 @@
 {% endfor %}{% if cv.warning %}<text class="pipeline-canvas__warning" x="{{ cv.warning.x }}" y="{{ cv.warning.y }}">{{ cv.warning.text }}</text>
 {% endif %}</svg>
 </div>
-<h3 class="govuk-visually-hidden">{{ cw.linesHeading }}</h3>
+<h2 class="govuk-visually-hidden">{{ cw.linesHeading }}</h2>
 <ul class="govuk-list pipeline-canvas__said">{% for s in cv.said %}<li>{{ s }}</li>{% endfor %}</ul>
 </figure>
 {% endif %}

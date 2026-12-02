@@ -168,7 +168,8 @@ function addFormSends(choices: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const el of Array.from(form.elements) as (HTMLInputElement | HTMLSelectElement)[]) {
     if (!el.name || el instanceof HTMLButtonElement) continue;
-    out[el.name] = el instanceof HTMLSelectElement ? (choices[el.name] ?? "") : el.value;
+    // A choice among few is radios (REQ-006; batch 1, slice 17): chosen as a select is.
+    out[el.name] = el instanceof HTMLSelectElement || el.type === "radio" ? (choices[el.name] ?? "") : el.value;
   }
   return { ...out, action: "add" };
 }
@@ -386,7 +387,7 @@ function lineFormSends(choices: { from: string; to: string; side: string }): Rec
   const out: Record<string, string> = {};
   for (const el of Array.from(form.elements) as (HTMLInputElement | HTMLSelectElement)[]) {
     if (!el.name || el instanceof HTMLButtonElement) continue;
-    out[el.name] = el instanceof HTMLSelectElement ? ((choices as Record<string, string>)[el.name] ?? "") : el.value;
+    out[el.name] = el instanceof HTMLSelectElement || el.type === "radio" ? ((choices as Record<string, string>)[el.name] ?? "") : el.value;
   }
   return { ...out, action: "line" };
 }

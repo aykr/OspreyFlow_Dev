@@ -244,6 +244,22 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
     }
   }
 
+  /**
+   * A field of a form set to `value`, whether the page drew it as a select or, for a choice among few, as radios (REQ-006; batch 1,
+   * slice 17): true when the value is now the one chosen. A value the field does not offer is not chosen, as a person could not.
+   */
+  function setChoice(form: HTMLFormElement, name: string, value: string): boolean {
+    const select = form.querySelector<HTMLSelectElement>(`select[name='${name}']`);
+    if (select !== null) {
+      select.value = value;
+      return select.value === value;
+    }
+    const radios = Array.from(form.querySelectorAll<HTMLInputElement>(`input[type='radio'][name='${name}']`));
+    for (const radio of radios) radio.checked = radio.value === value;
+    return radios.some((radio) => radio.checked && radio.value === value);
+  }
+  const hasField = (form: HTMLFormElement, name: string): boolean => form.querySelector(`select[name='${name}'], input[type='radio'][name='${name}']`) !== null;
+
   /** The Add form filled and sent as its own button sends it: what to add, the box it reads, and a second box for a drop. */
   function add(value: string, onto: SVGElement | null, second: SVGElement | null): void {
     what.value = value;
@@ -251,10 +267,7 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
     const other = readsABox(value) && first !== "" && second !== null && second !== onto && offers(reads2 as HTMLSelectElement, idOf(second)) ? idOf(second) : "";
     (reads as HTMLSelectElement).value = first;
     (reads2 as HTMLSelectElement).value = other;
-    for (const name of ["link_from", "link_to"]) {
-      const select = addForm.querySelector<HTMLSelectElement>(`select[name='${name}']`);
-      if (select !== null) select.value = "";
-    }
+    for (const name of ["link_from", "link_to"]) setChoice(addForm, name, "");
     // A value the form does not offer is not sent as another: the select keeps it out, as a person could not choose it.
     if (what.value !== value) return;
     addForm.requestSubmit(addButton);
@@ -316,9 +329,9 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
   const lineFrom = document.getElementById("line-from") as HTMLSelectElement | null;
   const lineForm = lineFrom?.form ?? null;
   const lineTo = lineForm?.querySelector<HTMLSelectElement>("select[name='to']") ?? null;
-  const lineSide = lineForm?.querySelector<HTMLSelectElement>("select[name='side']") ?? null;
+  const lineSide = lineForm !== null && hasField(lineForm, "side");
   const lineButton = lineForm?.querySelector<HTMLButtonElement>("button[name='action'][value='line']") ?? null;
-  if (lineFrom !== null && lineForm !== null && lineTo !== null && lineSide !== null && lineButton !== null) {
+  if (lineFrom !== null && lineForm !== null && lineTo !== null && lineSide && lineButton !== null) {
     const SVG = "http://www.w3.org/2000/svg";
     const number = (el: Element | null, name: string): number => Number(el?.getAttribute(name) ?? "0");
     const dots: SVGElement[] = [];
@@ -402,15 +415,13 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
         says.textContent = words.noLinkType;
         return;
       }
-      const linkFrom = addForm.querySelector<HTMLSelectElement>("select[name='link_from']");
-      const linkTo = addForm.querySelector<HTMLSelectElement>("select[name='link_to']");
-      if (linkFrom === null || linkTo === null) return;
+      if (!hasField(addForm, "link_from") || !hasField(addForm, "link_to")) return;
       what.value = "link";
       (reads as HTMLSelectElement).value = "";
       (reads2 as HTMLSelectElement).value = "";
-      linkFrom.value = from;
-      linkTo.value = to;
-      if (what.value !== "link" || linkFrom.value !== from || linkTo.value !== to) return;
+      const fromChosen = setChoice(addForm, "link_from", from);
+      const toChosen = setChoice(addForm, "link_to", to);
+      if (what.value !== "link" || !fromChosen || !toChosen) return;
       if (types.length > 1) return void addForm.requestSubmit(addButton);
       const type = document.createElement("input");
       type.type = "hidden";
@@ -435,7 +446,7 @@ function enhance(canvas: HTMLElement, what: HTMLSelectElement, addForm: HTMLForm
       const to = (input.getAttribute("data-box") ?? "").startsWith("item:") ? "targets" : idOf(toBox ?? null);
       (lineFrom as HTMLSelectElement).value = from;
       (lineTo as HTMLSelectElement).value = to;
-      (lineSide as HTMLSelectElement).value = input.getAttribute("data-side") ?? "";
+      setChoice(lineForm as HTMLFormElement, "side", input.getAttribute("data-side") ?? "");
       // A value the form does not offer is not sent as another.
       if ((lineFrom as HTMLSelectElement).value !== from || (lineTo as HTMLSelectElement).value !== to) return;
       (lineForm as HTMLFormElement).requestSubmit(lineButton);

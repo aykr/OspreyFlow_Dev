@@ -42,7 +42,8 @@ export async function editingWalk(page: Page, base: string): Promise<void> {
   await drawer.getByRole("textbox", { name: "Column 1" }).focus();
   await page.keyboard.type("status");
   await page.keyboard.press("Tab");
-  await expect(drawer.getByRole("combobox", { name: "Test 1" })).toHaveValue("equals");
+  // A choice among few is radios (REQ-006; batch 1, slice 17): one tab stop, at the choice already made.
+  await expect(drawer.getByRole("group", { name: "Test 1" }).locator("input:checked")).toHaveValue("equals");
   await page.keyboard.press("Tab");
   await page.keyboard.type("delivered");
   await drawer.getByRole("button", { name: "Apply step settings" }).focus();
@@ -105,7 +106,7 @@ export async function joiningWalk(page: Page, base: string): Promise<void> {
 
   // Remove that line from the Filter's drawer, which the line opened.
   const filter = page.getByRole("complementary", { name: "Settings of Open orders" });
-  await filter.getByRole("button", { name: "Remove this line Suppliers" }).focus();
+  await filter.getByRole("button", { name: "Remove join Suppliers" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("complementary", { name: "Settings of Open orders" }).getByText("Nothing feeds this step yet.")).toBeVisible();
   await expect(page.getByText("Not saved yet: 4 changes")).toBeVisible();
@@ -131,9 +132,9 @@ export async function targetsWalk(page: Page, base: string): Promise<void> {
   await drawer.getByRole("radio", { name: "Use it, or create" }).focus();
   await page.keyboard.press("Space");
   await expect(drawer.getByRole("radio", { name: "Use it, or create" })).toBeChecked();
-  await drawer.getByRole("combobox", { name: "Match on" }).focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(drawer.getByRole("combobox", { name: "Match on" })).toHaveValue("company_number");
+  await drawer.getByRole("group", { name: "Match on" }).locator("input[value='company_number']").focus();
+  await page.keyboard.press("Space");
+  await expect(drawer.getByRole("group", { name: "Match on" }).locator("input:checked")).toHaveValue("company_number");
   await drawer.getByRole("button", { name: "Apply step settings" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Not saved yet: 2 changes")).toBeVisible();
@@ -142,13 +143,12 @@ export async function targetsWalk(page: Page, base: string): Promise<void> {
   await what.focus();
   for (let i = 0; i < 13; i += 1) await page.keyboard.press("ArrowDown");
   await expect(what).toHaveValue("link");
-  await page.getByRole("combobox", { name: "From item" }).focus();
-  for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("combobox", { name: "From item" })).toHaveValue("organisation");
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("combobox", { name: "To item" })).toHaveValue("depot");
+  await page.getByRole("group", { name: "From item" }).locator("input[value='organisation']").focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("group", { name: "From item" }).locator("input:checked")).toHaveValue("organisation");
+  await page.getByRole("group", { name: "To item" }).locator("input[value='depot']").focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("group", { name: "To item" }).locator("input:checked")).toHaveValue("depot");
   await page.getByRole("button", { name: "Add", exact: true }).focus();
   await page.keyboard.press("Enter");
   const chooser = page.getByRole("complementary", { name: "A link between two items" });

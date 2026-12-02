@@ -73,8 +73,12 @@ async function act(w: World, html: string, fields: Record<string, string>): Prom
 }
 const gateOf = (html: string): string[] =>
   [...(/<ul class="govuk-list govuk-list--bullet pipeline-editor__gate">([\s\S]*?)<\/ul>/.exec(editorOf(html))?.[1] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => decode(m[1] as string));
-const optionsOf = (html: string, name: string): string[] =>
-  [...(new RegExp(`<select class="govuk-select" id="[^"]*" name="${name}"[^>]*>([\\s\\S]*?)</select>`).exec(editorOf(html))?.[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => decode(m[1] as string));
+// A choice among few is radios, among many a select (REQ-006; batch 1, slice 17): its choices either way, in order.
+const optionsOf = (html: string, name: string): string[] => {
+  const select = new RegExp(`<select class="govuk-select" id="[^"]*" name="${name}"[^>]*>([\\s\\S]*?)</select>`).exec(editorOf(html));
+  if (select) return [...(select[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => decode(m[1] as string));
+  return [...editorOf(html).matchAll(new RegExp(`<input class="govuk-radios__input" id="[^"]*" name="${name}" type="radio" value="([^"]*)"`, "g"))].map((m) => decode(m[1] as string));
+};
 
 const empty = (): Person => editor({ pipelines: [supplierOrders({ pipeline: EMPTY_GRAPH, row_template: null })] });
 
@@ -277,7 +281,7 @@ describe("editing a pipeline by form on the GOV.UK tree (Scenario PE)", () => {
     const page = (await act(w, (await w.get(EDIT)).text, { action: "open:filter_open" })).text;
     const text = textOf(editorOf(page));
     expect(text).not.toMatch(/\brecipe/i);
-    for (const label of ["Add to the pipeline", "Apply step settings", "Remove selected", "Save the pipeline", "Discard changes"]) expect(editorOf(page)).toContain(label);
+    for (const label of ["Add to the pipeline", "Apply step settings", "Remove from the canvas", "Save the pipeline", "Discard changes"]) expect(editorOf(page)).toContain(label);
   });
 
   it("PE18: a save of a pipeline someone changed since editing began is refused in words before anything is sent, the copy kept", async () => {

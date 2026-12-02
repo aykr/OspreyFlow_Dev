@@ -71,7 +71,7 @@ export const TARGET_WORDS = {
   notALinkType: "That link type is not one the domain model allows between these two items.",
   modelUnreadable: "The domain model's types could not be read just now, so no item can be added. Try again in a few minutes.",
   stepsSavedOnly: "The pipeline's steps were saved; its items and links were not.",
-  removeItem: "Remove selected",
+  removeItem: "Remove from the canvas",
   linkFromTo: (type: string, from: string, to: string) => `${type}: ${from} to ${to}`,
 } as const;
 

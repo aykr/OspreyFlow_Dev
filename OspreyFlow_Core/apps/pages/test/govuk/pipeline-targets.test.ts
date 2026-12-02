@@ -59,8 +59,12 @@ async function act(w: World, html: string, fields: Record<string, string>): Prom
   const res = await w.post("/studio/pipelines", { ...carried(html), ...fields });
   return { status: res.status, text: res.text, ...(res.headers["location"] ? { location: String(res.headers["location"]) } : {}) };
 }
-const optionsOf = (html: string, name: string): string[] =>
-  [...(new RegExp(`<select class="govuk-select" id="[^"]*" name="${name}"[^>]*>([\\s\\S]*?)</select>`).exec(editorOf(html))?.[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => decode(m[1] as string));
+// A choice among few is radios, among many a select (REQ-006; batch 1, slice 17): its choices either way, in order.
+const optionsOf = (html: string, name: string): string[] => {
+  const select = new RegExp(`<select class="govuk-select" id="[^"]*" name="${name}"[^>]*>([\\s\\S]*?)</select>`).exec(editorOf(html));
+  if (select) return [...(select[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => decode(m[1] as string));
+  return [...editorOf(html).matchAll(new RegExp(`<input class="govuk-radios__input" id="[^"]*" name="${name}" type="radio" value="([^"]*)"`, "g"))].map((m) => decode(m[1] as string));
+};
 const radiosOf = (html: string, name: string): { value: string; checked: boolean }[] =>
   [...editorOf(html).matchAll(new RegExp(`<input class="govuk-radios__input" id="[^"]*" name="${name}" type="radio" value="([^"]*)"( checked)?[^>]*>`, "g"))].map((m) => ({ value: m[1] as string, checked: m[2] !== undefined }));
 const puts = (w: World, path: string) => w.conduit.calls.filter((c) => c.method === "PUT" && c.path === path);

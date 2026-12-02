@@ -1,7 +1,7 @@
 // Batch 1's new Studio actions by keyboard, with scripts on (`CLAUDE.md` rule 13: each new action's author adds its own step):
 // an entity type and a link type added on the Model step (slice 1, ruling R9); Add a pipeline on the map (slice 3); the chosen
 // pipeline's tabs (slice 5) and its database commands opened and closed (ADR-003 Amendment 2, rulings R6 and R22); Back to the
-// dataset map from the editor (slice 8); the loaded files registered in one step (slice 7b); the Model step's starting point (slice 15). On the GOV.UK service of `../studioServer.ts`, against the fake Conduit.
+// dataset map from the editor (slice 8); the loaded files registered in one step (slice 7b); the Model step's starting point (slice 15); the editor's window (slice 17). On the GOV.UK service of `../studioServer.ts`, against the fake Conduit.
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -166,6 +166,26 @@ test.describe("batch 1's Studio actions by keyboard", () => {
       },
       MODEL_PERSON,
     );
+  });
+
+  test("PW6 (KB8): a step's window opened by Enter shows its preview, and its folded definition opens by Enter to the definition's link", async ({ page }) => {
+    const service = await startEditorService(assets);
+    try {
+      await openStudio(page, service.base, `/studio/pipelines?case=${CASE_ID}&pipeline=${PIPELINE_ID}&view=edit`);
+      await page.locator("#editor .pipeline-editor__steps button[value='open:filter_open']").focus();
+      await page.keyboard.press("Enter");
+      const box = page.locator("aside.pipeline-drawer#drawer");
+      await expect(box.getByRole("heading", { name: "Preview at this step" })).toBeVisible();
+      // The definition follows the window's last button, Remove from the canvas.
+      await box.getByRole("button", { name: "Remove from the canvas" }).focus();
+      await page.keyboard.press("Tab");
+      await expect(box.locator("summary", { hasText: "Definition" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+      await expect(box.getByRole("link", { name: "Open the pipeline's definition" })).toBeFocused();
+    } finally {
+      await service.stop();
+    }
   });
 
   test("KB5 (PE-B1): Enter on Back to the dataset map in the editor returns to the map, the pipeline chosen", async ({ page }) => {

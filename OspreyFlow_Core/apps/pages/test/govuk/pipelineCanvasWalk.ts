@@ -203,8 +203,9 @@ export async function canvasTargetsScriptsOffWalk(page: Page, base: string): Pro
   await expect(page.getByRole("complementary", { name: /^Settings of / })).toBeVisible();
   await expect(page.locator("#editor").getByRole("status")).toHaveText("Added an Organisation.");
   await page.getByLabel("What to add").selectOption("link");
-  await page.getByLabel("From item", { exact: true }).selectOption("org");
-  await page.getByLabel("To item", { exact: true }).selectOption("depot");
+  // A choice among few is radios (REQ-006; batch 1, slice 17).
+  await page.getByRole("group", { name: "From item" }).locator("input[value='org']").check();
+  await page.getByRole("group", { name: "To item" }).locator("input[value='depot']").check();
   await page.getByRole("button", { name: "Add", exact: true }).focus();
   await page.keyboard.press("Enter");
   const link = page.getByRole("complementary", { name: "A link between two items" });
