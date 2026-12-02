@@ -323,8 +323,10 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
     edits = caseList?.status === 200 ? editsIn(caseList.json, caseId) : undefined;
   }
   const mayDefine = proposes && edits === true;
+  // With a link open in the inspector (scripts off), the way to define a type for that link: its ends are then chosen on the form.
+  const defineForLink = mayDefine && inspect !== null && "link" in inspect ? `${defineHref(caseId)}&link=${encodeURIComponent(inspect.link)}` : undefined;
   const tools = graphTools(caseId, { mayTrace: Array.isArray(held) && held.includes("trace_ownership"), mayDefine });
-  const view = { kind: "live", heading: LIVE_WORDS.title(name), name, views, toCase, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, error: drawn.error, errorHref, strictness: section, tools, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
+  const view = { kind: "live", heading: LIVE_WORDS.title(name), name, views, toCase, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, error: drawn.error, errorHref, strictness: section, tools, defineForLink, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
   res.status(drawn.status ?? refusedPost?.status ?? 200).render("live-graph", context(title, view, { pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, ...frame }));
 }
 

@@ -274,6 +274,7 @@
 </div>
 {% elif part == "inspector" %}
 {{ drawInspector(inspector, inspectorWords, csrfToken) }}
+{% if view.defineForLink %}<p id="inspector-define"><a href="{{ view.defineForLink }}">{{ words.defineForLink }}</a></p>{% endif %}
 {% else %}<p>{{ slots[part] or panelWords.empty }}</p>
 {% endif %}{% endcall %}
 <p id="live-graph-scripts-off">{{ words.needsScripts }} {{ words.withoutScripts }} <a href="{{ view.viewsHref }}">{{ words.openSaved }}</a> {{ words.asTables }}</p>
