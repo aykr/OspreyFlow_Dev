@@ -371,10 +371,12 @@ def _materialise(ctx: Path, copies: list[tuple[list[str], str, bool]]) -> None:
     for name, folder in (("glass-shared", "packages/glass-shared"), ("pages", "apps/pages")):
         if (ctx / folder).is_dir():
             (own / name).symlink_to(ctx / folder)
-    # The stage's `npm ci` also makes a workspace's own `node_modules` where the lock nests a dependency under it: since D3 the
-    # lock puts `@sigma/export-image` and `sigma` under `apps/pages/node_modules` alone (review M6, 2 December 2026). The
-    # `.dockerignore` keeps the checkout's out of `COPY apps/pages`, so the stage's own survives that COPY. Each workspace whose
-    # manifest the stage copies before its `npm ci` gets its nested folder here, linked entry by entry as the root's is.
+    # The stage's `npm ci` also makes a workspace's own `node_modules` where the lock nests a
+    # dependency under it: since D3 the lock puts `@sigma/export-image` and `sigma` under
+    # `apps/pages/node_modules` alone (review M6, 2 December 2026). `.dockerignore` keeps the
+    # checkout's out of `COPY apps/pages`, so the stage's own survives that COPY. Each workspace
+    # whose manifest the stage copies before its `npm ci` gets its nested folder here, linked entry
+    # by entry as the root's is.
     workspaces = [
         source.removesuffix("/package.json")
         for sources, _destination, other in copies

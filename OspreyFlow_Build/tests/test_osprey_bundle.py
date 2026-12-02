@@ -168,7 +168,8 @@ def test_build_bundle_with_images_archives_every_service(
     )
 
     assert "images/api.tar" in manifest.image_archives
-    # The page service serves the Glass since 0.7.5's D3 deleted the React workspace: no workspace image is archived.
+    # The page service serves the Glass since 0.7.5's D3 deleted the React workspace: no
+    # workspace image is archived.
     assert "images/pages.tar" in manifest.image_archives
     assert "images/workspace.tar" not in manifest.image_archives
     assert (tmp_path / "staging" / "images" / "api.tar").is_file()

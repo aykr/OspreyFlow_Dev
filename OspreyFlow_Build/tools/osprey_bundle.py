@@ -35,8 +35,8 @@ ADR-035 §C2's own "An assertion on the packaging step, failing the build."
 carries**, at `/app/docs` (`DOCS_IN_IMAGE`) — item 3's own "into both the tarball and the workspace
 image at `/docs`", read for 0.7.5 as the pages image, which serves the Glass since D3 deleted the
 React workspace (the page service does not yet serve `/docs` itself: the tarball's `docs-site/` is
-the copy a reader opens) — via `_docker_build_docs_layer`, whose build context is the rendered `docs-site/`
-directory alone, never the repository root, so the new layer can only ever contain what
+the copy a reader opens) — via `_docker_build_docs_layer`, whose build context is the rendered
+`docs-site/` directory alone, never the repository root, so the new layer can only ever contain what
 `doc_site.render_doc_site` already wrote and already checked clean.
 
 No `osprey` CLI yet (`CLAUDE.md`'s own Conventions) — a plain, directly-runnable script, the same
