@@ -24,6 +24,7 @@ import { CLOSING_REASONS } from "@ospreyflow/glass-shared";
 import type { AlertExplanation } from "../../../../packages/schemas/generated/AlertExplanation.js";
 import { PAGES } from "../../server/pageList.js";
 import { build } from "../support/build.js";
+import { checkPage } from "../kit/pageRules.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
@@ -473,5 +474,12 @@ describe("an alert's own page (the govuk tree)", () => {
     walk(ALERT_WORDS);
     for (const leaf of leaves.filter((l) => l.length > 6)) expect(template, `the template writes ${leaf} again`).not.toContain(leaf);
     expect(read("server", "views", "alertWords.ts")).not.toMatch(/\b(color|center|organization|behavior|analyze|catalog|gray)\b/i);
+  });
+
+  it("B4P4: batch 4 (0.7.5): an alert's own page passes every every-page rule (the kit's checkPage)", async () => {
+    const w = await world();
+    const res = await (await w.as("official-analyst")).get(pageUrl(CLAIMED));
+    expect(res.status).toBe(200);
+    await checkPage({ html: res.text, url: pageUrl(CLAIMED) });
   });
 });

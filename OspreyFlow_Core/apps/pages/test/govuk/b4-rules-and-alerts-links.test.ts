@@ -8,6 +8,7 @@ import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { closeAll, openPage } from "../kit/page.js";
+import { checkPage } from "../kit/pageRules.js";
 import { follow } from "../kit/scriptsOff.js";
 
 afterEach(closeAll);
@@ -70,5 +71,14 @@ describe("batch 4: Rules and alerts' pages link to each other", () => {
     expect([watches.url, watches.status]).toEqual([WATCHES, 200]);
     const back = await follow(watches, "Alerts");
     expect([back.url, back.status]).toEqual([QUEUE, 200]);
+  });
+
+  it("B4P5 (REQ-040, REQ-041): an inventory with nothing in it says so and links to a new rule, with no filter form, and passes every every-page rule", async () => {
+    const page = await openPage(RULES, { recording: REC });
+    expect(page.status).toBe(200);
+    expect(page.text).toContain("No rule or watch raises alerts in this case yet.");
+    expect(page.html).toMatch(/<p class="[^"]*app-empty[^"]*">No rule or watch raises alerts in this case yet\. <a [^>]*href="\/rules\?case=case-b4&amp;new=1">Write a new rule<\/a>/);
+    expect(page.html).not.toMatch(/<form method="get" action="\/rules"/);
+    await checkPage(page);
   });
 });

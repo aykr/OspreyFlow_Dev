@@ -32,6 +32,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
+import { checkPage } from "../kit/pageRules.js";
 import { FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
@@ -354,5 +355,12 @@ describe("held rows on the GOV.UK rules page", () => {
   it("RU38: the keyboard's order and scripts off are walked by their own specs", () => {
     expect(read(PAGES_DIR, "test", "govuk", "keyboard", "rules.spec.ts")).toContain("RUK6");
     expect(read(PAGES_DIR, "test", "govuk", "scripts-off", "rules.spec.ts")).toContain("RUO3");
+  });
+
+  it("B4P3: batch 4 (0.7.5): the held rows pass every every-page rule (the kit's checkPage)", async () => {
+    const v = await visit();
+    const res = await v.get(PAGE);
+    expect(res.status).toBe(200);
+    await checkPage({ html: res.text, url: PAGE });
   });
 });

@@ -34,6 +34,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { NOT_FOUND } from "../../server/views/notFoundWords.js";
 import { RULES_WORDS } from "../../server/views/rulesWords.js";
 import { testClock } from "../support/clock.js";
+import { checkPage } from "../kit/pageRules.js";
 import { FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
@@ -399,5 +400,14 @@ describe("what raises alerts (the govuk tree)", () => {
     expect(words(res.text)).toContain(RULES_WORDS.noSources);
     expect(tableOf(res.text, "rules__table")).toBe("");
     expect(rowsOf(res.text, "rules__lists")).toHaveLength(3);
+  });
+
+  it("B4P1: batch 4 (0.7.5): what raises alerts, unfiltered and filtered to nothing, passes every every-page rule (the kit's checkPage)", async () => {
+    const v = await visit();
+    for (const path of [page(), page("&name=nothing-is-called-this")]) {
+      const res = await v.get(path);
+      expect(res.status, path).toBe(200);
+      await checkPage({ html: res.text, url: path });
+    }
   });
 });
