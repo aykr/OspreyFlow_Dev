@@ -732,9 +732,12 @@ describe("the alert queue page (the govuk tree)", () => {
     }
     const order = (html: string): string[] => focusable(html).map((s) => `${s.tag}: ${s.text}`);
     const rows = queueOf("wing", "official-analyst");
-    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    // Batch 4 (0.7.5): Rules and alerts' places come after the heading (the F1 look's finding 2).
+    const places = ["a: What raises alerts", "a: Watches and hotlists", "a: Reports"];
+    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...places, ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     expect(order(list.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
-    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, "/account", ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/", ...FOOTER_HREFS]);
+    const placeHrefs = ["/rules?case=case-wing", "/watches?case=case-wing", "/reports?case=case-wing"];
+    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, "/account", ...placeHrefs, ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/", ...FOOTER_HREFS]);
   });
 
   it("AQ10: the route is in the tree's list and in its table of pages, the govuk tree serves it", async () => {

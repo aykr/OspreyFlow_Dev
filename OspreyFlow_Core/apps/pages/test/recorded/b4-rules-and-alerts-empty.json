@@ -1,12 +1,97 @@
 {
   "about": "Batch 4: one case with nothing yet in Rules and alerts: no alert, no rule or watch, no screening list, no watched pattern, no saved pattern, no hotlist. Synthetic.",
   "answers": [
-    { "request": "GET /v1/investigations", "status": 200, "body": [{ "id": "case-b4", "name": "Harbour inquiry" }] },
-    { "request": "GET /v1/investigations/case-b4/alert-queue", "status": 200, "body": [] },
-    { "request": "GET /v1/investigations/case-b4/alert-sources", "status": 200, "body": { "sources": [] } },
-    { "request": "GET /v1/screening-lists", "status": 200, "body": { "lists": [] } },
-    { "request": "GET /v1/investigations/case-b4/monitors", "status": 200, "body": { "monitors": [] } },
-    { "request": "GET /v1/investigations/case-b4/patterns", "status": 200, "body": { "patterns": [] } },
-    { "request": "GET /v1/investigations/case-b4/hotlists", "status": 200, "body": { "hotlists": [], "audience_default": "only_me", "audience_editable": true } }
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "case-b4",
+          "name": "Harbour inquiry"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-queue",
+      "status": 200,
+      "body": []
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-sources",
+      "status": 200,
+      "body": {
+        "sources": []
+      }
+    },
+    {
+      "request": "GET /v1/screening-lists",
+      "status": 200,
+      "body": {
+        "lists": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/monitors",
+      "status": 200,
+      "body": {
+        "monitors": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/patterns",
+      "status": 200,
+      "body": {
+        "patterns": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/hotlists",
+      "status": 200,
+      "body": {
+        "hotlists": [],
+        "audience_default": "only_me",
+        "audience_editable": true
+      }
+    },
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": {
+        "id": "sub-kit-b4",
+        "clearance": "OFFICIAL",
+        "org_unit": "unit-1",
+        "roles": [
+          "analyst",
+          "rule_author"
+        ],
+        "receivable_handling_codes": []
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "read_alert_queue",
+          "triage_alerts",
+          "author_rules",
+          "keep_watches",
+          "investigate",
+          "read_reports"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
   ]
 }

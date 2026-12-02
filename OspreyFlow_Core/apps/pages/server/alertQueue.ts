@@ -26,6 +26,7 @@
 import { safeReturnTo } from "./loginState.js";
 import { refusalWords } from "./views/studioWords.js";
 import { answerRefusal } from "./rulesRefused.js";
+import { showRulesAndAlerts } from "./rulesAndAlerts.js";
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
@@ -123,6 +124,7 @@ async function alertQueueGet(req: Request, res: Response): Promise<void> {
     else draw(res, 200, { kind: "cases", cases: caseLinks(cases) });
     return;
   }
+  showRulesAndAlerts(req, res, caseId, "alerts");
   // The queue and the case's name, as the person, at once: the name is for the caption and the Case column and decides nothing.
   const [queue, cases] = await Promise.all([readAs(conduit, v1("investigations", caseId, "alert-queue"), filters.sent), readAs(conduit, v1("investigations"))]);
   if (queue.status === 401 || cases.status === 401) return ended(req, res, queue.status === 401 ? queue.json : cases.json);

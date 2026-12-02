@@ -11,6 +11,7 @@
 </div>
 {% endif %}
 <h1>{{ words.title }}</h1>
+{% include "rules-and-alerts-nav.njk" %}
 {% if view.said %}<p role="status">{{ view.said }}</p>
 {% endif %}{% if view.problem %}<p role="alert">{{ view.problem }}</p>
 {% endif %}

@@ -30,7 +30,8 @@ import { FILTERED, RULES_PATH, RULES_WORDS, filtered, readLists, readSources, ru
 import type { FilterKey } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { heldGet, heldPost } from "./heldRows.js";
-import { draftGet, framePost, newRuleGet } from "./ruleDraft.js";
+import { showRulesAndAlerts } from "./rulesAndAlerts.js";
+import { draftGet, framePost, newRuleGet, newRuleHref } from "./ruleDraft.js";
 import { changesGet, ruleGet, ruleHref } from "./rule.js";
 
 interface Settings {
@@ -113,11 +114,13 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
   const lists = readLists(answers[1]?.json);
   if (rows === undefined || lists === undefined) return unreadable(res, settings);
   const filters = filtersOf(req);
+  showRulesAndAlerts(req, res, caseId, "rules");
   const watches = servedPaths(req).has("/watches") ? `/watches?case=${encodeURIComponent(caseId)}` : undefined;
   const shown = filtered(rows, filters).map((row) => ({ ...row, href: row.isWatch ? watches : ruleHref(caseId, row.id) }));
   draw(res, 200, {
     kind: "inventory",
     caseId,
+    newRuleHref: newRuleHref(caseId),
     action: RULES_PATH,
     filters: FILTERED.map(({ key, label }) => ({ key, label: RULES_WORDS.filterLabel(label), value: filters[key] ?? "" })),
     filtering: Object.keys(filters).length > 0,

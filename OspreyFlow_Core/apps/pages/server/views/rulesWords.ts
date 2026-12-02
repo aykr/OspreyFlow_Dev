@@ -75,6 +75,7 @@ export const RULES_WORDS = {
   syntheticOnly: (note: string | undefined): string => `Synthetic lists only: ${note ?? "a real copy of this list is not read"}.`,
   unreadable: "What raises alerts could not be read just now. Nothing is shown. Try again in a few minutes.",
   back: "Back to Home",
+  newRule: "Write a new rule",
 } as const;
 
 export const rulesHref = (caseId: string): string => `${RULES_PATH}?case=${encodeURIComponent(caseId)}`;

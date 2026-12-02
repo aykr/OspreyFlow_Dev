@@ -7,7 +7,9 @@
 {% block content %}
 <h1>{{ words.title }}</h1>
 {% if view.kind == "inventory" %}
+{% include "rules-and-alerts-nav.njk" %}
 <p>{{ words.lede }}</p>
+<p><a href="{{ view.newRuleHref }}">{{ words.newRule }}</a></p>
 <form method="get" action="{{ view.action }}" class="rules__filters" novalidate>
 <input type="hidden" name="case" value="{{ view.caseId }}">
 <fieldset class="govuk-fieldset">

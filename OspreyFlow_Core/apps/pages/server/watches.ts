@@ -23,6 +23,7 @@ import { identifier } from "./plainName.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { answerRefusal } from "./rulesRefused.js";
 import { refusalWords } from "./views/studioWords.js";
+import { showRulesAndAlerts } from "./rulesAndAlerts.js";
 import { EVERY, WATCHES_WORDS, WEEKDAYS, readHotlists, readMonitors, readPatterns } from "./views/watchesWords.js";
 
 interface Settings {
@@ -86,6 +87,7 @@ async function drawPage(req: Request, res: Response, caseId: string, conduit: Co
     settings.log("pages: watches: the watches could not be read (502)");
     return draw(res, 502, { kind: "unreadable" });
   }
+  showRulesAndAlerts(req, res, caseId, "watches");
   const done = typeof req.query["done"] === "string" && Object.hasOwn(WATCHES_WORDS.done, req.query["done"]) ? WATCHES_WORDS.done[req.query["done"]] : undefined;
   const problem = typeof req.query["problem"] === "string" && Object.hasOwn(WATCHES_WORDS.problems, req.query["problem"]) ? WATCHES_WORDS.problems[req.query["problem"]] : undefined;
   draw(res, status, {

@@ -9,6 +9,7 @@
 <ul class="govuk-error-summary__list">{% for e in q.filters.errors %}<li><a href="#filter-older_than_days">{{ e }}</a></li>{% endfor %}</ul>
 </div>
 {% endif %}<h1>{{ words.title }}</h1>
+{% include "rules-and-alerts-nav.njk" %}
 {% if q.filters %}<form method="get" action="/alert-queue" novalidate>
 <input type="hidden" name="case" value="{{ q.filters.caseId }}">
 <input type="hidden" name="from" value="form">
