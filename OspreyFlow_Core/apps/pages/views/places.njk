@@ -1,0 +1,13 @@
+{#- The launcher (0.7.5 foundation, slice H5): a page of the places, each one the person's rights open, by its task name, with what it
+    is for. -#}
+{% extends "layout.njk" %}
+{% from "ui/tiles.njk" import tiles %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% block content %}
+<h1>{{ words.placesTitle }}</h1>
+{% if tiles === null %}<p role="alert">{{ words.rightsUnread }}</p>
+{% elif not tiles.length %}{{ emptyState({ text: words.noPlace }) }}
+{% else %}<p>{{ words.placesLead }}</p>
+{{ tiles({ items: tiles }) }}
+<p><a href="/needs-you">{{ words.needsYouTitle }}</a></p>
+{% endif %}{% endblock %}

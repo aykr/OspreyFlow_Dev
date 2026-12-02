@@ -271,7 +271,7 @@ describe("the layout", () => {
       expect.arrayContaining([
         "apps/pages/views/layout.njk",
         "packages/themes/govuk/frame.njk",
-        "apps/pages/tree-govuk/home.njk",
+        "apps/pages/views/home.njk",
         "apps/pages/tree-govuk/error.njk",
         "apps/pages/tree-govuk/help.njk",
       ]),

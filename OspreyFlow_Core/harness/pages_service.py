@@ -82,6 +82,11 @@ def frame_environment(config: OspreyConfig) -> dict[str, str]:
         # The protective marking strip's floor (slice SB2; ADR-115 decision 2): always set, the
         # deployment's own or its scheme's lowest, and a value outside the scheme refused here.
         "OSPREY_PAGES_MARKING": marking_floor(config),
+        # The Welcome before sign-in (0.7.5, slice H4; ADR-115 decision 8): its About section's switch, written only when off, and
+        # the organisation's own help and status addresses, each only when set.
+        "OSPREY_PAGES_WELCOME_ABOUT": None if config.welcome.about else "0",
+        "OSPREY_PAGES_ACCOUNT_HELP": config.welcome.account_help,
+        "OSPREY_PAGES_SERVICE_STATUS": config.welcome.service_status,
     }
     return {name: value.replace("$", "$$") for name, value in named.items() if value is not None}
 

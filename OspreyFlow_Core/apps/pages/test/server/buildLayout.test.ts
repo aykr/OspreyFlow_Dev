@@ -62,7 +62,7 @@ describe("the build's layout", () => {
     for (const path of [
       "server/main.js",
       "server/app.js",
-      "tree-govuk/home.njk",
+      "views/home.njk",
       "views/layout.njk",
       "FUNCTIONS.yaml",
       "assets/manifest.json",
@@ -110,7 +110,9 @@ describe("the build's layout", () => {
 
 describe("the build's GOV.UK tree steps (slice GR2a)", () => {
   it("writes the GOV.UK tree's templates, and a Help page's words that import no workspace package", () => {
-    for (const file of ["help.njk", "home.njk", "error.njk", "routes.yaml"]) {
+    // Home moved to the pack-neutral views/ in 0.7.5 (slice H2).
+    expect(existsSync(join(out, "views", "home.njk")), "views/home.njk").toBe(true);
+    for (const file of ["help.njk", "error.njk", "routes.yaml"]) {
       expect(existsSync(join(out, "tree-govuk", file)), file).toBe(true);
     }
     // The layout (0.7.5, S3): `views/layout.njk`, searched first, which is the pack's frame, copied beside the pack's components.

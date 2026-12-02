@@ -20,7 +20,8 @@
 {% else %}<ul>
 {% for item in view.needs.items %}<li>{% if item.href %}<a href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>
 {% endfor %}</ul>
-{% endif %}</section>
+{% endif %}<p><a href="/needs-you">{{ words.needsYouAll }}</a></p>
+</section>
 {% endif %}
 <h2 id="recent-cases">{{ words.recent }}</h2>
 {% if view.recent === null %}<p>{{ words.casesUnread }}</p>

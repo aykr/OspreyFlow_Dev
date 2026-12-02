@@ -4,6 +4,7 @@
  * in-memory store and a fake identity provider; `main.ts` builds it with Valkey.
  */
 import { aboutHandler } from "./about.js";
+import { needsYouGet, placesGet, welcomeGet } from "./frontDoor.js";
 import { DEFAULT_PACK, packTemplateFolders } from "./pack.js";
 import express from "express";
 import type { ErrorRequestHandler, Express, Request, Response, Router } from "express";
@@ -532,6 +533,12 @@ export function createApp(deps: AppDeps): Express {
 
   // The GOV.UK tree's Home (slice HM1) reads the person's places and figures.
   const govukHome = tree === "govuk" ? homeHandler(servedRoutes(deps.treeDir ?? treeFolder(tree))) : undefined;
+  // The Welcome's settings (0.7.5, slice H4), the deployment's own, the same for everyone.
+  app.locals["welcome"] = {
+    about: deps.frame?.welcomeAbout !== false,
+    ...(deps.frame?.accountHelp === undefined ? {} : { accountHelp: deps.frame.accountHelp }),
+    ...(deps.frame?.serviceStatus === undefined ? {} : { serviceStatus: deps.frame.serviceStatus }),
+  };
   app.get("/", (req, res, next) => {
     if (govukHome) {
       govukHome(req, res).catch(next);
@@ -548,6 +555,17 @@ export function createApp(deps: AppDeps): Express {
 
   // About this service (0.7.5, REQ-062): the one page that names the product.
   if (tree === "govuk") app.get(ABOUT_PATH, aboutHandler);
+  // The front door's pages (0.7.5, slices H3 to H5): Needs you, the launcher, and the Welcome before sign-in, which reads nothing
+  // and shows nothing of anyone's (whether it becomes the landing page for a person with no session waits on the owner, with B8).
+  if (tree === "govuk") {
+    app.get("/welcome", welcomeGet);
+    app.get("/needs-you", (req, res, next) => {
+      needsYouGet(req, res).catch(next);
+    });
+    app.get("/places", (req, res, next) => {
+      placesGet(req, res).catch(next);
+    });
+  }
 
   const unavailable = (res: Response): void => {
     res.status(503).render("error", {

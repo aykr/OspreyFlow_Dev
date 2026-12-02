@@ -118,6 +118,12 @@ export interface FrameSettings {
    * address alone); empty when the deployment sets none, which is off gov.uk. Never a request's `Host` header.
    */
   govukIdentity?: { publicHost: string };
+  /** `welcome.about` (0.7.5, slice H4): the Welcome's About section; on unless `OSPREY_PAGES_WELCOME_ABOUT` is 0. */
+  welcomeAbout?: boolean;
+  /** `welcome.account_help`: an http(s) address where people get help with their account (`OSPREY_PAGES_ACCOUNT_HELP`). */
+  accountHelp?: string;
+  /** `welcome.service_status`: an http(s) address saying whether the service is up (`OSPREY_PAGES_SERVICE_STATUS`). */
+  serviceStatus?: string;
   /**
    * `OSPREY_PAGES_MARKING`: the deployment's protective marking (`harness/site.py`'s `marking_floor`: `governance.marking`, or the
    * handling scheme's lowest; slice SB2, ADR-115 decision 2). The strip shows it on a page with no case data, and never anything below
@@ -383,7 +389,27 @@ function frameSettings(env: NodeJS.ProcessEnv): FrameSettings {
     throw new Error("OSPREY_PAGES_GOVUK_IDENTITY must be 1 or true for on, or 0, false or left out for off");
   }
   const on = identity !== undefined && ["1", "true"].includes(identity.trim().toLowerCase());
+  // The Welcome's settings (0.7.5, slice H4): the About section's switch, and two http(s) addresses of the organisation's own.
+  const about = env["OSPREY_PAGES_WELCOME_ABOUT"];
+  if (about !== undefined && !["0", "1"].includes(about)) throw new Error("OSPREY_PAGES_WELCOME_ABOUT must be 1 or 0 (or left out, which means 1)");
+  const address = (setting: string): string | undefined => {
+    const raw = env[setting];
+    if (raw === undefined) return undefined;
+    let ok = false;
+    try {
+      ok = ["https:", "http:"].includes(new URL(raw).protocol);
+    } catch {
+      ok = false;
+    }
+    if (!ok) throw new Error(`${setting} must be an http(s) address`);
+    return raw;
+  };
+  const accountHelp = address("OSPREY_PAGES_ACCOUNT_HELP");
+  const serviceStatus = address("OSPREY_PAGES_SERVICE_STATUS");
   return {
+    ...(about === "0" ? { welcomeAbout: false } : {}),
+    ...(accountHelp === undefined ? {} : { accountHelp }),
+    ...(serviceStatus === undefined ? {} : { serviceStatus }),
     ...(organisation === undefined ? {} : { organisation }),
     ...(serviceName === undefined ? {} : { serviceName }),
     phase,

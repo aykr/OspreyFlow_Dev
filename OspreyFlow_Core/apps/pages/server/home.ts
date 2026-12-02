@@ -42,6 +42,7 @@ export const HOME_WORDS = {
   columns: ["Case", "Your level", "Entities", "Created"],
   figureUnread: "Its figures could not be read just now.",
   needsYou: "Needs you",
+  needsYouAll: "See everything that needs you",
   needsYouUnread: "What needs you could not be read.",
 } as const;
 
