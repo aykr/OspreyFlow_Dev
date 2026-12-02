@@ -31,8 +31,10 @@
  * What the page answers:
  *  - a `case` that is not a plain value named once, a `view` named but not a plain value named once, and on a post any other query
  *    value or a body that is none of the page's forms: the 404 page of a path nothing serves, and nothing is asked;
- *  - a read refused (any 4xx but a 401: no level, another unit and no such case are the route's one 404; its 403 for want of the right
- *    to investigate), a view the reader may not see, and a write or an export the Conduit refuses for a right, a level or the case (any
+ *  - a refusal for want of a right (a route's 403 `right_required`, on a read, a save or an export): a 403 naming the right and saying
+ *    to ask an administrator (0.7.5, REQ-044), true of the person whatever the case;
+ *  - a read otherwise refused (any 4xx but a 401: no level, another unit and no such case are the route's one 404), a view the reader
+ *    may not see, and a write or an export the Conduit refuses for a right, a level or the case (any
  *    4xx but a 401 or a 422, and the editor gate's 403 on a save): the same 404 page, with none of the Conduit's words and nothing said
  *    saved; an export refused by the editor gate says "Only an editor of this case can export." (a 403);
  *  - a 401 from any call: the Studio's words, to sign in again;
@@ -82,6 +84,7 @@ import {
 } from "./views/assessmentWords.js";
 import type { Action, Blocked, Evidence, ExportKind, Lists, Problem, Typed, ViewChoice } from "./views/assessmentWords.js";
 import { caseHref } from "./views/casesWords.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 declare module "express-session" {
@@ -138,6 +141,16 @@ const context = (caseId: string, view: unknown, extra: Record<string, unknown> =
 const ended = (res: Response, caseId: string): void =>
   void res.status(401).render("assessment", context(caseId, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
 const unreadable = (res: Response, caseId: string, status = 502): void => void res.status(status).render("assessment", context(caseId, { kind: "unreadable" }));
+/** REQ-044: a refusal for want of a right, naming it, with the way back to the case; true of the person whatever the case. */
+const needsRight = (res: Response, caseId: string, right: string): void => {
+  const doing = (ASSESSMENT_WORDS.rightDoing as Record<string, string>)[right] ?? ASSESSMENT_WORDS.rightDoingOther;
+  res.status(403).render("assessment", context(caseId, { kind: "right" }, { title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, doing, { text: ASSESSMENT_WORDS.toCase, href: caseHref(caseId) }) }));
+};
+/** A refusal: the right named when it is one (REQ-044), otherwise the page of a path nothing serves. */
+const refuse = (res: Response, caseId: string, reply: Reply): void => {
+  const right = rightRequired(reply.status, reply.json);
+  return right === undefined ? notFound(res) : needsRight(res, caseId, right);
+};
 /** A write, or an export, that was not carried out: said, with the way back to the page. */
 const notDone = (res: Response, caseId: string, viewId: string | undefined, exporting: boolean, status = 502): void =>
   void res.status(status).render(
@@ -255,7 +268,7 @@ async function readOne(res: Response, conduit: Conduit, caseId: string, path: st
     return { answered: true };
   }
   if (reply !== undefined && refused(reply) && !soft) {
-    notFound(res);
+    refuse(res, caseId, reply);
     return { answered: true };
   }
   if (soft) return undefined;
@@ -304,18 +317,13 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
     said = ASSESSMENT_WORDS.done[done.done];
     delete req.session.assessmentDone;
   }
-  const problems =
-    over === undefined
-      ? []
-      : [
-          ...over.problems.map((p) => ({ text: p.text, href: p.href })),
-          ...(over.pageProblem ? [{ text: over.pageProblem, href: over.typed.action === "export" ? "#export" : "#record" }] : []),
-          // A blocked export is said in the error summary too, linked to the export's section, where its items are named.
-          ...(over.blocked ? [{ text: over.blocked.intro, href: "#export" }] : []),
-        ];
+  // The error summary links only to fields, each said at its field too (REQ-008). A problem with the whole form, and a blocked export,
+  // are said above the page in plain words with what to do (0.7.5 batch 3, slice A1: they were summary lines linked to a heading).
+  const problems = over === undefined ? [] : over.problems.map((p) => ({ text: p.text, href: p.href }));
+  const formProblem = over?.pageProblem ?? over?.blocked?.intro;
   res.status(over?.status ?? 200).render(
     "assessment",
-    context(caseId, { kind: "page", lists, forms }, { said, problems, title: problems.length > 0 || over?.blocked ? `${ASSESSMENT_WORDS.errorPrefix} ${ASSESSMENT_WORDS.title}` : ASSESSMENT_WORDS.title }),
+    context(caseId, { kind: "page", lists, forms }, { said, problems, formProblem, title: problems.length > 0 || formProblem !== undefined ? `${ASSESSMENT_WORDS.errorPrefix} ${ASSESSMENT_WORDS.title}` : ASSESSMENT_WORDS.title }),
   );
 }
 
@@ -403,8 +411,8 @@ async function recordPost(req: Request, res: Response, conduit: Conduit, caseId:
     const problem = refusalOf(typed, reply.json);
     return drawPage(req, res, conduit, caseId, viewId, problem === undefined ? { status: 422, typed, problems: [], pageProblem: ASSESSMENT_WORDS.refusedWrite } : { status: 422, typed, problems: [problem] });
   }
-  // No right, below Editor, no level, another unit, no such case: a page that is not there, and nothing said saved.
-  notFound(res);
+  // No right: named (REQ-044). Below Editor, no level, another unit, no such case: a page that is not there, and nothing said saved.
+  refuse(res, caseId, reply);
 }
 
 /** The export (slice AE2): the selection and what the file needs read afresh, one `POST …/export`, and its `200` answered with the file. */
@@ -419,7 +427,7 @@ async function exportPost(req: Request, res: Response, conduit: Conduit, caseId:
   const opened = await ask(conduit, { path: v1("investigations", caseId, "views", viewId) });
   if (opened?.status === 401) return ended(res, caseId);
   if (opened?.status === 409) return drawPage(req, res, conduit, caseId, viewId, { status: 422, typed, problems: [], pageProblem: ASSESSMENT_WORDS.exportTooLarge });
-  if (opened !== undefined && refused(opened)) return notFound(res);
+  if (opened !== undefined && refused(opened)) return refuse(res, caseId, opened);
   const selection = opened?.status === 200 ? selectionOf(opened.json) : undefined;
   if (selection === undefined) return failed();
   if (selection.items.length === 0) return drawPage(req, res, conduit, caseId, viewId, { status: 422, typed, problems: [], pageProblem: ASSESSMENT_WORDS.exportEmpty });
@@ -467,12 +475,15 @@ async function exportPost(req: Request, res: Response, conduit: Conduit, caseId:
     const blocked = blockedOf(reply.json);
     return drawPage(req, res, conduit, caseId, viewId, blocked === undefined ? { status: 422, typed, problems: [], pageProblem: ASSESSMENT_WORDS.exportRefused } : { status: 422, typed, problems: [], blocked });
   }
+  // The route's right (REQ-044): named.
+  const right = rightRequired(reply.status, reply.json);
+  if (right !== undefined) return needsRight(res, caseId, right);
   // The case's Editor gate (its 403 carries words, not a right): the reader may see the case, so the page says why.
   const detail = (reply.json as { detail?: unknown } | undefined)?.detail;
   if (reply.status === 403 && typeof detail === "string") {
     return void res.status(403).render("assessment", context(caseId, { kind: "editor-only" }, { title: ASSESSMENT_WORDS.editorOnlyTitle, pageHref: assessmentHref(caseId, viewId) }));
   }
-  // No right to export or to override, no level, another unit, no such case: a page that is not there, and nothing exported.
+  // Below Editor without words, no level, another unit, no such case: a page that is not there, and nothing exported.
   notFound(res);
 }
 
