@@ -116,8 +116,10 @@ describe("hotlists on the GOV.UK watches page", () => {
     expect(res.headers["location"]).toMatch(/&added=[A-Za-z0-9._-]+$/);
     expect(writesOf(v)).toEqual([{ method: "POST", url: HOTLISTS, json: { identifier: "07700 900111", review_date: "2027-03-01", audience: "team" } }]);
     const after = await v.get(res.headers["location"] as string);
-    expect(words(after.text)).toContain("07700 900111 is on your hotlists. Its alerts reach whom you chose." // batch 4, REQ-026: the number named);
-    expect(hotlistsOf(after.text).map((r) => r[0])).toContain("07700 900111");
+    // Batch 4, REQ-026: the number named.
+    expect(words(after.text)).toContain("07700 900111 is on your hotlists. Its alerts reach whom you chose.");
+    // Batch 4, REQ-026: the new row is the one marked "Just added".
+    expect(hotlistsOf(after.text).map((r) => r[0])).toContain("07700 900111 Just added");
   });
 
   it("WH14: where the deployment fixes the audience, no audience field is drawn and none is sent", async () => {
