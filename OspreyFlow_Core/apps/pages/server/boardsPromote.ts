@@ -16,7 +16,7 @@
  */
 import { v1 } from "./conduit.js";
 import type { DrawContext } from "./boardsDraw.js";
-import { BOARDS_WORDS, boardHref, promotedSaid, sheetView, unnamed } from "./views/boardsWords.js";
+import { BOARDS_WORDS, boardHref, boardsHref, cannotView, promotedSaid, rightRequired, sheetView, unnamed } from "./views/boardsWords.js";
 import type { BoardView } from "./views/boardsWords.js";
 
 /** The sheet's page a board's address asks for (`&promote=1`): `null` for none, `undefined` for an address none of this page's. */
@@ -31,6 +31,7 @@ async function drawSheet(ctx: DrawContext, ticks: ReadonlySet<string> | undefine
   const reply = await ctx.ask({ path: v1("investigations", ctx.caseId, "boards", ctx.boardId, "promotion-sheet") });
   if (reply === undefined) return ctx.unreadable();
   if (reply.status === 401) return ctx.ended();
+  if (reply.status === 403 && rightRequired(reply.json) !== undefined) return ctx.render(BOARDS_WORDS.cannotPromote, cannotView(BOARDS_WORDS.cannotPromote, reply.json, boardsHref(ctx.caseId)), 403);
   if (reply.status >= 400 && reply.status < 500) return ctx.notFound();
   const sheet = reply.status === 200 ? sheetView(ctx.caseId, ctx.boardId, reply.json, ticks, errors) : undefined;
   if (sheet === undefined) return ctx.unreadable();
@@ -58,7 +59,9 @@ export async function promotePost(ctx: DrawContext): Promise<void> {
   const reply = await ctx.ask({ method: "POST", path: v1("investigations", ctx.caseId, "boards", ctx.boardId, "promotions"), json: { item_ids: ticked } });
   if (reply === undefined) return ctx.unreadable();
   if (reply.status === 401) return ctx.ended();
-  // The right, the level, the board's creator, an item not on the sheet: the board's 404 page.
+  // The right wanting is said, with whom to ask (REQ-044, 0.7.5). The level, the board's creator, an item not on the sheet: the board's 404
+  // page.
+  if (reply.status === 403 && rightRequired(reply.json) !== undefined) return ctx.render(BOARDS_WORDS.cannotPromote, cannotView(BOARDS_WORDS.cannotPromote, reply.json, boardsHref(ctx.caseId)), 403);
   if (reply.status === 403 || reply.status === 404) return ctx.notFound();
   if (reply.status === 409 || reply.status === 422) {
     const code = isObject(reply.json) ? reply.json["error"] : undefined;

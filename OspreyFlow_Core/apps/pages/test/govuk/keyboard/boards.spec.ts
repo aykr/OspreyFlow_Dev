@@ -11,7 +11,7 @@ import { assertAllCovered, registerCovered } from "../../../../provedActions.js"
 import { OFFERED_BOARD_ACTIONS } from "../../../modules/board/move.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { BOARD_TAB_ORDER, CONFIRM_TAB_ORDER, DRAWS, DRAW_BOARD_TAB_ORDER, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, openBoards, withBoards } from "../boardsServer.js";
+import { BOARD_TAB_ORDER, CONFIRM_TAB_ORDER, DRAWS, DRAW_BOARD_TAB_ORDER, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, VIEW_WORLD, openBoards, withBoards } from "../boardsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -28,6 +28,21 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
     if (await target.evaluate((element) => element === document.activeElement)) return;
   }
   throw new Error("Tab never reached the target");
+}
+
+/** With the focus on a radio group (Tab lands on its first radio when none is chosen), the arrow key moves until `choice` is the one
+ * focused, and Space chooses it: a short choice is radios since 0.7.5 (batch 3, REQ-006). */
+async function chooseRadio(page: Page, group: string, choice: string): Promise<void> {
+  const radio = page.getByRole("group", { name: group, exact: true }).getByRole("radio", { name: choice, exact: true });
+  for (let i = 0; i < 10; i += 1) {
+    if (await radio.evaluate((element) => element === document.activeElement)) {
+      await page.keyboard.press("Space");
+      await expect(radio).toBeChecked();
+      return;
+    }
+    await page.keyboard.press("ArrowDown");
+  }
+  throw new Error(`the arrow key never reached ${choice} in ${group}`);
 }
 
 test.describe("the boards page with scripts", () => {
@@ -96,7 +111,7 @@ test.describe("the boards page with scripts", () => {
       await openBoards(page, base);
       expect(await tabOrder(page)).toEqual(DRAW_LIST_TAB_ORDER);
       await openBoards(page, base);
-      await tabTo(page, page.getByRole("button", { name: "Make a blank board" }));
+      await tabTo(page, page.getByRole("button", { name: "Make the board" }));
       await page.keyboard.press("Enter");
       await expect(page.getByRole("alert")).toContainText("There is a problem");
       await tabTo(page, page.getByRole("link", { name: "Enter a board name of 1 to 200 characters" }));
@@ -106,12 +121,37 @@ test.describe("the boards page with scripts", () => {
       await expect(field).toBeFocused();
       await page.keyboard.type("Supply routes");
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Make a blank board" })).toBeFocused();
+      await expect(page.getByRole("button", { name: "Make the board" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=b-made-1$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Supply routes");
       registerCovered("BOARD_ACTIONS", "make-a-blank-board-by-keyboard");
     }, DRAWS);
+  });
+
+  // 0.7.5 batch 3, REQ-071 (rule 13): starting a board from a saved view, by keyboard alone. The action has no id of its own in the shared
+  // registry (`packages/glass-shared`, not this batch's to edit): the lead is asked to add one, and this case to register it.
+  test("BK4b: a board is made from a saved view by keyboard: the arrow keys choose the view, Enter makes it, and its item is on it", async ({ page }) => {
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base);
+        await tabTo(page, page.getByRole("textbox", { name: "Board name" }));
+        await page.keyboard.type("From the berths");
+        // The choice is one tab stop, on the radio chosen (a blank board); the arrow key moves to the view and chooses it.
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("radio", { name: "A blank board" })).toBeFocused();
+        await page.keyboard.press("ArrowDown");
+        await expect(page.getByRole("radio", { name: "The items in the saved view Night berths" })).toBeChecked();
+        await tabTo(page, page.getByRole("button", { name: "Make the board" }));
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=b-made-1$`));
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("From the berths");
+        await expect(page.getByRole("table", { name: "Loaded items on this board" }).getByRole("rowheader")).toHaveText([/^Evening Tide/]);
+      },
+      DRAWS,
+      VIEW_WORLD(),
+    );
   });
 
   test("BK5: a board is shared by keyboard: Enter on Share with the case shows it shared, with no share left to press", async ({ page }) => {
@@ -123,7 +163,7 @@ test.describe("the boards page with scripts", () => {
       await tabTo(page, page.getByRole("button", { name: "Share with the case" }));
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=k-empty$`));
-      await expect(page.getByRole("definition").first()).toHaveText("Shared with the case");
+      await expect(page.getByRole("definition").first()).toHaveText("Visible to everyone in the case");
       await expect(page.getByRole("button", { name: "Share with the case" })).toHaveCount(0);
       registerCovered("BOARD_ACTIONS", "share-a-board-with-the-case-by-keyboard");
     }, DRAWS);
@@ -156,7 +196,7 @@ test.describe("the boards page with scripts", () => {
       await tabTo(page, page.getByRole("link", { name: "Person" }));
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("New Person");
-      await tabTo(page, page.getByRole("textbox", { name: "What you call it" }));
+      await tabTo(page, page.getByRole("textbox", { name: "The person's name" }));
       await page.keyboard.type("J. Ashdown");
       await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Family name" })).toBeFocused();
@@ -166,8 +206,8 @@ test.describe("the boards page with scripts", () => {
       await page.keyboard.press("Space");
       for (const [part, grade] of [["Source", "B"], ["Intelligence", "2"], ["Handling", "1"]] as const) {
         await page.keyboard.press("Tab");
-        await expect(page.getByRole("combobox", { name: part })).toBeFocused();
-        await page.keyboard.type(grade);
+        await expect(page.getByRole("group", { name: part, exact: true }).getByRole("radio").first()).toBeFocused();
+        await chooseRadio(page, part, grade);
       }
       await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Source note" })).toBeFocused();
@@ -187,21 +227,20 @@ test.describe("the boards page with scripts", () => {
       await tabTo(page, page.getByRole("link", { name: "Draw a link" }));
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Draw a link");
-      await tabTo(page, page.getByRole("combobox", { name: "Type of link" }));
-      await page.keyboard.type("O");
+      // The type and the two ends are short choices, so radios (0.7.5, REQ-006): Tab to each group, the arrow key to the choice.
+      await tabTo(page, page.getByRole("group", { name: "Type of link", exact: true }).getByRole("radio").first());
+      await chooseRadio(page, "Type of link", "OWNS");
       await page.keyboard.press("Tab");
-      await page.keyboard.type("T");
+      await chooseRadio(page, "From", "Tall man");
       await page.keyboard.press("Tab");
-      await page.keyboard.type("E");
-      await expect(page.getByRole("combobox", { name: "From" })).toHaveValue("k-tall");
-      await expect(page.getByRole("combobox", { name: "To" })).toHaveValue("k-vessel");
+      await chooseRadio(page, "To", "Evening Tide");
       await page.keyboard.press("Tab");
       await page.keyboard.type("Owns it");
       await page.keyboard.press("Tab");
       await page.keyboard.press("Space");
-      for (const grade of ["C", "3", "1"]) {
+      for (const [part, grade] of [["Source", "C"], ["Intelligence", "3"], ["Handling", "1"]] as const) {
         await page.keyboard.press("Tab");
-        await page.keyboard.type(grade);
+        await chooseRadio(page, part, grade);
       }
       await page.keyboard.press("Tab");
       await page.keyboard.type("Harbour log");
@@ -218,7 +257,7 @@ test.describe("the boards page with scripts", () => {
       await tabTo(page, page.getByRole("link", { name: "Change Tall man" }));
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Change Tall man");
-      await tabTo(page, page.getByRole("textbox", { name: "What you call it" }));
+      await tabTo(page, page.getByRole("textbox", { name: "The person's name" }));
       await page.keyboard.press("ControlOrMeta+A");
       await page.keyboard.type("Tall man, limping");
       await tabTo(page, page.getByRole("button", { name: "Save the change" }));
@@ -245,7 +284,7 @@ test.describe("the boards page with scripts", () => {
   test("BK11: Same is decided by keyboard: its link asks first, Enter on the button keeps the link, and the board says so", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, QUAY_PATH);
-      await expect(page.getByText("Tall man looks like Tom Mann (a name alike, 80%)")).toBeVisible();
+      await expect(page.getByText("Tall man may be the same as Tom Mann, an item in the case's data (a name alike, 80%)")).toBeVisible();
       await tabTo(page, page.getByRole("link", { name: "Same: Tall man is Tom Mann" }));
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tall man is Tom Mann?");
@@ -253,7 +292,7 @@ test.describe("the boards page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour&board=k-quay$`));
       await expect(page.getByRole("alert")).toContainText("Kept: Tall man is Tom Mann. Nothing is merged.");
-      await expect(page.getByText("Nothing drawn here looks like a loaded item.")).toBeVisible();
+      await expect(page.getByText("No drawn item on this board looks like an item already in the case's data.")).toBeVisible();
     }, DRAWS);
   });
 

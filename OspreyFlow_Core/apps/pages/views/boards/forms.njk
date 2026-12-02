@@ -1,0 +1,70 @@
+{#- Drawing on a board by form (slices GG4d and GG4f2; 0.7.5 batch 3, slices B4 and M4), included by `boards.njk` for the drawing
+    form (an item, a link, a change) and a drawn item's picture page. Each field is as `server/boardsDraw.ts` and
+    `server/boardsPictures.ts` describe it, drawn with the pack's components: a short choice (fewer than seven) as radios, a longer one
+    as a select (REQ-006); a grade's three parts as radios side by side within the grading's own group, its problem said on its first
+    part. One main (green) button per form, the second form of a page grey (REQ-002). -#}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/fileUpload.njk" import fileUpload %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/select.njk" import select %}
+{% from "ui/textarea.njk" import textarea %}
+{% from "ui/textField.njk" import textField %}
+{#- A choice of one: `f` has id, name, label, options [{ value, text, selected }] (a placeholder's value empty), error. -#}
+{% macro choice(f, inline) %}
+{% set real = [] %}{% for o in f.options %}{% if o.value != "" %}{% set real = (real.push({ value: o.value, text: o.text, checked: o.selected }), real) %}{% endif %}{% endfor %}
+{% if real.length < 7 %}{{ radios({ name: f.name, id: f.id, legend: f.label, items: real, error: f.error, inline: inline }) }}
+{% else %}{% set items = [] %}{% for o in f.options %}{% set items = (items.push({ value: o.value, text: o.text, selected: o.selected }), items) %}{% endfor %}{{ select({ name: f.name, id: f.id, label: f.label, items: items, error: f.error }) }}
+{% endif %}
+{% endmacro %}
+{#- One field of a drawing form. -#}
+{% macro drawField(f) %}
+{% if f.kind == "text" %}{{ textField({ name: f.name, id: f.id, label: f.label, value: f.value, error: f.error }) }}
+{% elif f.kind == "textarea" %}{{ textarea({ name: f.name, id: f.id, label: f.label, hint: f.hint, value: f.value, error: f.error, rows: 3 }) }}
+{% elif f.kind == "select" %}{{ choice(f, false) }}
+{% elif f.kind == "radios" %}{% set items = [] %}{% for o in f.options %}{% set items = (items.push({ value: o.value, text: o.text or o.value, checked: o.checked }), items) %}{% endfor %}{{ radios({ name: f.name, id: f.id, legend: f.legend, items: items, error: f.error }) }}
+{% elif f.kind == "grades" %}<fieldset>
+<legend>{{ f.legend }}</legend>
+{% for g in f.selects %}{{ choice({ id: g.id, name: g.name, label: g.label, options: g.options, error: f.error if loop.first else undefined }, true) }}
+{% endfor %}</fieldset>
+{% endif %}
+{% endmacro %}
+{% if view.kind == "draw-form" %}
+{% if view.errors.length %}{{ errorSummary({ errors: view.errors, title: words.errorTitle }) }}{% endif %}
+<h1>{{ view.title }}</h1>
+<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{% for h in view.hidden %}<input type="hidden" name="{{ h.name }}" value="{{ h.value }}">
+{% endfor %}{% for f in view.fields %}{{ drawField(f) }}{% endfor %}
+{{ button({ text: view.button }) }}
+</form>
+<p><a href="{{ view.back }}">{{ words.toBoard }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "picture" %}
+{% if view.errors.length %}{{ errorSummary({ errors: view.errors, title: words.errorTitle }) }}{% endif %}
+<h1>{{ view.title }}</h1>
+<h2>{{ words.uploadTitle }}</h2>
+<form method="post" action="{{ view.here }}" enctype="multipart/form-data" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="upload-picture">
+<input type="hidden" name="node" value="{{ view.node }}">
+{{ drawField(view.upload.marking) }}{{ drawField(view.upload.note) }}
+{{ fileUpload({ name: "file", id: "picture-file", label: words.fileLabel, hint: words.fileHint, error: view.upload.fileError }) }}
+{{ button({ text: words.uploadButton }) }}
+</form>
+<h2>{{ words.chooseTitle }}</h2>
+{% if view.choose %}
+<p>{{ words.chooseMarked }}</p>
+<form method="post" action="{{ view.here }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="choose-picture">
+<input type="hidden" name="node" value="{{ view.node }}">
+{{ drawField(view.choose.images) }}{{ drawField(view.choose.marking) }}
+{{ button({ text: words.chooseButton, kind: "secondary" }) }}
+</form>
+{% else %}
+<p>{{ words.noImages }}</p>
+{% endif %}
+<p><a href="{{ view.here }}">{{ words.toBoard }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}

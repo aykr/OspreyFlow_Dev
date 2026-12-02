@@ -357,7 +357,7 @@ function scriptsOffProblems(html: string): string[] {
 
 const tableRows = (html: string, caption: string): number => {
   const table = [...html.matchAll(/<table\b[^>]*>[\s\S]*?<\/table>/g)].map((m) => m[0]).find((t) => t.includes(`>${caption}</caption>`));
-  return table === undefined ? 0 : [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(table)?.[1] ?? "").matchAll(/<tr\b/g)].length;
+  return table === undefined ? 0 : [...(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(table)?.[1] ?? "").matchAll(/<tr\b/g)].length;
 };
 
 /** The board's own reads, once each and nothing written: the board, then GG4f1's matches, drawn watches and `/v1/me`, GG4f2's pictures and

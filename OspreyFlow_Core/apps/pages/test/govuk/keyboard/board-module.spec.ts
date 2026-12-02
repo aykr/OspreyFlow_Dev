@@ -80,8 +80,9 @@ test.describe("the board module with scripts", () => {
         await expect(item(page, "Tall man")).toBeFocused();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(/add=link&source=k-vessel&target=k-tall$/);
-        await expect(page.getByLabel("From")).toHaveValue("k-vessel");
-        await expect(page.getByLabel("To", { exact: true })).toHaveValue("k-tall");
+        // The ends are radios since 0.7.5 (batch 3, REQ-006: a short choice), each end chosen.
+        await expect(page.getByRole("group", { name: "From", exact: true }).getByRole("radio", { name: "Evening Tide", exact: true })).toBeChecked();
+        await expect(page.getByRole("group", { name: "To", exact: true }).getByRole("radio", { name: "Tall man", exact: true })).toBeChecked();
         expect(world.layout_calls).toEqual([]);
         registerCovered("BOARD_ACTIONS", "draw-a-link-from-the-selected-item-by-keyboard");
       },

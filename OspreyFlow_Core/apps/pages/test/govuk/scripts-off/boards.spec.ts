@@ -6,7 +6,7 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { BOARD_TAB_ORDER, DRAWS, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, openBoards, withBoards } from "../boardsServer.js";
+import { BOARD_TAB_ORDER, DRAWS, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, VIEW_WORLD, openBoards, withBoards } from "../boardsServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -68,7 +68,7 @@ test.describe("the boards page with scripts switched off", () => {
       await openBoards(page, base, EMPTY_PATH);
       await page.getByRole("button", { name: "Share with the case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("definition").first()).toHaveText("Shared with the case");
+      await expect(page.getByRole("definition").first()).toHaveText("Visible to everyone in the case");
       await page.getByRole("link", { name: "Delete this board" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Delete this board?");
@@ -80,17 +80,34 @@ test.describe("the boards page with scripts switched off", () => {
     }, DRAWS);
   });
 
+  test("BO3b: a board is made from a saved view by its form with no script (0.7.5, REQ-071)", async ({ page }) => {
+    await withBoards(
+      assets,
+      async (base) => {
+        await openBoards(page, base);
+        await page.getByRole("textbox", { name: "Board name" }).fill("From the berths");
+        await page.getByRole("radio", { name: "The items in the saved view Night berths" }).check();
+        await page.getByRole("button", { name: "Make the board" }).click();
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("From the berths");
+        await expect(page.getByRole("table", { name: "Loaded items on this board" }).getByRole("rowheader")).toHaveText([/^Evening Tide/]);
+      },
+      DRAWS,
+      VIEW_WORLD(),
+    );
+  });
+
   test("BO4: drawing completes by its forms with no script: an item added, then withdrawn after asking (slice GG4d, BD45)", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base, `${QUAY_PATH}&add=item&type=Organisation`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("New Organisation");
-      await page.getByRole("textbox", { name: "What you call it" }).focus();
+      await page.getByRole("textbox", { name: "The organisation's name" }).focus();
       await page.keyboard.type("Harbour Lines Ltd");
       await page.getByRole("radio", { name: "OFFICIAL" }).focus();
       await page.keyboard.press("Space");
       for (const [part, grade] of [["Source", "B"], ["Intelligence", "2"], ["Handling", "1"]] as const) {
-        await page.getByRole("combobox", { name: part }).focus();
-        await page.keyboard.type(grade);
+        // A grade's parts are radios since 0.7.5 (batch 3, REQ-006).
+        await page.getByRole("group", { name: part, exact: true }).getByRole("radio", { name: grade, exact: true }).focus();
+        await page.keyboard.press("Space");
       }
       await page.getByRole("textbox", { name: "Source note" }).focus();
       await page.keyboard.type("Companies register");

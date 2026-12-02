@@ -109,8 +109,10 @@ PICTURE_FILES: dict[str, Path] = {
     "policy_spec": PAGES / "test" / "csp" / "board-picture.spec.ts",
     "policy_config": PAGES / "test" / "csp" / "playwright.config.ts",
     "picture_module": PAGES / "server" / "views" / "boardPicture.ts",
-    "template": PAGES / "tree-govuk" / "boards.njk",
-    "partial": PAGES / "tree-govuk" / "board-picture.njk",
+    # 0.7.5 batch 3 (slices M1 to M6): the boards page's templates are in `views/`; the board itself, which includes the picture, is
+    # `views/boards/board.njk`.
+    "template": PAGES / "views" / "boards" / "board.njk",
+    "partial": PAGES / "views" / "board-picture.njk",
     "sheet": CORE / "packages" / "design" / "primitives.css",
     "assets_build": PAGES / "scripts" / "assets.mjs",
     "boards_service": CORE / "services" / "api" / "boards.py",
@@ -118,7 +120,18 @@ PICTURE_FILES: dict[str, Path] = {
 PAGE_MODULE = PAGES / "server" / "boards.ts"
 DRAW_MODULE = PAGES / "server" / "boardsDraw.ts"
 WORDS = PAGES / "server" / "views" / "boardsWords.ts"
-TEMPLATE = PAGES / "tree-govuk" / "boards.njk"
+#: The boards page's templates (0.7.5 batch 3, slices M1 to M6): the shell, each part it includes, the new-board form, and the
+#: promotion sheet still in `tree-govuk/` (the pack's checkboxes take no `disabled`). Read as one text, the shell first.
+TEMPLATES: tuple[Path, ...] = (
+    PAGES / "views" / "boards.njk",
+    PAGES / "views" / "boards" / "list.njk",
+    PAGES / "views" / "boards" / "board.njk",
+    PAGES / "views" / "boards" / "forms.njk",
+    PAGES / "views" / "boards" / "pages.njk",
+    PAGES / "views" / "boards-new.njk",
+    PAGES / "tree-govuk" / "boards" / "promote.njk",
+)
+TEMPLATE = TEMPLATES[0]
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 BOARDS = CORE / "packages" / "schemas" / "boards.py"
 DOMAIN = CORE / "packages" / "schemas" / "domain.py"
@@ -327,8 +340,9 @@ DRAWING_WORDS = (
     "You cannot mark it higher than your own clearance",
     # The watches and the matches (slice GG4f1).
     "Suggested, not yet decided",
-    "More looked alike than are shown here.",
-    "Nothing drawn here looks like a loaded item.",
+    # 0.7.5 batch 3, REQ-055: what a loaded item is, and that each is a suggestion.
+    "More drawn items may match than are shown here.",
+    "No drawn item on this board looks like an item already in the case's data.",
     "Yes: you are alerted when a load looks like it",
     "Nothing is merged and neither item is changed.",
     # The pictures (slice GG4f2).
@@ -511,7 +525,7 @@ def inputs() -> dict[str, Any]:
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),
         "words": read(WORDS),
-        "template": read(TEMPLATE),
+        "template": "\n".join(read(path) for path in TEMPLATES),
         "models": {name: read(path) for name, path in MODELS.items()},
         "value_sources": {path: read(path) for _, path, _ in VALUES.values()},
     }
@@ -969,8 +983,9 @@ def write_problems(data: dict[str, Any]) -> list[str]:
     body = re.search(r"class BoardInput\(BaseModel\):.*?(?=\nclass )", data["models"]["Board"], flags=re.DOTALL)
     if body is None or 'ConfigDict(extra="forbid")' not in body.group(0):
         found.append("BoardInput no longer forbids an extra field, which the fixture refuses")
-    if 'json: { name, start: "blank" }' not in data["page_module"]:
-        found.append("the page does not build a new board's body itself, from the name and a blank start")
+    # 0.7.5 batch 3, REQ-071: from the name and a blank start, or the name and the saved view chosen.
+    if '{ name, start: "blank" }' not in data["page_module"] or '{ name, start: "view", view_id: viewId }' not in data["page_module"]:
+        found.append("the page does not build a new board's body itself, from the name and a blank start or the view chosen")
     if re.search(r"json:\s*(?:req\.body|fields|body)\b", data["page_module"]):
         found.append("the page passes a form through to the Conduit")
     section = section_of(data["spec_08"])
@@ -1386,7 +1401,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
         write_problems,
         "forbids an extra field",
     ),
-    ("the form passed through", _replace("page_module", 'json: { name, start: "blank" }', "json: req.body"), write_problems, "passes a form through"),
+    ("the form passed through", _replace("page_module", 'json: viewId === "" ? { name, start: "blank" } : { name, start: "view", view_id: viewId }', "json: req.body"), write_problems, "passes a form through"),
     (
         "the refusal's words changed",
         _replace("words", '"You cannot make boards in this case"', '"You are not allowed to make boards"'),
