@@ -68,7 +68,7 @@ test.describe("the cases page with scripts switched off", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#${part}$`));
         await expect(page.locator(":target")).toHaveText(name);
       }
-      await page.getByRole("link", { name: "History" }).focus();
+      await page.getByRole("link", { name: "History", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#history$`));
       await expect(page.locator(":target")).toHaveText("History");

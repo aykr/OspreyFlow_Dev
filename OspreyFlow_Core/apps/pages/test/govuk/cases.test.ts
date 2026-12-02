@@ -49,6 +49,7 @@ import { DOMAIN_PACKS, LEVEL_WORDS, POLE_LABEL, utcStampOf } from "@ospreyflow/g
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
+import { partGroups, partHrefs, partTexts } from "../support/caseParts.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { CASES_WORDS, CENSUS, NOT_SENT, REQUIRED, caseView, listView } from "../../server/views/casesWords.js";
@@ -793,9 +794,9 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     expect(structureProblems(withoutViews(one.text))).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
     expect(hrefs(list.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...MINE.map(pageOf), "/", ...FOOTER_HREFS]);
-    expect(hrefs(withoutViews(one.text))).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...CONTENTS, "/cases/boards?case=c-harbour", "/cases/timeline?case=c-harbour", "/cases/explore?case=c-harbour", "/cases/connections?case=c-harbour", "/cases?case=c-harbour&settings=1", "/cases/assessment?case=c-harbour", "/cases?case=c-harbour&brief=1", PATH, "/", ...FOOTER_HREFS]);
-    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(3 + GLASS_PLACE_HREFS.length)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.boards, CASES_WORDS.timeline, CASES_WORDS.explore, CASES_WORDS.connections, CASES_WORDS.settings, CASES_WORDS.assessment, CASES_WORDS.changeBrief, CASES_WORDS.toCases, CASES_WORDS.back, ...FOOTER_TEXTS]);
-    expect(headings(mainOf(withoutViews(one.text))).map((h) => h.level)).toEqual([1, 2, 2, 2, 3, 3, 2]);
+    expect(hrefs(withoutViews(one.text))).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...CONTENTS, "/cases?case=c-harbour&settings=1", ...partHrefs("c-harbour", PAGES), "/cases?case=c-harbour&brief=1", PATH, "/", ...FOOTER_HREFS]);
+    expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(3 + GLASS_PLACE_HREFS.length)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.settings, ...partTexts("c-harbour", PAGES), CASES_WORDS.changeBrief, CASES_WORDS.toCases, CASES_WORDS.back, ...FOOTER_TEXTS]);
+    expect(headings(mainOf(withoutViews(one.text))).map((h) => h.level)).toEqual([1, 2, 2, 2, ...Array<number>(partGroups("c-harbour", PAGES)).fill(3), 2, 3, 3, 2]);
     // The cut takes the views' part alone: the page without it is still the page, and the cut is not empty.
     expect(withoutViews(one.text)).not.toBe(one.text);
     expect(withoutViews(one.text)).toContain(CASES_WORDS.toCases);
@@ -978,8 +979,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
 // ------------------------------------------------------------------------------------------------ the history (GR1e)
 
 /** The case page's contents, in order: its parts' addresses on the page. */
-const CONTENTS = ["#about", "#brief", "#history", "#saved-views"];
-const CONTENTS_TEXT = ["About this case", "Brief", "History", "Saved views"];
+const CONTENTS = ["#about", "#parts", "#brief", "#history", "#saved-views"];
+const CONTENTS_TEXT = ["About this case", "What you can do in this case", "Brief", "History", "Saved views"];
 const HISTORY_CAPTION = "Changes to this case, in the order the case records them";
 const HISTORY_COLUMNS = ["Step", "When", "Restore"];
 const CAN = "Can be restored";

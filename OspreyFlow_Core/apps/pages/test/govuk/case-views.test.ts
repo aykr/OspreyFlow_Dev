@@ -36,6 +36,7 @@ import { utcStampOf } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
+import { partGroups, partHrefs } from "../support/caseParts.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { FILTER_REQUIRED, INPUT_CENSUS, VIEWS_CENSUS, VIEWS_REQUIRED, viewsPart } from "../../server/views/caseViewsWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
@@ -425,16 +426,13 @@ const STOPS = [
   // The page's contents (slice GR1e, the saved views among them), the drawing boards and timeline links with the case's facts
   // (slices GG4a and GG3c), its settings (GR1f1) and the assessment's (slice AE1).
   "#about",
+  "#parts",
   "#brief",
   "#history",
   "#saved-views",
-  boardsHrefOf("c-harbour"),
-  "/cases/timeline?case=c-harbour",
-  "/cases/explore?case=c-harbour",
-  "/cases/connections?case=c-harbour",
-  // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
+  // The case's settings and access (slice GR1f1), with the case's facts; then every page the case has (slice C1).
   `${pageOf("c-harbour")}&settings=1`,
-  "/cases/assessment?case=c-harbour",
+  ...partHrefs("c-harbour", PAGES),
   viewHrefOf("c-harbour", "v-night"),
   // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
   askAboutOf("c-harbour", "v-night"),
@@ -945,16 +943,12 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "Sign out",
       "/account",
       "#about",
+      "#parts",
       "#brief",
       "#history",
       "#saved-views",
-      boardsHrefOf("c-harbour"),
-      "/cases/timeline?case=c-harbour",
-      "/cases/explore?case=c-harbour",
-      "/cases/connections?case=c-harbour",
-      // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
       `${pageOf("c-harbour")}&settings=1`,
-      "/cases/assessment?case=c-harbour",
+      ...partHrefs("c-harbour", PAGES),
       viewHrefOf("c-harbour", "v-night"),
       // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
       askAboutOf("c-harbour", "v-night"),
@@ -984,7 +978,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "/",
       ...FOOTER_HREFS,
     ]);
-    expect(headings(mainOf(page.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, 3, 3, 2, 2, 3]);
+    expect(headings(mainOf(page.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, ...Array<number>(partGroups("c-harbour", PAGES)).fill(3), 2, 3, 3, 2, 2, 3]);
     const asking = await getAs(w, askingOf("c-harbour", "v-night"));
     expect(structureProblems(asking.text)).toEqual([]);
     expect(scriptsOffProblems(asking.text)).toEqual([]);

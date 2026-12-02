@@ -31,6 +31,7 @@ import { FROM_THE_DATASET, LEVEL_WORDS, datasetLabel, domainLabels } from "@ospr
 import { createApp } from "../../server/app.js";
 import type { IdentityProvider } from "../../server/identity.js";
 import { PAGES } from "../../server/pageList.js";
+import { partHrefs } from "../support/caseParts.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ACCESS_REQUIRED, DATASET_REQUIRED, SETTINGS_CENSUS, SETTINGS_WORDS, settingsHref, settingsView } from "../../server/views/caseSettingsWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
@@ -325,15 +326,14 @@ function stopsProblems(html: string, expected: string[]): string[] {
 /** The case's page links to its settings page, as a stop after its drawing boards' link and the three that follow it. */
 function linkProblems(casePage: string, id: string): string[] {
   const stops = focusable(casePage);
-  // After the drawing boards': the timeline's (slice GG3c), then Explore's and Find connections' (slice GG4g), then the settings'.
-  const timeline = stops.findIndex((s) => s.href === `/cases/timeline?case=${id}`);
+  // With the case's facts, after the contents' last link (the saved views'), then every page the case has (slice C1).
+  const contentsEnd = stops.findIndex((s) => s.href === "#saved-views");
   const settings = stops.findIndex((s) => s.href === settingsOf(id));
   if (settings === -1) return ["the case's page has no stop that links to its settings page"];
   const found: string[] = [];
   if (stops[settings]?.text !== SETTINGS_WORDS.link) found.push(`the settings link says ${JSON.stringify(stops[settings]?.text)}`);
-  const between = stops.slice(timeline + 1, settings).map((s) => s.href);
-  if (timeline === -1 || JSON.stringify(between) !== JSON.stringify([`/cases/explore?case=${id}`, `/cases/connections?case=${id}`])) {
-    found.push("the settings link is not the stop after the timeline's, Explore's and Find connections' links");
+  if (contentsEnd === -1 || settings !== contentsEnd + 1 || stops[settings + 1]?.href !== partHrefs(id, PAGES)[0]) {
+    found.push("the settings link is not the stop after the contents and before the case's pages");
   }
   return found;
 }

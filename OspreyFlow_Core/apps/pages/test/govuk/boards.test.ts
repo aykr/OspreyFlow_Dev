@@ -45,6 +45,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { BOARDS_WORDS, CENSUS, MAY_BE_ABSENT, NOT_SENT, REQUIRED, boardHref, boardView, boardsHref, limitView, listView } from "../../server/views/boardsWords.js";
 import { CASES_WORDS } from "../../server/views/casesWords.js";
+import { casePartLinks } from "../../server/views/casePartsWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
@@ -1194,7 +1195,8 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(boardsHref(CASE)).toBe(listOf());
     expect(boardHref(CASE, "b-quay")).toBe(boardOfPath("b-quay"));
     // The case's own page links to its boards (Scenario CS's page; its own test pins the stops).
-    expect(read(PAGES_DIR, "tree-govuk", "cases.njk")).toContain("{{ view.boards }}");
+    // Slice C1: the link is one of the case's pages, drawn from `casePartsWords.ts` and the pages served (`case-parts.test.ts`).
+    expect(casePartLinks(CASE, new Set(["/cases/boards"])).flatMap((g) => g.links)).toEqual([expect.objectContaining({ href: boardsHref(CASE), text: "Drawing boards in this case" })]);
     expect(CASES_WORDS.boards).toBe("Drawing boards in this case");
     const sources = sourcesOfThePage();
     for (const s of sources) expect([...withoutComments(s.text).matchAll(new RegExp(AMERICAN.source, "gi"))].map((m) => m[0]), s.name).toEqual([]);

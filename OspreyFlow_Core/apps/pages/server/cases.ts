@@ -115,6 +115,7 @@ import {
 import { VIEWS_WORDS, emptyForm, readSaveForm, viewsPart } from "./views/caseViewsWords.js";
 import type { SaveForm } from "./views/caseViewsWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { CASE_PARTS_WORDS, casePartLinks } from "./views/casePartsWords.js";
 import { OWNERSHIP_WORDS, mayTrace, ownershipHref } from "./views/ownershipWords.js";
 import { refusalWords, studioHomeHref } from "./views/studioWords.js";
 
@@ -295,12 +296,16 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
   // The same rights read (slice GG4h): the Ownership page is linked only for `trace_ownership`, the routes' own right. Rights that cannot
   // be read link nothing, and the page says so; the routes still refuse whoever does not hold it.
   const mayOwn = rights?.status === 200 ? mayTrace(rights.json) : undefined;
+  // Every page a case has (slice C1), from the pages this service serves: a part needing a right the person lacks says which.
+  const held = rights?.status === 200 && mayOwn !== undefined ? ((rights.json as { rights: string[] }).rights) : undefined;
+  const served = req.app.locals["pagePaths"] as ReadonlySet<string> | undefined;
+  const partGroups = casePartLinks(caseId, served ?? new Set<string>(), held);
   const form = over.form ?? emptyForm();
   const failed = form.problems.length > 0 || over.pageProblem !== undefined;
   // The made case's banner: said once, by that case's page, and only when the page is drawn.
-  const held = req.method === "GET" && req.session.caseMade?.id === caseId ? req.session.caseMade : undefined;
-  if (held !== undefined) delete req.session.caseMade;
-  const made = held === undefined ? undefined : { studio: held.newDataset ? studioHomeHref(caseId) : undefined };
+  const madeHeld = req.method === "GET" && req.session.caseMade?.id === caseId ? req.session.caseMade : undefined;
+  if (madeHeld !== undefined) delete req.session.caseMade;
+  const made = madeHeld === undefined ? undefined : { studio: madeHeld.newDataset ? studioHomeHref(caseId) : undefined };
   // What a saved view's form did, said once: taken from the session as it is drawn.
   const done = req.session.casesDone;
   let notice: string | undefined;
@@ -324,6 +329,8 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
       ownership: mayOwn === true ? ownershipHref(caseId) : undefined,
       ownershipUnread: mayOwn === undefined,
       ownershipWords: OWNERSHIP_WORDS,
+      partGroups,
+      partsWords: CASE_PARTS_WORDS,
     }),
   );
 }

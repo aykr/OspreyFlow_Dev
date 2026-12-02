@@ -60,16 +60,14 @@
 <dt>{{ words.datasets }}</dt><dd>{% if view.datasets.length %}{% for dataset in view.datasets %}{{ dataset }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}{{ words.noDatasets }}{% endif %}</dd>
 <dt>{{ words.made }}</dt><dd>{{ view.made }}</dd>
 </dl>
-<p><a href="{{ view.boards }}">{{ words.boards }}</a></p>
-<p><a href="{{ view.timeline }}">{{ words.timeline }}</a></p>
-<p><a href="{{ view.explore }}">{{ words.explore }}</a></p>
-<p><a href="{{ view.connections }}">{{ words.connections }}</a></p>
 {% if addFile %}<p><a href="{{ addFile }}">{{ addWords.link }}</a></p>
 {% endif %}<p><a href="{{ view.settings }}">{{ words.settings }}</a></p>
-<p><a href="{{ view.assessment }}">{{ words.assessment }}</a></p>
-{% if ownership %}<p><a href="{{ ownership }}">{{ ownershipWords.caseLink }}</a></p>
-{% elif ownershipUnread %}<p>{{ ownershipWords.caseRightsUnread }}</p>
-{% endif %}<h2 id="brief">{{ words.brief }}</h2>
+<h2 id="parts">{{ partsWords.heading }}</h2>
+{% for group in partGroups %}<h3>{{ group.heading }}</h3>
+<ul>
+{% for link in group.links %}<li>{% if link.href %}<a href="{{ link.href }}">{{ link.text }}</a>{% else %}{{ link.text }}{% endif %}<br>{{ link.hint }}{% if link.refused %}<br>{{ link.refused }}{% endif %}</li>
+{% endfor %}</ul>
+{% endfor %}<h2 id="brief">{{ words.brief }}</h2>
 {% if view.brief.kind == "none" %}
 <p>{{ words.noBrief }}</p>
 {% else %}

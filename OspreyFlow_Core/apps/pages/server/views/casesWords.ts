@@ -58,6 +58,7 @@ export const CASES_WORDS = {
   // The case page's parts, in order: each an address on the page (its heading's id) and the words of its link.
   contents: [
     { href: "#about", text: "About this case" },
+    { href: "#parts", text: "What you can do in this case" },
     { href: "#brief", text: "Brief" },
     { href: "#history", text: "History" },
     { href: "#saved-views", text: "Saved views" },

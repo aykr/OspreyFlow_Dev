@@ -52,6 +52,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { CENSUS, OWNERSHIP_WORDS, REQUIRED, findView, kycView, suggestBody, traceView } from "../../server/views/ownershipWords.js";
+import { CASE_PARTS_WORDS } from "../../server/views/casePartsWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
@@ -736,16 +737,19 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
       const res = await request(app).get(`/cases?case=${CASE}`).set("Cookie", cookie);
       return { text: res.text, cases };
     };
+    // Slice C1: the link is one of the case's pages, drawn from the list; to a reader without the right it says which right it needs
+    // (REQ-044), with no link; rights that cannot be read say so, with no link.
     const held = await caseWorld(["investigate", "trace_ownership"]);
-    const link = focusable(mainOf(held.text)).find((s) => s.text === OWNERSHIP_WORDS.caseLink);
-    expect(link?.href).toBe(formOf());
+    const link = focusable(mainOf(held.text)).find((s) => s.href === formOf());
+    expect(link?.text).toBe(OWNERSHIP_WORDS.caseLink);
     const without = await caseWorld(["investigate"]);
-    expect(mainText(without.text)).not.toContain(OWNERSHIP_WORDS.caseLink);
-    expect(mainText(without.text)).not.toContain(OWNERSHIP_WORDS.caseRightsUnread);
+    expect(focusable(mainOf(without.text)).some((s) => s.href === formOf())).toBe(false);
+    expect(mainText(without.text)).toContain(CASE_PARTS_WORDS.needsRight("trace_ownership"));
+    expect(mainText(without.text)).not.toContain(CASE_PARTS_WORDS.rightsUnread);
     for (const over of [{ rights_no_answer: true }, { rights_answer: { status: 500, body: { detail: "boom" } } }]) {
       const unread = await caseWorld(["investigate", "trace_ownership"], over);
-      expect(mainText(unread.text), JSON.stringify(over)).not.toContain(OWNERSHIP_WORDS.caseLink);
-      expect(mainText(unread.text), JSON.stringify(over)).toContain(OWNERSHIP_WORDS.caseRightsUnread);
+      expect(focusable(mainOf(unread.text)).some((s) => s.href === formOf()), JSON.stringify(over)).toBe(false);
+      expect(mainText(unread.text), JSON.stringify(over)).toContain(CASE_PARTS_WORDS.rightsUnread);
     }
     // The place itself, for a reader without the right (a Data Engineer, and a reader of no role): the form and a find are the 404 page
     // after the rights alone; an entity's page is the routes' 403, the same page.
