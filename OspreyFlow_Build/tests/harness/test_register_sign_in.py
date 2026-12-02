@@ -27,9 +27,6 @@ from harness.realm import (
     ADMIN_ROLE,
     DEMO_ADMIN_SUBJECT,
     DEMO_ANALYST_SUBJECT,
-    HARNESS_CLIENT_ID,
-    HARNESS_ORIGIN,
-    HARNESS_REDIRECT_URI,
     render_realm,
 )
 
@@ -308,25 +305,17 @@ def test_a_wrong_keycloak_admin_password_is_reported_as_refused(keycloak: FakeKe
 # --- registering on a running Keycloak ---
 
 
-def test_registering_adds_the_sign_in_client_and_the_demo_admin_exactly_as_the_realm_renders_them(
+def test_registering_adds_the_demo_admin_exactly_as_the_realm_renders_it_and_no_harness_client(
     keycloak: FakeKeycloak, tmp_path: Path
 ) -> None:
-    """Catches a registration that hand-writes its own copy of the client: the running deployment
+    """Catches a registration that hand-writes its own copy of the subject: the running deployment
     would then differ from the one a fresh apply builds, and only on the machine that was there
-    before."""
+    before. And the guided set-up's client (`osprey-harness`), retired with it (R12), is not added."""
     env = _env(tmp_path)
     _register(env)
 
     rendered = render_realm(_config(), demo_analyst=True)
-    wanted = {
-        c["clientId"]: c
-        for c in rendered["clients"]
-        if c["clientId"] == HARNESS_CLIENT_ID
-    }
-    registered = {
-        c["clientId"]: {k: v for k, v in c.items() if k != "id"} for c in keycloak.clients.values()
-    }
-    assert registered == wanted, "the sign-in client, exactly as a fresh apply renders it"
+    assert "osprey-harness" not in {c["clientId"] for c in keycloak.clients.values()}
 
     (admin,) = [u for u in rendered["users"] if u["username"] == DEMO_ADMIN_SUBJECT]
     (created,) = keycloak.users.values()
@@ -538,33 +527,6 @@ def test_a_demo_admin_that_holds_only_the_admin_role_is_brought_up_to_the_curren
     assert keycloak.users["uid-1"]["attributes"]["roles"] == DEMO_ADMIN_ROLES
 
 
-def test_an_existing_client_registered_at_an_old_address_is_brought_to_the_current_one(
-    keycloak: FakeKeycloak, tmp_path: Path
-) -> None:
-    """Seen when the Admin console moved off port 7000 (macOS's AirPlay Receiver holds it): the
-    running realm still registered the old redirect, and Keycloak keeps nothing but what it was
-    first given, so signing in to the console would have failed at its own error page. Same class as
-    the lost attributes: a rerun must correct what is there, not leave it as it was."""
-    env = _env(tmp_path)
-    _register(env)
-    (identifier,) = [i for i, c in keycloak.clients.items() if c["clientId"] == "osprey-harness"]
-    old = "http://localhost:7000/callback"
-    keycloak.clients[identifier] = {
-        **keycloak.clients[identifier],
-        "redirectUris": [old],
-        "webOrigins": ["http://localhost:7000"],
-        "attributes": {"post.logout.redirect.uris": "http://localhost:7000/", "keep": "me"},
-    }
-
-    _register(env)
-
-    now = keycloak.clients[identifier]
-    assert now["redirectUris"] == [HARNESS_REDIRECT_URI]
-    assert now["webOrigins"] == [HARNESS_ORIGIN]
-    assert now["attributes"]["post.logout.redirect.uris"] == f"{HARNESS_ORIGIN}/"
-    assert now["attributes"]["keep"] == "me"
-
-
 def test_a_client_already_at_the_current_address_is_not_rewritten(
     keycloak: FakeKeycloak, tmp_path: Path
 ) -> None:
@@ -760,6 +722,20 @@ def test_a_retired_launcher_client_is_removed_and_its_absence_is_fine(
     assert any("osprey-launcher" in line and "removed" in line for line in lines)
     again = _register(_env(tmp_path))
     assert any("osprey-launcher" in line and "not present" in line for line in again)
+
+
+def test_a_retired_harness_client_is_removed_and_its_absence_is_fine(
+    keycloak: FakeKeycloak, tmp_path: Path
+) -> None:
+    """0.7.5, R12: the guided set-up and its Admin console are removed, so the `osprey-harness`
+    client a running deployment registered is a loopback redirect nothing uses. Registration removes
+    it, and says nothing is wrong when it was never there."""
+    keycloak.clients["cid-harness"] = {"clientId": "osprey-harness", "id": "cid-harness"}
+    lines = _register(_env(tmp_path))
+    assert "osprey-harness" not in {c["clientId"] for c in keycloak.clients.values()}
+    assert any("osprey-harness" in line and "removed" in line for line in lines)
+    again = _register(_env(tmp_path))
+    assert any("osprey-harness" in line and "not present" in line for line in again)
 
 
 def test_a_deployment_with_a_mail_server_gives_it_to_keycloak(keycloak: FakeKeycloak, tmp_path: Path) -> None:

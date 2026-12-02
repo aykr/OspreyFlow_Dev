@@ -61,7 +61,6 @@ from harness.apply import stage_deployment
 from harness.realm import (
     CONDUIT_CLIENT_ID,
     GLASS_CLIENT_ID,
-    HARNESS_CLIENT_ID,
     PAGES_CLIENT_ID,
     PAGES_CLIENT_SECRET_KEY,
     PAGES_SESSION_SECRET_KEY,
@@ -451,7 +450,8 @@ def test_an_existing_deployments_realm_document_is_unchanged() -> None:
     registered through the admin API instead (`register_sign_in`), beside the Glass and Superset."""
     clients = {c["clientId"] for c in render_realm(_config(), demo_analyst=True)["clients"]}
     assert PAGES_CLIENT_ID not in clients
-    assert clients == {CONDUIT_CLIENT_ID, "osprey-unprivileged", GLASS_CLIENT_ID, HARNESS_CLIENT_ID}
+    # `osprey-harness` is retired with the guided set-up (0.7.5, R12).
+    assert clients == {CONDUIT_CLIENT_ID, "osprey-unprivileged", GLASS_CLIENT_ID}
 
 
 # --- registered on an existing realm ---
