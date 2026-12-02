@@ -85,7 +85,7 @@ describe("Trends against the UX rows (batch 4, R5)", () => {
 
   it("RTR4: no saved trend links to build one, and no pack to add a trend to links to make one", async () => {
     expect(emptyNext((await openPage(list("case-quiet"), { recording: REC })).html, "No trends are saved in this case yet.")).toBe("/reports/trends?case=case-quiet&new=1");
-    expect(emptyNext((await openPage(trend("trend-ferry", "", "case-bare"), { recording: REC })).html, "This case has no pack yet.")).toBe("/packs?case=case-bare");
+    expect(emptyNext((await openPage(trend("trend-ferry", "", "case-bare"), { recording: REC })).html, "Create a pack in the Packs place")).toBe("/packs?case=case-bare");
   });
 
   it("RTR5: the builder's problems are in a summary, each linked to its field, and said at the field; the period is a text field checked as a number", async () => {

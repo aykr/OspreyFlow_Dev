@@ -16,6 +16,10 @@ export const TRENDS_WORDS = {
   places: "Reports places",
   saved: "Saved trends",
   noTrends: "No trends are saved in this case yet.",
+  // 0.7.5 batch 4: REQ-040's next step, and REQ-044's words for a right not held.
+  buildOne: "Build a trend",
+  rightDoing: "see and build this case's trends",
+  addDoing: "add a trend to a pack",
   outsideTag: "Uses link types outside this case's domain models",
   outside: "This trend uses a link type outside the case's domain models as they stand now. It still runs.",
   limit: (title: string, kind: string, wouldBe: number, cap: number): string =>
