@@ -1,0 +1,32 @@
+/**
+ * The boards pages' templates move from `tree-govuk/` to `views/`, on the pack's components (0.7.5 batch 3; the owner's ruling of
+ * 1 December 2026 that `tree-govuk/` shrinks to nothing, and the seam check S2 that covers `views/`). Each template moves in a slice of
+ * its own; each case below is that slice's.
+ *
+ * Which test fails if this is broken (rule 15): a boards template left in `tree-govuk/`, or one in `views/` that names a design system's
+ * class or writes a raw control -> the template's own case (the seam check itself is shown red in `test/kit/seam.test.ts`).
+ */
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+import { VIEWS_DIR, seamProblems } from "../../scripts/packSeam.mjs";
+
+const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+/** Where a template is, and what the seam check finds in it there. */
+function placed(name: string): { views: boolean; tree: boolean; problems: string[] } {
+  return {
+    views: existsSync(join(VIEWS_DIR, name)),
+    tree: existsSync(join(PAGES_DIR, "tree-govuk", name)),
+    problems: (seamProblems(VIEWS_DIR) as { file: string; rule: string }[]).filter((p) => p.file === name).map((p) => p.rule),
+  };
+}
+
+describe("the boards templates are in views/, on the pack's components", () => {
+  it("M1: the board's picture", () => {
+    expect(placed("board-picture.njk")).toEqual({ views: true, tree: false, problems: [] });
+  });
+});
