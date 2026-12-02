@@ -41,6 +41,19 @@ def test_the_notes_say_what_a_person_must_know_first() -> None:
         assert words in notes, words
 
 
+def test_the_notes_first_lines_say_fresh_install_only_and_no_upgrade_from_0_7_0() -> None:
+    """Ruling R19 (the owner, 2 December 2026): 0.7.5 is fresh install only, with no upgrade from 0.7.0, although 0.7.0's notes
+    said one was intended; the notes say so plainly in their first lines. The first lines are the section's first paragraph, before
+    anything else it says; the refusal itself is `harness.fresh_only`'s (`tests/harness/test_fresh_only.py`)."""
+    first = re.sub(r"\s+", " ", _unreleased().strip().split("\n\n", 1)[0])
+    assert "0.7.5 is a fresh install only" in first, first
+    assert "There is no upgrade from 0.7.0" in first, first
+    assert "0.7.0's notes said an upgrade from 0.7.0 was intended" in first, first
+    # 0.7.0's notes still say what they said: the 0.7.5 notes correct them, they do not rewrite a released section.
+    released = CHANGELOG.read_text(encoding="utf-8").split("## v0.7.0", 1)[1]
+    assert "An upgrade\n  from 0.7.0 is intended." in released
+
+
 def test_the_release_check_still_finds_no_release_in_unreleased() -> None:
     """The sites' release check reads the first `## vX.Y.Z — date` heading: Unreleased must not hold one."""
     assert not re.search(r"^## v\d", _unreleased(), re.MULTILINE)

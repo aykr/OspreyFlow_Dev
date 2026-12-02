@@ -176,7 +176,7 @@
            --ignore=../OspreyFlow_Build/tests/scenarios/test_phase8_exit_over_the_wire.py
            --ignore=../OspreyFlow_Build/tests/scenarios/test_phase8_exit_criterion_end_to_end.py
            --ignore=../OspreyFlow_Build/tests/adapters/graph_arcadedb/test_client_row_limit.py
-@@ -1280,79 +1266,24 @@
+@@ -1280,79 +1266,27 @@
            --ignore=../OspreyFlow_Build/tests/conformance/media_store/test_suite.py
            --ignore=../OspreyFlow_Build/tests/conformance/recognise_port/test_suite.py
            ../OspreyFlow_Build/tests
@@ -214,7 +214,8 @@
          with: { node-version: "22" }
 +      - run: uv sync
        - run: npm ci
--      - run: npx playwright install --with-deps chromium
++      # The kit's contrast check (ruling R18) measures pages in Chromium.
+       - run: npx playwright install --with-deps chromium
 -        working-directory: OspreyFlow_Core/apps/workspace
 -      - run: npm run test:perf --workspace apps/workspace
 -      - run: npm run test:a11y --workspace apps/workspace
@@ -261,6 +262,7 @@
 -  # job for the same reason `bundle-install-exit-test`/`sustained-load-exit-test` each are: the
 -  # identical `osprey-local-lite` compose project name and host ports would collide with any of
 -  # them sharing a job.
++        working-directory: OspreyFlow_Core/apps/pages
 +      - name: make test-pages
 +        working-directory: .
 +        run: make -C OspreyFlow_Build test-pages PYTEST="uv run pytest -c ../OspreyFlow_Build/pytest.ini"
@@ -268,7 +270,7 @@
    # **The five token-exchange tests, against a real Keycloak — round 13cc, owner ruling R8.**
    #
    # These had never run in any tier: nothing set OSPREY_TEST_KEYCLOAK_URL and the realm lived in a
-@@ -1388,24 +1319,6 @@
+@@ -1388,24 +1322,6 @@
          working-directory: .
          run: make -C OspreyFlow_Build conformance-recognise PYTEST="uv run pytest -c ../OspreyFlow_Build/pytest.ini"
  
