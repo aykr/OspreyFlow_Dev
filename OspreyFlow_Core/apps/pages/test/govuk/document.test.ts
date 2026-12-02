@@ -220,12 +220,29 @@ async function world(options: WorldOptions = {}): Promise<World> {
 const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
 const calls = (c: DocumentConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`);
 
-async function closedAddress(): Promise<string> {
+/** An address where no Conduit answers: it keeps its port until the case ends and drops each connection before a byte is
+ * read or written, so no other test's server can take the port and answer in its place (DR11 once got another server's 401 in
+ * a parallel run, when this freed its port before use). `dropped` counts the connections it refused, so a case can show the
+ * page really tried it. */
+type ClosedAddress = { url: string; dropped: () => number };
+const closedAddresses: ReturnType<typeof createServer>[] = [];
+afterEach(async () => {
+  while (closedAddresses.length > 0) {
+    const server = closedAddresses.pop();
+    await new Promise<void>((resolve) => server?.close(() => resolve()) ?? resolve());
+  }
+});
+async function closedAddress(): Promise<ClosedAddress> {
+  let dropped = 0;
   const server = createServer();
+  server.on("connection", (socket) => {
+    dropped += 1;
+    socket.destroy();
+  });
+  closedAddresses.push(server);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
+  return { url: `http://127.0.0.1:${port}`, dropped: () => dropped };
 }
 
 // ------------------------------------------------------------------------------------------------ reading a page
@@ -764,6 +781,7 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
   });
 
   it("DR11: a failed read draws nothing of the document (502); an ended session says to sign in again (401)", async () => {
+    const closed = await closedAddress();
     const failures: WorldOptions[] = [
       // Any 4xx but a refusal (403, 404) or a 401 says nothing of the document: could not be read, never "not found".
       { reader_answer: { status: 429, body: { detail: "slow down" } } },
@@ -773,7 +791,7 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
       { reader_answer: { status: 503, body: { detail: "down" } } },
       { reader_answer: { status: 200, body: "not json" } },
       { reader_no_answer: true },
-      { conduitUrl: await closedAddress() },
+      { conduitUrl: closed.url },
     ];
     for (const options of failures) {
       const w = await world(options);
@@ -783,6 +801,8 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
       expect(failedProblems(res.text)).toEqual([]);
       expect(mainText(res.text)).not.toContain("Quay ledger note");
     }
+    // The page really asked the closed address, and was refused there, not by some other server.
+    expect(closed.dropped()).toBeGreaterThan(0);
     const ended = unescape(refusalWords(401, undefined, ""));
     for (const options of [{ unknownBearer: true }, { reader_answer: { status: 401, body: { detail: "Not authenticated" } } }] as WorldOptions[]) {
       const w = await world(options);
