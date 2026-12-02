@@ -951,12 +951,22 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     expect([...new Set([...refusals, ...shapes].map((each) => each.message).filter((said) => lines.includes(said)))].sort()).toEqual([...lines].sort());
   });
 
-  it("SP7: no level, another unit, no such case, no right to investigate, a level too low: the very page of a path nothing serves", async () => {
+  it("SP7: no level, another unit, no such case, a level too low: the very page of a path nothing serves; no right to investigate: said, alike for every case", async () => {
+    // REQ-044 (0.7.5): the want of the right is said in words with whom to ask, a 403, never the 404 page. The route checks it before
+    // the case, so a case of the person's, another unit's and none are answered alike: nothing of the case is told (rule 3).
+    const unrighted = await world({ rights: [] });
+    const said = new Set<string>();
+    for (const id of ["c-harbour", "c-elsewhere", "c-no-such-case"]) {
+      const res = await getAs(unrighted, pageOf(id, { q: "kestrel" }));
+      expect(res.status, id).toBe(403);
+      expect(mainText(res.text), id).toContain("Searching a case needs the right to investigate, which your account does not hold. Ask an administrator to give you the right to investigate.");
+      said.add(mainText(res.text).replaceAll(id, "CASE"));
+    }
+    expect(said.size).toBe(1);
     for (const [options, id] of [
       [{}, "c-unshared"],
       [{}, "c-elsewhere"],
       [{}, "c-no-such-case"],
-      [{ rights: [] }, "c-harbour"],
       [{ answer: { status: 403, body: { detail: "this needs the viewer level on the case" } } }, "c-harbour"],
       [{ answer: { status: 409, body: { detail: "conflict" } } }, "c-harbour"],
     ] as [WorldOptions, string][]) {

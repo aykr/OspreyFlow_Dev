@@ -21,6 +21,7 @@
 {% from "ui/errorSummary.njk" import errorSummary %}
 {% from "ui/inset.njk" import inset %}
 {% from "ui/notification.njk" import notification %}
+{% from "ui/problem.njk" import problem %}
 {% from "ui/radios.njk" import radios %}
 {% from "ui/table.njk" import table %}
 {% from "ui/textField.njk" import textField %}
@@ -42,6 +43,9 @@
 {% endif %}
 {% if view.kind == "ended" %}
 <p role="alert">{{ ended }}</p>
+{% elif view.kind == "needsRight" %}
+{#- REQ-044: the right in words and whom to ask; no form, since no search can be run without it. -#}
+{{ problem({ happened: view.happened, todo: view.todo }) }}
 {% else %}
 {% if view.kind == "refused" %}
 {% set summary = [] %}{% for error in view.errors %}{% set summary = (summary.push({ text: error.message, href: "#" + error.field }), summary) %}{% endfor %}

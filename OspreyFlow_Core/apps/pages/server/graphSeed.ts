@@ -27,6 +27,7 @@ import { SessionEnded } from "./accessToken.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { rightRequired, rightWords } from "./views/searchWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 declare module "express-session" {
@@ -48,8 +49,9 @@ export const SEED_WORDS = {
   notAdded: (name: string): string => `${name} could not be added to the case's graph. Nothing has changed, and there is nothing you need to do.`,
   /** The name of a hit the search's answer does not name (a hand-made post): never its id. */
   thisResult: "This result",
-  needsEditor: "You need the Editor level on this case to change its graph.",
-  needsRight: "You need the right to investigate to change the case's graph.",
+  // REQ-044: what is wanting, and whom to ask: a right is an administrator's to give, a level on the case its Author's.
+  needsEditor: "You need the Editor level on this case to change its graph. Ask the case's Author to give it to you.",
+  needsRight: (right: string): string => `You need ${rightWords(right)} to change the case's graph. Ask an administrator to give it to you.`,
   capTitle: "Too many for the case's graph",
   nothingAdded: "Nothing has been added.",
   saveSmaller: "Save a smaller view…",
@@ -94,8 +96,9 @@ export async function seedPost(req: Request, res: Response, caseId: string): Pro
   if (reply.status === 401) return said(401, refusalWords(401, undefined, ""));
   if (reply.status === 404) return notFound();
   if (reply.status === 403) {
-    const right = (reply.json as { detail?: { error?: unknown } } | undefined)?.detail?.error === "right_required";
-    return said(403, right ? SEED_WORDS.needsRight : SEED_WORDS.needsEditor);
+    const wanting = (reply.json as { detail?: { error?: unknown } } | undefined)?.detail?.error === "right_required";
+    // The route needs the right to investigate (`require_right(Right.INVESTIGATE)`): that, when the refusal's own right cannot be read.
+    return said(403, wanting ? SEED_WORDS.needsRight(rightRequired(reply.json) ?? "investigate") : SEED_WORDS.needsEditor);
   }
   if (reply.status === 409) {
     const refused = reply.json as { error?: unknown; cap?: unknown; would_be?: unknown; cap_kind?: unknown } | undefined;

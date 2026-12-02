@@ -20,6 +20,17 @@
  */
 import { TYPOLOGY_LABELS } from "@ospreyflow/glass-shared";
 
+/** A right as the page says it: `investigate` is "the right to investigate", `trace_ownership` "the right to trace ownership". */
+export const rightWords = (right: string): string => `the right to ${right.replace(/_/g, " ")}`;
+
+/** The right a 403 `right_required` names (`require_right` in `services/api/app.py`), when it is a right's plain code; else `undefined`. */
+export function rightRequired(body: unknown): string | undefined {
+  const detail = isObject(body) ? body["detail"] : undefined;
+  if (!isObject(detail) || detail["error"] !== "right_required") return undefined;
+  const right = detail["right"];
+  return typeof right === "string" && /^[a-z][a-z_]{0,63}$/.test(right) ? right : undefined;
+}
+
 /** One page of results, the React results page's size (`apps/workspace/src/search/SearchResults.tsx`, `RESULTS_PAGE_SIZE`). */
 export const PAGE_SIZE = 20;
 
@@ -72,6 +83,9 @@ export const SEARCH_WORDS = {
     other: "The search was refused. Check the words and the filters, then search again.",
   },
   unreadable: "The search's results could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
+  // REQ-044: a search refused for want of a right says which, in words, and whom to ask; never "Page not found".
+  needsRight: (right: string): string => `Searching a case needs ${rightWords(right)}, which your account does not hold.`,
+  askForRight: (right: string): string => `Ask an administrator to give you ${rightWords(right)}.`,
   toCase: "Back to this case",
   back: "Back to Home",
 } as const;
@@ -377,7 +391,14 @@ export interface ResultsView {
   add?: { action: string } | undefined;
 }
 
-export type SearchView = ResultsView | { kind: "form" } | { kind: "refused"; errors: ErrorLine[] } | { kind: "ended" } | { kind: "unreadable" };
+export type SearchView =
+  | ResultsView
+  | { kind: "form" }
+  | { kind: "refused"; errors: ErrorLine[] }
+  | { kind: "ended" }
+  | { kind: "unreadable" }
+  /** REQ-044: the search refused for want of a right, said with the right and whom to ask. */
+  | { kind: "needsRight"; happened: string; todo: string };
 
 const counted = (n: number, exact: boolean): string => `${exact ? "" : "about "}${n.toLocaleString("en-GB")}`;
 const countedResults = (n: number, exact: boolean): string => `${counted(n, exact)} ${n === 1 ? "result" : "results"}`;

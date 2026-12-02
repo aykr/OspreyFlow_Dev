@@ -19,8 +19,10 @@
  *
  * The Conduit authorises the search (rules 3 and 4): this page checks no level or right of its own, filters nothing after the answer
  * and counts nothing (decision 5). What the page answers:
- *  - the search refused for the person (a 403 or a 404: no level, another unit, no such case, no right to investigate; any other 4xx
- *    but a 401 and a 422): a 404 with the page of a path nothing serves, drawn from the same words and template;
+ *  - the search refused for want of a right (the route's 403 `right_required`, which `require_right` gives before the case is looked
+ *    for, so the same for any case named): the page says the right in words and to ask an administrator for it (a 403; REQ-044, 0.7.5);
+ *  - the search refused for the person otherwise (a 403 or a 404: no level, another unit, no such case; any other 4xx but a 401 and a
+ *    422): a 404 with the page of a path nothing serves, drawn from the same words and template (rule 3);
  *  - a `case` that is empty, repeated, a dot segment or holding a slash, or any other field given twice: the same 404, nothing asked;
  *  - the search refused for what was asked (a 422): the form again, with what was typed kept, and the refusal in an error summary
  *    (a 422), never as no results;
@@ -50,7 +52,7 @@ import type { PageModule } from "./pages.js";
 import { SEED_WORDS, searchAddress, seedPost, seedSaid } from "./graphSeed.js";
 import { caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
-import { NOTHING_CHOSEN, SEARCH_WORDS, datePartNames, formOf, readResponse, refusalErrors, requestBody, resultsView } from "./views/searchWords.js";
+import { NOTHING_CHOSEN, SEARCH_WORDS, datePartNames, formOf, readResponse, refusalErrors, requestBody, resultsView, rightRequired } from "./views/searchWords.js";
 import type { Chosen, DateParts, Form, SearchView } from "./views/searchWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
@@ -127,6 +129,9 @@ async function searchGet(req: Request, res: Response): Promise<void> {
     const errors = refusalErrors(reply.json);
     return draw(res, 422, { kind: "refused", errors }, formOf(caseId, chosen, undefined, errors));
   }
+  // REQ-044: the want of a right, said; the route checks it before the case, so it tells nothing of the case (rule 3).
+  const right = reply.status === 403 ? rightRequired(reply.json) : undefined;
+  if (right !== undefined) return draw(res, 403, { kind: "needsRight", happened: SEARCH_WORDS.needsRight(right), todo: SEARCH_WORDS.askForRight(right) }, kept());
   if (reply.status >= 400 && reply.status < 500) return notFound(res);
   const response = reply.status === 200 ? readResponse(reply.json) : undefined;
   if (response === undefined) return unreadable();
