@@ -21,6 +21,8 @@ import type { HomeInputs, HomeSummary, PlaceId } from "@ospreyflow/glass-shared"
 import { SessionEnded } from "./accessToken.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import { refusalWords } from "./views/studioWords.js";
+import { domainModelOf, typesMapped } from "./views/datasetMapDrawing.js";
+import type { DrawnPipeline } from "./views/datasetMapDrawing.js";
 import type { Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import { PLACE_PAGES } from "./places.js";
@@ -141,6 +143,10 @@ export function cardsFor(places: PlaceId[], summary: HomeSummary | null, served:
 
 /** Home's card words (ruling R18, 2 December 2026; the owner's sketch `HOME_CARDS_SKETCH_2026-12-02.html`). */
 export const CARD_WORDS = {
+  // Load data's live count (ruling R18): the dataset map's own (batch 1, slice 2).
+  mapped: (mapped: number, of: number): string => `${mapped} of ${of}`,
+  mappedWords: "types in the domain model are mapped",
+  mappedUnread: "The types mapped could not be counted just now.",
   casesOpen: (n: number): [string, string] => [`${n} ${n === 1 ? "case" : "cases"}`, "open to you"],
   casesUnread: "Your cases could not be read just now.",
   continue: "Continue: ",
@@ -245,6 +251,37 @@ function heldLines(inputs: HomeInputs): SummaryLine[] {
   return lines;
 }
 
+/** The count Load data's tile shows (R18): of the dataset map's own, or unread, or none to show. */
+export type TypesMapped = { mapped: number; of: number } | "unread" | null;
+
+/**
+ * Load data's count (ruling R18): the dataset map's own (`typesMapped`, batch 1 slice 2), for the dataset of the person's most recent
+ * case, read as the person with the right the map asks (Edit pipelines). `null` for a person without it, or with no case reading a
+ * dataset; `"unread"` when a read did not work, never a count of nothing.
+ */
+async function typesMappedForHome(conduit: Conduit, rights: ReadonlySet<string> | null, cases: HomeInputs["cases"], lastCaseId: string | null): Promise<TypesMapped> {
+  if (rights === null || !rights.has("edit_pipelines") || cases === "unreadable") return null;
+  const listing = cases as unknown as { id?: unknown; created_at?: unknown; dataset_ids?: unknown }[];
+  const reading = listing.filter((c) => typeof c.id === "string" && Array.isArray(c.dataset_ids) && typeof c.dataset_ids[0] === "string");
+  const chosen = reading.find((c) => c.id === lastCaseId) ?? [...reading].sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")))[0];
+  if (chosen === undefined) return null;
+  const caseId = chosen.id as string;
+  const datasetId = (chosen.dataset_ids as string[])[0] as string;
+  const read = async (path: string): Promise<unknown> => {
+    try {
+      const reply = await conduit({ path });
+      return reply.status === 200 ? reply.json : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const registry = await read(v1("investigations", caseId, "ingest", "recipe-registry"));
+  const model = domainModelOf(await read(v1("datasets", datasetId, "ontology")));
+  if (!Array.isArray(registry) || model === null) return "unread";
+  const pipelines = (registry as DrawnPipeline[]).filter((p) => (p as { dataset_id?: unknown }).dataset_id === datasetId && p.status !== "superseded");
+  return typesMapped(pipelines, model);
+}
+
 /** Admin: the services' health in one line. */
 function adminLines(summary: HomeSummary, inputs: HomeInputs): SummaryLine[] {
   if (inputs.system === undefined) return [];
@@ -256,11 +293,18 @@ function adminLines(summary: HomeSummary, inputs: HomeInputs): SummaryLine[] {
 
 /** Home's tiles (ruling R18): for each place the rights open, its task name, who it is for, its sentence, its live summary and its
  * guide, drawn by the pack's `tiles`. */
-export function homeTiles(places: PlaceId[], inputs: HomeInputs, summary: HomeSummary, served: ReadonlySet<string>, lastCaseId: string | null): HomeTile[] {
+export function homeTiles(places: PlaceId[], inputs: HomeInputs, summary: HomeSummary, served: ReadonlySet<string>, lastCaseId: string | null, mapped: TypesMapped = null): HomeTile[] {
   return cardsFor(places, null, served).map((card, i) => {
     const place = places[i] as PlaceId;
-    const rules = place === "rules" ? rulesSummary(inputs) : { figure: null, lines: [] };
-    const lines = place === "glass" ? glassLines(inputs, lastCaseId) : place === "ingest" ? heldLines(inputs) : place === "admin" ? adminLines(summary, inputs) : rules.lines;
+    const rules =
+      place === "rules"
+        ? rulesSummary(inputs)
+        : place === "ingest" && mapped !== null
+          ? mapped === "unread"
+            ? { figure: null, lines: [{ text: CARD_WORDS.mappedUnread }] }
+            : { figure: { value: CARD_WORDS.mapped(mapped.mapped, mapped.of), words: CARD_WORDS.mappedWords }, lines: [] }
+          : { figure: null, lines: [] };
+    const lines = place === "glass" ? glassLines(inputs, lastCaseId) : place === "ingest" ? [...rules.lines, ...heldLines(inputs)] : place === "admin" ? adminLines(summary, inputs) : rules.lines;
     const own = GUIDE_FOR_PLACE[place];
     const guide =
       own !== undefined
@@ -346,7 +390,7 @@ export function homeHandler(served: ReadonlySet<string>) {
         cards: cardsFor(places, summary, served),
         // 0.7.5 (slice H2; ruling R18): the tiles the pack draws, one per place (REQ-060), each with its live summary and guide, and
         // where a first case is started (REQ-040).
-        tiles: homeTiles(places, inputs, summary, served, req.session.lastCaseId ?? null),
+        tiles: homeTiles(places, inputs, summary, served, req.session.lastCaseId ?? null, await typesMappedForHome(conduit, rights, inputs.cases, req.session.lastCaseId ?? null)),
         newCaseHref: rights?.has("create_case") ? "/cases?new=1" : null,
         rightsUnread: rights === null,
         recent,

@@ -157,6 +157,21 @@ function typesOf(p: DrawnPipeline): { items: { type: string; pole: string }[]; l
   return { items, links: [...new Set(links)] };
 }
 
+/**
+ * How many of the domain model's types the pipelines write, of how many (batch 1, slice 2): the map's count, and Home's (ruling
+ * R18). A type a pipeline writes that the model does not hold is not counted either way.
+ */
+export function typesMapped(pipelines: readonly DrawnPipeline[], model: DomainModel): { mapped: number; of: number } {
+  const written = new Set<string>();
+  for (const p of pipelines) {
+    const t = typesOf(p);
+    for (const i of t.items) written.add(i.type);
+    for (const l of t.links) written.add(l);
+  }
+  const modelTypes = [...new Set([...model.items.map((i) => i.type), ...model.links])];
+  return { mapped: modelTypes.filter((t) => written.has(t)).length, of: modelTypes.length };
+}
+
 /** The table of the same: a row a pipeline, by name, what it reads and what it writes, in words. */
 export function mapTableOf(pipelines: readonly DrawnPipeline[]): MapTableRow[] {
   return [...pipelines]
@@ -247,7 +262,7 @@ export function mapDrawingOf(
   const rows = Math.max(1, files.length, sorted.length, types.length + links.length);
   const modelTypes = at.model ? [...new Set([...at.model.items.map((i) => i.type), ...at.model.links])] : [];
   return {
-    ...(at.model ? { count: { mapped: modelTypes.filter((t) => written.has(t)).length, of: modelTypes.length } } : {}),
+    ...(at.model ? { count: typesMapped(sorted, at.model) } : {}),
     notMapped: modelTypes.filter((t) => !written.has(t)),
     width: PAD * 2 + 3 * COL_W - (COL_W - BOX_W),
     height: TOP + rows * ROW_H - (ROW_H - BOX_H) + PAD,
