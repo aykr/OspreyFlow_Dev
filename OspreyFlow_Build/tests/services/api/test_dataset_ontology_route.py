@@ -16,6 +16,8 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none. It imports the
 
 from __future__ import annotations
 
+# ruff: noqa: F811 - `world` is the fixture, taken by name
+
 from types import SimpleNamespace
 
 from schemas.dataset_model import ModelExtension, TargetModelDraftInput
@@ -27,18 +29,26 @@ from tests.services.api.test_model_draft_expected_version import (  # noqa: F401
 )
 
 URL = f"/v1/datasets/{DATASET}/ontology"
-BERTH = ModelExtension(name="Berth", kind="entity_type", added_in=1, pole_class="location", identifiers=["berth_code"])
-BERTHED_AT = ModelExtension(name="BERTHED_AT", kind="link_type", added_in=1, from_type="Vehicle", to_type="Berth")
+BERTH = ModelExtension(
+    name="Berth", kind="entity_type", added_in=1, pole_class="location", identifiers=["berth_code"]
+)
+BERTHED_AT = ModelExtension(
+    name="BERTHED_AT", kind="link_type", added_in=1, from_type="Vehicle", to_type="Berth"
+)
 
 
 async def _seed(world: SimpleNamespace) -> None:
     alice = PEOPLE["alice"]
     await world.models.open_draft(DATASET, alice)
-    await world.models.save_draft(DATASET, TargetModelDraftInput(extensions=[BERTH, BERTHED_AT]), alice)
+    await world.models.save_draft(
+        DATASET, TargetModelDraftInput(extensions=[BERTH, BERTHED_AT]), alice
+    )
     await world.models.make_live(DATASET, 1, alice)
     await world.models.open_draft(DATASET, alice)
     quay = ModelExtension(name="Quay", kind="entity_type", added_in=2, pole_class="location")
-    await world.models.save_draft(DATASET, TargetModelDraftInput(extensions=[BERTH, BERTHED_AT, quay]), alice)
+    await world.models.save_draft(
+        DATASET, TargetModelDraftInput(extensions=[BERTH, BERTHED_AT, quay]), alice
+    )
 
 
 def _names(body: dict) -> tuple[set[str], set[str]]:
@@ -63,7 +73,9 @@ async def test_the_route_is_refused_without_edit_pipelines(world: SimpleNamespac
     assert "Berth" not in answer.text
 
 
-async def test_the_route_is_refused_for_a_dataset_the_reader_cannot_open(world: SimpleNamespace) -> None:
+async def test_the_route_is_refused_for_a_dataset_the_reader_cannot_open(
+    world: SimpleNamespace,
+) -> None:
     await _seed(world)
     mine_not = world.client.get(URL, headers=_headers("stranger"))
     nowhere = world.client.get("/v1/datasets/ds-none/ontology", headers=_headers("stranger"))

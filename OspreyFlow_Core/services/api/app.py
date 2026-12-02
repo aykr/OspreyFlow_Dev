@@ -704,6 +704,7 @@ from .dataset_loads import (
     run_the_load,
     summary_of,
 )
+from .dataset_ontology import dataset_ontology_of
 from .dataset_run_order import (
     InMemoryRunOrderStore,
     PostgresRunOrderStore,
@@ -12437,6 +12438,23 @@ async def read_dataset_model(
     """The live version and the open draft; both `None` for a dataset with no model yet."""
     live, draft = await models.live(dataset_id), await models.draft(dataset_id)
     return DatasetModelView(live=live, draft=draft)
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/ontology",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
+)
+async def read_dataset_ontology(
+    dataset_id: StudioDatasetDep, ontology: OntologyDep, models: TargetModelsDep
+) -> OntologySchema:
+    """A dataset's own ontology (ADR-140 Amendment 24, draft, decisions 3 and 4; backlog B1;
+    rulings R8 and R9): the deployment's, as the dataset's live model's packs filter it, with the
+    live model's own types added; never a draft's, never another dataset's, and no proposal's
+    storage label (`public_ontology`). What the dataset's pipeline editor offers and its map draws,
+    so it asks what the map asks: `edit_pipelines` and the Studio's dataset gate (a dataset none of
+    the person's cases reads is answered as one that does not exist). Schema metadata: no node, no
+    value, no count (rule 7)."""
+    return await dataset_ontology_of(dataset_id, ontology, models)
 
 
 @app.get("/v1/datasets/{dataset_id}/model/versions", dependencies=_EDITS_THE_MODEL)
