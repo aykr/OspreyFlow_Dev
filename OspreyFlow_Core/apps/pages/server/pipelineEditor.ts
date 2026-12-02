@@ -61,6 +61,8 @@ export type Field =
 
 export interface EditView {
   heading: string;
+  /** Back to the dataset map (batch 1, slice 8; ruling R9): the map of the pipeline's own dataset, with the pipeline chosen. */
+  backToMapHref: string;
   notSaved: string;
   working: string;
   base: string;
@@ -518,6 +520,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
         : fieldsOf(open, graph, lists, sides, targeted.template.entities.map((e) => e.ref));
   const view: EditView = {
     heading: EDIT_WORDS.heading(at.name),
+    backToMapHref: `/studio/dataset-map?${new URLSearchParams({ case: at.caseId, dataset: at.datasetId, chosen: `pipeline:${at.pipelineId}` }).toString()}#detail`,
     notSaved: EDIT_WORDS.notSaved(total),
     working: JSON.stringify(edited.graph),
     base: savedBase,

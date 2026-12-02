@@ -30,6 +30,7 @@ import { FILTER_TESTS, FUZZY_BLOCKS, FUZZY_METHODS, KEY_LABELS } from "./views/p
 import { PIPELINES_WORDS } from "./views/pipelinesWords.js";
 
 export const EDIT_WORDS = {
+  backToMap: "Back to the dataset map",
   link: "Edit the pipeline",
   heading: (name: string) => `Editing ${name}`,
   lede: "Each change is held on this page until you save it. The save gate judges the whole pipeline when you save.",
