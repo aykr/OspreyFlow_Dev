@@ -1,0 +1,123 @@
+{#- Admin › Operations (slice AD3l; scenario OP): read-only, drawn on the server and whole without a script, in the React section's order
+    and headings. Each list is a table with a caption, column headers and a row header; the window is a GET form of radios; each schedule's
+    runs are a link. A withheld count is the word, never a number; a schedule's runs say once that some counts are withheld (F2's macro)
+    and, at the route's cap of 50, that older runs are not listed. No person who sent a promotion or owns a schedule is named. The words
+    are `server/views/adminOperationsWords.ts`'s.
+    The actions (slice AD3m) are plain POST forms to the section's own address, each with the anti-forgery token: a schedule's Pause or
+    Resume, Run now and a link to its change form; a quota's runs a day (offered only to a holder of both rights the route asks); the
+    promotion alert's days. What a write did is said once, in a banner, by the next view.
+    0.7.5 batch 5 (slice A6): moved to `views/` on the design-system pack's named components. REQ-002: each form's own action is its
+    green button, and a schedule's Pause, Resume and Run now in its row are grey (a row's own actions); a number is a text field that
+    checks it is a number (REQ-007). -#}
+{% extends "admin/frame.njk" %}
+{% from "macros/withheld.njk" import withheld %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/table.njk" import table %}
+{% from "ui/tag.njk" import tag %}
+{% from "ui/textField.njk" import textField %}
+{% macro listTable(caption, columns, rows) %}{% set head = [] %}{% for column in columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}{% set body = [] %}{% for row in rows %}{% set cells = [] %}{% for cell in row %}{% set cells = (cells.push({ text: cell }), cells) %}{% endfor %}{% set body = (body.push(cells), body) %}{% endfor %}{{ table({ caption: caption, head: head, rows: body, firstCellIsHeader: true }) }}{% endmacro %}
+{% macro alertDaysForm(error, kept) %}<form method="post" action="{{ view.sectionHref }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="alert-days">
+{{ textField({ id: "alert-days", name: "days", label: words.alertDaysLabel, value: kept, error: error, numeric: true, width: "short" }) }}
+{{ button({ text: words.save }) }}
+</form>{% endmacro %}
+{% block section %}
+{% if view.kind == "section" %}
+{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}<h2>{{ words.ageing }}</h2>
+<ul>{% for rule in view.ageing.rules %}<li><strong>{{ rule.what }}.</strong> {{ rule.then }}</li>{% endfor %}</ul>
+<p>{{ view.ageing.alertAfter }}</p>
+{{ alertDaysForm(none, none) }}
+<h2>{{ words.waiting }}</h2>
+{% if not view.ageing.recorded %}<p>{{ words.notRecorded }}</p>
+{% elif view.ageing.waiting | length == 0 %}<p>{{ words.noneWaiting }}</p>
+{% else %}{% set head = [] %}{% for column in words.waitingColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for p in view.ageing.waiting %}{% set waitingCell %}{{ p.waiting }}{% if p.overdue %} {{ tag({ text: words.overdue, kind: "bad" }) }}{% endif %}{% endset %}{% set rows = (rows.push([{ text: p.load }, { text: p.into }, { text: p.sent }, { html: waitingCell }]), rows) %}{% endfor %}
+{{ table({ caption: words.waiting, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% endif %}
+<h2>{{ words.runs }}</h2>
+<form method="get" action="/admin">
+<input type="hidden" name="section" value="operations">
+{% set items = [] %}{% for w in windows %}{% set items = (items.push({ value: w.days, text: w.label, checked: w.days == view.days }), items) %}{% endfor %}
+{{ radios({ name: "days", id: "window", legend: words.window, items: items, inline: true }) }}
+{{ button({ text: words.show }) }}
+</form>
+<p>{{ view.rollup.units }} {{ words.withheldNote }}</p>
+{% if view.rollup.rows | length == 0 %}<p>{{ words.noRuns }}</p>
+{% else %}{{ listTable(words.daysCaption, words.daysColumns, view.rollup.rows) }}
+{% endif %}
+<h3>{{ words.health }}</h3>
+<p>{{ view.rollup.health.sentence }}</p>
+{% if view.rollup.health.refused | length %}<ul>{% for r in view.rollup.health.refused %}<li>{{ r }}</li>{% endfor %}</ul>
+{% endif %}{% for p in view.rollup.health.paused %}<p>{{ p }}</p>
+{% endfor %}
+<h3>{{ words.external }}</h3>
+{% if view.rollup.external | length == 0 %}<p>{{ words.noExternal }}</p>
+{% else %}{{ listTable(words.external, words.externalColumns, view.rollup.external) }}
+{% endif %}
+{% if view.rollup.alerts | length %}<h3>{{ words.alerts }}</h3>
+<ul>{% for a in view.rollup.alerts %}<li>{{ a }}</li>{% endfor %}</ul>
+{% endif %}
+<h3>{{ words.quotas }}</h3>
+{% if view.rollup.quotas | length == 0 %}<p>{{ words.noQuota }}</p>
+{% else %}{{ listTable(words.quotas, words.quotaColumns, view.rollup.quotas) }}
+{% if "administer_system" in rights and "operate_schedules" in rights %}{% for q in view.rollup.quotaRows %}<form method="post" action="{{ view.sectionHref }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="quota">
+<input type="hidden" name="scope" value="{{ q.scope }}">
+<input type="hidden" name="key" value="{{ q.key }}">
+<input type="hidden" name="share" value="{{ q.share }}">
+{{ textField({ id: "quota-" + loop.index, name: "runs_per_day", label: words.quotaLabel(q.forWhat), hint: words.quotaHint, value: q.runs, numeric: true, width: "short" }) }}
+{{ button({ text: words.save }) }}
+</form>
+{% endfor %}{% else %}<p>{{ words.quotaRight }}</p>
+{% endif %}{% endif %}
+<h2>{{ words.schedules }}</h2>
+<p>{{ words.schedulesLede }}</p>
+{% if view.schedules | length == 0 %}<p>{{ words.noSchedules }}</p>
+{% else %}{% set head = [] %}{% for column in words.schedulesColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for s in view.schedules %}{% set nameCell %}{{ s.label }}{% for note in s.notes %}<br>{{ note }}{% endfor %}<br><a href="/admin?section=operations&amp;schedule={{ s.id | urlencode }}">{{ words.runsLink(s.label) }}</a>{% endset %}{% set actionsCell %}<form method="post" action="{{ view.sectionHref }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="{% if s.paused %}resume{% else %}pause{% endif %}"><input type="hidden" name="schedule" value="{{ s.id }}">{{ button({ text: words.resume if s.paused else words.pause, kind: "secondary", attributes: { "aria-label": words.resumeLabel(s.label) if s.paused else words.pauseLabel(s.label) } }) }}</form> <form method="post" action="{{ view.sectionHref }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="run"><input type="hidden" name="schedule" value="{{ s.id }}">{{ button({ text: words.runNow, kind: "secondary", attributes: { "aria-label": words.runNowLabel(s.label) } }) }}</form> <a href="/admin?section=operations&amp;schedule={{ s.id | urlencode }}&amp;change=1" aria-label="{{ words.changeLabel(s.label) }}">{{ words.change }}</a>{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: s.caseId }, { text: s.schedule }, { text: s.nextRun }, { text: s.lastRun }, { html: actionsCell }]), rows) %}{% endfor %}
+{{ table({ caption: words.schedulesCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% endif %}
+{% elif view.kind == "runs" %}
+<h2>{{ words.runsOf(view.label) }}</h2>
+{{ withheld(view.withheld, words.runsWithheld) }}
+{% if view.rows | length == 0 %}<p>{{ words.noRunsYet }}</p>
+{% else %}{{ listTable(words.runsOf(view.label), words.runsColumns, view.rows) }}
+{% if view.capped %}<p>{{ words.capped }}</p>
+{% endif %}{% endif %}
+<p><a href="/admin?section=operations">{{ words.backToOperations }}</a></p>
+{% elif view.kind == "change" %}
+{% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error, href: "#cron" }] }) }}
+{% endif %}<h2>{{ words.changeTitle(view.label) }}</h2>
+<form method="post" action="{{ view.sectionHref }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="change">
+<input type="hidden" name="schedule" value="{{ view.id }}">
+{{ textField({ name: "cron", label: words.cronLabel, hint: words.cronHint, value: view.cron, error: view.error, width: "medium" }) }}
+{{ textField({ name: "timezone", label: words.timezoneLabel, hint: words.timezoneHint, value: view.timezone, width: "medium" }) }}
+{{ button({ text: words.save }) }}
+</form>
+<p><a href="{{ view.sectionHref }}">{{ words.backToOperations }}</a></p>
+{% elif view.kind == "alert-days-error" %}
+{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error, href: "#alert-days" }] }) }}
+{{ alertDaysForm(view.error, view.kept) }}
+<p><a href="{{ view.sectionHref }}">{{ words.backToOperations }}</a></p>
+{% elif view.kind == "quota-error" %}
+{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error }] }) }}
+<p>{{ view.forWhat }}</p>
+<p><a href="{{ view.sectionHref }}">{{ words.backToOperations }}</a></p>
+{% elif view.kind == "message" %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ view.sectionHref }}">{{ words.backToOperations }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ adminWords.back }}</a></p>
+{% endblock %}

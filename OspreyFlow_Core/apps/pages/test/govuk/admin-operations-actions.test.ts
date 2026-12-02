@@ -137,7 +137,7 @@ describe("Admin › Operations, the actions (the govuk tree)", () => {
     const sent = await post(w, { action: "change", schedule: "pl-harbour", cron: "*/5 * * * *", timezone: "Europe/London" });
     expect(sent.status).toBe(422);
     const main = mainOf(sent.text);
-    expect(main).toContain('class="error-summary"');
+    expect(main).toContain('class="govuk-error-summary"');
     expect(textOf(main)).toContain("would run more often than every 15 minutes");
     expect(main).toContain('value="*/5 * * * *"');
     expect(main).toMatch(/id="cron-error"/);
@@ -188,7 +188,7 @@ describe("Admin › Operations, the actions (the govuk tree)", () => {
     for (const days of ["0", "91", "2.5", "x", ""]) {
       const sent = await post(w, { action: "alert-days", days });
       expect(sent.status, days).toBe(422);
-      expect(mainOf(sent.text)).toContain('class="error-summary"');
+      expect(mainOf(sent.text)).toContain('class="govuk-error-summary"');
     }
     expect(writes(w.conduit)).toEqual([]);
     const saved = await post(w, { action: "alert-days", days: "7" });
