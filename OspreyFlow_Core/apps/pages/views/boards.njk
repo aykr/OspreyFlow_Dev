@@ -1,0 +1,27 @@
+{#- A case's drawing boards and one board, with drawing, matching, pictures and promotion, as plain forms (slices GG4a to GG4f3; scenario
+    BD; 0.7.5 batch 3, slices B1 to B4 and M1 to M6), drawn on the server and complete without a script. This shell chooses the part by
+    the view's kind, each a template of its own on the pack's components:
+      - `boards/list.njk`     the case's boards: the table, or that there is none; the new-board form; the delete's banner
+      - `boards/board.njk`    one board: its picture (`board-picture.njk`), its tables, its suggestions, its promotions, drawing's links
+      - `boards/forms.njk`    the drawing form (an item, a link, a change) and a drawn item's picture page
+      - `boards/promote.njk`  the promotion sheet (still in `tree-govuk/`: the pack's checkboxes take no `disabled`)
+      - `boards/pages.njk`    the confirmations, the choice of type, the new-board form's problems, and the refusals
+    The words are `server/views/boardsWords.ts`'s. A form is drawn only where the handler offers its write, each a POST with this
+    session's anti-forgery token. -#}
+{% extends "layout.njk" %}
+{% block content %}
+{% if view.kind == "table" or view.kind == "empty" %}
+{% include "boards/list.njk" %}
+{% elif view.kind == "board" %}
+{% include "boards/board.njk" %}
+{% elif view.kind == "draw-form" or view.kind == "picture" %}
+{% include "boards/forms.njk" %}
+{% elif view.kind == "promote-sheet" %}
+{% include "boards/promote.njk" %}
+{% else %}
+{% include "boards/pages.njk" %}
+{% endif %}
+{% endblock %}
+{#- GG4e2: the board module, for the board's creator and a picture alone; its data is the page's data block, never text. -#}
+{% block page_data %}{% if moves %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block scripts %}{% if moves %}{% set board = assetIfBuilt('modules/board.ts') %}{% if board %}<script type="module" src="{{ board }}" nonce="{{ cspNonce }}" data-module="board"></script>{% endif %}{% endif %}{% endblock %}
