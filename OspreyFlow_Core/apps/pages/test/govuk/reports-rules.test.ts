@@ -3,7 +3,7 @@
  * page is of the shape the Reports pages really write (the places' navigation, the pack's `emptyState` and `problem`, the error page).
  *
  * Which test fails if a read is broken:
- *  - the places read from outside the main landmark, or a current place read as a link        -> RR1
+ *  - the places read from outside the main landmark, under another name, or a current place read as a link -> RR1
  *  - an empty state's words taken without its link, or a sentence that is no empty state      -> RR2
  *  - a refusal that names no right, names another, or is the not-found page, taken as named   -> RR3
  *  - a page that names a right, or a page with another heading, taken as the not-found page    -> RR4
@@ -13,12 +13,14 @@ import { describe, expect, it } from "vitest";
 import { emptyNext, isNotFound, reportsPlaces, rightRefusal } from "../support/reportsRules.js";
 
 const page = (main: string, outside = ""): string => `<!doctype html><html lang="en"><head><title>t</title></head><body>${outside}<main id="main">${main}</main></body></html>`;
-const NAV = `<nav aria-label="Reports"><ul><li><a href="/reports?case=c">Figures</a></li><li><strong aria-current="page">Data feeds</strong></li></ul></nav>`;
+const NAV = `<nav aria-label="Reports places"><ul><li><a href="/reports?case=c">Figures</a></li><li><strong aria-current="page">Data feeds</strong></li></ul></nav>`;
 
 describe("the Reports pages' reads", () => {
   it("RR1: reads the places in the main landmark, the place the person is on with no link", () => {
     expect(reportsPlaces(page(NAV))).toEqual([{ text: "Figures", href: "/reports?case=c" }, { text: "Data feeds", href: null }]);
     expect(reportsPlaces(page("<h1>Data feeds</h1>", NAV))).toEqual([]);
+    // One name for the landmark on every Reports page: a navigation named otherwise is not read as the places.
+    expect(reportsPlaces(page(NAV.replace("Reports places", "Reports")))).toEqual([]);
     expect(reportsPlaces(page(`<nav aria-label="Period"><ul><li><a href="/x">Last 4 weeks</a></li></ul></nav>`))).toEqual([]);
   });
 

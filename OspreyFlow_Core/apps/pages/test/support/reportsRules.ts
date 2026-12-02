@@ -28,10 +28,13 @@ function read<T>(html: string, fn: (doc: Document) => T): T {
   }
 }
 
-/** The Reports places drawn in the main landmark, in order; `[]` when there is no such navigation. */
+/** The navigation's name, one for every Reports page: a screen reader hears the same landmark wherever it is drawn. */
+export const PLACES_LABEL = "Reports places";
+
+/** The Reports places drawn in the main landmark under `PLACES_LABEL`, in order; `[]` when there is no such navigation. */
 export function reportsPlaces(html: string): PlaceLink[] {
   return read(html, (doc) => {
-    const nav = doc.querySelector("main nav[aria-label='Reports']");
+    const nav = doc.querySelector(`main nav[aria-label='${PLACES_LABEL}']`);
     if (!nav) return [];
     return Array.from(nav.querySelectorAll("li")).map((li) => {
       const a = li.querySelector("a");
