@@ -15,6 +15,8 @@
  *  - a search refused for want of a right said as Page not found, or the right's refusal telling one case from another; a case
  *    refused told apart from a path nothing serves (rule 3)                                                                        -> SR4a
  *  - an add refused for want of the right or of the case's level that does not say whom to ask (REQ-044)                          -> SR4b
+ *  - a list under the search box (the page's own, or the browser's remembered entries) whose choosing does not search as Enter
+ *    does, or Enter in the box submitting anything but Search (REQ-068)                                                            -> SR5
  */
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -259,5 +261,24 @@ describe("a refusal for want of a right says which, and whom to ask (REQ-044)", 
     expect(level.status).toBe(403);
     expect(mainWords(level)).toContain("You need the Editor level on this case to change its graph. Ask the case's Author to give it to you.");
     await checkPage(level);
+  });
+});
+
+describe("the search box offers nothing whose choosing does other than Enter (REQ-068)", () => {
+  it("SR5: the page offers no suggestion, the browser is asked to offer none, and Enter in the box is the form's one Search", async () => {
+    for (const page of [await openPage(FIRST, { recording: "search-results" }), await openPage(RESULTS, { recording: "search-results" })]) {
+      const d = doc(page);
+      const box = d.getElementById("search-words") as HTMLInputElement;
+      // No list of the page's own: no datalist, no combobox, no script but the page's data block.
+      expect(box.getAttribute("list")).toBeNull();
+      expect(d.querySelectorAll("datalist, [role='combobox'], [role='listbox'], [aria-autocomplete]")).toHaveLength(0);
+      expect(d.querySelectorAll("main script, script[src*='search']")).toHaveLength(0);
+      // The browser's remembered entries are the one list that could sit under the box: choosing one fills it and searches nothing.
+      expect(box.getAttribute("autocomplete")).toBe("off");
+      // Enter in a box submits its form by the form's first submit button: here the one there is, Search.
+      const form = box.form as HTMLFormElement;
+      const submits = Array.from(form.querySelectorAll("button, input[type=submit]")).filter((b) => (b.getAttribute("type") ?? "submit") === "submit");
+      expect(submits.map((b) => (b.textContent ?? "").trim())).toEqual(["Search"]);
+    }
   });
 });
