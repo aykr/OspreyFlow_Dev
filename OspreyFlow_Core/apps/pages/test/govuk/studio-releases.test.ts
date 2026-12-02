@@ -124,7 +124,11 @@ describe("Releases: the page (Scenario S, Releases)", () => {
     expect(call?.query.get("version")).toBe("2");
     expect(call?.headers["authorization"]).toBe(`Bearer ${w.me.token}`);
     const text = textOf(res.text);
-    expect(text).toContain("The release has 3 files. 2 published pipeline(s) are marked above what you may view, so they are not in it.");
+    // Rules 3 and 7 (the Releases known issue: the outcome revealed a hidden item to a less-cleared releaser): the same sentence
+    // whether or not a pipeline was left out, and no count of what the person may not view; rule 2: the bundle is never shown as
+    // whole when it may not be.
+    expect(text).toContain("The release has 3 files. Any published pipeline marked above what you may view is not in it.");
+    expect(text).not.toMatch(/\b2 published pipeline/);
     expect(res.text).toMatch(/<p class="govuk-body" role="status">The release has 3 files\./);
     expect(res.text).toMatch(/<table class="govuk-table">\s*<caption class="govuk-table__caption[^"]*">The release's files<\/caption>/);
     expect(res.text).toMatch(/<div class="govuk-inset-text">To keep the files as a folder, run: /);
@@ -647,5 +651,18 @@ describe("Releases on the GOV.UK tree: what that tree adds", () => {
       expect(id, control).toBeDefined();
       expect(res.text).toContain(`for="${id}"`);
     }
+  });
+});
+
+describe("Releases' export says nothing of what the person may not view (batch 1: the Releases known issue)", () => {
+  it("SR-B1: an export that left two pipelines out and one that left none out read the same, with no count", async () => {
+    const said = async (leftOut: number): Promise<string> => {
+      const w = await make(person({ leftOut }));
+      const res = await w.get(`${PAGE}&name=wing-release&version=2&export=1`);
+      return /<p class="govuk-body" role="status">([\s\S]*?)<\/p>/.exec(res.text)?.[1] ?? "";
+    };
+    const none = await said(0);
+    expect(none).toContain("Any published pipeline marked above what you may view is not in it.");
+    expect(await said(2)).toBe(none);
   });
 });
