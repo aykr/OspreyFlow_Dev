@@ -1,0 +1,85 @@
+diff --git a/OspreyFlow_Build/tests/services/api/test_dataset_load_report.py b/OspreyFlow_Build/tests/services/api/test_dataset_load_report.py
+index cca9d8cda..bb1b89c80 100644
+--- a/OspreyFlow_Build/tests/services/api/test_dataset_load_report.py
++++ b/OspreyFlow_Build/tests/services/api/test_dataset_load_report.py
+@@ -22,6 +22,7 @@ THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
+ 
+ from __future__ import annotations
+ 
++import re
+ from collections.abc import Iterator
+ from datetime import UTC, datetime, timedelta
+ from types import SimpleNamespace
+@@ -217,7 +218,8 @@ async def test_dl22_a_runs_counts_are_withheld_where_the_reader_may_not_view_wha
+     depot = steps["Depot visits"]
+     assert depot["counts"]["withheld"] is True and depot["counts"]["rows_read"] is None
+     assert depot["counts_words"] == COUNTS_WITHHELD
+-    assert "12" not in repr(depot)
++    # The hidden count as a number of its own, not any "12" inside a random run id (CI #506: `…ET125Q…`).
++    assert not re.search(r"\b12\b", repr(depot)), repr(depot)
+     assert steps["Suppliers"]["counts"]["rows_read"] == 12 and steps["Suppliers"]["counts_words"] is None
+     assert steps["Deliveries"]["counts"] is None
+ 
+diff --git a/OspreyFlow_Build/tests/test_guide_6a_upgrade.py b/OspreyFlow_Build/tests/test_guide_6a_upgrade.py
+index 0521e33a9..45c3ad089 100644
+--- a/OspreyFlow_Build/tests/test_guide_6a_upgrade.py
++++ b/OspreyFlow_Build/tests/test_guide_6a_upgrade.py
+@@ -85,7 +85,7 @@ def test_v060_is_said_to_be_installed_fresh_and_the_move_not_rehearsed() -> None
+     """The owner's plan of 15 November 2026: v0.6.0 is installed fresh, with no upgrade from any earlier version, and
+     its package test is a fresh install, so the steps above are for a release after it and not yet rehearsed."""
+     # v0.6.1, the patch (16 Nov); v0.7.0-dev, the coming release (24 Nov, D227; the cut sets the bare tag)
+-    assert (CORE / "VERSION").read_text(encoding="utf-8").strip() in ("v0.6.0", "v0.6.1", "v0.7.0-dev", "v0.7.0")
++    assert (CORE / "VERSION").read_text(encoding="utf-8").strip() in ("v0.6.0", "v0.6.1", "v0.7.0-dev", "v0.7.0", "v0.7.1-dev")
+     text = upgrade_paragraph()
+     assert "v0.6.0 itself is installed fresh, into a namespace of its own: a namespace on an earlier release stays on it" in text
+     assert "For a release after v0.6.0 there is no separate upgrade runbook." in text
+diff --git a/OspreyFlow_Build/tests/test_guides_v060_fresh.py b/OspreyFlow_Build/tests/test_guides_v060_fresh.py
+index d2af4de71..b01a1ae73 100644
+--- a/OspreyFlow_Build/tests/test_guides_v060_fresh.py
++++ b/OspreyFlow_Build/tests/test_guides_v060_fresh.py
+@@ -61,7 +61,7 @@ def test_the_changelog_says_v060_is_installed_fresh_and_version_names_it() -> No
+     # VERSION named v0.6.0 at its cut; from v0.6.1 (a patch, 16 Nov) it names a later release of the same line
+     # (v0.7.0-dev from 24 Nov, D227; the cut sets the bare tag), and the v0.6.0 section below still says fresh
+     # install only.
+-    assert (CORE / "VERSION").read_text(encoding="utf-8").strip() in ("v0.6.0", "v0.6.1", "v0.7.0-dev", "v0.7.0")
++    assert (CORE / "VERSION").read_text(encoding="utf-8").strip() in ("v0.6.0", "v0.6.1", "v0.7.0-dev", "v0.7.0", "v0.7.1-dev")
+     log = (CORE / "CHANGELOG.md").read_text(encoding="utf-8")
+     m = re.search(r"^## (v0\.6\.0) — \d{4}-\d{2}-\d{2}$", log, re.MULTILINE)
+     assert m, "v0.6.0's section in the CHANGELOG (the latest release until v0.6.1's patch, 16 Nov)"
+diff --git a/OspreyFlow_Build/tests/test_version_is_0_7_0.py b/OspreyFlow_Build/tests/test_version_is_0_7_0.py
+index 0c7d6bf04..ea2fa6af2 100644
+--- a/OspreyFlow_Build/tests/test_version_is_0_7_0.py
++++ b/OspreyFlow_Build/tests/test_version_is_0_7_0.py
+@@ -112,9 +112,9 @@ def read_tracked() -> dict[str, str]:
+ 
+ 
+ def test_the_version_file_says_v0_7_0() -> None:
+-    """The cut (RL2, 1 December 2026) sets the bare tag `v0.7.0` in the candidate commit (ADR-114 Amendment 47,
+-    decisions 1, 2 and 4). Main then moves to the next `-dev`, and this test with it."""
+-    assert (CORE / "VERSION").read_text(encoding="utf-8") == "v0.7.0\n"
++    """v0.7.0 was cut (RL2) and released from 16f8c63 on 2 December 2026; main then moved to the next `-dev`,
++    `v0.7.1-dev` (ADR-114 Amendment 47, decisions 1, 2 and 4). The next cut sets its bare tag, and this test with it."""
++    assert (CORE / "VERSION").read_text(encoding="utf-8") == "v0.7.1-dev\n"
+ 
+ 
+ def test_no_text_still_to_be_read_names_the_old_number() -> None:
+diff --git a/OspreyFlow_Core/VERSION b/OspreyFlow_Core/VERSION
+index 8b20e4852..bdd45fa2c 100644
+--- a/OspreyFlow_Core/VERSION
++++ b/OspreyFlow_Core/VERSION
+@@ -1 +1 @@
+-v0.7.0
++v0.7.1-dev
+diff --git a/OspreyFlow_Core/harness/cloud_platform/poc_manifest.yaml b/OspreyFlow_Core/harness/cloud_platform/poc_manifest.yaml
+index c083878c4..f05fec72a 100644
+--- a/OspreyFlow_Core/harness/cloud_platform/poc_manifest.yaml
++++ b/OspreyFlow_Core/harness/cloud_platform/poc_manifest.yaml
+@@ -10,7 +10,7 @@
+ #
+ # Sizes are the profile's proposals (profile.yaml `resources` and `poc.cpu_limits`), not measurements:
+ # step 4 (v052-measure) measures them on the client-size load.
+-version: v0.7.0
++version: v0.7.1
+ shape: poc
+ 
+ # One of each (the poc shape's DEVELOPMENT_REPLICAS); Superset and the report sync too (the owner, 13 Nov).

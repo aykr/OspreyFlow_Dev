@@ -1,4 +1,21 @@
-# Slice RL2 · RL2 · Release 0.7.0 (DRAFT, NOT STARTED, NO ROW: it comes after the last builds; publishing is the owner's word)
+# Slice RL2 · RL2 · Release 0.7.0 (DONE: released 2 December 2026, 10:58 UTC, by the owner)
+
+## Released (2 December 2026)
+
+- **v0.7.0 is released**: https://github.com/aykr/OspreyFlow/releases/tag/v0.7.0, product repository `84f2364`, from
+  main's `16f8c632334c11a0e728ce02708e748b5cc8226d`; release workflow #25 (run 46864644835) green in every job, 10:47 to
+  10:59. The report, item by item, is `release070/REPORT_v0.7.0.md`; the maintainer's manifest of the released commit
+  is beside it.
+- **The first tag (05:10, release #24 on `0ef442b1`) released nothing**: its litellm image scan refused CVE-2026-114612,
+  new in Trivy's database overnight. Three commits followed, each a diff in the owner's hand: `CVE_LITELLM_V070`
+  (LiteLLM 1.101.3, and the licence register as the owner ruled), `LINT_STAND_IN` (a ruff line-length error that diff
+  wrote) and `WS_8230` (`ws` 8.23.0 for CVE-2026-140009, also new that morning). The owner deleted the tag and tagged
+  `84f2364`.
+- **The lesson for the next release** (backlog rows 93 to 98): the release's scan runs at tag time against that day's
+  database, so a commit green in CI the night before can fail it. Scan the release commit's images with the release's
+  own Trivy and the day's database immediately before tagging, and run CI's own lint command, not a sample of files,
+  on every diff handed to the owner.
+- **After the release:** main moves to `v0.7.1-dev` by `NEXT_DEV_V071.diff` (with DL22's test fix); the line stops.
 
 - **Written by the conductor on 24 November 2026 from the owner's ruling D227 (in chat): "one release at the end of this plan, numbered 0.7.0. No interim release."** RL2 is the release, in the plan after the last builds. **It prepares the release and stops: the owner publishes.** Every text from now says 0.7.0; records already written that say v0.6.2 stay as they are and the lane folders (`v062`) are not renamed (RL1b does the rename of the version and the live texts).
 - **Needs:** every build in the plan whose slices are to ship merged (the owner names the last one), RL1b merged.
