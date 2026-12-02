@@ -26,14 +26,14 @@ import type { Pipeline } from "./studioWords.js";
 export const PIPELINES_PATH = "/studio/pipelines";
 
 export const PIPELINES_WORDS = {
-  title: "Ingest Studio · Pipelines",
+  title: "Load data · Pipelines",
   heading: "Pipelines",
   caption: (datasetName: string) => `Pipelines loading ${datasetName}`,
   columns: ["Pipeline", "Status", "Version"] as const,
   sorted: "Sorted by pipeline name.",
   intro: "Choose a pipeline to see its steps.",
   readOnly: "This page only shows pipelines.",
-  changeLater: "Changing a pipeline on these pages comes with the Ingest Studio's pages.",
+  changeLater: "Changing a pipeline on these pages comes with these pages.",
   empty: "No pipeline loads this dataset yet.",
   facts: (status: string, version: string) => `Status: ${status}. Version: ${version}.`,
   order: "The steps are in order from left to right. Each line joins a step to a step it feeds.",

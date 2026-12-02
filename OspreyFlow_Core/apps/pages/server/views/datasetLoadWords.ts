@@ -13,7 +13,7 @@ import { whenWords } from "./modelWords.js";
 import { refusalWords } from "./studioWords.js";
 
 export const DATASET_LOAD_WORDS = {
-  title: "Ingest Studio · Dataset load",
+  title: "Load data · Dataset load",
   heading: "Load this dataset",
   sentence:
     "This runs each deployed Pipeline in the order above, one at a time, as you. A Pipeline that fails stops the Pipelines that run after it. The rest carry on.",

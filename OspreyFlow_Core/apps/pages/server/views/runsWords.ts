@@ -202,7 +202,7 @@ export function readRun(value: unknown): RunRow | undefined {
 }
 
 export const RUNS_WORDS = {
-  title: "Ingest Studio · Runs",
+  title: "Load data · Runs",
   heading: (dataset: string) => `Runs for ${dataset}`,
   intro: "One row per deployed pipeline, one cell per day. Choose a cell for that day's run reports.",
   pipeline: "Pipeline",

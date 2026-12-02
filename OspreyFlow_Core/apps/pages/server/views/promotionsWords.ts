@@ -158,7 +158,7 @@ export function promotionRefusalOf(json: unknown): string | null {
 export const isNotFound = (json: unknown): boolean => (json as { error?: unknown } | undefined)?.error === "promotion_not_found";
 
 export const PROMOTIONS_WORDS = {
-  title: "Ingest Studio · Analyst promotions",
+  title: "Load data · Analyst promotions",
   heading: "Analyst promotions",
   intro:
     "Drawn items promoted from a case's board into this dataset, each as one load. Under Second person reviews, one of the dataset's Authors who may review promotions approves or rejects it here; never the person who sent it.",

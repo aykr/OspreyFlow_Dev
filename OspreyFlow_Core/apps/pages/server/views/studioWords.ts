@@ -37,8 +37,10 @@ export interface StudioDataset {
 // ------------------------------------------------------------------------------------------------ the frame's words
 
 export const STUDIO_WORDS = {
-  noCase: "Open a case to use the Ingest Studio: it works on the dataset the case loads into.",
+  noCase: "Open a case to load data: it works on the dataset the case loads into.",
   choosePlace: "Choose a place to work in: Model, Sources, Pipelines, Runs or Releases.",
+  /** The place's name on screen: the glossary's task name (REQ-050, REQ-051; `glossary/0.7.5-foundation.json`). */
+  place: "Load data",
   noDataset: "This case loads into no dataset",
   datasetLabel: "Dataset",
   switchButton: "Switch dataset",
@@ -52,7 +54,7 @@ export const STUDIO_WORDS = {
   stripLabel: "Where this dataset stands",
   /** The title of a GOV.UK error summary on the Studio's pages (slice GS0). */
   problemTitle: "There is a problem",
-  placesLabel: "Ingest Studio places",
+  placesLabel: "Load data places",
   needsYouCame: (proposed: number, datasetName: string) =>
     proposed > 0
       ? `Needs you sent you here: ${plural(proposed, "proposed link type", "proposed link types")} to decide in ${datasetName}. They are on 1 Model.`
@@ -60,7 +62,7 @@ export const STUDIO_WORDS = {
   help: {
     title: "Roles, teams and Authors",
     intro:
-      "What you can do in the Ingest Studio depends on the rights your roles give you. An administrator gives roles and teams; the Studio says which right an action needs when you do not hold it.",
+      "What you can do in Load data depends on the rights your roles give you. An administrator gives roles and teams; the Studio says which right an action needs when you do not hold it.",
     roles: "Your roles",
     rights: "Your rights",
     nothing: "none",
@@ -214,6 +216,16 @@ export function stripItems(input: {
       : `${list.length} ${list.length === 1 ? "pipeline" : "pipelines"}${untested ? ` · ${untested} untested` : ""}`,
     input.runsUnread ? "last run could not be read" : lastRunInWords(input.runs),
   ];
+}
+
+/** The frame's heading: the place, and the dataset it is open on when there is one (batch 1, slice 14; the design's row 2). */
+export function studioHeading(frame: { caseId: string | null; datasetId: string | null; datasetName: string; casesProblem: string | null }): string {
+  return frame.caseId !== null && frame.casesProblem === null && frame.datasetId !== null ? `${STUDIO_WORDS.place} · ${frame.datasetName}` : STUDIO_WORDS.place;
+}
+
+/** The strip's items as the one line of state under the heading: "Domain model: …", then the rest, joined (the design's row 2). */
+export function stateLine(items: readonly string[]): string {
+  return items.map((item, i) => (i === 0 ? item.replace(/^Model: /, "Domain model: ") : item)).join(" · ");
 }
 
 /** What each of the strip's four items is about, for a tree that draws the strip as a summary list (the GOV.UK tree: slice GS0). */

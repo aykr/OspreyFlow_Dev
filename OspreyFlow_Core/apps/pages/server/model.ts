@@ -68,6 +68,8 @@ import { readImpact, readVersions } from "./views/modelImpact.js";
 import { LIVE_WORDS } from "./views/modelLiveWords.js";
 import { MODEL_WORDS, PACK_FIELDS, packsFrom, pinsOf, readModel, revisionOf, storeWords, typeRows, versionOf, whenWords } from "./views/modelWords.js";
 import type { ModelRead, ModelVersion, TypeRow } from "./views/modelWords.js";
+import { POLE_CLASSES, TYPE_WORDS, emptyTypeForm, entityExtension, typeFormView, typedEntity } from "./views/modelTypeWords.js";
+import type { TypeFormView } from "./views/modelTypeWords.js";
 
 declare module "express-session" {
   interface SessionData {
@@ -200,7 +202,7 @@ async function showModel(frame: Frame, typed?: Record<string, string>): Promise<
   };
 }
 
-function render(req: Request, res: Response, frame: Frame, shown: Shown, extra: { problem?: string | null; notice?: string | null; status?: number; madeLive?: string | null }): void {
+function render(req: Request, res: Response, frame: Frame, shown: Shown, extra: { problem?: string | null; notice?: string | null; status?: number; madeLive?: string | null; addType?: TypeFormView }): void {
   // The frame's own note about a pipelines read that did not work belongs to the pipelines' pages; this page says what it read.
   frame.pipelinesProblem = null;
   res.status(shown.view.kind === "model" ? (extra.status ?? shown.status) : shown.status).render(
@@ -218,6 +220,10 @@ function render(req: Request, res: Response, frame: Frame, shown: Shown, extra: 
       madeLive: extra.madeLive ?? null,
       problem: extra.problem ?? null,
       notice: extra.notice ?? null,
+      // Adding a type is the GOV.UK tree's alone (batch 1, slice 1): the Default tree's template draws none of it.
+      addType: onGovuk(req) ? (extra.addType ?? emptyTypeForm()) : null,
+      typeWords: TYPE_WORDS,
+      poleClasses: POLE_CLASSES,
     }),
   );
 }
@@ -815,13 +821,15 @@ interface Finish {
   problem?: string | ((fresh: ModelRead | undefined) => string | null);
   notice?: string;
   typed?: Record<string, string>;
+  /** The add-type form as it is drawn again: what was typed and each field's message. */
+  addType?: TypeFormView;
 }
 
 /** Draws the page after a write: the model as it now is, with what the write said and, when it kept them, what was typed. */
 async function finish(req: Request, res: Response, frame: Frame, over: Finish): Promise<void> {
   const shown = await showModel(frame, over.typed);
   const problem = typeof over.problem === "function" ? over.problem(shown.read) : (over.problem ?? null);
-  render(req, res, frame, shown, { problem, notice: over.notice ?? null, ...(over.status === undefined ? {} : { status: over.status }) });
+  render(req, res, frame, shown, { problem, notice: over.notice ?? null, ...(over.status === undefined ? {} : { status: over.status }), ...(over.addType === undefined ? {} : { addType: over.addType }) });
 }
 
 /** The page for a request the Conduit refused as a right not held or a dataset it does not open: one sentence, no model. */
@@ -861,6 +869,10 @@ async function modelPost(req: Request, res: Response): Promise<void> {
   }
   if (fields["action"] === "list-rows" && onGovuk(req)) {
     await listRowsPost(req, res, frame, fields);
+    return;
+  }
+  if (fields["action"] === "add-entity-type" && onGovuk(req)) {
+    await addEntityPost(req, res, frame, fields, conduit, datasetId);
     return;
   }
   const action = ACTIONS.find((a) => a === fields["action"]) as Action | undefined;
@@ -943,6 +955,62 @@ async function modelPost(req: Request, res: Response): Promise<void> {
   else if (outcome === "conflict") await finish(req, res, frame, { status: 409, problem: conflictWords("saved", expected, revision, reply?.json), typed });
   else if (outcome === "other") await finish(req, res, frame, { status: reply?.status ?? 400, problem: MODEL_WORDS.refusedWith("The draft", reply?.status ?? 400), typed });
   else await finish(req, res, frame, { status: 502, problem: MODEL_WORDS.saveFailed, typed });
+}
+
+/**
+ * Adds an entity type to the draft (batch 1, slice 1): the draft read again as the person, the type checked at its fields, then the
+ * draft saved with it, the version and revision the person's copy was read at, and the rest of the draft as the Conduit has it. The
+ * page decides nothing for the Conduit: what it refuses is said in its words, and what was typed stays in the form.
+ */
+async function addEntityPost(req: Request, res: Response, frame: Frame, fields: Record<string, string>, conduit: Conduit, datasetId: string): Promise<void> {
+  const typed = typedEntity(fields);
+  const kept = typeFormView(typed, []);
+  const expected = versionOf(fields["expected_version"]);
+  const revision = revisionOf(fields["expected_revision"]);
+  if (expected === undefined || revision === undefined) {
+    await finish(req, res, frame, { status: 400, problem: MODEL_WORDS.notUnderstood, addType: kept });
+    return;
+  }
+  const current = await ask(conduit, { path: modelPath(datasetId) });
+  const before = outcomeOf(current);
+  if (before === "refused") {
+    refused(req, res, frame);
+    return;
+  }
+  const read = before === "ok" ? readModel(current?.json) : undefined;
+  if (read === undefined) {
+    await finish(req, res, frame, { status: 502, problem: MODEL_WORDS.saveFailed, addType: kept });
+    return;
+  }
+  if (read.draft === null) {
+    await finish(req, res, frame, { status: 409, problem: conflictWords("saved", expected, revision, undefined), addType: kept });
+    return;
+  }
+  const made = entityExtension(typed, read.draft);
+  if ("errors" in made) {
+    await finish(req, res, frame, { status: 422, addType: typeFormView(typed, made.errors) });
+    return;
+  }
+  const reply = await ask(conduit, {
+    method: "PUT",
+    path: draftPath(datasetId),
+    json: {
+      packs: read.draft.packs,
+      extensions: [...read.draft.extensions, made.extension],
+      reference_lists: read.draft.reference_lists,
+      expected_version: expected,
+      expected_revision: revision,
+    },
+  });
+  const outcome = outcomeOf(reply);
+  if (outcome === "ok") {
+    const saved = (reply?.json as { version?: unknown } | undefined)?.version;
+    await finish(req, res, frame, { notice: TYPE_WORDS.added(made.extension.name, typeof saved === "number" ? saved : expected) });
+  } else if (outcome === "refused") refused(req, res, frame);
+  else if (outcome === "ended") await finish(req, res, frame, { status: 401, problem: refusalWords(401, undefined, ""), addType: kept });
+  else if (outcome === "conflict") await finish(req, res, frame, { status: 409, problem: conflictWords("saved", expected, revision, reply?.json), addType: kept });
+  else if (outcome === "other") await finish(req, res, frame, { status: reply?.status ?? 400, problem: MODEL_WORDS.refusedWith("The draft", reply?.status ?? 400), addType: kept });
+  else await finish(req, res, frame, { status: 502, problem: MODEL_WORDS.saveFailed, addType: kept });
 }
 
 export const studioModel: PageModule = {

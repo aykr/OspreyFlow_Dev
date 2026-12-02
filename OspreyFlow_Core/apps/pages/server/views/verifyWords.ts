@@ -80,7 +80,7 @@ export function refusalOfTest(json: unknown): string | null {
 }
 
 export const VERIFY_WORDS = {
-  title: "Ingest Studio · Test",
+  title: "Load data · Test",
   heading: "Test",
   intro:
     "A dry run over the profiled sample. Nothing is written, but an entity set to reference an existing one is looked up in the live graph, at your own clearance. Nothing is deployed until Test passes.",

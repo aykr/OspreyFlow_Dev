@@ -122,7 +122,7 @@ const CLASS_WORDS: Record<string, string> = {
 };
 
 export const MODEL_WORDS = {
-  title: "Ingest Studio · Model",
+  title: "Load data · Model",
   heading: "Domain model",
   intro: "Every pipeline that loads this dataset maps into its domain model, which is the POLE core with the packs and types shown here.",
   draftHeading: "Draft",

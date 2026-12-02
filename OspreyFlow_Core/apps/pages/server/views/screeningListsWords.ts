@@ -90,7 +90,7 @@ export function readManaged(value: unknown): { id: string; failure: string | nul
 }
 
 export const SCREENING_WORDS = {
-  title: "Ingest Studio · Screening lists",
+  title: "Load data · Screening lists",
   heading: "Screening lists",
   bannerTitle: "Success",
   intro: "Each list is imported once for the deployment. This dataset's rules and lookups read only the lists it subscribes to.",

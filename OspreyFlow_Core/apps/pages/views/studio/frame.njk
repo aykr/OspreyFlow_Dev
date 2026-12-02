@@ -1,0 +1,61 @@
+{#- Load data's frame (the Ingest Studio's; scenario S, SF1 to SF11; batch 1, slice 14: the design of 16 November, gaps row 2). The
+    heading names the place and the dataset ("Load data · dataset", the glossary's words: REQ-050), one line under it says where the
+    dataset stands, and the five places are links, the open one marked (the design's four steps stay five places: the scout's
+    section 4). The dataset switch stays (ruling R9): a GET form, radios for fewer than seven datasets and a select for more
+    (REQ-006), with a grey button (REQ-002); one dataset is named in the heading and offers no switch. The help opens in the page.
+    Written against the pack's named components (the seam check); complete without a script: `modules/studio-frame.ts` only saves
+    the press of the switch's button. Every Studio page extends this and fills `place`. -#}
+{% extends "layout.njk" %}
+{% from "ui/radios.njk" import radios as frameRadios %}
+{% from "ui/select.njk" import select as frameSelect %}
+{% from "ui/button.njk" import button as frameButton %}
+{% from "ui/details.njk" import details as frameDetails %}
+{% from "ui/inset.njk" import inset as frameInset %}
+{% from "ui/problem.njk" import problem as frameProblem %}
+{% set page = "studio" %}
+{% block content %}
+<h1>{{ studioHeading }}</h1>
+{% if not f.caseId %}
+<p>{{ words.noCase }}</p>
+{% if refusal %}<p role="alert">{{ refusal }}</p>{% endif %}
+{% else %}
+{% if f.casesProblem %}
+{{ frameProblem({ happened: words.problemTitle, todo: f.casesProblem }) }}
+{% else %}
+{% if f.strip %}<p class="studio-state">{{ stateLine }}</p>{% endif %}
+{% if f.datasets | length == 0 %}<p>{{ words.noDataset }}</p>
+{% elif f.datasets | length > 1 or f.switchProblem %}
+<form method="get" action="{{ f.path }}" id="studio-switch" novalidate>
+<input type="hidden" name="case" value="{{ f.caseId }}">
+{%- set items = [] -%}
+{%- for d in f.datasets -%}{%- set items = (items.push({ value: d.id, text: d.name, checked: d.selected, selected: d.selected }), items) -%}{%- endfor -%}
+{% if f.datasets | length < 7 %}{{ frameRadios({ name: "dataset", id: "studio-dataset", legend: words.datasetLabel, items: items, error: f.switchProblem, inline: f.datasets | length < 3 }) }}
+{% else %}{{ frameSelect({ name: "dataset", id: "studio-dataset", label: words.datasetLabel, items: items, error: f.switchProblem }) }}
+{% endif %}
+{{ frameButton({ text: words.switchButton, kind: "secondary" }) }}
+</form>
+{% endif %}
+{% if f.servingCase %}<p>{{ words.working(f.servingCase.name, f.datasetName) }}</p>{% endif %}
+{% endif %}
+{%- set helpHtml -%}
+<p>{{ words.help.intro }}</p>
+<h2>{{ words.help.roles }}</h2>
+{% if help.rolesRead %}<ul>{% for role in help.roles %}<li>{{ role }}</li>{% else %}<li>{{ words.help.nothing }}</li>{% endfor %}</ul>
+{% else %}<p>{{ words.help.rolesUnreadable }}</p>{% endif %}
+<h2>{{ words.help.rights }}</h2>
+{% if help.rights %}<ul>{% for right in help.rights %}<li>{{ right }}</li>{% else %}<li>{{ words.help.nothing }}</li>{% endfor %}</ul>
+{% else %}<p>{{ words.rightsUnreadable }}</p>{% endif %}
+{%- endset -%}
+{{ frameDetails({ summary: words.help.title, html: helpHtml }) }}
+{% if f.pipelinesProblem %}{% if f.pipelinesProblem.refused %}<p role="note">{{ f.pipelinesProblem.words }}</p>{% else %}<p role="alert">{{ f.pipelinesProblem.words }}</p>{% endif %}{% endif %}
+{% if f.openingNote %}<div role="status">{{ frameInset({ text: f.openingNote }) }}</div>{% endif %}
+{% if f.reminder %}<div class="studio-proposals-reminder">{{ frameInset({ html: '<p><a href="' + (f.reminder.href | escape) + '" aria-describedby="studio-proposals-tip">' + (f.reminder.text | escape) + '</a></p><p id="studio-proposals-tip" role="note">' + (f.reminder.tip | escape) + '</p>' }) }}</div>
+{% endif %}
+{% if f.needsUnread %}<p role="status">{{ needsWords.unreadProposals }}</p>{% endif %}
+<nav aria-label="{{ words.placesLabel }}"><ul class="studio-places">{% for t in f.tabs %}<li><a href="{{ t.href }}"{% if t.current %} aria-current="page"{% endif %}>{{ t.label }}</a></li>{% endfor %}</ul></nav>
+<div class="studio-place">
+{% block place %}<p>{{ words.choosePlace }}</p>{% endblock %}
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% set enhance = assetIfBuilt('modules/studio-frame.ts') %}{% if enhance %}<script type="module" src="{{ enhance }}"></script>{% endif %}{% endblock %}

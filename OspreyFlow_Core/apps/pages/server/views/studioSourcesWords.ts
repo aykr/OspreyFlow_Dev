@@ -15,7 +15,7 @@ export interface SourceRow {
 }
 
 export const SOURCES_WORDS = {
-  title: "Ingest Studio · Sources",
+  title: "Load data · Sources",
   caption: "Source tables",
   intro: "Each source is registered once, with its marking, legal basis and refresh; every pipeline that reads it inherits them.",
   columns: ["Source", "File", "Marking", "Legal basis", "Version"],

@@ -51,7 +51,7 @@ export const STATUS_WORDS: Record<string, string> = {
 };
 
 export const DATASET_MAP_WORDS = {
-  title: "Ingest Studio · Dataset map",
+  title: "Load data · Dataset map",
   heading: "Dataset map",
   intro: "Every pipeline that loads this dataset maps into its domain model, which is on 1 Model.",
   /** The same sentence in two, for a tree where Model is a page (the GOV.UK tree after slice GS1): the place's label is the link. */

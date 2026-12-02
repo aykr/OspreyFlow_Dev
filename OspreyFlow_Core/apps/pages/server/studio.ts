@@ -42,7 +42,9 @@ import {
   rightName,
   stripItems,
   stripRows,
+  stateLine,
   studioDatasets,
+  studioHeading,
   whyNot,
   studioHomeHref,
 } from "./views/studioWords.js";
@@ -347,6 +349,9 @@ export function context(req: Request, frame: Frame, extra: Record<string, unknow
     page: "studio",
     csrfToken: req.session.auth?.csrfToken,
     words: STUDIO_WORDS,
+    // The frame's heading names the place and the dataset (batch 1, slice 14; the design's row 2), and one line says where it stands.
+    studioHeading: studioHeading(frame),
+    stateLine: frame.strip === null ? null : stateLine(frame.strip),
     needsWords: NEEDS_YOU_WORDS,
     release: RELEASE_WORDS,
     // The GOV.UK tree draws the strip as a summary list (slice GS0); the Default tree's list reads `f.strip` as it is.
@@ -385,7 +390,7 @@ export const studioFrame: PageModule = {
       ...(one(req.query["opening"]) === undefined ? {} : { opening: one(req.query["opening"]) as string }),
     });
     if (frame === "sent") return;
-    res.render("studio/index", context(req, frame, { title: "Ingest Studio" }));
+    res.render("studio/index", context(req, frame, { title: STUDIO_WORDS.place }));
   },
 };
 
@@ -434,7 +439,7 @@ function releaseView(frame: Frame, over: Partial<ReleaseView> = {}): ReleaseView
 }
 
 function renderReleases(req: Request, res: Response, frame: Frame, view: ReleaseView, status = 200): void {
-  res.status(status).render("studio/releases", context(req, frame, { title: "Ingest Studio · Releases", rel: view, refusal: view.problem }));
+  res.status(status).render("studio/releases", context(req, frame, { title: `${STUDIO_WORDS.place} · Releases`, rel: view, refusal: view.problem }));
 }
 
 /** The export, asked of the Conduit as the person: its files, or the words for why not. */

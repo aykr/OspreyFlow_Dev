@@ -137,7 +137,7 @@ export function formFrom(fields: Record<string, string>, units: string[]): Conne
 export const blankRecordedAs = (levels: readonly string[]): string => (levels.includes("PUBLIC") ? "PUBLIC" : (levels[0] ?? "PUBLIC"));
 
 export const CONNECT_WORDS = {
-  title: "Ingest Studio · Connect",
+  title: "Load data · Connect",
   heading: "Connect",
   bannerTitle: "Success",
   intro: "Connect asks three things of every source: where the data is, the handling marking on it, and the legal basis for processing it.",

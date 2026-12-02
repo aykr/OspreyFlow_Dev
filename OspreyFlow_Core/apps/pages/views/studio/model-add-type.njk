@@ -1,0 +1,29 @@
+{#- The Model step's form to add an entity type to the draft (batch 1, slice 1; the design of 16 November, S9 and S11; gaps row 8):
+    its name, its class (the five, as radios: REQ-006), its identifiers and its rule for when two records are the same. Drawn only for
+    the draft's holder, inside `studio/model.njk`. A plain form that carries the anti-forgery token, the case and the version and
+    revision the copy was read at: complete without a script. Each field shows its own message, and the page's summary links to it
+    (REQ-008). Written against the pack's named components (the seam check). -#}
+{% from "ui/textField.njk" import textField %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/button.njk" import button %}
+<section aria-labelledby="add-entity-heading">
+<h3 id="add-entity-heading">{{ typeWords.entityHeading }}</h3>
+<p>{{ typeWords.entityIntro }}</p>
+<form method="post" action="/studio/model" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="action" value="add-entity-type">
+<input type="hidden" name="expected_version" value="{{ mv.draft.version }}">
+<input type="hidden" name="expected_revision" value="{{ mv.draft.revision }}">
+{{ textField({ name: "type_name", label: typeWords.name, hint: typeWords.nameHint, value: addType.typed.type_name, error: addType.errors.type_name, width: "medium" }) }}
+{%- set classItems = [] -%}
+{%- for c in poleClasses -%}{%- set classItems = (classItems.push({ value: c.value, text: c.text, checked: addType.typed.pole_class == c.value }), classItems) -%}{%- endfor -%}
+{{ radios({ name: "pole_class", legend: typeWords.klass, hint: typeWords.klassHint, items: classItems, error: addType.errors.pole_class }) }}
+{{ textField({ name: "identifiers", label: typeWords.identifiers, hint: typeWords.identifiersHint, value: addType.typed.identifiers, error: addType.errors.identifiers, width: "full" }) }}
+{{ textField({ name: "match_on", label: typeWords.matchOn, hint: typeWords.matchOnHint, value: addType.typed.match_on, error: addType.errors.match_on, width: "medium" }) }}
+{%- set matchItems = [] -%}
+{%- for m in typeWords.onMatchItems -%}{%- set matchItems = (matchItems.push({ value: m.value, text: m.text, checked: (addType.typed.on_match or "reference") == m.value }), matchItems) -%}{%- endfor -%}
+{{ radios({ name: "on_match", legend: typeWords.onMatch, items: matchItems }) }}
+{{ button({ text: typeWords.add }) }}
+</form>
+</section>

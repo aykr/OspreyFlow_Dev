@@ -29,6 +29,9 @@
 </section>
 {% endif %}{% endmacro %}
 {% block place %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% if addType and addType.errorList.length %}{{ errorSummary({ errors: addType.errorList }) }}
+{% endif %}
 {% if problem %}{{ problemSummary(problem) }}
 {% endif %}
 {% if mv.kind == "model" %}
@@ -78,6 +81,7 @@
 <input type="hidden" name="expected_revision" value="{{ mv.draft.revision }}">
 <button type="submit" class="govuk-button govuk-button--warning">{{ modelWords.discard }}</button>
 </form>
+{% if addType %}{% include "studio/model-add-type.njk" %}{% endif %}
 {% else %}
 <p class="govuk-body">{{ mv.draft.notYours }}</p>
 {{ kept(mv.kept, modelWords) }}
