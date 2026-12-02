@@ -42,13 +42,17 @@ export const CASE_MAP_WORDS = {
   headers: { name: "Name", type: "Type", where: "Where" },
   noPlaces: "Nothing in this view has a map position.",
   // The module's own words: the table stays, and the page says why there is no map.
-  basemapNotBuilt: "The map's basemap has not been built. The table below shows the same places.",
-  noBasemap: "This service has no basemap this page can draw. The table below shows the same places.",
-  mapFailed: "The map could not be drawn just now. The table below shows the same places.",
+  // REQ-044 (0.7.5 batch 6, slice M2): each says what the person can do, not only what went wrong.
+  basemapNotBuilt: "The map's basemap has not been built. Ask an administrator to build it in Admin, Maps. The table below shows the same places.",
+  noBasemap: "This service has no basemap this page can draw. Ask an administrator to choose one in Admin, Maps. The table below shows the same places.",
+  mapFailed: "The map could not be drawn just now. Reload the page to try again. The table below shows the same places.",
   mapShows: (n: number): string => (n === 1 ? "The map shows 1 place." : `The map shows ${n.toLocaleString("en-GB")} places.`),
   cannotPlaceTitle: "You cannot see places on a map in this case",
-  cannotPlace: "Your role does not let you look up where places are, so no map or table of places is shown. The view itself is on its own page.",
+  // REQ-044 and the F1 look's finding 3 (0.7.5 batch 6, slice M2): the right by its name, and what to do.
+  cannotPlace: "You need the right “Investigate” to see where places are on a map, so no map or table of places is shown.",
+  cannotPlaceTodo: "Ask an administrator to give you the right, then try again. The view itself is on its own page, without a map.",
   unreadable: "This view's places could not be read just now. Nothing is shown. Try again in a few minutes.",
+  unreadableTitle: "The places could not be read",
   // The graph over the map (slice GG5f).
   northUp: "This map stays north up and flat: it cannot be turned or tilted while the graph is drawn over it.",
   stepKeys: "On the map, press ] to move from one place to the next and [ to move back; the map centres on each place and says its name.",
