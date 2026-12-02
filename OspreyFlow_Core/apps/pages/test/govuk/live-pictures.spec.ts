@@ -125,7 +125,7 @@ async function setPictureFromMenu(page: Page): Promise<void> {
 
 async function sendPicture(page: Page, file: { name: string; mimeType: string; buffer: Buffer }, marking: string, basis: string): Promise<void> {
   await page.getByLabel("Picture file").setInputFiles(file);
-  await page.getByLabel("Marking").selectOption(marking);
+  await page.getByLabel("Marking", { exact: true }).selectOption(marking);
   await page.getByLabel("Legal basis").fill(basis);
   await page.getByRole("button", { name: "Set picture" }).focus();
   await page.keyboard.press("Enter");
@@ -164,7 +164,7 @@ test.describe("an entity's own picture on the live graph", () => {
   test("GW146: an Editor sets a picture: one form through the forwarder, one raw PUT of exactly name, classification and legal basis, drawn", run(async (page, server) => {
     await walkTo(page, "Pier office");
     await setPictureFromMenu(page);
-    await expect(page.getByLabel("Marking").locator("option")).toHaveText(["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET", "TOP SECRET"]);
+    await expect(page.getByLabel("Marking", { exact: true }).locator("option")).toHaveText(["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET", "TOP SECRET"]);
     expect(await pixelsNear(page, MAGENTA)).toBe(0);
     await sendPicture(page, { name: "pier-office.png", mimeType: "image/png", buffer: MAGENTA_PNG }, "OFFICIAL", "Synthetic test");
     await expect(partStatus(page)).toHaveText("The picture was set. Any earlier one is kept in the case.");
