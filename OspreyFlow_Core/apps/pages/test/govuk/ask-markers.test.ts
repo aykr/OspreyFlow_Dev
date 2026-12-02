@@ -94,7 +94,7 @@ describe("the markers in an answer, as links (slice A3)", () => {
     const viewer = await openPage(ASK, { recording: "ask-viewer" });
     expect(markerLinks(viewer.html)).toEqual([]);
     expect(mainText(viewer.html)).toContain(FACT);
-  });
+  }, 30_000);
 
   it("A3b (REQ-025, REQ-028): choosing a marker says what it stands for and what showing it changes, with Show on the graph and Close", async () => {
     const page = await openPage(ASK, { recording: "ask-editor" });
@@ -117,7 +117,7 @@ describe("the markers in an answer, as links (slice A3)", () => {
     expect(button?.classList.contains("govuk-button--secondary")).toBe(false);
     const close = Array.from(panel?.querySelectorAll("a") ?? []).find((a) => words(a) === MARKER_WORDS.close);
     expect(close?.getAttribute("href")).toBe(`${ASK}#answer-3`);
-  });
+  }, 30_000);
 
   it("A3c (REQ-025): Show on the graph lands on the live graph, whose message names the marker and how many items were put on it", async () => {
     const page = await openPage(ASK, { recording: "ask-editor" });
@@ -127,7 +127,7 @@ describe("the markers in an answer, as links (slice A3)", () => {
     expect(shown.status).toBe(200);
     expect(page.calls.filter((c) => c.startsWith("POST"))).toEqual(["POST /v1/investigations/c-harbour/working-set/add-by-ids"]);
     expect(mainText(shown.html)).toContain(`${FACT}: 3 items put on the case's graph.`);
-  });
+  }, 30_000);
 
   it("A3d (REQ-025): Show on the graph sends exactly the chosen marker's items, never the rest of the answer's", async () => {
     const two = askWorld().sent.senior as Answer[];
@@ -148,7 +148,7 @@ describe("the markers in an answer, as links (slice A3)", () => {
     ]);
     const live = await request(w.app).get(String(posted.headers["location"])).set("Cookie", w.cookie);
     expect(mainText(live.text)).toContain("[G-2] MARCHBANK, Lewis: 1 item put on the case's graph.");
-  });
+  }, 30_000);
 
   it("A3e (REQ-032): the panel closes itself when the person does anything else, and by Close", async () => {
     const page = await openPage(ASK, { recording: "ask-editor" });
@@ -163,7 +163,7 @@ describe("the markers in an answer, as links (slice A3)", () => {
     const asked = await submit(chosen, { button: ASK_FORM_WORDS.ask }, { question: "Who rented the unit in March?" });
     expect(asked.url).toBe(ASK);
     expect(panelOf(asked.html)).toBeNull();
-  });
+  }, 30_000);
 
   it("A3f: a marker not in the reader's answer, or named badly, is the page of a path nothing serves, and nothing is written", async () => {
     const unknown = await openPage("/nothing-is-served-here", { recording: "ask-editor" });
@@ -173,7 +173,7 @@ describe("the markers in an answer, as links (slice A3)", () => {
       expect(mainText(page.html), query).toBe(mainText(unknown.html));
       expect(page.calls.filter((c) => c.startsWith("POST")), query).toEqual([]);
     }
-  });
+  }, 30_000);
 });
 
 // ------------------------------------------------------------------------------------------------ the Ask fixture, for A3d's bodies

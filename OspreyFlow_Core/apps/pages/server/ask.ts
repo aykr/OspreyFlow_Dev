@@ -39,8 +39,9 @@
  * What it answers:
  *  - no `case`, or one that is not a plain value named once (`plain`, the cases page's own check), or a post that is not the question's
  *    form (another field, a field twice, another action): the 404 page of a path nothing serves, and nothing is asked;
- *  - the conversation's read refused (any 4xx but a 401: no level, another unit and no such case are the route's one 404; its 403 for want
- *    of the right to investigate): the same 404 page, with none of the Conduit's words, and nothing more is asked;
+ *  - the conversation's read refused (any 4xx but a 401: no level, another unit and no such case are the route's one 404): the same 404
+ *    page, with none of the Conduit's words, and nothing more is asked; its 403 for want of the right to investigate names that right
+ *    (0.7.5 slice A2, below);
  *  - a 401 from any call: the Studio's words, to sign in again;
  *  - the conversation failing, not answering, or answering what the page cannot draw from (the strict reader, `views/askWords.ts`):
  *    could not be read (a 502), never as an empty conversation (rule 2);
@@ -83,6 +84,20 @@
  *                                spaces at either end taken off) and the answer's `node_ids`, and a `303` to `#answer-<n>`, where "Saved as a
  *                                view: <name>." is said once, with a link to the view's page. A name empty or over 200 characters, and an
  *                                answer of more than 10,000 nodes, are refused on the page with nothing sent, never cut (rule 2).
+ *
+ * **A marker chosen** (0.7.5 slice A3; REQ-004, REQ-025, REQ-028, REQ-032, REQ-070). Where *Show all on graph* is offered, each marker of
+ * an answer (a graph fact, a record the search found) is a link:
+ *
+ *   GET  /cases/ask?case=<id>&answer=<id>&marker=<g1|s1…>   the page, with what that marker stands for drawn at its answer, what *Show on
+ *                                the graph* would change, that button and *Close*; nothing is written. A marker not in the reader's
+ *                                answer, standing for no item, in a saved view, for a reader not offered *Show all on graph*, or either
+ *                                value named badly or alone: the page of a path nothing serves
+ *   POST /cases/ask?case=<id>    `action` `show`, `answer_id`, `marker`: as *Show all on graph*, but with that marker's items alone, and
+ *                                a `303` to the live graph with no answer named, whose message names the marker and how many were put
+ *
+ * **A refusal for want of a right** (0.7.5 slice A2; REQ-044): a 403 `right_required` from any of these calls is a 403 page naming the
+ * right in words and saying to ask an administrator, never the page of a path nothing serves; the routes check the right before the case's
+ * gate, so it reveals nothing of the case. Every other refusal is as above.
  *
  * No node's or link's id is ever on the page, so none can be forged into a write (rule 7). An answer not in this reader's conversation (one
  * the route leaves out for them included), one with no item, an id that is not a plain value named once, and a post naming a saved view (the

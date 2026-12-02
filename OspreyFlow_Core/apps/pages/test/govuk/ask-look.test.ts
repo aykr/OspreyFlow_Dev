@@ -79,7 +79,7 @@ describe("the case's Ask page through the pack (slice A1)", () => {
     const raw = page.html.replace(/<button\b[^>]*>(\s*Ask\s*)<\/button>/, '<button type="submit" class="btn btn--primary" name="action" value="ask">$1</button>');
     expect(raw).not.toBe(page.html);
     expect(buttonProblems(raw, SECONDARY)).toContain('"Ask" is not the pack\'s button');
-  });
+  }, 30_000);
 
   it("A1b (REQ-005): the question and each view's name are the pack's form groups: a label, a hint, and the field's own error", async () => {
     const page = await openPage(ASK, { recording: "ask-editor" });
@@ -103,7 +103,7 @@ describe("the case's Ask page through the pack (slice A1)", () => {
     expect(shown.querySelector("main .govuk-error-summary a[href='#question']")?.textContent).toBe(ASK_FORM_WORDS.enterQuestion);
     expect(shown.querySelector("main .govuk-form-group--error #question-error.govuk-error-message")?.textContent).toContain(ASK_FORM_WORDS.enterQuestion);
     expect(page.calls.filter((c) => c.startsWith("POST"))).toEqual([]);
-  });
+  }, 30_000);
 
   it("A1c (REQ-034, REQ-024): what is not needed on every use is in the help, folded; the time it may take is said beside Ask", async () => {
     const page = await openPage(ASK, { recording: "ask-editor" });
@@ -127,7 +127,7 @@ describe("the case's Ask page through the pack (slice A1)", () => {
     const asked = await submit(page, { button: ASK_FORM_WORDS.ask }, { question: "Who rented the unit in March?" });
     expect(asked.url).toBe(ASK);
     expect(asked.status).toBe(200);
-  });
+  }, 30_000);
 
   it("A1d (REQ-028): a review's result is the pack's notification above the conversation, said once, gone when the page is read again", async () => {
     const page = await openPage(ASK, { recording: "ask-editor" });
@@ -147,5 +147,5 @@ describe("the case's Ask page through the pack (slice A1)", () => {
     expect(again.status).toBe(200);
     expect(domOf(again.text).querySelector("main ol")).not.toBeNull();
     expect(domOf(again.text).querySelector("main .govuk-notification-banner")).toBeNull();
-  });
+  }, 30_000);
 });

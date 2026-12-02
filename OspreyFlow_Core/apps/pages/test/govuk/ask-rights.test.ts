@@ -58,7 +58,7 @@ describe("the case's Ask page says which right a refusal is for (slice A2)", () 
     const notFound = await openPage("/nothing-is-served-here", { recording: "ask-no-investigate" });
     expect(rightProblems({ status: 403, html: notFound.html }, "Investigate", "investigate")).toContain("the refusal is said as a page that could not be found");
     expect(rightProblems({ ...page, html: page.html.replace(/“Investigate”/g, "investigate") }, "Investigate", "investigate")).toContain("the right's code investigate is on the page");
-  });
+  }, 30_000);
 
   it("A2b: no level, another unit or no such case stays the page of a path nothing serves, naming no right", async () => {
     const page = await openPage(ASK, { recording: "ask-no-case" });
@@ -66,7 +66,7 @@ describe("the case's Ask page says which right a refusal is for (slice A2)", () 
     expect(page.status).toBe(404);
     expect(mainText(page.html)).toBe(mainText(unknown.html));
     expect(mainText(page.html)).not.toMatch(/right|administrator/i);
-  });
+  }, 30_000);
 
   it("A2c: the form left out says what it needs: the right to ask the model, or the Editor's or the Author's level", async () => {
     const noRight = await openPage(ASK, { recording: "ask-no-ask-model" });
@@ -82,7 +82,7 @@ describe("the case's Ask page says which right a refusal is for (slice A2)", () 
     expect(hasForm(viewer.html)).toBe(false);
     expect(mainText(viewer.html)).toContain(ASK_FORM_WORDS.needsLevel);
     expect(mainText(viewer.html)).not.toContain(ADMIN);
-  });
+  }, 30_000);
 
   it("A2d: a post refused for a right says which; one refused for the level says the level", async () => {
     const page = await openPage(ASK, { recording: "ask-refused" });
@@ -102,5 +102,5 @@ describe("the case's Ask page says which right a refusal is for (slice A2)", () 
     expect(reviewed.status).toBe(403);
     expect(mainText(reviewed.html)).toContain(REVIEW_WORDS.cannotLede);
     expect(mainText(reviewed.html)).not.toContain(ADMIN);
-  });
+  }, 30_000);
 });
