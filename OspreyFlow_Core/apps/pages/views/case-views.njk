@@ -1,0 +1,39 @@
+{#- A case's saved views (slice GR1d; scenario CS's rows CS45 to CS61), a part of the case's page, after its history, drawn on the server and
+    complete without a script; moved to the pack's components in 0.7.5 batch 3 (slice C7). The views are a table in the order the Conduit
+    sent them, with a caption, column headers and a row header holding each view's name as a link to its own page; share and delete are
+    offered on the reader's own views alone, share as a form with a button and delete as a link to a page that asks first; every row has
+    *Ask about this view* (slice GA1d) and, where the service serves the map, *Show on a map* (slice C2). The save form posts a name and a
+    date window as the pack's date inputs. Every form posts to `/cases` with the anti-forgery token. The words are
+    `server/views/caseViewsWords.ts`'s. -#}
+{% from "ui/button.njk" import button %}
+{% from "ui/dateInput.njk" import dateInput %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+<h2 id="saved-views">{{ viewsWords.heading }}</h2>
+<p>{{ viewsWords.lede }}</p>
+{% if viewsPart.rows.length %}
+<p>{{ viewsWords.shareOnce }}</p>
+{% set head = [] %}{% for column in viewsWords.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}
+{% for row in viewsPart.rows %}
+{% set nameCell %}<a href="{{ row.href }}">{{ row.name }}</a>{% endset %}
+{% set showsCell %}{% for said in row.shows %}<p>{{ said }}</p>{% endfor %}{% endset %}
+{% set actionsCell %}<p><a href="{{ row.askAbout }}">{{ viewsWords.askAbout }} {{ row.name }}</a></p>{% if mapServed %}<p><a href="{{ row.map }}">{{ viewsWords.onMap }} {{ row.name }} {{ viewsWords.onMapEnd }}</a></p>{% endif %}{% if row.share %}<form method="post" action="/cases"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="share"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="view" value="{{ row.id }}">{{ button({ text: viewsWords.share + ": " + row.name, kind: "secondary" }) }}</form>{% endif %}{% if row.remove %}<p><a href="{{ row.askHref }}">{{ viewsWords.remove }} {{ row.name }}</a></p>{% endif %}{% endset %}
+{% set rows = (rows.push([{ html: nameCell }, { text: row.who }, { html: showsCell }, { text: row.saved }, { html: actionsCell }]), rows) %}
+{% endfor %}
+{{ table({ caption: viewsWords.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% else %}
+<p>{{ viewsWords.noViews }}</p>
+{% endif %}
+<p>{{ viewsWords.boards }} <a href="{{ viewsPart.boardsHref }}">{{ viewsWords.boardsLink }}</a></p>
+<h3>{{ viewsWords.saveHeading }}</h3>
+<p>{{ viewsWords.saveLede }}</p>
+<form method="post" action="/cases" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="save">
+<input type="hidden" name="case" value="{{ caseId }}">
+{{ textField({ name: "name", id: "view-name", label: viewsWords.name, value: form.typed.name, error: form.beside["view-name"] }) }}
+{{ dateInput({ id: "from", legend: viewsWords.start, hint: viewsWords.dateHint, day: form.typed["from-day"], month: form.typed["from-month"], year: form.typed["from-year"], error: form.beside["from"] }) }}
+{{ dateInput({ id: "to", legend: viewsWords.end, hint: viewsWords.endHint, day: form.typed["to-day"], month: form.typed["to-month"], year: form.typed["to-year"], error: form.beside["to"] }) }}
+{{ button({ text: viewsWords.saveButton }) }}
+</form>
