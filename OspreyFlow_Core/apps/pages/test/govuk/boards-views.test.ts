@@ -45,4 +45,11 @@ describe("the boards templates are in views/, on the pack's components", () => {
     expect(tree).toContain('{% include "boards/forms.njk" %}');
     expect(tree).not.toMatch(/macro drawField|govuk-file-upload/);
   });
+
+  it("M5: one board's page, drawn by the boards page from views/", () => {
+    expect(placed("boards/board.njk")).toEqual({ views: true, tree: false, problems: [] });
+    const tree = readFileSync(join(PAGES_DIR, "tree-govuk", "boards.njk"), "utf8");
+    expect(tree).toContain('{% include "boards/board.njk" %}');
+    expect(tree).not.toMatch(/govuk-summary-list|govuk-tag|<table/);
+  });
 });
