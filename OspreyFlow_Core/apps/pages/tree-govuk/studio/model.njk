@@ -54,6 +54,7 @@
 <p class="govuk-body">{{ mv.draft.held }}</p>
 <p class="govuk-body">{{ mv.draft.builtOn }}</p>
 {{ types(mv.draft.caption, mv.draft.rows, modelWords.noTypes, modelWords.columns) }}
+{% from "ui/details.njk" import details as yamlDetails %}{{ yamlDetails({ summary: modelWords.showYaml, html: '<pre data-raw class="model-yaml">' + (mv.draft.yaml | escape) + '</pre>' }) }}
 {% if offerMakeLive and makeLiveHref %}<p class="govuk-body"><a class="govuk-link" href="{{ makeLiveHref }}">{{ liveWords.link }}</a></p>
 {% endif %}
 {% if mv.draft.mine %}
@@ -105,6 +106,7 @@
 <p class="govuk-body">{{ mv.live.version }}</p>
 <p class="govuk-body">{{ mv.live.builtOn }}</p>
 {{ types(mv.live.caption, mv.live.rows, modelWords.noTypes, modelWords.columns) }}
+{% from "ui/details.njk" import details as yamlDetails %}{{ yamlDetails({ summary: modelWords.showYaml, html: '<pre data-raw class="model-yaml">' + (mv.live.yaml | escape) + '</pre>' }) }}
 {% if offerMakeLive and versionsHref %}<p class="govuk-body"><a class="govuk-link" href="{{ versionsHref }}">{{ liveWords.historyLink }}</a></p>
 {% endif %}
 {% else %}

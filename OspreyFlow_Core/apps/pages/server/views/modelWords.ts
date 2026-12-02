@@ -125,6 +125,8 @@ const CLASS_WORDS: Record<string, string> = {
 };
 
 export const MODEL_WORDS = {
+  /** Show YAML (batch 1, slice 6): the version's domain model as YAML, read-only, folded away until opened. */
+  showYaml: "Show YAML",
   title: "Load data · Model",
   heading: "Domain model",
   intro: "Every pipeline that loads this dataset maps into its domain model, which is the POLE core with the packs and types shown here.",

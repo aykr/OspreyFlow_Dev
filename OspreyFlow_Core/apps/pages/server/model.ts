@@ -68,6 +68,7 @@ import { readImpact, readVersions } from "./views/modelImpact.js";
 import { LIVE_WORDS } from "./views/modelLiveWords.js";
 import { MODEL_WORDS, PACK_FIELDS, packsFrom, pinsOf, readModel, revisionOf, storeWords, typeRows, versionOf, whenWords } from "./views/modelWords.js";
 import type { ModelRead, ModelVersion, TypeRow } from "./views/modelWords.js";
+import { modelYaml } from "./views/modelYaml.js";
 import { LINK_WORDS, POLE_CLASSES, TYPE_WORDS, emptyTypeForm, entityExtension, linkEnds, linkExtension, typeFormView, typedEntity, typedLink } from "./views/modelTypeWords.js";
 import type { TypeFormView } from "./views/modelTypeWords.js";
 
@@ -96,9 +97,13 @@ interface DraftView {
   mine: boolean;
   notYours: string;
   packs: { id: string; field: string; text: string; value: string }[];
+  /** The draft as YAML, read-only (batch 1, slice 6). */
+  yaml: string;
 }
 
 interface LiveView {
+  /** The live version as YAML, read-only (batch 1, slice 6). */
+  yaml: string;
   version: string;
   builtOn: string;
   caption: string;
@@ -157,6 +162,7 @@ function draftView(frame: Frame, draft: ModelVersion, typed: Record<string, stri
     held: MODEL_WORDS.held(draft.version, draft.created_by, whenWords(draft.created_at)),
     builtOn: MODEL_WORDS.builtOn(draft.packs),
     caption: MODEL_WORDS.draftCaption(frame.datasetName),
+    yaml: modelYaml(draft),
     rows: typeRows(draft.extensions),
     mine: frame.meId === null || draft.created_by === frame.meId,
     notYours: MODEL_WORDS.notYours(draft.created_by),
@@ -178,6 +184,7 @@ function liveView(frame: Frame, live: ModelVersion): LiveView {
     version: MODEL_WORDS.liveVersion(live.version, live.made_live_by ?? null, live.made_live_at ? whenWords(live.made_live_at) : null),
     builtOn: MODEL_WORDS.builtOn(live.packs),
     caption: MODEL_WORDS.liveCaption(frame.datasetName),
+    yaml: modelYaml(live),
     rows: typeRows(live.extensions),
   };
 }
