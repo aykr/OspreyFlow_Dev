@@ -272,13 +272,14 @@ describe("the board module on the GOV.UK tree (scenario BD)", () => {
     w.conduit.calls.splice(0);
     const opened = await getAs(w, href);
     expect(opened.status).toBe(200);
-    expect(opened.text).toMatch(/<option value="n-trailer" selected>/);
-    expect(opened.text).toMatch(/<option value="n-crate" selected>/);
+    // The ends are radios since 0.7.5 (batch 3, REQ-006: a short choice), each end chosen.
+    expect(opened.text).toMatch(/name="source" type="radio" value="n-trailer" checked>/);
+    expect(opened.text).toMatch(/name="target" type="radio" value="n-crate" checked>/);
     expect(w.conduit.calls.filter((c) => c.method !== "GET")).toEqual([]);
     // An end not on the board is not chosen; a repeated or empty end is not the page's address.
     const stranger = await getAs(w, linkFormHref(form, "n-trailer", "n-nowhere"));
     expect(stranger.status).toBe(200);
-    expect(stranger.text).not.toMatch(/<option value="n-nowhere"/);
+    expect(stranger.text).not.toMatch(/value="n-nowhere"/);
     expect((await getAs(w, `${form}&source=n-trailer&source=n-depot`)).status).toBe(404);
     expect((await getAs(w, `${form}&source=`)).status).toBe(404);
     expect((await getAs(w, `/cases/boards?case=${CASE}&board=b-yard&source=n-trailer`)).status).toBe(404);

@@ -105,8 +105,9 @@ test.describe("the boards page with scripts switched off", () => {
       await page.getByRole("radio", { name: "OFFICIAL" }).focus();
       await page.keyboard.press("Space");
       for (const [part, grade] of [["Source", "B"], ["Intelligence", "2"], ["Handling", "1"]] as const) {
-        await page.getByRole("combobox", { name: part }).focus();
-        await page.keyboard.type(grade);
+        // A grade's parts are radios since 0.7.5 (batch 3, REQ-006).
+        await page.getByRole("group", { name: part, exact: true }).getByRole("radio", { name: grade, exact: true }).focus();
+        await page.keyboard.press("Space");
       }
       await page.getByRole("textbox", { name: "Source note" }).focus();
       await page.keyboard.type("Companies register");

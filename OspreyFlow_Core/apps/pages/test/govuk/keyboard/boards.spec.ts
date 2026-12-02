@@ -30,6 +30,21 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
   throw new Error("Tab never reached the target");
 }
 
+/** With the focus on a radio group (Tab lands on its first radio when none is chosen), the arrow key moves until `choice` is the one
+ * focused, and Space chooses it: a short choice is radios since 0.7.5 (batch 3, REQ-006). */
+async function chooseRadio(page: Page, group: string, choice: string): Promise<void> {
+  const radio = page.getByRole("group", { name: group, exact: true }).getByRole("radio", { name: choice, exact: true });
+  for (let i = 0; i < 10; i += 1) {
+    if (await radio.evaluate((element) => element === document.activeElement)) {
+      await page.keyboard.press("Space");
+      await expect(radio).toBeChecked();
+      return;
+    }
+    await page.keyboard.press("ArrowDown");
+  }
+  throw new Error(`the arrow key never reached ${choice} in ${group}`);
+}
+
 test.describe("the boards page with scripts", () => {
   test("BK1: Tab reaches the skip link, the sign-out, each board's link and the ways back, in the page's order; the table adds no stop", async ({ page }) => {
     await withBoards(assets, async (base) => {
@@ -191,8 +206,8 @@ test.describe("the boards page with scripts", () => {
       await page.keyboard.press("Space");
       for (const [part, grade] of [["Source", "B"], ["Intelligence", "2"], ["Handling", "1"]] as const) {
         await page.keyboard.press("Tab");
-        await expect(page.getByRole("combobox", { name: part })).toBeFocused();
-        await page.keyboard.type(grade);
+        await expect(page.getByRole("group", { name: part, exact: true }).getByRole("radio").first()).toBeFocused();
+        await chooseRadio(page, part, grade);
       }
       await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Source note" })).toBeFocused();
@@ -212,21 +227,20 @@ test.describe("the boards page with scripts", () => {
       await tabTo(page, page.getByRole("link", { name: "Draw a link" }));
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Draw a link");
-      await tabTo(page, page.getByRole("combobox", { name: "Type of link" }));
-      await page.keyboard.type("O");
+      // The type and the two ends are short choices, so radios (0.7.5, REQ-006): Tab to each group, the arrow key to the choice.
+      await tabTo(page, page.getByRole("group", { name: "Type of link", exact: true }).getByRole("radio").first());
+      await chooseRadio(page, "Type of link", "OWNS");
       await page.keyboard.press("Tab");
-      await page.keyboard.type("T");
+      await chooseRadio(page, "From", "Tall man");
       await page.keyboard.press("Tab");
-      await page.keyboard.type("E");
-      await expect(page.getByRole("combobox", { name: "From" })).toHaveValue("k-tall");
-      await expect(page.getByRole("combobox", { name: "To" })).toHaveValue("k-vessel");
+      await chooseRadio(page, "To", "Evening Tide");
       await page.keyboard.press("Tab");
       await page.keyboard.type("Owns it");
       await page.keyboard.press("Tab");
       await page.keyboard.press("Space");
-      for (const grade of ["C", "3", "1"]) {
+      for (const [part, grade] of [["Source", "C"], ["Intelligence", "3"], ["Handling", "1"]] as const) {
         await page.keyboard.press("Tab");
-        await page.keyboard.type(grade);
+        await chooseRadio(page, part, grade);
       }
       await page.keyboard.press("Tab");
       await page.keyboard.type("Harbour log");

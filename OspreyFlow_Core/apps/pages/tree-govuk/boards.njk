@@ -24,6 +24,28 @@
 </div>
 </div>
 {% endmacro %}
+{#- A choice of one (0.7.5 batch 3, REQ-006): radios for fewer than seven choices, the "Choose" placeholder left out; a select past that.
+    `f`: id, name, label, options [{ value, text, selected }] (the placeholder's value empty), error; `inline` for a grade's part. -#}
+{% macro choice(f, words, inline) %}
+{% set real = [] %}{% for o in f.options %}{% if o.value != "" %}{% set real = (real.push(o), real) %}{% endif %}{% endfor %}
+{% if real.length < 7 %}
+<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
+<fieldset class="govuk-fieldset"{% if f.error %} aria-describedby="{{ f.id }}-error"{% endif %}>
+<legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ f.label }}</legend>
+{% if f.error %}<p id="{{ f.id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
+{% endif %}<div class="govuk-radios{% if inline %} govuk-radios--inline{% endif %}">
+{% for o in real %}{% set oid = f.id if loop.first else f.id + "-" + loop.index %}<div class="govuk-radios__item"><input class="govuk-radios__input" id="{{ oid }}" name="{{ f.name }}" type="radio" value="{{ o.value }}"{% if o.selected %} checked{% endif %}><label class="govuk-label govuk-radios__label" for="{{ oid }}">{{ o.text }}</label></div>
+{% endfor %}</div>
+</fieldset>
+</div>
+{% else %}
+<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
+<label class="govuk-label" for="{{ f.id }}">{{ f.label }}</label>
+{% if f.error %}<p id="{{ f.id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
+{% endif %}<select class="govuk-select" id="{{ f.id }}" name="{{ f.name }}"{% if f.error %} aria-describedby="{{ f.id }}-error"{% endif %}>{% for o in f.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.text }}</option>{% endfor %}</select>
+</div>
+{% endif %}
+{% endmacro %}
 {#- One field of a drawing form, as `boardsDraw.ts` describes it. -#}
 {% macro drawField(f, words) %}
 {% if f.kind == "text" %}
@@ -40,11 +62,7 @@
 {% endif %}<textarea class="govuk-textarea{% if f.error %} govuk-textarea--error{% endif %}" id="{{ f.id }}" name="{{ f.name }}" rows="3" aria-describedby="{{ f.id }}-hint{% if f.error %} {{ f.id }}-error{% endif %}">{{ f.value }}</textarea>
 </div>
 {% elif f.kind == "select" %}
-<div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
-<label class="govuk-label" for="{{ f.id }}">{{ f.label }}</label>
-{% if f.error %}<p id="{{ f.id }}-error" class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
-{% endif %}<select class="govuk-select" id="{{ f.id }}" name="{{ f.name }}"{% if f.error %} aria-describedby="{{ f.id }}-error"{% endif %}>{% for o in f.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.text }}</option>{% endfor %}</select>
-</div>
+{{ choice(f, words, false) }}
 {% elif f.kind == "radios" %}
 <div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
 <fieldset class="govuk-fieldset"{% if f.error %} aria-describedby="{{ f.id }}-error"{% endif %}>
@@ -59,11 +77,8 @@
 <div class="govuk-form-group{% if f.error %} govuk-form-group--error{% endif %}">
 <fieldset class="govuk-fieldset">
 <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">{{ f.legend }}</legend>
-{% if f.error %}<p class="govuk-error-message">{{ words.errorPrefix }} {{ f.error }}</p>
-{% endif %}{% for g in f.selects %}<div class="govuk-form-group">
-<label class="govuk-label" for="{{ g.id }}">{{ g.label }}</label>
-<select class="govuk-select" id="{{ g.id }}" name="{{ g.name }}">{% for o in g.options %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.text }}</option>{% endfor %}</select>
-</div>
+{#- The grade's problem is said on its first part, which the error summary links to. -#}
+{% for g in f.selects %}{{ choice({ id: g.id, name: g.name, label: g.label, options: g.options, error: f.error if loop.first else undefined }, words, true) }}
 {% endfor %}</fieldset>
 </div>
 {% endif %}
