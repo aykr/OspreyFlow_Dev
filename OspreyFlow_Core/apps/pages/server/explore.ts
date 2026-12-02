@@ -37,9 +37,10 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { refusalWords } from "./views/studioWords.js";
-import { BLOCKS, EXPLORE_WORDS, RANKING_PAGE, TYPE_PAGE, busiestDaysOf, caseHref, exploreHref, exploreView, formatNumber, groupsOf, holdsOf, newsOf, rankedLinksOf, rankedNodesOf } from "./views/exploreWords.js";
+import { BLOCKS, EXPLORE_WORDS, RANKING_PAGE, TYPE_PAGE, busiestDaysOf, caseHref, exploreHref, exploreView, formatNumber, startersOf, groupsOf, holdsOf, newsOf, rankedLinksOf, rankedNodesOf } from "./views/exploreWords.js";
 import type { Block, ExploreState, GroupsRead, NodeRow, Ranking } from "./views/exploreWords.js";
 import { riskLink } from "./views/riskWords.js";
+import { editsIn } from "./views/matchStrictnessWords.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -113,6 +114,8 @@ async function exploreGet(req: Request, res: Response): Promise<void> {
     ["days", explore(caseId, "busiest-days", page(RANKING_PAGE, "days")), []],
     ["groups", explore(caseId, "groups"), [409]],
     ["news", explore(caseId, "whats-new"), []],
+    // Batch 2 (REQ-035): Where to start's starter questions.
+    ["starters", explore(caseId, "starter-questions"), []],
   ];
   const got: Record<string, { status: number; body: unknown }> = {};
   for (const [name, call, also] of asks) {
@@ -130,7 +133,23 @@ async function exploreGet(req: Request, res: Response): Promise<void> {
   const days = busiestDaysOf(body("days"), offsetOf("days"));
   const groups: GroupsRead | undefined = groupsOf(got["groups"]?.status ?? 0, body("groups"));
   const news = newsOf(body("news"));
-  if (!holds || !top || type === undefined || !links || !days || !groups || !news) return unreadable();
+  const starters = startersOf(body("starters"));
+  if (!holds || !top || type === undefined || !links || !days || !groups || !news || !starters) return unreadable();
+  // A question's answer is put on the graph by an Editor or Author (the run route's own gate); their level read once, from their case
+  // list, only when there is a question to offer. A read that fails offers the form to no one; the route decides all the same.
+  let mayRun = false;
+  if (starters.questions.length > 0) {
+    const listed = await readOne(conduit, { path: v1("investigations") });
+    if (listed === "ended") return void res.status(401).render("explore", context({ kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
+    mayRun = typeof listed === "object" && editsIn(listed.body, caseId) === true;
+  }
+  const startersView = {
+    said: starters.total === 0 ? null : EXPLORE_WORDS.startersSaid(starters.questions.length, starters.total),
+    questions: starters.questions,
+    mayRun,
+    action: `/cases/graph?case=${encodeURIComponent(caseId)}`,
+    patterns: `/cases/patterns?case=${encodeURIComponent(caseId)}`,
+  };
   // REQ-065 (batch 2; the owner's R24): the item asked for, found among the items this read gave the reader, never asked for by id. An
   // item the reader may not see is in no answer, so it is the same words as an id that is no item: never named, never counted.
   let inspector: Record<string, unknown> | null = null;
@@ -151,7 +170,7 @@ async function exploreGet(req: Request, res: Response): Promise<void> {
       };
     }
   }
-  res.render("explore", context(exploreView(state, { holds, top, type, links, days, groups, news }), { inspector }));
+  res.render("explore", context(exploreView(state, { holds, top, type, links, days, groups, news }), { inspector, starters: startersView }));
 }
 
 export const explorePage: PageModule = {

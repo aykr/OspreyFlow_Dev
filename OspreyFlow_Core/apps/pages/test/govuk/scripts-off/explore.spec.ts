@@ -21,7 +21,7 @@ test.describe("the Explore and Find connections pages with scripts switched off"
     await withExplore(assets, async (base) => {
       await openPage(page, base, "explore");
       await expect(page.getByRole("table", { name: "Entity types in this case" }).getByRole("row")).toHaveCount(5);
-      await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["What this case holds", "Most connected", "By entity type", "Busiest links", "Busiest days", "Groups and bridges", "What's new"]);
+      await expect(page.locator("main").getByRole("heading", { level: 2 })).toHaveText(["Starter questions", "What this case holds", "Most connected", "By entity type", "Busiest links", "Busiest days", "Groups and bridges", "What's new"]);
       expect(await tabOrder(page)).toEqual(EXPLORE_TAB_ORDER);
       await page.getByRole("link", { name: "Show the next 2 busiest days" }).focus();
       await page.keyboard.press("Enter");

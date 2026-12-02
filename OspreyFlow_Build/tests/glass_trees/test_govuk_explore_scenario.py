@@ -139,6 +139,9 @@ MODELS: dict[str, Path] = {
     "Connections": DOMAIN,
     "Path": DOMAIN,
     "SuggestResponse": SEARCH,
+    # Batch 2 (REQ-035; the owner's R24 of 2 December 2026): Where to start's starter questions.
+    "StarterQuestions": EXPLORE_MODELS,
+    "StarterQuestion": EXPLORE_MODELS,
 }
 
 #: What each behaviour of the brief's table is, by id: a behaviour with no scenario is one nobody will build or test.

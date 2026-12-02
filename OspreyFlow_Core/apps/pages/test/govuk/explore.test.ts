@@ -181,7 +181,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
   it("B2W2: with no starter question for the case's types, it says so and offers the query builder", async () => {
     const w = await world();
     const block = sectionOf((await getAs(w, pageOf(CASE))).text, "starters");
-    expect(block).toContain("No starter question suits this case's types.");
+    expect(paragraphsOf(block).join(" ")).toContain("No starter question suits this case's types.");
     expect(block).toContain(`href="/cases/patterns?case=${CASE}"`);
   });
 
@@ -543,6 +543,8 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       ...GLASS_PLACE_STOPS,
       "button: Sign out",
       "a: Your account",
+      // Batch 2 (REQ-035): with no starter question, the way to the query builder.
+      "a: Build a query of your own in the query builder",
       ...items,
       "a: Show the next 10 most connected",
       "a: Order · 3,200",
@@ -557,6 +559,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       ...FOOTER_TAB_STOPS,
     ]);
     expect(mainOf(res.text).match(/<h2 id="[a-z]+">[^<]+<\/h2>/g)).toEqual([
+      '<h2 id="starters">Starter questions</h2>',
       '<h2 id="holds">What this case holds</h2>',
       '<h2 id="top">Most connected</h2>',
       '<h2 id="types">By entity type</h2>',
@@ -599,7 +602,8 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     depot.nodes[3]!.properties["name"] = "<b>Ashby</b> & <script>x()</script>";
     const w = await world({ cases: [depot] });
     const res = await getAs(w, pageOf(CASE)).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x").set("X-Forwarded-For", "203.0.113.9");
-    expect(w.conduit.calls).toHaveLength(6 + FRAME_READS.length);
+    // Batch 2 (REQ-035): the starter questions are the seventh read.
+    expect(w.conduit.calls).toHaveLength(7 + FRAME_READS.length);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
@@ -685,7 +689,8 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       const w = await world();
       const real = (await getAs(w, pageOf(CASE))).text;
       expect(structureProblems(real)).toEqual([]);
-      expect(structureProblems(real.replace('<h2 id="holds">', '<h3 id="holds">').replace("What this case holds</h2>", "What this case holds</h3>"))).not.toEqual([]);
+      // The page's first second-level heading (batch 2: the starter questions) made a third: a level skipped after the h1.
+      expect(structureProblems(real.replace('<h2 id="starters">', '<h3 id="starters">').replace("Starter questions</h2>", "Starter questions</h3>"))).not.toEqual([]);
       expect(structureProblems(real.replace(/<caption\b[^>]*>[^<]*<\/caption>/, ""))).not.toEqual([]);
       expect(scriptsOffProblems(real.replace("<ol", '<ol style="color: red"'))).not.toEqual([]);
       expect(scriptsOffProblems(real.replace("<a href=", '<a tabindex="2" href='))).not.toEqual([]);

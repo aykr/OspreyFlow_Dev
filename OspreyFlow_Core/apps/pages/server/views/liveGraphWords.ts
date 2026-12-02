@@ -19,6 +19,7 @@ export const LIVE_WORDS = {
   // Batch 2: the graph's own pages, linked outside the canvas so they are there with scripts off (the F1 look: they were unlinked).
   toolsHeading: "Work with this case's graph",
   tools: {
+    whereToStart: "Where to start: the most connected items and starter questions",
     patterns: "Build a query, with measures and cross-filter (query builder)",
     explore: "Explore the case",
     connections: "Find connections between two items",
@@ -34,6 +35,14 @@ export const LIVE_WORDS = {
   rankingEntry: "Ranking: measures such as betweenness",
   defineForLink: "Define a new link type for this link",
   closeMessage: "Close the message",
+  // REQ-035: a starter question's run, said once on the graph page.
+  starterPut: (items: number, links: number): string =>
+    `The starter question put ${new Intl.NumberFormat("en-GB").format(items)} ${items === 1 ? "item" : "items"} and ${new Intl.NumberFormat("en-GB").format(links)} ${links === 1 ? "link" : "links"} on the graph.`,
+  starterTooMany: (atLeast: number): string => `At least ${new Intl.NumberFormat("en-GB").format(atLeast)} items match that question, more than can be shown, so nothing was put on the graph.`,
+  starterCap: "That would put more on the graph than it can hold, so nothing was put on it.",
+  starterGone: "That starter question is no longer offered for this case, so nothing was put on the graph.",
+  starterEditor: "You need to be an Editor of this case to put a question's answer on the graph.",
+  starterFailed: "The starter question could not be run just now, so nothing was put on the graph. Try again in a few minutes.",
   withoutScripts: "Without scripts,",
   openSaved: "open a saved view",
   asTables: "to see it as tables.",

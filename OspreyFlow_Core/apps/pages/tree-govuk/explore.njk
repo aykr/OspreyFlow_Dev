@@ -17,7 +17,9 @@
 {% block content %}
 <h1>{{ title }}</h1>
 {% if view.kind == "explore" %}
-{#- REQ-065 (batch 2; the owner's R24): the item a row opened, from the page's own read of it; an item not among them is said so, and
+{#- REQ-035 (batch 2; the owner's R24): Where to start's starter questions, first; an Editor puts one's answer on the graph by a plain
+    POST form to the graph page, which says what it put there. -#}
+{% set sq = starters %}{#- REQ-065 (batch 2; the owner's R24): the item a row opened, from the page's own read of it; an item not among them is said so, and
     never named. -#}
 {% if inspector %}<section class="explore__inspector" id="inspector" aria-labelledby="inspector-heading">
 <h2 id="inspector-heading">{{ words.inspector }}</h2>
@@ -32,7 +34,12 @@
 {% endif %}<p><a href="{{ inspector.close }}">{{ words.closeInspector }}</a></p>
 </section>
 {% endif %}<p>{{ words.lead }}</p>
-<h2 id="holds">{{ words.holds }}</h2>
+<h2 id="starters">{{ words.starters }}</h2>
+{% if sq.questions.length %}<p>{{ sq.said }}</p>
+<ul>{% for q in sq.questions %}<li><p>{{ q.question }}</p>{% if sq.mayRun %}<form method="post" action="{{ sq.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="starter" value="{{ q.id }}"><button type="submit" class="govuk-button govuk-button--secondary">{{ words.putOnGraph }}<span class="govuk-visually-hidden">: {{ q.question }}</span></button></form>{% endif %}</li>{% endfor %}</ul>
+{% if not sq.mayRun %}<p>{{ words.editorsRun }}</p>{% endif %}
+{% else %}<p>{{ words.noStarters }} <a href="{{ sq.patterns }}">{{ words.toPatterns }}</a></p>
+{% endif %}<h2 id="holds">{{ words.holds }}</h2>
 {% if view.holds.entities.length or view.holds.links.length %}
 {% if view.holds.counted %}<p>{{ view.holds.counted }}</p>
 {% endif %}{% if view.holds.entities.length %}<table class="govuk-table">

@@ -89,6 +89,8 @@ export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?:
   const q = `?case=${encodeURIComponent(caseId)}`;
   const t = LIVE_WORDS.tools;
   return [
+    // REQ-035 (the owner's R24): Where to start, first, on every case.
+    { text: t.whereToStart, href: `/cases/explore${q}#starters` },
     { text: t.patterns, href: `/cases/patterns${q}` },
     { text: t.explore, href: `/cases/explore${q}` },
     { text: t.connections, href: `/cases/connections${q}` },
@@ -306,7 +308,11 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const section = strictnessView(strictness);
   // The error's link: the first stop when the form is drawn, else the section itself.
   const errorHref = section["edits"] === true ? "#strictness-strict" : "#match-strictness";
-  const spoken = [banner, shownSays].filter((part): part is string => part !== undefined).join(" ");
+  // REQ-035: a starter question's run, said once, on this case's page alone.
+  const started = req.session.starterSaid;
+  const startedSays = req.method === "GET" && started !== undefined && started.caseId === caseId ? started.says : undefined;
+  if (startedSays !== undefined) delete req.session.starterSaid;
+  const spoken = [banner, shownSays, startedSays].filter((part): part is string => part !== undefined).join(" ");
   // Batch 2 (0.7.5): the graph's own pages, each with the case. Neighbourhood risk is offered only to a holder of `trace_ownership`
   // (`GET /v1/me/rights`, as the person; a read that fails offers it to no one): the route refuses anyone else all the same.
   const rights = await ask(conduit, { path: v1("me", "rights") });
@@ -441,8 +447,44 @@ async function strictnessPost(req: Request, res: Response): Promise<void> {
 }
 
 /** One POST, two forms: a post to a link's address is a note's (GG3d2), any other the strictness form's (GG4i3). */
+declare module "express-session" {
+  interface SessionData {
+    /** REQ-035: what a starter question's run did, said once by the graph page of the case it was run in. */
+    starterSaid?: { caseId: string; says: string };
+  }
+}
+
+/**
+ * REQ-035 (batch 2; the owner's R24): a starter question's answer put on the graph, posted by Explore's form (`starter` and the
+ * anti-forgery token): one `POST …/explore/starter-questions/{id}/run`, with no body, as the person, then a `303` to the graph page,
+ * which says once what was put on it or why nothing was. The route is the gate (an Editor, `investigate`); the page decides nothing.
+ */
+async function starterPost(req: Request, res: Response): Promise<void> {
+  const caseId = req.query["case"];
+  const body = req.body as Record<string, unknown>;
+  const starter = body["starter"];
+  if (!plain(caseId) || Object.keys(req.query).length !== 1 || !plain(starter) || Object.keys(body).some((k) => k !== "_csrf" && k !== "starter")) return notFound(res);
+  const conduit = await conduitAs(req);
+  if (conduit === undefined) return unreadable(res, caseId, 503);
+  const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "explore", "starter-questions", starter, "run") });
+  if (reply?.status === 401) return ended(res);
+  const json = (typeof reply?.json === "object" && reply.json !== null ? reply.json : {}) as Record<string, unknown>;
+  const count = (v: unknown): number | undefined => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : undefined);
+  let says: string;
+  if (reply?.status === 200 && count(json["added_nodes"]) !== undefined && count(json["added_links"]) !== undefined) says = LIVE_WORDS.starterPut(count(json["added_nodes"]) as number, count(json["added_links"]) as number);
+  else if (reply?.status === 409 && json["error"] === "too_many_matches" && count(json["at_least"]) !== undefined) says = LIVE_WORDS.starterTooMany(count(json["at_least"]) as number);
+  else if (reply?.status === 409 && json["error"] === "limit_exceeded") says = LIVE_WORDS.starterCap;
+  else if (reply?.status === 404 && json["error"] === "not_offered") says = LIVE_WORDS.starterGone;
+  else if (reply?.status === 404) return notFound(res);
+  else if (reply?.status === 403) says = LIVE_WORDS.starterEditor;
+  else says = LIVE_WORDS.starterFailed;
+  req.session.starterSaid = { caseId, says };
+  res.redirect(303, graphHref(caseId));
+}
+
 async function liveGraphPost(req: Request, res: Response): Promise<void> {
   if (req.query["link"] !== undefined) return notesPost(req, res);
+  if (typeof req.body === "object" && req.body !== null && "starter" in (req.body as Record<string, unknown>)) return starterPost(req, res);
   return strictnessPost(req, res);
 }
 

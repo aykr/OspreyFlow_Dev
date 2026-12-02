@@ -36,6 +36,7 @@ export const EXPLORE_TAB_ORDER = [
   ...GLASS_PLACE_STOPS,
   "button: Sign out",
   "a: Your account",
+  "a: Build a query of your own in the query builder",
   "a: Ashby Packaging · Supplier · 3,201 links",
   "a: Northgate Depot · Site · 1,601 links",
   ...[2, 4, 6, 8, 10, 12, 14, 16].map((n) => `a: Order ${String(n).padStart(4, "0")} · Order · 2 links`),

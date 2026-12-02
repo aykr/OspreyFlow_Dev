@@ -40,6 +40,9 @@ export const CENSUS = {
   Connections: { drawn: ["degree", "paths", "more", "searched_to"], left: [] },
   Path: { drawn: ["nodes", "edges", "length"], left: [] },
   SuggestResponse: { drawn: ["nodes", "more"], left: ["source", "limited", "limited_why"] },
+  // Batch 2 (REQ-035): Where to start's starter questions; a question's id is its form's value, its pattern is the route's to rebuild.
+  StarterQuestions: { drawn: ["questions", "total"], left: [] },
+  StarterQuestion: { drawn: ["id", "question"], left: ["pattern"] },
 } as const;
 
 type Model = keyof typeof CENSUS;
@@ -105,6 +108,14 @@ export const EXPLORE_WORDS = {
   busiestDays: "busiest days",
   mostConnected: "most connected",
   busiest: "busiest",
+  // REQ-035 (batch 2; the owner's R24): Where to start's starter questions, each run with one action by an Editor.
+  starters: "Starter questions",
+  startersSaid: (shown: number, total: number): string =>
+    `${total === 1 ? "1 starter question suits" : `${formatNumber(total)} starter questions suit`} this case.${shown < total ? ` The first ${formatNumber(shown)} are shown.` : ""}`,
+  noStarters: "No starter question suits this case's types.",
+  toPatterns: "Build a query of your own in the query builder",
+  putOnGraph: "Put its answer on the graph",
+  editorsRun: "An Editor of the case can put a question's answer on the graph.",
   // REQ-065 (batch 2; the owner's R24): an item opened in the Inspector, from the page's own read of it.
   inspector: "Inspector",
   inspectorName: "Name",
@@ -226,6 +237,18 @@ const counts = (value: unknown): [string, number][] | undefined => {
   }
   return out;
 };
+
+/** `StarterQuestions` (`packages/schemas/explore.py`): each question's id and words, and how many suit the case in all (rule 2). */
+export interface Starters {
+  questions: { id: string; question: string }[];
+  total: number;
+}
+export function startersOf(body: unknown): Starters | undefined {
+  if (!isObject(body) || !has(body, "StarterQuestions") || !isCount(body["total"])) return undefined;
+  const questions = listOf(body["questions"], (q) => (isObject(q) && has(q, "StarterQuestion") && isText(q["id"]) && q["id"] !== "" && isText(q["question"]) && isObject(q["pattern"]) ? { id: q["id"], question: q["question"] } : undefined));
+  if (!questions || questions.length > body["total"]) return undefined;
+  return { questions, total: body["total"] };
+}
 
 export interface Holds {
   entities: [string, number][];
