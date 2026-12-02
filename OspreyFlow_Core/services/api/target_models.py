@@ -67,6 +67,13 @@ class NoModelYet(TargetModelRefused):
         super().__init__("this dataset has no domain model yet: open a draft to make its first")
 
 
+def entity_types_in(core_types: frozenset[str]) -> frozenset[str]:
+    """The entity types among a set of type names, for a store given none of its own: a link type's
+    name is upper case with underscores (`packages/ontology/default.yaml`); an entity type's is
+    not."""
+    return frozenset(name for name in core_types if not name.replace("_", "").isupper())
+
+
 def core_types_of(entity_types: Iterable[str], edge_types: Iterable[str]) -> frozenset[str]:
     """The core's types, from the default ontology (which composes no pack)."""
     return frozenset({*entity_types, *edge_types})
@@ -215,15 +222,49 @@ def _refuse_a_rule_a_reference_cannot_use(extensions: Sequence[ModelExtension]) 
             )
 
 
+def _refuse_a_link_without_known_ends(
+    live: TargetModel | None, extensions: Sequence[ModelExtension], entity_types: frozenset[str]
+) -> None:
+    """ADR-140 Amendment 24 (draft) decision 1: a new link type given ends has both, and each names
+    an entity type of the deployment (the core and every pack) or of the draft itself. A link type
+    with its name alone is allowed (an accepted proposal adds one so: ADR-143 decision 9); a link
+    type already live is never refused for its ends, which cannot change."""
+    held = {e.name for e in (live.extensions if live is not None else [])}
+    known = entity_types | {
+        e.name for e in extensions if e.kind == "entity_type" and e.retired_in is None
+    }
+    for extension in extensions:
+        if extension.kind != "link_type" or extension.retired_in is not None:
+            continue
+        if extension.name in held:
+            continue
+        ends = (extension.from_type, extension.to_type)
+        if ends == (None, None):
+            continue
+        if None in ends:
+            raise TargetModelRefused(
+                f"{extension.name} needs both its ends: the entity type it goes from and the one "
+                "it goes to"
+            )
+        for way, end in (("from", extension.from_type), ("to", extension.to_type)):
+            if end not in known:
+                raise TargetModelRefused(
+                    f"{extension.name} goes {way} {end}, which is no entity type in the core, the "
+                    "packs or this draft"
+                )
+
+
 def _checked(
     live: TargetModel | None,
     draft: TargetModel,
     given: TargetModelDraftInput,
     core: frozenset[str],
+    entity_types: frozenset[str],
 ) -> None:
     _refuse_a_core_type(given.extensions, core)
     _refuse_a_deleted_extension(live, given.extensions, draft.version)
     _refuse_a_rule_a_reference_cannot_use(given.extensions)
+    _refuse_a_link_without_known_ends(live, given.extensions, entity_types)
 
 
 def _reverted(
@@ -309,8 +350,14 @@ def _first_or_copy(dataset_id: str, live: TargetModel | None, principal: Princip
 class InMemoryTargetModelStore:
     """The same rules with no Postgres, for tests and a process without one."""
 
-    def __init__(self, *, core_types: frozenset[str]) -> None:
+    def __init__(
+        self, *, core_types: frozenset[str], entity_types: frozenset[str] | None = None
+    ) -> None:
         self._core = core_types
+        #: The deployment's entity types (the core and every pack), which a link's ends may name.
+        self._entity_types = (
+            entity_types if entity_types is not None else entity_types_in(core_types)
+        )
         self._held: dict[str, list[TargetModel]] = {}
 
     def _of(self, dataset_id: str) -> list[TargetModel]:
@@ -354,7 +401,7 @@ class InMemoryTargetModelStore:
     async def _written(
         self, dataset_id: str, draft: TargetModel, given: TargetModelDraftInput
     ) -> TargetModel:
-        _checked(await self.live(dataset_id), draft, given, self._core)
+        _checked(await self.live(dataset_id), draft, given, self._core, self._entity_types)
         saved = draft.model_copy(update={**_fields_of(given), "revision": _new_revision()})
         held = self._of(dataset_id)
         held[held.index(draft)] = saved
@@ -480,16 +527,27 @@ class PostgresTargetModelStore:
     """The rules above, each change in one transaction holding the dataset's rows, and the one-live
     and one-draft indexes behind them, so two requests at once cannot both win."""
 
-    def __init__(self, pool: asyncpg.Pool, *, core_types: frozenset[str]) -> None:
+    def __init__(
+        self,
+        pool: asyncpg.Pool,
+        *,
+        core_types: frozenset[str],
+        entity_types: frozenset[str] | None = None,
+    ) -> None:
         self._pool = pool
         self._core = core_types
+        self._entity_types = (
+            entity_types if entity_types is not None else entity_types_in(core_types)
+        )
 
     @classmethod
-    async def connect(cls, dsn: str, *, core_types: frozenset[str]) -> PostgresTargetModelStore:
+    async def connect(
+        cls, dsn: str, *, core_types: frozenset[str], entity_types: frozenset[str] | None = None
+    ) -> PostgresTargetModelStore:
         pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=4)
         async with pool.acquire() as conn:
             await conn.execute(_BOOTSTRAP_SQL)
-        return cls(pool, core_types=core_types)
+        return cls(pool, core_types=core_types, entity_types=entity_types)
 
     async def close(self) -> None:
         await self._pool.close()
@@ -562,7 +620,13 @@ class PostgresTargetModelStore:
                 expected_version=expected_version,
                 expected_revision=expected_revision,
             )
-            _checked(await self._in(conn, dataset_id, "live"), draft, given, self._core)
+            _checked(
+                await self._in(conn, dataset_id, "live"),
+                draft,
+                given,
+                self._core,
+                self._entity_types,
+            )
             await conn.execute(
                 "UPDATE target_models SET content = $3::jsonb, revision = $4 "
                 "WHERE dataset_id = $1 AND version = $2 AND state = 'draft'",
@@ -587,7 +651,7 @@ class PostgresTargetModelStore:
                 draft = _first_or_copy(dataset_id, live, principal)
                 await self._insert(conn, draft)
             given = _added(draft, name, kind)
-            _checked(live, draft, given, self._core)
+            _checked(live, draft, given, self._core, self._entity_types)
             revision = _new_revision()
             await conn.execute(
                 "UPDATE target_models SET content = $3::jsonb, revision = $4 "

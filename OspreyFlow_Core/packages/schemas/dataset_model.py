@@ -88,6 +88,12 @@ class ModelExtension(BaseModel):
     value_type: PropertyType | None = None
     #: Whether a property is indexed (a lookup finds a record by it); false for a type.
     indexed: bool = False
+    #: A link type's ends (ADR-140 Amendment 24, draft, decision 1): the entity type it goes from
+    #: and the one it goes to, each in the core, one of the dataset's packs or its own extensions.
+    #: `None` for a link type saved with its name alone (as accepting a proposal adds one), which
+    #: no pipeline is offered, and for an entity type or a property.
+    from_type: str | None = None
+    to_type: str | None = None
 
     @model_validator(mode="after")
     def _a_property_names_its_type(self) -> ModelExtension:
@@ -105,6 +111,8 @@ class ModelExtension(BaseModel):
             raise ValueError("a class, identifiers and a matching rule belong to an entity type")
         if self.kind != "property" and (self.value_type is not None or self.indexed):
             raise ValueError("a value type and an indexed flag belong to a property")
+        if self.kind != "link_type" and (self.from_type is not None or self.to_type is not None):
+            raise ValueError("a link's ends belong to a link type")
         return self
 
 

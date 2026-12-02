@@ -276,6 +276,8 @@ async def build_run_resources(config: ApiConfig) -> RunResources:
         core_types=core_types_of(
             [e.name for e in core.entity_types], [e.name for e in core.edge_types]
         ),
+        # ADR-140 Amendment 24 (draft) decision 1: a link's ends may name a pack's entity type too.
+        entity_types=frozenset(e.name for e in ontology.entity_types),
     )
     staging_storage = ObjectStorageConfig.from_env()
     list_store = await PostgresListStore.connect(config.postgres.dsn)

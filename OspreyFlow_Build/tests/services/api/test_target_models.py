@@ -272,7 +272,9 @@ async def test_a_link_type_with_one_end_is_refused() -> None:
 async def test_a_link_end_that_names_no_entity_type_is_refused() -> None:
     store = _store()
     await store.open_draft(DATASET, ENGINEER)
-    with pytest.raises(TargetModelRefused, match="BERTHED_AT goes to Quay, which is no entity type"):
+    with pytest.raises(
+        TargetModelRefused, match="BERTHED_AT goes to Quay, which is no entity type"
+    ):
         await store.save_draft(
             DATASET,
             TargetModelDraftInput(extensions=[_link(from_type="Person", to_type="Quay")]),
@@ -304,7 +306,8 @@ async def test_link_ends_may_name_a_core_type_or_the_drafts_own_entity_type() ->
 
 async def test_a_link_type_with_no_ends_still_saves_as_an_accepted_proposal_adds_it() -> None:
     """ADR-143 decision 9: accepting a proposed link type adds its name alone; that stays allowed,
-    and such a link type is never offered to a pipeline (the composition's rule, not the store's)."""
+    and such a link type is never offered to a pipeline (the composition's rule, not the
+    store's)."""
     store = _store()
     await store.open_draft(DATASET, ENGINEER)
     saved = await store.save_draft(DATASET, TargetModelDraftInput(extensions=[_link()]), ENGINEER)
@@ -317,6 +320,8 @@ async def test_the_link_end_rule_fails_with_it_removed(monkeypatch: pytest.Monke
     store = _store()
     await store.open_draft(DATASET, ENGINEER)
     saved = await store.save_draft(
-        DATASET, TargetModelDraftInput(extensions=[_link(from_type="Person", to_type="Quay")]), ENGINEER
+        DATASET,
+        TargetModelDraftInput(extensions=[_link(from_type="Person", to_type="Quay")]),
+        ENGINEER,
     )
     assert saved.extensions[0].to_type == "Quay"
