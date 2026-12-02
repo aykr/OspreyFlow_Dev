@@ -46,6 +46,7 @@ from .board_store import BoardItemStore
 from .change_stream import ChangeStreamEntry, ChangeStreamWriter, touched_node_ids
 from .config import ApiConfig
 from .dataset_ontology import checked_ontology_of
+from .dataset_types_graph import DatasetTypesGraph
 from .datasets import DatasetStore
 from .drawn_watches import DrawnWatchesFailed, DrawnWatchRun, holds_a_level_in, raise_into
 from .evaluation import DatasetReach, evaluate_hotlists_for_entry, evaluate_monitors_for_entry
@@ -111,6 +112,9 @@ class RecipeRunDeps:
     #: Lookups read, and the store their rows and the staged Parquet are kept in. None: no list
     #: (a Lookup is refused in words) and the store the environment names.
     target_models: TargetModelStore | None = None
+    #: B1 (ADR-140 Amendment 24, draft, decision 6): the graph's dataset types, told the run's
+    #: dataset's live types at its start. None: the graph's schema as it was applied.
+    dataset_types: DatasetTypesGraph | None = None
     staging_storage: ObjectStorageConfig | None = None
     #: ADR-140 Amendment 13: the deployment-wide lists and each dataset's subscriptions. None: a
     #: staged run reads the dataset's own lists alone.
@@ -385,10 +389,19 @@ async def _execute_recipe_run(
     The load itself, `run_studio_recipe`'s docstring has what each step is for."""
     # B1 (ADR-140 Amendment 24, draft, decision 5): the run reads the pipeline's own dataset's live
     # types beside the deployment's, as its Test did.
-    deps = replace(
-        deps,
-        ontology=await checked_ontology_of(recipe.dataset_id, deps.ontology, deps.target_models),
-    )
+    if recipe.dataset_id is not None:
+        deps = replace(
+            deps,
+            ontology=await checked_ontology_of(
+                recipe.dataset_id, deps.ontology, deps.target_models
+            ),
+        )
+        # A process started before the dataset's last *Make live* learns its types here
+        # (decision 6).
+        if deps.dataset_types is not None and deps.target_models is not None:
+            live_model = await deps.target_models.live(recipe.dataset_id)
+            if live_model is not None:
+                await deps.dataset_types.learn(recipe.dataset_id, live_model.extensions)
     load_id = new_id()
     media = media if media is not None else deps.media
     # ADR-109 ruling 1: the case's typology rules judge this load, at the point each declares.

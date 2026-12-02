@@ -287,6 +287,7 @@ def _reverted(
 
 class TargetModelStore(Protocol):
     async def live(self, dataset_id: str) -> TargetModel | None: ...
+    async def all_live(self) -> list[TargetModel]: ...
     async def draft(self, dataset_id: str) -> TargetModel | None: ...
     async def versions(self, dataset_id: str) -> list[TargetModel]: ...
     async def open_draft(self, dataset_id: str, principal: Principal) -> TargetModel: ...
@@ -368,6 +369,10 @@ class InMemoryTargetModelStore:
 
     async def live(self, dataset_id: str) -> TargetModel | None:
         return self._in(dataset_id, "live")
+
+    async def all_live(self) -> list[TargetModel]:
+        """Every dataset's live version (B1: what the graph store must hold at start)."""
+        return [m for held in self._held.values() for m in held if m.state == "live"]
 
     async def draft(self, dataset_id: str) -> TargetModel | None:
         return self._in(dataset_id, "draft")
@@ -569,6 +574,14 @@ class PostgresTargetModelStore:
     async def live(self, dataset_id: str) -> TargetModel | None:
         async with self._pool.acquire() as conn:
             return await self._in(conn, dataset_id, "live")
+
+    async def all_live(self) -> list[TargetModel]:
+        """Every dataset's live version (B1: what the graph store must hold at start)."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"SELECT {_COLUMNS} FROM target_models WHERE state = 'live' ORDER BY dataset_id"
+            )
+        return [_row(r) for r in rows]
 
     async def draft(self, dataset_id: str) -> TargetModel | None:
         async with self._pool.acquire() as conn:

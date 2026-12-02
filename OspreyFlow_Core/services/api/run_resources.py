@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+from services.api.dataset_types_graph import DatasetTypesGraph
 from services.api.list_connector import ParquetListRows, PostgresListStore
 from services.api.sources import PostgresSourceStore
 from services.api.target_models import PostgresTargetModelStore, core_types_of
@@ -133,6 +134,9 @@ class RunResources:
     recipe_repo_root: Path = RECIPES_REPO_ROOT
     #: ADR-148 Amendment 8: on Entra ID sign-in, the people store the resolver reads roles from.
     people_store: EntraPeopleStore | None = None
+    #: B1 (ADR-140 Amendment 24, draft, decision 6): the graph's dataset types, told of a *Make
+    #: live* and of each run's dataset.
+    dataset_types: DatasetTypesGraph | None = None
 
     @property
     def watch_reach(self) -> DatasetReach:
@@ -192,6 +196,7 @@ class RunResources:
             run_quotas=self.run_quotas,
             influencers=self.influencers,
             target_models=self.target_models,
+            dataset_types=self.dataset_types,
             staging_storage=self.staging_storage,
             list_store=self.list_store,
             sources=self.sources,
@@ -241,9 +246,10 @@ async def build_run_resources(config: ApiConfig) -> RunResources:
     ontology = load_deployment_ontology()
     # ADR-099: the services write through `DatasetStampingGraph`, so whatever the Conduit writes
     # for a case belongs to the case's dataset (`dataset_scope.py`).
-    graph: GraphPort = cast(
-        GraphPort, stamping(GraphArcadeDBAdapter(arcadedb_client, handling_scheme))
-    )
+    # B1 (ADR-140 Amendment 24, draft, decision 6): every schema applied carries each dataset's
+    # live types too; they are learnt once the model store is open, below.
+    dataset_types = DatasetTypesGraph(GraphArcadeDBAdapter(arcadedb_client, handling_scheme))
+    graph: GraphPort = cast(GraphPort, stamping(cast(GraphPort, dataset_types)))
     await graph.apply_schema(ontology)
 
     valkey = Valkey(**config.valkey.client_kwargs())
@@ -279,6 +285,8 @@ async def build_run_resources(config: ApiConfig) -> RunResources:
         # ADR-140 Amendment 24 (draft) decision 1: a link's ends may name a pack's entity type too.
         entity_types=frozenset(e.name for e in ontology.entity_types),
     )
+    for live in await target_models.all_live():
+        await dataset_types.learn(live.dataset_id, live.extensions)
     staging_storage = ObjectStorageConfig.from_env()
     list_store = await PostgresListStore.connect(config.postgres.dsn)
     sources = await PostgresSourceStore.connect(config.postgres.dsn)
@@ -350,6 +358,7 @@ async def build_run_resources(config: ApiConfig) -> RunResources:
         datasets_store=datasets_store,
         investigations=investigations,
         target_models=target_models,
+        dataset_types=dataset_types,
         staging_storage=staging_storage,
         list_store=list_store,
         sources=sources,

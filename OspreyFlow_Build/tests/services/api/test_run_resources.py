@@ -37,6 +37,10 @@ class _Store:
         self.args = args
         self.closed = False
 
+    async def all_live(self) -> list[Any]:
+        """The model store's live versions (B1): none, so the graph learns no dataset's types."""
+        return []
+
     async def load_alert_facts(self, facts: Any) -> None:
         """The analytics port's alert-fact sink (ADR-134), which run resources attach to the alert
         store since that change; a store that opens nothing keeps nothing."""
@@ -96,7 +100,9 @@ async def _open_analytics(engine: str, *, duckdb_path: str, handling_scheme: Any
 
 
 SCHEME = object()
-ONTOLOGY = object()
+#: The ontology a run is given, by identity; it names no type, as the code reads its entity types for
+#: the model store (B1: a link's ends may name a pack's type) and the graph's dataset types.
+ONTOLOGY = SimpleNamespace(entity_types=[], edge_types=[])
 GRAPH = _Graph()
 CONFIG = SimpleNamespace(
     postgres=SimpleNamespace(dsn="postgres://nowhere"),

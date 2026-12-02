@@ -729,6 +729,7 @@ from .dataset_scope import (
     scope_to_case,
     scope_to_dataset,
 )
+from .dataset_types_graph import DatasetTypesGraph
 from .datasets import (
     DRAWN,
     MAX_DATASET_NAME,
@@ -1370,6 +1371,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # ADR-140 Amendment 12: opened with the run's resources, which a staged run reads it through,
     # so the Conduit holds one pool for it and closes it with them.
     target_model_store = resources.target_models
+    app.state.dataset_types = resources.dataset_types
     questions_store = await PostgresQuestionStore.connect(config.postgres.dsn)
     # ADR-144: the saved views of each case, holding no data.
     case_view_store = await PostgresCaseViewStore.connect(config.postgres.dsn)
@@ -2827,6 +2829,15 @@ def get_staging_storage(request: Request) -> ObjectStorageConfig:
 
 
 StagingStorageDep = Annotated[ObjectStorageConfig, Depends(get_staging_storage)]
+
+
+def get_dataset_types(request: Request) -> DatasetTypesGraph | None:
+    """B1 (ADR-140 Amendment 24, draft, decision 6): the graph's dataset types, which the lifespan
+    sets; `None` for a test app with no lifespan (the graph's schema as it was applied)."""
+    return cast("DatasetTypesGraph | None", getattr(request.app.state, "dataset_types", None))
+
+
+DatasetTypesDep = Annotated["DatasetTypesGraph | None", Depends(get_dataset_types)]
 
 
 def get_pipeline_recogniser_for(request: Request) -> RecogniserFor:
@@ -12615,7 +12626,15 @@ async def make_dataset_model_live(
     # changes anything (the round-1 review's must-fix 8).
     if owners is not None:
         await _make_the_home_case(request, dataset_id, owners, principal, audit)
+    # B1 (ADR-140 Amendment 24, draft, decision 6): a type another dataset holds under the same
+    # name as another kind or class is refused before anything changes; once live, the graph's
+    # schema carries the dataset's types, so its pipelines can load them.
+    dataset_types = getattr(request.app.state, "dataset_types", None)
+    if dataset_types is not None:
+        dataset_types.refuse_a_clash(dataset_id, draft.extensions)
     live, previous = await models.make_live(dataset_id, body.version, principal)
+    if dataset_types is not None:
+        await dataset_types.learn(dataset_id, live.extensions)
     reasons = {p.recipe_id: flag_reason(live, p) for p in impact.pipelines}
     await studio_recipes.flag_for_model(dataset_id, list(reasons.items()))
     for recipe_id, reason in reasons.items():
@@ -15263,6 +15282,7 @@ async def run_studio_recipe(
     sources: SourcesDep = None,  # type: ignore[assignment]
     rule_lists: RuleListsDep = None,  # type: ignore[assignment]
     rule_reach: RuleReachDep = None,  # type: ignore[assignment]
+    dataset_types: DatasetTypesDep = None,
     run_quotas: RunQuotasDep = None,
 ) -> LoadReportView | PipelineRunReportView:
     """§8: "Loader: run a published recipe against a file at or below
@@ -15341,6 +15361,7 @@ async def run_studio_recipe(
             recipe_runs=recipe_runs,
             influencers=influencers,
             target_models=models,
+            dataset_types=dataset_types,
             staging_storage=staging_storage,
             list_store=list_store,
             sources=sources,
