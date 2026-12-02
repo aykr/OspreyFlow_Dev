@@ -13,9 +13,11 @@ The Studio is being rebuilt as a four-step studio — **Model**, **Sources**, **
 opened on a dataset, never a case, with a guided (no-code) and an expert (low-code) mode over one
 pipeline. The decision is **ADR-140** (the owner's rulings R1–R9 and R12 of 4 November 2026 and R13,
 R15–R17 of 5 November); operations and external orchestration are **ADR-141** (R10, R11, R14). The
-design reference is the brief, `spec/ingest_studio_redesign/INGEST_STUDIO_REDESIGN_BRIEF_v2.md`, with
-the clickable prototype `spec/ingest_studio_redesign/ingest_studio_prototype.html` and the wireframes
-beside it; where the brief and ADR-140 differ, the ADR governs.
+design reference is the pack the owner accepted on 16 November 2026, with its revision of 18 November,
+in `spec/ingest_studio_design_2026-11-16/` (start with its `README.md`; ruling R1 of 1 December 2026).
+Where a picture and a ruling disagree, the ruling wins; where the pack and ADR-140 differ, the ADR
+governs. The 5 November brief and prototype in `spec/ingest_studio_redesign/` are older and are not
+the design.
 
 **Where it is built (ADR-152, ADR-140 Amendment 22).** The Studio is rebuilt as server-rendered pages
 from the `pages` service, in both themes, with the dataset map and the pipeline canvas as plain

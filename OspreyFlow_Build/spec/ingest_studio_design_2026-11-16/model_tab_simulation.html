@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingest Studio, 1 Model: the merged view (sketch)</title>
+<style>
+html,body{background:#ffffff;color:#0b0c0c;margin:0}
+body{font-family:Arial,Helvetica,sans-serif;padding:24px}
+.note{max-width:1000px;margin:0 auto 14px;font-size:13px;color:#0b0c0c;background:#f3f2f1;border-left:5px solid #1d70b8;padding:10px 12px}
+.mm{max-width:1000px;margin:0 auto;background:#ffffff;color:#0b0c0c;border:1px solid #b1b4b6;padding:16px 18px;font-size:15px;line-height:1.45}
+.mm *{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
+.mm h1{font-size:22px;margin:0 0 6px;color:#0b0c0c;font-weight:700}
+.mm h2{font-size:17px;margin:0 0 8px;color:#0b0c0c;font-weight:700}
+.mm p{margin:0 0 8px;color:#0b0c0c}
+.mm b{color:#0b0c0c}
+.mm .hint{color:#505a5f;font-size:14px}
+.mm .tag{display:inline-block;padding:1px 7px;font-size:13px;background:#f3f2f1;color:#0b0c0c;border:1px solid #505a5f}
+.mm .tag.new{background:#cce2d8;border-color:#005a30;color:#005a30}
+.mm .tag.live{background:#d2e2f1;border-color:#144e81;color:#144e81}
+.mm button{font-size:15px;padding:7px 12px;border-radius:0;border:2px solid #0b0c0c;background:#f3f2f1;color:#0b0c0c;cursor:pointer}
+.mm button.go{background:#00703c;border-color:#00703c;color:#ffffff}
+.mm button.warn{background:#ffffff;color:#942514;border-color:#942514}
+.mm button:disabled{background:#f3f2f1;color:#505a5f;border-color:#505a5f;cursor:default}
+.mm button.ty{display:block;width:100%;text-align:left;border:0;background:transparent;color:#1d70b8;text-decoration:underline;padding:2px 0;font-size:14px}
+.mm button.ty.ext{color:#005a30;font-weight:700}
+.mm button:focus-visible{outline:3px solid #ffdd00;outline-offset:0;box-shadow:inset 0 0 0 2px #0b0c0c}
+.mm .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 4px}
+.mm .panel{border-left:5px solid #1d70b8;background:#f3f2f1;color:#0b0c0c;padding:10px 12px;margin:10px 0}
+.mm .cards{display:grid;grid-template-columns:minmax(0,0.8fr) minmax(0,1.7fr) minmax(0,1fr);gap:12px;margin-top:12px}
+.mm .card{border:1px solid #505a5f;background:#ffffff;padding:10px 12px}
+.mm .cls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.mm .k{font-size:13px;font-weight:700;border-bottom:2px solid #0b0c0c;margin-bottom:4px;color:#0b0c0c}
+.mm label{display:block;font-weight:700;margin:10px 0 3px;color:#0b0c0c}
+.mm label.ck{font-weight:400;margin:4px 0;display:flex;gap:6px;align-items:flex-start;font-size:14px}
+.mm input[type=text],.mm select{width:100%;max-width:380px;height:36px;border:2px solid #0b0c0c;border-radius:0;background:#ffffff;color:#0b0c0c;padding:0 6px;font-size:15px}
+.mm input::placeholder{color:#505a5f}
+.mm .radio{display:flex;flex-wrap:wrap;gap:6px 16px}
+.mm .radio label{font-weight:400;margin:0;display:flex;gap:6px;align-items:center}
+.mm .err{color:#942514;font-size:14px;font-weight:700;margin-top:3px}
+.mm ul{margin:0;padding:0;list-style:none;font-size:14px}
+.mm li{margin-bottom:8px;color:#0b0c0c}
+.mm .hist{font-size:14px;color:#0b0c0c}
+@media (max-width:760px){.mm .cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="note"><b>A sketch for the orchestrator.</b> It shows layout, wording and behaviour only. Sizes, fonts and colours are approximate and are not a specification: the product's own tokens and GOV.UK Frontend's components decide those. Everything is clickable; nothing is real. The buttons "Add a property or identifier", "Add a link type", "Add a list from CSV" and "Show YAML" are not drawn.</div>
+<div class="mm">
+  <h1>Domain model for Prison Intelligence Dataset</h1>
+  <p><span class="tag live" id="liveTag">Live: version 3</span> <span class="tag new" id="draftTag">No draft open</span></p>
+  <p class="hint">Every pipeline that loads this dataset maps into this model. Editing never changes what runs until you make the draft live.</p>
+  <div class="bar">
+    <button id="bImpact">See the impact</button>
+    <button id="bLive" class="go" disabled>Make live</button>
+    <button id="bDiscard" class="warn" disabled>Discard draft</button>
+    <button id="bYaml">Show YAML</button>
+  </div>
+  <div class="panel" id="msg" hidden></div>
+
+  <div class="cards">
+    <div class="card"><h2>Starting point</h2>
+      <label class="ck"><input type="checkbox" checked disabled> Core, always on</label>
+      <label class="ck"><input type="checkbox" id="pJ" checked> Justice and public safety</label>
+      <label class="ck"><input type="checkbox" id="pF"> Financial crime</label>
+      <label class="ck"><input type="checkbox" id="pC"> Cyber threat</label>
+      <p class="hint" style="margin-top:6px">Packs add types. They never remove or rename a core type.</p>
+    </div>
+    <div class="card"><h2>Entity and link types</h2>
+      <div class="cls" id="cls"></div>
+      <p class="hint" style="margin:10px 0 4px" id="links"></p>
+      <div class="bar"><button id="bAdd">Add an entity type</button><button id="bProp">Add a property or identifier</button><button id="bLink">Add a link type</button></div>
+    </div>
+    <div class="card"><h2>Reference lists</h2>
+      <ul>
+        <li><b>Wings</b> <span class="tag">lookup</span><br><span class="hint">14 rows, version 2, used by 2 pipelines</span></li>
+        <li><b>Watched numbers</b> <span class="tag">screening</span><br><span class="hint">212 rows, version 5, screens again on change</span></li>
+      </ul>
+      <button id="bList">Add a list from CSV</button>
+    </div>
+  </div>
+
+  <div class="panel" id="detail" hidden></div>
+
+  <div class="panel" id="form" hidden>
+    <h2>Add an entity type to the draft</h2>
+    <label for="fName" style="margin-top:0">Name</label>
+    <input type="text" id="fName" placeholder="Contraband item">
+    <div class="err" id="eName" hidden>Enter a name for the entity type</div>
+    <label>Sits under</label>
+    <div class="radio">
+      <label><input type="radio" name="cls2" value="Person"> Person</label>
+      <label><input type="radio" name="cls2" value="Object" checked> Object</label>
+      <label><input type="radio" name="cls2" value="Location"> Location</label>
+      <label><input type="radio" name="cls2" value="Event"> Event</label>
+    </div>
+    <label for="fId">Identifier, and what a valid one looks like</label>
+    <input type="text" id="fId" placeholder="seizure_ref, for example SZ-2026-000123">
+    <label for="fSame">Two records are the same thing when</label>
+    <select id="fSame"><option>their identifier matches exactly</option><option>their name and location match closely</option><option>never: each record is its own item</option></select>
+    <label for="fShape">Shown in the Glass as</label>
+    <select id="fShape"><option>Chosen automatically</option><option>Square, brown</option><option>Hexagon, purple</option></select>
+    <div class="bar" style="margin-top:12px"><button class="go" id="bSave">Add to the draft</button><button id="bCancel">Cancel</button></div>
+  </div>
+
+  <div class="card" style="margin-top:12px"><h2>Versions</h2><div class="hist" id="hist"></div>
+    <p class="hint" style="margin:6px 0 0">Change a type a deployed pipeline writes, and that pipeline is marked "needs attention" and its schedule pauses until it is tested and deployed again.</p>
+  </div>
+</div>
+<script>
+var CL=["Person","Object","Location","Event"];
+var T=[["Person","Person","Core","prisoner_number, pnc_id"],["Endpoint","Object","Core","number, handle"],["Device","Object","Core","imei"],["Document","Object","Core","none"],["Vehicle","Object","Core","registration"],["Location","Location","Core","none"],["Establishment","Location","Justice pack","establishment_code"],["Incident","Event","Core","incident_ref"],["Visit","Event","Justice pack","booking_id"],["Call","Event","Justice pack","call_id"]];
+var H=["Version 3, live since 2 November, added Person.prisoner_number","Version 2, previous, added the Justice and public safety pack","Version 1, previous, core only"];
+var changes=0,live=3;
+function q(i){return document.getElementById(i);}
+function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML;}
+function say(h){q("msg").hidden=false;q("msg").innerHTML=h;}
+function draw(){
+  q("cls").innerHTML=CL.map(function(c){return "<div><div class='k'>"+c+"</div>"+T.filter(function(t){return t[1]===c&&(t[2]!=="Justice pack"||q("pJ").checked);}).map(function(t){var i=T.indexOf(t);return "<button class='ty"+(t[4]?" ext":"")+"' data-i='"+i+"'>"+(t[4]?"+ ":"")+t[0]+"</button>";}).join("")+"</div>";}).join("");
+  q("links").textContent="Links: COMMUNICATED_WITH, SHARED_CELL_WITH, VISITED, HELD_AT, USES, IN_CONFLICT_WITH"+(q("pF").checked?", OWNS, PAID":"");
+  q("draftTag").textContent=changes?("Draft: version "+(live+1)+", yours, "+changes+(changes===1?" change":" changes")):"No draft open";
+  q("liveTag").textContent="Live: version "+live;
+  q("bLive").disabled=!changes;q("bDiscard").disabled=!changes;
+  q("hist").innerHTML=(changes?["Version "+(live+1)+", draft, "+changes+(changes===1?" change":" changes")+", not yet live"]:[]).concat(H).join("<br>");
+  Array.prototype.forEach.call(document.querySelectorAll(".mm .ty"),function(b){b.onclick=function(){var t=T[+b.dataset.i];q("detail").hidden=false;q("detail").innerHTML="<b>"+t[0]+"</b> sits under "+t[1]+". Comes from: "+t[2]+". Identifiers: "+t[3]+". "+(t[4]?"<span class='tag new'>New in draft</span>":"<span class='tag live'>Live</span>");};});
+}
+q("bAdd").onclick=function(){q("form").hidden=false;q("fName").focus();};
+q("bCancel").onclick=function(){q("form").hidden=true;q("eName").hidden=true;};
+q("fName").oninput=function(){q("eName").hidden=true;};
+q("bSave").onclick=function(){
+  var n=q("fName").value.trim();
+  if(!n){q("eName").hidden=false;q("fName").focus();return;}
+  T.push([esc(n),document.querySelector("input[name=cls2]:checked").value,"This dataset",esc(q("fId").value.trim().split(",")[0]||"none"),1]);
+  changes++;q("form").hidden=true;q("fName").value="";q("fId").value="";q("msg").hidden=true;draw();
+};
+["pJ","pF","pC"].forEach(function(i){q(i).onchange=function(){changes++;draw();};});
+q("bImpact").onclick=function(){say(changes?"<b>If this draft is made live</b><br>0 deployed pipelines write a changed type, so none will pause.<br>2 cases reading this dataset will see the changes in their legend and filters.<br>No reference list changes, so nothing is screened again.":"There is no draft, so nothing would change.");};
+q("bLive").onclick=function(){live++;H[0]=H[0].replace(/, live since[^,]*/,", previous");H.unshift("Version "+live+", live since today, "+changes+(changes===1?" change":" changes"));changes=0;T.forEach(function(t){t[4]=0;});say("Version "+live+" is now live. Version "+(live-1)+" is kept as a previous version.");draw();};
+q("bDiscard").onclick=function(){T=T.filter(function(t){return !t[4];});changes=0;q("pJ").checked=true;q("pF").checked=false;q("pC").checked=false;q("msg").hidden=true;q("detail").hidden=true;draw();};
+["bYaml","bProp","bLink","bList"].forEach(function(i){q(i).onclick=function(){say("Not drawn in this sketch. It would open its own panel here, as the entity type form does.");};});
+draw();
+</script>
+</body>
+</html>
