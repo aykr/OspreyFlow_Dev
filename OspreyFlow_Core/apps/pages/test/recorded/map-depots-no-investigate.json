@@ -1,0 +1,917 @@
+{
+  "about": "Batch 6: the case map of twelve synthetic depots, recorded from the case map's fixture Conduit (test/govuk/caseMapConduit.ts), the reader's rights [].",
+  "answers": [
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/k-depots/views/k-twelve",
+      "status": 200,
+      "body": {
+        "view": {
+          "id": "k-twelve",
+          "case_id": "k-depots",
+          "name": "Twelve depots",
+          "created_by": "acct-k",
+          "created_at": "2026-11-10T09:30:00Z",
+          "shared": false,
+          "chosen": 14,
+          "first_item": null,
+          "filter": null,
+          "window": null,
+          "threshold": null,
+          "drawing": false,
+          "converted_from_case": null,
+          "merged_load": null
+        },
+        "nodes": [
+          {
+            "id": "k-depot-0",
+            "type": "Location",
+            "properties": {
+              "name": "Depot A",
+              "geometry_ref": "k-g-0"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "k-depot-1",
+            "type": "Location",
+            "properties": {
+              "name": "Depot B",
+              "geometry_ref": "k-g-1"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "k-depot-2",
+            "type": "Location",
+            "properties": {
+              "name": "Depot C",
+              "geometry_ref": "k-g-2"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "k-depot-3",
+            "type": "Location",
+            "properties": {
+              "name": "Depot D",
+              "geometry_ref": "k-g-3"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "k-depot-4",
+            "type": "Location",
+            "properties": {
+              "name": "Depot E",
+              "geometry_ref": "k-g-4"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "k-depot-5",
+            "type": "Location",
+            "properties": {
+              "name": "Depot F",
+              "geometry_ref": "k-g-5"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "k-depot-6",
+            "type": "Location",
+            "properties": {
+              "name": "Depot G",
+              "geometry_ref": "k-g-6"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "k-depot-7",
+            "type": "Location",
+            "properties": {
+              "name": "Depot H",
+              "geometry_ref": "k-g-7"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "k-depot-8",
+            "type": "Location",
+            "properties": {
+              "name": "Depot I",
+              "geometry_ref": "k-g-8"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "k-depot-9",
+            "type": "Location",
+            "properties": {
+              "name": "Depot J",
+              "geometry_ref": "k-g-9"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "k-depot-10",
+            "type": "Location",
+            "properties": {
+              "name": "Depot K",
+              "geometry_ref": "k-g-10"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "k-depot-11",
+            "type": "Location",
+            "properties": {
+              "name": "Depot L",
+              "geometry_ref": "k-g-11"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "k-person-1",
+            "type": "Person",
+            "properties": {
+              "name": "Night driver"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "k-order-1",
+            "type": "Order",
+            "properties": {
+              "name": "Order 2042"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "supply-unit",
+              "owning_unit": "supply-unit",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          }
+        ],
+        "edges": [],
+        "layout": {},
+        "missing": 0,
+        "annotations": []
+      }
+    },
+    {
+      "request": "GET /v1/ontology",
+      "status": 200,
+      "body": {
+        "version": 1,
+        "entity_types": [
+          {
+            "name": "Person",
+            "pole_class": "person",
+            "channel": "indigo",
+            "shape": "circle",
+            "icon": null,
+            "icon_by_value": null,
+            "identifiers": [],
+            "properties": [],
+            "resolution": null
+          },
+          {
+            "name": "Location",
+            "pole_class": "location",
+            "channel": "ochre",
+            "shape": "pin",
+            "icon": null,
+            "icon_by_value": null,
+            "identifiers": [],
+            "properties": [],
+            "resolution": null
+          },
+          {
+            "name": "Order",
+            "pole_class": "event",
+            "channel": "moss",
+            "shape": "diamond",
+            "icon": null,
+            "icon_by_value": null,
+            "identifiers": [],
+            "properties": [],
+            "resolution": null
+          }
+        ],
+        "edge_types": [],
+        "storage_aliases": {},
+        "overlay_revision": 0
+      }
+    },
+    {
+      "request": "GET /v1/map/providers",
+      "status": 200,
+      "body": {
+        "default": "synthetic-local",
+        "providers": [
+          {
+            "id": "synthetic-local",
+            "label": "Synthetic basemap synthetic-local",
+            "kind": "vector",
+            "style": null,
+            "attribution": "Synthetic tiles",
+            "licence_id": "synthetic",
+            "licence_note": null,
+            "client_scope": "open",
+            "source": "/v1/map/local-source/synthetic-local"
+          }
+        ]
+      }
+    },
+    {
+      "request": "POST /v1/analytics/geometries",
+      "status": 403,
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "investigate"
+        }
+      }
+    },
+    {
+      "request": "GET /v1/investigations/k-depots/map/gazetteers",
+      "status": 403,
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "investigate"
+        }
+      }
+    },
+    {
+      "request": "GET /v1/investigations/k-depots/datasets",
+      "status": 200,
+      "body": [
+        {
+          "id": "d-depots",
+          "name": "Depot records",
+          "kind": "source",
+          "owning_unit": "supply-unit"
+        }
+      ]
+    }
+  ]
+}
