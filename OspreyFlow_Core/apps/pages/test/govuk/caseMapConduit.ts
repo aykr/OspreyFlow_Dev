@@ -254,6 +254,14 @@ export async function caseMapConduit(options: CaseMapConduitOptions): Promise<Ca
           })),
         });
       }
+      // The heat layer's and the hotspot cells' reads (0.7.5 batch 6, slice M3): the bearer, then the right, as `require_right` runs
+      // first; then a canned answer, or 501, since this fixture models no analytics store.
+      if (path === "/v1/analytics/geobins" || path === "/v1/analytics/histogram") {
+        if (method !== "POST") return send(res, 405, { detail: "Method Not Allowed" });
+        if (typeof who === "string") return unauthorised();
+        if (!who.rights.includes("investigate")) return send(res, 403, { detail: { error: "right_required", right: "investigate" } });
+        return canned ? send(res, canned.status, canned.body) : send(res, 501, { detail: "not modelled" });
+      }
       if (path === "/v1/analytics/geometries") {
         if (method !== "POST") return send(res, 405, { detail: "Method Not Allowed" });
         if (typeof who === "string") return unauthorised();
