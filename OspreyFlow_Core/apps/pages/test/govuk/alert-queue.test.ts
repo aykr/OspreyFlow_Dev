@@ -610,9 +610,11 @@ describe("the alert queue page (the govuk tree)", () => {
     expect(bare.status).toBe(302);
     expect(bare.headers["location"]).toBe("/session/sign-in");
     expect(w.conduit.calls.length).toBe(before);
-    // The Conduit does not know the person's bearer at all (401): the same words, and nothing of the answer.
+    // The Conduit does not know the person's bearer at all (401): the session's words, as every page says them (0.7.5, slice A3;
+    // the line's backlog row 75, SI2: it used to be the not-found page), and nothing of the Conduit's answer.
     const lost = await (await w.as({ token: "tok-nobody-knows-this-one" })).get(queueUrl(WING));
-    expect(lost.status).toBe(404);
+    expect(lost.status).toBe(401);
+    expect(lost.text).toContain("Your session has ended");
     expect(lost.text).not.toContain("Not authenticated");
   });
 
