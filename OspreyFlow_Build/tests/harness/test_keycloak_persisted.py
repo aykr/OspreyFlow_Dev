@@ -73,9 +73,13 @@ def test_the_database_step_is_idempotent_and_keeps_the_password_in_step() -> Non
 def test_every_secret_the_compose_file_requires_is_minted_by_apply() -> None:
     compose = yaml.safe_dump(_services())
     required = set(re.findall(r"\$\{([A-Z_]+):\?", compose))
-    minted = set(
-        re.findall(r'f"([A-Z_]+)=\{', (CORE / "harness" / "apply.py").read_text(encoding="utf-8"))
-    )
+    from harness.realm import PAGES_CLIENT_SECRET_KEY, PAGES_SESSION_SECRET_KEY
+
+    text = (CORE / "harness" / "apply.py").read_text(encoding="utf-8")
+    # Each `NAME={value}` apply writes, at the start of a string or after a line break in it, and
+    # the page service's two secrets, which it writes by their constants' names.
+    minted = set(re.findall(r'(?:"|f"|\\n)([A-Z][A-Z_]+)=', text))
+    minted |= {PAGES_CLIENT_SECRET_KEY, PAGES_SESSION_SECRET_KEY}
     assert "OSPREY_KEYCLOAK_DB_PASSWORD" in required
     assert required <= minted, required - minted
 

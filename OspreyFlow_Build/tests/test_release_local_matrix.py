@@ -30,7 +30,9 @@ def test_it_follows_the_product_workflow() -> None:
 
 def test_it_builds_every_image_the_product_releases(monkeypatch: pytest.MonkeyPatch) -> None:
     services = {e["service"] for e in release_local.matrix(FLOW)}
-    base = {"workspace", "api", "ingest", "ner", "worker", "report-sync", "superset"}
+    # 0.7.5: the page service replaced the React workspace (slice D3); red until the tip commit changes release.yml's
+    # matrix from `workspace` to `pages` (the owner's ruling (e) of 2 December 2026).
+    base = {"pages", "api", "ingest", "ner", "worker", "report-sync", "superset"}
     # The model gateway joins the matrix with PL13b's release patch (its entry in `release.yml`);
     # the list is held with it and without it, and nothing else may be there.
     assert base <= services <= base | {"litellm"}
@@ -80,5 +82,30 @@ def test_a_real_push_is_refused_in_words(monkeypatch: pytest.MonkeyPatch, capsys
 
 
 def test_the_lock_s_real_refusal_names_exactly_our_locked_images() -> None:
+    """The recorded refusal of 15 November 2026, in `harness.release_lock`'s words: it still parses."""
     text = (Path(__file__).parent / "fixtures/v060/lock_refusal.txt").read_text()
-    assert release_local.lock_refusal_names(text) == set(release_local.LOCKED_OURS)
+    assert "workspace" in release_local.lock_refusal_names(text)
+    assert release_local.lock_refusal_names(text) - {"workspace"} <= set(release_local.LOCKED_OURS)
+
+
+def test_the_lock_refuses_exactly_the_images_release_local_expects(monkeypatch: pytest.MonkeyPatch) -> None:
+    """F7 (release gate D9): the refusal `release_local.lock` expects is today's, taken from `harness.release_lock` itself
+    over the committed `osprey.yaml`, as the dry run runs it: every image of ours refused (never pushed here, so not
+    pinnable), every third-party one pinned. The page service replaced the React workspace in 0.7.5 (slice D3), so a
+    `LOCKED_OURS` that still names `workspace` fails the dry run's lock step."""
+    import yaml
+    from harness.render import UnpinnedImagesError
+    from harness.release_lock import render_release_lock
+
+    from schemas.deployment import OspreyConfig
+    from tests.committed import committed_text
+
+    monkeypatch.setenv("OSPREY_IMAGE_REGISTRY", release_local.REGISTRY)
+    config = OspreyConfig.model_validate(yaml.safe_load(committed_text(release_local.REPO_ROOT / "osprey.yaml")) or {})
+
+    def ours_unpushed(ref: object) -> str | None:
+        return None if str(ref).startswith(release_local.REGISTRY + "/") else "sha256:" + "0" * 64
+
+    with pytest.raises(UnpinnedImagesError) as refused:
+        render_release_lock(config, resolver=ours_unpushed)
+    assert release_local.lock_refusal_names(f"release_lock: {refused.value}") == set(release_local.LOCKED_OURS)

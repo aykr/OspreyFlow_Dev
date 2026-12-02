@@ -16,8 +16,7 @@ skips). **This test runs the image the deployment uses** (`harness.site.PROXY_IM
 * **Red first (rule 15):** with `derive`'s port refusal taken out (`_port_taken`), the render writes
   the round-9 Caddyfile for each row where the clash is real, and the real Caddy refuses it
   (`test_the_real_caddy_refuses_each_clash_the_port_refusal_stands_in_front_of`); the pure model
-  finds the same port, as the fast check that is never the only one. The same deployments with the
-  setting off load, so the page service's listener is what the refusal guards.
+  finds the same port, as the fast check that is never the only one.
 * The refusals that are the owner's policy and not Caddy's (an HTTPS origin on 8080 in the ACME
   shape, port 80 with the redirect) are planted out too, and what Caddy says is printed, never
   assumed.
@@ -224,7 +223,7 @@ def _caddyfile(row: dict[str, Any], brand: str) -> str:
 @pytest.fixture(scope="module")
 def validated(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Result]:
     """Every case's Caddyfile through the real Caddy, once: the derived rows under both brands, the
-    planted ones (the port refusal taken out), and the same deployments with the setting off."""
+    planted ones (the port refusal taken out)."""
     files: dict[str, str] = {}
     for row in DERIVED:
         for brand in BRANDS:
@@ -233,8 +232,6 @@ def validated(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Result]:
         row = _row(row_id)
         with mock.patch.object(page_addresses, "_port_taken", lambda *a, **k: None):
             files[f"planted--{row_id}"] = _caddyfile(row, "ospreyflow")
-        off = {**row, "config": {**row["config"], "pages": False}}
-        files[f"off--{row_id}"] = _caddyfile(off, "ospreyflow")
     results = _validate_all(files, tmp_path_factory.mktemp("caddy"))
     for name, result in sorted(results.items()):
         said = result.said.splitlines()[-1][:160] if result.said else ""
@@ -266,15 +263,13 @@ def test_the_real_caddy_refuses_each_clash_the_port_refusal_stands_in_front_of(
 ) -> None:
     """Round 9's fault at the shape the renderer writes it: the identity site's second `https://`
     address on a port the same file serves as plain HTTP. Red: the real Caddy refuses the file.
-    Green after: the refusal is back (the render raises), and the same deployment with the setting
-    off loads."""
+    Green after: the refusal is back (the render raises)."""
     row = _row(row_id)
     planted = validated[f"planted--{row_id}"]
     assert not planted.ok, f"the real Caddy loaded the clashing Caddyfile: {planted.said}"
     assert re.search(r"violate convention|multiplex|already|in use|cannot", planted.said), (
         planted.said
     )
-    assert validated[f"off--{row_id}"].ok, validated[f"off--{row_id}"].said
     with pytest.raises(ValueError) as refused:
         _caddyfile(row, "ospreyflow")
     assert type(refused.value).__name__ == "PageServiceNeedsAnotherPort"
@@ -301,11 +296,11 @@ def test_a_refusal_that_is_the_owners_policy_is_not_mistaken_for_caddys(
     """The render refuses these, for the owner's reasons (an HTTPS identity address does not belong
     on a plain-HTTP port in any shape; port 80 is published for the redirect). The test records what
     Caddy itself says of the Caddyfile the refusal stands in front of (printed above) and holds
-    only the refusal: it names the setting and the port."""
+    only the refusal: it names the address and the port."""
     row = _row(row_id)
     with pytest.raises(ValueError) as refused:
         _caddyfile(row, "ospreyflow")
-    assert "pages.enabled" in str(refused.value)
+    assert "network.public_origin" in str(refused.value)
     assert row["config"]["origin"].rsplit(":", 1)[1] in str(refused.value)
     assert f"planted--{row_id}" in validated
 

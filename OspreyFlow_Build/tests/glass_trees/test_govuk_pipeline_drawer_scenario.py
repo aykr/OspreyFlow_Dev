@@ -36,6 +36,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -47,7 +49,6 @@ WORDS_FILE = PAGES / "server" / "views" / "pipelineWords.ts"
 PREVIEW_FILE = PAGES / "server" / "pipelinePreview.ts"
 DEFINITION_FILE = PAGES / "server" / "pipelineDefinition.ts"
 TEMPLATE = PAGES / "tree-govuk" / "studio" / "pipeline-drawer.njk"
-DAG = "apps/workspace/src/ingest/dag"
 
 SECTION = "## Scenario PD"
 SPEC_09_HEADING = "### 1.5 The pipeline editor"
@@ -149,60 +150,61 @@ EDITOR_ITEMS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 #: Each word of the drawer that is another file's, and that file, from `OspreyFlow_Core` or `OspreyFlow_Build`. A word quoted in
-#: the words file must be in its source; a word that differs from its source carries the reason in `NOTES`.
-WORDS: tuple[tuple[str, str], ...] = (
-    ("Close the drawer", f"{DAG}/NodeDrawer.tsx"),
-    ("Settings", f"{DAG}/NodeDrawer.tsx"),
-    ("Preview", f"{DAG}/NodeDrawer.tsx"),
-    ("Open load rules", f"{DAG}/NodeDrawer.tsx"),
-    ("Run and read the source's profile.", f"{DAG}/NodeDrawer.tsx"),
-    ("Bind the source's columns to the domain model. The pipeline stays across the top.", f"{DAG}/NodeDrawer.tsx"),
-    ("idempotent and revertible by load.", f"{DAG}/NodeDrawer.tsx"),
-    ("What this pipeline's data means. The pack adds its types over the POLE core.", f"{DAG}/stagePanels.tsx"),
-    ("Connector profile", f"{DAG}/stagePanels.tsx"),
-    ("Source location", f"{DAG}/stagePanels.tsx"),
-    ("Domain pack", f"{DAG}/stagePanels.tsx"),
-    ("Media kind", f"{DAG}/stagePanels.tsx"),
-    ("Findings go to", f"{DAG}/stagePanels.tsx"),
-    ("Geocode against", f"{DAG}/stagePanels.tsx"),
-    ("Step name", f"{DAG}/StagingDrawer.tsx"),
-    ("Reference list", f"{DAG}/StagingDrawer.tsx"),
-    ("Match on column", f"{DAG}/StagingDrawer.tsx"),
-    ("Normalise the key with (optional)", f"{DAG}/StagingDrawer.tsx"),
-    ("Left table", f"{DAG}/StagingDrawer.tsx"),
-    ("Right table", f"{DAG}/StagingDrawer.tsx"),
-    ("Left key column", f"{DAG}/StagingDrawer.tsx"),
-    ("Right key column", f"{DAG}/StagingDrawer.tsx"),
-    ("Normalise both keys with (optional)", f"{DAG}/StagingDrawer.tsx"),
-    ("Only left rows with a match", f"{DAG}/StagingDrawer.tsx"),
-    ("Every left row", f"{DAG}/StagingDrawer.tsx"),
-    ("Columns to bring across", f"{DAG}/StagingDrawer.tsx"),
-    ("New column", f"{DAG}/StagingDrawer.tsx"),
-    ("Tables to stack", f"{DAG}/StagingDrawer.tsx"),
-    ("Stacks tables with the same columns; each row keeps where it came from.", f"{DAG}/StagingDrawer.tsx"),
-    ("Same row when this column matches", f"{DAG}/StagingDrawer.tsx"),
-    ("has a value", f"{DAG}/StagingDrawer.tsx"),
-    ("Join columns into one", f"{DAG}/StagingDrawer.tsx"),
-    ("Add, subtract, multiply or divide", f"{DAG}/StagingDrawer.tsx"),
-    ("Tables it reads", f"{DAG}/ExpertStepDrawer.tsx"),
-    ("What it does, in plain words", f"{DAG}/ExpertStepDrawer.tsx"),
-    ("Threshold (between 0 and 1; part of the version)", f"{DAG}/ExpertStepDrawer.tsx"),
-    ("Name similarity (Jaro-Winkler)", f"{DAG}/ExpertStepDrawer.tsx"),
-    ("the same sound (Soundex)", f"{DAG}/ExpertStepDrawer.tsx"),
-    ("The left row's element", f"{DAG}/ExpertStepDrawer.tsx"),
-    ("The matched row's element", f"{DAG}/ExpertStepDrawer.tsx"),
-    ("Entity type", "apps/workspace/src/ingest/map/ElementInspector.tsx"),
-    ("POLE class", "apps/workspace/src/ingest/map/ElementInspector.tsx"),
-    ("Match on", "apps/workspace/src/ingest/map/ElementInspector.tsx"),
-    ("On match", "apps/workspace/src/ingest/map/ElementInspector.tsx"),
-    ("Link type for this link", "apps/workspace/src/ingest/map/ElementInspector.tsx"),
+#: the words file must be in its source; a word that differs from its source carries the reason in `NOTES`. `None` is a word read
+#: from the React workspace's drawer, which 0.7.5 slice D3 deleted: the drawer must still say it, and no source holds it now.
+WORDS: tuple[tuple[str, str | None], ...] = (
+    ("Close the drawer", None),
+    ("Settings", None),
+    ("Preview", None),
+    ("Open load rules", None),
+    ("Run and read the source's profile.", None),
+    ("Bind the source's columns to the domain model. The pipeline stays across the top.", None),
+    ("idempotent and revertible by load.", None),
+    ("What this pipeline's data means. The pack adds its types over the POLE core.", None),
+    ("Connector profile", None),
+    ("Source location", None),
+    ("Domain pack", None),
+    ("Media kind", None),
+    ("Findings go to", None),
+    ("Geocode against", None),
+    ("Step name", None),
+    ("Reference list", None),
+    ("Match on column", None),
+    ("Normalise the key with (optional)", None),
+    ("Left table", None),
+    ("Right table", None),
+    ("Left key column", None),
+    ("Right key column", None),
+    ("Normalise both keys with (optional)", None),
+    ("Only left rows with a match", None),
+    ("Every left row", None),
+    ("Columns to bring across", None),
+    ("New column", None),
+    ("Tables to stack", None),
+    ("Stacks tables with the same columns; each row keeps where it came from.", None),
+    ("Same row when this column matches", None),
+    ("has a value", None),
+    ("Join columns into one", None),
+    ("Add, subtract, multiply or divide", None),
+    ("Tables it reads", None),
+    ("What it does, in plain words", None),
+    ("Threshold (between 0 and 1; part of the version)", None),
+    ("Name similarity (Jaro-Winkler)", None),
+    ("the same sound (Soundex)", None),
+    ("The left row's element", None),
+    ("The matched row's element", None),
+    ("Entity type", None),
+    ("POLE class", None),
+    ("Match on", None),
+    ("On match", None),
+    ("Link type for this link", None),
     ("use it, or create", "spec/06_DECISIONS.md"),
     ("use it only", "spec/06_DECISIONS.md"),
     # Slice PV1's preview (`pipelinePreview.ts`).
-    ("What the save gate refuses", f"{DAG}/StagingDrawer.tsx"),
-    ("A graph Preview runs Test's dry run, so it needs the right to test pipelines, which you do not hold.", f"{DAG}/NodePreview.tsx"),
-    ("Choose this pipeline's source first: there is nothing to preview yet.", f"{DAG}/NodePreview.tsx"),
-    ("This source's connector has no reader yet, so it cannot be previewed.", f"{DAG}/NodePreview.tsx"),
+    ("What the save gate refuses", None),
+    ("A graph Preview runs Test's dry run, so it needs the right to test pipelines, which you do not hold.", None),
+    ("Choose this pipeline's source first: there is nothing to preview yet.", None),
+    ("This source's connector has no reader yet, so it cannot be previewed.", None),
 )
 
 #: A word of the drawer that differs from its React source, with why: the test reads each note, so none is silent.
@@ -274,7 +276,7 @@ def literals(ts: str) -> list[str]:
 def inputs() -> dict[str, Any]:
     spec_08 = read(SPEC_08)
     wanted = {path for cells in rows_of(spec_08).values() for path, _ in cited(cells[2])}
-    wanted |= {source for _, source in WORDS}
+    wanted |= {source for _, source in WORDS if source is not None}
     return {
         "spec_08": spec_08,
         "spec_09": read(SPEC_09),
@@ -331,6 +333,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
         if not cites:
             found.append(f"{sid} cites no source")
         for path, quoted in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = data["sources"].get(path)
             if text is None:
                 found.append(f"{sid} cites {path}, which is not a file this test reads")
@@ -394,7 +398,7 @@ def word_problems(data: dict[str, Any]) -> list[str]:
     for word, source in WORDS:
         if word not in joined:
             found.append(f"the drawer's words do not say {word!r}")
-        if norm(word) not in norm(data["sources"].get(source, "")):
+        if source is not None and norm(word) not in norm(data["sources"].get(source, "")):
             found.append(f"{word!r} is not {source}'s word today")
     for word, why in NOTES.items():
         if word not in joined:
@@ -532,7 +536,7 @@ def _row(data: dict[str, Any]) -> dict[str, str]:
             "spec/08 does not have PD6",
         ),
         (_replace("tests", "pipeline-drawer.test.ts", '"PD7: ', '"dropped: '), "PD7 names pipeline-drawer.test.ts, which has no test titled PD7"),
-        (_replace("sources", f"{DAG}/StagingDrawer.tsx", "Only left rows with a match", "Only matched left rows"), "PD1 cites"),
+        (_replace("sources", "spec/06_DECISIONS.md", "with none chosen for the person", "with one chosen for the person"), "PD3 cites"),
         # PD13: an item of the owner's description left out, and one whose part is not named.
         (_replace("spec_09", None, "**The suggested mapping**", "**A mapping**"), "leaves out the owner's item 'The suggested mapping'"),
         (_replace("spec_09", None, "(IS4d)", "(a later part)"), "does not name the part IS4d"),

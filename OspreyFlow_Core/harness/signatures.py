@@ -52,7 +52,7 @@ COSIGN_PLATFORM_IMAGES = {
 GITHUB_ISSUER = "https://token.actions.githubusercontent.com"
 #: The images this repository builds that every release's lock names; every other image in a lock
 #: is a third party's, except those below.
-OWNED_SERVICES = ("workspace", "api", "ingest", "ner")
+OWNED_SERVICES = ("pages", "api", "ingest", "ner")
 #: Built and signed by the release too, and checked whenever a lock names them: Superset, which a
 #: release's lock names from build order step 20a on (a lock from before names none).
 OPTIONAL_OWNED_SERVICES = ("superset",)

@@ -1,4 +1,4 @@
-count: 71
+count: 14
 # Theme rules outside their theme's folder, as they stood on 22 November 2026 (build id PL12, slice PL12b;
 # ADR-152 Amendment 4). One line per rule: path under OspreyFlow_Core, a key that survives a line moving
 # (the rule's selector with its @media condition, whitespace collapsed; a long one is cut and ends in a
@@ -24,63 +24,6 @@ count: 71
 # look is retired, and nothing here moves them); and the sign-in theme's two rules in a Python string in
 # harness/keycloak_theme.py (harness/govuk_chrome.js holds no CSS rule, only markup and selectors in code).
 # The count was raised from 70 to 71 on the owner's word of 24 November 2026 for PL7c's identity-switch rule [data-brand="govuk"][data-govuk-typeface="on"], which moves to the GOV.UK theme folder in PL12d (the entry is then deleted and the count lowered, as above).
-apps/workspace/src/admin/admin.css	.admin-nav--govuk	rule
-apps/workspace/src/admin/admin.css	.admin-nav--govuk .admin-nav__item--current	rule
-apps/workspace/src/admin/admin.css	.admin-nav--govuk .admin-nav__item--current .admin-nav__link	rule
-apps/workspace/src/admin/admin.css	.admin-nav--govuk .admin-nav__link	rule
-apps/workspace/src/admin/admin.css	.admin-nav--govuk .admin-nav__link:focus-visible	rule
-apps/workspace/src/admin/admin.css	.admin-nav--govuk .admin-nav__link:hover	rule
-apps/workspace/src/admin/admin.css	@media (min-width: 641px) :: [data-brand="govuk"] #main-content .admin-place .admin-nav	rule
-apps/workspace/src/admin/admin.css	[data-brand="govuk"] #main-content .admin-place	rule
-apps/workspace/src/admin/admin.css	[data-brand="govuk"] #main-content :has(> .admin-place)	rule
-apps/workspace/src/admin/admin.css	[data-brand="govuk"] .admin-place :is(.admin-nav__link, .admin-nav__coming-item, .admin-nav__comin... #20d5f20c	rule
-apps/workspace/src/questions/askPage.css	.ask-page--govuk .ask-page__back	rule
-apps/workspace/src/questions/askPage.css	.ask-page--govuk h2:focus	rule
-apps/workspace/src/search/searchResults.css	.search-results--govuk .search-results__action, .search-results--govuk .search-results__clear	rule
-apps/workspace/src/search/searchResults.css	.search-results--govuk .search-results__back	rule
-apps/workspace/src/search/searchResults.css	.search-results--govuk .search-results__group	rule
-apps/workspace/src/search/searchResults.css	.search-results--govuk .search-results__per-group	rule
-apps/workspace/src/search/searchResults.css	.search-results__title:focus, .search-results--govuk h2:focus	rule
-apps/workspace/src/shell/places.css	.context-banner, .context-banner--govuk .govuk-notification-banner__content	rule
-apps/workspace/src/shell/places.css	.context-banner--folded .govuk-notification-banner__content	rule
-apps/workspace/src/shell/places.css	.context-banner--folded .govuk-notification-banner__title	rule
-apps/workspace/src/shell/places.css	.context-banner--folded :is(.btn, .govuk-link)	rule
-apps/workspace/src/shell/places.css	.context-banner--govuk .context-banner__cross	rule
-apps/workspace/src/shell/places.css	.context-banner--govuk .govuk-notification-banner__content	rule
-apps/workspace/src/shell/places.css	.context-banner--squeezed, .context-banner--govuk .govuk-notification-banner__content.context-banner--squeezed	rule
-apps/workspace/src/shell/places.css	.govuk-header__container:has(.govuk-header__places)	rule
-apps/workspace/src/shell/places.css	.govuk-header__places	rule
-apps/workspace/src/shell/places.css	.govuk-notification-banner.context-banner--folded	rule
-apps/workspace/src/shell/places.css	.govuk-notification-banner.context-banner--govuk	rule
-apps/workspace/src/shell/places.css	.govuk-places__item	rule
-apps/workspace/src/shell/places.css	.govuk-places__item .place-switcher__count	rule
-apps/workspace/src/shell/places.css	.govuk-places__item:focus-visible	rule
-apps/workspace/src/shell/places.css	.govuk-places__item:hover	rule
-apps/workspace/src/shell/places.css	.govuk-places__item[aria-current="page"]	rule
-apps/workspace/src/shell/places.css	.place-switcher__list, .govuk-places__list	rule
-apps/workspace/src/shell/places.css	:is(.context-banner, .context-banner--govuk) .govuk-back-link.context-banner__whole	rule
-apps/workspace/src/shell/places.css	:is(.context-banner, .context-banner--govuk) .govuk-tag.context-banner__tag	rule
-apps/workspace/src/shell/places.css	:is(.context-banner, .context-banner--govuk) .menu-button--case	rule
-apps/workspace/src/shell/places.css	:is(.context-banner, .context-banner--govuk) :is(button, a)	rule
-apps/workspace/src/shell/places.css	:is(.context-banner, .context-banner--govuk) :is(button, a, .menu-button__label)	rule
-apps/workspace/src/shell/places.css	[data-brand="govuk"] .brand-chrome--compact .govuk-header__container	rule
-apps/workspace/src/shell/places.css	[data-brand="govuk"] .brand-chrome--compact .govuk-header__logo	rule
-apps/workspace/src/shell/places.css	[data-brand="govuk"] .brand-chrome--compact .govuk-header__logotype	rule
-apps/workspace/src/shell/places.css	[data-brand="govuk"] .brand-chrome--compact .govuk-phase-banner	rule
-apps/workspace/src/shell/places.css	[data-brand="govuk"] .brand-chrome--compact .govuk-phase-banner__content	rule
-apps/workspace/src/shell/places.css	[data-brand="govuk"] .brand-chrome--compact .govuk-phase-banner__content__tag	rule
-apps/workspace/src/shell/places.css	[data-brand="govuk"] .brand-chrome--compact .govuk-places__item	rule
-apps/workspace/src/views/views.css	.case-views--govuk .case-views__actions	rule
-apps/workspace/src/views/views.css	.case-views--govuk .case-views__button	rule
-apps/workspace/src/views/views.css	.case-views--govuk .case-views__confirm	rule
-apps/workspace/src/views/views.css	.case-views--govuk .govuk-summary-list .govuk-summary-list__actions	rule
-apps/workspace/src/views/views.css	.case-views--govuk .govuk-summary-list .govuk-summary-list__key	rule
-apps/workspace/src/views/views.css	.case-views--govuk .govuk-summary-list .govuk-summary-list__key, .case-views--govuk .govuk-summary... #901e8d29	rule
-apps/workspace/src/views/views.css	.case-views--govuk .govuk-summary-list .govuk-summary-list__row	rule
-apps/workspace/src/views/views.css	.case-views--govuk .govuk-summary-list .govuk-summary-list__value	rule
-apps/workspace/src/views/views.css	.case-views--govuk .govuk-summary-list .govuk-summary-list__value .govuk-tag	rule
-apps/workspace/src/views/views.css	.save-view--govuk	rule
-apps/workspace/src/views/views.css	.view-lens-banner .govuk-back-link	rule
 harness/keycloak_theme.py	[data-brand="govuk"] #kc-header	string-rule
 harness/keycloak_theme.py	[data-brand="govuk"] .osprey-wordmark, [data-brand="govuk"] #kc-header-wrapper::before	string-rule
 packages/design/fonts.json	GDS Transport	font-entry

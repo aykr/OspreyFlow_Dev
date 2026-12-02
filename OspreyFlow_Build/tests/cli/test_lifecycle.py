@@ -147,7 +147,7 @@ def test_logs_passes_service_follow_and_tail(rig: Rig) -> None:
 
 def test_open_opens_the_configured_address(rig: Rig) -> None:
     assert rig("open") == 0
-    assert rig.opened == ["http://ospreyflow.localhost"]
+    assert rig.opened == ["https://ospreyflow.localhost"]
 
 
 def test_backup_and_restore_pass_through_to_the_harness(rig: Rig) -> None:
@@ -277,7 +277,7 @@ def test_switch_stops_the_other_running_deployment_then_starts_and_opens_this_on
         _stores(rig),
         [*_compose(rig), "up", "-d", "--wait"],
     ]
-    assert rig.opened == ["http://ospreyflow.localhost"]
+    assert rig.opened == ["https://ospreyflow.localhost"]
 
 
 def test_switch_with_nothing_else_running_only_starts_this_one(rig: Rig) -> None:

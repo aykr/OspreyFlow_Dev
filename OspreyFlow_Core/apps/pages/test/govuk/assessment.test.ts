@@ -59,7 +59,7 @@ afterEach(async () => {
 
 interface Options extends Partial<Omit<AssessmentConduitOptions, "readers">> {
   as?: string;
-  tree?: "govuk" | "default";
+  tree?: "govuk";
 }
 
 interface Signed {
@@ -415,7 +415,7 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
     expect(res.text).toContain(">Kept &lt;words&gt;</textarea>");
     expect(res.text).toMatch(/id="judgement-contradicting-2" name="contradicting" type="checkbox" value="n-order" checked>/);
     expect(res.text).toMatch(/id="judgement-band-5" name="band" type="radio" value="likely" checked>/);
-    expect(res.text).toContain("<title>Error: Assessment · OspreyFlow</title>");
+    expect(res.text).toContain("<title>Error: Assessment</title>");
     const blank = await postAs(w, WITH_VIEW, [["action", "judgement"], ["statement", "  "], ["supporting", "n-order"]]);
     expect(blank.status).toBe(422);
     expect(blank.text).toContain('<a href="#judgement-statement">Enter the judgement&#39;s statement.</a>');
@@ -574,13 +574,6 @@ describe("a case's assessment on the GOV.UK tree (scenario AS)", () => {
 });
 
 describe("the page's lists, its failures and its tree", () => {
-  it("the Default tree answers /cases/assessment as a path nothing serves and asks nothing", async () => {
-    const w = await signedIn({ tree: "default" });
-    const page = await getAs(w, THE_PAGE);
-    expect(page.status).toBe(404);
-    expect(said(w.conduit)).toEqual([]);
-  });
-
   it("one render reads each route once, in order, as the person", async () => {
     const w = await signedIn();
     await getAs(w, WITH_VIEW);

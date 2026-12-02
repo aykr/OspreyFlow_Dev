@@ -767,9 +767,11 @@ def new_set_folder(out_root: Path, profile: str) -> Path:
 def backup_configuration(compose_file: Path, target: Path) -> list[tuple[str, Path]]:
     """The deployment's settings and rendered files, by name: `CONFIGURATION_SOURCES`, then the
     rendered `compose.yaml` and `realm.json`. **Only these:** never `deployment.env` (its secrets
-    are the deployment's own, §6.1), and never the organisation's certificate or key, which the
+    are the deployment's own, §6.1), never the organisation's certificate or key, which the
     proxy mounts from where they are and the set only names, in `compose.yaml` (ADR-114 Amendment
-    33 decision 5)."""
+    33 decision 5), and never a laptop install's own authority (`pki/`, `harness.local_ca`), whose
+    root key no backup carries (R13, the owner's ruling of 2 December 2026): a restored deployment
+    answers with its own install's authority."""
     written: list[tuple[str, Path]] = []
     for relative, source in CONFIGURATION_SOURCES:
         if not source.exists():

@@ -181,7 +181,7 @@ def test_the_real_register_has_the_govuk_frontend_package_row(
         (
             "a version the manifest does not pin",
             lambda r: r.update(pin="govuk-frontend 6.5.0"),
-            "pin differs — apps/workspace/package.json does not pin 'govuk-frontend' at '6.5.0'",
+            "pin differs — apps/pages/package.json does not pin 'govuk-frontend' at '6.5.0'",
         ),
         (
             "another name than the manifest's",
@@ -192,7 +192,7 @@ def test_the_real_register_has_the_govuk_frontend_package_row(
         ("no manifest to hold it to", lambda r: r.update(named_in=[]), "names no manifest"),
         (
             "a manifest that is not a file",
-            lambda r: r.update(named_in=["apps/workspace/package.json", "apps/none/package.json"]),
+            lambda r: r.update(named_in=["apps/pages/package.json", "apps/none/package.json"]),
             "named_in 'apps/none/package.json' is not a file",
         ),
         (

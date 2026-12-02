@@ -20,11 +20,11 @@ from tools.no_branches_check import findings, tree_files
 
 #: The shapes the Glass and the Conduit held before L3.2, one per line.
 PLANTED = {
-    "apps/workspace/src/canvas/SelectionBar.tsx": "import { branchNodes } from './branchNodes';",
+    "packages/glass-shared/src/canvas/selection.ts": "import { branchNodes } from './branchNodes';",
     "services/api/app.py": '    "/v1/investigations/{investigation_id}/branch-by-filter",',
     "services/api/investigations.py": "    branched_from: str | None = None",
     "services/api/rights.py": '    BRANCH_CASE = "branch_case"',
-    "apps/workspace/src/investigation/CaseTree.tsx": "<li>Branch of {name}</li>",
+    "apps/pages/server/views/caseTree.njk": "<li>Branch of {name}</li>",
     "packages/glass-shared/src/ingest/studio/datasets.ts": "c.branched_from ? 1 : 0",
 }
 
@@ -90,10 +90,10 @@ def test_one_branch_word_planted_in_the_glass_fails_the_gate(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Rule 15, at the gate's real call site: `main()` over the real tree as `tree_files` reads it,
-    with one line of the real selection bar given back its old button. The gate exits 1 and names
+    with one line of a real page given the React selection bar's old button. The gate exits 1 and names
     that line, and only it."""
     real = tree_files()
-    path = "apps/workspace/src/canvas/SelectionBar.tsx"
+    path = "apps/pages/views/home.njk"
     assert path in real
     planted = {**real, path: real[path] + "          Branch to a new case\n"}
     monkeypatch.setattr(check, "tree_files", lambda: planted)

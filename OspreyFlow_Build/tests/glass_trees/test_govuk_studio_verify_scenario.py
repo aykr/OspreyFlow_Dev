@@ -35,6 +35,8 @@ from typing import Any
 
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 CORE = BUILD.parent / "OspreyFlow_Core"
 PAGES = CORE / "apps" / "pages"
@@ -189,6 +191,8 @@ def problems(data: dict[str, Any]) -> list[str]:
         if not cites:
             found.append(f"{sid} cites no source")
         for path, quoted in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = data["sources"].get(path)
             if text is None:
                 found.append(f"{sid} cites {path}, which is not a file this test reads")
@@ -297,9 +301,9 @@ def test_a_page_test_renamed_is_caught() -> None:
 
 def test_cited_words_that_are_not_in_the_source_are_caught() -> None:
     data = planted()
-    path = "apps/workspace/src/ingest/verify/WouldRaisePanel.tsx"
-    data["sources"][path] = data["sources"][path].replace("The sample would raise no alert.", "None.")
-    assert any("VF4 cites" in p and "The sample would raise no alert." in p for p in problems(data))
+    path = "services/api/app.py"
+    data["sources"][path] = data["sources"][path].replace("await studio_recipes.mark_verified(", "Planted words.")
+    assert any("VF5 cites" in p and "await studio_recipes.mar" in p for p in problems(data))
 
 
 def test_a_row_on_another_tree_is_caught() -> None:

@@ -1,5 +1,5 @@
 {
-  "identity_provider": "http://id.reference.ospreyflow.localhost:8081",
+  "identity_provider": "https://id.reference.ospreyflow.localhost:8443",
   "realm": "osprey",
   "marking": "PUBLIC",
   "organisation_sign_in": null,

@@ -45,7 +45,7 @@ BASE_CONFIG = {
     "profile": "local-lite",
     "components": {"storage": {"data": "/var/lib/osprey/data"}},
     "models": {"local_only": True},
-    "network": {"public_origin": "http://ospreyflow.localhost"},
+    "network": {"public_origin": "https://ospreyflow.localhost"},
 }
 
 

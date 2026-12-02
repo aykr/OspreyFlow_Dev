@@ -505,8 +505,6 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     expect(named.size).toBeGreaterThanOrEqual(6);
     const selectors = rulesOf(css).map(([s]) => s);
     for (const name of named) expect(selectors, name).toContain(`.${name}`);
-    // The React board's drawn colour, dashed: the page uses the same token.
-    expect(read(CORE, "apps", "workspace", "src", "boards", "boards.css")).toContain(".board__line--drawn { stroke: var(--warning); stroke-width: 2; stroke-dasharray: 6 4; }");
     // And the rules are in the stylesheet the service links.
     const out = mkdtempSync(join(tmpdir(), "ospreyflow-pages-picture-assets-"));
     try {

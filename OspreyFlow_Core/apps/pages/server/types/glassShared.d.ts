@@ -800,11 +800,24 @@ export interface HomeSummary {
   studio: HomeSummaryFact[];
   admin: HomeSummaryFact[];
   recent: { id: string; name: string; level: string; entities: number | null; created: string }[];
+  services: { name: string; ok: boolean; notice?: string | null }[] | null;
+}
+/** One case's figures, as `loadHome` read them (ruling R18's cards read the alerts and the held rows): `undefined` where the reader
+ * may not read it, "unreadable" where the read failed. */
+export interface HomeCaseFigures {
+  alerts?: { alert: { id: string; status: string; assignee: string | null } }[] | "unreadable";
+  alertCounts?: { open: number; claimed: number; closing: number } | "unreadable";
+  held?: { status: string }[] | "unreadable";
 }
 export interface HomeInputs {
+  me: string;
   now: Date;
-  cases: unknown[] | "unreadable";
+  cases: { id: string; name: string }[] | "unreadable";
+  perCase: Record<string, HomeCaseFigures>;
+  system?: unknown;
 }
+/** Whether an alert is still in its team's queue: open, claimed, or proposed for closing (`homeData.ts`). */
+export function isOpenInQueue(status: string): boolean;
 export function loadHome(args: { apiBaseUrl: string; bearerToken: string; rights: ReadonlySet<string>; me: string; lastCaseId: string | null; now?: Date; fetcher?: typeof fetch }): Promise<HomeInputs>;
 export function summariseHome(input: HomeInputs): HomeSummary;
 export function whenLabel(iso: string, now: Date): string;

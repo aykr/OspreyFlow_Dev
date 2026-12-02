@@ -1,0 +1,9 @@
+{
+  "params": {
+    "kind": "success",
+    "text": "The case was saved"
+  },
+  "shows": [
+    "The case was saved"
+  ]
+}

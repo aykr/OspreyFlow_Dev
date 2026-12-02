@@ -44,7 +44,7 @@ import {
   stripRows,
   studioDatasets,
   whyNot,
-  workspaceStudioHref,
+  studioHomeHref,
 } from "./views/studioWords.js";
 import type { CaseListing, Pipeline, Plan, PlanView, Run, Source, StudioPlace } from "./views/studioWords.js";
 
@@ -118,9 +118,8 @@ export interface Frame {
    * recipe id, the Conduit's status and its list when it was read (200 and a list). `null` until the strip has been read.
    */
   runsByPipeline: Record<string, { status: number; list: unknown[] | undefined }> | null;
-  /** `opensModel` is the dataset the workspace is asked to open Model on when the link is followed (the Model place only). */
-  tabs: { id: string; label: string; href: string; current: boolean; opensModel: string | null }[];
-  reminder: { text: string; tip: string; href: string; opensModel: string | null } | null;
+  tabs: { id: string; label: string; href: string; current: boolean }[];
+  reminder: { text: string; tip: string; href: string } | null;
 }
 
 /** A read the page makes, or `undefined` when it did not work: a failed read is never an empty answer (rule 2), the caller says so. */
@@ -279,7 +278,6 @@ export async function loadFrame(
     href: placeHref(placePaths.get(place.id), caseId),
     current: place.id === frame.place,
     // Model asks the workspace to open on it only while Model is not a page of this tree.
-    opensModel: place.id === "model" && !placePaths.has(place.id) ? frame.datasetId : null,
   }));
   const model = PLACES[0];
   if (frame.proposed > 0 && frame.place !== "model" && model) {
@@ -289,8 +287,7 @@ export async function loadFrame(
     frame.reminder = {
       text: NEEDS_YOU_WORDS.reminder(frame.proposed),
       tip: NEEDS_YOU_WORDS.reminderTip,
-      href: proposals === undefined ? workspaceStudioHref(caseId) : `${proposals}?case=${encodeURIComponent(caseId)}`,
-      opensModel: proposals === undefined ? frame.datasetId : null,
+      href: proposals === undefined ? studioHomeHref(caseId) : `${proposals}?case=${encodeURIComponent(caseId)}`,
     };
   }
   return frame;
@@ -378,7 +375,7 @@ export const studioFrame: PageModule = {
   path: "/studio",
   methods: ["GET"],
   // Both trees (slice GS0): one handler, so one set of reads and refusals; each tree draws `studio/index` with its own templates.
-  trees: ["default", "govuk"],
+  trees: ["govuk"],
   handler: async (req, res) => {
     const frame = await loadFrame(req, res, {
       path: "/studio",
@@ -780,7 +777,7 @@ export const studioReleases: PageModule = {
   methods: ["GET", "POST"],
   upload: true,
   // Both trees (slice GS3): one handler, so one set of reads, writes and refusals; each tree draws `studio/releases` itself.
-  trees: ["default", "govuk"],
+  trees: ["govuk"],
   place: { area: "studio", id: "releases" },
   handler: async (req, res) => {
     if (req.method === "POST") await releasesPost(req, res);

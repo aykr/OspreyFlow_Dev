@@ -1,0 +1,14 @@
+{
+  "params": {
+    "errors": [
+      {
+        "text": "Enter a case name",
+        "href": "#case-name"
+      }
+    ]
+  },
+  "shows": [
+    "There is a problem",
+    "Enter a case name"
+  ]
+}

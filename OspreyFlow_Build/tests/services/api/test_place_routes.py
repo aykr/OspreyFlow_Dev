@@ -20,11 +20,14 @@ place whose screens call it (`PLACE_RULES`), and:
    case list is everyone's, so any of its routes). `packages/glass-shared/src/shell/placesByRole.json` records that for every
    role, legacy role and right granted singly, and the Glass's `placesFor` is held to it
    (`shell/places.test.tsx`); `places.json`'s rights (in `packages/glass-shared/src/shell/` since
-   HM2) are exactly the single rights that open a place, and each reaches a screen of that place (read from the workspace's source);
+   HM2) are exactly the single rights that open a place;
 2. every route of a place hidden from a person refuses them, but for routes they hold the checks of
    (a legacy role's own Studio actions), recorded per role as `answered_hidden`;
-3. each call site in the workspace's source is among its route's places (shown red by a planted
-   Admin screen importing a Studio call, `test_a_planted_call_from_another_place_is_found`).
+
+Until 0.7.5 slice D3 a third rule read the React workspace's screens for the routes each called, and held each call site to
+its route's places (and each right of a place to a screen of that place calling a route it answers). The workspace is
+deleted; the page service's screens are not laid out by place, so that scan, its planted cases and the two cases that used
+it were withdrawn with it.
 """
 
 from __future__ import annotations
@@ -32,7 +35,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -43,13 +46,8 @@ from schemas.domain import Principal
 from schemas.ingest import StudioRole
 from schemas.rights import LEGACY_ROLE_RIGHTS, ROLE_RIGHTS, SUPER_USER_PRESET, Right, rights_for
 
-WORKSPACE_SRC = Path(__file__).resolve().parents[4] / "OspreyFlow_Core/apps/workspace/src"
-#: The Conduit clients of the Studio, the sources, the releases and Admin's maps and models moved
-#: here (ADR-152 decision 6, PL4 slice D2), and the screens import them by the package's name: the
-#: scan reads the package's source as well, or the calls those clients make would be read nowhere
-#: (`test_the_shared_clients_are_scanned`).
+#: The shared package, which holds the places' records.
 SHARED_SRC = Path(__file__).resolve().parents[4] / "OspreyFlow_Core/packages/glass-shared/src"
-PACKAGE_NAME = "@ospreyflow/glass-shared"
 PLACES_JSON = SHARED_SRC / "shell/places.json"  # moved from the workspace by slice HM2
 BY_ROLE_JSON = SHARED_SRC / "shell/placesByRole.json"
 
@@ -315,359 +313,6 @@ def _by_role() -> dict[str, dict[str, list[str]]]:
     }
 
 
-# --- What the screens call, read from the workspace's source ------------------------------------
-
-#: The shell and Home stand outside every place: they frame them, so importing a module does not
-#: make it theirs (Home reads each place's figures only for whom that place is open).
-NEUTRAL = ("App.tsx", "main.tsx", "shell/", "home/", "testing/")
-_IMPORT = re.compile(
-    r"""(?:import|export)\s+(?:type\s+)?(?:\{([^}]*)\}|[\w*\s,{}]+?)\s+from\s+["'](\.[^"']+)["']"""
-)
-_PACKAGE_IMPORT = re.compile(
-    r"""(?:import|export)\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']"""
-    + re.escape(PACKAGE_NAME)
-    + r"""["']"""
-)
-_EXPORTED = re.compile(r"^export\s+(?:(?:async\s+)?function\s+(\w+)|const\s+(\w+)\s*=)", re.M)
-_LITERAL = re.compile(r"`([^`]*)`|\"([^\"\n]*)\"")
-#: A file whose screen stands in another place than its folder says.
-MOVED = {
-    "linktypes/ProposedTypes.tsx": "admin",  # ADR-090 Amendment 5: Proposed types, in Admin
-    # ADR-143 decision 9 (L3.5): the Studio's Model tab decides a dataset's proposed link types.
-    "linktypes/ModelProposals.tsx": "ingest",
-    # In two pieces: the file is in the shared package now, and the old-path scan reads this file.
-    "linktypes/modelProposals" + "Api.ts": "ingest",
-    # ADR-146 decisions 4 and 7: the watches and alerts made from the Glass are drawn in the Glass.
-    "watches/GlassWatchActions.tsx": "glass",
-}
-#: The path helpers of the Studio's clients, read as the prefixes they build (`studioCase` in
-#: `packages/glass-shared/src/ingest/api.ts`, `dataset` in
-#: `packages/glass-shared/src/ingest/sources/api.ts`).
-BASES = {"studioCase": "/v1/investigations/{x}", "dataset": "/v1/datasets/{x}"}
-#: Helpers that take a path relative to a prefix, read wherever they are called: `admin/api.ts`'s
-#: `call(api, "people")`, `glass-shared/src/alerts/api.ts`'s `caseUrl(base, id, "held-rows")`, and
-#: `glass-shared/src/reports/caseHttp.ts`'s `send(api, "GET", "data-feeds")`.
-_PATH = r"([`\"][^`\"]*[`\"])"
-RELATIVE_CALLS = [
-    (re.compile(r"\bcall<[^>]*>\(\s*api,\s*" + _PATH), "/v1/admin", "admin/api.ts"),
-    (re.compile(r"\bcaseUrl\([^,()]+,\s*[^,()]+,\s*" + _PATH), "/v1/investigations/{x}", None),
-    (re.compile(r"\bsend\(\s*api,\s*\"[A-Z]+\",\s*" + _PATH), "/v1/investigations/{x}", None),
-]
-
-
-def _own_place(rel: str) -> str | None:
-    if rel in MOVED:
-        return MOVED[rel]
-    if rel.startswith(NEUTRAL):
-        return None
-    if rel.startswith("ingest/"):
-        return "ingest"
-    if rel.startswith(("alerts/", "watches/")):
-        return "rules"
-    return "admin" if rel.startswith("admin/") else "glass"
-
-
-def _resolve(base: Path, spec: str, root: Path) -> str | None:
-    target = (base.parent / spec).resolve()
-    candidates = [
-        target,
-        target.with_name(target.name + ".ts"),
-        target.with_name(target.name + ".tsx"),
-        target / "index.ts",
-        target / "index.tsx",
-    ]
-    for candidate in candidates:
-        if candidate.is_file():
-            try:
-                return candidate.relative_to(root.resolve()).as_posix()
-            except ValueError:
-                return None
-    return None
-
-
-def _fragments(text: str, prefix: str = "") -> list[str]:
-    """The API paths a piece of source names: each literal holding a path, its `${…}` parts as
-    `{x}` (a known path helper as the prefix it builds), from its first segment, without a query."""
-    found = []
-    for match in _LITERAL.finditer(text):
-        literal = match.group(1) if match.group(1) is not None else match.group(2)
-        base = re.match(r"^\$\{(\w+)\(", literal)
-        lead = BASES.get(base.group(1), "") if base else ""
-        literal = prefix + lead + re.sub(r"^\$\{[^}]*\}", "", literal)
-        literal = re.sub(r"\$\{[^}]*\}", "{x}", literal).split("?")[0]
-        if " " in literal or "/" not in literal:
-            continue
-        segments = [s for s in literal.strip("/").split("/") if s]
-        # A generic helper's literal (`/v1/admin/${path}`, `glass-shared/src/alerts/api.ts`'s
-        # `/v1/investigations/${id}/${path}`, read where it is called through `RELATIVE_CALLS`)
-        # names no route: two real segments, or a path from `/v1/` itself (`/v1/investigations`,
-        # `/v1/investigations/${id}`).
-        literal_segments = [s for s in segments if re.fullmatch(r"[a-z][a-z-]*", s) and s != "v1"]
-        generic = (["v1", "admin", "{x}"], ["v1", "investigations", "{x}", "{x}"])
-        rooted = segments[:1] == ["v1"] and segments not in generic
-        if len(literal_segments) >= 2 or (rooted and literal_segments):
-            found.append("/" + "/".join(segments))
-    return found
-
-
-def _chunk_fragments(rel: str, chunk: str) -> list[str]:
-    found = _fragments(chunk)
-    for pattern, prefix, only in RELATIVE_CALLS:
-        if only is not None and rel != only:
-            continue
-        for match in pattern.finditer(chunk):
-            found += _fragments(match.group(1), prefix + "/")
-    return found
-
-
-class Exporter(dict):
-    """A name the package exports, to the file that exports it. Where two files write one name (`listDatasets`, in the
-    Admin client and in the cases client), the index gives one of them another (`listDatasets as listAdminDatasets`) and
-    `aliases` takes the name an importer writes back to the one its file wrote, so a screen's call is read in the right
-    function."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.aliases: dict[str, str] = {}
-
-    def original(self, name: str) -> str:
-        return self.aliases.get(name, name)
-
-
-#: A braced export of the package's index: `export { a, type B, c as d } from "./x/y";`.
-_INDEX_BRACED = re.compile(r"^export\s+(?:type\s+)?\{([^}]*)\}\s*from\s*[\"']\./([^\"']+)[\"'];", re.M)
-
-
-def read_package(
-    shared: Path, taken: Iterable[str]
-) -> tuple[dict[str, str], dict[str, str], dict[str, str], Exporter]:
-    """The shared package's sources, for a scan of the workspace to read as if they were its own:
-    `(files, own, key_of, exporter)`. A file is keyed by its path under `src`, or by `shared:` and
-    that path where the workspace (`taken`) holds a file of the same name (the layout stores and the
-    inviter keep their hooks there). `own` is the path that decides a file's place, `key_of` takes a
-    path under `src` to its key, and `exporter` takes a name the package exports (a function or a
-    constant) to the file that exports it. The index is not read: it only re-exports."""
-    taken = set(taken)
-    files: dict[str, str] = {}
-    own: dict[str, str] = {}
-    key_of: dict[str, str] = {}
-    exporter = Exporter()
-    for p in sorted(shared.rglob("*.ts*")):
-        if ".test." in p.name or p.name.endswith(".d.ts") or p.name == "index.ts":
-            continue
-        rel = p.relative_to(shared).as_posix()
-        key = "shared:" + rel if rel in taken else rel
-        files[key], own[key], key_of[rel] = p.read_text(), rel, key
-        for found in _EXPORTED.finditer(files[key]):
-            exporter.setdefault(found.group(1) or found.group(2), key)
-    # Where two files write one name, the index says which the package exports under it and which it gives another.
-    index = shared / "index.ts"
-    renamed: set[tuple[str, str]] = set()  # (file's key, the name it wrote) that the index gives another name
-    for listed, module in _INDEX_BRACED.findall(index.read_text() if index.is_file() else ""):
-        key = key_of.get(module + ".ts") or key_of.get(module + ".tsx")
-        for item in listed.split(","):
-            written, _, given = re.sub(r"^\s*type\s+", "", item.strip()).partition(" as ")
-            if key is None or not written:
-                continue
-            exporter[given.strip() or written] = key
-            if given.strip():
-                exporter.aliases[given.strip()] = written
-                renamed.add((key, written))
-    for key, text in files.items():  # a name the index gives away is not the package's under its old name
-        for found in _EXPORTED.finditer(text):
-            name = found.group(1) or found.group(2)
-            if (key, name) in renamed and exporter.get(name) == key:
-                del exporter[name]
-    for key, text in files.items():  # ... where another file writes it, that file is the one the package exports
-        for found in _EXPORTED.finditer(text):
-            name = found.group(1) or found.group(2)
-            if (key, name) not in renamed:
-                exporter.setdefault(name, key)
-    return files, own, key_of, exporter
-
-
-def _names_in(names: str) -> list[str]:
-    return re.findall(r"(?:type\s+)?(\w+)(?:\s+as\s+\w+)?\s*(?:,|$)", names or "")
-
-
-def screen_places(root: Path, shared: Path | None = None) -> dict[str, set[str]]:
-    """For each API path fragment the workspace's source names, the places whose screens call it: an
-    exported API function's fragments belong to the places of the files that import it, and any
-    other fragment to its own file's place (a file's folder: `ingest/` the Studio, `admin/` Admin,
-    the shell and Home none, anything else the Glass; `MOVED` the exceptions). A component
-    (capitalised) is drawn where its folder says, wherever it is embedded (the Studio's Verify
-    embeds the Glass's canvas). An under-approximation: a route this misses is not proved, but one
-    it finds in the wrong place is a real call.
-
-    The shared package's source (`shared`, which is the real package when `root` is the real
-    workspace) is read as if it were part of the workspace, each file at its own place under the
-    package's `src` (the clients kept their folders when they moved, so each is the place it was);
-    a name a screen takes from the package by its name is imported from the file that exports it."""
-    root = root.resolve()
-    if shared is None and root == WORKSPACE_SRC.resolve():
-        shared = SHARED_SRC
-    files = {p.relative_to(root).as_posix(): p.read_text() for p in root.rglob("*.ts*")
-             if ".test." not in p.name and not p.name.endswith(".d.ts")}  # fmt: skip
-    own = {key: key for key in files}
-    base = dict.fromkeys(files, root)
-    in_shared: dict[str, str] = {}
-    exporter = Exporter()
-    if shared is not None:
-        shared = shared.resolve()
-        package, package_own, in_shared, exporter = read_package(shared, files)
-        files |= package
-        own |= package_own
-        base |= dict.fromkeys(package, shared)
-    users: dict[tuple[str, str], set[str]] = {}
-    for key, text in files.items():
-        for names, spec in _IMPORT.findall(text):
-            target = _resolve(base[key] / own[key], spec, base[key])
-            if target is not None and base[key] is shared:
-                target = in_shared.get(target)
-            if target is None or target not in files:
-                continue
-            for name in _names_in(names):
-                users.setdefault((target, name), set()).add(key)
-        for names in _PACKAGE_IMPORT.findall(text):
-            for name in _names_in(names):
-                if name in exporter:
-                    users.setdefault((exporter[name], exporter.original(name)), set()).add(key)
-    places: dict[str, set[str]] = {f: ({p} if (p := _own_place(own[f])) else set()) for f in files}
-    reached: dict[str, set[str]] = {}
-    for key, text in files.items():
-        starts = [(m.start(), m.group(1) or m.group(2)) for m in _EXPORTED.finditer(text)]
-        chunks: list[tuple[str | None, str]] = [(None, text[: starts[0][0]] if starts else text)]
-        for i, (start, name) in enumerate(starts):
-            end = starts[i + 1][0] if i + 1 < len(starts) else len(text)
-            chunks.append((name, text[start:end]))
-        for name, chunk in chunks:
-            callers = users.get((key, name), set()) if name and name[0].islower() else set()
-            where = set().union(*(places[c] for c in callers)) if callers else places[key]
-            for fragment in _chunk_fragments(own[key], chunk):
-                reached.setdefault(fragment, set()).update(where)
-    return reached
-
-
-def _normal(path: str) -> str:
-    return re.sub(r"\{[a-z_]+(?::path)?\}", "{x}", path)
-
-
-def _callers(route: APIRoute, reached: dict[str, set[str]]) -> set[str]:
-    """The places whose fragments name the route. A fragment ending in a value
-    (`/v1/datasets/${id}`, the Studio's base for a dataset's routes) is not taken for a route with a
-    word there (`/v1/datasets/composites`) where another route holds an id at that place
-    (`/v1/datasets/{dataset_id}/sources`): the value is that id, not the word."""
-    normal = _normal(route.path)
-    normals = {_normal(r.path) for r in _routes()}
-    where: set[str] = set()
-    for fragment, places in reached.items():
-        found = re.search(re.escape(fragment).replace(r"\{x\}", r"[^/]+") + "$", normal)
-        if found is None:
-            continue
-        if fragment.endswith("{x}") and not normal.endswith("{x}"):
-            an_id_there = normal[: found.end()].rsplit("/", 1)[0] + "/{x}"
-            if any(n == an_id_there or n.startswith(an_id_there + "/") for n in normals):
-                continue
-        where |= places
-    return where
-
-
-def _misplaced(root: Path, shared: Path | None = None) -> list[tuple[str, list[str], list[str]]]:
-    """Routes a screen of another place calls. The scan does not see methods, so a path shared with
-    a route any signed-in person may call (`GET /v1/investigations`, the case list, beside
-    `POST`, a new case) is left out: its call may be that one."""
-    reached = screen_places(root, shared)
-    open_paths = {r.path for r in _routes() if not _checks(r)}
-    return [
-        (route.path, sorted(where), sorted(places_of(route.path)))
-        for route in _placed()
-        if route.path not in open_paths
-        and not (where := _callers(route, reached)) <= places_of(route.path)
-    ]
-
-
-def test_every_call_site_s_place_is_among_its_route_s_places() -> None:
-    reached = screen_places(WORKSPACE_SRC)
-    assert len(reached) > 60, "the source scan found too few call sites to mean anything"
-    assert {"glass", "ingest", "rules", "admin"} <= set().union(*reached.values())
-    assert _misplaced(WORKSPACE_SRC) == []
-
-
-def test_a_planted_call_from_another_place_is_found(tmp_path: Path) -> None:
-    """The red half of the case above, in a real call site's shape: an Admin screen importing a
-    Studio API function, whose path is built through the Studio's own `dataset` helper."""
-    (tmp_path / "admin").mkdir()
-    (tmp_path / "ingest/sources").mkdir(parents=True)
-    (tmp_path / "ingest/sources/calls.ts").write_text(
-        "const dataset = (api: Api, id: string) => `${api.apiBaseUrl}/v1/datasets/${id}`;\n"
-        "export const listSources = (api: Api, datasetId: string) =>\n"
-        '  call<Source[]>(api, `${dataset(api, datasetId)}/sources`, "Reading the sources");\n'
-    )
-    (tmp_path / "admin/Planted.tsx").write_text(
-        'import { listSources } from "../ingest/sources/calls";\n'
-        "export function Planted() { void listSources(api, 'd'); return null; }\n"
-    )
-    assert [w[0] for w in _misplaced(tmp_path)] == ["/v1/datasets/{dataset_id}/sources"] * 2
-
-
-def test_a_planted_call_through_the_shared_package_is_found(tmp_path: Path) -> None:
-    """The same plant as above, with the Studio's client where it lives now (the shared package) and
-    the Admin screen taking its function by the package's name: found, where a scan of the workspace
-    alone reads neither. The same two files with the Admin screen in the Studio's folder are clean
-    first, so the plant is the place and not something else."""
-    shared = tmp_path / "shared"
-    (shared / "ingest/sources").mkdir(parents=True)
-    (shared / "ingest/sources/calls.ts").write_text(
-        "const dataset = (api: Api, id: string) => `${api.apiBaseUrl}/v1/datasets/${id}`;\n"
-        "export const listSources = (api: Api, datasetId: string) =>\n"
-        '  call<Source[]>(api, `${dataset(api, datasetId)}/sources`, "Reading the sources");\n'
-    )
-    workspace = tmp_path / "workspace"
-    (workspace / "ingest").mkdir(parents=True)
-    (workspace / "admin").mkdir()
-    screen = (
-        f'import {{ listSources }} from "{PACKAGE_NAME}";\n'
-        "export function Planted() { void listSources(api, 'd'); return null; }\n"
-    )
-    (workspace / "ingest/Planted.tsx").write_text(screen)
-    assert _misplaced(workspace, shared) == []
-    (workspace / "ingest/Planted.tsx").unlink()
-    (workspace / "admin/Planted.tsx").write_text(screen)
-    assert [w[0] for w in _misplaced(workspace, shared)] == [
-        "/v1/datasets/{dataset_id}/sources"
-    ] * 2
-    assert _misplaced(workspace, tmp_path / "nothing") == [], (
-        "a scan that does not read the package reads no call"
-    )
-
-
-def test_the_shared_clients_are_scanned() -> None:
-    """The Conduit clients that moved to the shared package (PL4 slice D2) are read where they are:
-    the routes they name are among the fragments the scan reaches, each at the place of the screens
-    that call it, and the same scan with the package left out reads none of them (so this case is
-    red the day the package's folder is not walked)."""
-    reached = screen_places(WORKSPACE_SRC)
-    studio = {"/v1/investigations/{x}/ingest/recipes", "/v1/datasets/{x}/sources"}
-    assert studio <= set(reached), sorted(studio - set(reached))
-    assert reached["/v1/datasets/{x}/sources"] >= {"ingest"}
-    assert reached["/v1/admin/maps"] == {"admin"}
-    assert reached["/v1/admin/models"] == {"admin"}
-    without = screen_places(WORKSPACE_SRC, shared=WORKSPACE_SRC.parent / "no-such-folder")
-    assert not (studio | {"/v1/admin/maps", "/v1/admin/models"}) & set(without)
-
-
-def test_a_dataset_base_is_not_taken_for_the_composites_route_but_a_call_to_it_is() -> None:
-    """The case above's matching, both ways: the Studio's base for a dataset's routes is not a call
-    to `POST /v1/datasets/composites`, which no screen makes; a Studio file naming that route is."""
-    from services.api.app import app
-
-    route = next(
-        r for r in app.routes if isinstance(r, APIRoute) and r.path == "/v1/datasets/composites"
-    )
-    assert _callers(route, {"/v1/datasets/{x}": {"ingest"}}) == set()
-    assert _callers(route, {"/v1/datasets/composites": {"ingest"}}) == {"ingest"}
-
-
 # --- The places' table against the routes --------------------------------------------------------
 
 
@@ -721,24 +366,6 @@ def test_places_json_names_exactly_the_single_rights_that_open_each_place() -> N
             assert covered, (place, sorted(combined))
 
 
-def test_each_right_a_place_claims_reaches_a_screen_of_that_place() -> None:
-    """The other direction: a right in `places.json` opens its place only if a screen of that place
-    calls an entry route that right alone answers, so nobody is offered an empty place (red with a
-    `loader`'s `run_pipelines` planted in the Studio's rights)."""
-    reached = screen_places(WORKSPACE_SRC)
-    unused = []
-    for place, rights in _places_json().items():
-        for right in rights:
-            if place in GATES:
-                held = {f"place:{place}"} | NEEDS[place]
-                routes = [r for r in _entry_routes(place) if _entry_checks(place, r) <= held]
-            else:
-                routes = [r for r in _entry_routes(place) if _checks(r) == {right}]
-            if not any(place in _callers(r, reached) for r in routes):
-                unused.append((place, right))
-    assert unused == []
-
-
 def test_the_entry_reads_are_the_places_own() -> None:
     """A rule that names an entry read no route has, or one in another place, proves nothing."""
     names = {r.endpoint.__name__: r for r in _routes()}
@@ -787,15 +414,6 @@ def test_an_analyst_is_refused_on_the_dataset_s_sources_routes(name: str) -> Non
     # roles that hold it, never the role's id.
     refused = response.status_code == 403 and "It is held by the" in response.text
     assert refused and "Admin › Roles" in response.text, (name, response.text)
-
-
-def test_the_export_ledger_is_exempt_only_while_no_screen_calls_it() -> None:
-    """The day a screen calls `GET /v1/exports`, this fails: take it out of `EXEMPT`, and it is an
-    Admin route like the others (the legacy `compliance` role, holding its right alone, is then
-    offered Admin, or the screen's place)."""
-    route = next(r for r in _routes() if r.endpoint.__name__ == "list_exports_route")
-    assert places_of(route.path) == {"admin"}
-    assert _callers(route, screen_places(WORKSPACE_SRC)) == set()
 
 
 def test_the_schedule_preview_reads_no_store() -> None:

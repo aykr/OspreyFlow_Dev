@@ -1,0 +1,38 @@
+/* The GOV.UK pack's plain type scale (0.7.5 foundation, F4; REQ-010, REQ-004): a page's own headings, paragraphs, lists and links,
+   written as plain HTML inside the main landmark, take GOV.UK Frontend's sizes, weights and link colours without naming a GOV.UK class.
+   Each selector is wrapped in :where(), so a component's own GOV.UK class always wins, except the body's colour and the links' (below).
+   Values are GOV.UK Frontend 6.6.0's. */
+/* The GOV.UK tree's text colour (ruling R18, 2 December 2026). The design files give `body` the Default tree's dark-theme text
+   colour, near-white, and GOV.UK Frontend gives this body a white background: a plain heading or paragraph, which names no GOV.UK
+   class, inherited the near-white (1.19:1). A class outranks `body`, and this file comes after the design files. */
+.govuk-template__body { color: var(--govuk-text-colour, #0b0c0c); }
+:where(main) :where(h1) { font-weight: 700; font-size: 2rem; line-height: 1.09375; margin: 0 0 30px; }
+:where(main) :where(h2) { font-weight: 700; font-size: 1.5rem; line-height: 1.0416666667; margin: 0 0 15px; }
+:where(main) :where(h3) { font-weight: 700; font-size: 1.125rem; line-height: 1.1111111111; margin: 0 0 15px; }
+:where(main) :where(p, ul, ol, dl) { font-size: 1rem; line-height: 1.25; margin: 0 0 15px; }
+:where(main) :where(ul, ol) { padding-left: 20px; }
+/* A plain link's colours outrank the design files' own `a` rule (the Default tree's brass, 3:1 on white: ruling R18), so these carry
+   the specificity of an element and a pseudo-class; a component's GOV.UK class (`.govuk-link:link`) still outranks them. */
+:where(main) a:link { color: var(--govuk-link-colour, #1a65a6); text-decoration: underline; border-bottom: 0; }
+:where(main) a:visited { color: var(--govuk-link-visited-colour, #54319f); border-bottom: 0; }
+:where(main) a:hover { color: var(--govuk-link-hover-colour, #0f385c); }
+:where(main) a:focus { outline: 3px solid transparent; color: var(--govuk-focus-text-colour, #0b0c0c); background-color: var(--govuk-focus-colour, #fd0); box-shadow: 0 -2px var(--govuk-focus-colour, #fd0), 0 4px var(--govuk-focus-text-colour, #0b0c0c); text-decoration: none; }
+@media (min-width: 40.0625em) {
+  :where(main) :where(h1) { font-size: 3rem; line-height: 1.0416666667; margin-bottom: 50px; }
+  :where(main) :where(h2) { font-size: 2.25rem; line-height: 1.1111111111; margin-bottom: 20px; }
+  :where(main) :where(h3) { font-size: 1.5rem; line-height: 1.25; margin-bottom: 20px; }
+  :where(main) :where(p, ul, ol, dl) { font-size: 1.1875rem; line-height: 1.3157894737; margin-bottom: 20px; }
+}
+.app-empty { margin-top: 20px; }
+.app-problem { margin-bottom: 30px; }
+/* Tiles (0.7.5, slice H2; REQ-060): one per place on Home, side by side where there is room. */
+.app-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 20px; padding: 0; }
+.app-tile { list-style: none; border-top: 5px solid var(--govuk-brand-colour, #1d70b8); padding-top: 15px; }
+/* Home's live summary in a tile (ruling R18, 2 December 2026), in place of a picture: GOV.UK's light grey panel, one large figure, a
+   tick in GOV.UK's green for a line that says all is well, and a tag beside the heading. Values are GOV.UK Frontend 6.6.0's. */
+.app-tile__summary { background-color: #f3f2f1; padding: 15px; margin-bottom: 15px; }
+.app-tile__summary > p { margin-bottom: 5px; }
+.app-tile__summary > p:last-child { margin-bottom: 0; }
+.app-tile__figure { display: block; font-size: 4rem; font-weight: 700; line-height: 1; margin-bottom: 5px; }
+.app-tile__tick { color: #00703c; font-weight: 700; }
+.app-tile__label { margin-left: 10px; vertical-align: middle; }

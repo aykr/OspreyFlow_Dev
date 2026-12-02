@@ -233,15 +233,8 @@ async function addPost(req: Request, res: Response): Promise<void> {
     return void res.status(503).render("document", context(ADD_WORDS.title, { kind: "add-unreadable", caseHref: caseHref(caseId) }));
   }
   const forward = settings.forward;
-  let token: string;
-  try {
-    token = await accessTokenFor(auth);
-  } catch (error) {
-    if (error instanceof SessionEnded) throw error;
-    settings.log("pages: document: the person's access could not be prepared (502)");
-    drain(req);
-    return void res.status(502).render("document", context(ADD_WORDS.title, { kind: "add-failed", caseHref: caseHref(caseId) }));
-  }
+  // The person's token is asked for in `open`, once the form's token has been checked (review M1): never before, so that a forgery
+  // makes no exchange with the identity provider.
 
   // The call to the route: opened by the shared translation when the file part begins; its answer is read here, never passed through.
   const base = new URL(forward.conduitUrl);
@@ -250,7 +243,8 @@ async function addPost(req: Request, res: Response): Promise<void> {
   let answered = false;
   let settle: (answer: Answer) => void = () => undefined;
   const answer = new Promise<Answer>((resolve) => (settle = resolve));
-  const open = (method: "POST" | "PUT", query: string): ClientRequest => {
+  const open = async (method: "POST" | "PUT", query: string): Promise<ClientRequest> => {
+    const token = await accessTokenFor(auth);
     const created = transport({
       hostname: base.hostname.replace(/^\[|\]$/g, ""),
       port: base.port || undefined,
@@ -293,27 +287,37 @@ async function addPost(req: Request, res: Response): Promise<void> {
   let kept: { classification?: string; legal?: string } = {};
   let ownProblems: AddProblem[] = [];
   const declaredRaw = req.headers["content-length"];
-  const outcome = await translateFormUpload({
-    path: v1("investigations", caseId, "documents"),
-    method: req.method,
-    contentType: req.headers["content-type"],
-    declared: declaredRaw !== undefined && /^\d+$/.test(declaredRaw) ? Number(declaredRaw) : undefined,
-    pending: csrfDeferred(req),
-    csrfToken: auth.csrfToken,
-    maxBytes: forward.uploadMaxBytes,
-    tooLarge: "That file is larger than the upload limit.",
-    body: () => untilStalled(req.iterator({ destroyOnReturn: false }) as AsyncIterable<Buffer>, settings.bodyStallMs),
-    beforeFile: (fields, filename) => {
-      kept = { classification: fields.get("classification") ?? undefined, legal: fields.get("legal_basis") ?? undefined };
-      if ([...fields.keys()].some((name) => !FORM_FIELDS.has(name)) || fields.getAll("classification").length > 1 || fields.getAll("legal_basis").length > 1) {
-        return new MultipartRefusal(422, FORM_UPLOAD_WORDS.unreadable);
-      }
-      ownProblems = fieldProblems(fields, filename);
-      return ownProblems.length > 0 ? new MultipartRefusal(422, "the form's own problems") : undefined;
-    },
-    open,
-    settled: () => answered,
-  });
+  let outcome: Awaited<ReturnType<typeof translateFormUpload>>;
+  try {
+    outcome = await translateFormUpload({
+      path: v1("investigations", caseId, "documents"),
+      method: req.method,
+      contentType: req.headers["content-type"],
+      declared: declaredRaw !== undefined && /^\d+$/.test(declaredRaw) ? Number(declaredRaw) : undefined,
+      pending: csrfDeferred(req),
+      session: auth,
+      maxBytes: forward.uploadMaxBytes,
+      tooLarge: "That file is larger than the upload limit.",
+      body: () => untilStalled(req.iterator({ destroyOnReturn: false }) as AsyncIterable<Buffer>, settings.bodyStallMs),
+      beforeFile: (fields, filename) => {
+        kept = { classification: fields.get("classification") ?? undefined, legal: fields.get("legal_basis") ?? undefined };
+        if ([...fields.keys()].some((name) => !FORM_FIELDS.has(name)) || fields.getAll("classification").length > 1 || fields.getAll("legal_basis").length > 1) {
+          return new MultipartRefusal(422, FORM_UPLOAD_WORDS.unreadable);
+        }
+        ownProblems = fieldProblems(fields, filename);
+        return ownProblems.length > 0 ? new MultipartRefusal(422, "the form's own problems") : undefined;
+      },
+      open,
+      settled: () => answered,
+    });
+  } catch (error) {
+    // The person's token, asked for once the form's was checked, could not be had.
+    upstream?.destroy();
+    if (error instanceof SessionEnded) throw error;
+    settings.log("pages: document: the person's access could not be prepared (502)");
+    drain(req);
+    return void res.status(502).render("document", context(ADD_WORDS.title, { kind: "add-failed", caseHref: caseHref(caseId) }));
+  }
 
   const again = async (problems: AddProblem[], status: number): Promise<void> => {
     const conduit = await conduitOf(req, res, caseId);

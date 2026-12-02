@@ -1130,18 +1130,6 @@ def test_an_engine_added_in_admin_models_gives_the_gateway_no_static_aws_key(
     ]
 
 
-def test_the_install_page_offers_no_key_field_for_an_iam_role_engine(tmp_path: Path) -> None:
-    from harness.install_page import _providers
-
-    draft = tmp_path / "osprey.yaml"
-    draft.write_text(yaml_dump(_cloud_config(BEDROCK, GATEWAY, GEMINI)), encoding="utf-8")
-    assert {p["name"] for p in _providers(draft)} == {"acme", "gemini"}
-
-
-def yaml_dump(config: OspreyConfig) -> str:
-    return yaml.safe_dump(config.model_dump(mode="json", exclude_none=True), sort_keys=False)
-
-
 # --- an engine the render did not make (the orchestrator's ruling on P11 part 2, round 1) ---------
 
 REDO = "Declare it in osprey.yaml, re-render, and have the platform team apply the Terraform"

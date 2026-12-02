@@ -190,7 +190,6 @@ describe("the alert queue's filters on the GOV.UK tree", () => {
     const row = /\n {2}- id: alerts-rules-watches\n((?: {4}.*\n)+)/.exec(read("FUNCTIONS.yaml"))?.[1] ?? "";
     expect(row).toContain('    name: "Alerts: the alert queue and its filters"\n');
     expect(row).toContain('    route: "/alert-queue"\n');
-    expect(row).toContain("apps/workspace/src/alerts/AlertQueue.tsx");
   });
 
   it("AQ20: the keyboard's order and scripts off are walked by their own spec", () => {

@@ -24,7 +24,7 @@ from harness.signatures import Cosign, PublicKey, SignatureRefused
 
 KEY = PublicKey(Path("/k/cosign.pub"))
 REG = "localhost:5055/acme"
-SERVICES = ("workspace", "api", "ingest", "ner", "arcadedb")
+SERVICES = ("pages", "api", "ingest", "ner", "arcadedb")
 
 
 def _blob(layout: Path, data: bytes) -> str:

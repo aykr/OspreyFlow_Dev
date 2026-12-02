@@ -87,10 +87,10 @@ export interface OidcSettings {
 }
 
 /**
- * The trees the service can serve (ADR-152 decisions 6 and 7): one is chosen for the whole deployment, never per viewer.
- * `default` is the Default theme's tree and the one a service with no setting serves; `govuk` is the GOV.UK tree's.
+ * The trees the service can serve (ADR-152 decisions 6 and 7). Since 0.7.5 (slice D4; the owner's ruling F3 of 1 December
+ * 2026, one design system) there is one, the GOV.UK tree: the Default tree and its look are deleted.
  */
-export const PAGES_TREES = ["default", "govuk"] as const;
+export const PAGES_TREES = ["govuk"] as const;
 export type PagesTree = (typeof PAGES_TREES)[number];
 
 /** The service's phase (ADR-132 decision 8): the banner shows at `alpha` or `beta`, as `deployment.py`'s `phase` says. */
@@ -118,6 +118,12 @@ export interface FrameSettings {
    * address alone); empty when the deployment sets none, which is off gov.uk. Never a request's `Host` header.
    */
   govukIdentity?: { publicHost: string };
+  /** `welcome.about` (0.7.5, slice H4): the Welcome's About section; on unless `OSPREY_PAGES_WELCOME_ABOUT` is 0. */
+  welcomeAbout?: boolean;
+  /** `welcome.account_help`: an http(s) address where people get help with their account (`OSPREY_PAGES_ACCOUNT_HELP`). */
+  accountHelp?: string;
+  /** `welcome.service_status`: an http(s) address saying whether the service is up (`OSPREY_PAGES_SERVICE_STATUS`). */
+  serviceStatus?: string;
   /**
    * `OSPREY_PAGES_MARKING`: the deployment's protective marking (`harness/site.py`'s `marking_floor`: `governance.marking`, or the
    * handling scheme's lowest; slice SB2, ADR-115 decision 2). The strip shows it on a page with no case data, and never anything below
@@ -322,17 +328,19 @@ function oidcSettings(env: NodeJS.ProcessEnv): OidcSettings | undefined {
 }
 
 /**
- * The tree, from `OSPREY_PAGES_TREE`: `default` or `govuk`, and `default` when the setting is not there. Any other value is
- * refused in words, empty included (a setting that is there and says nothing is a renderer's mistake, not a choice), so that
- * a typing slip never quietly serves the other tree. The one place the setting is read: everything else is handed `config.tree`.
+ * The tree, from `OSPREY_PAGES_TREE`: `govuk`, the only tree (slice D4), also when the setting is not there. Any other value is
+ * refused in words, `default` and empty included (the Default tree is gone; a setting that is there and says nothing is a
+ * renderer's mistake), so that a deployment still asking for the old look is told so at start rather than given another.
+ * The one place the setting is read: everything else is handed `config.tree`.
  */
 function treeSetting(env: NodeJS.ProcessEnv): PagesTree {
   const raw = env["OSPREY_PAGES_TREE"];
-  if (raw === undefined) return "default";
+  if (raw === undefined) return "govuk";
   const found = PAGES_TREES.find((tree) => tree === raw);
   if (found !== undefined) return found;
   const said = raw === "" ? "empty" : JSON.stringify(raw.length > 40 ? `${raw.slice(0, 40)}…` : raw);
-  throw new Error(`OSPREY_PAGES_TREE must be ${PAGES_TREES.join(" or ")} (or left out, which means default), not ${said}`);
+  const gone = raw === "default" ? " (the Default tree was removed in 0.7.5: GOV.UK is the one design system)" : "";
+  throw new Error(`OSPREY_PAGES_TREE must be govuk (or left out, which means govuk), not ${said}${gone}`);
 }
 
 /**
@@ -381,7 +389,27 @@ function frameSettings(env: NodeJS.ProcessEnv): FrameSettings {
     throw new Error("OSPREY_PAGES_GOVUK_IDENTITY must be 1 or true for on, or 0, false or left out for off");
   }
   const on = identity !== undefined && ["1", "true"].includes(identity.trim().toLowerCase());
+  // The Welcome's settings (0.7.5, slice H4): the About section's switch, and two http(s) addresses of the organisation's own.
+  const about = env["OSPREY_PAGES_WELCOME_ABOUT"];
+  if (about !== undefined && !["0", "1"].includes(about)) throw new Error("OSPREY_PAGES_WELCOME_ABOUT must be 1 or 0 (or left out, which means 1)");
+  const address = (setting: string): string | undefined => {
+    const raw = env[setting];
+    if (raw === undefined) return undefined;
+    let ok = false;
+    try {
+      ok = ["https:", "http:"].includes(new URL(raw).protocol);
+    } catch {
+      ok = false;
+    }
+    if (!ok) throw new Error(`${setting} must be an http(s) address`);
+    return raw;
+  };
+  const accountHelp = address("OSPREY_PAGES_ACCOUNT_HELP");
+  const serviceStatus = address("OSPREY_PAGES_SERVICE_STATUS");
   return {
+    ...(about === "0" ? { welcomeAbout: false } : {}),
+    ...(accountHelp === undefined ? {} : { accountHelp }),
+    ...(serviceStatus === undefined ? {} : { serviceStatus }),
     ...(organisation === undefined ? {} : { organisation }),
     ...(serviceName === undefined ? {} : { serviceName }),
     phase,

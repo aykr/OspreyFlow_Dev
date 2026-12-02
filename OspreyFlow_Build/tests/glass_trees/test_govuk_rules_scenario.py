@@ -39,6 +39,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -210,6 +212,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -391,7 +395,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a scenario row removed", _without_row("RU5"), scenario_problems, "titled RU5, which is no scenario"),
     ("a case retitled", _replace("page_test", 'it("RU7: ', 'it("RU77: '), scenario_problems, "titled RU7"),
     ("a row on the other tree", _in_section("| `rules.test.ts` | GOV.UK |\n| RU2 ", "| `rules.test.ts` | Default |\n| RU2 "), scenario_problems, "RU1 runs on"),
-    ("words a source does not hold", _in_section('`apps/workspace/src/alerts/AlertSourcesPanel.tsx` "Every rule and watch"', '`apps/workspace/src/alerts/AlertSourcesPanel.tsx` "Every rule and every watch"'), citation_problems, "does not hold"),
+    ("words a source does not hold", _in_section('`services/api/alert_sources.py` "Every count is the reader\'s queue\'s"', '`services/api/alert_sources.py` "Every count is the case\'s"'), citation_problems, "does not hold"),
     ("the refusal sentence left out", _in_section("a 404 with the very same page as a path nothing serves", "a refusal"), prose_problems, "the refusal"),
     ("the filter's scope left out", _in_section("never sent to the Conduit and deciding nothing about access", "sent on"), prose_problems, "the filter is the page's"),
     ("a left-out field the type does not have", _in_section("`AlertSource.rule_id`", "`AlertSource.colour`"), census_problems, "no field colour"),

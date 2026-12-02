@@ -23,7 +23,7 @@ export const OTHER_DATASET_NAME = "Second dataset (synthetic)";
 export const FRAME_TAB_ORDER = [
   "a: Skip to main content",
   // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
-  "a: Ingest Studio",
+  "a: Load data",
   "button: Sign out",
   "a: Your account",
   `select: ${DATASET_NAME} ${OTHER_DATASET_NAME}`,

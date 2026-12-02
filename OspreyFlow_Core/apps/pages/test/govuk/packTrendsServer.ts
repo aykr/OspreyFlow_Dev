@@ -88,8 +88,8 @@ export const ORDER_ADDRESS = `/packs/trends?case=${CASE}&pack=pack-order`;
 export const ORDER_TAB_ORDER = [
   "a: Skip to main content",
   // The frame (FRM1): the reader's places (HM2) and the account link (SI1); the footer last.
-  "a: The Glass",
-  "a: Rules and Monitoring",
+  "a: Analyse networks",
+  "a: Rules and alerts",
   "button: Sign out",
   "a: Your account",
   "button: Move 'Harbour meetings' down",

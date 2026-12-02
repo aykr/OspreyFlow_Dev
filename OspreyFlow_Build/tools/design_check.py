@@ -12,7 +12,7 @@ detector reads, beside the code it checks — differs from the contract in `spec
 
 Scans the Glass's source and `packages/design` (where `primitives.css` is since ADR-152 decision 6;
 `tests/glass_trees/test_design_gates_reach.py` holds the reach), and the pages service's
-`tree-default`, `modules` and `server/views`, whose `.njk` templates the detector cannot read as
+`tree-govuk`, `views`, `modules` and `server/views` (`tools.layout.PAGES_COPY_ROOTS`), whose `.njk` templates the detector cannot read as
 they are (`detect` hands it each as an `.html` copy; `tests/glass_trees/test_pages_foundation.py`
 plants a side stripe in a template and shows it found).
 
@@ -40,7 +40,6 @@ DESIGN_SOURCE = REPO / "OspreyFlow_Build" / "spec" / "design" / "DESIGN.md"
 #: `tests/glass_trees/test_design_gates_reach.py` holds the reach. The shared package's source
 #: (PL4 slice C) is read too: what moved out of the Glass's folder is still read.
 SCANNED = [
-    CORE / "apps" / "workspace" / "src",
     CORE / "packages" / "design",
     CORE / "packages" / "glass-shared" / "src",
     # The pages service's templates and modules (slice IS5a0). A folder that is not there yet is

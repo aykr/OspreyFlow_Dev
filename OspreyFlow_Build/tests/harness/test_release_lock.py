@@ -27,6 +27,7 @@ from harness.render import render
 from tools.layout import CORE
 
 from schemas.deployment import (
+    DEFAULT_PUBLIC_ORIGIN,
     AnalyticsEngine,
     ExternalConfig,
     GraphStore,
@@ -123,6 +124,11 @@ def _runnable_graph_stores() -> list[GraphStore]:
 def _every_image_any_option_runs(monkeypatch: pytest.MonkeyPatch) -> set[str]:
     monkeypatch.setenv("OSPREY_IMAGE_REGISTRY", REGISTRY)
     base = OspreyConfig.model_validate(yaml.safe_load(_committed_config_text()) or {})
+    # Every deployment's address is the one its install command wrote (R14, the owner's ruling of
+    # 2 December 2026), never the checkout's example: the Lite default, which the page service
+    # can sign people in at. The images a deployment runs do not depend on its address.
+    network = base.network.model_copy(update={"public_origin": DEFAULT_PUBLIC_ORIGIN})
+    base = base.model_copy(update={"network": network})
     images: set[str] = set()
     for graph, analytics, search, dashboards in itertools.product(
         _runnable_graph_stores(), AnalyticsEngine, SearchBackend, (False, True)

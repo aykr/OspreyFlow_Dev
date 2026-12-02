@@ -454,7 +454,7 @@ def test_a_new_owned_service_is_built_like_the_deployments_others_when_it_was_re
 
     out = _rendered(repo)
     for dockerfile in (
-        "apps/workspace/Dockerfile",
+        "apps/pages/Dockerfile",
         "services/api/Dockerfile",
         "services/ingest/Dockerfile",
         "services/ner/Dockerfile",
@@ -572,7 +572,7 @@ def test_a_service_running_an_image_built_here_is_never_moved_to_a_registry(repo
     from schemas.deployment import OspreyConfig
 
     out = repo / "deploy" / "generated" / "local-lite"
-    for dockerfile in ("apps/workspace/Dockerfile", "services/api/Dockerfile",
+    for dockerfile in ("apps/pages/Dockerfile", "services/api/Dockerfile",
                        "services/ingest/Dockerfile", "services/ner/Dockerfile",
                        "deploy/litellm/Dockerfile"):  # fmt: skip
         (repo / dockerfile).parent.mkdir(parents=True, exist_ok=True)
@@ -621,7 +621,7 @@ def _gateway_before_pl13b(repo: Path, *, from_source: bool) -> Path:
 
     out = repo / "deploy" / "generated" / "local-lite"
     for dockerfile in (
-        "apps/workspace/Dockerfile",
+        "apps/pages/Dockerfile",
         "services/api/Dockerfile",
         "services/ingest/Dockerfile",
         "services/ner/Dockerfile",

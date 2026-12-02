@@ -11,7 +11,7 @@ const COMMENTS = /\/\*[\s\S]*?\*\/|(^|[^:"'`])\/\/.*$/gm;
 // An import or re-export of a value (`import { a } from`, `import * as s from`, `export { a } from`; never `import type` or
 // `export type`), or an import for its effect alone (`import "…"`): each leaves an import of the package in tsc's output.
 const IMPORTS_THE_PACKAGE =
-  /\b(?:import|export)\s+(?!type\b)[^;]*?\bfrom\s*["']@ospreyflow\/glass-shared["']|\bimport\s*["']@ospreyflow\/glass-shared["']/;
+  /\b(?:import|export)\s+(?!type\b)[^;]*?\bfrom\s*["']@ospreyflow\/glass-shared(?:\/[^"']+)?["']|\bimport\s*["']@ospreyflow\/glass-shared(?:\/[^"']+)?["']/;
 
 /** @param {string} serverDir @returns {string[]} */
 export function sharedPackageEntries(serverDir) {

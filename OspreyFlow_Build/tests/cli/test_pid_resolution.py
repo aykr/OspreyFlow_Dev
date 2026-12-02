@@ -103,7 +103,7 @@ def test_an_install_that_chooses_the_pack_turns_resolution_off(
 ) -> None:
     rig.responses["--ids"] = [(0, ALL_PACKS)]
     assert (
-        rig("install", "--mode", "lite", "--starter", "ospreyflow-crime", "--yes", "--force") == 0
+        rig("install", "--mode", "lite", "--starter", "govuk-crime", "--yes", "--force", "--service-name", "Analyse intelligence for a test") == 0
     )
     written = rig.config()
     assert written["components"]["post_ingest_resolution"] is False  # type: ignore[index]
@@ -117,7 +117,9 @@ def test_an_install_that_chooses_the_pack_turns_resolution_off(
     # osprey.yaml put back first: an install starts from what is there).
     (rig.product / "osprey.yaml").write_text(yaml.safe_dump(BASE_CONFIG), encoding="utf-8")
     rig.runner.calls.clear()
-    assert rig("install", "--mode", "lite", "--starter", "ospreyflow-aml", "--yes", "--force") == 0
+    assert rig(
+        "install", "--mode", "lite", "--starter", "govuk-aml", "--yes", "--force", "--service-name", "Analyse intelligence for a test"
+    ) == 0
     assert "post_ingest_resolution" not in (rig.config().get("components") or {})
 
 

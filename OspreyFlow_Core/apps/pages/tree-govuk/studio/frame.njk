@@ -48,10 +48,10 @@
 {% endif %}
 {% if f.pipelinesProblem %}{% if f.pipelinesProblem.refused %}<p class="govuk-body" role="note">{{ f.pipelinesProblem.words }}</p>{% else %}<p class="govuk-body" role="alert">{{ f.pipelinesProblem.words }}</p>{% endif %}{% endif %}
 {% if f.openingNote %}<div class="govuk-inset-text" role="status">{{ f.openingNote }}</div>{% endif %}
-{% if f.reminder %}<div class="govuk-inset-text studio-proposals-reminder"><p class="govuk-body"><a class="govuk-link" href="{{ f.reminder.href }}"{% if f.reminder.opensModel %} data-opens-model="{{ f.reminder.opensModel }}"{% endif %} aria-describedby="studio-proposals-tip">{{ f.reminder.text }}</a></p><p class="govuk-body" id="studio-proposals-tip" role="note">{{ f.reminder.tip }}</p></div>
+{% if f.reminder %}<div class="govuk-inset-text studio-proposals-reminder"><p class="govuk-body"><a class="govuk-link" href="{{ f.reminder.href }}" aria-describedby="studio-proposals-tip">{{ f.reminder.text }}</a></p><p class="govuk-body" id="studio-proposals-tip" role="note">{{ f.reminder.tip }}</p></div>
 {% endif %}
 {% if f.needsUnread %}<p class="govuk-body" role="status">{{ needsWords.unreadProposals }}</p>{% endif %}
-<nav aria-label="{{ words.placesLabel }}"><ul class="govuk-list">{% for t in f.tabs %}<li><a class="govuk-link" href="{{ t.href }}"{% if t.opensModel %} data-opens-model="{{ t.opensModel }}"{% endif %}{% if t.current %} aria-current="page"{% endif %}>{{ t.label }}</a></li>{% endfor %}</ul></nav>
+<nav aria-label="{{ words.placesLabel }}"><ul class="govuk-list">{% for t in f.tabs %}<li><a class="govuk-link" href="{{ t.href }}"{% if t.current %} aria-current="page"{% endif %}>{{ t.label }}</a></li>{% endfor %}</ul></nav>
 <div class="studio-place">
 {% block place %}<p class="govuk-body">{{ words.choosePlace }}</p>{% endblock %}
 </div>

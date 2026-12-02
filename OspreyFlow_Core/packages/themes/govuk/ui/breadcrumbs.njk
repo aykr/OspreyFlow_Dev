@@ -1,0 +1,5 @@
+{#- breadcrumbs: items [{ text, href }]. -#}
+{% from "govuk/components/breadcrumbs/macro.njk" import govukBreadcrumbs %}
+{% macro breadcrumbs(p) -%}
+{{ govukBreadcrumbs({ items: p.items }) }}
+{%- endmacro %}

@@ -19,4 +19,4 @@ export function asLines(calls: readonly { method: string; path?: string; url?: s
 
 /** The places a page test's reader is offered when their rights open the Glass alone (its page, `/cases`): by address, and as a stop. */
 export const GLASS_PLACE_HREFS = ["/cases"] as const;
-export const GLASS_PLACE_STOPS = ["a: The Glass"] as const;
+export const GLASS_PLACE_STOPS = ["a: Analyse networks"] as const;

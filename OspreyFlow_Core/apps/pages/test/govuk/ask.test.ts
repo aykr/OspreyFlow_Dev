@@ -88,7 +88,7 @@ afterEach(async () => {
 interface Options extends Partial<Omit<AskConduitOptions, "readers">> {
   /** Which of the world's readers is signed in. */
   as?: string;
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
   unknownBearer?: boolean;
 }
@@ -789,13 +789,7 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     }
   });
 
-  it("AC17: the GOV.UK tree serves the page and the Default tree does not; the lists name it; its words are British and the shared ones imported", async () => {
-    const w = await signedIn({ tree: "default" });
-    const unknown = await getAs(w, NOWHERE);
-    const res = await getAs(w, THE_PAGE);
-    expect(res.status).toBe(404);
-    expect(steady(res.text)).toBe(steady(unknown.text));
-    expect(calls(w.conduit)).toEqual([]);
+  it("AC17: the GOV.UK tree serves the page; the lists name it; its words are British and the shared ones imported", async () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("ask-chat");
     expect(page?.trees).toEqual(["govuk"]);

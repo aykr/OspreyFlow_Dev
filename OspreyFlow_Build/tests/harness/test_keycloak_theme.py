@@ -28,9 +28,9 @@ from harness.keycloak_theme import (
 )
 from harness.realm import render_realm
 from harness.render import _render_compose, service_images
+from tools.layout import REPO as REPO_ROOT
 
 from schemas.deployment import OspreyConfig
-from tools.layout import REPO as REPO_ROOT
 
 TOKENS = (REPO_ROOT / "packages" / "design" / "tokens.css").read_text(
     encoding="utf-8"
@@ -39,7 +39,7 @@ TOKENS = (REPO_ROOT / "packages" / "design" / "tokens.css").read_text(
 
 def _config() -> OspreyConfig:
     return OspreyConfig.model_validate(
-        yaml.safe_load("network:\n  public_origin: http://localhost:9999\n")
+        yaml.safe_load("network:\n  public_origin: https://localhost:9999\n")
     )
 
 
@@ -187,7 +187,7 @@ def test_the_realm_locks_after_five_failures_for_fifteen_minutes_and_resets_by_e
     }  # fmt: skip
     mailed = OspreyConfig.model_validate(
         yaml.safe_load(
-            "network:\n  public_origin: http://localhost:9999\n"
+            "network:\n  public_origin: https://localhost:9999\n"
             "mail:\n  host: smtp.test\n  port: 587\n  from_address: osprey@acme.test\n"
         )
     )
@@ -248,10 +248,16 @@ def test_apply_writes_the_theme_beside_the_compose_file_it_is_mounted_from(
 
     monkeypatch.setattr(apply, "ALL_CHECKS", [SimpleNamespace(check=lambda _c: passed("ok"))])
     monkeypatch.setattr(apply, "_run", refuse_compose)
+    # Its own answers, not the checkout's `osprey.yaml` (R14, the owner's ruling of 2 December
+    # 2026): a Lite install that names no address takes the install command's own default.
+    config = tmp_path / "config" / "osprey.yaml"
+    config.parent.mkdir()
+    config.write_text("profile: local-lite\n", encoding="utf-8")
+    out_root = tmp_path / "out"
 
-    apply.main(["--out-root", str(tmp_path), "--no-build"])
+    apply.main(["--config", str(config), "--out-root", str(out_root), "--no-build"])
 
-    (profile_dir,) = [p for p in tmp_path.iterdir() if p.is_dir()]
+    (profile_dir,) = [p for p in out_root.iterdir() if p.is_dir()]
     assert (profile_dir / "realm.json").is_file()
     theme = profile_dir / "keycloak-theme" / THEME_NAME
     assert (theme / THEME_PROPERTIES).is_file()

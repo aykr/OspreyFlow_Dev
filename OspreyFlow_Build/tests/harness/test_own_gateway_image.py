@@ -526,7 +526,7 @@ def test_the_other_owned_services_still_read_the_deployments_env_file() -> None:
     Conduit fail-fasts on a missing `OIDC_JWKS_URL` without it)."""
     result = render(_config(str(CORE)), resolver=_resolver)
     services = yaml.safe_load(result.artefacts["compose.yaml"])["services"]
-    for name in ("api", "workspace", "ner"):
+    for name in ("api", "ner"):
         assert services[name]["env_file"] == ["deployment.env"], name
 
 

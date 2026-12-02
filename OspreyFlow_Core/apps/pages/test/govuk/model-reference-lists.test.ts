@@ -227,15 +227,4 @@ describe("a dataset's reference lists on the GOV.UK Model page (Scenario ML)", (
     expect(textOf(placeOf(res.text))).not.toContain("no lists of its own");
   });
 
-  it("the view is the GOV.UK tree's alone: the Default tree draws the Model page and refuses the actions", async () => {
-    const w = await world(person({ id: ME }), [], {});
-    open.push(w);
-    w.conduit.models.set(DATASET, { live: null, draft: null });
-    const res = await w.get(VIEW);
-    expect(res.text).not.toContain("The dataset's own lists");
-    expect((await addList(w)).status).toBe(400);
-    expect((await giveRows(w)).status).toBe(400);
-    expect(creates(w)).toEqual([]);
-    expect(imports(w)).toEqual([]);
-  });
 });

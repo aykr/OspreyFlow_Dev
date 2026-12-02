@@ -1,9 +1,3 @@
-# Colour literals in the Glass that DESIGN.md does not hold, known when tools/colour_drift_check.py
-# was built (ADR-097), each with why it stays for now. Tab-separated: path under apps/workspace/src,
-# then the literal. Remove a line when its literal is fixed; a new literal anywhere fails the gate.
-#
-# A chart image's caption plate, drawn on a 2D canvas for export (no CSS there).
-export/chartExport.ts	rgba(0, 0, 0, 0.75)
-# MapLibre paint values: a transparent fill (MapLibre takes a colour, not `none`) and the
-# sites-loading scrim over the map.
-map/MapView.tsx	rgba(0,0,0,0)
+# Colour literals that DESIGN.md does not hold, each with why it stays for now. Tab-separated: a path, then the literal.
+# Remove a line when its literal is fixed; a new literal anywhere fails the gate. Empty since 0.7.5 slice D3: every line
+# excused a literal in the React workspace's source, which was deleted.

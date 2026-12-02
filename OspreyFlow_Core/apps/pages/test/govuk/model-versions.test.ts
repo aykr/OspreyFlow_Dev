@@ -101,7 +101,7 @@ describe("the domain model's version history on the GOV.UK Model page (Scenario 
     expect(link?.[1]?.replace(/&amp;/g, "&")).toBe(VIEW);
     const res = await w.get(VIEW);
     expect(res.status).toBe(200);
-    expect(res.text).toMatch(/<html lang="en-GB" data-tree="govuk">/);
+    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
     const table = tableOf(placeOf(res.text));
     expect(table?.caption).toBe("Versions of the domain model, newest first");
     expect(table?.head).toEqual(["Version", "State", "Made live by", "When", "What it holds"]);
@@ -210,14 +210,4 @@ describe("the domain model's version history on the GOV.UK Model page (Scenario 
     expect(summaryOf(failed.text)).toContain("No draft could be opened just now. Nothing was changed. Try again in a few minutes.");
   });
 
-  it("the view is the GOV.UK tree's alone: the Default tree draws the Model page and refuses the action", async () => {
-    const w = await world(person({ id: ME }), [], {});
-    open.push(w);
-    w.conduit.models.set(DATASET, { live: LIVE(), draft: null });
-    const res = await w.get(VIEW);
-    expect(res.text).not.toContain("Version history");
-    expect(reads(w)).toEqual([]);
-    expect((await revert(w)).status).toBe(400);
-    expect(reverts(w)).toEqual([]);
-  });
 });

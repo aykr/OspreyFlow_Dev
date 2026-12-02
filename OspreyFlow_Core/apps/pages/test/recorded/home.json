@@ -1,0 +1,14 @@
+{
+  "about": "Home for a person with the investigate right, no cases yet, and one dataset with three proposals to decide. Synthetic.",
+  "answers": [
+    { "request": "GET /v1/me", "status": 200, "body": { "id": "sub-kit-home", "clearance": "OFFICIAL", "org_unit": "unit-1", "roles": [], "receivable_handling_codes": [] } },
+    { "request": "GET /v1/me/rights", "status": 200, "body": { "rights": ["investigate"] } },
+    { "request": "GET /v1/handling-scheme", "status": 200, "body": { "name": "synthetic", "classification": ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"] } },
+    { "request": "GET /v1/investigations", "status": 200, "body": [] },
+    {
+      "request": "GET /v1/me/needs-you",
+      "status": 200,
+      "body": { "promotions_overdue": [], "schedule_notices": [], "schedule_notices_total": 0, "proposals": [{ "dataset_id": "d-harbour", "dataset_name": "Harbour records", "to_decide": 3 }] }
+    }
+  ]
+}

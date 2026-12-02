@@ -1,0 +1,6 @@
+{#- notification: text or html; title; kind "info" (default) or "success". A success is announced to a screen reader as it
+    arrives (role alert): the visible result of an action, next to where the person acted (REQ-020). -#}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% macro notification(p) -%}
+{{ govukNotificationBanner({ type: "success" if p.kind == "success" else none, titleText: p.title or ("Success" if p.kind == "success" else "Important"), text: p.text, html: p.html }) }}
+{%- endmacro %}

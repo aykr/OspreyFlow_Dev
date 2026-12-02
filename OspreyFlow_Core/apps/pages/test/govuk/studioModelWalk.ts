@@ -82,7 +82,7 @@ const PIN = (label: string): string => `input: Version of the ${label} pack (lea
 export const MODEL_TAB_ORDER: string[] = [
   "a: Skip to main content",
   // The frame (FRM1): the reader's place, the Ingest Studio (HM2), and the account link (SI1); the footer last.
-  "a: Ingest Studio",
+  "a: Load data",
   "button: Sign out",
   "a: Your account",
   "select: Dataset",

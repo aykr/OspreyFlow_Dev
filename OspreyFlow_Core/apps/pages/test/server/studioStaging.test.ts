@@ -1,7 +1,7 @@
 /**
  * The held release folder and the upload page's registration (slice IS5a): the store's rules for the new prefix, the folder's
  * ownership and lifetime, and the refusal of an upload page that cannot take a POST. The route-level cases (a token that is
- * another session's, the cap in words, removal after the import and on sign-out) are `test/default/studio-releases.test.ts`'s;
+ * another session's, the cap in words, removal after the import and on sign-out) are `test/govuk/studio-releases.test.ts`'s;
  * these are the units under them, each with a planted fault that shows its check can fail (rule 15).
  *
  * Which test fails if the invariant is broken (rule 12):

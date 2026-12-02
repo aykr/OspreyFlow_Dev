@@ -34,7 +34,7 @@ outside its helper as it is written. A new write needs a row here, in the same c
 | --- | --- |
 | The state, the ten actions, what is kept | `layout/panelFrameStore.ts` (the table in `spec/02_GLASS_FRONTEND.md`, "The ten panel actions") |
 | The listeners and the data attributes | `layout/panelFrameAttach.ts` (its header names every hook) |
-| The markup, one partial for each tree | `apps/pages/tree-default/panel-frame.njk`, `apps/pages/tree-govuk/panel-frame.njk` |
+| The markup, the GOV.UK tree's partial | `apps/pages/tree-govuk/panel-frame.njk` |
 | The controls and the sizes | `apps/pages/modules/panel-frame.ts` |
 | The rules | `packages/design/panelFrame.css` |
 

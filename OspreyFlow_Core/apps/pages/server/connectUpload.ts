@@ -74,14 +74,8 @@ export async function uploadPost(req: Request, res: Response, caseId: string, ba
     return { kind: "problem", status: 503, words: UPLOAD_WORDS.failed };
   }
   const forward = settings.forward;
-  let token: string;
-  try {
-    token = await accessTokenFor(auth);
-  } catch (error) {
-    if (error instanceof SessionEnded) throw error;
-    drain(req);
-    return { kind: "problem", status: 502, words: UPLOAD_WORDS.failed };
-  }
+  // The person's token is asked for in `open`, once the form's token has been checked (review M2): never before, so that a forgery
+  // makes no exchange with the identity provider.
   const path = v1("investigations", caseId, "ingest", "source-files");
   const base = new URL(forward.conduitUrl);
   const transport = base.protocol === "https:" ? httpsRequest : httpRequest;
@@ -89,7 +83,8 @@ export async function uploadPost(req: Request, res: Response, caseId: string, ba
   let answered = false;
   let settle: (answer: Answer) => void = () => undefined;
   const answer = new Promise<Answer>((resolve) => (settle = resolve));
-  const open = (method: "POST" | "PUT", query: string): ClientRequest => {
+  const open = async (method: "POST" | "PUT", query: string): Promise<ClientRequest> => {
+    const token = await accessTokenFor(auth);
     const created = transport({
       hostname: base.hostname.replace(/^\[|\]$/g, ""),
       port: base.port || undefined,
@@ -128,21 +123,30 @@ export async function uploadPost(req: Request, res: Response, caseId: string, ba
     return created;
   };
   const declaredRaw = req.headers["content-length"];
-  const outcome = await translateFormUpload({
-    path,
-    method: req.method,
-    contentType: req.headers["content-type"],
-    declared: declaredRaw !== undefined && /^\d+$/.test(declaredRaw) ? Number(declaredRaw) : undefined,
-    pending: csrfDeferred(req),
-    csrfToken: auth.csrfToken,
-    maxBytes: forward.uploadMaxBytes,
-    tooLarge: UPLOAD_WORDS.tooLarge,
-    body: () => untilStalled(req.iterator({ destroyOnReturn: false }) as AsyncIterable<Buffer>, settings.bodyStallMs),
-    // The form has no field of its own beyond the token: any other is a form this page did not draw.
-    beforeFile: (fields) => ([...fields.keys()].length > 0 ? new MultipartRefusal(422, FORM_UPLOAD_WORDS.unreadable) : undefined),
-    open,
-    settled: () => answered,
-  });
+  let outcome: Awaited<ReturnType<typeof translateFormUpload>>;
+  try {
+    outcome = await translateFormUpload({
+      path,
+      method: req.method,
+      contentType: req.headers["content-type"],
+      declared: declaredRaw !== undefined && /^\d+$/.test(declaredRaw) ? Number(declaredRaw) : undefined,
+      pending: csrfDeferred(req),
+      session: auth,
+      maxBytes: forward.uploadMaxBytes,
+      tooLarge: UPLOAD_WORDS.tooLarge,
+      body: () => untilStalled(req.iterator({ destroyOnReturn: false }) as AsyncIterable<Buffer>, settings.bodyStallMs),
+      // The form has no field of its own beyond the token: any other is a form this page did not draw.
+      beforeFile: (fields) => ([...fields.keys()].length > 0 ? new MultipartRefusal(422, FORM_UPLOAD_WORDS.unreadable) : undefined),
+      open,
+      settled: () => answered,
+    });
+  } catch (error) {
+    // The person's token, asked for once the form's was checked, could not be had.
+    upstream?.destroy();
+    if (error instanceof SessionEnded) throw error;
+    drain(req);
+    return { kind: "problem", status: 502, words: UPLOAD_WORDS.failed };
+  }
   if (outcome.kind !== "sent") {
     upstream?.destroy();
     if (outcome.kind === "gone") return { kind: "done" };

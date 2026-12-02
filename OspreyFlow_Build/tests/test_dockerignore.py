@@ -24,7 +24,6 @@ import functools
 
 import pathspec
 import pytest
-
 from tools.layout import REPO as REPO_ROOT
 from tools.product_tree_link_check import PRIVATE_TREE_MARKERS
 
@@ -47,7 +46,7 @@ MUST_BE_EXCLUDED: tuple[str, ...] = (
     ".git/config",
     ".venv/bin/python",
     "node_modules/some-package/index.js",
-    "apps/workspace/node_modules/some-package/index.js",
+    "apps/pages/node_modules/some-package/index.js",
     "data/analytics.duckdb",
     "OspreyFlow_Data/enron/maildir.tar.gz",
     "OspreyFlow_Data/_local-runtime/analytics.duckdb",
@@ -80,7 +79,7 @@ MUST_BE_INCLUDED: tuple[str, ...] = (
     "packages/adapters/graph_arcadedb/client.py",
     "services/api/app.py",
     "services/ingest/staging.py",
-    "apps/workspace/src/main.tsx",
+    "apps/pages/server/main.ts",
     "pyproject.toml",
     "uv.lock",
     "osprey.yaml",

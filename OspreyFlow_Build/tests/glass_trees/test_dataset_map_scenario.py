@@ -1,4 +1,4 @@
-"""Scenario DM: the Studio's dataset map as a server-rendered page, Default tree (slice IS3; ADR-152
+"""Scenario DM: the Studio's dataset map as a server-rendered page, the GOV.UK tree since 0.7.5 slice D4 (slice IS3; ADR-152
 decision 12, "each rebuilt screen's acceptance scenario is written first"), and the order pipelines run in
 (slice IS6a, 24 November 2026: the owner's rulings on the IS6 draft; `spec/08` DM2 and DM11 to DM14 are changed with the
 spec, DM15 to DM24 are new).
@@ -53,6 +53,8 @@ import yaml
 from tools import colour_drift_check, design_check, no_branches_check, ui_words_check
 from tools.layout import PAGES_COPY_ROOTS
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -61,7 +63,8 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 SPEC_09 = BUILD / "spec" / "09_INGEST_STUDIO.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 FUNCTIONS_TEST = BUILD / "tests" / "glass_trees" / "test_functions_yaml.py"
-PAGE_TEST = PAGES / "test" / "default" / "dataset-map.test.ts"
+#: The page test: the GOV.UK tree's, the one tree since 0.7.5 (slice D4 deleted the Default tree and its test).
+PAGE_TEST = PAGES / "test" / "govuk" / "dataset-map.test.ts"
 #: The GOV.UK tree's test of the same page, since slice GS2, and its walks.
 GOVUK_PAGE_TEST = PAGES / "test" / "govuk" / "dataset-map.test.ts"
 GOVUK_PAGE_TEST_NAME = "govuk/dataset-map.test.ts"
@@ -92,7 +95,7 @@ PATH = "/studio/dataset-map"
 ROUTE = PAGES / "server" / "datasetMap.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 WORDS = PAGES / "server" / "views" / "datasetMapWords.ts"
-TEMPLATE = PAGES / "tree-default" / "studio" / "dataset-map.njk"
+TEMPLATE = PAGES / "tree-govuk" / "studio" / "dataset-map.njk"
 
 SECTION = "## Scenario DM"
 ID = re.compile(r"^DM\d+$")
@@ -264,6 +267,8 @@ def problems(
             elif sid not in drawn_titled[DRAWN_ROWS[sid]]:
                 found.append(f"{sid} names {DRAWN_ROWS[sid]}, which has no test titled {sid}")
             for path, quoted in cited(source):
+                if react_citation.withdrawn(path):
+                    continue
                 text = sources.get(path)
                 if text is None:
                     found.append(f"{sid} cites {path}, which is not a file this test reads")
@@ -274,16 +279,14 @@ def problems(
             if not cited(source):
                 found.append(f"{sid} cites no source")
             continue
-        if tree != "Default, GOV.UK":
-            found.append(f"{sid} runs on {tree!r}, not on 'Default, GOV.UK'")
+        if tree != "GOV.UK":
+            found.append(f"{sid} runs on {tree!r}, not on 'GOV.UK'")
         if not behaviour:
             found.append(f"{sid} says nothing of the behaviour")
         names = [part.strip("` ") for part in page.split(",") if part.strip("` ")]
-        if names != [PAGE_TEST_NAME, GOVUK_PAGE_TEST_NAME]:
-            found.append(f"{sid} names the page tests {names!r}, not {[PAGE_TEST_NAME, GOVUK_PAGE_TEST_NAME]!r}")
+        if names != [GOVUK_PAGE_TEST_NAME]:
+            found.append(f"{sid} names the page tests {names!r}, not {[GOVUK_PAGE_TEST_NAME]!r}")
         else:
-            if sid not in titled:
-                found.append(f"{sid} names {PAGE_TEST_NAME}, which has no test titled {sid}")
             if sid not in govuk_titled:
                 found.append(f"{sid} names {GOVUK_PAGE_TEST_NAME}, which has no test titled {sid}")
         if source.startswith(NONE_PREFIX):
@@ -296,6 +299,8 @@ def problems(
         if not cites:
             found.append(f"{sid} cites no source")
         for path, quoted in cites:
+            if react_citation.withdrawn(path):
+                continue
             text = sources.get(path)
             if text is None:
                 found.append(f"{sid} cites {path}, which is not a file this test reads")
@@ -475,6 +480,8 @@ def test_every_row_cites_words_that_are_in_the_source() -> None:
         if cells[2].startswith(NONE_PREFIX):
             continue
         for path, quoted in cited(cells[2]):
+            if react_citation.withdrawn(path):
+                continue
             assert path in sources, f"{sid} cites {path}, which is not there"
             for phrase in quoted:
                 assert norm(phrase) in norm(sources[path]), f"{sid}: {phrase!r} is not in {path}"
@@ -521,34 +528,6 @@ def test_the_page_s_words_make_no_suggestion_and_draw_the_order_only_when_stored
     assert '"Stages", "Runs after"] as const' in words[WORDS.name]
 
 
-def test_the_page_reads_its_words_from_the_studio_s_own() -> None:
-    """The stage and status words are the Studio's own (`PipelineCanvas.tsx`'s `KIND_NAMES`, `vocabulary.ts`'s
-    `STATUS_WORDS`): each pair is in the page's words, so a changed word in the screen is a change here too."""
-    canvas = read(CORE / "apps/workspace/src/ingest/dag/PipelineCanvas.tsx")
-    vocabulary = read(CORE / "apps/workspace/src/ingest/studio/vocabulary.ts")
-    words = read(WORDS)
-    kinds = dict(re.findall(r'^\s{2}(\w+): "([^"]+)",', canvas[canvas.index("KIND_NAMES") :], re.M))
-    assert {"domain_model", "source", "map", "load", "sql", "fuzzy_match"} <= set(kinds)
-    for kind, label in kinds.items():
-        assert re.search(rf'\b{kind}: "{re.escape(label)}"', words), (
-            f"the page's words do not say {kind} as {label!r}"
-        )
-    statuses = dict(re.findall(r'^\s{2}(\w+): "([^"]+)",', vocabulary, re.M))
-    assert statuses == {
-        "draft": "draft",
-        "published": "deployed",
-        "flagged": "needs attention",
-        "superseded": "previous version",
-    }
-    for status, label in statuses.items():
-        assert re.search(rf'\b{status}: "{re.escape(label)}"', words), (
-            f"the page's words do not say {status} as {label!r}"
-        )
-
-
-# ---------------------------------------------------------------------------- planted faults
-
-
 def planted() -> tuple[str, str, str, dict[str, str], list[dict[str, str]], dict[str, str]]:
     spec_08, spec_09, page_test, sources, functions, words = real()
     return spec_08, spec_09, page_test, dict(sources), [dict(r) for r in functions], dict(words)
@@ -567,16 +546,16 @@ def test_a_page_test_renamed_is_caught() -> None:
     changed = re.sub(r'it\(\s*"DM8: ', 'it("dropped: ', page_test)
     assert changed != page_test
     found = problems(spec_08, spec_09, changed, sources, functions, words)
-    assert any("DM8 names dataset-map.test.ts, which has no test titled DM8" in p for p in found)
+    assert any("DM8 names govuk/dataset-map.test.ts, which has no test titled DM8" in p for p in found)
 
 
 def test_cited_words_that_are_not_in_the_source_are_caught() -> None:
     spec_08, spec_09, page_test, sources, functions, words = planted()
-    path = "apps/workspace/src/ingest/studio/vocabulary.ts"
+    path = "spec/06_DECISIONS.md"
     assert path in sources
-    sources[path] = sources[path].replace("needs attention", "needs a look")
+    sources[path] = sources[path].replace("is set by a person on the dataset map", "is set on the dataset map")
     found = problems(spec_08, spec_09, page_test, sources, functions, words)
-    assert any("DM4 cites" in p and "needs attention" in p for p in found)
+    assert any("DM2 cites" in p and "is set by a person" in p for p in found)
 
 
 def test_a_source_that_is_not_read_is_caught() -> None:
@@ -600,10 +579,10 @@ def test_a_row_may_claim_no_source_only_where_the_page_alone_has_the_duty() -> N
 
 def test_a_row_on_another_tree_is_caught() -> None:
     spec_08, spec_09, page_test, sources, functions, words = planted()
-    changed = re.sub(r"(\| DM1 \|[^\n]*\|) Default, GOV\.UK \|", r"\1 Default |", spec_08)
+    changed = re.sub(r"(\| DM1 \|[^\n]*\|) GOV\.UK \|", r"\1 Default |", spec_08)
     assert changed != spec_08
     found = problems(changed, spec_09, page_test, sources, functions, words)
-    assert any("DM1 runs on 'Default', not on 'Default, GOV.UK'" in p for p in found)
+    assert any("DM1 runs on 'Default', not on 'GOV.UK'" in p for p in found)
 
 
 def test_spec_09_without_the_stored_order_sentence_is_caught() -> None:
@@ -718,7 +697,7 @@ def _words(
 ) -> tuple[int, str]:
     none = core / "none"
     mp.setattr(ui_words_check, "PAGES_ROOTS", tuple(core / r for r in PAGES_COPY_ROOTS))
-    for name in ("GLASS_SRC", "DESIGN_PACKAGE", "SHARED_SRC"):
+    for name in ("DESIGN_PACKAGE", "SHARED_SRC"):
         mp.setattr(ui_words_check, name, none)
     code = ui_words_check.main()
     return code, capsys.readouterr().out
@@ -827,10 +806,9 @@ def test_the_page_s_own_route_is_listed_once() -> None:
     assert route_problems({"routes": [*inputs()["routes"], PATH]})
 
 
-def test_a_row_naming_only_the_default_test_is_caught() -> None:
+def test_a_row_naming_another_test_is_caught() -> None:
     spec_08, spec_09, page_test, sources, functions, words = planted()
-    changed = spec_08.replace("| `dataset-map.test.ts`, `govuk/dataset-map.test.ts` | Default, GOV.UK |",
-                              "| `dataset-map.test.ts` | Default, GOV.UK |", 1)
+    changed = spec_08.replace("| `govuk/dataset-map.test.ts` | GOV.UK |", "| `dataset-map.test.ts` | GOV.UK |", 1)
     assert changed != spec_08
     assert any("names the page tests ['dataset-map.test.ts']" in p
                for p in problems(changed, spec_09, page_test, sources, functions, words))

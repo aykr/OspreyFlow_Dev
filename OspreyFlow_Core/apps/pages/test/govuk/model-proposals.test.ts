@@ -10,7 +10,6 @@
  *  - a list, a count or a name shown to someone the Conduit refused                  -> MP9, MP10
  *  - a decision not checked for its anti-forgery token                               -> MP11
  *  - a read per proposal, a partial card                                              -> MP12, MP13
- *  - the links in changed on the Default tree                                         -> MP14
  * The fake Conduit refuses as the routes do, in their order (`test/support/modelProposalsConduit.ts`, rule 15).
  */
 import { afterEach, describe, expect, it } from "vitest";
@@ -76,7 +75,7 @@ describe("the proposed link types on the GOV.UK tree (Scenario MP)", () => {
     const w = await make();
     const res = await w.get(PAGE);
     expect(res.status).toBe(200);
-    expect(res.text).toMatch(/<html lang="en-GB" data-tree="govuk">/);
+    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
     const cards = cardsOf(res.text);
     expect(cards.map((c) => [c.title, c.tag])).toEqual([
       ["Works with WORKS_WITH", "Proposed"],
@@ -298,7 +297,7 @@ describe("the proposed link types' access control (rules 3 and 4)", () => {
     expect(textOf((await empty.get(PAGE)).text)).toContain("No link types have been proposed for this dataset.");
   });
 
-  it("MP14: on the GOV.UK tree the reminder and the Model page's link go to this page, on the same case; on the Default tree they still go to the workspace", async () => {
+  it("MP14: on the GOV.UK tree the reminder and the Model page's link go to this page, on the same case", async () => {
     const waiting = { proposals: [{ dataset_id: DATASET, dataset_name: DATASET_NAME, to_decide: 2 }] };
     const g = await make(person({ id: ME, ...waiting }));
     const frame = await g.get(`/studio?case=${CASE_ID}`);
@@ -306,10 +305,6 @@ describe("the proposed link types' access control (rules 3 and 4)", () => {
     const model = await g.get(`/studio/model?case=${CASE_ID}`);
     expect(model.text).toContain(`<a class="govuk-link" href="/studio/model/proposals?case=${CASE_ID}">`);
     expect(model.text).not.toContain("data-opens-model");
-    const d = await make(person({ id: ME, ...waiting }), { tree: "default" });
-    const defaultFrame = await d.get(`/studio?case=${CASE_ID}`);
-    expect(defaultFrame.text).toContain(`href="/?investigation=${CASE_ID}&amp;from=case&amp;view=ingest" data-opens-model="${DATASET}" aria-describedby="studio-proposals-tip"`);
-    expect((await d.get(PAGE)).status).toBe(404);
   });
 
   it("MP17: the words say domain model, never target model, and never call an accepted proposal live", async () => {

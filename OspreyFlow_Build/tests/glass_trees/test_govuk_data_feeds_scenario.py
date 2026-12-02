@@ -29,6 +29,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -133,6 +135,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -264,7 +268,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a scenario row removed", lambda d: d.update(spec_08="\n".join(l for l in d["spec_08"].splitlines() if not l.startswith("| DF3 |"))), scenario_problems, "not DF1 to DF8"),
     ("a page test case with no row", _replace("page_test", 'it("DF2: ', 'it("DF9: '), scenario_problems, "titled DF2"),
     ("a row on the other tree", _in_section("| GOV.UK |", "| Default |"), scenario_problems, "GOV.UK tree's"),
-    ("words a source does not hold", _in_section('"Run by hand", "Not run yet"', '"Run by a hand", "Not run yet"'), citation_problems, "does not hold"),
+    ("words a source does not hold", _in_section("a run's counts only where the reader may view the source", "a run's counts for every reader"), citation_problems, "does not hold"),
     ("the row on another slice", _row(slice="GR6"), function_problems, "not GR4"),
     ("the row without its route", _row(route=""), function_problems, "not /reports/data-feeds"),
     ("the row's ids not the section's", _row(scenario="DF1, DF2"), function_problems, "not the section's rows"),

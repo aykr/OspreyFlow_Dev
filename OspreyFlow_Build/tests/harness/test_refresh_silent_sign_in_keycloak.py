@@ -40,7 +40,6 @@ import httpx
 import pytest
 from harness import keycloak_admin
 from harness.realm import GLASS_CLIENT_ID, render_realm_json
-from tools.layout import CORE
 
 from schemas.deployment import OspreyConfig
 
@@ -121,11 +120,11 @@ def keycloak(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Keycloak]:
         docker("rm", "-f", "-v", name, check=False)
 
 
-#: The silent round exactly as `oidc-client-ts` sends it, captured and held by
-#: `apps/workspace/keyboard/refresh-sign-in.spec.ts` (which fails when the library's request
-#: changes): its fixed parameters, and the names of the two it makes afresh each time.
+#: The silent round exactly as `oidc-client-ts` sends it, as the React workspace's keyboard spec captured it
+#: (`tests/fixtures/silent-round-request.json`, kept when 0.7.5 slice D3 deleted the workspace): its fixed
+#: parameters, and the names of the two it makes afresh each time.
 SILENT_ROUND = json.loads(
-    (CORE / "apps/workspace/keyboard/fixtures/silent-round-request.json").read_text(
+    (Path(__file__).resolve().parents[1] / "fixtures" / "silent-round-request.json").read_text(
         encoding="utf-8"
     )
 )

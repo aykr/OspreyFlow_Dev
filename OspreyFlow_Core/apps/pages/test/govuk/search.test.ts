@@ -185,7 +185,7 @@ interface World {
 interface WorldOptions extends Partial<Omit<SearchConduitOptions, "readers">> {
   rights?: string[];
   clearance?: number;
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
   unknownBearer?: boolean;
 }
@@ -1156,15 +1156,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     expect(mainOf(viewer.text)).not.toMatch(/class="search-add"/);
   });
 
-  it("SP16: the GOV.UK tree serves the page and the Default tree does not; the list names it; the page chooses nothing and its words are British", async () => {
-    const w = await world({ tree: "default" });
-    const unknown = await getAs(w, NOWHERE);
-    for (const path of [pageOf("c-harbour"), pageOf("c-harbour", { q: "kestrel" })]) {
-      const res = await getAs(w, path);
-      expect(res.status, path).toBe(404);
-      expect(withoutNonce(res.text).replaceAll(PATH, "PATH")).toBe(withoutNonce(unknown.text).replaceAll(NOWHERE, "PATH"));
-    }
-    expect(calls(w.conduit)).toEqual([]);
+  it("SP16: the GOV.UK tree serves the page; the list names it; the page chooses nothing and its words are British", async () => {
     const page = PAGES.find((p) => p.path === PATH);
     // GG2f1b: the page answers POST too, its one write (each hit's Add to the case's graph, `graphSeed.ts`).
     expect([page?.id, page?.trees, page?.methods]).toEqual(["search", ["govuk"], ["GET", "POST"]]);

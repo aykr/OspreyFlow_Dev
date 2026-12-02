@@ -1,7 +1,7 @@
 """Phase 7's exit pipeline as the Studio's drawers build it (ADR-140 Amendment 12):
-`apps/workspace/keyboard/fixtures/visits_and_contacts_pipeline.json` is the "Visits and contacts"
-pipeline, its steps as nodes, which the keyboard walk (`ingest-studio.spec.ts`) builds by keys and
-`stagingSteps.test.ts` rebuilds through the Glass's own edits. This holds the fixture to the
+`packages/glass-shared/src/ingest/fixtures/visits_and_contacts_pipeline.json` (the React workspace's keyboard fixture
+until 0.7.5 slice D3 moved it beside `pipelineEdit.test.ts`, which rebuilds it through the Glass's own edits) is the
+"Visits and contacts" pipeline, its steps as nodes. This holds the fixture to the
 server's own `pipeline_with_staging` of the exit recipe's steps, so the three cannot drift apart,
 and to the exit recipe's steps exactly (`test_the_fixture_is_the_exit_recipe_s_steps`)."""
 
@@ -17,7 +17,7 @@ from tests.ingest.test_staged_run import RECIPE
 
 FIXTURE = (
     Path(__file__).resolve().parents[3]
-    / "OspreyFlow_Core/apps/workspace/keyboard/fixtures/visits_and_contacts_pipeline.json"
+    / "OspreyFlow_Core/packages/glass-shared/src/ingest/fixtures/visits_and_contacts_pipeline.json"
 )
 
 

@@ -1,0 +1,4 @@
+{#- problem: happened (what went wrong, in plain words); todo (what the person can do now, REQ-044); next { text, href }. -#}
+{% macro problem(p) -%}
+<div class="app-problem" role="alert"><h2 class="govuk-heading-m">{{ p.happened }}</h2><p class="govuk-body">{{ p.todo }}</p>{% if p.next %}<p class="govuk-body"><a class="govuk-link" href="{{ p.next.href }}">{{ p.next.text }}</a></p>{% endif %}</div>
+{%- endmacro %}

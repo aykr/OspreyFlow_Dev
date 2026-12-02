@@ -1,0 +1,11 @@
+{#- textField: name, label; id (the name by default); value; hint; error (the field's own message); heading (the label is the
+    page's heading); numeric (a whole number, checked as text: REQ-007); width "short", "medium" or "full"; autocomplete. -#}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% macro textField(p) -%}
+{% set width = {"short": "govuk-input--width-10", "medium": "govuk-input--width-20", "full": "govuk-!-width-full"} %}
+{{ govukInput({ id: p.id or p.name, name: p.name, type: "text", value: p.value,
+  label: { text: p.label, isPageHeading: p.heading, classes: "govuk-label--l" if p.heading else none },
+  hint: { text: p.hint } if p.hint else none, errorMessage: { text: p.error } if p.error else false,
+  inputmode: "numeric" if p.numeric else none, spellcheck: false if p.numeric else none,
+  autocomplete: p.autocomplete, classes: width[p.width] if p.width else none, attributes: p.attributes }) }}
+{%- endmacro %}

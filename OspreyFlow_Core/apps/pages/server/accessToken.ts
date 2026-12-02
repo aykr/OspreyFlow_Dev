@@ -32,6 +32,13 @@
  * connection, a gateway's 503) is tried again after `DEFAULT_BACKOFF_MS`; one that may have been received (a time-out, a reset,
  * a 500) is **not**: the token may be spent, so it is never presented again.
  *
+ * CHECK FIRST, THEN RENEW (0.7.5, slice A1 and review M1 to M5; backlog A10). An exchange is made only for a request that has passed
+ * its anti-forgery check. The app renews an unsafe request only after `csrf.ts` has checked it; a request whose check `csrf.ts` leaves
+ * to a later reader (an upload's form, a scripts-off form to `/v1`) is held (`holdUntilChecked`) until that reader has found its token
+ * right (`tokenChecked`). While a record is held, a token that needs no exchange is returned as it is, and one that would need an
+ * exchange (or the ending of a session) is refused with `RenewalHeld`: nothing is asked of the provider for a request that may be a
+ * forgery. So a page that asks for the token before its reader has checked the form fails in its own tests, at the token's end.
+ *
  * NO TOKEN IS EVER LOGGED OR PUT IN AN ERROR. What is logged is `pages: session ended: <class>`, a word of ours.
  */
 import { createHash } from "node:crypto";
@@ -93,6 +100,26 @@ interface Binding {
 }
 
 const bound = new WeakMap<SessionRecord, Binding>();
+/** The records of requests whose anti-forgery check is a later reader's and has not yet passed. */
+const held = new WeakSet<SessionRecord>();
+
+/** The token was asked for, and would need an exchange, before the request's anti-forgery check had passed. */
+export class RenewalHeld extends Error {
+  constructor() {
+    super("the access token was asked for before the request's anti-forgery check had passed");
+    this.name = "RenewalHeld";
+  }
+}
+
+/** This request's check is a later reader's (`csrf.ts`, when it defers): no exchange is made for its record until `tokenChecked`. */
+export function holdUntilChecked(record: SessionRecord): void {
+  held.add(record);
+}
+
+/** The reader has found the request's anti-forgery token right: its record may be renewed. */
+export function tokenChecked(record: SessionRecord): void {
+  held.delete(record);
+}
 
 /** The token the session's calls carry; renewed first when it is within the margin of its end. */
 export async function accessTokenFor(session: SessionRecord): Promise<string> {
@@ -192,6 +219,8 @@ class RenewalImpl implements Renewal {
       await hooks.end(reason);
       throw new SessionEnded(reason, this.deps.now() - record.createdAt < RECENT_SIGN_IN_SECONDS * 1000);
     };
+    // A request not yet checked: nothing is decided about its session, not even an ending already known.
+    if (entry.ended !== undefined && held.has(record)) throw new RenewalHeld();
     if (entry.ended !== undefined) return finish(entry.ended);
 
     this.bringUpToDate(entry, record);
@@ -199,6 +228,7 @@ class RenewalImpl implements Renewal {
     const expiresAt = expiryOf(record);
     // Not dated, or not near its end: nothing to do.
     if (expiresAt === undefined || expiresAt - now > RENEWAL_MARGIN_SECONDS * 1000) return record.accessToken;
+    if (held.has(record)) throw new RenewalHeld();
     const expired = expiresAt <= now;
 
     // Nothing to renew with, or a token that may already be spent: the token held is used while it is good, and no longer.

@@ -109,11 +109,12 @@ def test_strip_comments_keeps_line_numbers() -> None:
 
 def test_main_fails_on_a_plant_and_passes_without(tmp_path: Path, monkeypatch) -> None:
     root = _tree(tmp_path, {"ok.tsx": "<h2>Domain model for {name}</h2>\n"})
-    monkeypatch.setattr(ui_words_check, "GLASS_SRC", root)
+    monkeypatch.setattr(ui_words_check, "SHARED_SRC", root)
     assert ui_words_check.main() == 0
     (root / "bad.tsx").write_text("<h2>Target model for {name}</h2>\n", encoding="utf-8")
     assert ui_words_check.main() == 1
 
 
 def test_the_real_glass_has_none() -> None:
-    assert find_banned(ui_words_check.GLASS_SRC) == []
+    # The shared package (the React workspace's source was read here until 0.7.5 slice D3 deleted it).
+    assert find_banned(ui_words_check.SHARED_SRC) == []

@@ -32,6 +32,7 @@ import { SESSION_KEY_PREFIX } from "../../server/sessionStore.js";
 import type { SessionStore } from "../../server/sessionStore.js";
 import { captureOutput } from "../support/capture.js";
 import { everythingIn, idFrom, request, setCookies } from "../support/http.js";
+import { PLAIN_PAGE } from "../support/plainPage.js";
 import { CLIENT_ID, clearsSessionCookie, csrfOf, expectNoSecret, rig, signInAs, stopRigs } from "../support/providerRig.js";
 import type { Person, Rig } from "../support/providerRig.js";
 import { generateSecret } from "../support/secret.js";
@@ -134,7 +135,7 @@ describe("renewal", () => {
     const r = await rig();
     const person = await signInAs(r);
     r.advance(LIFE - MARGIN);
-    const page = await request(r.app).get("/").set("Cookie", person.cookie);
+    const page = await request(r.app).get(PLAIN_PAGE).set("Cookie", person.cookie);
     expect(page.status).toBe(200);
     expect(r.fake.refreshCalls).toBe(1);
     expect((await authOf(r, person))["accessToken"]).toBe(r.fake.issued[1]!.accessToken);
@@ -173,7 +174,7 @@ describe("renewal", () => {
 
     // A page the same way: renewed before it runs, not sent to sign in.
     r.advance(LIFE + 30);
-    const page = await request(r.app).get("/").set("Cookie", person.cookie);
+    const page = await request(r.app).get(PLAIN_PAGE).set("Cookie", person.cookie);
     expect(page.status).toBe(200);
     expect(page.headers["location"]).toBeUndefined();
     expect(r.fake.refreshCalls).toBe(2);
@@ -516,9 +517,11 @@ describe("each refusal ends the session cleanly", () => {
       captured.restore();
     }
 
-    // A page request is sent to sign in again, at the address it came from; a form post, which cannot be asked for again, to the start.
-    expect(page.status).toBe(302);
-    expect(page.headers["location"]).toBe("/session/sign-in?returnTo=%2F_test%2Fecho%3Fx%3D1");
+    // A page request is told its session has ended, with a link to sign in again at the address it came from (the GOV.UK tree's
+    // page, slice SI2); a form post, which cannot be asked for again, is sent to the start.
+    const SIGN_IN_AGAIN = "/session/sign-in?returnTo=%2F_test%2Fecho%3Fx%3D1";
+    expect(page.status).toBe(401);
+    expect(page.text).toContain(`href="${SIGN_IN_AGAIN}"`);
     expect(form.status).toBe(303);
     expect(form.headers["location"]).toBe("/session/sign-in");
     // A script's call is answered 401 in the forwarder's own words, with no redirect.
@@ -552,8 +555,8 @@ describe("each refusal ends the session cleanly", () => {
     expect(r.upstream.calls).toEqual([]);
     expect(r.fake.refreshCalls, "no exchange for a session that is gone").toBe(exchanges);
 
-    // No loop: where the redirect leads is the start of a sign-in at the provider, not the page again.
-    const followed = await request(r.app).get(page.headers["location"] as string);
+    // No loop: where the link leads is the start of a sign-in at the provider, not the page again.
+    const followed = await request(r.app).get(SIGN_IN_AGAIN);
     expect(followed.status).toBe(302);
     expect(new URL(followed.headers["location"] as string).origin + new URL(followed.headers["location"] as string).pathname).toBe(
       `${r.fake.issuer}/protocol/openid-connect/auth`,

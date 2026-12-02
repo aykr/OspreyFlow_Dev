@@ -166,7 +166,7 @@ interface WorldOptions {
   draft_answer?: Canned;
   published_answer?: Canned;
   no_answer?: boolean;
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
   unknownBearer?: boolean;
 }
@@ -1045,16 +1045,8 @@ function listProblems(routesText: string, functionsText: string): string[] {
 }
 
 describe("the tree that serves the page, and the lists that name it", () => {
-  it("TS14: the govuk tree serves it; the Default tree answers it as a path nothing serves and asks nothing; the lists name it", async () => {
+  it("TS14: the govuk tree serves it; the lists name it", async () => {
     expect((await trendsPage(await world({ tree: "govuk" }))).status).toBe(200);
-    const other = await world({ tree: "default" });
-    for (const signed of [true, false]) {
-      const there = signed ? await trendsPage(other) : await request(other.app).get(address());
-      const nowhere = signed ? await getAs(other, NOWHERE) : await request(other.app).get(NOWHERE);
-      expect(there.status).toBe(404);
-      expect(refusalProblems(there, nowhere)).toEqual([]);
-    }
-    expect(other.conduit.calls).toEqual([]);
     const page = PAGES.find((p) => p.path === PATH);
     expect([page?.id, page?.trees]).toEqual(["reports-trends-shown-together", ["govuk"]]);
     expect(listProblems(read(PAGES_DIR, "tree-govuk", "routes.yaml"), read(PAGES_DIR, "FUNCTIONS.yaml"))).toEqual([]);

@@ -31,6 +31,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -140,6 +142,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
             paths = re.findall(r"`([^`]+)`", part)
             words = re.findall(r'"([^"]+)"', part)
             if not (paths and words):
+                continue
+            if react_citation.withdrawn(paths[0]):
                 continue
             source = _find_file(paths[0])
             if source is None:

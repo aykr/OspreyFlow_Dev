@@ -34,9 +34,7 @@ WRITTEN_IN_A_CHECKOUT: tuple[tuple[str, str], ...] = (
     ("Python environment", ".venv/bin/python"),
     ("Python bytecode", "services/api/__pycache__/app.cpython-312.pyc"),
     ("Node packages", "node_modules/react/index.js"),
-    ("the Glass's build", "apps/workspace/dist/index.html"),
-    ("the harness page's build", "apps/harness/dist/index.html"),
-    ("browser-test output", "apps/workspace/test-results/run.json"),
+    ("the page service's build", "apps/pages/dist/server/main.js"),
 )
 
 #: Paths that must stay trackable: an over-broad rule would hide the product itself.
@@ -45,7 +43,7 @@ TRACKED: tuple[str, ...] = (
     "deploy/compose/dev.yaml",
     "config/real_data_exceptions.example.yaml",
     "services/api/app.py",
-    "apps/workspace/src/App.tsx",
+    "apps/pages/server/app.ts",
 )
 
 

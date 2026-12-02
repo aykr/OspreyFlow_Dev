@@ -32,6 +32,7 @@ import { WITHHELD_ITEMS_SENTENCE, WITHHELD_SENTENCE, highestMarking, screenMarki
 import type * as Real from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
+import { DEFAULT_PACK, packTemplateFolders } from "../../server/pack.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
@@ -56,8 +57,14 @@ export const STUB_CONFORMS_TO_THE_PACKAGE: [
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const TREE = join(PAGES_DIR, "tree-govuk");
 
-/** The tree's environment as `server/app.ts` configures it: the tree's folder, autoescape on. */
-const envOver = (folder: string): nunjucks.Environment => new nunjucks.Environment(new nunjucks.FileSystemLoader(folder, { noCache: true }), { autoescape: true });
+/** The pack-neutral pages, searched first on the GOV.UK tree (0.7.5, F4): `views/layout.njk` is the pack's frame. */
+const VIEWS = join(PAGES_DIR, "views");
+/**
+ * The tree's environment as `server/app.ts` configures it: the pack-neutral pages, the design-system pack's templates (its frame and
+ * its components), then the tree's folder; autoescape on.
+ */
+const envOver = (folder: string): nunjucks.Environment =>
+  new nunjucks.Environment(new nunjucks.FileSystemLoader([VIEWS, ...packTemplateFolders(DEFAULT_PACK), folder], { noCache: true }), { autoescape: true });
 const treeEnv = (): nunjucks.Environment => envOver(TREE);
 
 const temps: string[] = [];

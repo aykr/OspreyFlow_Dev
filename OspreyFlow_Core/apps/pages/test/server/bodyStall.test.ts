@@ -25,6 +25,7 @@ import { main } from "../../server/start.js";
 import type { Running } from "../../server/start.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request as pageRequest, TEST_SESSION_SECRET } from "../support/http.js";
+import { PLAIN_PAGE, plainPage } from "../support/plainPage.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { generateSecret } from "../support/secret.js";
 
@@ -93,6 +94,8 @@ async function boot(): Promise<{ port: number; cookie: string; csrf: string }> {
       identityProvider: provider,
       host: "127.0.0.1",
       clock,
+      extraRoutes: plainPage,
+      appearance: null,
       bodyStallMs: STALL_MS,
       sessionEvents: noSessionEvents,
     },
@@ -101,7 +104,7 @@ async function boot(): Promise<{ port: number; cookie: string; csrf: string }> {
   const base = `http://127.0.0.1:${running.port}`;
   const res = await pageRequest(base).get("/session/sign-in");
   const cookie = cookieFrom(res);
-  const page = await pageRequest(base).get("/").set("Cookie", cookie);
+  const page = await pageRequest(base).get(PLAIN_PAGE).set("Cookie", cookie);
   return { port: running.port, cookie, csrf: csrfFromPage(page.text) };
 }
 

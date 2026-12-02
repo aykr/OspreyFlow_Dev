@@ -1,15 +1,15 @@
-"""v0.6.0 is installed fresh (the owner's ruling of 15 November 2026, v0.6.0's item `rf`): no path
+"""v0.7.5 is installed fresh (the owner's ruling of 15 November 2026, v0.7.5's item `rf`): no path
 moves a deployment of an earlier release onto it, and each says so in the same words before anything
 is changed (`harness.fresh_only`).
 
 What a mistake would do, and the case that catches it (rule 12):
-- `ospreyflow update` moving a v0.5.2 deployment onto v0.6.0:
-  `test_update_refuses_to_move_an_earlier_deployment_onto_v060_and_changes_nothing`;
-- an install over a v0.5.2 deployment re-rendering it as v0.6.0:
+- `ospreyflow update` moving a v0.7.0 deployment onto v0.7.5:
+  `test_update_refuses_to_move_an_earlier_deployment_onto_v075_and_changes_nothing`;
+- an install over a v0.7.0 deployment re-rendering it as v0.7.5:
   `test_an_install_over_an_earlier_deployment_is_refused_before_anything_is_written`;
-- the cloud-platform runbook upgrading a namespace that holds v0.5.2:
+- the cloud-platform runbook upgrading a namespace that holds v0.7.0:
   `test_the_cloud_platform_runbook_refuses_a_namespace_holding_an_earlier_release`;
-- any of them refusing what is allowed (a fresh install, a move within v0.6):
+- any of them refusing what is allowed (a fresh install, a move from the baseline):
   `..._allows_...` beside each.
 
 Each runs the real path: `update.apply_update` with `test_update_apply`'s stand-in host,
@@ -35,7 +35,7 @@ from schemas.deployment import OspreyConfig, generated_folder
 from tests.harness.test_update_apply import _Host, _update
 
 CORE = Path(__file__).resolve().parents[3] / "OspreyFlow_Core"
-WORDS = "v0.6.0 is installed fresh;"
+WORDS = "v0.7.5 is installed fresh;"
 
 
 # --- the rule ------------------------------------------------------------------------------------
@@ -44,14 +44,14 @@ WORDS = "v0.6.0 is installed fresh;"
 @pytest.mark.parametrize(
     ("installed", "installing", "refused"),
     [
-        ("v0.5.2", "v0.6.0", True),
-        ("v0.4.1", "v0.6.0", True),
-        (None, "v0.6.0", True),  # rendered before releases were stamped
-        ("dev-abc1234", "v0.6.0", True),  # a checkout before VERSION, so earlier
-        ("v0.5.2", "v0.6.0-dev", True),  # v0.6.0's own code, unreleased
-        ("v0.6.0", "v0.6.1", False),
-        ("v0.6.0-dev", "v0.6.0", False),
-        ("v0.5.1", "v0.5.2", False),  # before v0.6.0 nothing changes
+        ("v0.7.0", "v0.7.5", True),
+        ("v0.6.1", "v0.7.5", True),
+        (None, "v0.7.5", True),  # rendered before releases were stamped
+        ("dev-abc1234", "v0.7.5", True),  # a checkout before VERSION, so earlier
+        ("v0.7.0", "v0.7.5-dev", True),  # v0.7.5's own code, unreleased
+        ("v0.7.5", "v0.7.6", False),
+        ("v0.7.5-dev", "v0.7.5", False),
+        ("v0.6.1", "v0.7.0", False),  # before v0.7.5 nothing changes
     ],
 )
 def test_the_rule(installed: str | None, installing: str, refused: bool) -> None:
@@ -64,26 +64,26 @@ def test_the_rule(installed: str | None, installing: str, refused: bool) -> None
 # --- ospreyflow update ---------------------------------------------------------------------------
 
 
-def test_update_refuses_to_move_an_earlier_deployment_onto_v060_and_changes_nothing(
+def test_update_refuses_to_move_an_earlier_deployment_onto_v075_and_changes_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    fake = _Host(tmp_path, version="v0.5.2")
-    fake.release_tag = "v0.6.0"
+    fake = _Host(tmp_path, version="v0.7.0")
+    fake.release_tag = "v0.7.5"
     before = {p.name: p.read_bytes() for p in fake.directory.iterdir() if p.is_file()}
     assert _update(fake) == 1
     said = capsys.readouterr().err
-    assert WORDS in said and "v0.5.2" in said, said
+    assert WORDS in said and "v0.7.0" in said, said
     assert [a for a in fake.actions if not a.startswith("find ")] == [], (
         "the release looked up, and nothing pulled, backed up or started"
     )
     assert {p.name: p.read_bytes() for p in fake.directory.iterdir() if p.is_file()} == before
 
 
-def test_update_allows_a_move_within_v06(
+def test_update_allows_a_move_from_the_baseline(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    fake = _Host(tmp_path, version="v0.6.0")
-    fake.release_tag = "v0.6.1"
+    fake = _Host(tmp_path, version="v0.7.5")
+    fake.release_tag = "v0.7.6"
     _update(fake)
     assert WORDS not in capsys.readouterr().err
 
@@ -102,7 +102,7 @@ def _install(
         calls.append(stage)
         return ""
 
-    monkeypatch.setattr(rendering, "release_version", lambda _c: "v0.6.0")
+    monkeypatch.setattr(rendering, "release_version", lambda _c: "v0.7.5")
     monkeypatch.setattr(apply, "_run", run)
     monkeypatch.setattr(apply, "answer_localhost_with_loopback", lambda: None)
     monkeypatch.setattr(apply, "ALL_CHECKS", [SimpleNamespace(check=lambda _c: passed("ports"))])
@@ -138,23 +138,23 @@ def _install(
 def test_an_install_over_an_earlier_deployment_is_refused_before_anything_is_written(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    code, calls, out_dir = _install(tmp_path, monkeypatch, installed="v0.5.2")
+    code, calls, out_dir = _install(tmp_path, monkeypatch, installed="v0.7.0")
     assert code != 0
     said = capsys.readouterr()
     assert WORDS in said.out + said.err, said
     assert calls == [], "nothing built or started"
     assert (out_dir / "deployment.env").read_text() == (
-        "OSPREY_RELEASE_VERSION=v0.5.2\nOSPREY_POSTGRES_PASSWORD=kept-secret\n"
+        "OSPREY_RELEASE_VERSION=v0.7.0\nOSPREY_POSTGRES_PASSWORD=kept-secret\n"
     ), "the deployment's own files untouched"
     assert sorted(p.name for p in out_dir.iterdir()) == ["deployment.env"]
 
 
-def test_an_install_allows_a_fresh_folder_and_a_v06_deployment(
+def test_an_install_allows_a_fresh_folder_and_a_v075_deployment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     code, _calls, _out = _install(tmp_path / "fresh", monkeypatch, installed=None)
     assert code == 0
-    code, _calls, _out = _install(tmp_path / "again", monkeypatch, installed="v0.6.0")
+    code, _calls, _out = _install(tmp_path / "again", monkeypatch, installed="v0.7.5")
     assert code == 0
     assert WORDS not in capsys.readouterr().err
 
@@ -163,10 +163,10 @@ def test_an_install_allows_a_fresh_folder_and_a_v06_deployment(
 
 
 def _install_md(monkeypatch: pytest.MonkeyPatch) -> str:
-    """INSTALL.md as v0.6.0 renders it (the render's version stood in)."""
+    """INSTALL.md as v0.7.5 renders it (the render's version stood in)."""
     import harness.render as rendering
 
-    monkeypatch.setattr(rendering, "release_version", lambda _c: "v0.6.0")
+    monkeypatch.setattr(rendering, "release_version", lambda _c: "v0.7.5")
     raw = yaml.safe_load((FIXTURES / "poc.yaml").read_text(encoding="utf-8"))
     return render(OspreyConfig.model_validate(raw), resolver=_resolver).artefacts["INSTALL.md"]
 
@@ -209,15 +209,15 @@ def _run_check(
 def test_the_cloud_platform_runbook_refuses_a_namespace_holding_an_earlier_release(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    done = _run_check(tmp_path, monkeypatch, release=True, version="v0.5.2")
+    done = _run_check(tmp_path, monkeypatch, release=True, version="v0.7.0")
     assert done.returncode != 0
-    assert WORDS in done.stderr and "v0.5.2" in done.stderr, done.stderr
+    assert WORDS in done.stderr and "v0.7.0" in done.stderr, done.stderr
     text = _install_md(monkeypatch)
     assert text.index("harness.fresh_only") < text.index("## 2."), "before anything is changed"
 
 
-@pytest.mark.parametrize(("release", "version"), [(False, ""), (True, "v0.6.0")])
-def test_the_cloud_platform_runbook_allows_a_fresh_namespace_and_a_v06_one(
+@pytest.mark.parametrize(("release", "version"), [(False, ""), (True, "v0.7.5")])
+def test_the_cloud_platform_runbook_allows_a_fresh_namespace_and_a_v075_one(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, release: bool, version: str
 ) -> None:
     done = _run_check(tmp_path, monkeypatch, release=release, version=version)

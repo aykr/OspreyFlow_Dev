@@ -180,19 +180,11 @@ const sourcesUnder = (root: string): string[] => readdirSync(root, { recursive: 
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
-  it("GV17: the Matrix's rows and the default label have one home, the shared package; no copy or relative import is left in the workspace", () => {
-    const workspace = join(CORE, "apps", "workspace", "src");
-    const files = sourcesUnder(workspace);
-    expect(files.filter((f) => /(^|\/)matrixRows(\.test)?\.ts$/.test(f))).toEqual([]);
-    expect(files.filter((f) => /from\s+["'][^"']*matrixRows["']/.test(read(workspace, f)))).toEqual([]);
-    expect(files.filter((f) => /^\s*(?:export\s+)?function\s+defaultLabel\b/m.test(read(workspace, f)))).toEqual([]);
+  it("GV17: the Matrix's rows and the default label have one home, the shared package (the React workspace that also held them went in 0.7.5 slice D3)", () => {
     expect(read(CORE, "packages", "glass-shared", "src", "matrix", "matrixRows.ts")).toMatch(/export function entityRows\(\s*graph: WorkingSetGraph,\s*label: \(node: Node\) => string/);
     // The server bundles no graph library: the page's rows come from lists, through the same row shape (the shared package's own test).
     expect(read(PAGES_DIR, "server", "views", "matrixWords.ts")).not.toMatch(/graphology|matrixGraph/);
     expect(read(CORE, "packages", "glass-shared", "src", "canvas", "defaultLabel.ts")).toMatch(/export function defaultLabel\(node: Node\): string/);
-    // The workspace keeps its own label choice, and names its Matrix's rows through it.
-    expect(read(workspace, "canvas", "labelChoices.ts")).toMatch(/export \{ defaultLabel \} from "@ospreyflow\/glass-shared";/);
-    expect(read(workspace, "matrix", "MatrixView.tsx")).toMatch(/entityRows\(graph, nodeLabel/);
     // The moved functions, behaviour unchanged: a node with no name falls back to its id in the workspace's rule alone.
     const nameless = { id: "n-1", type: "Person", properties: {}, provenance: { state: "asserted", sources: [], first_seen: "2026-01-01T00:00:00Z" }, handling: { classification: "OFFICIAL", handling_code: "P", originator: "u", owning_unit: "u" }, audit: { created_at: "2026-01-01T00:00:00Z", created_by: "x" } } as never;
     expect(defaultLabel(nameless)).toBe("n-1");

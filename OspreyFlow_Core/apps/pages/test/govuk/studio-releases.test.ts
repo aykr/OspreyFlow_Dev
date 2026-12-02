@@ -635,10 +635,10 @@ describe("Releases on the GOV.UK tree: what that tree adds", () => {
   it("SR16: the page is the GOV.UK tree's: its layout, its heading, and no Default class; every control is labelled", async () => {
     const w = await make();
     const res = await w.get(PAGE);
-    expect(res.text).toMatch(/<html lang="en-GB" data-tree="govuk">/);
-    expect(res.text).toContain("<title>Ingest Studio · Releases · OspreyFlow</title>");
+    expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
+    expect(res.text).toContain("<title>Ingest Studio · Releases</title>");
     // The layout's own header (its sign-out) is stream Q's; the page itself, in `main`, has no Default class.
-    const main = /<main id="main"[^>]*>([\s\S]*)<\/main>/.exec(res.text)?.[1] ?? "";
+    const main = /<main\b[^>]*\bid="main"[^>]*>([\s\S]*)<\/main>/.exec(res.text)?.[1] ?? "";
     expect(main).toContain("Export");
     expect(main).not.toMatch(/class="(?:btn|caption|label|input|tabs)\b/);
     for (const control of res.text.match(/<(?:select|input(?![^>]*type="hidden"))\b[^>]*>/g) ?? []) {

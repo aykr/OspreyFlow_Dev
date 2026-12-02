@@ -51,6 +51,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests import react_citation
+
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
 CORE = ROOT / "OspreyFlow_Core"
@@ -90,7 +92,6 @@ EXPECTED_IDS = [f"AS{n}" for n in range(1, 43)]
 JOURNEYS = ["A13", "A14", "A15"]
 ROW = "assessment-export"
 ROW_NAME = "Assessment and export"
-ROW_WHERE = "apps/workspace/src/assessment/, apps/workspace/src/export/"
 
 #: Each model the page reads, and the file it is defined in.
 MODELS: dict[str, Path] = {
@@ -346,6 +347,8 @@ def citation_problems(data: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for row_id, cells in rows_of(section_of(data["spec_08"])).items():
         for path, words in cited(cells[1]):
+            if react_citation.withdrawn(path):
+                continue
             source = _find_file(path)
             if source is None:
                 found.append(f"{row_id} cites {path}, which is not a file")
@@ -369,8 +372,8 @@ def function_problems(data: dict[str, Any]) -> list[str]:
         found.append(f"the {ROW} row has the route {row['route']!r}, not {PATH}: AE3's chart makes the function whole")
     if row["status"] != "planned":
         found.append(f"the {ROW} row's status is {row['status']!r}, not planned")
-    if row["name"] != ROW_NAME or row["where"] != ROW_WHERE:
-        found.append(f"the {ROW} row's name or where has moved: only its scenario is this slice's to fill")
+    if row["name"] != ROW_NAME:
+        found.append(f"the {ROW} row's name has moved: only its scenario is this slice's to fill")
     return found
 
 
@@ -608,7 +611,7 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("a chart case retitled", _replace("chart_test", 'it("AS38: ', 'it("AS83: '), scenario_problems, "titled AS38"),
     ("a chart row naming the export's test", _in_section("| `chart-export.test.ts` | GOV.UK |\n| AS35", "| `assessment-export.test.ts` | GOV.UK |\n| AS35"), scenario_problems, "AS34 names no page test"),
     ("the gate-first sentence left out", _in_section("**the gate first, then the picture**", "the picture, then the gate"), prose_problems, "the gate before the picture"),
-    ("the row's where moved", _row(ROW, where="apps/workspace/src/assessment/"), function_problems, "has moved"),
+    ("the row's name moved", _row(ROW, name="Another function"), function_problems, "has moved"),
     ("the page's path listed twice", lambda d: d["routes"].append(PATH), route_problems, "not once"),
     ("the page's path left out of the list", lambda d: d["routes"].remove(PATH), route_problems, "not once"),
     ("the page at another path", _replace("page_module", f'path: "{PATH}"', 'path: "/assessment"'), module_problems, "its path"),

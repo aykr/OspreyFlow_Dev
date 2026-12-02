@@ -12,6 +12,7 @@ import type { TestClock } from "./clock.js";
 import { fakeProvider } from "./fakeProvider.js";
 import type { FakeProviderOptions } from "./fakeProvider.js";
 import { TEST_SESSION_SECRET } from "./http.js";
+import { plainPage } from "./plainPage.js";
 
 export interface Built {
   app: Express;
@@ -39,7 +40,7 @@ export interface BuildOptions {
   assets?: { dir: string; manifest: AssetManifest };
   /** Pages in the route-module convention (ADR-152 decision 6), registered behind the session and the anti-forgery check. */
   pages?: readonly PageModule[];
-  /** The tree the service serves (`OSPREY_PAGES_TREE`): the default tree when left out. */
+  /** The tree the service serves (`OSPREY_PAGES_TREE`): the GOV.UK tree, the only one, when left out. */
   tree?: PagesTree;
   /** Extra template folders, searched after the tree's: the foundation's throw-away fixture page lives in one. */
   viewDirs?: readonly string[];
@@ -79,6 +80,7 @@ export function build(options: BuildOptions = {}): Built {
       router.all("/_test/echo", (_req, res) => {
         res.status(200).type("text/plain").send("accepted");
       });
+      plainPage(router);
       options.routes?.(router);
     },
   });

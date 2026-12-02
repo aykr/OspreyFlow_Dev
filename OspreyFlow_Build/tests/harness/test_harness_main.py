@@ -30,18 +30,17 @@ def test_every_named_subcommand_resolves_to_a_module_carrying_main() -> None:
         )
 
 
-def test_no_subcommand_starts_no_server_and_points_to_the_install_page(
+def test_no_subcommand_starts_nothing_and_points_to_the_command(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """ADR-114 decision 3 ("Remove them outright"): the Set-up console no longer listens for good.
-    No subcommand — or only the webapp's own flags — is a refusal naming the guided install page,
-    and the webapp is never started."""
-    started: list[object] = []
-    with patch("harness.webapp.main", lambda argv: started.append(argv) or 0):
-        assert main([]) == 2
-        assert main(["--host", "127.0.0.1", "--port", "7217"]) == 2
-    assert started == []
-    assert "ospreyflow install --gui" in capsys.readouterr().err
+    """ADR-114 decision 3 ("Remove them outright"): the Set-up console no longer listens, and the
+    guided install page that replaced it went with R12 (the owner's ruling of 2 December 2026). No
+    subcommand, or only the old console's flags, is a refusal naming the command-line install."""
+    assert main([]) == 2
+    assert main(["--host", "127.0.0.1", "--port", "7217"]) == 2
+    said = capsys.readouterr().err
+    assert "ospreyflow install" in said
+    assert "--gui" not in said
 
 
 def test_an_unknown_subcommand_is_named_and_refused() -> None:

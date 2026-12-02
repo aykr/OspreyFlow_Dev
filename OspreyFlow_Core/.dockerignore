@@ -86,10 +86,6 @@ graphify-out
 .playwright-mcp
 .impeccable
 Claude outputs
-apps/workspace/dist
-apps/workspace/test-results
-apps/workspace/playwright-report
-apps/workspace/.env.local
 
 # --- Deployment and harness scaffolding not needed inside a service image ------
 # `deploy/generated/` is rendered deployment output (`python -m harness.render`) and is

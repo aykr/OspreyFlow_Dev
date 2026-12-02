@@ -83,7 +83,10 @@ function filterOnlyRoute(): Express {
       res.status(404).send("Not found");
       return;
     }
-    res.sendFile(resolve(dir, rest));
+    // `dotfiles: "allow"`: `send` refuses any path with a dot-folder in it, and the test's own folder may be under one (a `TMPDIR` in
+    // `~/.cache`, as `d246_ns.sh` sets it): the planted route must be able to leak wherever the folder is, or the control proves
+    // nothing (review W2, 2 December 2026).
+    res.sendFile(resolve(dir, rest), { dotfiles: "allow" });
   });
   return app;
 }
