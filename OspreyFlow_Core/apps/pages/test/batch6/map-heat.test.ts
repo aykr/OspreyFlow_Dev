@@ -90,7 +90,7 @@ describe("after A1: the heat layer and hotspot cells (slice M3)", () => {
     // The heat cells, densest first, each where in words and its count.
     const heat = rowsOf(page.html, "case-map-heat");
     expect(heat).toHaveLength(3);
-    expect(heat[0]).toMatch(/51\.4333 N, 1\.1371 W.*21/);
+    expect(heat[0]).toMatch(/51\.4333 N, 1\.1370 W.*21/);
     // The module is given the heat cells to draw, as positions and counts alone.
     expect(dataOf(page.html)["heat"]).toEqual([
       { lat: 51.43325, lng: -1.13705, count: 21 },

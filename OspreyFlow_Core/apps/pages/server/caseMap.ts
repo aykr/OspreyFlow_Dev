@@ -43,11 +43,13 @@ import type { Request, Response } from "express";
 import { PLACE_ZOOM } from "@ospreyflow/glass-shared";
 
 import { SessionEnded } from "./accessToken.js";
+import { heatPart } from "./caseMapHeat.js";
+import type { HeatPart } from "./caseMapHeat.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { MAP_CHOOSE_WORDS } from "./views/batch6MapWords.js";
+import { MAP_CHOOSE_WORDS, MAP_HEAT_WORDS } from "./views/batch6MapWords.js";
 import { viewsPart } from "./views/caseViewsWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { CASE_MAP_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
@@ -72,8 +74,10 @@ class Unreadable extends Error {}
 
 /** The data block's JSON (decision 1): the places, the links among them by place index (GG5f), the basemap's local source, the worker,
  * the chosen centre (GG5d1) and the words; no `<` can end the element. Built from this render's own reads, never kept. */
-function pageData(places: readonly Place[], links: readonly DrawnLink[], basemap: string | null, worker: string, centre: { lat: number; lng: number; zoom: number } | null): string {
-  return JSON.stringify({ page: "case-map", basemap, worker, centre, places, links, words: MODULE_WORDS }).replace(/</g, "\\u003c");
+function pageData(places: readonly Place[], links: readonly DrawnLink[], basemap: string | null, worker: string, centre: { lat: number; lng: number; zoom: number } | null, heat?: HeatPart): string {
+  // The heat layer's cells (0.7.5 batch 6, slice M3), as positions and counts alone: never a bin's id.
+  const cells = heat?.heat !== undefined && "cells" in heat.heat ? { heat: heat.heat.cells } : {};
+  return JSON.stringify({ page: "case-map", basemap, worker, centre, places, links, ...cells, words: MODULE_WORDS }).replace(/</g, "\\u003c");
 }
 
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -170,7 +174,8 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
   const find = req.query["find"];
   const atField = req.query["at"];
   const nameField = req.query["name"];
-  if (!plain(caseId) || !plain(viewId) || !optional(find) || !optional(atField) || !optional(nameField)) return notFound(res);
+  const cellField = req.query["cell"];
+  if (!plain(caseId) || !plain(viewId) || !optional(find) || !optional(atField) || !optional(nameField) || !optional(cellField)) return notFound(res);
   const at = atField === undefined ? undefined : atOf(atField, nameField);
   const toCase = caseHref(caseId);
   const unreadable = (status = 502): void => void res.status(status).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "unreadable", toCase }));
@@ -234,9 +239,14 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
     // The links (GG5f): every one listed, only those between two places drawn, from this render's own read of the view.
     const links = linksOf(opened.nodes, opened.edges, indexOf);
     const worker = (res.locals["assetIfBuilt"] as (name: string) => string)("modules/map/worker.js");
-    // 5. The place search and the gazetteers (GG5d1).
+    // 5. The heat layer and the hotspot cells (0.7.5 batch 6, slice M3): asked only once the analytics fix A1 is in.
+    const mapHref = caseMapHref(caseId, viewId);
+    const heat = await heatPart(call, caseId, opened.nodes.map((n) => n.id), places, indexOf, cellField, (cell) => (cell === undefined ? mapHref : mapHref + "&cell=" + String(cell)), () => {
+      throw new Ended();
+    });
+    // 6. The place search and the gazetteers (GG5d1).
     const search = await placesPart(call, caseId, viewId, find);
-    const centre = at === undefined ? null : { lat: at.lat, lng: at.lng, zoom: PLACE_ZOOM };
+    const centre = heat.chosen !== undefined ? { ...heat.chosen.centre, zoom: PLACE_ZOOM } : at === undefined ? null : { lat: at.lat, lng: at.lng, zoom: PLACE_ZOOM };
     const flash = req.session.caseMapSaid;
     let said: { said: string; refused: boolean } | undefined;
     if (flash !== undefined && flash.caseId === caseId && flash.viewId === viewId) {
@@ -258,8 +268,9 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       said,
       centredOn: at === undefined ? undefined : PLACES_WORDS.centredOn(at.name),
       badAt: atField !== undefined && at === undefined ? PLACES_WORDS.badAt : undefined,
+      heat,
     };
-    res.render("case-map", context(CASE_MAP_WORDS.title(opened.name), view, { pageData: pageData(places, links.drawn, basemap, worker, centre), draws: true }));
+    res.render("case-map", context(CASE_MAP_WORDS.title(opened.name), view, { heatWords: MAP_HEAT_WORDS, pageData: pageData(places, links.drawn, basemap, worker, centre, heat), draws: true }));
   } catch (error) {
     if (error instanceof Ended) return ended();
     if (error instanceof Unreadable) return unreadable();
