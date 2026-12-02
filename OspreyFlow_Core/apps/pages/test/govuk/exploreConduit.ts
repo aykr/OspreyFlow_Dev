@@ -242,6 +242,15 @@ export async function exploreConduit(options: ExploreConduitOptions): Promise<Ex
 
   const respond = (method: string, url: string, headers: IncomingHttpHeaders, raw: string): Canned | undefined => {
     const [path, search = ""] = url.split("?") as [string, string?];
+    // Batch 2 (REQ-065): the reader's own rights, as the real route answers them (`GET /v1/me/rights`, signed in, no level), for the
+    // Inspector's neighbourhood risk and the frame's places.
+    if (path === "/v1/me/rights") {
+      if (method !== "GET") return { status: 405, body: { detail: "Method Not Allowed" } };
+      const bearer = headers.authorization;
+      const who = bearer?.startsWith("Bearer ") ? options.readers.find((r) => r.token === bearer.slice("Bearer ".length)) : undefined;
+      if (!who) return { status: 401, body: { detail: "Not authenticated" } };
+      return { status: 200, body: { rights: [...who.rights].sort() } };
+    }
     const explore = EXPLORE.exec(path);
     const posted = CASE_POST.exec(path);
     let route: RouteName;

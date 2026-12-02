@@ -105,6 +105,15 @@ export const EXPLORE_WORDS = {
   busiestDays: "busiest days",
   mostConnected: "most connected",
   busiest: "busiest",
+  // REQ-065 (batch 2; the owner's R24): an item opened in the Inspector, from the page's own read of it.
+  inspector: "Inspector",
+  inspectorName: "Name",
+  inspectorType: "Type",
+  inspectorMarking: "Marking",
+  inspectorLinks: "Links to items you can see",
+  notAmong: "That item is not among those Explore shows you here.",
+  closeInspector: "Close the Inspector",
+  riskOf: "Neighbourhood risk",
   nodeRow: (label: string, type: string, degree: number): string => `${label} · ${type} · ${plural(degree, "link", "links")}`,
   linkRow: (from: string, to: string, caption: string): string => `${from} → ${to} · ${caption}`,
   dayRow: (iso: string, count: number): string => `${WEEKDAYS[dateOf(iso).getUTCDay()] as string} ${dayWords(dateOf(iso))} · ${plural(count, "event", "events")}`,
@@ -246,11 +255,22 @@ function rankingOf<R>(body: unknown, model: "RankedNodes" | "RankedLinks" | "Bus
   if (rows.length > 0 && body["offset"] + rows.length > body["total"]) return undefined;
   return { rows, total: body["total"], offset: body["offset"], computed_at: body["computed_at"] };
 }
-export const rankedNodesOf = (body: unknown, offset: number): Ranking<string> | undefined =>
+/** A ranked item (batch 2, REQ-065): its row's words, and what the Inspector shows of it, from the route's own answer. Its id is the
+ * product's own item id, put in an address alone, never drawn. */
+export interface NodeRow {
+  text: string;
+  node: SeenNode;
+  degree: number;
+  marking: string | null;
+}
+export const rankedNodesOf = (body: unknown, offset: number): Ranking<NodeRow> | undefined =>
   rankingOf(body, "RankedNodes", "nodes", offset, (item) => {
     if (!isObject(item) || !has(item, "RankedNode") || !isCount(item["degree"])) return undefined;
     const node = nodeOf(item["node"]);
-    return node && EXPLORE_WORDS.nodeRow(node.label, node.type, item["degree"]);
+    if (!node) return undefined;
+    const handling = (item["node"] as Record<string, unknown>)["handling"];
+    const marking = isObject(handling) && isText(handling["classification"]) ? handling["classification"] : null;
+    return { text: EXPLORE_WORDS.nodeRow(node.label, node.type, item["degree"]), node, degree: item["degree"], marking };
   });
 export const rankedLinksOf = (body: unknown, offset: number): Ranking<string> | undefined =>
   rankingOf(body, "RankedLinks", "links", offset, (item) => {
@@ -353,24 +373,28 @@ export interface ExploreState {
   type: string | null;
   more: Block | null;
   offset: number;
+  /** REQ-065: the item opened in the Inspector, by its own id; `null` for none. */
+  item?: string | null;
 }
 
 export const caseHref = (caseId: string): string => `/cases?case=${encodeURIComponent(caseId)}`;
 /** The pathfinder's page of the case (slice GG4g2). */
 export const pathsPageHref = (caseId: string): string => `/cases/paths?case=${encodeURIComponent(caseId)}`;
-export const exploreHref = (state: { caseId: string; type: string | null; more?: Block | null; offset?: number }, anchor: string): string => {
+export const exploreHref = (state: { caseId: string; type: string | null; more?: Block | null; offset?: number; item?: string | null }, anchor: string): string => {
   const params = new URLSearchParams({ case: state.caseId });
   if (state.type !== null) params.set("type", state.type);
   if (state.more) {
     params.set("more", state.more);
     params.set("offset", String(state.offset ?? 0));
   }
+  if (state.item) params.set("item", state.item);
   return `/cases/explore?${params.toString()}#${anchor}`;
 };
 
 export interface RankingView {
   said: string;
-  rows: string[];
+  /** Each row's words, and for an item the address that opens it in the Inspector (REQ-065). */
+  rows: { text: string; href: string | null }[];
   start: number;
   next: { href: string; text: string } | null;
   first: { href: string; text: string } | null;
@@ -378,8 +402,10 @@ export interface RankingView {
 }
 
 /** A ranking's sentence and its links, from the route's own total and offset (rule 2: a page never passes for the whole). */
-export function rankingView(read: Ranking<string>, state: ExploreState, block: Block, anchor: string, size: number, what: string, heading: string, noun: string): RankingView {
-  const { rows, total, offset } = read;
+export function rankingView(read: Ranking<string | NodeRow>, state: ExploreState, block: Block, anchor: string, size: number, what: string, heading: string, noun: string): RankingView {
+  const { total, offset } = read;
+  const here = { caseId: state.caseId, type: state.type, more: state.more, offset: state.offset };
+  const rows = read.rows.map((row) => (typeof row === "string" ? { text: row, href: null } : { text: row.text, href: exploreHref({ ...here, item: row.node.id }, "inspector") }));
   const pageAt = (at: number | null): string => exploreHref({ caseId: state.caseId, type: state.type, more: at === null ? null : block, offset: at ?? 0 }, anchor);
   const end = offset + rows.length;
   let said: string;
@@ -415,7 +441,7 @@ export interface ExploreView {
 
 export function exploreView(
   state: ExploreState,
-  read: { holds: Holds; top: Ranking<string>; type: Ranking<string> | null; links: Ranking<string>; days: Ranking<string>; groups: GroupsRead; news: News },
+  read: { holds: Holds; top: Ranking<NodeRow>; type: Ranking<NodeRow> | null; links: Ranking<string>; days: Ranking<string>; groups: GroupsRead; news: News },
 ): ExploreView {
   return {
     kind: "explore",

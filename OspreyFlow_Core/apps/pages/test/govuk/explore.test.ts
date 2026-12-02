@@ -120,6 +120,10 @@ function holdsProblems(html: string, expected: { entities: [string, string][]; l
 const textOf2 = (html: string): string => mainText(`<main>${html}</main>`);
 
 /** A ranking block: its sentence, its rows in order, its links (EX2 to EX4). */
+/** The block's own links: the paging and the types, never an item of a ranking (batch 2, REQ-065: each item is a link that opens it
+ * in the Inspector). */
+const blockLinks = (block: string): { text: string; href: string }[] => linksOf(`<main>${block}</main>`).filter((l) => !l.href.includes("item="));
+
 function rankingProblems(block: string, expected: { said: string; rows: string[]; start: number; next: string | null; first: string | null }): string[] {
   const found: string[] = [];
   const words = paragraphsOf(block);
@@ -171,7 +175,10 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     expect(inspector).toContain("<h2 id=\"inspector-heading\">Inspector</h2>");
     expect(inspector).toContain("Ashby Packaging");
     expect(inspector).toContain("Supplier");
-    expect(inspector).toMatch(/Links to items you can see<\/dt>\s*<dd[^>]*>3,200</);
+    // The same figure the ranking's row says: the route's own degree, of items the reader can see.
+    const row = /Ashby Packaging · Supplier · ([\d,]+) links/.exec(strip(res.text))?.[1];
+    expect(row).toBeDefined();
+    expect(inspector).toMatch(new RegExp(`Links to items you can see</dt>\\s*<dd[^>]*>${row}<`));
     expect(inspector).toContain(`href="/cases/explore?case=${CASE}#top"`);
   });
 
@@ -264,12 +271,12 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     const small = await world({ cases: [routeCase({ id: CASE })] });
     const all = await getAs(small, pageOf(CASE));
     expect(paragraphsOf(sectionOf(all.text, "top"))).toContain("All 7 shown.");
-    expect(linksOf(`<main>${sectionOf(all.text, "top")}</main>`)).toEqual([]);
+    expect(blockLinks(sectionOf(all.text, "top"))).toEqual([]);
     // Past the total: the route is asked and what it sends is said, with no next link.
     const past = await getAs(w, pageOf(CASE, "&more=top&offset=5000"));
     expect(past.status).toBe(200);
     expect(paragraphsOf(sectionOf(past.text, "top"))).toContain("None past the first 3,204.");
-    expect(linksOf(`<main>${sectionOf(past.text, "top")}</main>`).map((l) => l.text)).toEqual(["Show the first 10 most connected"]);
+    expect(blockLinks(sectionOf(past.text, "top")).map((l) => l.text)).toEqual(["Show the first 10 most connected"]);
   });
 
   it("EX4: by entity type each type is a link; one opened asks its type with limit 5, draws its five most connected, and pages the same way", async () => {
@@ -296,14 +303,14 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       }),
     ).toEqual([]);
     // The opened type is said, not linked; another type's link still opens it.
-    expect(linksOf(`<main>${block}</main>`).map((l) => l.text)).toEqual(["Endpoint · 2", "Site · 1", "Supplier · 1", "Show the next 5 most connected of Order"]);
+    expect(blockLinks(block).map((l) => l.text)).toEqual(["Endpoint · 2", "Site · 1", "Supplier · 1", "Show the next 5 most connected of Order"]);
     w.conduit.calls.splice(0);
     const paged = await getAs(w, pageOf(CASE, "&type=Order&more=type&offset=5"));
     expect(calls(w.conduit)).toEqual(READS(CASE, { type: "Order", typeOffset: 5 }));
     expect(paragraphsOf(sectionOf(paged.text, "types"))).toContain("Most connected 6 to 10 of 3,200.");
     // Paging another block keeps the opened type, at its first page.
     const top = await getAs(w, pageOf(CASE, "&type=Order"));
-    expect(linksOf(`<main>${sectionOf(top.text, "top")}</main>`)[0]?.href).toBe(`${pageOf(CASE)}&type=Order&more=top&offset=10#top`);
+    expect(blockLinks(sectionOf(top.text, "top"))[0]?.href).toBe(`${pageOf(CASE)}&type=Order&more=top&offset=10#top`);
   });
 
   it("EX5: busiest links name both ends from the ranking's own source and target, the type in words and the count by what it counts", async () => {
@@ -498,10 +505,15 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       expect(scriptsOffProblems(res.text), extra).toEqual([]);
     }
     const res = await getAs(w, pageOf(CASE));
+    // Batch 2 (REQ-065): the ten most connected, each a link that opens it in the Inspector, come first in the page's order.
+    const items = linksOf(`<main>${sectionOf(res.text, "top")}</main>`).filter((l) => l.href.includes("item=")).map((l) => `a: ${l.text}`);
+    expect(items).toHaveLength(10);
     expect(focusable(res.text).map((s) => `${s.tag}: ${s.text}`)).toEqual([
       "a: Skip to main content",
+      ...GLASS_PLACE_STOPS,
       "button: Sign out",
       "a: Your account",
+      ...items,
       "a: Show the next 10 most connected",
       "a: Order · 3,200",
       "a: Endpoint · 2",

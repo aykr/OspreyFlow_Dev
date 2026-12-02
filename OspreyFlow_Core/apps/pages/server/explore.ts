@@ -37,8 +37,9 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { refusalWords } from "./views/studioWords.js";
-import { BLOCKS, EXPLORE_WORDS, RANKING_PAGE, TYPE_PAGE, busiestDaysOf, caseHref, exploreView, groupsOf, holdsOf, newsOf, rankedLinksOf, rankedNodesOf } from "./views/exploreWords.js";
-import type { Block, ExploreState, GroupsRead, Ranking } from "./views/exploreWords.js";
+import { BLOCKS, EXPLORE_WORDS, RANKING_PAGE, TYPE_PAGE, busiestDaysOf, caseHref, exploreHref, exploreView, formatNumber, groupsOf, holdsOf, newsOf, rankedLinksOf, rankedNodesOf } from "./views/exploreWords.js";
+import type { Block, ExploreState, GroupsRead, NodeRow, Ranking } from "./views/exploreWords.js";
+import { riskLink } from "./views/riskWords.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -47,20 +48,22 @@ interface Settings {
 
 const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== "..";
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
-const KEYS = new Set(["case", "type", "more", "offset"]);
+const KEYS = new Set(["case", "type", "more", "offset", "item"]);
 
 /** Where the page is, from its query; `undefined` for a query the page does not take. */
 export function stateOf(query: Request["query"]): ExploreState | undefined {
   if (Object.keys(query).some((key) => !KEYS.has(key))) return undefined;
-  const { case: caseId, type, more, offset } = query;
+  const { case: caseId, type, more, offset, item } = query;
   if (!plain(caseId)) return undefined;
+  // REQ-065: an item's own id, once, plain (no slash, at most 200 characters); anything else is not an address the page takes.
+  if (item !== undefined && (!plain(item) || item.includes("/") || item.length > 200)) return undefined;
   // A type the route would refuse (`Query(max_length=100)`) is not one the page takes, so it is never asked.
   if (type !== undefined && (!plain(type) || type.length > 100)) return undefined;
   if ((more === undefined) !== (offset === undefined)) return undefined;
   if (more !== undefined && !BLOCKS.includes(more as Block)) return undefined;
   if (offset !== undefined && (typeof offset !== "string" || !/^\d{1,9}$/.test(offset))) return undefined;
   if (more === "type" && type === undefined) return undefined;
-  return { caseId, type: type ?? null, more: (more as Block | undefined) ?? null, offset: offset === undefined ? 0 : Number(offset) };
+  return { caseId, type: type ?? null, more: (more as Block | undefined) ?? null, offset: offset === undefined ? 0 : Number(offset), item: (item as string | undefined) ?? null };
 }
 
 type Outcome = { status: number; body: unknown } | "refused" | "ended" | "unreadable";
@@ -122,13 +125,33 @@ async function exploreGet(req: Request, res: Response): Promise<void> {
   const body = (name: string): unknown => got[name]?.body;
   const holds = holdsOf(body("holds"));
   const top = rankedNodesOf(body("top"), offsetOf("top"));
-  const type: Ranking<string> | null | undefined = state.type === null ? null : rankedNodesOf(body("type"), offsetOf("type"));
+  const type: Ranking<NodeRow> | null | undefined = state.type === null ? null : rankedNodesOf(body("type"), offsetOf("type"));
   const links = rankedLinksOf(body("links"), offsetOf("links"));
   const days = busiestDaysOf(body("days"), offsetOf("days"));
   const groups: GroupsRead | undefined = groupsOf(got["groups"]?.status ?? 0, body("groups"));
   const news = newsOf(body("news"));
   if (!holds || !top || type === undefined || !links || !days || !groups || !news) return unreadable();
-  res.render("explore", context(exploreView(state, { holds, top, type, links, days, groups, news })));
+  // REQ-065 (batch 2; the owner's R24): the item asked for, found among the items this read gave the reader, never asked for by id. An
+  // item the reader may not see is in no answer, so it is the same words as an id that is no item: never named, never counted.
+  let inspector: Record<string, unknown> | null = null;
+  if (state.item) {
+    const close = exploreHref({ caseId, type: state.type, more: state.more, offset: state.offset }, "top");
+    const found = [...top.rows, ...(type?.rows ?? [])].find((row) => row.node.id === state.item);
+    if (!found) inspector = { found: null, close };
+    else {
+      // Neighbourhood risk is offered to a holder of `trace_ownership` alone (`GET /v1/me/rights`, as the person; a failed read offers it
+      // to no one): the route refuses anyone else all the same.
+      const rights = await readOne(conduit, { path: v1("me", "rights") });
+      if (rights === "ended") return void res.status(401).render("explore", context({ kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
+      const held = typeof rights === "object" ? (rights.body as { rights?: unknown } | null)?.rights : undefined;
+      const mayTrace = Array.isArray(held) && held.includes("trace_ownership");
+      inspector = {
+        found: { name: found.node.label, type: found.node.type, marking: found.marking, links: formatNumber(found.degree), risk: mayTrace ? riskLink(caseId, found.node.id, found.node.label).href : null },
+        close,
+      };
+    }
+  }
+  res.render("explore", context(exploreView(state, { holds, top, type, links, days, groups, news }), { inspector }));
 }
 
 export const explorePage: PageModule = {
