@@ -1,0 +1,514 @@
+{
+  "about": "A case's assessment for an Editor holding investigate, record_assessment, export and export_override: four judgements, two gaps, one assumption, two shared views (one past the working-set cap); each save kept. Answers from the scenario's fixture (assessmentConduit.ts). Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations/c-supply/judgements",
+      "status": 200,
+      "body": {
+        "judgements": [
+          {
+            "id": "j-supplied",
+            "investigation_id": "c-supply",
+            "statement": "Northgate supplied order 4471",
+            "probability_band": "likely",
+            "supporting": [
+              "n-supplier",
+              "n-order"
+            ],
+            "contradicting": [],
+            "resolved_citations": {},
+            "author": "acct-senior",
+            "author_name": "Sam Carter",
+            "created_at": "2026-11-02T09:00:00Z",
+            "flagged_for_review": false,
+            "flag_reason": null
+          },
+          {
+            "id": "j-diverted",
+            "investigation_id": "c-supply",
+            "statement": "Delivery 88 was diverted to depot 3",
+            "probability_band": "realistic possibility",
+            "supporting": [
+              "n-delivery"
+            ],
+            "contradicting": [],
+            "resolved_citations": {},
+            "author": "acct-senior",
+            "author_name": "Sam Carter",
+            "created_at": "2026-11-02T09:00:00Z",
+            "flagged_for_review": false,
+            "flag_reason": null
+          },
+          {
+            "id": "j-paid",
+            "investigation_id": "c-supply",
+            "statement": "The order was paid late",
+            "probability_band": "highly likely",
+            "supporting": [
+              "n-order"
+            ],
+            "contradicting": [],
+            "resolved_citations": {},
+            "author": "acct-senior",
+            "author_name": "Sam Carter",
+            "created_at": "2026-11-02T09:00:00Z",
+            "flagged_for_review": true,
+            "flag_reason": "a supporting item was corrected"
+          },
+          {
+            "id": "j-cancelled",
+            "investigation_id": "c-supply",
+            "statement": "The first order entry was cancelled",
+            "probability_band": "unlikely",
+            "supporting": [
+              "n-order-old"
+            ],
+            "contradicting": [],
+            "resolved_citations": {
+              "n-order-old": "n-order"
+            },
+            "author": "acct-senior",
+            "author_name": "Sam Carter",
+            "created_at": "2026-11-02T09:00:00Z",
+            "flagged_for_review": false,
+            "flag_reason": null
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-supply/gaps",
+      "status": 200,
+      "body": {
+        "gaps": [
+          {
+            "id": "g-signed",
+            "investigation_id": "c-supply",
+            "question": "Who signed for delivery 88?",
+            "raised_by": "acct-senior",
+            "raised_by_name": "Sam Carter",
+            "linked_entities": [
+              "n-delivery",
+              "n-depot"
+            ],
+            "status": "open",
+            "created_at": "2026-11-02T09:00:00Z"
+          },
+          {
+            "id": "g-held",
+            "investigation_id": "c-supply",
+            "question": "Which depot holds order 4471?",
+            "raised_by": "acct-senior",
+            "raised_by_name": "Sam Carter",
+            "linked_entities": [],
+            "status": "tasked",
+            "created_at": "2026-11-02T09:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-supply/assumptions",
+      "status": 200,
+      "body": {
+        "assumptions": [
+          {
+            "id": "a-ledger",
+            "investigation_id": "c-supply",
+            "statement": "The supplier's ledger is complete",
+            "if_false_impact": "Order totals are understated",
+            "linked_judgements": [
+              "j-supplied",
+              "j-diverted"
+            ],
+            "created_at": "2026-11-02T09:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate",
+          "record_assessment",
+          "export",
+          "export_override"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/yardstick",
+      "status": 200,
+      "body": {
+        "name": "PHIA probabilistic yardstick",
+        "bands": [
+          {
+            "label": "remote chance",
+            "lower": 0,
+            "upper": 0.05
+          },
+          {
+            "label": "highly unlikely",
+            "lower": 0.1,
+            "upper": 0.2
+          },
+          {
+            "label": "unlikely",
+            "lower": 0.25,
+            "upper": 0.35
+          },
+          {
+            "label": "realistic possibility",
+            "lower": 0.4,
+            "upper": 0.5
+          },
+          {
+            "label": "likely",
+            "lower": 0.55,
+            "upper": 0.75
+          },
+          {
+            "label": "highly likely",
+            "lower": 0.8,
+            "upper": 0.9
+          },
+          {
+            "label": "almost certain",
+            "lower": 0.95,
+            "upper": 1
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-supply/views",
+      "status": 200,
+      "body": [
+        {
+          "id": "v-orders",
+          "case_id": "c-supply",
+          "name": "Orders this month",
+          "created_by": "acct-senior",
+          "created_at": "2026-11-02T09:00:00Z",
+          "shared": true,
+          "chosen": 3,
+          "first_item": "Northgate Supplies Ltd",
+          "filter": null,
+          "window": null,
+          "threshold": null,
+          "drawing": false,
+          "converted_from_case": null,
+          "merged_load": null
+        },
+        {
+          "id": "v-all",
+          "case_id": "c-supply",
+          "name": "Every delivery",
+          "created_by": "acct-senior",
+          "created_at": "2026-11-02T09:00:00Z",
+          "shared": true,
+          "chosen": 4,
+          "first_item": "Northgate Supplies Ltd",
+          "filter": null,
+          "window": null,
+          "threshold": null,
+          "drawing": false,
+          "converted_from_case": null,
+          "merged_load": null
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/c-supply/views/v-orders",
+      "status": 200,
+      "body": {
+        "view": {
+          "id": "v-orders",
+          "case_id": "c-supply",
+          "name": "Orders this month",
+          "created_by": "acct-senior",
+          "created_at": "2026-11-02T09:00:00Z",
+          "shared": true,
+          "chosen": 3,
+          "first_item": "Northgate Supplies Ltd",
+          "filter": null,
+          "window": null,
+          "threshold": null,
+          "drawing": false,
+          "converted_from_case": null,
+          "merged_load": null
+        },
+        "nodes": [
+          {
+            "id": "n-supplier",
+            "type": "Organisation",
+            "properties": {
+              "name": "Northgate Supplies Ltd"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "unit-supply",
+              "owning_unit": "unit-supply",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "n-order",
+            "type": "Order",
+            "properties": {
+              "name": "Order 4471"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "unit-supply",
+              "owning_unit": "unit-supply",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          },
+          {
+            "id": "n-delivery",
+            "type": "Delivery",
+            "properties": {
+              "name": "Delivery 88"
+            },
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "SECRET",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "unit-supply",
+              "owning_unit": "unit-supply",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "resolution": {
+              "cluster_id": null,
+              "cluster_score": null,
+              "resolution_run": null,
+              "manually_linked": [],
+              "manually_split": []
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "id": "e-supplied",
+            "type": "SUPPLIED",
+            "source": "n-supplier",
+            "target": "n-order",
+            "properties": {},
+            "interval": null,
+            "occurrences": 1,
+            "weight": 0,
+            "basis": null,
+            "provenance": {
+              "state": "asserted",
+              "sources": [
+                {
+                  "document_id": "doc-ledger",
+                  "locator": "row 4",
+                  "excerpt_hash": ""
+                }
+              ],
+              "sources_withheld": false,
+              "extracted_by": null,
+              "extraction_confidence": null,
+              "first_seen": "2026-11-02T08:00:00Z",
+              "last_confirmed": null,
+              "confirmed_by": null
+            },
+            "handling": {
+              "classification": "OFFICIAL",
+              "handling_code": "H1",
+              "action_code": null,
+              "sanitisation_code": null,
+              "originator": "unit-supply",
+              "owning_unit": "unit-supply",
+              "review_date": null,
+              "legal_basis": null
+            },
+            "audit": {
+              "created_at": "2026-11-02T08:00:00Z",
+              "created_by": "loader",
+              "revision": 1,
+              "superseded_by": null,
+              "load_id": null,
+              "recipe_id": null,
+              "recipe_version": null,
+              "reverted": false,
+              "withdrawn_by_load": null
+            },
+            "datasets": [
+              "ds-ledger"
+            ]
+          }
+        ],
+        "layout": {},
+        "missing": 0,
+        "annotations": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-supply/views/v-all",
+      "status": 409,
+      "body": {
+        "error": "limit_exceeded",
+        "cap_kind": "nodes",
+        "cap": 2,
+        "would_be": 4,
+        "options": [
+          "save_as_view",
+          "filter",
+          "promote_to_batch"
+        ]
+      }
+    },
+    {
+      "request": "POST /v1/investigations/c-supply/judgements",
+      "status": 201,
+      "body": {
+        "id": "j-new"
+      }
+    },
+    {
+      "request": "POST /v1/investigations/c-supply/gaps",
+      "status": 201,
+      "body": {
+        "id": "g-new"
+      }
+    },
+    {
+      "request": "POST /v1/investigations/c-supply/assumptions",
+      "status": 201,
+      "body": {
+        "id": "a-new"
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}
