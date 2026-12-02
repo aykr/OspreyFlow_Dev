@@ -22,7 +22,7 @@ from tools.osprey_bundle import (
     bundle_map_providers,
 )
 
-from schemas.deployment import OspreyConfig
+from schemas.deployment import DEFAULT_PUBLIC_ORIGIN, OspreyConfig
 from tests.committed import committed_copy
 
 FIXTURE_ALL_OPEN = """
@@ -114,7 +114,11 @@ def _fake_docker_tag(_local_tag: str, _pull_mode_tag: str) -> None:
 @pytest.fixture
 def bundle_config(tmp_path_factory: pytest.TempPathFactory) -> OspreyConfig:
     # The commit's text, not the working copy: a lane's copy is the owner's (`tests/committed.py`).
-    return load_config(committed_copy(REPO_ROOT / "osprey.yaml", tmp_path_factory.mktemp("cfg")))
+    config = load_config(committed_copy(REPO_ROOT / "osprey.yaml", tmp_path_factory.mktemp("cfg")))
+    # Its address is the one the install command writes, not the checkout's example (R14, the
+    # owner's ruling of 2 December 2026): the Lite default, which the page service signs in at.
+    network = config.network.model_copy(update={"public_origin": DEFAULT_PUBLIC_ORIGIN})
+    return config.model_copy(update={"network": network})
 
 
 def test_build_bundle_stages_every_expected_file(
