@@ -331,6 +331,7 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
       ownershipWords: OWNERSHIP_WORDS,
       partGroups,
       partsWords: CASE_PARTS_WORDS,
+      mapServed: served?.has("/cases/map") === true,
     }),
   );
 }
