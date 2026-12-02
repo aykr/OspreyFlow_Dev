@@ -1,0 +1,20 @@
+{
+  "about": "Your account (/account) for an analyst: GET /v1/me as MeResponse (packages/schemas/rights.py), and the frame's two reads. Written by hand for batch 5 (0.7.5); synthetic throughout.",
+  "answers": [
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": { "id": "kc-analyst-0001", "clearance": "OFFICIAL-SENSITIVE", "org_unit": "North unit", "roles": ["analyst"], "receivable_handling_codes": ["OPEN"] }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": { "rights": ["investigate", "create_case"] }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 404,
+      "body": { "detail": "Not Found" }
+    }
+  ]
+}
