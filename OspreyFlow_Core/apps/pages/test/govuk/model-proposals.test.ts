@@ -96,7 +96,7 @@ describe("the proposed link types on the GOV.UK tree (Scenario MP)", () => {
     // The heading counts those still to decide: three (the withheld one is not this reader's to decide).
     expect(res.text).toContain('<h2 class="govuk-heading-m" id="proposals-heading">Proposed link types (3 to decide)</h2>');
     // Model is the open place.
-    expect(res.text).toMatch(/<a class="govuk-link" href="\/studio\/model\?case=case-harbour" aria-current="page">1 Model<\/a>/);
+    expect(res.text).toMatch(/<a href="\/studio\/model\?case=case-harbour" aria-current="page">1 Model<\/a>/);
   });
 
   it("MP2: a proposal above the reader's clearance is one line and its reason, with nothing of it in the page or an attribute, and no action", async () => {
@@ -301,7 +301,7 @@ describe("the proposed link types' access control (rules 3 and 4)", () => {
     const waiting = { proposals: [{ dataset_id: DATASET, dataset_name: DATASET_NAME, to_decide: 2 }] };
     const g = await make(person({ id: ME, ...waiting }));
     const frame = await g.get(`/studio?case=${CASE_ID}`);
-    expect(frame.text).toMatch(new RegExp(`<a class="govuk-link" href="/studio/model/proposals\\?case=${CASE_ID}" aria-describedby="studio-proposals-tip">2 proposed link types wait for you on the Model tab\\.</a>`));
+    expect(frame.text).toMatch(new RegExp(`<a href="/studio/model/proposals\\?case=${CASE_ID}" aria-describedby="studio-proposals-tip">2 proposed link types wait for you on the Model tab\\.</a>`));
     const model = await g.get(`/studio/model?case=${CASE_ID}`);
     expect(model.text).toContain(`<a class="govuk-link" href="/studio/model/proposals?case=${CASE_ID}">`);
     expect(model.text).not.toContain("data-opens-model");

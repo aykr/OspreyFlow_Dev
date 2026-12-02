@@ -71,7 +71,7 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
     ]);
     expect(textOf(res.text)).toContain("Each source is registered once, with its marking, legal basis and refresh; every pipeline that reads it inherits them.");
     // Sources is the open place.
-    expect(res.text).toMatch(/<a class="govuk-link" href="\/studio\/sources\?case=case-harbour" aria-current="page">2 Sources<\/a>/);
+    expect(res.text).toMatch(/<a href="\/studio\/sources\?case=case-harbour" aria-current="page">2 Sources<\/a>/);
     // Each name links to the source's own page (slice IS5b2); below the table, Register a source links to its first step (IS5b4).
     expect([...placeOf(res.text).matchAll(/<th scope="row" class="govuk-table__header"><a class="govuk-link" href="([^"]*)">/g)].map((m) => m[1])).toEqual([
       "/studio/sources?case=case-harbour&amp;source=src-calls",
@@ -189,7 +189,7 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
   it("SN8: on the GOV.UK tree the Sources tab is this page, marked open", async () => {
     const govuk = await make();
     const frame = await govuk.get(`/studio?case=${CASE_ID}`);
-    expect(frame.text).toMatch(/<a class="govuk-link" href="\/studio\/sources\?case=case-harbour">2 Sources<\/a>/);
+    expect(frame.text).toMatch(/<a href="\/studio\/sources\?case=case-harbour">2 Sources<\/a>/);
     const own = await govuk.get(PAGE);
     expect(own.text).toContain('href="/studio/sources?case=case-harbour" aria-current="page">2 Sources</a>');
     // In the page itself: the frame's header marks its own place, the Ingest Studio, as current too (FRM1: HM2).

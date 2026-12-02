@@ -86,7 +86,8 @@ function upload(w: World, parts: Part[] = FOLDER, options: { csrf?: string | fal
 
 /** The words of the page's error summary: its title is "There is a problem" and its body the one problem. */
 const said = (html: string): string =>
-  /<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">There is a problem<\/h2><div class="govuk-error-summary__body"><p class="govuk-body">([^<]*)<\/p>/.exec(html)?.[1] ?? "";
+  // The page's own summary, or the frame's problem (the pack's, since batch 1's slice 14) for a session that has ended.
+  /(?:<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">There is a problem<\/h2><div class="govuk-error-summary__body">|<div class="app-problem" role="alert"><h2 class="govuk-heading-m">There is a problem<\/h2>)<p class="govuk-body">([^<]*)<\/p>/.exec(html)?.[1] ?? "";
 const stagedOf = (html: string): string => /name="staged" value="([^"]+)"/.exec(html)?.[1] ?? "";
 const importCalls = (w: World) => w.conduit.calls.filter((c) => c.path.endsWith("/release/import"));
 const staged = (w: World): string[] => w.store.keys().filter((k) => k.startsWith("pages-staged:"));

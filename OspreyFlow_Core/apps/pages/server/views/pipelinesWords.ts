@@ -33,7 +33,7 @@ export const PIPELINES_WORDS = {
   sorted: "Sorted by pipeline name.",
   intro: "Choose a pipeline to see its steps.",
   readOnly: "This page only shows pipelines.",
-  changeLater: "Changing a pipeline on these pages comes with these pages.",
+  changeLater: "Changing a pipeline on these pages comes with Load data's pages.",
   empty: "No pipeline loads this dataset yet.",
   facts: (status: string, version: string) => `Status: ${status}. Version: ${version}.`,
   order: "The steps are in order from left to right. Each line joins a step to a step it feeds.",

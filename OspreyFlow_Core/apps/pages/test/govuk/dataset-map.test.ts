@@ -506,9 +506,8 @@ describe("the dataset map (Scenario DM)", () => {
     expect([...place.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((m) => textOf(m[1] as string)).sort()).toEqual(["1 Model", "Loads of this dataset"]);
     expect([...place.matchAll(/<input type="([a-z]+)"/g)].every((m) => m[1] === "hidden" || m[1] === "checkbox")).toBe(true);
     expect(formProblems(res.text)).toEqual([]);
-    // The frame's switch still works from this page: a GET form to this path, with a labelled select.
-    expect(res.text).toMatch(/<form method="get" action="\/studio\/dataset-map"/);
-    expect(res.text).toMatch(/<label[^>]*>\s*(?:<span[^>]*>)?Dataset/);
+    // One dataset is named in the frame's heading and offers no switch (batch 1, slice 14; `studio-frame.test.ts` SF2b).
+    expect(res.text).not.toContain('id="studio-switch"');
     // The only scripts are the page's data block and, once built, the frame's enhancement; no module is the table's.
     expect(res.text).not.toMatch(/<script(?![^>]*(?:application\/json|src=))/);
     expect(res.text).not.toMatch(/Content-Security-Policy[^>]*unsafe-inline/i);

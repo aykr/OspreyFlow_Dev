@@ -633,7 +633,7 @@ describe("the Model step (Scenario MS)", () => {
     const res = await w.get(PATH);
     expect(tablesOf(res.text)).toHaveLength(2);
     const forms = formsOf(res.text);
-    expect(forms.map((f) => f.hidden["action"]).sort()).toEqual(["discard", "save"]);
+    expect(forms.map((f) => f.hidden["action"]).sort()).toEqual(["add-entity-type", "discard", "save"]);
     for (const form of forms) {
       expect(form.method).toBe("post");
       expect(form.action).toBe("/studio/model");
@@ -733,8 +733,8 @@ describe("the Model step (Scenario MS)", () => {
     expect(placeOf(res.text)).toMatch(history);
     expect(placeOf(res.text)).toMatch(lists);
     expect(placeOf(res.text).replace(makeLive, "").replace(history, "").replace(lists, "")).not.toMatch(/<(?:select|textarea|a)\b/i);
-    expect(placeOf(res.text)).not.toMatch(/<input\b(?![^>]*type="hidden")(?![^>]*type="text")/i);
-    expect(res.text).toMatch(/<form method="get" action="\/studio\/model"/);
+    // Text fields and radios alone: the add-type form's (batch 1, slice 1). One dataset offers no switch (slice 14).
+    expect(placeOf(res.text)).not.toMatch(/<input\b(?![^>]*type="hidden")(?![^>]*type="(?:text|radio)")/i);
     expect(res.text).not.toMatch(/Content-Security-Policy[^>]*unsafe-inline/i);
     for (const refused of [await w.post("/studio/model", { case: CASE_ID, action: "discard", expected_version: "9", expected_revision: REV }), await w.get(`${PATH}&dataset=no-such-dataset`)]) {
       expect(controlProblems(refused.text)).toEqual([]);
@@ -849,7 +849,7 @@ describe("the Model step on the GOV.UK tree: what that tree adds", () => {
     expect(map.text).toContain(`which is on <a class="govuk-link" href="/studio/model?case=${CASE_ID}">1 Model</a>.`);
     const here = await w.get(PATH);
     expect(here.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
-    expect(here.text).toMatch(/<a class="govuk-link" href="\/studio\/model\?case=[^"]*" aria-current="page">1 Model<\/a>/);
+    expect(here.text).toMatch(/<a href="\/studio\/model\?case=[^"]*" aria-current="page">1 Model<\/a>/);
   });
 
   it("MS1: the tables and forms are the GOV.UK tree's: govuk-table, labelled govuk-input fields in a fieldset, govuk-button; no Default class in the page", async () => {
