@@ -317,3 +317,15 @@ export const EDIT_STUB_CONFORMS: [
   Conforms<typeof Real.pipelineEdit.removeLink, typeof Stub.pipelineEdit.removeLink>,
   Conforms<typeof Real.pipelineEdit.writesSomething, typeof Stub.pipelineEdit.writesSomething>,
 ] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+
+describe("back to the dataset map from the editor (batch 1, slice 8; gaps row 29; ruling R9)", () => {
+  it("PE-B1: the editor links back to the map of the pipeline's own dataset, with the pipeline chosen", async () => {
+    const w = await make();
+    const html = (await w.get(EDIT)).text;
+    const editorPart = /<section class="pipeline-editor" id="editor"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    const link = /<a[^>]*href="([^"]*)"[^>]*>Back to the dataset map<\/a>/.exec(editorPart);
+    expect(link).not.toBeNull();
+    const href = (link?.[1] ?? "").replace(/&amp;/g, "&");
+    expect(href).toBe(`/studio/dataset-map?case=${CASE_ID}&dataset=harbour-extract&chosen=pipeline%3A${PIPELINE_ID}#detail`);
+  });
+});
