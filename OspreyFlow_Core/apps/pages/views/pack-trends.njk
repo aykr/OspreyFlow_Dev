@@ -1,0 +1,73 @@
+{#- Trends shown together (slices GR4a and GR4b; scenario TS), on the pack's components (0.7.5 batch 4, slice R4): one pack's trend items,
+    drawn on the server and whole without a script. Each trend is a section under a second-level heading of its title, with its period,
+    the day it was counted on, its marking and the sentence of its figures, then its figures (`reports-parts.njk`: a plain SVG chart with
+    classes and, after it, the table of the same figures). A trend's section is not a landmark: two trends may share a title. That some
+    items are not shown is said once, before the trends, with no number and never which (I21). On the working pack (GR4b), each trend's
+    section ends with a form of its moves, "Move 'title' up" and "Move 'title' down" (the pack's secondary buttons: a move is no form's
+    main action, REQ-002), the first trend with no move up and the last with no move down: a POST to the page's own address with this
+    session's anti-forgery token, the trend's item id and the trends' ids in the order seen, as hidden fields that are never drawn.
+
+    The Reports places are drawn above, Packs the place it belongs to, and the page links back to its pack (the working pack, or the
+    published version it shows). A pack with no trend links to add one (REQ-040). Reached with a case and no pack, the page says it shows
+    one pack's trends and links to the case's packs (the F1 look's 404); a reader who may read neither the pack nor its published version
+    is told the right (REQ-044). Nothing counts: the page draws what it is given. The words are `server/views/packTrendsWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "macros/withheld.njk" import withheld %}
+{% from "ui/button.njk" import button %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/problem.njk" import problem %}
+{% from "reports-parts.njk" import trendFigures %}
+{% block content %}
+{% if changed %}{{ notification({ title: words.title, text: words.changed }) }}
+{% endif %}
+{% if view.kind == "right" %}
+<h1>{{ view.title }}</h1>
+{{ problem(view.needed) }}
+{% else %}
+<h1>{{ words.title }}</h1>
+{% if view.kind == "trends" %}
+{% include "reports-nav.njk" %}
+<p>{{ words.lede }}</p>
+<p>{{ view.pack }}</p>
+<p>{{ view.standing }}</p>
+{{ withheld(view.withheld, words.withheld, "pack-trends__withheld") }}
+{% for trend in view.trends %}
+<section class="pack-trend">
+<h2 id="pack-trend-{{ loop.index }}">{{ trend.title }}</h2>
+<p>{{ trend.period }}</p>
+<p>{{ trend.countedOn }}</p>
+<p>{{ trend.marking }}</p>
+<p>{{ trend.sentence }}</p>
+{{ trendFigures(trend, "pack-trend-" + loop.index + "-chart") }}
+{% if order %}
+<form method="post" action="{{ order.action }}" class="pack-trend__order">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="trend" value="{{ trend.id }}">
+<input type="hidden" name="seen" value="{{ order.seen }}">
+{% if not loop.first %}{{ button({ text: words.moveUp(trend.title), kind: "secondary", name: "move", value: "up" }) }}
+{% endif %}{% if not loop.last %}{{ button({ text: words.moveDown(trend.title), kind: "secondary", name: "move", value: "down" }) }}
+{% endif %}</form>
+{% endif %}
+</section>
+{% else %}
+{{ emptyState({ text: words.noTrends, next: emptyNext }) }}
+{% endfor %}
+<p><a href="{{ backToPack }}">{{ words.toPack }}</a></p>
+{% elif view.kind == "choose" %}
+<p>{{ words.choose }}</p>
+<p><a href="{{ view.packs }}">{{ words.choosePack }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% elif view.kind == "refused" %}
+<p role="alert">{{ words.editorOnly }}</p>
+<p><a href="{{ back }}">{{ words.toTrends }}</a></p>
+{% elif view.kind == "order-failed" %}
+<p role="alert">{{ words.orderFailed }}</p>
+<p><a href="{{ back }}">{{ words.toTrends }}</a></p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

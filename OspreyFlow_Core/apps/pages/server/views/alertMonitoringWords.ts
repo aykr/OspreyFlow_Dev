@@ -120,6 +120,9 @@ export const ALERT_MONITORING_WORDS = {
   countedOn: (day: string): string => `Counted on ${day}.`,
   noAlerts: "No alerts were raised in this period.",
   noClosed: "No alerts were closed in this period.",
+  // 0.7.5 batch 4: REQ-040's next steps.
+  nothingNext: "See what raises alerts in this case",
+  noClosedNext: "Work the alert queue",
   tableFollows: "The same figures are in the table below.",
   bars: {
     week: {
@@ -203,9 +206,10 @@ export const ALERT_MONITORING_WORDS = {
     caption: "Records by POLE class",
     columns: ["POLE class", "Records"],
     title: "Bar chart: records by POLE class",
-    desc: "One bar for each POLE class, and one for the types this ontology does not know; the longest bar is the class with most records.",
+    // REQ-058 (0.7.5 batch 4): "domain model", the screens' word, where React's card said "ontology".
+    desc: "One bar for each POLE class, and one for the types this domain model does not know; the longest bar is the class with most records.",
     classes: { person: "Person", object: "Object", location: "Location", event: "Event", organisation: "Organisation" } as Record<string, string>,
-    other: "Other (not in this ontology)",
+    other: "Other (not in this domain model)",
     typesCaption: "Records by type",
     typesColumns: ["Type", "POLE class", "Records"],
     links: (n: number): string => `Links: ${formatNumber(n)}`,
@@ -213,7 +217,7 @@ export const ALERT_MONITORING_WORDS = {
     none: "No records are counted for you in this case.",
   },
   download: "Download the figures (CSV)",
-  places: "Reports",
+  places: "Reports places",
   // GR3d: the rule filter (React's `AlertMonitoringBoard.tsx`), opened from an alert, and the *Alerts* panel's newest (`AlertsPanel.tsx`).
   filter: { label: "Rule", every: "Every rule", show: "Show", everyRule: " (every rule)" },
   from: { says: "Opened from an alert", back: "← Back to the alert" },

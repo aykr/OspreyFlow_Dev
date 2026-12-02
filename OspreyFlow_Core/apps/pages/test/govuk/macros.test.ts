@@ -37,6 +37,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { PACK_TRENDS_WORDS, readDraft, seenOf } from "../../server/views/packTrendsWords.js";
+import { placesFor } from "../../server/views/reportsNav.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
@@ -132,12 +133,24 @@ describe("the withheld macro", () => {
 
 // ------------------------------------------------------------------------------------------------ the first caller, /packs/trends
 
-/** Main's template line, as it was before F2 (`tree-govuk/pack-trends.njk` at `fa7861f67`). */
+/** Main's template line, as it was before F2 (`tree-govuk/pack-trends.njk` at `fa7861f67`; `views/pack-trends.njk` since 0.7.5 batch 4). */
 const MAIN_WITHHELD_LINES = `{% if view.withheld %}<p class="pack-trends__withheld">{{ words.withheld }}</p>\n{% endif %}`;
 const IMPORT_LINE = `{% from "macros/withheld.njk" import withheld %}\n`;
 const CALL_LINE = `{{ withheld(view.withheld, words.withheld, "pack-trends__withheld") }}`;
 
-const PACK_TRENDS = (): string => readFileSync(join(TREE, "pack-trends.njk"), "utf8");
+const PACK_TRENDS = (): string => readFileSync(join(VIEWS, "pack-trends.njk"), "utf8");
+
+/** A copy of the pack-neutral pages with one file replaced, searched before the real ones: a plant, never written into the real folder. */
+function viewsWith(file: string, text: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "f2-views-"));
+  temps.push(dir);
+  cpSync(VIEWS, dir, { recursive: true });
+  writeFileSync(join(dir, file), text);
+  return dir;
+}
+/** The environment over a copy of the pack-neutral pages (`viewsWith`), then the pack's templates and the tree. */
+const viewsEnv = (dir: string): nunjucks.Environment =>
+  new nunjucks.Environment(new nunjucks.FileSystemLoader([dir, ...packTemplateFolders(DEFAULT_PACK), TREE], { noCache: true }), { autoescape: true });
 /** The template as main held it: the import taken out and the call put back as the two lines it replaced. */
 function mainTemplate(): string {
   const now = PACK_TRENDS();
@@ -192,12 +205,15 @@ const drawnBy = (folder: string, body: Record<string, unknown>, html: string): s
   const view = readDraft(body);
   const order = view !== undefined && view.working && view.trends.length > 1 ? { action: `/packs/trends?case=${CASE}&pack=pack-estuary`, seen: seenOf(view) } : undefined;
   const csrfToken = /name="_csrf" value="([^"]*)"/.exec(html)?.[1];
-  return mainOf(envOver(folder).render("pack-trends.njk", { title: PACK_TRENDS_WORDS.title, page: "pack-trends", words: PACK_TRENDS_WORDS, view, order, csrfToken }));
+  // 0.7.5 batch 4: the Reports places (the packs Conduit answers no rights read, so Figures alone) and the way back to the pack.
+  const places = placesFor(new Set(PAGES.map((p) => p.path)), undefined, CASE, "packs");
+  const backToPack = `/packs?case=${CASE}&pack=pack-estuary`;
+  return mainOf(viewsEnv(folder).render("pack-trends.njk", { title: PACK_TRENDS_WORDS.title, page: "pack-trends", words: PACK_TRENDS_WORDS, view: { ...view, places }, order, csrfToken, backToPack }));
 };
 
 describe("/packs/trends, the macro's first caller", () => {
   it("M4: draws the page byte for byte as main's template did, with the sentence and without it", async () => {
-    const mainTree = treeWith("pack-trends.njk", mainTemplate());
+    const mainTree = viewsWith("pack-trends.njk", mainTemplate());
     for (const hide of [["item-ferry"], []]) {
       const { html, body } = await trendsPage(hide);
       const real = mainOf(html);
@@ -208,7 +224,7 @@ describe("/packs/trends, the macro's first caller", () => {
     }
     // Planted: the class dropped from the call. The same comparison finds it.
     const { body } = await trendsPage(["item-ferry"]);
-    const dropped = treeWith("pack-trends.njk", PACK_TRENDS().replace(CALL_LINE, "{{ withheld(view.withheld, words.withheld) }}"));
+    const dropped = viewsWith("pack-trends.njk", PACK_TRENDS().replace(CALL_LINE, "{{ withheld(view.withheld, words.withheld) }}"));
     expect(drawnBy(dropped, body, "")).not.toBe(drawnBy(mainTree, body, ""));
   });
 });

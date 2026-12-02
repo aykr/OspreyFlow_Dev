@@ -29,6 +29,13 @@ export const REPORTS_PLACES: readonly ReportsPlace[] = [
   { id: "dashboards", text: "Dashboards", path: "/reports/dashboards", right: "read_reports" },
 ];
 
+/**
+ * Where a refusal for want of a right sends the person (0.7.5 batch 4, REQ-044): Help's list of the rights, each with what it lets a person
+ * do. A Reports page's refusal names the right and says to ask an administrator (`rightNeededWords.ts`); it links to no case, so it reads
+ * the same whatever case was asked for (rule 3).
+ */
+export const RIGHT_HELP = { text: "See what each right lets you do", href: "/help#help-rights" } as const;
+
 /** The rights of `GET /v1/me/rights`'s body, or `undefined` when it is not the route's (`{"rights": [<text>, ...]}`). */
 export function rightsOf(body: unknown): ReadonlySet<string> | undefined {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return undefined;
