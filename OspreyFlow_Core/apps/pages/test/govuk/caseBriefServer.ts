@@ -102,12 +102,12 @@ export async function walkBrief(page: Page, base: string): Promise<void> {
   await tabTo(page, page.getByRole("link", { name: "Attach to requirement 1" }));
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Attach to a requirement");
-  await tabTo(page, page.locator("#attach-kind-1"));
+  await tabTo(page, page.locator("#kind"));
   await page.keyboard.press("Space");
   await tabTo(page, page.getByRole("button", { name: "Continue" }));
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Night arrivals")).toBeVisible();
-  await tabTo(page, page.locator("#attach-thing-1"));
+  await tabTo(page, page.locator("#attach"));
   await page.keyboard.press("Space");
   await tabTo(page, page.getByRole("button", { name: "Attach it" }));
   await page.keyboard.press("Enter");

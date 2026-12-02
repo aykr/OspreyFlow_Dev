@@ -94,15 +94,16 @@ const listedUnderFirst = (html: string): string[] => {
 };
 
 /** The choices an attach page offers, by their labels. */
-const offered = (html: string): string[] => [...html.matchAll(/name="attachment" type="radio" value="[^"]*"> <label class="govuk-label govuk-radios__label" for="[^"]*">([^<]*)<\/label>/g)].map((m) => m[1] as string);
+const offered = (html: string): string[] => [...html.matchAll(/name="attachment" type="radio" value="[^"]*"[^>]*>\s*<label class="govuk-label govuk-radios__label" for="[^"]*">\s*([^<]*?)\s*<\/label>/g)].map((m) => m[1] as string);
 
 describe("a brief's requirement given what answers it (scenario CS, GR1g2)", () => {
   it("CS101: attach a saved trend: the kind, then the trend; one POST of exactly {kind: trend, id}; a 303; listed by its title", async () => {
     const w = await signedIn();
     const kinds = await getAs(w, ATTACH);
     expect(kinds.status).toBe(200);
-    expect(kinds.text).toContain('for="attach-kind-1">A saved trend</label>');
-    expect(kinds.text).toContain('for="attach-kind-4">A case</label>');
+    // The pack's radios (slice C6): the group's id is the first choice's, then -2, -3 and -4.
+    expect(kinds.text).toMatch(/for="kind">\s*A saved trend\s*<\/label>/);
+    expect(kinds.text).toMatch(/for="kind-4">\s*A case\s*<\/label>/);
     const trends = await getAs(w, `${ATTACH}&kind=trend`);
     expect(offered(trends.text)).toEqual(["Night arrivals", "Day departures"]);
     w.conduit.calls.splice(0);
