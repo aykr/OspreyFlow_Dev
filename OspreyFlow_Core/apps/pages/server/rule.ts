@@ -31,6 +31,7 @@ import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import { identifier } from "./plainName.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { answerRefusal } from "./rulesRefused.js";
 import { RULE_WORDS, readAudit, readRules, readSchedule, readVersions, ruleView } from "./views/ruleWords.js";
 import { RULES_PATH, RULES_WORDS, rulesHref } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
@@ -85,12 +86,20 @@ async function open(req: Request, res: Response, settings: Settings): Promise<Co
   }
 }
 
+const RULES_BACK = "Back to what raises alerts";
+/** What raises alerts in the case a call is to (every call here is under `/v1/investigations/{case}/`), or Home. */
+function rulesOfCall(call: Call): string {
+  const parts = call.path.split("/");
+  return parts[2] === "investigations" && parts[3] ? RULES_PATH + "?case=" + parts[3] : "/";
+}
+
 /** A read the page draws from: its body, or `undefined` once the page's own answer is sent (a refusal, an ending, a failure). */
 async function readOrAnswer(conduit: Conduit, call: Call, res: Response, settings: Settings, what: string): Promise<Reply | undefined> {
   const reply = await ask(conduit, call);
   if (reply === undefined || reply.status >= 500) return void unreadable(res, settings, what);
   if (reply.status === 401) return void draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
-  if (reply.status >= 400) return void notFound(res);
+  // Batch 4, REQ-044: a refusal about the person is named; any other is the page of a path nothing serves (rule 3).
+  if (reply.status >= 400) return void answerRefusal(res, reply.status, reply.json, { text: RULES_BACK, href: rulesOfCall(call) });
   if (reply.status !== 200) return void unreadable(res, settings, what);
   return reply;
 }

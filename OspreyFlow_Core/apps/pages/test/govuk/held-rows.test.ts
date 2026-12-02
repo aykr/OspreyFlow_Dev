@@ -274,9 +274,16 @@ describe("held rows on the GOV.UK rules page", () => {
     for (const reader of ["held-viewer", "held-no-right"]) {
       const v = await visit(reader);
       const res = await v.get(PAGE);
-      expect(res.status, reader).toBe(404);
       for (const leak of ["editor access is needed", "right_required", "read_held_rows"]) expect(res.text, reader).not.toContain(leak);
-      expect(sameFor(v.csrf, res.text), reader).toBe(sameFor(v.csrf, (await v.get("/nothing-is-served-here")).text));
+      if (reader === "held-viewer") {
+        // The case's own level: the unknown path's page (rule 3).
+        expect(res.status, reader).toBe(404);
+        expect(sameFor(v.csrf, res.text), reader).toBe(sameFor(v.csrf, (await v.get("/nothing-is-served-here")).text));
+      } else {
+        // Batch 4 (0.7.5), REQ-044: the right, refused before the case, is named; before batch 4 it was the unknown path's page.
+        expect(res.status, reader).toBe(403);
+        expect(words(res.text), reader).toContain("to read the held rows.");
+      }
     }
     // The way in is a rule's page's link, offered as React offers the tab: to an Editor or Author holding read_held_rows.
     const rule = (reader: string): Promise<Visit> => visit(reader, ["rule-routes"]);

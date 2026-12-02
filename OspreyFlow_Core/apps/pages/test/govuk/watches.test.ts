@@ -203,9 +203,11 @@ describe("watches on the GOV.UK tree", () => {
     expect(goldenOf(ROUTE, "watching", "watch-other", "", MONITORS).status).toBe(200);
   });
 
-  it("WH7: access control: without keep_watches, with no level on the case, or a case not there: the unknown path's page, byte for byte", async () => {
+  it("WH7: access control: with no level on the case, or a case not there: the unknown path's page, byte for byte", async () => {
+    // Batch 4 (0.7.5), REQ-044: without keep_watches or the place, the person is told what they lack (WH7b); before batch 4 those
+    // two readers were in this list too.
     const pages: string[] = [];
-    for (const [reader, path] of [["watch-no-right", PAGE], ["watch-no-place", PAGE], ["watch-outsider", PAGE], ["watch-outsider", "/watches?case=no-such-case"]] as [string, string][]) {
+    for (const [reader, path] of [["watch-outsider", PAGE], ["watch-outsider", "/watches?case=no-such-case"]] as [string, string][]) {
       const v = await visit(reader);
       const res = await v.get(path);
       expect(res.status, `${reader} ${path}`).toBe(404);
@@ -215,6 +217,16 @@ describe("watches on the GOV.UK tree", () => {
     }
     expect(new Set(pages).size).toBe(1);
     expect(pages[0]).toContain(NOT_FOUND.message);
+  });
+
+  it("WH7b: access control: without keep_watches or the place, the person is told what they lack (REQ-044); refused before the case, so it says nothing of it (rule 3)", async () => {
+    for (const reader of ["watch-no-right", "watch-no-place"]) {
+      const v = await visit(reader);
+      const res = await v.get(PAGE);
+      expect(res.status, reader).toBe(403);
+      expect(words(res.text), reader).toMatch(/Ask an administrator/);
+      for (const leak of ["right_required", "keep_watches", "place_required", "investigation_not_found"]) expect(res.text, reader).not.toContain(leak);
+    }
   });
 
   it("WH8: a drawn case refuses a watch in words, and nothing is watched", async () => {

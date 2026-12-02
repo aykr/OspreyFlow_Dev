@@ -22,6 +22,8 @@ import type { NextFunction, Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
+import { answerRefusal } from "./rulesRefused.js";
+import { personRefusal } from "./views/rulesRefusedWords.js";
 import type { Call, Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
@@ -111,9 +113,10 @@ async function formsFor(conduit: Conduit, view: AlertView, caseId: string, right
 }
 
 /** The alert as the person reads it now: the case and the view, or the answer to send (a refusal, or a read that failed). */
-async function readAlert(conduit: Conduit, alertId: string): Promise<{ caseId: string; view: AlertView; rights: unknown } | "refused" | "failed"> {
-  const address = await read(conduit, v1("alerts", alertId));
-  if (address.status >= 400 && address.status < 500) return "refused";
+async function readAlert(conduit: Conduit, alertId: string): Promise<{ caseId: string; view: AlertView; rights: unknown } | "refused" | "failed" | { status: number; json: unknown }> {
+  const address = await call(conduit, { path: v1("alerts", alertId) });
+  // Batch 4, REQ-044: the address's refusal with its body, which says whether it is about the person (`rulesRefused.ts`).
+  if (address.status >= 400 && address.status < 500) return { status: address.status, json: address.json };
   const caseId = address.status === 200 ? caseOfAddress(address.json, identifier) : undefined;
   if (caseId === undefined) return "failed";
   const [explained, me, rights] = await Promise.all([
@@ -159,6 +162,11 @@ async function alertGet(req: Request, res: Response): Promise<void> {
   const found = await readAlert(conduit, alertId);
   if (found === "refused") return noAlert(res);
   if (found === "failed") return unreadable(res, settings);
+  if ("status" in found) {
+    // Batch 4, REQ-044: a refusal about the person is named; any other is the alert page's own "no alert" (rule 3).
+    if (personRefusal(found.status, found.json) === undefined) return noAlert(res);
+    return answerRefusal(res, found.status, found.json, { text: "Back to Home", href: "/" });
+  }
   const forms = await formsFor(conduit, found.view, found.caseId, found.rights);
   const done: Done | undefined = isDone(req.query["done"]) ? req.query["done"] : undefined;
   const problem: Problem | undefined = isProblem(req.query["problem"]) ? req.query["problem"] : undefined;

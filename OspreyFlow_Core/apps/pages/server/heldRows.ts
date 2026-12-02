@@ -31,6 +31,7 @@ import { identifier } from "./plainName.js";
 import { HELD_WORDS, MAX_IDS, MAX_REASON, readHeld, readReport } from "./views/heldRowsWords.js";
 import type { LoadView } from "./views/heldRowsWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { answerRefusal } from "./rulesRefused.js";
 import { RULES_PATH, rulesHref } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
@@ -87,7 +88,8 @@ async function readLoads(conduit: Conduit, caseId: string, res: Response, settin
   const reply = await ask(conduit, { path: v1("investigations", caseId, "held-rows") });
   if (reply === undefined || reply.status >= 500) return void unreadable(res, settings);
   if (reply.status === 401) return void draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
-  if (reply.status >= 400) return void notFound(res);
+  // Batch 4, REQ-044: a refusal about the person is named; any other is the page of a path nothing serves (rule 3).
+  if (reply.status >= 400) return void answerRefusal(res, reply.status, reply.json, { text: "Back to what raises alerts", href: rulesHref(caseId) });
   const loads = reply.status === 200 ? readHeld(reply.json) : undefined;
   if (loads === undefined) return void unreadable(res, settings);
   return loads;

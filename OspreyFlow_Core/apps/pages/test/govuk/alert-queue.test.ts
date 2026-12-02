@@ -560,8 +560,6 @@ describe("the alert queue page (the govuk tree)", () => {
     const refusals: [string, Who, string][] = [
       ["a case the person does not hold", "harbour-analyst", WING],
       ["a case that does not exist", "official-analyst", "no-such-case"],
-      ["the right to read the queue not held", "no-right", WING],
-      ["the rows not offered to the person (the counts are what they may read)", "counts-only", WING],
       ["a case id that is not a plain one", "official-analyst", "../me"],
       ["a case id of two thousand characters", "official-analyst", "x".repeat(2000)],
       // `encodeURIComponent` leaves a dot segment as it is and the address is then resolved, so `.` would read
@@ -591,6 +589,20 @@ describe("the alert queue page (the govuk tree)", () => {
       expect(sameFor(res.text, p.signed.csrf), why).toBe(sameFor((await p.get(NOWHERE)).text, p.signed.csrf));
       expect(res.text, why).not.toMatch(/right_required|read_alert_queue|queue_rows_not_offered|counts|investigation_not_found|insufficient|Viewer|Missing right|triage|rules/i);
       for (const summary of seen) expect(res.text, why).not.toContain(summary);
+    }
+    // Batch 4 (0.7.5), REQ-044: the two refusals about the person (the right not held; the rows not offered, the counts being what
+    // they may read) are checked by the route before the case, so they are said, and said the same whether or not the case exists
+    // (rule 3). Before batch 4 they were in the list above.
+    for (const [who, says] of [
+      ["no-right", "You need the right"],
+      ["counts-only", "Your role shows how many alerts a case has, not the alerts themselves."],
+    ] as [Who, string][]) {
+      const p = await w.as(who);
+      const res = await p.get(queueUrl(WING));
+      expect(res.status, who).toBe(403);
+      expect(res.text, who).toContain(says);
+      expect(res.text, who).not.toMatch(/right_required|read_alert_queue|queue_rows_not_offered|investigation_not_found/);
+      for (const summary of seen) expect(res.text, who).not.toContain(summary);
     }
     // Each plain-named refusal was the route's own golden, never a request no golden answers.
     expect(w.conduit.misses.map((m) => m.path)).toEqual([]);

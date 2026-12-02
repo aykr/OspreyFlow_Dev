@@ -187,10 +187,12 @@ describe("hotlists on the GOV.UK watches page", () => {
     expect(res.text).not.toContain("hotlist_not_found");
   });
 
-  it("WH20: access control: without keep_watches, the unknown path's page", async () => {
+  it("WH20: access control: without keep_watches, the right is named and no hotlist form is drawn (batch 4, REQ-044; was the unknown path's page)", async () => {
     const v = await visit("watch-no-right");
     const res = await v.get(PAGE);
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
+    expect(res.text).toContain("You need the right");
+    expect(res.text).not.toContain('name="identifier"');
   });
 
   it("WH21: a write without the anti-forgery token is refused, and nothing is sent", async () => {

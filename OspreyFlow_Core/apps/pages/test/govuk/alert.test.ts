@@ -305,16 +305,19 @@ describe("an alert's own page (the govuk tree)", () => {
     expect(w.conduit.calls.filter((c) => c.path.includes("/alert-queue/")).map((c) => c.path)).toEqual([]);
   });
 
-  it("AL8: access control, the place and the right: refused as a missing alert is, in the same words", async () => {
+  it("AL8: access control, the place and the right: the person is told what they lack (REQ-044), and nothing of the alert is drawn", async () => {
+    // Batch 4 (0.7.5): the place and the right are refused before the alert is read (`services/api/app.py`,
+    // `open_alert_at_address`'s dependencies), so naming them says nothing about the alert (rule 3). Before batch 4 this case
+    // asserted the not-found page; the F1 look's finding 3 (a refusal shown as "Page not found") replaced that.
     const w = await world();
     for (const who of ["counts-only", "no-right"] as const) {
       const p = await w.as(who);
       const res = await p.get(pageUrl(CLAIMED));
-      expect(res.status, who).toBe(404);
-      expect(said(res.text), who).toContain(NO_ALERT);
-      expect(res.text, who).not.toMatch(/place_required|right_required|read_alert_queue|triage|rules/i);
-      const official = await w.as("official-analyst");
-      expect(sameFor(res.text, p.signed.csrf), who).toBe(sameFor((await official.get(pageUrl(MISSING))).text, official.signed.csrf));
+      expect(res.status, who).toBe(403);
+      expect(said(res.text), who).not.toContain(NO_ALERT);
+      expect(said(res.text), who).toMatch(/Ask an administrator/);
+      expect(res.text, who).not.toMatch(/place_required|right_required|read_alert_queue/);
+      expect(res.text, who).not.toContain(HIDDEN);
     }
   });
 

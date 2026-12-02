@@ -286,11 +286,10 @@ describe("what raises alerts (the govuk tree)", () => {
     expect(official).not.toBe(secret);
   });
 
-  it("RU8: access control: the place not offered, the right not held, no level and a case not there each get the unknown path's page, byte for byte", async () => {
+  it("RU8: access control: no level and a case not there each get the unknown path's page, byte for byte", async () => {
+    // Batch 4 (0.7.5), REQ-044: the place not offered and the right not held are said (RU8b); before batch 4 they were here.
     const pages: string[] = [];
     for (const [reader, path] of [
-      ["rules-no-place", page()],
-      ["rules-no-right", page()],
       ["rules-outsider", page()],
       ["rules-outsider", page("", "no-such-case")],
     ] as [string, string][]) {
@@ -315,13 +314,25 @@ describe("what raises alerts (the govuk tree)", () => {
     expect(v.conduit.calls).toEqual([]);
   });
 
-  it("RU9: access control, the lists' read: refused while the inventory is not, the page is still the unknown path's page, with no lists section", async () => {
+  it("RU8b: access control: the place not offered and the right not held are said, and nothing else is asked (batch 4, REQ-044; refused before the case, rule 3)", async () => {
+    for (const reader of ["rules-no-place", "rules-no-right"]) {
+      const v = await visit(reader);
+      const res = await v.get(page());
+      expect(res.status, reader).toBe(403);
+      expect(words(res.text), reader).toMatch(/Ask an administrator/);
+      for (const leak of ["place_required", "right_required", "read_alert_queue", "investigation_not_found"]) expect(res.text, reader).not.toContain(leak);
+      expect(v.conduit.calls.map((c) => c.url), reader).toEqual([SOURCES]);
+    }
+  });
+
+  it("RU9: access control, the lists' read: refused while the inventory is not, the page draws no lists section and no inventory", async () => {
+    // Batch 4 (0.7.5): the place's refusal is said (REQ-044); before batch 4 it was the unknown path's page.
     const v = await visit();
     v.conduit.fault = { path: LISTS, status: 403, body: { detail: { error: "place_required", place: "rules" } } };
     const res = await v.get(page());
-    expect(res.status).toBe(404);
-    expect(sameFor(v.csrf, res.text)).toBe(sameFor(v.csrf, (await v.get("/nothing-is-served-here")).text));
+    expect(res.status).toBe(403);
     expect(res.text).not.toContain(RULES_WORDS.listsTitle);
+    expect(res.text).not.toContain(RULES_WORDS.caption);
   });
 
   it("RU10: a body missing any field its generated type requires is could not be read (502)", async () => {

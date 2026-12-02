@@ -21,6 +21,7 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { answerRefusal } from "./rulesRefused.js";
 import { refusalWords } from "./views/studioWords.js";
 import { EVERY, WATCHES_WORDS, WEEKDAYS, readHotlists, readMonitors, readPatterns } from "./views/watchesWords.js";
 
@@ -67,14 +68,17 @@ async function drawPage(req: Request, res: Response, caseId: string, conduit: Co
   const monitors = await ask(conduit, { path: v1("investigations", caseId, "monitors") });
   if (monitors === undefined || monitors.status >= 500) return draw(res, 502, { kind: "unreadable" });
   if (monitors.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
-  if (monitors.status >= 400) return notFound(res);
+  // Batch 4, REQ-044: a refusal about the person is named; any other is the page of a path nothing serves (rule 3).
+  const refused = (reply: Reply): void =>
+    answerRefusal(res, reply.status, reply.json, { text: WATCHES_WORDS.back, href: "/rules?case=" + encodeURIComponent(caseId) });
+  if (monitors.status >= 400) return refused(monitors);
   const patternsReply = await ask(conduit, { path: v1("investigations", caseId, "patterns") });
   if (patternsReply === undefined || patternsReply.status >= 500) return draw(res, 502, { kind: "unreadable" });
-  if (patternsReply.status >= 400) return notFound(res);
+  if (patternsReply.status >= 400) return refused(patternsReply);
   // RM3b: the reader's own hotlists, and whether the deployment lets them choose who a hotlist's alerts reach.
   const hotlistsReply = await ask(conduit, { path: v1("investigations", caseId, "hotlists") });
   if (hotlistsReply === undefined || hotlistsReply.status >= 500) return draw(res, 502, { kind: "unreadable" });
-  if (hotlistsReply.status >= 400) return notFound(res);
+  if (hotlistsReply.status >= 400) return refused(hotlistsReply);
   const patterns = readPatterns(patternsReply.json);
   const watches = patterns === undefined ? undefined : readMonitors(monitors.json, patterns);
   const hotlists = readHotlists(hotlistsReply.json);

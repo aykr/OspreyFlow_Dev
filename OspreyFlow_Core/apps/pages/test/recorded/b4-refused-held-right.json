@@ -10,6 +10,20 @@
           "right": "read_held_rows"
         }
       }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "read_alert_queue"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": []
     }
   ]
 }

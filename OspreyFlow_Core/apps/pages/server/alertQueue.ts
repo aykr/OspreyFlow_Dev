@@ -25,6 +25,7 @@
  */
 import { safeReturnTo } from "./loginState.js";
 import { refusalWords } from "./views/studioWords.js";
+import { answerRefusal } from "./rulesRefused.js";
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
@@ -61,7 +62,8 @@ interface FilterForm {
 async function readAs(conduit: Conduit, path: string, query?: Record<string, string>): Promise<{ status: number; json: unknown }> {
   try {
     const reply = await conduit(query === undefined ? { path } : { path, query });
-    return { status: reply.status, json: reply.status === 200 ? reply.json : undefined };
+    // Batch 4: a 403's body too, so a refusal about the person can be said (REQ-044).
+    return { status: reply.status, json: reply.status === 200 || reply.status === 403 ? reply.json : undefined };
   } catch (error) {
     if (error instanceof ConduitUnreachable) return { status: 0, json: undefined };
     throw error;
@@ -125,7 +127,8 @@ async function alertQueueGet(req: Request, res: Response): Promise<void> {
   const [queue, cases] = await Promise.all([readAs(conduit, v1("investigations", caseId, "alert-queue"), filters.sent), readAs(conduit, v1("investigations"))]);
   if (queue.status === 401 || cases.status === 401) return ended(req, res, queue.status === 401 ? queue.json : cases.json);
   if (queue.status >= 400 && queue.status < 500) {
-    notFound(res);
+    // Batch 4, REQ-044: a refusal about the person is named; any other is the page of a path nothing serves (rule 3).
+    answerRefusal(res, queue.status, queue.json, { text: ALERT_QUEUE_WORDS.allCases, href: QUEUE_PATH });
     return;
   }
   const rows = queue.status === 200 ? queueRows(queue.json) : undefined;
