@@ -7,6 +7,9 @@
  * Which test fails if it is broken (rule 12):
  *  - a state of the page that breaks an every-page rule (one main heading, the error summary's links, the glossary, accessibility) -> SR1a
  *  - the page or the add's answer page drawn from `tree-govuk/`, or with a raw control or a product class in place of the pack's    -> SR1b
+ *  - a date of the filter as one box, or its day, month and year not one group on one line with a legend and a hint (REQ-013)       -> SR2a
+ *  - a date's parts lost from the form after a search by the form, or a refused date not linked to its own day field               -> SR2b
+ *  - (what the Conduit is sent from the parts is `search.test.ts` SP1's, which reads the body)
  */
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -105,5 +108,57 @@ describe("the case's search page through the kit", () => {
     const productClasses = Array.from(main.querySelectorAll("[class]")).flatMap((el) => Array.from(el.classList)).filter((c) => /^(btn|btn--.*|input|checkbox|table|caption|error-summary)$/.test(c));
     expect(productClasses).toEqual([]);
     expect(main.querySelector("table")?.classList.contains("govuk-table")).toBe(true);
+  });
+});
+
+/** Each date of the filter as the page draws it: its group's legend and hint, and its fields in order, each by label and name. */
+function datesOf(page: Pick<OpenedPage, "html">): { legend: string; hint: string; oneLine: boolean; fields: [string, string, string][] }[] {
+  const main = doc(page).querySelector("main") as HTMLElement;
+  return Array.from(main.querySelectorAll("fieldset"))
+    .filter((set) => set.querySelector("input[type=text]") !== null)
+    .map((set) => {
+      const inputs = Array.from(set.querySelectorAll<HTMLInputElement>("input[type=text]"));
+      // One line: the pack's date input holds the three fields side by side; a field each in its own form group stacks them.
+      const line = inputs[0]?.closest(".govuk-date-input");
+      const described = (set.getAttribute("aria-describedby") ?? "").split(/\s+/).map((id) => main.querySelector(`[id="${id}"]`)?.textContent?.trim() ?? "");
+      return {
+        legend: (set.querySelector("legend")?.textContent ?? "").trim(),
+        hint: described.find((text) => text.startsWith("For example")) ?? "",
+        oneLine: line !== null && line !== undefined && inputs.every((input) => line.contains(input)),
+        fields: inputs.map((input): [string, string, string] => [(main.querySelector(`label[for="${input.id}"]`)?.textContent ?? "").trim(), input.name, input.value]),
+      };
+    });
+}
+
+describe("the date filter as a day, a month and a year (REQ-013)", () => {
+  it("SR2a: From and To are each a group with a legend and a hint, its day, month and year on one line; no date is one box", async () => {
+    const page = await openPage(FIRST, { recording: "search-results" });
+    expect(datesOf(page)).toEqual([
+      { legend: "From date", hint: "For example, 30 11 2026", oneLine: true, fields: [["Day", "from-day", ""], ["Month", "from-month", ""], ["Year", "from-year", ""]] },
+      { legend: "To date", hint: "For example, 30 11 2026", oneLine: true, fields: [["Day", "to-day", ""], ["Month", "to-month", ""], ["Year", "to-year", ""]] },
+    ]);
+    const names = Array.from(doc(page).querySelectorAll("main input")).map((input) => input.getAttribute("name"));
+    expect(names).not.toContain("from");
+    expect(names).not.toContain("to");
+    await checkPage(page);
+  });
+
+  it("SR2b: a search by the form keeps each part in its field; a date the route refuses is said in the summary and linked to its day", async () => {
+    const first = await openPage(FIRST, { recording: "search-results" });
+    const searched = await submit(first, { button: "Search" }, { q: "harbour", "from-day": "1", "from-month": "3", "from-year": "2026", "to-day": "12", "to-month": "4", "to-year": "2026" });
+    expect(searched.status).toBe(200);
+    expect(new URL(searched.url, "https://pages.test").searchParams.get("from-day")).toBe("1");
+    expect(datesOf(searched).map((d) => d.fields.map(([, , value]) => value))).toEqual([["1", "3", "2026"], ["12", "4", "2026"]]);
+    await checkPage(searched);
+
+    const refusal = { request: SEARCH, status: 422, body: { detail: [{ type: "date_from_datetime_parsing", loc: ["body", "filters", "date_from"], msg: "Input should be a valid date", input: "2026-02-31" }] } };
+    const refused = await openPage(`${FIRST}&q=harbour&from-day=31&from-month=2&from-year=2026`, { recording: changed(refusal) });
+    expect(refused.status).toBe(422);
+    const d = doc(refused);
+    const link = d.querySelector(".govuk-error-summary a") as HTMLAnchorElement;
+    expect([link.textContent?.trim(), link.getAttribute("href")]).toEqual(["The From date must be a real date, for example 30 11 2026", "#search-from-day"]);
+    expect(d.getElementById("search-from-error")?.textContent).toContain("The From date must be a real date");
+    expect(datesOf(refused)[0]?.fields.map(([, , value]) => value)).toEqual(["31", "2", "2026"]);
+    await checkPage(refused);
   });
 });

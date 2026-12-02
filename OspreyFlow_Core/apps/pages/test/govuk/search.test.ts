@@ -793,13 +793,19 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
 
   it("SP1: the group, the datasets and the dates are sent to the route and kept in the form", async () => {
     const w = await world();
-    const res = await getAs(w, pageOf("c-harbour", { q: "kestrel", group: "Person", dataset: ["ds-gate", "ds-quay"], from: "2026-01-01", to: "2026-12-31" }));
+    // REQ-013: each date as the form sends it, a day, a month and a year; the route is sent the one date it always was.
+    const dates = { "from-day": "1", "from-month": "1", "from-year": "2026", "to-day": "31", "to-month": "12", "to-year": "2026" };
+    const res = await getAs(w, pageOf("c-harbour", { q: "kestrel", group: "Person", dataset: ["ds-gate", "ds-quay"], ...dates }));
     expect(res.status).toBe(200);
     expect(sentTo(w.conduit)).toEqual({ query: "kestrel", group: "Person", filters: { datasets: ["ds-gate", "ds-quay"], date_from: "2026-01-01", date_to: "2026-12-31" }, page: 1, page_size: PAGE_SIZE });
     expect(labelsOf(res.text)).toEqual(["Ashdown, Robin"]);
     expect(optionsOf(res.text, "group").filter((o) => o.checked).map((o) => o.value)).toEqual(["Person"]);
     expect(optionsOf(res.text, "dataset").filter((o) => o.checked).map((o) => o.value)).toEqual(["ds-quay", "ds-gate"]);
-    expect([named(res.text, "from")[0]?.value, named(res.text, "to")[0]?.value]).toEqual(["2026-01-01", "2026-12-31"]);
+    expect(Object.keys(dates).map((name) => named(res.text, name)[0]?.value)).toEqual(Object.values(dates));
+    // Nothing typed in a date: no date is sent.
+    w.conduit.calls.splice(0);
+    await getAs(w, pageOf("c-harbour", { q: "kestrel", "from-day": "", "from-month": "", "from-year": "" }));
+    expect((sentTo(w.conduit) as { filters: unknown }).filters).toEqual({});
     expect(mainText(res.text)).toContain("in all groups. This table lists one group: People.");
     // A chosen group and dataset the answer no longer offers stay chosen, so that sending the form again asks the same.
     const gone = await getAs(w, pageOf("c-harbour", { q: "memo-that-is-not-there", group: "mentions", dataset: "ds-gate" }));
