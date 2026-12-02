@@ -22,6 +22,7 @@
  *  - a colour, a script, a style or a handler                                                                          -> DM36
  *  - "recipe" on the page                                                                                              -> DM38
  */
+import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DEPOT_VISITS, HIDDEN_RETURNS, SUPPLIER_ORDERS, item, node, reader, recipe } from "../support/datasetMapFixture.js";
@@ -157,11 +158,15 @@ describe("the dataset map drawn (Scenario DM, rows DM25 to DM38)", () => {
     expect(boxes(html).find((b) => b.key === "source:visits.csv")?.title).toBe("Source: visits.csv");
   });
 
-  it("DM32: a dataset no pipeline loads is GS2's sentence and no figure", async () => {
-    const w = await make(reader({ pipelines: [] }));
+  it("DM32: a dataset no pipeline loads is drawn all the same: its registered sources, its model's types and Add a pipeline (slice 3)", async () => {
+    const w = await make(reader({ rights: ALL_RIGHTS, pipelines: [], sources: [{ id: "src-orders", dataset_id: DATASET, name: "Orders from suppliers", location: "orders.csv", connector_profile: "csv" }] }));
     const html = (await w.get(PATH)).text;
     expect(textOf(html)).toContain(EMPTY);
-    expect(html).not.toContain("dataset-map-drawing");
+    const keys = boxes(html).map((b) => b.key);
+    expect(keys).toEqual(expect.arrayContaining(["source:orders.csv", "type:Person", "type:Vehicle", "type:Location", "add:pipeline"]));
+    expect(keys.filter((k) => k.startsWith("pipeline:"))).toEqual([]);
+    expect(lines(html)).toEqual([]);
+    expect(textOf(html)).toContain("0 of 3 types in the domain model are mapped.");
   });
 
   it("DM33: past 150 boxes nothing is drawn, said, and the table shows every pipeline (ruling R7)", async () => {
@@ -284,5 +289,44 @@ describe("the whole domain model on the map (batch 1, slice 2; gaps rows 16 and 
     expect(boxes(html).map((b) => b.key)).toEqual(expect.arrayContaining(["type:Location", "type:Delivery"]));
     expect(boxes(html).map((b) => b.key)).not.toContain("type:Person");
     expect(textOf(html)).not.toMatch(/types in the domain model are mapped/);
+  });
+});
+
+describe("Add a pipeline on the map (batch 1, slice 3; gaps rows 18 and 20)", () => {
+  const CONNECT = `/studio/connect?case=${CASE_ID}`;
+  const addBox = (html: string) => boxes(html).find((b) => b.key === "add:pipeline");
+
+  it("DM54: Add a pipeline closes the pipeline column, a link to a new pipeline's Connect form, said in words", async () => {
+    const w = await make(reader());
+    const html = (await w.get(PATH)).text;
+    const add = addBox(html);
+    expect(add?.title).toBe("Add a pipeline");
+    expect(add?.href).toBe(CONNECT);
+    // Below every pipeline, in the pipelines' column.
+    const pipelines = boxes(html).filter((b) => b.key.startsWith("pipeline:"));
+    expect(add?.x).toBe(pipelines[0]?.x);
+    // The twin with scripts off and for a screen reader: a plain link under the drawing.
+    expect(html).toMatch(new RegExp(`<a[^>]*href="${CONNECT.replace(/[?]/g, "\\?")}"[^>]*>Add a pipeline</a>`));
+  });
+
+  it("DM55: Add a pipeline is offered only to a holder of Edit pipelines", async () => {
+    const w = await make(reader({ rights: ALL_RIGHTS.filter((r) => r !== "edit_pipelines" && r !== "add_ingest_files") }));
+    const html = (await w.get(PATH)).text;
+    expect(addBox(html)).toBeUndefined();
+    expect(html).not.toContain(CONNECT);
+  });
+
+  it("DM56: a source chosen offers Add a pipeline from this source, which opens Connect with that file chosen", async () => {
+    const w = await make(reader({ rights: ALL_RIGHTS, sources: [{ id: "src-orders", dataset_id: DATASET, name: "Orders from suppliers", location: "orders.csv", connector_profile: "csv" }] }));
+    const html = (await w.get(`${PATH}&chosen=source:orders.csv`)).text;
+    const href = `${CONNECT}&source=orders.csv`;
+    expect(html).toContain(`href="${href.replace(/&/g, "&amp;")}"`);
+    expect(textOf(html)).toContain("Add a pipeline from this source");
+    const connect = (await w.get(href)).text;
+    // Chosen as the file on the server when the case lists it, or typed as its path when it does not.
+    const doc = new JSDOM(connect).window.document;
+    const radio = doc.querySelector<HTMLInputElement>("input[name='source_file'][value='orders.csv']");
+    const typed = doc.querySelector<HTMLInputElement>("input[name='source_typed']");
+    expect(radio?.hasAttribute("checked") === true || typed?.getAttribute("value") === "orders.csv").toBe(true);
   });
 });
