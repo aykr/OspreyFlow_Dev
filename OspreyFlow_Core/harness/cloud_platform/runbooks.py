@@ -204,9 +204,9 @@ def command_blocks(text: str, *, on_the_platform: bool) -> list[str]:
 
 
 def _fresh_only(values: dict[str, Any]) -> str:
-    """v0.6.0 is installed fresh (`harness.fresh_only`): run over a namespace that already holds a
-    deployment, this runbook stops before anything is changed unless that deployment is at v0.6.0
-    or later. The deployment's release is the `OSPREY_RELEASE_VERSION` in its `ospreyflow-env`
+    """The baseline is installed fresh (`harness.fresh_only`, v0.7.5): run over a namespace that already
+    holds a deployment, this runbook stops before anything is changed unless that deployment is at the
+    baseline or later. The deployment's release is the `OSPREY_RELEASE_VERSION` in its `ospreyflow-env`
     ConfigMap; the one being installed, the render's own."""
     installing = str((values.get("environment") or {}).get("OSPREY_RELEASE_VERSION", ""))
     return f"""This runbook installs a new deployment, or moves one already in the namespace to this release.

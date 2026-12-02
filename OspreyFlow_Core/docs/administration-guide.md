@@ -1217,8 +1217,8 @@ on a kind cluster (R1, 13 November 2026)**, with stand-ins for the platform's pa
 and KMS, EKS's pod identity, RDS, ElastiCache and Entra ID); neither has run against a real account
 or tenant. The standard shape has no rendered runbook yet.
 
-**Moving to a new release (poc shape).** v0.6.0 itself is installed fresh, into a namespace of its own: a
-namespace on an earlier release stays on it (section 14). For a release after v0.6.0 there is no separate
+**Moving to a new release (poc shape).** v0.7.5 itself is installed fresh, into a namespace of its own: a
+namespace on an earlier release stays on it (section 14). For a release after v0.7.5 there is no separate
 upgrade runbook. A new release is
 installed by running `INSTALL.md` again from the new release's copy: its `helm upgrade --install` moves
 the deployment onto the new release's images and values. In order:
@@ -3288,12 +3288,10 @@ and shares its retention.
 Releases are tagged `vMAJOR.MINOR.PATCH`, with signed images and a signed list of every image by
 digest. Each release's notes are its section of `CHANGELOG.md`.
 
-**v0.6.0 is installed fresh.** No earlier deployment is moved to it: a deployment made by an earlier
-release stays on that release, and v0.6.0 is installed as a new deployment. `ospreyflow update`, an
+**v0.7.5 is installed fresh.** No earlier deployment is moved to it: a deployment made by an earlier
+release (0.6.x or 0.7.0) stays on that release, and v0.7.5 is installed as a new deployment. `ospreyflow update`, an
 install over an existing deployment, and on `cloud-platform` the rendered `INSTALL.md` each refuse an
-earlier one before anything is changed: "v0.6.0 is installed fresh; this deployment is ‹release›, and
-nothing moves it onto v0.6.0. Install v0.6.0 as a new deployment, in a place of its own (a folder, or on
-a cluster a namespace); this one is left on ‹release›, unchanged." What follows is how a v0.6.0
+earlier one before anything is changed: "v0.7.5 is installed fresh; this deployment is ‹release›, and nothing moves it onto v0.7.5. Install v0.7.5 as a new deployment, in a place of its own (a folder, or on a cluster a namespace); this one is left on ‹release›, unchanged." What follows is how a v0.7.5
 deployment moves to a later release.
 
 **Which installs `update` moves, and how the others are updated:**

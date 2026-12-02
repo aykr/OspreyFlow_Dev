@@ -71,15 +71,16 @@ def test_the_changelog_says_v060_is_installed_fresh_and_version_names_it() -> No
     assert "## v0.5.2" not in log, "v0.5.2 is never published"
 
 
-def test_the_guides_say_how_a_v060_deployment_moves_and_that_v060_is_installed_fresh() -> None:
+def test_the_guides_say_how_a_v075_deployment_moves_and_that_v075_is_installed_fresh() -> None:
+    """0.7.5 is the baseline since slice D6 (it was 0.6.0): the guides say so in the same words as the refusal."""
     text = guides()
     admin = text["administration"]
     fourteen = admin[admin.index("## 14. Updates") : admin.index("**Which installs `update` moves")]
-    assert ("**v0.6.0 is installed fresh.** No earlier deployment is moved to it: a deployment made by an earlier "
-            "release stays on that release, and v0.6.0 is installed as a new deployment.") in fourteen  # fmt: skip
-    assert "v0.6.0 itself is installed fresh, into a namespace of its own" in admin
-    assert ("v0.6.0 itself is installed fresh: no earlier deployment is moved to it, and what follows is how a v0.6.0 "
-            "deployment moves to a later release.") in text["readme"]  # fmt: skip
+    assert ("**v0.7.5 is installed fresh.** No earlier deployment is moved to it: a deployment made by an earlier "
+            "release (0.6.x or 0.7.0) stays on that release, and v0.7.5 is installed as a new deployment.") in fourteen  # fmt: skip
+    assert "v0.7.5 itself is installed fresh, into a namespace of its own" in admin
+    assert ("v0.7.5 itself is installed fresh: no earlier deployment (0.6.x or 0.7.0) is moved to it, and what follows is "
+            "how a v0.7.5 deployment moves to a later release.") in text["readme"]  # fmt: skip
 
 
 def test_no_guide_keeps_a_passage_for_an_earlier_release_s_deployment() -> None:
@@ -103,8 +104,8 @@ def test_section_14_quotes_the_refusal_as_harness_fresh_only_words_it() -> None:
         from harness import fresh_only
     except ImportError as missing:  # never a skip: the guide quotes words only this module holds
         raise AssertionError("harness.fresh_only (platform's rf) is not here, so §14's quotation holds to nothing") from missing
-    assert fresh_only.FRESH_FROM == "v0.6.0"
-    said = re.sub(r"\s+", " ", fresh_only.refusal("v0.5.2", "v0.6.0")).replace("v0.5.2", "‹release›")
-    assert said.startswith("v0.6.0 is installed fresh;")
+    assert fresh_only.FRESH_FROM == "v0.7.5"  # 0.7.5 is the baseline (slice D6); 0.6.0 was until then
+    said = re.sub(r"\s+", " ", fresh_only.refusal("v0.7.0", "v0.7.5")).replace("v0.7.0", "‹release›")
+    assert said.startswith("v0.7.5 is installed fresh;")
     admin = guides()["administration"]
     assert f'refuse an earlier one before anything is changed: "{said}"' in admin

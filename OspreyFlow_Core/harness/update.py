@@ -537,7 +537,7 @@ def _apply_update(
             file=sys.stderr,
         )
         return 1
-    # v0.6.0 is installed fresh (`harness.fresh_only`): an earlier deployment never moves onto it.
+    # The baseline is installed fresh (`harness.fresh_only`, v0.7.5): an earlier deployment never moves onto it.
     if (why := fresh_only.refusal(current, tag)) is not None:
         print(f"ospreyflow: {why} Nothing was changed.", file=sys.stderr)
         return 1
