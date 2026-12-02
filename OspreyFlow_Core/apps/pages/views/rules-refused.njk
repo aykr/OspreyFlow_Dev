@@ -1,0 +1,8 @@
+{#- Rules and alerts, refused for something about the person (0.7.5 batch 4, REQ-044; `server/rulesRefused.ts`): what is missing,
+    what to do, and a way on, in the pack's `problem` component. Never drawn for a refusal about a case (rule 3). -#}
+{% extends "layout.njk" %}
+{% from "ui/problem.njk" import problem %}
+{% block content %}
+<h1>{{ title }}</h1>
+{{ problem(said) }}
+{% endblock %}
