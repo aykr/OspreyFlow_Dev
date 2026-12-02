@@ -1368,7 +1368,9 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       expect(choosingProblems(change("server/views/searchWords.ts", (t) => `${t}\nexport const x = [].sort();\n`))).not.toEqual([]);
       expect(choosingProblems(change("server/search.ts", (t) => `${t}\nexport const y = [].filter(Boolean);\n`))).not.toEqual([]);
       expect(choosingProblems(change("views/search.njk", (t) => `${t}\n{% for r in view.rows | sort(attribute="label") %}{% endfor %}`))).not.toEqual([]);
-    });
+      // P5 (set aside: the five-second default under load). Each field of the census draws the whole page, through the pack's
+      // components since 0.7.5: about four and a half seconds alone, so past five in a loaded run.
+    }, 30_000);
 
     it("SP17: the fixture Conduit refuses what the real route refuses, in its order", async () => {
       const w = await world({ rights: [] });

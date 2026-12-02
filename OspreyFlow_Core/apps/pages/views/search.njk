@@ -16,7 +16,6 @@
 {% extends "layout.njk" %}
 {% from "ui/button.njk" import button %}
 {% from "ui/checkboxes.njk" import checkboxes %}
-{#- The pack has no date input yet: `ui/dateInput.njk` is found in `tree-govuk/ui/` until it has (that file says why). -#}
 {% from "ui/dateInput.njk" import dateInput %}
 {% from "ui/emptyState.njk" import emptyState %}
 {% from "ui/errorSummary.njk" import errorSummary %}
@@ -60,9 +59,8 @@
 {% set datasetItems = [] %}{% for option in form.datasets %}{% set datasetItems = (datasetItems.push({ value: option.value, text: option.label, checked: option.checked }), datasetItems) %}{% endfor %}
 {{ checkboxes({ name: "dataset", id: "search-datasets", legend: words.datasets, items: datasetItems, error: form.errors["search-datasets"] }) }}
 {% endif %}
-{% set dateLabels = { day: words.day, month: words.month, year: words.year } %}
-{{ dateInput({ id: "search-from", namePrefix: "from", legend: words.from, hint: words.dateHint, values: form.from, labels: dateLabels, error: form.errors["search-from-day"] }) }}
-{{ dateInput({ id: "search-to", namePrefix: "to", legend: words.to, hint: words.dateHint, values: form.to, labels: dateLabels, error: form.errors["search-to-day"] }) }}
+{{ dateInput({ id: "search-from", namePrefix: "from", legend: words.from, hint: words.dateHint, day: form.from.day, month: form.from.month, year: form.from.year, error: form.errors["search-from-day"] }) }}
+{{ dateInput({ id: "search-to", namePrefix: "to", legend: words.to, hint: words.dateHint, day: form.to.day, month: form.to.month, year: form.to.year, error: form.errors["search-to-day"] }) }}
 {{ button({ text: words.search }) }}
 </form>
 {% if view.kind == "unreadable" %}

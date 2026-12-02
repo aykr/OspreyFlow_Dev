@@ -35,11 +35,8 @@ export const SEARCH_WORDS = {
   keptDataset: (n: number): string => `A dataset you chose (${n}), not offered with these results`,
   from: "From date",
   to: "To date",
-  // REQ-013: each date is a day, a month and a year, side by side, under its legend (GOV.UK's date input).
+  // REQ-013: each date is a day, a month and a year, side by side, under its legend (the pack's date input, which names the parts).
   dateHint: "For example, 30 11 2026",
-  day: "Day",
-  month: "Month",
-  year: "Year",
   search: "Search",
   results: "Results",
   limited: "Results are limited.",
