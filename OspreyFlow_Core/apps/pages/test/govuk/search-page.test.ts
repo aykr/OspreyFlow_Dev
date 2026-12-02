@@ -12,6 +12,9 @@
  *  - (what the Conduit is sent from the parts is `search.test.ts` SP1's, which reads the body)
  *  - an add from a hit that leaves the person with no way back to the same search, with its words (REQ-069)                       -> SR3a
  *  - the add's message not naming what was added and what to do next, not announced, set over the results, or said twice (REQ-028) -> SR3b
+ *  - a search refused for want of a right said as Page not found, or the right's refusal telling one case from another; a case
+ *    refused told apart from a path nothing serves (rule 3)                                                                        -> SR4a
+ *  - an add refused for want of the right or of the case's level that does not say whom to ask (REQ-044)                          -> SR4b
  */
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -220,5 +223,41 @@ describe("after Add to the case's graph (REQ-069 and REQ-028)", () => {
     await checkPage(refused);
     const later = await request(refused.app).get(RESULTS).set("Cookie", refused.cookie);
     expect(later.text).not.toContain("could not be added");
+  });
+});
+
+const RIGHT_REFUSAL = { detail: { error: "right_required", right: "investigate" } };
+
+/** The words of the main landmark, one space between. */
+const mainWords = (page: Pick<OpenedPage, "html">): string => (doc(page).querySelector("main")?.textContent ?? "").replace(/\s+/g, " ").trim();
+
+describe("a refusal for want of a right says which, and whom to ask (REQ-044)", () => {
+  it("SR4a: a search refused for want of the right to investigate says so, never Page not found; a case refused stays the not-found page", async () => {
+    const refused = await openPage(RESULTS, { recording: changed({ request: SEARCH, status: 403, body: RIGHT_REFUSAL }) });
+    expect(refused.status).toBe(403);
+    const words = mainWords(refused);
+    expect(words).toContain("Searching a case needs the right to investigate, which your account does not hold.");
+    expect(words).toContain("Ask an administrator to give you the right to investigate.");
+    expect(words).not.toMatch(/Page not found|could not be found/);
+    expect(announced(refused.html)).toContain("needs the right to investigate");
+    await checkPage(refused);
+    // The right is checked before the case (`require_right` runs first): any case named is answered alike, so nothing of the case is told.
+    const elsewhere = `/cases/search?case=c-nope&q=harbour`;
+    const other = await openPage(elsewhere, { recording: { answers: [...recording("search-results").answers, { request: "POST /v1/investigations/c-nope/search", status: 403, body: RIGHT_REFUSAL }] } });
+    expect(mainWords(other).replace("c-nope", "c-quay")).toBe(words);
+    // Rule 3: a case the person may not see, or that does not exist, is still the page of a path nothing serves.
+    const hidden = await openPage(RESULTS, { recording: changed({ request: SEARCH, status: 404, body: { error: "investigation_not_found" } }) });
+    expect([hidden.status, mainWords(hidden)]).toEqual([404, expect.stringContaining("That page could not be found.")]);
+  });
+
+  it("SR4b: an add refused for want of the right asks an administrator; one refused for the case's level asks the case's Author", async () => {
+    const right = await openAdd(403, RIGHT_REFUSAL);
+    expect(right.status).toBe(403);
+    expect(mainWords(right)).toContain("You need the right to investigate to change the case's graph. Ask an administrator to give it to you.");
+    await checkPage(right);
+    const level = await openAdd(403, { detail: "editor access is needed on this case; this account has viewer" });
+    expect(level.status).toBe(403);
+    expect(mainWords(level)).toContain("You need the Editor level on this case to change its graph. Ask the case's Author to give it to you.");
+    await checkPage(level);
   });
 });
