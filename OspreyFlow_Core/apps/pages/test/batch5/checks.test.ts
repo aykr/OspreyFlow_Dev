@@ -61,7 +61,7 @@ describe("batch 5's checks", () => {
     expect(fieldError(served, "name")).toBe("Enter a name");
     expect(fieldOf(served, "name")).toEqual({ name: "name", value: "Alex", label: "Name", type: "text" });
     expect(fieldOf(served, "nothing")).toBeNull();
-    expect(choicesOf(served, "phase")).toEqual([{ value: "beta", label: "Beta", checked: true }, { value: "live", label: "Live", checked: false }]);
+    expect(choicesOf(served, "phase")).toEqual([{ value: "beta", label: "Beta", checked: true, disabled: false }, { value: "live", label: "Live", checked: false, disabled: false }]);
     expect(rowsIn(served)).toEqual([["a", "1"]]);
     expect(rowsIn(served, "Second")).toEqual([["b"]]);
     expect(buttonsIn(served)).toEqual([{ words: "Remove", kind: "warning" }]);

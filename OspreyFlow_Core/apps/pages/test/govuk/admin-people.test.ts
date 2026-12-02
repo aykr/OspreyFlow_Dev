@@ -348,7 +348,7 @@ interface Source {
   text: string;
 }
 
-const SOURCES = ["server/admin/people.ts", "server/views/adminPeopleWords.ts", "tree-govuk/admin/people.njk"];
+const SOURCES = ["server/admin/people.ts", "server/views/adminPeopleWords.ts", "views/admin/people.njk"];
 const sourcesOfThePage = (): Source[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 

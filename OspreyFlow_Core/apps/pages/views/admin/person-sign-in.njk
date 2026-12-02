@@ -1,8 +1,12 @@
 {#- Admin › People's sign-in actions (slice AD3e3; scenario AP, rows AP51 to AP64): the reset's words with *Reset sign-in* and *Keep it as
     it is*; a one-time code shown once, on this answer alone (the owner's O-A1 (a)); the join's words with *Join the accounts* and *Cancel*,
     the arrival's id only in the form's hidden field; or a refusal in words. No script. The words are
-    `server/views/adminSignInWords.ts`'s. -#}
+    `server/views/adminSignInWords.ts`'s.
+    0.7.5 batch 5 (slice A7): moved to `views/` on the design-system pack's named components. REQ-002: each form's one button is
+    green; the code is a raw value shown on purpose (REQ-009), in a success banner. -#}
 {% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/notification.njk" import notification %}
 {% block section %}
 {% if view.kind == "reset" %}
 <p>{{ words.resetSays }}</p>
@@ -10,12 +14,12 @@
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 <input type="hidden" name="action" value="reset">
 <input type="hidden" name="person" value="{{ view.person.id }}">
-<button type="submit" class="btn">{{ words.reset }}</button>
+{{ button({ text: words.reset }) }}
 </form>
 <p><a href="{{ backHref }}">{{ words.keep }}</a></p>
 {% elif view.kind == "code" %}
-<p>{{ view.words }}</p>
-<p class="one-time-code"><strong>{{ view.code }}</strong></p>
+{% set codeHtml %}<p>{{ view.words }}</p><p data-raw><strong>{{ view.code }}</strong></p>{% endset %}
+{{ notification({ html: codeHtml, kind: "success" }) }}
 <p><a href="{{ backHref }}">{{ words.keep }}</a></p>
 {% elif view.kind == "join" %}
 <p>{{ view.words }}</p>
@@ -24,7 +28,7 @@
 <input type="hidden" name="action" value="join">
 <input type="hidden" name="subject" value="{{ view.subject }}">
 <input type="hidden" name="person" value="{{ view.person.id }}">
-<button type="submit" class="btn">{{ words.joinAccounts }}</button>
+{{ button({ text: words.joinAccounts }) }}
 </form>
 <p><a href="{{ backHref }}">{{ words.cancel }}</a></p>
 {% else %}

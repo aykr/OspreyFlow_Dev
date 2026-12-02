@@ -62,12 +62,12 @@ export function fieldOf(html: string, id: string): { name: string; value: string
   return { name: el.getAttribute("name") ?? "", value: el.value, label: words(doc.querySelector(`label[for="${id}"]`)), type: el.tagName === "TEXTAREA" ? "textarea" : (el.getAttribute("type") ?? "text") };
 }
 
-/** The radios (or checkboxes) named `name`: each value, its label's words and whether it is chosen, in page order. */
-export function choicesOf(html: string, name: string): { value: string; label: string; checked: boolean }[] {
+/** The radios (or checkboxes) named `name`: each value, its label's words, whether it is chosen and whether it is disabled, in page order. */
+export function choicesOf(html: string, name: string): { value: string; label: string; checked: boolean; disabled: boolean }[] {
   const doc = main(html);
   return Array.from(scope(doc).querySelectorAll(`input[name="${name}"]`))
     .filter((i) => ["radio", "checkbox"].includes(i.getAttribute("type") ?? ""))
-    .map((i) => ({ value: i.getAttribute("value") ?? "", label: words(doc.querySelector(`label[for="${i.id}"]`)), checked: (i as HTMLInputElement).checked }));
+    .map((i) => ({ value: i.getAttribute("value") ?? "", label: words(doc.querySelector(`label[for="${i.id}"]`)), checked: (i as HTMLInputElement).checked, disabled: (i as HTMLInputElement).disabled }));
 }
 
 /** The legend of the fieldset that holds the control named `name`. */
@@ -124,4 +124,23 @@ export function formsIn(html: string): { method: string; action: string; fields:
     fields: Array.from(f.querySelectorAll("input, select, textarea")).map((i) => i.getAttribute("name") ?? "").filter((n) => n !== ""),
     inputs: Array.from(f.querySelectorAll("input:not([type=hidden]), select, textarea")).map((i) => i.getAttribute("name") ?? "").filter((n) => n !== ""),
   }));
+}
+
+/**
+ * Every one-of-many choice in the main landmark, a radio group or a select alike (Admin draws a short list as radios and a long one as
+ * a select: REQ-006, `views/admin/choose.njk`): its label (the legend, or the select's label), its field's name and its options' words.
+ */
+export function choiceGroupsIn(html: string): { label: string; name: string; options: string[] }[] {
+  const doc = main(html);
+  const groups: { label: string; name: string; options: string[] }[] = [];
+  for (const group of Array.from(scope(doc).querySelectorAll("select, fieldset"))) {
+    if (group.tagName === "SELECT") {
+      groups.push({ label: words(doc.querySelector(`label[for="${group.id}"]`)), name: group.getAttribute("name") ?? "", options: Array.from(group.querySelectorAll("option")).map((o) => words(o)) });
+      continue;
+    }
+    const radios = Array.from(group.querySelectorAll("input[type=radio]"));
+    if (radios.length === 0 || group.querySelector("fieldset") !== null) continue;
+    groups.push({ label: words(group.querySelector("legend")), name: radios[0]?.getAttribute("name") ?? "", options: radios.map((r) => words(doc.querySelector(`label[for="${r.id}"]`))) });
+  }
+  return groups;
 }

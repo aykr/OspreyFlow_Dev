@@ -26,6 +26,7 @@ import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { choicesOf } from "../batch5/support/read.js";
 import { BUILT_IN_RIGHTS, MANAGE_PEOPLE, account, adminConduit } from "./adminPeopleConduit.js";
 import type { Account, AdminConduit, AdminConduitOptions, Reader } from "./adminPeopleConduit.js";
 
@@ -90,16 +91,9 @@ const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(
 const steady = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"').replace(/(name="csrf-token" content=|name="_csrf" value=)"[^"]*"/g, '$1"T"');
 const notFoundProblems = (a: { status: number; text: string }, b: { status: number; text: string }): string[] =>
   a.status === 404 && b.status === 404 && steady(a.text) === steady(b.text) ? [] : [`the answer (${a.status}) is not the page of a path nothing serves`];
+/** 0.7.5 batch 5: read as facts from the pack's markup (`test/batch5/support/read.ts`). */
 function boxes(html: string, name: string): { value: string; checked: boolean; disabled: boolean; label: string }[] {
-  const main = mainOf(html);
-  return [...main.matchAll(/<input\b([^>]*)>/g)]
-    .map((m) => m[1] as string)
-    .filter((a) => new RegExp(`\\sname="${name}"`).test(a) && /type="(?:checkbox|radio)"/.test(a))
-    .map((a) => {
-      const id = /id="([^"]*)"/.exec(a)?.[1] ?? "";
-      const label = new RegExp(`<label for="${id}">([^<]*)</label>`).exec(main)?.[1] ?? "";
-      return { value: /value="([^"]*)"/.exec(a)?.[1] ?? "", checked: /\schecked\b/.test(a), disabled: /\sdisabled\b/.test(a), label };
-    });
+  return choicesOf(html, name);
 }
 
 describe("a person's page (the govuk tree)", () => {
@@ -165,7 +159,7 @@ describe("a person's page (the govuk tree)", () => {
       const sent = await post(w, fields);
       expect(sent.status, words).toBe(409);
       const main = mainOf(sent.text);
-      expect(main).toContain('class="error-summary"');
+      expect(main).toContain('class="govuk-error-summary"');
       expect(textOf(main)).toContain(words);
       expect(main).not.toMatch(/beyond_your_rights|locks_out_administrators|lead_leaves_team|service_account|manage_people|administer_system/);
       expect(writes(w.conduit).length).toBe(1);

@@ -30,6 +30,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { choiceGroupsIn, choicesOf, fieldOf } from "../batch5/support/read.js";
 import { MANAGE_PEOPLE, ONE_TIME_CODE, account, adminConduit } from "./adminPeopleConduit.js";
 import type { Account, AdminConduit, AdminConduitOptions, Reader } from "./adminPeopleConduit.js";
 
@@ -126,7 +127,8 @@ describe("who can sign in, on Admin › People (the govuk tree)", () => {
     const w = await world({ sign_in_kind: "entra", guests_admitted: true });
     const res = await getAs(w, PEOPLE_PAGE);
     expect(res.status).toBe(200);
-    expect(mainOf(res.text)).toMatch(/<input type="checkbox" id="admitted" name="admitted" value="yes" checked>/);
+    // 0.7.5 batch 5: read as facts from the pack's markup.
+    expect(choicesOf(res.text, "admitted").map((c) => ({ value: c.value, checked: c.checked }))).toEqual([{ value: "yes", checked: true }]);
     expect(mainOf(res.text)).not.toContain("someone-synthetic");
     const refused = await world({ sign_in_kind: "entra", reader: { rights: [] } });
     expect(await isNotFound(refused, await getAs(refused, PEOPLE_PAGE))).toBe(true);
@@ -272,12 +274,13 @@ describe("who can sign in, on Admin › People (the govuk tree)", () => {
     const w = await world();
     const list = mainOf((await getAs(w, PEOPLE_PAGE)).text);
     expect(list).not.toMatch(/<script|\son[a-z]+=/i);
-    expect(list).toMatch(/<label for="join-1">Join to<\/label>\s*<select id="join-1" name="person">/);
+    // A short list of people is radios (REQ-006): the choice is read whether it is radios or a select.
+    expect(choiceGroupsIn(list).filter((g) => g.name === "person")[0]?.label).toBe("Join to");
     const ask = mainOf((await getAs(w, RESET)).text);
     const stops = [...ask.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => textOf(m[2] as string));
     expect(stops).toEqual([ADMIN_SIGN_IN_WORDS.reset, ADMIN_SIGN_IN_WORDS.keep]);
     const entra = mainOf((await getAs(await world({ sign_in_kind: "entra" }), PEOPLE_PAGE)).text);
-    expect(entra).toMatch(/<label for="object_id">Entra object id<\/label>/);
-    expect(entra).toMatch(/<label for="admitted">Admit guest accounts<\/label>/);
+    expect(fieldOf(entra, "object_id")?.label).toBe("Entra object id");
+    expect(choicesOf(entra, "admitted").map((c) => c.label)).toEqual(["Admit guest accounts"]);
   });
 });

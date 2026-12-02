@@ -1,0 +1,52 @@
+{#- Admin › People › Invite a person (slice AD3d; scenario AP, rows AP12 to AP24): a plain GOV.UK form posted to the section's own address,
+    the anti-forgery token first; radios for the clearance, checkboxes for the codes and the roles; an error summary and each error on its
+    field, the answers kept. The one-time code page (O-A1 (a)) is the post's own answer: the code is drawn here once and kept nowhere. No
+    script. The words are `server/views/adminInviteWords.ts`'s.
+    0.7.5 batch 5 (slice A7): moved to `views/` on the design-system pack's named components. REQ-002: Invite is the form's green
+    button; REQ-074: GOV.UK checkboxes, a role the inviter cannot give drawn disabled with its own sentence as its hint. -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/textField.njk" import textField %}
+{% block section %}
+{% if view.kind == "form" %}
+{% if view.errors | length %}{% set list = [] %}{% for e in view.errors %}{% set list = (list.push({ text: e.words, href: none if e.field == "form" else "#" + e.field }), list) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: list }) }}
+{% endif %}<p>{{ words.lede }}</p>
+<p>{{ view.youHold }}</p>
+<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="invite">
+{{ textField({ name: "username", label: words.username, hint: words.usernameHint, value: view.kept.username if view.kept else "", error: view.errorOn.username, autocomplete: "off" }) }}
+{{ textField({ name: "first_name", label: words.firstName, value: view.kept.first_name if view.kept else "", error: view.errorOn.first_name, autocomplete: "off" }) }}
+{{ textField({ name: "last_name", label: words.lastName, value: view.kept.last_name if view.kept else "", error: view.errorOn.last_name, autocomplete: "off" }) }}
+{{ textField({ name: "email", label: words.email, value: view.kept.email if view.kept else "", error: view.errorOn.email, autocomplete: "off", attributes: { maxlength: "254" } }) }}
+{% set items = [] %}{% for l in view.levels %}{% set items = (items.push({ value: l.value, text: l.value, checked: l.checked }), items) %}{% endfor %}
+{{ radios({ name: "clearance", legend: words.clearance, items: items, error: view.errorOn.clearance }) }}
+{{ textField({ name: "org_unit", label: words.unit, value: view.kept.org_unit if view.kept else "", error: view.errorOn.org_unit, autocomplete: "off" }) }}
+{% if view.codes | length %}{% set items = [] %}{% for c in view.codes %}{% set items = (items.push({ value: c.value, text: c.value, checked: c.checked }), items) %}{% endfor %}
+{{ checkboxes({ name: "receivable_handling_codes", id: "codes", legend: words.codes, items: items, error: view.errorOn.codes }) }}
+{% else %}<h2>{{ words.codes }}</h2>
+<p>{{ words.noCodes }}</p>
+{% endif %}{% set items = [] %}{% for r in view.roles %}{% set items = (items.push({ value: r.value, text: r.label, checked: r.checked, disabled: r.withheld, hint: r.withheld or none }), items) %}{% endfor %}
+{{ checkboxes({ name: "roles", id: "roles", legend: words.roles, hint: words.withheldRule if view.anyWithheld else none, items: items, error: view.errorOn.roles }) }}
+{{ button({ text: words.invite }) }}
+</form>
+<p><a href="{{ peopleHref }}">{{ words.backToPeople }}</a></p>
+{% elif view.kind == "code" %}
+{% set codeHtml %}<p>{{ view.words }}</p><p data-raw><code>{{ view.code }}</code></p>{% endset %}
+{{ notification({ html: codeHtml, kind: "success" }) }}
+<p><a href="{{ peopleHref }}">{{ words.backToPeople }}</a></p>
+{% elif view.kind == "none" %}
+<p>{{ view.words }}</p>
+<p><a href="{{ peopleHref }}">{{ words.backToPeople }}</a></p>
+{% elif view.kind == "unread" %}
+<ul role="alert">{% for u in view.unread %}<li>{{ u }}.</li>{% endfor %}</ul>
+<p><a href="{{ peopleHref }}">{{ words.backToPeople }}</a></p>
+{% else %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ peopleHref }}">{{ words.backToPeople }}</a></p>
+{% endif %}
+{% endblock %}

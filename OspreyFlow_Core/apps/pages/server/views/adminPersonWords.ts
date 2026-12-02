@@ -21,6 +21,8 @@ export const ADMIN_PERSON_WORDS = {
   roles: "Roles",
   roleFor: (label: string, name: string): string => `${label} for ${name}`,
   otherGrants: "Other grants (single rights, older roles) are kept as they are.",
+  // 0.7.5 batch 5 (slice A7): the preset is a GOV.UK checkbox group of its own.
+  presetLegend: "A preset",
   presetFor: (name: string): string => `Super user for ${name} (Analyst, Data Engineer and Rule author together)`,
   presetLabel: "the Super user preset",
   saveRoles: "Save roles",

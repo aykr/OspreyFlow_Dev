@@ -1,7 +1,8 @@
-{#- checkboxes: name, legend, items [{ value, text, hint, checked }]; id; hint; error; heading. -#}
+{#- checkboxes: name, legend, items [{ value, text, hint, checked, disabled }]; id; hint; error; heading. A disabled item says why in its
+    own hint (0.7.5 batch 5: a role the giver cannot give). -#}
 {% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
 {% macro checkboxes(p) -%}
-{% set items = [] %}{% for i in p.items %}{% set items = (items.push({ value: i.value, text: i.text, hint: { text: i.hint } if i.hint else none, checked: i.checked }), items) %}{% endfor %}
+{% set items = [] %}{% for i in p.items %}{% set items = (items.push({ value: i.value, text: i.text, hint: { text: i.hint } if i.hint else none, checked: i.checked, disabled: i.disabled }), items) %}{% endfor %}
 {{ govukCheckboxes({ name: p.name, idPrefix: p.id or p.name, items: items,
   fieldset: { legend: { text: p.legend, isPageHeading: p.heading, classes: "govuk-fieldset__legend--l" if p.heading else "govuk-fieldset__legend--m" } },
   hint: { text: p.hint } if p.hint else none, errorMessage: { text: p.error } if p.error else false }) }}
