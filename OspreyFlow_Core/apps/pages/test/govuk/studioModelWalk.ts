@@ -96,6 +96,8 @@ export const MODEL_TAB_ORDER: string[] = [
   "a: 5 Releases",
   // Slice IS2c2: under the page's opening words, the link to the dataset's reference lists.
   "a: Reference lists",
+  // Batch 1, slice 6: the draft's YAML, folded away under its table.
+  "summary: Show YAML",
   // Slice IS2b: under the draft's table, the link to make the draft live.
   "a: Make this draft live",
   PIN("Financial fraud and AML (FIBO)"),
@@ -114,6 +116,8 @@ export const MODEL_TAB_ORDER: string[] = [
   "input: Location",
   "input: Location",
   "button: Add the link type",
+  // The live version's YAML, folded away under its table (slice 6).
+  "summary: Show YAML",
   // Slice IS2c1: under the live model's table, the link to the version history.
   "a: See the version history",
   ...FOOTER_TAB_STOPS,
@@ -136,6 +140,7 @@ export async function proveTheTables(page: Page): Promise<void> {
 export async function saveThenDiscard(page: Page, conduit: FakeConduit): Promise<void> {
   await page.getByRole("link", { name: "5 Releases" }).focus();
   await page.keyboard.press("Tab"); // Reference lists (slice IS2c2)
+  await page.keyboard.press("Tab"); // Show YAML of the draft (batch 1, slice 6)
   await page.keyboard.press("Tab"); // Make this draft live (slice IS2b)
   await page.keyboard.press("Tab"); // FIBO
   await page.keyboard.press("Tab"); // NIEM
@@ -173,6 +178,7 @@ export async function staleSave(page: Page, conduit: FakeConduit): Promise<void>
   if (!current) throw new Error("no model seeded");
   await page.getByRole("link", { name: "5 Releases" }).focus();
   await page.keyboard.press("Tab"); // Reference lists (slice IS2c2)
+  await page.keyboard.press("Tab"); // Show YAML of the draft (batch 1, slice 6)
   await page.keyboard.press("Tab"); // Make this draft live (slice IS2b)
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab"); // NIEM
