@@ -167,8 +167,8 @@ def test_each_check_is_red() -> None:
     assert "HO4 has no row in Scenario HO" in scenario_problems(dropped, tests)
     gone = {"home.test.ts": tests["home.test.ts"].replace('it("HO2:', 'it("Gone:')}
     assert "HO2 has no case in home.test.ts" in scenario_problems(spec, gone)
-    cited = '`apps/pages/views/home.njk` "no control but links, no script"'
-    moved = spec.replace(cited, '`apps/pages/views/home.njk` "no control at all"', 1)
+    cited = '`apps/pages/views/home.njk` "Links and nothing else: it works with scripts off."'
+    moved = spec.replace(cited, '`apps/pages/views/home.njk` "Links and nothing else: it works with no script."', 1)
     assert moved != spec
     assert any("HO9 cites words not in" in p for p in citation_problems(moved, _source))
     functions, known = read(FUNCTIONS), read(KNOWN)

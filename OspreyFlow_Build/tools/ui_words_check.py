@@ -16,7 +16,7 @@ time from two strings (`"target " + "model"`, `["target", "model"].join(" ")`) a
 copy in the Glass builds a sentence that way today, and a review is what holds it. Files scanned:
 `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.css` (a `content:` string), `.json`, `.html`, `.md` and
 `.njk` (a Nunjucks template, read as text), under the Glass's `src`, under `packages/design` and
-under the pages service's `tree-govuk`, `modules` and `server/views`
+under the pages service's `tree-govuk`, `views`, `modules` and `server/views`
 (`tests/glass_trees/test_design_gates_reach.py` holds the second and the third,
 `tests/glass_trees/test_pages_foundation.py` shows a planted phrase found in each pages root; a
 Nunjucks `{# #}` comment is not blanked, which can only add findings).

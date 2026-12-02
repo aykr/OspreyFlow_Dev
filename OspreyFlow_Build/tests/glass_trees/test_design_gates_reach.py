@@ -23,8 +23,8 @@ lived. The roots the gates are really configured with are not lost by that:
 `test_each_gate_s_roots_hold_the_three_files` shows the three files are inside the real roots of all
 three, by name, and the plants are written in the real files' own folder layout.
 
-**The pages roots (slices IS5a0 and GR2a).** `apps/pages/tree-default`, `apps/pages/tree-govuk`, `apps/pages/modules` and
-`apps/pages/server/views` hold the Default tree's templates, the GOV.UK tree's, and the client modules. The same four gates read them, and so does the copy walker of
+**The pages roots (slices IS5a0 and GR2a, and 0.7.5's H2).** `apps/pages/tree-govuk`, `apps/pages/views`, `apps/pages/modules` and
+`apps/pages/server/views` hold the GOV.UK tree's templates, the pages converted to the design-system pack, and the client modules. The same four gates read them, and so does the copy walker of
 `tests/test_copy_says_no_client.py`: `test_each_gate_names_the_pages_roots` holds each gate's own list to the names
 `tools.layout.PAGES_COPY_ROOTS` gives, so a gate that drops one is red; `tests/glass_trees/test_pages_foundation.py`
 holds that each gate reads a violation planted under each root, `tree-govuk` among them (a colour outside the tokens, an inline
@@ -156,16 +156,21 @@ def test_each_gate_names_the_pages_roots() -> None:
 # workers). The plants have the shape a template of that tree really has: a page that extends the tree's layout.
 
 GOVUK_ROOT = "apps/pages/tree-govuk"
+VIEWS_ROOT = "apps/pages/views"
 PLANTED_TEMPLATE = "zz_planted_gate_reach.njk"
 
 
 @pytest.fixture
 def govuk_core(tmp_path: Path) -> Path:
-    """A temporary `OspreyFlow_Core` holding a copy of the real `tree-govuk` and the other pages roots, empty."""
+    """A temporary `OspreyFlow_Core` holding a copy of the real `tree-govuk` and `views` and the other pages roots, empty.
+
+    `views` is copied too (0.7.5, H2: each page converted to the design-system pack moves there from `tree-govuk`), so the
+    "the real tree is clean" step of each case below reads the converted pages as well as the ones still to move."""
     core = tmp_path / "OspreyFlow_Core"
     for root in PAGES_ROOTS:
         (core / root).mkdir(parents=True)
-    shutil.copytree(CORE / GOVUK_ROOT, core / GOVUK_ROOT, dirs_exist_ok=True)
+    for root in (GOVUK_ROOT, VIEWS_ROOT):
+        shutil.copytree(CORE / root, core / root, dirs_exist_ok=True)
     return core
 
 
@@ -178,9 +183,11 @@ def _moved(path: Path, core: Path) -> Path:
 
 
 def test_the_govuk_tree_is_in_the_real_copy_the_plants_are_written_in(govuk_core: Path) -> None:
-    # The tree's layout moved to `views/layout.njk`, the pack's frame, in 0.7.5 (S3): its Home page is the file the tree always holds.
-    assert (govuk_core / GOVUK_ROOT / "home.njk").is_file()
-    assert (CORE / GOVUK_ROOT / "home.njk").is_file()
+    # The tree's layout moved to `views/layout.njk`, the pack's frame, in 0.7.5 (S3), and its Home page to `views/home.njk`
+    # (H2): its error page is the file the tree always holds, and Home is the converted page the copy of `views` must hold.
+    for root, name in ((GOVUK_ROOT, "error.njk"), (VIEWS_ROOT, "home.njk")):
+        assert (govuk_core / root / name).is_file(), f"{root}/{name}"
+        assert (CORE / root / name).is_file(), f"{root}/{name}"
 
 
 def test_a_banned_word_in_the_govuk_tree_is_flagged_by_the_words_check(

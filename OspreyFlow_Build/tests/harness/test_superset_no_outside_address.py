@@ -92,8 +92,9 @@ CORE = Path(__file__).resolve().parents[3] / "OspreyFlow_Core"
 PAGES_SERVER = CORE / "apps" / "pages" / "server"
 # The GOV.UK tree's templates (ADR-152 decision 6; the Default tree's until 0.7.5 slice D4 deleted it). The design-system
 # pack's frame (`packages/themes/govuk/frame.njk`) is not read here: under the GOV.UK identity its header links www.gov.uk,
-# which is the pack's to answer for (a finding for the batch that owns the pack, not this scan's).
-PAGES_VIEWS = CORE / "apps" / "pages" / "tree-govuk"
+# which is the pack's to answer for (a finding for the batch that owns the pack, not this scan's). The pack-neutral `views`
+# folder is read first: 0.7.5 moves each page there from `tree-govuk` as it is converted to the pack (Home in slice H2).
+PAGES_VIEWS = (CORE / "apps" / "pages" / "views", CORE / "apps" / "pages" / "tree-govuk")
 
 # --- the policy ---------------------------------------------------------------------------------
 
@@ -460,7 +461,7 @@ def addresses_in_headers(text: str) -> list[tuple[str, str]]:
 
 
 def _served_files() -> dict[str, Path]:
-    views = sorted(PAGES_VIEWS.glob("*.njk"))
+    views = [path for root in PAGES_VIEWS for path in sorted(root.glob("*.njk"))]
     files = [*views, PAGES_SERVER / "headers.ts"]
     return {str(f.relative_to(CORE)): f for f in files}
 

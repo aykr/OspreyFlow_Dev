@@ -20,7 +20,8 @@ shared package: it passes with the real lines and fails, naming the missing path
 Nothing builds the image in CI yet, so this is the only thing that would notice a COPY line that was left out.
 
 **Item 6, the gates read `apps/pages`.** Each of `ui_words_check`, `design_check`, `colour_drift_check` and
-`no_branches_check` is given a planted violation under a copy of the pages roots, in each of the four roots (the GOV.UK tree's, `tree-govuk`, joined them in slice GR2a), and flags
+`no_branches_check` is given a planted violation under a copy of the pages roots, in each of the four roots (the GOV.UK tree's, `tree-govuk`, joined them in slice GR2a; the pack-neutral
+`views`, where 0.7.5 moves each page as it is converted to the design-system pack, joined them in H2), and flags
 it; the same copy without it is clean. `client_name_check` reads every tracked file and so reads the pages already: that
 is shown with a planted name in each root. The copy walker of `test_copy_says_no_client.py` reads the four roots. The walkers of
 `test_people_section_words.py` (the "Admin › People" name) and `test_guide_navigation_words.py` (the old view words)
@@ -31,7 +32,7 @@ copy named `.html` and puts the template's own path back on what it finds (`test
 plants an inline side stripe in a template and shows it flagged; without the reader it is not).
 
 **The folders this test walks** (the conductor's scan-map row): under `OspreyFlow_Core`, `apps/pages/dist` (the build it
-makes itself, in a temporary folder, never the real one), `apps/pages/tree-default`, `apps/pages/tree-govuk`, `apps/pages/modules` and
+makes itself, in a temporary folder, never the real one), `apps/pages/tree-default`, `apps/pages/tree-govuk`, `apps/pages/views`, `apps/pages/modules` and
 `apps/pages/server/views` (copied into temporary folders, to plant in), `packages/design` and the files of the image's
 builder stage (copied); and `apps/pages/Dockerfile`, `.dockerignore`. It never writes into the repository.
 """
@@ -68,6 +69,7 @@ DOCKERFILE = (PAGES / "Dockerfile").read_text(encoding="utf-8")
 ASSETS_SCRIPT = PAGES / "scripts" / "assets.mjs"
 PAGES_ROOTS = (
     "apps/pages/tree-govuk",
+    "apps/pages/views",
     "apps/pages/modules",
     "apps/pages/server/views",
 )
@@ -425,23 +427,26 @@ def _core_with(tmp: Path, files: dict[str, str]) -> Path:
 
 def test_the_pages_roots_are_the_ones_the_layout_names() -> None:
     assert tuple(layout.PAGES_COPY_ROOTS) == PAGES_ROOTS
-    assert (PAGES / "tree-govuk" / "home.njk").is_file()
+    assert (PAGES / "views" / "home.njk").is_file()
 
 
 #: Each root, the file a violation would be written in, and the copy a template or a module writes it in.
 PLANTS = {
     "ui_words": {
         "apps/pages/tree-govuk/x.njk": "{% block content %}\n<h1>Review the target model</h1>\n{% endblock %}\n",
+        "apps/pages/views/x.njk": '{% extends "frame.njk" %}\n{% block content %}\n<p>Open the target model.</p>\n{% endblock %}\n',
         "apps/pages/modules/x.ts": 'export const label = "Target model";\n',
         "apps/pages/server/views/x.njk": "<p>Edit the\n   target model here.</p>\n",
     },
     "colour_drift": {
         "apps/pages/tree-govuk/x.njk": '<svg><path fill="#ff00aa" d="M0 0"/></svg>\n',
+        "apps/pages/views/x.njk": '<div style="background: #a1b2c3">A tile</div>\n',
         "apps/pages/modules/x.ts": 'export const stripe = "rgba(12, 34, 56, 0.5)";\n',
         "apps/pages/server/views/x.njk": '<rect fill="#12ab34"/>\n',
     },
     "no_branches": {
         "apps/pages/tree-govuk/x.njk": '<a href="/v1/investigations/{{ id }}/branch-by-filter">Branch</a>\n',
+        "apps/pages/views/x.njk": "<p>Branch the case from {{ name }}</p>\n",
         "apps/pages/modules/x.ts": "export const branchNodes = () => [];\n",
         "apps/pages/server/views/x.njk": "<li>Branch of {{ name }}</li>\n",
     },
@@ -527,7 +532,7 @@ SIDE_STRIPE = (
 
 @pytest.mark.parametrize(
     "path",
-    ["apps/pages/tree-govuk/x.njk", "apps/pages/server/views/x.njk"],
+    ["apps/pages/tree-govuk/x.njk", "apps/pages/views/x.njk", "apps/pages/server/views/x.njk"],
 )
 def test_a_template_is_read_by_the_design_detector(
     path: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -568,6 +573,7 @@ def test_the_design_detector_reads_a_module_and_a_template_through_main(
 
 CLIENT_PLANTS = {
     "apps/pages/tree-govuk/x.njk": f"<p>Prepared for {SYNTHETIC_CLIENT}.</p>\n",
+    "apps/pages/views/x.njk": f"<p>Cases for {SYNTHETIC_CLIENT}</p>\n",
     "apps/pages/modules/x.ts": f'export const label = "{SYNTHETIC_CLIENT}";\n',
     "apps/pages/server/views/x.njk": f"<p>{SYNTHETIC_CLIENT}</p>\n",
 }
@@ -597,6 +603,7 @@ def test_the_client_name_check_reads_the_pages_roots(
 
 COPY_PLANTS = {
     "apps/pages/tree-govuk/x.njk": "<p>The client's connection strength is to be confirmed.</p>\n",
+    "apps/pages/views/x.njk": "<p>No cases to show yet (TBC).</p>\n",
     "apps/pages/modules/x.ts": 'export const note = "TBC with the owner";\n',
     "apps/pages/server/views/x.njk": "<p>Not confirmed.</p>\n",
 }
