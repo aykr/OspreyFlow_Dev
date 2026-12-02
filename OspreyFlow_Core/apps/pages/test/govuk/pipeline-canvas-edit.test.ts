@@ -718,3 +718,60 @@ describe("the palette in four collapsible groups, with counts and tooltips (batc
     expect(groups().map((g) => g.open)).toEqual([true, false, true, true]);
   });
 });
+
+describe("source and join boxes listing their columns (batch 1, slice 10; the design's §5.4; gaps row 32)", { timeout: 30_000 }, () => {
+  const boxHtml = (html: string, key: string): string => {
+    const at = html.indexOf(`data-key="${key}"`);
+    if (at < 0) return "";
+    return html.slice(at, html.indexOf("</a>", at));
+  };
+  const columnsIn = (html: string, key: string): string[] =>
+    [...boxHtml(html, key).matchAll(/<text class="pipeline-canvas__column"[^>]*>([^<]*)<\/text>/g)].map((x) => decode(x[1] as string));
+  const dotsIn = (html: string, key: string): number => [...boxHtml(html, key).matchAll(/<circle class="pipeline-canvas__column-dot"/g)].length;
+  const SUPPLIERS_PROFILE = {
+    rows_sampled: 4,
+    sample_is_whole_source: true,
+    values_masked: false,
+    columns: [
+      { name: "code", sample_size: 4, null_count: 0, distinct_count: 4, inferred_type: "string", type_confidence: 1, sample_values: [], pattern_matches: [] },
+      { name: "supplier_name", sample_size: 4, null_count: 0, distinct_count: 4, inferred_type: "string", type_confidence: 1, sample_values: [], pattern_matches: [] },
+    ],
+    anomalies: [],
+  };
+
+  it("PC48: the pipeline's own source lists its sample's columns, a registered source its profile's, each with a column dot; one not read lists none", async () => {
+    const { seedPreview, deliveryRow } = await import("../support/pipelineEditorConduit.js");
+    const { seed, source } = await import("./studioSourcesConduit.js");
+    const graph = JSON.parse(JSON.stringify(supplierOrders()["pipeline"])) as Graph;
+    for (const n of graph.nodes) if (n.id === "suppliers") n.config = { ...n.config, source_id: "src-suppliers" };
+    const me = seedPreview(
+      editor({ pipelines: [supplierOrders({ pipeline: graph })], sources: [seed(source({ id: "src-suppliers", name: "Suppliers", location: "suppliers.csv" }), { profile: SUPPLIERS_PROFILE })] }),
+      { rows: [deliveryRow(0)] },
+    );
+    const w = await make(me);
+    const html = (await w.get(EDIT)).text;
+    expect(columnsIn(html, "step:orders")).toEqual(["order_ref", "supplier_code", "quantity", "status"]);
+    expect(dotsIn(html, "step:orders")).toBe(4);
+    expect(columnsIn(html, "step:suppliers")).toEqual(["code", "supplier_name"]);
+    // Without a registered source of its own, a second source's columns are not read, and none is drawn.
+    const plain = await make(seedPreview(editor(), { rows: [deliveryRow(0)] }));
+    expect(columnsIn((await plain.get(EDIT)).text, "step:suppliers")).toEqual([]);
+  });
+
+  it("PC49: a Join with both its sides joined lists the columns it gives; a box with more than eight says how many more, never cut silently", async () => {
+    const { seedPreview, deliveryRow } = await import("../support/pipelineEditorConduit.js");
+    const many = Array.from({ length: 11 }, (_, i) => `col_${i + 1}`);
+    const me = seedPreview(editor(), { rows: [deliveryRow(0)], staging: { join_suppliers: { step: "join_suppliers", problems: [], columns: many, rows: [], rows_sampled: 1, values_masked: false } } });
+    const w = await make(me);
+    const html = (await w.get(EDIT)).text;
+    expect(columnsIn(html, "step:join_suppliers")).toEqual([...many.slice(0, 8), "and 3 more columns"]);
+  });
+
+  it("PC50: the canvas's words say each box's columns, so the drawing's text equivalent holds them too", async () => {
+    const { seedPreview, deliveryRow } = await import("../support/pipelineEditorConduit.js");
+    const w = await make(seedPreview(editor(), { rows: [deliveryRow(0)] }));
+    const html = (await w.get(EDIT)).text;
+    const said = [...(/<ul class="govuk-list pipeline-canvas__said">([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => decode(m[1] as string));
+    expect(said).toContain("Orders has the columns order_ref, supplier_code, quantity, status.");
+  });
+});
