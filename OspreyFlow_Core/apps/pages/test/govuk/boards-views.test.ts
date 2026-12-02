@@ -29,4 +29,8 @@ describe("the boards templates are in views/, on the pack's components", () => {
   it("M1: the board's picture", () => {
     expect(placed("board-picture.njk")).toEqual({ views: true, tree: false, problems: [] });
   });
+
+  it("M2: the case's list of boards (its table, its empty state, the new-board form and the delete's banner)", () => {
+    expect(placed("boards/list.njk")).toEqual({ views: true, tree: false, problems: [] });
+  });
 });
