@@ -91,6 +91,7 @@ export const ONE_THING_PAGES: readonly OneThingPage[] = [
   { path: "/cases/document", needs: "a document", linkedFrom: "/cases/graph" },
   { path: "/cases/graph/batch", needs: "a batch of items being added", linkedFrom: "/cases/graph" },
   { path: "/packs/trends", needs: "a pack", linkedFrom: "/packs" },
+  { path: "/cases/dossier", needs: "an item", linkedFrom: "/cases/search" },
 ];
 
 export const OTHER_PLACES: readonly OtherPlace[] = [

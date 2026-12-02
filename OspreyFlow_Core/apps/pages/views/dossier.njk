@@ -1,0 +1,38 @@
+{#- One item's documents, the dossier (0.7.5 batch 3, slice DS), drawn on the server and complete without a script. For each document
+    that mentions the item: its title (a heading), each sentence that mentions it as a quotation with the item's words marked, a line
+    where a model suggested the mention, and a link to read the whole document. No form and no script. The words are
+    `server/views/dossierWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% from "ui/problem.njk" import problem %}
+{% block content %}
+{% if view.kind == "item" %}
+<h1>{{ words.title(view.label) }}</h1>
+{% if view.withheld %}
+<p>{{ words.withheld(view.label) }}</p>
+{% elif not view.documents.length %}
+{{ emptyState({ text: words.nothing(view.label), next: { text: words.searchNext, href: searchHref } }) }}
+{% else %}
+<p>{{ words.lede }}</p>
+{% for doc in view.documents %}
+<h2>{{ doc.title }}</h2>
+{% for passage in doc.passages %}<blockquote>{% for part in passage.parts %}{% if part.mark %}<mark>{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}</blockquote>
+{% if passage.suggested %}<p>{{ words.suggested }}</p>
+{% endif %}{% endfor %}<p><a href="{{ doc.href }}">{{ doc.readWhole }}</a></p>
+{% endfor %}
+{% endif %}
+{% if view.more > 0 %}<p>{{ words.more(view.more, view.label) }} <a href="{{ searchHref }}">{{ words.moreNext }}</a></p>
+{% endif %}
+{% elif view.kind == "right" %}
+<h1>{{ words.rightTitle }}</h1>
+{{ problem({ happened: view.said, todo: words.rightNext, next: { text: words.toCase, href: caseHref } }) }}
+{% elif view.kind == "ended" %}
+<h1>{{ words.about }}</h1>
+<p role="alert">{{ view.said }}</p>
+{% else %}
+<h1>{{ words.unreadableTitle }}</h1>
+{{ problem({ happened: words.unreadable, todo: words.unreadableNext, next: { text: words.toCase, href: caseHref } }) }}
+{% endif %}
+<p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

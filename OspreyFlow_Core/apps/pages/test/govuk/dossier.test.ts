@@ -27,9 +27,12 @@ afterEach(closeAll);
 const PATH = "/cases/dossier?case=c-quay&node=n-crane";
 const READ = "GET /v1/investigations/c-quay/nodes/n-crane/documents";
 
+/** The frame's own reads (the layout's places and marking), as `dossier-item.json` records them. */
+const FRAME = recording("dossier-item").answers.filter((a) => a.request !== READ);
+
 /** The recording with the read's answer replaced. */
 function answering(status: number, body?: unknown): Recording {
-  return { answers: [{ request: READ, status, body }] };
+  return { answers: [{ request: READ, status, body }, ...FRAME] };
 }
 
 /** The item's answer with its body changed. */
@@ -119,7 +122,7 @@ describe("one item's documents, the dossier (slice DS)", () => {
   });
 
   it("DS7: refusals: not found is the page of a path nothing serves; a missing right says which (REQ-044); the rest say what to do", async () => {
-    const nowhere = await openPage("/cases/no-such-page", { recording: { answers: [] } });
+    const nowhere = await openPage("/cases/no-such-page", { recording: { answers: FRAME } });
     const notFound = await openPage(PATH, { recording: answering(404, { error: "node_not_found" }) });
     expect(notFound.status).toBe(404);
     expect(notFound.text).toBe(nowhere.text);
@@ -153,9 +156,9 @@ describe("one item's documents, the dossier (slice DS)", () => {
   it("DS8: one render asks the one read; a malformed address asks nothing and is the page of a path nothing serves", async () => {
     const page = await openPage(PATH, { recording: "dossier-item" });
     expect(page.calls.filter((c) => c.includes("/nodes/"))).toEqual([READ]);
-    const nowhere = await openPage("/cases/no-such-page", { recording: { answers: [] } });
+    const nowhere = await openPage("/cases/no-such-page", { recording: { answers: FRAME } });
     for (const bad of ["/cases/dossier?case=c-quay", "/cases/dossier?node=n-crane", "/cases/dossier?case=c-quay&node=..", "/cases/dossier?case=c-quay&node=a&node=b", "/cases/dossier?case=&node=n-crane"]) {
-      const res = await openPage(bad, { recording: { answers: [] } });
+      const res = await openPage(bad, { recording: { answers: FRAME } });
       expect(res.status, bad).toBe(404);
       expect(res.text, bad).toBe(nowhere.text);
       expect(res.calls.filter((c) => c.includes("/investigations/")), bad).toEqual([]);

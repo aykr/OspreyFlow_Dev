@@ -403,8 +403,14 @@ describe("the route-module convention", () => {
     const { functionIdsFromFile } = await import("../../server/pages.js");
     const ids = functionIdsFromFile();
     const rows = [...readFileSync(join(PAGES, "FUNCTIONS.yaml"), "utf8").matchAll(/^ {2}- id: (\S+)\s*$/gm)].map((m) => m[1]);
-    expect(ids.size).toBe(66);
-    expect([...ids].sort()).toEqual([...rows].sort());
+    expect(rows).toHaveLength(66);
+    // Each later batch's ids are in a file of its own (slice L2, `functions.d/`), read after the base file: every id is one of the two.
+    const batchDir = join(PAGES, "functions.d");
+    const batchRows = readdirSync(batchDir)
+      .filter((name) => name.endsWith(".yaml"))
+      .flatMap((name) => [...readFileSync(join(batchDir, name), "utf8").matchAll(/^ {2}- id: (\S+)\s*$/gm)].map((m) => m[1]));
+    expect(ids.size).toBe(66 + batchRows.length);
+    expect([...ids].sort()).toEqual([...rows, ...batchRows].sort());
     expect(ids.has("studio-frame")).toBe(true);
   });
 });
