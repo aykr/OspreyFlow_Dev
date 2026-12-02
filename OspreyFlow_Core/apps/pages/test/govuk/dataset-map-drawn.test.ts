@@ -387,3 +387,22 @@ describe("the drawing leads the map, its detail beside it (batch 1, slice 4; gap
     await checkPage(await worldPage(w, `${PATH}&chosen=pipeline:r-depot-visits`));
   }, 20_000); // Three passes of the accessibility check, each a full page.
 });
+
+describe("after a load, each pipeline says how it went (batch 1, slice 16; gaps row 27)", () => {
+  const titleOf = (html: string, key: string): string => boxes(html).find((b) => b.key === key)?.title ?? "";
+
+  it("DM68: a deployed pipeline's box says, in words, that its last run ran or failed; one not deployed says not run", async () => {
+    const w = await make(reader({ runs: { "r-supplier-orders": [{ run_id: "x", started_at: "2026-12-02T09:05:00Z", outcome: "failed" }] } }));
+    const html = (await w.get(PATH)).text;
+    expect(titleOf(html, "pipeline:r-supplier-orders")).toBe("Pipeline: Supplier orders (deployed), last run failed");
+    expect(titleOf(html, "pipeline:r-depot-visits")).toBe("Pipeline: Depot visits (draft), not run");
+    const ok = await make(reader({ runs: { "r-supplier-orders": [{ run_id: "y", started_at: "2026-12-02T10:05:00Z", outcome: "succeeded" }] } }));
+    expect(titleOf((await ok.get(PATH)).text, "pipeline:r-supplier-orders")).toBe("Pipeline: Supplier orders (deployed), last run ran");
+  });
+
+  it("DM69: a run the reader may not read is not said either way", async () => {
+    const w = await make(reader({ runs: { "r-supplier-orders": [{ run_id: "x", started_at: "2026-12-02T09:05:00Z", outcome: "failed" }] } }));
+    w.conduit.planted.set(`/v1/investigations/${CASE_ID}/ingest/recipes/r-supplier-orders/runs`, { status: 403, body: { detail: "Missing right" } });
+    expect(titleOf((await w.get(PATH)).text, "pipeline:r-supplier-orders")).toBe("Pipeline: Supplier orders (deployed)");
+  });
+});
