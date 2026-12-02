@@ -23,6 +23,8 @@ What a mistake would do, and the case that catches it:
 
 from __future__ import annotations
 
+from ontology.handling import load_uk_le_scheme
+
 import asyncio
 import json
 from collections.abc import Iterator
@@ -107,7 +109,9 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[SimpleNam
     readers = Readers(http_transport=httpx.MockTransport(_telco), allowed_hosts=["telco.example"])
     state = {"principal_resolver": _Resolver(), "investigations": _Cases(), "datasets": datasets,
              "sources": sources, "studio_recipes": _Recipes(), "audit": audit,
-             "connector_readers": readers}  # fmt: skip
+             "connector_readers": readers,
+             # Registration judges the marking against the scheme (batch 1 of 0.7.5).
+             "handling_scheme": load_uk_le_scheme()}  # fmt: skip
     for name, value in state.items():
         monkeypatch.setattr(app.state, name, value, raising=False)
     yield SimpleNamespace(client=TestClient(app, raise_server_exceptions=False), root=root,

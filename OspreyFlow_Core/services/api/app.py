@@ -1135,6 +1135,7 @@ from .sources import (
     UnknownConnectionError,
     default_marking_problems,
     governance_marking_problems,
+    marking_problems,
 )
 from .strength_influencers import (
     InfluencerChangeRefused,
@@ -13384,12 +13385,41 @@ async def register_dataset_source(
     sources: SourcesDep,
     studio_recipes: StudioRecipesDep,
     audit: AuditDep,
+    handling_scheme: HandlingSchemeDep,
 ) -> SourceTable:
     """Registers a source once (ADR-140 decision 7). A Files source must be a file the dataset's
     listing offers: the same confinement Connect has (`ingest_sources.list_source_files`), so a path
     outside the ingest root, or another dataset's folder, is refused in the same words whether or
     not it exists. A SQL, API or JSON source (Amendment 13) is read once now, into its own file in
-    the dataset's folder, and registered on that file only if the read succeeds."""
+    the dataset's folder, and registered on that file only if the read succeeds. The marking it is
+    registered with is judged as a governance edit judges one (ADR-140 Amendment 19's three checks,
+    `sources.marking_problems`), before anything is read or kept: refused in words (422
+    `source_marking_refused`) when it is no classification of the scheme, above the registrant's
+    clearance or above the deployment's highest marking (batch 1 of 0.7.5: until then only a later
+    edit was judged)."""
+    marking = body.handling.get("classification")
+    if marking is not None:
+        problems = (
+            marking_problems(
+                marking,
+                None,
+                principal,
+                handling_scheme,
+                DeploymentCeiling.from_env(handling_scheme),
+                subject="the marking",
+                lowering="",
+                own_name="",
+            )
+            if isinstance(marking, str)
+            else [
+                f"the marking must be one of the {handling_scheme.name} handling scheme's "
+                "classifications"
+            ]  # fmt: skip
+        )
+        if problems:
+            return JSONResponse(  # type: ignore[return-value]
+                status_code=422, content={"error": "source_marking_refused", "problems": problems}
+            )
     try:
         connection = await sources.connection(body.connection_id)
     except UnknownConnectionError as exc:
