@@ -20,8 +20,8 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
   test("AO1: every answer and its proposals are on the page, open, and the stops come in the same order", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      // Five questions, then the question's form's own heading (slice GA1b).
-      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(6);
+      // Five questions, then the question's form's own heading (slice GA1b), in the page's own landmark (0.7.5: the frame has its own).
+      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveCount(6);
       for (const words of ["The ledger names berth four [1].", "Answered by anthropic (claude-test)", "proposed by the model, not yet reviewed", "The model that answered was not recorded."]) {
         await expect(page.getByText(words).first()).toBeVisible();
       }
@@ -65,7 +65,7 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
       await page.getByRole("button", { name: "Reject Person · MERCER, Dana · 82%" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-2`);
-      await expect(page.getByRole("status")).toHaveText("Rejected: nothing was added to the case.");
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("Rejected: nothing was added to the case.");
       await expect(page.getByRole("button", { name: /^Reject/ })).toHaveCount(0);
     });
   });
@@ -98,7 +98,7 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
       await page.getByRole("button", { name: "Reject Person · HOLT, Robin · 64%" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${VIEW_PATH}#answer-1`);
-      await expect(page.getByRole("status")).toHaveText("Rejected: nothing was added to the case.");
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("Rejected: nothing was added to the case.");
       await expect(page.getByRole("button", { name: /^Reject/ })).toHaveCount(0);
     });
   });
@@ -110,7 +110,7 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
       await page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-3`);
-      await expect(page.getByRole("status")).toContainText("Saved as a view: Vance and his associate.");
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("Saved as a view: Vance and his associate.");
     });
   });
 

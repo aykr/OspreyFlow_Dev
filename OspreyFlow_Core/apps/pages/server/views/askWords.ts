@@ -269,11 +269,13 @@ export const ASK_FORM_WORDS = {
   heading: "Ask a question",
   about: "About: the whole case, searched with your question's words",
   label: "Your question",
-  hint: "At most 2,000 characters. The model reads what the case's search finds for your question's words.",
+  // Slice A1 (REQ-034): the hint is what is needed on every use; how the question is read is in the help.
+  hint: "At most 2,000 characters.",
   wait: "The model may take up to 15 minutes to answer. Keep this page open, and press Ask once.",
-  // Slice A1 (REQ-034): the help's words, written in the fix.
-  howItReads: "",
-  checkSays: "",
+  // Slice A1 (REQ-034): the help beside the form, a details component, folded until opened (natively, with no script).
+  help: "Help with asking a question",
+  howItReads: "The model reads what the case's search finds for your question's words.",
+  checkSays: "Check what will be read shows what your question would read and which model would answer it, without asking it: nothing is sent to the model.",
   check: "Check what will be read",
   ask: "Ask",
   willReadHeading: "What will be read",
@@ -338,7 +340,7 @@ export const VIEW_WORDS = {
   noQuestions: "Nobody has asked a question in this view yet.",
   privateView: "This view is private to you until you share it.",
   about: "About: what this view holds, searched with your question's words",
-  hint: "At most 2,000 characters. The model reads what the case's search finds for your question's words, of what this view holds.",
+  howItReads: "The model reads what the case's search finds for your question's words, of what this view holds.",
   unreadable: "This view's Ask & Chat could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   toConversation: "Go to the view's conversation",
   notAsked: "No answer came back from the server, so your question may or may not have been asked. Look at the view's conversation before you ask it again.",

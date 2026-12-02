@@ -192,13 +192,17 @@ function actionForms(html: string): ActionForm[] {
     .map((f) => {
       const input = /<input\b[^>]*\sname="name"[^>]*>/.exec(f.body)?.[0];
       const nameId = input === undefined ? undefined : attr(input, "id");
+      // The pack's button (0.7.5 slice A1): its attributes in its own order, its words as text and the question in its `aria-label`,
+      // which is how a reader hears it; the pack's field's label is `govuk-label`.
+      const button = /<button\b([^>]*)>([\s\S]*?)<\/button>/.exec(f.body);
+      const buttonAttrs = button?.[1] ?? "";
       return {
-        action: /<button type="submit" class="[^"]*" name="action" value="([a-z]+)">/.exec(f.body)?.[1] ?? "",
+        action: /\stype="submit"/.test(buttonAttrs) && attr(buttonAttrs, "name") === "action" ? (attr(buttonAttrs, "value") ?? "") : "",
         answer: /<input type="hidden" name="answer_id" value="([^"]*)">/.exec(f.body)?.[1],
-        button: unescape(textOf(/<button\b[^>]*>([\s\S]*?)<\/button>/.exec(f.body)?.[1] ?? "")),
+        button: unescape(attr(buttonAttrs, "aria-label") ?? textOf(button?.[2] ?? "")),
         name: input === undefined ? undefined : unescape(attr(input, "value") ?? ""),
         nameId,
-        labelled: nameId !== undefined && new RegExp(`<label class="label" for="${nameId}">`).test(f.body),
+        labelled: nameId !== undefined && new RegExp(`<label class="govuk-label" for="${nameId}">\\s*${W.viewName}\\s*</label>`).test(f.body),
         csrf: /<input type="hidden" name="_csrf" value="[^"]+">/.test(f.body),
         address: attr(f.attrs, "action"),
         fields: [...f.body.matchAll(/<(?:input|textarea|select|button)\b[^>]*\sname="([^"]+)"/g)].map((m) => m[1] as string),
@@ -216,7 +220,8 @@ function stopsOf(html: string): string[] {
     if (tag === "input" && /\stype="hidden"/.test(attrs)) continue;
     if (tag === "a" && attr(attrs, "href") === undefined) continue;
     if (attr(attrs, "tabindex") === "-1") continue;
-    found.push(tag === "textarea" ? "textarea" : tag === "input" ? `input ${attr(attrs, "id") ?? ""}` : unescape(textOf(m[3] ?? "")));
+    // A button as a reader hears it: its `aria-label`, where the pack's button carries the question (0.7.5 slice A1).
+    found.push(tag === "textarea" ? "textarea" : tag === "input" ? `input ${attr(attrs, "id") ?? ""}` : unescape(attr(attrs, "aria-label") ?? textOf(m[3] ?? "")));
   }
   return found;
 }
@@ -265,7 +270,8 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(offered(inView.text)).toEqual([]);
     // The plant: an action drawn under an answer with no item (the first).
     const first = /<p id="answer-1">[^<]*<\/p>/.exec(editor.text)?.[0] as string;
-    const onFirst = planted(editor.text, first, `${first}<form method="post"><input type="hidden" name="answer_id" value="q-old"><button type="submit" class="btn" name="action" value="show">x</button></form>`);
+    // In the pack's button's own shape (0.7.5 slice A1).
+    const onFirst = planted(editor.text, first, `${first}<form method="post"><input type="hidden" name="answer_id" value="q-old"><button type="submit" name="action" value="show" class="govuk-button govuk-button--secondary" data-module="govuk-button">x</button></form>`);
     expect(offered(onFirst)).not.toEqual(offered(editor.text));
   });
 
@@ -490,7 +496,8 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     expect(live.indexOf(W.put(3))).toBeGreaterThan(-1);
     expect(live.indexOf(W.needsScripts)).toBeGreaterThan(live.indexOf(W.put(3)));
     // The plant: a button out of the tab order.
-    expect(stopsOf(planted(editor.text, 'value="show">', 'value="show" tabindex="-1">'))).toHaveLength(stopsOf(editor.text).length - 1);
+    // In the pack's button's own shape (0.7.5 slice A1: its value is followed by its class).
+    expect(stopsOf(planted(editor.text, 'value="show"', 'value="show" tabindex="-1"'))).toHaveLength(stopsOf(editor.text).length - 1);
   });
 
   it("AC71: the live page's module selects the answer's nodes that are on the canvas, in the answer's order, and nothing for any other answer", () => {

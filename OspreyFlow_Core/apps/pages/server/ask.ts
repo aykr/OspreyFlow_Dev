@@ -187,7 +187,7 @@ function render(res: Response, at: At, status: number, heading: string, view: As
     heading,
     page: "ask",
     words: viewed ? { ...ASK_WORDS, lede: VIEW_WORDS.lede, noQuestions: VIEW_WORDS.noQuestions, unreadable: VIEW_WORDS.unreadable } : ASK_WORDS,
-    formWords: viewed ? { ...ASK_FORM_WORDS, about: VIEW_WORDS.about, hint: VIEW_WORDS.hint, toConversation: VIEW_WORDS.toConversation, notAsked: VIEW_WORDS.notAsked } : ASK_FORM_WORDS,
+    formWords: viewed ? { ...ASK_FORM_WORDS, about: VIEW_WORDS.about, howItReads: VIEW_WORDS.howItReads, toConversation: VIEW_WORDS.toConversation, notAsked: VIEW_WORDS.notAsked } : ASK_FORM_WORDS,
     reviewWords: viewed ? { ...REVIEW_WORDS, notMade: VIEW_WORDS.notMade } : REVIEW_WORDS,
     actionWords: ACTION_WORDS,
     summary: [],

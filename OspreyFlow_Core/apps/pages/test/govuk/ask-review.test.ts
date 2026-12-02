@@ -135,11 +135,12 @@ function reviewForms(html: string): ReviewForm[] {
     .map(([, attrs, body]) => ({ attrs: attrs as string, body: body as string }))
     .filter((f) => /name="candidate"/.test(f.body))
     .map((f) => ({
-      action: /<button type="submit" class="[^"]*" name="action" value="([a-z]+)">/.exec(f.body)?.[1] ?? "",
+      // The pack's button (0.7.5 slice A1): its attributes in its own order, and the proposal it reviews in its `aria-label`.
+      action: /<button\b(?=[^>]*\stype="submit")(?=[^>]*\sname="action")[^>]*\svalue="([a-z]+)"/.exec(f.body)?.[1] ?? "",
       candidate: /<input type="hidden" name="candidate" value="([^"]*)">/.exec(f.body)?.[1],
       answer: /<input type="hidden" name="answer" value="([^"]*)">/.exec(f.body)?.[1],
-      // As a reader hears it: the visually hidden part follows the words with no space before its colon.
-      button: unescape(textOf(/<button\b[^>]*>([\s\S]*?)<\/button>/.exec(f.body)?.[1] ?? "")).replace(/\s+:/g, ":"),
+      // As a reader hears it: its `aria-label`, the words then the proposal.
+      button: unescape(attr(/<button\b([^>]*)>/.exec(f.body)?.[1] ?? "", "aria-label") ?? textOf(/<button\b[^>]*>([\s\S]*?)<\/button>/.exec(f.body)?.[1] ?? "")).replace(/\s+:/g, ":"),
       csrf: /<input type="hidden" name="_csrf" value="[^"]+">/.test(f.body),
       address: attr(f.attrs, "action"),
     }));
@@ -169,7 +170,9 @@ function confirmedProblems(html: string): string[] {
 }
 
 /** The review's banner, once. */
-const bannerOf = (html: string): string[] => [...mainOf(html).matchAll(/<p role="status">([^<]*)<\/p>/g)].map((m) => unescape(m[1] as string));
+// The pack's success notification since 0.7.5 slice A1 (REQ-028), announced as it arrives.
+const bannerOf = (html: string): string[] =>
+  [...mainOf(html).matchAll(/<div class="govuk-notification-banner govuk-notification-banner--success" role="alert"[\s\S]*?<p class="govuk-notification-banner__heading">\s*([^<]*?)\s*<\/p>/g)].map((m) => unescape(m[1] as string));
 
 /** Every candidate's id: none may be in the page's words, only a review form's hidden field (AC43). */
 const idProblems = (html: string): string[] => {
@@ -364,11 +367,13 @@ describe("reviewing a model's proposal on a case's GOV.UK Ask & Chat page, scrip
     // buttons and the question (the view's name, an input, is not walked here). A pin added to, not rewritten.
     const stops = [...strip(page.text).matchAll(/<(a|button|textarea)\b([^>]*)>([\s\S]*?)<\/\1>/g)]
       .filter((m) => attr(m[2] as string, "tabindex") !== "-1" && !(m[1] === "a" && attr(m[2] as string, "href") === undefined))
-      .map((m) => (m[1] === "textarea" ? "textarea" : unescape(textOf(m[3] as string)).replace(/\s+:/g, ":")));
+      // A button as a reader hears it: its `aria-label` where the pack's button carries one (0.7.5 slice A1).
+      .map((m) => (m[1] === "textarea" ? "textarea" : unescape(attr(m[2] as string, "aria-label") ?? textOf(m[3] as string)).replace(/\s+:/g, ":")));
     const acts = (q: string): string[] => [`Show all on graph for “${q}”`, `Save as a view for “${q}”`];
     expect(stops).toEqual(["Skip to main content", "Analyse networks", "Sign out", "Your account", `${W.accept} ${NAMED}`, `${W.reject} ${NAMED}`, ...acts("Who is Vance linked to?"), ...acts("Where is the Kestrel mentioned?"), "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
     // The plant: a review button out of the tab order (of the page's nine buttons: the sign-out, two reviews, four actions, two asks).
-    const out = planted(page.text, 'value="accept">', 'value="accept" tabindex="-1">');
+    // In the pack's button's own shape (0.7.5 slice A1: its value is followed by its class).
+    const out = planted(page.text, 'value="accept"', 'value="accept" tabindex="-1"');
     expect([...strip(out).matchAll(/<button\b([^>]*)>/g)].filter((m) => attr(m[1] as string, "tabindex") !== "-1")).toHaveLength(8);
   });
 

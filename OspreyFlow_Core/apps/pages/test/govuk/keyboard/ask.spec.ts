@@ -22,8 +22,8 @@ test.describe("the Ask & Chat page with scripts", () => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ask & Chat");
-      // Five questions, then the question's form's own heading (slice GA1b).
-      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(6);
+      // Five questions, then the question's form's own heading (slice GA1b), in the page's own landmark (0.7.5: the frame has its own).
+      await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveCount(6);
       expect(await askTabOrder(page)).toEqual(ASK_TAB_ORDER);
     });
   });
@@ -52,8 +52,8 @@ test.describe("the Ask & Chat page with scripts", () => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
       // The skip link, the frame's place link, the sign-out, the account link and the pending proposal's two review buttons
-      // (slice GA1c), then the two answers' actions, three stops each (slice GA1e), then the field.
-      for (let i = 0; i < 13; i += 1) await page.keyboard.press("Tab");
+      // (slice GA1c), then the two answers' actions, three stops each (slice GA1e), then the help's summary (0.7.5 slice A1), then the field.
+      for (let i = 0; i < 14; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
       await page.keyboard.type(ASKED);
       await page.keyboard.press("Tab");
@@ -82,7 +82,7 @@ test.describe("the Ask & Chat page with scripts", () => {
       await expect(page.getByRole("button", { name: "Accept as inferred Person · MERCER, Dana · 82%" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-2`);
-      await expect(page.getByRole("status")).toHaveText("Accepted, inferred: the proposal is in the case, marked as the model's, until a person confirms it.");
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("Accepted, inferred: the proposal is in the case, marked as the model's, until a person confirms it.");
       await expect(page.getByText("accepted, inferred", { exact: true })).toHaveCount(2);
       await expect(page.getByRole("button", { name: /Accept as inferred/ })).toHaveCount(0);
     });
@@ -103,7 +103,8 @@ test.describe("the Ask & Chat page with scripts", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(VIEW_NAME);
       expect(await tabOrder(page)).toEqual(VIEW_TAB_ORDER);
       await page.getByRole("link", { name: "Skip to main content" }).focus();
-      for (let i = 0; i < 6; i += 1) await page.keyboard.press("Tab");
+      // The help's summary is a stop before the field (0.7.5 slice A1).
+      for (let i = 0; i < 7; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
       await page.keyboard.type(ASKED);
       await page.keyboard.press("Tab");
@@ -126,7 +127,7 @@ test.describe("the Ask & Chat page with scripts", () => {
       await expect(page.getByRole("button", { name: "Accept as inferred Person · HOLT, Robin · 64%" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${VIEW_PATH}#answer-1`);
-      await expect(page.getByRole("status")).toHaveText("Accepted, inferred: the proposal is in the case, marked as the model's, until a person confirms it.");
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("Accepted, inferred: the proposal is in the case, marked as the model's, until a person confirms it.");
       await expect(page.getByRole("button", { name: /Accept as inferred/ })).toHaveCount(0);
     });
   });
@@ -143,8 +144,8 @@ test.describe("the Ask & Chat page with scripts", () => {
       await expect(page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-3`);
-      await expect(page.getByRole("status")).toContainText(`Saved as a view: Answer: ${SHOWN_QUESTION}.`);
-      await expect(page.getByRole("status").getByRole("link", { name: "Open the view" })).toHaveAttribute("href", /^\/cases\/views\?case=c-harbour&view=v-saved-1$/);
+      await expect(page.getByRole("main").getByRole("alert")).toContainText(`Saved as a view: Answer: ${SHOWN_QUESTION}.`);
+      await expect(page.getByRole("main").getByRole("alert").getByRole("link", { name: "Open the view" })).toHaveAttribute("href", /^\/cases\/views\?case=c-harbour&view=v-saved-1$/);
     });
   });
 
