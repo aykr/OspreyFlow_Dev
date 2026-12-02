@@ -104,3 +104,59 @@ async def test_all_live_answers_every_datasets_live_version_and_no_draft() -> No
         ("ds-a", ["Berth"]),
         ("ds-b", ["Quay"]),
     ]
+
+
+# ruff: noqa: F811 - `world` is the fixture, taken by name
+
+# --- Make live tells the graph (through the model routes' own harness) ---------------------------
+
+from types import SimpleNamespace  # noqa: E402
+
+from services.api.app import app  # noqa: E402
+from tests.services.api.test_model_draft_expected_version import (  # noqa: E402, F401
+    DATASET,
+    PEOPLE,
+    _headers,
+    world,
+)
+
+
+async def _draft_with(world: SimpleNamespace, *extensions: ModelExtension) -> int:
+    alice = PEOPLE["alice"]
+    draft = await world.models.open_draft(DATASET, alice)
+    await world.models.save_draft(
+        DATASET, TargetModelDraftInput(extensions=list(extensions)), alice
+    )
+    return draft.version
+
+
+async def test_make_live_applies_the_new_type_to_the_graph_schema(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inner = _Graph()
+    types = DatasetTypesGraph(inner)
+    await types.apply_schema(load_default_ontology())
+    monkeypatch.setattr(app.state, "dataset_types", types, raising=False)
+    version = await _draft_with(world, BERTH)
+    made = world.client.post(
+        f"/v1/datasets/{DATASET}/model/make-live", json={"version": version}, headers=_headers("alice")
+    )
+    assert made.status_code == 200, made.text
+    assert "Berth" in _names(inner.applied[-1])
+
+
+async def test_make_live_refuses_a_type_name_another_dataset_holds_with_another_class(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    types = DatasetTypesGraph(_Graph())
+    await types.learn("ds-other", [BERTH_AS_OBJECT])
+    monkeypatch.setattr(app.state, "dataset_types", types, raising=False)
+    version = await _draft_with(world, BERTH)
+    made = world.client.post(
+        f"/v1/datasets/{DATASET}/model/make-live", json={"version": version}, headers=_headers("alice")
+    )
+    assert made.status_code == 409
+    assert made.json()["error"] == "model_refused"
+    assert "Berth is already a type of another dataset" in made.text
+    assert "ds-other" not in made.text
+    assert await world.models.live(DATASET) is None  # nothing made live
