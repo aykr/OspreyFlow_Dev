@@ -117,7 +117,8 @@ export const EDIT_WORDS = {
   lineToLabel: "To",
   lineSide: "Which side (for a Join)",
   lineAdd: "Add the line",
-  linesIn: "Joined from",
+  // A template literal: the build's import check reads the word before a quoted string as an import (buildLayout.test.ts).
+  linesIn: `Joined from`,
   unline: "Remove join",
   previewHeading: "Preview at this step",
   definition: "Definition",

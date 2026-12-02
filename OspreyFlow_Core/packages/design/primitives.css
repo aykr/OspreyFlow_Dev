@@ -1117,7 +1117,7 @@
 .pipeline-palette__item:hover:not([data-tip-away]) + .pipeline-palette__tip, .pipeline-palette__item:focus:not([data-tip-away]) + .pipeline-palette__tip { display: block; }
 .pipeline-palette__group > summary { cursor: pointer; font-weight: 600; margin-bottom: var(--sp-4); }
 /* Slice 7b: each loaded file's governance in its own box on the one form. */
-.studio-register-file { border-left: 4px solid var(--border-strong); padding-left: var(--sp-16); margin-bottom: var(--sp-24); }
+.studio-register-file { border: 1px solid var(--border-strong); padding: var(--sp-16); margin-bottom: var(--sp-24); }
 /* The Map step's row template, drawn by the graph module (slice IS4m2a): the canvas's height, and its focus. */
 .map-template__canvas { position: relative; height: 280px; border: 1px solid var(--border); background: var(--surface-raised); }
 .map-template__canvas:focus { outline: 3px solid var(--focus); outline-offset: 0; }
