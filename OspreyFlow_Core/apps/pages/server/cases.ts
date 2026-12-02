@@ -126,6 +126,9 @@ declare module "express-session" {
   interface SessionData {
     /** The case just made: its page says so once, at its next view (slice GR1b). */
     caseMade?: { id: string; newDataset: boolean };
+    /** The last case whose page was drawn for this person (ruling R18): Home's "Continue:" names it only while the person's own case
+     * list still has it. An id alone, never the case's content. */
+    lastCaseId?: string;
     /** The saved views' last write done, for the case it was done in (slice GR1d): said once, then forgotten. */
     casesDone?: { caseId: string; done: Done };
     /** What a change of what a case reads did, for that case's settings page (slice GR1f3): said once, then forgotten. */
@@ -305,6 +308,8 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
     notice = VIEWS_WORDS[done.done];
     delete req.session.casesDone;
   }
+  // Home's "Continue:" (ruling R18): the case whose page is drawn whole, for a GET, is the person's last case.
+  if (req.method === "GET" && (over.status ?? 200) === 200) req.session.lastCaseId = caseId;
   res.status(over.status ?? 200).render(
     "cases",
     context(failed ? `${VIEWS_WORDS.errorPrefix} ${view.name}` : view.name, view, {

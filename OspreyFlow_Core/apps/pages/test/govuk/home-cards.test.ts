@@ -177,7 +177,7 @@ describe("Home's cards (ruling R18)", () => {
     const held = { id: "h", status: "held", reason: "No match", held_at: "2026-11-30T09:00:00Z" };
     const some = cardsOf(await homeFor(["edit_pipelines", "read_held_rows"], { held: [held, { ...held, id: "h2" }, { ...held, id: "h3", status: "released" }] }))[0];
     expect(some?.lines).toEqual(["2 rows held for review"]);
-    expect(some?.html).not.toMatch(/pipeline|types in the domain model/);
+    expect(some?.lines.join(" ")).not.toMatch(/pipeline|types in the domain model/);
   });
 
   it("HC4: Rules and alerts draws the alerts waiting for you large (open, or claimed by you), with the team's queue under it", async () => {

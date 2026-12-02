@@ -1,13 +1,28 @@
-{#- tiles: items [{ title, href, lead, text, facts [text] }]; headingLevel (2 by default). One tile per thing a person can open, each
-    a section with its own heading, the heading a link when there is somewhere to go (Home's places: REQ-060). No icon (REQ-061). -#}
+{#- tiles: items [{ title, href, label, lead, text, facts [text], figure { value, words }, lines [{ strong, text, tick, link { text,
+    href } }], guide { text, href } }]; headingLevel (2 by default). One tile per thing a person can open, each a section with its own
+    heading, the heading a link when there is somewhere to go (Home's places: REQ-060). No icon (REQ-061), and no picture: Home's live
+    summary stands in its place (ruling R18, 2 December 2026).
+
+    - `label`: a few words beside the heading ("Administrators only"), outside its link.
+    - `figure`: one number drawn large, with its words under it. The number is drawn for the eye; a screen reader hears it once, with
+      its words ("2 alerts waiting for you").
+    - `lines`: the summary's sentences, each one line: `strong` first in bold, then `text`, then a `link`; `tick` puts a tick before it,
+      for a line that says all is well (the tick is drawn, the words say it).
+    - `guide`: the link to the place's guide, last.
+    `data-part` names each part for the page's own tests; it carries no style. -#}
 {% macro tiles(p) -%}
 {% set level = p.headingLevel or 2 %}
 <ul class="govuk-list app-tiles">
 {% for t in p.items %}<li class="app-tile"><section aria-labelledby="tile-{{ loop.index }}">
-<h{{ level }} class="govuk-heading-m" id="tile-{{ loop.index }}">{% if t.href %}<a class="govuk-link" href="{{ t.href }}">{{ t.title }}</a>{% else %}{{ t.title }}{% endif %}</h{{ level }}>
-{% if t.lead %}<p class="govuk-body govuk-!-font-weight-bold">{{ t.lead }}</p>{% endif %}
-{% if t.text %}<p class="govuk-body">{{ t.text }}</p>{% endif %}
+<h{{ level }} class="govuk-heading-m" id="tile-{{ loop.index }}">{% if t.href %}<a class="govuk-link" href="{{ t.href }}">{{ t.title }}</a>{% else %}{{ t.title }}{% endif %}{% if t.label %} <strong class="govuk-tag govuk-tag--grey app-tile__label" data-part="label">{{ t.label }}</strong>{% endif %}</h{{ level }}>
+{% if t.lead %}<p class="govuk-body govuk-!-font-weight-bold" data-part="lead">{{ t.lead }}</p>{% endif %}
+{% if t.text %}<p class="govuk-body" data-part="text">{{ t.text }}</p>{% endif %}
 {% if t.facts and t.facts.length %}<ul class="govuk-list govuk-list--bullet">{% for f in t.facts %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
-</section></li>
+{% if t.figure or (t.lines and t.lines.length) %}<div class="app-tile__summary" data-part="summary">
+{% if t.figure %}<p class="govuk-body app-tile__figure-line"><span class="app-tile__figure" data-part="figure" aria-hidden="true">{{ t.figure.value }}</span><span data-part="line"><span class="govuk-visually-hidden">{{ t.figure.value }} </span>{{ t.figure.words }}</span></p>
+{% endif %}{% for l in t.lines %}<p class="govuk-body" data-part="line">{% if l.tick %}<span class="app-tile__tick" aria-hidden="true">✓</span> {% endif %}{% if l.strong %}<strong>{{ l.strong }}</strong> {% endif %}{{ l.text }}{% if l.link %}<a class="govuk-link" href="{{ l.link.href }}">{{ l.link.text }}</a>{% endif %}</p>
+{% endfor %}</div>
+{% endif %}{% if t.guide %}<p class="govuk-body-s" data-part="guide"><a class="govuk-link" href="{{ t.guide.href }}">{{ t.guide.text }}</a></p>
+{% endif %}</section></li>
 {% endfor %}</ul>
 {%- endmacro %}

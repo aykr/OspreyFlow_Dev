@@ -7,9 +7,16 @@
  * Which test fails if it is broken (rule 12):
  *  - the check passes a page whose text fails contrast (its own red, rule 15)          -> CT1
  *  - plain text on a GOV.UK page drawn in a colour that fails WCAG 2.2 AA               -> CT2 (Home), CT3 (the launcher)
+ *  - a tile's summary (its panel, large figure, tick, label and guide) failing it        -> CT4
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import nunjucks from "nunjucks";
+
+import { PACKS, contractFolder, packTemplateFolders } from "../../server/pack.js";
 import { closeAll, openPage } from "./page.js";
 import { builtStylesheet, contrastProblems, saidOf } from "./contrast.js";
 
@@ -40,5 +47,14 @@ describe("text contrast, with the stylesheet the build writes", () => {
     const page = await openPage("/places", { recording: "home" });
     expect(page.status).toBe(200);
     expect(saidOf(await contrastProblems(page.html, css))).toEqual([]);
+  }, 60_000);
+
+  it.each(PACKS)("CT4: the %s pack's tiles, with every part of a summary, meet WCAG 2.2 AA contrast", async (pack) => {
+    const { params } = JSON.parse(readFileSync(join(contractFolder(), "tiles.json"), "utf8")) as { params: unknown };
+    const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(packTemplateFolders(pack)), { autoescape: true });
+    const body = env.renderString(`{% from "ui/tiles.njk" import tiles %}{{ tiles(p) }}`, { p: params });
+    const html = `<!doctype html><html lang="en-GB" class="govuk-template"><head><title>Tiles</title></head><body class="govuk-template__body"><div class="govuk-width-container"><main class="govuk-main-wrapper" id="main">${body}</main></div></body></html>`;
+    expect(html).toContain("app-tile__figure");
+    expect(saidOf(await contrastProblems(html, css))).toEqual([]);
   }, 60_000);
 });

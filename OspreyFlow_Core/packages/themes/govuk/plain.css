@@ -28,3 +28,11 @@
 /* Tiles (0.7.5, slice H2; REQ-060): one per place on Home, side by side where there is room. */
 .app-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 20px; padding: 0; }
 .app-tile { list-style: none; border-top: 5px solid var(--govuk-brand-colour, #1d70b8); padding-top: 15px; }
+/* Home's live summary in a tile (ruling R18, 2 December 2026), in place of a picture: GOV.UK's light grey panel, one large figure, a
+   tick in GOV.UK's green for a line that says all is well, and a tag beside the heading. Values are GOV.UK Frontend 6.6.0's. */
+.app-tile__summary { background-color: #f3f2f1; padding: 15px; margin-bottom: 15px; }
+.app-tile__summary > p { margin-bottom: 5px; }
+.app-tile__summary > p:last-child { margin-bottom: 0; }
+.app-tile__figure { display: block; font-size: 4rem; font-weight: 700; line-height: 1; margin-bottom: 5px; }
+.app-tile__tick { color: #00703c; font-weight: 700; }
+.app-tile__label { margin-left: 10px; vertical-align: middle; }

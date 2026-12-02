@@ -117,10 +117,12 @@ const cardsOf = (html: string): { name: string; href: string | undefined; facts:
   [...mainOf(html).matchAll(/<li class="app-tile">([\s\S]*?)<\/section><\/li>/g)].map((m) => {
     const card = m[1] as string;
     const heading = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(card)?.[1] ?? "";
+    // The heading's name is its link's (Admin's label sits beside it, ruling R18); the figures are the summary's lines.
+    const link = /<a [^>]*>([\s\S]*?)<\/a>/.exec(heading)?.[1];
     return {
-      name: textOf(heading),
+      name: textOf(link ?? heading.replace(/<strong[\s\S]*<\/strong>/, "")),
       href: /href="([^"]*)"/.exec(heading)?.[1],
-      facts: [...card.matchAll(/<ul class="govuk-list govuk-list--bullet">([\s\S]*?)<\/ul>/g)].flatMap((f) => [...(f[1] as string).matchAll(/<li>([\s\S]*?)<\/li>/g)].map((li) => textOf(li[1] as string))),
+      facts: [...card.matchAll(/<p class="govuk-body" data-part="line">([\s\S]*?)<\/p>/g)].map((f) => textOf(f[1] as string)),
     };
   });
 
@@ -167,7 +169,8 @@ describe("the GOV.UK Home", () => {
   });
 
   it("HO5: a figure's read that fails says could not be read on its card alone; the page is drawn", async () => {
-    const w = await world(["investigate", "edit_pipelines"], { fail: ["/ingest/recipes"] });
+    // Since ruling R18 Load data summarises its held rows alone, so the held rows' read is the one that fails.
+    const w = await world(["investigate", "edit_pipelines", "read_held_rows"], { fail: ["/held-rows"] });
     const res = await home(w);
     expect(res.status).toBe(200);
     const cards = cardsOf(res.text);
