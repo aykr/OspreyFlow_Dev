@@ -271,6 +271,9 @@ export const ASK_FORM_WORDS = {
   label: "Your question",
   hint: "At most 2,000 characters. The model reads what the case's search finds for your question's words.",
   wait: "The model may take up to 15 minutes to answer. Keep this page open, and press Ask once.",
+  // Slice A1 (REQ-034): the help's words, written in the fix.
+  howItReads: "",
+  checkSays: "",
   check: "Check what will be read",
   ask: "Ask",
   willReadHeading: "What will be read",

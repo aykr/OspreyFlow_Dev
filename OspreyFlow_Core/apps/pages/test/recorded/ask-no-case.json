@@ -1,0 +1,24 @@
+{
+  "about": "A case the reader holds no level on, or another unit's, or none: the route's one 404. The frame's handling scheme too. Synthetic (rule 9): the world of test/govuk/askWorld.json.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations/c-harbour/questions",
+      "status": 404,
+      "body": {
+        "error": "investigation_not_found"
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}
