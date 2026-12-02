@@ -40,7 +40,7 @@
 <div class="govuk-notification-banner__content"><p class="govuk-notification-banner__heading">{{ madeLive }}</p></div>
 </div>
 {% endif %}{% if notice %}<div class="govuk-inset-text" role="status">{{ notice }}</div>{% endif %}
-{% if f.proposed > 0 and f.datasetId %}{% set proposalsPage = pageHref("studio-model-proposals") %}<p class="govuk-body">{{ modelWords.proposals(f.proposed) }} {% if proposalsPage %}<a class="govuk-link" href="{{ proposalsPage }}">{{ modelWords.proposalsLink }}</a>{% else %}<a class="govuk-link" href="{{ modelWords.proposalsHref(f.caseId) }}" data-opens-model="{{ f.datasetId }}">{{ modelWords.proposalsLink }}</a>{% endif %}</p>
+{% if f.proposed > 0 and f.datasetId %}{% set proposalsPage = pageHref("studio-model-proposals") %}<p class="govuk-body">{{ modelWords.proposals(f.proposed) }} {% if proposalsPage %}<a class="govuk-link" href="{{ proposalsPage }}">{{ modelWords.proposalsLink }}</a>{% endif %}</p>
 {% endif %}
 {% if offerMakeLive and listsHref %}<p class="govuk-body"><a class="govuk-link" href="{{ listsHref }}">{{ liveWords.listsLink }}</a></p>
 {% endif %}

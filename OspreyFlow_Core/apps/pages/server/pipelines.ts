@@ -60,7 +60,7 @@ import { PREVIEW_WORDS, previewGraphData, previewOf } from "./pipelinePreview.js
 import type { PreviewView } from "./pipelinePreview.js";
 import { DRAWER_WORDS, KEY_LABELS, chosenOf, drawerOf, isWholePipeline, madeThings } from "./views/pipelineWords.js";
 import type { Chosen, DrawerView, MadeThing } from "./views/pipelineWords.js";
-import { currentDataset, studioDatasets, workspaceStudioHref } from "./views/studioWords.js";
+import { currentDataset, studioDatasets } from "./views/studioWords.js";
 import type { CaseListing } from "./views/studioWords.js";
 
 /** The page's identity, the same in both trees: a page and its twin are one function (`pages.ts`). */
@@ -221,7 +221,6 @@ function draw(res: Response, status: number, view: GovukView, caseId: string | n
     pipelineId: view.kind === "pipeline" ? view.pipelineId : null,
     backHref: view.kind === "pipeline" ? view.backHref : null,
     listHref: caseId === null ? null : pipelineHref(caseId),
-    workspaceHref: caseId === null ? null : workspaceStudioHref(caseId),
     pagePath: PIPELINES_PATH,
   });
 }

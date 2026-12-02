@@ -15,7 +15,7 @@
 {% include "studio/action-outcome.njk" %}</section>
 {% endif %}{% if pv.editWords %}<p>{{ pv.editWords }}</p>
 {% endif %}
-<p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
+<p>{{ pw.readOnly }} {{ pw.changeLater }}</p>
 {% include "studio/pipeline-canvas.njk" %}
 {% set drawing = pv.pipeline.drawing %}
 {% if drawing %}
@@ -42,7 +42,7 @@
 <h1>{{ pw.heading }}</h1>
 {% if pv.kind == "list" %}
 <p>{{ pw.intro }}</p>
-<p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
+<p>{{ pw.readOnly }} {{ pw.changeLater }}</p>
 <table class="table">
 <caption class="caption">{{ pv.caption }}</caption>
 <thead>
@@ -57,7 +57,7 @@
 <p class="caption">{{ pw.sorted }}</p>
 {% elif pv.kind == "empty" %}
 <p>{{ pw.empty }}</p>
-<p>{{ pw.readOnly }} <a href="{{ workspaceHref }}">{{ pw.openInWorkspace }}</a></p>
+<p>{{ pw.readOnly }} {{ pw.changeLater }}</p>
 {% elif pv.kind == "cases" %}
 <p>{{ pw.casesLede }}</p>
 <ul>

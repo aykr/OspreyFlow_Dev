@@ -70,7 +70,8 @@ const LIST = "/cases";
 const FORM = "/cases?new=1";
 const NOWHERE = "/nothing-is-served-here";
 const pageOf = (id: string): string => `/cases?case=${encodeURIComponent(id)}`;
-const studioOf = (id: string): string => `/?investigation=${encodeURIComponent(id)}&from=case&view=ingest`;
+// 0.7.5 (slice D5): the banner opens the GOV.UK Studio's own page for the case; there is no workspace.
+const studioOf = (id: string): string => `/studio?case=${encodeURIComponent(id)}`;
 
 /** The owner's ruled words, written out here and not read from the page's own list. */
 const SAID = {

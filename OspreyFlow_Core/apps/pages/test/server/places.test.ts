@@ -7,7 +7,7 @@
  * Which test fails if the invariant is broken (rule 12):
  *  - a tab that points at a path its tree does not serve (the place read from every tree)    -> P1, P3
  *  - a page's place that the frame does not follow (the path read from `PLACES`)              -> P2
- *  - the workspace asked to open Model while Model is a page of this tree                    -> P3
+ *  - a tab to the deleted workspace, or a place with no page not opening the Studio's own page -> P3
  *  - two pages that both claim a place                                                        -> P4
  *  - a place that is not one of the five                                                      -> P5
  *  - a place read that asks the Conduit anything, or changes what a refusal says (rules 3, 4) -> P7
@@ -34,7 +34,8 @@ afterEach(async () => {
   while (open.length > 0) await open.pop()?.stop();
 });
 
-const WORKSPACE = `/?investigation=${CASE_ID}&amp;from=case&amp;view=ingest`;
+/** Where a place with no page of its own opens (0.7.5, slice D5): the GOV.UK Studio's own page for the case. */
+const STUDIO_HOME = `/studio?case=${CASE_ID}`;
 
 const answers: RequestHandler = (_req, res) => {
   res.status(200).type("text/plain").send("a throw-away place");
@@ -103,7 +104,7 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
     ]);
   });
 
-  it("P3: a page naming Model is the Model tab, which then asks the workspace for nothing; with no Model page the tab goes to the workspace", async () => {
+  it("P3: a page naming Model is the Model tab; with no Model page the tab opens the Studio's own page, and no tab asks a workspace for anything", async () => {
     const govukModel = placePage({ id: "studio-model-text", path: "/_fixture/govuk-model", trees: ["govuk"], place: { area: "studio", id: "model" } });
     const realModel = PAGES.find((p) => p.id === "studio-model-text") as PageModule;
     const pages = [...PAGES.filter((p) => p !== realModel), govukModel];
@@ -118,11 +119,11 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
       ["5 Releases", `/studio/releases?case=${CASE_ID}`, false],
     ]);
 
-    // With no Model page, the tab goes to the workspace and asks it to open on Model: there only. (A hand-off D5 removes.)
+    // With no Model page, the tab opens the Studio's own page, and no tab asks anything of a workspace (slice D5).
     const bare = await make(person(), { pages: PAGES.filter((p) => p !== realModel) });
     const noModel = tabsOf((await bare.get(`/studio?case=${CASE_ID}`)).text);
-    expect(noModel[0]).toMatchObject({ href: WORKSPACE, opensModel: true });
-    expect(noModel.slice(1).some((t) => t.opensModel)).toBe(false);
+    expect(noModel[0]).toMatchObject({ href: STUDIO_HOME, opensModel: false });
+    expect(noModel.some((t) => t.opensModel)).toBe(false);
   });
 
   it("P4: two pages claiming the Runs place stop the start, naming both pages and the place", () => {

@@ -400,14 +400,16 @@ describe("one pipeline's page", () => {
       expect(controlProblems(list.text)).toEqual([]);
     });
 
-    it(`PP6: ${tree}: the page only shows: no control edits, tests or deploys, one link opens the Studio in the workspace and one goes back to the list`, async () => {
+    it(`PP6: ${tree}: the page only shows: no control edits, tests or deploys, no link to a workspace, the words saying when changing comes, and one link back to the list`, async () => {
       const w = await make(tree, person({ pipelines: [VISITS] }));
       for (const url of [LIST, one("r-visits")]) {
         const res = await w.get(url);
         const place = placeOf(tree, res.text);
         expect(writeProblems(place)).toEqual([]);
         expect(textOf(place)).toContain("This page only shows pipelines.");
-        expect(place).toContain(`href="/?investigation=${CASE_ID}&amp;from=case&amp;view=ingest"`);
+        // 0.7.5 (slice D5): no hand-off to the deleted workspace; the words say when changing a pipeline comes.
+        expect(place).not.toMatch(/investigation=|view=ingest/);
+        expect(textOf(place)).toContain("Changing a pipeline on these pages comes with the Ingest Studio's pages.");
       }
       const drawn = placeOf(tree, (await w.get(one("r-visits"))).text);
       expect(drawn).toMatch(new RegExp(`<a href="/studio/pipelines\\?case=${CASE_ID}">All pipelines of this dataset</a>`));
