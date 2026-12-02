@@ -1,0 +1,6 @@
+{
+  "about": "Batch 4: a person who holds author_rules but is not an Author of the case; the case's own refusal, which must stay the not-found page (rule 3). Synthetic.",
+  "answers": [
+    { "request": "GET /v1/investigations/case-b4/rules/datasets", "status": 403, "body": { "detail": "author access is needed" } }
+  ]
+}
