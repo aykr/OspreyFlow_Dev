@@ -78,6 +78,20 @@ describe("Admin › Places and views (REQ-075)", () => {
     }
   });
 
+  it("PS5: a place or view the page does not name keeps what the Conduit holds for it on save: hidden stays hidden", async () => {
+    const withUnknown = { ...HELD, views: [...HELD.views, { id: "graphs-console", shown: false }, { id: "wall-board", shown: true }] };
+    const rec: Recording = { answers: [{ request: "GET /v1/admin/places-shown", status: 200, body: withUnknown }, ...FRAME, { request: "PUT /v1/admin/places-shown", status: 200, body: withUnknown }] };
+    const opened = await openCapturing(SECTION, rec);
+    try {
+      expect(opened.page.text).toContain("2 more places or views this page does not name are kept as they are.");
+      await submit(opened.page, { button: "Save places and views" }, { shown: ["glass", "ingest", "reports", "timeline", "matrix", "documents"] });
+      const puts = opened.sent.filter((s) => s.request === "PUT /v1/admin/places-shown");
+      expect(puts.map((p) => JSON.parse(p.body) as unknown)).toEqual([{ hidden: ["rules", "map", "graphs-console"] }]);
+    } finally {
+      await opened.close();
+    }
+  });
+
   it("PS4: a person without Administer system is told the right, never 'Page not found'", async () => {
     const page = await openPage(SECTION, { recording: { answers: [{ request: "GET /v1/admin/places-shown", status: 403, body: { detail: { error: "right_required", right: "administer_system" } } }, ...FRAME] } });
     expect(rightRefusalProblems(page, "administer_system")).toEqual([]);

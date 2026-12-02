@@ -16,7 +16,9 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { closeAll, openPage } from "../kit/page.js";
+import { closeAll, openPage, recording } from "../kit/page.js";
+import { submit } from "../kit/scriptsOff.js";
+import { watched } from "../../server/admin/page.js";
 import type { Recording } from "../kit/page.js";
 import { announced, checkPage } from "../kit/pageRules.js";
 
@@ -57,7 +59,44 @@ describe("Admin's refusals say which right", () => {
     await checkPage(page);
   });
 
-  it("RF4: an item the person may not see is still the page of a path nothing serves", async () => {
+  it("RF6: a 403 that names no right, or refuses for another reason, is still the page of a path nothing serves", async () => {
+    // The two shapes the Conduit sends besides right_required: FastAPI's bare refusal, and a typed refusal that is not a right's.
+    // `not_an_author` carries a right of its own beside its error (`adminDatasetsConduit.ts`, as `datasets.py` sends it): not the right's refusal.
+    for (const body of [{ detail: { error: "not_an_author", detail: "Only one of the dataset's Authors may merge it.", right: "investigate" } }, { detail: "Forbidden" }, { detail: { error: "handling_code_you_do_not_hold", codes: ["RESTRICTED"] } }, { detail: { error: "right_required" } }]) {
+      const page = await openPage("/admin?section=datasets", { recording: { answers: [{ request: "GET /v1/admin/datasets", status: 403, body }, SCHEME] } });
+      expect(page.status, JSON.stringify(body)).toBe(404);
+      expect(page.text, JSON.stringify(body)).toContain("Page not found");
+      expect(page.text, JSON.stringify(body)).not.toMatch(/You need the right/);
+    }
+  });
+
+  it("RF7: a write the Conduit refuses names the right when it says right_required, and is the 404 page when it does not", async () => {
+    for (const [body, named] of [[{ detail: { error: "right_required", right: "administer_system" } }, true], [{ detail: "Forbidden" }, false]] as const) {
+      const rec = recording("admin-system");
+      rec.answers.push({ request: "PUT /v1/admin/settings/dataset-owners", status: 403, body });
+      const page = await openPage("/admin?section=system", { recording: rec });
+      const after = await submit(page, { button: "Save" }, { owners_may_be: "people_only" });
+      if (named) expect(after.status).toBe(403), expect(after.text).toContain("You need the right Administer system to open Admin: System.");
+      else expect(after.status).toBe(404), expect(after.text).toContain("Page not found");
+    }
+  });
+
+  it("RF8: only the refusal the section stopped on is named: a right refused earlier and passed over names nothing", async () => {
+    // No section today passes a right's refusal over and then answers "not found"; the door is held to it directly, so one that does
+    // later cannot turn an item's 404 into a named right (the review of slice A11).
+    const replies = [
+      { status: 403, json: { detail: { error: "right_required", right: "manage_people" } }, text: "" },
+      { status: 404, json: { detail: "Not Found" }, text: "" },
+    ];
+    const door = watched({ conduit: async () => replies.shift() as never });
+    if (!("conduit" in door.access)) throw new Error("no conduit");
+    await door.access.conduit({ path: "/v1/a" });
+    expect(door.refusedRight()).toBe("manage_people");
+    await door.access.conduit({ path: "/v1/b" });
+    expect(door.refusedRight()).toBeUndefined();
+  });
+
+  it("RF4: an id the list does not hold is still the page of a path nothing serves", async () => {
     const rec: Recording = { answers: [{ request: "GET /v1/admin/datasets", status: 200, body: [] }, { request: "GET /v1/admin/datasets/ds-elsewhere/authors", status: 404, body: { error: "dataset_not_found", detail: "There is no such dataset." } }, SCHEME] };
     const page = await openPage("/admin?section=datasets&dataset=ds-elsewhere", { recording: rec });
     expect(page.status).toBe(404);
