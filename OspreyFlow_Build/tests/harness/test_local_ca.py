@@ -16,9 +16,11 @@ again when it nears its end or its names change, the root kept.
   is touched otherwise: `test_the_leaf_is_made_again_near_its_end_the_root_kept`,
   `test_the_leaf_is_made_again_when_the_names_change_the_root_kept`,
   `test_nothing_is_made_again_when_nothing_changed`.
-* The root is never made again unasked: half a root, or a key that is not the root's, is refused
-  in words: `test_half_a_root_is_refused_not_replaced`,
-  `test_a_root_key_that_is_not_the_roots_is_refused`.
+* The root is never made again unasked: a key without its root's certificate, or a key that is not
+  the root's, is refused in words: `test_a_root_without_its_certificate_is_refused_not_replaced`,
+  `test_a_root_key_that_is_not_the_roots_is_refused`. A root without its key, which is what a
+  deployment brought back from a backup has (R13: no backup carries the key), is made again with a
+  new leaf: `test_a_root_without_its_key_is_made_again_with_a_new_leaf`.
 * Carried through the staging folder and moved back, the root is the same and the modes hold:
   `test_carried_through_the_stage_the_root_is_kept_and_the_modes_hold`.
 
@@ -243,14 +245,30 @@ def test_a_leaf_not_signed_by_the_root_beside_it_is_made_again(tmp_path: Path) -
     _verifier(_load(folder, local_ca.ROOT), NAMES[0]).verify(_load(folder, local_ca.SITE), [])  # type: ignore[attr-defined]
 
 
-@pytest.mark.parametrize("missing", [local_ca.ROOT, local_ca.ROOT_KEY])
-def test_half_a_root_is_refused_not_replaced(tmp_path: Path, missing: str) -> None:
+def test_a_root_without_its_certificate_is_refused_not_replaced(tmp_path: Path) -> None:
     folder = _made(tmp_path)
-    (folder / missing).unlink()
+    (folder / local_ca.ROOT).unlink()
     kept = _bytes(folder)
-    with pytest.raises(local_ca.LocalCaRefused, match=f"has no {missing}"):
+    with pytest.raises(local_ca.LocalCaRefused, match=f"has no {local_ca.ROOT}"):
         local_ca.ensure(folder, NAMES)
     assert _bytes(folder) == kept
+
+
+def test_a_root_without_its_key_is_made_again_with_a_new_leaf(tmp_path: Path) -> None:
+    """R13 (the owner's ruling of 2 December 2026): the root's key is in no backup, so a deployment
+    brought back has the root's certificate at most, never its key. A new authority is made, root
+    and leaf, and said (`root_made`), so the installer asks for the new root to be trusted once
+    more; the old root can sign nothing and is not kept."""
+    folder = _made(tmp_path)
+    before = _bytes(folder)
+    (folder / local_ca.ROOT_KEY).unlink()
+    issued = local_ca.ensure(folder, NAMES)
+    assert issued == local_ca.Issued(root_made=True, leaf_made=True)
+    after = _bytes(folder)
+    assert after[local_ca.ROOT] != before[local_ca.ROOT]
+    assert after[local_ca.SITE] != before[local_ca.SITE]
+    assert stat.S_IMODE((folder / local_ca.ROOT_KEY).stat().st_mode) == 0o600
+    _verifier(_load(folder, local_ca.ROOT), NAMES[0]).verify(_load(folder, local_ca.SITE), [])  # type: ignore[attr-defined]
 
 
 def test_a_root_key_that_is_not_the_roots_is_refused(tmp_path: Path) -> None:

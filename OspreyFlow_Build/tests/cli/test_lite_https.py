@@ -12,6 +12,11 @@ person must do to trust it (backlog B20; the owner's ruling of 1 December 2026; 
   `test_a_lite_install_checks_the_port_it_will_publish`.
 * What `osprey.yaml` holds when it names no address is still the schema's own default:
   `test_an_unnamed_origin_is_the_schemas_default`.
+* After a restore (R13, the owner's ruling of 2 December 2026: no backup carries the authority's
+  key), the words say the deployment answers with its own install's authority and which root to
+  trust once more; not on a dry run or a failed restore, and nothing without an authority:
+  `test_a_restore_says_which_root_to_trust_once_more`,
+  `test_no_trust_words_after_a_restore_without_an_authority`.
 """
 
 from __future__ import annotations
@@ -83,3 +88,32 @@ def test_a_lite_install_checks_the_port_it_will_publish(
     assert "Nothing was installed" in capsys.readouterr().out
     rig.probes.busy_ports = {80}
     assert rig("install", "--mode", "lite", "--yes", "--force") == 0
+
+
+def test_a_restore_says_which_root_to_trust_once_more(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """R13 (the owner's ruling of 2 December 2026): no backup carries the authority's key, so the
+    deployment a set is restored into answers with its own authority, made by its install, not the
+    one the set was taken under; the restore says so, and which root to trust once more. Not on a
+    dry run (no `--yes`), not where the restore failed, and nothing where there is no authority."""
+    root = _authority(rig.deployment)
+    rig.install_deployment()
+    assert rig("restore", "/tmp/a-set") == 0
+    assert "root.pem" not in capsys.readouterr().out
+    assert rig("restore", "/tmp/a-set", "--yes") == 0
+    out = capsys.readouterr().out
+    assert "No backup carries this deployment's certificate authority key" in out
+    assert str(root) in out and "trust" in out and "once" in out
+    assert "SECRETKEYBYTES" not in out and str(root.parent / "root-key.pem") not in out
+    rig.runner.fail["harness.restore"] = 1
+    assert rig("restore", "/tmp/a-set", "--yes") == 1
+    assert "root.pem" not in capsys.readouterr().out
+
+
+def test_no_trust_words_after_a_restore_without_an_authority(
+    rig: Rig, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rig.install_deployment()
+    assert rig("restore", "/tmp/a-set", "--yes") == 0
+    assert "root.pem" not in capsys.readouterr().out

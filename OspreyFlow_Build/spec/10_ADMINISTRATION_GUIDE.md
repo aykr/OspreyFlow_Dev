@@ -2961,6 +2961,14 @@ identity provider (Keycloak) again and waits until it answers before it brings t
 Keycloak left running while the database under it was replaced refused the restore, with "could not
 authenticate to Keycloak: 500" (section 16).
 
+**Lite's own certificate authority is in no set.** A laptop install's authority (`pki/` in the
+deployment's folder: `root.pem`, its key `root-key.pem`, and the site's certificate) stays where it
+is, and its key is never copied into a backup. A set restored on another computer is restored into
+that computer's install, which made its own authority; `ospreyflow restore <set> --yes` ends by
+saying which `root.pem` to trust, once, as the install did. A deployment whose `pki/` holds the root
+but not its key (copied by hand, without the key) is given a new authority, root and site
+certificate, at its next `ospreyflow apply`, and its new root must be trusted once more.
+
 **Small.** The cloud protects the data: the database's own backups and snapshots, and the
 server's daily backup. `ospreyflow backup` refuses a deployment on a managed database, saying so;
 restore from the cloud's console.

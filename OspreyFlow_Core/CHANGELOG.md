@@ -21,7 +21,8 @@ Towards 0.7.5. The foundation is built; the pages are converted in batches that 
   from 0.7.5.
 - **A laptop signs in over HTTPS.** A local-lite install makes its own certificate authority, limited to `localhost` names, and serves
   `https://ospreyflow.localhost` (or `https://<name>.localhost:<port>`). The installer says where its root certificate is: trust it once
-  in your browser or system. Its private key stays in the deployment's folder; a backup of that folder carries it.
+  in your browser or system. Its private key stays in the deployment's folder and is in no backup: after a restore, the
+  deployment answers with its own install's authority, and `ospreyflow restore` says which root to trust once more.
 - **The places carry task names:** Analyse networks, Load data, and Rules and alerts.
 - **Known build gap: the cloud-platform shape.** It needs organisation sign-in (Entra), which is not in 0.7.5, so its installer still
   refuses it, as in 0.7.0.

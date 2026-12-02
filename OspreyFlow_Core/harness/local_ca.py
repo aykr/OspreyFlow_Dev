@@ -19,6 +19,10 @@ deployment's own folder, `600`, mounted into **no** container.
   `.localhost` deployment; the host and the names under it otherwise), so a root a person has
   trusted cannot be made to vouch for any other site. **Never made again unless asked**
   (`ensure(..., new_root=True)`): a root already trusted in someone's browser stays trusted.
+  **Except where its key is gone** (R13, the owner's ruling of 2 December 2026): `root-key.pem` is
+  in no backup (`harness.backup` copies nothing of `pki/`), so a deployment brought back has no
+  key, and a root without its key can sign nothing; a new root and leaf are made, and the install
+  and the restore say which root to trust once more.
 * `site.pem` and `site-key.pem`: the leaf the front proxy serves, ECDSA P-256, about 397 days, for
   exactly the deployment's names (the site, the identity name and the dashboards' name, from
   `harness.site.sites`, which takes them from `harness.page_addresses`), as DNS names, `serverAuth`.
@@ -304,24 +308,26 @@ def ensure(
     new_root: bool = False,
 ) -> Issued:
     """The authority and its leaf in `folder`, made where they are missing: the root once (or
-    again only with `new_root`), the leaf whenever it is missing, near its end, for other names than
-    `wanted`, or not the root's. Refused in words where the root is half there, unreadable, not its
-    key's, or may not sign one of the names."""
+    again with `new_root`, or where its key is gone: R13), the leaf whenever it is missing, near its
+    end, for other names than `wanted`, or not the root's. Refused in words where the root's
+    certificate is gone but its key is there, unreadable, not its key's, or may not sign one of the
+    names."""
     when = now or _now()
     folder.mkdir(parents=True, exist_ok=True)
     folder.chmod(0o755)
     root_there, key_there = (folder / ROOT).is_file(), (folder / ROOT_KEY).is_file()
     root_made = False
-    if new_root or not (root_there or key_there):
+    # R13: the root's key is in no backup, so a root without its key (a deployment brought back)
+    # can sign nothing again: a new authority is made, and the person trusts it once more.
+    if new_root or not key_there:
         _make_root(folder, wanted[0], when)
         root_made = True
-    elif root_there != key_there:
-        missing = ROOT_KEY if root_there else ROOT
+    elif not root_there:
         raise LocalCaRefused(
-            f"the deployment's own certificate authority in {folder} has no {missing}, and it is "
-            "not replaced unasked, since a browser may already trust it: put it back from a "
-            "backup, or remove the pki folder to make a new authority, which every browser must "
-            "then be told to trust again"
+            f"the deployment's own certificate authority in {folder} has no {ROOT}, and it is "
+            "not replaced unasked, since a browser may already trust it: put it back from where "
+            "it was trusted, or remove the pki folder to make a new authority, which every "
+            "browser must then be told to trust again"
         )
     root, root_key = _load_root(folder)
     if not _covers(root, wanted):

@@ -766,6 +766,24 @@ def trust_words(deployment: Path, origin: str) -> list[str]:
     ]
 
 
+def _say_the_authority_after_a_restore(ctx: _Context) -> None:
+    """R13 (the owner's ruling of 2 December 2026): no backup carries the authority's key
+    (`harness.backup`), so a restored deployment answers with the authority its own install made
+    (`harness.local_ca`), not the one the set was taken under. Said, with the trust step, where the
+    deployment has an authority of its own; nothing otherwise."""
+    words = trust_words(ctx.deployment, ctx.origin())
+    if not words:
+        return
+    print()
+    print(
+        "No backup carries this deployment's certificate authority key, so it answers with the "
+        "authority its own install made, not the one the backup was taken under. If this computer "
+        "has not trusted it yet, do so now."
+    )
+    for line in words:
+        print(line)
+
+
 def _install(args: argparse.Namespace, ctx: _Context) -> int:
     if args.list_starters:
         print("\n".join(starters.listing()))
@@ -1909,7 +1927,10 @@ def main(
             # rendered folder. Its sets go to its own subfolder of its backups folder, which the
             # harness reads there (ADR-114 Amendment 37 decision 3), never mixed with another's.
             pointed = ctx.named_args("--generated-root")
-            return ctx.run([*ctx.python, "-m", module, *pointed, *passthrough], cwd=product)
+            code = ctx.run([*ctx.python, "-m", module, *pointed, *passthrough], cwd=product)
+            if code == 0 and args.verb == "restore" and "--yes" in passthrough:
+                _say_the_authority_after_a_restore(ctx)
+            return code
         return _dispatch(args, ctx)
     except (CommandRefused, AnswersRefused) as refusal:
         print(f"ospreyflow: {refusal}", file=sys.stderr)

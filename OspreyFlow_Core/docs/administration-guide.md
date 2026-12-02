@@ -50,7 +50,7 @@ fullest account, with what holds each constraint today and what is "coming".
 
 | Version | Date | What changed |
 | --- | --- | --- |
-| 2.48 | 2026-12-01 | Appendix A: the `pages` section and `pages.enabled` are gone (0.7.5, the owner's ruling F1 of 1 December 2026: the page service is the front end of every install and there is no switch; a `pages:` key is now refused as unknown), and `network.public_origin`'s default is `https://ospreyflow.localhost`, as a Lite install writes it. Version set at merge. |
+| 2.48 | 2026-12-01 | Appendix A: the `pages` section and `pages.enabled` are gone (0.7.5, the owner's ruling F1 of 1 December 2026: the page service is the front end of every install and there is no switch; a `pages:` key is now refused as unknown), and `network.public_origin`'s default is `https://ospreyflow.localhost`, as a Lite install writes it. §13: Lite's own certificate authority (`pki/`) is in no backup set, its key above all (the owner's ruling R13 of 2 December 2026); a restore says which root to trust, and a `pki/` without its key is given a new authority at the next apply. Version set at merge. |
 | 2.47 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
 | 2.46 | 2026-11-30 | *Admin › Themes* (ADR-152 Amendment 6): §8's command table has `ospreyflow appearance show` and `ospreyflow appearance reset`; §6a.8 backs up and restores the appearance settings (`appearance-settings`); Appendix A, from the schema, has the wider list's keys (`appearance.header_links`, `appearance.footer_links`, `appearance.footer_statement`, `appearance.sign_in_sentence`, `appearance.accessibility_statement`, `appearance.privacy_notice`, `appearance.cookies`). Each of the two link lists holds at most 8 links, each its words (`text`) and its address (`href`). `ospreyflow appearance show` says which appearance is in force and whether *Admin › Themes* set it. `ospreyflow appearance reset` removes the settings and the logo that *Admin › Themes* saved, so the `appearance` section of `osprey.yaml` is in force again; it is audited as `appearance_reset`, by the machine account that ran it. Both commands need the Conduit running. The appearance settings are backed up beside the model settings and the map settings. PDF made again. |
 | 2.45 | 2026-11-25 | Appendix A: the `pages` section's row, the `pages` service's app-registration row (`cloud_platform.claims.pages_client_id`) and the 2.35 row below now say what the `pages.enabled` row says: the setting exists, is off and is not for use yet. No sentence in a guide or the release notes says it is turned on. The rows come from the schema and the options tool. Version set at merge, after 2.44. |
@@ -3209,6 +3209,14 @@ restored: the deployment's own are kept. Once PostgreSQL is restored, the restor
 identity provider (Keycloak) again and waits until it answers before it brings the accounts back: a
 Keycloak left running while the database under it was replaced refused the restore, with "could not
 authenticate to Keycloak: 500" (section 16).
+
+**Lite's own certificate authority is in no set.** A laptop install's authority (`pki/` in the
+deployment's folder: `root.pem`, its key `root-key.pem`, and the site's certificate) stays where it
+is, and its key is never copied into a backup. A set restored on another computer is restored into
+that computer's install, which made its own authority; `ospreyflow restore <set> --yes` ends by
+saying which `root.pem` to trust, once, as the install did. A deployment whose `pki/` holds the root
+but not its key (copied by hand, without the key) is given a new authority, root and site
+certificate, at its next `ospreyflow apply`, and its new root must be trusted once more.
 
 **Small.** The cloud protects the data: the database's own backups and snapshots, and the
 server's daily backup. `ospreyflow backup` refuses a deployment on a managed database, saying so;
