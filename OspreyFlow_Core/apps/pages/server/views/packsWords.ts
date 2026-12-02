@@ -20,7 +20,6 @@ export const PACKS_WORDS = {
   noPacksMake: "Make a pack",
   noPacksPublished: "Read the case's published packs",
   rightDoing: "work on this case's packs",
-  toCase: "Back to the case",
   makeHeading: "Make a pack",
   titleLabel: "Title",
   titleHint: "At most 120 characters.",

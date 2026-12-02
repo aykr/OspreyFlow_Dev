@@ -53,7 +53,7 @@ import {
   titleFits,
   trendsHref,
 } from "./views/packsWords.js";
-import { placesFor, rightsOf } from "./views/reportsNav.js";
+import { RIGHT_HELP, placesFor, rightsOf } from "./views/reportsNav.js";
 import type { Place } from "./views/alertMonitoringWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
@@ -124,16 +124,16 @@ const placesOf = (req: Request, rights: ReadonlySet<string> | undefined, caseId:
  * `record_assessment` in its decorator, before the case (`services/api/app.py`), so the refusal is true of the person whatever the case and
  * says nothing of a case or a pack (rule 3).
  */
-function rightPage(res: Response, right: string, caseId: string): void {
-  draw(res, 403, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, PACKS_WORDS.rightDoing, { text: PACKS_WORDS.toCase, href: `/cases?case=${encodeURIComponent(caseId)}` }) }, RIGHT_NEEDED_WORDS.title);
+function rightPage(res: Response, right: string): void {
+  draw(res, 403, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, PACKS_WORDS.rightDoing, RIGHT_HELP) }, RIGHT_NEEDED_WORDS.title);
 }
 
 /** A read's refusal or failure, said as the page says it; `true` when the page has answered. */
-function refused(res: Response, reply: Reply | undefined, caseId: string): boolean {
+function refused(res: Response, reply: Reply | undefined): boolean {
   if (reply === undefined || reply.status >= 500) return (unreadable(res), true);
   if (reply.status === 401) return (ended(res), true);
   const right = rightRequired(reply.status, reply.json);
-  if (right !== undefined) return (rightPage(res, right, caseId), true);
+  if (right !== undefined) return (rightPage(res, right), true);
   if (reply.status >= 400) return (notFound(res), true);
   if (reply.status !== 200) return (unreadable(res), true);
   return false;
@@ -142,7 +142,7 @@ function refused(res: Response, reply: Reply | undefined, caseId: string): boole
 /** The list, with the make offered to a holder of the right: on its own, or again under the error summary with the title kept. */
 async function drawList(req: Request, res: Response, conduit: Conduit, caseId: string, status = 200, error?: { kept: string }): Promise<void> {
   const reply = await ask(conduit, { path: v1("investigations", caseId, "packs") });
-  if (refused(res, reply, caseId)) return;
+  if (refused(res, reply)) return;
   const view = readList(caseId, (reply as Reply).json);
   if (view === undefined) return unreadable(res);
   const rights = await rightsFor(conduit);
@@ -201,7 +201,7 @@ interface PackExtras {
 async function drawPack(req: Request, res: Response, conduit: Conduit, caseId: string, packId: string, kind: AddKind | undefined, status = 200, error?: AddError, extras: PackExtras = {}): Promise<void> {
   // The pack first, then the rights: the pack's refusal is answered before anything else is asked.
   const reply = await ask(conduit, { path: v1("investigations", caseId, "packs", packId) });
-  if (refused(res, reply, caseId)) return;
+  if (refused(res, reply)) return;
   const pack = readPackDraft((reply as Reply).json);
   if (pack === undefined) return unreadable(res);
   const rights = await rightsFor(conduit);
@@ -235,7 +235,7 @@ async function drawPack(req: Request, res: Response, conduit: Conduit, caseId: s
   let history: Record<string, unknown> | undefined;
   if (extras.history) {
     const asked = await ask(conduit, { path: v1("investigations", caseId, "packs", packId, "history") });
-    if (refused(res, asked, caseId)) return;
+    if (refused(res, asked)) return;
     const read = readHistory((asked as Reply).json);
     if (read === undefined) return unreadable(res);
     history = read;
@@ -249,7 +249,7 @@ async function drawPack(req: Request, res: Response, conduit: Conduit, caseId: s
 /** "Remove 'item'" asks first (GR5a3, Q1 (a): a draft item cannot be put back); an item no longer there says so, with the way back. */
 async function drawRemove(res: Response, conduit: Conduit, caseId: string, packId: string, itemId: string): Promise<void> {
   const reply = await ask(conduit, { path: v1("investigations", caseId, "packs", packId) });
-  if (refused(res, reply, caseId)) return;
+  if (refused(res, reply)) return;
   const pack = readPackDraft((reply as Reply).json);
   if (pack === undefined) return unreadable(res);
   const back = packHref(caseId, packId);
@@ -277,7 +277,7 @@ async function packsGet(req: Request, res: Response): Promise<void> {
 /** "Publish" asks first, naming the version it will be (slice GR5b): the versions the pack has, plus one. */
 async function drawPublish(res: Response, conduit: Conduit, caseId: string, packId: string): Promise<void> {
   const reply = await ask(conduit, { path: v1("investigations", caseId, "packs", packId) });
-  if (refused(res, reply, caseId)) return;
+  if (refused(res, reply)) return;
   const pack = readPackDraft((reply as Reply).json);
   if (pack === undefined) return unreadable(res);
   const next = Math.max(0, ...pack.versions.map((v) => v.number)) + 1;
@@ -344,7 +344,7 @@ async function itemPost(req: Request, res: Response, caseId: string, packId: str
     if ((move !== "up" && move !== "down") || seen === undefined) return notFound(res);
     // The pack again, as the person: a move is made from what the pack holds now (GR4b's rule, reused).
     const read = await ask(conduit, { path: v1("investigations", caseId, "packs", packId) });
-    if (refused(res, read, caseId)) return;
+    if (refused(res, read)) return;
     const pack = readPackDraft((read as Reply).json);
     if (pack === undefined) return unreadable(res);
     if (pack.ids.join(" ") !== seen) return noticeAndBack(req, res, caseId, packId, PACK_ITEMS_WORDS.changed);

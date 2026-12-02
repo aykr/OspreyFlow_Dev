@@ -77,7 +77,7 @@ describe("Trends shown together against the UX rows (batch 4, R4)", () => {
     expect(reportsPlaces(page.html).map((p) => [p.text, p.href])).toEqual([
       ["Figures", "/reports?case=case-estuary"],
       ["Trends", "/reports/trends?case=case-estuary"],
-      ["Packs", "/packs?case=case-estuary"],
+      ["Packs", null],
       ["Published", "/reports/published?case=case-estuary"],
       ["Data feeds", "/reports/data-feeds?case=case-estuary"],
     ]);

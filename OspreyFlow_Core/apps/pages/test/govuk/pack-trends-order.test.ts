@@ -279,7 +279,7 @@ describe("arranging the trends shown together (the govuk tree)", () => {
     expect(v.conduit.calls.slice(before)).toEqual([]);
   });
 
-  it("TS23: a post naming a pack, case or item the reader cannot see, or a published pack, gets the unknown path's page and nothing is sent", async () => {
+  it("TS23: a post naming a pack, case or item the reader cannot see gets the unknown path's page, a published pack the right named, and nothing is sent", async () => {
     const seen = [O("harbour"), O("ferry"), O("toll")].join(" ");
     // Catch-up, 29 November 2026: "the unknown path's page" byte for byte (but for the session's token and the nonce), not only a 404.
     const sameFor = (html: string, csrf: string): string => html.split(csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
@@ -318,12 +318,14 @@ describe("arranging the trends shown together (the govuk tree)", () => {
     res = await editor.post(`/packs/trends?case=${CASE}&pack=..%2Fother`, { _csrf: editor.csrf, trend: O("harbour"), seen, move: "down" });
     expect(res.status).toBe(404);
     expect(editor.conduit.calls.slice(before)).toEqual([]);
-    // A published pack, for a reader without the working pack's right: the working pack refused, and nothing more asked.
+    // A published pack, for a reader without the working pack's right: the working pack refused, and nothing more asked. Since 0.7.5
+    // batch 4 (REQ-044) the refusal names the right a move needs, never the unknown path's page.
     const reader = await visit("reports-reader");
     before = reader.conduit.calls.length;
     res = await reader.post(page(PACK.published), { _csrf: reader.csrf, trend: "item-published-ferry", seen: "item-published-ferry item-published-harbour", move: "down" });
-    expect(res.status).toBe(404);
-    expect(words(res.text)).toContain(NOT_FOUND.message);
+    expect(res.status).toBe(403);
+    expect(words(res.text)).toContain("You need the right “Record assessment” to read this pack.");
+    expect(words(res.text)).not.toContain(NOT_FOUND.message);
     expect(reader.conduit.calls.slice(before).map(describeCall)).toEqual([reread(PACK.published)]);
   });
 
@@ -418,7 +420,8 @@ describe("arranging the trends shown together (the govuk tree)", () => {
     expect(buttonProblems(real)).toEqual([]);
     expect(orderProblems(mainOf(real))).toEqual([]);
     // TS27: a button that says only its direction, a style attribute, a script (each in a move form, where the page draws them).
-    const move = '<button type="submit" class="btn" name="move"';
+    // The pack's button (0.7.5 batch 4): its type, value and name, then its classes.
+    const move = '<button type="submit" value="down" name="move"';
     expect(real).toContain(move);
     expect(buttonProblems(real.replace("Move &#39;Harbour meetings&#39; down", "Down"))).not.toEqual([]);
     expect(buttonProblems(real.replace(move, move.replace("<button", '<button style="float:left"')))).not.toEqual([]);

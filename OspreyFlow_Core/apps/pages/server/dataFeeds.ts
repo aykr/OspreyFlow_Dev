@@ -25,7 +25,7 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import { DATA_FEEDS_WORDS, feedRows, readFeeds } from "./views/dataFeedsWords.js";
-import { placesFor, rightsOf } from "./views/reportsNav.js";
+import { RIGHT_HELP, placesFor, rightsOf } from "./views/reportsNav.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 
 interface Settings {
@@ -72,7 +72,7 @@ async function dataFeedsGet(req: Request, res: Response): Promise<void> {
   // right is true of the person whatever the case, and is said with the right named; any other 403 and a 404 stay the one page.
   const right = rightRequired(reply.status, reply.json);
   if (right !== undefined) {
-    const needed = rightNeeded(right, DATA_FEEDS_WORDS.rightDoing, { text: DATA_FEEDS_WORDS.toCase, href: `/cases?case=${encodeURIComponent(asked)}` });
+    const needed = rightNeeded(right, DATA_FEEDS_WORDS.rightDoing, RIGHT_HELP);
     return void res.status(403).render("data-feeds", { title: RIGHT_NEEDED_WORDS.title, page: "data-feeds", words: DATA_FEEDS_WORDS, view: { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed } });
   }
   if (reply.status === 404 || reply.status === 403) return notFound(res);

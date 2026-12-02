@@ -57,6 +57,9 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 import { PACK_TRENDS_WORDS, movedOrder, readDraft, readPublished, seenOf } from "./views/packTrendsWords.js";
 import type { PackTrendsView } from "./views/packTrendsWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { publishedHref } from "./views/publishedWords.js";
+import { RIGHT_HELP, placesFor, rightsOf } from "./views/reportsNav.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 
 declare module "express-session" {
   interface SessionData {
@@ -79,6 +82,10 @@ const notFound = (res: Response): void => void res.status(404).render("error", {
 const ended = (res: Response, body?: unknown): void => void res.status(401).render("pack-trends", context({ kind: "ended" }, { ended: refusalWords(401, body, "") }));
 
 const here = (caseId: string, packId: string): string => `/packs/trends?case=${encodeURIComponent(caseId)}&pack=${encodeURIComponent(packId)}`;
+/** The Packs page's own addresses (0.7.5 batch 4): the case's packs, and one working pack. Written here, not imported, so this page keeps
+ * to its own words module (`packs.test.ts` PK14). */
+const packsHref = (caseId: string): string => `/packs?case=${encodeURIComponent(caseId)}`;
+const packHref = (caseId: string, packId: string): string => `${packsHref(caseId)}&pack=${encodeURIComponent(packId)}`;
 
 /** One call, as the person: the reply, or `undefined` when the Conduit could not be reached. */
 async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
@@ -91,12 +98,20 @@ async function ask(conduit: Conduit, call: Call): Promise<Reply | undefined> {
 }
 
 /** What a read's answer is: a view, or how the page says it has none. */
-type Outcome = { view: PackTrendsView } | { said: "unreadable" | "not-found" } | { said: "ended"; body: unknown } | { refusedForTheRight: true };
+type Outcome =
+  | { view: PackTrendsView }
+  | { said: "unreadable" | "not-found" }
+  | { said: "ended"; body: unknown }
+  | { said: "right"; right: string }
+  | { refusedForTheRight: true };
 
 function outcomeOf(reply: Reply | undefined, read: (body: unknown) => PackTrendsView | undefined, mayFallThrough: boolean): Outcome {
   if (reply === undefined || reply.status >= 500) return { said: "unreadable" };
   if (reply.status === 401) return { said: "ended", body: reply.json };
   if (mayFallThrough && reply.status === 403) return { refusedForTheRight: true };
+  // 0.7.5 batch 4 (REQ-044): a refusal for want of a right, which the pack routes check before the case, is said with the right named.
+  const right = rightRequired(reply.status, reply.json);
+  if (right !== undefined) return { said: "right", right };
   if (reply.status >= 400) return { said: "not-found" };
   if (reply.status !== 200) return { said: "unreadable" };
   const view = read(reply.json);
@@ -124,14 +139,31 @@ async function conduitAs(req: Request, res: Response): Promise<Conduit | undefin
 
 const said = (res: Response, outcome: Outcome): void => {
   if ("said" in outcome && outcome.said === "ended") return ended(res, outcome.body);
+  if ("said" in outcome && outcome.said === "right") {
+    const needed = rightNeeded(outcome.right, PACK_TRENDS_WORDS.rightDoing, RIGHT_HELP);
+    return void res.status(403).render("pack-trends", context({ kind: "right", title: RIGHT_NEEDED_WORDS.title, needed }, { title: RIGHT_NEEDED_WORDS.title }));
+  }
   if ("said" in outcome && outcome.said === "not-found") return notFound(res);
   return unreadable(res);
 };
 
+/** The person's rights, once a render, for the Reports places (presentation, never a gate): `undefined` when they cannot be read. */
+async function rightsFor(conduit: Conduit): Promise<ReadonlySet<string> | undefined> {
+  const reply = await ask(conduit, { path: v1("me", "rights") });
+  return reply?.status === 200 ? rightsOf(reply.json) : undefined;
+}
+
+const servedPaths = (req: Request): ReadonlySet<string> => (req.app.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set();
+
 async function packTrendsGet(req: Request, res: Response): Promise<void> {
   const caseId = identifier(req.query["case"]);
+  if (caseId === undefined) return notFound(res);
+  // The F1 look (0.7.5 batch 4): the page shows one pack's trends, so a case with no pack named is told so and sent to the case's packs to
+  // choose one, with no call made (it says nothing of the case: the link is the case's own address). A pack named but not a plain name
+  // is still the unknown path's page.
+  if (req.query["pack"] === undefined) return void res.render("pack-trends", context({ kind: "choose", packs: packsHref(caseId) }));
   const packId = identifier(req.query["pack"]);
-  if (caseId === undefined || packId === undefined) return notFound(res);
+  if (packId === undefined) return notFound(res);
   const conduit = await conduitAs(req, res);
   if (conduit === undefined) return;
   // The working pack first; its refusal for the right, and only that, sends the page to the newest published version.
@@ -145,7 +177,12 @@ async function packTrendsGet(req: Request, res: Response): Promise<void> {
   if (changed) delete req.session.packOrderChanged;
   // Only the working pack is offered a move, and only where there are two trends to swap.
   const order = outcome.view.working && outcome.view.trends.length > 1 ? { action: here(caseId, packId), seen: seenOf(outcome.view) } : undefined;
-  res.render("pack-trends", context(outcome.view, { order, changed }));
+  // 0.7.5 batch 4: the Reports places (Packs the place the page belongs to), the way back to the pack it shows, and, for a working pack
+  // with no trend, the way to add one (REQ-040).
+  const places = placesFor(servedPaths(req), await rightsFor(conduit), caseId, "packs");
+  const backToPack = outcome.view.working ? packHref(caseId, packId) : publishedHref(caseId, packId);
+  const emptyNext = outcome.view.working ? { text: PACK_TRENDS_WORDS.addTrend, href: `${packHref(caseId, packId)}&add=trend` } : undefined;
+  res.render("pack-trends", context({ ...outcome.view, places }, { order, changed, backToPack, emptyNext }));
 }
 
 /** A field of the posted form, when it was sent once. */

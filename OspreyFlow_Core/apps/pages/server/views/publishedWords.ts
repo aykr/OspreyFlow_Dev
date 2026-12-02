@@ -20,7 +20,6 @@ export const PUBLISHED_WORDS = {
   // 0.7.5 batch 4: REQ-040's next step, and REQ-044's words for a right not held.
   noPublishedNext: "Publish a pack from the case's packs",
   rightDoing: "read this case's published packs",
-  toCase: "Back to the case",
   version: (version: number, day: string, by: string): string => `Version ${version}, published on ${day} by ${by}.`,
   marking: (marking: string): string => `Marking of this version: ${marking}`,
   withheld: WITHHELD_ITEMS_SENTENCE,

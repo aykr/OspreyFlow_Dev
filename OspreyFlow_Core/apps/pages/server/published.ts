@@ -24,7 +24,7 @@ import { identifier } from "./plainName.js";
 import type { Place } from "./views/alertMonitoringWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { EXPORT_WORDS, PUBLISHED_WORDS, publishedHref, readBlocked, readExport, readPublishedList, readPublishedPack } from "./views/publishedWords.js";
-import { placesFor, rightsOf } from "./views/reportsNav.js";
+import { RIGHT_HELP, placesFor, rightsOf } from "./views/reportsNav.js";
 import { refusalWords } from "./views/studioWords.js";
 import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { packsHref } from "./views/packsWords.js";
@@ -46,8 +46,8 @@ const unreadable = (res: Response, status = 502): void => draw(res, status, { ki
  * `read_reports`, and the export route `export`, in their decorators, before the case; the override is the person's own right. Each is
  * true of the person whatever the case, so saying it reveals nothing of a case or a pack (rule 3).
  */
-const rightPage = (res: Response, right: string, doing: string, caseId: string): void =>
-  draw(res, 403, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, doing, { text: PUBLISHED_WORDS.toCase, href: `/cases?case=${encodeURIComponent(caseId)}` }) }, RIGHT_NEEDED_WORDS.title);
+const rightPage = (res: Response, right: string, doing: string): void =>
+  draw(res, 403, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, doing, RIGHT_HELP) }, RIGHT_NEEDED_WORDS.title);
 
 async function ask(conduit: Conduit, path: string, json?: unknown): Promise<Reply | undefined> {
   try {
@@ -89,7 +89,7 @@ async function publishedGet(req: Request, res: Response): Promise<void> {
   if (reply === undefined || reply.status >= 500) return unreadable(res);
   if (reply.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
   const right = rightRequired(reply.status, reply.json);
-  if (right !== undefined) return rightPage(res, right, PUBLISHED_WORDS.rightDoing, caseId);
+  if (right !== undefined) return rightPage(res, right, PUBLISHED_WORDS.rightDoing);
   if (reply.status >= 400) return notFound(res);
   if (reply.status !== 200) return unreadable(res);
   if (packId === undefined) {
@@ -163,7 +163,7 @@ async function exportPost(req: Request, res: Response): Promise<void> {
     // hand-posted override is refused as the route's own refusal of it is answered (PB20): since 0.7.5 batch 4 (REQ-044), with the right
     // named. Nothing is sent either way.
     const rights = await rightsOf_(conduit);
-    if (rights?.has("export_override") !== true) return rightPage(res, "export_override", EXPORT_WORDS.overrideDoing, caseId);
+    if (rights?.has("export_override") !== true) return rightPage(res, "export_override", EXPORT_WORDS.overrideDoing);
     return drawExport(res, 400, { kind: "override", action: here, blocked: blockedSent, mayOverride: true, errors: summaryOf(errors), justificationError: errors.justification, referenceError: errors.reference, justification, reference });
   }
   const body = overriding ? { justification, originator_reference: reference } : {};
@@ -185,7 +185,7 @@ async function exportPost(req: Request, res: Response): Promise<void> {
   }
   if (sent.status === 403 && answer["error"] === "export_refused") return drawExport(res, 403, { kind: "exportRefused", toPack: here });
   const refusedFor = rightRequired(sent.status, sent.json);
-  if (refusedFor !== undefined) return rightPage(res, refusedFor, refusedFor === "export_override" ? EXPORT_WORDS.overrideDoing : EXPORT_WORDS.exportDoing, caseId);
+  if (refusedFor !== undefined) return rightPage(res, refusedFor, refusedFor === "export_override" ? EXPORT_WORDS.overrideDoing : EXPORT_WORDS.exportDoing);
   const detail = answer["detail"];
   if (sent.status === 403 && typeof detail === "string") return drawExport(res, 403, { kind: "exportLevel", toPack: here });
   return notFound(res);
