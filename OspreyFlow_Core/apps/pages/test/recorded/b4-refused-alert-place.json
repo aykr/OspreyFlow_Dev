@@ -1,0 +1,22 @@
+{
+  "about": "Batch 4: a refusal about the person, checked by the route before the case (services/api/app.py). Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/alerts/al-b4",
+      "status": 403,
+      "body": {
+        "detail": {
+          "error": "place_required",
+          "place": "rules",
+          "rights": [
+            "author_rules",
+            "triage_alerts"
+          ],
+          "needs": [
+            "read_alert_queue"
+          ]
+        }
+      }
+    }
+  ]
+}
