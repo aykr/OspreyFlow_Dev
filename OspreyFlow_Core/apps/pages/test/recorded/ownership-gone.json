@@ -1,0 +1,41 @@
+{
+  "about": "The Ownership place for a case the reader holds no level on: the case's read is 404. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate",
+          "trace_ownership"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-harbour",
+      "status": 404,
+      "body": {
+        "error": "investigation_not_found"
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-harbour/kyc/n-halcyon",
+      "status": 404,
+      "body": {
+        "error": "investigation_not_found"
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}
