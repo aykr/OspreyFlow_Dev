@@ -218,7 +218,9 @@ function formProblems(html: string, offered: boolean): string[] {
 // to, not rewritten (the owner's rule 5 widening).
 // 0.7.5 slice A1: the view's name is named for a screen reader by its question too (the pack's field, its `aria-label`).
 const ACTIONS = (question: string): string[] => [`Show all on graph for “${question}”`, `View name for “${question}”`, `Save as a view for “${question}”`];
-const EDITOR_STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%", ...ACTIONS("Who is Vance linked to?"), ...ACTIONS("Where is the Kestrel mentioned?"), "textarea:question", W.check, W.ask, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
+// 0.7.5 slice A3 (REQ-004): each answer's marker that acts is a link, before its answer's actions.
+const MARKER = (answer: string, code: string): string => `/cases/ask?case=${CASE}&answer=${answer}&marker=${code}#marker`;
+const EDITOR_STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%", MARKER("q-graph-in", "g1"), ...ACTIONS("Who is Vance linked to?"), MARKER("q-case", "s1"), ...ACTIONS("Where is the Kestrel mentioned?"), "textarea:question", W.check, W.ask, `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
 const stopProblems = (html: string): string[] => {
   const made = focusable(html).map((s) => s.href ?? s.text);
   return JSON.stringify(made) === JSON.stringify(EDITOR_STOPS) ? [] : [`the page's stops are ${JSON.stringify(made)}, not ${JSON.stringify(EDITOR_STOPS)}`];

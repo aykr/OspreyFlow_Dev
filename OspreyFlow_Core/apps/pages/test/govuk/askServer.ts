@@ -38,7 +38,10 @@ export const FOUND_QUESTION = "Where is the Kestrel mentioned?";
 // form (the pack's details component, REQ-034) is a stop, its summary, before the field.
 export const ACTION_STOPS = (question: string): string[] => [`button: Show all on graph for “${question}”`, `input: View name for “${question}”`, `button: Save as a view for “${question}”`];
 export const HELP_STOP = "summary: Help with asking a question";
-export const ASK_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "button: Accept as inferred Person · MERCER, Dana · 82%", "button: Reject Person · MERCER, Dana · 82%", ...ACTION_STOPS(SHOWN_QUESTION), ...ACTION_STOPS(FOUND_QUESTION), HELP_STOP, "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+// 0.7.5 slice A3 (REQ-004): each answer's marker that acts is a link, before its answer's actions.
+export const SHOWN_MARKER = "[G-1] VANCE, Callum, associate of, MARCHBANK, Lewis";
+export const FOUND_MARKER = "[S-1] VANCE, Callum";
+export const ASK_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "button: Accept as inferred Person · MERCER, Dana · 82%", "button: Reject Person · MERCER, Dana · 82%", `a: ${SHOWN_MARKER}`, ...ACTION_STOPS(SHOWN_QUESTION), `a: ${FOUND_MARKER}`, ...ACTION_STOPS(FOUND_QUESTION), HELP_STOP, "textarea: ", "button: Check what will be read", "button: Ask", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 /** Tab through the page once and say each stop as `helpServer.ts`'s `tabOrder` says it, stopping when focus leaves the page or comes back
  * to a stop already seen, told apart by the element and not by its words (slice GA1e, as `patternsServer.ts`'s walk of slice GA1f): two

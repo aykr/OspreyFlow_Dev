@@ -100,7 +100,7 @@ import { ConduitDeadline, ConduitUnreachable, conduitFor, v1 } from "./conduit.j
 import type { Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { ACTION_WORDS, ASK_DEADLINE_MS, answerName, ASK_FORM_WORDS, ASK_WORDS, MAX_VIEW_ID, MAX_VIEW_NODES, REVIEW_WORDS, RIGHT_WORDS, VIEW_WORDS, actionFields, answerNamed, askBody, askFields, askView, conduitWords, needsRightWords, notShownOf, offers, questionProblems, reviewFields, rightRequired, viewNameProblem, willReadLines } from "./views/askWords.js";
+import { ACTION_WORDS, ASK_DEADLINE_MS, answerName, ASK_FORM_WORDS, ASK_WORDS, MARKER_CODE, MARKER_WORDS, MAX_VIEW_ID, MAX_VIEW_NODES, REVIEW_WORDS, RIGHT_WORDS, VIEW_WORDS, actionFields, answerNamed, askBody, askFields, askView, conduitWords, markerNamed, needsRightWords, notShownOf, offers, questionProblems, reviewFields, rightRequired, viewNameProblem, willReadLines } from "./views/askWords.js";
 import type { ActionKind, AskView, Problem, RefusedFor } from "./views/askWords.js";
 import { capOf } from "./views/batchWords.js";
 import { savedViewOf, viewNamed } from "./views/caseViewsWords.js";
@@ -120,6 +120,8 @@ const realDeadline: Deadline = (ms) => AbortSignal.timeout(ms);
 interface At {
   caseId: string;
   viewId: string | undefined;
+  /** A marker chosen in an answer (slice A3): the answer's own id and the marker's place in it, from the address of a read alone. */
+  marker?: { answerId: string; code: string };
 }
 
 const askHref = (at: At): string =>
@@ -176,6 +178,10 @@ interface Extra {
   saving?: { at: number; typed: string; problem: string };
   /** A view just saved, said once (slice GA1e). */
   saved?: { says: string; href: string };
+  /** A marker chosen (slice A3): its answer's position and id, its place, its label and what it stands for. While it is open every form
+   * posts to the page's own address without it (`formAction`), so any other action closes it (REQ-032). */
+  marker?: { at: number; answerId: string; code: string; label: string; says: string };
+  formAction?: string;
 }
 
 function render(res: Response, at: At, status: number, heading: string, view: AskView | { kind: string }, extra: Extra = {}): void {
@@ -191,6 +197,7 @@ function render(res: Response, at: At, status: number, heading: string, view: As
     formWords: viewed ? { ...ASK_FORM_WORDS, about: VIEW_WORDS.about, howItReads: VIEW_WORDS.howItReads, toConversation: VIEW_WORDS.toConversation, notAsked: VIEW_WORDS.notAsked } : ASK_FORM_WORDS,
     reviewWords: viewed ? { ...REVIEW_WORDS, notMade: VIEW_WORDS.notMade } : REVIEW_WORDS,
     actionWords: ACTION_WORDS,
+    markerWords: MARKER_WORDS,
     summary: [],
     caseHref: caseHref(at.caseId),
     askHref: askHref(at),
@@ -300,7 +307,15 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, at: At, o
   const inViewWords = named === undefined ? undefined : { readsOnly: VIEW_WORDS.readsOnly(named.name), privateView: named.shared ? undefined : VIEW_WORDS.privateView };
   // An answer's actions are offered on the case's own conversation alone (slice GA1e): in a saved view they are a later part.
   const actions = at.viewId === undefined && offered !== undefined ? { show: offered.show, save: offered.save } : undefined;
-  render(res, at, over.status ?? 200, named?.name ?? ASK_WORDS.title, view, { offer, review: offered?.review === true, summary, banner, ...(inViewWords ? { inView: inViewWords } : {}), ...(actions ? { actions } : {}), ...(saving ? { saving } : {}), ...(saved ? { saved } : {}) });
+  // A marker chosen (slice A3), on a read alone: found in the conversation just read, by the answer's id and the marker's place. One not in
+  // this reader's answer, standing for no item, or that this reader may not put on the graph (its link is not drawn for them) is not there.
+  let marker: Extra["marker"];
+  if (req.method === "GET" && at.marker !== undefined) {
+    const found = markerNamed(reply.json, at.marker.answerId, at.marker.code);
+    if (!found || actions?.show !== true) return notFound(res);
+    marker = { at: found.at, answerId: at.marker.answerId, code: at.marker.code, label: found.label, says: found.says };
+  }
+  render(res, at, over.status ?? 200, named?.name ?? ASK_WORDS.title, view, { offer, review: offered?.review === true, summary, banner, ...(inViewWords ? { inView: inViewWords } : {}), ...(actions ? { actions } : {}), ...(saving ? { saving } : {}), ...(saved ? { saved } : {}), ...(marker ? { marker, formAction: askHref(at) } : {}) });
 }
 
 /** A review of one proposal (slice GA1c): one call, then a `303` back to its answer, by position (never an id). In a view, the view's
@@ -332,7 +347,7 @@ async function reviewPost(req: Request, res: Response, at: At, fields: { action:
  * One of an answer's two actions (slice GA1e): the conversation read again, the answer found in it by its id and its items worked out by
  * the shared package, then one write, built here field by field. Never an id from the form but the answer's own.
  */
-async function actionPost(req: Request, res: Response, at: At, fields: { action: ActionKind; answerId: string; name?: string }): Promise<void> {
+async function actionPost(req: Request, res: Response, at: At, fields: { action: ActionKind; answerId: string; name?: string; marker?: string }): Promise<void> {
   const failed = (): void => (fields.action === "show" ? notAdded(res, at) : notSaved(res, at));
   const conduit = await conduitAs(req, failed);
   if (conduit === undefined) return;
@@ -348,7 +363,10 @@ async function actionPost(req: Request, res: Response, at: At, fields: { action:
   // Not in this reader's conversation (one the route leaves out for them, another case's, none at all), or an answer with no item:
   // not there, and nothing is written.
   if (found === null || found.ids.nodeIds.length + found.ids.linkIds.length === 0) return notFound(res);
-  const { nodeIds, linkIds } = found.ids;
+  // Slice A3: one marker's items alone, worked out from the same read; a marker not in the answer, or standing for no item, is not there.
+  const chosen = fields.marker === undefined ? undefined : markerNamed(read.json, fields.answerId, fields.marker);
+  if (fields.marker !== undefined && !chosen) return notFound(res);
+  const { nodeIds, linkIds } = chosen ? chosen.ids : found.ids;
 
   if (fields.action === "show") {
     const reply = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "working-set", "add-by-ids"), json: { node_ids: nodeIds, link_ids: linkIds } });
@@ -356,9 +374,13 @@ async function actionPost(req: Request, res: Response, at: At, fields: { action:
     if (reply.status === 401) return ended(res, at);
     const notShown = reply.status === 200 ? notShownOf(reply.json) : undefined;
     if (notShown !== undefined) {
-      const asked = nodeIds.length + linkIds.length;
-      req.session.answerShown = { caseId, says: notShown === 0 ? ACTION_WORDS.put(asked) : `${ACTION_WORDS.put(asked - notShown)} ${ACTION_WORDS.notShown(notShown)}` };
-      return void res.redirect(303, `${liveHref(caseId)}&answer=${encodeURIComponent(fields.answerId)}`);
+      const put = nodeIds.length + linkIds.length - notShown;
+      // REQ-025: a marker's message names the marker and what it stands for, then how many items were put on the graph.
+      const said = chosen ? MARKER_WORDS.put(chosen.link, put) : ACTION_WORDS.put(put);
+      req.session.answerShown = { caseId, says: notShown === 0 ? said : `${said} ${ACTION_WORDS.notShown(notShown)}` };
+      // A marker's items are not the answer's: the live graph's module selects an answer's items by `answer=`, so a marker's lands with
+      // none named, and its message says what changed.
+      return void res.redirect(303, chosen ? liveHref(caseId) : `${liveHref(caseId)}&answer=${encodeURIComponent(fields.answerId)}`);
     }
     if (reply.status === 200) return notAdded(res, at);
     // Past the working set's cap: nothing added, and the three choices, *Save as a view* first (rule 2).
@@ -414,6 +436,14 @@ function atOf(req: Request): At | undefined {
   const wanted = req.query["case"];
   if (!plain(wanted)) return undefined;
   const view = req.query["view"];
+  // Slice A3: a marker chosen, named by its answer and its place, both once, on the case's own conversation alone (the answer's actions,
+  // a marker's among them, are not offered in a saved view's). One without the other, or either named badly, is no page's.
+  const answer = req.query["answer"];
+  const marker = req.query["marker"];
+  if (answer !== undefined || marker !== undefined) {
+    if (view !== undefined || !plain(answer) || typeof marker !== "string" || !MARKER_CODE.test(marker)) return undefined;
+    return { caseId: wanted, viewId: undefined, marker: { answerId: answer, code: marker } };
+  }
   if (view === undefined) return { caseId: wanted, viewId: undefined };
   if (!plain(view) || [...view].length > MAX_VIEW_ID) return undefined;
   return { caseId: wanted, viewId: view };

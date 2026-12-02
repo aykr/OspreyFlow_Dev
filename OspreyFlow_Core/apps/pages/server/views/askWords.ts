@@ -203,8 +203,9 @@ export interface Entry {
   asked: string;
   /** The answer's own lines, kept as lines. */
   answer: string[];
-  facts: { label: string; about: string }[];
-  sources: { label: string; name: string; type: string; why: string }[];
+  /** Each with its place in the answer (`g1`, `s1`: slice A3) and whether it stands for any item, so its link is drawn only where it acts. */
+  facts: { label: string; about: string; code: string; acts: boolean }[];
+  sources: { label: string; name: string; type: string; why: string; code: string; acts: boolean }[];
   engine: string;
   read: string[];
   citations: string[];
@@ -226,8 +227,8 @@ function entryOf(answer: Answer): Entry {
     question: answer.question,
     asked: ASK_WORDS.askedOn(utcStampOf(answer.created_at)),
     answer: (answer.answer === "" ? ASK_WORDS.noAnswer : answer.answer).split("\n"),
-    facts: answer.graph_citations.map((fact) => ({ label: fact.label, about: fact.about })),
-    sources: answer.search_citations.map((source) => ({ label: source.label, name: source.name, type: source.type, why: source.why })),
+    facts: answer.graph_citations.map((fact, i) => ({ label: fact.label, about: fact.about, code: `g${i + 1}`, acts: fact.node_ids.length + fact.link_ids.length > 0 })),
+    sources: answer.search_citations.map((source, i) => ({ label: source.label, name: source.name, type: source.type, why: source.why, code: `s${i + 1}`, acts: source.node_ids.length > 0 })),
     engine: engineWords(answer.engine, answer.model),
     read: readLines(answer.read),
     citations: answer.citations.map((citation) => (citation.title?.trim() ? citation.title : ASK_WORDS.untitled)),
@@ -486,13 +487,58 @@ export const ACTION_WORDS = {
   notSavedAsIs: "The view could not be saved as it is. Nothing was saved.",
 } as const;
 
-/** A marker chosen in an answer (slice A3), written in the fix. */
+/**
+ * A marker chosen in an answer (slice A3; REQ-004, REQ-025, REQ-028, REQ-032, REQ-070). Each graph fact and each record the search found,
+ * under an answer whose items the reader may put on the graph, is a link to the page's own address with the answer's id and the marker's
+ * place in it (`g1`, `s2`), never an item's id (rule 7). The page it opens says what the marker stands for and what showing it would
+ * change, before anything changes (a link is a GET); *Show on the graph* adds that marker's items alone, and the live graph's message says
+ * which marker and how many items were put on it.
+ */
 export const MARKER_WORDS = {
-  heading: (_label: string): string => "",
-  willChange: (_label: string): string => "",
-  show: "",
-  close: "",
+  heading: (label: string): string => `What ${label} stands for`,
+  willChange: (label: string): string =>
+    `Show on the graph adds what ${label} stands for to the case's graph, which everyone working on this case shares. Anything already on it stays as it is, and nothing is taken off.`,
+  show: "Show on the graph",
+  showFor: (label: string): string => `Show ${label} on the graph`,
+  close: "Close",
+  closeFor: (label: string): string => `Close what ${label} stands for`,
+  /** The live graph's message after a marker's items are put on it: the marker, what it stands for, and how many. */
+  put: (link: string, n: number): string => `${link}: ${ACTION_WORDS.put(n)}`,
 };
+
+/** A marker's place in its answer, as the address and the form carry it: `g` for a graph fact, `s` for a record the search found, then its
+ * position from 1. */
+export const MARKER_CODE = /^[gs][1-9][0-9]{0,3}$/;
+
+/** The marker of that place in the answer of that id, as the route sent it (read with the strict reader): the answer's position, the
+ * marker's words (its label, what it stands for, and the two as its link says them) and its items; `null` when the answer is not in this
+ * reader's conversation, the marker is not in it, or it stands for no item; `undefined` when the body is not the route's. */
+export function markerNamed(body: unknown, answerId: string, code: string): { at: number; label: string; says: string; link: string; ids: AnswerIds } | null | undefined {
+  if (!Array.isArray(body) || !(body as unknown[]).every(isAnswer)) return undefined;
+  if (!MARKER_CODE.test(code)) return null;
+  // The marker's place, read from its code (a letter, then its position from 1): nothing of the answer is cut or skipped to find it.
+  const place = Number(code.substring(1)) - 1;
+  const fromGraph = code.startsWith("g");
+  let at = 0;
+  for (const answer of body as Answer[]) {
+    at += 1;
+    if (answer.id === answerId) {
+      if (fromGraph) {
+        const fact = answer.graph_citations[place];
+        if (fact === undefined || fact.node_ids.length + fact.link_ids.length === 0) return null;
+        const says = fact.about === "" ? fact.label : fact.about;
+        return { at, label: fact.label, says, link: factWords(fact), ids: { nodeIds: [...new Set(fact.node_ids)], linkIds: [...new Set(fact.link_ids)] } };
+      }
+      const source = answer.search_citations[place];
+      if (source === undefined || source.node_ids.length === 0) return null;
+      return { at, label: source.label, says: source.name, link: `${source.label} ${source.name}`, ids: { nodeIds: [...new Set(source.node_ids)], linkIds: [] } };
+    }
+  }
+  return null;
+}
+
+/** A graph fact's words, as the page draws it and as its link says it: its label, then what it is about. */
+const factWords = (fact: { label: string; about: string }): string => (fact.about === "" ? fact.label : `${fact.label} ${fact.about}`);
 
 /** What each of the two writes sends of its request model, and what it leaves out (Scenario AC's "Sent, by field name" sentence names the
  * same, and the scenario test holds both to the models' fields). */
@@ -512,10 +558,13 @@ export type ActionKind = "show" | "save";
 
 /** An action's form as posted: exactly `action` (`show`, or `save` with its `name`) and `answer_id`, each once (and the anti-forgery
  * token, checked before); `undefined` for anything else. Whether the answer's id is a plain value is the page's own check (`plain`). */
-export function actionFields(posted: unknown): { action: ActionKind; answerId: string; name?: string } | undefined {
+export function actionFields(posted: unknown): { action: ActionKind; answerId: string; name?: string; marker?: string } | undefined {
   if (!isObject(posted)) return undefined;
-  const { action, answer_id: answerId, name, ...rest } = posted;
+  const { action, answer_id: answerId, name, marker, ...rest } = posted;
   if (Object.keys(rest).some((key) => key !== "_csrf") || typeof answerId !== "string") return undefined;
+  // Slice A3: *Show on the graph* for one marker carries its place in the answer, `marker`, and nothing else of it.
+  if (action === "show" && marker !== undefined) return name === undefined && typeof marker === "string" && MARKER_CODE.test(marker) ? { action, answerId, marker } : undefined;
+  if (marker !== undefined) return undefined;
   if (action === "show") return name === undefined ? { action, answerId } : undefined;
   if (action === "save") return typeof name === "string" ? { action, answerId, name } : undefined;
   return undefined;

@@ -484,7 +484,10 @@ describe("an answer's actions on the GOV.UK Ask & Chat page (scenario AC, slice 
     const editor = await getAs(await signedIn());
     expect(stopsOf(editor.text)).toEqual([
       "Skip to main content", "Analyse networks", "Sign out", "Your account", "Accept as inferred Person · MERCER, Dana · 82%", "Reject Person · MERCER, Dana · 82%",
+      // 0.7.5 slice A3 (REQ-004): each answer's marker that acts is a link, before its answer's actions.
+      "[G-1] VANCE, Callum, associate of, MARCHBANK, Lewis",
       `${W.showAll} for “Who is Vance linked to?”`, "input view-name-3", `${W.saveAsView} for “Who is Vance linked to?”`,
+      "[S-1] VANCE, Callum",
       `${W.showAll} for “Where is the Kestrel mentioned?”`, "input view-name-5", `${W.saveAsView} for “Where is the Kestrel mentioned?”`,
       "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service",
     ]);

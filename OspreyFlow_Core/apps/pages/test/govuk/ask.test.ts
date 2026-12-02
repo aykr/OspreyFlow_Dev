@@ -398,7 +398,11 @@ function identifiers(world: World): string[] {
 const idProblems = (html: string): string[] => {
   // A proposal's id is a review form's hidden value (slice GA1c, AC43), never the page's words.
   // An answer's id is its actions' hidden value (slice GA1e, AC67), never the page's words.
-  const page = strip(html).replace(/<input type="hidden" name="candidate" value="[^"]*">/g, "").replace(/<input type="hidden" name="answer_id" value="[^"]*">/g, "");
+  // A marker's link (0.7.5 slice A3, REQ-004) is the page's own address with the answer's id and the marker's place, never an item's id.
+  const page = strip(html)
+    .replace(/<input type="hidden" name="candidate" value="[^"]*">/g, "")
+    .replace(/<input type="hidden" name="answer_id" value="[^"]*">/g, "")
+    .replace(/ href="\/cases\/ask\?case=[^"&]*&amp;answer=[^"&]*&amp;marker=[gs][0-9]+#marker"/g, "");
   const found = identifiers(WORLD).filter((id) => page.includes(id)).map((id) => `the page holds ${JSON.stringify(id)}`);
   const caseElsewhere = page.split(`href="/cases?case=${CASE}"`).join("");
   if (caseElsewhere.includes(CASE)) found.push("the case's id is on the page outside the link back to it");

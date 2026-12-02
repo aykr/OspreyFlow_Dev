@@ -370,7 +370,8 @@ describe("reviewing a model's proposal on a case's GOV.UK Ask & Chat page, scrip
       // A button as a reader hears it: its `aria-label` where the pack's button carries one (0.7.5 slice A1).
       .map((m) => (m[1] === "textarea" ? "textarea" : unescape(attr(m[2] as string, "aria-label") ?? textOf(m[3] as string)).replace(/\s+:/g, ":")));
     const acts = (q: string): string[] => [`Show all on graph for “${q}”`, `Save as a view for “${q}”`];
-    expect(stops).toEqual(["Skip to main content", "Analyse networks", "Sign out", "Your account", `${W.accept} ${NAMED}`, `${W.reject} ${NAMED}`, ...acts("Who is Vance linked to?"), ...acts("Where is the Kestrel mentioned?"), "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
+    // 0.7.5 slice A3 (REQ-004): each answer's marker that acts is a link, before its answer's actions.
+    expect(stops).toEqual(["Skip to main content", "Analyse networks", "Sign out", "Your account", `${W.accept} ${NAMED}`, `${W.reject} ${NAMED}`, "[G-1] VANCE, Callum, associate of, MARCHBANK, Lewis", ...acts("Who is Vance linked to?"), "[S-1] VANCE, Callum", ...acts("Where is the Kestrel mentioned?"), "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
     // The plant: a review button out of the tab order (of the page's nine buttons: the sign-out, two reviews, four actions, two asks).
     // In the pack's button's own shape (0.7.5 slice A1: its value is followed by its class).
     const out = planted(page.text, 'value="accept"', 'value="accept" tabindex="-1"');
