@@ -54,7 +54,9 @@
 <p>{{ words.lede }}</p>
 <form method="get" action="/cases/search">
 <input type="hidden" name="case" value="{{ form.caseId }}">
-{{ textField({ name: "q", id: "search-words", label: words.words, value: form.q, error: form.errors["search-words"] }) }}
+{#- REQ-068: no list under the box: the page offers none, and the browser is asked to offer none of its remembered entries, whose
+    choosing would fill the box and search nothing. Enter in the box is the form's one button, Search. -#}
+{{ textField({ name: "q", id: "search-words", label: words.words, value: form.q, error: form.errors["search-words"], autocomplete: "off" }) }}
 {% if form.groups.length %}
 {% set groupItems = [] %}{% for option in form.groups %}{% set groupItems = (groupItems.push({ value: option.value, text: option.label, checked: option.checked }), groupItems) %}{% endfor %}
 {{ radios({ name: "group", id: "search-group", legend: words.group, items: groupItems, error: form.errors["search-group"] }) }}
