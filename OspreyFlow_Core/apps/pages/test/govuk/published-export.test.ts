@@ -98,7 +98,7 @@ describe("Export PDF on the GOV.UK Published page", () => {
   it("PB13: Export PDF sends one POST with {}, and draws the print page: a cover, then one page per item, each marking top and foot", async () => {
     const p = await as("export-official");
     const version = await p.get(page("pack-export"));
-    expect(mainOf(version.text)).toMatch(/<button[^>]*>Export PDF<\/button>/);
+    expect(mainOf(version.text)).toMatch(/<button[^>]*>\s*Export PDF\s*<\/button>/);
     const res = await p.post(page("pack-export"), { action: "export" });
     expect(res.status).toBe(200);
     expect(writesOf(p)).toEqual([{ method: "POST", url: exportPath("pack-export"), json: {} }]);
@@ -121,7 +121,7 @@ describe("Export PDF on the GOV.UK Published page", () => {
     expect(words(res.text)).toContain("These items need a justification before they can be exported. Say why, and give the originator reference.");
     expect(mainOf(res.text)).toContain('name="justification"');
     expect(mainOf(res.text)).toContain('name="originator_reference"');
-    expect(mainOf(res.text)).toMatch(/<button[^>]*>Export with override<\/button>/);
+    expect(mainOf(res.text)).toMatch(/<button[^>]*>\s*Export with override\s*<\/button>/);
     expect(res.text).not.toContain("override_required");
     expect(res.text).not.toContain("consult_originator");
   });
@@ -170,13 +170,13 @@ describe("Export PDF on the GOV.UK Published page", () => {
     expect(res.text).not.toContain("export_refused");
   });
 
-  it("PB19: access control: no export right is the unknown path's page, byte for byte; a Viewer's level is the page's sentence", async () => {
+  it("PB19: access control: no export right is the right named (0.7.5 batch 4, REQ-044); a Viewer's level is the page's sentence", async () => {
     const none = await as("export-no-right");
     expect(mainOf((await none.get(page("pack-export"))).text)).not.toContain("Export PDF");
-    const nothing = await none.get(NOWHERE);
     const refused = await none.post(page("pack-export"), { action: "export" });
-    expect(refused.status).toBe(404);
-    expect(sameFor(refused.text, none.csrf)).toBe(sameFor(nothing.text, none.csrf));
+    expect(refused.status).toBe(403);
+    expect(words(refused.text)).toContain("You need the right “Export” to export a pack. Ask an administrator to give you the right, then try again.");
+    expect(refused.text).not.toContain("right_required");
     const viewer = await as("export-viewer");
     const level = await viewer.post(page("pack-export"), { action: "export" });
     expect(level.status).toBe(403);
@@ -197,8 +197,10 @@ describe("Export PDF on the GOV.UK Published page", () => {
     const answer = goldenOf(ROUTE, "consult", "export-no-override-2", "", exportPath("pack-consult"));
     expect(answer.status).toBe(403);
     expect(JSON.stringify(answer.body)).toContain('"right":"export_override"');
-    expect(res.status).toBe(404);
-    expect(sameFor(res.text, byHand.csrf)).toBe(sameFor(nothing.text, byHand.csrf));
+    // 0.7.5 batch 4 (REQ-044): the route's refusal for the right is said with the right named, never as not found.
+    expect(res.status).toBe(403);
+    expect(words(res.text)).toContain("You need the right “Export override” to export an item that asks its originator first.");
+    expect(sameFor(res.text, byHand.csrf)).not.toBe(sameFor(nothing.text, byHand.csrf));
     expect(pagesOf(res.text)).toEqual([]);
     // Catch-up, 29 November 2026: an override posted by hand with a field left empty is not the error summary with the override's
     // fields (brief case 8's fault, on the 400 redraw): for a reader without export_override it is the same unknown path's page.
@@ -206,8 +208,9 @@ describe("Export PDF on the GOV.UK Published page", () => {
     const nowhere = await empty.get(NOWHERE);
     const redrawn = await empty.post(page("pack-consult"), { action: "export", override: "1", ...OVERRIDE, justification: "" });
     expect(mainOf(redrawn.text)).not.toContain('name="justification"');
-    expect(redrawn.status).toBe(404);
-    expect(sameFor(redrawn.text, empty.csrf)).toBe(sameFor(nowhere.text, empty.csrf));
+    expect(redrawn.status).toBe(403);
+    expect(words(redrawn.text)).toContain("You need the right “Export override”");
+    expect(sameFor(redrawn.text, empty.csrf)).not.toBe(sameFor(nowhere.text, empty.csrf));
     expect(writesOf(empty)).toEqual([]);
   });
 

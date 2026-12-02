@@ -26,6 +26,8 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 import { EXPORT_WORDS, PUBLISHED_WORDS, publishedHref, readBlocked, readExport, readPublishedList, readPublishedPack } from "./views/publishedWords.js";
 import { placesFor, rightsOf } from "./views/reportsNav.js";
 import { refusalWords } from "./views/studioWords.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
+import { packsHref } from "./views/packsWords.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -38,6 +40,14 @@ function draw(res: Response, status: number, view: Record<string, unknown>, titl
 
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
 const unreadable = (res: Response, status = 502): void => draw(res, status, { kind: "unreadable" });
+
+/**
+ * A refusal for want of a right, said with the right named and to ask an administrator (0.7.5 batch 4, REQ-044): the published routes ask
+ * `read_reports`, and the export route `export`, in their decorators, before the case; the override is the person's own right. Each is
+ * true of the person whatever the case, so saying it reveals nothing of a case or a pack (rule 3).
+ */
+const rightPage = (res: Response, right: string, doing: string, caseId: string): void =>
+  draw(res, 403, { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, doing, { text: PUBLISHED_WORDS.toCase, href: `/cases?case=${encodeURIComponent(caseId)}` }) }, RIGHT_NEEDED_WORDS.title);
 
 async function ask(conduit: Conduit, path: string, json?: unknown): Promise<Reply | undefined> {
   try {
@@ -78,12 +88,14 @@ async function publishedGet(req: Request, res: Response): Promise<void> {
   const reply = await ask(conduit, path);
   if (reply === undefined || reply.status >= 500) return unreadable(res);
   if (reply.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
+  const right = rightRequired(reply.status, reply.json);
+  if (right !== undefined) return rightPage(res, right, PUBLISHED_WORDS.rightDoing, caseId);
   if (reply.status >= 400) return notFound(res);
   if (reply.status !== 200) return unreadable(res);
   if (packId === undefined) {
     const links = readPublishedList(caseId, reply.json);
     if (links === undefined) return unreadable(res);
-    return draw(res, 200, { kind: "list", links, places: await placesOf(req, conduit, caseId) });
+    return draw(res, 200, { kind: "list", links, places: await placesOf(req, conduit, caseId), packsHref: packsHref(caseId) });
   }
   const version = readPublishedPack(reply.json);
   if (version === undefined) return unreadable(res);
@@ -101,15 +113,22 @@ async function publishedGet(req: Request, res: Response): Promise<void> {
 // route's 422, said in React's words; the override's fields are drawn only for a holder of `export_override` (`/v1/me/rights`), and an
 // override posted by anyone else is the route's own refusal (SE4b, `refuse_override_without_the_right`), answered as the unknown path's.
 
-function exportErrors(justification: string, reference: string): string[] {
+/** The override's problems, each with the field it is about (REQ-008: in the summary, linked to the field, and said at the field). */
+function exportErrors(justification: string, reference: string): { justification?: string; reference?: string } {
   const E = EXPORT_WORDS.errors;
-  const errors: string[] = [];
-  if (justification.trim() === "") errors.push(E.justification);
-  else if (justification.length > 2000) errors.push(E.justificationLong);
-  if (reference.trim() === "") errors.push(E.reference);
-  else if (reference.length > 200) errors.push(E.referenceLong);
+  const errors: { justification?: string; reference?: string } = {};
+  if (justification.trim() === "") errors.justification = E.justification;
+  else if (justification.length > 2000) errors.justification = E.justificationLong;
+  if (reference.trim() === "") errors.reference = E.reference;
+  else if (reference.length > 200) errors.reference = E.referenceLong;
   return errors;
 }
+
+/** The summary's links, in the fields' order, each to its field's own id. */
+const summaryOf = (errors: { justification?: string; reference?: string }): { text: string; href: string }[] => [
+  ...(errors.justification === undefined ? [] : [{ text: errors.justification, href: "#export-justification" }]),
+  ...(errors.reference === undefined ? [] : [{ text: errors.reference, href: "#export-reference" }]),
+];
 
 const textField = (body: unknown, name: string): string => {
   const value = typeof body === "object" && body !== null ? (body as Record<string, unknown>)[name] : undefined;
@@ -128,7 +147,7 @@ async function exportPost(req: Request, res: Response): Promise<void> {
     const value = typeof req.body === "object" && req.body !== null ? (req.body as Record<string, unknown>)["blocked"] : undefined;
     return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : typeof value === "string" ? [value] : [];
   })();
-  const errors = overriding ? exportErrors(justification, reference) : [];
+  const errors = overriding ? exportErrors(justification, reference) : {};
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
   if (!auth || !settings.forward) return unreadable(res, 503);
@@ -139,12 +158,13 @@ async function exportPost(req: Request, res: Response): Promise<void> {
     if (error instanceof SessionEnded) throw error;
     return unreadable(res);
   }
-  if (errors.length > 0) {
+  if (summaryOf(errors).length > 0) {
     // Catch-up, 29 November 2026: the override's fields are redrawn only for a holder of `export_override`, as on the 422; anyone else's
-    // hand-posted override is the unknown path's page, as the route's own refusal of it is answered (PB20). Nothing is sent either way.
+    // hand-posted override is refused as the route's own refusal of it is answered (PB20): since 0.7.5 batch 4 (REQ-044), with the right
+    // named. Nothing is sent either way.
     const rights = await rightsOf_(conduit);
-    if (rights?.has("export_override") !== true) return notFound(res);
-    return drawExport(res, 400, { kind: "override", action: here, blocked: blockedSent, mayOverride: true, errors, justification, reference });
+    if (rights?.has("export_override") !== true) return rightPage(res, "export_override", EXPORT_WORDS.overrideDoing, caseId);
+    return drawExport(res, 400, { kind: "override", action: here, blocked: blockedSent, mayOverride: true, errors: summaryOf(errors), justificationError: errors.justification, referenceError: errors.reference, justification, reference });
   }
   const body = overriding ? { justification, originator_reference: reference } : {};
   const sent = await ask(conduit, v1("investigations", caseId, "packs", packId, "export"), body);
@@ -164,6 +184,8 @@ async function exportPost(req: Request, res: Response): Promise<void> {
     return drawExport(res, 422, { kind: "override", action: here, blocked, mayOverride: rights?.has("export_override") === true, errors: [] });
   }
   if (sent.status === 403 && answer["error"] === "export_refused") return drawExport(res, 403, { kind: "exportRefused", toPack: here });
+  const refusedFor = rightRequired(sent.status, sent.json);
+  if (refusedFor !== undefined) return rightPage(res, refusedFor, refusedFor === "export_override" ? EXPORT_WORDS.overrideDoing : EXPORT_WORDS.exportDoing, caseId);
   const detail = answer["detail"];
   if (sent.status === 403 && typeof detail === "string") return drawExport(res, 403, { kind: "exportLevel", toPack: here });
   return notFound(res);

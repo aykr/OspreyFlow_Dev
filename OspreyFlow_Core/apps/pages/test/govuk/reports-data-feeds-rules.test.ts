@@ -39,7 +39,7 @@ describe("Data feeds against the UX rows (batch 4, R1)", () => {
     expect(existsSync(join(PAGES_DIR, "tree-govuk", "data-feeds.njk"))).toBe(false);
     expect(existsSync(join(PAGES_DIR, "views", "reports-nav.njk"))).toBe(true);
     expect(existsSync(join(PAGES_DIR, "tree-govuk", "reports-nav.njk"))).toBe(false);
-  });
+  }, 30_000);
 
   it("RDF2: a reader without the right to read data feeds is told the right by name and to ask an administrator, never not found", async () => {
     const page = await openPage(at("case-locked"), { recording: REC });

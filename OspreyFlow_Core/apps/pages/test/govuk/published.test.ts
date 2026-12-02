@@ -168,10 +168,14 @@ describe("published packs (the govuk tree)", () => {
     expect(words(high.text)).not.toContain(WITHHELD_ITEMS_SENTENCE);
   });
 
-  it("PB5: access control: a reader without the right, no level, another case's pack and a pack never published each get one 404 page", async () => {
+  it("PB5: access control: no level, another case's pack and a pack never published each get one 404 page; a reader without the right is told it", async () => {
+    // 0.7.5 batch 4 (REQ-044): the route asks read_reports before the case, so its refusal is said with the right named, never as not found.
+    const refused = await (await visit("no-right")).get(one("pack-pub-read"));
+    expect(refused.status).toBe(403);
+    expect(words(refused.text)).toContain("You need the right “Read reports” to read this case's published packs.");
+    for (const leak of ["right_required", "read_reports", "investigation_not_found", NOT_FOUND.message]) expect(refused.text).not.toContain(leak);
     const pages: string[] = [];
     for (const [reader, path] of [
-      ["no-right", one("pack-pub-read")],
       ["outsider", one("pack-pub-read")],
       ["official-editor", one("pack-pub-read", "case-moorland")],
       ["official-editor", one("pack-never-published")],
@@ -189,8 +193,12 @@ describe("published packs (the govuk tree)", () => {
     expect(pages[0]).toContain(NOT_FOUND.message);
   });
 
-  it("PB6: access control, the list: a reader without the right, or no level, gets the unknown path's page", async () => {
-    for (const reader of ["no-right", "outsider"] as GoldenReader[]) {
+  it("PB6: access control, the list: a reader with no level gets the unknown path's page; a reader without the right is told it", async () => {
+    // 0.7.5 batch 4 (REQ-044): the right named, and to ask an administrator.
+    const refused = await (await visit("no-right")).get(list());
+    expect(refused.status).toBe(403);
+    expect(words(refused.text)).toContain("You need the right “Read reports” to read this case's published packs. Ask an administrator to give you the right, then try again.");
+    for (const reader of ["outsider"] as GoldenReader[]) {
       const v = await visit(reader);
       const res = await v.get(list());
       expect(res.status).toBe(404);

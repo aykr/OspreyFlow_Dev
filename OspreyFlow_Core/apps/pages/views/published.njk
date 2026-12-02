@@ -1,0 +1,114 @@
+{#- Published packs (slice GR6a1; scenario PB), on the pack's components (0.7.5 batch 4, slice R2): the case's published packs as a list of
+    links in React's words, and one published version read as a reader, drawn on the server, whole without a script and read-only. A
+    version's items are drawn in the order sent, each in a section of its kind, as the Packs page draws them (`reports-parts.njk`): a trend
+    as a plain SVG chart with classes and the table of the same figures, an alert tagged "Suggested" while no person has confirmed its match
+    (rule 5). An item's section is not a landmark: two items may share a heading. That some items are not shown is said once, never how
+    many or which. No id is drawn. No published pack links to the case's packs, where one is published (REQ-040). A reader without the
+    right to read reports, or to export, is told the right by name and to ask an administrator (REQ-044). Export PDF (GR6a2) is one main
+    button; the override's problems are in the error summary, each linked to its field, and said at the field (REQ-008). The words are
+    `server/views/publishedWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/textarea.njk" import textarea %}
+{% from "ui/textField.njk" import textField %}
+{% from "reports-parts.njk" import itemBody, itemHeading, trendFigures %}
+{% block content %}
+{% if view.kind == "list" %}
+<h1>{{ words.title }}</h1>
+{% include "reports-nav.njk" %}
+<p>{{ words.lede }}</p>
+{% if view.links.length > 0 %}
+<ul class="published__list">
+{% for link in view.links %}<li><a href="{{ link.href }}">{{ link.text }}</a></li>
+{% endfor %}</ul>
+{% else %}
+{{ emptyState({ text: words.noPublished, next: { text: words.noPublishedNext, href: view.packsHref } }) }}
+{% endif %}
+{% elif view.kind == "version" %}
+<h1>{{ view.title }}</h1>
+{% include "reports-nav.njk" %}
+<p>{{ view.line }}</p>
+{% if view.marking %}<p class="pack__marking">{{ words.marking(view.marking) }}</p>
+{% endif %}
+{% if view.withheld %}<p class="pack__withheld">{{ words.withheld }}</p>
+{% endif %}
+{% for item in view.items %}
+<section class="pack-item pack-item--{{ item.kind }}">
+<h2 id="pack-item-{{ loop.index }}">{{ itemHeading(item) }}</h2>
+{{ itemBody(item, "pack-item-" + loop.index + "-chart") }}
+</section>
+{% else %}
+{{ emptyState({ text: words.noItems }) }}
+{% endfor %}
+{% if view.exportAction %}<form method="post" action="{{ view.exportAction }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="export">
+{{ button({ text: exportWords.exportPdf }) }}
+</form>
+{% endif %}<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% elif view.kind == "print" %}
+<p class="print__controls" role="status">{{ exportWords.ready }} {{ exportWords.noReload }}</p>
+<section class="print__page">
+<p class="print__marking">{{ view.level }}</p>
+<h1 id="print-cover">{{ view.title }}</h1>
+<p>{{ view.version }}</p>
+<p>{{ view.cover }}</p>
+{% if view.withheld %}<p>{{ words.withheld }}</p>
+{% endif %}<p class="print__marking">{{ view.level }}</p>
+</section>
+{% for item in view.items %}{% set marking = view.markings[loop.index0] %}
+<section class="print__page">
+<p class="print__marking">{{ marking }}</p>
+<h2 id="print-item-{{ loop.index }}">{{ itemHeading(item) }}</h2>
+{% for line in item.lines %}<p>{{ line }}</p>
+{% endfor %}
+{% for list in item.lists %}<h3>{{ list.caption }}</h3>
+<ul>{% for entry in list.entries %}<li>{{ entry }}</li>{% endfor %}</ul>
+{% endfor %}
+{% if item.trend %}<p>{{ item.trend.period }}</p>
+<p>{{ item.trend.sentence }}</p>
+{{ trendFigures(item.trend, "print-item-" + loop.index + "-chart") }}
+{% endif %}
+<p class="print__marking">{{ marking }}</p>
+</section>
+{% endfor %}
+<p class="print__controls"><a href="{{ view.toPack }}">{{ words.toList }}</a></p>
+{% elif view.kind == "override" %}
+{% if view.errors.length > 0 %}{{ errorSummary({ title: exportWords.errorTitle, errors: view.errors }) }}
+{% endif %}<h1>{{ exportWords.exportPdf }}</h1>
+<p>{{ exportWords.needsOverride }}</p>
+<ul>{% for b in view.blocked %}<li>{{ b }}</li>{% endfor %}</ul>
+{% if view.mayOverride %}<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="export">
+<input type="hidden" name="override" value="1">
+{% for b in view.blocked %}<input type="hidden" name="blocked" value="{{ b }}">
+{% endfor %}{{ textarea({ id: "export-justification", name: "justification", label: exportWords.justification, value: view.justification, rows: 3, error: view.justificationError, attributes: { maxlength: "2000" } }) }}
+{{ textField({ id: "export-reference", name: "originator_reference", label: exportWords.originatorReference, value: view.reference, error: view.referenceError, attributes: { maxlength: "200" } }) }}
+{{ button({ text: exportWords.exportWithOverride }) }}
+</form>
+{% else %}<p>{{ exportWords.someoneMayOverride }}</p>
+{% endif %}<p><a href="{{ view.action }}">{{ words.toList }}</a></p>
+{% elif view.kind == "exportRefused" %}
+<h1>{{ exportWords.exportPdf }}</h1>
+<p role="alert">{{ exportWords.refused }}</p>
+<p><a href="{{ view.toPack }}">{{ words.toList }}</a></p>
+{% elif view.kind == "exportLevel" %}
+<h1>{{ exportWords.exportPdf }}</h1>
+<p role="alert">{{ exportWords.level }}</p>
+<p><a href="{{ view.toPack }}">{{ words.toList }}</a></p>
+{% elif view.kind == "right" %}
+<h1>{{ view.title }}</h1>
+{{ problem(view.needed) }}
+{% elif view.kind == "ended" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ view.ended }}</p>
+{% else %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

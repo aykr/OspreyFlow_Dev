@@ -17,6 +17,10 @@ export const PUBLISHED_WORDS = {
   lede: "Each pack's newest version that has not been withdrawn. A published version is frozen: what it holds does not change.",
   link: (title: string, version: number, day: string): string => `${title} · Version ${version}, ${day}`,
   noPublished: "No pack has been published in this case yet.",
+  // 0.7.5 batch 4: REQ-040's next step, and REQ-044's words for a right not held.
+  noPublishedNext: "Publish a pack from the case's packs",
+  rightDoing: "read this case's published packs",
+  toCase: "Back to the case",
   version: (version: number, day: string, by: string): string => `Version ${version}, published on ${day} by ${by}.`,
   marking: (marking: string): string => `Marking of this version: ${marking}`,
   withheld: WITHHELD_ITEMS_SENTENCE,
@@ -43,6 +47,8 @@ export const EXPORT_WORDS = {
   refused: "Nothing in this pack can be exported by you.",
   level: "Only an editor of this case can export a pack.",
   errorTitle: "There is a problem",
+  exportDoing: "export a pack",
+  overrideDoing: "export an item that asks its originator first",
   errors: {
     justification: "Say why it may be exported",
     justificationLong: "The justification is at most 2,000 characters",

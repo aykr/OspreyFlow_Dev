@@ -1,0 +1,36 @@
+{#- The parts the Reports pages draw alike (0.7.5 batch 4), on the pack's components, so a trend and a pack's item are drawn the same way on
+    Trends, Packs, Trends shown together and Published:
+
+    - `trendFigures(trend, id)`: a trend's figures as a plain SVG chart with classes (the owner's ruling of 24 November 2026: its bars are
+      `rect` elements placed by their own attributes, coloured by the stylesheet and never by a style or a fill; its text alternative is its
+      `title`, whose id is `id`) and, after it, the table of the same figures: a caption, column headers and a row header for each period.
+    - `itemHeading(item)`: an item's heading words, with the "Suggested" tag of an alert no person has confirmed (rule 5).
+    - `itemBody(item, id)`: an item's marking, its lines, its lists and, for a trend, its period, the day it was counted on, its sentence and
+      its figures. Nothing counts: each part draws what it is given. -#}
+{% from "ui/table.njk" import table %}
+{% from "ui/tag.njk" import tag %}
+
+{% macro trendFigures(trend, id) -%}
+<svg class="pack-trend__chart" viewBox="0 0 {{ trend.chart.width }} {{ trend.chart.height }}" role="img" aria-labelledby="{{ id }}" focusable="false"><title id="{{ id }}">{{ trend.chart.label }}</title>{% for bar in trend.chart.bars %}<rect class="pack-trend__bar" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"></rect>{% endfor %}</svg>
+{% set head = [] %}{% for column in trend.table.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for row in trend.table.rows %}{% set cells = [{ text: row.head }] %}{% for cell in row.cells %}{% set cells = (cells.push({ text: cell }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
+{{ table({ caption: trend.table.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{%- endmacro %}
+
+{% macro itemHeading(item) -%}
+{{ item.heading }}{% if item.tag %} {{ tag({ text: item.tag }) }}{% endif %}
+{%- endmacro %}
+
+{% macro itemBody(item, id, countedOn = true) -%}
+<p>{{ item.marking }}</p>
+{% for line in item.lines %}<p>{{ line }}</p>
+{% endfor %}
+{% for list in item.lists %}<h3>{{ list.caption }}</h3>
+<ul>{% for entry in list.entries %}<li>{{ entry }}</li>{% endfor %}</ul>
+{% endfor %}
+{% if item.trend %}<p>{{ item.trend.period }}</p>
+{% if countedOn %}<p>{{ item.trend.countedOn }}</p>
+{% endif %}<p>{{ item.trend.sentence }}</p>
+{{ trendFigures(item.trend, id) }}
+{% endif %}
+{%- endmacro %}

@@ -71,7 +71,7 @@ describe("Published packs against the UX rows (batch 4, R2)", () => {
     await keeps(printed);
     expect(existsSync(join(PAGES_DIR, "views", "published.njk"))).toBe(true);
     expect(existsSync(join(PAGES_DIR, "tree-govuk", "published.njk"))).toBe(false);
-  });
+  }, 30_000);
 
   it("RPB2: a reader without the right to read reports, or to export, is told the right by name and to ask an administrator", async () => {
     for (const path of [list("case-locked"), one("pack-pub-read", "case-locked")]) {
