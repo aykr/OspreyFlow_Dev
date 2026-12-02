@@ -43,6 +43,22 @@ test.describe("the live graph past the cap", () => {
     );
   });
 
+  test("B2G1b: the sentence that the types could not be read is written only when the ontology's read has failed", async ({ page }) => {
+    await withLive(
+      assets,
+      async ({ base, streams }) => {
+        await openLive(page, base);
+        await expect(page.locator(READY)).toHaveCount(1);
+        // Served empty: nothing claims a failure before the read (B2G1).
+        await expect(page.locator("#live-graph-over-cap-types")).toHaveText("");
+        streams[0]!.socket.send(JSON.stringify({ seq: 1, op: "view_over_cap", would_be: LIMIT }));
+        await expect(page.locator("#live-graph-over-cap")).toBeVisible();
+        await expect(page.locator("#live-graph-over-cap-types")).toHaveText("The types of item could not be read just now, so only a window of dates can be chosen.");
+      },
+      { world: { around: {}, ontologyFails: true } },
+    );
+  });
+
   test("GW110: Try again sends one resync with no last sequence; the state ends only when a snapshot arrives", async ({ page }) => {
     await withLive(
       assets,

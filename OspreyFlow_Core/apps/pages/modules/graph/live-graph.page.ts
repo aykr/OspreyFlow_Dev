@@ -133,6 +133,8 @@ function start(): void {
   const icons = iconStore(storage);
   let ownIcons = new Set(Object.keys(icons.choices()));
   let entityTypes: EntityTypeLike[] = [];
+  /** Whether the ontology's one read (below) has answered: until it has, nothing says it failed (B2G1). */
+  let ontologyRead: "pending" | "read" | "failed" = "pending";
   // GG3h: Select what is lit and its Undo (declared here: the selection's actions read it).
   const lits = litSelection();
 
@@ -1273,11 +1275,16 @@ function start(): void {
       const types = (body as { edge_types?: unknown } | undefined)?.edge_types;
       edgeTypes = Array.isArray(types) ? types.filter((t): t is (typeof edgeTypes)[number] => typeof t === "object" && t !== null && typeof (t as { name?: unknown }).name === "string" && Array.isArray((t as { from?: unknown }).from) && Array.isArray((t as { to?: unknown }).to)) : [];
       depictable = depictableTypes(body);
+      ontologyRead = body === undefined ? "failed" : "read";
+      overCap.refill();
       if (labelsBox && !labelsBox.hidden) drawPickers();
       drawLegendIcons();
       show();
     })
-    .catch(() => undefined);
+    .catch(() => {
+      ontologyRead = "failed";
+      overCap.refill();
+    });
 
   // ------------------------------------------------------------------------------------------ what is lit (GG3h)
   const litSaid = byId("live-graph-lit");
@@ -1928,8 +1935,13 @@ function start(): void {
     const typesBox = byId("live-graph-over-cap-types");
     const kind = byId<HTMLInputElement>("live-graph-over-cap-kind");
     const fill = (): void => {
-      // The ontology's types (its read above, as the person), never the case's contents.
-      if (!typesBox || entityTypes.length === 0) return;
+      // The ontology's types (its read above, as the person), never the case's contents. The page is served with the box empty: the
+      // sentence that the types could not be read is the box's `data-none`, written only once the read has failed (B2G1).
+      if (!typesBox) return;
+      if (entityTypes.length === 0) {
+        if (ontologyRead !== "pending") typesBox.replaceChildren(el("p", typesBox.dataset["none"] ?? ""));
+        return;
+      }
       typesBox.replaceChildren(
         ...entityTypes.map((t, i) => {
           const item = el("div");
@@ -1955,6 +1967,10 @@ function start(): void {
         if (on && box.hidden) fill();
         box.hidden = !on;
         if (kind) kind.value = capKind;
+      },
+      /** The ontology's read has answered: the box drawn again if the form is already shown. */
+      refill(): void {
+        if (box && !box.hidden) fill();
       },
     };
   })();

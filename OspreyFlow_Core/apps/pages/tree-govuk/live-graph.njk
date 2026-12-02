@@ -37,7 +37,7 @@
 <div class="govuk-form-group"><label class="govuk-label" for="live-graph-over-cap-name">{{ overCap.name }}</label>
 <input class="govuk-input" id="live-graph-over-cap-name" name="name" type="text" maxlength="200" value="{{ overCap.defaultName(view.name) }}"></div>
 <fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ overCap.types }}</legend>
-<div class="govuk-checkboxes" id="live-graph-over-cap-types"><p>{{ overCap.noTypes }}</p></div>
+<div class="govuk-checkboxes" id="live-graph-over-cap-types" data-none="{{ overCap.noTypes }}"></div>
 </fieldset>
 {% for which, label in [["from", overCap.from], ["to", overCap.to]] %}
 <fieldset class="govuk-fieldset" role="group" aria-describedby="live-graph-over-cap-hint"><legend class="govuk-fieldset__legend">{{ label }}</legend>
