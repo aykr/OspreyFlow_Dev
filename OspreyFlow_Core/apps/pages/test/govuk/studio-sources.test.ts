@@ -57,17 +57,19 @@ const placeOf = (html: string): string => /<div class="studio-place">([\s\S]*)<\
 const reads = (w: World) => w.conduit.calls.filter((c) => c.method === "GET" && /^\/v1\/datasets\/[^/]+\/sources$/.test(c.path));
 
 describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
-  it("SN1: the registered sources are a table captioned Source tables, five columns, a row each, the name the row's header", async () => {
+  it("SN1: the registered sources are a table captioned Source tables, six columns (Refresh since batch 1, slice 7), a row each, the name the row's header", async () => {
     const w = await make();
     const res = await w.get(PAGE);
     expect(res.status).toBe(200);
     expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
     const table = tableOf(res.text) as Table;
     expect(table.caption).toBe("Source tables");
-    expect(table.headers).toEqual(["Source", "File", "Marking", "Legal basis", "Version"]);
+    // The design's "every source shows its columns, marking and refresh in one table" (batch 1, slice 7): the refresh is a column;
+    // the columns themselves are each source's profile, on its own page (a profile read for every row would read every file).
+    expect(table.headers).toEqual(["Source", "File", "Marking", "Legal basis", "Version", "Refresh"]);
     expect(table.rows).toEqual([
-      { header: "Call records 2026", cells: ["calls_2026.csv", "OFFICIAL", "Synthetic test basis", "2"] },
-      { header: "Subscribers", cells: ["subscribers.csv", "not marked", "not given", "1"] },
+      { header: "Call records 2026", cells: ["calls_2026.csv", "OFFICIAL", "Synthetic test basis", "2", "By hand"] },
+      { header: "Subscribers", cells: ["subscribers.csv", "not marked", "not given", "1", "By hand"] },
     ]);
     expect(textOf(res.text)).toContain("Each source is registered once, with its marking, legal basis and refresh; every pipeline that reads it inherits them.");
     // Sources is the open place.
@@ -194,5 +196,16 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
     expect(own.text).toContain('href="/studio/sources?case=case-harbour" aria-current="page">2 Sources</a>');
     // In the page itself: the frame's header marks its own place, the Ingest Studio, as current too (FRM1: HM2).
     expect((own.text.slice(own.text.indexOf("<main")).match(/aria-current="page"/g) ?? []).length).toBe(1);
+  });
+});
+
+describe("Sources' refresh column (batch 1, slice 7)", () => {
+  it("SN-B1: a watched source says when it refreshes, and a paused one says it is paused and why", async () => {
+    const w = await make();
+    const sources = w.me.sources as Record<string, unknown>[];
+    sources[0] = { ...sources[0], refresh: { trigger: "watch", pattern: "calls_*.csv", mode: "snapshot", dropped_rows: "keep", watermark_column: null, owner: "eng-1", set_at: null, paused: false, paused_reason: null } };
+    sources[1] = { ...sources[1], refresh: { trigger: "watch", pattern: "subs_*.csv", mode: "snapshot", dropped_rows: "keep", watermark_column: null, owner: "eng-1", set_at: null, paused: true, paused_reason: "supplier outage" } };
+    const table = tableOf((await w.get(PAGE)).text) as Table;
+    expect(table.rows.map((r) => r.cells.at(-1))).toEqual(["When a file matching calls_*.csv arrives", "Paused: supplier outage"]);
   });
 });
