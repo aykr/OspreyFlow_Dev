@@ -6,7 +6,13 @@
  */
 import { JSDOM } from "jsdom";
 
-const words = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+/** An element's words, one space between, a line break read as a space (as the old readers' `textOf` read it). */
+function words(el: Element | null | undefined): string {
+  if (!el) return "";
+  const copy = el.cloneNode(true) as Element;
+  for (const br of Array.from(copy.querySelectorAll("br"))) br.replaceWith(" ");
+  return (copy.textContent ?? "").replace(/\s+/g, " ").trim();
+}
 
 function main(html: string): Document {
   return new JSDOM(html).window.document;
@@ -75,5 +81,47 @@ export function buttonsIn(html: string): { words: string; kind: "main" | "second
   return Array.from(scope(main(html)).querySelectorAll("button")).map((b) => ({
     words: words(b),
     kind: b.classList.contains("govuk-button--warning") ? "warning" : b.classList.contains("govuk-button--secondary") ? "secondary" : "main",
+  }));
+}
+
+/** The column headings of the main landmark's first table (or of the table captioned `caption`). */
+export function headsIn(html: string, caption?: string): string[] {
+  const doc = main(html);
+  const tables = Array.from(scope(doc).querySelectorAll("table"));
+  const table = caption === undefined ? tables[0] : tables.find((t) => words(t.querySelector("caption")) === caption);
+  return Array.from(table?.querySelectorAll("thead th") ?? []).map((th) => words(th));
+}
+
+/** Every table in the main landmark: its caption, headings and rows' words. */
+export function tablesIn(html: string): { caption: string; heads: string[]; rows: string[][] }[] {
+  return Array.from(scope(main(html)).querySelectorAll("table")).map((t) => ({
+    caption: words(t.querySelector("caption")),
+    heads: Array.from(t.querySelectorAll("thead th")).map((th) => words(th)),
+    rows: Array.from(t.querySelectorAll("tbody tr")).map((tr) => Array.from(tr.querySelectorAll("th, td")).map((c) => words(c))),
+  }));
+}
+
+/**
+ * The labels of a form's own fields and its fieldsets' legends, in page order: a field's label when its control's id matches `ids`
+ * (a radio's or a checkbox's own label is a choice, not a field, and is left out), and every legend.
+ */
+export function fieldLabelsIn(html: string, ids: RegExp): string[] {
+  const doc = main(html);
+  return Array.from(scope(doc).querySelectorAll("label, legend"))
+    .filter((el) => {
+      if (el.tagName === "LEGEND") return true;
+      const target = doc.getElementById(el.getAttribute("for") ?? "");
+      return ids.test(el.getAttribute("for") ?? "") && target !== null && !["radio", "checkbox"].includes(target.getAttribute("type") ?? "");
+    })
+    .map((el) => words(el));
+}
+
+/** Every form in the main landmark: its method, action, the names of its fields (hidden ones too) and of its visible inputs. */
+export function formsIn(html: string): { method: string; action: string; fields: string[]; inputs: string[] }[] {
+  return Array.from(scope(main(html)).querySelectorAll("form")).map((f) => ({
+    method: (f.getAttribute("method") ?? "get").toLowerCase(),
+    action: f.getAttribute("action") ?? "",
+    fields: Array.from(f.querySelectorAll("input, select, textarea")).map((i) => i.getAttribute("name") ?? "").filter((n) => n !== ""),
+    inputs: Array.from(f.querySelectorAll("input:not([type=hidden]), select, textarea")).map((i) => i.getAttribute("name") ?? "").filter((n) => n !== ""),
   }));
 }

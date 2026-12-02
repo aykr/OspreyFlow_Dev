@@ -28,6 +28,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { bannerWords, buttonsIn, errorSummaryOf, fieldOf, legendOf } from "../batch5/support/read.js";
 import { ADMINISTER_SYSTEM, datasetsConduit } from "./adminDatasetsConduit.js";
 import type { DatasetWorld, DatasetsConduit, DatasetsConduitOptions } from "./adminDatasetsConduit.js";
 
@@ -91,7 +92,7 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
   const nowhere = await getAs(w, NOWHERE);
   return res.status === 404 && steady(res.text) === steady(nowhere.text);
 }
-const authorsList = (html: string): string[] => [...(/<ul class="list" aria-label="Authors of [^"]+">([\s\S]*?)<\/ul>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => textOf(m[1] as string));
+const authorsList = (html: string): string[] => [...(/<ul aria-label="Authors of [^"]+">([\s\S]*?)<\/ul>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => textOf(m[1] as string));
 const owners = (w: World, people: string) => post(w, { action: "owners", dataset: "ds-suppliers", people });
 
 describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () => {
@@ -115,8 +116,9 @@ describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () =>
     expect(textOf(/<h1>([\s\S]*?)<\/h1>/.exec(res.text)?.[1] ?? "")).toBe("Admin: Change owner of Suppliers");
     expect(asked(w.conduit)).toEqual(["GET /v1/admin/datasets", "GET /v1/admin/datasets/ds-suppliers/authors", "GET /v1/me/rights", ...FRAME_READS]);
     const main = mainOf(res.text);
-    expect(main).toContain(`<legend>Who answers for Suppliers?</legend>`);
-    expect(main).toContain(`<label for="people">New owners of Suppliers: people&#39;s account ids, separated by commas</label>`);
+    // 0.7.5 batch 5: the field and its legend read as facts from the pack's markup.
+    expect(legendOf(main, "people")).toBe("Who answers for Suppliers?");
+    expect(fieldOf(main, "people")?.label).toBe("New owners of Suppliers: people's account ids, separated by commas");
     // React fills the field with the present Authors' accounts, as React does.
     expect(main).toContain('value="acct-ash, acct-nameless"');
     expect(textOf(main)).toContain(W.ownersNote);
@@ -136,7 +138,7 @@ describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () =>
     expect(res.headers["location"]).toBe(SUPPLIERS);
     expect(writes(w.conduit)).toEqual([`PUT /v1/admin/datasets/ds-suppliers/owners ${JSON.stringify({ people: ["acct-bo", "acct-ash"] })}`]);
     const after = await getAs(w, SUPPLIERS);
-    expect(mainOf(after.text)).toContain('<div class="notification-banner" role="status"><p>Suppliers&#39;s Authors are now Ash Example, Bo Sample.</p></div>');
+    expect(bannerWords(after.text)).toEqual(["Suppliers's Authors are now Ash Example, Bo Sample."]);
     expect(authorsList(after.text)).toEqual(["Ash Example · can approve promotions", "Bo Sample"]);
     expect(textOf(mainOf((await getAs(w, SUPPLIERS)).text))).not.toContain("Authors are now");
   });
@@ -146,7 +148,7 @@ describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () =>
     for (const typed of ["", " , ,", "   "]) {
       const res = await owners(w, typed);
       expect(res.status, JSON.stringify(typed)).toBe(422);
-      expect(mainOf(res.text)).toMatch(/<div class="error-summary" role="alert" tabindex="-1"><h2>There is a problem<\/h2>/);
+      expect(errorSummaryOf(res.text)?.title).toBe("There is a problem");
       expect(textOf(mainOf(res.text))).toContain(W.ownersMissing);
     }
     expect(writes(w.conduit)).toEqual([]);
@@ -206,9 +208,10 @@ describe("Admin › Datasets: who answers for a dataset (the govuk tree)", () =>
     const w = await world();
     const main = mainOf((await getAs(w, OWNERS)).text);
     expect(main).not.toMatch(/<script|\son[a-z]+=|\sstyle=/i);
-    expect(main).toMatch(/<fieldset id="owners">\n<legend>Who answers for Suppliers\?<\/legend>/);
-    expect(main).toMatch(/<input type="text" id="people" name="people" value="[^"]*" autocomplete="off" spellcheck="false">/);
-    expect(main).toMatch(/<button type="submit" class="btn">Save owners<\/button>/);
+    expect(main).toMatch(/<fieldset[^>]*id="owners"/);
+    expect(legendOf(main, "people")).toBe("Who answers for Suppliers?");
+    expect(fieldOf(main, "people")).toMatchObject({ name: "people", type: "text" });
+    expect(buttonsIn(main)).toEqual([{ words: "Save owners", kind: "main" }]);
     expect(main).toContain('<a href="/admin?section=datasets&amp;dataset=ds-suppliers">Cancel</a>');
   });
 });

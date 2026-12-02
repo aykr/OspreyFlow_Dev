@@ -15,7 +15,7 @@ export type ConnectionValue = Parameters<typeof connectionWhere>[0];
 export const ADMIN_CONNECTIONS_WORDS = {
   title: "Admin: Connections",
   intro:
-    "Where sources are read from. Files, the ingest root, is built in. A SQL database, an HTTP API, JSON files, an Amazon S3 bucket or Amazon Athena are named here with the datasets whose sources may read through them; a source is registered on a connection in the Ingest Studio's Sources tab.",
+    "Where sources are read from. Files, the ingest root, is built in. A SQL database, an HTTP API, JSON files, an Amazon S3 bucket or Amazon Athena are named here with the datasets whose sources may read through them; a source is registered on a connection in Load data's Sources tab.",
   caption: "Connections of this deployment",
   columns: ["Name", "Kind", "Reads", "Secret's name", "Datasets", "Test"],
   none: "—",

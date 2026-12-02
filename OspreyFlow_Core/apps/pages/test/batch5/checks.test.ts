@@ -26,6 +26,8 @@ describe("batch 5's checks", () => {
     expect(buttonProblems(page(`<form>${green}${green}</form>`))).toEqual(["a form with 2 main actions: Save, Save"]);
     expect(buttonProblems(page(`<form>${green}${grey}</form>`))).toEqual([]);
     expect(buttonProblems(page(`<form>${red}</form>`))).toEqual([]);
+    // A row's own action in a table cell may be grey alone (the batch's reading); outside a cell the same form is found (above).
+    expect(buttonProblems(page(`<table><tbody><tr><td><form>${grey}</form></td></tr></tbody></table>`))).toEqual([]);
   });
 
   it("CK2 (REQ-074): a raw checkbox, or one outside a GOV.UK group, is found; GOV.UK's passes", () => {

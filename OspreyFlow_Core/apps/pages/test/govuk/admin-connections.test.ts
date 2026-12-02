@@ -28,6 +28,8 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { buttonsIn, formsIn, headsIn, rowsIn } from "../batch5/support/read.js";
+import { announced } from "../kit/pageRules.js";
 import { ADMINISTER_SYSTEM, NAMED_BY, connectionsConduit } from "./adminConnectionsConduit.js";
 import type { ConnectionWorld, ConnectionsConduit, ConnectionsConduitOptions } from "./adminConnectionsConduit.js";
 
@@ -107,11 +109,9 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
   const nowhere = await getAs(w, NOWHERE);
   return res.status === 404 && steady(res.text) === steady(nowhere.text);
 }
-const rowsOf = (html: string): string[][] =>
-  [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((r) =>
-    [...(r[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1] as string)),
-  );
-const headsOf = (html: string): string[] => [...(/<thead>([\s\S]*?)<\/thead>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((c) => textOf(c[1] as string));
+// 0.7.5 batch 5: the table is read as facts from the pack's markup (`test/batch5/support/read.ts`).
+const rowsOf = (html: string): string[][] => rowsIn(html);
+const headsOf = (html: string): string[] => headsIn(html);
 const navLabels = (html: string): string[] => [...(/<nav class="admin-nav"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "").matchAll(/<a href="[^"]*"[^>]*>([^<]+)<\/a>/g)].map((m) => m[1] as string);
 const test = (w: World, connection: string) => post(w, { action: "test", connection });
 
@@ -167,7 +167,8 @@ describe("Admin › Connections (the govuk tree)", () => {
     const rows = rowsOf(res.text);
     expect(rows[1]?.[5]).toBe("Test connection: Supplier database Connected Signed in over TLS; the login is read-only.");
     expect(rows[2]?.[5]).toBe("Test connection: Deliveries API");
-    expect(mainOf(res.text)).toContain('<p role="status"><strong class="tag">Connected</strong> Signed in over TLS; the login is read-only.</p>');
+    expect(rowsOf(res.text).find((r) => r[0] === "Supplier database")?.[5]).toContain("Connected Signed in over TLS; the login is read-only.");
+    expect(announced(res.text)).toContain("Connected Signed in over TLS; the login is read-only.");
   });
 
   it("CX6: a check that fails is a 200 with \"Not connected\" and the Conduit's words, never the failure page; a test that cannot run says so on its row", async () => {
@@ -207,7 +208,11 @@ describe("Admin › Connections (the govuk tree)", () => {
     const w = await world();
     const main = mainOf((await getAs(w, CONNECTIONS)).text);
     expect(main).not.toMatch(/<script|\son[a-z]+=|\sstyle=/i);
-    expect(main).toMatch(/<input type="hidden" name="action" value="test">\n<input type="hidden" name="connection" value="conn-sql">\n<button type="submit" class="btn">Test connection: Supplier database<\/button>/);
-    expect([...main.matchAll(/<button type="submit" class="btn">Test connection: /g)]).toHaveLength(3);
+    // 0.7.5 batch 5: a row's own action is a grey GOV.UK button in its own native form.
+    expect(main).toContain('<input type="hidden" name="action" value="test">\n<input type="hidden" name="connection" value="conn-sql">');
+    const tests = buttonsIn(main).filter((b) => b.words.startsWith("Test connection: "));
+    expect(tests).toHaveLength(3);
+    expect(tests).toContainEqual({ words: "Test connection: Supplier database", kind: "secondary" });
+    expect(formsIn(main).filter((f) => f.fields.includes("connection"))).toHaveLength(3);
   });
 });

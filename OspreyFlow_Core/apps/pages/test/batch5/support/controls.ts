@@ -30,8 +30,10 @@ export function buttonProblems(html: string): string[] {
     const mains = buttons.filter(isMain);
     if (mains.length > 1) found.push(`a form with ${mains.length} main actions: ${mains.map(words).join(", ")}`);
     // A form's own action is its main one: green, or red where it destroys (GOV.UK's warning button). A form of grey buttons alone
-    // has no main action (this batch's reading of "green for the main action of a form").
-    if (buttons.length > 0 && mains.length === 0 && !buttons.some((b) => b.classList.contains("govuk-button--warning"))) {
+    // has no main action (this batch's reading of "green for the main action of a form"), except a row's own action inside a table
+    // cell, which is a secondary action of the page: a table of green buttons would give one page many main actions.
+    const inRow = form.closest("td, th") !== null;
+    if (!inRow && buttons.length > 0 && mains.length === 0 && !buttons.some((b) => b.classList.contains("govuk-button--warning"))) {
       found.push(`a form with no main action: ${buttons.map(words).join(", ")}`);
     }
   }

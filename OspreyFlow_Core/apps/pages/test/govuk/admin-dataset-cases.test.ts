@@ -32,6 +32,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { bannerWords, buttonsIn, errorSummaryOf, tablesIn } from "../batch5/support/read.js";
 import { ADMINISTER_SYSTEM, LAYER_DELETED_WORDS, datasetsConduit } from "./adminDatasetsConduit.js";
 import type { DatasetWorld, DatasetsConduit, DatasetsConduitOptions } from "./adminDatasetsConduit.js";
 
@@ -104,9 +105,9 @@ async function isNotFound(w: World, res: { status: number; text: string }): Prom
 }
 /** The linked cases' table: each row's cells as text, the last cell its buttons' and notes' words. */
 const casesOf = (html: string): string[][] => {
-  const table = /<table class="table">\s*<caption class="caption">Cases linked to [^<]+<\/caption>([\s\S]*?)<\/table>/.exec(mainOf(html))?.[1] ?? "";
-  return [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(table)?.[1] ?? "").matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((r) =>
-    [...(r[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1] as string)),
+  // 0.7.5 batch 5: read as facts from the pack's markup (`test/batch5/support/read.ts`).
+  return (tablesIn(html).find((t) => t.caption.startsWith("Cases linked to "))?.rows ?? []).map((r) =>
+    r,
   );
 };
 const dry = (w: World, dataset: string, kase: string, which: "merge" | "delete") => post(w, { action: "dry-run", dataset, case: kase, which });
@@ -151,7 +152,7 @@ describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
       ["Empty review", "Removed", "0", "0", "0 bytes", "Merge Empty review into the dataset (dry run) Delete Empty review's layer (dry run)"],
     ]);
     for (const id of ["c-home", "c-gone", "c-via", "c-bare"]) expect(textOf(mainOf(res.text)), id).not.toContain(id);
-    expect(mainOf(res.text)).toContain('<strong class="tag">Removed</strong>');
+    expect(mainOf(res.text)).toMatch(/<strong class="govuk-tag[^"]*">\s*Removed\s*<\/strong>/);
     expect(textOf(mainOf(res.text))).toContain(W.dryNote);
     expect(textOf(mainOf(res.text))).toContain(W.casesSays);
     // No case: React's words.
@@ -170,7 +171,7 @@ describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
     expect(textOf(main)).toContain(
       "Old orders review's layer holds 5 items and 2 links (700 bytes). Deleting it withdraws those not promoted; promoted items are never touched. Nothing has been written. You may delete it below; one of the dataset's Authors may also delete it in the Ingest Studio, under 4 Runs.",
     );
-    expect(main).toMatch(/<button type="submit" class="btn btn--warning">Delete Old orders review&#39;s layer now<\/button>/);
+    expect(buttonsIn(main)).toContainEqual({ words: "Delete Old orders review's layer now", kind: "warning" });
     expect(textOf(main)).toContain(W.cannotUndo);
     expect(textOf(main)).toContain(W.dryNote);
     // The dry run deleted nothing.
@@ -201,7 +202,7 @@ describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
     expect(res.headers["location"]).toBe(SUPPLIERS);
     expect(writes(w.conduit)).toEqual(["POST /v1/admin/datasets/ds-suppliers/cases/c-gone/delete"]);
     const after = await getAs(w, SUPPLIERS);
-    expect(mainOf(after.text)).toContain(`<div class="notification-banner" role="status"><p>Old orders review: ${LAYER_DELETED_WORDS}</p></div>`);
+    expect(bannerWords(after.text)).toEqual([`Old orders review: ${LAYER_DELETED_WORDS}`]);
     expect(textOf(mainOf((await getAs(w, SUPPLIERS)).text))).not.toContain(LAYER_DELETED_WORDS);
   });
 
@@ -212,7 +213,7 @@ describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
       [await dry(w, "ds-orders", "c-old", "merge"), "Only one of the dataset's Authors may merge a removed case's layer into it, in the Ingest Studio's 4 Runs: an Author of its home case.", "not_an_author"],
     ] as const) {
       expect([409, 403], code).toContain(res.status);
-      expect(mainOf(res.text), code).toMatch(/<div class="error-summary" role="alert" tabindex="-1"><h2>There is a problem<\/h2>/);
+      expect(errorSummaryOf(res.text)?.title, code).toBe("There is a problem");
       expect(textOf(mainOf(res.text)), code).toContain(words);
       expect(res.text, code).not.toContain(code);
     }
@@ -252,8 +253,10 @@ describe("Admin › Datasets: the linked cases (the govuk tree)", () => {
     const page = mainOf((await getAs(w, SUPPLIERS)).text);
     const result = mainOf((await dry(w, "ds-suppliers", "c-gone", "delete")).text);
     for (const main of [page, result]) expect(main).not.toMatch(/<script|\son[a-z]+=|\sstyle=/i);
-    expect(page).toMatch(/<input type="hidden" name="action" value="dry-run">\n<input type="hidden" name="dataset" value="ds-suppliers">\n<input type="hidden" name="case" value="c-gone">\n<input type="hidden" name="which" value="delete">\n<button type="submit" class="btn">Delete Old orders review&#39;s layer \(dry run\)<\/button>/);
-    expect(result).toMatch(/<input type="hidden" name="action" value="delete-layer">\n<input type="hidden" name="dataset" value="ds-suppliers">\n<input type="hidden" name="case" value="c-gone">\n<button type="submit" class="btn btn--warning">/);
+    expect(page).toContain('<input type="hidden" name="action" value="dry-run">\n<input type="hidden" name="dataset" value="ds-suppliers">\n<input type="hidden" name="case" value="c-gone">\n<input type="hidden" name="which" value="delete">');
+    expect(buttonsIn(page)).toContainEqual({ words: "Delete Old orders review's layer (dry run)", kind: "secondary" });
+    expect(result).toContain('<input type="hidden" name="action" value="delete-layer">\n<input type="hidden" name="dataset" value="ds-suppliers">\n<input type="hidden" name="case" value="c-gone">');
+    expect(buttonsIn(result).map((b) => b.kind)).toEqual(["warning"]);
     expect(result).toContain('<a href="/admin?section=datasets&amp;dataset=ds-suppliers">Back to Suppliers</a>');
   });
 });
