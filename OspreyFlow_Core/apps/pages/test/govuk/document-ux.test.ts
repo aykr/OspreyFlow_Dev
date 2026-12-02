@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { FINDINGS_WORDS as W } from "../../server/views/documentFindingsWords.js";
 import { ADD_WORDS, DOCUMENT_WORDS } from "../../server/views/documentWords.js";
 import { MARK_WORDS } from "../../server/views/documentMarkWords.js";
 import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
@@ -195,5 +196,100 @@ describe("marking words in a document, and the UX rows (batch 3, slice D2)", () 
   it("DY5: the template is in views/, on the pack's components", () => {
     expect(existsSync(join(PAGES_DIR, "views", "document-mark.njk"))).toBe(true);
     expect(existsSync(join(PAGES_DIR, "tree-govuk", "document-mark.njk"))).toBe(false);
+  });
+});
+
+/**
+ * A document's findings (slice D3). Which test fails if this is broken:
+ *  - a state of the findings that breaks an every-page rule or a review rule                            -> DZ1
+ *  - Accept and Reject not the same kind of control, or a control that does not say which finding        -> DZ2 (REQ-073)
+ *  - a finding's type as its code, the tools named, "inferred", or a refused finding in the route's words  -> DZ3 (REQ-058)
+ *  - no extract_files, or the route's 403 right_required, said without the right                          -> DZ4 (REQ-044)
+ *  - a document with no findings that offers no next step                                                 -> DZ5 (REQ-040)
+ *  - a finding decided by someone else said in an error summary linked to no field                        -> DZ6 (REQ-008, REQ-044)
+ *  - accepting, rejecting, accepting all or scanning that needs a script                                  -> DZ7
+ *  - the template still in tree-govuk/                                                                    -> DZ8
+ */
+const FINDINGS = `${READER}&findings=1`;
+
+describe("a document's findings, and the UX rows (batch 3, slice D3)", () => {
+  it("DZ1: every state of the findings keeps the every-page rows and the review's rules", async () => {
+    for (const recording of ["document-findings", "document-findings-none", "document-findings-viewer", "document-findings-no-right"]) {
+      const page = await openPage(FINDINGS, { recording });
+      await checkPage(page);
+      checkForms(page);
+    }
+    const page = await openPage(FINDINGS, { recording: "document-findings" });
+    for (const button of [W.accept, W.reject, W.acceptAll(2), W.quick]) {
+      const done = await submit(page, { button }, {});
+      expect(done.status, button).toBe(200);
+      await checkPage(done);
+      checkForms(done);
+    }
+    for (const recording of ["document-findings-decided", "document-findings-refused"]) {
+      const at = await openPage(FINDINGS, { recording });
+      const done = await submit(at, { button: recording.endsWith("decided") ? W.accept : W.quick }, {});
+      await checkPage(done);
+      checkForms(done);
+    }
+  });
+
+  it("DZ2: Accept and Reject are the same kind of control, each saying which finding it is for", async () => {
+    const doc = dom((await openPage(FINDINGS, { recording: "document-findings" })).html);
+    const controls = Array.from(doc.querySelectorAll("main table button"));
+    expect(controls.map((b) => (b.textContent ?? "").trim())).toEqual([W.accept, W.reject, W.accept, W.reject]);
+    for (const b of controls) expect(b.className, b.textContent ?? "").toMatch(/\bgovuk-button--secondary\b/);
+    expect(controls.map((b) => b.getAttribute("aria-label"))).toEqual(["Accept Ada Volkov (Person)", "Reject Ada Volkov (Person)", "Accept 07700 900123 (Phone number)", "Reject 07700 900123 (Phone number)"]);
+  });
+
+  it("DZ3: findings, their states and a refused one are said in words, with no tool or code named", async () => {
+    const page = await openPage(FINDINGS, { recording: "document-findings" });
+    const heads = Array.from(dom(page.html).querySelectorAll("main table tbody th")).map((th) => (th.textContent ?? "").trim());
+    expect(heads).toEqual(["Ada Volkov (Person)", "07700 900123 (Phone number)", "Harbour Freight (Organisation)", "Pier 4 (Location)"]);
+    expect(page.text).not.toMatch(/recogniser|language model|\binferred\b|msisdn|·/i);
+    const bulk = await submit(page, { button: W.acceptAll(2) }, {});
+    expect(bulk.text).toContain("07700 900123 (Phone number): it has already been reviewed, or you may not review it.");
+    expect(bulk.text).not.toMatch(/principal|no such pending finding/);
+  });
+
+  it("DZ4: without extract_files, or refused it by the route, the right is named", async () => {
+    const unrighted = await openPage(FINDINGS, { recording: "document-findings-no-right" });
+    expect(unrighted.status).toBe(403);
+    expect(unrighted.text).toContain(RIGHT_NEEDED_WORDS.happened("extract_files", W.rightDoing));
+    const refused = await submit(await openPage(FINDINGS, { recording: "document-findings-refused" }), { button: W.quick }, {});
+    expect(refused.status).toBe(403);
+    expect(refused.text).toContain(RIGHT_NEEDED_WORDS.happened("extract_files", W.rightDoing));
+    expect(refused.text).toContain(RIGHT_NEEDED_WORDS.todo);
+  });
+
+  it("DZ5: a document with no findings says so, with the way to look for them beside it", async () => {
+    const page = await openPage(FINDINGS, { recording: "document-findings-none" });
+    const doc = dom(page.html);
+    const said = Array.from(doc.querySelectorAll("main p")).find((p) => (p.textContent ?? "").includes(W.noFindings));
+    const next = said?.querySelector("a");
+    expect(next?.textContent).toBe(W.noFindingsNext);
+    expect(doc.querySelector(`main ${next?.getAttribute("href") ?? "#none"}`)?.textContent).toBe(W.scanHeading);
+  });
+
+  it("DZ6: a finding someone else decided first is said in plain words with what to do, not as an error of a field", async () => {
+    const done = await submit(await openPage(FINDINGS, { recording: "document-findings-decided" }), { button: W.accept }, {});
+    expect(done.status).toBe(409);
+    const alert = dom(done.html).querySelector("main [role=alert]");
+    expect(alert?.textContent).toContain(W.notPending);
+    expect(alert?.textContent).toContain(W.notPendingTodo);
+    expect(dom(done.html).querySelector(".govuk-error-summary")).toBeNull();
+  });
+
+  it("DZ7: with scripts off, a finding is accepted and rejected, all accepted, and the document scanned", async () => {
+    const page = await openPage(FINDINGS, { recording: "document-findings" });
+    expect((await submit(page, { button: W.accept }, {})).text).toContain(W.done.accepted);
+    expect((await submit(page, { button: W.reject }, {})).text).toContain(W.done.rejected);
+    expect((await submit(page, { button: W.quick }, {})).text).toContain(W.done.scanned);
+    expect((await submit(page, { button: W.acceptAll(2) }, {})).text).toContain(W.done.acceptedAll(1));
+  });
+
+  it("DZ8: the template is in views/, on the pack's components", () => {
+    expect(existsSync(join(PAGES_DIR, "views", "document-findings.njk"))).toBe(true);
+    expect(existsSync(join(PAGES_DIR, "tree-govuk", "document-findings.njk"))).toBe(false);
   });
 });
