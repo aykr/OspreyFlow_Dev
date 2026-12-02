@@ -38,7 +38,7 @@ import { conduitFor, v1 } from "./conduit.js";
 import type { Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { HISTORY_WORDS, REFUSAL_WORDS, graphHref, historyHref, refusalOf, restoreLimitOf, restoresIn, rowsOf, stepsOf } from "./views/caseHistoryWords.js";
+import { HISTORY_WORDS, REFUSAL_WORDS, graphHref, historyHref, refusalOf, restoreLimitOf, restoresIn, rowsOf, stepsOf, stepWords } from "./views/caseHistoryWords.js";
 import type { RestoreRefusal } from "./views/caseHistoryWords.js";
 import { caseHref, investigationOf } from "./views/casesWords.js";
 import { refusalWords } from "./views/studioWords.js";
@@ -132,7 +132,7 @@ async function historyGet(req: Request, res: Response): Promise<void> {
   res.render(ASK, {
     title: HISTORY_WORDS.askTitle,
     words: HISTORY_WORDS,
-    view: { kind: "ask", text: HISTORY_WORDS.asks(step.label, step.when), caseId, stepId: step.id, toHistory: historyHref(caseId) },
+    view: { kind: "ask", text: HISTORY_WORDS.asks(stepWords(step.label), step.when), caseId, stepId: step.id, toHistory: historyHref(caseId) },
   });
 }
 

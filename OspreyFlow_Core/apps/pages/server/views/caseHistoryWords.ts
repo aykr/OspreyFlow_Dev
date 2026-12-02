@@ -104,13 +104,21 @@ export function restoresIn(caseId: string, body: unknown): boolean | undefined {
   return level === undefined ? undefined : RESTORING_LEVELS.includes(level);
 }
 
+/** A step's label in words a person reads (batch 2, 0.7.5; REQ-053): the route's "Seeded" and "Expanded" said as what was done; every
+ * other label is already plain and is drawn as sent. */
+export function stepWords(label: string): string {
+  if (label === "Seeded") return "Started the graph from an item";
+  if (label === "Expanded") return "Added what is linked to an item";
+  return label;
+}
+
 /** The history's rows: *Restore* offered for a `restorable` step to a reader who may restore, and to no one else. */
 export function rowsOf(caseId: string, steps: readonly Step[], restores: boolean): StepRow[] {
   return steps.map((step) => ({
-    label: step.label,
+    label: stepWords(step.label),
     when: step.when,
     restoreHref: restores && step.restorable ? askHref(caseId, step.id) : undefined,
-    which: HISTORY_WORDS.restoreWhich(step.label, step.when),
+    which: HISTORY_WORDS.restoreWhich(stepWords(step.label), step.when),
   }));
 }
 

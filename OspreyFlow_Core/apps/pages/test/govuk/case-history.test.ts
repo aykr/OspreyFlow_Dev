@@ -177,14 +177,14 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
     expect(list.status).toBe(200);
     const rows = [...mainOf(list.text).matchAll(/<tr><th scope="row">([^<]*)<\/th><td>([^<]*)<\/td>/g)].map((m) => [m[1], m[2]]);
     expect(rows).toEqual([
-      ["Seeded", "2 Oct 2026 10:42 UTC"],
+      ["Started the graph from an item", "2 Oct 2026 10:42 UTC"],
       ["Edited the brief", "3 Oct 2026 11:00 UTC"],
-      ["Expanded", "4 Oct 2026 12:15 UTC"],
+      ["Added what is linked to an item", "4 Oct 2026 12:15 UTC"],
     ]);
     expect(restoreLinks(list.text)).toEqual([askOf(EDITED, "h-seed"), askOf(EDITED, "h-grow")]);
     const asked = await getAs(w, askOf(EDITED, "h-seed"));
     expect(asked.status).toBe(200);
-    expect(mainText(asked.text)).toContain(HISTORY_WORDS.asks("Seeded", "2 Oct 2026 10:42 UTC"));
+    expect(mainText(asked.text)).toContain(HISTORY_WORDS.asks("Started the graph from an item", "2 Oct 2026 10:42 UTC"));
     expect(mainText(asked.text)).toContain("Everyone working on this case will see the graph change.");
     expect(askForm(asked.text)).toEqual({ action: PATH, fields: [["_csrf", expect.any(String) as unknown as string], ["case", EDITED], ["step", "h-seed"]] });
     w.conduit.calls.splice(0);
@@ -241,7 +241,7 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
     const w = await world();
     const list = await getAs(w, listOf(VIEWED));
     expect(list.status).toBe(200);
-    expect(mainText(list.text)).toContain("Seeded");
+    expect(mainText(list.text)).toContain("Started the graph from an item");
     expect(restoreLinks(list.text)).toEqual([]);
     expect(mainText(list.text)).toContain(HISTORY_WORDS.needsEditor);
     w.conduit.calls.splice(0);
@@ -418,7 +418,7 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
     const list = await getAs(w, listOf(EDITED));
     expect(list.text).toContain("step=h-seed");
     // Planted: a step's id drawn beside its label.
-    expect(idProblems(list.text.replace('<th scope="row">Seeded</th>', '<th scope="row">Seeded (h-seed)</th>'))).not.toEqual([]);
+    expect(idProblems(list.text.replace('<th scope="row">Started the graph from an item</th>', '<th scope="row">Started the graph from an item (h-seed)</th>'))).not.toEqual([]);
   });
 
   it("CS120: the live graph page has the link History and restore, drawn on the server outside the canvas, for every reader who may open it", async () => {
