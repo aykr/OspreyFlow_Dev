@@ -56,3 +56,34 @@ export const MAP_HEAT_WORDS = {
   heatFailed: "The heat layer could not be read just now. Reload the page to try again; the map and the places are shown.",
   rightNeeded: (right: string): string => `You need the right “${right}” to see the hotspot cells and the heat layer. Ask an administrator to give it to you.`,
 } as const;
+
+/**
+ * Slice M4: drawing a boundary (GG5d2's boundary; REQ-066 and REQ-023; `spec/02` §3.5, "a drawn or selected boundary is a spatial
+ * filter like any other"). A form of points, so it works by keyboard and with scripts off alike.
+ */
+export const BOUNDARY_MAX_POINTS = 50;
+
+const places = (n: number): string => (n === 1 ? "1 place" : `${counted(n)} places`);
+
+export const BOUNDARY_WORDS = {
+  heading: "Draw a boundary",
+  label: "The boundary's corners",
+  hint: `One corner a line, as latitude then longitude, for example 51.43, -1.14. Give 3 to ${BOUNDARY_MAX_POINTS} corners, in order around the area.`,
+  draw: "Draw boundary",
+  inside: (n: number, of: number): string => `${places(n)} of ${counted(of)} ${of === 1 ? "is" : "are"} inside the boundary`,
+  insideNames: "Inside the boundary:",
+  noneInside: "No place in this view is inside the boundary. Change its corners, or remove it.",
+  showInside: "Show only these places",
+  showAll: "Show every place",
+  remove: "Remove the boundary",
+  change: "Change the boundary",
+  showingInside: (n: number, of: number): string => `Showing only the ${places(n)} inside the boundary, of ${counted(of)} in this view.`,
+  problemTitle: "There is a problem",
+  empty: "Type the boundary's corners, one a line, as latitude then longitude.",
+  tooFew: "A boundary needs at least 3 corners. Add more corners, one a line.",
+  tooMany: `A boundary can have at most ${BOUNDARY_MAX_POINTS} corners. Use fewer corners.`,
+  notAPoint: (line: number): string => `Line ${line} is not a position. Write it as latitude then longitude, for example 51.43, -1.14, with a latitude from -90 to 90 and a longitude from -180 to 180.`,
+} as const;
+
+/** The case map page's own keyboard actions added in batch 6 (rule 13), each proved by `test/govuk/keyboard/case-map-batch6.spec.ts`. */
+export const OFFERED_MAP_BATCH6_ACTIONS = ["draw-a-boundary-by-keyboard", "choose-a-hotspot-cell-by-keyboard"] as const;
