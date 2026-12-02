@@ -418,7 +418,7 @@ const onePostProblems = (made: string[]): string[] => {
 const FORM_STOPS = [
   "Skip to main content",
   // The frame's places (slice HM2): this reader's rights open the Glass.
-  "The Glass",
+  "Analyse networks",
   "Sign out",
   "Your account",
   SAID.caseName,

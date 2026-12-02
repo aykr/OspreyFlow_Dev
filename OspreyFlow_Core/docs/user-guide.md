@@ -142,9 +142,9 @@ OspreyFlow has **four places**, each with one job. You see only the places your 
 
 | Place | Key | What it is for |
 | --- | --- | --- |
-| **The Glass** | `G` | Investigate a case: search, expand, map, read its figures and its boards. |
-| **Ingest Studio** | `I` | Bring data in: sources, pipelines, the domain model and held rows (developer guide). |
-| **Rules and Monitoring** | `R` | Work the alerts that rules and watches raise, and see what raises them (section 7). |
+| **Analyse networks** | `G` | Investigate a case: search, expand, map, read its figures and its boards. |
+| **Load data** | `I` | Bring data in: sources, pipelines, the domain model and held rows (developer guide). |
+| **Rules and alerts** | `R` | Work the alerts that rules and watches raise, and see what raises them (section 7). |
 | **Admin** | `A` | Run the deployment: people, roles, teams, datasets, models, maps and operations (administration guide). |
 
 Three things about the data run through everything below:

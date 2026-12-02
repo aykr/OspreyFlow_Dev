@@ -366,7 +366,7 @@ describe("reviewing a model's proposal on a case's GOV.UK Ask & Chat page, scrip
       .filter((m) => attr(m[2] as string, "tabindex") !== "-1" && !(m[1] === "a" && attr(m[2] as string, "href") === undefined))
       .map((m) => (m[1] === "textarea" ? "textarea" : unescape(textOf(m[3] as string)).replace(/\s+:/g, ":")));
     const acts = (q: string): string[] => [`Show all on graph for “${q}”`, `Save as a view for “${q}”`];
-    expect(stops).toEqual(["Skip to main content", "The Glass", "Sign out", "Your account", `${W.accept} ${NAMED}`, `${W.reject} ${NAMED}`, ...acts("Who is Vance linked to?"), ...acts("Where is the Kestrel mentioned?"), "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
+    expect(stops).toEqual(["Skip to main content", "Analyse networks", "Sign out", "Your account", `${W.accept} ${NAMED}`, `${W.reject} ${NAMED}`, ...acts("Who is Vance linked to?"), ...acts("Where is the Kestrel mentioned?"), "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
     // The plant: a review button out of the tab order (of the page's nine buttons: the sign-out, two reviews, four actions, two asks).
     const out = planted(page.text, 'value="accept">', 'value="accept" tabindex="-1">');
     expect([...strip(out).matchAll(/<button\b([^>]*)>/g)].filter((m) => attr(m[1] as string, "tabindex") !== "-1")).toHaveLength(8);

@@ -2223,11 +2223,11 @@ says anything different.
 
 | Role | What it is for | Places it opens |
 | --- | --- | --- |
-| **Analyst** | Investigates cases, works alerts and keeps watches. Reads figures and boards. | The Glass, Rules and Monitoring |
-| **Data Engineer** | Builds and runs pipelines, reviews promotions into a dataset and decides held rows. | The Glass, the Ingest Studio, Admin (Operations) |
-| **Administrator** (`osprey-admin`) | Looks after people, roles, teams, datasets and the deployment. Does not investigate by being one. | Admin, the Glass |
-| **Reports Viewer** | Reads a case's figures and the dashboards, and sees the alerts on cases they can read. Never works an alert. | The Glass |
-| **Rule author** | Writes the rules that raise alerts, and works the alerts in the queue. | The Glass, Rules and Monitoring |
+| **Analyst** | Investigates cases, works alerts and keeps watches. Reads figures and boards. | Analyse networks, Rules and alerts |
+| **Data Engineer** | Builds and runs pipelines, reviews promotions into a dataset and decides held rows. | Analyse networks, Load data, Admin (Operations) |
+| **Administrator** (`osprey-admin`) | Looks after people, roles, teams, datasets and the deployment. Does not investigate by being one. | Admin, Analyse networks |
+| **Reports Viewer** | Reads a case's figures and the dashboards, and sees the alerts on cases they can read. Never works an alert. | Analyse networks |
+| **Rule author** | Writes the rules that raise alerts, and works the alerts in the queue. | Analyse networks, Rules and alerts |
 | **Super user** (a preset) | Analyst, Data Engineer and Rule author together, given as three roles. Still never the second person on their own work. | All four |
 
 **Custom roles.** Admin → Roles lists the built-in roles with their rights (**Copy ‹role› into a new

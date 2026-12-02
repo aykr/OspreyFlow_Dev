@@ -8,6 +8,7 @@
  *            purpose, marked `data-raw`.
  *  - REQ-008 each link in an error summary goes to a field that shows its own message, and a field showing a message has the summary.
  *  - REQ-062 the product's name in neither the page title nor the header.
+ *  - REQ-050 no word the glossary replaces (`apps/pages/glossary/`) in the page's visible words.
  *  - REQ-020 `announced(html)`: the words a screen reader is given when the page arrives (an alert, a status or a live region), for a
  *            batch's test of each action's result.
  *
@@ -16,11 +17,13 @@
  */
 import { JSDOM } from "jsdom";
 
+import { loadGlossary } from "../../server/glossary.js";
 import { accessibilityProblems } from "./accessible.js";
 import type { OpenedPage } from "./page.js";
 
 const PRODUCT = /ospreyflow/i;
 const SHORT_SELECT = 7;
+const GLOSSARY = loadGlossary();
 
 export interface RuleProblem {
   rule: string;
@@ -58,6 +61,13 @@ export function pageRuleProblems(html: string): RuleProblem[] {
     const fieldMessages = Array.from(doc.querySelectorAll("[id$='-error']")).filter((el) => (el.textContent ?? "").trim() !== "");
     if (fieldMessages.length > 0 && summaryLinks.length === 0) {
       problems.push({ rule: "REQ-008", detail: `${fieldMessages.length} field message(s) and no error summary` });
+    }
+
+    const words = Array.from(doc.body.querySelectorAll("script, style, template")).reduce((text, el) => text.replace(el.textContent ?? "", " "), doc.body.textContent ?? "");
+    for (const [word, term] of GLOSSARY.replaced) {
+      if (new RegExp(`(^|[^\\p{L}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "u").test(words)) {
+        problems.push({ rule: "REQ-050", detail: `"${word}": say "${term}"` });
+      }
     }
 
     if (PRODUCT.test(doc.title)) problems.push({ rule: "REQ-062", detail: `the title "${doc.title}" names the product` });

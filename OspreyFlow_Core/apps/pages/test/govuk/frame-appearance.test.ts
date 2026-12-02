@@ -415,7 +415,7 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     const html = (await getAs(w.app, who.cookie)).text;
     // The header links, after the places the person's rights open, in the same navigation; an `https://` one with its rel.
     expect(navLinks(html)).toEqual([
-      ["The Glass", "/cases", undefined],
+      ["Analyse networks", "/cases", undefined],
       ["Help", "/help", undefined],
       ["Department", "https://www.example.gov.uk/", "noopener noreferrer"],
     ]);
@@ -439,7 +439,7 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     const someone = await signIn(bare.app);
     const plain = footerOf((await getAs(bare.app, someone.cookie)).text);
     expect([...plain.matchAll(/href="([^"]*)"/g)].map((m) => m[1])).toEqual(["/accessibility-statement", "/accessibility-statement#cookies", "/about"]);
-    expect(navLinks((await getAs(bare.app, someone.cookie)).text)).toEqual([["The Glass", "/cases", undefined]]);
+    expect(navLinks((await getAs(bare.app, someone.cookie)).text)).toEqual([["Analyse networks", "/cases", undefined]]);
   });
 
   it("TH62: a link text of markup in a hand-edited answer is not drawn: the strict reading refuses the body, and the fallback is drawn", async () => {
@@ -467,7 +467,7 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     const html = strip((await getAs(w.app, who.cookie)).text);
     const stops = [...html.matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => textOf(m[2] as string));
     // The service's name links to Home (GOV.UK Frontend's service navigation), before the places.
-    expect(stops.slice(0, 6)).toEqual(["Skip to main content", "Test service", "The Glass", "Help", "Sign out", "Your account"]);
+    expect(stops.slice(0, 6)).toEqual(["Skip to main content", "Test service", "Analyse networks", "Help", "Sign out", "Your account"]);
     expect(stops.slice(-4)).toEqual(["Guidance", "Accessibility statement", "Cookies", "About this service"]);
   });
 });

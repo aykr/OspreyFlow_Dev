@@ -3,7 +3,7 @@
   "places": [
     {
       "id": "glass",
-      "name": "The Glass",
+      "name": "Analyse networks",
       "key": "g",
       "sections": [
         "Graph",
@@ -33,7 +33,7 @@
     },
     {
       "id": "ingest",
-      "name": "Ingest Studio",
+      "name": "Load data",
       "key": "i",
       "sections": [
         "1 Model",
@@ -47,7 +47,7 @@
     },
     {
       "id": "rules",
-      "name": "Rules and Monitoring",
+      "name": "Rules and alerts",
       "key": "r",
       "sections": [
         "Alerts",

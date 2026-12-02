@@ -243,7 +243,7 @@ def test_a_level_sentence_changed_is_caught() -> None:
 def test_a_place_wrongly_opened_is_caught() -> None:
     recorded = json.loads(PLACES_BY_ROLE.read_text(encoding="utf-8"))["roles"]
     text = RIGHTS_COPIES[0].read_text(encoding="utf-8")
-    planted = text.replace("| The Glass, Rules and Monitoring |\n| **Data", "| The Glass |\n| **Data", 1)
+    planted = text.replace("| Analyse networks, Rules and alerts |\n| **Data", "| Analyse networks |\n| **Data", 1)
     assert planted != text and places_drift(planted, WORDS, recorded)
 
 

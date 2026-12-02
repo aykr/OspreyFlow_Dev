@@ -131,7 +131,7 @@ describe("the GOV.UK Home", () => {
     expect(res.status).toBe(200);
     const cards = cardsOf(res.text);
     expect(cards.map((c) => [c.name, c.href])).toEqual([
-      ["The Glass", "/cases"],
+      ["Analyse networks", "/cases"],
       ["Admin", "/admin"],
     ]);
     expect(cards[0]?.facts).toEqual(["2 cases open to you"]);
@@ -142,10 +142,10 @@ describe("the GOV.UK Home", () => {
     const w = await world(["investigate", "read_alert_queue", "triage_alerts"], { refuse: ["/alert-queue", "/alert-queue/counts"] });
     const res = await home(w);
     expect(res.status).toBe(200);
-    const rules = cardsOf(res.text).find((c) => c.name === "Rules and Monitoring");
+    const rules = cardsOf(res.text).find((c) => c.name === "Rules and alerts");
     expect(rules).toBeDefined();
     expect(rules?.facts.join(" ")).not.toMatch(/could not be read|\b0 alerts?\b/);
-    expect(cardsOf(res.text).find((c) => c.name === "The Glass")?.facts).toEqual(["2 cases open to you"]);
+    expect(cardsOf(res.text).find((c) => c.name === "Analyse networks")?.facts).toEqual(["2 cases open to you"]);
   });
 
   it("HO3: access control: with no rights there is no card; the identity line and the recent cases as the cases list allows", async () => {
@@ -171,8 +171,8 @@ describe("the GOV.UK Home", () => {
     const res = await home(w);
     expect(res.status).toBe(200);
     const cards = cardsOf(res.text);
-    expect(cards.find((c) => c.name === "The Glass")?.facts).toEqual(["2 cases open to you"]);
-    expect(cards.find((c) => c.name === "Ingest Studio")?.facts.join(" ")).toMatch(/could not be read/);
+    expect(cards.find((c) => c.name === "Analyse networks")?.facts).toEqual(["2 cases open to you"]);
+    expect(cards.find((c) => c.name === "Load data")?.facts.join(" ")).toMatch(/could not be read/);
     expect(res.text).not.toContain("boom");
   });
 

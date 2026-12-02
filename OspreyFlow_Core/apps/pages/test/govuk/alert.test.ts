@@ -435,7 +435,7 @@ describe("an alert's own page (the govuk tree)", () => {
     const real = (await p.get(pageUrl(CITING))).text;
     expect(focusable(real).filter((s) => s.tag === "a" || s.tag === "button").map((s) => `${s.tag}: ${s.text}`)).toEqual([
       // The frame (FRM1): this reader's two places (HM2), the account link (SI2) and the footer's links, around the page's own.
-      "a: Skip to main content", "a: The Glass", "a: Rules and Monitoring", "button: Sign out", "a: Your account",
+      "a: Skip to main content", "a: Analyse networks", "a: Rules and alerts", "button: Sign out", "a: Your account",
       "button: Claim", "button: Close the alert", "a: See the trend", "a: Back to the queue", "a: Back to Home", ...FOOTER_TAB_STOPS,
     ]);
     // Each check is red against the real page with one thing changed.

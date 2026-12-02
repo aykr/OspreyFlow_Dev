@@ -169,15 +169,15 @@ describe("the places in the GOV.UK header", () => {
     const res = await get(w, "/help");
     expect(res.status).toBe(200);
     expect(linksOf(res.text)).toEqual([
-      ["The Glass", "/cases", false],
+      ["Analyse networks", "/cases", false],
       ["Admin", "/admin", false],
     ]);
     expect(rightsReads(w.conduit)).toBe(1);
     // Planted: every place drawn whatever the rights (the rule given every right).
     const every = placeLinks(new Set(PLACES.flatMap((p) => [...p.rights, ...(p.needs ?? [])])), servedRoutes(TREE_GOVUK), null).map((l) => l.name);
-    expect(every).not.toEqual(["The Glass", "Admin"]);
+    expect(every).not.toEqual(["Analyse networks", "Admin"]);
     // The Ingest Studio is a page of the tree since STUDIO1.
-    expect(every).toEqual(["The Glass", "Ingest Studio", "Rules and Monitoring", "Admin"]);
+    expect(every).toEqual(["Analyse networks", "Load data", "Rules and alerts", "Admin"]);
   });
 
   it("FR26: access control: with no rights there are no places and no banner, and the page's own content is what it was", async () => {
@@ -226,17 +226,17 @@ describe("the places in the GOV.UK header", () => {
   });
 
   it("FR29: the current place is marked aria-current=page, and the banner names it", async () => {
-    expect(bannerFor("rules", undefined)).toBe("You are in Rules and Monitoring");
+    expect(bannerFor("rules", undefined)).toBe("You are in Rules and alerts");
     expect(placeLinks(new Set(["investigate", "manage_people"]), servedRoutes(TREE_GOVUK), "admin")).toEqual([
-      { name: "The Glass", href: "/cases", current: false },
+      { name: "Analyse networks", href: "/cases", current: false },
       { name: "Admin", href: "/admin", current: true },
     ]);
     // Through the real app: the cases list is the Glass's.
     const w = await world(["investigate"]);
     const res = await get(w, "/cases");
     expect(res.status).toBe(200);
-    expect(linksOf(res.text)).toEqual([["The Glass", "/cases", true]]);
-    expect(textOf(bannerOf(res.text) ?? "")).toBe("You are in the Glass");
+    expect(linksOf(res.text)).toEqual([["Analyse networks", "/cases", true]]);
+    expect(textOf(bannerOf(res.text) ?? "")).toBe("You are in Analyse networks");
     // Planted: none marked.
     const p = await plantedWorld(["investigate"], (t) => t.replace("active: place.current, current: place.current", "active: false, current: false"));
     const pres = await get(p, "/cases");
@@ -248,16 +248,16 @@ describe("the places in the GOV.UK header", () => {
     // STUDIO1 put /studio in the route list, so the Ingest Studio is linked.
     expect(servedRoutes(TREE_GOVUK).has("/studio")).toBe(true);
     const w = await world(["edit_pipelines", "investigate"]);
-    expect(linksOf((await get(w, "/help")).text).map(([name, href]) => `${name} ${href}`)).toEqual(["The Glass /cases", "Ingest Studio /studio"]);
+    expect(linksOf((await get(w, "/help")).text).map(([name, href]) => `${name} ${href}`)).toEqual(["Analyse networks /cases", "Load data /studio"]);
     // Planted: /studio taken out of the list, and the Studio is not linked.
     const planted = plantedTree("routes.yaml", (t) => t.replace(/^  - \/studio\n/m, ""));
     const p = await world(["edit_pipelines", "investigate"], { treeDir: planted });
-    expect(linksOf((await get(p, "/help")).text).map(([name]) => name)).toEqual(["The Glass"]);
+    expect(linksOf((await get(p, "/help")).text).map(([name]) => name)).toEqual(["Analyse networks"]);
   });
 
   it("FR31: on a case's page the banner says the case's name from the page's own view, and nothing more is read for it", () => {
-    expect(bannerFor("glass", { kind: "case", name: "Harbour watch" })).toBe("You are in the Glass · Harbour watch");
-    expect(bannerFor("glass", { kind: "list", name: "Harbour watch" })).toBe("You are in the Glass");
+    expect(bannerFor("glass", { kind: "case", name: "Harbour watch" })).toBe("You are in Analyse networks · Harbour watch");
+    expect(bannerFor("glass", { kind: "list", name: "Harbour watch" })).toBe("You are in Analyse networks");
     expect(bannerFor(null, { kind: "case", name: "Harbour watch" })).toBeNull();
     // The middleware reads the view's own name and makes one call, the rights: `cases.test.ts`' call pins (CS8) count every call
     // one render of a case's page makes, and the frame's rights read is the only one added.
@@ -271,7 +271,7 @@ describe("the places in the GOV.UK header", () => {
   it("FR33: the places come after the skip link and before the sign-out, plain links that need no script", async () => {
     const w = await world(["investigate", "manage_people"]);
     const html = (await get(w, "/help")).text;
-    expect(stops(html).slice(0, 4)).toEqual(["a: Skip to main content", "a: The Glass", "a: Admin", "button: Sign out"]);
+    expect(stops(html).slice(0, 4)).toEqual(["a: Skip to main content", "a: Analyse networks", "a: Admin", "button: Sign out"]);
     expect(navOf(html)).not.toMatch(/<script|\son[a-z]+=/i);
   });
 
