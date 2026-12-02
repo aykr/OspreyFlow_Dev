@@ -17,8 +17,8 @@
  */
 import { STATUS_WORDS } from "./datasetMapWords.js";
 
-/** The most boxes the map draws, as the pipeline canvas's cap (`pipelineCanvasWords.ts`). */
-export const MAX_BOXES = 60;
+/** The most boxes the map draws: 150, the owner's ruling R7 of 1 December 2026 (the seeded dataset draws 65). */
+export const MAX_BOXES = 150;
 
 export const DRAWING_WORDS = {
   heading: "Where the data comes from and goes",

@@ -287,7 +287,7 @@ screen.
   the files are named as the reader's own pipelines name them; a reader who holds `add_ingest_files`, the right the dataset's sources
   read asks, also sees each registered source's name beside its file, from the Studio frame's own read of the sources (the map makes
   no read of its own). A pipeline the reader may not see is no box and adds no line, a type only it writes is not drawn, and nothing is
-  counted. Past 60 boxes the drawing is not drawn, the page says so, and the table shows every pipeline (rule 2). The drawing is drawn
+  counted. Past 150 boxes (the owner's ruling R7, 1 December 2026; the seeded dataset draws 65) the drawing is not drawn, the page says so, and the table shows every pipeline (rule 2). The drawing is drawn
   only with the table: every refusal is the one sentence above, and a read that failed the alert. Colours are the tokens' by class;
   no script, style attribute or handler. The Default tree's twin is owed for 0.7.5.
 - **The detail panel** (*as built, DM2*; Amendment 23 point 8; Amendment 22 item 7; Scenario DM, rows DM39 to DM49). A box chosen on the
