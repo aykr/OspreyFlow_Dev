@@ -162,6 +162,15 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
     await checkPage({ html: list.text, url: listOf(EDITED) });
   });
 
+  it("B2H1: 'Seeded' and 'Expanded' are said in words a person reads, on the list and when asked to restore (REQ-053, batch 2)", async () => {
+    const w = await world();
+    const list = await getAs(w, listOf(EDITED));
+    const text = mainOf(list.text);
+    expect(text).toContain("Started the graph from an item");
+    expect(text).toContain("Added what is linked to an item");
+    expect(text).not.toMatch(/>\s*(Seeded|Expanded)\s*</);
+  });
+
   it("CS111: an Editor restores a step: listed with Restore, asked with its label and time, one POST with no body, a 303 to the live graph", async () => {
     const w = await world();
     const list = await getAs(w, listOf(EDITED));
