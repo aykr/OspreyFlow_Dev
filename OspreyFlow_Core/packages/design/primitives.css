@@ -1087,6 +1087,16 @@
 .dataset-map-drawing__kind { fill: var(--text-secondary); font-size: var(--fs-12); }
 .dataset-map-drawing__name { fill: var(--text-primary); font-size: var(--fs-13); }
 .dataset-map-drawing__head { color: var(--border-strong); }
+/* Batch 1 of 0.7.5 (slices 2 to 4): the drawing leads the map with its detail beside it; the chosen box is marked and what it
+   does not touch faded (a box's words keep their colour: the state is said in words too); a type not mapped yet, and Add a
+   pipeline, are dashed. */
+.dataset-map-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); gap: var(--sp-24); align-items: start; }
+@media (max-width: 64em) { .dataset-map-layout { grid-template-columns: minmax(0, 1fr); } }
+.dataset-map-drawing__box--chosen rect { stroke: var(--focus); stroke-width: 3; }
+.dataset-map-drawing__box--faded rect { fill: var(--surface-sunken); stroke: var(--border); }
+.dataset-map-drawing__line--faded { color: var(--border); }
+.dataset-map-drawing__box--unmapped rect { stroke-dasharray: 4 3; }
+.dataset-map-drawing__box--add rect { fill: var(--surface-sunken); stroke-dasharray: 6 4; }
 /* The Map step's row template, drawn by the graph module (slice IS4m2a): the canvas's height, and its focus. */
 .map-template__canvas { position: relative; height: 280px; border: 1px solid var(--border); background: var(--surface-raised); }
 .map-template__canvas:focus { outline: 3px solid var(--focus); outline-offset: 0; }

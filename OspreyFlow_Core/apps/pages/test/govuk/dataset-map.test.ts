@@ -536,7 +536,9 @@ describe("the dataset map (Scenario DM)", () => {
 
   it("DM14: every check above is red against the real page with one thing changed", async () => {
     const w = await make(person({ pipelines: [recipe(), recipe({ recipe_id: "r2", label: "Calls", status: "draft" })] }));
-    const real = (await w.get(PATH)).text;
+    // GS2's section onwards: the drawing, and its twin table, lead the page since batch 1's slice 4 and are DM25 to DM38's.
+    const page = (await w.get(PATH)).text;
+    const real = page.slice(page.indexOf('<section class="studio-dataset-map"'));
     expect(tableProblems(real)).toEqual([]);
     expect(controlProblems(real)).toEqual([]);
     expect(formProblems(real)).toEqual([]);

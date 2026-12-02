@@ -56,7 +56,7 @@ export type MapView =
   | { kind: "none" }
   | { kind: "refused" }
   | { kind: "unreadable" }
-  | { kind: "empty"; drawing?: MapDrawing | "tooLarge" | null; drawnTable?: MapTableRow[]; modelUnread?: boolean; panel?: PanelView | null; panelNotice?: string | null; loneOutcome?: ActionOutcome | null }
+  | { kind: "empty"; drawing?: MapDrawing | "tooLarge" | null; drawnTable?: MapTableRow[]; modelUnread?: boolean; filter?: { text: string; shown: number; of: number; clearHref: string } | null; panel?: PanelView | null; panelNotice?: string | null; loneOutcome?: ActionOutcome | null }
   | {
       kind: "table";
       caption: string;
@@ -74,6 +74,8 @@ export type MapView =
       drawnTable?: MapTableRow[];
       /** The dataset's domain model could not be read (slice 2): said, and only the pipelines' own types are drawn. */
       modelUnread?: boolean;
+      /** The filter on the pipelines' column (slice 4): what was typed, and how many of the pipelines the person sees it drew. */
+      filter?: { text: string; shown: number; of: number; clearHref: string } | null;
       /** The detail panel of the box chosen (slice DM2), or the notice for a box the map does not draw, and an outcome with no panel. */
       panel?: PanelView | null;
       panelNotice?: string | null;
@@ -212,14 +214,18 @@ export async function draw(req: Request, res: Response, frame: Frame, over: Fini
     const datasetId = frame.datasetId;
     const pipelines = frame.registry.list.filter((p) => p.dataset_id === datasetId && p.status !== "superseded") as DrawnPipeline[];
     const here = `/studio/dataset-map?${new URLSearchParams({ case: frame.caseId ?? "", dataset: datasetId }).toString()}`;
+    // The filter on the pipelines' column (slice 4): the drawing holds those whose name holds the words; the table below, every one.
+    const typed = (one(req.query["pipelines"]) ?? "").trim().slice(0, 80);
+    const drawn = typed === "" ? pipelines : pipelines.filter((p) => String(p.label ?? "").toLowerCase().includes(typed.toLowerCase()));
+    view.filter = typed === "" ? null : { text: typed, shown: drawn.length, of: pipelines.length, clearHref: here };
     const model = frame.conduit === undefined ? null : await readDomainModel(frame.conduit, datasetId);
     view.modelUnread = model === null;
     // Add a pipeline (slice 3): a new pipeline's Connect form, offered to a holder of Edit pipelines (or where rights are unknown).
     const addHref = frame.rights === null || frame.rights.has("edit_pipelines") ? `/studio/connect?${new URLSearchParams({ case: frame.caseId ?? "" }).toString()}` : null;
-    view.drawing = mapDrawingOf(pipelines, { here, registered: registeredSources(frame), model, addHref });
-    view.drawnTable = mapTableOf(pipelines);
     // The detail panel (slice DM2): from what the map read, nothing more.
     const chosen = over.chosen !== undefined ? over.chosen : one(req.query["chosen"]) ?? null;
+    view.drawing = mapDrawingOf(drawn, { here, registered: registeredSources(frame), model, addHref, chosen });
+    view.drawnTable = mapTableOf(pipelines);
     const panel = panelOf(chosen, { pipelines, drawing: view.drawing, rows: view.kind === "table" ? view.rows : [], drawsOrder: view.kind === "table" ? view.drawsOrder : false, runs: frame.runsByPipeline, rights: frame.rights, caseId: frame.caseId ?? "", here, addHref });
     view.panel = panel === "notOnMap" ? null : panel;
     view.panelNotice = panel === "notOnMap" ? PANEL_WORDS.notOnMap : null;

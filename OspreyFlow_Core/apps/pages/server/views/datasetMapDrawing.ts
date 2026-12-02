@@ -44,6 +44,12 @@ export const DRAWING_WORDS = {
   count: (mapped: number, of: number) => `${mapped} of ${of} types in the domain model are mapped.`,
   notMappedList: "Not mapped yet:",
   modelUnread: "The domain model's types could not be read just now, so only the types a pipeline writes are drawn. Try again in a few minutes.",
+  // The filter on the pipelines' column (batch 1, slice 4; the design's §5.3: readable at 19 pipelines).
+  filterLabel: "Show the pipelines whose name holds",
+  filterButton: "Filter the pipelines",
+  filtered: (shown: number, of: number, text: string) => `Showing ${shown} of the ${of} pipelines you can see: those whose name holds “${text}”.`,
+  showEvery: "Show every pipeline",
+  chooseHint: "Choose a box on the map to see its detail here.",
   // Add a pipeline (batch 1, slice 3; gaps rows 18 and 20).
   addPipeline: "Add a pipeline",
   addFromSource: "Add a pipeline from this source",
@@ -101,6 +107,8 @@ export interface MapLine {
   to: string;
   d: string;
   head: string;
+  /** Its classes: faded when a box is chosen and the line does not touch it (slice 4). */
+  classes: string;
 }
 export interface MapDrawing {
   width: number;
@@ -194,7 +202,7 @@ export function mapTableOf(pipelines: readonly DrawnPipeline[]): MapTableRow[] {
  */
 export function mapDrawingOf(
   pipelines: readonly DrawnPipeline[],
-  at: { here: string; registered: ReadonlyMap<string, string> | null; model?: DomainModel | null; addHref?: string | null },
+  at: { here: string; registered: ReadonlyMap<string, string> | null; model?: DomainModel | null; addHref?: string | null; chosen?: string | null },
 ): MapDrawing | "tooLarge" | null {
   const addHref = at.addHref ?? null;
   // With no pipeline, the map is drawn all the same when it has something to show (slice 3): the sources, the model, Add a pipeline.
@@ -262,7 +270,7 @@ export function mapDrawingOf(
     if (a === undefined || b === undefined || lines.some((l) => l.from === from && l.to === to)) return;
     const [x1, y1, x2, y2] = [a.x + a.w, a.y + a.h / 2, b.x, b.y + b.h / 2];
     const mid = Math.round((x1 + x2) / 2);
-    lines.push({ from, to, d: `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2 - 6} ${y2}`, head: `M ${x2 - 8} ${y2 - 5} L ${x2} ${y2} L ${x2 - 8} ${y2 + 5} Z` });
+    lines.push({ from, to, d: `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2 - 6} ${y2}`, head: `M ${x2 - 8} ${y2 - 5} L ${x2} ${y2} L ${x2 - 8} ${y2 + 5} Z`, classes: "dataset-map-drawing__line" });
     said.push(words);
   };
   for (const p of sorted) {
@@ -271,6 +279,14 @@ export function mapDrawingOf(
     const t = typesOf(p);
     for (const type of [...new Set(t.items.map((i) => i.type))]) join(key, `type:${type}`, DRAWING_WORDS.writes(nameOf(p), type));
     for (const l of t.links) join(key, `link:${l}`, DRAWING_WORDS.writes(nameOf(p), l));
+  }
+  // A box chosen (slice 4): it is marked; what a line joins to it stays; every other box and line is faded. Nothing else changes.
+  const chosen = at.chosen ?? null;
+  if (chosen !== null && byKey.has(chosen)) {
+    const near = new Set<string>([chosen]);
+    for (const l of lines) if (l.from === chosen || l.to === chosen) near.add(l.from).add(l.to);
+    for (const b of boxes) b.classes += b.key === chosen ? " dataset-map-drawing__box--chosen" : near.has(b.key) ? "" : " dataset-map-drawing__box--faded";
+    for (const l of lines) if (l.from !== chosen && l.to !== chosen) l.classes += " dataset-map-drawing__line--faded";
   }
   const rows = Math.max(1, files.length, sorted.length + (addHref === null ? 0 : 1), types.length + links.length);
   const modelTypes = at.model ? [...new Set([...at.model.items.map((i) => i.type), ...at.model.links])] : [];

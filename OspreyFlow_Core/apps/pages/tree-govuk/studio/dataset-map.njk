@@ -16,6 +16,8 @@
 {% if problem %}{{ problemSummary(problem) }}
 {% endif %}
 {% if dm.kind == "table" %}
+{#- The drawing leads the map (batch 1, slice 4; the design's S4): its detail beside it; GS2's table, the order and the load after. -#}
+{% include "studio/dataset-map-drawing.njk" %}
 <section class="studio-dataset-map" aria-labelledby="dataset-map-heading">
 <h2 class="govuk-heading-m" id="dataset-map-heading">{{ mapWords.heading }}</h2>
 {{ intro() }}
@@ -74,8 +76,6 @@
 {% endif %}<p class="govuk-body"><a class="govuk-link" href="{{ dm.load.loadsHref }}">{{ loadWords.loadsLink }}</a></p>
 </section>
 </section>
-{#- The drawn map (slice DM1) stands after GS2's section, a section of its own: GS2's table and its form are as GS2 left them. -#}
-{% include "studio/dataset-map-drawing.njk" %}
 {% elif dm.kind == "empty" %}
 <section class="studio-dataset-map" aria-labelledby="dataset-map-heading">
 <h2 class="govuk-heading-m" id="dataset-map-heading">{{ mapWords.heading }}</h2>

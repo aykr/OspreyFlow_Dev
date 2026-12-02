@@ -8,14 +8,24 @@
 <h2 class="govuk-heading-m" id="dataset-map-drawn-heading">{{ drawWords.heading }}</h2>
 {% if dm.modelUnread %}<p class="govuk-body" role="alert">{{ drawWords.modelUnread }}</p>
 {% elif dm.drawing and dm.drawing != "tooLarge" and dm.drawing.count %}<p class="govuk-body dataset-map-drawing__count">{{ drawWords.count(dm.drawing.count.mapped, dm.drawing.count.of) }}</p>
-{% endif %}{% if dm.drawing == "tooLarge" %}<p class="govuk-body">{{ drawWords.tooLarge }}</p>
+{% endif %}{% if dm.drawing and dm.drawing != "tooLarge" %}<form method="get" action="/studio/dataset-map" class="dataset-map-filter" novalidate>
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="dataset" value="{{ f.datasetId }}">
+{% from "ui/textField.njk" import textField as mapTextField %}{% from "ui/button.njk" import button as mapButton %}
+{{ mapTextField({ name: "pipelines", id: "map-filter", label: drawWords.filterLabel, value: dm.filter.text if dm.filter else "", width: "medium" }) }}
+{{ mapButton({ text: drawWords.filterButton, kind: "secondary" }) }}
+</form>
+{% if dm.filter %}<p class="govuk-body" role="status">{{ drawWords.filtered(dm.filter.shown, dm.filter.of, dm.filter.text) }} <a class="govuk-link" href="{{ dm.filter.clearHref }}">{{ drawWords.showEvery }}</a></p>
+{% endif %}{% endif %}
+<div class="dataset-map-layout">
+{% if dm.drawing == "tooLarge" %}<p class="govuk-body">{{ drawWords.tooLarge }}</p>
 {% elif dm.drawing %}{% set dw = dm.drawing %}<figure class="dataset-map-drawing" aria-labelledby="dataset-map-drawing-caption">
 <figcaption class="govuk-body" id="dataset-map-drawing-caption">{{ drawWords.caption }}</figcaption>
 <div class="dataset-map-drawing__scroll">
 <svg class="dataset-map-drawing__svg" role="group" aria-labelledby="dataset-map-drawing-caption" width="{{ dw.width }}" height="{{ dw.height }}" viewBox="0 0 {{ dw.width }} {{ dw.height }}">
 {% for h in dw.headings %}<text class="dataset-map-drawing__heading" x="{{ h.x }}" y="20" aria-hidden="true">{{ h.text }}</text>
-{% endfor %}{% for l in dw.lines %}<path class="dataset-map-drawing__line" data-from="{{ l.from }}" data-to="{{ l.to }}" d="{{ l.d }}" fill="none" stroke="currentColor"></path><path class="dataset-map-drawing__head" d="{{ l.head }}" fill="currentColor"></path>
-{% endfor %}{% for b in dw.boxes %}<a class="{{ b.classes }}" id="box-{{ b.slug }}" data-key="{{ b.key }}" href="{{ b.href }}">
+{% endfor %}{% for l in dw.lines %}<path class="{{ l.classes }}" data-from="{{ l.from }}" data-to="{{ l.to }}" d="{{ l.d }}" fill="none" stroke="currentColor"></path><path class="dataset-map-drawing__head" d="{{ l.head }}" fill="currentColor"></path>
+{% endfor %}{% for b in dw.boxes %}<a class="{{ b.classes }}" id="box-{{ b.slug }}" data-key="{{ b.key }}" href="{{ b.href }}" aria-label="{{ b.title }}">
 <title>{{ b.title }}</title>
 <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="4"></rect>
 <text class="dataset-map-drawing__kind" x="{{ b.x + 10 }}" y="{{ b.y + 20 }}" aria-hidden="true">{{ b.lines[0] }}</text>
@@ -52,7 +62,9 @@
 </div>
 </div>
 </aside>
-{% endif %}{% if dm.drawnTable and dm.drawnTable.length %}<table class="govuk-table dataset-map-drawing__table">
+{% elif dm.drawing and dm.drawing != "tooLarge" %}<aside class="dataset-map-panel dataset-map-panel--hint"><p class="govuk-body">{{ drawWords.chooseHint }}</p></aside>
+{% endif %}</div>
+{% if dm.drawnTable and dm.drawnTable.length %}<table class="govuk-table dataset-map-drawing__table">
 <caption class="govuk-table__caption govuk-table__caption--s">{{ drawWords.tableCaption }}</caption>
 <thead class="govuk-table__head"><tr class="govuk-table__row">{% for c in drawWords.tableColumns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}</tr></thead>
 <tbody class="govuk-table__body">
