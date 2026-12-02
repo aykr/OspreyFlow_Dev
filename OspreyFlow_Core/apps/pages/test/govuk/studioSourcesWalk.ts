@@ -90,7 +90,7 @@ export async function opensSourcesByKeyboard(page: Page, base: string): Promise<
   const table = page.getByRole("table", { name: "Source tables" });
   await expect(table).toBeVisible();
   await expect(table.getByRole("rowheader")).toHaveText(["Call records 2026", "Subscribers"]);
-  await expect(table.getByRole("columnheader")).toHaveText(["Source", "File", "Marking", "Legal basis", "Version"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["Source", "File", "Marking", "Legal basis", "Version", "Refresh"]); // Refresh: batch 1, slice 7
   await expect(page.getByRole("link", { name: "2 Sources" })).toHaveAttribute("aria-current", "page");
   expect(await mapTabOrder(page)).toEqual(SOURCES_TAB_ORDER);
 }
