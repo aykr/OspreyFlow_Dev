@@ -82,13 +82,15 @@ def test_the_install_s_own_checks_are_the_ones_the_guide_names() -> None:
 
 
 def test_v060_is_said_to_be_installed_fresh_and_the_move_not_rehearsed() -> None:
-    """The owner's plan of 15 November 2026: v0.6.0 is installed fresh, with no upgrade from any earlier version, and
-    its package test is a fresh install, so the steps above are for a release after it and not yet rehearsed."""
-    # v0.6.1, the patch (16 Nov); v0.7.0-dev, the coming release (24 Nov, D227; the cut sets the bare tag)
-    assert (CORE / "VERSION").read_text(encoding="utf-8").strip() in ("v0.6.0", "v0.6.1", "v0.7.0-dev", "v0.7.0", "v0.7.1-dev")
+    """The owner's plan of 15 November 2026, moved to 0.7.5 by the rulings of 1 December 2026 ("0.7.5 is the baseline for
+    what follows"; slice D6, `c305c7b60`): 0.7.5 is installed fresh, with no upgrade from any earlier version, so the steps
+    above are for a release after it and not yet rehearsed."""
+    # v0.6.1, the patch (16 Nov); v0.7.0-dev, the coming release (24 Nov, D227; the cut sets the bare tag); v0.7.1-dev, main
+    # after v0.7.0 (2 Dec); v0.7.5, the baseline's own release
+    assert (CORE / "VERSION").read_text(encoding="utf-8").strip() in ("v0.6.0", "v0.6.1", "v0.7.0-dev", "v0.7.0", "v0.7.1-dev", "v0.7.5")
     text = upgrade_paragraph()
-    assert "v0.6.0 itself is installed fresh, into a namespace of its own: a namespace on an earlier release stays on it" in text
-    assert "For a release after v0.6.0 there is no separate upgrade runbook." in text
+    assert "v0.7.5 itself is installed fresh, into a namespace of its own: a namespace on an earlier release stays on it" in text
+    assert "For a release after v0.7.5 there is no separate upgrade runbook." in text
     assert "No deployment has yet been moved to a new release by these steps" in text
     assert "has not been rehearsed" in text
     assert "v0.5.1, then the candidate" not in text and "an index made before" not in text
