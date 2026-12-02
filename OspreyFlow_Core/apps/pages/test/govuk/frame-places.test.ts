@@ -42,6 +42,7 @@ import type { FakeConduit } from "../support/fakeConduit.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { loadConfig } from "../../server/config.js";
 
 type Conforms<R, S> = R extends S ? true : never;
 export const HM2_STUB_CONFORMS: [
@@ -277,11 +278,11 @@ describe("the places in the GOV.UK header", () => {
     expect(navOf(html)).not.toMatch(/<script|\son[a-z]+=/i);
   });
 
-  it("FR34: the Default tree reads no rights and draws no places", async () => {
-    const w = await world(["investigate", "manage_people"], { tree: "default" });
-    const res = await get(w, "/");
-    expect(res.status).toBe(200);
-    expect(navOf(res.text)).toBeUndefined();
-    expect(rightsReads(w.conduit)).toBe(0);
+});
+
+describe("one tree (0.7.5, slice D4)", () => {
+  it("FR34: there is one tree: the Default tree is gone, and a service asked for it refuses to start, in words", () => {
+    expect(() => loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48), OSPREY_PAGES_TREE: "default" })).toThrow(/the Default tree was removed in 0\.7\.5/);
+    expect(loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48) }).tree).toBe("govuk");
   });
 });

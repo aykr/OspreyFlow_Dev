@@ -8,7 +8,7 @@ browser files. No React, anywhere (`scripts/no_react_check.mjs`).
 | What | Where |
 | --- | --- |
 | The route module (`{ id, path, methods, handler }`) and the view model it builds | `server/` (a file of its own per page family) |
-| The page's Nunjucks template, extending `layout.njk` | `tree-default/` (the Default tree; `tree-govuk/` is the other tree's) |
+| The page's Nunjucks template, extending `layout.njk` | `views/` (pack-neutral, 0.7.5 F4), or `tree-govuk/` until its batch moves it |
 | The page's client module, plain TypeScript | `modules/<name>.ts` (one bundle per file) |
 | Shared plain logic the module imports | `packages/glass-shared` (`import ... from "@ospreyflow/glass-shared"`) |
 | Colours, type, spacing, the faces | `packages/design`: the build reads them; this folder holds no stylesheet and copies none of their rules |
@@ -18,25 +18,24 @@ browser files. No React, anywhere (`scripts/no_react_check.mjs`).
 
 1. Add the page's row to `FUNCTIONS.yaml` (its `id`); a page whose id is no row stops the service starting.
 2. Write `server/<family>.ts` exporting a `PageModule` (`server/pages.ts`): `id`, a plain `path`, `methods`, and a handler that calls `res.render("<template>", viewModel)`.
-3. Write `tree-default/<template>.njk` with `{% extends "layout.njk" %}` and fill the `title`, `content`, `page_data` and `scripts` blocks; the content must be complete without a script.
+3. Write `views/<template>.njk` with `{% extends "layout.njk" %}` and fill the `title`, `content`, `page_data` and `scripts` blocks; the content must be complete without a script.
 4. If it needs a script, write `modules/<name>.ts` and name it in the `scripts` block: a `script` element of type `module` whose `src` is `asset('modules/<name>.ts')`. Never inline code, never a `style` attribute.
 5. Add the module to `PAGES` in `server/pageList.ts`; the session check, the anti-forgery check and the headers are applied to it, and a path or id claimed twice is refused at start-up.
 
-## The two trees and the switch (slice GR2a; ADR-152 decisions 6 and 7)
+## One tree (slice GR2a; ADR-152 decisions 6 and 7; 0.7.5 slice D4)
 
-The service serves one tree for the whole deployment: `OSPREY_PAGES_TREE=default` (also when the setting is left out) or `govuk`;
-any other value is refused at start in words. It is read in one place, `server/config.ts`. **The switch decides which tree serves
-every route, `/` included: no path was added for Home**, the layout, the error page and Home are drawn in the chosen tree's
-templates (`tree-default/` or `tree-govuk/`). The pages of both trees are in the one table, `server/pageList.ts`: a `PageModule`
-names its `trees` (the Default tree's alone when it names none), and a route a tree has no page for is not registered, so it answers
-as a path nothing serves. A GOV.UK page may exist before its Default twin (the owner, 24 November 2026). `tree-govuk/routes.yaml`
-lists the GOV.UK tree's paths (the state `scripts/tree_parity.py` derives), and `test/govuk/help.test.ts` holds it to the table.
+Since 0.7.5 the service has one tree, the GOV.UK tree: the Default tree and its look were deleted (the owner's ruling F3 of
+1 December 2026). `OSPREY_PAGES_TREE` may still be set, to `govuk` alone (any other value, `default` included, is refused at start
+in words), and is read in one place, `server/config.ts`; left out, it means `govuk`. The layout, the error page and Home are the
+GOV.UK tree's. The pages are in the one table, `server/pageList.ts` (and each batch's `server/pages.d/` file): a `PageModule` may
+name its `trees` (`["govuk"]`, or nothing, which means the same). `tree-govuk/routes.yaml` lists the paths (the state
+`scripts/tree_parity.py` derives), and `test/govuk/help.test.ts` holds it to the table.
 
 The first GOV.UK page is Help (`server/help.ts`, `tree-govuk/help.njk`, scenario HP). Its words are the shared package's
 (`packages/glass-shared/src/help/roles.ts`): `server/views/helpWords.ts` imports them, `tsc` checks it against
 `server/types/glassShared.d.ts`, and `apps/pages/scripts/build.mjs` bundles it with the package's source so the compiled service imports no
 workspace package. The GOV.UK tree's tests are in `test/govuk/` (vitest here, and `keyboard/` and `scripts-off/` for Playwright with
-`test/govuk/playwright.config.ts`); `npm run test:keyboard` runs the Default tree's walk (`keyboard/`) and then this one.
+`test/govuk/playwright.config.ts`); `npm run test:keyboard` runs the panel frame's walk (`keyboard/`) and then this one.
 
 ## Building and serving the assets
 
@@ -45,13 +44,13 @@ workspace package. The GOV.UK tree's tests are in `test/govuk/` (vitest here, an
 The service serves that folder at `/assets/pages/*` with no session: hashed files only, immutable for a year, GET and HEAD
 only, nothing outside the folder. A production start refuses to run without the build.
 
-The Default tree never loads or serves the GOV.UK tree's face (`packages/design/fonts.json` says which entries carry a
-condition): the build leaves the GOV.UK brand's rules out of the stylesheet and fails if its face or its files arrive another way.
+The service's own stylesheet never carries the GOV.UK typeface (`packages/design/fonts.json` says which entries carry a
+condition): the build leaves the GOV.UK brand's rules out of it, and the face comes only with the GOV.UK identity (REQ-077).
 
 ## The Studio pages (slice IS5a)
 
-`/studio` is the Ingest Studio's frame and `/studio/releases` its Releases screen, on the Default tree. The frame is the layout
-partial every Studio page extends (`tree-default/studio/frame.njk`: the dataset switch, the help panel, the readiness strip, the
+`/studio` is the Ingest Studio's frame and `/studio/releases` its Releases screen. The frame is the layout
+partial every Studio page extends (`tree-govuk/studio/frame.njk`: the dataset switch, the help panel, the readiness strip, the
 Needs-you reminder, the five places as links); a page fills its `place` block. Their words and plain helpers are
 `server/views/studioWords.ts`, their routes `server/studio.ts`.
 
@@ -83,23 +82,22 @@ Needs-you reminder, the five places as links); a page fills its `place` block. T
   properties with the indexed flag), says who holds the draft, and opens, saves and discards it by native forms. A save and a discard
   carry the version the person's copy was read at, and the Conduit refuses a stale one; the page says the copy was out of date and
   keeps what was typed. Its route is `server/model.ts`, its words and rows `server/views/modelWords.ts`, its template
-  `tree-default/studio/model.njk` (`spec/09_INGEST_STUDIO.md` section 1.3, `spec/08_ACCEPTANCE_SCENARIOS.md` Scenario MS).
+  `tree-govuk/studio/model.njk` (`spec/09_INGEST_STUDIO.md` section 1.3, `spec/08_ACCEPTANCE_SCENARIOS.md` Scenario MS).
 - **An upload page** says `upload: true` in its `PageModule`; its handler reads the form with `server/upload.ts`, which checks the
   anti-forgery token as the form's first part before any file is read.
 - **The dataset map** (slice IS3) is `/studio/dataset-map?case=<case>[&dataset=<dataset>]`: a read-only table of the pipelines that
   load one dataset (pipeline, status, version, stages), in the same frame, so the frame's dataset switch works from it. Its route is
-  `server/datasetMap.ts`, its words and table rows `server/views/datasetMapWords.ts`, its template `tree-default/studio/dataset-map.njk`.
+  `server/datasetMap.ts`, its words and table rows `server/views/datasetMapWords.ts`, its template `tree-govuk/studio/dataset-map.njk`.
   It reads the case's recipe registry as the person and draws only the rows of the open dataset; every reason it cannot draw the table
   (a right not held, a case or dataset that is not the person's, a dataset that does not exist) is one sentence. It has no column for
   the order pipelines run in: that is slice IS6's, drawn only once the order is stored (`spec/09_INGEST_STUDIO.md` section 1.2,
   `spec/08_ACCEPTANCE_SCENARIOS.md` Scenario DM). Nothing links to it yet.
-- **The Pipelines page** (slice IS4a) is `/studio/pipelines?case=<case>[&pipeline=<pipeline>]`, in **both trees**, read-only: the
+- **The Pipelines page** (slice IS4a) is `/studio/pipelines?case=<case>[&pipeline=<pipeline>]`, read-only: the
   pipelines that load the dataset, and one pipeline's steps in order, left to right, with each join drawn in plain SVG and said in
   words (no script, no graph library). The frame's **3 Pipelines** place links to it; the page links to the Studio in the workspace,
   where a pipeline is still made and edited. On the GOV.UK tree, which has no Studio frame yet, it stands on its own and lists the
-  person's cases when none is asked. `server/pipelines.ts` (both trees' pages), `server/views/pipelinesWords.ts`,
-  `tree-default/studio/pipelines.njk`, `tree-govuk/pipelines.njk`; a step's column is 12rem in the drawing and in
-  `packages/design/primitives.css`, held in step by `test/default/pipelines.test.ts` (`spec/09_INGEST_STUDIO.md` section 1.4,
+  person's cases when none is asked. `server/pipelines.ts`, `server/views/pipelinesWords.ts`,
+  `tree-govuk/pipelines.njk` (`spec/09_INGEST_STUDIO.md` section 1.4,
   `spec/08_ACCEPTANCE_SCENARIOS.md` Scenario PP).
 - **The keyboard runner** is `apps/pages/keyboard/` (`npm run test:keyboard --workspace apps/pages`): Playwright against this
   service started in the test with a fake Conduit, with scripts and without. `@playwright/test` is a dev dependency of this

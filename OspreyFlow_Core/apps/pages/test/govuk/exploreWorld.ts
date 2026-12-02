@@ -189,7 +189,7 @@ export interface WorldOptions extends Partial<Omit<ExploreConduitOptions, "reade
   rights?: string[];
   levels?: Reader["levels"];
   clearance?: number;
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
 }
 

@@ -181,7 +181,7 @@ interface World {
 interface WorldOptions extends Partial<Omit<CaseMapConduitOptions, "readers">> {
   /** The readers to sign in, in order: default Alex alone (OFFICIAL-SENSITIVE, investigate). */
   readers?: Array<Partial<MapReader>>;
-  tree?: "govuk" | "default";
+  tree?: "govuk";
 }
 
 async function world(options: WorldOptions = {}): Promise<World> {
@@ -539,17 +539,11 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     }
   });
 
-  it("MP34: the page is the GOV.UK tree's, at /cases/map, once in its route list; the Default tree serves it as a path nothing serves", async () => {
+  it("MP34: the page is the GOV.UK tree's, at /cases/map, once in its route list", async () => {
     const routes = read(PAGES_DIR, "tree-govuk", "routes.yaml").split("\n").filter((line) => line.trim() === "- /cases/map");
     expect(routes).toHaveLength(1);
     const page = PAGES.find((p) => p.path === PATH);
     // GG5d1 added the gazetteers' Add and Remove, its POST.
     expect(page).toMatchObject({ id: "map-and-site-plans", methods: ["GET", "POST"], trees: ["govuk"] });
-    const w = await world({ tree: "default" });
-    const nowhere = await notFoundPage(w);
-    const res = await getAs(w, mapPath("v-depots"));
-    expect(res.status).toBe(404);
-    expect(withoutNonce(res.text)).toBe(nowhere);
-    expect(w.conduit.calls).toEqual([]);
   });
 });

@@ -141,7 +141,7 @@ interface World {
 interface WorldOptions extends Partial<Omit<CasesConduitOptions, "readers">> {
   rights?: string[];
   levels?: Reader["levels"];
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
 }
 
@@ -948,14 +948,6 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
     // A request with no sign-in is sent to sign-in.
     const unsigned = await request(w.app).get(FORM);
     expect([unsigned.status, unsigned.headers["location"]]).toEqual([302, "/session/sign-in"]);
-    // The Default tree has no cases page: neither the form nor the post.
-    const old = await world({ tree: "default" });
-    const nothing = await getAs(old, NOWHERE);
-    for (const res of [await getAs(old, FORM), await postAs(old, FORM, [["data", "new"]])]) {
-      expect(res.status).toBe(404);
-      expect(withoutNonce(res.text)).toBe(withoutNonce(nothing.text));
-    }
-    expect(calls(old.conduit)).toEqual([]);
     expect(PAGES.find((p) => p.path === LIST)?.methods).toEqual(["GET", "POST"]);
     // The words are British, the shared package's are not written again, and nothing in the page's code chooses what is drawn.
     for (const s of sources()) {

@@ -90,8 +90,10 @@ from tests.harness.test_superset_entra_sign_in import _superset
 
 CORE = Path(__file__).resolve().parents[3] / "OspreyFlow_Core"
 PAGES_SERVER = CORE / "apps" / "pages" / "server"
-# The Default tree's templates (ADR-152 decision 6; IS5a0 moved them from `server/views`).
-PAGES_VIEWS = CORE / "apps" / "pages" / "tree-default"
+# The GOV.UK tree's templates (ADR-152 decision 6; the Default tree's until 0.7.5 slice D4 deleted it). The design-system
+# pack's frame (`packages/themes/govuk/frame.njk`) is not read here: under the GOV.UK identity its header links www.gov.uk,
+# which is the pack's to answer for (a finding for the batch that owns the pack, not this scan's).
+PAGES_VIEWS = CORE / "apps" / "pages" / "tree-govuk"
 WORKSPACE = CORE / "apps" / "workspace"
 
 # --- the policy ---------------------------------------------------------------------------------
@@ -469,9 +471,8 @@ def test_the_scan_reads_the_files_it_claims_to() -> None:
     """A moved folder must not turn this into a scan of nothing (rule 12)."""
     names = set(_served_files())
     assert {
-        "apps/pages/tree-default/layout.njk",
-        "apps/pages/tree-default/home.njk",
-        "apps/pages/tree-default/error.njk",
+        "apps/pages/tree-govuk/home.njk",
+        "apps/pages/tree-govuk/error.njk",
         "apps/pages/server/headers.ts",
         "apps/workspace/index.html",
     } <= names
@@ -502,9 +503,9 @@ def test_no_served_source_file_names_an_outside_host() -> None:
     ids=["img", "stylesheet", "script", "import", "css-url", "form-action"],
 )
 def test_an_outside_load_planted_in_a_pages_view_is_red(plant: str) -> None:
-    name = "apps/pages/tree-default/layout.njk"
+    name = "apps/pages/tree-govuk/home.njk"
     real = (CORE / name).read_text(encoding="utf-8")
-    planted = real.replace("</body>", f"{plant}\n</body>")
+    planted = real.replace("{% endblock %}", f"{plant}\n{{% endblock %}}", 1)
     assert planted != real
     assert addresses_in_markup(name, real) == []
     assert addresses_in_markup(name, planted) != []

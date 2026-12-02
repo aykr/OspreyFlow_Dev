@@ -1,6 +1,6 @@
 /**
  * Slice IS5a0, round 2: `apps/pages/scripts/build.mjs`, the step the image runs, writes the layout the production service resolves
- * its own files from. The server finds its templates at `dist/tree-default`, the function list at `dist/FUNCTIONS.yaml` and
+ * its own files from. The server finds its templates at `dist/tree-govuk` (`dist/tree-default` until slice D4), the function list at `dist/FUNCTIONS.yaml` and
  * the asset manifest at `dist/assets/manifest.json`, all relative to where its code is; nothing else tests that the build
  * writes them there (every other test runs the sources). So this runs the real build into a scratch folder, then starts the
  * BUILT `createApp` with one page whose id only the built `FUNCTIONS.yaml` can vouch for, and signs in and renders it.
@@ -17,7 +17,7 @@
  * the real `build.mjs` with the copy taken out, it refuses to start in words, so no build can quietly answer every glyph 404
  * (and leave every map without its labels' own font).
  *
- * Which test fails if the invariant is broken (rule 12): drop the `cpSync` of `tree-default` and the page's render fails;
+ * Which test fails if the invariant is broken (rule 12): drop the `cpSync` of `tree-govuk` and the page's render fails;
  * drop the one of `FUNCTIONS.yaml` and start-up refuses the page ("could not be read"); move the manifest and the layout
  * links no stylesheet. Each is shown below by building without it (the last case), at the call site the build really has.
  */
@@ -62,7 +62,8 @@ describe("the build's layout", () => {
     for (const path of [
       "server/main.js",
       "server/app.js",
-      "tree-default/layout.njk",
+      "tree-govuk/home.njk",
+      "views/layout.njk",
       "FUNCTIONS.yaml",
       "assets/manifest.json",
     ]) {
@@ -89,7 +90,7 @@ describe("the build's layout", () => {
   });
 
   it("the check is red for a build that leaves a path out: no function list, no tree", async () => {
-    for (const missing of ["FUNCTIONS.yaml", "tree-default"]) {
+    for (const missing of ["FUNCTIONS.yaml", "tree-govuk"]) {
       const broken = mkdtempSync(join(SCRATCH_PARENT, "build-layout-broken-"));
       try {
         runBuild(broken);

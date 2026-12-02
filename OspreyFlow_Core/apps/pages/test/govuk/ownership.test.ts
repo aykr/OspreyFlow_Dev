@@ -112,7 +112,7 @@ interface Env {
 
 interface WorldOptions {
   reader?: string;
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
   unknownBearer?: boolean;
   answers_over?: Partial<Record<Route, Canned>>;
@@ -951,13 +951,7 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
     expect(censusProblems(CENSUS)).toEqual([]);
   });
 
-  it("OW20: the GOV.UK tree serves the page and the Default tree does not; the lists name it; its words are its own and British", async () => {
-    const e = await world({ tree: "default" });
-    const unknown = await getAs(e, NOWHERE);
-    const res = await getAs(e, entityOf("n-halcyon", "Organisation"));
-    expect(res.status).toBe(404);
-    expect(withoutNonce(res.text)).toBe(withoutNonce(unknown.text));
-    expect(calls(e.conduit)).toEqual([]);
+  it("OW20: the GOV.UK tree serves the page; the lists name it; its words are its own and British", async () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("ownership");
     expect(page?.trees).toEqual(["govuk"]);

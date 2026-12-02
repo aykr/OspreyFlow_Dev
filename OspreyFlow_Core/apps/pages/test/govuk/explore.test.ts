@@ -464,12 +464,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     ]);
   });
 
-  it("EX19: the GOV.UK tree serves the page and the Default tree does not; the lists and the case page name it", async () => {
-    const d = await world({ tree: "default" });
-    const res = await getAs(d, pageOf(CASE));
-    expect(res.status).toBe(404);
-    expect(withoutNonce(res.text)).toBe(withoutNonce((await getAs(d, NOWHERE)).text));
-    expect(calls(d.conduit)).toEqual([]);
+  it("EX19: the GOV.UK tree serves the page; the lists and the case page name it", async () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("graph-extras");
     expect(page?.trees).toEqual(["govuk"]);

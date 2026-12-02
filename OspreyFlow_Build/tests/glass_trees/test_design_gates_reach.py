@@ -123,7 +123,6 @@ def test_the_no_branches_check_reads_packages_design(
 
 
 PAGES_ROOTS = (
-    "apps/pages/tree-default",
     "apps/pages/tree-govuk",
     "apps/pages/modules",
     "apps/pages/server/views",

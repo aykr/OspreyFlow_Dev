@@ -186,10 +186,10 @@ def test_ii_gds_transport_as_a_font_face_under_the_pages_app_is_found(
         '  src: url("/assets/govuk/bold-affa96571d-v2.woff2") format("woff2"); }\n'
     )
     assert_clean(core)
-    where = plant(core, "apps/pages/tree-default/zz_plant.css", face)
+    where = plant(core, "apps/pages/tree-govuk/zz_plant.css", face)
     result = judged(core)
     assert triples(result.new) == [
-        ("apps/pages/tree-default/zz_plant.css", "@font-face GDS Transport", "font-face")
+        ("apps/pages/tree-govuk/zz_plant.css", "@font-face GDS Transport", "font-face")
     ]
     where.unlink()
     assert_clean(core)
@@ -609,12 +609,12 @@ def test_a_word_in_a_value_or_a_comment_is_not_a_theme_rule() -> None:
 def test_a_style_block_in_a_template_is_read_as_a_stylesheet(core: Path) -> None:
     plant(
         core,
-        "apps/pages/tree-default/zz_plant.njk",
+        "apps/pages/tree-govuk/zz_plant.njk",
         '{% extends "layout.njk" %}\n<style>\n[data-brand="govuk"] .zz { margin: 0; }\n</style>\n'
         '<p>[data-brand="govuk"] .not-a-rule { margin: 0; }</p>\n',
     )
     assert triples(judged(core).new) == [
-        ("apps/pages/tree-default/zz_plant.njk", '[data-brand="govuk"] .zz', "rule")
+        ("apps/pages/tree-govuk/zz_plant.njk", '[data-brand="govuk"] .zz', "rule")
     ]
 
 
@@ -628,7 +628,7 @@ def test_a_stylesheet_with_a_block_that_never_closes_is_an_error_not_a_pass(
 ) -> None:
     with pytest.raises(trc.ThemeScanError):
         trc.css_findings(".a { margin: 0;")
-    plant(core, "apps/pages/tree-default/zz_open.css", '[data-brand="govuk"] .a { margin: 0;')
+    plant(core, "apps/pages/tree-govuk/zz_open.css", '[data-brand="govuk"] .a { margin: 0;')
     assert trc.main(core=core, allowlist_path=ALLOWLIST) == 1
     assert "zz_open.css" in capsys.readouterr().out
 

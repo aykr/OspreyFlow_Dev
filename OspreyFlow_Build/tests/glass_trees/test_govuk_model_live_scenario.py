@@ -215,7 +215,7 @@ def problems(data: dict[str, Any]) -> list[str]:
         found.append(f"FUNCTIONS row {ROW} has the route {row['route']!r}, not {PATH!r}")
     found += route_problems(data)
     module = data["module"]
-    for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'trees: ["default", "govuk"]', '"make-live"', '"versions"', '"revert"', '"lists"', '"add-list"', '"list-rows"', "onGovuk(req)"):
+    for needle in (f'id: "{ROW}"', f'path: "{PATH}"', 'trees: ["govuk"]', '"make-live"', '"versions"', '"revert"', '"lists"', '"add-list"', '"list-rows"', "onGovuk(req)"):
         if needle not in module:
             found.append(f"the page's module does not say {needle}")
     for name in ("modelLiveWords.ts", "model-make-live.njk", "model-versions.njk", "model-reference-lists.njk"):

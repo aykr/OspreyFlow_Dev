@@ -55,6 +55,7 @@ import { captureOutput } from "../support/capture.js";
 import { testClock } from "../support/clock.js";
 import type { TestClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request, signedCookie, TEST_SESSION_SECRET } from "../support/http.js";
+import { PLAIN_PAGE, plainPage } from "../support/plainPage.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
 import { startFakeKeycloak } from "../support/fakeKeycloak.js";
 import type { FakeKeycloak } from "../support/fakeKeycloak.js";
@@ -398,6 +399,8 @@ async function startPages(options: StartOptions = {}): Promise<Pages> {
       identityProvider: provider,
       host: "127.0.0.1",
       clock,
+      extraRoutes: plainPage,
+      appearance: null,
       streamCheckMs: CHECK_MS,
       sessionEvents: noSessionEvents,
     },
@@ -716,7 +719,7 @@ describe("test_the_stream_through_pages_carries_only_what_the_person_may_read", 
       const fake = await conduit();
       const pages = await startPages({ conduit: fake });
       const person = await pages.signIn("a");
-      const page = await request(pages.base).get("/").set("Cookie", person.cookie);
+      const page = await request(pages.base).get(PLAIN_PAGE).set("Cookie", person.cookie);
       const out = await request(pages.base)
         .post("/session/sign-out")
         .set("Cookie", person.cookie)
@@ -926,7 +929,7 @@ describe("idle time and the end of a session close both sides 1008", () => {
     expect(loadConfig({ [SECRET_NAME]: TEST_SESSION_SECRET, OSPREY_PAGES_CONDUIT_URL: "http://api:8000", OSPREY_PAGES_PUBLIC_ORIGIN: ORIGIN }).stream?.idleSeconds).toBe(3600);
     const { fake, pages, person, browser } = await open();
     pages.clock.advance(3000);
-    await request(pages.base).get("/").set("Cookie", person.cookie); // the session is renewed by the person's own page
+    await request(pages.base).get(PLAIN_PAGE).set("Cookie", person.cookie); // the session is renewed by the person's own page
     pages.clock.advance(599); // 3599 s with no frame
     await settle();
     expect(browser.closed).toBeUndefined();
@@ -946,7 +949,7 @@ describe("idle time and the end of a session close both sides 1008", () => {
 
   it("signing out ends the stream", async () => {
     const { fake, pages, person, browser } = await open();
-    const page = await request(pages.base).get("/").set("Cookie", person.cookie);
+    const page = await request(pages.base).get(PLAIN_PAGE).set("Cookie", person.cookie);
     const out = await request(pages.base)
       .post("/session/sign-out")
       .set("Cookie", person.cookie)
@@ -960,7 +963,7 @@ describe("idle time and the end of a session close both sides 1008", () => {
     const { fake, pages, person, browser } = await open({ OSPREY_PAGES_STREAM_IDLE_SECONDS: "86400" });
     for (let hour = 0; hour < 9; hour += 1) {
       pages.clock.advance(3000);
-      await request(pages.base).get("/").set("Cookie", person.cookie);
+      await request(pages.base).get(PLAIN_PAGE).set("Cookie", person.cookie);
     }
     await settle();
     expect(browser.closed).toBeUndefined(); // 27 000 s: inside the eight hours
@@ -1137,6 +1140,8 @@ describe("the stream carries a renewed access token, not the one the session was
         store,
         host: "127.0.0.1",
         clock,
+        extraRoutes: plainPage,
+        appearance: null,
         streamCheckMs: CHECK_MS,
         sessionEvents: noSessionEvents,
         codeFlow: createOidcFlow(
@@ -1185,7 +1190,7 @@ describe("the stream carries a renewed access token, not the one the session was
     const raw = JSON.parse((await w.store.get(`pages-session:${person.id}`)) as string) as { auth: Record<string, unknown> };
     expect(raw.auth["accessToken"]).toBe(renewed.accessToken);
     expect(raw.auth["refreshToken"]).toBe(renewed.refreshToken);
-    expect((await request(w.base).get("/").set("Cookie", person.cookie)).status).toBe(200);
+    expect((await request(w.base).get(PLAIN_PAGE).set("Cookie", person.cookie)).status).toBe(200);
     expect(w.keycloak.refreshCalls).toBe(1);
   });
 
@@ -1211,7 +1216,7 @@ describe("the stream carries a renewed access token, not the one the session was
     const [one, two, page] = await Promise.all([
       reconnect(w.port, { cookie: person.cookie }),
       reconnect(w.port, { cookie: person.cookie }),
-      request(w.base).get("/").set("Cookie", person.cookie),
+      request(w.base).get(PLAIN_PAGE).set("Cookie", person.cookie),
     ]);
     sockets.push(opened(one), opened(two));
     expect(page.status).toBe(200);

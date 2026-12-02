@@ -95,7 +95,7 @@ def scenario_problems(data: dict[str, Any]) -> list[str]:
     for row_id, (behaviour, read_from, _test, tree) in rows.items():
         if not behaviour or not read_from:
             found.append(f"{row_id} says no behaviour or nothing of what it was read from")
-        wanted = "Default" if row_id == "TH50" else "GOV.UK"
+        wanted = "GOV.UK"  # TH50 too, since the Default tree went (0.7.5, slice D4)
         if tree != wanted:
             found.append(f"{row_id} runs on {tree!r}, not {wanted}")
     named = set(TITLE.findall(data["page_test"]))

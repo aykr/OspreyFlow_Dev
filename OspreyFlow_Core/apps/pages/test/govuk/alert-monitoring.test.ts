@@ -58,7 +58,7 @@ const EMPTY_CASE = "case-quiet";
 const OFFICIAL_TOTAL = 8;
 const SECRET_TOTAL = 15;
 
-function appFor(conduit: { url: string }, token: string, tree: "govuk" | "default" = "govuk", log: (m: string) => void = () => undefined): Express {
+function appFor(conduit: { url: string }, token: string, tree: "govuk" = "govuk", log: (m: string) => void = () => undefined): Express {
   return createApp({
     store: new MemorySessionStore({ clock: testClock() }),
     identityProvider: providerFor(token),
@@ -110,13 +110,13 @@ afterEach(async () => {
 });
 
 /** One golden Conduit, each golden reader given a bearer of its own, and a signed-in visit as the reader named. */
-async function goldenVisit(reader: GoldenReader, tree: "govuk" | "default" = "govuk"): Promise<GoldenVisit> {
+async function goldenVisit(reader: GoldenReader, tree: "govuk" = "govuk"): Promise<GoldenVisit> {
   const conduit = await goldenConduit(GOLDEN_ROUTES, Object.fromEntries(GOLDEN_READERS.map((r) => [r, bearer()])));
   goldens.push(conduit);
   return goldenVisitOn(conduit, reader, tree);
 }
 
-async function goldenVisitOn(conduit: GoldenConduit, reader: GoldenReader, tree: "govuk" | "default" = "govuk"): Promise<GoldenVisit> {
+async function goldenVisitOn(conduit: GoldenConduit, reader: GoldenReader, tree: "govuk" = "govuk"): Promise<GoldenVisit> {
   const token = conduit.tokens[reader] as string;
   const app = appFor(conduit, token, tree);
   const signed = await signIn(app);
@@ -865,14 +865,6 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     v.conduit.misses.length = 0;
   });
 
-  it("AM9: the Default tree has no such page: signed in or not, /reports is a path nothing serves", async () => {
-    const v = await goldenVisit("official-editor", "default");
-    const signedIn = await v.get(`/reports?case=${CASE}`);
-    expect(signedIn.status).toBe(404);
-    expect(words(signedIn.text)).not.toContain("Alert monitoring");
-    expect((await request(v.app).get(`/reports?case=${CASE}`)).status).toBe(404);
-    expect(v.conduit.calls).toEqual([]);
-  });
 });
 
 // ------------------------------------------------------------------------------------------------ the golden Conduit itself (GR3b1)

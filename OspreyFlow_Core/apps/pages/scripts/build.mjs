@@ -25,7 +25,6 @@ const out = flag === -1 ? join(root, "dist") : resolve(process.argv[flag + 1]);
 const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
 rmSync(out, { recursive: true, force: true });
 execFileSync(process.execPath, [tsc, "-p", "tsconfig.build.json", "--outDir", out], { cwd: root, stdio: "inherit" });
-cpSync(join(root, "tree-default"), join(out, "tree-default"), { recursive: true });
 cpSync(join(root, "tree-govuk"), join(out, "tree-govuk"), { recursive: true });
 // The design-system pack (0.7.5, F4): the theme's components, and GOV.UK Frontend's own templates, which the run-time image holds
 // no other copy of (`server/pack.ts` reads them from here).

@@ -12,7 +12,7 @@ detector reads, beside the code it checks — differs from the contract in `spec
 
 Scans the Glass's source and `packages/design` (where `primitives.css` is since ADR-152 decision 6;
 `tests/glass_trees/test_design_gates_reach.py` holds the reach), and the pages service's
-`tree-default`, `modules` and `server/views`, whose `.njk` templates the detector cannot read as
+`tree-govuk`, `modules` and `server/views`, whose `.njk` templates the detector cannot read as
 they are (`detect` hands it each as an `.html` copy; `tests/glass_trees/test_pages_foundation.py`
 plants a side stripe in a template and shows it found).
 

@@ -333,14 +333,4 @@ describe("Make live on the GOV.UK Model page (Scenario ML)", () => {
     expect(text).not.toMatch(/\brecipe|target model/i);
   });
 
-  it("the view is the GOV.UK tree's alone: the Default tree draws the Model page and refuses the action", async () => {
-    const w = await world(person({ id: ME }), [], {});
-    open.push(w);
-    w.conduit.models.set(DATASET, { live: LIVE(), draft: DRAFT() });
-    const res = await w.get(VIEW);
-    expect(res.text).not.toContain("Make version 4 live");
-    expect(impactReads(w)).toEqual([]);
-    expect((await makeLive(w)).status).toBe(400);
-    expect(makes(w)).toEqual([]);
-  });
 });

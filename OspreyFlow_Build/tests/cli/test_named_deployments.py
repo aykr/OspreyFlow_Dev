@@ -266,14 +266,14 @@ def test_deployment_env_and_its_folder_are_private(machine: Machine) -> None:
 def test_the_install_is_rendered_into_its_own_folder_from_its_own_osprey_yaml(
     machine: Machine,
 ) -> None:
-    assert machine.install("alpha", "--starter", "ospreyflow-blank") == 0
+    assert machine.install("alpha", "--starter", "govuk-blank", "--service-name", "Analyse intelligence for a test") == 0
     apply = next(argv for argv, _e, _c in machine.docker.calls if "harness.apply" in argv)
     assert apply[apply.index("--config") + 1] == str(machine.root / "alpha" / "osprey.yaml")
     assert apply[apply.index("--out-root") + 1] == str(machine.root)
     # The checkout's own osprey.yaml is never written.
     assert yaml.safe_load((machine.product / "osprey.yaml").read_text()) == BASE_CONFIG
     text = (machine.root / "alpha" / "osprey.yaml").read_text(encoding="utf-8")
-    assert text.startswith("# Starter: ospreyflow-blank")
+    assert text.startswith("# Starter: govuk-blank")
 
 
 def test_a_name_another_compose_project_has_is_refused_before_anything_is_written(
@@ -487,14 +487,14 @@ def test_deployments_lists_each_with_its_starter_address_and_state(
 ) -> None:
     machine.docker.checkout_deployment(machine.product)
     machine.docker.projects["osprey-local-lite"].running = False
-    assert machine.install("alpha", "--starter", "ospreyflow-blank") == 0
+    assert machine.install("alpha", "--starter", "govuk-blank", "--service-name", "Analyse intelligence for a test") == 0
     capsys.readouterr()
     assert machine("deployments") == 0
     lines = capsys.readouterr().out.splitlines()
     address = machine.config("alpha")["network"]["public_origin"]  # type: ignore[index]
     assert lines[0] == "default: no starter, https://ospreyflow.localhost, stopped"
     assert lines[2] == (
-        f"alpha: ospreyflow-blank, {address}, running (the one commands act on)"
+        f"alpha: govuk-blank, {address}, running (the one commands act on)"
     )
     assert not [argv for argv, _e, _c in machine.docker.calls if "deployments" in argv]
 

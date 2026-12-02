@@ -37,7 +37,7 @@ import yaml
 
 CORE = Path(__file__).resolve().parents[3] / "OspreyFlow_Core"
 PAGES = CORE / "apps" / "pages"
-TREES = ("tree-default", "tree-govuk")
+TREES = ("tree-govuk", "views")  # the Default tree went in 0.7.5 (slice D4); `views/` is the pack-neutral pages
 WINDOW = "VERSION_WINDOW.yaml"
 OPEN = "windows:\n  - package: sigma\n    apps/workspace: 3.0.3\n    apps/pages: 4.0.6\n    opened: 2026-11-28\n"
 SHUT = "windows: []\n"
@@ -155,7 +155,7 @@ def test_the_check_reads_the_real_budget_module_as_sigma_and_a_real_page_module_
     assert "modules/studio-frame.ts" not in drawing
     # A drawing module's page entry is a module too, and read as Sigma's (slice GG2b's saved view page).
     assert "modules/graph/saved-view.page.ts" in drawing
-    assert "studio-frame.ts" in (PAGES / "tree-default" / "studio" / "frame.njk").read_text(encoding="utf-8"), "a real mount to read"
+    assert "studio-frame.ts" in (PAGES / "tree-govuk" / "studio" / "frame.njk").read_text(encoding="utf-8"), "a real mount to read"
 
 
 # ------------------------------------------------------------------------- planted in a copy of the real page service
@@ -220,7 +220,7 @@ def plant_the_studio_s_graph_preview(pages: Path) -> None:
     assert "  studioFrame,\n" in text, "the page list has changed shape"
     text = 'import { studioGraphPreview } from "./graphPreview.js";\n' + text.replace("  studioFrame,\n", "  studioFrame,\n  studioGraphPreview,\n", 1)
     listed.write_text(text, encoding="utf-8")
-    write(pages / "tree-default" / "studio" / "graph-preview.njk", template("modules/studio-graph-preview.ts"))
+    write(pages / "tree-govuk" / "studio" / "graph-preview.njk", template("modules/studio-graph-preview.ts"))
     write(
         pages / "modules" / "studio-graph-preview.ts",
         'import { mountGraph } from "./graph/index";\n'
@@ -229,7 +229,7 @@ def plant_the_studio_s_graph_preview(pages: Path) -> None:
     )
 
 
-PREVIEW_FINDING = "tree-default/studio/graph-preview.njk mounts the Sigma module modules/studio-graph-preview.ts"
+PREVIEW_FINDING = "tree-govuk/studio/graph-preview.njk mounts the Sigma module modules/studio-graph-preview.ts"
 
 
 def test_the_copy_is_clean_before_anything_is_planted(tmp_path: Path) -> None:
@@ -255,7 +255,7 @@ def test_the_same_route_with_the_window_shut_is_not_held(tmp_path: Path) -> None
     assert planted(pages) == [PREVIEW_FINDING]
 
 
-@pytest.mark.parametrize("where", ["tree-default/studio/graph-preview.njk", "tree-govuk/graph-preview.njk"])
+@pytest.mark.parametrize("where", ["tree-govuk/studio/graph-preview.njk", "views/graph-preview.njk"])
 def test_either_tree_mounting_the_budget_page_s_own_module_is_red(tmp_path: Path, where: str) -> None:
     """R4's budget page is the perf harness's: a tree that mounts its module is a second page drawing with it."""
     pages = copy_pages(tmp_path)
@@ -294,10 +294,10 @@ def test_a_type_of_sigma_alone_mounts_nothing(tmp_path: Path) -> None:
 @pytest.mark.parametrize("call", ["asset(preview.script)", "assetIfBuilt('modules/' ~ preview.name)"])
 def test_a_name_the_server_hands_the_template_is_red_on_both_sides(tmp_path: Path, call: str) -> None:
     pages = copy_pages(tmp_path)
-    write(pages / "tree-default" / "studio" / "graph-preview.njk", f'<script type="module" src="{{{{ {call} }}}}"></script>\n')
+    write(pages / "tree-govuk" / "studio" / "graph-preview.njk", f'<script type="module" src="{{{{ {call} }}}}"></script>\n')
     write(pages / "server" / "graphPreview.ts", f'export const preview = {{ script: "{BUDGET_MODULE}" }};\n')
     found = planted(pages)
-    assert any(f.startswith("tree-default/studio/graph-preview.njk: asset") and "cannot be read" in f for f in found), found
+    assert any(f.startswith("tree-govuk/studio/graph-preview.njk: asset") and "cannot be read" in f for f in found), found
     assert f"server/graphPreview.ts names the Sigma module {BUDGET_MODULE}" in found, found
 
 

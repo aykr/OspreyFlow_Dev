@@ -1,4 +1,8 @@
 /**
+ * Moved here from `test/default/` when the Default tree was deleted (0.7.5 slice D4). ON1 (the Default tree's links asking the
+ * workspace to open on Model) went with that tree; the GOV.UK tree has the proposals as a page (`model-proposals.test.ts` MP14). ON2
+ * and ON3 stay: `modules/studio-frame.ts` still writes the request where a link asks the workspace for Model (a hand-off for D5).
+ *
  * The Model place is reached from the page, round 6 of slice IS5a (the verifier's first finding).
  *
  * The Needs-you reminder says proposed link types wait on the Model tab, and the Model tab is a link. Model is not on the pages
@@ -44,39 +48,6 @@ const withProposals = (n: number) =>
 const askingForModel = (html: string): string[] => [...html.matchAll(/<a\b[^>]*\bdata-opens-model="[^"]*"[^>]*>/g)].map((m) => m[0]);
 
 describe("the page asks for Model when a link to it is followed", () => {
-  it("ON1: Model is a page (slice IS2a) but the proposals are still decided in the workspace, so the reminder and the Model page's own link ask it to open on Model, and the tab and no other link does", async () => {
-    const w = await make(withProposals(2));
-    const res = await w.get(`/studio/releases?case=${CASE_ID}`);
-    const asking = askingForModel(res.text);
-    // The reminder is the one link on another place's page: it goes to the workspace, on the case, and names the dataset.
-    expect(asking).toHaveLength(1);
-    expect(asking[0]).toContain(`data-opens-model="${DATASET}"`);
-    expect(asking[0]).toContain(`href="/?investigation=${CASE_ID}&amp;from=case&amp;view=ingest"`);
-    expect(asking[0]).toContain('aria-describedby="studio-proposals-tip"');
-    // The Model tab is a plain link to the page and carries the count.
-    const nav = /<nav aria-label="Ingest Studio places">([\s\S]*?)<\/nav>/.exec(res.text)?.[1] ?? "";
-    const links = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)];
-    const tab = links.find((l) => l[2] === "1 Model \u00b7 2 proposed");
-    expect(tab?.[1]).toContain(`href="/studio/model?case=${CASE_ID}"`);
-    expect(tab?.[1]).not.toContain("data-opens-model");
-    expect(links.filter((l) => (l[1] ?? "").includes("data-opens-model"))).toEqual([]);
-
-    // On the Model page itself (no reminder there) a person who is told proposals wait can still reach them: one link, to the workspace.
-    const page = await w.get(`/studio/model?case=${CASE_ID}`);
-    const onPage = askingForModel(page.text);
-    expect(onPage).toHaveLength(1);
-    expect(onPage[0]).toContain(`data-opens-model="${DATASET}"`);
-    expect(onPage[0]).toContain(`href="/?investigation=${CASE_ID}&amp;from=case&amp;view=ingest"`);
-    expect(page.text).toContain("Decide the proposed link types");
-    expect(page.text).toContain("2 proposed link types wait for you to decide");
-
-    // With no proposals, and with a case that loads into no dataset, nothing asks: no dead-end link, no invented count.
-    const none = await make();
-    expect(askingForModel((await none.get(`/studio?case=${CASE_ID}`)).text)).toEqual([]);
-    expect(askingForModel((await none.get(`/studio/model?case=${CASE_ID}`)).text)).toEqual([]);
-    const bare = await make(person({ cases: [caseRow({ datasets: [], dataset_ids: [] })] }));
-    expect(askingForModel((await bare.get(`/studio?case=${CASE_ID}`)).text)).toEqual([]);
-  });
 
   it("ON2: following a link that asks writes the request the workspace reads; another kind's request is kept, an earlier Model request replaced", async () => {
     const store = new Map<string, string>();

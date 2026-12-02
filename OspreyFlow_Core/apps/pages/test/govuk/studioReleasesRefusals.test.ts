@@ -1,4 +1,7 @@
 /**
+ * Moved here from `test/default/` when the Default tree was deleted (0.7.5 slice D4), and run on the GOV.UK tree, its markup the GOV.UK
+ * tree's: the same behaviour, the same Releases module.
+ *
  * Releases, round 3 of slice IS5a: the Conduit's own refusal words reach the person, and a permanent refusal is never worded as
  * a passing fault. The fake Conduit gives the 409s and 422s the real routes give (`composite_read_only`, `drawn_not_loaded`,
  * FastAPI's length limits on the export's name and version), so a page that hides them is seen (rule 15).
@@ -55,7 +58,7 @@ describe("Releases: the Conduit's own words for a refusal that will not pass", (
     const token = await uploaded(w);
     expect(token).not.toBe("");
     const res = await w.post("/studio/releases", { case: CASE_ID, staged: token, action: "check" });
-    expect(res.text).toMatch(/<p role="alert">[^<]+<\/p>/);
+    expect(res.text).toMatch(/<div class="govuk-error-summary" role="alert">[\s\S]*?<p class="govuk-body">[^<]+<\/p>/);
     expect(textOf(res.text)).toContain(words);
     expect(textOf(res.text)).not.toMatch(TRY_AGAIN);
     expect(w.conduit.calls.filter((c) => c.path.endsWith("/release/import"))).toHaveLength(1);

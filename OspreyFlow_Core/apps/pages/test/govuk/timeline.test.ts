@@ -130,7 +130,7 @@ interface WorldOptions extends Partial<Omit<TimelineConduitOptions, "readers">> 
   events?: TimelineCase["events"];
   rights?: string[];
   levels?: Reader["levels"];
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
   /** The reader's clearance (GG3h's TL21: a second reader cleared to see more); the file's own by default. */
   clearance?: number;
@@ -753,13 +753,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     expect(await censusProblems(CENSUS)).toEqual([]);
   }, CENSUS_LIMIT_MS);
 
-  it("TL14: the GOV.UK tree serves the page and the Default tree does not; the lists and the case page name it; its words are British", async () => {
-    const w = await world({ tree: "default" });
-    const unknown = await getAs(w, NOWHERE);
-    const res = await getAs(w, pageOf(CASE));
-    expect(res.status).toBe(404);
-    expect(withoutNonce(res.text)).toBe(withoutNonce(unknown.text));
-    expect(calls(w.conduit)).toEqual([]);
+  it("TL14: the GOV.UK tree serves the page; the lists and the case page name it; its words are British", async () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("timeline-playback");
     expect(page?.trees).toEqual(["govuk"]);

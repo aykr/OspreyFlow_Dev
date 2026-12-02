@@ -57,53 +57,40 @@ describe("two modules on what Express treats as one route", () => {
   );
 });
 
-describe("the registration rules of a service with two trees (slice GR2a)", () => {
+describe("the registration rules of a service with one tree (slice GR2a; one tree since slice D4)", () => {
   const text = (words: string): PageModule["handler"] => (_req, res) => void res.type("text/plain").send(words);
   // Both pages are real rows of the real FUNCTIONS.yaml, as `createApp` is given them; no `functionIds` override.
   const base = { methods: ["GET"] as const, id: "studio-frame", path: "/twin" };
-  const real = (pages: readonly PageModule[], tree?: "default" | "govuk") =>
-    build({ pages, ...(tree ? { tree } : {}), viewDirs: FIXTURE_VIEWS, functionIds: new Set(["studio-frame", "studio-releases", "help"]) });
+  const real = (pages: readonly PageModule[]) =>
+    build({ pages, viewDirs: FIXTURE_VIEWS, functionIds: new Set(["studio-frame", "studio-releases", "help"]) });
 
   it("a page whose `trees` is empty is refused at start, in words (never a page no tree serves)", () => {
     const page: PageModule = { ...base, trees: [], handler: text("x") };
     expect(() => real([page])).toThrow(/studio-frame.*\/twin.*names no tree/s);
-    expect(() => real([page])).toThrow(/default or govuk/);
-    // The control: the same page naming a tree, and the same page naming none (the Default tree's), are accepted.
+    expect(() => real([page])).toThrow(/govuk/);
+    // The control: the same page naming the tree, and the same page naming none (the GOV.UK tree's), are accepted.
     expect(() => real([{ ...page, trees: ["govuk"] }])).not.toThrow();
     const { trees: _none, ...plain } = page;
     expect(() => real([plain])).not.toThrow();
   });
 
-  it("a page naming a tree the service does not have is refused, in words, whether or not another tree is named too", () => {
-    for (const trees of [["civic"], ["govuk", "civic"]] as unknown as (readonly ("default" | "govuk")[])[]) {
+  it("a page naming a tree the service does not have is refused, in words, whether or not the GOV.UK tree is named too", () => {
+    for (const trees of [["civic"], ["default"], ["govuk", "civic"], ["default", "govuk"]] as unknown as (readonly "govuk"[])[]) {
       const page: PageModule = { ...base, trees, handler: text("x") };
-      expect(() => real([page]), trees.join()).toThrow(/studio-frame.*"civic".*which the service does not have/s);
+      expect(() => real([page]), trees.join()).toThrow(/studio-frame.*"(civic|default)".*which the service does not have/s);
     }
   });
 
-  it("twin: a Default page and a GOV.UK page may share an id and a path, and each tree serves its own", async () => {
-    const defaultTwin: PageModule = { ...base, trees: ["default"], handler: text("the default page") };
-    const govukTwin: PageModule = { ...base, trees: ["govuk"], handler: text("the govuk page") };
-    for (const [tree, words] of [["default", "the default page"], ["govuk", "the govuk page"]] as const) {
-      const { app } = real([defaultTwin, govukTwin], tree);
-      const who = await signIn(app);
-      const res = await request(app).get("/twin").set("Cookie", who.cookie);
-      expect([res.status, res.text], tree).toEqual([200, words]);
-    }
-  });
-
-  it("two pages on one path within the GOV.UK tree are refused, and so are two with one id; the Default tree's list is checked as well", () => {
+  it("two pages on one path are refused, and so are two with one id", () => {
     const one: PageModule = { ...base, trees: ["govuk"], handler: text("one") };
     expect(() => real([one, { ...one, id: "studio-releases" }])).toThrow(/two pages claim the path \/twin: studio-frame and studio-releases/);
     expect(() => real([one, { ...one, path: "/other" }])).toThrow(/the id studio-frame is used by more than one page/);
-    // A page naming both trees is in both lists, so a GOV.UK page on its path is refused whichever tree it clashes in.
-    const both: PageModule = { ...one, trees: ["default", "govuk"] };
-    expect(() => real([both, { ...one, id: "studio-releases" }])).toThrow(/two pages claim the path \/twin/);
-    // The same two, one in each tree, are the twins above: accepted.
-    expect(() => real([one, { ...one, id: "studio-releases", trees: ["default"] }])).not.toThrow();
+    // A page that names no tree is the GOV.UK tree's, so it clashes there too.
+    const { trees: _none, ...plain } = one;
+    expect(() => real([plain, { ...one, id: "studio-releases" }])).toThrow(/two pages claim the path \/twin/);
   });
 
-  it("upload: a page's upload path is left to its own reader only in the tree that serves it", async () => {
+  it("upload: a page's upload path is left to its own reader, and any other multipart POST meets the anti-forgery check", async () => {
     const reached = { count: 0 };
     const uploadPage: PageModule = {
       ...base,
@@ -116,17 +103,17 @@ describe("the registration rules of a service with two trees (slice GR2a)", () =
         res.status(202).type("text/plain").send("the page's own reader");
       },
     };
-    const multipart = async (tree: "default" | "govuk") => {
-      const { app } = real([uploadPage], tree);
+    const multipart = async (pages: readonly PageModule[]) => {
+      const { app } = real(pages);
       const who = await signIn(app);
       // A signed-in multipart POST carrying no token anywhere: the page's reader would be the one to refuse it.
       return request(app).post("/twin-upload").set("Cookie", who.cookie).attach("file", Buffer.from("x"), "x.txt");
     };
-    // In the tree that serves it, the check is left to the reader (the handler is reached).
-    expect((await multipart("govuk")).status).toBe(202);
+    // With the page served, the check is left to the reader (the handler is reached).
+    expect((await multipart([uploadPage])).status).toBe(202);
     expect(reached.count).toBe(1);
-    // In the other tree the page is not there, and its path is no upload path: the anti-forgery check refuses, as for any POST.
-    const other = await multipart("default");
+    // With the page not marked as an upload, its path is no upload path: the anti-forgery check refuses, as for any POST.
+    const other = await multipart([{ ...uploadPage, upload: false }]);
     expect(other.status).toBe(403);
     expect(other.text).toContain("could not be checked");
     expect(reached.count).toBe(1);

@@ -3,7 +3,7 @@
  *
  *   1. Static assets at `/assets/pages/*`: only the built folder, only content-hashed files, immutable, no session, and a
  *      path outside the folder refused.
- *   2. The Default tree's layout (`tree-default/`) and the route-module convention (`{ id, path, methods, handler }`),
+ *   2. The layout (the Default tree's `tree-default/` until slice D4; the GOV.UK tree's since) and the route-module convention (`{ id, path, methods, handler }`),
  *      behind the session check and the anti-forgery check, with its three start-up refusals.
  *   3. The client-script bundle: hashed ES modules in the assets folder, resolving `packages/glass-shared`'s source, lowered
  *      to ES2018, no React, no inline script anywhere, and every page's core content in its HTML with scripts off.
@@ -255,47 +255,10 @@ function templatesIn(folder: string): string[] {
     .map((e) => join(e.parentPath, e.name));
 }
 
-describe("the Default tree's layout", () => {
-  it("lives in tree-default/, and the tree's templates are there and nowhere else", () => {
-    const names = templatesIn(join(PAGES, "tree-default")).map((p) => p.slice(PAGES.length + 1));
-    expect(names).toEqual(expect.arrayContaining(["tree-default/layout.njk", "tree-default/home.njk", "tree-default/error.njk"]));
+describe("the layout", () => {
+  it("is the GOV.UK tree's alone (the Default tree is gone, slice D4), and no template lives among the server's views", () => {
+    expect(existsSync(join(PAGES, "tree-default"))).toBe(false);
     expect(templatesIn(join(PAGES, "server", "views"))).toEqual([]);
-  });
-
-  it("has the stylesheet link, lang en-GB, a skip link first, a header with the product name and a sign-out form, a main landmark and no footer", async () => {
-    const { app } = served({ pages: [fixturePage()] });
-    const { cookie, csrf } = await signIn(app);
-    const res = await request(app).get("/_fixture/page").set("Cookie", cookie);
-    expect(res.status).toBe(200);
-    const html = res.text;
-    expect(html).toContain('<html lang="en-GB">');
-    expect(html).toContain('<link rel="stylesheet" href="/assets/pages/pages-ABCD1234.css">');
-    expect(html).toMatch(/<title>Fixture page · OspreyFlow<\/title>/);
-    // The skip link is the first thing in the body, and its target is the main landmark.
-    const body = html.slice(html.indexOf("<body"));
-    expect(body.slice(body.indexOf(">") + 1).trimStart()).toMatch(/^<a [^>]*href="#main"[^>]*>Skip to main content<\/a>/);
-    expect(html).toMatch(/<main id="main"[^>]*>/);
-    expect(html.match(/<main\b/g)).toHaveLength(1);
-    expect(html).not.toMatch(/<footer\b/);
-    // The header carries the product name and a POST sign-out form with this session's token.
-    const header = /<header\b[\s\S]*?<\/header>/.exec(html)?.[0] ?? "";
-    expect(header).toContain("OspreyFlow");
-    expect(header).toMatch(/<form method="post" action="\/session\/sign-out">/);
-    expect(csrfFromPage(header)).toBe(csrf);
-    expect(html.indexOf("<header")).toBeLessThan(html.indexOf("<main"));
-    // The page-data block and the script are the page's own, and the script is a file, never inline code.
-    expect(html).toMatch(/<script type="application\/json" id="page-data" nonce="[^"]+">\{"page":"fixture","rows":2\}<\/script>/);
-    expect(html).toContain('<script type="module" src="/assets/pages/fixture-QWER5678.js"></script>');
-  });
-
-  it("gives a signed-out page (an error) the same frame without a sign-out form", async () => {
-    const { app } = served();
-    const res = await request(app).get("/no/such/page");
-    expect(res.status).toBe(404);
-    expect(res.text).toContain('<html lang="en-GB">');
-    expect(res.text).toContain('href="#main"');
-    expect(res.text).toContain('<link rel="stylesheet" href="/assets/pages/pages-ABCD1234.css">');
-    expect(res.text).not.toContain("/session/sign-out");
   });
 
   it("holds no inline script with code, no style and no handler attribute, in any template or any page it sends", async () => {
@@ -314,7 +277,7 @@ describe("the Default tree's layout", () => {
       ]),
     );
     expect(readFileSync(join(PAGES, "views", "layout.njk"), "utf8")).toMatch(/\{%\s*extends\s+"frame\.njk"\s*%\}/);
-    const templates = [...templatesIn(join(PAGES, "tree-default")), ...govuk, ...templatesIn(FIXTURES)];
+    const templates = [...govuk, ...templatesIn(FIXTURES)];
     expect(templates.length).toBeGreaterThanOrEqual(14);
     for (const path of templates) expect(inlineCode(readFileSync(path, "utf8")), path).toEqual([]);
     const { app } = served({ pages: [fixturePage()] });
@@ -470,7 +433,7 @@ describe("the asset build", () => {
     expect(css).toContain("Atkinson Hyperlegible Next");
     expect(css).not.toMatch(/GDS Transport|govuk/i);
     // No folder of the pages tree holds a stylesheet of its own: the build reads packages/design and copies none of it.
-    const own = [PAGES + "/tree-default", PAGES + "/modules", PAGES + "/server"].flatMap((f) =>
+    const own = [PAGES + "/tree-govuk", PAGES + "/views", PAGES + "/modules", PAGES + "/server"].flatMap((f) =>
       existsSync(f) ? readdirSync(f, { recursive: true }).map(String).filter((n) => n.endsWith(".css")) : [],
     );
     expect(own).toEqual([]);

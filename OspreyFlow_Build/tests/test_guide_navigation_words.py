@@ -231,9 +231,9 @@ def test_an_old_view_word_planted_in_a_moved_client_is_found(tmp_path: Path) -> 
 
 def test_the_glass_s_sources_include_the_pages_roots() -> None:
     """The pages service's templates and modules are on-screen copy too (ADR-152 decision 6; IS5a0 brief item 6): each
-    pages root is read, and the Default tree's own templates are among the sources."""
+    pages root is read, and the GOV.UK tree's own templates are among the sources (the Default tree's went in slice D4)."""
     assert set(PAGES_COPY_ROOTS) <= {p.relative_to(CORE).as_posix() for p in GLASS_ROOTS}
-    assert {"layout.njk", "home.njk", "error.njk"} <= set(glass_sources())
+    assert {"home.njk", "error.njk", "help.njk"} <= set(glass_sources())
 
 
 def test_an_old_view_word_planted_in_a_pages_root_is_found(tmp_path: Path) -> None:

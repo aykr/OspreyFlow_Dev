@@ -59,7 +59,8 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 SPEC_09 = BUILD / "spec" / "09_INGEST_STUDIO.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 FUNCTIONS_TEST = BUILD / "tests" / "glass_trees" / "test_functions_yaml.py"
-PAGE_TEST = PAGES / "test" / "default" / "model-step.test.ts"
+#: The page test: the GOV.UK tree's, the one tree since 0.7.5 (slice D4 deleted the Default tree and its test).
+PAGE_TEST = PAGES / "test" / "govuk" / "model-step.test.ts"
 #: The GOV.UK tree's test of the same page, since slice GS1, its walks and its template.
 GOVUK_PAGE_TEST = PAGES / "test" / "govuk" / "model-step.test.ts"
 GOVUK_PAGE_NAME = "govuk/model-step.test.ts"
@@ -79,13 +80,13 @@ ROUTE = PAGES / "server" / "model.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 PLACES_FILE = PAGES / "server" / "views" / "studioWords.ts"
 WORDS = PAGES / "server" / "views" / "modelWords.ts"
-TEMPLATE = PAGES / "tree-default" / "studio" / "model.njk"
+TEMPLATE = PAGES / "tree-govuk" / "studio" / "model.njk"
 
 SECTION = "## Scenario MS"
 ID = re.compile(r"^MS\d+$")
 PAGE_TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|')(MS\d+): """)
 CONDUIT_NAME = re.compile(r"^(?:async )?def test_(ms\d+)_", re.MULTILINE)
-PAGE_NAME = "model-step.test.ts"
+PAGE_NAME = "govuk/model-step.test.ts"
 CONDUIT_NAME_OF_FILE = "test_model_draft_expected_version.py"
 ROWS_OF_FILE = {PAGE_NAME: "page", CONDUIT_NAME_OF_FILE: "conduit"}
 #: The rows these scenarios name: the Model step's own. `studio-model-proposals` borrowed them until slice IS2d gave it its own
@@ -211,13 +212,13 @@ def problems(
     rows = rows_of(spec_08)
     if not rows:
         return [f"spec/08 has no `{SECTION}` section with scenario rows"]
-    default_test, _, govuk_test = page_test.partition(GOVUK_MARK)
-    on_page, on_conduit = page_titles(default_test), conduit_titles(conduit_test)
+    _, _, govuk_test = page_test.partition(GOVUK_MARK)
+    on_page, on_conduit = page_titles(govuk_test), conduit_titles(conduit_test)
     on_govuk = page_titles(govuk_test)
     for sid, cells in rows.items():
         _, behaviour, source, test, tree = cells
-        if tree != "Default, GOV.UK":
-            found.append(f"{sid} runs on {tree!r}, not on 'Default, GOV.UK'")
+        if tree != "GOV.UK":
+            found.append(f"{sid} runs on {tree!r}, not on 'GOV.UK'")
         if not behaviour:
             found.append(f"{sid} says nothing of the behaviour")
         names = [part.strip("` ") for part in test.split(",") if part.strip("` ")]
@@ -226,13 +227,8 @@ def problems(
             found.append(f"{sid} names the test {name!r}, not {PAGE_NAME!r} or {CONDUIT_NAME_OF_FILE!r}")
         elif sid not in (on_page if name == PAGE_NAME else on_conduit):
             found.append(f"{sid} names {name}, which has no test titled {sid}")
-        # A page row runs on both trees and names both page tests (slice GS1); a Conduit row names the Conduit's test alone.
-        if name == PAGE_NAME:
-            if names[1:] != [GOVUK_PAGE_NAME]:
-                found.append(f"{sid} names {names!r}, not the page tests of both trees")
-            elif sid not in on_govuk:
-                found.append(f"{sid} names {GOVUK_PAGE_NAME}, which has no test titled {sid}")
-        elif len(names) != 1:
+        # A page row names the GOV.UK page test alone (the one tree since slice D4); a Conduit row the Conduit's test alone.
+        if len(names) != 1:
             found.append(f"{sid} names {names!r}: a Conduit row names the Conduit's test alone")
         if source.startswith(NONE_PREFIX):
             if sid not in PAGE_ONLY:
@@ -331,7 +327,7 @@ def real() -> Inputs:
     words = {path.name: read(path) for path in (WORDS, TEMPLATE) if path.is_file()}
     if GOVUK_TEMPLATE.is_file():
         words[GOVUK_KEY] = read(GOVUK_TEMPLATE)
-    page_test = (read(PAGE_TEST) if PAGE_TEST.is_file() else "") + GOVUK_MARK + (
+    page_test = GOVUK_MARK + (  # the one page test, the GOV.UK tree's (slice D4)
         read(GOVUK_PAGE_TEST) if GOVUK_PAGE_TEST.is_file() else ""
     )
     conduit_test = read(CONDUIT_TEST) if CONDUIT_TEST.is_file() else ""
@@ -352,10 +348,9 @@ def test_every_scenario_has_a_test_and_back() -> None:
     spec_08, _, page_test, conduit_test, *_ = real()
     assert PAGE_TEST.is_file(), "the page test is missing"
     assert CONDUIT_TEST.is_file(), "the Conduit test is missing"
-    default_test, _, govuk_test = page_test.partition(GOVUK_MARK)
-    assert set(rows_of(spec_08)) == page_titles(default_test) | conduit_titles(conduit_test)
-    assert not page_titles(default_test) & conduit_titles(conduit_test)
-    assert page_titles(govuk_test) == page_titles(default_test), "the GOV.UK file has the Default file's page cases"
+    _, _, govuk_test = page_test.partition(GOVUK_MARK)
+    assert set(rows_of(spec_08)) == page_titles(govuk_test) | conduit_titles(conduit_test)
+    assert not page_titles(govuk_test) & conduit_titles(conduit_test)
 
 
 def test_every_row_cites_words_that_are_in_the_source() -> None:
@@ -445,7 +440,7 @@ def test_a_page_test_renamed_is_caught() -> None:
     changed = re.sub(r'it\(\s*"MS12: ', 'it("dropped: ', page_test)
     assert changed != page_test
     found = problems(spec_08, spec_09, changed, conduit_test, sources, functions, words)
-    assert any("MS12 names model-step.test.ts, which has no test titled MS12" in p for p in found)
+    assert any("MS12 names govuk/model-step.test.ts, which has no test titled MS12" in p for p in found)
 
 
 def test_a_conduit_test_renamed_is_caught() -> None:
@@ -501,10 +496,10 @@ def test_a_row_may_claim_no_source_only_where_the_tests_alone_have_the_duty() ->
 
 def test_a_row_on_another_tree_is_caught() -> None:
     spec_08, spec_09, page_test, conduit_test, sources, functions, words = planted()
-    changed = re.sub(r"(\| MS1 \|[^\n]*\|) Default, GOV\.UK \|", r"\1 Default |", spec_08)
+    changed = re.sub(r"(\| MS1 \|[^\n]*\|) GOV\.UK \|", r"\1 Default |", spec_08)
     assert changed != spec_08
     found = problems(changed, spec_09, page_test, conduit_test, sources, functions, words)
-    assert any("MS1 runs on 'Default', not on 'Default, GOV.UK'" in p for p in found)
+    assert any("MS1 runs on 'Default', not on 'GOV.UK'" in p for p in found)
 
 
 @pytest.mark.parametrize(
@@ -717,13 +712,12 @@ def test_the_page_s_own_route_is_listed_once() -> None:
     assert route_problems({"routes": [*inputs()["routes"], PATH]})
 
 
-def test_a_page_row_naming_only_the_default_test_is_caught() -> None:
+def test_a_page_row_naming_two_tests_is_caught() -> None:
     spec_08, spec_09, page_test, conduit_test, sources, functions, words = planted()
-    changed = spec_08.replace("| `model-step.test.ts`, `govuk/model-step.test.ts` | Default, GOV.UK |",
-                              "| `model-step.test.ts` | Default, GOV.UK |", 1)
+    changed = spec_08.replace("| `govuk/model-step.test.ts` | GOV.UK |", "| `govuk/model-step.test.ts`, `model-step.test.ts` | GOV.UK |", 1)
     assert changed != spec_08
     found = problems(changed, spec_09, page_test, conduit_test, sources, functions, words)
-    assert any("not the page tests of both trees" in p for p in found), found
+    assert any("a Conduit row names the Conduit's test alone" in p or "names [" in p for p in found), found
 
 
 def test_a_govuk_case_removed_is_caught() -> None:

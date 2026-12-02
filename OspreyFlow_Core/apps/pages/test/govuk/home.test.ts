@@ -35,6 +35,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { loadConfig } from "../../server/config.js";
 
 type Conforms<R, S> = R extends S ? true : never;
 export const HM1_STUB_CONFORMS: [Conforms<typeof Real.HOME_CARD_WORDS, typeof Stub.HOME_CARD_WORDS>, Conforms<typeof Real.whenLabel, typeof Stub.whenLabel>] = [true, true];
@@ -91,7 +92,7 @@ interface World {
   conduit: Fixture;
 }
 
-async function world(rights: string[], options: { refuse?: string[]; fail?: string[]; tree?: "govuk" | "default" } = {}): Promise<World> {
+async function world(rights: string[], options: { refuse?: string[]; fail?: string[]; tree?: "govuk" } = {}): Promise<World> {
   const token = bearer();
   const conduit = await homeConduit(token, rights, options);
   fixtures.push(conduit);
@@ -202,14 +203,6 @@ describe("the GOV.UK Home", () => {
     expect([...counts.values()].every((n) => n <= 2)).toBe(true);
   });
 
-  it("HO8: the Default tree's / is unchanged, and reads nothing", async () => {
-    const w = await world(["investigate"], { tree: "default" });
-    const res = await home(w);
-    expect(res.status).toBe(200);
-    expect(cardsOf(res.text)).toEqual([]);
-    expect(pageCalls(w)).toEqual([]);
-  });
-
   it("HO9: every card's way in is a plain link; the page needs no script and holds no control of its own", async () => {
     const w = await world(["investigate", "manage_people"]);
     const main = mainOf((await home(w)).text);
@@ -217,5 +210,12 @@ describe("the GOV.UK Home", () => {
     const cards = cardsOf(`<main>${main}</main>`);
     expect(cards.length).toBe(2);
     expect(cards.every((c) => c.href !== undefined)).toBe(true);
+  });
+});
+
+describe("one tree (0.7.5, slice D4)", () => {
+  it("HO8: there is one tree: the Default tree is gone, and a service asked for it refuses to start, in words", () => {
+    expect(() => loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48), OSPREY_PAGES_TREE: "default" })).toThrow(/the Default tree was removed in 0\.7\.5/);
+    expect(loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48) }).tree).toBe("govuk");
   });
 });

@@ -16,11 +16,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-#: ADR-138 decision 1: a theme is an `appearance.brand` value.
-THEMES = {
-    "ospreyflow": "The base OspreyFlow look",
+#: The `appearance.brand` values a deployment may set. `ospreyflow` is the GOV.UK pages without the
+#: GOV.UK identity (the crown, the logotype and the typeface): since 0.7.5 there is one design system
+#: and one tree of pages (slices D2 and D4), so the brand no longer chooses a look.
+BRANDS = {
+    "ospreyflow": "The GOV.UK Design System, without the GOV.UK identity",
     "govuk": "The GOV.UK Design System, for a service on a gov.uk domain only",
 }
+#: ADR-138 decision 1: a starter's theme is an `appearance.brand` value. Since 0.7.5 (slice D4; the
+#: owner's ruling F3 of 1 December 2026, one design system) the starters are the GOV.UK ones alone:
+#: the default look's (`ospreyflow-<domain>`) are gone.
+THEMES = {"govuk": BRANDS["govuk"]}
 #: The phases a GOV.UK service may be in (`appearance.phase`).
 PHASES = ("alpha", "beta", "live", "none")
 #: The phase a GOV.UK starter offers first: a newly installed service is not yet live.

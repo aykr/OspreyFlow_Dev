@@ -134,7 +134,7 @@ interface Env {
 
 interface WorldOptions {
   reader?: string;
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
   unknownBearer?: boolean;
   answers_over?: Partial<Record<Route, Canned>>;
@@ -152,7 +152,7 @@ async function signedIn(app: Express): Promise<{ cookie: string; csrf: string }>
   return { cookie, csrf: csrfFromPage(home.text) };
 }
 
-function appFor(tokens: string[], conduitUrl: string, tree: "govuk" | "default" = "govuk"): Express {
+function appFor(tokens: string[], conduitUrl: string, tree: "govuk" = "govuk"): Express {
   let next = 0;
   return createApp({
     store: new MemorySessionStore({ clock: testClock() }),
@@ -868,11 +868,7 @@ describe("the census and the strict reader", () => {
 });
 
 describe("the trees and the lists", () => {
-  it("PQ21: the GOV.UK tree serves the page and the Default tree does not; the route list holds it; the row keeps an empty route", async () => {
-    const e = await world({ tree: "default" });
-    const res = await getAs(e, builderOf());
-    expect(res.status).toBe(404);
-    expect(calls(e.conduit)).toEqual([]);
+  it("PQ21: the GOV.UK tree serves the page; the route list holds it; the row keeps an empty route", async () => {
     expect(read(PAGES_DIR, "tree-govuk", "routes.yaml")).toMatch(/^ {2}- \/cases\/patterns$/m);
     const functions = read(PAGES_DIR, "FUNCTIONS.yaml");
     expect(/- id: query-builder\n(?: {4}.*\n)*? {4}route: ""/.test(functions)).toBe(true);

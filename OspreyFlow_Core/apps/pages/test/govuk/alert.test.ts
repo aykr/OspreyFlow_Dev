@@ -74,7 +74,7 @@ interface Person {
   get(path: string): ReturnType<ReturnType<typeof request>["get"]>;
 }
 
-async function world(): Promise<{ conduit: GoldenConduit; as(reader: Who, tree?: "govuk" | "default"): Promise<Person> }> {
+async function world(): Promise<{ conduit: GoldenConduit; as(reader: Who, tree?: "govuk"): Promise<Person> }> {
   const conduit = await goldenConduit(ROUTES, Object.fromEntries(goldenReaders(ROUTES).map((r) => [r, `tok-${r}-${randomBytes(12).toString("hex")}`])));
   stops.push(() => conduit.stop());
   return {
@@ -457,13 +457,6 @@ describe("an alert's own page (the govuk tree)", () => {
     const listed = [...read("tree-govuk", "routes.yaml").matchAll(/^\s+-\s+(\S+)\s*$/gm)].map((m) => m[1]);
     expect(listed.filter((r) => r === "/alerts")).toEqual(["/alerts"]);
     expect(PAGES.filter((page) => page.path === "/alerts").map((page) => [page.id, page.trees, [...page.methods]])).toEqual([["alert-detail", ["govuk"], ["GET", "POST"]]]);
-    const w = await world();
-    const other = await w.as("official-analyst", "default");
-    const here = await other.get(pageUrl(CLAIMED));
-    expect(here.status).toBe(404);
-    expect(sameFor(here.text, other.signed.csrf)).toBe(sameFor((await other.get(NOWHERE)).text, other.signed.csrf));
-    expect((await other.get(`/alerts/${CLAIMED}`)).status).toBe(404);
-    expect(w.conduit.calls).toEqual([]);
     const { ALERT_WORDS, CLOSING_REASON_WORDS } = await import("../../server/views/alertWords.js");
     // The closing reasons are the shared table's, key by key, so the two trees never name one close in two ways.
     expect(CLOSING_REASON_WORDS).toEqual(CLOSING_REASONS);

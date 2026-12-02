@@ -1,4 +1,7 @@
 /**
+ * Moved here from `test/default/` when the Default tree was deleted (0.7.5 slice D4), and run on the GOV.UK tree, its markup the GOV.UK
+ * tree's: the same behaviour, the same Releases module.
+ *
  * The Releases page's upload reader, from the browser's side (slice IS5a): what a form that is not proven is never allowed to
  * do. Complements `studio-releases.test.ts` SR12, whose forms always carry fields: these are the forms an attacker would send,
  * a file with no fields at all, and a proof that arrives after a file. Each shows the layer that refuses it (rule 15: the same

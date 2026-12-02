@@ -1,4 +1,4 @@
-"""Scenario DM: the Studio's dataset map as a server-rendered page, Default tree (slice IS3; ADR-152
+"""Scenario DM: the Studio's dataset map as a server-rendered page, the GOV.UK tree since 0.7.5 slice D4 (slice IS3; ADR-152
 decision 12, "each rebuilt screen's acceptance scenario is written first"), and the order pipelines run in
 (slice IS6a, 24 November 2026: the owner's rulings on the IS6 draft; `spec/08` DM2 and DM11 to DM14 are changed with the
 spec, DM15 to DM24 are new).
@@ -61,7 +61,8 @@ SPEC_08 = BUILD / "spec" / "08_ACCEPTANCE_SCENARIOS.md"
 SPEC_09 = BUILD / "spec" / "09_INGEST_STUDIO.md"
 FUNCTIONS = PAGES / "FUNCTIONS.yaml"
 FUNCTIONS_TEST = BUILD / "tests" / "glass_trees" / "test_functions_yaml.py"
-PAGE_TEST = PAGES / "test" / "default" / "dataset-map.test.ts"
+#: The page test: the GOV.UK tree's, the one tree since 0.7.5 (slice D4 deleted the Default tree and its test).
+PAGE_TEST = PAGES / "test" / "govuk" / "dataset-map.test.ts"
 #: The GOV.UK tree's test of the same page, since slice GS2, and its walks.
 GOVUK_PAGE_TEST = PAGES / "test" / "govuk" / "dataset-map.test.ts"
 GOVUK_PAGE_TEST_NAME = "govuk/dataset-map.test.ts"
@@ -92,7 +93,7 @@ PATH = "/studio/dataset-map"
 ROUTE = PAGES / "server" / "datasetMap.ts"
 PAGE_LIST = PAGES / "server" / "pageList.ts"
 WORDS = PAGES / "server" / "views" / "datasetMapWords.ts"
-TEMPLATE = PAGES / "tree-default" / "studio" / "dataset-map.njk"
+TEMPLATE = PAGES / "tree-govuk" / "studio" / "dataset-map.njk"
 
 SECTION = "## Scenario DM"
 ID = re.compile(r"^DM\d+$")
@@ -274,16 +275,14 @@ def problems(
             if not cited(source):
                 found.append(f"{sid} cites no source")
             continue
-        if tree != "Default, GOV.UK":
-            found.append(f"{sid} runs on {tree!r}, not on 'Default, GOV.UK'")
+        if tree != "GOV.UK":
+            found.append(f"{sid} runs on {tree!r}, not on 'GOV.UK'")
         if not behaviour:
             found.append(f"{sid} says nothing of the behaviour")
         names = [part.strip("` ") for part in page.split(",") if part.strip("` ")]
-        if names != [PAGE_TEST_NAME, GOVUK_PAGE_TEST_NAME]:
-            found.append(f"{sid} names the page tests {names!r}, not {[PAGE_TEST_NAME, GOVUK_PAGE_TEST_NAME]!r}")
+        if names != [GOVUK_PAGE_TEST_NAME]:
+            found.append(f"{sid} names the page tests {names!r}, not {[GOVUK_PAGE_TEST_NAME]!r}")
         else:
-            if sid not in titled:
-                found.append(f"{sid} names {PAGE_TEST_NAME}, which has no test titled {sid}")
             if sid not in govuk_titled:
                 found.append(f"{sid} names {GOVUK_PAGE_TEST_NAME}, which has no test titled {sid}")
         if source.startswith(NONE_PREFIX):
@@ -567,7 +566,7 @@ def test_a_page_test_renamed_is_caught() -> None:
     changed = re.sub(r'it\(\s*"DM8: ', 'it("dropped: ', page_test)
     assert changed != page_test
     found = problems(spec_08, spec_09, changed, sources, functions, words)
-    assert any("DM8 names dataset-map.test.ts, which has no test titled DM8" in p for p in found)
+    assert any("DM8 names govuk/dataset-map.test.ts, which has no test titled DM8" in p for p in found)
 
 
 def test_cited_words_that_are_not_in_the_source_are_caught() -> None:
@@ -600,10 +599,10 @@ def test_a_row_may_claim_no_source_only_where_the_page_alone_has_the_duty() -> N
 
 def test_a_row_on_another_tree_is_caught() -> None:
     spec_08, spec_09, page_test, sources, functions, words = planted()
-    changed = re.sub(r"(\| DM1 \|[^\n]*\|) Default, GOV\.UK \|", r"\1 Default |", spec_08)
+    changed = re.sub(r"(\| DM1 \|[^\n]*\|) GOV\.UK \|", r"\1 Default |", spec_08)
     assert changed != spec_08
     found = problems(changed, spec_09, page_test, sources, functions, words)
-    assert any("DM1 runs on 'Default', not on 'Default, GOV.UK'" in p for p in found)
+    assert any("DM1 runs on 'Default', not on 'GOV.UK'" in p for p in found)
 
 
 def test_spec_09_without_the_stored_order_sentence_is_caught() -> None:
@@ -827,10 +826,9 @@ def test_the_page_s_own_route_is_listed_once() -> None:
     assert route_problems({"routes": [*inputs()["routes"], PATH]})
 
 
-def test_a_row_naming_only_the_default_test_is_caught() -> None:
+def test_a_row_naming_another_test_is_caught() -> None:
     spec_08, spec_09, page_test, sources, functions, words = planted()
-    changed = spec_08.replace("| `dataset-map.test.ts`, `govuk/dataset-map.test.ts` | Default, GOV.UK |",
-                              "| `dataset-map.test.ts` | Default, GOV.UK |", 1)
+    changed = spec_08.replace("| `govuk/dataset-map.test.ts` | GOV.UK |", "| `dataset-map.test.ts` | GOV.UK |", 1)
     assert changed != spec_08
     assert any("names the page tests ['dataset-map.test.ts']" in p
                for p in problems(changed, spec_09, page_test, sources, functions, words))

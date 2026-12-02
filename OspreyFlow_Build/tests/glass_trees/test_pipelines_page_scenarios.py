@@ -27,7 +27,7 @@ an in-memory copy of what it read; it never writes into the repository. The file
 cites (today `OspreyFlow_Build/spec/{00_ARCHITECTURE.md,02_GLASS_FRONTEND.md,06_DECISIONS.md,09_INGEST_STUDIO.md}`,
 `OspreyFlow_Build/spec/ingest_studio_redesign/INGEST_STUDIO_REDESIGN_BRIEF_v2.md`, and under `OspreyFlow_Core`: `apps/workspace/src/ingest/dag/{PipelineCanvas.tsx,pipelineLayout.ts}`, `services/api/{app.py,studio_recipes.py}`,
 `apps/pages/server/{plainName.ts,pages.ts}`, `apps/pages/server/views/{datasetMapWords.ts,studioWords.ts}`), and under
-`OspreyFlow_Core/apps/pages`: `FUNCTIONS.yaml`, `tree-govuk/{routes.yaml,pipelines.njk}`, `tree-default/studio/pipelines.njk`,
+`OspreyFlow_Core/apps/pages`: `FUNCTIONS.yaml`, `tree-govuk/{routes.yaml,pipelines.njk}`, (and until slice D4 `tree-default/studio/pipelines.njk`),
 `server/{pipelines.ts,pageList.ts}`, `server/views/pipelinesWords.ts`, `test/default/pipelines.test.ts`,
 `keyboard/studio-pipelines.spec.ts`, `test/govuk/keyboard/pipelines.spec.ts`, `test/govuk/scripts-off/pipelines.spec.ts`.
 
@@ -60,17 +60,15 @@ SECTION = "## Scenario PP"
 SPEC_09_HEADING = "### 1.4 The Pipelines page"
 ROW = "studio-pipelines-place"
 ROUTE = "/studio/pipelines"
-BOTH = "Default and GOV.UK"
+BOTH = "GOV.UK"  # the one tree since 0.7.5 (slice D4)
 
 #: The tests a row may name, by the name it cites.
 TESTS = {
-    "pipelines.test.ts": PAGES / "test" / "default" / "pipelines.test.ts",
-    "keyboard/studio-pipelines.spec.ts": PAGES / "keyboard" / "studio-pipelines.spec.ts",
+    "govuk/pipelines.test.ts": PAGES / "test" / "govuk" / "pipelines.test.ts",
     "govuk/keyboard/pipelines.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "pipelines.spec.ts",
     "govuk/scripts-off/pipelines.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "pipelines.spec.ts",
 }
 TEMPLATES = {
-    "tree-default/studio/pipelines.njk": PAGES / "tree-default" / "studio" / "pipelines.njk",
     "tree-govuk/pipelines.njk": PAGES / "tree-govuk" / "pipelines.njk",
 }
 SERVER_FILES = {
@@ -83,22 +81,20 @@ TITLE = re.compile(r"""\b(?:it|test)\(\s*(?:"|'|`)((?:PP|PPK|PPO)\d+): """)
 
 #: What each behaviour of the page is, by id, with the test that proves it and the tree it runs on.
 BRIEF: dict[str, tuple[str, str, str]] = {
-    "PP1": ("the list of the reader's pipelines for a dataset, no count", "pipelines.test.ts", BOTH),
-    "PP2": ("a pipeline's steps in order, left to right, each with its kind and name", "pipelines.test.ts", BOTH),
-    "PP3": ("the steps joined by a line for each join, and the same said in words", "pipelines.test.ts", BOTH),
-    "PP4": ("the steps from the pipeline's own read, and no setting or governance of it", "pipelines.test.ts", BOTH),
-    "PP5": ("a keyboard path to every step, and nothing needs a script", "pipelines.test.ts", BOTH),
-    "PP6": ("read-only: no edit, test or deploy; the way to the workspace", "pipelines.test.ts", BOTH),
-    "PP7": ("asked of the Conduit as the person, reads only", "pipelines.test.ts", BOTH),
-    "PP8": ("no such pipeline and not allowed: the same words, status and page", "pipelines.test.ts", BOTH),
-    "PP9": ("the list refused with no name or count of what is hidden", "pipelines.test.ts", BOTH),
-    "PP10": ("a failed or unreadable read said, never drawn as empty", "pipelines.test.ts", BOTH),
-    "PP11": ("no pipeline, and no steps, said in words", "pipelines.test.ts", BOTH),
-    "PP12": ("an identifier that is not a plain name never sent on", "pipelines.test.ts", BOTH),
-    "PP13": ("each tree serves it behind sign-in, GET alone, with a way to it", "pipelines.test.ts", BOTH),
-    "PP14": ("every check red against a planted fault", "pipelines.test.ts", "Default"),
-    "PPK1": ("the Default tree's keyboard walk to every step", "keyboard/studio-pipelines.spec.ts", "Default"),
-    "PPO1": ("the same with scripts switched off", "keyboard/studio-pipelines.spec.ts", "Default"),
+    "PP1": ("the list of the reader's pipelines for a dataset, no count", "govuk/pipelines.test.ts", BOTH),
+    "PP2": ("a pipeline's steps in order, left to right, each with its kind and name", "govuk/pipelines.test.ts", BOTH),
+    "PP3": ("the steps joined by a line for each join, and the same said in words", "govuk/pipelines.test.ts", BOTH),
+    "PP4": ("the steps from the pipeline's own read, and no setting or governance of it", "govuk/pipelines.test.ts", BOTH),
+    "PP5": ("a keyboard path to every step, and nothing needs a script", "govuk/pipelines.test.ts", BOTH),
+    "PP6": ("read-only: no edit, test or deploy; the way to the workspace", "govuk/pipelines.test.ts", BOTH),
+    "PP7": ("asked of the Conduit as the person, reads only", "govuk/pipelines.test.ts", BOTH),
+    "PP8": ("no such pipeline and not allowed: the same words, status and page", "govuk/pipelines.test.ts", BOTH),
+    "PP9": ("the list refused with no name or count of what is hidden", "govuk/pipelines.test.ts", BOTH),
+    "PP10": ("a failed or unreadable read said, never drawn as empty", "govuk/pipelines.test.ts", BOTH),
+    "PP11": ("no pipeline, and no steps, said in words", "govuk/pipelines.test.ts", BOTH),
+    "PP12": ("an identifier that is not a plain name never sent on", "govuk/pipelines.test.ts", BOTH),
+    "PP13": ("each tree serves it behind sign-in, GET alone, with a way to it", "govuk/pipelines.test.ts", BOTH),
+    "PP14": ("every check red against a planted fault", "govuk/pipelines.test.ts", BOTH),
     "PPK2": ("the GOV.UK tree's keyboard walk to every step", "govuk/keyboard/pipelines.spec.ts", "GOV.UK"),
     "PPO2": ("the same with scripts switched off", "govuk/scripts-off/pipelines.spec.ts", "GOV.UK"),
 }
@@ -304,7 +300,7 @@ def registration_problems(data: dict[str, Any]) -> list[str]:
     # list and the pages that name the tree in step).
     if data["routes"].count(ROUTE) != 1:
         found.append(f"the GOV.UK route list holds {ROUTE} {data['routes'].count(ROUTE)} times, not once")
-    for name in ("studioPipelines", "studioPipelinesGovuk"):
+    for name in ("studioPipelinesGovuk",):
         if not re.search(rf"^  {name},$", data["page_list"], re.M):
             found.append(f"pageList.ts does not list {name}")
     server = data["server"]["server/pipelines.ts"]
@@ -450,9 +446,9 @@ def _row(data: dict[str, Any]) -> dict[str, str]:
             lambda d: d.update(spec_08="\n".join(x for x in d["spec_08"].splitlines() if not x.startswith("| PP8 |"))),
             "spec/08 does not have PP8",
         ),
-        (_replace("tests", "pipelines.test.ts", "`PP9: ", "`dropped: "), "PP9 names pipelines.test.ts, which has no test titled PP9"),
+        (_replace("tests", "govuk/pipelines.test.ts", "`PP9: ", "`dropped: "), "PP9 names govuk/pipelines.test.ts, which has no test titled PP9"),
         (
-            _append("tests", "pipelines.test.ts", '\nit("PP99: a case of no scenario", () => {});\n'),
+            _append("tests", "govuk/pipelines.test.ts", '\nit("PP99: a case of no scenario", () => {});\n'),
             "has a test for PP99, which spec/08 does not give it",
         ),
         (
@@ -478,7 +474,7 @@ def _row(data: dict[str, Any]) -> dict[str, str]:
             "tree-govuk/pipelines.njk reads a step's settings",
         ),
         (
-            _append("templates", "tree-default/studio/pipelines.njk", '<button type="button">Deploy</button>\n'),
+            _append("templates", "tree-govuk/pipelines.njk", '<button type="button">Deploy</button>\n'),
             "has a control that writes or edits",
         ),
         (
@@ -514,7 +510,7 @@ def test_a_template_that_unescapes_words_or_states_a_count_is_caught(template: s
 def test_a_row_that_claims_no_source_where_it_may_not_is_caught() -> None:
     data = inputs()
     changed = re.sub(
-        r"(\| PP8 \| [^\n]*?) \| [^|\n]* \| `pipelines\.test\.ts` \|",
+        r"(\| PP8 \| [^\n]*?) \| [^|\n]* \| `govuk/pipelines\.test\.ts` \|",
         r"\1 | none: this cites nothing at all, for no good reason at all | `pipelines.test.ts` |",
         data["spec_08"],
     )

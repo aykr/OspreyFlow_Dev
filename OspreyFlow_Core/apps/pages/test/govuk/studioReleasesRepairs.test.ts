@@ -1,4 +1,7 @@
 /**
+ * Moved here from `test/default/` when the Default tree was deleted (0.7.5 slice D4), and run on the GOV.UK tree, its markup the GOV.UK
+ * tree's: the same behaviour, the same Releases module.
+ *
  * Releases, round 2 of slice IS5a: four things the first round's tests did not press. Each case below presses a control as a
  * browser does, by sending only the fields the form itself would send, so a control that works only beside another is shown.
  *
@@ -111,7 +114,7 @@ describe("Releases: replace my draft, pressed as a browser presses it", () => {
     expect(imports(w).at(-1)?.query.get("replace_own_draft")).toBe("3");
     expect(textOf(second.text)).toContain("Would write Wing phone calls as the draft, in place of the one open now.");
     expect(importButton(second.text)).not.toMatch(/\bdisabled\b/);
-    expect(second.text).toMatch(/<input type="checkbox" name="replace" value="1"[^>]* checked/);
+    expect(second.text).toMatch(/<input [^>]*type="checkbox" name="replace" value="1"[^>]* checked/);
   });
 
   it("the replace button with the box ticked first does the same, once, with no field sent twice", async () => {
@@ -128,7 +131,7 @@ describe("Releases: replace my draft, pressed as a browser presses it", () => {
     const third = await send(w, pressed(second.text, "Check the release", { form: /^(?![^>]*studio-replace)/ }));
     expect(imports(w).at(-1)?.query.get("dry_run")).toBe("true");
     expect(imports(w).at(-1)?.query.get("replace_own_draft")).toBe("3");
-    expect(third.text).toMatch(/<input type="checkbox" name="replace" value="1"[^>]* checked/);
+    expect(third.text).toMatch(/<input [^>]*type="checkbox" name="replace" value="1"[^>]* checked/);
     expect(importButton(third.text)).not.toMatch(/\bdisabled\b/);
     await send(w, pressed(third.text, "Import as drafts"));
     expect(imports(w).at(-1)?.query.get("replace_own_draft")).toBe("3");
@@ -141,7 +144,7 @@ describe("Releases: replace my draft, pressed as a browser presses it", () => {
     const again = await send(w, pressed(confirmed.text, "Check again", { form: /id="studio-replace"/, ticked: false }));
     expect(imports(w).at(-1)?.query.has("replace_own_draft")).toBe(false);
     expect(importButton(again.text)).toMatch(/\bdisabled\b/);
-    expect(again.text).not.toMatch(/<input type="checkbox" name="replace" value="1"[^>]* checked/);
+    expect(again.text).not.toMatch(/<input [^>]*type="checkbox" name="replace" value="1"[^>]* checked/);
   });
 });
 
@@ -149,7 +152,7 @@ describe("Releases: the rights tip beside every disabled import control", () => 
   it("a person without Edit pipelines sees the tip, and each of the four controls points at it and is disabled", async () => {
     const w = await make(person({ rights: ["edit_target_model", "publish_pipelines"] }));
     const res = await w.get(PAGE);
-    expect(res.text).toMatch(/<span id="why-import"[^>]*data-why-not[^>]*>You need Edit pipelines\. Ask an administrator to give it to you\.<\/span>/);
+    expect(res.text).toMatch(/<p id="why-import"[^>]*data-why-not[^>]*>You need Edit pipelines\. Ask an administrator to give it to you\.<\/p>/);
     const controls = [
       /<input\b[^>]*type="file"[^>]*>/.exec(res.text)?.[0],
       /<button\b[^>]*>\s*Read the folder\s*<\/button>/.exec(res.text)?.[0],

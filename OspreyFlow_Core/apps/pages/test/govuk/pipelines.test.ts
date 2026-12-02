@@ -1,13 +1,13 @@
 /**
- * The Studio's Pipelines page, read-only, as a server-rendered page of both trees (slice IS4a; ADR-140 Amendment 22 item 1; ADR-152
+ * The Studio's Pipelines page, read-only, as a server-rendered page (slice IS4a; moved here from `test/default/` when the Default
+ * tree was deleted, 0.7.5 slice D4, its GOV.UK cases kept; ADR-140 Amendment 22 item 1; ADR-152
  * decisions 6, 7, 12 and 13; FUNCTIONS row `studio-pipelines-place`; scenario PP of `spec/08_ACCEPTANCE_SCENARIOS.md`):
  *
  *   GET  /studio/pipelines?case=<case>                      the pipelines that load the case's dataset
  *   GET  /studio/pipelines?case=<case>&pipeline=<pipeline>  one pipeline's steps, in order, left to right
  *
- * Each case's id is a scenario, and `tests/glass_trees/test_pipelines_page_scenarios.py` holds the two in step. A case that is not
- * about one tree runs on both: the Default tree's page stands in the Studio's frame; the GOV.UK tree's stands on its own, because that
- * tree has no Studio frame yet.
+ * Each case's id is a scenario, and `tests/glass_trees/test_pipelines_page_scenarios.py` holds the two in step. The GOV.UK tree's page
+ * stands on its own.
  *
  * Which test fails if the invariant is broken (rule 12):
  *  - a pipeline of the reader's missing from the list, another dataset's or a previous version in it, a count          -> PP1, PP9
@@ -39,7 +39,7 @@ import type { World } from "../support/studioWorld.js";
 import { FRAME_READS } from "../support/frameRead.js";
 import { request } from "../support/http.js";
 
-const TREES = ["default", "govuk"] as const;
+const TREES = ["govuk"] as const;
 type Tree = (typeof TREES)[number];
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -60,8 +60,6 @@ const PATH = "/studio/pipelines";
 const LIST = `${PATH}?case=${CASE_ID}`;
 const one = (id: string): string => `${LIST}&pipeline=${encodeURIComponent(id)}`;
 
-const LIST_REFUSED = "The list of pipelines is not available to you: it needs rights you do not hold, or the dataset is not one of yours.";
-const ONE_REFUSED = "This pipeline is not available to you: it needs rights you do not hold, or it is not one of this dataset's pipelines.";
 const NOT_FOUND = "That page could not be found.";
 const LIST_UNREADABLE = "The pipelines of this dataset could not be read just now. Try again in a few minutes.";
 const ONE_UNREADABLE = "This pipeline could not be read just now. Try again in a few minutes.";
@@ -113,10 +111,9 @@ const PREVIOUS = recipe({ recipe_id: "r-previous", label: "HIDDEN-PREVIOUS-NAME"
 
 const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
 
-/** What this page draws: the Studio's place block on the Default tree, the main landmark on the GOV.UK tree. */
-function placeOf(tree: Tree, html: string): string {
-  const pattern = tree === "default" ? /<div class="studio-place">([\s\S]*?)<\/div>\s*<\/main>/ : /<main\b[^>]*>([\s\S]*?)<\/main>/;
-  return pattern.exec(strip(html))?.[1] ?? "";
+/** What this page draws: the main landmark. */
+function placeOf(_tree: Tree, html: string): string {
+  return /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(strip(html))?.[1] ?? "";
 }
 
 interface Row {
@@ -199,14 +196,13 @@ function joinsOf(html: string): Join[] {
 /** On the GOV.UK tree a step is a link to the same pipeline with that step's drawer open (slice IS4b), not to its own place. */
 const DRAWER_LINK = /^\/studio\/pipelines\?case=[^"#&]+&amp;pipeline=[^"#&]+&amp;step=[A-Za-z0-9._%-]+#drawer$/;
 
-function drawingProblems(html: string, css: string = CSS, tree: Tree = "default"): string[] {
+function drawingProblems(html: string, css: string = CSS): string[] {
   const found: string[] = [];
   const steps = stepsOf(html);
   if (steps.length === 0) return ["there is no ordered list of steps"];
   steps.forEach((step, i) => {
     if (step.anchor !== `step-${i + 1}`) found.push(`step ${i + 1} has the id ${step.anchor}`);
-    if (tree === "default" && step.href !== `#${step.anchor}`) found.push(`step ${i + 1} is not a link to itself, so a keyboard has no stop on it`);
-    if (tree === "govuk" && !DRAWER_LINK.test(step.href)) found.push(`step ${i + 1} is not a link to its drawer, so a keyboard has no stop on it`);
+    if (!DRAWER_LINK.test(step.href)) found.push(`step ${i + 1} is not a link to its drawer, so a keyboard has no stop on it`);
     if (step.number !== `Step ${i + 1}`) found.push(`step ${i + 1} is numbered ${JSON.stringify(step.number)}`);
     if (step.kind === "") found.push(`step ${i + 1} says no kind`);
     if (step.name === "") found.push(`step ${i + 1} says no name`);
@@ -393,13 +389,12 @@ describe("one pipeline's page", () => {
       expect(drawingProblems(place, CSS, tree)).toEqual([]);
       // On the GOV.UK tree each step's stop opens its drawer (slice IS4b); on the Default tree it is the step's own place.
       const stops = [...place.matchAll(/<a class="pipeline-step"[^>]*\bhref="([^"]+)"/g)].map((m) => m[1]);
-      expect(stops).toEqual(stepsOf(place).map((s, i) => (tree === "govuk" ? s.href : `#step-${i + 1}`)));
-      if (tree === "govuk") expect(stops.every((href) => DRAWER_LINK.test(href ?? ""))).toBe(true);
+      expect(stops).toEqual(stepsOf(place).map((s) => s.href));
+      expect(stops.every((href) => DRAWER_LINK.test(href ?? ""))).toBe(true);
       // No tab stop of its own: on the GOV.UK tree a fragment's target (a step's place, the drawer) is focusable, tabindex -1,
       // so that the browser gives it focus when the address names it and Tab goes on from there (slice IS4b); nothing else is.
       const focusable = [...place.matchAll(/<[a-z]+\b([^>]*)\btabindex="([^"]*)"/g)];
-      expect(focusable.every((m) => tree === "govuk" && m[2] === "-1" && /\bid="[^"]+"/.test(m[1] ?? ""))).toBe(true);
-      if (tree === "default") expect(place).not.toContain("tabindex");
+      expect(focusable.every((m) => m[2] === "-1" && /\bid="[^"]+"/.test(m[1] ?? ""))).toBe(true);
       expect(place).not.toMatch(/<(script|canvas|foreignObject)\b/i);
       const list = await w.get(LIST);
       expect(controlProblems(list.text)).toEqual([]);
@@ -431,22 +426,20 @@ describe("one pipeline's page", () => {
         expect(`${call.url} ${call.rawHeaders.join(" ")} ${call.body}`).not.toContain("SENTINEL");
       }
       expect(recipeReads(w)).toEqual([`/v1/investigations/${CASE_ID}/ingest/recipes/r-visits`]);
-      if (tree === "govuk") {
-        // The GOV.UK page needs the cases, the pipelines it may list and the one pipeline, then the frame's two reads: nothing else.
-        expect(paths(w)).toEqual([
-          "/v1/investigations",
-          `/v1/investigations/${CASE_ID}/ingest/recipe-registry`,
-          `/v1/investigations/${CASE_ID}/ingest/recipes/r-visits`,
-          ...FRAME_READS.map((line) => line.replace(/^GET /, "")),
-        ]);
-      }
+      // The page needs the cases, the pipelines it may list and the one pipeline, then the frame's two reads: nothing else.
+      expect(paths(w)).toEqual([
+        "/v1/investigations",
+        `/v1/investigations/${CASE_ID}/ingest/recipe-registry`,
+        `/v1/investigations/${CASE_ID}/ingest/recipes/r-visits`,
+        ...FRAME_READS.map((line) => line.replace(/^GET /, "")),
+      ]);
     });
   }
 });
 
 describe("what a person may not see", () => {
   for (const tree of TREES) {
-    const refusedWords = tree === "default" ? ONE_REFUSED : NOT_FOUND;
+    const refusedWords = NOT_FOUND;
 
     it(`PP8: ${tree}: no such pipeline and not allowed are one status and one page, with no name, step or count of what is hidden, and a pipeline the list did not give is never asked for`, async () => {
       const w = await make(tree, person({ pipelines: [VISITS, OTHER_UNIT, OTHER_DATASET, UNPLACED, PREVIOUS], registryScope: "none" }));
@@ -536,8 +529,8 @@ describe("what a person may not see", () => {
       for (const me of cases) {
         const w = await make(tree, me);
         const res = await w.get(LIST);
-        expect(res.status).toBe(tree === "default" ? 403 : 404);
-        expect(textOf(res.text)).toContain(tree === "default" ? LIST_REFUSED : NOT_FOUND);
+        expect(res.status).toBe(404);
+        expect(textOf(res.text)).toContain(NOT_FOUND);
         expect(listOf(res.text)).toBeNull();
         for (const word of ["Visits", "Calls", "Missing right", "edit_pipelines"]) expect(placeOf(tree, res.text)).not.toContain(word);
       }
@@ -547,7 +540,7 @@ describe("what a person may not see", () => {
       expect(listOf(theirs.text)).toBeNull();
       expect(theirs.text).not.toContain("Visits");
       expect(paths(w).filter((p) => p.includes("case-of-someone-else"))).toEqual([]);
-      if (tree === "govuk") expect(theirs.status).toBe(404);
+      expect(theirs.status).toBe(404);
       // And a Conduit whose list did not scope to the dataset: the page draws this dataset's rows and no other.
       const wide = await make(tree, person({ pipelines: [VISITS, OTHER_DATASET, UNPLACED], registryScope: "none" }));
       const list = await wide.get(LIST);
@@ -631,17 +624,6 @@ describe("what a person may not see", () => {
       const posted = await w.post(LIST, { case: CASE_ID });
       expect(posted.status).toBe(404);
       expect(w.conduit.calls.filter((c) => c.method !== "GET")).toEqual([]);
-      if (tree === "default") {
-        const res = await w.get(one("r-visits"));
-        const nav = /<nav aria-label="Ingest Studio places">([\s\S]*?)<\/nav>/.exec(res.text)?.[1] ?? "";
-        const tab = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => m[2] === "3 Pipelines");
-        expect(tab?.[1]).toContain(`href="${LIST}"`);
-        expect(tab?.[1]).toContain('aria-current="page"');
-        // With no case open the frame says to open one, and nothing is asked about a pipeline.
-        const none = await w.get(`${PATH}?pipeline=r-visits`);
-        expect(textOf(none.text)).toContain("Open a case to use the Ingest Studio");
-        expect(none.text).not.toContain("Gate log");
-      } else {
         // The GOV.UK tree has no Studio frame: with no case asked, its page lists the reader's cases, each a link.
         const res = await w.get(PATH);
         expect(res.status).toBe(200);
@@ -656,13 +638,12 @@ describe("what a person may not see", () => {
         expect(bare.text).not.toContain("Visits");
         const nobody = await make(tree, person({ cases: [], pipelines: [] }));
         expect(textOf((await nobody.get(PATH)).text)).toContain("You do not hold any case yet.");
-      }
     });
   }
 
   it("PP14: each check is red against the real page with one thing changed", async () => {
-    const w = await make("default", person({ pipelines: [VISITS] }));
-    const real = placeOf("default", (await w.get(one("r-visits"))).text);
+    const w = await make("govuk", person({ pipelines: [VISITS] }));
+    const real = placeOf("govuk", (await w.get(one("r-visits"))).text);
     expect(drawingProblems(real)).toEqual([]);
     expect(controlProblems(real)).toEqual([]);
     expect(writeProblems(real)).toEqual([]);
@@ -671,17 +652,10 @@ describe("what a person may not see", () => {
       expect(changed).not.toBe(real);
       return changed;
     };
-    // A step that is not a link has no tab stop.
-    expect(drawingProblems(plant((h) => h.replace('<a class="pipeline-step" href="#step-2">', '<a class="pipeline-step">')))).toContain(
-      "step 2 is not a link to itself, so a keyboard has no stop on it",
-    );
-    // On the GOV.UK tree, a step that links to its own place, not its drawer (slice IS4b), has no stop that opens the drawer.
-    const govukWorld = await make("govuk", person({ pipelines: [VISITS] }));
-    const govuk = placeOf("govuk", (await govukWorld.get(one("r-visits"))).text);
-    expect(drawingProblems(govuk, CSS, "govuk")).toEqual([]);
-    const ownPlace = govuk.replace(/(<a class="pipeline-step" href=")[^"]*(">)/, "$1#step-1$2");
-    expect(ownPlace).not.toBe(govuk);
-    expect(drawingProblems(ownPlace, CSS, "govuk")).toContain("step 1 is not a link to its drawer, so a keyboard has no stop on it");
+    // A step that links to its own place, not its drawer (slice IS4b), has no stop that opens the drawer.
+    const ownPlace = real.replace(/(<a class="pipeline-step" href=")[^"]*(">)/, "$1#step-1$2");
+    expect(ownPlace).not.toBe(real);
+    expect(drawingProblems(ownPlace)).toContain("step 1 is not a link to its drawer, so a keyboard has no stop on it");
     // A line moved to start at another step is seen from where it starts.
     expect(drawingProblems(plant((h) => h.replace(/(<path class="pipeline-join" d="M )(\d+)/, (_, a: string, x: string) => `${a}${Number(x) + CELL * 2}`))).join()).toContain(
       "the lines drawn into it come from",
@@ -690,7 +664,7 @@ describe("what a person may not see", () => {
     expect(drawingProblems(plant((h) => h.replace(/<path class="pipeline-join"[^>]*>(<\/path>)?/, ""))).join()).toContain("the lines drawn into it come from []");
     // A stylesheet whose columns are another width misses the steps.
     expect(drawingProblems(real, CSS.replace(`flex: 0 0 ${CELL_REM}rem;`, "flex: 0 0 9rem;")).join()).toContain("so the lines miss the steps");
-    expect(drawingProblems(plant((h) => h.replace('aria-hidden="true"', ""))).join()).toContain("the drawing is read aloud");
+    expect(drawingProblems(plant((h) => h.replace('<svg class="pipeline-joins" aria-hidden="true"', '<svg class="pipeline-joins"'))).join()).toContain("the drawing is read aloud");
     expect(controlProblems(plant((h) => h.replace('class="pipeline-step"', 'class="pipeline-step" tabindex="2"')))).toContain('tabindex="2" puts a tab stop above 0');
     expect(controlProblems(plant((h) => h.replace('class="pipeline-step"', 'class="pipeline-step" style="width: 1px"')))).toContain("an element has a style attribute");
     expect(writeProblems(plant((h) => `${h}<button type="button">Deploy</button>`))).toEqual(["the page has a button"]);

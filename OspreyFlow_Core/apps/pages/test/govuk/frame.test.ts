@@ -18,7 +18,6 @@
  *  - the frame asking the Conduit anything                                                                                         -> FR11
  *  - every page's stops not ending with the footer's links                                                                         -> FR12
  *  - a script, a handler or an inline style in the frame, or a setting printed unescaped                                          -> FR13
- *  - any of this in the Default tree                                                                                               -> FR14
  * Every planted fault is the real frame or the real settings with one thing changed, run through the same check (rule 15). The
  * harness's half (the four variables, FR7, and nothing changed with the service off, FR8) is
  * the harness's `tests/harness/test_pages_setting.py`.
@@ -63,7 +62,6 @@ const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const TREE_GOVUK = join(PAGES_DIR, "tree-govuk");
 /** The GOV.UK pack's page frame (0.7.5, S3): `views/layout.njk` extends it, so every GOV.UK page stands in it. */
 const PACK_FRAME = join(PAGES_DIR, "..", "..", "packages", "themes", "govuk", "frame.njk");
-const TREE_DEFAULT = join(PAGES_DIR, "tree-default");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
 
 const NAMED: FrameSettings = { organisation: "A department", serviceName: "Test service", phase: "beta", bannerText: "Tell us what you think." };
@@ -426,30 +424,6 @@ describe("the frame on every page", () => {
     const handler = plantedFrame((t) => t.replace('<footer class="', '<footer onclick="x()" class="'));
     expect(frameScripts(await plantedPage(handler, hostile))).toEqual(["handler"]);
   });
-
-  it("FR14: the Default tree is unchanged: no banner, no footer and no names from the settings", async () => {
-    const app = appWith(NAMED, { tree: "default" });
-    const who = await signIn(app);
-    const home = await request(app).get("/").set("Cookie", who.cookie);
-    expect(home.status).toBe(200);
-    for (const said of ["Service phase", "Built with OspreyFlow", "Accessibility statement", "A department", "Test service", "Tell us what you think."]) {
-      expect(home.text, said).not.toContain(said);
-    }
-    expect(read(TREE_DEFAULT, "layout.njk")).not.toMatch(/frame\./);
-    const none = await request(appWith(undefined, { tree: "default" })).get("/session/sign-in");
-    expect(none.status).toBe(302);
-    // The Default tree serves no statements page.
-    const asked = await request(app).get("/accessibility-statement").set("Cookie", who.cookie);
-    expect(asked.status).toBe(404);
-    // Planted: the frame's words drawn in the Default layout.
-    const dir = mkdtempSync(join(tmpdir(), "gf1-default-"));
-    scratch.push(dir);
-    cpSync(TREE_DEFAULT, dir, { recursive: true });
-    writeFileSync(join(dir, "layout.njk"), read(dir, "layout.njk").replace("</body>", "<footer>Built with OspreyFlow, open source.</footer></body>"));
-    const plantedApp = appWith(NAMED, { tree: "default", treeDir: dir });
-    const p = await signIn(plantedApp);
-    expect((await request(plantedApp).get("/").set("Cookie", p.cookie)).text).toContain("Built with OspreyFlow");
-  });
 });
 
 // ------------------------------------------------------------------------------------------------ the GOV.UK identity (slice GF2)
@@ -573,24 +547,6 @@ describe("the GOV.UK identity", () => {
     expect(() => appWith(ON_GOVUK)).toThrow(/switched on and this build holds none of its files/);
   });
 
-  it("FR19: under the Default tree the switch means nothing: no identity, whatever the settings and the build", async () => {
-    const app = appWith(ON_GOVUK, { tree: "default", identityDir: switchOnBuild() });
-    const who = await signIn(app);
-    const home = await request(app).get("/").set("Cookie", who.cookie);
-    expect(home.status).toBe(200);
-    expect(identityParts(home.text)).toEqual([]);
-    expect(read(TREE_DEFAULT, "layout.njk")).not.toMatch(/identity|frame\./);
-    // Planted: the identity's header included by the Default layout.
-    const dir = mkdtempSync(join(tmpdir(), "gf2-default-"));
-    scratch.push(dir);
-    cpSync(TREE_DEFAULT, dir, { recursive: true });
-    cpSync(join(switchOnBuild(), "templates", "identity-header.njk"), join(dir, "identity-header.njk"));
-    writeFileSync(join(dir, "layout.njk"), read(dir, "layout.njk").replace("<body>", '<body>{% set frame = { crown: true } %}{% include "identity-header.njk" %}'));
-    const plantedApp = appWith(ON_GOVUK, { tree: "default", treeDir: dir });
-    const p = await signIn(plantedApp);
-    expect(identityParts((await request(plantedApp).get("/").set("Cookie", p.cookie)).text)).toEqual(["logotype", "crown"]);
-  });
-
   it("FR23: access control: the crown is decided by the service's own origin, never by the request; a forged Host or forwarded host draws no crown", async () => {
     const app = appWith(OFF_GOVUK, { identityDir: switchOnBuild() });
     const who = await signIn(app);
@@ -614,5 +570,16 @@ describe("the GOV.UK identity", () => {
     expect(frameView(ON_GOVUK, "/x.css").crown).toBe(true);
     expect(frameView({ ...NAMED, govukIdentity: { publicHost: "gov.uk.example.test" } }, "/x.css").crown).toBe(false);
     expect(frameView(ON_GOVUK).identity).toBe(false);
+  });
+});
+
+describe("one tree (0.7.5, slice D4)", () => {
+  it("FR14: there is one tree: the Default tree is gone, and a service asked for it refuses to start, in words", () => {
+    expect(() => loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48), OSPREY_PAGES_TREE: "default" })).toThrow(/the Default tree was removed in 0\.7\.5/);
+    expect(loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48) }).tree).toBe("govuk");
+  });
+  it("FR19: there is one tree: the Default tree is gone, and a service asked for it refuses to start, in words", () => {
+    expect(() => loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48), OSPREY_PAGES_TREE: "default" })).toThrow(/the Default tree was removed in 0\.7\.5/);
+    expect(loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48) }).tree).toBe("govuk");
   });
 });

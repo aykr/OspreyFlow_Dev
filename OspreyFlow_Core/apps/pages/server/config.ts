@@ -87,10 +87,10 @@ export interface OidcSettings {
 }
 
 /**
- * The trees the service can serve (ADR-152 decisions 6 and 7): one is chosen for the whole deployment, never per viewer.
- * `default` is the Default theme's tree and the one a service with no setting serves; `govuk` is the GOV.UK tree's.
+ * The trees the service can serve (ADR-152 decisions 6 and 7). Since 0.7.5 (slice D4; the owner's ruling F3 of 1 December
+ * 2026, one design system) there is one, the GOV.UK tree: the Default tree and its look are deleted.
  */
-export const PAGES_TREES = ["default", "govuk"] as const;
+export const PAGES_TREES = ["govuk"] as const;
 export type PagesTree = (typeof PAGES_TREES)[number];
 
 /** The service's phase (ADR-132 decision 8): the banner shows at `alpha` or `beta`, as `deployment.py`'s `phase` says. */
@@ -322,17 +322,19 @@ function oidcSettings(env: NodeJS.ProcessEnv): OidcSettings | undefined {
 }
 
 /**
- * The tree, from `OSPREY_PAGES_TREE`: `default` or `govuk`, and `default` when the setting is not there. Any other value is
- * refused in words, empty included (a setting that is there and says nothing is a renderer's mistake, not a choice), so that
- * a typing slip never quietly serves the other tree. The one place the setting is read: everything else is handed `config.tree`.
+ * The tree, from `OSPREY_PAGES_TREE`: `govuk`, the only tree (slice D4), also when the setting is not there. Any other value is
+ * refused in words, `default` and empty included (the Default tree is gone; a setting that is there and says nothing is a
+ * renderer's mistake), so that a deployment still asking for the old look is told so at start rather than given another.
+ * The one place the setting is read: everything else is handed `config.tree`.
  */
 function treeSetting(env: NodeJS.ProcessEnv): PagesTree {
   const raw = env["OSPREY_PAGES_TREE"];
-  if (raw === undefined) return "default";
+  if (raw === undefined) return "govuk";
   const found = PAGES_TREES.find((tree) => tree === raw);
   if (found !== undefined) return found;
   const said = raw === "" ? "empty" : JSON.stringify(raw.length > 40 ? `${raw.slice(0, 40)}…` : raw);
-  throw new Error(`OSPREY_PAGES_TREE must be ${PAGES_TREES.join(" or ")} (or left out, which means default), not ${said}`);
+  const gone = raw === "default" ? " (the Default tree was removed in 0.7.5: GOV.UK is the one design system)" : "";
+  throw new Error(`OSPREY_PAGES_TREE must be govuk (or left out, which means govuk), not ${said}${gone}`);
 }
 
 /**

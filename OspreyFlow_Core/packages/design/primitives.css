@@ -1012,7 +1012,7 @@
 
 /* The Studio's Pipelines page (slice IS4a): a pipeline's steps in one row, left to right, with the joins drawn above them.
    Each step's column is 12rem, the drawing's own column (`apps/pages/server/views/pipelinesWords.ts`, CELL_REM), and
-   `apps/pages/test/default/pipelines.test.ts` holds the two in step. The row scrolls and never wraps, so each line keeps
+   `apps/pages/test/govuk/pipelines.test.ts` holds the two in step. The row scrolls and never wraps, so each line keeps
    meeting its steps. The step an address names is shown with a heavier edge. */
 .pipeline-flow { overflow-x: auto; padding: var(--sp-4) 0 var(--sp-8); }
 .pipeline-joins { display: block; max-width: none; color: var(--border-strong); }

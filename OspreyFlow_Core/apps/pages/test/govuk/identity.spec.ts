@@ -193,7 +193,7 @@ interface Served {
   stop(): Promise<void>;
 }
 
-async function serveTree(origin: string, identity: boolean, withBuild: boolean, tree: "govuk" | "default" = "govuk"): Promise<Served> {
+async function serveTree(origin: string, identity: boolean, withBuild: boolean, tree: "govuk" = "govuk"): Promise<Served> {
   const assets = await buildScratchAssets();
   const identityDir = withBuild ? buildIdentity(mkdtempSync(join(tmpdir(), "ospreyflow-pages-gf2-"))) : undefined;
   const started = await main(
@@ -312,18 +312,6 @@ test.describe("the GOV.UK identity on the GOV.UK tree, in a browser (I9, slice G
       expect(v.crown).toBe(0);
       expect(namesGdsTransport(v)).toBe(false);
       expect(askedForAGdsFace(v)).toBe(false);
-    } finally {
-      await served.stop();
-    }
-  });
-
-  test("the Default tree, the switch on and a build that holds the face, on gov.uk: none of it drawn", async ({ page }) => {
-    const served = await serveTree(GOV_UK, true, true, "default");
-    try {
-      const v = await visitTree(page, GOV_UK, served, "/");
-      expect(v.logotype).toBe(0);
-      expect(v.crown).toBe(0);
-      expect(namesGdsTransport(v)).toBe(false);
     } finally {
       await served.stop();
     }

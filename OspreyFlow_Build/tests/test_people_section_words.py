@@ -197,10 +197,10 @@ def _found(files: list[Path]) -> list[int]:
 
 def test_the_scan_reaches_the_pages_roots() -> None:
     """The pages service's templates and modules are user-visible copy (ADR-152 decision 6; IS5a0 brief item 6): the
-    Default tree's own layout is read by the real scan, and each pages root is one of its roots."""
+    GOV.UK tree's own Home is read by the real scan, and each pages root is one of its roots."""
     assert set(PAGES_COPY_ROOTS) <= set(GLASS_ROOTS)
     read = {p.relative_to(CORE).as_posix() for p in _glass_files()}
-    assert "apps/pages/tree-default/layout.njk" in read
+    assert "apps/pages/tree-govuk/home.njk" in read
 
 
 @pytest.mark.parametrize("root", PAGES_COPY_ROOTS)

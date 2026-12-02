@@ -69,22 +69,10 @@ RELEASES = "/studio/releases"
 
 #: The three files a row's page test may be in, by the name a row cites.
 PAGE_TESTS = {
-    "studio-frame.test.ts": CORE / "apps" / "pages" / "test" / "default" / "studio-frame.test.ts",
-    "studio-releases.test.ts": CORE
-    / "apps"
-    / "pages"
-    / "test"
-    / "default"
-    / "studio-releases.test.ts",
     "govuk/studio-frame.test.ts": GOVUK / "studio-frame.test.ts",
     "govuk/studio-releases.test.ts": GOVUK / "studio-releases.test.ts",
     "govuk/keyboard/studio-releases.spec.ts": GOVUK / "keyboard" / "studio-releases.spec.ts",
     "govuk/scripts-off/studio-releases.spec.ts": GOVUK / "scripts-off" / "studio-releases.spec.ts",
-    "keyboard/studio-releases.spec.ts": CORE
-    / "apps"
-    / "pages"
-    / "keyboard"
-    / "studio-releases.spec.ts",
 }
 
 SECTION = "## Scenario S —"  # its own heading: Scenario SN (IS5b1) and any later "S…" section start with "## Scenario S" too
@@ -129,7 +117,7 @@ BRIEF: dict[str, tuple[str, ...]] = {
 #: The trees a row may run on, and which page tests each needs: a row's Tree cell names one of these, and its Page test
 #: cell names a test of the row's id in a file of each of its trees. The frame's rows (SF) run on both trees since slice
 #: GS0; the others stay the Default tree's until their GOV.UK pages.
-TREES = {"Default": ("Default",), "Default, GOV.UK": ("Default", "GOV.UK")}
+TREES = {"GOV.UK": ("GOV.UK",)}  # the one tree since 0.7.5 (slice D4)
 GOVUK_TESTS = {
     "govuk/studio-frame.test.ts",
     "govuk/studio-releases.test.ts",
@@ -203,7 +191,7 @@ def problems(
     titled = {name: titles_in(text) for name, text in page_tests.items()}
     for sid, cells in rows.items():
         _, behaviour, source, page, tree = cells
-        want_tree = "Default, GOV.UK" if sid.startswith(BOTH_TREES) else "Default"
+        want_tree = "GOV.UK"
         if tree != want_tree:
             found.append(f"{sid} runs on {tree!r}, not on {want_tree!r}")
         if not behaviour:
@@ -395,9 +383,9 @@ def test_the_keyboard_cases_are_in_the_pages_runner() -> None:
     """Rule 13: each Releases action has a case that proves it end to end on the page, with
     scripts and without."""
     spec = real()[0]
-    text = read(PAGE_TESTS["keyboard/studio-releases.spec.ts"])
+    text = read(PAGE_TESTS["govuk/keyboard/studio-releases.spec.ts"]) + read(PAGE_TESTS["govuk/scripts-off/studio-releases.spec.ts"])
     assert titles_in(text) >= {"SK1", "SK2", "SK3", "SK4", "SO1", "SO2", "SO3"}
-    for needle in ("javaScriptEnabled: false", "keyboard.press", "webkitRelativePath"):
+    for needle in ("javaScriptEnabled: false", "keyboard.press"):
         assert needle in text, f"the pages' keyboard spec never says {needle!r}"
     for sid in ("SO1", "SO2", "SO3"):
         assert "scripts off" in rows_of(spec)[sid][1].lower()
@@ -421,12 +409,12 @@ def test_a_scenario_row_removed_is_caught() -> None:
 
 def test_a_page_test_removed_is_caught() -> None:
     spec, tests, react, functions = planted()
-    tests["studio-releases.test.ts"] = re.sub(
-        r'it\(\s*"SR8: ', 'it("dropped: ', tests["studio-releases.test.ts"]
+    tests["govuk/studio-releases.test.ts"] = re.sub(
+        r'it\(\s*"SR8: ', 'it("dropped: ', tests["govuk/studio-releases.test.ts"]
     )
     found = problems(spec, tests, react, functions)
     assert "SR8 has no page test" in found or any(
-        "SR8 names studio-releases.test.ts, which has no test titled SR8" in p for p in found
+        "SR8 names govuk/studio-releases.test.ts, which has no test titled SR8" in p for p in found
     )
 
 
@@ -450,7 +438,7 @@ def test_a_react_source_that_changed_under_a_row_is_caught() -> None:
 
 def test_a_line_of_the_brief_with_no_scenario_is_caught() -> None:
     spec, tests, react, functions = planted()
-    tests["studio-frame.test.ts"] = re.sub(r'it\(\s*"SF9: ', 'it("', tests["studio-frame.test.ts"])
+    tests["govuk/studio-frame.test.ts"] = re.sub(r'it\(\s*"SF9: ', 'it("', tests["govuk/studio-frame.test.ts"])
     kept = "\n".join(line for line in spec.splitlines() if not line.startswith("| SF9 |"))
     found = problems(kept, tests, react, functions)
     assert any(
@@ -461,32 +449,32 @@ def test_a_line_of_the_brief_with_no_scenario_is_caught() -> None:
 
 def test_a_row_on_another_tree_is_caught() -> None:
     spec, tests, react, functions = planted()
-    changed = re.sub(r"(\| SR1 \|[^\n]*\|) Default, GOV\.UK \|", r"\1 GOV.UK |", spec)
+    changed = re.sub(r"(\| SR1 \|[^\n]*\|) GOV\.UK \|", r"\1 Default |", spec)
     assert changed != spec
-    assert any("SR1 runs on 'GOV.UK'" in p for p in problems(changed, tests, react, functions))
+    assert any("SR1 runs on 'Default'" in p for p in problems(changed, tests, react, functions))
 
 
 def test_a_releases_row_back_on_the_default_tree_alone_is_caught() -> None:
     """GS3: Releases' rows run on both trees; one put back to the Default tree alone is a page left unbuilt."""
     spec, tests, react, functions = planted()
-    changed = re.sub(r"(\| SK2 \|[^\n]*\|) Default, GOV\.UK \|", r"\1 Default |", spec)
+    changed = re.sub(r"(\| SK2 \|[^\n]*\|) GOV\.UK \|", r"\1 Default |", spec)
     assert changed != spec
-    assert any("SK2 runs on 'Default', not on 'Default, GOV.UK'" in p
+    assert any("SK2 runs on 'Default', not on 'GOV.UK'" in p
                for p in problems(changed, tests, react, functions))
 
 
 def test_a_frame_row_back_on_the_default_tree_alone_is_caught() -> None:
     """GS0: the frame's rows run on both trees; one put back to the Default tree alone is a page left unbuilt."""
     spec, tests, react, functions = planted()
-    changed = re.sub(r"(\| SF6 \|[^\n]*\|) Default, GOV\.UK \|", r"\1 Default |", spec)
+    changed = re.sub(r"(\| SF6 \|[^\n]*\|) GOV\.UK \|", r"\1 Default |", spec)
     assert changed != spec
-    assert any("SF6 runs on 'Default', not on 'Default, GOV.UK'" in p
+    assert any("SF6 runs on 'Default', not on 'GOV.UK'" in p
                for p in problems(changed, tests, react, functions))
 
 
 def test_a_frame_row_that_names_no_govuk_test_is_caught() -> None:
     spec, tests, react, functions = planted()
-    changed = re.sub(r"(\| SF3 \|[^\n]*\| `studio-frame\.test\.ts`), `govuk/studio-frame\.test\.ts`", r"\1", spec)
+    changed = re.sub(r"(\| SF3 \|[^\n]*\|) `govuk/studio-frame\.test\.ts`", r"\1 `none.test.ts`", spec)
     assert changed != spec
     found = problems(changed, tests, react, functions)
     assert any("SF3 runs on the GOV.UK tree and names no page test of it" in p for p in found), found

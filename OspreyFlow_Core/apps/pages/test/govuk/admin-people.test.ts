@@ -135,7 +135,7 @@ interface World {
 interface WorldOptions extends Partial<Omit<AdminConduitOptions, "readers">> {
   /** The rights the signed-in person holds at the Conduit: the manage-people right by default. */
   rights?: string[];
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   /** Send the pages service to this address instead of the fixture's (an address nothing listens at). */
   conduitUrl?: string;
   /** The Conduit does not know this person's bearer: the session has outlived the person's token. */
@@ -741,19 +741,9 @@ function listProblems(routesText: string, functionsText: string): string[] {
 }
 
 describe("the tree that serves the page, and the lists that name it", () => {
-  it("AP10: the govuk tree serves it; the Default tree and an unset tree answer it as a path nothing serves, and ask the Conduit nothing", async () => {
+  it("AP10: the govuk tree serves it", async () => {
     const w = await world({ tree: "govuk" });
     expect((await people(w)).status).toBe(200);
-    for (const tree of ["default"] as const) {
-      const other = await world({ tree });
-      for (const signed of [true, false]) {
-        const there = signed ? await people(other) : await request(other.app).get(PATH);
-        const nowhere = signed ? await getAs(other, NOWHERE) : await request(other.app).get(NOWHERE);
-        expect(there.status, `${tree}, signed in: ${signed}`).toBe(404);
-        expect(refusalProblems(there, nowhere), `${tree}, signed in: ${signed}`).toEqual([]);
-      }
-      expect(other.conduit.calls).toEqual([]);
-    }
     const page = PAGES.find((p) => p.path === ROUTE);
     expect(page).toBeDefined();
     expect([page?.id, page?.trees]).toEqual(["admin", ["govuk"]]);

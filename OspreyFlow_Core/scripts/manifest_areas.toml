@@ -133,10 +133,6 @@ name = "GOV.UK tree"
 paths = ["apps/pages/tree-govuk", "apps/pages/identity-govuk", "packages/themes/govuk"]
 
 [[area]]
-name = "default tree"
-paths = ["apps/pages/tree-default"]
-
-[[area]]
 name = "drawing modules"
 paths = ["apps/pages/modules"]
 

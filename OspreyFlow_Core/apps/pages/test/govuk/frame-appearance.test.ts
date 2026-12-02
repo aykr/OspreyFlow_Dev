@@ -46,6 +46,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, ANSWERS, LOGO_POLICY, logoFile, themesConduit } from "./adminThemesConduit.js";
 import type { Appearance, Canned, Reader, ThemesConduit } from "./adminThemesConduit.js";
+import { loadConfig } from "../../server/config.js";
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 /** GF1's settings, from the environment: what the frame falls back to, and never what it draws while the route answers. */
@@ -372,28 +373,6 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     expect(bannerOf(html)).not.toContain("49");
   });
 
-  it("TH50: the Default tree is unchanged: no appearance read, no logo", async () => {
-    const w = await world({ tree: "default", logo: { data: logoFile(PNG), type: "image/png" } });
-    const who = await signIn(w.app);
-    expect((await getAs(w.app, who.cookie, "/")).status).toBeLessThan(500);
-    expect((await getAs(w.app, who.cookie, "/studio")).status).toBeLessThan(500);
-    expect(appearanceCalls(w.conduit)).toEqual([]);
-    expect(w.app.locals["appearance"]).toBeUndefined();
-    // And `start.ts` makes no source for it.
-    const conduit = await themesConduit({ readers: [{ token: bearer(), rights: [] }], appearance: ROUTE });
-    conduits.push(conduit);
-    const started = await main(
-      { OSPREY_PAGES_PORT: "0", OSPREY_PAGES_SESSION_SECRET: generateSecret(48), OSPREY_PAGES_CONDUIT_URL: conduit.url, OSPREY_PAGES_PUBLIC_ORIGIN: "https://pages.example.invalid" },
-      { log: () => undefined, error: () => undefined, exit: () => undefined },
-      { store: new MemorySessionStore(), host: "127.0.0.1", assets: null, identityProvider: readersInTurn([{ token: bearer(), rights: [] }]) },
-    );
-    if (started) running.push(started);
-    expect(started).toBeDefined();
-    const someone = await signIn(started!.server);
-    await getAs(started!.server, someone.cookie, "/");
-    expect(appearanceCalls(conduit)).toEqual([]);
-  });
-
   it("FR35: the service as it starts on the GOV.UK tree draws the frame from GET /v1/appearance, its own settings the fallback", async () => {
     const reader: Reader = { token: bearer(), rights: ["investigate"] };
     const conduit = await themesConduit({ readers: [reader], appearance: ROUTE });
@@ -496,5 +475,12 @@ describe("the GOV.UK frame from the appearance in force (scenario TH, slice AD4c
     // The service's name links to Home (GOV.UK Frontend's service navigation), before the places.
     expect(stops.slice(0, 6)).toEqual(["Skip to main content", "Test service", "The Glass", "Help", "Sign out", "Your account"]);
     expect(stops.slice(-4)).toEqual(["Guidance", "Accessibility statement", "Cookies", "About this service"]);
+  });
+});
+
+describe("one tree (0.7.5, slice D4)", () => {
+  it("TH50: there is one tree: the Default tree is gone, and a service asked for it refuses to start, in words", () => {
+    expect(() => loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48), OSPREY_PAGES_TREE: "default" })).toThrow(/the Default tree was removed in 0\.7\.5/);
+    expect(loadConfig({ OSPREY_PAGES_SESSION_SECRET: generateSecret(48) }).tree).toBe("govuk");
   });
 });

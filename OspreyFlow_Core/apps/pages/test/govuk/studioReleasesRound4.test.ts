@@ -1,4 +1,7 @@
 /**
+ * Moved here from `test/default/` when the Default tree was deleted (0.7.5 slice D4), and run on the GOV.UK tree, its markup the GOV.UK
+ * tree's: the same behaviour, the same Releases module.
+ *
  * Releases, round 4 of slice IS5a: three things the verifier found.
  *
  *  - the held folder is never written to disk. The deployment's Valkey saves its keys to disk (it runs with its built-in save

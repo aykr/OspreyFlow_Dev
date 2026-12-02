@@ -203,9 +203,9 @@ def _appearance(section: Mapping[str, Any], starter: starters.Starter | None) ->
         if starter.govuk and chosen["brand"] == "govuk":
             chosen.setdefault("phase", starters.DEFAULT_PHASE)  # a new service is not yet live
     brand = chosen.get("brand")
-    if brand is not None and brand not in starters.THEMES:
+    if brand is not None and brand not in starters.BRANDS:
         raise AnswersRefused(
-            f"appearance.brand is one of {', '.join(starters.THEMES)}, not {brand!r}"
+            f"appearance.brand is one of {', '.join(starters.BRANDS)}, not {brand!r}"
         )
     phase = chosen.get("phase")
     if phase is not None and phase not in starters.PHASES:

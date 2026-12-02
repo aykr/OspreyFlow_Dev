@@ -410,15 +410,15 @@ def test_state_offers_every_starter_with_what_it_pre_fills(rig: Rig) -> None:
     assert crime["demo_packs"] == ["prison-intelligence", "hmp"]
     assert crime["case_domains"] == ["niem"]
     assert crime["service_name"] == "Analyse crime intelligence"
-    blank = next(r for r in rows if r["name"] == "ospreyflow-blank")
+    blank = next(r for r in rows if r["name"] == "govuk-blank")
     assert blank["demo_packs"] == [] and blank["demo_accounts"] is False
     assert blank["service_name"] is None
 
 
 def test_a_starter_is_saved_with_the_answers(rig: Rig) -> None:
-    reply = rig.signed().put("/api/install/answers", json={"mode": "lite", "starter": "ospreyflow-blank"})
+    reply = rig.signed().put("/api/install/answers", json={"mode": "lite", "starter": "govuk-blank", "appearance": {"service_name": "Analyse intelligence for a test"}})
     assert reply.status_code == 200, reply.text
-    assert yaml.safe_load(rig.answers.read_text(encoding="utf-8"))["starter"] == "ospreyflow-blank"
+    assert yaml.safe_load(rig.answers.read_text(encoding="utf-8"))["starter"] == "govuk-blank"
 
 
 def test_a_govuk_starter_without_a_service_name_is_refused_in_words(rig: Rig) -> None:

@@ -378,7 +378,7 @@ export const studioFrame: PageModule = {
   path: "/studio",
   methods: ["GET"],
   // Both trees (slice GS0): one handler, so one set of reads and refusals; each tree draws `studio/index` with its own templates.
-  trees: ["default", "govuk"],
+  trees: ["govuk"],
   handler: async (req, res) => {
     const frame = await loadFrame(req, res, {
       path: "/studio",
@@ -780,7 +780,7 @@ export const studioReleases: PageModule = {
   methods: ["GET", "POST"],
   upload: true,
   // Both trees (slice GS3): one handler, so one set of reads, writes and refusals; each tree draws `studio/releases` itself.
-  trees: ["default", "govuk"],
+  trees: ["govuk"],
   place: { area: "studio", id: "releases" },
   handler: async (req, res) => {
     if (req.method === "POST") await releasesPost(req, res);

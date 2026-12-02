@@ -188,7 +188,7 @@ interface World {
 interface WorldOptions extends Partial<Omit<DocumentConduitOptions, "readers">> {
   rights?: string[];
   levels?: Reader["levels"];
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
   unknownBearer?: boolean;
 }
@@ -912,13 +912,7 @@ describe("one document of a case in the reader, on the GOV.UK tree (scenario DR)
     expect(await censusProblems(CENSUS)).toEqual([]);
   }, CENSUS_LIMIT_MS);
 
-  it("DR18: the GOV.UK tree serves the page and the Default tree does not; the lists name it; its words are its own and British", async () => {
-    const w = await world({ tree: "default" });
-    const unknown = await getAs(w, NOWHERE);
-    const res = await getAs(w, pageOf(CASE, LEDGER.id));
-    expect(res.status).toBe(404);
-    expect(withoutNonce(res.text)).toBe(withoutNonce(unknown.text));
-    expect(calls(w.conduit)).toEqual([]);
+  it("DR18: the GOV.UK tree serves the page; the lists name it; its words are its own and British", async () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("documents");
     expect(page?.trees).toEqual(["govuk"]);

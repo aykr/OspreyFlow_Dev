@@ -67,7 +67,6 @@ DESIGN = CORE / "packages" / "design"
 DOCKERFILE = (PAGES / "Dockerfile").read_text(encoding="utf-8")
 ASSETS_SCRIPT = PAGES / "scripts" / "assets.mjs"
 PAGES_ROOTS = (
-    "apps/pages/tree-default",
     "apps/pages/tree-govuk",
     "apps/pages/modules",
     "apps/pages/server/views",
@@ -178,7 +177,7 @@ def _plant_real_core(tmp: Path, built: Built) -> Path:
     """A folder shaped like the checkout: the build above, and the real templates the scan also reads."""
     core = tmp / "core"
     shutil.copytree(built.out, core / "apps" / "pages" / "dist" / "assets")
-    shutil.copytree(PAGES / "tree-default", core / "apps" / "pages" / "tree-default")
+    shutil.copytree(PAGES / "views", core / "apps" / "pages" / "views")
     shutil.copy(PAGES / "package.json", core / "apps" / "pages" / "package.json")
     return core
 
@@ -221,11 +220,12 @@ def test_gds_transport_in_the_default_build_is_flagged_in_each_shape(
         (folder / "bold-b542beb274-v2.woff2").write_bytes(b"wOF2")
 
     def template(pages: Path) -> None:
-        layout_path = pages / "tree-default" / "layout.njk"
+        layout_path = pages / "views" / "layout.njk"
         text = layout_path.read_text(encoding="utf-8")
-        link = '<link rel="stylesheet" href="/assets/govuk/govuk-frontend.min.css">\n</head>'
-        assert "</head>" in text
-        layout_path.write_text(text.replace("</head>", link, 1), encoding="utf-8")
+        head = '{% extends "frame.njk" %}'
+        link = '<link rel="stylesheet" href="/assets/govuk/govuk-frontend.min.css">\n' + head
+        assert head in text
+        layout_path.write_text(text.replace(head, link, 1), encoding="utf-8")
 
     for name, write in (
         ("stylesheet", stylesheet),
@@ -428,25 +428,25 @@ def _core_with(tmp: Path, files: dict[str, str]) -> Path:
 
 def test_the_pages_roots_are_the_ones_the_layout_names() -> None:
     assert tuple(layout.PAGES_COPY_ROOTS) == PAGES_ROOTS
-    assert (PAGES / "tree-default" / "layout.njk").is_file()
+    assert (PAGES / "tree-govuk" / "home.njk").is_file()
 
 
 #: Each root, the file a violation would be written in, and the copy a template or a module writes it in.
 PLANTS = {
     "ui_words": {
-        "apps/pages/tree-default/x.njk": "{% block content %}\n<h1>Review the target model</h1>\n{% endblock %}\n",
+        "apps/pages/tree-govuk/x.njk": "{% block content %}\n<h1>Review the target model</h1>\n{% endblock %}\n",
         "apps/pages/tree-govuk/x.njk": "{% block content %}\n<h1>Review the target model</h1>\n{% endblock %}\n",
         "apps/pages/modules/x.ts": 'export const label = "Target model";\n',
         "apps/pages/server/views/x.njk": "<p>Edit the\n   target model here.</p>\n",
     },
     "colour_drift": {
-        "apps/pages/tree-default/x.njk": '<svg><path fill="#ff00aa" d="M0 0"/></svg>\n',
+        "apps/pages/tree-govuk/x.njk": '<svg><path fill="#ff00aa" d="M0 0"/></svg>\n',
         "apps/pages/tree-govuk/x.njk": '<svg><path fill="#ff00aa" d="M0 0"/></svg>\n',
         "apps/pages/modules/x.ts": 'export const stripe = "rgba(12, 34, 56, 0.5)";\n',
         "apps/pages/server/views/x.njk": '<rect fill="#12ab34"/>\n',
     },
     "no_branches": {
-        "apps/pages/tree-default/x.njk": '<a href="/v1/investigations/{{ id }}/branch-by-filter">Branch</a>\n',
+        "apps/pages/tree-govuk/x.njk": '<a href="/v1/investigations/{{ id }}/branch-by-filter">Branch</a>\n',
         "apps/pages/tree-govuk/x.njk": '<a href="/v1/investigations/{{ id }}/branch-by-filter">Branch</a>\n',
         "apps/pages/modules/x.ts": "export const branchNodes = () => [];\n",
         "apps/pages/server/views/x.njk": "<li>Branch of {{ name }}</li>\n",
@@ -533,7 +533,7 @@ SIDE_STRIPE = (
 
 @pytest.mark.parametrize(
     "path",
-    ["apps/pages/tree-default/x.njk", "apps/pages/tree-govuk/x.njk", "apps/pages/server/views/x.njk"],
+    ["apps/pages/tree-govuk/x.njk", "apps/pages/server/views/x.njk"],
 )
 def test_a_template_is_read_by_the_design_detector(
     path: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -567,13 +567,13 @@ def test_the_design_detector_reads_a_module_and_a_template_through_main(
     monkeypatch.setattr(design_check, "copy_drift", lambda *_a, **_k: False)
     (core / "DESIGN.md").write_text("x", encoding="utf-8")
     assert design_check.main() == 0
-    (core / "apps/pages/tree-default/x.njk").write_text(SIDE_STRIPE, encoding="utf-8")
+    (core / "apps/pages/tree-govuk/x.njk").write_text(SIDE_STRIPE, encoding="utf-8")
     assert design_check.main() == 1
-    assert "apps/pages/tree-default/x.njk" in capsys.readouterr().out
+    assert "apps/pages/tree-govuk/x.njk" in capsys.readouterr().out
 
 
 CLIENT_PLANTS = {
-    "apps/pages/tree-default/x.njk": f"<p>Prepared for {SYNTHETIC_CLIENT}.</p>\n",
+    "apps/pages/tree-govuk/x.njk": f"<p>Prepared for {SYNTHETIC_CLIENT}.</p>\n",
     "apps/pages/tree-govuk/x.njk": f"<p>Prepared for {SYNTHETIC_CLIENT}.</p>\n",
     "apps/pages/modules/x.ts": f'export const label = "{SYNTHETIC_CLIENT}";\n',
     "apps/pages/server/views/x.njk": f"<p>{SYNTHETIC_CLIENT}</p>\n",
@@ -603,7 +603,7 @@ def test_the_client_name_check_reads_the_pages_roots(
 
 
 COPY_PLANTS = {
-    "apps/pages/tree-default/x.njk": "<p>The client's connection strength is to be confirmed.</p>\n",
+    "apps/pages/tree-govuk/x.njk": "<p>The client's connection strength is to be confirmed.</p>\n",
     "apps/pages/tree-govuk/x.njk": "<p>The client's connection strength is to be confirmed.</p>\n",
     "apps/pages/modules/x.ts": 'export const note = "TBC with the owner";\n',
     "apps/pages/server/views/x.njk": "<p>Not confirmed.</p>\n",

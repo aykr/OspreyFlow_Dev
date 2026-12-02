@@ -339,7 +339,7 @@ export const studioDatasetMap: PageModule = {
   path: "/studio/dataset-map",
   methods: ["GET", "POST"],
   // Both trees (slice GS2): one handler, so one set of reads, the one write and its refusals; each tree draws its own template.
-  trees: ["default", "govuk"],
+  trees: ["govuk"],
   handler: async (req, res) => {
     // Load this dataset (IS6b3, GOV.UK tree): the start and the load's views are the map's own action, on its path.
     if (isLoadView(req)) {

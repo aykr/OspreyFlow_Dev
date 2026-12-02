@@ -142,65 +142,6 @@ async function outcomeOf(place: Place, registry: Answer, asked: Asked): Promise<
   return pipeline === "unreadable" ? { kind: "unreadable" } : { kind: "pipeline", pipeline, body: reply.json };
 }
 
-// ------------------------------------------------------------------------------------------------- the Default tree
-
-/** What the Default tree's template draws in the frame's place: `none` when the frame has already said why there is nothing. */
-type StudioView = Exclude<Outcome, { kind: "refused" | "unreadable" | "ended" }> | { kind: "none" } | { kind: "message"; words: string; alert: boolean };
-
-/** The words and status of an outcome in the Studio's frame. Every refusal of a pipeline has one status, whatever its reason. */
-function inFrame(outcome: Outcome, asked: Asked): { view: StudioView; status: number } {
-  if (outcome.kind === "refused") {
-    const words = asked === null ? PIPELINES_WORDS.listRefused : PIPELINES_WORDS.oneRefused;
-    return { view: { kind: "message", words, alert: false }, status: asked === null ? 403 : 404 };
-  }
-  if (outcome.kind === "unreadable") {
-    const words = asked === null ? PIPELINES_WORDS.listUnreadable : PIPELINES_WORDS.oneUnreadable;
-    return { view: { kind: "message", words, alert: true }, status: 502 };
-  }
-  if (outcome.kind === "ended") return { view: { kind: "message", words: PIPELINES_WORDS.ended, alert: true }, status: 401 };
-  // The Default tree draws no drawer (its twin is owed for 0.7.5), so the pipeline's body goes no further.
-  return { view: outcome.kind === "pipeline" ? { ...outcome, body: undefined } : outcome, status: 200 };
-}
-
-async function studioView(frame: Frame, asked: Asked): Promise<{ view: StudioView; status: number }> {
-  if (frame.caseId === null || frame.casesProblem !== null) return { view: { kind: "none" }, status: 200 };
-  // A dataset asked for that no case of the person's loads into, a case that is not theirs or loads into none: refused.
-  if (frame.switchProblem !== null || frame.datasetId === null || frame.conduit === undefined || frame.registry === null) {
-    const refused = inFrame({ kind: "refused" }, asked);
-    // The list's refusal keeps the frame's own status here, as the dataset map's does; a pipeline's has its one status.
-    return asked === null ? { view: refused.view, status: 200 } : refused;
-  }
-  const place = { conduit: frame.conduit, caseId: frame.caseId, datasetId: frame.datasetId, datasetName: frame.datasetName };
-  return inFrame(await outcomeOf(place, { status: frame.registry.status, json: frame.registry.list }, asked), asked);
-}
-
-async function studioPipelinesGet(req: Request, res: Response): Promise<void> {
-  const wanted = one(req.query["dataset"]);
-  const frame = await loadFrame(req, res, {
-    path: PIPELINES_PATH,
-    place: "pipelines",
-    caseId: one(req.query["case"]),
-    ...(wanted === undefined ? {} : { wantsDataset: wanted }),
-  });
-  if (frame === "sent") return;
-  // The frame's own note about a pipelines read that did not work is this page's to say, once.
-  frame.pipelinesProblem = null;
-  const { view, status } = await studioView(frame, askedOf(req));
-  res.status(status).render(
-    "studio/pipelines",
-    context(req, frame, {
-      title: PIPELINES_WORDS.title,
-      pv: view,
-      pw: PIPELINES_WORDS,
-      listHref: frame.caseId === null ? null : pipelineHref(frame.caseId),
-      workspaceHref: frame.caseId === null ? null : workspaceStudioHref(frame.caseId),
-    }),
-  );
-}
-
-// The Studio place each tree's page is (slice F1: a place is said on its page's module; the merge of IS4a with GS0 and F1).
-export const studioPipelines: PageModule = { ...PAGE, place: { area: "studio", id: "pipelines" }, handler: studioPipelinesGet };
-
 // ------------------------------------------------------------------------------------------------- the GOV.UK tree
 
 /** What the app keeps for the pages that call the Conduit (`app.ts`: the Conduit's address and the log), settings and never a request's own. */

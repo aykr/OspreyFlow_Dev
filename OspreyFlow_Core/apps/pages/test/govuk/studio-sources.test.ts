@@ -186,7 +186,7 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
     }
   });
 
-  it("SN8: on the GOV.UK tree the Sources tab is this page, marked open; on the Default tree it is still the workspace's", async () => {
+  it("SN8: on the GOV.UK tree the Sources tab is this page, marked open", async () => {
     const govuk = await make();
     const frame = await govuk.get(`/studio?case=${CASE_ID}`);
     expect(frame.text).toMatch(/<a class="govuk-link" href="\/studio\/sources\?case=case-harbour">2 Sources<\/a>/);
@@ -194,10 +194,5 @@ describe("the Studio's Sources on the GOV.UK tree (Scenario SN)", () => {
     expect(own.text).toContain('href="/studio/sources?case=case-harbour" aria-current="page">2 Sources</a>');
     // In the page itself: the frame's header marks its own place, the Ingest Studio, as current too (FRM1: HM2).
     expect((own.text.slice(own.text.indexOf("<main")).match(/aria-current="page"/g) ?? []).length).toBe(1);
-    const onDefault = await make(person({ sources: SOURCES() }), { tree: "default" });
-    const defaultFrame = await onDefault.get(`/studio?case=${CASE_ID}`);
-    expect(defaultFrame.text).toContain(`href="${WORKSPACE}">2 Sources</a>`);
-    expect(defaultFrame.text).not.toContain("/studio/sources");
-    expect((await onDefault.get(PAGE)).status).toBe(404);
   });
 });

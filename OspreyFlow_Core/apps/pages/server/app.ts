@@ -90,7 +90,7 @@ export interface AppDeps {
   pages?: readonly PageModule[];
   /**
    * The tree this service serves (`OSPREY_PAGES_TREE`, read once in `config.ts`): its templates are the folder the views are
-   * searched in, and its pages are the ones of `pages` that name it. The default tree when left out.
+   * searched in, and its pages are the ones of `pages` that name it. The GOV.UK tree, the only one (slice D4), when left out.
    */
   tree?: PagesTree;
   /** The `FUNCTIONS.yaml` ids a page may name, when a test wants its own list instead of the file's. */
@@ -122,7 +122,7 @@ export interface AppDeps {
   /**
    * The appearance in force, read from `GET /v1/appearance` and kept for at most 30 seconds (slice AD4c, `appearance.ts`): on the GOV.UK
    * tree its Themes keys take the place of `frame`'s, whole, and its logo is drawn in the header. `start.ts` makes it on the GOV.UK tree
-   * when the Conduit's address is set. Absent, or under the Default tree, the frame is `frame`'s alone and nothing is read for it.
+   * when the Conduit's address is set. Absent, the frame is `frame`'s alone and nothing is read for it.
    */
   appearance?: AppearanceSource;
   /**
@@ -201,7 +201,7 @@ function wantsJson(req: Request): boolean {
 /** The GOV.UK tree's ended-session page's words (slice SI2; O-S1 (a)): React's prompt (`SessionPrompt.tsx`). */
 export const SESSION_ENDED_PAGE = { title: "Your session has ended", message: "Sign in again to carry on.", signIn: "Sign in again" } as const;
 
-function answerEnded(req: Request, res: Response, ended: SessionEnded, tree: PagesTree = "default"): void {
+function answerEnded(req: Request, res: Response, ended: SessionEnded, tree: PagesTree = "govuk"): void {
   if (res.headersSent) return;
   if (wantsJson(req)) {
     refuseJson(res, 401, SIGNED_OUT_WORDS);
@@ -217,7 +217,7 @@ function answerEnded(req: Request, res: Response, ended: SessionEnded, tree: Pag
   if (req.method === "GET" || req.method === "HEAD") {
     const back = req.originalUrl;
     const signIn = safeReturnTo(back) === back && back !== "/" ? `/session/sign-in?returnTo=${encodeURIComponent(back)}` : "/session/sign-in";
-    // The GOV.UK tree says why, on a page of its own (O-S1 (a)); the Default tree is sent straight to sign in, as before.
+    // The GOV.UK tree says why, on a page of its own (O-S1 (a)).
     if (tree === "govuk") {
       res.status(401).render("session-ended", { ...SESSION_ENDED_PAGE, signInHref: signIn });
       return;
@@ -246,7 +246,7 @@ export function createApp(deps: AppDeps): Express {
         })
       : undefined);
   // Checked before anything is built: two pages on one path, or an id that is no row of FUNCTIONS.yaml, stops the start.
-  const tree = deps.tree ?? "default";
+  const tree = deps.tree ?? "govuk";
   const mountPages = deps.pages ? registerPages(deps.pages, deps.functionIds, tree) : undefined;
   const app = express();
 
@@ -305,7 +305,7 @@ export function createApp(deps: AppDeps): Express {
   // What the layout links to and a page's template names: the stylesheet, and `asset('modules/<name>.ts')` for a script.
   const manifest = deps.assets?.manifest;
   // The frame's settings (slice GF1), worked out once and the same for every request and every reader: the GOV.UK layout draws
-  // them, so no page module does; the Default tree's layout reads none of them.
+  // them, so no page module does.
   const frame = frameView(deps.frame, identity?.stylesheet);
   app.use((_req, res, next) => {
     res.locals["frame"] = frame;
@@ -522,7 +522,7 @@ export function createApp(deps: AppDeps): Express {
     next();
   });
   // The places in the GOV.UK header and the context banner (slice HM2): read inside a page's own render, after it has decided, and
-  // never for the 404 page or any refusal. The Default tree reads and draws none.
+  // never for the 404 page or any refusal.
   if (tree === "govuk") {
     // The marking strip's scheme read (slice SB2), wrapped first so that the places' rights are read before it in each render.
     app.use(markingInFrame({ forward: deps.forward, floor: deps.frame?.marking ?? null }));
@@ -530,7 +530,7 @@ export function createApp(deps: AppDeps): Express {
   }
   app.use(csrfProtection({ uploadPaths: deps.pages ? uploadPathsOf(deps.pages.filter((page) => servedBy(page, tree))) : new Set<string>() }));
 
-  // The GOV.UK tree's Home (slice HM1) reads the person's places and figures; the Default tree's `/` is as it was.
+  // The GOV.UK tree's Home (slice HM1) reads the person's places and figures.
   const govukHome = tree === "govuk" ? homeHandler(servedRoutes(deps.treeDir ?? treeFolder(tree))) : undefined;
   app.get("/", (req, res, next) => {
     if (govukHome) {

@@ -46,7 +46,6 @@ WEIGHTS = CORE / "packages" / "ontology" / "weights"
 #: The pages service's copy, relative to the product folder: the Default tree's templates, the client modules, and the
 #: server's own views (ADR-152 decision 6).
 PAGES_COPY_ROOTS = (
-    "apps/pages/tree-default",
     "apps/pages/tree-govuk",
     "apps/pages/modules",
     "apps/pages/server/views",
@@ -157,13 +156,13 @@ def test_the_pages_walker_finds_each_shape_and_leaves_a_comment_alone(tmp_path: 
     core = tmp_path / "core"
     for root in PAGES_COPY_ROOTS:
         (core / root).mkdir(parents=True)
-    (core / "apps/pages/tree-default/a.njk").write_text(
+    (core / "apps/pages/tree-govuk/a.njk").write_text(
         "{# the client's note to a developer #}\n<p>Its terms are to be confirmed.</p>\n", encoding="utf-8"
     )
     (core / "apps/pages/modules/a.ts").write_text(
         "// the client's comment\nexport const note = `TBC`;\n", encoding="utf-8"
     )
     assert [h.split(": ")[0] for h in pages_copy_hits(core)] == [
-        "apps/pages/tree-default/a.njk:2",
+        "apps/pages/tree-govuk/a.njk:2",
         "apps/pages/modules/a.ts:2",
     ]

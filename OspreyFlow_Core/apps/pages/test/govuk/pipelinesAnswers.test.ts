@@ -1,5 +1,5 @@
 /**
- * The Pipelines page, round 3 of slice IS4a: what it does with an answer it must not draw, and with a graph that is untidy
+ * The Pipelines page, round 3 of slice IS4a (moved here from `test/default/` when the Default tree was deleted, 0.7.5 slice D4): what it does with an answer it must not draw, and with a graph that is untidy
  * (scenario PP, rows PP3, PP8 and PP10 of `spec/08_ACCEPTANCE_SCENARIOS.md`; `pipelines.test.ts` holds each row's first cases).
  *
  * Which test fails if the invariant is broken (rule 12):
@@ -24,7 +24,7 @@ import { request, signIn } from "../support/http.js";
 import { CASE_ID, DATASET, bearer, caseRow, person, providerFor, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 
-const TREES = ["default", "govuk"] as const;
+const TREES = ["govuk"] as const;
 type Tree = (typeof TREES)[number];
 
 const open: World[] = [];
@@ -46,7 +46,6 @@ const CASES = "/v1/investigations";
 
 const LIST_UNREADABLE = "The pipelines of this dataset could not be read just now. Try again in a few minutes.";
 const ONE_UNREADABLE = "This pipeline could not be read just now. Try again in a few minutes.";
-const ONE_REFUSED = "This pipeline is not available to you: it needs rights you do not hold, or it is not one of this dataset's pipelines.";
 const ENDED = "Your session has ended, or your access could not be checked. Sign in again.";
 const NOT_FOUND = "That page could not be found.";
 const EMPTY = "No pipeline loads this dataset yet.";
@@ -189,24 +188,6 @@ describe("an answer the page must not draw", () => {
       }
     });
   }
-
-  it("AN6: default: a pipeline asked for with a dataset that is not the person's, or in a case that loads into none, has the one refusal and is never asked for", async () => {
-    const w = await make("default", person({ pipelines: [VISITS] }));
-    expect((await w.get(ONE)).status).toBe(200);
-    const loadsNothing = await make("default", person({ cases: [caseRow({ datasets: [], dataset_ids: [] })], pipelines: [VISITS] }));
-    const asked: [World, string][] = [
-      [w, `${ONE}&dataset=a-dataset-of-someone-else`],
-      [loadsNothing, ONE],
-    ];
-    for (const [where, url] of asked) {
-      where.conduit.calls.length = 0;
-      const res = await where.get(url);
-      expect([url, res.status]).toEqual([url, 404]);
-      expect(textOf(res.text)).toContain(ONE_REFUSED);
-      expect(stepsOf(res.text)).toEqual([]);
-      expect(paths(where)).not.toContain(OWN);
-    }
-  });
 
   it("AN6: govuk: a pipeline asked for in a case that loads into no dataset is a path nothing serves", async () => {
     const w = await make("govuk", person({ cases: [caseRow({ datasets: [], dataset_ids: [] })], pipelines: [VISITS] }));

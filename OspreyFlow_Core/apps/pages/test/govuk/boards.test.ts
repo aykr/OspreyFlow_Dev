@@ -144,7 +144,7 @@ interface WorldOptions extends Partial<Omit<BoardsConduitOptions, "readers">> {
   as?: string;
   rights?: string[];
   levels?: string[];
-  tree?: "govuk" | "default";
+  tree?: "govuk";
   conduitUrl?: string;
   unknownBearer?: boolean;
 }
@@ -1188,15 +1188,7 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(scriptsOffProblems((await getAs(capped, boardOfPath("b-quay"))).text)).toEqual([]);
   });
 
-  it("BD16: the GOV.UK tree serves the page and the Default tree does not; the lists name it; the case links to it; its words are British", async () => {
-    const w = await world({ tree: "default" });
-    const unknown = await getAs(w, NOWHERE);
-    for (const path of [listOf(), boardOfPath("b-quay")]) {
-      const res = await getAs(w, path);
-      expect(res.status, path).toBe(404);
-      expect(withoutNonce(res.text)).toBe(withoutNonce(unknown.text));
-    }
-    expect(calls(w.conduit)).toEqual([]);
+  it("BD16: the GOV.UK tree serves the page; the lists name it; the case links to it; its words are British", async () => {
     const page = PAGES.find((p) => p.path === PATH);
     expect(page?.id).toBe("drawing-boards");
     expect(page?.trees).toEqual(["govuk"]);

@@ -1,4 +1,7 @@
 /**
+ * Moved here from `test/default/` when the Default tree was deleted (0.7.5 slice D4), and run on the GOV.UK tree, its markup the GOV.UK
+ * tree's: the same behaviour, the same Releases module.
+ *
  * The readiness strip's three reads need a right each, as the real Conduit decides (slice IS5a, round 7; rule 15). The page
  * reads `recipe-registry` (Edit pipelines), a pipeline's `runs` (Run pipelines) and a dataset's `sources` (Add ingest files)
  * as the person. A person without one of them is refused (403), and a refusal is not "try again in a few minutes": it says
@@ -70,7 +73,7 @@ describe("the frame for a person the strip's reads refuse", () => {
     expect(res.status).toBe(200);
     expect(text).toContain(PIPELINES_REFUSED);
     // A note, not an alert: it is the person's rights, not a fault, and the alert is kept for what failed.
-    expect(res.text).toMatch(/<p class="caption" role="note">Reading the pipelines is not available to you/);
+    expect(res.text).toMatch(/<p class="govuk-body" role="note">Reading the pipelines is not available to you/);
     expect(res.text).not.toMatch(/role="alert"[^>]*>\s*Reading the pipelines/);
     expect(text).not.toContain(TRY_AGAIN);
     expect(text).toContain("pipelines could not be read");
@@ -112,6 +115,6 @@ describe("the frame for a person the strip's reads refuse", () => {
     const text = textOf((await w.get(`/studio?case=${CASE_ID}`)).text);
     expect(text).toContain("The pipelines could not be read just now. Try again in a few minutes.");
     expect(text).not.toContain(PIPELINES_REFUSED);
-    expect((await w.get(`/studio?case=${CASE_ID}`)).text).toMatch(/<p role="alert">The pipelines could not be read just now/);
+    expect((await w.get(`/studio?case=${CASE_ID}`)).text).toMatch(/<p class="govuk-body" role="alert">The pipelines could not be read just now/);
   });
 });
