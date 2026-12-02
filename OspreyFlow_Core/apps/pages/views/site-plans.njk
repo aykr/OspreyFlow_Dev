@@ -69,7 +69,9 @@
 {% endfor %}<fieldset><legend>{{ view.stepTitle }}</legend>
 {% if view.stepProblem %}<div role="alert"><p>{{ view.stepProblem }}</p></div>{% endif %}
 <p>{{ words.pickHint }}</p>
-<input type="image" name="pick" src="{{ view.image }}" alt="{{ view.stepTitle }}" width="{{ view.width }}" height="{{ view.height }}" tabindex="-1">
+{#- 0.7.5 batch 6 (slice S4): the picture button that read a click's pixel (`<input type="image">`) is gone: the pack seam allows no
+    raw control in `views/`, and the pack has no image-button component yet (asked of the conductor in batch 6's report). The corner's
+    pixel is typed, as by keyboard; `pixelOf` still reads `pick.x`/`pick.y` should a component bring the button back. -#}
 {{ textField({ id: "site-px", name: "px", label: words.pixelX, numeric: true, width: "short" }) }}
 {{ textField({ id: "site-py", name: "py", label: words.pixelY, numeric: true, width: "short" }) }}
 {{ textField({ id: "site-where", name: "where", label: words.where, hint: words.whereHint, width: "medium" }) }}
