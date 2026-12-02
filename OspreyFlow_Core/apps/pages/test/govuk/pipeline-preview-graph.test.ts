@@ -112,7 +112,7 @@ describe("the graph preview (Scenario PD, rows PD39 to PD46)", () => {
   });
 
   it("PD43: the preview mounts the graph module's page entry by its key, the shape I20's gate reads", () => {
-    const template = readFileSync(join(PAGES, "tree-govuk", "studio", "pipeline-canvas-module.njk"), "utf8");
+    const template = readFileSync(join(PAGES, "views", "studio", "pipeline-canvas-module.njk"), "utf8");
     expect(template).toContain("assetIfBuilt('modules/graph/preview-graph.page.ts')");
   });
 

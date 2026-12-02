@@ -6,9 +6,9 @@
     In the editor (slice IS4g2a) the figure carries the editing module's words and the box to focus (`data-words`, `data-focus`),
     and each box the editor's own button values that open and remove it (`data-open`, `data-remove`); its link goes to its entry
     in the editor's list. The module (`modules/pipeline-canvas.ts`) reads these; with scripts off they are inert data. -#}
-{% if pv.canvas == "tooLarge" %}<p class="govuk-body">{{ cw.tooLarge }}</p>
+{% if pv.canvas == "tooLarge" %}<p>{{ cw.tooLarge }}</p>
 {% elif pv.canvas %}{% set cv = pv.canvas %}<figure class="pipeline-canvas" aria-labelledby="canvas-caption"{% if cv.editing %} data-editing data-words="{{ cv.editing.words }}"{% if cv.editing.focus %} data-focus="{{ cv.editing.focus }}"{% endif %}{% endif %}>
-<figcaption class="govuk-body" id="canvas-caption">{{ cw.caption }}</figcaption>
+<figcaption id="canvas-caption">{{ cw.caption }}</figcaption>
 <div class="pipeline-canvas__scroll">
 <svg class="pipeline-canvas__drawing" role="group" aria-labelledby="canvas-caption" width="{{ cv.width }}" height="{{ cv.height }}" viewBox="0 0 {{ cv.width }} {{ cv.height }}">
 {% for l in cv.lines %}<path class="pipeline-canvas__line" data-from="{{ l.from }}" data-to="{{ l.to }}"{% if l.unline %} data-unline="{{ l.unline }}"{% endif %} d="{{ l.d }}" fill="none" stroke="currentColor"></path><path class="pipeline-canvas__head" d="{{ l.head }}" fill="currentColor"></path>
@@ -22,7 +22,7 @@
 {% endfor %}{% if cv.warning %}<text class="pipeline-canvas__warning" x="{{ cv.warning.x }}" y="{{ cv.warning.y }}">{{ cv.warning.text }}</text>
 {% endif %}</svg>
 </div>
-<h2 class="govuk-visually-hidden">{{ cw.linesHeading }}</h2>
-<ul class="govuk-list pipeline-canvas__said">{% for s in cv.said %}<li>{{ s }}</li>{% endfor %}</ul>
+<h2 class="visually-hidden">{{ cw.linesHeading }}</h2>
+<ul class="pipeline-canvas__said">{% for s in cv.said %}<li>{{ s }}</li>{% endfor %}</ul>
 </figure>
 {% endif %}

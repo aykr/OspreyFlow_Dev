@@ -2,7 +2,7 @@
  * The pipeline canvas drawn by the server, on the GOV.UK tree (slice IS4g1; ADR-140 Amendment 23 points 1, 2 and 9;
  * `spec/09_INGEST_STUDIO.md` §1.5, item 2; Scenario PC). The layout is `glass-shared`'s `canvasLayout` (React's `pipelineLayout`,
  * ported, with the owner's folding and target columns); this file turns it into plain SVG geometry and words, for
- * `tree-govuk/studio/pipeline-canvas.njk`. Nothing here is a page or a call.
+ * `views/studio/pipeline-canvas.njk`. Nothing here is a page or a call.
  *
  * **The drawing is the pointer's way; IS4a's list beside it is the keyboard's.** Each box is an SVG link to the box's drawer (the
  * same address as the list's link), holding a title of its kind and name, with `tabindex="-1"` so that it adds no tab stop the list

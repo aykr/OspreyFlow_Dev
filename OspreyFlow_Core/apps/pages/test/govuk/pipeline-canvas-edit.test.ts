@@ -768,7 +768,7 @@ describe("source and join boxes listing their columns (batch 1, slice 10; the de
   it("PC50: the canvas's words say each box's columns, so the drawing's text equivalent holds them too", async () => {
     const w = await make(seedPreview(editor(), { rows: [deliveryRow(0)] }));
     const html = (await w.get(EDIT)).text;
-    const said = [...(/<ul class="govuk-list pipeline-canvas__said">([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => decode(m[1] as string));
+    const said = [...(/<ul class="pipeline-canvas__said">([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => decode(m[1] as string));
     expect(said).toContain("Orders has the columns order_ref, supplier_code, quantity, status.");
   });
 });
