@@ -52,6 +52,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { CENSUS, OWNERSHIP_WORDS, REQUIRED, findView, kycView, suggestBody, traceView } from "../../server/views/ownershipWords.js";
+import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
 import { CASE_PARTS_WORDS } from "../../server/views/casePartsWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
 import { testClock } from "../support/clock.js";
@@ -229,8 +230,9 @@ const documentsTable = (html: string): Table | undefined => tablesOf(html).find(
 
 /** The due diligence's summary list: each key and its value's text (and its list items, for the factors). */
 function summaryOf(html: string): { key: string; value: string; items: string[] }[] {
-  const list = /<dl class="govuk-summary-list">([\s\S]*?)<\/dl>/.exec(mainOf(html))?.[1] ?? "";
-  return [...list.matchAll(/<dt\b[^>]*>([\s\S]*?)<\/dt><dd\b[^>]*>([\s\S]*?)<\/dd>/g)].map((m) => ({
+  // The pack's summary list (0.7.5 batch 3, slice O1): its own classes and spacing between a key and its value.
+  const list = /<dl class="govuk-summary-list[^"]*">([\s\S]*?)<\/dl>/.exec(mainOf(html))?.[1] ?? "";
+  return [...list.matchAll(/<dt\b[^>]*>([\s\S]*?)<\/dt>\s*<dd\b[^>]*>([\s\S]*?)<\/dd>/g)].map((m) => ({
     key: textOf(m[1] as string),
     value: textOf(m[2] as string),
     items: [...(m[2] as string).matchAll(/<li>([\s\S]*?)<\/li>/g)].map((li) => textOf(li[1] as string)),
@@ -238,7 +240,13 @@ function summaryOf(html: string): { key: string; value: string; items: string[] 
 }
 
 /** The paragraphs of the main landmark, as text: the beneficial owners' line and each circle's warning are among them. */
-const paragraphs = (html: string): string[] => [...mainOf(html).matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].map((m) => textOf(m[1] as string));
+const paragraphs = (html: string): string[] => [
+  ...[...mainOf(html).matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].map((m) => textOf(m[1] as string)),
+  // Each circle's warning is the pack's warning text (0.7.5 batch 3, slice O1): its words, without the hidden "Warning" before them.
+  ...[...mainOf(html).matchAll(/<strong class="govuk-warning-text__text">([\s\S]*?)<\/strong>/g)].map((m) => textOf((m[1] as string).replace(/<span class="govuk-visually-hidden">[^<]*<\/span>/, ""))),
+];
+/** The first circle's warning as drawn, whole. */
+const warningOf = (html: string): string => /<div class="govuk-warning-text"[\s\S]*?<\/strong>\s*<\/div>/.exec(html)?.[0] ?? "(no warning)";
 
 /** Every fault in a page's structure, in words: the same function reads the real page and each planted one (OW17). */
 function structureProblems(html: string): string[] {
@@ -385,7 +393,7 @@ function failedProblems(html: string): string[] {
 }
 
 const AMERICAN = /\b(?:color|colors|organization|organizations|center|centers|authorize|authorized|behavior|license|licenses|analyze|favorite|catalog)\b/i;
-const SOURCES = ["server/ownership.ts", "server/views/ownershipWords.ts", "tree-govuk/ownership.njk"];
+const SOURCES = ["server/ownership.ts", "server/views/ownershipWords.ts", "views/ownership.njk"];
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 
 // ------------------------------------------------------------------------------------------------ the bodies, for the census and the reader
@@ -602,7 +610,7 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
     const res = await getAs(e, entityOf("n-halcyon", "Organisation"));
     expect(lineProblems(res.text, LINE_25, [CYCLE])).toEqual([]);
     expect(ownersTable(res.text)?.lists[5]).toEqual(["Orion Supplies → Meridian Holdings (50%) → Halcyon Shipping (10%) = 5%"]);
-    expect(mainOf(res.text)).toMatch(/<p class="govuk-warning-text"><strong>A circle of cross-holdings/);
+    expect(mainOf(res.text)).toMatch(/<strong class="govuk-warning-text__text">\s*<span class="govuk-visually-hidden">Warning<\/span>\s*A circle of cross-holdings/);
   });
 
   it("OW6: a party the reader may not see is not in the structure: no row, no gap, no count; a chain naming what was not sent is not drawn", async () => {
@@ -637,7 +645,10 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
     expect(calls(e.conduit)).toEqual([KYC("n-halcyon"), TRACE("n-halcyon", 40), ...FRAME_READS]);
     expect(lineProblems(res.text, LINE_40, [CYCLE])).toEqual([]);
     expect(LINE_40).not.toContain("Dana Reed");
-    expect(res.text).toMatch(/<input class="[^"]*" id="threshold" name="threshold" type="text" inputmode="decimal" value="40">/);
+    // The pack's text field (0.7.5 batch 3, slice O1): the value kept, the decimal keyboard asked for.
+    const field = /<input\b[^>]*\bid="threshold"[^>]*>/.exec(res.text)?.[0] ?? "";
+    expect(field).toContain('value="40"');
+    expect(field).toContain('inputmode="decimal"');
     expect(traceProblems(res.text, traceBody("n-halcyon|40"))).toEqual([]);
     // With no threshold given, 25 is asked, as the route's default and the React place's.
     e.conduit.calls.splice(0);
@@ -722,7 +733,7 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
     expect(summaryOf(trust.text)[0]?.value).toBe("Unverified");
   });
 
-  it("OW12: offered to whom: the case's page links here only for trace_ownership; without it the place is the 404 page; a 403 is never said", async () => {
+  it("OW12: offered to whom: the case's page links here only for trace_ownership; without it the place names the right", async () => {
     // The case's page, read from GR1a's fixture: the link for a reader who holds the right, none for one who does not.
     const caseWorld = async (rights: string[], over: { rights_answer?: Canned; rights_no_answer?: boolean } = {}): Promise<{ text: string; cases: CasesConduit }> => {
       const token = bearer();
@@ -751,21 +762,24 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
       expect(focusable(mainOf(unread.text)).some((s) => s.href === formOf()), JSON.stringify(over)).toBe(false);
       expect(mainText(unread.text), JSON.stringify(over)).toContain(CASE_PARTS_WORDS.rightsUnread);
     }
-    // The place itself, for a reader without the right (a Data Engineer, and a reader of no role): the form and a find are the 404 page
-    // after the rights alone; an entity's page is the routes' 403, the same page.
+    // The place itself, for a reader without the right (a Data Engineer, and a reader of no role): since 0.7.5 (REQ-044, slice O1) the
+    // form and a find name the right after the rights alone (a 403), and an entity's page names it from the routes' 403 right_required.
+    // It is true of the person whatever the case, so it says nothing of the case (ownership-ux.test.ts OX2 holds the words).
+    const named = RIGHT_NEEDED_WORDS.happened("trace_ownership", OWNERSHIP_WORDS.rightDoing);
     for (const reader of ["engineer", "no-right"]) {
       const e = await world({ reader });
-      const unknown = await getAs(e, NOWHERE);
       for (const path of [formOf(), findOf("Aegean")]) {
         e.conduit.calls.splice(0);
         const res = await getAs(e, path);
-        expect(refusalProblems(res, unknown), `${reader} ${path}`).toEqual([]);
+        expect(res.status, `${reader} ${path}`).toBe(403);
+        expect(mainText(res.text), `${reader} ${path}`).toContain(named);
         expect(calls(e.conduit), `${reader} ${path}`).toEqual([RIGHTS]);
       }
       for (const [node, type, first] of [["n-halcyon", "Organisation", KYC("n-halcyon")], ["n-account", "Account", TRACE("n-account")], ["n-petrov", "Person", KYC("n-petrov")]] as const) {
         e.conduit.calls.splice(0);
         const res = await getAs(e, entityOf(node, type));
-        expect(refusalProblems(res, unknown), `${reader} ${node}`).toEqual([]);
+        expect(res.status, `${reader} ${node}`).toBe(403);
+        expect(mainText(res.text), `${reader} ${node}`).toContain(named);
         expect(calls(e.conduit), `${reader} ${node}`).toEqual([first]);
         expect(conduitWordProblems(res.text)).toEqual([]);
       }
@@ -985,9 +999,9 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
       expect(traceProblems(real, body)).toEqual([]);
       expect(lineProblems(real, LINE_25, [CYCLE])).toEqual([]);
       const plants: [string, string][] = [
-        ["a share worked out by the page", real.replace("<td>40%</td>", "<td>40.00%</td>")],
+        ["a share worked out by the page", real.replace(/(<td\b[^>]*>)40%<\/td>/, "$140.00%</td>")],
         ["share_unknown dropped", real.replace("at least 20%", "20%")],
-        ["the possible owner's notes dropped", real.replace("<td>Possible beneficial owner — share partly unknown</td>", "<td></td>")],
+        ["the possible owner's notes dropped", real.replace(/(<td\b[^>]*>)Possible beneficial owner — share partly unknown<\/td>/, "$1</td>")],
         ["control said as a share", real.replace("Cora Lind → Halcyon Shipping (controls) — control", "Cora Lind → Halcyon Shipping (0%) = 0%")],
         ["a chain drawn twice", real.replace("<li>Orion Supplies", "<li>Orion Supplies → Meridian Holdings (50%) → Halcyon Shipping (10%) = 5%</li><li>Orion Supplies")],
         // In the owners' table, the page's last: the documents' table comes before it.
@@ -999,8 +1013,8 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
       }
       const lines: [string, string][] = [
         ["the threshold kept at 25", real.replace(LINE_25, LINE_25.replace("25%", "40%"))],
-        ["a circle drawn twice", real.replace(`<p class="govuk-warning-text"><strong>${CYCLE}</strong></p>`, `<p class="govuk-warning-text"><strong>${CYCLE}</strong></p><p>${CYCLE}</p>`)],
-        ["a circle left out", real.replace(`<p class="govuk-warning-text"><strong>${CYCLE}</strong></p>`, "")],
+        ["a circle drawn twice", real.replace(warningOf(real), `${warningOf(real)}<p>${CYCLE}</p>`)],
+        ["a circle left out", real.replace(warningOf(real), "")],
       ];
       for (const [label, html] of lines) {
         expect(html, label).not.toBe(real);
@@ -1011,7 +1025,7 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
     it("OW21: the refusal, the failure, the structure and scripts-off checks fail for their faults", async () => {
       const e = await world();
       // The unknown path's page is drawn for the same session (its sign-out form carries the session's token).
-      const engineer = await world({ reader: "engineer" });
+      const engineer = await world({ reader: "unshared" });
       const unknown = await getAs(engineer, NOWHERE);
       const refused = await getAs(engineer, entityOf("n-halcyon", "Organisation"));
       expect(refusalProblems(refused, unknown)).toEqual([]);
@@ -1025,12 +1039,12 @@ describe("who owns or controls an entity, and its due diligence, on the GOV.UK t
       expect(real).toContain("<h2>Who stands behind Halcyon Shipping</h2>");
       expect(structureProblems(real.replace("<h2>Who stands behind Halcyon Shipping</h2>", "<h4>Who stands behind Halcyon Shipping</h4>"))).not.toEqual([]);
       expect(structureProblems(real.replace('<label class="govuk-label" for="threshold">', '<label class="govuk-label">'))).not.toEqual([]);
-      expect(structureProblems(real.replace('<th scope="row">A. Petrov</th>', "<td>A. Petrov</td>"))).not.toEqual([]);
+      expect(structureProblems(real.replace(/<th scope="row"[^>]*>A\. Petrov<\/th>/, "<td>A. Petrov</td>"))).not.toEqual([]);
       expect(scriptsOffProblems(real)).toEqual([]);
       expect(scriptsOffProblems(real.replace("</main>", "<script>1</script></main>"))).not.toEqual([]);
-      expect(scriptsOffProblems(real.replace('<button type="submit" class="btn">Trace again', '<button type="submit" class="btn" tabindex="3">Trace again'))).not.toEqual([]);
+      expect(scriptsOffProblems(real.replace(/<button type="submit"/, '<button tabindex="3" type="submit"'))).not.toEqual([]);
       expect(idProblems(real)).toEqual([]);
-      expect(idProblems(real.replace("<td>valid</td>", "<td>valid (n-doc-valid)</td>"))).not.toEqual([]);
+      expect(idProblems(real.replace(/(<td\b[^>]*>)valid<\/td>/, "$1valid (n-doc-valid)</td>"))).not.toEqual([]);
     });
 
     it("OW21: the reader and the census fail for a field read as absent, and for a field in the wrong list", () => {

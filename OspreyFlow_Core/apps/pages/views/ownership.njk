@@ -1,0 +1,100 @@
+{#- Who owns or controls an entity, and its due diligence (slice GG4h; scenario OW), read-only, drawn on the server and complete without
+    a script, on the pack's components (0.7.5 batch 3, slice O1). The find is a GET form (a field with its label and hint, a button), its
+    matches a list of links, each a match's name and its type, or, for none, the case's search beside the sentence (REQ-040); one entity
+    is its name as the one heading of the first level, then its due diligence as a summary list with its documents as a table, then the
+    threshold as a GET form and the trace: the beneficial owners' line, a warning for each circle of cross-holdings, and the table of
+    every owner and controller (each chain a list item). A value the page refuses is in the error summary (under the heading, as the page's structure test holds it), linked to its field, and said
+    at that field with the value kept (REQ-008). Without the right to trace ownership the page names it (REQ-044). Nothing counts: the
+    page draws what it is given, in the order given. The words are `server/views/ownershipWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/summaryList.njk" import summaryList %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% from "ui/warning.njk" import warning %}
+{% macro thresholdForm(words, caseId, node, type, threshold, said) %}
+<form method="get" action="/cases/ownership" novalidate><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="node" value="{{ node }}"><input type="hidden" name="type" value="{{ type }}">
+{{ textField({ id: "threshold", name: "threshold", label: words.thresholdLabel, value: threshold, width: "short", error: said, attributes: { inputmode: "decimal" } }) }}
+{{ button({ text: words.thresholdButton }) }}
+</form>
+{% endmacro %}
+{% block content %}
+{% if kind == "find" %}
+<h1>{{ words.title }}</h1>
+{% if problem_ %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: problem_, href: "#q" }] }) }}{% endif %}
+<p>{{ words.findLede }}</p>
+<form method="get" action="/cases/ownership" novalidate><input type="hidden" name="case" value="{{ caseId }}">
+{{ textField({ id: "q", name: "q", label: words.findLabel, hint: words.findHint, value: q, error: problem_ }) }}
+{{ button({ text: words.findButton }) }}
+</form>
+{% if found %}
+<h2>{{ words.matches }}</h2>
+{% if found.matches.length %}
+<ul>{% for m in found.matches %}<li><a href="{{ m.href }}">{{ m.name }}</a>, {{ m.type }}</li>{% endfor %}</ul>
+{% else %}
+{{ emptyState({ text: words.noMatch, next: { text: words.noMatchNext, href: searchHref } }) }}
+{% endif %}
+{% if found.more %}<p>{{ words.more }}</p>{% endif %}
+{% endif %}
+<p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif kind == "threshold-refused" %}
+<h1>{{ words.title }}</h1>
+{{ errorSummary({ title: words.errorTitle, errors: [{ text: problem_, href: "#threshold" }] }) }}
+{{ thresholdForm(words, caseId, node, type, threshold, problem_) }}
+<p><a href="{{ findHref }}">{{ words.findAnother }}</a></p>
+<p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif kind == "entity" %}
+<h1>{{ name }}</h1>
+{% if kyc %}
+<h2>{{ words.dueDiligence(kyc.name) }}</h2>
+{% set factors %}{% if kyc.factors.length %}<ul>{% for f in kyc.factors %}<li>{{ f }}</li>{% endfor %}</ul>{% else %}{{ words.noFactors }}{% endif %}{% endset %}
+{{ summaryList({ rows: [{ key: words.status, value: kyc.status }, { key: words.risk, value: kyc.risk }, { key: words.assessed, value: kyc.assessed }, { key: words.factors, html: factors }] }) }}
+{% if kyc.documents.length %}
+{% set head = [] %}{% for column in words.documentColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for d in kyc.documents %}{% set rows = (rows.push([{ text: d.title }, { text: d.kind }, { text: d.expires }, { text: d.state }]), rows) %}{% endfor %}
+{{ table({ caption: words.documentsCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% else %}
+<p>{{ words.noDocuments }}</p>
+{% endif %}
+{% endif %}
+{% if type != "Person" %}
+<h2>{{ words.behind(name) }}</h2>
+{{ thresholdForm(words, caseId, node, type, threshold, false) }}
+{% if tooComplex %}
+<p role="alert">{{ tooComplex }}</p>
+{% else %}
+<p>{{ trace.line }}</p>
+{% for c in trace.cycles %}{{ warning({ text: c }) }}
+{% endfor %}
+{% if trace.rows.length %}
+{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for r in trace.rows %}{% set chains %}<ul>{% for chain in r.chains %}<li>{{ chain }}</li>{% endfor %}</ul>{% endset %}{% set rows = (rows.push([{ text: r.name }, { text: r.type }, { text: r.share }, { text: r.notes }, { html: chains }]), rows) %}{% endfor %}
+{{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% else %}
+<p>{{ words.noOwners }}</p>
+{% endif %}
+{% endif %}
+{% endif %}
+<p><a href="{{ findHref }}">{{ words.findAnother }}</a></p>
+<p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif kind == "right" %}
+<h1>{{ title }}</h1>
+{{ problem(needed) }}
+<p><a href="/">{{ words.back }}</a></p>
+{% elif kind == "ended" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ ended }}</p>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+<p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}
