@@ -25,6 +25,12 @@ function placed(name: string): { views: boolean; tree: boolean; problems: string
   };
 }
 
+/** The boards page's own template, the shell that includes each part: in `views/` once moved (M6), in `tree-govuk/` before. */
+function shell(): string {
+  const moved = join(VIEWS_DIR, "boards.njk");
+  return readFileSync(existsSync(moved) ? moved : join(PAGES_DIR, "tree-govuk", "boards.njk"), "utf8");
+}
+
 describe("the boards templates are in views/, on the pack's components", () => {
   it("M1: the board's picture", () => {
     expect(placed("board-picture.njk")).toEqual({ views: true, tree: false, problems: [] });
@@ -41,16 +47,25 @@ describe("the boards templates are in views/, on the pack's components", () => {
   it("M4: the drawing forms and a drawn item's picture page, drawn by the boards page from views/", () => {
     expect(placed("boards/forms.njk")).toEqual({ views: true, tree: false, problems: [] });
     // Drawn from there: the boards page includes it, and writes no drawing field of its own.
-    const tree = readFileSync(join(PAGES_DIR, "tree-govuk", "boards.njk"), "utf8");
+    const tree = shell();
     expect(tree).toContain('{% include "boards/forms.njk" %}');
     expect(tree).not.toMatch(/macro drawField|govuk-file-upload/);
   });
 
   it("M5: one board's page, drawn by the boards page from views/", () => {
     expect(placed("boards/board.njk")).toEqual({ views: true, tree: false, problems: [] });
-    const tree = readFileSync(join(PAGES_DIR, "tree-govuk", "boards.njk"), "utf8");
+    const tree = shell();
     expect(tree).toContain('{% include "boards/board.njk" %}');
     // None of the board's own parts is drawn there: its tables, its suggestions, the reader's own items.
     expect(tree).not.toMatch(/view\.drawn|view\.loaded|matches\.suggestions|view\.draw\.mine/);
+  });
+
+  it("M6: the boards page itself is in views/; the promotion sheet alone stays in tree-govuk/, for want of a disabled box in the pack", () => {
+    expect(placed("boards.njk")).toEqual({ views: true, tree: false, problems: [] });
+    // The sheet shows an item that cannot go as a disabled box with its reason (the owner's standing (a) on GG4f3's draft, BD87);
+    // the pack's checkboxes take no `disabled`, and `packages/` is not this batch's to change, so the sheet waits for the pack.
+    expect(existsSync(join(PAGES_DIR, "tree-govuk", "boards", "promote.njk"))).toBe(true);
+    expect(readFileSync(join(PAGES_DIR, "tree-govuk", "boards", "promote.njk"), "utf8")).toMatch(/\sdisabled\b/);
+    expect(shell()).toContain('{% include "boards/promote.njk" %}');
   });
 });
