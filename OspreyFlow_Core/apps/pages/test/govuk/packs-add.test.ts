@@ -271,15 +271,14 @@ describe("adding an item to a working pack (the govuk tree)", () => {
     }
   });
 
-  it("PK29: no add is offered where the page has no working pack: a reader of reports alone gets the unknown path's page, with no form", async () => {
+  it("PK29: no add is offered where the page has no working pack: a reader of reports alone is told the right it needs, with no form", async () => {
     const v = await visit("reports-reader");
     const res = await v.get(step("pack-kinds", "trend"));
-    expect(res.status).toBe(404);
+    // 0.7.5 batch 4 (REQ-044): the right named, never the unknown path's page; still no form.
+    expect(res.status).toBe(403);
     expect(addFormOf(res.text)).toBeUndefined();
-    expect((await v.get(packPage("pack-kinds"))).status).toBe(404);
-    // Catch-up, 29 November 2026: "the unknown path's page" byte for byte (but for the session's token and the nonce), not only a 404.
-    const sameFor = (html: string): string => html.split(v.csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
-    expect(sameFor(res.text)).toBe(sameFor((await v.get("/nothing-is-served-here")).text));
+    expect(words(res.text)).toContain("You need the right “Record assessment” to work on this case's packs. Ask an administrator to give you the right, then try again.");
+    expect((await v.get(packPage("pack-kinds"))).status).toBe(403);
   });
 
   it("PK30: each step's stops come in the page's order, none out of it, and the keyboard spec walks each kind", async () => {
