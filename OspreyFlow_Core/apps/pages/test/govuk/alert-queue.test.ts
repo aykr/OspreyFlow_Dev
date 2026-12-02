@@ -266,7 +266,9 @@ function formProblems(html: string): string[] {
   return forms.map((m) => `a form that is not the sign-out:${m[1] as string}`);
 }
 /** RM1f: the filter form's stops, in React's order (whose, how old, which, what kind, how severe), then Filter. */
-const FILTER_STOPS = ["select: ", "input: ", "select: ", "select: ", "select: ", "button: Filter"];
+// Batch 4 (0.7.5): the filters are radios (REQ-006): one stop per choice of "Whose alerts" (4), the day count, then "Show which alerts"
+// (3), "Kind of alert" (6) and "Severity" (4), and the Filter button.
+const FILTER_STOPS = [...Array<string>(4 + 1 + 3 + 6 + 4).fill("input: "), "button: Filter"];
 
 /** A count the page states of its own (AQ7): a number of alerts, rows, results or cases anywhere but in the rows' own words. */
 function countProblems(html: string): string[] {
@@ -767,7 +769,7 @@ describe("the alert queue page (the govuk tree)", () => {
     };
     walk(exported);
     expect(leaves.length).toBeGreaterThan(8);
-    const template = read("tree-govuk", "alert-queue.njk").replace(/\{#[\s\S]*?#\}/g, "");
+    const template = read("views", "alert-queue.njk").replace(/\{#[\s\S]*?#\}/g, "");
     expect(template).not.toBe("");
     for (const leaf of leaves.filter((l) => l.length > 6)) expect(template, `the template writes ${leaf} again`).not.toContain(leaf);
     const american = /\b(color|colour's|center|organization|favorite|behavior|analyze|recognize|catalog|license(?!d)|gray)\b/i;
@@ -799,9 +801,10 @@ describe("the alert queue page (the govuk tree)", () => {
     const plants: [string, string[], string][] = [
       ["no skip link", structureProblems(real.replace(/<a [^>]*class="govuk-skip-link"[^>]*>[^<]*<\/a>/, "")), "first stop"],
       ["a second heading of the first level", structureProblems(real.replace("<table", "<h1>Again</h1><table")), "headings of the first level"],
-      ["a skipped heading level", structureProblems(real.replace("<table", "<h3>Skipped</h3><table")), "skips from level"],
+      // Batch 4 (0.7.5): the filters' heading is a second level before the table, so the skip planted is to the fourth.
+      ["a skipped heading level", structureProblems(real.replace("<table", "<h4>Skipped</h4><table")), "skips from level"],
       ["a table with no caption", structureProblems(real.replace(/<caption[\s\S]*?<\/caption>/, "")), "no caption"],
-      ["a column header with no scope", structureProblems(real.replace('<th scope="col">Alert</th>', "<th>Alert</th>")), "scope"],
+      ["a column header with no scope", structureProblems(real.replace(/<th scope="col"([^>]*)>Alert<\/th>/, "<th$1>Alert</th>")), "scope"],
       ["a row header with no scope", structureProblems(real.replace(/<th scope="row"/, "<th")), "scope"],
       ["a script", scriptsOffProblems(real.replace("</main>", '<script src="/x.js"></script></main>')), "not a data block"],
       ["a handler", scriptsOffProblems(real.replace("<table", '<table onclick="go()"')), "event-handler"],

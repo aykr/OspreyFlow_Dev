@@ -79,16 +79,22 @@ const mainOf = (html: string): string => (/<main\b[^>]*>([\s\S]*?)<\/main>/.exec
 const words = (html: string): string => unescaped(textOf(mainOf(html))).replace(/\s+/g, " ").trim();
 /** The alerts drawn: each row's own link, in the order drawn. */
 const drawn = (html: string): string[] =>
-  [...((/<tbody>([\s\S]*?)<\/tbody>/.exec(mainOf(html))?.[1] as string | undefined) ?? "").matchAll(/<th scope="row"><a [^>]*>([\s\S]*?)<\/a>/g)].map((m) => unescaped(m[1] as string));
+  [...((/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(mainOf(html))?.[1] as string | undefined) ?? "").matchAll(/<th scope="row"[^>]*><a [^>]*>([\s\S]*?)<\/a>/g)].map((m) => unescaped(m[1] as string));
 /** The queue reads made, each as the query it carried. */
 const reads = (p: Person): Record<string, string>[] =>
   p.conduit.calls.filter((c) => c.path === QUEUE).map((c) => Object.fromEntries(new URL(c.url, "http://conduit").searchParams));
-/** What each of the form's fields shows: a select's chosen value, the day count's value. */
+/** What each of the form's fields shows: a select's or a radio group's chosen value, the day count's value. */
 function shown(html: string): Record<string, string> {
   const main = mainOf(html);
   const out: Record<string, string> = {};
   for (const m of main.matchAll(/<select\b[^>]*name="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)) {
     out[m[1] as string] = /<option value="([^"]*)" selected>/.exec(m[2] as string)?.[1] ?? "(none chosen)";
+  }
+  // Batch 4 (0.7.5): the filters are radios (REQ-006): each group's checked value, "(none chosen)" when none is.
+  for (const m of main.matchAll(/<input\b[^>]*type="radio"[^>]*>/g)) {
+    const name = /\sname="([^"]+)"/.exec(m[0])?.[1] as string;
+    if (!(name in out)) out[name] = "(none chosen)";
+    if (/\schecked\b/.test(m[0])) out[name] = /\svalue="([^"]*)"/.exec(m[0])?.[1] ?? "";
   }
   const days = /<input\b[^>]*name="older_than_days"[^>]*>/.exec(main)?.[0] ?? "";
   out["older_than_days"] = /\svalue="([^"]*)"/.exec(days)?.[1] ?? "";

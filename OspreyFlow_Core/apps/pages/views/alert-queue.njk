@@ -1,0 +1,53 @@
+{#- The alert queue, read-only (slice RM1a; scenario AQ; moved to the pack's components in 0.7.5 batch 4): one case's queue as a captioned
+    table, or the cases to choose from as a list of links, with the empty and unreadable cases in words. Every word is
+    `server/views/alertQueueWords.ts`'s, and every row is one the Conduit sent: no count and no field of an alert beyond the five the view
+    model carries. Batch 4: what raises alerts, with "watch" explained, before the places name watches (REQ-057); Rules and alerts' places;
+    the filters as radios (REQ-006) and only where there is something to filter or a filter to change (REQ-041); an empty queue's next
+    step, linked (REQ-040). The forms are the GET filter form and the layout's sign-out. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% macro filterRadios(s) -%}
+{% set items = [] %}{% for o in s.options %}{% set items = (items.push({ value: o.value, text: o.label, checked: o.selected }), items) %}{% endfor %}
+{{ radios({ name: s.name, id: "filter-" + s.name, legend: s.label, items: items, inline: s.options.length <= 4 }) }}
+{%- endmacro %}
+{% block content %}
+{% set olderError = q.filters.errors[0] if (q.filters and q.filters.errors.length > 0) else none %}
+{% if olderError %}{{ errorSummary({ title: words.filters.errorTitle, errors: [{ text: olderError, href: "#filter-older_than_days" }] }) }}
+{% endif %}<h1>{{ words.title }}</h1>
+{% if q.kind != "cases" and q.kind != "message" %}<p>{{ words.raisedBy }}</p>
+{% include "rules-and-alerts-nav.njk" %}
+{% endif %}
+{% if q.filters %}<form method="get" action="/alert-queue" novalidate>
+<input type="hidden" name="case" value="{{ q.filters.caseId }}">
+<input type="hidden" name="from" value="form">
+<h2>{{ words.filters.title }}</h2>
+{% for s in q.filters.selects %}{% if loop.index == 2 %}{{ textField({ name: "older_than_days", id: "filter-older_than_days", label: words.filters.older.label, hint: words.filters.older.hint, value: q.filters.olderThan, numeric: true, width: "short", error: olderError }) }}
+{% endif %}{{ filterRadios(s) }}
+{% endfor %}{{ button({ text: words.filters.button }) }}
+</form>
+{% endif %}
+{% if q.kind == "table" %}
+<p>{{ words.queueLede }}</p>
+{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for row in q.rows %}{% set alertCell %}<a href="{{ row.href }}">{{ row.alert }}</a>{% endset %}{% set whenCell %}<time datetime="{{ row.whenIso }}">{{ row.when }}</time>{% endset %}{% set rows = (rows.push([{ html: alertCell }, { text: row.kind }, { text: row.state }, { html: whenCell }, { text: q.caseName }]), rows) %}{% endfor %}
+{{ table({ caption: q.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% elif q.kind == "cases" %}
+<p>{{ words.casesLede }}</p>
+<ul>
+{% for item in q.cases %}<li><a href="{{ item.href }}">{{ item.name }}</a></li>
+{% endfor %}</ul>
+{% elif q.kind == "empty" %}
+{{ emptyState({ text: q.message, next: q.next }) }}
+{% elif q.kind != "wrong" %}
+<p>{{ q.message }}</p>
+{% endif %}
+{% if q.kind == "table" or q.kind == "empty" or q.kind == "unreadable" or q.kind == "wrong" %}
+<p><a href="/alert-queue">{{ words.allCases }}</a></p>
+{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

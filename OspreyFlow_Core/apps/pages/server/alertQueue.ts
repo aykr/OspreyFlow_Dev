@@ -48,7 +48,7 @@ interface Settings {
 type View =
   | { kind: "table"; caption: string; caseName: string; rows: QueueRow[]; filters: FilterForm }
   | { kind: "cases"; cases: CaseLink[] }
-  | { kind: "empty" | "unreadable" | "message"; message: string; filters?: FilterForm }
+  | { kind: "empty" | "unreadable" | "message"; message: string; filters?: FilterForm; next?: { text: string; href: string } }
   | { kind: "wrong"; filters: FilterForm };
 
 /** RM1f: the filter form as the template draws it, a GET form to this page with the case and the chosen values. */
@@ -77,6 +77,7 @@ function notFound(res: Response): void {
 }
 
 function draw(res: Response, status: number, view: View): void {
+  // Batch 4: the template is `views/alert-queue.njk`, on the pack's components.
   res.status(status).render("alert-queue", { title: ALERT_QUEUE_WORDS.title, page: "alert-queue", words: ALERT_QUEUE_WORDS, q: view });
 }
 
@@ -135,12 +136,18 @@ async function alertQueueGet(req: Request, res: Response): Promise<void> {
   }
   const rows = queue.status === 200 ? queueRows(queue.json) : undefined;
   if (rows === undefined) {
-    draw(res, 502, { kind: "unreadable", message: ALERT_QUEUE_WORDS.unreadable, filters: form() });
+    // Batch 4, REQ-041: the filters are offered only where there is something to filter, or a filter to change.
+    draw(res, 502, { kind: "unreadable", message: ALERT_QUEUE_WORDS.unreadable, ...(filters.filtered ? { filters: form() } : {}) });
     return;
   }
   if (rows.length === 0) {
     // React's sentence for a filtered queue with nothing in it; the queue's own when nothing was filtered.
-    draw(res, 200, { kind: "empty", message: filters.filtered ? ALERT_QUEUE_WORDS.filters.none : ALERT_QUEUE_WORDS.empty, filters: form() });
+    // Batch 4: REQ-041, no filter form on an empty queue with no filter set; REQ-040, the next step, linked.
+    const queueHref = `${QUEUE_PATH}?case=${encodeURIComponent(caseId)}`;
+    const rulesHref = `/rules?case=${encodeURIComponent(caseId)}`;
+    draw(res, 200, filters.filtered
+      ? { kind: "empty", message: ALERT_QUEUE_WORDS.filters.none, filters: form(), next: { text: ALERT_QUEUE_WORDS.showAll, href: queueHref } }
+      : { kind: "empty", message: ALERT_QUEUE_WORDS.empty, next: { text: ALERT_QUEUE_WORDS.emptyNext, href: rulesHref } });
     return;
   }
   const name = nameOfCase(cases.status === 200 ? caseList(cases.json) : undefined, caseId);
