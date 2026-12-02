@@ -285,10 +285,20 @@ def test_the_stand_in_python3_really_has_no_pyyaml(tmp_path: Path) -> None:
     assert done.returncode == 1 and "ModuleNotFoundError" in done.stderr, done.stderr
 
 
-def test_the_publish_script_s_check_refuses_today_s_register_naming_what_is_left(
+def test_the_publish_script_s_check_follows_today_s_register(
     tmp_path: Path,
 ) -> None:
+    """The script's own statement on the real register: it goes on when the register is settled (the
+    owner's rulings of 2 December 2026 settled it) and refuses, naming what is left, when it is not.
+    Either way it runs in Core's environment (no import error). The refusal itself is planted in
+    process (`test_the_release_check_command_refuses_and_says_what_is_left`): a subprocess cannot be
+    patched."""
     done = _run_the_script_s_check(tmp_path)
+    assert "ModuleNotFoundError" not in done.stderr and "Traceback" not in done.stderr, done.stderr
+    if reg.release_refusal() is None:
+        assert done.returncode == 0 and "went-on" in done.stdout, done.stderr
+        assert "settled" in done.stdout
+        return
     assert done.returncode == 1 and "went-on" not in done.stdout
     assert "STOP" in done.stderr and "nothing was published" in done.stderr
     assert "ModuleNotFoundError" not in done.stderr and "Traceback" not in done.stderr, done.stderr
@@ -314,10 +324,18 @@ def test_the_release_check_command_goes_on_with_a_settled_register(
 
 
 def test_the_release_check_command_refuses_and_says_what_is_left(
-    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """One real row made unconfirmed, as an unread row is written (no licence, no where_read, a must_read)."""
+    rows = _real_rows()
+    target = next(r for r in rows if r["kind"] == "map-data")
+    target.update(status="unconfirmed", licence=None, where_read=None, must_read="the publisher's terms")
+    target.pop("owner_ruling", None)
+    monkeypatch.setattr(reg, "load_register", lambda *a, **k: rows)
     assert reg.main(["release-check"]) == 1
-    assert "not settled" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "not settled" in err
+    assert f"unconfirmed: {target['id']} {target['name']!r} — read: the publisher's terms" in err
 
 
 def test_the_release_check_command_with_no_verb_is_a_usage_error(

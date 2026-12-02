@@ -98,19 +98,25 @@ def test_a_conditional_row_does_not_stop_a_release() -> None:
     assert release_local.register_refusal(rows=settled, held=frozenset()) is None
 
 
-def test_release_local_refuses_before_building_anything_naming_what_is_unsettled_today(
-    clear_before_it: list[object], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_release_local_refuses_before_building_anything_naming_what_is_unsettled(
+    clear_before_it: list[object],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The real register and the real hold, as they stand: the release is refused, and the refusal
-    names each unconfirmed row and the held image, so this is also what tells the owner what is
-    left."""
+    """The real register with one real row made unconfirmed (the owner's rulings of 2 December 2026
+    left none unconfirmed, so the row is planted, as an unread row is written): the release is
+    refused before anything is built, and the refusal names each unconfirmed row and each held name."""
+    rows = copy.deepcopy(licence_register.load_register())
+    target = next(r for r in rows if r["kind"] == "map-data")
+    target.update(status="unconfirmed", licence=None, where_read=None, must_read="the publisher's terms")
+    target.pop("owner_ruling", None)
+    monkeypatch.setattr(licence_register, "load_register", lambda *a, **k: rows)
     assert release_local.main(["--dry-run", "--tag", "v9.9.9", "--out", str(tmp_path / "out")]) == 1
     assert clear_before_it == []
     err = capsys.readouterr().err
     assert "the licence register" in err and "not settled" in err
-    for row in licence_register.load_register():
-        if row["status"] == "unconfirmed":
-            assert f"unconfirmed: {row['id']} {row['name']!r}" in err
+    assert f"unconfirmed: {target['id']} {target['name']!r}" in err
     for name in licence_register.HELD_FOR_OWNER:
         assert f"held for the owner: {name!r}" in err
 

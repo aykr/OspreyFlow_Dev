@@ -191,10 +191,10 @@ def dockerfile_problems(text: str) -> list[str]:
     if len(installs) != 1:
         problems.append("does not install litellm in one step with its extras and its version")
     for install in installs:
-        found = re.search(r"litellm\[([^\]]+)\]==1\.101\.0(?![\w.])", install)
+        found = re.search(r"litellm\[([^\]]+)\]==1\.101\.3(?![\w.])", install)
         if not found or set(found.group(1).split(",")) != EXTRAS:
             problems.append(
-                "does not install litellm 1.101.0 with exactly the pinned image's extras"
+                "does not install litellm 1.101.3 with exactly the pinned image's extras"
             )
         if "litellm-proxy-extras==0.4.94" not in install:
             problems.append("does not pin litellm-proxy-extras 0.4.94 beside it")
@@ -698,10 +698,10 @@ def test_both_copies_of_the_administration_guide_name_our_gateway_image(guide: P
 
 def test_the_gateway_pin_is_one_version_everywhere_in_its_folder() -> None:
     dockerfile = _read(FOLDER / "Dockerfile")
-    assert re.findall(r"litellm\[[^\]]*\]==([0-9.]+)", dockerfile) == ["1.101.0"]
+    assert re.findall(r"litellm\[[^\]]*\]==([0-9.]+)", dockerfile) == ["1.101.3"]
     assert re.findall(r"litellm-proxy-extras==([0-9.]+)", dockerfile) == ["0.4.94"]
     notice = _read(FOLDER / "NOTICE")
-    assert "1.101.0" in notice
+    assert "1.101.3" in notice
     for name in ("litellm", "litellm-proxy-extras", "litellm-enterprise"):
         # Held by the install line and the override, never by the constraints.
         assert not re.search(rf"(?im)^{name}==", _read(FOLDER / "constraints.txt")), name

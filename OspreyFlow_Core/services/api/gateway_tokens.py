@@ -11,7 +11,7 @@ other column, every other table and any write.
 **What is read.** One fixed statement, `ENGINE_TOKENS_SQL`, no parameter and nothing spliced into
 it, naming the two columns:
 
-- `token`, the hash the gateway stores. At the pinned version (LiteLLM 1.101.0) it is the SHA-256 of
+- `token`, the hash the gateway stores. At the pinned version (LiteLLM 1.101.3) it is the SHA-256 of
   the key, hashed before it is stored (`litellm/proxy/utils.py`, `PrismaClient.insert_data`), and
   the proxy refuses any bearer that does not start `sk-` (`litellm/proxy/auth/user_api_key_auth.py`,
   "prevent token hashes from being used"), so nothing read here can call the gateway;

@@ -138,7 +138,7 @@ def limit_refusal(response: httpx.Response) -> ModelLimitReached | None:
 
 #: The words the gateway gives every error a provider raised: `litellm.<its class>: …`. Its own
 #: refusals (a key it does not know, a model the key may not use) read "Authentication Error, …"
-#: or name its own type (litellm 1.101.0, `proxy/auth/auth_checks.py`), and are never an engine's.
+#: or name its own type (litellm 1.101.3, `proxy/auth/auth_checks.py`), and are never an engine's.
 _PASSED_ON = "litellm."
 #: The gateway resting an engine after a failure (measured 8 November 2026, `stand_in.py`).
 _COOLDOWN = "No deployments available for selected model"

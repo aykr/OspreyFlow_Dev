@@ -1,7 +1,7 @@
 The model gateway image (deploy/litellm)
 
 OspreyFlow's own gateway image is built from the MIT-licensed files of the litellm project, as
-PyPI publishes them: litellm 1.101.0 and litellm-proxy-extras 0.4.94. It is not derived from the
+PyPI publishes them: litellm 1.101.3 and litellm-proxy-extras 0.4.94. It is not derived from the
 publisher's image, and it carries neither the publisher's commercially licensed folder (the
 "enterprise" directory its top-level licence carves out) nor its proprietary package: the one
 override file keeps the package out of the install, and the build's licence gate
@@ -15,7 +15,7 @@ held by the test that guards this folder:
   entrypoint.sh       28d6fd672a96d22be895c0d7f457aeb4beb28c11d3c0d3e799cbbef4c47869c7
 
 The licence of the litellm project's MIT-licensed files, as the PyPI package carries it
-(litellm-1.101.0.dist-info/licenses/LICENSE), after the portion it reserves:
+(litellm-1.101.3.dist-info/licenses/LICENSE), after the portion it reserves:
 
   MIT License
 

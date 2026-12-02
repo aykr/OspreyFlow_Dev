@@ -335,18 +335,17 @@ rows:
       Maps API at use, with the operator's own key, only if an operator configures it. The pin is the
       licence id the file declares.
     named_in: [providers/os-open-zoomstack.yaml]
-    licence: null
-    where_read: null
+    licence: OGL-UK-3.0
+    where_read: >-
+      OS's own statement that OS OpenData, OS Open Zoomstack among it, is under the Open Government
+      Licence (https://www.ordnancesurvey.co.uk/products/open-data), read by the owner on 2 December
+      2026. The OGL v3.0 text: nationalarchives.gov.uk/doc/open-government-licence/version/3/.
     test: open-data
-    status: unconfirmed
-    must_read: >-
-      OS's own licence statement for OS Open Zoomstack (https://osdatahub.os.uk/downloads/open/OpenZoomstack
-      and https://www.ordnancesurvey.co.uk/products/os-open-zoomstack: this session read both and
-      neither states a licence in the text it could read; the first is script-rendered), and the terms
-      of the OS Maps API vector tile service the provider calls (api.os.uk/maps/vector/v1/vts), which
-      may differ from the open dataset's. The provider file declares OGL-UK-3.0, which is the
-      repository's statement, not OS's. The OGL v3.0 text itself was read at
-      nationalarchives.gov.uk/doc/open-government-licence/version/3/.
+    status: conditional
+    owner_ruling: >-
+      2 December 2026: the dataset is OS OpenData under the OGL by OS's own statement. No data is
+      shipped; the OS Maps API's terms are the operator's own, accepted with the operator's own key
+      when they configure the provider.
 
   - id: M8
     kind: map-data
@@ -356,15 +355,13 @@ rows:
       A provider definition in `providers/`; no data is shipped or downloaded. Tiles come from USGS's
       service at use, only if an operator configures it. The pin is the licence id the file declares.
     named_in: [providers/usgs-national-map.yaml]
-    licence: null
-    where_read: null
+    licence: public-domain
+    where_read: >-
+      USGS FAQ "What are the Terms of Use/Licensing for map services and data from The National Map?"
+      (usgs.gov), read by the owner on 2 December 2026: the services and data are free and in the public
+      domain, with a requested credit to the U.S. Geological Survey, National Geospatial Program.
     test: open-data
-    status: unconfirmed
-    must_read: >-
-      USGS's own statement at https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
-      (this session got HTTP 403 from usgs.gov for it and two other usgs.gov pages), and the National
-      Map's tile service terms. The provider file says "US federal government work, public domain, no
-      usage restriction", which is the repository's statement, not USGS's.
+    status: confirmed
 
   - id: M9
     kind: map-data
@@ -396,16 +393,17 @@ rows:
       (`com.onthegomap.planetiler.Main` of v0.10.2 passes this as its default). The pin is a record:
       the fetch is inside the jar, so nothing compares the file to its hash.
     named_in: [scripts/build_local_basemap.py]
-    licence: null
-    where_read: null
+    licence: ODbL-1.0
+    where_read: >-
+      The v12 release of acalcutt/osm-lakelines, read 21 November 2026 and again 2 December 2026: its
+      notes say "built from OpenStreetMap 2022/04/10 planet pbf ( © OpenStreetMap contributors )"; the
+      repository's MIT licence covers its scripts; no data licence is stated. ODbL-1.0 is OpenStreetMap's.
     test: open-data
-    status: unconfirmed
-    must_read: >-
-      A data licence for the v12 release of acalcutt/osm-lakelines. Read on 21 November 2026: the
-      release notes say only "built from OpenStreetMap 2022/04/10 planet pbf ( © OpenStreetMap
-      contributors )"; the repository's LICENSE (MIT) covers its scripts; the README states no data
-      licence. Derived from OpenStreetMap, so ODbL is likely, but no source states it. Ask the
-      publisher, or the owner rules on the derivation.
+    status: conditional
+    owner_ruling: >-
+      2 December 2026: the file is derived wholly from OpenStreetMap, so ODbL-1.0 applies by derivation,
+      with OpenStreetMap contributors credited. It is never shipped; planetiler fetches it at a basemap
+      build.
 
   - id: M11
     kind: map-data

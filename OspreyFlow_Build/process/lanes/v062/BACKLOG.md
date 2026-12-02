@@ -737,3 +737,33 @@ Accepted on the owner's standing line (gaps in a test only, from round 3) or his
 ### New row 92 (1 December 2026, the owner's question after live run 84b844f1)
 
 - **92.** Six live files the runner skipped need a leased lane stack, and three of them say `MINIO_ENDPOINT`: `tests/ingest/test_deployment_ceiling_staged_live.py`, `tests/ingest/test_phase7_exit_live.py`, `tests/services/api/test_subscribed_lookup_live.py` (the other three, `test_grading_change_live.py`, `test_schedule_notices_needs_you.py` and `tests/test_worker_isolation_live.py`, need a lease's `OSPREY_LANE` and pinned ports, not the object store). **MinIO itself is gone:** the object store is SeaweedFS (Apache-2.0) speaking S3, and `MINIO_ENDPOINT` is only the old name of the S3 endpoint variable, which SeaweedFS answers. **They can run today:** on any leased server stack (`scripts/lane_stacks.tsv`: stacks b to g each run `osprey-test-<x>-objectstore`, ports 9002 to 9012, and the lease prints the `MINIO_ENDPOINT` to use) through `stack_lease.sh live <lane>`, and `test_subscribed_lookup_live.py` also in CI's live job; not on the build account's live runner, which starts its stores without a lease or that variable. For the next build: rename the variable to an S3 name (keeping the old one as a fallback), and give the live runner a lease or the variables, so these six are paid like the rest.
+
+### New rows 93 to 98 (2 December 2026, the release of 0.7.0; for the next release)
+
+- **93. The release scans at tag time, against that day's database.** Release #24 (05:10) failed on CVE-2026-114612 in
+  LiteLLM 1.101.0, and CI #505 on CVE-2026-140009 in `ws` 8.22.0: both entered Trivy's database overnight, after CI had
+  run green on the commit. Before the owner tags, scan the release commit's eight images and CI's file scan with the
+  release's own Trivy and the day's database (`release_local` does the images; it should use the same Trivy as the
+  workflow, row 94), and say the database's date in the report.
+- **94. trivy-action v0.24.0 ignores its `version` input.** `release.yml` and `ci.yml` ask for `version: v0.76.1`; the
+  action warns "Unexpected input(s) 'version'" and runs Trivy 0.53.0 from its own image. `tools/release_local.py` runs
+  whatever `trivy` is on the machine (0.76.1 on the owner's Mac). With the product's `.trivyignore` and the same
+  database they agreed on 2 December, but they are two scanners. Pin an action version that honours `version`, or have
+  `release_local` run `ghcr.io/aquasecurity/trivy:<the workflow's version>`.
+- **95. 43 lines of `.trivyignore` expire on 14 December 2026** (Superset 6.1.0's pins of Pillow, cryptography,
+  msgpack, pyarrow, pyOpenSSL and dnspython, ADR-111 Amendments 5 and 7; the docker CLI's Go libraries in the harness
+  image, ADR-114 Amendment 24). After that date every CI run and every release scan fails until Superset 7.0 and a
+  newer `docker:*-cli` are taken in, or the owner rules new dates.
+- **96. CI's `conformance-model` job runs the publisher's LiteLLM 1.101.0 image by digest** (`ci.yml`, the
+  `ghcr.io/berriai/litellm@sha256:d295634e…` lines), the version CVE-2026-114612 names; the product's own gateway is
+  1.101.3 since `b0c2dbf`. Only CI's job runs it, with a stand-in engine. PL13b's patch (the job builds the product's
+  own gateway) now needs a new capture: `tests/conformance/model_port/measure_gateway_cap.py --image <the built
+  image>`, then `test_ci_model_setting.py`'s PL13b case asks for none.
+- **97. `test_seat_env_socket.py`'s timing on a slow runner.** `test_a_seat_runs_stops_and_answers_on_its_own_tmux_server…`
+  read a seat's state as `failed` inside its budget on GitHub on 1 December 01:14 and on CI #506 (2 December), and three
+  times on the server; each rerun passed. Measure what the seat is doing at that moment on a runner, then widen the
+  wait on the evidence or fix the start; until then it is a known flake (rerun once).
+- **98. DL22's check matched "12" inside a random run id** (CI #506: `…ET125Q…`): a test defect, not a leak (the count
+  was withheld). `DL22_RUN_ID.diff` matches the count as a word of its own, shown red with a leak planted in
+  `_schedule_run_view`; it goes in with `NEXT_DEV_V071.diff`. Other tests that assert a number is absent from a
+  record's `repr` have the same weakness: look for `not in repr(` beside a small number.

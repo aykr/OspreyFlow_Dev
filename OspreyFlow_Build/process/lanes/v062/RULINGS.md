@@ -3,6 +3,38 @@
 Rulings given in conversation, written here so the conductor and every seat read them (rule 11). Newest first. No
 client's name or abbreviation is written in this file, nor in any message about it.
 
+## 2 December 2026, 05:15 to 10:46 UTC: the red release, the fix and the second tag (the owner, in chat)
+
+1. **The release of 05:10 failed on a scan finding** (CVE-2026-114612 in LiteLLM 1.101.0). **One diff fixes it**: LiteLLM
+   1.101.3 in every Core file that pins or names it, its resolved dependencies re-read; the licence register as ruled
+   below, with its three test fixes; one line under "Security fixed in 0.7.0". The notes stay dated 2026-12-01; no `-dev`
+   bump in that commit.
+2. **Before a diff is handed over, every image is built and scanned** with the release's own settings, so every finding
+   lands in one commit, not the next run.
+3. **The tag is re-pointed**: nothing was released under the first one. Delete the remote tag, publish the new commit,
+   tag it, push the tag.
+4. **CI's own lint, format and file-scan commands are run on the exact commit**, with the Trivy the action really runs and
+   the day's database, before the owner is told a commit is ready.
+5. **The rerun terms**: a runner crash or a known timing flake is rerun once without asking; anything else stops for the
+   owner. DL22's check matching "12" inside a random run id was rerun on the owner's word ((a), 08:57); its fix
+   (`DL22_RUN_ID.diff`) goes in after the release with the next `-dev` commit.
+6. **No line in the notes for the `ws` fix** (it reaches only the pages, which are off).
+7. **No full dry run** (09:45): CI on the release commit builds and scans seven of the eight images with the release's
+   settings; the litellm image is built and scanned as the release does it, and `release_local`'s lock step is run.
+
+## 2 December 2026, about 05:00 UTC: the licence register's M7, M8 and M10, and publishing 0ef442b1 (the owner, in chat)
+
+1. **0ef442b1 stays the release commit; the notes stay dated 2026-12-01.** No new release commit, CI run, dry run or date change.
+2. **M8 `usgs-national-map`: confirmed**, US public domain (the USGS FAQ on The National Map's terms, read by the owner on
+   2 December 2026; credit requested). **M7 `os-open-zoomstack`: conditional**, OGL by OS's own statement; no data shipped; the
+   OS Maps API's terms are the operator's own, with their own key. **M10 `planetiler:lake_centerline`: conditional**, ODbL-1.0
+   by derivation from OpenStreetMap, contributors credited; never shipped.
+3. **The owner applies `REGISTER_RULINGS.diff` (sha256 3d35136d…f2ec) to the working tree without committing**, so
+   `release-check` passes, and publishes 0ef442b1. The register is committed with the next `-dev` commit, together with the three
+   licence_check tests that assert today's register is refused. **Superseded the same morning:** the release of 0ef442b1
+   failed, and the register and its three tests were committed with the fix (`b0c2dbf`, `CVE_LITELLM_V070`).
+4. The race test stays as it is; a flake is rerun once.
+
 ## 1 December 2026, about 09:30 UTC: 0.7.0's scope is frozen (the owner, in chat)
 
 1. **No more units are cut for 0.7.0 after SEED1 and GRAPH3.**

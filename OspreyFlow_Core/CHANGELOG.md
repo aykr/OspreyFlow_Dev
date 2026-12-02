@@ -80,6 +80,8 @@ Towards 0.7.5. The foundation is built; the pages are converted in batches that 
   the deployment switched to local-only models, a models file restored without the engine, a re-render that drops it,
   and an Add whose record could not be saved. All four now remove the token, and tokens already left behind are removed
   when the deployment starts.
+- **The model gateway moves to LiteLLM 1.101.3**, which closes CVE-2026-114612 (a privilege escalation to the
+  gateway's administrator in 1.101.0).
 
 **Known security issues, each fixed in the next release (no date is promised).** 0.7.0 has not been deployed with real data.
 
