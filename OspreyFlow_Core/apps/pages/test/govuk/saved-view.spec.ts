@@ -36,7 +36,7 @@ test.describe("the saved view page with scripts", () => {
       await expect(page.locator("#matrix-links tbody tr")).toHaveCount(60);
       // One read for the server's tables, one for the module, through the forwarder, and nothing else.
       expect(calls().map((c) => `${c.method} ${c.url}`)).toEqual(["GET /v1/investigations/k-harbour/views/k-forty", "GET /v1/investigations/k-harbour/views/k-forty"]);
-      await expect(page.getByRole("grid", { name: /^Entities in this view, 40\./ })).toBeVisible();
+      await expect(page.getByRole("grid", { name: /^Items in this view, 40\./ })).toBeVisible();
     });
   });
 

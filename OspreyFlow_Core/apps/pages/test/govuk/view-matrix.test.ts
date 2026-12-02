@@ -211,21 +211,21 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(res.status).toBe(200);
     const entities = table(res.text, "matrix-entities");
     const links = table(res.text, "matrix-links");
-    expect(entities?.headers).toEqual(["Name", "Type", "Marking", "Provenance", "Links in view"]);
-    expect(links?.headers).toEqual(["Link", "From", "To", "Marking", "Provenance"]);
+    expect(entities?.headers).toEqual(["Name", "Type", "Marking", "Where it came from", "Links in view"]);
+    expect(links?.headers).toEqual(["Link", "From", "To", "Marking", "Where it came from"]);
     expect(entities?.rows).toHaveLength(40);
     expect(links?.rows).toHaveLength(60);
     const linksOfFirst = SIXTY.filter((l) => l.source === "fn-0" || l.target === "fn-0").length;
-    expect(entities?.rows[0]).toEqual(["Forty 00", "Person", "OFFICIAL-SENSITIVE", "Asserted", String(linksOfFirst)]);
+    expect(entities?.rows[0]).toEqual(["Forty 00", "Person", "OFFICIAL-SENSITIVE", "Recorded", String(linksOfFirst)]);
     expect(res.text).toContain('<th scope="row" class="govuk-table__header">Forty 00</th>');
-    // An inferred item reads "Inferred" (rule 5): the route's own state, never promoted.
+    // An inferred item says so (rule 5): the route's own state, never promoted; in plain words since batch 2 (REQ-058).
     const body = JSON.parse(JSON.stringify((await getAs(w, `/v1/investigations/${CASE}/views/v-forty`).set("Accept", "application/json")).body)) as Record<string, Record<string, unknown>[]>;
     (body["nodes"]![0]!["provenance"] as Record<string, unknown>)["state"] = "inferred";
     (body["edges"]![0]!["provenance"] as Record<string, unknown>)["state"] = "unresolved";
     const told = await world({ answer: { status: 200, body } });
     const page = await getAs(told, viewPath("v-forty"));
-    expect(table(page.text, "matrix-entities")?.rows[0]?.[3]).toBe("Inferred");
-    expect(table(page.text, "matrix-links")?.rows.find((r) => r[1] === "Forty 00" && r[2] === "Forty 01")?.[4]).toBe("Unresolved");
+    expect(table(page.text, "matrix-entities")?.rows[0]?.[3]).toBe("Inferred by a model, not yet confirmed");
+    expect(table(page.text, "matrix-links")?.rows.find((r) => r[1] === "Forty 00" && r[2] === "Forty 01")?.[4]).toBe("Not yet matched");
     expect(page.text).not.toContain("Confirmed");
     // GG2b's plain tables are gone: the Matrix takes their place.
     expect(res.text).not.toContain("The graph as tables");
@@ -235,7 +235,7 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
   it("GV19: 4,213 items: the caption says Rows 1 to 100 of 4,213; Next page reaches every row", async () => {
     const w = await world();
     const first = await getAs(w, viewPath("v-big"));
-    expect(table(first.text, "matrix-entities")?.caption).toBe("Entities in this view, 4,213. Sorted by name, A to Z. Rows 1 to 100 of 4,213.");
+    expect(table(first.text, "matrix-entities")?.caption).toBe("Items in this view, 4,213. Sorted by name, A to Z. Rows 1 to 100 of 4,213.");
     const seen: string[] = [];
     let path: string | undefined = viewPath("v-big");
     let pages = 0;
@@ -263,7 +263,7 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(table(byName, "matrix-entities")?.sorted).toEqual({ Name: "ascending" });
     const byType = await getAs(w, viewPath("v-big", "&sort=type&order=descending&entities=2"));
     const t = table(byType.text, "matrix-entities");
-    expect(t?.caption).toBe("Entities in this view, 4,213. Sorted by type, Z to A. Rows 101 to 200 of 4,213.");
+    expect(t?.caption).toBe("Items in this view, 4,213. Sorted by type, Z to A. Rows 101 to 200 of 4,213.");
     expect(t?.sorted).toEqual({ Type: "descending" });
     // The whole set, sorted, then paged: page 2 of a sort by type, Z to A, is all Vessels (over a thousand of them come first).
     expect(new Set(t?.rows.map((r) => r[1]))).toEqual(new Set(["Vessel"]));
@@ -279,12 +279,12 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     const w = await world();
     const res = await getAs(w, viewPath("v-odd"));
     const entities = table(res.text, "matrix-entities");
-    expect(entities?.caption).toContain("Entities in this view, 4.");
+    expect(entities?.caption).toContain("Items in this view, 4.");
     expect(entities?.rows.map((r) => r[0])).not.toContain("Hidden informant");
     expect(res.text).not.toContain("Hidden informant");
     expect(res.text).not.toContain("MEETS");
     // The link by its type's label, as the canvas reads it (`linkTypeName`, ADR-091): "Seen at", never the stored key.
-    expect(table(res.text, "matrix-links")?.rows).toEqual([["Seen at", "A Person with no name", "North quay", "OFFICIAL", "Asserted"]]);
+    expect(table(res.text, "matrix-links")?.rows).toEqual([["Seen at", "A Person with no name", "North quay", "OFFICIAL", "Recorded"]]);
     expect(entities?.rows.find((r) => r[0] === "North quay")?.[4]).toBe("1");
   });
 

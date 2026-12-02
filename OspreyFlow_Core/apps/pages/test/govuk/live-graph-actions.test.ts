@@ -140,7 +140,7 @@ describe("the live graph's read-only actions and live Matrix (scenario GW, GG2e2
     const after = matrixOf(ws.graph);
     expect(after.entities.total).toBe(43);
     expect(after.links.total).toBe(40);
-    expect(after.entities.caption).toBe("Entities in this view, 43. Sorted by name, A to Z. Rows 1 to 43 of 43.");
+    expect(after.entities.caption).toBe("Items in this view, 43. Sorted by name, A to Z. Rows 1 to 43 of 43.");
     expect(asked).toEqual([]);
   });
 

@@ -239,7 +239,8 @@ describe("the saved view page (scenario GV)", () => {
     const w = await world();
     const res = await getAs(w, viewPath("v-small"));
     await checkPage({ html: res.text, url: viewPath("v-small") });
-  });
+    // The accessibility check of a page this size takes several seconds under a full run.
+  }, 20_000);
 
   it("GV1: a view of 40 items and 60 links loads the graph module alone, with its nonce; the data block carries ids and words only; the tables hold the same 40 and 60", async () => {
     const w = await world();
@@ -342,7 +343,7 @@ describe("the saved view page (scenario GV)", () => {
     expect(withoutNonce(alexAgain.text)).toBe(withoutNonce(alex.text));
     // Nothing of what Casey may not see is anywhere in Casey's page, data block included; no figure but Casey's own rows.
     for (const hidden of ["Hale", "Rowan", "Owns", "Seen at", "m-owner", "4 items", "of 4", "view, 4"]) expect(casey.text).not.toContain(hidden);
-    expect(captionOf(casey.text, ENTITIES)).toBe("Entities in this view, 3. Sorted by name, A to Z. Rows 1 to 3 of 3.");
+    expect(captionOf(casey.text, ENTITIES)).toBe("Items in this view, 3. Sorted by name, A to Z. Rows 1 to 3 of 3.");
     expect(captionOf(casey.text, LINKS)).toBe("Links in this view, 1. Sorted by link, A to Z. Rows 1 to 1 of 1.");
     expect(dataBlockOf(casey.text)).toBe(dataBlockOf(alex.text));
     // Each read was made with the reader's own token, once per render.
