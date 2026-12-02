@@ -27,10 +27,7 @@ __pycache__/
 node_modules/
 
 # Builds and browser-test output.
-/apps/harness/dist/
 /apps/pages/dist/
-/apps/harness/test-results/
-/apps/harness/playwright-report/
 
 # macOS.
 .DS_Store

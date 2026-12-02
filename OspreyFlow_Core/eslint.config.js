@@ -1,5 +1,4 @@
 import js from "@eslint/js";
-import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
 // What `packages/glass-shared` must never name (ADR-152 I1 and I13, D46): no React, so `pages` can use it, and no drawing library,
@@ -50,7 +49,6 @@ export default [
     files: [
       "scripts/**/*.mjs",
       "tools/**/*.mjs", // the Build folder's checks, linted from there (ADR-054)
-      "apps/harness/scripts/**/*.mjs",
       "apps/pages/scripts/**/*.mjs",
     ],
     languageOptions: {
@@ -68,28 +66,6 @@ export default [
       globals: { document: "readonly", window: "readonly", location: "readonly" },
     },
     rules: { "no-unused-vars": ["error", { caughtErrors: "none" }] },
-  },
-  // The setup harness (`apps/harness`, `Stage 2 §6`): Vite/React/TypeScript, per `05_DEPLOYMENT.md` §2. (The React workspace
-  // shared this block until 0.7.5 slice D3 deleted it.) Covers every `.ts`/`.tsx` file in the package, not just the shipped app.
-  ...tseslint.configs.recommended.map((config) => ({
-    ...config,
-    files: ["apps/harness/**/*.{ts,tsx}"],
-  })),
-  {
-    files: ["apps/harness/**/*.{ts,tsx}"],
-    plugins: { "react-hooks": reactHooks },
-    languageOptions: {
-      parserOptions: { ecmaFeatures: { jsx: true } },
-      // TypeScript's own compiler already catches a genuinely undefined
-      // identifier, more accurately than a hand-maintained globals list —
-      // `no-undef` on top of that only produces false positives for
-      // DOM/browser globals (`document`, `MouseEvent`, `fetch`, ...).
-      globals: { console: "readonly", process: "readonly" },
-    },
-    rules: {
-      "no-undef": "off",
-      ...reactHooks.configs.recommended.rules,
-    },
   },
   // The shared package (ADR-152 decision 6): plain TypeScript, TypeScript's recommended rules, and the import ban above.
   ...tseslint.configs.recommended.map((config) => ({

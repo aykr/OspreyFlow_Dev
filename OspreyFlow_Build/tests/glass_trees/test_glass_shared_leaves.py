@@ -18,15 +18,15 @@ Which test fails if the invariant is broken (rule 12):
 * each of four gates (`make colour-drift-check`, `design-check`, `ui-words-check`, `no-branches-check`) that stops
   reading `packages/glass-shared/src`, or reads fewer files than it did after D3: `test_each_gate_reads_packages_glass_shared_src`,
   `test_each_gate_reads_no_fewer_files_than_before` and one plant case for each gate, shown clean beside it;
-* the two images that build from the package (the page service's and the harness's front-end stage) not copying its source,
-  or copying more than its source and manifest: `test_the_two_images_copy_the_package_s_source`.
+* the image that builds from the package (the page service's; the harness image's front-end stage went with R12) not
+  copying its source, or copying more than its source and manifest: `test_the_pages_image_copies_the_package_s_source`.
 
 Each guard is shown red on a planted regression in the shape the real code writes it (rule 15), each case first showing the
 same file clean.
 
 **This file walks:** `OspreyFlow_Core/packages/glass-shared/` (its source and manifest), and temporary copies of
 `packages/glass-shared/src` for the plants (copied, never written: `make test` runs on several workers, and a plant in the
-real folder would be seen by every reader of it). It also reads `harness/Dockerfile` and `apps/pages/Dockerfile` by name,
+real folder would be seen by every reader of it). It also reads `apps/pages/Dockerfile` by name,
 and the four gates walk what they are configured to walk.
 """
 
@@ -116,12 +116,7 @@ def eslint_syntax_refusals(source: str, filename: str = "planted.ts") -> list[st
 # ---------------------------------------------------------------------------------------------------- the images
 
 PAGES_DOCKERFILE = "OspreyFlow_Core/apps/pages/Dockerfile"
-HARNESS_DOCKERFILE = "OspreyFlow_Core/harness/Dockerfile"
 _COPY = re.compile(r"^COPY\s+(packages/glass-shared/\S*)\s+(\S+)\s*$", re.M)
-
-
-def _frontend_stage(dockerfile: str) -> str:
-    return dockerfile.split("AS frontend-builder", 1)[1].split("\nFROM ", 1)[0]
 
 
 def image_problems(text: str) -> list[str]:
@@ -415,19 +410,17 @@ def test_the_no_branches_check_still_excuses_only_the_registry_s_one_pipeline_li
 # ---------------------------------------------------------------------------------------------------- the images
 
 
-def test_the_two_images_copy_the_package_s_source() -> None:
+def test_the_pages_image_copies_the_package_s_source() -> None:
     pages = (ROOT / PAGES_DOCKERFILE).read_text(encoding="utf-8")
-    harness = _frontend_stage((ROOT / HARNESS_DOCKERFILE).read_text(encoding="utf-8"))
     assert image_problems(pages) == [], "apps/pages/Dockerfile"
-    assert image_problems(harness) == [], "harness/Dockerfile's frontend-builder"
 
 
 def test_an_image_without_the_copy_or_with_more_is_found() -> None:
-    """Red for the check above (rule 15): each real stage with only the line taken out, as the Dockerfile writes it,
-    and with the whole folder copied in its place."""
+    """Red for the check above (rule 15): the real Dockerfile with only the line taken out, as it writes it, and with the
+    whole folder copied in its place."""
     line = "COPY packages/glass-shared/src ./packages/glass-shared/src\n"
-    for path, stage in ((PAGES_DOCKERFILE, lambda t: t), (HARNESS_DOCKERFILE, _frontend_stage)):
-        real = stage((ROOT / path).read_text(encoding="utf-8"))
+    for path in (PAGES_DOCKERFILE,):
+        real = (ROOT / path).read_text(encoding="utf-8")
         assert line in real, f"{path} has no `{line.strip()}` line"
         assert image_problems(real) == []
         assert image_problems(real.replace(line, "", 1))

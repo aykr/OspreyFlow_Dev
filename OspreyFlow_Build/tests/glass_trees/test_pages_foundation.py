@@ -273,7 +273,6 @@ def _local_sources(dockerfile: str, stage: str) -> list[str]:
 BUILDER_SOURCES = [
     "package.json",
     "package-lock.json",
-    "apps/harness/package.json",
     "apps/pages/package.json",
     "packages/glass-shared/package.json",
     "packages/design",

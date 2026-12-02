@@ -14,7 +14,7 @@ Which test fails if the invariant is broken (rule 12):
 * the list is malformed, has a field it should not (`subsets`), lacks a licence, or GDS Transport's conditions are
   missing or are on any other entry: `test_the_list_is_well_formed`, `test_gds_transport_carries_both_conditions_and_is_the_only_entry_with_them`
   and `test_the_list_names_only_faces_tokens_css_names`;
-* the keyboard and set-up harnesses (`apps/harness`) or the design package load a family or a weight the list does not
+* a front end under `apps/` other than the pages, or the design package, loads a family or a weight the list does not
   name, or the page service's manifest does not declare a listed `@fontsource` package:
   `test_the_harness_loads_only_what_the_list_names`;
 * any of those loads a font from outside the repository (a `<link>` to Google Fonts, as the design handoff files write
@@ -42,7 +42,7 @@ one violation was found, and that it is the one the case is about. A plant of GD
 family, so the list's own rule passes it and only the GDS Transport rule can catch it.
 
 **The folders this test walks** (the conductor's scan-map row): under `OspreyFlow_Core`,
-`apps/harness`, `apps/pages` and `packages/design`; it reads only the text and font files in them, and never
+`apps` (the pages on their own), and `packages/design`; it reads only the text and font files in them, and never
 `node_modules`, `dist` (except `apps/pages/dist`, the built output), `coverage`, `test-results`, `playwright-report` or,
 for `apps/pages`, its own `test/` folder (a test of the pages may name GDS Transport in order to forbid it). The GDS
 Transport rule leaves out `.yaml` records (`FUNCTIONS.yaml` names `/assets/govuk/*` in prose); a test file is held to the
@@ -74,7 +74,11 @@ TOKENS = CORE / "packages/design/tokens.css"
 INSTALLED_GOVUK_CSS = CORE / "node_modules/govuk-frontend/dist/govuk/govuk-frontend.min.css"
 
 #: Walked under `OspreyFlow_Core`. The pages are walked on their own: their rule is stricter (no GDS Transport at all).
-FRONT_END_WALK = ("apps/harness", "packages/design")
+#: Every front end under `apps/` but the pages (walked on their own, below), and the design package. The set-up harness's
+#: app that was walked here went with R12 (the owner's ruling of 2 December 2026); a front end added under `apps/` is walked
+#: without a line here.
+FRONT_END_WALK = ("apps", "packages/design")
+FRONT_END_SKIPPED = ("apps/pages",)
 PAGES_WALK = ("apps/pages",)
 #: Never read: dependencies and build or test output. `apps/pages/dist` is the one built output that is read.
 SKIP_DIRS = frozenset({"node_modules", "dist", "coverage", "test-results", "playwright-report", "__pycache__", ".vite"})
@@ -441,7 +445,7 @@ def map_style_violations(rel: str, text: str, data: dict) -> list[str]:
 def front_end_violations(core: Path, data: dict) -> Scan:
     """The harnesses and the design package, against the list; and the page service's manifest declaring every listed
     `@fontsource` package (its build takes the faces from the list itself, `assets.mjs`)."""
-    result = scan(core, data, FRONT_END_WALK)
+    result = scan(core, data, FRONT_END_WALK, FRONT_END_SKIPPED)
     pages = core / "apps" / "pages" / "package.json"
     declared = set(FONTSOURCE_SPEC.findall(pages.read_text(encoding="utf-8"))) if pages.is_file() else set()
     for entry in fontsource_entries(data):
@@ -495,7 +499,8 @@ def test_the_harness_loads_only_what_the_list_names() -> None:
     """The harnesses and the design package against the list, and the page service's manifest declaring every listed face."""
     result = front_end_violations(CORE, load_list())
     assert result.violations == []
-    assert "apps/harness/src/main.tsx" in result.read
+    assert "packages/design/tokens.css" in result.read
+    assert not [rel for rel in result.read if rel.startswith("apps/pages/")], "the pages are walked on their own"
 
 
 def test_pages_loads_no_font_the_list_does_not_name_and_no_gds_transport() -> None:
@@ -545,11 +550,18 @@ REAL_FONTSOURCE_FACE = (
 )
 
 
+#: A front end under `apps/` beside the pages, standing in for any the walk must read (the set-up harness's app was the real
+#: one until R12): its entry imports the design package's stylesheet, as that app's did, and its page has a head.
+STAND_IN_MAIN = 'import "../../../packages/design/tokens.css";\nimport "../../../packages/design/primitives.css";\n'
+STAND_IN_PAGE = '<!doctype html>\n<html lang="en">\n  <head>\n    <meta charset="UTF-8" />\n  </head>\n  <body></body>\n</html>\n'
+
+
 def build_tree(root: Path) -> Path:
-    """A small core folder holding the real text of the files the rules read, at their real paths."""
+    """A small core folder holding the real text of the files the rules read, at their real paths, and a stand-in front end
+    beside the pages."""
     files = {
-        "apps/harness/src/main.tsx": _real("apps/harness/src/main.tsx"),
-        "apps/harness/index.html": _real("apps/harness/index.html"),
+        "apps/stand-in/src/main.tsx": STAND_IN_MAIN,
+        "apps/stand-in/index.html": STAND_IN_PAGE,
         "apps/pages/views/layout.njk": _real("apps/pages/views/layout.njk"),
         "apps/pages/package.json": _real("apps/pages/package.json"),
         MAP_LOGIC_REL: _real(MAP_LOGIC_REL),
@@ -612,14 +624,14 @@ def test_the_tree_the_plants_are_made_in_is_clean(tmp_path: Path) -> None:
 
 
 HARNESS_IMPORT = 'import "../../../packages/design/primitives.css";'
-HARNESS_CSS = "apps/harness/src/extra.css"
+HARNESS_CSS = "apps/stand-in/src/extra.css"
 FRONT_PLANTS: list[tuple[str, str, Callable[[str], str], str]] = [
     # An unlisted `@fontsource` import beside the harness's own stylesheet import, as a harness would write one.
-    ("an unlisted family imported by a harness", "apps/harness/src/main.tsx", _after(HARNESS_IMPORT, '\nimport "@fontsource/roboto/400.css";'), "loads @fontsource/roboto/400.css, a family the list does not name"),
+    ("an unlisted family imported by a harness", "apps/stand-in/src/main.tsx", _after(HARNESS_IMPORT, '\nimport "@fontsource/roboto/400.css";'), "loads @fontsource/roboto/400.css, a family the list does not name"),
     # A listed family at a weight the list does not name for it.
-    ("a listed family at an unlisted weight", "apps/harness/src/main.tsx", _after(HARNESS_IMPORT, '\nimport "@fontsource/ibm-plex-mono/700.css";'), "weight 700, which the list does not name for IBM Plex Mono"),
+    ("a listed family at an unlisted weight", "apps/stand-in/src/main.tsx", _after(HARNESS_IMPORT, '\nimport "@fontsource/ibm-plex-mono/700.css";'), "weight 700, which the list does not name for IBM Plex Mono"),
     # The bare package (its default weight, 400) of an unlisted family.
-    ("an unlisted family imported bare", "apps/harness/src/main.tsx", _after(HARNESS_IMPORT, '\nimport "@fontsource/inter";'), "loads @fontsource/inter, a family the list does not name"),
+    ("an unlisted family imported bare", "apps/stand-in/src/main.tsx", _after(HARNESS_IMPORT, '\nimport "@fontsource/inter";'), "loads @fontsource/inter, a family the list does not name"),
     # A listed package the page service stopped declaring (the line its `package.json` holds).
     ("a listed package no longer declared", "apps/pages/package.json", _without('    "@fontsource/ibm-plex-mono": "5.3.0",\n'), "apps/pages/package.json: does not declare @fontsource/ibm-plex-mono"),
     # An `@font-face` of an unlisted family, as @fontsource writes its rule, in a harness stylesheet and in the design package.
@@ -628,14 +640,14 @@ FRONT_PLANTS: list[tuple[str, str, Callable[[str], str], str]] = [
     # GDS Transport at a weight the list does not name for it.
     ("GDS Transport at an unlisted weight", HARNESS_CSS, _append(REAL_GDS_FACES.splitlines()[0].replace("font-weight:400", "font-weight:600")), "an @font-face for GDS Transport at weight 600"),
     # A font file that no listed family owns, and a listed family's file at a weight the list does not name.
-    ("an unlisted font file in a harness's public folder", "apps/harness/public/fonts/comic-neue-1a2b3c-v2.woff2", _append("x"), "a font file that no listed family owns"),
-    ("a listed family's file at an unlisted weight in a harness's public folder", "apps/harness/public/fonts/ibm-plex-mono-latin-500-normal.woff2", _append("x"), "a font file, weight 500 of IBM Plex Mono, which the list does not name"),
+    ("an unlisted font file in a harness's public folder", "apps/stand-in/public/fonts/comic-neue-1a2b3c-v2.woff2", _append("x"), "a font file that no listed family owns"),
+    ("a listed family's file at an unlisted weight in a harness's public folder", "apps/stand-in/public/fonts/ibm-plex-mono-latin-500-normal.woff2", _append("x"), "a font file, weight 500 of IBM Plex Mono, which the list does not name"),
     # A hosted font stylesheet, as the repository's own design handoff files load their faces (a `<link>` in the head).
-    ("a hosted Google Fonts stylesheet linked from a harness page", "apps/harness/index.html", _before("</head>", '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&display=swap">'), "loads https://fonts.googleapis.com/css2?family=IBM+Plex+Mono"),
+    ("a hosted Google Fonts stylesheet linked from a harness page", "apps/stand-in/index.html", _before("</head>", '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&display=swap">'), "loads https://fonts.googleapis.com/css2?family=IBM+Plex+Mono"),
     ("a hosted font stylesheet imported by a harness stylesheet", HARNESS_CSS, _append('@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400&display=swap");'), "loads https://fonts.googleapis.com/css2?family=Roboto"),
-    ("a protocol-relative hosted font stylesheet", "apps/harness/index.html", _before("</head>", '<link rel="stylesheet" href="//fonts.bunny.net/css?family=roboto:400">'), "loads //fonts.bunny.net/css?family=roboto:400"),
+    ("a protocol-relative hosted font stylesheet", "apps/stand-in/index.html", _before("</head>", '<link rel="stylesheet" href="//fonts.bunny.net/css?family=roboto:400">'), "loads //fonts.bunny.net/css?family=roboto:400"),
     # A stylesheet from any other host: it can load any family, so the list cannot name what it loads.
-    ("an external stylesheet that is not a font host", "apps/harness/index.html", _before("</head>", '<link rel="stylesheet" href="https://cdn.example.test/site.css">'), "pulls in the stylesheet https://cdn.example.test/site.css from outside the repository"),
+    ("an external stylesheet that is not a font host", "apps/stand-in/index.html", _before("</head>", '<link rel="stylesheet" href="https://cdn.example.test/site.css">'), "pulls in the stylesheet https://cdn.example.test/site.css from outside the repository"),
     ("an external stylesheet imported by a harness stylesheet", HARNESS_CSS, _append('@import "https://cdn.example.test/site.css";'), "pulls in the stylesheet https://cdn.example.test/site.css"),
     # A font file on another host, named outside an `@font-face`.
     ("an external font file named in a stylesheet", HARNESS_CSS, _append("a{background:url(https://fonts.example.test/roboto-400.woff2)}"), "names the font file https://fonts.example.test/roboto-400.woff2, from outside the repository"),
@@ -712,13 +724,13 @@ def test_a_test_file_of_a_harness_may_hold_a_font_face_fixture_but_not_import_a_
     `@fontsource` import in a test file is still a load (a harness imports what it draws with)."""
     core = build_tree(tmp_path)
     fixture = '  const css = "@font-face{src:url(/assets/fonts/a.woff2)}";\n'
-    _edit(core, "apps/harness/src/fonts.test.ts", _append(fixture))
+    _edit(core, "apps/stand-in/src/fonts.test.ts", _append(fixture))
     assert _front(core) == []
-    _edit(core, "apps/harness/src/fonts.test.ts", _append('import "@fontsource/roboto/400.css";'))
+    _edit(core, "apps/stand-in/src/fonts.test.ts", _append('import "@fontsource/roboto/400.css";'))
     found = _front(core)
     assert len(found) == 1 and "loads @fontsource/roboto/400.css" in found[0]
     # The same fixture in a file that is not a test is a fault.
-    _edit(core, "apps/harness/src/sync.ts", _append(fixture))
+    _edit(core, "apps/stand-in/src/sync.ts", _append(fixture))
     assert any("sync.ts: an @font-face for '(no family)'" in line for line in _front(core))
 
 

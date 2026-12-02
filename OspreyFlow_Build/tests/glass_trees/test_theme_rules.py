@@ -9,7 +9,7 @@ this file is where it is shown red (rule 15).
 
 **Which folders this file walks (the scan row is written from this).** Only to build a *copy* of the
 style-bearing files the check reads, in a temporary folder: under `OspreyFlow_Core`,
-`packages/design`, `packages/glass-shared/src`, `apps/pages` and `apps/harness/src` (the stylesheets, the templates, `fonts*.json`; `node_modules`
+`packages/design`, `packages/glass-shared/src` and `apps/pages` (the stylesheets, the templates, `fonts*.json`; `node_modules`
 and `__pycache__` pruned by name, the gitignored build output by exact path), and the two sign-in
 theme files in `harness/` by name. Every plant is written into that copy under `tmp_path`; no real
 file is written. The real-tree cases run the check itself over `OspreyFlow_Core`, which reads the
@@ -38,16 +38,12 @@ WALKED = (
     "packages/design",
     "packages/glass-shared/src",
     "apps/pages",
-    "apps/harness/src",
 )
 SIGN_IN_FILES = ("harness/keycloak_theme.py", "packages/themes/govuk/govuk_chrome.js")
 #: What the copy leaves out: what `OspreyFlow_Core/.gitignore` ignores (by name for the first
 #: three, by exact path for the generated output).
 PRUNED = {"node_modules", ".git", "__pycache__"}
-GENERATED = {
-    "apps/harness/dist",
-    "apps/pages/dist",
-}
+GENERATED = {"apps/pages/dist"}
 
 
 def _style_bearing(path: Path) -> bool:
@@ -615,7 +611,6 @@ def test_a_stylesheet_with_a_block_that_never_closes_is_an_error_not_a_pass(
     "relative",
     [
         "apps/pages/dist/assets/zz.css",
-        "apps/harness/dist/assets/zz.css",
         "apps/pages/node_modules/govuk-frontend/zz.css",
         "packages/design/node_modules/x/zz.css",
     ],
@@ -629,11 +624,11 @@ def test_gitignored_and_installed_output_is_not_scanned(core: Path, relative: st
     "relative",
     [
         "apps/pages/public/assets/govuk/theme.css",
-        "apps/harness/src/assets/govuk/x.css",
-        "apps/harness/src/public/assets/govuk/govuk-frontend.css",
+        "packages/design/assets/govuk/x.css",
+        "packages/glass-shared/src/public/assets/govuk/govuk-frontend.css",
         "apps/pages/server/dist/zz.css",
         "packages/design/dist/zz.css",
-        "apps/harness/src/dist/zz.css",
+        "packages/glass-shared/src/dist/zz.css",
     ],
 )
 def test_a_committed_folder_that_only_shares_a_generated_folders_name_is_scanned(
@@ -660,7 +655,6 @@ ROOT_PLANTS = {
     "packages/design": "packages/design/zz_plant.css",
     "packages/glass-shared/src": "packages/glass-shared/src/zz_plant.css",
     "apps/pages": "apps/pages/zz_plant.css",
-    "apps/harness/src": "apps/harness/src/zz_plant.css",
 }
 
 

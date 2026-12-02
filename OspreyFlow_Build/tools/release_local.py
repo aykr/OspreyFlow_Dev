@@ -13,7 +13,8 @@ and trivy settings, so it cannot drift from them, and runs, in the workflow's or
    then trivy with the workflow's flags;
 3. the lock (`harness.release_lock`), which must refuse naming exactly our locked images (never pushed here, so
    not pinnable) and pin every third-party one;
-4. the install page built and packed; the chart packaged at the tag's version.
+4. the chart packaged at the tag's version. (The install page was built and packed here too until 0.7.5, which has
+   none: R12, the owner's ruling of 2 December 2026.)
 
 **It never pushes, signs, logs in or publishes**: the two-platform push, cosign's keyless signatures (the
 workflow's own GitHub identity), `harness.signatures`' verify and `gh release create` are printed as
@@ -205,11 +206,9 @@ def main(argv: list[str] | None = None) -> int:
     for ref in build_and_scan(sha):
         print(f"[would] push {ref} for linux/amd64 and linux/arm64, then cosign sign it by digest")
     lock(args.out)
-    _run(["npm", "run", "build", "-w", "apps/harness"], cwd=str(REPO_ROOT))
-    _run(["tar", "-C", "apps/harness/dist", "-czf", str(args.out / "install-page.tar.gz"), "."], cwd=str(REPO_ROOT))
     _run(["helm", "package", "deploy/helm/ospreyflow", "--version", args.tag.removeprefix("v"),
           "--app-version", args.tag, "--destination", str(args.out)], cwd=str(REPO_ROOT))  # fmt: skip
-    print("[would] cosign sign-blob the lock, the install page and the chart; helm push the chart and sign it; "
+    print("[would] cosign sign-blob the lock and the chart; helm push the chart and sign it; "
           "harness.signatures verify all of it; gh release create")
     print("release_local: done — dry-run, nothing was pushed, signed or published")
     return 0

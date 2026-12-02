@@ -191,22 +191,6 @@ INVENTORY: tuple[ServiceEntry, ...] = (
             "decision 7, a later slice)."
         ),
     ),
-    ServiceEntry(
-        directory="apps/harness",
-        kind=Kind.LIBRARY,
-        entrypoint=None,
-        imported_by=("harness",),
-        created_in="Phase 8 (Stage 2 §6 part A)",
-        note=(
-            "The browser setup harness's own frontend — `vite build`, but with no Dockerfile of "
-            "its own: ruling R1 (DECISIONS.md) puts it inside the existing harness image "
-            "('no second image'), built by harness/Dockerfile's own `frontend-builder` stage and "
-            "served as static files by harness/webapp.py. The first apps/ directory this "
-            "enumeration has seen that is a real frontend app and still not deployable on its "
-            "own — discover()'s own apps/ branch now checks for a Dockerfile rather than "
-            "assuming every apps/ directory with a package.json is one."
-        ),
-    ),
 )
 
 #: Standing rule 8: "Each service gets its Dockerfile, and a `trivy image` CI scan, in the phase

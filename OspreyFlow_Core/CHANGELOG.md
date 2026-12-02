@@ -12,8 +12,10 @@ Towards 0.7.5. The foundation is built; the pages are converted in batches that 
 
 - **The server-rendered pages are the front end, on every install** (a laptop, Small and the cluster). There is no switch: the
   `pages.enabled` setting is gone, and a `pages:` key in `osprey.yaml` is refused.
-- **React is removed** from the product: the React workspace, its image and its service are deleted. The Set-up console of
-  `ospreyflow install --gui` is the one React screen left, pending the owner's ruling.
+- **React is removed** from the product: the React workspace, its image and its service are deleted, and so is the guided install
+  page with its option, `ospreyflow install --gui`, which is now refused as an unknown option. Every install is answered in the
+  terminal: at the prompts, by flags, or from an answers file (`--config install.yaml --yes`). A release no longer carries an
+  install page.
 - **One design system, GOV.UK**, delivered as the GOV.UK theme's pack. The default look is gone. The crown, the GOV.UK logotype and
   the GOV.UK typeface show only with `appearance.govuk_identity` on and the service on a gov.uk address; otherwise the pages use the
   plain GOV.UK-style look.

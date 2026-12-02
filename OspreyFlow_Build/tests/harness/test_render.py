@@ -353,28 +353,6 @@ def test_the_runbook_does_not_send_the_operator_to_a_workspace_admin_page(
     assert "| Admin area | `https://osprey.example.org" in runbook and "*Admin* on Start" in runbook
 
 
-def test_the_address_the_runbook_names_for_the_admin_console_is_served_in_the_default_mode(
-    tmp_path: Path,
-) -> None:
-    """Rule 15: the check that would have caught this is asking the real app, not the text. The
-    runbook's address must not be one the default-mode harness refuses."""
-    from fastapi.testclient import TestClient
-    from harness.webapp import create_app
-
-    app = create_app(config_path=tmp_path / "osprey.yaml", out_root=tmp_path / "generated")
-    client = TestClient(app, client=("127.0.0.1", 1))
-    assert client.get("/api/config").status_code == 200
-    assert client.get("/admin").status_code == 404, "the removed address is indeed not served"
-
-
-def test_the_harness_serves_on_the_port_the_runbook_names() -> None:
-    """One definition, two readers: the port the runbook prints is the port `python -m harness`
-    binds by default, so the two cannot drift apart."""
-    from harness.webapp import _parse_args
-
-    assert _parse_args([]).port == HARNESS_PORT
-
-
 def test_the_rendered_env_names_the_public_origin_as_the_only_cors_origin(
     rendered: RenderResult,
 ) -> None:

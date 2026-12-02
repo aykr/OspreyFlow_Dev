@@ -1379,7 +1379,6 @@ def copy_reduced_core() -> dict[str, str | bytes]:
         "scripts/no_react_check.mjs",
         "scripts/lib/glass_trees.mjs",
         "apps/pages/package.json",
-        "apps/harness/package.json",
     ]
     names += [
         str(p.relative_to(CORE))

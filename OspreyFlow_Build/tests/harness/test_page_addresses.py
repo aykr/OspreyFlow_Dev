@@ -371,10 +371,6 @@ ALLOWED_VARIABLE_READERS: dict[str, tuple[str, ...]] = {}
 #: reason it computes no address. (module path under `harness/`, text on the line) -> reason. A hit
 #: not listed here fails; a listing that no longer matches a line fails (no entry outlives its hit).
 ORIGIN_TOUCHES_ALLOWED: dict[tuple[str, str], str] = {
-    ("webapp.py", '"public_origin": "https://preview.invalid"'): (
-        "a fixed placeholder value the set-up page's preview is given, not an address made from a "
-        "deployment's origin"
-    ),
     ("cloud_platform/__init__.py", "config.network.public_origin.startswith("): (
         "a check that the shape's origin is https (the cloud platform has no proxy, no identity "
         "name and no page-service sign-in until PL7e); it makes no address"

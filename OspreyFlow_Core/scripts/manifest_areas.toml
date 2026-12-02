@@ -191,10 +191,6 @@ name = "shared Conduit libraries"
 paths = ["packages/ports", "packages/conduit_common", "packages/principal_auth"]
 
 [[area]]
-name = "install page"
-paths = ["apps/harness"]
-
-[[area]]
 name = "operations"
 paths = ["scripts", "harness", "cli"]
 

@@ -15,10 +15,6 @@
   },
   "include": [
     "packages/schemas/generated/**/*.ts",
-    "apps/harness/src/**/*.ts",
-    "apps/harness/src/**/*.tsx",
-    "apps/harness/keyboard/**/*.ts",
-    "apps/harness/keyboard/**/*.tsx",
     "apps/pages/server/**/*.ts",
     "apps/pages/test/**/*.ts",
     // The pages' keyboard runner (rule 13): its Playwright cases are read by the compiler too, so a case that names a helper

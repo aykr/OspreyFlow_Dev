@@ -16,15 +16,12 @@ import importlib.util
 import json
 import os
 import re
-import secrets
-import shutil
-import socket
 import subprocess
 import sys
 import webbrowser
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
 import yaml
 
@@ -95,29 +92,6 @@ Ask = Callable[[str, str], str]
 AskSecret = Callable[[str], str]
 
 
-class PageProcess(Protocol):
-    """The guided page's server, as far as the command cares: it can be waited for."""
-
-    def wait(self) -> int: ...
-
-
-class StartServer(Protocol):
-    def __call__(
-        self, argv: Sequence[str], *, env: Mapping[str, str], cwd: Path
-    ) -> PageProcess: ...
-
-
-def _start_server(argv: Sequence[str], *, env: Mapping[str, str], cwd: Path) -> PageProcess:
-    return subprocess.Popen(list(argv), cwd=cwd, env={**os.environ, **env})
-
-
-def _free_port() -> int:
-    """A port nothing is listening on, asked of the system (bind 0, read it, close)."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
-
-
 def _ask(prompt: str, default: str = "") -> str:
     reply = input(f"{prompt} [{default}] " if default else f"{prompt} ").strip()
     return reply or default
@@ -139,8 +113,6 @@ class _Context:
         probes: Probes,
         ask: Ask,
         open_url: Callable[[str], object],
-        start_server: StartServer = _start_server,
-        free_port: Callable[[], int] = _free_port,
         ask_secret: AskSecret = getpass.getpass,
         target: named.Target | None = None,
     ) -> None:
@@ -149,8 +121,6 @@ class _Context:
         #: A new deployment's address and graph-store port, chosen before anything is written.
         self.named_install: tuple[str, int] = ("", 0)
         self.ask_secret = ask_secret
-        self.start_server = start_server
-        self.free_port = free_port
         self.product = product
         self.env = env
         # Every step runs a module of the checkout (`harness.*`, `scripts.*`), which imports the
@@ -263,7 +233,6 @@ def _parser() -> argparse.ArgumentParser:
     install.add_argument("--yes", action="store_true", help="ask nothing; take the defaults")
     install.add_argument("--force", action="store_true", help="replace a different osprey.yaml")
     install.add_argument("--no-demo-accounts", action="store_true")
-    install.add_argument("--gui", action="store_true", help="answer on a guided page")
     install.add_argument(
         "--chart-values", type=Path, action="append", default=[],
         help="enterprise: a site's own Helm values, applied over the rendered ones",
@@ -682,55 +651,6 @@ def _begins_with(path: Path, header: str) -> bool:
         return False
 
 
-def _gui(ctx: _Context) -> int:
-    """The guided page (ADR-114 Amendment 3, decision 6): the Set-up console's screens, served on
-    127.0.0.1 at a free port behind a one-time token, working on a draft copy of `osprey.yaml`, for
-    as long as the install lasts. The doctor is not run first: the page runs it on its Review
-    screen, where a failure can be shown beside its fix.
-
-    The page itself is made ready first (ADR-114 Amendment 11): built from this checkout, or the
-    release's own, its signature checked — and refused in words, naming the build, otherwise."""
-    ctx.step(
-        "make the install page ready",
-        [*ctx.python, "-m", "harness.install_page_build", "--product", str(ctx.product)],
-    )
-    scratch = ctx.product / ".install"
-    scratch.mkdir(exist_ok=True)
-    draft = scratch / "osprey.draft.yaml"
-    shutil.copyfile(ctx.product / "osprey.yaml", draft)
-    token = secrets.token_urlsafe(32)
-    port = ctx.free_port()
-    paths = os.pathsep.join(str(ctx.product / name) for name in ("cli", "packages", ""))
-    server = ctx.start_server(
-        [
-            *ctx.python, "-m", "harness.install_page",
-            "--product", str(ctx.product),
-            "--token", token,
-            "--port", str(port),
-            "--draft", str(draft),
-            "--answers", str(scratch / "install.yaml"),
-        ],
-        env={"PYTHONPATH": paths.rstrip(os.pathsep), "OSPREYFLOW_HOME": str(ctx.product)},
-        cwd=ctx.product,
-    )  # fmt: skip
-    link = f"http://127.0.0.1:{port}/?token={token}"
-    ctx.open_url(link)
-    print("The install page is open in your browser. If it did not open, use this link:")
-    print(f"  {link}")
-    print(
-        "It works only from this link and only on this computer. Closing this window or pressing "
-        "Ctrl+C ends the install page; it also closes itself when the install finishes."
-    )
-    try:
-        return server.wait()
-    except KeyboardInterrupt:
-        stop = getattr(server, "terminate", None)
-        if callable(stop):
-            stop()
-        print("The install page was closed.")
-        return 130
-
-
 def trust_words(deployment: Path, origin: str) -> list[str]:
     """What a person does once after a Lite install over HTTPS (B20): trust the public root of the
     deployment's own certificate authority (`pki/root.pem`, made by `harness.local_ca`) in their
@@ -803,13 +723,6 @@ def _install(args: argparse.Namespace, ctx: _Context) -> int:
             "--address goes with --name. To move the checkout's own deployment, change "
             "network.public_origin in its osprey.yaml and run ospreyflow apply."
         )
-    if args.gui:
-        if ctx.target.named:
-            raise CommandRefused(
-                "The guided page installs the checkout's own deployment. Install one by name from "
-                "the terminal: ospreyflow install --mode lite --name <name> --starter <starter>."
-            )
-        return _gui(ctx)
     packs = demo.pack_ids(ctx.product, ctx.capture)
     raw = _raw_answers(args, ctx, packs)
     # ADR-114 Amendment 23: real data is never added by an install, only on its own, after asking.
@@ -1838,8 +1751,6 @@ def main(
     ask_secret: AskSecret = getpass.getpass,
     open_url: Callable[[str], object] = webbrowser.open,
     start: Path | None = None,
-    start_server: StartServer = _start_server,
-    free_port: Callable[[], int] = _free_port,
 ) -> int:
     args_in = list(sys.argv[1:] if argv is None else argv)
     if args_in and args_in[0].startswith("--") and args_in[0][2:] in VERBS:
@@ -1900,8 +1811,6 @@ def main(
             real_probes,
             ask,
             open_url,
-            start_server,
-            free_port,
             ask_secret,
             target,
         )

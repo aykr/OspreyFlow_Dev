@@ -26,10 +26,10 @@ A theme's name is the brand's value, or `govuk` for the word and for GDS Transpo
 of theme A under theme B's folder is one too.
 
 **What is scanned.** Under `OspreyFlow_Core`: `packages/design`, `packages/themes`,
-`packages/glass-shared/src`, `apps/pages`, `apps/harness/src` (the `.css` files, the `<style>` blocks of `.njk` and `.html` files, and
+`packages/glass-shared/src`, `apps/pages` (the `.css` files, the `<style>` blocks of `.njk` and `.html` files, and
 `fonts*.json`); and, as strings, `harness/keycloak_theme.py` and `packages/themes/govuk/govuk_chrome.js` (moved there by slice SA1) by name.
 `node_modules` and `__pycache__` (at any depth) and the gitignored generated output, by exact path
-(`GENERATED`: `apps/{harness,pages}/dist`), are
+(`GENERATED`: `apps/pages/dist`), are
 never read; a committed folder that merely shares a name (`dist`, `assets/govuk`) is read. Nor
 are the marketing sites or `OspreyFlow_Build`. A scan root that is missing is an error (the
 themes folder, absent until a theme moves, is the one exception).
@@ -80,7 +80,6 @@ SCAN_ROOTS = (
     THEMES_DIR,
     "packages/glass-shared/src",
     "apps/pages",
-    "apps/harness/src",
 )
 #: The sign-in theme's files, read as strings, by name.
 SIGN_IN_FILES = ("harness/keycloak_theme.py", "packages/themes/govuk/govuk_chrome.js")
@@ -88,10 +87,7 @@ SIGN_IN_FILES = ("harness/keycloak_theme.py", "packages/themes/govuk/govuk_chrom
 PRUNED = frozenset({"node_modules", ".git", "__pycache__"})
 #: Generated, gitignored output, by its exact path under `OspreyFlow_Core` (never by a folder's
 #: name alone: a committed `dist` or `assets/govuk` folder elsewhere is read like any other).
-GENERATED = (
-    "apps/harness/dist",
-    "apps/pages/dist",
-)
+GENERATED = ("apps/pages/dist",)
 #: A scan root that may be absent (no theme has moved into its folder yet); any other must exist.
 OPTIONAL_ROOTS = frozenset({THEMES_DIR})
 

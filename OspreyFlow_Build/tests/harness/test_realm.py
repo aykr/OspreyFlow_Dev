@@ -283,13 +283,13 @@ def test_the_demo_admin_has_a_complete_profile_so_keycloak_does_not_demand_one()
     assert admin["firstName"] and admin["lastName"]
 
 
-def test_the_admin_role_has_one_name_across_the_realm_the_harness_and_the_conduit() -> None:
-    """Three modules each check the same role; a rename in one leaves an admin the harness admits
-    and the Conduit refuses (or the reverse) with every test still green."""
-    from harness.webapp_auth import ADMIN_ROLE as HARNESS_ADMIN_ROLE
+def test_the_admin_role_has_one_name_across_the_realm_and_the_conduit() -> None:
+    """Two modules each name the same role; a rename in one leaves an admin the realm grants and
+    the Conduit refuses (or the reverse) with every test still green. (The set-up console was the
+    third reader; it went with the guided install page, R12.)"""
     from services.api.app import ADMIN_ROLE as CONDUIT_ADMIN_ROLE
 
-    assert ADMIN_ROLE == HARNESS_ADMIN_ROLE == CONDUIT_ADMIN_ROLE == "osprey-admin"
+    assert ADMIN_ROLE == CONDUIT_ADMIN_ROLE == "osprey-admin"
 
 
 # --- The Admin console's own client (ADR-051 decision 4) ---

@@ -22,7 +22,6 @@ WORKDIR /app
 # The npm workspace root and every workspace's manifest: `npm ci` checks the lockfile against all of
 # them, and this layer caches across source-only changes.
 COPY package.json package-lock.json ./
-COPY apps/harness/package.json ./apps/harness/
 COPY apps/pages/package.json ./apps/pages/
 COPY packages/glass-shared/package.json ./packages/glass-shared/
 RUN npm ci --workspace apps/pages
@@ -50,7 +49,6 @@ FROM node:22-slim AS runtime-deps
 
 WORKDIR /app
 COPY package.json package-lock.json ./
-COPY apps/harness/package.json ./apps/harness/
 COPY apps/pages/package.json ./apps/pages/
 COPY packages/glass-shared/package.json ./packages/glass-shared/
 # `govuk-frontend` is a build-time package of this service and not installed here; its fonts and images are removed besides, in

@@ -229,11 +229,12 @@ def test_the_command_line_also_checks_the_locks_own_signature(
 
 
 def test_another_signed_file_of_the_release_is_checked_too(tmp_path: Path) -> None:
-    """ADR-114 Amendment 11: the release's install page is verified, as an install will verify it,
-    before the release is published."""
+    """ADR-114 Amendments 11 and 17: a signed file of the release besides the lock (the chart; the
+    install page too until 0.7.5, R12) is verified, as an install will verify it, before the release
+    is published."""
     lock = tmp_path / "versions.lock"
     lock.write_text(_lock(pages=D, api=E, ingest=D, ner=E))
-    page, bundle = tmp_path / "install-page.tar.gz", tmp_path / "install-page.tar.gz.sigstore.json"
+    page, bundle = tmp_path / "ospreyflow-0.5.0.tgz", tmp_path / "ospreyflow-0.5.0.tgz.sigstore.json"
     page.write_bytes(b"page")
     bundle.write_text("{}")
     refs = set(owned_references(lock.read_text()))
@@ -258,11 +259,11 @@ CHART_REF = "ghcr.io/acme/charts/ospreyflow@" + D
 
 
 def test_every_signed_file_of_the_release_is_checked_not_only_the_first(tmp_path: Path) -> None:
-    """ADR-114 Amendment 17: the release carries the install page and the chart, each with its
+    """ADR-114 Amendment 17: the release carries signed files besides the lock, each with its
     bundle; each is verified before the release is published, and an unsigned one refuses it."""
     lock = tmp_path / "versions.lock"
     lock.write_text(_lock(pages=D, api=E, ingest=D, ner=E))
-    files = {name: tmp_path / name for name in ("install-page.tar.gz", "ospreyflow-0.5.0.tgz")}
+    files = {name: tmp_path / name for name in ("notes.tar.gz", "ospreyflow-0.5.0.tgz")}
     for path in files.values():
         path.write_bytes(b"x")
         (tmp_path / f"{path.name}.sigstore.json").write_text("{}")
@@ -281,7 +282,7 @@ def test_every_signed_file_of_the_release_is_checked_not_only_the_first(tmp_path
         args += ["--blob", str(path), "--blob-signature", str(tmp_path / f"{path.name}.sigstore.json")]
     assert main(args, cosign=Cosign(run(None))) == 0
     assert main(args, cosign=Cosign(run("ospreyflow-0.5.0.tgz"))) == 1
-    assert main(args, cosign=Cosign(run("install-page.tar.gz"))) == 1
+    assert main(args, cosign=Cosign(run("notes.tar.gz"))) == 1
 
 
 def test_an_oci_artifact_of_the_release_is_checked_like_an_image(
