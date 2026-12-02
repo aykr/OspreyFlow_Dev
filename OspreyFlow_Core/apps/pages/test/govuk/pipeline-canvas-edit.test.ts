@@ -342,12 +342,10 @@ describe("editing on the pipeline canvas: the palette, adding, choosing and remo
     const w = await make();
     await load((await w.get(EDIT)).text);
     const form = Array.from(document.querySelectorAll<HTMLOptGroupElement>("#add-what optgroup")).map((g) => [g.label, Array.from(g.querySelectorAll("option")).map((o) => [o.value, o.textContent?.trim()])]);
-    const drawn = Array.from(document.querySelectorAll<HTMLElement>(".pipeline-palette__group")).map((g) => [
-      g.querySelector("h3")?.textContent?.trim(),
-      Array.from(g.querySelectorAll<HTMLButtonElement>("button[data-add]")).map((b) => [b.getAttribute("data-add"), b.textContent?.trim()]),
-    ]);
+    // Since batch 1, slice 9 the palette folds the form's groups into four (PC45): its items are still exactly the form's, in its order.
+    const drawn = Array.from(document.querySelectorAll<HTMLButtonElement>(".pipeline-palette button[data-add]")).map((b) => [b.getAttribute("data-add"), b.textContent?.trim()]);
     expect(form.length).toBeGreaterThan(2);
-    expect(drawn).toEqual(form);
+    expect(drawn).toEqual(form.flatMap(([, options]) => options as [string, string][]));
     for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>(".pipeline-palette button[data-add]"))) {
       expect(b.type).toBe("button");
       expect(b.getAttribute("draggable")).toBe("true");
@@ -658,5 +656,64 @@ describe("editing on the pipeline canvas: items dropped and links drawn (Scenari
     const page = await viewer.get(sentOn.replace(/#.*$/, ""));
     expect(page.text).not.toContain("data-editing");
     expect(page.text).not.toContain(MODULE_FILE);
+  });
+});
+
+describe("the palette in four collapsible groups, with counts and tooltips (batch 1, slice 9; the design's §5.4; gaps row 30)", { timeout: 30_000 }, () => {
+  const groups = (): HTMLDetailsElement[] => Array.from(document.querySelectorAll<HTMLDetailsElement>(".pipeline-palette details.pipeline-palette__group"));
+  const summaryOf = (g: HTMLDetailsElement): string => g.querySelector("summary")?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  const formValues = (): string[] => Array.from(document.querySelectorAll<HTMLOptionElement>("#add-what option")).map((o) => o.value);
+
+  it("PC45: four groups, each folding by its own summary and counting its items; every item of the Add form once, in its order", async () => {
+    const w = await make();
+    await load((await w.get(EDIT)).text);
+    const drawn = groups();
+    const values = drawn.map((g) => Array.from(g.querySelectorAll<HTMLButtonElement>("button[data-add]")).map((b) => b.getAttribute("data-add") ?? ""));
+    expect(drawn.map(summaryOf)).toEqual([
+      `Sources (${values[0]?.length})`,
+      `Transformations (${values[1]?.length})`,
+      `Domain model: items (${values[2]?.length})`,
+      `Domain model: links (${values[3]?.length})`,
+    ]);
+    expect(values.every((v) => v.length > 0)).toBe(true);
+    expect(values.flat()).toEqual(formValues());
+    expect(values[0]?.every((v) => v.startsWith("source:"))).toBe(true);
+    expect(values[1]?.every((v) => v.startsWith("step:"))).toBe(true);
+    expect(values[2]?.every((v) => v.startsWith("item:"))).toBe(true);
+    expect(values[3]).toEqual(["link"]);
+    expect(drawn.every((g) => g.open)).toBe(true);
+  });
+
+  it("PC46: each item has a tooltip saying what it is, read by a screen reader through the item's description, shown on focus and pointing, put away by Escape", async () => {
+    const w = await make();
+    await load((await w.get(EDIT)).text);
+    const filter = Array.from(document.querySelectorAll<HTMLButtonElement>(".pipeline-palette button[data-add='step:filter']"))[0] as HTMLButtonElement;
+    const tip = document.getElementById((filter.getAttribute("aria-describedby") ?? "").split(" ")[0] ?? "");
+    expect(tip?.getAttribute("role")).toBe("tooltip");
+    expect(tip?.textContent).toBe("Filter: keeps the rows that pass every test you set, and says how many of how many it kept.");
+    expect(describedAs(filter)).toContain("keeps the rows that pass every test you set");
+    const org = Array.from(document.querySelectorAll<HTMLButtonElement>(".pipeline-palette button[data-add^='item:']"))[0] as HTMLButtonElement;
+    expect(document.getElementById((org.getAttribute("aria-describedby") ?? "").split(" ")[0] ?? "")?.textContent).toMatch(/^An item of the domain model: .+, a kind of .+\.$/);
+    filter.focus();
+    filter.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(filter.hasAttribute("data-tip-away")).toBe(true);
+    filter.dispatchEvent(new FocusEvent("blur", { bubbles: true }));
+    expect(filter.hasAttribute("data-tip-away")).toBe(false);
+  });
+
+  it("PC47: a group folded away stays folded when the page is drawn again; the others stay as they were", async () => {
+    const w = await make();
+    const html = (await w.get(EDIT)).text;
+    await load(html);
+    const steps = groups()[1] as HTMLDetailsElement;
+    steps.open = false;
+    steps.dispatchEvent(new Event("toggle"));
+    const kept = Object.fromEntries(Object.keys(window.sessionStorage).map((k) => [k, window.sessionStorage.getItem(k)]));
+    await load(html);
+    for (const [k, v] of Object.entries(kept)) window.sessionStorage.setItem(k, v ?? "");
+    vi.resetModules();
+    document.querySelector(".pipeline-palette")?.remove();
+    await import("../../modules/pipeline-canvas.js");
+    expect(groups().map((g) => g.open)).toEqual([true, false, true, true]);
   });
 });
