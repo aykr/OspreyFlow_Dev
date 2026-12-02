@@ -1,0 +1,98 @@
+{#- The boards' smaller pages (slices GG4c, GG4d and GG4f1; 0.7.5 batch 3, slice M3), included by `boards.njk` by the view's kind: the
+    pages that ask before a delete, a withdrawal and a match's decision, the new-board form drawn again with its problems, the choice of
+    an item's type, and the refusals (a right or a level wanting, a board past the cap, an upload refused, a read that failed, a session
+    ended). Each write is a plain form with this session's anti-forgery token and one button (REQ-002: green for a decision, red for a
+    delete or a withdrawal, which take something away). On the pack's components alone. -#}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "boards-new.njk" import newBoard %}
+{% if view.kind == "confirm-delete" %}
+<h1>{{ words.confirmTitle }}</h1>
+<p>{{ words.confirmNamed(view.name) }}</p>
+<p>{{ words.confirmStays }}</p>
+<form method="post" action="{{ view.here }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="delete">
+{{ button({ text: words.confirmButton, kind: "warning" }) }}
+</form>
+<p><a href="{{ view.here }}">{{ words.cancel }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "name-error" %}
+{{ errorSummary({ errors: view.form.errors, title: words.errorTitle }) }}
+<h1>{{ words.newTitle }}</h1>
+{{ newBoard(view.form, csrfToken, words) }}
+<p><a href="{{ view.toBoards }}">{{ words.toBoards }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "choose-type" %}
+<h1>{{ words.chooseTypeTitle }}</h1>
+<p>{{ words.chooseTypeLede }}</p>
+<ul>
+{% for t in view.types %}<li><a href="{{ t.href }}">{{ t.text }}</a></li>
+{% endfor %}</ul>
+<p>{{ words.anotherType }}</p>
+<p><a href="{{ words.anotherTypeHref }}">{{ words.anotherTypeLink }}</a></p>
+<p><a href="{{ view.back }}">{{ words.toBoard }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "confirm-withdraw" %}
+{% if view.errors.length %}{{ errorSummary({ errors: view.errors, title: words.errorTitle }) }}{% endif %}
+<h1>{{ view.title }}</h1>
+<p>{{ words.withdrawGoes }}</p>
+<form method="post" action="{{ view.here }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="withdraw">
+<input type="hidden" name="item" value="{{ view.item }}">
+{{ button({ text: words.withdrawButton, kind: "warning", attributes: { id: "withdraw-it" } }) }}
+</form>
+<p><a href="{{ view.here }}">{{ words.toBoard }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "decide" %}
+{% if view.errors.length %}{{ errorSummary({ errors: view.errors, title: words.errorTitle }) }}{% endif %}
+<h1>{{ view.title }}</h1>
+<p>{{ view.says }}</p>
+<form method="post" action="{{ view.here }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="decide-match">
+<input type="hidden" name="drawn" value="{{ view.drawn }}">
+<input type="hidden" name="loaded" value="{{ view.loaded }}">
+<input type="hidden" name="same" value="{{ view.same }}">
+{{ button({ text: view.button, attributes: { id: "decide-it" } }) }}
+</form>
+<p><a href="{{ view.here }}">{{ words.toBoard }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "upload-refused" %}
+<h1>{{ words.uploadRefusedTitle }}</h1>
+<p role="alert">{{ view.says }}</p>
+<p><a href="{{ view.back }}">{{ words.toBoard }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "cannot" %}
+<h1>{{ view.says or words.cannot }}</h1>
+{% if view.todo %}<p>{{ view.todo }}</p>
+{% endif %}{% if view.toBoards %}<p><a href="{{ view.toBoards }}">{{ words.toBoards }}</a></p>
+{% elif view.toCase %}<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "too-large" %}
+<h1>{{ words.tooLargeTitle }}</h1>
+<p>{{ view.says }}</p>
+<h2>{{ words.whatYouCanDo }}</h2>
+<ul>
+{% for option in view.options %}<li>{{ option }}</li>
+{% endfor %}</ul>
+<p>{{ words.noPageYet }}</p>
+<p><a href="{{ view.toBoards }}">{{ words.toBoards }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ ended }}</p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "unreadable-board" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ words.unreadableBoard }}</p>
+<p><a href="{{ view.toBoards }}">{{ words.toBoards }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ words.unreadableList }}</p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}

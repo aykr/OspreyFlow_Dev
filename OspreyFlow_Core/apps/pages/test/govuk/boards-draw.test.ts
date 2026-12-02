@@ -354,7 +354,7 @@ function refusedWithdrawalProblems(res: { status: number; text: string }, senten
   const found = refusedProblems(res, 409, sentence, "#withdraw-it", "withdraw");
   if (h1Of(res.text) !== `Withdraw ${label}?`) found.push(`the heading is ${h1Of(res.text)}`);
   if (!mainText(res.text).includes(GOES)) found.push("the confirmation's words are gone");
-  if (!/<button type="submit" class="btn" id="withdraw-it">[^<]*\S[^<]*<\/button>/.test(mainOf(res.text))) found.push("the summary's link is not the withdraw button");
+  if (!/<button type="submit"[^>]*\sid="withdraw-it"[^>]*>[^<]*\S[^<]*<\/button>/.test(mainOf(res.text))) found.push("the summary's link is not the withdraw button");
   const hidden = formFor(res.text, "withdraw")?.hidden;
   if (JSON.stringify(hidden) !== JSON.stringify({ _csrf: csrf, action: "withdraw", item })) found.push(`the form holds ${JSON.stringify(hidden)}`);
   return found;
