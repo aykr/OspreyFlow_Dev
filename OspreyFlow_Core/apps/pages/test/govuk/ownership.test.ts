@@ -37,8 +37,6 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { FOOTER_HREFS } from "../support/footerStops.js";
 import { GLASS_PLACE_HREFS } from "../support/frameRead.js";
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -63,6 +61,7 @@ import { casesConduit } from "./casesConduit.js";
 import type { CasesConduit } from "./casesConduit.js";
 import { ROLE_RIGHTS, UNKNOWN_BEARER, ownershipConduit, ownershipWorld, traceKey } from "./ownershipConduit.js";
 import type { Canned, Json, OwnershipConduit, Route, World } from "./ownershipConduit.js";
+import { closedAddress } from "./pageChecks.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration the page added to the package's
 // own: each function's own parameter type is assignable to the stub's shape (the stub asks nothing the package's type lacks) and each
@@ -151,14 +150,6 @@ async function world(options: WorldOptions = {}): Promise<Env> {
 
 const getAs = (e: Env, path: string) => request(e.app).get(path).set("Cookie", e.cookie);
 const calls = (c: OwnershipConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`);
-
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
-}
 
 /** A world answer, copied, so a test may change it. */
 const traceBody = (key = "n-halcyon|25"): Json => structuredClone(WORLD.answers.traces[key]) as Json;

@@ -60,6 +60,7 @@ import { unusedFlowParts } from "../support/flowStubs.js";
 import { TEST_SESSION_SECRET, cookieFrom, csrfFromPage, request, setCookies } from "../support/http.js";
 import { PLAIN_PAGE, plainPage } from "../support/plainPage.js";
 import { generateSecret } from "../support/secret.js";
+import { closedAddress } from "../govuk/pageChecks.js";
 
 vi.setConfig({ testTimeout: 20_000 });
 
@@ -185,15 +186,6 @@ async function startConduit(accepts: (token: string) => boolean): Promise<FakeCo
   fake.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   conduits.push(server);
   return fake;
-}
-
-/** An address nothing listens on: the Conduit is down. */
-async function closedAddress(): Promise<string> {
-  const probe = createServer();
-  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
-  const port = (probe.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => probe.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
 }
 
 // --- the rigs --------------------------------------------------------------------------------------------

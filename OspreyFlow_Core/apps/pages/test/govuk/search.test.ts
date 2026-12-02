@@ -28,8 +28,6 @@
  * finds nothing in the real one (SP17, rule 15).
  */
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -62,6 +60,7 @@ import {
   searchConduit,
 } from "./searchConduit.js";
 import type { Hit, Reader, SearchCase, SearchConduit, SearchConduitOptions } from "./searchConduit.js";
+import { closedAddress } from "./pageChecks.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds the declaration the search page added to the
 // package's own type, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
@@ -232,14 +231,6 @@ const sentTo = (c: SearchConduit): unknown => JSON.parse(c.calls[0]?.body ?? "nu
 
 /** `n` datasets that are no case's, as an address would name them. The route's model takes at most 200 (`SearchFilters.datasets`). */
 const manyDatasets = (n: number): string[] => Array.from({ length: n }, (_, i) => `ds-many-${String(i + 1).padStart(3, "0")}`);
-
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
-}
 
 // ------------------------------------------------------------------------------------------------ reading a page
 

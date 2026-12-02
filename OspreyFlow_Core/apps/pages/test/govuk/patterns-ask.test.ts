@@ -28,8 +28,6 @@
  */
 import { FRAME_READS } from "../support/frameRead.js";
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -178,14 +176,6 @@ const json = (s: PatternBuilderState): string => JSON.stringify(s);
 /** The ask's own form, as the page draws it: the step, the pattern drawn now (and its saved id), and the question. */
 const asking = (q: string, s: PatternBuilderState = createEmptyPattern(), saved?: string): [string, string][] => [["step", "ask"], ["pattern", json(s)], ...(saved ? ([["saved", saved]] as [string, string][]) : []), ["question", q]];
 
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
-}
-void closedAddress;
 
 /** Whether `promise` settles within `ms` (GA1b's own helper). */
 async function within(promise: Promise<unknown>, ms: number): Promise<"pending" | "settled"> {

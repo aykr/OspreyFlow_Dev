@@ -26,8 +26,6 @@
  * that finds nothing in the real one (TS15, rule 15).
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -51,6 +49,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { READ_REPORTS, RECORD_ASSESSMENT, draftBody, figures, packItem, packsConduit, publishedBody, readableFor } from "./packsConduit.js";
 import type { Canned, PacksConduit, Reader, StoredItem, StoredPack } from "./packsConduit.js";
+import { closedAddress } from "./pageChecks.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`, not the package's source (`tsconfig.build.json`); this holds
 // each declaration this page uses to the package's own type, so that a shape `packages/glass-shared/src/reports/packText.ts` changes and the stub still has as it was fails
@@ -211,14 +210,6 @@ const trendsPage = (w: World, caseId?: string, packId?: string) => getAs(w, addr
 const calls = (c: PacksConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`);
 const DRAFT_CALL = `GET /v1/investigations/${CASE}/packs/pack-estuary`;
 const PUBLISHED_CALL = `GET /v1/investigations/${CASE}/packs/pack-estuary/published`;
-
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
-}
 
 // ------------------------------------------------------------------------------------------------ reading a page
 

@@ -35,8 +35,6 @@
  * finds nothing in the real one (CS15, rule 15).
  */
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -61,6 +59,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, SHOWN_LABELS, UNKNOWN_BEARER, briefOf, casesConduit, historyOf, investigationOf, listingOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader } from "./casesConduit.js";
 import { sharedPackageEntries } from "../../scripts/sharedEntries.mjs";
+import { closedAddress } from "./pageChecks.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration the cases page added to the
 // package's own type, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
@@ -204,14 +203,6 @@ async function world(options: WorldOptions = {}): Promise<World> {
 
 const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
 const calls = (c: CasesConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`);
-
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
-}
 
 // ------------------------------------------------------------------------------------------------ reading a page
 

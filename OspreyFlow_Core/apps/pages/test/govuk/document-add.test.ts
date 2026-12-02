@@ -63,6 +63,7 @@ import {
   documentConduit,
 } from "./documentConduit.js";
 import type { Case, Doc, DocumentConduit, DocumentConduitOptions, Reader, Upload } from "./documentConduit.js";
+import { closedAddress } from "./pageChecks.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
@@ -580,14 +581,6 @@ function oneTranslationProblems(sources: readonly { name: string; text: string }
     if (/const UPLOAD_ROUTES\b/.test(s.text)) found.push(`${s.name} declares its own upload routes`);
   }
   return found;
-}
-
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
 }
 
 /** Listens on a free port and gives the address, stopped after the case. */

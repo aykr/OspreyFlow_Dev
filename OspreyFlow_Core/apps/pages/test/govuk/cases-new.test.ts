@@ -30,8 +30,6 @@
  *  - a check that cannot fail, a fixture that grants what the route refuses                                       -> CS44
  */
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -54,6 +52,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { DATASET_REFUSED, casesConduit, datasetOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader, UnitDataset } from "./casesConduit.js";
+import { closedAddress } from "./pageChecks.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration New case added to the package's
 // own type, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
@@ -185,14 +184,6 @@ function postAs(w: World, path: string, pairs: [string, string][], token = true)
 const calls = (c: CasesConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`);
 const posts = (c: CasesConduit): Record<string, unknown>[] => c.calls.filter((call) => call.method === "POST").map((call) => JSON.parse(call.body) as Record<string, unknown>);
 const size = (c: CasesConduit): { cases: number; datasets: number } => ({ cases: c.cases.length, datasets: c.datasets.length });
-
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
-}
 
 // ------------------------------------------------------------------------------------------------ reading a page
 

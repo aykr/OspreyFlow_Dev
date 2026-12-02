@@ -29,8 +29,6 @@
  * finds nothing in the real one (BD17, rule 15).
  */
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -54,6 +52,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_BOARD, NOT_FOUND_CASE, UNKNOWN_BEARER, boardOf, boardsConduit, openedOf, rightRefusal } from "./boardsConduit.js";
 import type { Board, BoardsConduit, BoardsConduitOptions, Item, Link, Reader } from "./boardsConduit.js";
 import { sharedPackageEntries } from "../../scripts/sharedEntries.mjs";
+import { closedAddress } from "./pageChecks.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
@@ -187,14 +186,6 @@ const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie",
 const calls = (c: BoardsConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`);
 const listCall = (caseId = CASE): string => `GET /v1/investigations/${encodeURIComponent(caseId)}/boards`;
 const boardCall = (boardId: string, caseId = CASE): string => `GET /v1/investigations/${encodeURIComponent(caseId)}/boards/${encodeURIComponent(boardId)}`;
-
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
-}
 
 // ------------------------------------------------------------------------------------------------ reading a page
 

@@ -6,6 +6,8 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { onTestFinished } from "vitest";
+
 export const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
 export const attr = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 export const withoutNonce = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"');
@@ -144,13 +146,35 @@ export function scriptsOffProblems(html: string): string[] {
 export const refusalProblems = (refused: { status: number; text: string }, unknown: { status: number; text: string }): string[] =>
   refused.status === unknown.status && withoutNonce(refused.text) === withoutNonce(unknown.text) ? [] : ["the refusal is not the page of a path nothing serves"];
 
-/** A free address nothing listens on. */
-export async function closedAddress(): Promise<string> {
+/** An address where no Conduit answers, with a count of the connections it refused. */
+export interface HeldClosedAddress {
+  url: string;
+  dropped: () => number;
+}
+
+/**
+ * An address where no Conduit answers, for a case's "the Conduit cannot be reached" world. It keeps its port until the case ends and
+ * drops each connection before a byte is read or written, so the page's read fails at the network, and no other test's server can
+ * take the port and answer in its place. (It used to free a port and hand it back: in a parallel run another test's server could take
+ * that port first, and DR11 once got that server's 401 instead of its 502.) It closes itself when the case ends, so it must be made
+ * inside a case. `dropped` lets a case show the page really tried it.
+ */
+export async function heldClosedAddress(): Promise<HeldClosedAddress> {
+  let dropped = 0;
   const server = createServer();
+  server.on("connection", (socket) => {
+    dropped += 1;
+    socket.destroy();
+  });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())));
   const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
+  return { url: `http://127.0.0.1:${port}`, dropped: () => dropped };
+}
+
+/** `heldClosedAddress`'s address alone. */
+export async function closedAddress(): Promise<string> {
+  return (await heldClosedAddress()).url;
 }
 
 export const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -23,8 +23,6 @@
  * answer as a hand-edited file would, or not at all (rule 15). Synthetic throughout (rule 9).
  */
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -47,6 +45,7 @@ import { bearer, textOf } from "../support/studioWorld.js";
 import { ADMINISTER_SYSTEM, ANSWERS, LOGO_POLICY, logoFile, themesConduit } from "./adminThemesConduit.js";
 import type { Appearance, Canned, Reader, ThemesConduit } from "./adminThemesConduit.js";
 import { loadConfig } from "../../server/config.js";
+import { closedAddress } from "./pageChecks.js";
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 /** GF1's settings, from the environment: what the frame falls back to, and never what it draws while the route answers. */
@@ -128,14 +127,6 @@ async function signIn(app: Express | Running["server"]): Promise<{ cookie: strin
 }
 
 const getAs = (app: Express | Running["server"], cookie: string, path = "/help") => request(app as Parameters<typeof request>[0]).get(path).set("Cookie", cookie);
-
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
-}
 
 const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
 const headerOf = (html: string): string => /<header\b[^>]*>([\s\S]*?)<\/header>/.exec(strip(html))?.[1] ?? "";

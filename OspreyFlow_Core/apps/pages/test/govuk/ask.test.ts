@@ -29,8 +29,6 @@
  * finds nothing in the real one (AC18, rule 15).
  */
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -54,6 +52,7 @@ import { FRAME_READS, GLASS_PLACE_HREFS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { UNKNOWN_BEARER, askConduit, askWorld } from "./askConduit.js";
 import type { Answer, AskConduit, AskConduitOptions, World } from "./askConduit.js";
+import { closedAddress } from "./pageChecks.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration the page added to the package's
 // own, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
@@ -141,14 +140,6 @@ async function manyPages(first: unknown): Promise<(sent: unknown) => Promise<{ s
     const res = await getAs(w, THE_PAGE);
     return { status: res.status, text: res.text };
   };
-}
-
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
 }
 
 // ------------------------------------------------------------------------------------------------ reading a page

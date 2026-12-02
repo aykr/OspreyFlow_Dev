@@ -46,6 +46,7 @@ import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { BUILT_IN, MANAGE_PEOPLE, REFUSAL, account, adminConduit } from "./adminPeopleConduit.js";
 import type { Account, AdminConduit, AdminConduitOptions, Call } from "./adminPeopleConduit.js";
+import { closedAddress } from "./pageChecks.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
@@ -201,15 +202,6 @@ async function goldenWorld(options: WorldOptions): Promise<World> {
 const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
 const people = (w: World) => getAs(w, PATH);
 const calls = (c: AdminConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`);
-
-/** An address nothing listens at: a server that was started and stopped. */
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
-}
 
 // ------------------------------------------------------------------------------------------------ reading a page
 

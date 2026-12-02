@@ -26,8 +26,6 @@
  *  - the budget page or the perf harness served                                                                      -> GV16
  */
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, cpSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -62,6 +60,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, NOT_FOUND_VIEW, openedOf, savedViewConduit } from "./savedViewConduit.js";
 import type { Item, Link, Reader, SavedViewConduit, SavedViewConduitOptions, View } from "./savedViewConduit.js";
 import { checkPage } from "../kit/pageRules.js";
+import { closedAddress } from "./pageChecks.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
@@ -196,14 +195,6 @@ const getAs = (w: World, path: string, who = 0) => request(w.app).get(path).set(
 const viewPath = (viewId: string, caseId = CASE, extra = ""): string => `${PATH}?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(viewId)}${extra}`;
 const viewCall = (viewId: string, caseId = CASE): string => `GET /v1/investigations/${encodeURIComponent(caseId)}/views/${encodeURIComponent(viewId)}`;
 const calls = (c: SavedViewConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`);
-
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
-}
 
 // ------------------------------------------------------------------------------------------------ reading a page
 

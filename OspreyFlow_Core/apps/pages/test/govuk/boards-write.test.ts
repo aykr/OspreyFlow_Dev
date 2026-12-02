@@ -26,8 +26,6 @@
  * Every planted fault is the real page or the real calls with one thing changed, run through the same function that finds nothing in
  * the real one (BD31, rule 15).
  */
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 
 import type { Express } from "express";
 import { afterEach, describe, expect, it } from "vitest";
@@ -43,6 +41,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { LEVEL_REFUSAL, NOT_CREATOR, NOT_FOUND_BOARD, NOT_FOUND_CASE, boardsConduit, rightRefusal } from "./boardsConduit.js";
 import type { Board, BoardsConduit, BoardsConduitOptions, Call, Item, Reader } from "./boardsConduit.js";
+import { closedAddress } from "./pageChecks.js";
 
 // ------------------------------------------------------------------------------------------------ the owner's words
 
@@ -154,14 +153,6 @@ const lines = (calls: readonly Call[]): string[] => calls.map((c) => `${c.method
 const writes = (calls: readonly Call[]): Call[] => calls.filter((c) => c.method !== "GET");
 const base = (caseId = CASE): string => `/v1/investigations/${caseId}/boards`;
 const RIGHTS_READ = "GET /v1/me/rights";
-
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
-}
 
 // ------------------------------------------------------------------------------------------------ reading a page
 

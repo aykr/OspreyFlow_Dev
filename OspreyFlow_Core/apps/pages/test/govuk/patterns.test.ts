@@ -36,8 +36,6 @@
  */
 import { FRAME_READS } from "../support/frameRead.js";
 import { readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -71,6 +69,7 @@ import { bearer } from "../support/studioWorld.js";
 import { UNKNOWN_BEARER, addKey, canonical, normalised, patternsConduit, patternsWorld } from "./patternsConduit.js";
 import type { Canned, Json, PatternsConduit, Route, WirePattern, World } from "./patternsConduit.js";
 import { checkPage } from "../kit/pageRules.js";
+import { closedAddress } from "./pageChecks.js";
 
 type OntologySchema = Parameters<typeof conditionableProperties>[0];
 
@@ -197,14 +196,6 @@ function postAs(e: Env, pairs: [string, string][], options: { token?: boolean; p
 }
 const calls = (c: PatternsConduit): string[] => c.calls.map((call) => `${call.method} ${call.path}`);
 const bodiesOf = (c: PatternsConduit, what: string): unknown[] => c.calls.filter((call) => `${call.method} ${call.path}` === what).map((call) => JSON.parse(call.body) as unknown);
-
-async function closedAddress(): Promise<string> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return `http://127.0.0.1:${port}`;
-}
 
 // ------------------------------------------------------------------------------------------------ patterns as the page carries them
 
