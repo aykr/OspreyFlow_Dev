@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from dataclasses import fields as dataclass_fields
 from datetime import UTC, datetime
 from pathlib import Path
@@ -45,6 +45,7 @@ from .auth import PrincipalResolver
 from .board_store import BoardItemStore
 from .change_stream import ChangeStreamEntry, ChangeStreamWriter, touched_node_ids
 from .config import ApiConfig
+from .dataset_ontology import checked_ontology_of
 from .datasets import DatasetStore
 from .drawn_watches import DrawnWatchesFailed, DrawnWatchRun, holds_a_level_in, raise_into
 from .evaluation import DatasetReach, evaluate_hotlists_for_entry, evaluate_monitors_for_entry
@@ -382,6 +383,12 @@ async def _execute_recipe_run(
     `staging`: told what a staged pipeline's steps wrote (ADR-140 Amendment 12).
 
     The load itself, `run_studio_recipe`'s docstring has what each step is for."""
+    # B1 (ADR-140 Amendment 24, draft, decision 5): the run reads the pipeline's own dataset's live
+    # types beside the deployment's, as its Test did.
+    deps = replace(
+        deps,
+        ontology=await checked_ontology_of(recipe.dataset_id, deps.ontology, deps.target_models),
+    )
     load_id = new_id()
     media = media if media is not None else deps.media
     # ADR-109 ruling 1: the case's typology rules judge this load, at the point each declares.

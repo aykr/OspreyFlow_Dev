@@ -704,7 +704,7 @@ from .dataset_loads import (
     run_the_load,
     summary_of,
 )
-from .dataset_ontology import dataset_ontology_of
+from .dataset_ontology import checked_ontology_of, dataset_ontology_of
 from .dataset_run_order import (
     InMemoryRunOrderStore,
     PostgresRunOrderStore,
@@ -14484,6 +14484,7 @@ async def update_studio_recipe_row_template(
     audit: AuditDep,
     body: RowTemplateUpdateInput,
     ontology: OntologyDep,
+    models: TargetModelsDep,
 ) -> StudioRecipeDraft:
     """Map's save (§4). Every element's own `handling` override is checked
     against the draft's source-level marking before anything is written —
@@ -14508,7 +14509,8 @@ async def update_studio_recipe_row_template(
     )
     check_recipe_rules(
         body.row_template,
-        ontology,
+        # B1 (ADR-140 Amendment 24, draft, decision 5): the pipeline's own dataset's live types too.
+        await checked_ontology_of(recipe.dataset_id, ontology, models),
         source_columns=(
             source_column_names(recipe)
             if binds_handling or draft_handling_columns(recipe)
@@ -14677,6 +14679,8 @@ async def _studio_dry_run(
 ) -> tuple[VerifyReport, list[Any]]:
     """The dry run Test and Preview share (§5; ADR-140 decision 14): the report, and the files it
     read with their hashes. It writes nothing; what Test records afterwards is Test's alone."""
+    # B1 (ADR-140 Amendment 24, draft, decision 5): the pipeline's own dataset's live types too.
+    ontology = await checked_ontology_of(recipe.dataset_id, ontology, models)
     # ADR-127 decision 5: the dry run counts the rows the case already kept as the run would count
     # them, by the draft's own `deduplicate`, asking the store of loaded rows (this case's keys
     # only) and writing nothing.

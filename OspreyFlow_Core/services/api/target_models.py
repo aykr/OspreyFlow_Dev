@@ -259,7 +259,7 @@ def _checked(
     draft: TargetModel,
     given: TargetModelDraftInput,
     core: frozenset[str],
-    entity_types: frozenset[str],
+    entity_types: frozenset[str] = frozenset(),
 ) -> None:
     _refuse_a_core_type(given.extensions, core)
     _refuse_a_deleted_extension(live, given.extensions, draft.version)

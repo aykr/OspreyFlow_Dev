@@ -113,6 +113,20 @@ def with_extensions(
     )
 
 
+async def checked_ontology_of(
+    dataset_id: str | None, ontology: OntologySchema, models: TargetModelStore | None
+) -> OntologySchema:
+    """The ontology a pipeline of `dataset_id` is checked and run against (ADR-140 Amendment 24,
+    draft, decision 5): the deployment's whole ontology, as every check read it before, with the
+    dataset's live types added. Not narrowed to the dataset's packs, so nothing that passed before
+    is refused now; another dataset's types and a draft's are not in it. No dataset, no model store
+    or no live model: the deployment's, unchanged."""
+    if dataset_id is None or models is None:
+        return ontology
+    live = await models.live(dataset_id)
+    return ontology if live is None else with_extensions(ontology, live.extensions)
+
+
 async def dataset_ontology_of(
     dataset_id: str, ontology: OntologySchema, models: TargetModelStore
 ) -> OntologySchema:
