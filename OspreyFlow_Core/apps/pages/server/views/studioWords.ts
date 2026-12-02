@@ -291,7 +291,9 @@ export const RELEASE_WORDS = {
   sessionEnding: "Your sign-in is about to end, so the folder could not be held. Sign in again and choose the folder again.",
   folderRead: (n: number) => `Read ${n} ${n === 1 ? "file" : "files"} from the folder.`,
   exported: (n: number) => `The release has ${n} ${n === 1 ? "file" : "files"}.`,
-  leftOut: (n: number) => ` ${n} published pipeline(s) are marked above what you may view, so they are not in it.`,
+  // The same words whether or not a pipeline was left out, with no count (rules 3 and 7; batch 1, the Releases known issue: the
+  // count told a less-cleared releaser that pipelines above them exist); rule 2: a bundle is never shown as whole when it may not be.
+  leftOut: " Any published pipeline marked above what you may view is not in it.",
   cliHint: (datasetId: string, name: string, version: string) =>
     `To keep the files as a folder, run: ospreyflow release export ${datasetId} --name ${name} --release-version ${version} --out <folder>`,
   missingConnection: (name: string) =>
