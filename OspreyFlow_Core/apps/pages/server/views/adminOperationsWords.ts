@@ -39,6 +39,10 @@ export const ADMIN_OPERATIONS_WORDS = {
   healthSentence: (running: number, skipped: number, missed: number): string =>
     `${formatNumber(running)} running now; ${formatNumber(skipped)} skipped while the previous run was going; ${formatNumber(missed)} missed after downtime.`,
   refusedFor: (count: number, reason: string): string => `${formatNumber(count)} refused: ${reason}`,
+  // 0.7.5 batch 5 (slice A12; AD3l): the Conduit writes a schedule owner's name into a refusal's reason (`operations_rollup.py`
+  // `_named`), and "who made it" is left out on every page but Audit (convention 3): the refusals are counted, their reasons not drawn.
+  refusedRuns: (count: number): string => `${formatNumber(count)} ${count === 1 ? "run was" : "runs were"} refused by the scheduler.`,
+  refusedReasonsHidden: "Their reasons can name a person, so they are not shown here: Audit records each one.",
   pausedFor: (label: string, reason: string | null | undefined): string => `${label} is paused${reason ? `: ${reason}` : "."}`,
   external: "External triggers",
   // No "Ran as": the Conduit names a run's owner there, and who made it is left out for 0.7.0 (RULINGS.md; the drafts' convention 3).
@@ -204,11 +208,13 @@ export function rollupView(body: unknown): RollupView | undefined {
   // Every part looped over is a list first: a part that is not one is a body the page cannot draw (502), never a thrown loop.
   const lists = [s["refused"], s["paused"], body["external"], body["alerts"], body["quotas"]];
   if (!lists.every((l) => l === undefined || l === null || Array.isArray(l))) return undefined;
-  const refused: string[] = [];
+  let refusedRuns = 0;
   for (const r of (s["refused"] ?? []) as unknown[]) {
     if (!isObject(r) || !isNumber(r["count"]) || !isString(r["reason"])) return undefined;
-    refused.push(ADMIN_OPERATIONS_WORDS.refusedFor(r["count"], r["reason"]));
+    refusedRuns += r["count"];
   }
+  // Counted, the reasons withheld and said to be (slice A12; AD3l): one line for every refusal, never a reason's words.
+  const refused: string[] = refusedRuns > 0 ? [`${ADMIN_OPERATIONS_WORDS.refusedRuns(refusedRuns)} ${ADMIN_OPERATIONS_WORDS.refusedReasonsHidden}`] : [];
   const paused: string[] = [];
   for (const p of (s["paused"] ?? []) as unknown[]) {
     if (!isObject(p) || !isString(p["pipeline_label"]) || !optionalString(p["reason"])) return undefined;

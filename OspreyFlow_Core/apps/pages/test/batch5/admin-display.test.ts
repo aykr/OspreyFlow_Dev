@@ -17,6 +17,8 @@ import { closeAll, openPage, recording } from "../kit/page.js";
 import type { Recording } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { submit } from "../kit/scriptsOff.js";
+import type { ModelsConduit } from "../govuk/adminModelsConduit.js";
+import { modelsWorld, postAs } from "../govuk/adminModelsWorld.js";
 
 afterEach(closeAll);
 
@@ -59,6 +61,29 @@ describe("Admin's display findings", () => {
       expect(page.html, path).not.toContain("user:");
       expect(page.html, path).toContain("https://llm.example.test/v1");
       expect(page.text, path).toContain("part of this address is not shown");
+    }
+  });
+
+  it("DF5 (AD3o): the edit form sent back with the address unchanged keeps the address the Conduit holds; a changed one is sent as typed", async () => {
+    const held = `https://user:${KEY}@llm.example.test/v1?api-key=${KEY}`;
+    const view = changed("admin-models", "GET /v1/admin/models", (b) => {
+      const engine = (b["engines"] as { provider: Record<string, unknown> }[])[0];
+      if (engine) engine.provider["api_base"] = held;
+    }).answers.find((a) => a.request === "GET /v1/admin/models")?.body as Record<string, unknown>;
+    const conduits: ModelsConduit[] = [];
+    try {
+      const w = await modelsWorld(conduits, { view });
+      const form = { label: "Provider Alpha", role_extraction: "pr-alpha-model-synthetic", privacy_contract: "yes", contract_reference: "DPA-0000-synthetic" };
+      const sentAddress = (): unknown => {
+        const put = w.conduit.calls.filter((c) => c.method === "PUT").at(-1);
+        return (JSON.parse(put?.body ?? "{}") as { provider?: { api_base?: unknown } }).provider?.api_base;
+      };
+      await postAs(w, "/admin?section=models&engine=pr-alpha&edit=1", { ...form, api_base: "https://llm.example.test/v1" });
+      expect(sentAddress()).toBe(held);
+      await postAs(w, "/admin?section=models&engine=pr-alpha&edit=1", { ...form, api_base: "https://other.example.test/v2" });
+      expect(sentAddress()).toBe("https://other.example.test/v2");
+    } finally {
+      while (conduits.length > 0) await conduits.pop()?.stop();
     }
   });
 

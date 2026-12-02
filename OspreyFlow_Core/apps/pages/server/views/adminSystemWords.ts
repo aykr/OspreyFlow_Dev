@@ -39,6 +39,10 @@ export const ADMIN_SYSTEM_WORDS = {
   ownersSaved: (label: string): string => `Dataset owners may now be: ${label.toLowerCase()}.`,
   ownersWrong: "Choose who dataset owners may be: people and teams, people only, or teams only.",
   errorTitle: "There is a problem",
+  // 0.7.5 batch 5 (slice A12; AD3n): the update check's own failure text can hold the checkout's origin with a credential in it (O-A6 (a)'s
+  // reading, applied to it): the page says the check failed and where its words are, and never draws them.
+  updateProblemHidden:
+    "Its own words are not shown here, as they can hold an address with a credential in it. Run ospreyflow update --check on the server to read them.",
   notDone: "That could not be done just now. Nothing has changed. Try again in a few minutes.",
   unreadable: "System could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   backToSystem: "Back to System",
@@ -119,7 +123,7 @@ export function systemView(body: unknown): SystemView | undefined {
     version: isString(body["version"]) ? body["version"] : null,
     update: {
       headline: notice.headline,
-      detail: notice.detail,
+      detail: notice.tone === "problem" ? ADMIN_SYSTEM_WORDS.updateProblemHidden : notice.detail,
       problem: notice.tone === "problem",
       release: u?.update_available && isString(u.url) && /^https:\/\//.test(u.url) && isString(u.latest) ? { href: u.url, label: ADMIN_SYSTEM_WORDS.release(u.latest) } : null,
       notes: u?.update_available && isString(u.notes) && isString(u.latest) ? { summary: ADMIN_SYSTEM_WORDS.whatIsNew(u.latest), text: u.notes } : null,
