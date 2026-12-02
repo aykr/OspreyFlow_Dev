@@ -21,6 +21,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { FAILED_WORDS, QUEUED_WORDS, RUNNING_WORDS, batchConduit } from "./batchConduit.js";
 import type { BatchWorld, Job, Level, Recorded } from "./batchConduit.js";
 import type { Case } from "./casesConduit.js";
+import { checkPage } from "../kit/pageRules.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`, not the package's source (`tsconfig.build.json`); this holds
 // the batch and add-by-list words' declarations there to the package's own types (`npm run typecheck` fails when either side moves).
@@ -121,6 +122,12 @@ describe("starting a batch expansion", () => {
     expect(long.status).toBe(422);
     expect(mainText(long.text)).toContain("The name is 201 characters long; it can be at most 200. Nothing was started.");
     expect(w.fixture.calls).toEqual([]);
+  });
+
+  it("B2E10: a job's page keeps every every-page rule (batch 2, the kit's checkPage)", async () => {
+    const w = await worldOf({ jobs: (token) => [job(token, { id: "bj-running", state: "running", words: "Expanding from 12 nodes." })] });
+    const res = await getAs(w, `${PATH}?case=${CASE}&job=bj-running`);
+    await checkPage({ html: res.text, url: `${PATH}?case=${CASE}&job=bj-running` });
   });
 
   it("GW44: one already running: 303 to the running job's page, where the route's words are said once", async () => {

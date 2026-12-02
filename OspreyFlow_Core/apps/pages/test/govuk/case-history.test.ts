@@ -35,6 +35,7 @@ import { FRAME_PATHS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, casesConduit, rightRefusal } from "./casesConduit.js";
 import type { Call, Case, CasesConduit, CasesConduitOptions, Reader } from "./casesConduit.js";
+import { checkPage } from "../kit/pageRules.js";
 
 const UNIT = "supply-unit";
 const PATH = "/cases/history";
@@ -155,6 +156,12 @@ const NEVER = ["h-seed", "h-brief", "h-grow", "h-route", EDITED, VIEWED, "ds-", 
 const idProblems = (html: string): string[] => NEVER.filter((word) => mainText(html).includes(word)).map((word) => `the page's words hold ${word}`);
 
 describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
+  it("B2E8: the history keeps every every-page rule (batch 2, the kit's checkPage)", async () => {
+    const w = await world();
+    const list = await getAs(w, listOf(EDITED));
+    await checkPage({ html: list.text, url: listOf(EDITED) });
+  });
+
   it("CS111: an Editor restores a step: listed with Restore, asked with its label and time, one POST with no body, a 303 to the live graph", async () => {
     const w = await world();
     const list = await getAs(w, listOf(EDITED));

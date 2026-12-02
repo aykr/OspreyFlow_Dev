@@ -46,6 +46,7 @@ import { wireNode } from "./exploreConduit.js";
 import type { Canned, ExploreConduitOptions } from "./exploreConduit.js";
 import { CASE, CLEARANCE, GROUPS_ANSWER, NOWHERE, UNIT, calls, depotCase, getAs, routeCase, stopAll, world } from "./exploreWorld.js";
 import type { World, WorldOptions } from "./exploreWorld.js";
+import { checkPage } from "../kit/pageRules.js";
 import {
   closedAddress,
   focusable,
@@ -143,6 +144,12 @@ const TOP_FIRST = [
 ];
 
 describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
+  it("B2E3: the page keeps every every-page rule (batch 2, the kit's checkPage)", async () => {
+    const w = await world();
+    const res = await getAs(w, pageOf(CASE));
+    await checkPage({ html: res.text, url: pageOf(CASE) });
+  });
+
   it("EX1: what the case holds: each entity and link type with its count, none left in, no total, and when it was counted", async () => {
     const w = await world();
     const res = await getAs(w, pageOf(CASE));

@@ -70,6 +70,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
 import { UNKNOWN_BEARER, addKey, canonical, normalised, patternsConduit, patternsWorld } from "./patternsConduit.js";
 import type { Canned, Json, PatternsConduit, Route, WirePattern, World } from "./patternsConduit.js";
+import { checkPage } from "../kit/pageRules.js";
 
 type OntologySchema = Parameters<typeof conditionableProperties>[0];
 
@@ -354,6 +355,12 @@ function refusalProblems(refused: { status: number; text: string }, unknown: { s
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("the builder and its steps", () => {
+  it("B2E2: the builder keeps every every-page rule (batch 2, the kit's checkPage)", async () => {
+    const e = await world();
+    const res = await getAs(e, builderOf());
+    await checkPage({ html: res.text, url: builderOf() });
+  });
+
   it("PQ1: the builder reads the rights, the case, the reader's cases, the ontology and their patterns, and draws an empty pattern", async () => {
     const e = await world();
     const res = await getAs(e, builderOf());

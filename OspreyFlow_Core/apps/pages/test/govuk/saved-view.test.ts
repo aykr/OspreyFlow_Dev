@@ -61,6 +61,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, NOT_FOUND_VIEW, openedOf, savedViewConduit } from "./savedViewConduit.js";
 import type { Item, Link, Reader, SavedViewConduit, SavedViewConduitOptions, View } from "./savedViewConduit.js";
+import { checkPage } from "../kit/pageRules.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
@@ -234,6 +235,12 @@ async function notFoundPage(w: World): Promise<string> {
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("the saved view page (scenario GV)", () => {
+  it("B2E9: a saved view keeps every every-page rule (batch 2, the kit's checkPage)", async () => {
+    const w = await world();
+    const res = await getAs(w, viewPath("v-small"));
+    await checkPage({ html: res.text, url: viewPath("v-small") });
+  });
+
   it("GV1: a view of 40 items and 60 links loads the graph module alone, with its nonce; the data block carries ids and words only; the tables hold the same 40 and 60", async () => {
     const w = await world();
     const res = await getAs(w, viewPath("v-small"));
