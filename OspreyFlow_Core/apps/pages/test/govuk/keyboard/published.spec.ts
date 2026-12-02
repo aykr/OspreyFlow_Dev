@@ -30,6 +30,7 @@ test.describe("published packs with scripts", () => {
         "a: Your account",
         "a: Figures",
         "a: Data feeds",
+        "a: Dashboards", // merged with the dashboards builder
         "a: Estuary movements · Version 2, 10 November 2026",
         "a: Quayside review · Version 1, 12 November 2026",
         "a: Back to Home",

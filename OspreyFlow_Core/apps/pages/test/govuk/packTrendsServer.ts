@@ -99,6 +99,8 @@ export const ORDER_TAB_ORDER = [
   "a: Trends",
   "a: Published",
   "a: Data feeds",
+  // Merged with the dashboards builder: Dashboards, for holders of read_reports, last.
+  "a: Dashboards",
   "button: Move 'Harbour meetings' down",
   "button: Move 'Ferry crossings' up",
   "button: Move 'Ferry crossings' down",

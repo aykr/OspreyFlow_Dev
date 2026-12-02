@@ -40,6 +40,7 @@ const TAB_ORDER = [
   // GR6a1: the Published place, for the Reports Viewer, once its page is served.
   "a: Published",
   "a: Data feeds",
+  "a: Dashboards", // merged with the dashboards builder
   // 0.7.5 batch 4 (REQ-006): three rule groups and Every rule are radios, one stop for the group (the chosen one).
   "input: ",
   "button: Show",

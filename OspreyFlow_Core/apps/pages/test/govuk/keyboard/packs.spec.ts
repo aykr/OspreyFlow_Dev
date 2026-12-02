@@ -28,6 +28,7 @@ const LIST_STOPS = [
   "a: Trends",
   "a: Published",
   "a: Data feeds",
+  "a: Dashboards", // merged with the dashboards builder
   "a: Estuary movements",
   "a: Quayside review",
   // The title field: an input has no text of its own, and is named by its label for a screen reader.
