@@ -3,7 +3,7 @@
 // no script. `../keyboard/ask.spec.ts` is the same walk with scripts on.
 import { expect, test } from "@playwright/test";
 
-import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_QUESTION, VIEW_NAME, VIEW_PATH, VIEW_TAB_ORDER, WILL_READ, askTabOrder, openAsk, withAsk } from "../askServer.js";
+import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_MARKER, SHOWN_QUESTION, VIEW_NAME, VIEW_PATH, VIEW_TAB_ORDER, WILL_READ, askTabOrder, openAsk, withAsk } from "../askServer.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 
@@ -65,7 +65,7 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
       await page.getByRole("button", { name: "Reject Person · MERCER, Dana · 82%" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-2`);
-      await expect(page.getByRole("status")).toHaveText("Rejected: nothing was added to the case.");
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("Rejected: nothing was added to the case.");
       await expect(page.getByRole("button", { name: /^Reject/ })).toHaveCount(0);
     });
   });
@@ -98,7 +98,7 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
       await page.getByRole("button", { name: "Reject Person · HOLT, Robin · 64%" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${VIEW_PATH}#answer-1`);
-      await expect(page.getByRole("status")).toHaveText("Rejected: nothing was added to the case.");
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("Rejected: nothing was added to the case.");
       await expect(page.getByRole("button", { name: /^Reject/ })).toHaveCount(0);
     });
   });
@@ -110,7 +110,7 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
       await page.getByRole("button", { name: `Save as a view for “${SHOWN_QUESTION}”` }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-3`);
-      await expect(page.getByRole("status")).toContainText("Saved as a view: Vance and his associate.");
+      await expect(page.getByRole("main").getByRole("alert")).toContainText("Saved as a view: Vance and his associate.");
     });
   });
 
@@ -123,6 +123,20 @@ test.describe("the Ask & Chat page with scripts switched off", () => {
       await expect(page.getByRole("status").first()).toHaveText("3 items put on the case's graph.");
       const text = (await page.getByRole("main").textContent()) ?? "";
       expect(text.indexOf("needs scripts")).toBeGreaterThan(text.indexOf("3 items put on the case's graph."));
+    });
+  });
+
+  // 0.7.5 slice A3 (REQ-004, REQ-025; rule 13): with no script, a marker is a link, and Show on the graph is a form that lands on the graph.
+  test("AO9: with no script, the graph fact's marker opens what it stands for, and Show on the graph lands on the live graph naming it", async ({ page }) => {
+    await withAsk(assets, async (base) => {
+      await openAsk(page, base);
+      await page.getByRole("link", { name: SHOWN_MARKER }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}${ASK_PATH}&answer=q-graph-in&marker=g1#marker`);
+      await page.getByRole("button", { name: "Show [G-1] on the graph" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}/cases/graph?case=c-harbour`);
+      await expect(page.getByRole("main")).toContainText(`${SHOWN_MARKER}: 3 items put on the case's graph.`);
     });
   });
 });

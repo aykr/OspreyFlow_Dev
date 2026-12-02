@@ -70,7 +70,7 @@ test.describe("the cases page with scripts switched off", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#${part}$`));
         await expect(page.locator(":target")).toHaveText(name);
       }
-      await page.getByRole("link", { name: "History" }).focus();
+      await page.getByRole("link", { name: "History", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#history$`));
       await expect(page.locator(":target")).toHaveText("History");
@@ -89,7 +89,7 @@ test.describe("the cases page with scripts switched off", () => {
       assets,
       async (base) => {
         await openCases(page, base);
-        await page.getByRole("link", { name: "New case" }).focus();
+        await page.getByRole("button", { name: "New case" }).focus();
         await page.keyboard.press("Enter");
         await expect(page.getByRole("textbox", { name: "Name of the new dataset" })).toBeVisible();
         await expect(page.getByRole("radio", { name: "Gate camera log" })).toBeVisible();
@@ -100,8 +100,8 @@ test.describe("the cases page with scripts switched off", () => {
         await page.getByRole("button", { name: "Create case" }).focus();
         await page.keyboard.press("Enter");
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("No script");
-        await expect(page.getByRole("alert")).toContainText("Case made. Its data is loaded in the Ingest Studio");
-        await expect(page.getByRole("link", { name: "Open the Ingest Studio" })).toBeVisible();
+        await expect(page.getByRole("alert")).toContainText("Case made. Its data is loaded in Load data");
+        await expect(page.getByRole("link", { name: "Open Load data for this case" })).toBeVisible();
       },
       "creator",
     );
@@ -148,7 +148,7 @@ test.describe("the cases page with scripts switched off", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings and access");
-      await expect(page.getByText("These come from the dataset's domain model, and change there, in the Ingest Studio.")).toBeVisible();
+      await expect(page.getByText("These come from the dataset's domain model, and change there, in Load data.")).toBeVisible();
       await expect(page.getByText("Your level")).toBeVisible();
       expect(await caseTabOrder(page)).toEqual(SETTINGS_TAB_ORDER);
       await page.getByRole("link", { name: "Back to the case" }).focus();

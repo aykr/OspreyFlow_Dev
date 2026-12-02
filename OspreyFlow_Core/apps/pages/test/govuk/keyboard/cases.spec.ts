@@ -18,6 +18,8 @@ import type { Page } from "@playwright/test";
 import { WHERE_YOU_ARE_HEADING } from "../../support/footerStops.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
+import { ALL_PAGES } from "../../../server/allPages.js";
+import { partTexts } from "../../support/caseParts.js";
 import { ASKING_TAB_ORDER, CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, SHARER_SETTINGS_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, focused, openCases, withCases } from "../casesServer.js";
 
 let assets: Assets;
@@ -129,7 +131,7 @@ test.describe("the cases page with scripts", () => {
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#${part}$`));
         await expect(page.locator(":target")).toHaveText(name);
       }
-      await page.getByRole("link", { name: "History" }).focus();
+      await page.getByRole("link", { name: "History", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#history$`));
       await expect(page.locator(":target")).toHaveText("History");
@@ -161,7 +163,7 @@ test.describe("the cases page with scripts", () => {
   });
 });
 
-const MAKE_NEW = "Make a new dataset — empty, loaded in the Ingest Studio";
+const MAKE_NEW = "Make a new dataset — empty, loaded in Load data";
 const EXISTING = "Use an existing dataset…";
 
 /** Tab to the next stop and check it is the one named: the order is proved a stop at a time. */
@@ -177,7 +179,7 @@ test.describe("New case by keyboard", () => {
       async (base) => {
         await openCases(page, base);
         expect(await tabOrder(page)).toEqual(CREATOR_LIST_TAB_ORDER);
-        await page.getByRole("link", { name: "New case" }).focus();
+        await page.getByRole("button", { name: "New case" }).focus();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?new=1$`));
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("New case");
@@ -214,10 +216,10 @@ test.describe("New case by keyboard", () => {
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=c-made-1$`));
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keyboard watch");
-        await expect(page.getByRole("alert")).toContainText("Case made. Its data is loaded in the Ingest Studio");
+        await expect(page.getByRole("alert")).toContainText("Case made. Its data is loaded in Load data");
         await expect(page.getByRole("main")).toContainText("Quay ledger");
         await expect(page.getByRole("main")).toContainText("Financial fraud and AML (FIBO)");
-        await expect(page.getByRole("link", { name: "Open the Ingest Studio" })).toHaveCount(0);
+        await expect(page.getByRole("link", { name: "Open Load data for this case" })).toHaveCount(0);
       },
       "creator",
     );
@@ -246,17 +248,15 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "a: Analyse networks");
         await tabTo(page, "button: Sign out");
         await tabTo(page, "a: Your account");
-        await tabTo(page, "a: Open the Ingest Studio");
+        await tabTo(page, "a: Open Load data for this case");
         await tabTo(page, "a: About this case");
+        await tabTo(page, "a: What you can do in this case");
         await tabTo(page, "a: Brief");
         await tabTo(page, "a: History");
         await tabTo(page, "a: Saved views");
-        await tabTo(page, "a: Drawing boards in this case");
-        await tabTo(page, "a: The case's timeline");
-        await tabTo(page, "a: Explore the case's data");
-        await tabTo(page, "a: Find connections");
         await tabTo(page, "a: Settings and access");
-        await tabTo(page, "a: The case's assessment");
+        // Every page the case has (slice C1), in the list's order.
+        for (const words of partTexts("k-harbour", ALL_PAGES)) await tabTo(page, `a: ${words}`);
         await tabTo(page, "a: Change the brief");
         await tabTo(page, "a: See this case's drawing boards");
         for (const stop of ["input: Name", "input: Day", "input: Month", "input: Year", "input: Day", "input: Month", "input: Year", "button: Save the view"]) await tabTo(page, stop);
@@ -334,14 +334,13 @@ test.describe("a case's saved views with scripts", () => {
   test("CK10 (CS72): Enter on Settings and access opens the case's settings page; its stops come in order; Enter on the way back returns to the case", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      // The timeline's link (slice GG3c), Explore's and Find connections' (slice GG4g) come between the boards' and the settings'.
-      await page.getByRole("link", { name: "The case's timeline" }).focus();
-      await page.keyboard.press("Tab");
-      expect(await focused(page)).toBe("a: Explore the case's data");
-      await page.keyboard.press("Tab");
-      expect(await focused(page)).toMatch(/^a: Find connections/);
+      // The settings' link comes after the contents (slice C1), and before every page the case has.
+      await page.getByRole("link", { name: "Saved views", exact: true }).focus();
       await page.keyboard.press("Tab");
       expect(await focused(page)).toBe("a: Settings and access");
+      await page.keyboard.press("Tab");
+      expect(await focused(page)).toBe(`a: ${partTexts("k-harbour", ALL_PAGES)[0]}`);
+      await page.getByRole("link", { name: "Settings and access" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour&settings=1$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings and access");
