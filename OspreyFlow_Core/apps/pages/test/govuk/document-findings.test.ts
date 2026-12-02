@@ -21,6 +21,7 @@
  * one thing changed (rule 15).
  */
 import type { Express } from "express";
+import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 import { MODEL_DEADLINE_MS, MODEL_DEADLINE_WORDS } from "@ospreyflow/glass-shared";
 
@@ -28,6 +29,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { FINDINGS_WORDS } from "../../server/views/documentFindingsWords.js";
+import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
@@ -100,7 +102,9 @@ const pending = (ids: string[]): Finding[] => SCAN.filter((f) => ids.includes(f.
 
 /** The body the fixture recorded for the one post to `path`. The document fixture records calls without bodies, so the bodies are read
  * back from what the route did: an extract's engine by what it added, a bulk accept by the accepted ids. */
-const rowsOf = (html: string): string[] => [...html.matchAll(/<tr><th scope="row">([^<]*)<\/th><td>([^<]*)<\/td>/g)].map((m) => `${m[1]} | ${m[2]}`);
+// Read from the table as drawn (0.7.5 batch 3, slice D3: the pack's table component writes its own classes and spacing).
+const rowsOf = (html: string): string[] =>
+  Array.from(new JSDOM(html).window.document.querySelectorAll("main table tbody tr")).map((tr) => `${(tr.querySelector("th")?.textContent ?? "").trim()} | ${(tr.querySelector("td")?.textContent ?? "").trim()}`);
 
 /** AS-style check: the hidden ids of *Accept all* are exactly these. */
 const acceptAllIds = (html: string): string[] => {
@@ -117,7 +121,7 @@ describe("a document's findings (scenario DR, GG3f2)", () => {
     expect(posts(w.conduit.calls).map((c) => c.url)).toEqual([`${BASE}/extract`]);
     const page = await getAs(w, FINDINGS);
     expect(textOf(page.text)).toContain(FINDINGS_WORDS.done.scanned);
-    expect(rowsOf(page.text)).toEqual(["Person · Ada Volkov | Not yet reviewed", "Location · Depot 3 | Not yet reviewed", "Organisation · Northgate Supplies | Not yet reviewed"]);
+    expect(rowsOf(page.text)).toEqual(["Ada Volkov (Person) | Not yet reviewed", "Depot 3 (Location) | Not yet reviewed", "Northgate Supplies (Organisation) | Not yet reviewed"]);
     // The body is exactly `{using}`: the model's findings were not added, the recogniser's were.
     expect(page.text).not.toContain("The night ferry");
     // Planted: the engine left to the route's default would read the same here, so the body itself is held by the fixture's answer.
@@ -135,7 +139,7 @@ describe("a document's findings (scenario DR, GG3f2)", () => {
     const res = await postAs(w, [["action", "findings-deep"]]);
     expect(res.status).toBe(303);
     expect(asked).toEqual([MODEL_DEADLINE_MS]);
-    expect(rowsOf((await getAs(w, FINDINGS)).text)).toEqual(["Location · The night ferry | Not yet reviewed"]);
+    expect(rowsOf((await getAs(w, FINDINGS)).text)).toEqual(["The night ferry (Location) | Not yet reviewed"]);
     // A model that does not answer: past the page service's own one-second upstream bound, and ended only by the call's own bound.
     const slow = await signedIn("editor", [], { extract_silent: true });
     const fired = new AbortController();
@@ -151,25 +155,26 @@ describe("a document's findings (scenario DR, GG3f2)", () => {
     expect(late.text).not.toContain(FINDINGS_WORDS.bannerTitle);
   });
 
-  it("DR52: accept one: one POST to its accept; it then says Accepted, inferred, never confirmed", async () => {
+  it("DR52: accept one: one POST to its accept; it then says accepted, not yet confirmed, never confirmed", async () => {
     const w = await signedIn("editor", pending(["f-ada", "f-depot"]));
     const page = await getAs(w, FINDINGS);
     expect(textOf(page.text)).toContain(FINDINGS_WORDS.rule5);
-    expect(page.text).not.toMatch(/confirm(?!s it)/i);
+    // Since 0.7.5 (REQ-058, slice D3) "inferred" is said as what it means, "not yet confirmed"; never as confirmed.
+    expect(page.text).not.toMatch(/(?<!not yet )confirm(?!s it)/i);
     const res = await postAs(w, [["action", "findings-accept"], ["candidate", "f-ada"]]);
     expect(res.status).toBe(303);
     expect(posts(w.conduit.calls).map((c) => c.url)).toEqual([`${BASE}/candidates/f-ada/accept`]);
     const after = await getAs(w, FINDINGS);
-    expect(rowsOf(after.text)).toContain("Person · Ada Volkov | Accepted, inferred");
+    expect(rowsOf(after.text)).toContain("Ada Volkov (Person) | Accepted, not yet confirmed");
     expect(textOf(after.text)).toContain(FINDINGS_WORDS.done.accepted);
     // Planted: the state said as confirmed.
-    expect(rowsOf(after.text.replace("Accepted, inferred", "Confirmed"))).not.toContain("Person · Ada Volkov | Accepted, inferred");
+    expect(rowsOf(after.text.replace("Accepted, not yet confirmed", "Confirmed"))).not.toContain("Ada Volkov (Person) | Accepted, not yet confirmed");
   });
 
   it("DR53: Accept all 3 pending sends exactly the three ids shown; a fourth that arrived after the page was drawn is not sent", async () => {
     const w = await signedIn("editor", pending(["f-ada", "f-depot", "f-north"]));
     const page = await getAs(w, FINDINGS);
-    expect(page.text).toContain(">Accept all 3 pending</button>");
+    expect(page.text).toMatch(/>\s*Accept all 3 not yet reviewed\s*<\/button>/);
     const shown = acceptAllIds(page.text);
     expect(shown).toEqual(["f-ada", "f-depot", "f-north"]);
     // A fourth arrives (a scan by someone else), after the page was drawn.
@@ -179,14 +184,15 @@ describe("a document's findings (scenario DR, GG3f2)", () => {
     expect(res.status).toBe(303);
     expect(posts(w.conduit.calls).map((c) => c.url)).toEqual([`${BASE}/candidates/accept`]);
     const after = await getAs(w, FINDINGS);
-    expect(textOf(after.text)).toContain("3 findings are accepted as inferred.");
+    expect(textOf(after.text)).toContain(FINDINGS_WORDS.done.acceptedAll(3));
     expect(rowsOf(after.text).filter((r) => r.endsWith("Not yet reviewed"))).toHaveLength(3);
-    // Refusals said per finding in the route's words.
+    // Refusals said per finding, named, in the page's words, never the route's (0.7.5, REQ-058, slice D3).
     const again = await postAs(w, [["action", "findings-accept-all"], ["candidate", "f-ada"], ["candidate", "f-none"]]);
     expect(again.status).toBe(303);
     const said = textOf((await getAs(w, FINDINGS)).text);
-    expect(said).toContain("already decided; a finding is accepted or rejected once");
-    expect(said).toContain("no such pending finding, or not one this principal may act on");
+    expect(said).toContain(FINDINGS_WORDS.refusedOne("Ada Volkov (Person)", FINDINGS_WORDS.refusal.decided));
+    expect(said).toContain(FINDINGS_WORDS.refusedOne(FINDINGS_WORDS.aFinding, FINDINGS_WORDS.refusal.gone));
+    expect(said).not.toContain("principal");
     // Planted: the list read again at post time (four ids).
     expect(acceptAllIds(page.text.replace('value="findings-accept-all">\n', 'value="findings-accept-all">\n<input type="hidden" name="candidate" value="f-ada-4">'))).not.toEqual(shown);
   });
@@ -205,14 +211,15 @@ describe("a document's findings (scenario DR, GG3f2)", () => {
     const res = await postAs(w, [["action", "findings-reject"], ["candidate", "f-depot"]]);
     expect(res.status).toBe(303);
     expect(posts(w.conduit.calls).map((c) => c.url)).toEqual([`${BASE}/candidates/f-depot/reject`]);
-    expect(rowsOf((await getAs(w, FINDINGS)).text)).toEqual(["Person · Ada Volkov | Not yet reviewed", "Location · Depot 3 | Rejected"]);
+    expect(rowsOf((await getAs(w, FINDINGS)).text)).toEqual(["Ada Volkov (Person) | Not yet reviewed", "Depot 3 (Location) | Rejected"]);
   });
 
   it("DR56: access control, the read: a reader without extract_files is shown no findings and none is asked", async () => {
+    // Since 0.7.5 (REQ-044, slice D3) the right is named, a 403.
     const w = await signedIn("noRight", pending(["f-ada"]));
     const page = await getAs(w, FINDINGS);
-    expect(page.status).toBe(200);
-    expect(textOf(page.text)).toContain(FINDINGS_WORDS.cannotSee);
+    expect(page.status).toBe(403);
+    expect(textOf(page.text)).toContain(RIGHT_NEEDED_WORDS.happened("extract_files", FINDINGS_WORDS.rightDoing));
     expect(page.text).not.toContain("Ada Volkov");
     expect(w.conduit.calls.map((c) => c.url).some((u) => u.includes("ingest/candidates"))).toBe(false);
     expect((await getAs(w, READER)).status).toBe(200);
@@ -230,14 +237,14 @@ describe("a document's findings (scenario DR, GG3f2)", () => {
       expect(res.status).toBe(403);
       expect(textOf(res.text)).toContain(FINDINGS_WORDS.cannotAct);
     }
-    expect(rowsOf((await getAs(w, FINDINGS)).text)).toEqual(["Person · Ada Volkov | Not yet reviewed", "Location · Depot 3 | Not yet reviewed"]);
+    expect(rowsOf((await getAs(w, FINDINGS)).text)).toEqual(["Ada Volkov (Person) | Not yet reviewed", "Depot 3 (Location) | Not yet reviewed"]);
   });
 
   it("DR58: access control, per reader: each reader's page holds only the list the route sent them", async () => {
     const hidden: Finding = { id: "f-sealed", entity_type: "Person", name: "Sealed name", status: "pending", marking: 2 };
     const cleared = await signedIn("editor", [...pending(["f-ada"]), hidden]);
     const low = await signedIn("low", [...pending(["f-ada"]), hidden]);
-    expect(rowsOf((await getAs(cleared, FINDINGS)).text)).toContain("Person · Sealed name | Not yet reviewed");
+    expect(rowsOf((await getAs(cleared, FINDINGS)).text)).toContain("Sealed name (Person) | Not yet reviewed");
     const lowPage = (await getAs(low, FINDINGS)).text;
     expect(lowPage).not.toContain("Sealed name");
     expect(lowPage).not.toContain("findings-accept-all");
@@ -262,8 +269,10 @@ describe("a document's findings (scenario DR, GG3f2)", () => {
     w.conduit.calls.splice(0);
     const res = await postAs(w, [["action", "findings-reject"], ["candidate", "f-ada"]]);
     expect(res.status).toBe(409);
-    expect(res.text).toContain(`<a href="#findings">${FINDINGS_WORDS.notPending}</a>`);
-    expect(rowsOf(res.text)).toContain("Person · Ada Volkov | Accepted, inferred");
+    // Since 0.7.5 (slice D3) said with what to do, not as an error summary linked to a heading (REQ-008, REQ-044).
+    expect(textOf(res.text)).toContain(FINDINGS_WORDS.notPending);
+    expect(textOf(res.text)).toContain(FINDINGS_WORDS.notPendingTodo);
+    expect(rowsOf(res.text)).toContain("Ada Volkov (Person) | Accepted, not yet confirmed");
     expect(w.conduit.calls.filter((c) => c.url.includes("ingest/candidates"))).toHaveLength(1);
   });
 

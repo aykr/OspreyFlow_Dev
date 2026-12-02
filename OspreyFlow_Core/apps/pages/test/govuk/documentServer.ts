@@ -247,7 +247,7 @@ export async function markByKeyboard(page: Page, base: string): Promise<void> {
 }
 
 /** A document's findings by keyboard alone (slice GG3f2; DR62): *Quick scan* and *Deep read*, one accepted, one rejected, and the two
- * left accepted together by *Accept all 2 pending*, each by Tab and Enter and each ending at its banner. */
+ * left accepted together by *Accept all 2 not yet reviewed*, each by Tab and Enter and each ending at its banner. */
 export async function findingsByKeyboard(page: Page, base: string): Promise<void> {
   await openDocument(page, base, "k-twice");
   await tabUntil(page, page.getByRole("link", { name: "Findings from this document" }));
@@ -259,14 +259,14 @@ export async function findingsByKeyboard(page: Page, base: string): Promise<void
     await expect(page.getByText("The document was scanned. Its findings are listed below.")).toBeVisible();
   }
   await expect(page.getByRole("rowheader")).toHaveCount(4);
-  await tabUntil(page, page.getByRole("button", { name: /^Accept as inferred/ }).first());
+  await tabUntil(page, page.getByRole("button", { name: /^Accept (?!all)/ }).first());
   await page.keyboard.press("Enter");
-  await expect(page.getByText("The finding is accepted as inferred.")).toBeVisible();
+  await expect(page.getByText("The finding is accepted. It is not yet confirmed.")).toBeVisible();
   await tabUntil(page, page.getByRole("button", { name: /^Reject/ }).first());
   await page.keyboard.press("Enter");
   await expect(page.getByText("The finding is rejected.")).toBeVisible();
-  await tabUntil(page, page.getByRole("button", { name: "Accept all 2 pending" }));
+  await tabUntil(page, page.getByRole("button", { name: "Accept all 2 not yet reviewed" }));
   await page.keyboard.press("Enter");
-  await expect(page.getByText("2 findings are accepted as inferred.")).toBeVisible();
+  await expect(page.getByText("2 findings are accepted. They are not yet confirmed.")).toBeVisible();
   await expect(page.getByRole("cell", { name: "Not yet reviewed" })).toHaveCount(0);
 }
