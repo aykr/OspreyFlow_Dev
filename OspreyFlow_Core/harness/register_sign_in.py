@@ -53,6 +53,7 @@ from harness.site import (
     answer_localhost_with_loopback,
     answer_the_deployment_here,
     deployment_origins,
+    sites,
     trust_the_local_ca_in,
 )
 from schemas.deployment import OspreyConfig, Profile, generated_folder
@@ -250,9 +251,11 @@ def ensure_identity(
         )
     )
     superset_secret = values.get("SUPERSET_OIDC_CLIENT_SECRET")
-    if superset_secret:
-        # ADR-111 Amendment 2: Superset's sign-in, only when the deployment runs Superset.
-        origin = values["SUPERSET_PUBLIC_ORIGIN"]
+    if config.reporting.superset and superset_secret:
+        # ADR-111 Amendment 2: Superset's sign-in, only when the deployment runs Superset — its
+        # setting, not a secret `deployment.env` may still hold from before it was turned off (the
+        # address is written only while it is on). Its address as `reporting_env` writes it.
+        origin = values.get("SUPERSET_PUBLIC_ORIGIN") or sites(config).dashboards
         lines.append(
             f"sign-in client {SUPERSET_CLIENT_ID}: "
             + keycloak_admin.ensure_client(
