@@ -1161,7 +1161,8 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
 
   it("SP15: every field of the route's answer is drawn or named as left out; a drawn field changes the page and a left-out one does not", async () => {
     expect(await censusProblems(CENSUS)).toEqual([]);
-  });
+    // Each field of the census draws the whole page, through the pack's components since 0.7.5: past five seconds in a loaded run.
+  }, 30_000);
 
   it("SP18: Add to the case's graph is on each hit for an Editor or above, a post with the token and the hit's node; a Viewer has none", async () => {
     const w = await world();
