@@ -352,6 +352,19 @@ test.describe("expanding the live graph by keyboard", () => {
     registerCovered("CANVAS_ACTIONS", "expand-with-nothing-new-says-so");
   }));
 
+  test("B2N3: a short message has an obvious close, reached by Tab; Enter clears it and gives the focus back to the canvas (REQ-028)", asEditor({ around: { a: { OWNS: 0 } } }, async (page) => {
+    await tabTo(page, canvasOf(page));
+    await page.keyboard.press("Enter");
+    await expect(noticeOf(page)).toHaveText("No links from this node.");
+    const close = page.getByRole("button", { name: "Close the message" });
+    await expect(close).toBeVisible();
+    await tabTo(page, close);
+    await page.keyboard.press("Enter");
+    await expect(noticeOf(page)).toHaveText("");
+    await expect(close).toBeHidden();
+    await expect(canvasOf(page)).toBeFocused();
+  }));
+
   test("LX7: Add all on the large expansion's prompt, by Tab and Enter, sends the expansion by every type", asEditor({ around: { a: { OWNS: 501 } } }, async (page, _base, writes) => {
     await tabTo(page, canvasOf(page));
     await page.keyboard.press("Enter");
