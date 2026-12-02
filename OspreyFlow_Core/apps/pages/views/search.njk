@@ -82,7 +82,7 @@
 {% set rows = [] %}
 {% for row in view.rows %}
 {% set nameCell %}{{ row.name }}{% if view.add %}<form method="post" action="{{ view.add.action }}" class="search-add"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="node" value="{{ row.node }}">{{ button({ text: seed.add, kind: "secondary", attributes: { "aria-label": seed.addLabel(row.name) } }) }}</form>{% endif %}{% endset %}
-{% set passageCell %}{% if row.passage.length %}{% for part in row.passage %}{% if part.match %}<mark>{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ words.noPassage }}{% endif %}{% endset %}
+{% set passageCell %}{% if row.passage.length %}{% for part in row.passage %}{% if part.match %}<mark>{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ words.noPassage }}{% endif %}{% if pagePaths and pagePaths.has("/cases/dossier") %}<p><a href="/cases/dossier?case={{ form.caseId | urlencode }}&amp;node={{ row.node | urlencode }}">{{ words.dossier(row.name) }}</a></p>{% endif %}{% endset %}
 {% set datasetsCell %}{% if row.datasets.length %}<ul>{% for dataset in row.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>{% else %}{{ words.noDatasets }}{% endif %}{% endset %}
 {% set rows = (rows.push([{ html: nameCell }, { text: row.type }, { text: row.why }, { html: passageCell }, { text: row.date }, { html: datasetsCell }]), rows) %}
 {% endfor %}

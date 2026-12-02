@@ -78,6 +78,8 @@ export const RESULTS_TAB_ORDER = [
   "input: Gate camera log (11)",
   ...DATE_STOPS,
   "button: Search",
+  // Slice DS: each result of the first page links to its item's documents.
+  ...Array.from({ length: 20 }, (_, i) => `a: Documents that mention Berth operator ${i + 1}`),
   "a: Next page",
   "a: Back to this case",
   "a: Back to Home",

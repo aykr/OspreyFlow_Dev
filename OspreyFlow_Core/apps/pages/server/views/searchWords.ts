@@ -36,6 +36,8 @@ export const PAGE_SIZE = 20;
 
 export const SEARCH_WORDS = {
   title: "Search this case",
+  // Slice DS: each result links to its item's documents, the dossier page, when the service serves it.
+  dossier: (name: string): string => `Documents that mention ${name}`,
   errorTitle: "Error: Search this case",
   lede: "Search the records this case reads. This page only shows what is found.",
   words: "Words to search for",
