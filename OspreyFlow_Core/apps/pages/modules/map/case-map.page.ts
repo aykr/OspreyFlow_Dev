@@ -48,6 +48,7 @@ import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import Sigma from "sigma";
 
 import { BASEMAP_SOURCE, GLYPH_SOURCE, archiveCentre, basemapLayers, cameraOf } from "./caseMapLogic.js";
+import { BOUNDARY_SOURCE_ID, boundaryStyle } from "./boundaryLayer.js";
 import { HEAT_SOURCE_ID, heatStyle } from "./heatLayer.js";
 import type { HeatCell } from "./heatLayer.js";
 import { ERROR_VALUE, READY_ATTRIBUTE, READY_VALUE, prepareMap, watchReady } from "./index.js";
@@ -71,6 +72,8 @@ interface PageData {
   links: { from: number; to: number }[];
   /** The heat layer's cells (0.7.5 batch 6, slice M3), when the page read them. */
   heat?: HeatCell[];
+  /** A drawn boundary's ring, longitude and latitude pairs, closed (0.7.5 batch 6, slice M4). */
+  boundary?: [number, number][];
   words: { mapLabel: string; drawing: string; basemapNotBuilt: string; noBasemap: string; mapFailed: string; noWebgl: string; mapShowsOne: string; mapShowsMany: string };
 }
 
@@ -158,11 +161,12 @@ function shows(data: PageData, n: number): string {
 function styleOf(data: PageData, origin: string): StyleSpecification {
   // The heat layer (0.7.5 batch 6, slice M3) over the basemap, under Sigma's places, which draws on its own canvas above the map.
   const heat = heatStyle(data.heat, tokenValue);
+  const boundary = boundaryStyle(data.boundary, tokenValue);
   return {
     version: 8,
     glyphs: origin + GLYPH_SOURCE.glyphs,
-    sources: { [BASEMAP_SOURCE]: { type: "vector", url: `pmtiles://${origin}${data.basemap}` }, ...(heat ? { [HEAT_SOURCE_ID]: heat.source } : {}) } as StyleSpecification["sources"],
-    layers: [...(basemapLayers(tokenValue) as StyleSpecification["layers"]), ...(heat ? [heat.layer] : [])] as StyleSpecification["layers"],
+    sources: { [BASEMAP_SOURCE]: { type: "vector", url: `pmtiles://${origin}${data.basemap}` }, ...(heat ? { [HEAT_SOURCE_ID]: heat.source } : {}), ...(boundary ? { [BOUNDARY_SOURCE_ID]: boundary.source } : {}) } as StyleSpecification["sources"],
+    layers: [...(basemapLayers(tokenValue) as StyleSpecification["layers"]), ...(heat ? [heat.layer] : []), ...(boundary ? [boundary.layer] : [])] as StyleSpecification["layers"],
   };
 }
 
