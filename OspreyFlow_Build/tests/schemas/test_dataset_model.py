@@ -92,3 +92,14 @@ def test_each_refusal_fails_with_its_check_removed() -> None:
     extension(name="shoe_size", kind="property", added_in=2)
     extension(name="Vessel", kind="entity_type", added_in=2, retired_in=2)
     _without_validators(DatasetOwners)()
+
+
+def test_link_ends_belong_to_a_link_type() -> None:
+    """ADR-140 Amendment 24 (draft) decision 1: a link type's ends are its own; an entity type or a
+    property naming a "from" or a "to" is refused by the shape, before any store sees it."""
+    ModelExtension(name="REGISTERED_TO", kind="link_type", added_in=2, from_type="Vehicle", to_type="Person")
+    for kind in ("entity_type", "property"):
+        with pytest.raises(ValidationError, match="ends belong to a link type"):
+            ModelExtension(
+                name="x", kind=kind, on_type="Vessel" if kind == "property" else None, added_in=2, from_type="Vehicle"
+            )
