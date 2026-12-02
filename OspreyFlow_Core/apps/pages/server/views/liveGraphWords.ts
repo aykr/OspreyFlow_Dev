@@ -28,6 +28,7 @@ export const LIVE_WORDS = {
     risk: "Neighbourhood risk of an item",
     strength: "Connection strength",
     history: "History and restore",
+    define: "Define a new link type",
   },
   matrixEntry: "Matrix view: the graph as two tables",
   withoutScripts: "Without scripts,",

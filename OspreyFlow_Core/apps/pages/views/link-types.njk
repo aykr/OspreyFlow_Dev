@@ -1,0 +1,57 @@
+{#- A case's link types, and the form that defines a new one (batch 2, 0.7.5; `server/linkTypes.ts`). Complete with scripts off: the list
+    is a table, the form a plain POST with one main action. A type is shown by its label or its name in sentence case, never its stored
+    name (REQ-058). A reader without the right, or below Editor, is told which (REQ-044). The words are
+    `server/views/linkTypesWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textarea.njk" import textarea %}
+{% from "ui/textField.njk" import textField %}
+{% block content %}
+{% if view.kind == "list" %}
+{% if view.done %}{{ notification({ kind: "success", text: view.done }) }}{% endif %}
+<h1>{{ view.heading }}</h1>
+<p>{{ words.lede }}</p>
+{% if view.define %}<p><a href="{{ view.define }}">{{ words.define }}</a></p>{% endif %}
+{% if view.rows.length %}
+{% set rows = [] %}{% for r in view.rows %}{% set rows = (rows.push([{ text: r.name }, { text: r.from }, { text: r.to }, { text: r.status }]), rows) %}{% endfor %}
+{% set head = [] %}{% for c in words.columns %}{% set head = (head.push({ text: c }), head) %}{% endfor %}
+{{ table({ caption: words.caption, firstCellIsHeader: true, head: head, rows: rows }) }}
+{% else %}
+{{ emptyState({ text: words.noTypes, next: { text: words.define, href: view.define } if view.define else none }) }}
+{% endif %}
+<p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>
+{% elif view.kind == "form" %}
+{% if view.errors.length %}{{ errorSummary({ errors: view.errors }) }}{% endif %}
+{% if view.problems.page %}{{ problem({ happened: view.problems.page, todo: "" }) }}{% endif %}
+<h1>{{ words.newTitle }}</h1>
+<p>{{ words.newLede }}</p>
+{% if view.said %}<p role="status">{{ view.said }}</p>{% endif %}
+<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{{ textField({ name: "label", label: words.label, hint: words.labelHint, value: view.typed.label, error: view.problems.label }) }}
+{{ checkboxes({ name: "from", legend: words.from, hint: words.endsHint, items: view.from, error: view.problems.from }) }}
+{{ checkboxes({ name: "to", legend: words.to, hint: words.endsHint, items: view.to, error: view.problems.to }) }}
+{{ textarea({ name: "reason", label: words.reason, hint: words.reasonHint, value: view.typed.reason, rows: 4, error: view.problems.reason }) }}
+{{ button({ text: words.propose }) }}
+</form>
+<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+<p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>
+{% elif view.kind == "refused" %}
+<h1>{{ words.newTitle }}</h1>
+{{ problem({ happened: view.happened, todo: view.todo }) }}
+<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+<p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.unreadable }}</h1>
+{{ problem({ happened: view.ended, todo: "" }) }}
+{% else %}
+<h1>{{ words.unreadable }}</h1>
+<p><a href="{{ view.toGraph }}">{{ words.toGraph }}</a></p>
+{% endif %}
+{% endblock %}

@@ -176,5 +176,19 @@ describe("the way here from the graph", () => {
     const viewer = await openPage("/cases/graph?case=c-harbour", { recording: graph(rights("investigate", "propose_types"), level("viewer")) });
     expect(linksIn(viewer.html).map(([, href]) => href)).not.toContain(NEW);
   });
+
+  it("B2T12: a link open in the inspector, with scripts off, offers to define a new type for that link, its ends then chosen", async () => {
+    const linkReads: Answer[] = [
+      { request: "GET /v1/investigations/c-harbour/links/l-quay/history", status: 200, body: { link_id: "l-quay", entries: [] } },
+      { request: "GET /v1/investigations/c-harbour/links/l-quay/events", status: 200, body: { link_id: "l-quay", total: 0, offset: 0, limit: 50, events: [], noun: "events" } },
+      { request: "GET /v1/investigations/c-harbour/links/l-quay/notes", status: 200, body: [] },
+    ];
+    const may = await openPage("/cases/graph?case=c-harbour&link=l-quay", { recording: withAnswers("graph", rights("investigate", "propose_types"), ...linkReads) });
+    expect(may.status).toBe(200);
+    const slot = mainOf(may.html).querySelector("#inspector-define");
+    expect(Array.from(slot?.querySelectorAll("a") ?? []).map((a) => [(a.textContent ?? "").trim(), a.getAttribute("href")])).toEqual([["Define a new link type for this link", `${NEW}&link=l-quay`]]);
+    const noRight = await openPage("/cases/graph?case=c-harbour&link=l-quay", { recording: withAnswers("graph", ...linkReads) });
+    expect(mainOf(noRight.html).querySelector("#inspector-define")).toBeNull();
+  });
 });
 

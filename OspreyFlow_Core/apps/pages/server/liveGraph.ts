@@ -39,6 +39,7 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
+import { defineHref } from "./linkTypes.js";
 import { historyHref } from "./views/caseHistoryWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
@@ -84,7 +85,7 @@ const notFound = (res: Response): void => void res.status(404).render("error", {
 const graphHref = (caseId: string): string => `/cases/graph?case=${encodeURIComponent(caseId)}`;
 
 /** Batch 2 (0.7.5): the graph's own pages as links, each with the case, in the order a person reaches for them. */
-export function graphTools(caseId: string, may: { mayTrace: boolean }): { text: string; href: string }[] {
+export function graphTools(caseId: string, may: { mayTrace: boolean; mayDefine?: boolean }): { text: string; href: string }[] {
   const q = `?case=${encodeURIComponent(caseId)}`;
   const t = LIVE_WORDS.tools;
   return [
@@ -97,6 +98,7 @@ export function graphTools(caseId: string, may: { mayTrace: boolean }): { text: 
     ...(may.mayTrace ? [{ text: t.risk, href: `/cases/risk${q}` }] : []),
     { text: t.strength, href: `/connection-strength${q}` },
     { text: t.history, href: historyHref(caseId) },
+    ...(may.mayDefine ? [{ text: t.define, href: defineHref(caseId) }] : []),
   ];
 }
 
@@ -310,7 +312,18 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const rights = await ask(conduit, { path: v1("me", "rights") });
   if (rights?.status === 401) return ended(res);
   const held = rights?.status === 200 ? (rights.json as { rights?: unknown } | null)?.rights : undefined;
-  const tools = graphTools(caseId, { mayTrace: Array.isArray(held) && held.includes("trace_ownership") });
+  // Defining a link type is offered to an Editor or Author holding `propose_types`, as its route takes it: their level read once, from
+  // the case list, only for a holder of the right.
+  // The level is the strictness section's when it read one (the case list, read once); else the list is read here, once.
+  const proposes = Array.isArray(held) && held.includes("propose_types");
+  let edits = strictness.kind === "read" ? strictness.edits : undefined;
+  if (proposes && edits === undefined) {
+    const caseList = await ask(conduit, { path: v1("investigations") });
+    if (caseList?.status === 401) return ended(res);
+    edits = caseList?.status === 200 ? editsIn(caseList.json, caseId) : undefined;
+  }
+  const mayDefine = proposes && edits === true;
+  const tools = graphTools(caseId, { mayTrace: Array.isArray(held) && held.includes("trace_ownership"), mayDefine });
   const view = { kind: "live", heading: LIVE_WORDS.title(name), name, views, toCase, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, error: drawn.error, errorHref, strictness: section, tools, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
   res.status(drawn.status ?? refusedPost?.status ?? 200).render("live-graph", context(title, view, { pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, ...frame }));
 }
