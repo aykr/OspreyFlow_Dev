@@ -47,6 +47,7 @@ import type * as Stub from "../../server/types/glassShared.js";
 import { testClock } from "../support/clock.js";
 import { FOOTER_HREFS } from "../support/footerStops.js";
 import { FRAME_READS } from "../support/frameRead.js";
+import { partHrefs } from "../support/caseParts.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor } from "../support/studioWorld.js";
@@ -770,7 +771,8 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       [{ id: CASE, name: "Harbour watch", created_at: "2026-10-02T09:05:00Z", created_by: "acct", domains: [], tab_hidden: false, datasets: [], dataset_ids: [], level: "viewer" }],
     );
     expect(view?.timeline).toBe(pageOf(CASE));
-    expect(read(PAGES_DIR, "tree-govuk", "cases.njk")).toContain('<p><a href="{{ view.timeline }}">{{ words.timeline }}</a></p>');
+    // Slice C1: the case page's link is drawn from its list of the pages a case has, not typed into its template.
+    expect(partHrefs(CASE, PAGES)).toContain(pageOf(CASE));
     const g = await world();
     for (const method of ["post", "put", "patch", "delete"] as const) {
       const r = await request(g.app)[method](pageOf(CASE)).set("Cookie", g.cookie).set("X-CSRF-Token", g.csrf).type("form").send({ _csrf: g.csrf });
