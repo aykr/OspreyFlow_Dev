@@ -9,11 +9,12 @@
     `new-case.njk`. A case just made says so in a notification banner, marked up as the GOV.UK Design System marks it up. Nothing counts:
     the page draws what it is given, in the order given. The words are `server/views/casesWords.ts`'s and
     `server/views/caseViewsWords.ts`'s. -#}
+{% from "ui/button.njk" import button %}
 {% extends "layout.njk" %}
 {#- *New case* on the list, or why it is not offered when that could not be read. -#}
 {% macro newCaseOffer(offered, unread, href, words) %}
 {% if offered %}
-<p><a class="btn btn--primary" href="{{ href }}">{{ words.newCase }}</a></p>
+{{ button({ text: words.newCase, href: href }) }}
 {% elif unread %}
 <p>{{ words.rightsUnread }}</p>
 {% endif %}
@@ -136,7 +137,7 @@
 <h1>{{ viewsWords.ask(view.name) }}</h1>
 <p>{{ viewsWords.askSays }}</p>
 <p>{{ viewsWords.askOnce }}</p>
-<form method="post" action="/cases"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="view" value="{{ viewId }}"><button type="submit" class="btn">{{ viewsWords.askButton }}</button></form>
+<form method="post" action="/cases"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="view" value="{{ viewId }}">{{ button({ text: viewsWords.askButton, kind: "warning" }) }}</form>
 <p><a href="{{ caseHref }}">{{ viewsWords.askBack }}</a></p>
 {% elif view.kind == "write-failed" %}
 <h1>{{ title }}</h1>

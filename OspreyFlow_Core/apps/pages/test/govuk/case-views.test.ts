@@ -1104,7 +1104,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       expect(structureProblems(real.replace("<h3", "<h4").replace("</h3>", "</h4>"))).not.toEqual([]);
       // A form out of the tab order, or a stop moved: the stops' order is compared whole, as CS60 compares it.
       expect(stopsProblems(real)).toEqual([]);
-      expect(stopsProblems(real.replace('<button type="submit" class="btn">Share', '<button type="submit" class="btn" tabindex="-1">Share'))).not.toEqual([]);
+      expect(stopsProblems(real.replace(/<button type="submit"([^>]*>\s*Share with the case)/, '<button type="submit" tabindex="-1"$1'))).not.toEqual([]);
       const boardsLink = /<a href="\/cases\/boards[^>]*>See this case[^<]*<\/a>/.exec(real)?.[0] ?? "";
       expect(boardsLink).not.toBe("");
       expect(stopsProblems(real.replace(boardsLink, "").replace("</main>", `${boardsLink}</main>`))).not.toEqual([]);

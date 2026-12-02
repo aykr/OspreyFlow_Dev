@@ -3,6 +3,7 @@
     script nothing is hidden, and the server reads only the chosen radio's field. With no dataset to offer there is only the new one,
     and no empty group. A dataset's radio is named by its label; its id is its value alone. The error summary and each field's error
     are marked up as the GOV.UK Design System marks them up. The words are `server/views/casesWords.ts`'s. -#}
+{% from "ui/button.njk" import button %}
 {% if view.error %}
 <div class="govuk-error-summary">
 <div role="alert">
@@ -60,7 +61,7 @@
 {% if view.noneTicked %}<p class="govuk-hint">{{ words.noneTicked }}</p>
 {% endif %}</fieldset>
 </div>
-<button type="submit" class="btn btn--primary">{{ words.createButton }}</button>
+{{ button({ text: words.createButton }) }}
 </form>
 <p><a href="/cases">{{ words.toCases }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>

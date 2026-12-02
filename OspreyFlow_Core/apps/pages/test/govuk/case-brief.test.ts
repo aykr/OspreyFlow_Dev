@@ -309,7 +309,8 @@ describe("a case's brief written by form (scenario CS, GR1g1)", () => {
     const w = await signedIn();
     const page = await getAs(w, BRIEF);
     expect(page.text.match(/<h1>/g)).toHaveLength(1);
-    expect(page.text).toContain('Mark as answered<span class="visually-hidden">: requirement 1</span>');
+    // Slice C4: a GOV.UK button, secondary, its words whole (the pack's button takes text alone).
+    expect(page.text).toMatch(/<button type="submit"[^>]*class="govuk-button govuk-button--secondary"[^>]*>\s*Mark as answered: requirement 1\s*<\/button>/);
     const refused = await postAs(w, [["action", "brief-add"], ["text", ""]]);
     expect(refused.text).toContain('<a href="#brief-add">A requirement cannot be empty.</a>');
     expect(refused.text).toContain('id="brief-add-error"');

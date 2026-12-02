@@ -4,6 +4,7 @@
     views alone, share as a form with a button and delete as a link to a page that asks first; every row has *Ask about this view*, a
     link to the view's own conversation on the Ask & Chat page by the view's id (slice GA1d), its name for a screen reader; the save form
     posts a name and a date window as GOV.UK date inputs. Every form posts to `/cases` with the anti-forgery token. The words are `server/views/caseViewsWords.ts`'s. -#}
+{% from "ui/button.njk" import button %}
 <h2 id="saved-views">{{ viewsWords.heading }}</h2>
 <p>{{ viewsWords.lede }}</p>
 {% if viewsPart.rows.length %}
@@ -15,7 +16,7 @@
 </tr>
 </thead>
 <tbody>
-{% for row in viewsPart.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th><td>{{ row.who }}</td><td>{% for said in row.shows %}<p>{{ said }}</p>{% endfor %}</td><td>{{ row.saved }}</td><td><p><a href="{{ row.askAbout }}">{{ viewsWords.askAbout }}<span class="visually-hidden"> {{ row.name }}</span></a></p>{% if mapServed %}<p><a href="{{ row.map }}">{{ viewsWords.onMap }}<span class="visually-hidden"> {{ row.name }}</span> {{ viewsWords.onMapEnd }}</a></p>{% endif %}{% if row.share %}<form method="post" action="/cases"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="share"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="view" value="{{ row.id }}"><button type="submit" class="btn">{{ viewsWords.share }}<span class="visually-hidden">: {{ row.name }}</span></button></form>{% endif %}{% if row.remove %}<p><a href="{{ row.askHref }}">{{ viewsWords.remove }}<span class="visually-hidden"> {{ row.name }}</span></a></p>{% endif %}</td></tr>
+{% for row in viewsPart.rows %}<tr><th scope="row"><a href="{{ row.href }}">{{ row.name }}</a></th><td>{{ row.who }}</td><td>{% for said in row.shows %}<p>{{ said }}</p>{% endfor %}</td><td>{{ row.saved }}</td><td><p><a href="{{ row.askAbout }}">{{ viewsWords.askAbout }}<span class="visually-hidden"> {{ row.name }}</span></a></p>{% if mapServed %}<p><a href="{{ row.map }}">{{ viewsWords.onMap }}<span class="visually-hidden"> {{ row.name }}</span> {{ viewsWords.onMapEnd }}</a></p>{% endif %}{% if row.share %}<form method="post" action="/cases"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="share"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="view" value="{{ row.id }}">{{ button({ text: viewsWords.share + ": " + row.name, kind: "secondary" }) }}</form>{% endif %}{% if row.remove %}<p><a href="{{ row.askHref }}">{{ viewsWords.remove }}<span class="visually-hidden"> {{ row.name }}</span></a></p>{% endif %}</td></tr>
 {% endfor %}</tbody>
 </table>
 {% else %}
@@ -43,5 +44,5 @@
 <div><label class="label" for="{{ end.group }}-year">{{ viewsWords.year }}</label><input class="input" id="{{ end.group }}-year" name="{{ end.group }}-year" type="text" inputmode="numeric" value="{{ form.typed[end.group + '-year'] }}"></div>
 </fieldset>
 {% endfor %}
-<button type="submit" class="btn btn--primary">{{ viewsWords.saveButton }}</button>
+{{ button({ text: viewsWords.saveButton }) }}
 </form>

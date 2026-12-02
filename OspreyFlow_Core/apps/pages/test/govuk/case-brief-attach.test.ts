@@ -123,7 +123,8 @@ describe("a brief's requirement given what answers it (scenario CS, GR1g2)", () 
     world.cases[0]!.requirements[0]!.attachments = [{ kind: "trend", id: "t-night" }];
     const w = await signedIn("author", { world });
     const page = await getAs(w, BRIEF);
-    expect(page.text).toContain('Take off<span class="visually-hidden">: Night arrivals</span>');
+    // Slice C4: a GOV.UK button, its words whole (the pack's button takes text alone).
+    expect(page.text).toMatch(/<button type="submit"[^>]*class="govuk-button govuk-button--secondary"[^>]*>\s*Take off: Night arrivals\s*<\/button>/);
     w.conduit.calls.splice(0);
     const res = await postAs(w, [["action", "brief-detach"], ["requirement", "r-berth"], ["kind", "trend"], ["attachment", "t-night"]]);
     expect(res.status).toBe(303);
