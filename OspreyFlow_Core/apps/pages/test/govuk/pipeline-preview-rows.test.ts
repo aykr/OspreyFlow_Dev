@@ -80,7 +80,7 @@ describe("a target item's preview row by row (batch 1, slice 12; the design's §
       ["1", "XX-XXXX", "Would be created"],
       ["2", "Matched on nothing", "Would be created"],
     ]);
-    expect(textOf(html)).toContain("You are not cleared for this source's marking");
+    expect(textOf(html)).toContain("You aren't cleared for this source's handling marking, so every value this run would create is shown shape-masked");
   });
 
   it("PR3: a report with no row outcomes draws no row-by-row table, and never says nothing was found", async () => {

@@ -30,6 +30,7 @@
  * already made, so it asks the Conduit for nothing more and its access control is that read's. The Default tree's page has none of
  * it until its twin (0.7.5).
  */
+import { ROW_OUTCOME_WORDS } from "./views/verifyWords.js";
 import type { Request, Response } from "express";
 
 import { SessionEnded } from "./accessToken.js";
@@ -205,6 +206,7 @@ function draw(res: Response, status: number, view: GovukView, caseId: string | n
     pw: PIPELINES_WORDS,
     dw: DRAWER_WORDS,
     prw: PREVIEW_WORDS,
+    row_outcome_words: ROW_OUTCOME_WORDS,
     dfw: DEFINITION_WORDS,
     ew: EDIT_WORDS,
     tw: TARGET_WORDS,

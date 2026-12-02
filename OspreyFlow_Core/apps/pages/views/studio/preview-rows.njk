@@ -1,0 +1,7 @@
+{#- A target item's preview row by row (batch 1, slice 12; the design's §5.5): for each of the first rows Test read, the value
+    the item is matched on and what the load would do, from the dry run's own `row_outcomes`. Its caption says how many rows of
+    how many (rule 2). Pack components only (the seam). -#}
+{% from "ui/table.njk" import table as rowsTable %}
+{%- set head = [] -%}{%- for c in row_outcome_words.columns -%}{%- set head = (head.push({ text: c }), head) -%}{%- endfor -%}
+{%- set rows = [] -%}{%- for r in p.rows.rows -%}{%- set cells = [] -%}{%- for c in r -%}{%- set cells = (cells.push({ text: c }), cells) -%}{%- endfor -%}{%- set rows = (rows.push(cells), rows) -%}{%- endfor -%}
+<div class="pipeline-preview__scroll">{{ rowsTable({ caption: p.rows.caption, head: head, rows: rows, firstCellIsHeader: true }) }}</div>
