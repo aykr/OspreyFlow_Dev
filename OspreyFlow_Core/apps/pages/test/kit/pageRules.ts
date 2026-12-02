@@ -54,7 +54,9 @@ export function pageRuleProblems(html: string): RuleProblem[] {
     for (const link of summaryLinks) {
       const id = (link.getAttribute("href") ?? "").slice(1);
       const field = id ? doc.getElementById(id) : null;
-      const describedBy = (field?.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+      // A radio or a tick box names no message itself: GOV.UK Frontend puts `aria-describedby` on the fieldset that holds it.
+      const group = field?.matches("input[type='radio'], input[type='checkbox']") ? field.closest("fieldset") : null;
+      const describedBy = [field, group].flatMap((el) => (el?.getAttribute("aria-describedby") ?? "").split(/\s+/)).filter(Boolean);
       const message = describedBy.map((ref) => doc.getElementById(ref)).find((el) => el !== null && /-error$/.test(el.id) && (el.textContent ?? "").trim() !== "");
       if (!message) problems.push({ rule: "REQ-008", detail: `the summary's "${(link.textContent ?? "").trim()}" goes to no field showing its own message` });
     }
