@@ -22,8 +22,8 @@ from pathlib import Path
 import pytest
 import yaml
 from ospreyflow.answers import AnswersRefused, load_answers, osprey_config
-from schemas.deployment import OspreyConfig
 
+from schemas.deployment import OspreyConfig
 
 PACKS = ("hmp", "fixture-corp", "operation-ledger", "paysim")
 

@@ -53,6 +53,7 @@ from urllib.parse import urlsplit
 import pytest
 import yaml
 from pydantic import ValidationError
+from tools import reference_render as ref
 
 from tests.harness.page_addresses_fixtures import (
     A_SECRET,
@@ -72,7 +73,6 @@ from tests.harness.page_addresses_fixtures import (
     render_of,
     resolved,
 )
-from tools import reference_render as ref
 
 # ---- what the page service's own config.ts says (run, never emulated) --------------------------
 

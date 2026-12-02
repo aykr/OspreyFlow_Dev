@@ -75,8 +75,8 @@ from schemas.domain import (
     SourceRef,
     Subgraph,
 )
-from tests.services.api.working_set.fakes import FakeWorkingSetStore
 from tests import react_citation
+from tests.services.api.working_set.fakes import FakeWorkingSetStore
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent

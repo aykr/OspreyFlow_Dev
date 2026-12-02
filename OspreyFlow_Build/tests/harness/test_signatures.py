@@ -12,8 +12,8 @@ from __future__ import annotations
 import re
 import subprocess
 from collections.abc import Callable, Sequence
-from typing import Any
 from pathlib import Path
+from typing import Any
 
 import pytest
 from harness.signatures import (

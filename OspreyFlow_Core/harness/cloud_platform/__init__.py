@@ -883,8 +883,11 @@ def _stream_idle_seconds(path: Path) -> int:
     """The page service's default idle time for a live-updates socket (`DEFAULT_STREAM_IDLE_SECONDS`
     in its `config.ts`), in seconds: the platform's ingress must hold the socket open as long.
     Refused in words if it is not there."""
-    found = re.search(r"^const DEFAULT_STREAM_IDLE_SECONDS = (\d+);", path.read_text(encoding="utf-8"),
-                      flags=re.MULTILINE)  # fmt: skip
+    found = re.search(
+        r"^const DEFAULT_STREAM_IDLE_SECONDS = (\d+);",
+        path.read_text(encoding="utf-8"),
+        flags=re.MULTILINE,
+    )
     if found is None:
         raise CloudPlatformNotRenderable(
             f"{path.name} sets no DEFAULT_STREAM_IDLE_SECONDS, which the platform's ingress must "
@@ -949,7 +952,8 @@ def _ingress(
     if _cp(config).allow_from:
         annotations[platform.ingress.allow_list_annotation] = ",".join(_cp(config).allow_from)
     # The page service holds its live-updates stream (a WebSocket) open until it has been idle its
-    # own time, and sends an upload as large as the Conduit takes: the platform's controller, in front
+    # own time, and sends an upload as large as the Conduit takes: the platform's controller, in
+    # front
     # of both, must not close the one sooner or refuse the other (its defaults are 60 s and 1 MiB).
     nginx = "nginx.ingress.kubernetes.io/"
     seconds = _stream_idle_seconds(PAGES_CONFIG)

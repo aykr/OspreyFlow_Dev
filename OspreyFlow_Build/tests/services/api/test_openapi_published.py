@@ -20,7 +20,6 @@ What a mistake would do, and the case that catches it (rule 12):
 
 from __future__ import annotations
 
-import re
 import subprocess
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
@@ -32,7 +31,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from harness.render import release_version
 from services.api.app import app, get_principal
-from tools.layout import CORE
 
 from schemas.deployment import OspreyConfig
 from schemas.domain import Principal

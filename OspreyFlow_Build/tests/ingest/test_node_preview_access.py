@@ -27,12 +27,12 @@ from services.api import studio_map, studio_profile, studio_verify
 from services.api.studio_map import get_sample_row
 from services.api.studio_verify import run_verify
 from services.ingest.recipe_rules import RecipeRuleError
+from tools.layout import CORE
 
 from schemas.domain import Principal
 from tests.ingest.recipe_test_support import ValidatingGraph
 from tests.ingest.test_handling_from_columns import ONTOLOGY, SCHEME
 from tests.ingest.test_handling_read_paths import CLEARED, OFFICIAL, ROWS, _draft
-from tools.layout import CORE
 
 _NODE_PREVIEW = CORE / "apps" / "pages" / "server" / "pipelinePreview.ts"
 #: The drawer's own cap, read from the one place it is written (the page service's `pipelinePreview.ts`).

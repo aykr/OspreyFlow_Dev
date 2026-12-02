@@ -1548,6 +1548,7 @@ def test_a_cluster_proxy_has_no_identity_listener_to_clash(brand: str) -> None:
     the table's cluster rows 12 and 19, and any port it does not publish, 9443 for one, is refused
     in round 9, the table's row `16-cluster-9443`: `test_page_addresses.py`.)"""
     from harness.site import render_caddyfile
+
     from schemas.deployment import OspreyConfig
 
     raw = ref.raw_config("cluster")
@@ -1562,6 +1563,7 @@ def _small_with_its_own_certificate(brand: str, **tls: str) -> dict[str, Any]:
     """The `pages` service of a small deployment on the organisation's own certificate, rendered
     directly (nothing staged, no key read)."""
     from harness.render import render
+
     from schemas.deployment import OspreyConfig
 
     raw = ref.raw_config("small")
@@ -2045,6 +2047,7 @@ def _small_files(brand: str, origin: str) -> dict[str, bytes] | ValueError:
 
 def _cluster_files(origin: str) -> dict[str, bytes] | ValueError:
     from harness.render import render
+
     from schemas.deployment import OspreyConfig
 
     raw = ref.raw_config("cluster")

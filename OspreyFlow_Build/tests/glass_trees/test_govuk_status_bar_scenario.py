@@ -29,6 +29,7 @@ from typing import Any
 
 import pytest
 import yaml
+
 from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
@@ -215,8 +216,9 @@ def test_each_check_is_red() -> None:
 
 
 def _small(**settings: Any) -> Any:
-    from schemas.deployment import OspreyConfig
     from tools.reference_render import raw_config
+
+    from schemas.deployment import OspreyConfig
 
     raw = raw_config("small")
     raw["appearance"] = {"brand": "govuk"}

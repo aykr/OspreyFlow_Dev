@@ -24,7 +24,6 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-
 from tools.layout import BUILD, CORE
 
 ROOT = BUILD.parent

@@ -17,7 +17,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 #: The `appearance.brand` values a deployment may set. `ospreyflow` is the GOV.UK pages without the
-#: GOV.UK identity (the crown, the logotype and the typeface): since 0.7.5 there is one design system
+#: GOV.UK identity (the crown, the logotype and the typeface): since 0.7.5 there is one design
+#: system
 #: and one tree of pages (slices D2 and D4), so the brand no longer chooses a look.
 BRANDS = {
     "ospreyflow": "The GOV.UK Design System, without the GOV.UK identity",

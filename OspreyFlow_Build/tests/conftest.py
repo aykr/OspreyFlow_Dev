@@ -32,8 +32,7 @@ from jwt.algorithms import RSAAlgorithm
 
 # The owner's answer of 1 November 2026: no test run reaches a live deployment on this machine
 # (ports 2480, 5432, 80, 8080, 8081), refused at start-up and at every connection.
-from tests.port_guard import pytest_configure, pytest_report_header  # noqa: F401
-from tests.port_guard import outside_reserved
+from tests.port_guard import outside_reserved, pytest_configure, pytest_report_header  # noqa: F401
 
 # `pytest.mark.store`, enforced at the connection (admin's T1 part 2): an unmarked test that reaches a store's port is
 # reported, or failed with OSPREY_STORE_MARK=fail (tests/store_mark.py).

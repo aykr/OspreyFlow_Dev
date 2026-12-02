@@ -33,7 +33,6 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-
 from harness.upgrade_stamp import UPGRADE_STAMP_ARG, build_args, upgrade_stamp
 from tools.layout import BUILD, CORE
 

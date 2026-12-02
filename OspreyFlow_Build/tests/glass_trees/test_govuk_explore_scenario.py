@@ -44,9 +44,15 @@ from typing import Any
 
 import pytest
 import yaml
-from tests import react_citation
 
-from tests.glass_trees.test_govuk_timeline_scenario import _find_file, census_of, cited, left_out_sentence, model_fields
+from tests import react_citation
+from tests.glass_trees.test_govuk_timeline_scenario import (
+    _find_file,
+    census_of,
+    cited,
+    left_out_sentence,
+    model_fields,
+)
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent

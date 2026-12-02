@@ -15,7 +15,6 @@ What a mistake would do, and the case that catches it (rule 12):
 
 from __future__ import annotations
 
-import base64
 import re
 import tomllib
 from pathlib import Path

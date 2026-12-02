@@ -52,6 +52,7 @@ import pytest
 import yaml
 from tools import colour_drift_check, design_check, no_branches_check, ui_words_check
 from tools.layout import PAGES_COPY_ROOTS
+
 from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]

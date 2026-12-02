@@ -99,6 +99,7 @@ from services.api.working_set import service as service_module
 from services.api.working_set.service import WorkingSetService
 
 from ontology.handling import load_uk_le_scheme
+from schemas.case_views import CaseViewInput
 from schemas.domain import (
     AuditStub,
     Edge,
@@ -110,11 +111,10 @@ from schemas.domain import (
     SourceRef,
     Subgraph,
 )
-from schemas.case_views import CaseViewInput
 from schemas.questions import ReadSummary, UnusableEngine, WillRead
+from tests import react_citation
 from tests.services.api.test_email_extraction import InMemoryCandidates
 from tests.services.api.working_set.fakes import FakeGraphPort, FakeWorkingSetStore
-from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -1237,6 +1237,7 @@ def ask_fixture_problems(data: dict[str, Any], fixture: str) -> list[str]:
     """Where what the fixture Conduit answers a post (the world's `asking`, and its `ROLE_RIGHTS`) differs from the real
     routes, or is not a body of the routes' models."""
     from services.api.app import _model_engine_refused_handler
+
     from adapters.model_litellm.errors import ModelEngineRefused
     from schemas.questions import WillRead
     from schemas.rights import rights_for

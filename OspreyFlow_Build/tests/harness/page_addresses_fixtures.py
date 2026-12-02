@@ -15,7 +15,6 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import yaml
-
 from tools import reference_render as ref
 
 TABLE = Path(__file__).resolve().parents[1] / "fixtures" / "page_addresses_cases.json"

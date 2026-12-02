@@ -35,10 +35,10 @@ import tempfile
 from pathlib import Path
 
 import pytest
-
-from tests.harness.deployment_guard import refuse_to_touch_a_real_deployment
 from tools.layout import BUILD, CORE
 from tools.osprey_bundle import HARNESS_IMAGE
+
+from tests.harness.deployment_guard import refuse_to_touch_a_real_deployment
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("OSPREY_TEST_DIST_BUNDLE") != "1",

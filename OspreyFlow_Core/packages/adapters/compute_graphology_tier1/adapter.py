@@ -31,8 +31,10 @@ from schemas.compute import (
 from schemas.domain import CliqueScore, CommunityId, NodeId, PathRequest
 from schemas.domain import Path as GraphPath
 
-#: `apps/pages/compute-tier1/harness.mjs` (the React workspace's until 0.7.5 slice D3 deleted it), resolved
-#: from this file's own location rather than assumed relative to the caller's working directory — this
+#: `apps/pages/compute-tier1/harness.mjs` (the React workspace's until 0.7.5 slice D3 deleted it),
+#: resolved
+#: from this file's own location rather than assumed relative to the caller's working directory —
+#: this
 #: adapter is imported from `pytest` (repo root) today, but nothing pins that.
 _HARNESS_PATH = (
     Path(__file__).resolve().parents[3] / "apps" / "pages" / "compute-tier1" / "harness.mjs"

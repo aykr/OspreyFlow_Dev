@@ -75,6 +75,7 @@ from typing import Any
 
 import pytest
 import yaml
+
 from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]

@@ -25,8 +25,8 @@ from harness.render import (
     write,
 )
 from pydantic import ValidationError
-from schemas.deployment import TILES_CONTAINER_PATH, OspreyConfig
 
+from schemas.deployment import TILES_CONTAINER_PATH, OspreyConfig
 from tests.harness.test_cluster_render import cluster_config
 
 GIB = 1024**3

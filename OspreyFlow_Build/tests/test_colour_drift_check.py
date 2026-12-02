@@ -10,7 +10,6 @@ from pathlib import Path
 from tools import colour_drift_check
 from tools.colour_drift_check import find_drift, palette_from
 
-
 DESIGN = "| `--brass` | `#c08a34` | `#8a6318` |\n| x | `#161a1b` | `#f1f4f5` |\n"
 
 

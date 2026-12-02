@@ -23,6 +23,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import yaml
+
 from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]

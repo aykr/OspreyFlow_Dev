@@ -22,8 +22,6 @@ export function identityOn(env) {
 const FACE_RULE = /@font-face\{[^}]*font-family:GDS Transport[^}]*\}/g;
 const FACE_IN_STACK = /(font-family:)GDS Transport,/g;
 const CREST_DECLARATION = /(?:-webkit-)?(?:mask-image|background-image):url\(\/assets\/images\/govuk-crest\.svg\);?/g;
-/** What must be gone from the stylesheet of a build with the identity off. */
-const LEFT_OVER = /GDS Transport|govuk-crest|url\(\/assets\//;
 
 /** The stylesheet for a build with the identity off: GOV.UK Frontend's own, without its `@font-face` rules, without
  * the family in any font stack (the stacks fall back to `arial,sans-serif`) and without the declarations that draw

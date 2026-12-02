@@ -40,7 +40,6 @@ import httpx
 import pytest
 from harness import keycloak_admin
 from harness.realm import GLASS_CLIENT_ID, render_realm_json
-from tools.layout import CORE
 
 from schemas.deployment import OspreyConfig
 

@@ -85,14 +85,14 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from services.api import app as conduit
-from services.api.model_routing import ModelRoutes, RoutedModel
-from services.api.pattern_ask import PatternAskService
 from services.api.investigations import (
     AccessLevel,
     InsufficientAccessError,
     Investigation,
     InvestigationNotFoundError,
 )
+from services.api.model_routing import ModelRoutes, RoutedModel
+from services.api.pattern_ask import PatternAskService
 from services.api.pattern_store import PatternNotFoundError
 from services.api.rule_evaluation import handling_readable
 from services.api.working_set import service as service_module
@@ -113,9 +113,9 @@ from schemas.domain import (
     SourceRef,
     Subgraph,
 )
+from tests import react_citation
 from tests.services.api.test_pattern_ask import RecordingModel
 from tests.services.api.working_set.fakes import FakeWorkingSetStore
-from tests import react_citation
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent

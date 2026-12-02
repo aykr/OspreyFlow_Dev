@@ -28,9 +28,9 @@ from harness.keycloak_theme import (
 )
 from harness.realm import render_realm
 from harness.render import _render_compose, service_images
+from tools.layout import REPO as REPO_ROOT
 
 from schemas.deployment import OspreyConfig
-from tools.layout import REPO as REPO_ROOT
 
 TOKENS = (REPO_ROOT / "packages" / "design" / "tokens.css").read_text(
     encoding="utf-8"

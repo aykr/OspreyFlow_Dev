@@ -46,10 +46,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from schemas.deployment import OspreyConfig
-from tools.layout import CORE
-from tools.licence_check import _instructions
-
 from harness.render import (
     GOVUK_IDENTITY_SERVICES,
     GOVUK_IMAGE_TAG_SUFFIX,
@@ -58,6 +54,10 @@ from harness.render import (
     render,
     service_images,
 )
+from tools.layout import CORE
+from tools.licence_check import _instructions
+
+from schemas.deployment import OspreyConfig
 
 FONTS_LIST = CORE / "packages" / "design" / "fonts.json"
 GOVUK_FRONTEND = CORE / "node_modules" / "govuk-frontend" / "dist" / "govuk" / "assets"

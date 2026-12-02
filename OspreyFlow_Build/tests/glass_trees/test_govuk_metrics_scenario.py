@@ -81,8 +81,8 @@ from schemas.domain import (
     Subgraph,
 )
 from schemas.strength import CaseInfluencersInput, LinkStrength, RarityResult
-from tests.services.api.working_set.fakes import FakeWorkingSetStore
 from tests import react_citation
+from tests.services.api.working_set.fakes import FakeWorkingSetStore
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent

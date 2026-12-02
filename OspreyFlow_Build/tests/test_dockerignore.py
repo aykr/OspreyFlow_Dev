@@ -24,7 +24,6 @@ import functools
 
 import pathspec
 import pytest
-
 from tools.layout import REPO as REPO_ROOT
 from tools.product_tree_link_check import PRIVATE_TREE_MARKERS
 

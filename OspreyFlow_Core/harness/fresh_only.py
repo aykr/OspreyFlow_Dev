@@ -1,6 +1,7 @@
-"""v0.7.5 is installed fresh (the owner's rulings of 1 December 2026: "No backward compatibility. 0.7.5 is
-the baseline for what follows"; backlog row 84, B14, slice D6; before it, v0.6.0 was, by the ruling of
-15 November 2026): no path moves a deployment of an earlier release onto it. `ospreyflow update` (`harness.update`), an install
+"""v0.7.5 is installed fresh (the owner's rulings of 1 December 2026: "No backward compatibility.
+0.7.5 is the baseline for what follows"; backlog row 84, B14, slice D6; before it, v0.6.0 was, by
+the ruling of 15 November 2026): no path moves a deployment of an earlier release onto it.
+`ospreyflow update` (`harness.update`), an install
 over an existing deployment (`harness.apply`) and the cloud-platform runbook's run over a namespace
 already holding a deployment (`INSTALL.md` step 1, which calls this module) each refuse, in the same
 words, before anything is changed. A deployment at v0.7.5 or later is not refused: an update from it
