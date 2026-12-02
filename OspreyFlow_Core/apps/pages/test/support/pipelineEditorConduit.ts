@@ -252,7 +252,10 @@ function answerEditor(inner: FakeConduit, req: IncomingMessage, body: string, re
     return void send(res, 200, none), true;
   }
   const first = rows.slice(0, 10);
-  send(res, 200, { step: sent.step, problems, columns: Object.keys(first[0] ?? {}), rows: first, values_masked: false, rows_sampled: first.length, counts: [], rejections: [], profile: null });
+  const kindOf = held.nodes?.find((n) => n.id === sent.step)?.kind ?? "";
+  // Each step's counts, as `StagingPreview.counts` gives them (rule 15): the fake filters nothing, so every row read is kept.
+  const counts = [{ step: sent.step, kind: kindOf, rows_in: first.length, rows_out: first.length, rejected: [] }];
+  send(res, 200, { step: sent.step, problems, columns: Object.keys(first[0] ?? {}), rows: first, values_masked: false, rows_sampled: first.length, counts, rejections: [], profile: null });
   return true;
 }
 

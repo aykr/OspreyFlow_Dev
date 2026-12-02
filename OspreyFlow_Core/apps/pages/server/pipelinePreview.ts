@@ -22,7 +22,7 @@ import { ConduitUnreachable, v1 } from "./conduit.js";
 import type { Conduit } from "./conduit.js";
 import type { Chosen } from "./views/pipelineWords.js";
 import { PIPELINES_WORDS } from "./views/pipelinesWords.js";
-import { readReport } from "./views/verifyWords.js";
+import { ROW_OUTCOME_WORDS, readReport } from "./views/verifyWords.js";
 import type { Report } from "./views/verifyWords.js";
 
 /** The most rows a preview shows (`NodePreview.tsx`'s `PREVIEW_ROWS`). */
@@ -58,6 +58,9 @@ export const PREVIEW_WORDS = {
   graphCanvasLabel: "The graph the first rows would make, drawn: each item and link. The arrow keys move between them, each said.",
   graphNodeSaid: (label: string, type: string) => `${label}: ${type}.`,
   graphLinkSaid: (label: string) => `${label}.`,
+  // A transformation's preview (batch 1, slice 11; the design's §5.5).
+  goingIn: "The column going in, and the result beside it.",
+  kept: (out: number, read: number) => `Kept ${out} of the ${read} ${read === 1 ? "row" : "rows"} it read.`,
 } as const;
 
 /** `NodePreview.tsx`'s `PREVIEW_ERRORS`: a refusal the routes name by a code, in the screen's words. */
@@ -77,8 +80,8 @@ export interface PreviewTable {
 }
 
 export type PreviewView =
-  | { kind: "table"; table: PreviewTable | null; empty: string; problems: string[]; masked: boolean }
-  | { kind: "graph"; report: Report; drawing: PreviewGraph }
+  | { kind: "table"; table: PreviewTable | null; empty: string; problems: string[]; masked: boolean; kept?: string | null; note?: string | null }
+  | { kind: "graph"; report: Report; drawing: PreviewGraph; rows: { caption: string; rows: string[][] } | null }
   | { kind: "words"; words: string; alert: boolean };
 
 const words = (text: string, alert = false): PreviewView => ({ kind: "words", words: text, alert });
@@ -144,6 +147,22 @@ async function sampleOf(conduit: Conduit, base: string[]): Promise<PreviewView> 
   return { kind: "table", table: tableOf(caption, Object.keys(rows[0] as Record<string, string>), rows), empty: "", problems: [], masked };
 }
 
+/**
+ * The columns a transformation's preview shows (batch 1, slice 11): a Derive's columns going in and its result, a Lookup's column
+ * it matches on and what it adds; null for every other step, which shows every column it gives. Only columns the step gives.
+ */
+function focusOf(config: Record<string, unknown>, kind: string, given: readonly string[]): string[] | null {
+  const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  let wanted: string[] = [];
+  if (kind === "derive") wanted = [...strings(config["columns"]), ...(typeof config["column"] === "string" ? [config["column"]] : [])];
+  else if (kind === "lookup") {
+    const added = (Array.isArray(config["add"]) ? config["add"] : []).filter(isObject).map((a) => (typeof a["as"] === "string" && a["as"] !== "" ? a["as"] : a["column"])).filter((x): x is string => typeof x === "string");
+    wanted = [...(typeof config["on"] === "string" ? [config["on"]] : []), ...added];
+  } else return null;
+  const shown = wanted.filter((c, i) => given.includes(c) && wanted.indexOf(c) === i);
+  return shown.length > 0 ? shown : null;
+}
+
 /** A staging step: the staging preview of that step, with the pipeline as the page read it. */
 async function stagingOf(conduit: Conduit, base: string[], pipeline: unknown, step: string): Promise<PreviewView> {
   const answer = await ask(conduit, { method: "POST", path: v1(...base, "staging-preview"), json: { pipeline, step } });
@@ -169,7 +188,22 @@ async function stagingOf(conduit: Conduit, base: string[], pipeline: unknown, st
   // Never more than the preview shows, and the caption says what they are of.
   const shown = rows.slice(0, PREVIEW_ROWS);
   const caption = PREVIEW_WORDS.stepRows(shown.length, p["rows_sampled"]);
-  return { kind: "table", table: tableOf(caption, p["columns"] as string[], shown), empty: "", problems, masked: p["values_masked"] === true };
+  // Slice 11: a Derive's or a Lookup's columns going in beside its result; a Filter's rows kept of those it read, by the Conduit's
+  // own counts (`StagingStepCount`), never guessed from the rows shown.
+  const node = (isObject(pipeline) && Array.isArray(pipeline["nodes"]) ? (pipeline["nodes"] as unknown[]) : []).filter(isObject).find((n) => n["id"] === step);
+  const kind = typeof node?.["kind"] === "string" ? node["kind"] : "";
+  const focus = focusOf(isObject(node?.["config"]) ? node["config"] : {}, kind, p["columns"] as string[]);
+  const count = (Array.isArray(p["counts"]) ? p["counts"] : []).filter(isObject).find((c) => c["step"] === step);
+  const kept = (kind === "filter" || kind === "dedupe") && typeof count?.["rows_in"] === "number" && typeof count["rows_out"] === "number" ? PREVIEW_WORDS.kept(count["rows_out"], count["rows_in"]) : null;
+  return {
+    kind: "table",
+    table: tableOf(caption, focus ?? (p["columns"] as string[]), shown),
+    empty: "",
+    problems,
+    masked: p["values_masked"] === true,
+    kept,
+    note: focus === null ? null : PREVIEW_WORDS.goingIn,
+  };
 }
 
 /** What the targets would make: the dry run's report, for a holder of the right to test pipelines. */
@@ -218,7 +252,17 @@ export function previewGraphOf(body: unknown, report: Report): PreviewGraph {
 /** The graph preview's data block (decision 1), written so no `<` can end the element. */
 export const previewGraphData = (graph: PreviewGraph): string => JSON.stringify(graph).replace(/</g, "\\u003c");
 
-async function graphOf(conduit: Conduit, base: string[]): Promise<PreviewView> {
+/** The item's own rows, row by row (batch 1, slice 12): its matched value and what the load would do; null when none is told. */
+function rowsOf(report: Report, item: string | null): { caption: string; rows: string[][] } | null {
+  const told = report.rowOutcomes.filter((o) => item === null || o.item === item);
+  if (told.length === 0 || report.outcomeRows === 0) return null;
+  return {
+    caption: ROW_OUTCOME_WORDS.caption(report.outcomeRows, report.rowsRead),
+    rows: told.map((o) => [String(o.row), o.value ?? ROW_OUTCOME_WORDS.nothing, ROW_OUTCOME_WORDS[o.outcome]]),
+  };
+}
+
+async function graphOf(conduit: Conduit, base: string[], item: string | null = null): Promise<PreviewView> {
   const rights = await ask(conduit, { path: v1("me", "rights") });
   const held = isObject(rights.json) && Array.isArray(rights.json["rights"]) ? (rights.json["rights"] as unknown[]) : undefined;
   if (rights.status !== 200 || held === undefined) return words(PREVIEW_WORDS.unreadable, true);
@@ -226,7 +270,7 @@ async function graphOf(conduit: Conduit, base: string[]): Promise<PreviewView> {
   const answer = await ask(conduit, { method: "POST", path: v1(...base, "preview-graph"), json: {} });
   if (answer.status !== 200) return refusal(answer);
   const report = readReport(answer.json);
-  return report === undefined ? words(PREVIEW_WORDS.unreadable, true) : { kind: "graph", report, drawing: previewGraphOf(answer.json, report) };
+  return report === undefined ? words(PREVIEW_WORDS.unreadable, true) : { kind: "graph", report, drawing: previewGraphOf(answer.json, report), rows: item === null ? null : rowsOf(report, item) };
 }
 
 const STAGING = new Set(["lookup", "join", "filter", "derive", "union", "dedupe", "sql", "fuzzy_match"]);
@@ -235,6 +279,13 @@ const GRAPH = new Set(["map", "load"]);
 /** The preview of the chosen step, item or link of a pipeline the page has read whole (`body`). */
 export async function previewOf(conduit: Conduit, at: { caseId: string; pipelineId: string }, body: Record<string, unknown>, chosen: Chosen): Promise<PreviewView> {
   const base = ["investigations", at.caseId, "ingest", "recipes", at.pipelineId];
+  if (chosen.at === "item") {
+    // The item's own rows (slice 12): its ref in the row template, by its place there.
+    const template = isObject(body["row_template"]) ? body["row_template"] : {};
+    const entities = (Array.isArray(template["entities"]) ? template["entities"] : []).filter(isObject);
+    const ref = entities[chosen.n - 1]?.["ref"];
+    return graphOf(conduit, base, typeof ref === "string" ? ref : null);
+  }
   if (chosen.at !== "step") return graphOf(conduit, base);
   const graph = isObject(body["pipeline"]) ? body["pipeline"] : {};
   const nodes = (Array.isArray(graph["nodes"]) ? graph["nodes"] : []).filter(isObject);
