@@ -42,6 +42,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { caseView } from "../../server/views/casesWords.js";
 import { BAR_BASE, CENSUS, PLOT_LEFT, PLOT_WIDTH, REQUIRED, TALLEST, TIMELINE_WORDS } from "../../server/views/timelineWords.js";
+import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
 import type * as Stub from "../../server/types/glassShared.js";
 import { testClock } from "../support/clock.js";
@@ -497,7 +498,7 @@ async function censusProblems(census: Census): Promise<string[]> {
 const AMERICAN = /\b(color|center|organization|behavior|analyze|favorite|gray|canceled|license[ds]?)\b/;
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1").replace(/\{#[\s\S]*?#\}/g, "");
 const sourcesOfThePage = (): { name: string; text: string }[] =>
-  ["server/timeline.ts", "server/views/timelineWords.ts", "tree-govuk/timeline.njk"].map((name) => ({ name, text: read(PAGES_DIR, name) }));
+  ["server/timeline.ts", "server/views/timelineWords.ts", "views/timeline.njk"].map((name) => ({ name, text: read(PAGES_DIR, name) }));
 /** The page's code chooses nothing of what is drawn: no filter, sort, slice or cut, in the module, its words or its template. */
 function choosingProblems(sources: readonly { name: string; text: string }[]): string[] {
   const found: string[] = [];
@@ -525,7 +526,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     expect(mainText(res.text)).toContain("Counted by the day.");
     expect(mainText(res.text)).toContain(`${countOf(FORTY)} events in all.`);
     expect(mainText(res.text)).toContain("Periods with no events are not listed.");
-    expect(mainText(res.text)).toContain("Times are in UTC, as the Conduit counts them.");
+    expect(mainText(res.text)).toContain("Times are in UTC.");
     expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "The case's timeline" });
   });
 
@@ -582,7 +583,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     expect(res.status).toBe(200);
     expect(calls(w.conduit)).toEqual([ask(CASE, "weekday_hour"), ...FRAME_READS]);
     expect(gridProblems(res.text, FORTY)).toEqual([]);
-    expect(mainText(res.text)).toContain("Times are in UTC, as the Conduit counts them.");
+    expect(mainText(res.text)).toContain("Times are in UTC.");
     expect(tablesOf(res.text)[0]?.caption).toBe("Events by weekday and hour, in UTC");
     // `view=time` is the count over time, as no view is.
     w.conduit.calls.splice(0);
@@ -636,7 +637,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     expect(mainText((await getAs(odd, pageOf(CASE))).text)).toContain("This case has no dated events.");
   });
 
-  it("TL9: no level, another unit, no such case, no right: the very page of a path nothing serves, after one call; a bad query asks nothing", async () => {
+  it("TL9: no level, another unit, no such case: the very page of a path nothing serves (no right: the right in words), after one call; a bad query asks nothing", async () => {
     const w = await world();
     const unknown = await getAs(w, NOWHERE);
     expect(unknown.status).toBe(404);
@@ -648,8 +649,14 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
         expect(calls(w.conduit), caseId).toEqual([view === "week" ? ask(caseId, "weekday_hour") : ask(caseId, "fixed_interval", DAY)]);
       }
     }
+    // No right: since 0.7.5 (REQ-044, slice T1) the route's 403 right_required says the right in words (a 403), never "Page not found";
+    // it is true of the person whatever the case, so it says nothing of the case. timeline-ux.test.ts TX3 holds the words.
     const unrighted = await world({ rights: [] });
-    expect(refusalProblems(await getAs(unrighted, pageOf(CASE)), await getAs(unrighted, NOWHERE))).toEqual([]);
+    const noRight = await getAs(unrighted, pageOf(CASE));
+    expect(noRight.status).toBe(403);
+    expect(mainText(noRight.text)).toContain(RIGHT_NEEDED_WORDS.happened("investigate", TIMELINE_WORDS.rightDoing));
+    expect(mainText(noRight.text)).not.toContain("Page not found");
+    expect(noRight.text).not.toContain("right_required");
     // The holders' own refusal is the same page.
     const holders = await world({ events: [], holders_answer: { status: 404, body: NOT_FOUND_CASE } });
     expect(refusalProblems(await getAs(holders, pageOf(CASE)), await getAs(holders, NOWHERE))).toEqual([]);
@@ -812,7 +819,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       // The daily answer of one day drawn as one bar: one row, not the hours.
       const w = await world({ events: ONE_DAY });
       const page = (await getAs(w, pageOf(CASE))).text;
-      const oneBar = page.replace(/<tbody>[\s\S]*?<\/tbody>/, `<tbody><tr><th scope="row">Thursday 14 May 2026</th><td>5</td></tr></tbody>`);
+      const oneBar = page.replace(/<tbody\b[^>]*>[\s\S]*?<\/tbody>/, `<tbody><tr><th scope="row">Thursday 14 May 2026</th><td>5</td></tr></tbody>`);
       expect(densityProblems(oneBar, bucketsOf(ONE_DAY, 3600))).not.toEqual([]);
       // The first 400 days drawn: a page-side cut of the daily answer.
       const six = await world({ events: SIX_YEARS });
@@ -836,7 +843,8 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       expect(densityProblems(real.replace(bars[1] as string, (bars[1] as string).replace(x(bars[1] as string), x(bars[2] as string))), buckets)).not.toEqual([]);
       const week = (await getAs(w, pageOf(CASE, "week"))).text;
       expect(gridProblems(week, FORTY)).toEqual([]);
-      const rows = [...week.matchAll(/<tr><th scope="row">(Monday|Sunday)<\/th>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+      // The table component's own markup (0.7.5 batch 3, slice T1): a row's classes and its first cell's.
+      const rows = [...week.matchAll(/<tr\b[^>]*>\s*<th scope="row"[^>]*>(Monday|Sunday)<\/th>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
       const sundayFirst = week.replace(rows[0] as string, "@@").replace(rows[1] as string, rows[0] as string).replace("@@", rows[1] as string);
       expect(sundayFirst).not.toBe(week);
       expect(gridProblems(sundayFirst, FORTY)).not.toEqual([]);
@@ -914,7 +922,7 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       const planted = (name: string, change: (text: string) => string): { name: string; text: string }[] => sources.map((s) => (s.name === name ? { ...s, text: change(s.text) } : s));
       expect(choosingProblems(planted("server/views/timelineWords.ts", (t) => `${t}\nconst x = [].slice(0, 400);\n`))).not.toEqual([]);
       expect(choosingProblems(planted("server/timeline.ts", (t) => `${t}\nconst y = [].filter(Boolean);\n`))).not.toEqual([]);
-      expect(choosingProblems(planted("tree-govuk/timeline.njk", (t) => t.replace("in body.rows %}", "in body.rows | first %}")))).not.toEqual([]);
+      expect(choosingProblems(planted("views/timeline.njk", (t) => t.replace("in body.rows %}", "in body.rows | first %}")))).not.toEqual([]);
     });
 
     it("TL16: the fixture Conduit refuses what the real routes refuse, in their order, and sends only the periods that hold events", async () => {
@@ -1004,7 +1012,9 @@ describe("a window of dates on the timeline (slice GG3h)", () => {
       const res = await getAs(w, path);
       expect(res.status, path).toBe(400);
       expect(mainText(res.text), path).toContain(said);
-      expect(res.text).toMatch(/class="govuk-error-summary"[^>]*autofocus/);
+      // The summary is in a block that takes the focus as the page arrives (0.7.5 batch 3, slice T1: the pack's summary moves it only
+      // with its script).
+      expect(res.text).toMatch(/<div tabindex="-1" autofocus data-part="window-problem">\s*<div class="govuk-error-summary"/);
       expect(res.text).not.toContain("<svg");
     }
     expect(w.conduit.calls).toEqual([]);

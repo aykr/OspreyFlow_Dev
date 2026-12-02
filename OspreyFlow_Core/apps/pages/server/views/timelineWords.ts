@@ -79,7 +79,8 @@ export const TIMELINE_WORDS = {
   views: "Show the timeline",
   overTime: "Over time",
   byWeek: "By weekday and hour",
-  utc: "Times are in UTC, as the Conduit counts them.",
+  // REQ-058: no tool named on the screen.
+  utc: "Times are in UTC.",
   densityHeading: "Events over time",
   byDay: "Counted by the day.",
   byHour: "Counted by the hour.",
@@ -95,6 +96,10 @@ export const TIMELINE_WORDS = {
   gridColumns: ["Day", ...HOURS, "Total", "Share of all events"],
   events: (n: number): string => `${formatNumber(n)} ${n === 1 ? "event" : "events"}`,
   noEvents: "This case has no dated events.",
+  // REQ-040: the next step for a case with no dated events: its events come from the data loaded for it.
+  noEventsNext: "Load data for this case",
+  // REQ-044: what a person without the right to investigate was doing.
+  rightDoing: "see a case's timeline",
   unreadable: "This timeline could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   toCase: "Back to the case",
   back: "Back to Home",
@@ -105,7 +110,8 @@ export const TIMELINE_WORDS = {
   windowShow: "Show",
   windowHint: "Each as a year, a month and a day, for example 2026-03-03. The window takes in the whole of its last day.",
   windowWhole: "Show the whole case",
-  windowLight: "Light these dates on the graph",
+  // REQ-058: "Light" was the graph tool's own word for it; the link says what it does.
+  windowLight: "Show these dates on the graph",
   windowSaid: (from: string, to: string): string => `From ${from} to ${to}`,
   windowProblem: "There is a problem with the window",
   windowReversed: "The window ends before it starts.",
@@ -270,6 +276,16 @@ export function intervalOf(window: DateWindow): { valid_from: string; valid_to: 
   return { valid_from: `${window.from}T00:00:00Z`, valid_to: `${next}T00:00:00Z` };
 }
 
+/**
+ * The window's field a refusal is about, for the error summary's link and the field's own message (REQ-008): the end missing, the first
+ * end that is not a date, or, for a window that ends before it starts, its end.
+ */
+export function windowField(from: unknown, to: unknown, refused: string): "from" | "to" {
+  if (refused === TIMELINE_WORDS.windowOneEnd) return from === undefined ? "from" : "to";
+  if (refused === TIMELINE_WORDS.windowBadDate) return typeof from === "string" && plainDate(from) !== undefined ? "to" : "from";
+  return "to";
+}
+
 /** A plain date in words: "3 March 2026". */
 export function dateWords(date: string): string {
   const [y, m, d] = date.split("-").map(Number) as [number, number, number];
@@ -309,6 +325,7 @@ export interface TimelineView {
   views: { text: string; href: string | null }[];
   body: Body;
   caseHref: string;
+  loadHref: string;
   caseId: string;
   /** GG3h: the window form's state: the view, the dates as asked, the window in words and its links, or the refusal. */
   window: {
@@ -319,6 +336,8 @@ export interface TimelineView {
     whole?: string;
     light?: string;
     refused?: string;
+    /** The field the refusal is about (REQ-008). */
+    field?: "from" | "to";
   };
 }
 
@@ -412,6 +431,8 @@ export function timelineView(caseId: string, choice: TimelineChoice, body: Body,
     ],
     body,
     caseHref: caseHref(caseId),
+    // REQ-040: where a case's data is loaded, the next step for a case with no dated events.
+    loadHref: `/studio?case=${encodeURIComponent(caseId)}`,
     caseId,
     window: window
       ? {
