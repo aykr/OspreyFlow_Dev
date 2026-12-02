@@ -92,8 +92,8 @@ REGISTRY = os.environ.get("OSPREY_IMAGE_REGISTRY", "ghcr.io/aykr")
 #: Our images the lock names (`harness.release_lock`: every image any option renders). The release builds two
 #: more (worker, report-sync) for the Enterprise chart, which the lock does not name. The model
 #: gateway (`litellm`) joined on 21 November 2026, when it became OspreyFlow's own image
-#: (`deploy/litellm`).
-LOCKED_OURS = frozenset({"workspace", "api", "ingest", "ner", "litellm", "superset"})
+#: (`deploy/litellm`). The page service (`pages`) replaced the React workspace in 0.7.5 (slice D3; F7, release gate D9).
+LOCKED_OURS = frozenset({"pages", "api", "ingest", "ner", "litellm", "superset"})
 
 
 def workflow(path: Path = WORKFLOW) -> dict[str, Any]:
