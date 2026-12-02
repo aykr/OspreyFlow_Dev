@@ -1,5 +1,7 @@
 {#- The Welcome before sign-in (0.7.5 foundation, slice H4; ADR-115 decision 8). The service's name, a link to sign in, the About section
-    when the deployment has it on, and the deployment's own help and status links. Nothing of anyone's, and no call to the Conduit. -#}
+    when the deployment has it on, and the deployment's own help and status links. Signed out, nothing of anyone's and no call to the
+    Conduit; a signed-in visitor's frame reads their own places and marking (`places.ts`, `markingStrip.ts`), and the page itself
+    reads nothing. -#}
 {% extends "layout.njk" %}
 {% block content %}
 <h1>{{ frame.headerName or words.welcomeTitle }}</h1>

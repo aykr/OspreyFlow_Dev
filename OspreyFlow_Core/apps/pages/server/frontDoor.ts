@@ -3,8 +3,9 @@
  * and the launcher (a page of the places). Core routes of the service (`app.ts`), not FUNCTIONS rows: they have no React twin.
  *
  *  - `/welcome` is the Welcome (ADR-115 decision 8, as React's sign-in screen drew it), open without a session: the service's name, the deployment's
- *    About section when it is on (`welcome.about`), a link to sign in, and the deployment's own help and status links. It reads no
- *    session data, calls the Conduit for nothing and shows nothing of anyone (rule 3).
+ *    About section when it is on (`welcome.about`), a link to sign in, and the deployment's own help and status links. Its handler
+ *    reads no session data. Signed out, it calls the Conduit for nothing and shows nothing of anyone (rule 3); a signed-in visitor's
+ *    frame reads their own places and marking (`places.ts`, `markingStrip.ts`), as on every page.
  *  - `/needs-you` lists what waits for the person: one `GET /v1/me/needs-you`, as Home's section reads it (`home.ts`).
  *  - `/places` offers each place the person's rights open, by its task name (the glossary), with what it is for.
  */
