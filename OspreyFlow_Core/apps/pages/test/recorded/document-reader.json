@@ -1,0 +1,67 @@
+{
+  "about": "A gate log with three marked passages, one an Endpoint, one typed msisdn, read by an Editor holding investigate and extract_files. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations/c-quay/documents/d-gate/reader",
+      "status": 200,
+      "body": {
+        "document_id": "d-gate",
+        "title": "Gate log, night of 3 March",
+        "text": "Call from 07700 900123 to Harbour Freight about the late berth.",
+        "truncated": false,
+        "spans": [
+          {
+            "start": 10,
+            "end": 22,
+            "entity_type": "Endpoint",
+            "provenance_state": "inferred",
+            "node_id": "n-1"
+          },
+          {
+            "start": 26,
+            "end": 41,
+            "entity_type": "Organisation",
+            "provenance_state": "asserted",
+            "node_id": "n-2"
+          },
+          {
+            "start": 26,
+            "end": 33,
+            "entity_type": "msisdn",
+            "provenance_state": "unresolved",
+            "node_id": "n-3"
+          }
+        ],
+        "sent_at": null,
+        "media_kind": null,
+        "has_file": false,
+        "sender_id": null,
+        "recipient_id": null,
+        "edge_id": null,
+        "event_id": null
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "extract_files",
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}

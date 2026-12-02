@@ -1,0 +1,33 @@
+{
+  "about": "The reader route's 404: a document the reader may not see. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations/c-quay/documents/d-gate/reader",
+      "status": 404,
+      "body": {
+        "detail": "Not Found"
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}

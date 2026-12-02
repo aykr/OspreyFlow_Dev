@@ -1,0 +1,45 @@
+{
+  "about": "The same gate log with nothing marked in it. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations/c-quay/documents/d-gate/reader",
+      "status": 200,
+      "body": {
+        "document_id": "d-gate",
+        "title": "Gate log, night of 3 March",
+        "text": "Call from 07700 900123 to Harbour Freight about the late berth.",
+        "truncated": false,
+        "spans": [],
+        "sent_at": null,
+        "media_kind": null,
+        "has_file": false,
+        "sender_id": null,
+        "recipient_id": null,
+        "edge_id": null,
+        "event_id": null
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "extract_files",
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}

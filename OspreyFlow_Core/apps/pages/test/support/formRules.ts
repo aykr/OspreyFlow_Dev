@@ -13,6 +13,9 @@
  */
 import { JSDOM } from "jsdom";
 
+import { accessibilityProblems } from "../kit/accessible.js";
+import { pageRuleProblems } from "../kit/pageRules.js";
+
 /** Words the review named as internal or tool names (REQ-058), and the ones these pages carried: none may be seen on a page. */
 export const INTERNAL_WORDS: readonly RegExp[] = [
   /\bEdges?\b/,
@@ -78,6 +81,40 @@ export function formRuleProblems(html: string): FormProblem[] {
   } finally {
     dom.window.close();
   }
+}
+
+/**
+ * Whether the summary's link to `#id` goes to a choice of a group (radios or checkboxes) whose fieldset shows the group's own message:
+ * GOV.UK's own pattern for a group's error (the summary links to the first choice; the message is the fieldset's, by its
+ * `aria-describedby`). The kit's REQ-008 check looks for the message on the linked element itself, which a group never has, so
+ * `checkPageWithGroups` takes such a link as kept, and only such a link.
+ */
+function groupMessageShown(doc: Document, id: string): boolean {
+  const field = doc.getElementById(id);
+  if (!field || field.tagName !== "INPUT" || !["radio", "checkbox"].includes((field as HTMLInputElement).type)) return false;
+  const described = (field.closest("fieldset")?.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean);
+  return described.some((ref) => /-error$/.test(ref) && (doc.getElementById(ref)?.textContent ?? "").trim() !== "");
+}
+
+/** `checkPage`, with a summary's link to a group's first choice taken as kept when the group shows its own message (REQ-008). */
+export async function checkPageWithGroups(page: { html: string; url: string }): Promise<void> {
+  const dom = new JSDOM(page.html);
+  let lines: string[];
+  try {
+    const doc = dom.window.document;
+    const groupLinks = new Set(
+      Array.from(doc.querySelectorAll(".govuk-error-summary a[href^='#']"))
+        .filter((a) => groupMessageShown(doc, (a.getAttribute("href") ?? "").slice(1)))
+        .map((a) => (a.textContent ?? "").trim()),
+    );
+    lines = pageRuleProblems(page.html)
+      .filter((p) => !(p.rule === "REQ-008" && [...groupLinks].some((text) => p.detail === `the summary's "${text}" goes to no field showing its own message`)))
+      .map((p) => `${p.rule}: ${p.detail}`);
+  } finally {
+    dom.window.close();
+  }
+  lines.push(...(await accessibilityProblems(page.html)).map((p) => `${p.rule}: ${p.help} at ${p.targets.join(", ")}`));
+  if (lines.length > 0) throw new Error(`${page.url} breaks ${lines.length} every-page rule(s):\n${lines.join("\n")}`);
 }
 
 /** Fails, listing each problem, when the page breaks a review rule. */
