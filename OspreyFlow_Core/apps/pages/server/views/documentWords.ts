@@ -28,6 +28,7 @@
  * `<video controls>`, any other file a link, never shown. Its address is the page service's own `/v1` forwarder's path for the file, so
  * it is the same origin and carries the person's bearer there; the browser's load of it is a second read the Conduit audits itself.
  */
+import { typeWords } from "./entityTypeWords.js";
 
 export const DOCUMENT_WORDS = {
   about: "A document",
@@ -54,6 +55,8 @@ export const DOCUMENT_WORDS = {
   unreadable: "This document could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   toCase: "Back to the case",
   back: "Back to Home",
+  // REQ-044: what a person without the right to investigate was doing.
+  rightDoing: "read a case's documents",
 } as const;
 
 /** Each model the page reads: the fields it draws and the fields it leaves out (Scenario DR names the same). */
@@ -218,7 +221,7 @@ export function documentView(caseId: string, documentId: string, body: unknown):
     truncated,
     someNotPlaced: read.some((one) => !placed(one)),
     pieces,
-    rows: read.map((one) => ({ lines: placed(one) ? linesOf(chars, one.start, one.end) : undefined, type: one.entity_type, how: DOCUMENT_WORDS.provenance[one.provenance_state] })),
+    rows: read.map((one) => ({ lines: placed(one) ? linesOf(chars, one.start, one.end) : undefined, type: typeWords(one.entity_type), how: DOCUMENT_WORDS.provenance[one.provenance_state] })),
     caseHref: caseHref(caseId),
   };
 }
@@ -264,6 +267,8 @@ export const ADD_WORDS = {
   noMarkings: "None of this deployment's markings is one you may use, so no file can be added here.",
   stalled: "The file stopped arriving, so nothing was added. Go back and send it again.",
   unreadable: "The form could not be drawn just now. Nothing has changed. Try again in a few minutes.",
+  // REQ-044: what a person without the right to extract from files was doing.
+  rightDoing: "add a file to a case",
 } as const;
 
 /** The right the route asks for (`Right.EXTRACT_FILES`) and the levels that may add a file (the route's Editor gate). */
@@ -317,6 +322,8 @@ export interface AddFormView {
   markings: { value: string; id: string; checked: boolean }[];
   legal: string;
   problems: AddProblem[];
+  /** Each problem at its own field, by the field's id (REQ-008): the first problem for a field is said there. */
+  errors: Record<string, string>;
   caseHref: string;
 }
 
@@ -328,6 +335,7 @@ export function addFormView(caseId: string, offered: readonly string[], kept: { 
     markings: offered.map((value, i) => ({ value, id: `marking-${i + 1}`, checked: value === kept.classification })),
     legal: kept.legal ?? "",
     problems,
+    errors: problems.reduce<Record<string, string>>((at, p) => ({ [p.href.replace(/^#/, "")]: p.text, ...at }), {}),
     caseHref: caseHref(caseId),
   };
 }
@@ -335,7 +343,7 @@ export function addFormView(caseId: string, offered: readonly string[], kept: { 
 /** The problems with the form's own fields, before anything is sent: each linked to its field. */
 export function fieldProblems(fields: URLSearchParams, filename: string): AddProblem[] {
   const problems: AddProblem[] = [];
-  if ((fields.get("classification") ?? "") === "") problems.push({ text: ADD_WORDS.needMarking, href: "#marking-1" });
+  if ((fields.get("classification") ?? "") === "") problems.push({ text: ADD_WORDS.needMarking, href: "#marking" });
   if ((fields.get("legal_basis") ?? "").trim() === "") problems.push({ text: ADD_WORDS.needLegal, href: "#legal-basis" });
   if (filename === "") problems.push({ text: ADD_WORDS.needFile, href: "#file-to-add" });
   return problems;
@@ -356,10 +364,10 @@ export function refusalOf(status: number, body: unknown): AddProblem | undefined
   if (status === 413) return at(detail ?? ADD_WORDS.nothingAdded);
   if (status === 400) return detail === undefined ? undefined : at(detail);
   if (status === 415) return at(ADD_WORDS.kind);
-  if (status === 422 && error === "above_the_deployments_highest_marking") return at(ADD_WORDS.ceiling, "#marking-1");
+  if (status === 422 && error === "above_the_deployments_highest_marking") return at(ADD_WORDS.ceiling, "#marking");
   // The service's two refusals share a code: a kind it cannot show ("… is not a kind of file the reader can show …"), or a marking the
   // uploader could not read themselves (`services/api/document_content.py`).
-  if (status === 422 && error === "upload_refused") return detail?.includes("is not a kind of file the reader can show") ? at(ADD_WORDS.kind) : at(ADD_WORDS.marking, "#marking-1");
+  if (status === 422 && error === "upload_refused") return detail?.includes("is not a kind of file the reader can show") ? at(ADD_WORDS.kind) : at(ADD_WORDS.marking, "#marking");
   if (status === 503) return at(ADD_WORDS.notWritable);
   return undefined;
 }

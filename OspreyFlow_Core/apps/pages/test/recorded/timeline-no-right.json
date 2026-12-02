@@ -1,0 +1,36 @@
+{
+  "about": "The histogram route's refusal for want of the right to investigate (its 403 right_required). Synthetic.",
+  "answers": [
+    {
+      "request": "POST /v1/analytics/histogram",
+      "status": 403,
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "investigate"
+        }
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{#- A case's settings and access (slice GR1f1; scenario CS's rows CS62 to CS73), drawn on the server and complete without a script; moved
+    to the pack's components in 0.7.5 batch 3 (slice C4). Three parts: the datasets the case reads, as a list in the Conduit's order; its
+    domain models and where they change; and who can open it: the reader's own level, then, only when the Conduit sent grants (to the
+    case's Author), the unit's line and a table of each grantee in the Conduit's order. Its one form (slice GR1f3), offered to the case's
+    Author holding the right to share cases, changes what the case reads: the pack's radios, the one id in a radio's value, posted to
+    `/cases` with the anti-forgery token; a refused change is said in the error summary and beside the choice. A change done is said
+    once (role status). The words are `server/views/caseSettingsWords.ts`'s. -#}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/table.njk" import table %}
+<p>{{ settingsWords.caseIs(view.name) }}</p>
+<h1>{{ settingsWords.title }}</h1>
+{% if notice %}<p role="status">{{ notice }}</p>
+{% endif %}{% if problem %}{{ errorSummary({ title: settingsWords.problem, errors: [{ text: problem.text, href: "#dataset" if (problem.choice and change and change.radios.length) else none }] }) }}
+{% endif %}<h2 id="datasets">{{ settingsWords.datasetsHeading }}</h2>
+{% if view.datasets.length %}
+<ul>{% for dataset in view.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>
+{% else %}
+<p>{{ settingsWords.noDatasets }}</p>
+{% endif %}
+{% if change and change.radios.length %}
+<h3 id="change">{{ settingsWords.changeHeading }}</h3>
+<form method="post" action="/cases" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="datasets">
+<input type="hidden" name="case" value="{{ caseId }}">
+{% set items = [] %}{% for radio in change.radios %}{% set items = (items.push({ value: radio.value, text: radio.label, checked: radio.checked }), items) %}{% endfor %}
+{{ radios({ name: "dataset", id: "dataset", legend: settingsWords.chooseLegend, hint: settingsWords.changeSays, items: items, error: problem.text if (problem and problem.choice) else none }) }}
+{{ button({ text: settingsWords.changeButton }) }}
+</form>
+{% elif change %}
+<p>{{ settingsWords.noneToChoose }}</p>
+{% elif rightsUnread %}
+<p>{{ settingsWords.rightsUnread }}</p>
+{% endif %}
+<h2 id="domains">{{ settingsWords.domainsHeading }}</h2>
+<p>{{ view.domains }}</p>
+<p>{{ view.domainsFrom }}</p>
+<h2 id="access">{{ settingsWords.accessHeading }}</h2>
+<dl>
+<dt>{{ settingsWords.yourLevel }}</dt><dd>{{ view.level }}</dd>
+{% if view.access %}<dt>{{ settingsWords.unit }}</dt><dd>{{ view.access.unit }}</dd>
+{% endif %}</dl>
+{% if view.access %}
+{% if view.access.grants.length %}
+{% set head = [] %}{% for column in settingsWords.grantsColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for grant in view.access.grants %}{% set rows = (rows.push([{ text: grant.who }, { text: grant.level }]), rows) %}{% endfor %}
+{{ table({ caption: settingsWords.grantsCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% else %}
+<p>{{ settingsWords.noGrants }}</p>
+{% endif %}
+{% endif %}
+<p><a href="{{ view.caseHref }}">{{ settingsWords.toCase }}</a></p>
+<p><a href="/cases">{{ words.toCases }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>

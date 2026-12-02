@@ -1,0 +1,55 @@
+{
+  "about": "One case's search for 'harbour' by an Editor on the case who holds investigate: three results on one page, two datasets offered, dated matches. The kit's search page tests change one answer at a time. Synthetic.",
+  "answers": [
+    {
+      "request": "POST /v1/investigations/c-quay/search",
+      "status": 200,
+      "body": {
+        "nodes": [
+          { "id": "nd-harbour-office", "type": "Site", "properties": { "name": "Harbour office" }, "provenance": {}, "handling": {}, "resolution": {}, "audit": {}, "datasets": ["ds-ledger"] },
+          { "id": "nd-harbour-master", "type": "Person", "properties": { "family_name": "Harbourne", "given_names": "Rae" }, "provenance": {}, "handling": {}, "resolution": {}, "audit": {}, "datasets": ["ds-ledger"] },
+          { "id": "nd-harbour-note", "type": "Document", "properties": { "title": "Night shift note" }, "provenance": {}, "handling": {}, "resolution": {}, "audit": {}, "datasets": ["ds-camera"] }
+        ],
+        "query": "harbour",
+        "source": "index",
+        "limited": false,
+        "limited_reason": null,
+        "total": 3,
+        "counts_exact": true,
+        "groups": [
+          { "key": "Site", "label": "Sites", "count": 1 },
+          { "key": "Person", "label": "People", "count": 1 },
+          { "key": "mentions", "label": "Mentioned in documents", "count": 1 }
+        ],
+        "filters": {
+          "datasets": [
+            { "id": "ds-ledger", "name": "Quay ledger", "count": 2 },
+            { "id": "ds-camera", "name": "Gate camera log", "count": 1 }
+          ],
+          "dates": { "earliest": "2026-03-01", "latest": "2026-04-12" }
+        },
+        "page": 1,
+        "page_size": 20,
+        "more": false,
+        "results": [
+          { "node_ids": ["nd-harbour-office"], "type": "Site", "match": { "band": "name_words", "why": "Every word of the name", "field": "Name" }, "passage": [], "date": "2026-03-01", "datasets": ["ds-ledger"], "is_document": false },
+          { "node_ids": ["nd-harbour-master"], "type": "Person", "match": { "band": "name_sounds", "why": "The name sounds the same", "field": null }, "passage": [], "date": null, "datasets": ["ds-ledger"], "is_document": false },
+          {
+            "node_ids": ["nd-harbour-note"],
+            "type": "Document",
+            "match": { "band": "mention_phrase", "why": "The words appear together", "field": null },
+            "passage": [{ "text": "Lights seen at the ", "match": false }, { "text": "harbour", "match": true }, { "text": " gate after dark.", "match": false }],
+            "date": "2026-04-12",
+            "datasets": ["ds-camera"],
+            "is_document": true
+          }
+        ]
+      }
+    },
+    { "request": "GET /v1/investigations", "status": 200, "body": [{ "id": "c-quay", "name": "Quay lights", "level": "editor", "created_at": "2026-10-02T09:05:00Z", "created_by": "sub-kit-search", "domains": ["fibo"] }] },
+    { "request": "POST /v1/investigations/c-quay/working-set/add-by-ids", "status": 200, "body": { "not_shown": 0, "outcome": { "delta": { "nodes": [], "links": [] } } } },
+    { "request": "GET /v1/me", "status": 200, "body": { "id": "sub-kit-search", "clearance": "OFFICIAL", "org_unit": "unit-1", "roles": [], "receivable_handling_codes": [] } },
+    { "request": "GET /v1/me/rights", "status": 200, "body": { "rights": ["investigate"] } },
+    { "request": "GET /v1/handling-scheme", "status": 200, "body": { "name": "synthetic", "classification": ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"] } }
+  ]
+}

@@ -83,6 +83,10 @@ function pageOf(caseId: string, params: Params = {}): string {
   return `${PATH}?${query.toString()}`;
 }
 
+/** REQ-013: a date of the filter as the form sends it, its day, month and year (`from-day`, `from-month`, `from-year`, and `to-…`). */
+const dated = (end: "from" | "to", day: string, month: string, year: string): Params => ({ [`${end}-day`]: day, [`${end}-month`]: month, [`${end}-year`]: year });
+const DATE_FIELDS = ["from-day", "from-month", "from-year", "to-day", "to-month", "to-year"];
+
 // ------------------------------------------------------------------------------------------------ the world
 
 const conduits: SearchConduit[] = [];
@@ -381,7 +385,7 @@ function countProblems(html: string, exact: boolean, total: string, counted: str
 function errorProblems(html: string, message: string, field: string): string[] {
   const main = mainOf(html);
   const found: string[] = [];
-  const summary = /<div class="error-summary" role="alert">([\s\S]*?)<\/div>/.exec(main)?.[1] ?? "";
+  const summary = /<div class="govuk-error-summary"[^>]*>\s*<div role="alert">([\s\S]*?)<\/ul>/.exec(main)?.[1] ?? "";
   if (!unescape(textOf(summary)).includes("There is a problem")) found.push("there is no error summary");
   if (!summary.includes(`<a href="#${field}">`) || !unescape(textOf(summary)).includes(message)) found.push(`the summary does not say ${JSON.stringify(message)} with a link to #${field}`);
   if (!new RegExp(`\\sid="${field}"`).test(main)) found.push(`nothing on the page has the id ${field}`);
@@ -738,7 +742,7 @@ async function censusProblems(census: Census): Promise<string[]> {
 
 // ------------------------------------------------------------------------------------------------ the sources
 
-const SOURCES = ["server/search.ts", "server/views/searchWords.ts", "tree-govuk/search.njk"];
+const SOURCES = ["server/search.ts", "server/views/searchWords.ts", "views/search.njk"];
 const sourcesOfThePage = (): { name: string; text: string }[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 /** The page does not choose what is drawn: no call in its code removes, cuts, sorts or turns a result round (decision 5, rule 3). */
@@ -793,13 +797,19 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
 
   it("SP1: the group, the datasets and the dates are sent to the route and kept in the form", async () => {
     const w = await world();
-    const res = await getAs(w, pageOf("c-harbour", { q: "kestrel", group: "Person", dataset: ["ds-gate", "ds-quay"], from: "2026-01-01", to: "2026-12-31" }));
+    // REQ-013: each date as the form sends it, a day, a month and a year; the route is sent the one date it always was.
+    const dates = { "from-day": "1", "from-month": "1", "from-year": "2026", "to-day": "31", "to-month": "12", "to-year": "2026" };
+    const res = await getAs(w, pageOf("c-harbour", { q: "kestrel", group: "Person", dataset: ["ds-gate", "ds-quay"], ...dates }));
     expect(res.status).toBe(200);
     expect(sentTo(w.conduit)).toEqual({ query: "kestrel", group: "Person", filters: { datasets: ["ds-gate", "ds-quay"], date_from: "2026-01-01", date_to: "2026-12-31" }, page: 1, page_size: PAGE_SIZE });
     expect(labelsOf(res.text)).toEqual(["Ashdown, Robin"]);
     expect(optionsOf(res.text, "group").filter((o) => o.checked).map((o) => o.value)).toEqual(["Person"]);
     expect(optionsOf(res.text, "dataset").filter((o) => o.checked).map((o) => o.value)).toEqual(["ds-quay", "ds-gate"]);
-    expect([named(res.text, "from")[0]?.value, named(res.text, "to")[0]?.value]).toEqual(["2026-01-01", "2026-12-31"]);
+    expect(Object.keys(dates).map((name) => named(res.text, name)[0]?.value)).toEqual(Object.values(dates));
+    // Nothing typed in a date: no date is sent.
+    w.conduit.calls.splice(0);
+    await getAs(w, pageOf("c-harbour", { q: "kestrel", "from-day": "", "from-month": "", "from-year": "" }));
+    expect((sentTo(w.conduit) as { filters: unknown }).filters).toEqual({});
     expect(mainText(res.text)).toContain("in all groups. This table lists one group: People.");
     // A chosen group and dataset the answer no longer offers stay chosen, so that sending the form again asks the same.
     const gone = await getAs(w, pageOf("c-harbour", { q: "memo-that-is-not-there", group: "mentions", dataset: "ds-gate" }));
@@ -809,12 +819,12 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
 
   it("SP2: the second page is the route's second page, and Next is drawn only while the route says more", async () => {
     const w = await world();
-    const chosen: Params = { q: "berth", group: "Organisation", dataset: "ds-quay", from: "2026-01-01", to: "" };
+    const chosen: Params = { q: "berth", group: "Organisation", dataset: "ds-quay", ...dated("from", "1", "1", "2026"), ...dated("to", "", "", "") };
     const first = await getAs(w, pageOf("c-many", chosen));
     expect(labelsOf(first.text)).toEqual(MANY.slice(0, 20).map((h) => h.records[0]?.properties["name"]));
     expect(pagerProblems(first.text, 1, true)).toEqual([]);
     const next = linkTo(first.text, "Next page") as string;
-    expect(Object.fromEntries(new URL(next, "https://osprey.test").searchParams)).toEqual({ case: "c-many", q: "berth", group: "Organisation", dataset: "ds-quay", from: "2026-01-01", page: "2" });
+    expect(Object.fromEntries(new URL(next, "https://osprey.test").searchParams)).toEqual({ case: "c-many", q: "berth", group: "Organisation", dataset: "ds-quay", ...dated("from", "1", "1", "2026"), page: "2" });
     w.conduit.calls.splice(0);
     const second = await getAs(w, next);
     expect((sentTo(w.conduit) as { page: number }).page).toBe(2);
@@ -841,8 +851,8 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     expect(res.status).toBe(200);
     expect(tableOf(res.text)?.rows).toHaveLength(5);
     expect(limitedProblems(res.text, LIMITED_REASON)).toEqual([]);
-    const dated = await getAs(w, pageOf("c-harbour", { q: "kestrel", from: "2026-01-01" }));
-    expect(limitedProblems(dated.text, `${LIMITED_REASON} The date filter is not applied.`)).toEqual([]);
+    const withDate = await getAs(w, pageOf("c-harbour", { q: "kestrel", ...dated("from", "1", "1", "2026") }));
+    expect(limitedProblems(withDate.text, `${LIMITED_REASON} The date filter is not applied.`)).toEqual([]);
     const none = await getAs(w, pageOf("c-harbour", { q: "zzzz" }));
     expect(limitedProblems(none.text, LIMITED_REASON)).toEqual([]);
     expect(mainText(none.text)).toContain("No results match this search.");
@@ -859,7 +869,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     expect(countProblems(inexact.text, false, "5 results", ["All (about 5)", "People (about 1)", "Quay ledger (about 3)"])).toEqual([]);
     const exact = await getAs(await world(), pageOf("c-harbour", { q: "kestrel" }));
     expect(countProblems(exact.text, true, "5 results", ["All (5)", "People (1)", "Quay ledger (3)"])).toEqual([]);
-    const one = await getAs(await world(), pageOf("c-harbour", { q: "kestrel", dataset: "ds-gate", from: "2026-02-01" }));
+    const one = await getAs(await world(), pageOf("c-harbour", { q: "kestrel", dataset: "ds-gate", ...dated("from", "1", "2", "2026") }));
     expect(mainText(one.text)).toContain("Found 1 result.");
   });
 
@@ -887,9 +897,10 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     const refusals: { params: Params; message: string; field: string }[] = [
       { params: { q: "" }, message: "Enter the words to search for", field: "search-words" },
       { params: { q: long }, message: "The words to search for must be 200 characters or fewer", field: "search-words" },
-      { params: { q: "kestrel", from: "yesterday" }, message: "Enter the From date as year, month and day, for example 2026-11-30", field: "search-from" },
-      { params: { q: "kestrel", to: "2026-13-01" }, message: "Enter the To date as year, month and day, for example 2026-11-30", field: "search-to" },
-      { params: { q: "kestrel", from: "2026-02-01", to: "2026-01-01" }, message: "The date filter ends before it starts", field: "search-from" },
+      { params: { q: "kestrel", ...dated("from", "yesterday", "", "") }, message: "The From date must be a real date, for example 30 11 2026", field: "search-from-day" },
+      { params: { q: "kestrel", ...dated("from", "31", "2", "2026") }, message: "The From date must be a real date, for example 30 11 2026", field: "search-from-day" },
+      { params: { q: "kestrel", ...dated("to", "1", "13", "2026") }, message: "The To date must be a real date, for example 30 11 2026", field: "search-to-day" },
+      { params: { q: "kestrel", ...dated("from", "1", "2", "2026"), ...dated("to", "1", "1", "2026") }, message: "The date filter ends before it starts", field: "search-from-day" },
       { params: { q: "kestrel", dataset: "ds-not-the-cases" }, message: "A chosen dataset is not one of this case's datasets. Untick it and search again.", field: "search-datasets" },
       { params: { q: "kestrel", dataset: manyDatasets(201) }, message: "Choose fewer datasets", field: "search-datasets" },
       { params: { q: "kestrel", page: "51" }, message: "Results are listed 1000 deep at most; narrow the search to see further", field: "search-words" },
@@ -903,7 +914,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       expect(res.status, message).toBe(422);
       expect(errorProblems(res.text, message, field), message).toEqual([]);
       expect(wordsKept(res.text), message).toBe(params["q"]);
-      for (const name of ["from", "to"]) expect(named(res.text, name)[0]?.value, message).toBe(params[name] ?? "");
+      for (const name of DATE_FIELDS) expect(named(res.text, name)[0]?.value, message).toBe(params[name] ?? "");
       if (typeof params["group"] === "string") expect(optionsOf(res.text, "group").filter((o) => o.checked).map((o) => o.value), message).toEqual([params["group"]]);
       if (params["dataset"] !== undefined) {
         const asked = [params["dataset"]].flat();
@@ -938,14 +949,25 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     // Every line the page can say of a refusal is one a case above asks for: a new line with no case fails here.
     const lines = Object.values(SEARCH_WORDS.errors).map((line) => (typeof line === "function" ? line(200) : line));
     expect([...new Set([...refusals, ...shapes].map((each) => each.message).filter((said) => lines.includes(said)))].sort()).toEqual([...lines].sort());
-  });
+    // Twelve worlds, each a server and a page: past five seconds in a loaded run.
+  }, 30_000);
 
-  it("SP7: no level, another unit, no such case, no right to investigate, a level too low: the very page of a path nothing serves", async () => {
+  it("SP7: no level, another unit, no such case, a level too low: the very page of a path nothing serves; no right to investigate: said, alike for every case", async () => {
+    // REQ-044 (0.7.5): the want of the right is said in words with whom to ask, a 403, never the 404 page. The route checks it before
+    // the case, so a case of the person's, another unit's and none are answered alike: nothing of the case is told (rule 3).
+    const unrighted = await world({ rights: [] });
+    const said = new Set<string>();
+    for (const id of ["c-harbour", "c-elsewhere", "c-no-such-case"]) {
+      const res = await getAs(unrighted, pageOf(id, { q: "kestrel" }));
+      expect(res.status, id).toBe(403);
+      expect(mainText(res.text), id).toContain("Searching a case needs the right to investigate, which your account does not hold. Ask an administrator to give you the right to investigate.");
+      said.add(mainText(res.text).replaceAll(id, "CASE"));
+    }
+    expect(said.size).toBe(1);
     for (const [options, id] of [
       [{}, "c-unshared"],
       [{}, "c-elsewhere"],
       [{}, "c-no-such-case"],
-      [{ rights: [] }, "c-harbour"],
       [{ answer: { status: 403, body: { detail: "this needs the viewer level on the case" } } }, "c-harbour"],
       [{ answer: { status: 409, body: { detail: "conflict" } } }, "c-harbour"],
     ] as [WorldOptions, string][]) {
@@ -978,8 +1000,9 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       "?case=c-harbour/views&q=kestrel",
       "?case=c-harbour&q=a&q=b",
       "?case=c-harbour&q=a&group=Person&group=Alert",
-      "?case=c-harbour&q=a&from=2026-01-01&from=2026-01-02",
-      "?case=c-harbour&q=a&to=2026-01-01&to=2026-01-02",
+      "?case=c-harbour&q=a&from-day=1&from-day=2",
+      "?case=c-harbour&q=a&from-month=1&from-month=2",
+      "?case=c-harbour&q=a&to-year=2026&to-year=2027",
       "?case=c-harbour&q=a&page=1&page=2",
     ]) {
       w.conduit.calls.splice(0);
@@ -1092,7 +1115,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
     const nodeIds = FIVE.flatMap((h) => h.records.map((r) => r.id));
     for (const options of [{}, { fallback: true }] as WorldOptions[]) {
       const w = await world(options);
-      for (const params of [{ q: "kestrel" }, { q: "kestrel", dataset: ["ds-gate", "ds-quay"] }, { q: "kestrel", from: "2026-02-01", to: "2026-01-01", dataset: "ds-gate" }] as Params[]) {
+      for (const params of [{ q: "kestrel" }, { q: "kestrel", dataset: ["ds-gate", "ds-quay"] }, { q: "kestrel", ...dated("from", "1", "2", "2026"), ...dated("to", "1", "1", "2026"), dataset: "ds-gate" }] as Params[]) {
         const res = await getAs(w, pageOf("c-harbour", params));
         expect(idProblems(res.text, nodeIds, ["c-harbour", "ds-quay", "ds-gate", "ds-layer"]), JSON.stringify(params)).toEqual([]);
         expect(res.text).not.toContain("loader-fixture");
@@ -1122,8 +1145,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       "q",
       "group", "group", "group", "group", "group", "group",
       "dataset", "dataset",
-      "from",
-      "to",
+      ...DATE_FIELDS,
       "button",
     ]);
   });
@@ -1140,7 +1162,8 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
 
   it("SP15: every field of the route's answer is drawn or named as left out; a drawn field changes the page and a left-out one does not", async () => {
     expect(await censusProblems(CENSUS)).toEqual([]);
-  });
+    // Each field of the census draws the whole page, through the pack's components since 0.7.5: past five seconds in a loaded run.
+  }, 30_000);
 
   it("SP18: Add to the case's graph is on each hit for an Editor or above, a post with the token and the hit's node; a Viewer has none", async () => {
     const w = await world();
@@ -1167,7 +1190,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
   });
 
   describe("SP17: each check is red against the real page with one thing changed", () => {
-    const rowsOf = (html: string): string[] => [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? "").matchAll(/<tr>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+    const rowsOf = (html: string): string[] => [...(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? "").matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
     const planted = (real: string, plants: [string, string][], problems: (html: string) => string[]): void => {
       expect(problems(real)).toEqual([]);
       for (const [label, html] of plants) {
@@ -1181,7 +1204,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       const real = (await getAs(w, pageOf("c-harbour", { q: "kestrel" }))).text;
       const rows = rowsOf(real);
       expect(rows).toHaveLength(5);
-      const withRows = (next: string[]): string => real.replace(rows.join("\n"), next.join("\n"));
+      const withRows = (next: string[]): string => real.replace(/(<tbody\b[^>]*>)[\s\S]*?(<\/tbody>)/, (_whole, open: string, close: string) => `${open}${next.join("\n")}${close}`);
       planted(
         real,
         [
@@ -1218,7 +1241,7 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       planted(
         refused,
         [
-          ["a 422 shown as no results", refused.replace(/<div class="error-summary"[\s\S]*?<\/div>/, `<p>${SEARCH_WORDS.none}</p>`)],
+          ["a 422 shown as no results", refused.replace(/<div class="govuk-error-summary"[\s\S]*?<\/ul>/, `<p>${SEARCH_WORDS.none}</p>`)],
           ["an empty table", refused.replace("</main>", "<table></table></main>")],
         ],
         (html) => errorProblems(html, "Enter the words to search for", "search-words"),
@@ -1252,8 +1275,8 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       planted(
         real,
         [
-          ["a record's id in a cell", real.replace("<td>Organisation</td>", "<td>Organisation nd-7f3a-vessel</td>")],
-          ["a record's id in a hook", real.replace("<tr><th", '<tr data-id="nd-0aa1-memo"><th')],
+          ["a record's id in a cell", real.replace('<td class="govuk-table__cell">Organisation</td>', '<td class="govuk-table__cell">Organisation nd-7f3a-vessel</td>')],
+          ["a record's id in a hook", real.replace(/<tbody\b[^>]*>\s*<tr class="govuk-table__row">/, '<tbody><tr class="govuk-table__row" data-id="nd-0aa1-memo">')],
           ["a dataset's id as its name", real.replace("<li>Quay ledger</li>", "<li>ds-quay</li>")],
         ],
         (html) => idProblems(html, ["nd-7f3a-vessel", "nd-0aa1-memo"], ["c-harbour", "ds-quay"]),
@@ -1282,9 +1305,9 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
         real,
         [
           // The search form's own button, not the layout's sign-out, which comes first on the page.
-          ["the submit out of the tab order", real.replace('<button type="submit" class="btn btn--primary"', '<button type="submit" tabindex="-1" class="btn btn--primary"')],
-          ["a button that submits nothing", real.replace('<button type="submit" class="btn btn--primary"', '<button type="button" class="btn btn--primary"')],
-          ["a field with no label", real.replace(/<label for="search-words">[\s\S]*?<\/label>/, "")],
+          ["the submit out of the tab order", real.replace('<button type="submit" data-prevent-double-click="true" class="govuk-button" data-module="govuk-button"', '<button type="submit" tabindex="-1" data-prevent-double-click="true" class="govuk-button" data-module="govuk-button"')],
+          ["a button that submits nothing", real.replace('<button type="submit" data-prevent-double-click="true" class="govuk-button" data-module="govuk-button"', '<button type="button" data-prevent-double-click="true" class="govuk-button" data-module="govuk-button"')],
+          ["a field with no label", real.replace(/<label class="govuk-label" for="search-words">[\s\S]*?<\/label>/, "")],
           ["the words cut", real.replace('id="search-words"', 'id="search-words" maxlength="200"')],
           ["a POST form", real.replace('method="get"', 'method="post"')],
           ["a table with no caption", real.replace(/<caption[\s\S]*?<\/caption>/, "")],
@@ -1356,8 +1379,10 @@ describe("the case's search panel on the GOV.UK tree (scenario SP)", () => {
       const change = (name: string, add: (text: string) => string): { name: string; text: string }[] => sources.map((s) => (s.name === name ? { ...s, text: add(s.text) } : s));
       expect(choosingProblems(change("server/views/searchWords.ts", (t) => `${t}\nexport const x = [].sort();\n`))).not.toEqual([]);
       expect(choosingProblems(change("server/search.ts", (t) => `${t}\nexport const y = [].filter(Boolean);\n`))).not.toEqual([]);
-      expect(choosingProblems(change("tree-govuk/search.njk", (t) => `${t}\n{% for r in view.rows | sort(attribute="label") %}{% endfor %}`))).not.toEqual([]);
-    });
+      expect(choosingProblems(change("views/search.njk", (t) => `${t}\n{% for r in view.rows | sort(attribute="label") %}{% endfor %}`))).not.toEqual([]);
+      // P5 (set aside: the five-second default under load). Each field of the census draws the whole page, through the pack's
+      // components since 0.7.5: about four and a half seconds alone, so past five in a loaded run.
+    }, 30_000);
 
     it("SP17: the fixture Conduit refuses what the real route refuses, in its order", async () => {
       const w = await world({ rights: [] });

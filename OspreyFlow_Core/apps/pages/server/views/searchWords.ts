@@ -20,11 +20,24 @@
  */
 import { TYPOLOGY_LABELS } from "@ospreyflow/glass-shared";
 
+/** A right as the page says it: `investigate` is "the right to investigate", `trace_ownership` "the right to trace ownership". */
+export const rightWords = (right: string): string => `the right to ${right.replace(/_/g, " ")}`;
+
+/** The right a 403 `right_required` names (`require_right` in `services/api/app.py`), when it is a right's plain code; else `undefined`. */
+export function rightRequired(body: unknown): string | undefined {
+  const detail = isObject(body) ? body["detail"] : undefined;
+  if (!isObject(detail) || detail["error"] !== "right_required") return undefined;
+  const right = detail["right"];
+  return typeof right === "string" && /^[a-z][a-z_]{0,63}$/.test(right) ? right : undefined;
+}
+
 /** One page of results, the React results page's size (`apps/workspace/src/search/SearchResults.tsx`, `RESULTS_PAGE_SIZE`). */
 export const PAGE_SIZE = 20;
 
 export const SEARCH_WORDS = {
   title: "Search this case",
+  // Slice DS: each result links to its item's documents, the dossier page, when the service serves it.
+  dossier: (name: string): string => `Documents that mention ${name}`,
   errorTitle: "Error: Search this case",
   lede: "Search the records this case reads. This page only shows what is found.",
   words: "Words to search for",
@@ -35,7 +48,8 @@ export const SEARCH_WORDS = {
   keptDataset: (n: number): string => `A dataset you chose (${n}), not offered with these results`,
   from: "From date",
   to: "To date",
-  dateHint: "Year, month and day, for example 2026-11-30",
+  // REQ-013: each date is a day, a month and a year, side by side, under its legend (the pack's date input, which names the parts).
+  dateHint: "For example, 30 11 2026",
   search: "Search",
   results: "Results",
   limited: "Results are limited.",
@@ -51,6 +65,8 @@ export const SEARCH_WORDS = {
   unnamedDataset: "A dataset not named here",
   none: "No results match this search.",
   nonePage: "There are no results on this page.",
+  /** REQ-040: an empty result's next step, a search begun again. */
+  again: "Start a new search",
   pages: "Pages",
   previous: "Previous page",
   next: "Next page",
@@ -61,14 +77,17 @@ export const SEARCH_WORDS = {
     longWords: (max: number): string => `The words to search for must be ${max} characters or fewer`,
     words: "The words to search for were refused",
     group: "Choose a group from the list",
-    from: "Enter the From date as year, month and day, for example 2026-11-30",
-    to: "Enter the To date as year, month and day, for example 2026-11-30",
+    from: "The From date must be a real date, for example 30 11 2026",
+    to: "The To date must be a real date, for example 30 11 2026",
     datasets: "Choose fewer datasets",
     otherDataset: "A chosen dataset is not one of this case's datasets. Untick it and search again.",
     page: "That page of results cannot be asked for",
     other: "The search was refused. Check the words and the filters, then search again.",
   },
   unreadable: "The search's results could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
+  // REQ-044: a search refused for want of a right says which, in words, and whom to ask; never "Page not found".
+  needsRight: (right: string): string => `Searching a case needs ${rightWords(right)}, which your account does not hold.`,
+  askForRight: (right: string): string => `Ask an administrator to give you ${rightWords(right)}.`,
   toCase: "Back to this case",
   back: "Back to Home",
 } as const;
@@ -98,26 +117,55 @@ export const SOURCES = ["index", "fallback"] as const;
 
 // ------------------------------------------------------------------------------------------------ what was asked
 
+/** A date of the filter as the form sends it (REQ-013): its day, month and year, each as typed. */
+export interface DateParts {
+  day: string;
+  month: string;
+  year: string;
+}
+
+export const NO_DATE: DateParts = { day: "", month: "", year: "" };
+
+/** The names a date's parts have in the address: `from-day`, `from-month`, `from-year`, and the same for `to`. */
+export const datePartNames = (end: "from" | "to"): Record<keyof DateParts, string> => ({ day: `${end}-day`, month: `${end}-month`, year: `${end}-year` });
+
+/**
+ * The one date the route is sent for a date's parts, as it was sent when the form had one box for it: empty when no part is typed
+ * (no filter), otherwise year, month and day joined by hyphens, a month or a day of one digit given its leading zero and the space
+ * around each part taken off. Nothing else is checked here: a part missing, or not a number, makes a date the route refuses, and its
+ * refusal is said beside the date (rule: what the route refuses is refused by the route).
+ */
+export function dateOf(parts: DateParts): string {
+  const day = parts.day.trim();
+  const month = parts.month.trim();
+  const year = parts.year.trim();
+  if (day === "" && month === "" && year === "") return "";
+  const two = (part: string): string => (/^\d$/.test(part) ? `0${part}` : part);
+  return [year, two(month), two(day)].join("-");
+}
+
 /** The search as the address says it: each value as typed, kept in the form whatever the Conduit answers. */
 export interface Chosen {
   q: string;
   /** Empty for every group. */
   group: string;
   datasets: string[];
-  from: string;
-  to: string;
+  from: DateParts;
+  to: DateParts;
   page: string;
 }
 
-export const NOTHING_CHOSEN: Chosen = { q: "", group: "", datasets: [], from: "", to: "", page: "" };
+export const NOTHING_CHOSEN: Chosen = { q: "", group: "", datasets: [], from: NO_DATE, to: NO_DATE, page: "" };
 
-/** The body of `POST /v1/investigations/{id}/search` (`SearchPageRequest`). A filter left empty is not sent; nothing typed is cut,
- * trimmed or checked here, so that what the route refuses is refused by the route. */
+/** The body of `POST /v1/investigations/{id}/search` (`SearchPageRequest`). A filter left empty is not sent; nothing typed is cut
+ * or checked here, so that what the route refuses is refused by the route. */
 export function requestBody(chosen: Chosen): Record<string, unknown> {
   const filters: Record<string, unknown> = {};
+  const from = dateOf(chosen.from);
+  const to = dateOf(chosen.to);
   if (chosen.datasets.length > 0) filters["datasets"] = chosen.datasets;
-  if (chosen.from !== "") filters["date_from"] = chosen.from;
-  if (chosen.to !== "") filters["date_to"] = chosen.to;
+  if (from !== "") filters["date_from"] = from;
+  if (to !== "") filters["date_to"] = to;
   // A page that is not a whole number goes as written, for the route to refuse.
   const page = chosen.page === "" ? 1 : /^\d{1,15}$/.test(chosen.page) ? Number(chosen.page) : chosen.page;
   return { query: chosen.q, group: chosen.group === "" ? null : chosen.group, filters, page, page_size: PAGE_SIZE };
@@ -131,8 +179,10 @@ export function searchHref(caseId: string, chosen: Chosen, page: number): string
   const query = new URLSearchParams({ case: caseId, q: chosen.q });
   if (chosen.group !== "") query.set("group", chosen.group);
   for (const dataset of chosen.datasets) query.append("dataset", dataset);
-  if (chosen.from !== "") query.set(`from`, chosen.from);
-  if (chosen.to !== "") query.set("to", chosen.to);
+  for (const [end, parts] of [[`from`, chosen.from], ["to", chosen.to]] as const) {
+    const names = datePartNames(end);
+    if (dateOf(parts) !== "") for (const part of ["day", "month", "year"] as const) query.set(names[part], parts[part]);
+  }
   query.set("page", String(page));
   return `/cases/search?${query.toString()}`;
 }
@@ -311,15 +361,15 @@ export interface ResultRow {
 
 export interface ErrorLine {
   /** The id of the part of the form the line links to. */
-  field: "search-words" | "search-group" | "search-datasets" | "search-from" | "search-to";
+  field: "search-words" | "search-group" | "search-datasets" | "search-from-day" | "search-to-day";
   message: string;
 }
 
 export interface Form {
   caseId: string;
   q: string;
-  from: string;
-  to: string;
+  from: DateParts;
+  to: DateParts;
   groups: Option[];
   datasets: Option[];
   /** The message beside each field the Conduit refused, by the field's id. */
@@ -334,6 +384,8 @@ export interface ResultsView {
   caption: string;
   rows: ResultRow[];
   nothing: string | undefined;
+  /** REQ-040: where "Start a new search" goes when there is nothing to show: this case's search, nothing chosen. */
+  again: string;
   page: string;
   previous: string | undefined;
   next: string | undefined;
@@ -341,7 +393,14 @@ export interface ResultsView {
   add?: { action: string } | undefined;
 }
 
-export type SearchView = ResultsView | { kind: "form" } | { kind: "refused"; errors: ErrorLine[] } | { kind: "ended" } | { kind: "unreadable" };
+export type SearchView =
+  | ResultsView
+  | { kind: "form" }
+  | { kind: "refused"; errors: ErrorLine[] }
+  | { kind: "ended" }
+  | { kind: "unreadable" }
+  /** REQ-044: the search refused for want of a right, said with the right and whom to ask. */
+  | { kind: "needsRight"; happened: string; todo: string };
 
 const counted = (n: number, exact: boolean): string => `${exact ? "" : "about "}${n.toLocaleString("en-GB")}`;
 const countedResults = (n: number, exact: boolean): string => `${counted(n, exact)} ${n === 1 ? "result" : "results"}`;
@@ -418,6 +477,7 @@ export function resultsView(caseId: string, chosen: Chosen, response: SearchResp
       datasets: datasetNames(result.datasets, names),
     })),
     nothing: response.results.length > 0 ? undefined : response.page === 1 ? SEARCH_WORDS.none : SEARCH_WORDS.nonePage,
+    again: `/cases/search?${new URLSearchParams({ case: caseId }).toString()}`,
     page: SEARCH_WORDS.page(response.page),
     previous: response.page > 1 ? searchHref(caseId, chosen, response.page - 1) : undefined,
     // Only the route's `more` says there is another page: never worked out from a count.
@@ -447,8 +507,9 @@ function listedError(entry: unknown): ErrorLine {
     return { field: "search-words", message };
   }
   if (field === "group") return { field: "search-group", message: SEARCH_WORDS.errors.group };
-  if (field === "filters" && inner === "date_from") return { field: `search-from`, message: SEARCH_WORDS.errors.from };
-  if (field === "filters" && inner === "date_to") return { field: "search-to", message: SEARCH_WORDS.errors.to };
+  // A refused date is linked to its first field, the day (GOV.UK's date input), which shows the date's own message.
+  if (field === "filters" && inner === "date_from") return { field: `search-from-day`, message: SEARCH_WORDS.errors.from };
+  if (field === "filters" && inner === "date_to") return { field: "search-to-day", message: SEARCH_WORDS.errors.to };
   if (field === "filters" && inner === "datasets") return { field: "search-datasets", message: SEARCH_WORDS.errors.datasets };
   if (field === "page") return { field: "search-words", message: SEARCH_WORDS.errors.page };
   return { field: "search-words", message: SEARCH_WORDS.errors.other };
@@ -460,7 +521,7 @@ export function refusalErrors(body: unknown): ErrorLine[] {
   if (Array.isArray(detail) && detail.length > 0) return (detail as unknown[]).map(listedError);
   if (isText(detail)) {
     if (TOO_DEEP.test(detail)) return [{ field: "search-words", message: capitalised(detail) }];
-    if (detail === DATES_BACKWARDS) return [{ field: `search-from`, message: capitalised(detail) }];
+    if (detail === DATES_BACKWARDS) return [{ field: `search-from-day`, message: capitalised(detail) }];
     if (detail.startsWith(NOT_A_DATASET)) return [{ field: "search-datasets", message: SEARCH_WORDS.errors.otherDataset }];
   }
   return [{ field: "search-words", message: SEARCH_WORDS.errors.other }];

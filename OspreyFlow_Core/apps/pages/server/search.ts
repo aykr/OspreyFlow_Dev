@@ -3,7 +3,12 @@
  * FUNCTIONS row `search`, its first part; scenario SP; the owner's rulings of 26 November 2026):
  *
  *   GET  /cases/search?case=<id>                                            the search form, nothing searched yet
- *   GET  /cases/search?case=<id>&q=<words>[&group=][&dataset=…][&from=][&to=][&page=]   the form and one page of results
+ *   GET  /cases/search?case=<id>&q=<words>[&group=][&dataset=…][&from-day=&from-month=&from-year=][&to-…][&page=]
+ *                                                                           the form and one page of results
+ *
+ * Each date of the filter is a day, a month and a year (REQ-013, 0.7.5), joined into the one date the route was always sent
+ * (`dateOf` in `views/searchWords.ts`). An address of the old form, `from=` and `to=`, is not read: nothing but this page's own form
+ * and pager ever wrote one.
  *
  * The case is in the query, the form of the cases page's address (`/cases?case=<id>`): a page's path is a plain path (`pages.ts`).
  * The form is a `GET`, since a search changes nothing: the result can be linked and the back button works. This server half turns one
@@ -14,8 +19,10 @@
  *
  * The Conduit authorises the search (rules 3 and 4): this page checks no level or right of its own, filters nothing after the answer
  * and counts nothing (decision 5). What the page answers:
- *  - the search refused for the person (a 403 or a 404: no level, another unit, no such case, no right to investigate; any other 4xx
- *    but a 401 and a 422): a 404 with the page of a path nothing serves, drawn from the same words and template;
+ *  - the search refused for want of a right (the route's 403 `right_required`, which `require_right` gives before the case is looked
+ *    for, so the same for any case named): the page says the right in words and to ask an administrator for it (a 403; REQ-044, 0.7.5);
+ *  - the search refused for the person otherwise (a 403 or a 404: no level, another unit, no such case; any other 4xx but a 401 and a
+ *    422): a 404 with the page of a path nothing serves, drawn from the same words and template (rule 3);
  *  - a `case` that is empty, repeated, a dot segment or holding a slash, or any other field given twice: the same 404, nothing asked;
  *  - the search refused for what was asked (a 422): the form again, with what was typed kept, and the refusal in an error summary
  *    (a 422), never as no results;
@@ -42,11 +49,11 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { SEED_WORDS, searchAddress, seedPost } from "./graphSeed.js";
+import { SEED_WORDS, searchAddress, seedPost, seedSaid } from "./graphSeed.js";
 import { caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
-import { NOTHING_CHOSEN, SEARCH_WORDS, formOf, readResponse, refusalErrors, requestBody, resultsView } from "./views/searchWords.js";
-import type { Chosen, Form, SearchView } from "./views/searchWords.js";
+import { NOTHING_CHOSEN, SEARCH_WORDS, datePartNames, formOf, readResponse, refusalErrors, requestBody, resultsView, rightRequired } from "./views/searchWords.js";
+import type { Chosen, DateParts, Form, SearchView } from "./views/searchWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 interface Settings {
@@ -71,14 +78,23 @@ function once(value: unknown): string | undefined {
 function chosenOf(query: Request["query"]): Chosen | undefined {
   const q = once(query["q"]);
   const group = once(query["group"]);
-  const from = once(query["from"]);
-  const to = once(query["to"]);
+  const from = dateIn(query, `from`);
+  const to = dateIn(query, "to");
   const page = once(query["page"]);
   const dataset: unknown = query["dataset"] ?? [];
   const datasets: unknown[] = Array.isArray(dataset) ? (dataset as unknown[]) : [dataset];
   if (q === undefined || group === undefined || from === undefined || to === undefined || page === undefined) return undefined;
   if (!datasets.every((each): each is string => typeof each === "string")) return undefined;
   return { q, group, datasets, from, to, page };
+}
+
+/** A date of the filter as the address gives it (REQ-013): its day, month and year, each given at most once; `undefined` otherwise. */
+function dateIn(query: Request["query"], end: "from" | "to"): DateParts | undefined {
+  const names = datePartNames(end);
+  const day = once(query[names.day]);
+  const month = once(query[names.month]);
+  const year = once(query[names.year]);
+  return day === undefined || month === undefined || year === undefined ? undefined : { day, month, year };
 }
 
 async function searchGet(req: Request, res: Response): Promise<void> {
@@ -113,6 +129,9 @@ async function searchGet(req: Request, res: Response): Promise<void> {
     const errors = refusalErrors(reply.json);
     return draw(res, 422, { kind: "refused", errors }, formOf(caseId, chosen, undefined, errors));
   }
+  // REQ-044: the want of a right, said; the route checks it before the case, so it tells nothing of the case (rule 3).
+  const right = reply.status === 403 ? rightRequired(reply.json) : undefined;
+  if (right !== undefined) return draw(res, 403, { kind: "needsRight", happened: SEARCH_WORDS.needsRight(right), todo: SEARCH_WORDS.askForRight(right) }, kept());
   if (reply.status >= 400 && reply.status < 500) return notFound(res);
   const response = reply.status === 200 ? readResponse(reply.json) : undefined;
   if (response === undefined) return unreadable();
@@ -120,8 +139,10 @@ async function searchGet(req: Request, res: Response): Promise<void> {
   // GG2f1b: the reader's level on the case, once, only when there is a hit to offer: Editor or above is offered the add on each.
   const mayAdd = view.rows.length > 0 && (await levelOf(req, settings, caseId)) !== "viewer";
   const address = searchAddress(req);
-  const said = req.session.searchSaid?.address === address ? req.session.searchSaid.words : undefined;
-  if (req.session.searchSaid !== undefined) delete req.session.searchSaid;
+  // REQ-028: what an add from this search's hits did, said once, by the name this answer gives the hit; any other page drops it.
+  const added = req.session.searchSaid;
+  const said = added !== undefined && added.address === address ? seedSaid(added, caseId, view.rows) : undefined;
+  if (added !== undefined) delete req.session.searchSaid;
   draw(res, 200, { ...view, add: mayAdd ? { action: address } : undefined }, formOf(caseId, chosen, response), { seed: SEED_WORDS, seedSaid: said });
 }
 

@@ -21,8 +21,10 @@
  * see (rules 3 and 4). This page checks no level or right of its own and filters nothing after the answer (decision 5).
  *
  * What the page answers (as GG3b's reader, scenario DR):
- *  - a read refused (a 404: no level on the case, another unit's, no such case; a 403: the right to investigate): a 404 with the page
- *    of a path nothing serves, with none of the Conduit's words;
+ *  - a read refused for want of a right (the route's 403 `right_required`, the right to investigate): a 403 saying which right is needed
+ *    and to ask an administrator (0.7.5, REQ-044), true of the person whatever the case, so it says nothing of the case;
+ *  - a read otherwise refused (a 404: no level on the case, another unit's, no such case; any other 403): a 404 with the page of a path
+ *    nothing serves, with none of the Conduit's words;
  *  - a `case` missing, empty, repeated, a dot segment or not a plain value, a `view` that is neither `time` nor `week` or is repeated:
  *    the same 404, and nothing is asked;
  *  - a 401: the Studio's words, to sign in again (a 401);
@@ -43,6 +45,7 @@ import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import {
   COARSER,
@@ -59,6 +62,7 @@ import {
   periodsOf,
   intervalOf,
   timelineView,
+  windowField,
   windowOf,
 } from "./views/timelineWords.js";
 import type { Body, DateWindow, TimelineChoice } from "./views/timelineWords.js";
@@ -73,7 +77,7 @@ const plain = (value: unknown): value is string => typeof value === "string" && 
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
 
 /** What one read came to: the body, or how the page answers instead. */
-type Outcome = { body: unknown } | "refused" | "ended" | "unreadable";
+type Outcome = { body: unknown } | "refused" | "ended" | "unreadable" | { right: string };
 
 async function readOne(conduit: Conduit, call: Call): Promise<Outcome> {
   let reply: Reply;
@@ -84,6 +88,9 @@ async function readOne(conduit: Conduit, call: Call): Promise<Outcome> {
     throw error;
   }
   if (reply.status === 401) return "ended";
+  // REQ-044: a refusal for want of a right is said, naming the right; any other 403 or 404 is the page of a path nothing serves.
+  const right = rightRequired(reply.status, reply.json);
+  if (right !== undefined) return { right };
   if (reply.status === 403 || reply.status === 404) return "refused";
   return reply.status === 200 ? { body: reply.json } : "unreadable";
 }
@@ -102,7 +109,7 @@ const histogram = (caseId: string, bucketing: "fixed_interval" | "weekday_hour",
 async function overTime(conduit: Conduit, caseId: string, window: DateWindow | null): Promise<Body | Exclude<Outcome, { body: unknown }> | "empty"> {
   let interval = DAY_SECONDS;
   let outcome = await readOne(conduit, histogram(caseId, "fixed_interval", interval, window));
-  if (typeof outcome === "string") return outcome;
+  if (typeof outcome === "string" || "right" in outcome) return outcome;
   let read = periodsOf(outcome.body);
   if (read === undefined) return "unreadable";
   if (read.total === 0) return "empty";
@@ -110,7 +117,7 @@ async function overTime(conduit: Conduit, caseId: string, window: DateWindow | n
   for (const next of coarser) {
     interval = next;
     outcome = await readOne(conduit, histogram(caseId, "fixed_interval", interval, window));
-    if (typeof outcome === "string") return outcome;
+    if (typeof outcome === "string" || "right" in outcome) return outcome;
     read = periodsOf(outcome.body);
     if (read === undefined) return "unreadable";
     if (read.periods.length <= MOST_PERIODS) break;
@@ -121,7 +128,7 @@ async function overTime(conduit: Conduit, caseId: string, window: DateWindow | n
 /** The weekday and hour grid, asked once. */
 async function byWeek(conduit: Conduit, caseId: string, window: DateWindow | null): Promise<Body | Exclude<Outcome, { body: unknown }> | "empty"> {
   const outcome = await readOne(conduit, histogram(caseId, "weekday_hour", undefined, window));
-  if (typeof outcome === "string") return outcome;
+  if (typeof outcome === "string" || "right" in outcome) return outcome;
   const read = cellsOf(outcome.body);
   if (read === undefined) return "unreadable";
   return read.total === 0 ? "empty" : gridBody(read);
@@ -130,7 +137,7 @@ async function byWeek(conduit: Conduit, caseId: string, window: DateWindow | nul
 /** A case with no events: where its datasets' events are, asked once. */
 async function elsewhere(conduit: Conduit, caseId: string): Promise<Body | Exclude<Outcome, { body: unknown }>> {
   const outcome = await readOne(conduit, { path: v1("investigations", caseId, "events", "holders") });
-  if (typeof outcome === "string") return outcome;
+  if (typeof outcome === "string" || "right" in outcome) return outcome;
   const read = holdersOf(outcome.body);
   if (read === undefined) return "unreadable";
   return emptyBody(eventsElsewhereParts(read));
@@ -165,12 +172,17 @@ async function timelineGet(req: Request, res: Response): Promise<void> {
     const from = typeof req.query["from"] === "string" ? req.query["from"] : "";
     const to = typeof req.query["to"] === "string" ? req.query["to"] : "";
     const shown = timelineView(caseId, choice, { kind: "none", sentence: "" } as Body);
-    res.status(400).render("timeline", context({ ...shown, body: { kind: "refused" }, window: { view: choice, from, to, refused: window.refused } }));
+    const field = windowField(req.query["from"], req.query["to"], window.refused);
+    res.status(400).render("timeline", context({ ...shown, body: { kind: "refused" }, window: { view: choice, from, to, refused: window.refused, field } }));
     return;
   }
   let body = choice === "week" ? await byWeek(conduit, caseId, window) : await overTime(conduit, caseId, window);
   if (body === "empty") body = window === null ? await elsewhere(conduit, caseId) : { kind: "none", sentence: TIMELINE_WORDS.noEventsInWindow };
   if (body === "refused") return notFound(res);
+  if (typeof body === "object" && "right" in body) {
+    const needed = rightNeeded(body.right, TIMELINE_WORDS.rightDoing, { text: TIMELINE_WORDS.toCase, href: caseHref(caseId) });
+    return void res.status(403).render("timeline", context({ kind: "right" }, { title: RIGHT_NEEDED_WORDS.title, needed }));
+  }
   if (body === "ended") return ended();
   if (body === "unreadable") return unreadable();
   res.render("timeline", context(timelineView(caseId, choice, body, window)));

@@ -79,9 +79,9 @@ const SAID = {
   cannot: "You cannot make cases",
   nameRefused: "A dataset with that name may already exist. Choose another name",
   datasetRefused: "That dataset cannot be used for a new case",
-  made: "Case made. Its data is loaded in the Ingest Studio",
+  made: "Case made. Its data is loaded in Load data",
   question: "What data does this case read?",
-  makeNew: "Make a new dataset — empty, loaded in the Ingest Studio",
+  makeNew: "Make a new dataset — empty, loaded in Load data",
   useExisting: "Use an existing dataset…",
   caseName: "Case name",
   datasetName: "Name of the new dataset",
@@ -297,7 +297,8 @@ function bodyProblems(sent: Record<string, unknown>[], want: Record<string, unkn
   return ordered(body) === ordered(want) ? [] : [`the page sent ${JSON.stringify(body)}, not ${JSON.stringify(want)}`];
 }
 
-const bannerOf = (html: string): string | undefined => /<div class="govuk-notification-banner\b[\s\S]*?govuk-notification-banner__content">([\s\S]*?)<\/div>/.exec(mainOf(html))?.[1];
+// The made case's banner (slice C8): an alert headed by its own title, its words and link in the block after the heading.
+const bannerOf = (html: string): string | undefined => /<div role="alert" aria-labelledby="cases-banner-title">\s*<h2 id="cases-banner-title">[\s\S]*?<\/h2>\s*<div>([\s\S]*?)<\/div>/.exec(mainOf(html))?.[1];
 
 /** The made case's banner: the ruled words, and a link to the Studio exactly when a new dataset was made (`studio` its address). */
 function bannerProblems(html: string, studio: string | undefined): string[] {
@@ -307,7 +308,7 @@ function bannerProblems(html: string, studio: string | undefined): string[] {
   if (!said(banner).startsWith(SAID.made)) found.push(`the banner says ${JSON.stringify(said(banner))}`);
   const links = [...banner.matchAll(/<a\b([^>]*)>/g)].map((m) => attr(m[1] as string, "href"));
   if (JSON.stringify(links) !== JSON.stringify(studio === undefined ? [] : [studio])) found.push(`the banner's links are ${JSON.stringify(links)}, not ${JSON.stringify(studio ?? null)}`);
-  if (studio !== undefined && !/<a\b[^>]*>[^<]*Ingest Studio[^<]*<\/a>/.test(banner)) found.push("the link does not name the Ingest Studio");
+  if (studio !== undefined && !/<a\b[^>]*>[^<]*Load data[^<]*<\/a>/.test(banner)) found.push("the link does not name Load data");
   return found;
 }
 
@@ -474,7 +475,7 @@ function scriptsOffProblems(html: string): string[] {
   return found;
 }
 
-const sources = (): { name: string; text: string }[] => ["server/cases.ts", "server/views/casesWords.ts", "tree-govuk/cases.njk", "tree-govuk/new-case.njk"].map((name) => ({ name, text: read(PAGES_DIR, name) }));
+const sources = (): { name: string; text: string }[] => ["server/cases.ts", "server/views/casesWords.ts", "views/cases.njk", "tree-govuk/new-case.njk"].map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 const AMERICAN = /\b(?:color|colors|organization|organizations|center|centers|authorize|authorized|behavior|license|licenses|analyze|favorite|catalog)\b/gi;
 
@@ -855,7 +856,8 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
     for (const c of (formOf(page.text)?.controls ?? []).filter((x) => x.type === "text")) expect(attr(c.tag, "maxlength"), c.label).toBe("200");
     // *New case* on the list is a link, drawn as a button, and one stop.
     const list = await getAs(w, LIST);
-    expect(mainOf(list.text)).toMatch(/<a class="btn btn--primary" href="\/cases\?new=1">New case<\/a>/);
+    // Slice C4: a link drawn as a GOV.UK button (REQ-002).
+    expect(mainOf(list.text)).toMatch(/<a href="\/cases\?new=1" role="button"[^>]*class="govuk-button"[^>]*>\s*New case\s*<\/a>/);
   });
 
   it("CS41: with scripts off the form is whole, nothing waits to be shown, and it posts a case", async () => {
@@ -1015,7 +1017,7 @@ describe("New case on the GOV.UK tree (scenario CS)", () => {
       const bare = (await getAs(await world({ datasets: [] }), FORM)).text;
       expect(noDatasetProblems(bare)).toEqual([]);
       // Into the New case form, before its button: the page's first `</form>` is the sign-out's, in the header, which the check never reads.
-      const emptyGroup = bare.replace('<button type="submit" class="btn btn--primary">', `<fieldset><legend>Datasets</legend></fieldset><button type="submit" class="btn btn--primary">`);
+      const emptyGroup = bare.replace('<button type="submit" data-prevent-double-click="true" class="govuk-button" ', `<fieldset><legend>Datasets</legend></fieldset><button type="submit" data-prevent-double-click="true" class="govuk-button" `);
       expect(noDatasetProblems(emptyGroup)).toEqual(["a group has nothing in it"]);
       expect(noDatasetProblems(form)).not.toEqual([]);
       expect(idProblems(form)).toEqual([]);

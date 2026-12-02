@@ -135,7 +135,9 @@ const h1Of = (html: string): string => unescape(textOf(/<h1\b[^>]*>([\s\S]*?)<\/
 /** The conversation's questions, in the order drawn: each answer's heading of the second level inside the list. */
 const questionsOf = (html: string): string[] =>
   [...(/<ol>([\s\S]*?)<\/ol>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => unescape(m[1] as string));
-const bannerOf = (html: string): string[] => [...mainOf(html).matchAll(/<p role="status">([^<]*)<\/p>/g)].map((m) => unescape(m[1] as string));
+// The pack's success notification since 0.7.5 slice A1 (REQ-028), announced as it arrives.
+const bannerOf = (html: string): string[] =>
+  [...mainOf(html).matchAll(/<div class="govuk-notification-banner govuk-notification-banner--success" role="alert"[\s\S]*?<p class="govuk-notification-banner__heading">\s*([^<]*?)\s*<\/p>/g)].map((m) => unescape(m[1] as string));
 const stateOf = (html: string, named: string): string | undefined => {
   const item = [...mainOf(html).matchAll(/<li><p>([^<]*)<\/p><p>([^<]*)<\/p>/g)].find((m) => unescape(m[1] as string) === named);
   return item ? unescape(item[2] as string) : undefined;
@@ -163,7 +165,8 @@ function conversationProblems(html: string, want: string[], other: string[]): st
 const stopsOf = (html: string): string[] =>
   [...strip(html).matchAll(/<(a|button|textarea)\b([^>]*)>([\s\S]*?)<\/\1>/g)]
     .filter((m) => attr(m[2] as string, "tabindex") !== "-1" && !(m[1] === "a" && attr(m[2] as string, "href") === undefined))
-    .map((m) => (m[1] === "textarea" ? "textarea" : unescape(textOf(m[3] as string)).replace(/\s+/g, " ").trim()));
+    // A button as a reader hears it: its `aria-label` where the pack's button carries one (0.7.5 slice A1).
+    .map((m) => (m[1] === "textarea" ? "textarea" : unescape(attr(m[2] as string, "aria-label") ?? textOf(m[3] as string)).replace(/\s+/g, " ").trim()));
 
 /** Every thing that needs a script, an inline rule or a stop out of order (AC56). */
 function scriptsOffProblems(html: string): string[] {
@@ -392,7 +395,7 @@ describe("a saved view's own conversation on the GOV.UK Ask & Chat page, scripts
     ];
     expect(links(page.text)).toEqual(want);
     // Each in its own view's row.
-    const rows = [...strip(page.text).matchAll(/<tr><th scope="row">([\s\S]*?)<\/tr>/g)].map((m) => unescape(m[1] as string));
+    const rows = [...strip(page.text).matchAll(/<tr\b[^>]*>\s*<th scope="row"[^>]*>([\s\S]*?)<\/tr>/g)].map((m) => unescape(m[1] as string));
     for (const v of want) expect(rows.filter((r) => r.includes(`href="${v.href}"`) && r.includes(`>${v.name.slice(W.askAbout.length + 1)}</a></th>`)), v.href).toHaveLength(1);
     // The plant: a link carrying the view's name in place of its id.
     const named = planted(page.text, `/cases/ask?case=${CASE}&amp;view=${OWN}"`, `/cases/ask?case=${CASE}&amp;view=Berth%20four%20watch"`);
@@ -421,7 +424,8 @@ describe("a saved view's own conversation on the GOV.UK Ask & Chat page, scripts
     expect(scriptsOffProblems(res.text)).toEqual([]);
     expect(stopsOf(res.text)).toEqual(["Skip to main content", "Analyse networks", "Sign out", "Your account", `Accept as inferred ${VIEW_NAMED}`, `Reject ${VIEW_NAMED}`, "textarea", "Check what will be read", "Ask", "Back to the case", "Back to Home", "Accessibility statement", "Cookies", "About this service"]);
     // The plants: a form out of the tab order, and a form posting elsewhere.
-    expect(stopsOf(planted(res.text, 'value="ask">', 'value="ask" tabindex="-1">'))).not.toContain("Ask");
+    // In the pack's button's own shape (0.7.5 slice A1: its value is followed by its class).
+    expect(stopsOf(planted(res.text, 'value="ask"', 'value="ask" tabindex="-1"'))).not.toContain("Ask");
     expect(scriptsOffProblems(planted(res.text, /<form method="post" novalidate>\n/, `<form method="post" action="${THE_PAGE}" novalidate>\n`))).not.toEqual([]);
   });
 

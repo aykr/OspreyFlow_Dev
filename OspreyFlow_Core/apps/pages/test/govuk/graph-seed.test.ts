@@ -110,7 +110,7 @@ function addProblems(sent: string[], caseId: string, node: string): string[] {
 }
 
 describe("Add to the case's graph on a search hit (scenario GW and SP)", () => {
-  it("GW126: an Editor adds the hit with scripts off: one add-by-ids of exactly that node, then 303 to the live page", async () => {
+  it("GW126: an Editor adds the hit with scripts off: one add-by-ids of exactly that node, then 303 back to the same search, which says so and links to the live page", async () => {
     const w = await world();
     const page = await getAs(w, searchPath(CASE));
     expect(page.status).toBe(200);
@@ -125,10 +125,15 @@ describe("Add to the case's graph on a search hit (scenario GW and SP)", () => {
     w.conduit.calls.splice(0);
     const res = await request(w.app).post(forms[0]?.action as string).set("Cookie", w.cookie).type("form").send({ _csrf: w.csrf, node: "n-pier-office" });
     expect(res.status).toBe(303);
-    expect(res.headers["location"]).toBe(`/cases/graph?case=${CASE}`);
+    // REQ-069 (0.7.5): back to the same search, its words kept, never the live page, which has no way back to the results.
+    expect(res.headers["location"]).toBe(`/cases/search?case=${CASE}&q=pier`);
     expect(addProblems(calls(w.conduit), CASE, "n-pier-office")).toEqual([]);
     expect(calls(w.conduit)).toHaveLength(1);
     expect(w.options.added).toEqual(["n-pier-office"]);
+    // REQ-028: the search says what was added, by its name, and links to the live page.
+    const back = await getAs(w, res.headers["location"] as string);
+    expect(textOf(mainOf(back.text))).toContain("Pier office has been added to the case's graph.");
+    expect([...mainOf(back.text).matchAll(/<a href="([^"]*)">Open the case(?:'|&#39;)s graph<\/a>/g)].map((m) => m[1])).toEqual([`/cases/graph?case=${CASE}`]);
   });
 
   it("GW127: the add's answer is not applied by the page: the server answers 303 and draws nothing of the delta", async () => {
@@ -145,10 +150,11 @@ describe("Add to the case's graph on a search hit (scenario GW and SP)", () => {
     expect(res.headers["location"]).toBe(`/cases/search?case=${CASE}&q=pier`);
     const back = await getAs(w, res.headers["location"] as string);
     const said = textOf(mainOf(back.text));
-    expect(said).toContain("It could not be added.");
+    // The hit is above the reader's clearance, so this search's answer does not name it: "This result", never its id.
+    expect(said).toContain("This result could not be added to the case's graph. Nothing has changed, and there is nothing you need to do.");
     expect(said).not.toMatch(/hidden|not found|n-pier-hidden|1 item|not shown/i);
     // Once: the next view of the page does not say it again.
-    expect(textOf(mainOf((await getAs(w, searchPath(CASE))).text))).not.toContain("It could not be added.");
+    expect(textOf(mainOf((await getAs(w, searchPath(CASE))).text))).not.toContain("could not be added");
   });
 
   it("GW129: a Viewer has no form on any hit; a hand-made post gets the route's 403, said in words", async () => {
@@ -253,6 +259,6 @@ describe("Add to the case's graph on a search hit (scenario GW and SP)", () => {
     expect(addFormsOf(page.replace(/<form method="post"[^>]*class="search-add">[\s\S]*?<\/form>/, ""))).toHaveLength(1);
     const viewer = (await getAs(w, searchPath("c-viewer"))).text;
     expect(addFormsOf(viewer)).toEqual([]);
-    expect(addFormsOf(viewer.replace("</td></tr>", '</td></tr><form method="post" action="/cases/search?case=c-viewer" class="search-add"><input type="hidden" name="node" value="n-pier-office"><button aria-label="Add Pier office to the case\'s graph">Add</button></form>'))).not.toEqual([]);
+    expect(addFormsOf(viewer.replace("</tbody>", '<form method="post" action="/cases/search?case=c-viewer" class="search-add"><input type="hidden" name="node" value="n-pier-office"><button aria-label="Add Pier office to the case\'s graph">Add</button></form></tbody>'))).not.toEqual([]);
   });
 });

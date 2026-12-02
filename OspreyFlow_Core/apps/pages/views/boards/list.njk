@@ -1,0 +1,27 @@
+{#- A case's drawing boards (slices GG4a and GG4c; 0.7.5 batch 3, slice M2), included by `boards.njk` for the list's two states: a
+    table of the boards the reader may see, in the order sent (each name a link to its board, its first cell the row's header), or the
+    sentence that there is none. Then the new-board form where it is offered (`boards-new.njk`), or why it is not, and the ways back.
+    The delete's banner is said here, once, as the list is drawn after a delete. On the pack's components alone. -#}
+{% from "ui/table.njk" import table %}
+{% from "ui/notification.njk" import notification %}
+{% from "boards-new.njk" import newBoard %}
+{% if deleted %}{{ notification({ kind: "success", title: words.bannerTitle, text: words.deleted }) }}
+{% endif %}<h1>{{ words.listTitle }}</h1>
+{% if view.kind == "table" %}
+<p>{{ words.lede }}</p>
+{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for row in view.rows %}{% set rows = (rows.push([{ html: '<a href="' ~ (row.href | escape) ~ '">' ~ (row.name | escape) ~ '</a>' }, { text: row.shared }, { text: row.drawn }, { text: row.made }]), rows) %}{% endfor %}
+{{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% else %}
+<p>{{ words.noBoards }}</p>
+{% endif %}
+{% if make %}
+<h2>{{ words.newTitle }}</h2>
+{{ newBoard(make, csrfToken, words) }}
+{% elif rightsUnread %}
+<p>{{ words.rightsUnread }}</p>
+{% elif noMake %}
+<p>{{ noMake }}</p>
+{% endif %}
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>

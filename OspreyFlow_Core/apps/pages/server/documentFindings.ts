@@ -23,15 +23,16 @@ import { ConduitDeadline, ConduitUnreachable, conduitFor, v1 } from "./conduit.j
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import { documentHref } from "./views/documentWords.js";
-import { FINDINGS_WORDS, bulkOf, editorOf, findingsOf, findingsPostOf, mayExtractFiles } from "./views/documentFindingsWords.js";
+import { FINDINGS_WORDS, bulkOf, editorOf, findingsOf, findingsPostOf, mayExtractFiles, refusalWhy } from "./views/documentFindingsWords.js";
 import type { FindingsPost } from "./views/documentFindingsWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 declare module "express-session" {
   interface SessionData {
     /** What the findings page's last form did, for its document (slice GG3f2): said once, then forgotten. */
-    findingsDone?: { document: string; said: string; refused?: string[] };
+    findingsDone?: { document: string; said: string; refused?: { id: string; why: string }[] };
   }
 }
 
@@ -67,6 +68,13 @@ const context = (caseId: string, documentId: string, view: unknown, extra: Recor
   ...extra,
 });
 
+/** REQ-044: a refusal for want of a right, naming it, with the way back to the document; true of the person whatever the case. */
+const needsRight = (res: Response, caseId: string, documentId: string, right: string): void =>
+  void res.status(403).render(
+    "document-findings",
+    context(caseId, documentId, { kind: "right" }, { title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, FINDINGS_WORDS.rightDoing, { text: FINDINGS_WORDS.toDocument, href: documentHref(caseId, documentId) }) }),
+  );
+
 async function conduitAs(req: Request, unable: (status?: number) => void): Promise<Conduit | undefined> {
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
@@ -90,6 +98,8 @@ async function drawFindings(req: Request, res: Response, conduit: Conduit, caseI
   const ended = (): void => render(401, { kind: "ended" }, { ended: refusalWords(401, undefined, "") });
   const read = await ask(conduit, { path: v1("investigations", caseId, "documents", documentId, "reader") });
   if (read?.status === 401) return ended();
+  const right = read === undefined ? undefined : rightRequired(read.status, read.json);
+  if (right !== undefined) return needsRight(res, caseId, documentId, right);
   if (read?.status === 403 || read?.status === 404) return notFound(res);
   const title = read?.status === 200 && typeof read.json === "object" && read.json !== null ? (read.json as Record<string, unknown>)["title"] : undefined;
   if (read?.status !== 200) return render(502, { kind: "unreadable" });
@@ -101,7 +111,7 @@ async function drawFindings(req: Request, res: Response, conduit: Conduit, caseI
   const edits = list?.status === 200 ? editorOf(list.json, caseId) : undefined;
   const named = typeof title === "string" && title.trim() !== "" ? title : undefined;
   if (may === undefined || edits === undefined) return render(200, { kind: "rights-unread", named });
-  if (!may) return render(200, { kind: "cannot-see", named });
+  if (!may) return needsRight(res, caseId, documentId, "extract_files");
   const found = await ask(conduit, { path: v1("investigations", caseId, "ingest", "candidates"), query: { document_id: documentId } });
   if (found?.status === 401) return ended();
   const rows = found?.status === 200 ? findingsOf(found.json) : undefined;
@@ -109,10 +119,13 @@ async function drawFindings(req: Request, res: Response, conduit: Conduit, caseI
   const done = req.session.findingsDone?.document === documentId ? req.session.findingsDone : undefined;
   if (done !== undefined && over === undefined) delete req.session.findingsDone;
   const pending = rows.filter((r) => r.pending);
+  // A finding the route would not accept is named by the row drawn for it, with why in the page's words.
+  const labelOf = (id: string): string => rows.find((r) => r.id === id)?.label ?? FINDINGS_WORDS.aFinding;
+  const refused = over === undefined ? done?.refused?.map((r) => FINDINGS_WORDS.refusedOne(labelOf(r.id), r.why)) : undefined;
   render(over?.status ?? 200, { kind: "findings", named, rows, act: edits, pending: pending.map((r) => r.id), acceptAll: pending.length > 1 ? FINDINGS_WORDS.acceptAll(pending.length) : undefined }, {
     said: over === undefined ? done?.said : undefined,
-    refused: over === undefined ? done?.refused : undefined,
-    problem: over?.problem,
+    refused,
+    conflict: over?.problem,
   });
 }
 
@@ -166,12 +179,14 @@ export async function findingsPost(req: Request, res: Response): Promise<void> {
   }
   if (reply === undefined || reply.status >= 500) return failed();
   if (reply.status === 401) return render(401, { kind: "ended" }, { ended: refusalWords(401, undefined, "") });
+  const right = rightRequired(reply.status, reply.json);
+  if (right !== undefined) return needsRight(res, caseId, documentId, right);
   if (reply.status === 403) return render(403, { kind: "cannot-act" });
   if (reply.status === 409) return drawFindings(req, res, conduit, caseId, documentId, { status: 409, problem: FINDINGS_WORDS.notPending });
   if (reply.status === 404) return notFound(res);
   if (reply.status !== 200) return failed();
   let said: string;
-  let refused: string[] | undefined;
+  let refused: { id: string; why: string }[] | undefined;
   if (post.action === "findings-quick" || post.action === "findings-deep") said = FINDINGS_WORDS.done.scanned;
   else if (post.action === "findings-accept") said = FINDINGS_WORDS.done.accepted;
   else if (post.action === "findings-reject") said = FINDINGS_WORDS.done.rejected;
@@ -179,7 +194,7 @@ export async function findingsPost(req: Request, res: Response): Promise<void> {
     const bulk = bulkOf(reply.json);
     if (bulk === undefined) return failed();
     said = FINDINGS_WORDS.done.acceptedAll(bulk.accepted);
-    refused = bulk.refusals.length > 0 ? bulk.refusals.map((r) => r.words) : undefined;
+    refused = bulk.refusals.length > 0 ? bulk.refusals.map((r) => ({ id: r.id, why: refusalWhy(r.words) })) : undefined;
   }
   req.session.findingsDone = { document: documentId, said, ...(refused === undefined ? {} : { refused }) };
   res.redirect(303, findingsHref(caseId, documentId));

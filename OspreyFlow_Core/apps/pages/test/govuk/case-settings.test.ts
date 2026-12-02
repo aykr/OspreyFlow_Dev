@@ -31,6 +31,7 @@ import { FROM_THE_DATASET, LEVEL_WORDS, datasetLabel, domainLabels } from "@ospr
 import { createApp } from "../../server/app.js";
 import type { IdentityProvider } from "../../server/identity.js";
 import { PAGES } from "../../server/pageList.js";
+import { partHrefs } from "../support/caseParts.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { ACCESS_REQUIRED, DATASET_REQUIRED, SETTINGS_CENSUS, SETTINGS_WORDS, settingsHref, settingsView } from "../../server/views/caseSettingsWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
@@ -272,7 +273,7 @@ function domainsProblems(html: string, labels: string): string[] {
   if (part === "") return ["no part headed Domain models"];
   const found: string[] = [];
   const paragraphs = [...part.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].map((m) => tidy(unescape(textOf(m[1] as string))));
-  if (JSON.stringify(paragraphs) !== JSON.stringify([labels, FROM_THE_DATASET])) found.push(`the domains' part says ${JSON.stringify(paragraphs)}`);
+  if (JSON.stringify(paragraphs) !== JSON.stringify([labels, SETTINGS_WORDS.domainsFrom])) found.push(`the domains' part says ${JSON.stringify(paragraphs)}`);
   return found;
 }
 
@@ -325,15 +326,14 @@ function stopsProblems(html: string, expected: string[]): string[] {
 /** The case's page links to its settings page, as a stop after its drawing boards' link and the three that follow it. */
 function linkProblems(casePage: string, id: string): string[] {
   const stops = focusable(casePage);
-  // After the drawing boards': the timeline's (slice GG3c), then Explore's and Find connections' (slice GG4g), then the settings'.
-  const timeline = stops.findIndex((s) => s.href === `/cases/timeline?case=${id}`);
+  // With the case's facts, after the contents' last link (the saved views'), then every page the case has (slice C1).
+  const contentsEnd = stops.findIndex((s) => s.href === "#saved-views");
   const settings = stops.findIndex((s) => s.href === settingsOf(id));
   if (settings === -1) return ["the case's page has no stop that links to its settings page"];
   const found: string[] = [];
   if (stops[settings]?.text !== SETTINGS_WORDS.link) found.push(`the settings link says ${JSON.stringify(stops[settings]?.text)}`);
-  const between = stops.slice(timeline + 1, settings).map((s) => s.href);
-  if (timeline === -1 || JSON.stringify(between) !== JSON.stringify([`/cases/explore?case=${id}`, `/cases/connections?case=${id}`])) {
-    found.push("the settings link is not the stop after the timeline's, Explore's and Find connections' links");
+  if (contentsEnd === -1 || settings !== contentsEnd + 1 || stops[settings + 1]?.href !== partHrefs(id, PAGES)[0]) {
+    found.push("the settings link is not the stop after the contents and before the case's pages");
   }
   return found;
 }
@@ -439,7 +439,9 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
     expect(domainsProblems(harbour.text, domainLabels(["fibo"]))).toEqual([]);
     const composite = await getAs(w, s, settingsOf("c-composite"));
     expect(domainsProblems(composite.text, domainLabels([]))).toEqual([]);
-    expect(FROM_THE_DATASET).toBe("These come from the dataset's domain model, and change there, in the Ingest Studio.");
+    // Slice C4 (REQ-050): the page says the glossary's "Load data", not the shared sentence's "Ingest Studio".
+    expect(SETTINGS_WORDS.domainsFrom).toBe("These come from the dataset's domain model, and change there, in Load data.");
+    expect(FROM_THE_DATASET).toContain("Ingest Studio");
     for (const page of [harbour.text, composite.text]) expect(controlProblems(page)).toEqual([]);
   });
 
@@ -643,7 +645,7 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
       // No unit line; the list's level not drawn; a row with no row header.
       expect(ok(real.replace(/<dt\b[^>]*>Everyone in your unit<\/dt>\s*<dd\b[^>]*>Viewer<\/dd>/, ""))).not.toEqual([]);
       expect(ok(real.replace(/<dt\b[^>]*>Your level<\/dt>\s*<dd\b[^>]*>Author<\/dd>/, ""))).not.toEqual([]);
-      expect(ok(real.replace('<th scope="row">', "<td>"))).not.toEqual([]);
+      expect(ok(real.replace(/<th scope="row"[^>]*>/, "<td>"))).not.toEqual([]);
       // The Viewer: the 403 drawn as a failure in place of their level, or someone else's grants drawn.
       expect(accessProblems(viewer, [`${SETTINGS_WORDS.yourLevel}: Viewer`], undefined)).toEqual([]);
       expect(accessProblems(viewer.replace(/<dl>[\s\S]*?<\/dl>/, `<p>${SETTINGS_WORDS.unreadable}</p>`), [`${SETTINGS_WORDS.yourLevel}: Viewer`], undefined)).not.toEqual([]);
@@ -660,7 +662,7 @@ describe("a case's settings and access on the GOV.UK tree (GR1f1)", () => {
       expect(datasetsProblems(noRight.replace(SETTINGS_WORDS.noDatasets, "None"), [])).not.toEqual([]);
       // The domains' sentence left out; a control offered.
       expect(domainsProblems(real, domainLabels(["fibo"]))).toEqual([]);
-      expect(domainsProblems(real.replace(FROM_THE_DATASET.replace(/'/g, "&#39;"), ""), domainLabels(["fibo"]))).not.toEqual([]);
+      expect(domainsProblems(real.replace(SETTINGS_WORDS.domainsFrom.replace(/'/g, "&#39;"), ""), domainLabels(["fibo"]))).not.toEqual([]);
       expect(controlProblems(real.replace("</h1>", '</h1><form method="post" action="/cases"><button>Change</button></form>'))).not.toEqual([]);
       expect(controlProblems(real.replace("</dl>", '</dl><select id="level"></select>'))).not.toEqual([]);
     });

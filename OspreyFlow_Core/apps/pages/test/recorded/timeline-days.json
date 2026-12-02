@@ -1,0 +1,52 @@
+{
+  "about": "A case's timeline for an analyst holding investigate: five events on two days in March 2026. Synthetic.",
+  "answers": [
+    {
+      "request": "POST /v1/analytics/histogram",
+      "status": 200,
+      "body": {
+        "bucketing": "fixed_interval",
+        "buckets": [
+          {
+            "start": "2026-03-02T00:00:00Z",
+            "end": "2026-03-03T00:00:00Z",
+            "weekday": null,
+            "hour": null,
+            "label": null,
+            "count": 3
+          },
+          {
+            "start": "2026-03-04T00:00:00Z",
+            "end": "2026-03-05T00:00:00Z",
+            "weekday": null,
+            "hour": null,
+            "label": null,
+            "count": 2
+          }
+        ],
+        "total": 5
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}

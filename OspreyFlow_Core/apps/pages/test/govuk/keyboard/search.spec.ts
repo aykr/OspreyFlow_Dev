@@ -49,9 +49,8 @@ test.describe("the case search page with scripts", () => {
       await page.getByRole("checkbox", { name: "Gate camera log (11)" }).focus();
       await page.keyboard.press("Space");
       await expect(page.getByRole("checkbox", { name: "Gate camera log (11)" })).toBeChecked();
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Tab");
+      // Each date's day, month and year (REQ-013), then the button.
+      for (let i = 0; i < 6 + 1; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Search" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.getByText("Found 11 results.")).toBeVisible();
@@ -86,9 +85,10 @@ test.describe("the case search page with scripts", () => {
   });
 });
 
-// GG2f1b (scenario GW136): an Editor's Add to the case's graph is a stop after its hit's row, and Enter adds the hit and opens the case's
-// live graph; a Viewer's results have no such stop (SP13 above).
-test("GS1: an Editor's Add to the case's graph is reached by Tab after its row, and Enter adds the hit and opens the live graph", async ({ page }) => {
+// GG2f1b (scenario GW136): an Editor's Add to the case's graph is a stop after its hit's row, and Enter adds the hit; the person stays on
+// the same search (REQ-069, 0.7.5), told what was added, and its link opens the case's live graph by Enter. A Viewer's results have no such
+// stop (SP13 above).
+test("GS1: an Editor's Add to the case's graph is reached by Tab after its row; Enter adds the hit, the search says so, and its link opens the live graph", async ({ page }) => {
   const added: string[] = [];
   await withSearch(
     assets,
@@ -101,6 +101,10 @@ test("GS1: an Editor's Add to the case's graph is reached by Tab after its row, 
       await page.getByRole("button", { name: "Search" }).focus();
       for (let i = 0; i < 5 && !(await first.evaluate((el) => el === document.activeElement)); i += 1) await page.keyboard.press("Tab");
       await expect(first).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/search\\?case=k-harbour&q=berth$`));
+      await expect(page.getByRole("alert")).toContainText("has been added to the case's graph.");
+      await page.getByRole("link", { name: "Open the case's graph" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-harbour$`));
       expect(added).toHaveLength(1);

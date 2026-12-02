@@ -1,0 +1,151 @@
+{
+  "about": "The same case's assessment for an Editor holding investigate alone: the lists and no form. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations/c-supply/judgements",
+      "status": 200,
+      "body": {
+        "judgements": [
+          {
+            "id": "j-supplied",
+            "investigation_id": "c-supply",
+            "statement": "Northgate supplied order 4471",
+            "probability_band": "likely",
+            "supporting": [
+              "n-supplier",
+              "n-order"
+            ],
+            "contradicting": [],
+            "resolved_citations": {},
+            "author": "acct-senior",
+            "author_name": "Sam Carter",
+            "created_at": "2026-11-02T09:00:00Z",
+            "flagged_for_review": false,
+            "flag_reason": null
+          },
+          {
+            "id": "j-diverted",
+            "investigation_id": "c-supply",
+            "statement": "Delivery 88 was diverted to depot 3",
+            "probability_band": "realistic possibility",
+            "supporting": [
+              "n-delivery"
+            ],
+            "contradicting": [],
+            "resolved_citations": {},
+            "author": "acct-senior",
+            "author_name": "Sam Carter",
+            "created_at": "2026-11-02T09:00:00Z",
+            "flagged_for_review": false,
+            "flag_reason": null
+          },
+          {
+            "id": "j-paid",
+            "investigation_id": "c-supply",
+            "statement": "The order was paid late",
+            "probability_band": "highly likely",
+            "supporting": [
+              "n-order"
+            ],
+            "contradicting": [],
+            "resolved_citations": {},
+            "author": "acct-senior",
+            "author_name": "Sam Carter",
+            "created_at": "2026-11-02T09:00:00Z",
+            "flagged_for_review": true,
+            "flag_reason": "a supporting item was corrected"
+          },
+          {
+            "id": "j-cancelled",
+            "investigation_id": "c-supply",
+            "statement": "The first order entry was cancelled",
+            "probability_band": "unlikely",
+            "supporting": [
+              "n-order-old"
+            ],
+            "contradicting": [],
+            "resolved_citations": {
+              "n-order-old": "n-order"
+            },
+            "author": "acct-senior",
+            "author_name": "Sam Carter",
+            "created_at": "2026-11-02T09:00:00Z",
+            "flagged_for_review": false,
+            "flag_reason": null
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-supply/gaps",
+      "status": 200,
+      "body": {
+        "gaps": [
+          {
+            "id": "g-signed",
+            "investigation_id": "c-supply",
+            "question": "Who signed for delivery 88?",
+            "raised_by": "acct-senior",
+            "raised_by_name": "Sam Carter",
+            "linked_entities": [
+              "n-delivery",
+              "n-depot"
+            ],
+            "status": "open",
+            "created_at": "2026-11-02T09:00:00Z"
+          },
+          {
+            "id": "g-held",
+            "investigation_id": "c-supply",
+            "question": "Which depot holds order 4471?",
+            "raised_by": "acct-senior",
+            "raised_by_name": "Sam Carter",
+            "linked_entities": [],
+            "status": "tasked",
+            "created_at": "2026-11-02T09:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-supply/assumptions",
+      "status": 200,
+      "body": {
+        "assumptions": [
+          {
+            "id": "a-ledger",
+            "investigation_id": "c-supply",
+            "statement": "The supplier's ledger is complete",
+            "if_false_impact": "Order totals are understated",
+            "linked_judgements": [
+              "j-supplied",
+              "j-diverted"
+            ],
+            "created_at": "2026-11-02T09:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}

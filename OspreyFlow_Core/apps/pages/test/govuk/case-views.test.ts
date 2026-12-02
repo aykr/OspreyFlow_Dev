@@ -36,6 +36,7 @@ import { utcStampOf } from "@ospreyflow/glass-shared";
 
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
+import { partGroups, partHrefs } from "../support/caseParts.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { FILTER_REQUIRED, INPUT_CENSUS, VIEWS_CENSUS, VIEWS_REQUIRED, viewsPart } from "../../server/views/caseViewsWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
@@ -56,6 +57,8 @@ const viewHrefOf = (id: string, view: string): string => `/cases/views?case=${en
 const askAboutOf = (id: string, view: string): string => `/cases/ask?case=${encodeURIComponent(id)}&view=${encodeURIComponent(view)}`;
 /** GG4a's boards page of a case, in the same query form. */
 const boardsHrefOf = (id: string): string => `/cases/boards?case=${encodeURIComponent(id)}`;
+/** A view's places on a map (slice C2). */
+const mapOf = (id: string, view: string): string => `/cases/map?case=${encodeURIComponent(id)}&view=${encodeURIComponent(view)}`;
 
 // ------------------------------------------------------------------------------------------------ the world
 
@@ -425,32 +428,34 @@ const STOPS = [
   // The page's contents (slice GR1e, the saved views among them), the drawing boards and timeline links with the case's facts
   // (slices GG4a and GG3c), its settings (GR1f1) and the assessment's (slice AE1).
   "#about",
+  "#parts",
   "#brief",
   "#history",
   "#saved-views",
-  boardsHrefOf("c-harbour"),
-  "/cases/timeline?case=c-harbour",
-  "/cases/explore?case=c-harbour",
-  "/cases/connections?case=c-harbour",
-  // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
+  // The case's settings and access (slice GR1f1), with the case's facts; then every page the case has (slice C1).
   `${pageOf("c-harbour")}&settings=1`,
-  "/cases/assessment?case=c-harbour",
+  ...partHrefs("c-harbour", PAGES),
   viewHrefOf("c-harbour", "v-night"),
   // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
   askAboutOf("c-harbour", "v-night"),
+  mapOf("c-harbour", "v-night"),
   "Share with the case: Night berths",
   askingOf("c-harbour", "v-night"),
   viewHrefOf("c-harbour", "v-manifests"),
   askAboutOf("c-harbour", "v-manifests"),
+  mapOf("c-harbour", "v-manifests"),
   viewHrefOf("c-harbour", "v-spring"),
   askAboutOf("c-harbour", "v-spring"),
+  mapOf("c-harbour", "v-spring"),
   askingOf("c-harbour", "v-spring"),
   viewHrefOf("c-harbour", "v-ferry"),
   askAboutOf("c-harbour", "v-ferry"),
+  mapOf("c-harbour", "v-ferry"),
   "Share with the case: Ferry lens",
   askingOf("c-harbour", "v-ferry"),
   viewHrefOf("c-harbour", "v-annex"),
   askAboutOf("c-harbour", "v-annex"),
+  mapOf("c-harbour", "v-annex"),
   boardsHrefOf("c-harbour"),
   "name",
   "from-day",
@@ -945,32 +950,33 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "Sign out",
       "/account",
       "#about",
+      "#parts",
       "#brief",
       "#history",
       "#saved-views",
-      boardsHrefOf("c-harbour"),
-      "/cases/timeline?case=c-harbour",
-      "/cases/explore?case=c-harbour",
-      "/cases/connections?case=c-harbour",
-      // The case's settings and access (slice GR1f1), with the case's facts, after its boards.
       `${pageOf("c-harbour")}&settings=1`,
-      "/cases/assessment?case=c-harbour",
+      ...partHrefs("c-harbour", PAGES),
       viewHrefOf("c-harbour", "v-night"),
       // Slice GA1d: each row's link to the view's own conversation, first in its last cell.
       askAboutOf("c-harbour", "v-night"),
+      mapOf("c-harbour", "v-night"),
       "Share with the case: Night berths",
       askingOf("c-harbour", "v-night"),
       viewHrefOf("c-harbour", "v-manifests"),
       askAboutOf("c-harbour", "v-manifests"),
+      mapOf("c-harbour", "v-manifests"),
       viewHrefOf("c-harbour", "v-spring"),
       askAboutOf("c-harbour", "v-spring"),
+      mapOf("c-harbour", "v-spring"),
       askingOf("c-harbour", "v-spring"),
       viewHrefOf("c-harbour", "v-ferry"),
       askAboutOf("c-harbour", "v-ferry"),
+      mapOf("c-harbour", "v-ferry"),
       "Share with the case: Ferry lens",
       askingOf("c-harbour", "v-ferry"),
       viewHrefOf("c-harbour", "v-annex"),
       askAboutOf("c-harbour", "v-annex"),
+      mapOf("c-harbour", "v-annex"),
       boardsHrefOf("c-harbour"),
       "name",
       "from-day",
@@ -984,7 +990,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       "/",
       ...FOOTER_HREFS,
     ]);
-    expect(headings(mainOf(page.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, 3, 3, 2, 2, 3]);
+    expect(headings(mainOf(page.text)).map((h) => h.level)).toEqual([1, 2, 2, 2, ...Array<number>(partGroups("c-harbour", PAGES)).fill(3), 2, 3, 3, 2, 2, 3]);
     const asking = await getAs(w, askingOf("c-harbour", "v-night"));
     expect(structureProblems(asking.text)).toEqual([]);
     expect(scriptsOffProblems(asking.text)).toEqual([]);
@@ -999,17 +1005,19 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       const w = await world();
       const real = (await getAs(w, pageOf("c-harbour"))).text;
       expect(viewsProblems(real, "c-harbour", SENT)).toEqual([]);
-      const rowsOf = (html: string): string[] => [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(partOf(html))?.[1] ?? "").matchAll(/<tr>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+      const rowsOf = (html: string): string[] => [...(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(partOf(html))?.[1] ?? "").matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
       const rows = rowsOf(real);
       expect(rows).toHaveLength(5);
-      const withRows = (next: string[]): string => real.replace(rows.join("\n"), next.join("\n"));
+      // The run of rows as served, first row's start to last row's end (GOV.UK's table puts whitespace between them).
+      const run = real.slice(real.indexOf(rows[0] as string), real.indexOf(rows[rows.length - 1] as string) + (rows[rows.length - 1] as string).length);
+      const withRows = (next: string[]): string => real.replace(run, next.join("\n"));
       const plants: [string, string][] = [
         // Another's private view added by the page from another read: a real row renamed, put after the others.
         ["another's private view added", withRows([...rows, (rows[1] as string).replace("Shared manifests", "Blake&#39;s own notes")])],
         ["a row skipped", withRows([rows[0] as string, rows[2] as string, rows[3] as string, rows[4] as string])],
         ["the rows sorted by name", withRows([rows[4] as string, rows[3] as string, rows[0] as string, rows[1] as string, rows[2] as string])],
         ["`chosen` said as the view's size", real.replace("12 items you can see", "A view of 12 items")],
-        ["a shared view said as private", real.replace(/(Shared manifests<\/a><\/th><td>)Shared with the case/, "$1Only you")],
+        ["a shared view said as private", real.replace(/(Shared manifests<\/a><\/th>\s*<td\b[^>]*>\s*)Shared with the case/, "$1Only you")],
         ["the name not a link to the view's page", real.replace(/<a href="\/cases\/views\?case=c-harbour&amp;view=v-night">Night berths<\/a>/, "Night berths")],
         ["the view's link to the case's page", real.replace("/cases/views?case=c-harbour&amp;view=v-night", "/cases?case=c-harbour")],
       ];
@@ -1017,11 +1025,10 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
         expect(html, label).not.toBe(real);
         expect(viewsProblems(html, "c-harbour", SENT).length + neverProblems(html).length, label).toBeGreaterThan(0);
       }
-      for (const [from, to] of [
-        [">Annex drawing</a></th><td>Shared with the case</td><td><p>No items you can see</p>", ">Annex drawing</a></th><td>Shared with the case</td><td><p>No items you can see (2 hidden)</p>"],
-        [">Annex drawing</a></th><td>Shared with the case</td><td><p>No items you can see</p>", ">Annex drawing</a></th><td>Shared with the case</td><td><p>1 hidden item</p>"],
-      ]) {
-        const planted = real.replace(from as string, to as string);
+      // The Annex drawing's row, as GOV.UK's table draws it (slice C7): its "shows" cell's sentence changed in place.
+      const annex = /(>Annex drawing<\/a><\/th>\s*<td\b[^>]*>\s*Shared with the case\s*<\/td>\s*<td\b[^>]*>)<p>No items you can see<\/p>/;
+      for (const to of ["<p>No items you can see (2 hidden)</p>", "<p>1 hidden item</p>"]) {
+        const planted = real.replace(annex, `$1${to}`);
         expect(planted, to).not.toBe(real);
         expect(neverProblems(planted), to).not.toEqual([]);
       }
@@ -1062,8 +1069,8 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       expect(share).toContain('value="share"');
       const deleteLink = /<a href="\/cases\?case=c-harbour&amp;delete=v-night">[\s\S]*?<\/a>/.exec(real)?.[0] ?? "";
       expect(deleteLink).not.toBe("");
-      const manifestsCell = /(Shared manifests<\/a><\/th>(?:<td>[\s\S]*?<\/td>){3}<td>)/;
-      const springCell = /(Spring window<\/a><\/th>(?:<td>[\s\S]*?<\/td>){3}<td>)/;
+      const manifestsCell = /(Shared manifests<\/a><\/th>(?:\s*<td\b[^>]*>[\s\S]*?<\/td>){3}\s*<td\b[^>]*>)/;
+      const springCell = /(Spring window<\/a><\/th>(?:\s*<td\b[^>]*>[\s\S]*?<\/td>){3}\s*<td\b[^>]*>)/;
       const plants: [string, string][] = [
         ["share on another's view", real.replace(manifestsCell, `$1${share.replace(/v-night/g, "v-manifests")}`)],
         ["share on one's own shared view", real.replace(springCell, `$1${share.replace(/v-night/g, "v-spring")}`)],
@@ -1098,7 +1105,7 @@ describe("a case's saved views on the GOV.UK tree (scenario CS, rows CS45 to CS6
       expect(structureProblems(real.replace("<h3", "<h4").replace("</h3>", "</h4>"))).not.toEqual([]);
       // A form out of the tab order, or a stop moved: the stops' order is compared whole, as CS60 compares it.
       expect(stopsProblems(real)).toEqual([]);
-      expect(stopsProblems(real.replace('<button type="submit" class="btn">Share', '<button type="submit" class="btn" tabindex="-1">Share'))).not.toEqual([]);
+      expect(stopsProblems(real.replace(/<button type="submit"([^>]*>\s*Share with the case)/, '<button type="submit" tabindex="-1"$1'))).not.toEqual([]);
       const boardsLink = /<a href="\/cases\/boards[^>]*>See this case[^<]*<\/a>/.exec(real)?.[0] ?? "";
       expect(boardsLink).not.toBe("");
       expect(stopsProblems(real.replace(boardsLink, "").replace("</main>", `${boardsLink}</main>`))).not.toEqual([]);

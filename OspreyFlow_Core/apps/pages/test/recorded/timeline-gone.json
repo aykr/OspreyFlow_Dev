@@ -1,0 +1,33 @@
+{
+  "about": "The histogram route's 404 for a case the reader holds no level on. Synthetic.",
+  "answers": [
+    {
+      "request": "POST /v1/analytics/histogram",
+      "status": 404,
+      "body": {
+        "error": "investigation_not_found"
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}

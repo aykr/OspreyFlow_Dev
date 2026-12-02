@@ -1,0 +1,103 @@
+{#- The case's search panel (slice GG3a; scenario SP), read-only, drawn on the server and complete without a script. Moved from
+    `tree-govuk/` to the pack's components in 0.7.5 (batch 3).
+
+    The panel is PL8's frame with scripts off: the side frame in its normal state, the one `search` slot open, its header and its body,
+    and no control (the owner's ruling of 24 November 2026). The `data-panel-*` hooks are the ones PL8's attach function reads
+    (`packages/glass-shared/src/layout/panelFrameAttach.ts`); `data-id` names the panel (ADR-152 decision 3). No frame is mounted
+    here. PL8 has no `search` panel yet (its side panels are `panelOrder.ts`'s four), so its fold, move and resize would do nothing for
+    this slot; whether `search` becomes one of them is open (scenario SP). There is no inline style.
+
+    The form is a GET to this page, so a search has an address; it holds no page number, so a changed search starts at the first page.
+    No field has a length limit: a query too long is refused by the Conduit in words, never cut by the browser. A refused search is said
+    in the pack's error summary above the form, each line a link to the part of the form it is about, which shows its own message. The
+    results are the pack's table with a caption, column headers and a row header for each result holding its name; that a result is
+    limited is said above the table. Nothing here counts, sorts or leaves a result out: the page draws what it is given, in the order
+    given. The words are `server/views/searchWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/dateInput.njk" import dateInput %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/inset.njk" import inset %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% block content %}
+<div data-panel-frame="side" data-panel-mode="normal">
+<section data-panel-slot="search" data-id="search" data-folded="false" aria-labelledby="search-heading">
+<div data-panel-header="search">
+<h1 id="search-heading">{{ words.title }}</h1>
+</div>
+<div data-panel-body="search">
+{#- REQ-028 and REQ-069: what an add from a hit did, said once at the top of the results it came from (in the page, over nothing),
+    by the hit's own name; an add taken is a success, announced as it arrives, with the link that opens the case's graph. -#}
+{#- One that could not be added is set apart as inset text, announced by its status: the pack's information banner is a landmark
+    of the same name as the layout's own, which a page may not repeat. -#}
+{% if seedSaid and seedSaid.added %}{% set saidHtml %}<p>{{ seedSaid.words }}</p><p><a href="{{ seedSaid.graph.href }}">{{ seedSaid.graph.text }}</a></p>{% endset %}
+{{ notification({ kind: "success", title: seedSaid.title, html: saidHtml }) }}
+{% elif seedSaid %}{% set saidHtml %}<p role="status"><strong>{{ seedSaid.title }}.</strong> {{ seedSaid.words }}</p>{% endset %}
+{{ inset({ html: saidHtml }) }}
+{% endif %}
+{% if view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% elif view.kind == "needsRight" %}
+{#- REQ-044: the right in words and whom to ask; no form, since no search can be run without it. -#}
+{{ problem({ happened: view.happened, todo: view.todo }) }}
+{% else %}
+{% if view.kind == "refused" %}
+{% set summary = [] %}{% for error in view.errors %}{% set summary = (summary.push({ text: error.message, href: "#" + error.field }), summary) %}{% endfor %}
+{{ errorSummary({ title: words.problem, errors: summary }) }}
+{% endif %}
+<p>{{ words.lede }}</p>
+<form method="get" action="/cases/search">
+<input type="hidden" name="case" value="{{ form.caseId }}">
+{#- REQ-068: no list under the box: the page offers none, and the browser is asked to offer none of its remembered entries, whose
+    choosing would fill the box and search nothing. Enter in the box is the form's one button, Search. -#}
+{{ textField({ name: "q", id: "search-words", label: words.words, value: form.q, error: form.errors["search-words"], autocomplete: "off" }) }}
+{% if form.groups.length %}
+{% set groupItems = [] %}{% for option in form.groups %}{% set groupItems = (groupItems.push({ value: option.value, text: option.label, checked: option.checked }), groupItems) %}{% endfor %}
+{{ radios({ name: "group", id: "search-group", legend: words.group, items: groupItems, error: form.errors["search-group"] }) }}
+{% endif %}
+{% if form.datasets.length %}
+{% set datasetItems = [] %}{% for option in form.datasets %}{% set datasetItems = (datasetItems.push({ value: option.value, text: option.label, checked: option.checked }), datasetItems) %}{% endfor %}
+{{ checkboxes({ name: "dataset", id: "search-datasets", legend: words.datasets, items: datasetItems, error: form.errors["search-datasets"] }) }}
+{% endif %}
+{{ dateInput({ id: "search-from", namePrefix: "from", legend: words.from, hint: words.dateHint, day: form.from.day, month: form.from.month, year: form.from.year, error: form.errors["search-from-day"] }) }}
+{{ dateInput({ id: "search-to", namePrefix: "to", legend: words.to, hint: words.dateHint, day: form.to.day, month: form.to.month, year: form.to.year, error: form.errors["search-to-day"] }) }}
+{{ button({ text: words.search }) }}
+</form>
+{% if view.kind == "unreadable" %}
+<p role="alert">{{ words.unreadable }}</p>
+{% elif view.kind == "results" %}
+<h2>{{ words.results }}</h2>
+{% if view.limited %}<p class="search-limited">{{ view.limited }}</p>
+{% endif %}<p>{{ view.summary }}</p>
+{% if view.dated %}<p>{{ view.dated }}</p>
+{% endif %}{% if view.nothing %}{{ emptyState({ text: view.nothing, next: { text: words.again, href: view.again } }) }}
+{% else %}
+{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}
+{% for row in view.rows %}
+{% set nameCell %}{{ row.name }}{% if view.add %}<form method="post" action="{{ view.add.action }}" class="search-add"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="node" value="{{ row.node }}">{{ button({ text: seed.add, kind: "secondary", attributes: { "aria-label": seed.addLabel(row.name) } }) }}</form>{% endif %}{% endset %}
+{% set passageCell %}{% if row.passage.length %}{% for part in row.passage %}{% if part.match %}<mark>{{ part.text }}</mark>{% else %}{{ part.text }}{% endif %}{% endfor %}{% else %}{{ words.noPassage }}{% endif %}{% if pagePaths and pagePaths.has("/cases/dossier") %}<p><a href="/cases/dossier?case={{ form.caseId | urlencode }}&amp;node={{ row.node | urlencode }}">{{ words.dossier(row.name) }}</a></p>{% endif %}{% endset %}
+{% set datasetsCell %}{% if row.datasets.length %}<ul>{% for dataset in row.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>{% else %}{{ words.noDatasets }}{% endif %}{% endset %}
+{% set rows = (rows.push([{ html: nameCell }, { text: row.type }, { text: row.why }, { html: passageCell }, { text: row.date }, { html: datasetsCell }]), rows) %}
+{% endfor %}
+{{ table({ caption: view.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% endif %}{% if view.previous or view.next %}<nav aria-label="{{ words.pages }}">
+<p>{{ view.page }}</p>
+{% if view.previous %}<p><a href="{{ view.previous }}" rel="prev">{{ words.previous }}</a></p>
+{% endif %}{% if view.next %}<p><a href="{{ view.next }}" rel="next">{{ words.next }}</a></p>
+{% endif %}</nav>
+{% endif %}
+{% endif %}
+{% endif %}
+</div>
+</section>
+</div>
+<p><a href="{{ caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

@@ -67,9 +67,9 @@ test.describe("the reader page with scripts switched off", () => {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Add a file to the case");
       expect(await namedTabOrder(page)).toEqual(ADD_TAB_ORDER);
       // The marking by Space, the legal basis by typing, the file chosen (a browser's own chooser, given its file), then Enter on Add the file.
-      await page.locator("#marking-1").focus();
+      await page.locator("#marking").focus();
       await page.keyboard.press("Space");
-      await expect(page.locator("#marking-1")).toBeChecked();
+      await expect(page.locator("#marking")).toBeChecked();
       await page.locator("#legal-basis").focus();
       await page.keyboard.type("Synthetic: a made-up power, for this test alone");
       await page.locator("#file-to-add").setInputFiles({ name: "gate-photo.png", mimeType: "image/png", buffer: PNG });

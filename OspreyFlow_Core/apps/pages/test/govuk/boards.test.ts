@@ -45,6 +45,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { BOARDS_WORDS, CENSUS, MAY_BE_ABSENT, NOT_SENT, REQUIRED, boardHref, boardView, boardsHref, limitView, listView } from "../../server/views/boardsWords.js";
 import { CASES_WORDS } from "../../server/views/casesWords.js";
+import { casePartLinks } from "../../server/views/casePartsWords.js";
 import { refusalWords } from "../../server/views/studioWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
@@ -523,7 +524,7 @@ const callProblems = (made: string[], want: string[]): string[] => (JSON.stringi
 
 // ------------------------------------------------------------------------------------------------ the sources
 
-const SOURCES = ["server/boards.ts", "server/views/boardsWords.ts", "server/views/boardPicture.ts", "tree-govuk/boards.njk", "tree-govuk/board-picture.njk"];
+const SOURCES = ["server/boards.ts", "server/views/boardsWords.ts", "server/views/boardPicture.ts", "views/boards.njk", "tree-govuk/boards/promote.njk", "views/boards/list.njk", "views/boards/board.njk", "views/boards/forms.njk", "views/boards/pages.njk", "views/board-picture.njk"];
 const sourcesOfThePage = (): { name: string; text: string }[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 /** The page does not choose what is drawn: no call in its code removes, cuts, sorts or turns a row round (decision 5). The census's own
@@ -763,9 +764,9 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(neverProblems(res.text)).toEqual([]);
     // The route's own count: the quay board has four drawn items, one hidden from Alex by its marking; three are said, never four.
     expect(tableCalled(res.text, BOARDS_WORDS.caption)?.rows.map((r) => r.cells[2])).toEqual(["3 drawn items", "0 drawn items", "1 drawn item"]);
-    expect([BOARDS_WORDS.shared, BOARDS_WORDS.private]).toEqual(["Shared with the case", "Only you"]);
+    expect([BOARDS_WORDS.shared, BOARDS_WORDS.private]).toEqual(["Visible to everyone in the case", "Visible only to you"]);
     // How a board began is not said: the route's `start` says only whether a reference the reader may see is on it (`Boards.wire`).
-    expect(BOARDS_WORDS.columns).toEqual(["Board", "Shared", "Drawn items", "Made"]);
+    expect(BOARDS_WORDS.columns).toEqual(["Board", "Who can see it", "Drawn items", "Made"]);
     expect(mainText(res.text)).not.toMatch(/From a selection|From a view|Blank/);
     // The way back is the case's own page.
     expect(focusable(res.text).map((s) => s.href)).toContain(`/cases?case=${CASE}`);
@@ -892,10 +893,17 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       expect(refusalProblems(res, unknown), query).toEqual([]);
       expect(calls(w.conduit), query).toEqual([]);
     }
-    // A reader without the right to investigate: the same page, for the list and for a board; and any other 4xx but a 401 and the cap's.
+    // A reader without the right to investigate: since 0.7.5 (batch 3, REQ-044; the F1 look's finding 3) the right is said, with whom to
+    // ask, and never the missing page; the route checks the right before the case, so a case that does not exist is told the same, and
+    // nothing more is asked (boards-rights.test.ts RR1 and RR2 hold the words). Any other 4xx but a 401 and the cap's stays the 404.
     const unrighted = await world({ rights: [] });
-    const unknown2 = await getAs(unrighted, NOWHERE);
-    for (const path of [listOf(), boardOfPath("b-quay")]) expect(refusalProblems(await getAs(unrighted, path), unknown2), path).toEqual([]);
+    for (const path of [listOf(), boardOfPath("b-quay"), listOf("c-no-such-case")]) {
+      unrighted.conduit.calls.splice(0);
+      const res = await getAs(unrighted, path);
+      expect(res.status, path).toBe(403);
+      expect(mainText(res.text), path).toContain("You need the right to investigate. Ask an administrator to give it to you.");
+      expect(calls(unrighted.conduit), path).toHaveLength(1);
+    }
     for (const status of [403, 404, 409, 422]) {
       const w3 = await world({ list_answer: { status, body: { detail: "refused" } }, board_answer: { status, body: { error: "not_the_boards_creator" } } });
       const unknown3 = await getAs(w3, NOWHERE);
@@ -971,7 +979,8 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
   it("BD9: the Conduit is asked as the person, each route exactly once per render, nothing of the browser's, no write, nothing unsigned", async () => {
     const w = await world();
     await getAs(w, listOf()).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x");
-    expect(callProblems(calls(w.conduit), [listCall(), "GET /v1/me/rights", ...FRAME_READS])).toEqual([]);
+    // The case's saved views, once, when the person may make a board (REQ-071, 0.7.5).
+    expect(callProblems(calls(w.conduit), [listCall(), "GET /v1/me/rights", `GET /v1/investigations/${CASE}/views`, ...FRAME_READS])).toEqual([]);
     w.conduit.calls.splice(0);
     await getAs(w, boardOfPath("b-quay")).set("Origin", "http://example.invalid");
     // Since GG4f1 a board also reads its matches, the case's drawn watches and the person's own id, once each, after the board.
@@ -1194,7 +1203,8 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(boardsHref(CASE)).toBe(listOf());
     expect(boardHref(CASE, "b-quay")).toBe(boardOfPath("b-quay"));
     // The case's own page links to its boards (Scenario CS's page; its own test pins the stops).
-    expect(read(PAGES_DIR, "tree-govuk", "cases.njk")).toContain("{{ view.boards }}");
+    // Slice C1: the link is one of the case's pages, drawn from `casePartsWords.ts` and the pages served (`case-parts.test.ts`).
+    expect(casePartLinks(CASE, new Set(["/cases/boards"])).flatMap((g) => g.links)).toEqual([expect.objectContaining({ href: boardsHref(CASE), text: "Drawing boards in this case" })]);
     expect(CASES_WORDS.boards).toBe("Drawing boards in this case");
     const sources = sourcesOfThePage();
     for (const s of sources) expect([...withoutComments(s.text).matchAll(new RegExp(AMERICAN.source, "gi"))].map((m) => m[0]), s.name).toEqual([]);
@@ -1212,17 +1222,19 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       const real = (await getAs(w, listOf())).text;
       expect(listProblems(real, w, ALEXS)).toEqual([]);
       expect(structureProblems(real)).toEqual([]);
-      const rowsOf = (html: string): string[] => [...(/<tbody>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? "").matchAll(/<tr>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+      const rowsOf = (html: string): string[] => [...(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? "").matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
       const rows = rowsOf(real);
       expect(rows).toHaveLength(3);
-      const withRows = (next: string[]): string => real.replace(rows.join("\n"), next.join("\n"));
+      // The table's body as served (the pack's table puts its own spacing between rows), with the rows given in its place.
+      const body = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(real)?.[1] as string;
+      const withRows = (next: string[]): string => real.replace(body, next.join("\n"));
       const plants: [string, string][] = [
         // The page counting the opened board's nodes (five: three drawn, two loaded) in place of the route's `drawn`.
         ["the opened board's nodes counted in place of drawn", real.replace(">3 drawn items<", ">5 drawn items<")],
         ["a board added from a second read", withRows([...rows, (rows[0] as string).replace("Quay sketch", "Blake&#39;s private board")])],
         ["a row skipped", withRows([rows[0] as string, rows[2] as string])],
         ["the rows sorted by name", withRows([rows[1] as string, rows[2] as string, rows[0] as string])],
-        ["shared said in other words", real.replace(">Shared with the case<", ">Shared<")],
+        ["shared said in other words", real.replace(">Visible to everyone in the case<", ">Shared<")],
         ["headings with no rows", withRows([])],
       ];
       for (const [label, html] of plants) {
@@ -1236,12 +1248,12 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       const real = (await getAs(w, boardOfPath("b-quay"))).text;
       expect(boardProblems(real, w, "b-quay")).toEqual([]);
       expect(boardProblems(real.replace(">A11 (5x5x5)<", "><"), w, "b-quay")).not.toEqual([]);
-      expect(boardProblems(real.replace(/(Unknown male “Tall”[\s\S]*?<td>Person<\/td><td>)OFFICIAL/, "$1"), w, "b-quay")).not.toEqual([]);
+      expect(boardProblems(real.replace(/(Unknown male “Tall”[\s\S]*?<td\b[^>]*>Person<\/td>\s*<td\b[^>]*>)OFFICIAL/, "$1"), w, "b-quay")).not.toEqual([]);
       // A link's end looked up outside the route's items: the end said by an identifier, or as unknown.
-      expect(boardProblems(real.replace(/(<td>KNOWS<\/td><td>Unknown male “Tall”<\/td><td>)Rowan Hale/, "$1n-owner"), w, "b-quay")).not.toEqual([]);
-      expect(boardProblems(real.replace(/(<td>KNOWS<\/td><td>Unknown male “Tall”<\/td><td>)Rowan Hale/, "$1An item you cannot see"), w, "b-quay")).not.toEqual([]);
+      expect(boardProblems(real.replace(/(<td\b[^>]*>KNOWS<\/td>\s*<td\b[^>]*>Unknown male “Tall”<\/td>\s*<td\b[^>]*>)Rowan Hale/, "$1n-owner"), w, "b-quay")).not.toEqual([]);
+      expect(boardProblems(real.replace(/(<td\b[^>]*>KNOWS<\/td>\s*<td\b[^>]*>Unknown male “Tall”<\/td>\s*<td\b[^>]*>)Rowan Hale/, "$1An item you cannot see"), w, "b-quay")).not.toEqual([]);
       // A link drawn twice.
-      const linkRow = /<tr><th scope="row">Seen with<\/th>[\s\S]*?<\/tr>/.exec(real)?.[0] as string;
+      const linkRow = /<tr\b[^>]*>\s*<th scope="row"[^>]*>Seen with<\/th>[\s\S]*?<\/tr>/.exec(real)?.[0] as string;
       expect(linkRow).toBeDefined();
       expect(boardProblems(real.replace(linkRow, `${linkRow}\n${linkRow}`), w, "b-quay")).not.toEqual([]);
       // A hidden item said, as a count, a row or a line.
@@ -1266,12 +1278,12 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       const w = await sourceWorld();
       const real = (await getAs(w, boardOfPath("b-sources"))).text;
       expect(sourceProblems(real)).toEqual([]);
-      const inCell = (said: string): string => real.replace("<td>OFFICIAL</td>", `<td>${said}</td>`);
+      const inCell = (said: string): string => real.replace('<td class="govuk-table__cell">OFFICIAL</td>', `<td class="govuk-table__cell">${said}</td>`);
       for (const value of NOTES_AND_DOCUMENTS) expect(sourceProblems(inCell(value)), value).toContain(`the page holds ${JSON.stringify(value)}`);
       // Anywhere in the whole HTML, not only in a table: a title, an attribute.
       expect(sourceProblems(real.replace("<table", '<table data-from="doc-pilot-log"'))).toContain('the page holds "doc-pilot-log"');
       for (const said of ["No note given", "Source note", "A dataset this case reads"]) expect(sourceProblems(inCell(said)), said).not.toEqual([]);
-      const header = real.replace('<th scope="col">Grading</th>', '<th scope="col">Grading</th><th scope="col">Source note</th>');
+      const header = real.replace('<th scope="col" class="govuk-table__header">Grading</th>', '<th scope="col" class="govuk-table__header">Grading</th><th scope="col">Source note</th>');
       expect(header).not.toBe(real);
       expect(sourceProblems(header)).toContain('the table "Drawn items on this board" says "Source"');
       expect(sourceProblems(real.replace(`>${BOARDS_WORDS.linksCaption}</caption>`, ">Links</caption>"))).not.toEqual([]);
@@ -1357,8 +1369,8 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       const planted = (name: string, change: (text: string) => string): { name: string; text: string }[] => sources.map((s) => (s.name === name ? { ...s, text: change(s.text) } : s));
       expect(choosingProblems(planted("server/views/boardsWords.ts", (t) => `${t}\nconst x = [].sort();\n`))).not.toEqual([]);
       expect(choosingProblems(planted("server/views/boardsWords.ts", (t) => `${t}\nconst y = [1].slice(0, 1);\n`))).not.toEqual([]);
-      expect(choosingProblems(planted("tree-govuk/boards.njk", (t) => t.replace("in view.rows %}", 'in view.rows | sort(attribute="name") %}')))).not.toEqual([]);
-      expect(choosingProblems(planted("tree-govuk/boards.njk", (t) => t.replace("in view.links %}", 'in view.links | reject("odd") %}')))).not.toEqual([]);
+      expect(choosingProblems(planted("views/boards/list.njk", (t) => t.replace("in view.rows %}", 'in view.rows | sort(attribute="name") %}')))).not.toEqual([]);
+      expect(choosingProblems(planted("views/boards/board.njk", (t) => t.replace("in view.links %}", 'in view.links | reject("odd") %}')))).not.toEqual([]);
     });
 
     it("BD17: the fixture Conduit refuses what the real routes refuse, in their order", async () => {
@@ -1377,8 +1389,9 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
       // A route the real Conduit serves and the fixture does not model: never a 404 the real router would not give.
       // Drawing's routes are modelled since GG4d: a GET of the items route is the real router's 405, never a 404.
       expect(await ask(`${base}/b-quay/items`, as)).toEqual({ status: 405, body: { detail: "Method Not Allowed" } });
-      // The matches and the drawn watches are modelled since GG4f1; the case's views and brief are not.
-      expect((await ask(`/v1/investigations/${CASE}/views`, as)).status).toBe(500);
+      // The matches and the drawn watches are modelled since GG4f1, and the list of the case's views since REQ-071 (0.7.5); saving a
+      // view and the brief are not.
+      expect((await ask(`/v1/investigations/${CASE}/views`, { method: "POST", ...as })).status).toBe(500);
       expect((await ask(`/v1/investigations/${CASE}/brief`, as)).status).toBe(500);
       expect(await ask("/v1/boards", as)).toEqual({ status: 404, body: { detail: "Not Found" } });
       // The right is checked before the case's gate and the board, as the route-level dependency runs first.

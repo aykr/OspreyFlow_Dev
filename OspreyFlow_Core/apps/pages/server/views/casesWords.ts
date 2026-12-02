@@ -31,7 +31,9 @@ export { utcStampOf };
 
 export const CASES_WORDS = {
   listTitle: "Your cases",
-  lede: "The cases you hold a level on.",
+  lede: "The cases you hold a level on. Open a case to work on it: its name takes you to its page.",
+  // REQ-064 (slice C3): beside the name of the case the person last opened.
+  lastOpened: "You last opened this case",
   caption: "Your cases",
   columns: ["Case", "Your level", "Domains", "Datasets", "Made"],
   closed: "You closed this case's tab",
@@ -58,6 +60,7 @@ export const CASES_WORDS = {
   // The case page's parts, in order: each an address on the page (its heading's id) and the words of its link.
   contents: [
     { href: "#about", text: "About this case" },
+    { href: "#parts", text: "What you can do in this case" },
     { href: "#brief", text: "Brief" },
     { href: "#history", text: "History" },
     { href: "#saved-views", text: "Saved views" },
@@ -95,7 +98,7 @@ export const CASES_WORDS = {
   caseName: "Case name",
   caseNameHint: `Left empty, the case is called ${UNTITLED_CASE}.`,
   dataQuestion: "What data does this case read?",
-  makeNew: "Make a new dataset — empty, loaded in the Ingest Studio",
+  makeNew: "Make a new dataset — empty, loaded in Load data",
   useExisting: "Use an existing dataset…",
   newDatasetName: "Name of the new dataset",
   newDatasetHint: "Left empty, it takes the case's name.",
@@ -114,8 +117,8 @@ export const CASES_WORDS = {
   // The owner's ruling: a lost or failed answer says nothing was made. The list of cases is linked under it.
   notMade: "The case could not be made just now. Nothing was made. Try again in a few minutes.",
   bannerTitle: "Success",
-  caseMade: "Case made. Its data is loaded in the Ingest Studio",
-  openStudio: "Open the Ingest Studio",
+  caseMade: "Case made. Its data is loaded in Load data",
+  openStudio: "Open Load data for this case",
 } as const;
 
 /** The address of the New case form, and where it posts (one page is one row in a tree: `pages.ts`). */

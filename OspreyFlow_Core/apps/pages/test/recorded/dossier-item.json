@@ -1,0 +1,83 @@
+{
+  "about": "One item's documents (the dossier, slice DS) in the answer shape proposed for the new read path GET /v1/investigations/{case}/nodes/{node}/documents (listed for the security batch with A12). Two documents mention the item: the first twice (one mention confirmed by a person, one suggested by a model) with another item's words between, the second once and with no title. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations/c-quay/nodes/n-crane/documents",
+      "status": 200,
+      "body": {
+        "node": {
+          "id": "n-crane",
+          "label": "Quay crane 4",
+          "entity_type": "Asset"
+        },
+        "sources_withheld": false,
+        "documents": [
+          {
+            "document_id": "doc-log",
+            "title": "Harbour log, 3 March",
+            "text": "Night shift began at 22:00. Quay crane 4 lifted two containers for the Marlin Star. The foreman logged the lifts at 23:10 and said Quay crane 4 would stand idle until dawn.",
+            "spans": [
+              {
+                "start": 28,
+                "end": 40,
+                "node_id": "n-crane",
+                "entity_type": "Asset",
+                "provenance_state": "asserted"
+              },
+              {
+                "start": 71,
+                "end": 82,
+                "node_id": "n-marlin",
+                "entity_type": "Vessel",
+                "provenance_state": "asserted"
+              },
+              {
+                "start": 131,
+                "end": 143,
+                "node_id": "n-crane",
+                "entity_type": "Asset",
+                "provenance_state": "inferred"
+              }
+            ]
+          },
+          {
+            "document_id": "doc-note",
+            "title": null,
+            "text": "Ask the gate whether Quay crane 4 was booked.",
+            "spans": [
+              {
+                "start": 21,
+                "end": 33,
+                "node_id": "n-crane",
+                "entity_type": "Asset",
+                "provenance_state": "asserted"
+              }
+            ]
+          }
+        ],
+        "more": 0
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{#- A case's timeline (slice GG3c; scenario TL; FUNCTIONS row `timeline-playback`; spec/02 section 2.0f), read-only, drawn on the
+    server and complete without a script, on the pack's components (0.7.5 batch 3, slice T1). The title is the one heading of the first
+    level; then that times are UTC, the two views (the current one not a link), the window of dates, and one of: the count over time (how
+    it was counted, the total, a plain SVG chart of upright bars on a time axis, that periods with no events are not listed, and the table
+    of the same figures), the weekday and hour grid (the total, a plain SVG grid of 168 cells and the table of the same figures, Monday
+    first), or, for a case with no events, where its datasets' events are (each case named a link to it) or that it has none, with the
+    next step (REQ-040). Each chart is role img, named by its own title and description, drawn with rect and text alone, each rect's place
+    and size its geometry attributes and its look a class: no style attribute, script, library or outside address. Nothing is drawn that
+    the route did not send, in any order but the route's. GG3h's window of dates is a GET form of two plain date boxes and Show, with no
+    script: a wrong window is said in the error summary, linked to the field it is about, and at that field (REQ-008). A refusal for want
+    of a right says which right (REQ-044). The words are `server/views/timelineWords.ts`'s.
+
+    The error summary is wrapped in a block that takes the focus as the page arrives: the pack's error summary moves the focus only with
+    its script, which these pages do not load. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% block content %}
+{% if view.kind == "timeline" %}
+{% if view.window.refused %}<div tabindex="-1" autofocus data-part="window-problem">{{ errorSummary({ title: words.windowProblem, errors: [{ text: view.window.refused, href: "#timeline-window-" + view.window.field }] }) }}</div>{% endif %}
+<h1>{{ title }}</h1>
+<p>{{ words.utc }}</p>
+<nav aria-label="{{ words.views }}">
+<ul>
+{% for choice in view.views %}<li>{% if choice.href %}<a href="{{ choice.href }}">{{ choice.text }}</a>{% else %}<strong aria-current="page">{{ choice.text }}</strong>{% endif %}</li>
+{% endfor %}</ul>
+</nav>
+<form method="get" action="/cases/timeline" aria-labelledby="timeline-window-heading" novalidate>
+<h2 id="timeline-window-heading">{{ words.windowHeading }}</h2>
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="view" value="{{ view.window.view }}">
+{{ textField({ id: "timeline-window-from", name: "from", label: words.windowFrom, hint: words.windowHint, value: view.window.from, width: "short", attributes: { "aria-label": words.windowFrom },
+  error: view.window.refused if view.window.field == "from" else false }) }}
+{{ textField({ id: "timeline-window-to", name: "to", label: words.windowTo, value: view.window.to, width: "short", attributes: { "aria-label": words.windowTo },
+  error: view.window.refused if view.window.field == "to" else false }) }}
+{{ button({ text: words.windowShow }) }}
+</form>
+{% if view.window.said %}<p id="timeline-window-said">{{ view.window.said }}</p>
+<p><a href="{{ view.window.whole }}">{{ words.windowWhole }}</a> <a href="{{ view.window.light }}">{{ words.windowLight }}</a></p>{% endif %}
+{% set body = view.body %}
+{% if body.kind == "density" %}
+<h2 id="density">{{ words.densityHeading }}</h2>
+<p>{{ body.counted }}</p>
+<p>{{ body.total }}</p>
+<svg class="timeline-chart" role="img" aria-labelledby="density-title density-desc" viewBox="{{ body.chart.viewBox }}">
+<title id="density-title">{{ body.chart.title }}</title>
+<desc id="density-desc">{{ body.chart.desc }}</desc>
+{% for bar in body.chart.bars %}<rect class="timeline-chart__bar" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"><title>{{ bar.title }}</title></rect>
+{% endfor %}<text class="timeline-chart__axis" x="40" y="{{ body.chart.axisY }}">{{ body.chart.first }}</text>
+<text class="timeline-chart__axis timeline-chart__axis--end" x="{{ body.chart.axisRight }}" y="{{ body.chart.axisY }}">{{ body.chart.last }}</text>
+</svg>
+<p>{{ words.notListed }}</p>
+{% set head = [] %}{% for column in words.periodColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for row in body.rows %}{% set cells = [{ text: row.head }] %}{% for cell in row.cells %}{% set cells = (cells.push({ text: cell, numeric: true }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
+{{ table({ caption: words.densityCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% elif body.kind == "grid" %}
+<h2 id="grid">{{ words.gridHeading }}</h2>
+<p>{{ body.total }}</p>
+<svg class="timeline-grid" role="img" aria-labelledby="grid-title grid-desc" viewBox="{{ body.chart.viewBox }}">
+<title id="grid-title">{{ body.chart.title }}</title>
+<desc id="grid-desc">{{ body.chart.desc }}</desc>
+{% for hour in body.chart.hours %}<text class="timeline-grid__hour" x="{{ hour.x }}" y="16">{{ hour.text }}</text>
+{% endfor %}{% for day in body.chart.days %}<text class="timeline-grid__day" x="78" y="{{ day.y }}">{{ day.text }}</text>
+{% endfor %}{% for cell in body.chart.cells %}<rect class="timeline-grid__cell timeline-grid__cell--{{ cell.step }}" x="{{ cell.x }}" y="{{ cell.y }}" width="18" height="18"><title>{{ cell.title }}</title></rect>
+{% endfor %}</svg>
+{% set head = [] %}{% for column in words.gridColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for row in body.rows %}{% set cells = [{ text: row.head }] %}{% for cell in row.cells %}{% set cells = (cells.push({ text: cell, numeric: true }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
+{{ table({ caption: words.gridCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% elif body.kind == "elsewhere" %}
+<p>{{ body.lead }}{% for holder in body.cases %}<a href="{{ holder.href }}">{{ holder.name }}</a>{{ holder.after }}{% endfor %}</p>
+{% elif body.kind == "none" and body.sentence == words.noEvents %}
+{{ emptyState({ text: body.sentence, next: { text: words.noEventsNext, href: view.loadHref } }) }}
+{% elif body.kind == "none" %}
+{{ emptyState({ text: body.sentence }) }}
+{% endif %}
+<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "right" %}
+<h1>{{ title }}</h1>
+{{ problem(needed) }}
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ ended }}</p>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+<p><a href="{{ view.caseHref }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}

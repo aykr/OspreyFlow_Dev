@@ -34,8 +34,9 @@ async function walk(page: Page, base: string): Promise<void> {
   // The skip link first, to the main landmark.
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
-  // The view: its select holds the first view; its button sends the GET form.
-  await tabTo(page, page.getByLabel("Saved view"));
+  // The view (0.7.5 batch 3, slice A1: radios below seven views, REQ-006): Space chooses the first; its button sends the GET form.
+  await tabTo(page, page.locator("#evidence-view"));
+  await page.keyboard.press("Space");
   await tabTo(page, page.getByRole("button", { name: "Use this view" }));
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`${base}${ASSESSMENT_PATH}&view=v-orders`);
@@ -45,12 +46,12 @@ async function walk(page: Page, base: string): Promise<void> {
   const statement = page.locator("#judgement-statement");
   await tabTo(page, statement);
   await page.keyboard.type("Northgate restocked depot 3 weekly");
-  await tabTo(page, page.locator("#judgement-band-1"));
+  await tabTo(page, page.locator("#judgement-band"));
   await page.keyboard.press("Space");
-  await expect(page.locator("#judgement-band-1")).toBeChecked();
-  await tabTo(page, page.locator("#judgement-supporting-1"));
+  await expect(page.locator("#judgement-band")).toBeChecked();
+  await tabTo(page, page.locator("#judgement-supporting"));
   await page.keyboard.press("Space");
-  await expect(page.locator("#judgement-supporting-1")).toBeChecked();
+  await expect(page.locator("#judgement-supporting")).toBeChecked();
   await tabTo(page, page.getByRole("button", { name: "Save the judgement" }));
   await page.keyboard.press("Enter");
   await expect(page.getByText("The judgement is recorded.")).toBeVisible();
@@ -60,7 +61,7 @@ async function walk(page: Page, base: string): Promise<void> {
   await page.keyboard.press("Tab");
   await tabTo(page, page.locator("#gap-question"));
   await page.keyboard.type("Who audits the depot?");
-  await tabTo(page, page.locator("#gap-entities-1"));
+  await tabTo(page, page.locator("#gap-entities"));
   await page.keyboard.press("Space");
   await tabTo(page, page.getByRole("button", { name: "Save the gap" }));
   await page.keyboard.press("Enter");
@@ -73,7 +74,7 @@ async function walk(page: Page, base: string): Promise<void> {
   await page.keyboard.type("Deliveries are logged the same day");
   await tabTo(page, page.locator("#assumption-if-false"));
   await page.keyboard.type("The depot's stock is overstated");
-  await tabTo(page, page.locator("#assumption-judgements-1"));
+  await tabTo(page, page.locator("#assumption-judgements"));
   await page.keyboard.press("Space");
   await tabTo(page, page.getByRole("button", { name: "Save the assumption" }));
   await page.keyboard.press("Enter");
@@ -84,11 +85,13 @@ async function walk(page: Page, base: string): Promise<void> {
 /** The export (slice AE2; AS32): the view chosen by its button, a kind chosen by Space, Enter on Export, and the file downloaded. */
 async function exportByKeyboard(page: Page, base: string, kind: "A subgraph (JSON)" | "The assessment as a report (HTML)", ending: RegExp): Promise<void> {
   await openAssessment(page, base);
+  await tabTo(page, page.locator("#evidence-view"));
+  await page.keyboard.press("Space");
   await tabTo(page, page.getByRole("button", { name: "Use this view" }));
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(`${base}${ASSESSMENT_PATH}&view=v-orders`);
   const radio = page.getByRole("radio", { name: kind });
-  await tabTo(page, page.locator("#export-kind-1"));
+  await tabTo(page, page.locator("#export-kind"));
   if (kind !== "A subgraph (JSON)") await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Space");
   await expect(radio).toBeChecked();
@@ -103,9 +106,11 @@ async function exportByKeyboard(page: Page, base: string, kind: "A subgraph (JSO
 /** The override (AS32): the export blocked for the originator's sign-off, both fields typed, Enter on *Export with override*. */
 async function overrideByKeyboard(page: Page, base: string): Promise<void> {
   await openAssessment(page, base);
+  await tabTo(page, page.locator("#evidence-view"));
+  await page.keyboard.press("Space");
   await tabTo(page, page.getByRole("button", { name: "Use this view" }));
   await page.keyboard.press("Enter");
-  await tabTo(page, page.locator("#export-kind-1"));
+  await tabTo(page, page.locator("#export-kind"));
   await page.keyboard.press("Space");
   await tabTo(page, page.getByRole("button", { name: "Export", exact: true }));
   await page.keyboard.press("Enter");

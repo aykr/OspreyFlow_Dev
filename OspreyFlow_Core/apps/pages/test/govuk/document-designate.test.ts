@@ -29,6 +29,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { MARK_WORDS, placesIn } from "../../server/views/documentMarkWords.js";
+import { RIGHT_NEEDED_WORDS } from "../../server/views/rightNeededWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
@@ -119,14 +120,15 @@ describe("marking words in a document as an entity (scenario DR, GG3f1)", () => 
     const w = await signedIn();
     const form = await getAs(w, markOf("d-once"));
     expect(form.status).toBe(200);
-    expect(form.text).toContain('for="mark-type-1">A person</label>');
+    // The radios component's label (0.7.5 batch 3, slice D2): the first choice is named by the group's id.
+    expect(form.text).toMatch(/for="mark-type">\s*A person\s*<\/label>/);
     const res = await mark(w, "d-once", "Ada Volkov");
     expect(res.status).toBe(303);
     expect(res.headers["location"]).toBe(readerOf("d-once"));
     const at = ONCE.indexOf("Ada Volkov");
     expect(bodyProblems(w, [{ entity_type: "Person", text: "Ada Volkov", start: at, end: at + 10 }])).toEqual([]);
     const reader = await getAs(w, readerOf("d-once"));
-    expect(textOf(reader.text)).toContain("The words are marked as a Person.");
+    expect(textOf(reader.text)).toContain("The words are marked as a person.");
     expect(reader.text).toContain("<mark>Ada Volkov</mark>");
     expect(textOf((await getAs(w, readerOf("d-once"))).text)).not.toContain("The words are marked");
     // Planted: the body with a field of the page's own.
@@ -152,9 +154,10 @@ describe("marking words in a document as an entity (scenario DR, GG3f1)", () => 
     const res = await mark(w, "d-thrice", "Ada Volkov", "Person");
     expect(res.status).toBe(200);
     expect(textOf(res.text)).toContain("Those words are in the document 3 times. Choose the place you mean.");
-    const labels = [...res.text.matchAll(/for="mark-place-\d">([\s\S]*?)<\/label>/g)].map((m) => textOf(m[1] as string).replace(/\s+/g, " ").trim());
+    // The radios component's labels (slice D2): the first choice is named by the group's id, the words in quotation marks.
+    const labels = [...res.text.matchAll(/for="mark-place(?:-\d)?">([\s\S]*?)<\/label>/g)].map((m) => textOf(m[1] as string).replace(/\s+/g, " ").trim());
     expect(labels).toHaveLength(3);
-    expect(labels[1]).toContain("Later Ada Volkov signed for delivery 88");
+    expect(labels[1]).toContain("Later “Ada Volkov” signed for delivery 88");
     expect(posts(w.conduit.calls)).toEqual([]);
     const chosen = await postAs(w, "d-thrice", [["action", "mark-place"], ["words", "Ada Volkov"], ["type", "Person"], ["place", "2"]]);
     expect(chosen.status).toBe(303);
@@ -203,24 +206,26 @@ describe("marking words in a document as an entity (scenario DR, GG3f1)", () => 
   });
 
   it("DR43: access control, the write: no form for a Viewer or an Editor without the right; a hand post is the route's 403 in words", async () => {
+    // Since 0.7.5 (REQ-044, slice D2) the right not held is named, and the level is said apart from it, each a 403 (document-ux.test.ts DY3).
+    const said = { viewer: MARK_WORDS.editorOnly, noRight: RIGHT_NEEDED_WORDS.happened("extract_files", MARK_WORDS.rightDoing) } as Record<string, string>;
     for (const who of ["viewer", "noRight"] as Who[]) {
       const w = await signedIn(who);
       const form = await getAs(w, markOf("d-once"));
-      expect(form.status, who).toBe(200);
+      expect(form.status, who).toBe(403);
       expect(form.text, who).not.toContain('name="words"');
-      expect(textOf(form.text)).toContain(MARK_WORDS.cannot);
+      expect(textOf(form.text)).toContain(said[who]);
       const res = await mark(w, "d-once", "Ada Volkov");
       expect(posts(w.conduit.calls).map((c) => c.url), who).toEqual([designations("d-once")]);
       expect(res.status).toBe(403);
-      expect(textOf(res.text)).toContain(MARK_WORDS.cannot);
+      expect(textOf(res.text)).toContain(said[who]);
       expect(w.conduit.designations).toEqual([]);
     }
     // Planted: the form offered without the right (the same check, on the viewer's page with the form put in).
     const viewer = await signedIn("viewer");
     const page = (await getAs(viewer, markOf("d-once"))).text;
-    const offersForm = (html: string): boolean => /name="words"/.test(html) && !textOf(html).includes(MARK_WORDS.cannot);
+    const offersForm = (html: string): boolean => /name="words"/.test(html) && !textOf(html).includes(MARK_WORDS.editorOnly);
     expect(offersForm(page)).toBe(false);
-    expect(offersForm(page.replace(MARK_WORDS.cannot, '<textarea name="words"></textarea>'))).toBe(true);
+    expect(offersForm(page.replace(MARK_WORDS.editorOnly.replace(/'/g, "&#39;"), '<textarea name="words"></textarea>'))).toBe(true);
   });
 
   it("DR44: access control, the read: a document the reader may not see, another case's, a missing one, no level: the 404 page, page and post", async () => {

@@ -40,20 +40,38 @@
  * into the items drawn and the items loaded, by the route's own `drawn` list: each item is in exactly one of the two tables. Plain words,
  * British English.
  */
-import { STATUS_WORDS, addsInWords, startingTicks, utcStampOf } from "@ospreyflow/glass-shared";
+import { STATUS_WORDS, addsInWords, rightName, startingTicks, utcStampOf } from "@ospreyflow/glass-shared";
 
 import { BOARD_SURFACE_HEIGHT, boardPicture } from "./boardPicture.js";
 import type { BoardPicture, Place } from "./boardPicture.js";
+import { savedViewOf } from "./caseViewsWords.js";
 import { caseBoardsHref, caseHref } from "./casesWords.js";
+
+/** A right as the sentence "You need the right to …" says it (REQ-044): the boards' own rights in their own words, any other by the shared
+ * package's name for it. */
+const RIGHT_SAID: Readonly<Record<string, string>> = {
+  investigate: "investigate",
+  draw_on_boards: "draw on boards",
+  promote_to_dataset: "promote to a dataset",
+};
+const rightSaid = (right: string): string => RIGHT_SAID[right] ?? rightName(right).toLowerCase();
+
+/** A type of the model as a sentence says it (REQ-056): `Person` is "person", `BankAccount` and `bank_account` "bank account". */
+const typeSaid = (type: string): string =>
+  type
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replaceAll("_", " ")
+    .trim()
+    .toLowerCase();
 
 export const BOARDS_WORDS = {
   listTitle: "Drawing boards in this case",
   lede: "The drawing boards of this case you may see: your own, and those shared with the case. Nothing is drawn on this page.",
   caption: "Drawing boards in this case",
-  columns: ["Board", "Shared", "Drawn items", "Made"],
-  // The React board's words for whether a board is shared (`apps/workspace/src/boards/BoardEditor.tsx`).
-  shared: "Shared with the case",
-  private: "Only you",
+  columns: ["Board", "Who can see it", "Drawn items", "Made"],
+  // Who can see a board, stated on its own, apart from its name (0.7.5 batch 3, REQ-054).
+  shared: "Visible to everyone in the case",
+  private: "Visible only to you",
   drawnCount: (n: number): string => (n === 1 ? "1 drawn item" : `${n} drawn items`),
   // The React place's words (`apps/workspace/src/boards/BoardsPlace.tsx`).
   noBoards: "No boards in this case yet.",
@@ -61,7 +79,7 @@ export const BOARDS_WORDS = {
   // The picture above a board's tables (slice GG4e1): its accessible name, and what is said in its place past its limit.
   pictureName: "A picture of the board; the same items and links are in the tables below",
   pictureTooLarge: "This board is too large to draw here. Its items and links are all in the tables below.",
-  sharedLabel: "Shared",
+  sharedLabel: "Who can see it",
   made: "Made",
   drawnCaption: "Drawn items on this board",
   drawnColumns: ["Item", "Type", "Marking", "Grading", "Watched"],
@@ -98,13 +116,29 @@ export const BOARDS_WORDS = {
   // Making, sharing and deleting a board (slice GG4c; the owner's rulings of 26 November 2026). The field's label is the React place's.
   newTitle: "New drawing board",
   nameLabel: "Board name",
-  nameHint: "A new board starts blank.",
-  makeButton: "Make a blank board",
+  nameHint: "It is shown in this case's list of boards.",
+  makeButton: "Make the board",
+  // What a new board starts with (0.7.5 batch 3, REQ-071): a blank board or a saved view's items, one control (radios, or a select past
+  // six views: REQ-006). Who can see a new board, said on its own (REQ-054).
+  startLegend: "What the board starts with",
+  startHint: "A saved view's items are put on the board as loaded items: you draw beside them, and they are not changed.",
+  startBlank: "A blank board",
+  startFromView: (name: string): string => `The items in the saved view ${name}`,
+  noViews: "A new board starts blank: this case has no saved views to start one from.",
+  viewsUnread: "The case's saved views could not be read just now, so a new board starts blank.",
+  viewGone: "That saved view is no longer one you can see: choose another, or a blank board",
+  newVisible: "Only you can see a new board until you share it with the case.",
   errorTitle: "There is a problem",
   errorPrefix: "Error:",
   nameError: "Enter a board name of 1 to 200 characters",
   rightsUnread: "Whether you can make a board here could not be checked just now.",
   cannot: "You cannot make boards in this case",
+  // A refusal for want of a right or a level (0.7.5 batch 3, REQ-044): what is needed, in words, and whom to ask. Never the right's code.
+  cannotSee: "You cannot see this case's boards",
+  cannotPromote: "You cannot promote from this board",
+  needsRight: (right: string): string => `You need the right to ${rightSaid(right)}. Ask an administrator to give it to you.`,
+  needsRightToMake: (right: string): string => `To make a board here, you need the right to ${rightSaid(right)}. Ask an administrator to give it to you.`,
+  needsEditor: "You need the Editor level on this case. Ask the case's Author to give it to you.",
   shareTitle: "Share this board",
   // What the route says of a share (`share_board`); there is no unshare route, so the page says it cannot be undone.
   shareSentence: "Everyone on the case can then see this board, and what is on it at their own level. Sharing cannot be undone.",
@@ -130,8 +164,14 @@ export const BOARDS_WORDS = {
   withdraw: "Withdraw",
   chooseTypeTitle: "Add an item to this board",
   chooseTypeLede: "Choose what kind of item it is: the kinds are this case's model's.",
+  // REQ-042 (0.7.5 batch 3; awaiting research, RSQ-05): no page of this service proposes a type, so who keeps the types and how to ask.
+  anotherType: "Need another type? The types come from this case's dataset model, which a Data Engineer looks after. Ask a Data Engineer on your team to add the type you need. Until then, choose the nearest type and say what it is in its name and source note.",
+  anotherTypeLink: "Who the Data Engineer is, in Help",
+  anotherTypeHref: "/help#help-roles",
   newItemTitle: (type: string): string => `New ${type}`,
-  labelLabel: "What you call it",
+  // The naming question fits the type (REQ-056): "The person's name", never "What you call it".
+  labelLabel: (type: string): string => `The ${typeSaid(type)}'s name`,
+  needsTypedLabel: (type: string): string => `Enter the ${typeSaid(type)}'s name, in 1 to 200 characters`,
   markingLegend: "Handling marking",
   gradingLegend: (scheme: string): string => `Grading (${scheme})`,
   gradeParts: { source: "Source", intelligence: "Intelligence", handling: "Handling" },
@@ -202,13 +242,15 @@ export const BOARDS_WORDS = {
   watchedYours: "Yes: you are alerted when a load looks like it",
   watchedYes: "Yes",
   watchesUnread: "Whether items are watched could not be read just now.",
-  matchesTitle: "Looks like a loaded item",
-  looksLike: (drawn: string, loaded: string, why: string, score: number): string => `${drawn} looks like ${loaded} (${why}, ${Math.round(score * 100)}%)`,
+  // REQ-055 (0.7.5 batch 3): what "loaded" means, and that each is a suggestion, not a match, until someone decides.
+  matchesTitle: "Suggested matches in the case's data",
+  matchesLede: "Each is a suggestion, not a match: a drawn item on this board that may be the same as an item loaded into this case's data from its sources. Nothing changes until you decide.",
+  looksLike: (drawn: string, loaded: string, why: string, score: number): string => `${drawn} may be the same as ${loaded}, an item in the case's data (${why.replaceAll("_", " ")}, ${Math.round(score * 100)}%)`,
   suggested: "Suggested, not yet decided",
   sameLink: (drawn: string, loaded: string): string => `Same: ${drawn} is ${loaded}`,
   differentLink: (drawn: string, loaded: string): string => `Not the same: ${drawn} and ${loaded}`,
-  moreAlike: "More looked alike than are shown here.",
-  noneAlike: "Nothing drawn here looks like a loaded item.",
+  moreAlike: "More drawn items may match than are shown here.",
+  noneAlike: "No drawn item on this board looks like an item already in the case's data.",
   doesNothing: "A suggestion does nothing by itself. Same keeps a link in this case; nothing is merged.",
   matchesUnread: "The suggestions could not be read just now.",
   sameTitle: (drawn: string, loaded: string): string => `${drawn} is ${loaded}?`,
@@ -835,6 +877,30 @@ export function mayMakeBoards(body: unknown): boolean | undefined {
   return rights.includes("draw_on_boards") && rights.includes("investigate");
 }
 
+/** The first right a new board needs that the person's rights (`GET /v1/me/rights`) do not hold, for the sentence that says so (REQ-044);
+ * `undefined` when they hold both or the body is not the route's. */
+export function missingMakeRight(body: unknown): string | undefined {
+  if (!isObject(body) || !isTexts(body["rights"])) return undefined;
+  const rights: string[] = body["rights"];
+  return ["draw_on_boards", "investigate"].find((right) => !rights.includes(right));
+}
+
+/** The right a route's `403` says is wanting (`{"detail": {"error": "right_required", "right": <right>}}`), or `undefined` when the
+ * refusal is not for a right (a level, a creator, anything else). */
+export function rightRequired(body: unknown): string | undefined {
+  const detail = isObject(body) ? body["detail"] : undefined;
+  if (!isObject(detail) || detail["error"] !== "right_required") return undefined;
+  const right = detail["right"];
+  return typeof right === "string" && /^[a-z_]+$/.test(right) ? right : undefined;
+}
+
+/** A write the route refused for a right or the case's level (REQ-044): the page's title, with what is needed and whom to ask. A refusal
+ * that is not for a right is the case's level (the writes' only other `403` the page says: the creator's is the missing page's). */
+export function cannotView(title: string, body: unknown, toBoards: string): { kind: "cannot"; says: string; todo: string; toBoards: string } {
+  const right = rightRequired(body);
+  return { kind: "cannot", says: title, todo: right === undefined ? BOARDS_WORDS.needsEditor : BOARDS_WORDS.needsRight(right), toBoards };
+}
+
 /** A name the route takes (`BoardInput.name`: 1 to 200 characters, counted as the route counts them, by code point). */
 export function nameFits(name: string): boolean {
   const length = [...name].length;
@@ -846,6 +912,69 @@ export function refusesTheName(body: unknown): boolean {
   if (!isObject(body) || !Array.isArray(body["detail"])) return false;
   return (body["detail"] as unknown[]).some((problem) => isObject(problem) && JSON.stringify(problem["loc"]) === JSON.stringify(["body", "name"]));
 }
+
+/** A saved view a new board may start from: its id (sent back as the form's value, never shown) and its name. */
+export interface StartView {
+  id: string;
+  name: string;
+}
+
+/** Fewer choices than this are radios; this many or more, a select (REQ-006, the kit's own count). */
+const SHORT_LIST = 7;
+
+/**
+ * The case's saved views (`GET .../views`, `CaseView`), read as strictly as the case's page reads them (`savedViewOf`), each of this
+ * case: the choices a new board may start from, in the order sent. `undefined` when the answer is not the route's, so the form says the
+ * views could not be read rather than that there are none (rule 2).
+ */
+export function startViewsOf(caseId: string, body: unknown): StartView[] | undefined {
+  if (!Array.isArray(body)) return undefined;
+  const views: StartView[] = [];
+  for (const view of body as unknown[]) {
+    if (savedViewOf(caseId, view) === undefined || !isObject(view) || view["case_id"] !== caseId) return undefined;
+    views.push({ id: view["id"] as string, name: view["name"] as string });
+  }
+  return views;
+}
+
+type StartControl =
+  | { kind: "radios"; items: { value: string; text: string; checked: boolean }[]; error: string | undefined }
+  | { kind: "select"; items: { value: string; text: string; selected: boolean }[]; error: string | undefined }
+  | { kind: "none"; says: string };
+
+/** The new-board form as the template draws it (`views/boards-new.njk`). */
+export interface NewBoardForm {
+  action: string;
+  name: { value: string; error: string | undefined };
+  start: StartControl;
+  errors: { href: string; text: string }[];
+}
+
+/**
+ * The new-board form (REQ-071, REQ-005, REQ-008): its name and what it starts with, with what was typed and chosen kept and each problem
+ * on its own field and in the summary. `views` `undefined` is a list that could not be read: the form then makes a blank board, and says
+ * why. A view kept that is no longer offered is not chosen: a blank board is.
+ */
+export function newBoardForm(caseId: string, views: StartView[] | undefined, kept: { name: string; view: string }, problems: { name?: string; view?: string } = {}): NewBoardForm {
+  const chosen = views?.some((v) => v.id === kept.view) === true ? kept.view : "";
+  const choices = [{ value: "", text: BOARDS_WORDS.startBlank }, ...(views ?? []).map((v) => ({ value: v.id, text: BOARDS_WORDS.startFromView(v.name) }))];
+  const start: StartControl =
+    views === undefined
+      ? { kind: "none", says: BOARDS_WORDS.viewsUnread }
+      : views.length === 0
+        ? { kind: "none", says: BOARDS_WORDS.noViews }
+        : choices.length < SHORT_LIST
+          ? { kind: "radios", items: choices.map((c) => ({ ...c, checked: c.value === chosen })), error: problems.view }
+          : { kind: "select", items: choices.map((c) => ({ ...c, selected: c.value === chosen })), error: problems.view };
+  const errors = [
+    ...(problems.name !== undefined ? [{ href: "#board-name", text: problems.name }] : []),
+    ...(problems.view !== undefined ? [{ href: "#board-view", text: problems.view }] : []),
+  ];
+  return { action: boardsHref(caseId), name: { value: kept.name, error: problems.name }, start, errors };
+}
+
+/** Whether a make's 404 is the route's refusal of the view it named (`view_not_found`), said on the form's choice. */
+export const refusesTheView = (body: unknown): boolean => isObject(body) && body["error"] === "view_not_found";
 
 /** The id of the board a `201` says was made, read as strictly as any board of this case; `undefined` when it cannot be read. */
 export function madeBoardId(caseId: string, body: unknown): string | undefined {

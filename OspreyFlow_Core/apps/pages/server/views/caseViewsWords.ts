@@ -85,6 +85,9 @@ export const VIEWS_WORDS = {
   toCase: "Back to the case",
   // Slice GA1d: a link on each row to the view's own conversation on the Ask & Chat page.
   askAbout: "Ask about this view",
+  // Slice C2: a link on each row to the view's places on a map.
+  onMap: "Show",
+  onMapEnd: "on a map",
 } as const;
 
 /** Each model the saved views read: the fields they draw, the fields they use without showing, and the fields they leave out. */
@@ -126,6 +129,8 @@ export interface ViewRow {
   shared: boolean;
   /** Its own conversation on the Ask & Chat page (slice GA1d). */
   askAbout: string;
+  /** Its places on a map (slice C2): the map page needs a view, so each view links to it. */
+  map: string;
 }
 
 export interface ViewsPart {
@@ -202,6 +207,7 @@ function rowOf(caseId: string, me: string | undefined, body: unknown): ViewRow |
     askHref: askHref(caseId, id),
     shared,
     askAbout: askAboutHref(caseId, id),
+    map: `/cases/map?case=${encodeURIComponent(caseId)}&view=${encodeURIComponent(id)}`,
   };
 }
 

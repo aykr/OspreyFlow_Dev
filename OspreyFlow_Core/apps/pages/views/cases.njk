@@ -1,0 +1,152 @@
+{#- The reader's cases and one case's page with its brief, its history and its saved views (slices GR1a, GR1e and GR1d), New case
+    (slice GR1b) and the case's settings and access (slice GR1f1, `case-settings.njk`, linked from the case's facts; scenario CS), drawn on the server and complete without a script; moved to the pack's components in 0.7.5 batch 3 (slice C8). The list is a table with a caption, column headers (th,
+    scope col) and a row header for each case holding its name as a link; a case's page is its contents (links to its parts), its facts as
+    a description list with the link to its drawing boards after them (slice GG4a; the History part holds no link: CS25) and, for a
+    reader who holds `trace_ownership`, the link to its Ownership page (slice GG4h), its brief as
+    headings and an ordered list, its history as a table whose row header is each step's label, then its saved views (`case-views.njk`),
+    whose forms are the case's page's only ones but the layout's sign-out. A view's delete asks first, on a page of its own (`ask`).
+    The list holds no form, button or control: *New case* is a link drawn as a button, offered where the handler says so, and its form is
+    `new-case.njk`. A case just made says so in a notification banner, marked up as the GOV.UK Design System marks it up. Nothing counts:
+    the page draws what it is given, in the order given. The words are `server/views/casesWords.ts`'s and
+    `server/views/caseViewsWords.ts`'s. -#}
+{% from "ui/button.njk" import button %}
+{% from "ui/table.njk" import table %}
+{% extends "layout.njk" %}
+{#- *New case* on the list, or why it is not offered when that could not be read. -#}
+{% macro newCaseOffer(offered, unread, href, words) %}
+{% if offered %}
+{{ button({ text: words.newCase, href: href }) }}
+{% elif unread %}
+<p>{{ words.rightsUnread }}</p>
+{% endif %}
+{% endmacro %}
+{% block content %}
+{% if made %}
+<div role="alert" aria-labelledby="cases-banner-title">
+<h2 id="cases-banner-title">{{ words.bannerTitle }}</h2>
+<div><p>{{ words.caseMade }}</p>{% if made.studio %}<p><a href="{{ made.studio }}">{{ words.openStudio }}</a></p>{% endif %}</div>
+</div>
+{% endif %}
+{% if view.kind == "table" %}
+<h1>{{ words.listTitle }}</h1>
+<p>{{ words.lede }}</p>
+{{ newCaseOffer(offerNewCase, rightsUnread, newCaseHref, words) }}
+{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for row in view.rows %}
+{% set nameCell %}<a href="{{ row.href }}">{{ row.name }}</a>{% if lastHref and row.href == lastHref %} <p>{{ words.lastOpened }}</p>{% endif %}{% if row.closed %}<p>{{ words.closed }}</p>{% endif %}{% endset %}
+{% set datasetsCell %}{% if row.datasets.length %}<ul>{% for dataset in row.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>{% else %}{{ words.noDatasets }}{% endif %}{% endset %}
+{% set rows = (rows.push([{ html: nameCell }, { text: row.level }, { text: row.domains }, { html: datasetsCell }, { text: row.made }]), rows) %}
+{% endfor %}
+{{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "empty" %}
+<h1>{{ words.listTitle }}</h1>
+<p>{{ words.noCases }}</p>
+{{ newCaseOffer(offerNewCase, rightsUnread, newCaseHref, words) }}
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "case" %}
+<h1>{{ view.name }}</h1>
+{% if notice %}<p role="status">{{ notice }}</p>
+{% endif %}{% if form.problems.length or pageProblem %}<div role="alert" tabindex="-1" aria-labelledby="problem-title"><h2 id="problem-title">{{ viewsWords.problem }}</h2><ul>{% for p in form.problems %}<li><a href="{{ p.href }}">{{ p.text }}</a></li>{% endfor %}{% if pageProblem %}<li>{{ pageProblem }}</li>{% endif %}</ul></div>
+{% endif %}<nav aria-labelledby="contents-title">
+<h2 id="contents-title">{{ words.contentsTitle }}</h2>
+<ul>{% for part in words.contents %}<li><a href="{{ part.href }}">{{ part.text }}</a></li>{% endfor %}</ul>
+</nav>
+<h2 id="about">{{ words.about }}</h2>
+<dl>
+<dt>{{ words.level }}</dt><dd>{{ view.level }}</dd>
+<dt>{{ words.domains }}</dt><dd>{{ view.domains }}</dd>
+<dt>{{ words.datasets }}</dt><dd>{% if view.datasets.length %}{% for dataset in view.datasets %}{{ dataset }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}{{ words.noDatasets }}{% endif %}</dd>
+<dt>{{ words.made }}</dt><dd>{{ view.made }}</dd>
+</dl>
+{% if addFile %}<p><a href="{{ addFile }}">{{ addWords.link }}</a></p>
+{% endif %}<p><a href="{{ view.settings }}">{{ words.settings }}</a></p>
+<h2 id="parts">{{ partsWords.heading }}</h2>
+{% for group in partGroups %}<h3>{{ group.heading }}</h3>
+<ul>
+{% for link in group.links %}<li>{% if link.href %}<a href="{{ link.href }}">{{ link.text }}</a>{% else %}{{ link.text }}{% endif %}<br>{{ link.hint }}{% if link.refused %}<br>{{ link.refused }}{% endif %}</li>
+{% endfor %}</ul>
+{% endfor %}<h2 id="brief">{{ words.brief }}</h2>
+{% if view.brief.kind == "none" %}
+<p>{{ words.noBrief }}</p>
+{% else %}
+<h3>{{ words.priority }}</h3>
+<p>{% if view.brief.priority %}{{ view.brief.priority }}{% else %}{{ words.noPriority }}{% endif %}</p>
+<h3>{{ words.requirements }}</h3>
+{% if view.brief.requirements.length %}
+<ol>
+{% for r in view.brief.requirements %}<li><p>{{ r.text }}</p><p>{{ r.status }}</p>{% if r.answered %}<p>{{ r.answered }}</p>{% endif %}{% if r.attachments.length %}<p>{{ words.attached }}</p><ul>{% for kind in r.attachments %}<li>{{ kind }}</li>{% endfor %}</ul>{% endif %}</li>
+{% endfor %}</ol>
+{% else %}
+<p>{{ words.noRequirements }}</p>
+{% endif %}
+{% endif %}
+{% if view.changeBrief %}<p><a href="{{ view.changeBrief }}">{{ words.changeBrief }}</a></p>
+{% endif %}
+<h2 id="history">{{ words.history }}</h2>
+{% if view.history.kind == "none" %}
+<p>{{ words.noHistory }}</p>
+{% else %}
+<p>{{ words.historyLede }}</p>
+{% set head = [] %}{% for column in words.historyColumns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% set rows = [] %}{% for step in view.history.rows %}{% set rows = (rows.push([{ text: step.label }, { text: step.when }, { text: step.restore }]), rows) %}{% endfor %}
+{{ table({ caption: words.historyCaption, head: head, rows: rows, firstCellIsHeader: true }) }}
+{% endif %}
+{% include "case-views.njk" %}
+<p><a href="/cases">{{ words.toCases }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "settings" %}
+{% include "case-settings.njk" %}
+{% elif view.kind == "change-failed" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ settingsWords.writeFailed }}</p>
+<p><a href="{{ caseHref }}">{{ settingsWords.title }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "unreadable-settings" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ settingsWords.unreadable }}</p>
+<p><a href="{{ caseHref }}">{{ settingsWords.toCase }}</a></p>
+<p><a href="/cases">{{ words.toCases }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "new" %}
+{% include "new-case.njk" %}
+{% elif view.kind == "cannot" %}
+<h1>{{ words.cannot }}</h1>
+<p><a href="/cases">{{ words.toCases }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "not-made" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ words.notMade }}</p>
+<p><a href="/cases">{{ words.toCases }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "unreadable-form" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ words.formUnreadable }}</p>
+<p><a href="/cases">{{ words.toCases }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ask" %}
+<h1>{{ viewsWords.ask(view.name) }}</h1>
+<p>{{ viewsWords.askSays }}</p>
+<p>{{ viewsWords.askOnce }}</p>
+<form method="post" action="/cases"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="case" value="{{ caseId }}"><input type="hidden" name="view" value="{{ viewId }}">{{ button({ text: viewsWords.askButton, kind: "warning" }) }}</form>
+<p><a href="{{ caseHref }}">{{ viewsWords.askBack }}</a></p>
+{% elif view.kind == "write-failed" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ viewsWords.writeFailed }}</p>
+<p><a href="{{ caseHref }}">{{ viewsWords.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ ended }}</p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "unreadable-case" %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ words.unreadableCase }}</p>
+<p><a href="/cases">{{ words.toCases }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<h1>{{ title }}</h1>
+<p role="alert">{{ words.unreadableList }}</p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}

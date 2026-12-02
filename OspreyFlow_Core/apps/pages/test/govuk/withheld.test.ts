@@ -139,7 +139,8 @@ describe("the withheld sentence", () => {
     // The board page reads the provenance's `sources_withheld` and draws no sources, so it calls no sentence.
     expect(read(PAGES_DIR, "server", "views", "boardsWords.ts")).toMatch(/left: \[[^\]]*"sources_withheld"/);
     // Planted: a template saying the sentence without the route's flag is found by the same reading.
-    const planted = read(tree, "boards.njk").replace("{% block content %}", `{% block content %}<p>${WITHHELD_SENTENCE}</p>`);
+    // The boards page moved to views/ in 0.7.5 (batch 3, M6): the plant is made in its template there.
+    const planted = read(PAGES_DIR, "views", "boards.njk").replace("{% block content %}", `{% block content %}<p>${WITHHELD_SENTENCE}</p>`);
     expect(planted).toContain(WITHHELD_SENTENCE);
   });
 

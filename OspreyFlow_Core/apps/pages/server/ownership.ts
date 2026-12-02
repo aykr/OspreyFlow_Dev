@@ -28,8 +28,10 @@
  *  - a `case` (or a `node`) missing, empty, repeated, a dot segment or holding a slash, a `type` that is not one the find offers, a
  *    `q` with a `node`, any value given twice and any name the page has no use for: the page of a path nothing serves (a 404), and
  *    nothing is asked;
- *  - the rights without `trace_ownership`, a route's 403 (the right) or 404 (no level, another unit, no such case, an entity the reader
- *    may not see or that does not exist): the same 404 page, with none of the Conduit's words;
+ *  - the rights without `trace_ownership`, or a route's 403 `right_required`: a 403 naming the right and saying to ask an administrator
+ *    (0.7.5, REQ-044), true of the person whatever the case;
+ *  - a route's other 403, or its 404 (no level, another unit, no such case, an entity the reader may not see or that does not exist):
+ *    the page of a path nothing serves (a 404), with none of the Conduit's words;
  *  - a find of fewer than 2 characters, or a threshold that is not above 0 and at most 100: the form again (a 422) with the GOV.UK error
  *    summary, the value kept, and nothing sent for it (a find's rights and the case's gate are still read, as for the form);
  *  - the trace's 409 `ownership_too_complex` (or the assessment's, which traces an organisation's owners): its own words (a 409), with no
@@ -54,6 +56,7 @@ import { caseHref } from "./views/casesWords.js";
 import {
   ENTITY_TYPES,
   OWNERSHIP_WORDS,
+  TRACE_OWNERSHIP,
   findView,
   isTheCase,
   kycView,
@@ -66,6 +69,7 @@ import {
   traceView,
 } from "./views/ownershipWords.js";
 import type { EntityType, FindView, KycView, TraceView } from "./views/ownershipWords.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 interface Settings {
@@ -98,8 +102,21 @@ function draw(res: Response, caseId: string, d: Draw): void {
     caseId,
     findHref: ownershipHref(caseId),
     caseHref: caseHref(caseId),
+    // REQ-040: the next step for a find that matches nothing.
+    searchHref: `/cases/search?case=${encodeURIComponent(caseId)}`,
     ...d.view,
   });
+}
+
+/** REQ-044: a refusal for want of a right, naming it; true of the person whatever the case, so it says nothing of the case. */
+function needsRight(res: Response, caseId: string, right: string): void {
+  draw(res, caseId, { status: 403, title: RIGHT_NEEDED_WORDS.title, view: { kind: "right", needed: rightNeeded(right, OWNERSHIP_WORDS.rightDoing, { text: OWNERSHIP_WORDS.toCase, href: caseHref(caseId) }) } });
+}
+
+/** A read's refusal: the right named when it is one (REQ-044), otherwise the page of a path nothing serves. */
+function refuse(res: Response, caseId: string, reply: Reply): void {
+  const right = rightRequired(reply.status, reply.json);
+  return right === undefined ? notFound(res) : needsRight(res, caseId, right);
 }
 
 /** The values of the address, each a string named once, in one of the page's shapes; `undefined` when it is not one. */
@@ -130,7 +147,7 @@ async function ownershipGet(req: Request, res: Response): Promise<void> {
     return draw(res, caseId, {
       status: 422,
       title: `${OWNERSHIP_WORDS.errorPrefix} ${OWNERSHIP_WORDS.title}`,
-      view: { kind: "threshold-refused", problem: threshold.problem, node, type, threshold: address["threshold"] },
+      view: { kind: "threshold-refused", problem_: threshold.problem, node, type, threshold: address["threshold"] },
     });
   }
 
@@ -156,7 +173,7 @@ async function ownershipGet(req: Request, res: Response): Promise<void> {
   if (rights.status === 401) return ended();
   const may = rights.status === 200 ? mayTrace(rights.json) : undefined;
   if (may === undefined) return unreadable();
-  if (!may) return notFound(res);
+  if (!may) return needsRight(res, caseId, TRACE_OWNERSHIP);
 
   const raw = address["q"];
   const query = raw === undefined ? undefined : queryOf(raw);
@@ -165,19 +182,19 @@ async function ownershipGet(req: Request, res: Response): Promise<void> {
     const read = await ask(conduit, { path: v1("investigations", caseId) });
     if (read === undefined) return unreadable();
     if (read.status === 401) return ended();
-    if (refusedHere(read)) return notFound(res);
+    if (refusedHere(read)) return refuse(res, caseId, read);
     if (read.status !== 200 || !isTheCase(caseId, read.json)) return unreadable();
     if (query === undefined) return draw(res, caseId, { title: OWNERSHIP_WORDS.title, view: { kind: "find", q: "" } });
-    return draw(res, caseId, { status: 422, title: `${OWNERSHIP_WORDS.errorPrefix} ${OWNERSHIP_WORDS.title}`, view: { kind: "find", q: raw, problem: query.problem } });
+    return draw(res, caseId, { status: 422, title: `${OWNERSHIP_WORDS.errorPrefix} ${OWNERSHIP_WORDS.title}`, view: { kind: "find", q: raw, problem_: query.problem } });
   }
 
   const found = await ask(conduit, { method: "POST", path: v1("investigations", caseId, "suggest"), json: suggestBody(query.query) });
   if (found === undefined) return unreadable();
   if (found.status === 401) return ended();
-  if (refusedHere(found)) return notFound(res);
+  if (refusedHere(found)) return refuse(res, caseId, found);
   // A 422 the page's own check did not foresee (a query the index cannot ask): said in the page's words, the query kept.
   if (found.status === 422) {
-    return draw(res, caseId, { status: 422, title: `${OWNERSHIP_WORDS.errorPrefix} ${OWNERSHIP_WORDS.title}`, view: { kind: "find", q: raw, problem: OWNERSHIP_WORDS.queryRefused } });
+    return draw(res, caseId, { status: 422, title: `${OWNERSHIP_WORDS.errorPrefix} ${OWNERSHIP_WORDS.title}`, view: { kind: "find", q: raw, problem_: OWNERSHIP_WORDS.queryRefused } });
   }
   const view: FindView | undefined = found.status === 200 ? findView(caseId, found.json) : undefined;
   if (view === undefined) return unreadable();
@@ -197,7 +214,7 @@ async function drawEntity(res: Response, conduit: Conduit, caseId: string, node:
     const reply = await ask(conduit, { path: v1("investigations", caseId, "kyc", node) });
     if (reply === undefined) return a.unreadable();
     if (reply.status === 401) return a.ended();
-    if (refusedHere(reply)) return notFound(res);
+    if (refusedHere(reply)) return refuse(res, caseId, reply);
     // An organisation's assessment traces its owners (`kyc.assess`), so a structure too large to trace refuses it too, in the trace's
     // words: said once, and the trace, which would be refused the same, is not asked.
     if (reply.status === 409) {
@@ -213,7 +230,7 @@ async function drawEntity(res: Response, conduit: Conduit, caseId: string, node:
     const reply = await ask(conduit, { path: v1("investigations", caseId, "ownership", node), query: { threshold } });
     if (reply === undefined) return a.unreadable();
     if (reply.status === 401) return a.ended();
-    if (refusedHere(reply)) return notFound(res);
+    if (refusedHere(reply)) return refuse(res, caseId, reply);
     if (reply.status === 409) {
       tooComplex = tooComplexOf(reply.json);
       if (tooComplex === undefined) return a.unreadable();

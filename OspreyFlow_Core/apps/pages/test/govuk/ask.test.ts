@@ -187,7 +187,10 @@ function focusable(html: string): Stop[] {
     if (tag === "a" && attr(attrs, "href") === undefined) continue;
     if (attr(attrs, "tabindex") === "-1") continue;
     const href = attr(attrs, "href");
-    stops.push({ tag, href: href === undefined ? undefined : unescape(href), text: unescape(textOf(m[3] ?? "")) });
+    // As a screen reader names it: its own label for one that carries it (0.7.5 slice A1: the pack's button takes its words as text, so a
+    // control's question is in its `aria-label`, where a visually hidden part of its words was before).
+    const named = attr(attrs, "aria-label");
+    stops.push({ tag, href: href === undefined ? undefined : unescape(href), text: unescape(named ?? textOf(m[3] ?? "")) });
   }
   return stops;
 }
@@ -227,7 +230,8 @@ function structureProblems(html: string): string[] {
 const STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
 /** The Viewer's stops on the world's conversation (slice GA1e): each answer with items carries *Save as a view*, its name and its button,
  * between the frame's account link and the way back. A pin added to, not rewritten (the owner's rule 5 widening). */
-const VIEWER_STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", "", "Save as a view for “Who is Vance linked to?”", "", "Save as a view for “Where is the Kestrel mentioned?”", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
+// 0.7.5 slice A1: the view's name is named for a screen reader by its question too (the pack's field, its `aria-label`).
+const VIEWER_STOPS = ["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", "View name for “Who is Vance linked to?”", "Save as a view for “Who is Vance linked to?”", "View name for “Where is the Kestrel mentioned?”", "Save as a view for “Where is the Kestrel mentioned?”", `/cases?case=${CASE}`, "/", ...FOOTER_HREFS];
 const stopProblems = (html: string, want: string[] = STOPS): string[] => {
   const made = focusable(html).map((s) => s.href ?? s.text);
   return JSON.stringify(made) === JSON.stringify(want) ? [] : [`the page's stops are ${JSON.stringify(made)}, not ${JSON.stringify(want)}`];
@@ -394,7 +398,11 @@ function identifiers(world: World): string[] {
 const idProblems = (html: string): string[] => {
   // A proposal's id is a review form's hidden value (slice GA1c, AC43), never the page's words.
   // An answer's id is its actions' hidden value (slice GA1e, AC67), never the page's words.
-  const page = strip(html).replace(/<input type="hidden" name="candidate" value="[^"]*">/g, "").replace(/<input type="hidden" name="answer_id" value="[^"]*">/g, "");
+  // A marker's link (0.7.5 slice A3, REQ-004) is the page's own address with the answer's id and the marker's place, never an item's id.
+  const page = strip(html)
+    .replace(/<input type="hidden" name="candidate" value="[^"]*">/g, "")
+    .replace(/<input type="hidden" name="answer_id" value="[^"]*">/g, "")
+    .replace(/ href="\/cases\/ask\?case=[^"&]*&amp;answer=[^"&]*&amp;marker=[gs][0-9]+#marker"/g, "");
   const found = identifiers(WORLD).filter((id) => page.includes(id)).map((id) => `the page holds ${JSON.stringify(id)}`);
   const caseElsewhere = page.split(`href="/cases?case=${CASE}"`).join("");
   if (caseElsewhere.includes(CASE)) found.push("the case's id is on the page outside the link back to it");
@@ -421,7 +429,8 @@ const callProblems = (made: string[], want: string[]): string[] => (JSON.stringi
 
 // ------------------------------------------------------------------------------------------------ the sources
 
-const SOURCES = ["server/ask.ts", "server/views/askWords.ts", "tree-govuk/ask.njk"];
+// 0.7.5 slice A1: the template moved to `views/`, on the pack's components.
+const SOURCES = ["server/ask.ts", "server/views/askWords.ts", "views/ask.njk"];
 const sourcesOfThePage = (): { name: string; text: string }[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 /** The page does not choose what is drawn: no call in its code removes, cuts, sorts or turns a row round (decision 5; rule 3). */
@@ -621,11 +630,20 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
   });
 
   it("AC8: no level, another unit, no such case, no right to investigate: the very page of a path nothing serves, after the one read", async () => {
+    // 0.7.5 slice A2 (REQ-044; the F1 look's finding 3): the right to investigate is no longer the not-found page but says the right, a
+    // 403. The route checks it before the case's gate, so it is the same for a case that does not exist: it reveals nothing of the case.
+    for (const address of [CASE, "c-no-such-case"]) {
+      const w = await signedIn({ as: "no-right" });
+      const res = await getAs(w, pageOf(address));
+      expect(res.status, address).toBe(403);
+      expect(mainText(res.text), address).toContain("You need the right “Investigate” to read a case's conversation with the model. Ask an administrator to give it to you.");
+      expect(mainText(res.text), address).not.toContain("That page could not be found");
+      expect(calls(w.conduit), address).toEqual([`GET /v1/investigations/${address}/questions`]);
+    }
     for (const [as, address, key] of [
       ["unshared", CASE, "unshared"],
       ["elsewhere", CASE, "elsewhere"],
       ["senior", "c-no-such-case", "no_case"],
-      ["no-right", CASE, "no_right"],
     ] as const) {
       const w = await signedIn({ as });
       const unknown = await getAs(w, NOWHERE);
@@ -767,7 +785,13 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
     const res = await pageAs("senior");
     expect(scriptsOffProblems(res.text)).toEqual([]);
     expect(res.text).toMatch(/<script type="application\/json" id="page-data"[^>]*>\{"page":"ask"\}<\/script>/);
-    expect(mainOf(res.text)).not.toMatch(/<details\b/);
+    // Nothing folded that only a script could open: no answer is folded at all, and the one fold is the help beside the question's form
+    // (0.7.5 slice A1, REQ-034), the pack's details component, a native element a browser opens with no script.
+    const folds = [...mainOf(res.text).matchAll(/<details\b([^>]*)>([\s\S]*?)<\/details>/g)];
+    expect(folds.map((f) => unescape(textOf(/<summary\b[^>]*>([\s\S]*?)<\/summary>/.exec(f[2] as string)?.[1] ?? "")))).toEqual(["Help with asking a question"]);
+    const conversation = /<ol>[\s\S]*<\/ol>/.exec(mainOf(res.text))?.[0] ?? "";
+    expect(conversation).toContain("<h2>");
+    expect(conversation).not.toMatch(/<details\b/);
   });
 
   it("AC15: every field of the six models is drawn or named as left out; a drawn field changes the page and a left-out one does not", async () => {
@@ -887,8 +911,8 @@ describe("a case's Ask & Chat on the GOV.UK tree (scenario AC)", () => {
       const sources = sourcesOfThePage();
       const change = (name: string, how: (text: string) => string): { name: string; text: string }[] => sources.map((s) => (s.name === name ? { ...s, text: how(s.text) } : s));
       expect(choosingProblems(change("server/views/askWords.ts", (t) => `${t}\nconst x = [1].filter(Boolean);\n`))).not.toEqual([]);
-      expect(choosingProblems(change("tree-govuk/ask.njk", (t) => t.replace("in view.entries %}", "in view.entries | reverse %}")))).not.toEqual([]);
-      expect(choosingProblems(change("tree-govuk/ask.njk", (t) => `${t}\n{% if proposal.status == "pending" %}{% endif %}`))).not.toEqual([]);
+      expect(choosingProblems(change("views/ask.njk", (t) => t.replace("in view.entries %}", "in view.entries | reverse %}")))).not.toEqual([]);
+      expect(choosingProblems(change("views/ask.njk", (t) => `${t}\n{% if proposal.status == "pending" %}{% endif %}`))).not.toEqual([]);
       expect(SHARED_WRITING.some((written) => change("server/views/askWords.ts", (t) => `${t}\nconst s = "marked by hand";`).some((s) => s.text.includes(written)))).toBe(true);
     });
 

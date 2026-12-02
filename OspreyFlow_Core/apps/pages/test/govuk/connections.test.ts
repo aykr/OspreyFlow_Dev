@@ -26,6 +26,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
+import { casePartLinks } from "../../server/views/casePartsWords.js";
 
 import { PAGES } from "../../server/pageList.js";
 import { caseView } from "../../server/views/casesWords.js";
@@ -365,7 +366,8 @@ describe("Find connections on the GOV.UK tree (scenario EX)", () => {
       [{ id: ROUTE_CASE, name: "Supplier routes", created_at: "2026-10-02T09:05:00Z", created_by: "acct", domains: [], tab_hidden: false, datasets: [], dataset_ids: [], level: "viewer" }],
     );
     expect(view?.connections).toBe(q(ROUTE_CASE));
-    expect(read(PAGES_DIR, "tree-govuk", "cases.njk")).toContain('<p><a href="{{ view.connections }}">{{ words.connections }}</a></p>');
+    // Slice C1: the case page's link comes from casePartsWords.ts and the pages served (case-parts.test.ts).
+    expect(casePartLinks("c", new Set(["/cases/connections"])).flatMap((g) => g.links.map((l) => l.href))).toEqual(["/cases/connections?case=c"]);
     const g = await world();
     for (const method of ["post", "put", "patch", "delete"] as const) {
       const r = await request(g.app)[method](q(ROUTE_CASE)).set("Cookie", g.cookie).set("X-CSRF-Token", g.csrf).type("form").send({ _csrf: g.csrf, from: "r-halloran", to: "r-clearwater" });

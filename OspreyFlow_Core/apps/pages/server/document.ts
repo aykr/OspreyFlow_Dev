@@ -13,8 +13,10 @@
  * a film's address is the forwarder's path for the file, which the browser loads as its own read (audited `read_document_file`).
  *
  * What the page answers (the owner's rulings of 26 November 2026 on GG3b's draft, D268):
- *  - the read refused (a 404: a document the reader may not see, one in another case, one that does not exist, the case's gate; a
- *    403: the right to investigate): a 404 with the page of a path nothing serves, drawn from the same words and template, with none
+ *  - the read refused for want of the right to investigate (the route's 403 `right_required`): a 403 naming the right and saying to ask
+ *    an administrator (0.7.5, REQ-044);
+ *  - the read otherwise refused (a 404: a document the reader may not see, one in another case, one that does not exist, the case's
+ *    gate; any other 403): a 404 with the page of a path nothing serves, drawn from the same words and template, with none
  *    of the Conduit's words;
  *  - a `case` or a `document` missing, empty, repeated, a dot segment or not a plain value: the same 404, and nothing is asked;
  *  - a 401: the Studio's words, to sign in again (a 401);
@@ -32,7 +34,8 @@
  *   POST /cases/document?case=<case id>          the form's post, `multipart/form-data`: one call, `POST /v1/investigations/{case}/documents`
  *
  * The form is offered to a reader holding `extract_files` and the Editor level or above on the case (the route's own right and gate);
- * to anyone else, and for any other query, it is the 404 page and nothing more is asked. The reader page itself stays read-only.
+ * to a reader without the right, a 403 naming it (0.7.5, REQ-044); to anyone else, and for any other query, it is the 404 page and nothing
+ * more is asked. The reader page itself stays read-only.
  * The post is read by the one shared form translation the `/v1` forwarder also calls (`formUpload.ts`, `translateFormUpload`): the token
  * is the form's first part (`csrf.ts` leaves an upload page's multipart body to its own reader), every field comes before the file, the
  * fields become the route's query and the file's own name its `?name=`, and the file's bytes are streamed to the route as they arrive,
@@ -57,13 +60,14 @@ import { CSRF_REFUSED, csrfDeferred, formKind } from "./csrf.js";
 import { FORM_UPLOAD_WORDS, translateFormUpload } from "./formUpload.js";
 import { MultipartRefusal } from "./multipart.js";
 import type { PageModule } from "./pages.js";
-import { ADD_WORDS, DOCUMENT_WORDS, addFormView, addedId, caseHref, documentHref, documentView, fieldProblems, levelAdds, markingsOffered, mayAddFiles, refusalOf } from "./views/documentWords.js";
+import { ADD_RIGHT, ADD_WORDS, DOCUMENT_WORDS, addFormView, addedId, caseHref, documentHref, documentView, fieldProblems, levelAdds, markingsOffered, mayAddFiles, refusalOf } from "./views/documentWords.js";
 import type { AddProblem } from "./views/documentWords.js";
 import { markGet, markPost } from "./documentDesignate.js";
 import { findingsGet, findingsHref, findingsPost, isFindingsPost } from "./documentFindings.js";
 import { FINDINGS_WORDS } from "./views/documentFindingsWords.js";
 import { MARK_WORDS } from "./views/documentMarkWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { refusalWords } from "./views/studioWords.js";
 
 declare module "express-session" {
@@ -99,6 +103,9 @@ const plain = (value: unknown): value is string => typeof value === "string" && 
  * 4xx (a 429, a 413) is not a refusal of this reader and says nothing of the document: it is "could not be read", never "not found". */
 const refused = (reply: Reply): boolean => reply.status === 403 || reply.status === 404;
 const notFound = (res: Response): void => void res.status(404).render("error", { ...NOT_FOUND });
+/** REQ-044: a refusal for want of a right, said with the right's name and what to do; true of the person whatever the case. */
+const needsRight = (res: Response, caseId: string, right: string, doing: string): void =>
+  void res.status(403).render("document", context(RIGHT_NEEDED_WORDS.title, { kind: "right" }, { needed: rightNeeded(right, doing, { text: DOCUMENT_WORDS.toCase, href: caseHref(caseId) }) }));
 
 async function documentGet(req: Request, res: Response): Promise<void> {
   if (req.query["add"] !== undefined) return addGet(req, res);
@@ -128,6 +135,8 @@ async function documentGet(req: Request, res: Response): Promise<void> {
   const reply = await ask(conduit, v1("investigations", caseId, "documents", documentId, "reader"));
   if (reply === undefined) return unreadable();
   if (reply.status === 401) return ended(reply.json);
+  const right = rightRequired(reply.status, reply.json);
+  if (right !== undefined) return needsRight(res, caseId, right, DOCUMENT_WORDS.rightDoing);
   if (refused(reply)) return notFound(res);
   const view = reply.status === 200 ? documentView(caseId, documentId, reply.json) : undefined;
   if (view === undefined) return unreadable();
@@ -159,8 +168,9 @@ async function offer(req: Request, res: Response, conduit: Conduit, caseId: stri
     if (reply?.status === 401) return void ended();
     if (reply === undefined || reply.status !== 200) return void unreadable();
     bodies.push(reply.json);
-    // Not offered: the 404 page, and nothing more is asked.
-    if (bodies.length === 1 && mayAddFiles(reply.json) === false) return void notFound(res);
+    // Not offered for want of the right: said, naming it (REQ-044), and nothing more is asked. Below the Editor level, or no level: the
+    // 404 page, so a case the reader may not see is not revealed.
+    if (bodies.length === 1 && mayAddFiles(reply.json) === false) return void needsRight(res, caseId, ADD_RIGHT, ADD_WORDS.rightDoing);
     if (bodies.length === 2 && levelAdds(reply.json, caseId) === false) return void notFound(res);
   }
   const [rights, list, me, scheme] = bodies;
@@ -354,7 +364,9 @@ async function addPost(req: Request, res: Response): Promise<void> {
     return void res.status(got === "timeout" ? 504 : 502).render("document", context(ADD_WORDS.title, { kind: "add-failed", caseHref: caseHref(caseId) }));
   }
   if (got.status === 401) return void res.status(401).render("document", context(ADD_WORDS.title, { kind: "ended" }, { ended: refusalWords(401, undefined, "") }));
-  // The route's right and gate: the very page of a path nothing serves.
+  // The route's right, said naming it (REQ-044); its gate: the very page of a path nothing serves.
+  const right = rightRequired(got.status, got.json);
+  if (right !== undefined) return needsRight(res, caseId, right, ADD_WORDS.rightDoing);
   if (got.status === 403 || got.status === 404) return notFound(res);
   if (got.status === 200) {
     const id = addedId(got.json);

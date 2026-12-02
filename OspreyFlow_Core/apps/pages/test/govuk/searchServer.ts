@@ -52,14 +52,16 @@ const KEYBOARD_CASE: SearchCase = {
   ],
 };
 
+/** REQ-013: each date of the filter is three stops, its day, month and year, each named with the date's legend. */
+const DATE_STOPS = ["From date", "To date"].flatMap((legend) => ["Day", "Month", "Year"].map((part) => `input: ${legend}: ${part}`));
+
 /** The stops of the page before a search. */
 export const FIRST_TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
   "a: Your account",
   "input: Words to search for",
-  "input: From date",
-  "input: To date",
+  ...DATE_STOPS,
   "button: Search",
   "a: Back to this case",
   "a: Back to Home",
@@ -74,9 +76,10 @@ export const RESULTS_TAB_ORDER = [
   "input: All (23)",
   "input: Quay ledger (12)",
   "input: Gate camera log (11)",
-  "input: From date",
-  "input: To date",
+  ...DATE_STOPS,
   "button: Search",
+  // Slice DS: each result of the first page links to its item's documents.
+  ...Array.from({ length: 20 }, (_, i) => `a: Documents that mention Berth operator ${i + 1}`),
   "a: Next page",
   "a: Back to this case",
   "a: Back to Home",
@@ -138,7 +141,10 @@ export async function fieldTabOrder(page: Page): Promise<string[]> {
       const el = document.activeElement as HTMLElement | null;
       if (!el || el === document.body) return "(page)";
       const label = el instanceof HTMLInputElement ? el.labels?.[0]?.textContent : el.textContent;
-      return `${el.tagName.toLowerCase()}: ${(label ?? "").replace(/\s+/g, " ").trim()}`;
+      // A date's day, month and year (REQ-013) share their labels with the other date's: each is named with its group's legend too.
+      const legend = el instanceof HTMLInputElement && el.type === "text" ? el.closest("fieldset")?.querySelector("legend")?.textContent : undefined;
+      const said = (text: string | null | undefined): string => (text ?? "").replace(/\s+/g, " ").trim();
+      return `${el.tagName.toLowerCase()}: ${legend ? `${said(legend)}: ` : ""}${said(label)}`;
     });
     if (name === "(page)" || seen.includes(name)) break;
     seen.push(name);

@@ -25,7 +25,7 @@ import type { Call } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { DrawContext } from "./boardsDraw.js";
 import { UploadRefusal, drainBody, readUploadForm } from "./upload.js";
-import { BOARDS_WORDS, boardHref, boardsHref } from "./views/boardsWords.js";
+import { BOARDS_WORDS, boardHref, boardsHref, cannotView } from "./views/boardsWords.js";
 import type { BoardView, OwnItem } from "./views/boardsWords.js";
 
 declare module "express-session" {
@@ -106,7 +106,7 @@ async function answered(ctx: DrawContext, call: Call, node: string, kept: Kept, 
   const code = isObject(reply.json) ? reply.json["error"] : undefined;
   if (reply.status === 403) {
     if (code === "not_the_boards_creator" || code === "not_your_item") return ctx.notFound();
-    return ctx.render(BOARDS_WORDS.cannotDraw, { kind: "cannot", says: BOARDS_WORDS.cannotDraw, toBoards: boardsHref(ctx.caseId) }, 403);
+    return ctx.render(BOARDS_WORDS.cannotDraw, cannotView(BOARDS_WORDS.cannotDraw, reply.json, boardsHref(ctx.caseId)), 403);
   }
   if (reply.status === 404) return ctx.notFound();
   const field: Problem["field"] = chose ? "choose-marking" : "marking";

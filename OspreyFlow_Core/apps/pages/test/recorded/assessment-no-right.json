@@ -1,0 +1,34 @@
+{
+  "about": "The same case's assessment for an Editor holding no right: the judgements' read refuses naming investigate. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations/c-supply/judgements",
+      "status": 403,
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "investigate"
+        }
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": []
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    }
+  ]
+}
