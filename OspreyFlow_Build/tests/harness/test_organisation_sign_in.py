@@ -16,10 +16,14 @@ mount, read from `render`), and is configured by the product's own registration
 repair-sign-in` run). It serves HTTPS itself here, where a deployment's sits behind Caddy; the
 broker's behaviour does not depend on which.
 
-The browser is scripted: the Glass's own authorisation request (`osprey-glass`, PKCE S256, and the
-`kc_idp_hint` *Continue with organisation sign-in* adds, `apps/workspace/src/auth/userManager.ts`),
-each redirect followed, the organisation's own sign-in form posted, the code exchanged as the Glass
-exchanges it, and the access token resolved by the Conduit's own `principal_auth.PrincipalResolver`.
+The browser is scripted: the page service's own authorisation request (`osprey-pages`, the
+confidential client `harness.realm.pages_client` renders, PKCE S256, its one redirect
+`<origin>/session/callback`), with `kc_idp_hint` standing for the person's choice of the
+organisation on the sign-in page, each redirect followed, the organisation's own sign-in form posted,
+the code exchanged as the page service exchanges it (`apps/pages/server/oidc.ts`: with the client's
+secret), and the access token resolved by the Conduit's own `principal_auth.PrincipalResolver`.
+0.7.5 batch 5: ported from the deleted workspace's public client `osprey-glass` (the owner's brief of
+2 December 2026); its one React-only case, the Glass's refresh tokens, is removed with it.
 Every name resolves to 127.0.0.1 in this process only (`harness.site.answer_the_deployment_here`);
 every port is a free high port of 127.0.0.1 — nothing here reaches 80, 443, 8080, 8081 or 2480, nor
 any deployment of this machine. Every container and the network are removed afterwards.
@@ -55,10 +59,12 @@ from harness.keycloak_admin import RealmConfigurationFailed
 from harness.keycloak_theme import THEME_DIRECTORY, THEME_NAME, write_login_theme
 from harness.realm import (
     CONDUIT_CLIENT_ID,
-    GLASS_CLIENT_ID,
     ORGANISATION_ARRIVAL_ATTRIBUTES,
     ORGANISATION_FIRST_SIGN_IN_FLOW,
+    PAGES_CLIENT_ID,
+    PAGES_CLIENT_SECRET_KEY,
     organisation_redirect_uris,
+    pages_client,
     render_realm_json,
 )
 from harness.register_sign_in import ensure_identity
@@ -329,8 +335,11 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
         redirect, logout = organisation_redirect_uris(config)
         org_secret = secrets.token_urlsafe(24)
         _organisation_realm(org_kc, redirect, logout, org_secret)
+        # The page service's client is registered by `ensure_identity` when its secret is given
+        # (`register_sign_in`, as `ospreyflow install` does from `deployment.env`).
         values = {"OSPREY_OIDC_CLIENT_SECRET": secrets.token_urlsafe(24),
-                  "OSPREY_ORG_SIGN_IN_SECRET": org_secret}  # fmt: skip
+                  "OSPREY_ORG_SIGN_IN_SECRET": org_secret,
+                  PAGES_CLIENT_SECRET_KEY: secrets.token_urlsafe(24)}  # fmt: skip
         yield Stack(org_kc, deployment_kc, elsewhere_kc, config, elsewhere_config, values,
                     org_secret, redirect, logout)  # fmt: skip
     finally:
@@ -345,7 +354,7 @@ def stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Stack]:
 
 @dataclass
 class Outcome:
-    """Where a sign-in ended: the Glass's tokens, or the page that stopped it."""
+    """Where a sign-in ended: the page service's tokens, or the page that stopped it."""
 
     tokens: dict[str, Any] | None
     #: Every address the browser was sent to, in order.
@@ -365,13 +374,13 @@ def _form(page: str) -> tuple[str, dict[str, str]]:
 
 
 def sign_in(stack: Stack, client: httpx.Client | None = None) -> Outcome:
-    """The Glass's *Continue with organisation sign-in*, as a browser carries it out."""
-    origin = stack.config.network.public_origin
+    """The page service's sign-in, the organisation chosen, as a browser carries it out."""
+    callback = pages_client(stack.config)["redirectUris"][0]
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=")
     query = urllib.parse.urlencode({
-        "client_id": GLASS_CLIENT_ID, "response_type": "code", "scope": "openid",
-        "redirect_uri": f"{origin}/", "state": secrets.token_urlsafe(8),
+        "client_id": PAGES_CLIENT_ID, "response_type": "code", "scope": "openid",
+        "redirect_uri": callback, "state": secrets.token_urlsafe(8),
         "code_challenge": challenge.decode(), "code_challenge_method": "S256",
         "kc_idp_hint": ALIAS,
     })  # fmt: skip
@@ -381,12 +390,13 @@ def sign_in(stack: Stack, client: httpx.Client | None = None) -> Outcome:
     method, data = "GET", None
     for _ in range(20):
         visited.append(url)
-        if url.startswith(f"{origin}/"):
+        if url.startswith(f"{callback}?"):
             code = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["code"][0]
             answer = browser.post(
                 f"{stack.deployment.origin}/realms/osprey/protocol/openid-connect/token",
-                data={"grant_type": "authorization_code", "client_id": GLASS_CLIENT_ID,
-                      "code": code, "redirect_uri": f"{origin}/", "code_verifier": verifier},
+                data={"grant_type": "authorization_code", "client_id": PAGES_CLIENT_ID,
+                      "client_secret": stack.values[PAGES_CLIENT_SECRET_KEY],
+                      "code": code, "redirect_uri": callback, "code_verifier": verifier},
             )  # fmt: skip
             assert answer.status_code == 200, answer.text
             return Outcome(answer.json(), visited)
@@ -596,13 +606,14 @@ def test_keycloak_trusts_the_organisations_ca_for_its_back_channel(stack: Stack)
 
 
 def _sign_out(stack: Stack, browser: httpx.Client, id_token: str) -> list[str]:
-    """The Glass's sign-out (RP-initiated logout at the deployment's identity provider), each
-    redirect followed; the addresses visited."""
+    """The page service's sign-out (RP-initiated logout at the deployment's identity provider, to its
+    one registered return address), each redirect followed; the addresses visited."""
     origin = stack.config.network.public_origin
+    back = pages_client(stack.config)["attributes"]["post.logout.redirect.uris"]
     url = (
         f"{stack.deployment.origin}/realms/osprey/protocol/openid-connect/logout?"
-        + urllib.parse.urlencode({"id_token_hint": id_token, "post_logout_redirect_uri": origin,
-                                  "client_id": GLASS_CLIENT_ID})  # fmt: skip
+        + urllib.parse.urlencode({"id_token_hint": id_token, "post_logout_redirect_uri": back,
+                                  "client_id": PAGES_CLIENT_ID})  # fmt: skip
     )
     visited: list[str] = []
     for _ in range(15):
@@ -620,7 +631,7 @@ def _sign_out(stack: Stack, browser: httpx.Client, id_token: str) -> list[str]:
 def test_signing_out_returns_through_the_printed_post_logout_address(stack: Stack) -> None:
     """Amendment 33 decision 4's second address, "to be confirmed against the pinned Keycloak
     26.0": signing out of OspreyFlow sends the browser to the organisation's own sign-out with
-    exactly the printed post-logout redirect URI, and back to the Glass — and the organisation's
+    exactly the printed post-logout redirect URI, and back to the service — and the organisation's
     provider refuses it when the application registered another."""
     _register(stack)
     browser = httpx.Client(verify=ssl.create_default_context(), timeout=30)
@@ -669,40 +680,6 @@ def test_a_restored_person_still_signs_in_through_the_organisation(stack: Stack)
     again = sign_in(stack)
     assert again.tokens is not None, (again.visited, _said(again))
     assert _claims(again.tokens["access_token"])["sub"] == subject
-
-
-def _glass_refresh_tokens(stack: Stack, value: str) -> None:
-    """Set the Glass's `use.refresh.tokens` on the running realm, as a realm imported before ADR-050
-    Amendment 2 holds it ("true", Keycloak's default)."""
-    token = _admin(stack.deployment)
-    base = f"{stack.deployment.origin}/admin/realms/osprey/clients"
-    status, found = keycloak_admin._call(f"{base}?clientId={GLASS_CLIENT_ID}", token=token)
-    assert status == 200 and found, (status, found)
-    glass = found[0]
-    status, body = keycloak_admin._call(
-        f"{base}/{glass['id']}", token=token, method="PUT",
-        data={**glass, "attributes": {**glass.get("attributes", {}), "use.refresh.tokens": value}},
-    )  # fmt: skip
-    assert status in (200, 204), (status, body)
-
-
-def test_the_glass_is_given_no_refresh_token_and_repair_turns_it_off_on_an_older_realm(
-    stack: Stack,
-) -> None:
-    """ADR-050 Amendment 2 (build order step 28 (c)), against Keycloak 26.0: with the attribute at
-    Keycloak's default the Glass's code exchange carries a refresh token; after `repair-sign-in`'s
-    registration it carries none, and the person is still signed in."""
-    _register(stack)
-    _glass_refresh_tokens(stack, "true")
-    before = sign_in(stack)
-    assert before.tokens is not None, (before.visited, _said(before))
-    assert "refresh_token" in before.tokens, "Keycloak's default, which the realm must turn off"
-    lines = _register(stack)
-    assert any(GLASS_CLIENT_ID in line for line in lines), lines
-    after = sign_in(stack)
-    assert after.tokens is not None, (after.visited, _said(after))
-    assert "refresh_token" not in after.tokens
-    assert _principal(stack, after.tokens["access_token"]).id
 
 
 def _invite(stack: Stack, username: str, email: str) -> None:
