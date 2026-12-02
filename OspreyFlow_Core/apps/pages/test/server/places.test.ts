@@ -159,8 +159,8 @@ describe("the frame's places, from the pages its tree serves (F1)", () => {
       "/v1/me/needs-you",
       // The frame's marking scheme (FRM1: SB2), read on the GOV.UK tree.
       "/v1/handling-scheme",
-      `/v1/investigations/${CASE_ID}/ingest/recipe-registry`,
-      "/v1/datasets/harbour-extract/sources",
+      // Not the pipelines nor the sources: this person holds neither Edit pipelines nor Add ingest files, so the frame does not ask
+      // what the Conduit would refuse (batch 1, the F1 look's finding 4; `studioStripRights.test.ts`).
     ].sort();
     const noEdit = await make(person({ rights: ["edit_target_model"] }));
     const page = await noEdit.get(`/studio/releases?case=${CASE_ID}`);
