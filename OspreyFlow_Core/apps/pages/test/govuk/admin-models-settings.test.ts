@@ -170,7 +170,7 @@ describe("Admin › Models, defaults, limits, removing and testing (the govuk tr
     const text = textOf(mainOf(res.text));
     expect(text).toContain(ADMIN_MODELS_WORDS.connected);
     expect(text).toContain(TEST_CONNECTED);
-    expect(mainOf(res.text)).toMatch(/<strong class="tag[^"]*">Connected<\/strong>/);
+    expect(mainOf(res.text)).toMatch(/<strong class="govuk-tag[^"]*">\s*Connected\s*<\/strong>/);
     const b = await world();
     const none = await postAs(b, `${BETA}&action=test`, {});
     expect(none.status).toBe(200);

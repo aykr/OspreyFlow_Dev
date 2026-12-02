@@ -1,0 +1,184 @@
+{#- Admin › Models (slices AD3o, AD3p1 and AD3p2; scenario MO): what the installer declared, the engines (a key's state in words alone, never a
+    key), the engines being checked, each job's default engine, usage and the history. Who set a key, made a change or checked an engine
+    is left out for 0.7.0. No form and no control on the section's own page: each engine's name links to its page (slice AD3p1), where its
+    key is set or rotated by one password field, never filled and never drawn with a value, and removed after a question of its own. An
+    engine is edited by a form drawn from what the Conduit holds (AD3p2); a new engine is chosen from the deployment's list, checked with
+    its key, and added from the check's own page, whose id is only in the hidden fields. Nothing typed is ever drawn back. The words are
+    `server/views/adminModelsWords.ts`'s.
+    0.7.5 batch 5 (slice A9): moved to `views/` on the design-system pack's named components (a key by the pack's `passwordField`).
+    REQ-002: each form's own action is its green button; Test the connection and Cancel it are grey beside them; a removal is red. The
+    usage's total is the table's last row. A short choice (a job's default engine, a budget's period) is radios (REQ-006). -#}
+{% extends "admin/frame.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/notification.njk" import notification %}
+{% from "ui/passwordField.njk" import passwordField %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/table.njk" import table %}
+{% from "ui/tag.njk" import tag %}
+{% from "ui/textField.njk" import textField %}
+{% from "ui/warning.njk" import warning %}
+{% macro heads(columns) %}{% set head = [] %}{% for c in columns %}{% set head = (head.push({ text: c }), head) %}{% endfor %}{{ caller(head) }}{% endmacro %}
+{% macro contract(checked, reference) %}{{ checkboxes({ name: "privacy_contract", id: "privacy_contract", legend: words.contractLabel, items: [{ value: "yes", text: words.contractLabel, checked: checked }] }) }}
+{{ textField({ name: "contract_reference", label: words.referenceLabel, value: reference }) }}{% endmacro %}
+{% block section %}
+{% if view.kind == "models" %}
+{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}<p>{{ words.lede }}</p>
+<h2>{{ words.declared }}</h2>
+{% for line in view.declared %}<p>{{ line }}</p>
+{% endfor %}<h2>{{ words.engines }}</h2>
+{% set rows = [] %}{% for e in view.engines %}{% set nameCell %}{% if e.name %}<a href="/admin?section=models&amp;engine={{ e.name | urlencode }}">{{ e.cells[0] }}</a>{% else %}{{ e.cells[0] }}{% endif %}{% if e.address %}<br>{{ e.address }}{% endif %}{% endset %}{% set keyCell %}{{ e.cells[3] }}{% if e.keyNote %} {{ e.keyNote }}{% endif %}{% if e.notMade %}<br><span role="note">{{ e.notMade }}</span>{% endif %}{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: e.cells[1] }, { text: e.cells[2] }, { html: keyCell }, { text: e.cells[4] }]), rows) %}{% endfor %}
+{% call(head) heads(words.engineColumns) %}{{ table({ caption: words.engines, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
+{% if view.addable %}<p><a href="{{ view.newHref }}">{{ words.addEngine }}</a></p>
+{% endif %}{% if view.checks | length %}{% set rows = [] %}{% for c in view.checks %}{% set rows = (rows.push([{ text: c.name + " " + words.checkedNote }, { text: c.before }]), rows) %}{% endfor %}
+{% call(head) heads(words.checkedColumns) %}{{ table({ caption: words.checked, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
+{% endif %}<h2>{{ words.defaults }}</h2>
+<p>{{ words.defaultsLede }}</p>
+<ul>{% for d in view.defaults %}<li>{{ d }}</li>{% endfor %}</ul>
+{% if view.addable %}<p><a href="{{ view.defaultsHref }}">{{ words.defaultsLink }}</a></p>
+{% endif %}<h2>{{ words.usage }}</h2>
+<p>{{ words.usageLede }}</p>
+{% if view.usage %}{% if view.usage.rows | length == 0 %}<p>{{ words.noCalls }}</p>
+{% else %}{% set rows = [] %}{% for row in view.usage.rows %}{% set cells = [] %}{% for cell in row %}{% set cells = (cells.push({ text: cell }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
+{% set totalRow = [{ text: words.usageTotal }, { text: "" }] %}{% for cell in view.usage.total %}{% set totalRow = (totalRow.push({ text: cell }), totalRow) %}{% endfor %}{% set rows = (rows.push(totalRow), rows) %}
+{% call(head) heads(words.usageColumns) %}{{ table({ caption: view.usage.caption, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
+{% endif %}{% else %}<p role="status">{{ words.usageUnavailable }}</p>
+{% endif %}<h2>{{ words.history }}</h2>
+{% if view.history | length == 0 %}<p>{{ words.noHistory }}</p>
+{% else %}{% set rows = [] %}{% for row in view.history %}{% set rows = (rows.push([{ text: row[0] }, { text: row[1] }, { text: row[2] }, { text: row[3] }]), rows) %}{% endfor %}
+{% call(head) heads(words.historyColumns) %}{{ table({ caption: words.historyCaption, head: head, rows: rows, firstCellIsHeader: true }) }}{% endcall %}
+{% endif %}{% elif view.kind == "engine" %}
+{% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error, href: "#key" if view.engine.takesKey else none }] }) }}
+{% endif %}{% if view.said %}{{ notification({ text: view.said, kind: "success" }) }}
+{% endif %}{% if view.tested %}{% set testedHtml %}<p>{{ tag({ text: words.connected if view.tested.ok else words.notConnected, kind: "good" if view.tested.ok else "bad" }) }} {{ view.tested.words }}</p>{% endset %}<div role="status">{{ notification({ html: testedHtml }) }}</div>
+{% endif %}<h2>{{ view.engine.label }} ({{ view.engine.name }})</h2>
+{% if view.engine.address %}<p>{{ view.engine.address }}</p>
+{% endif %}<h3>{{ words.keyHeading }}</h3>
+<p>{{ view.engine.stateWords }}{% if view.engine.keyNote %} {{ view.engine.keyNote }}{% endif %}</p>
+{% if view.engine.notMade %}<p role="note">{{ view.engine.notMade }}</p>
+{% endif %}{% if view.engine.takesKey %}<form method="post" action="{{ view.keyAction }}" autocomplete="off">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{{ passwordField({ name: "key", label: words.keyLabel(view.engine.label, view.engine.rotates), hint: words.keyHint(view.engine.rotates), error: view.error }) }}
+{{ button({ text: words.setKey(view.engine.rotates) }) }}
+</form>
+{% if view.engine.removable %}<p><a href="{{ view.removeHref }}" aria-label="{{ words.removeKeyLabel(view.engine.label) }}">{{ words.removeKey }}</a></p>
+{% endif %}{% else %}<p>{{ words.iamRole }}</p>
+{% endif %}<form method="post" action="{{ view.testAction }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{{ button({ text: words.testConnection, kind: "secondary" if view.engine.takesKey else none, attributes: { "aria-label": words.testLabel(view.engine.label) } }) }}
+</form>
+<p><a href="{{ view.editHref }}" aria-label="{{ words.editLabel(view.engine.label) }}">{{ words.editEngine }}</a></p>
+<p><a href="{{ view.limitsHref }}" aria-label="{{ words.limitsLinkLabel(view.engine.label) }}">{{ words.limitsLink }}</a></p>
+<p><a href="{{ view.removeEngineHref }}" aria-label="{{ words.removeEngineLabel(view.engine.label) }}">{{ words.removeEngine }}</a></p>
+<p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>
+{% elif view.kind == "edit" %}
+{% set e = view.engine %}{% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error }] }) }}
+{% endif %}<h2>{{ words.editTitle(e.label) }}</h2>
+<p>{{ words.nameLabel(e.kind) }}: {{ e.name }}</p>
+{% if e.kind != "provider" %}<p>{{ words.kindLabel }}: {{ words.kinds[e.kind] }}</p>
+{% endif %}<form method="post" action="{{ view.editAction }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{{ textField({ name: "label", label: words.labelLabel, value: e.form.label }) }}
+<p id="roles-hint">{{ words.rolesHint }}</p>
+{% for job in view.jobs %}{{ textField({ id: "role_" + job.role, name: "role_" + job.role, label: words.roleLabel(job.label), value: e.form.roles[job.role] or "", attributes: { "aria-describedby": "roles-hint" } }) }}
+{% endfor %}{% if e.kind != "bedrock" %}{{ textField({ name: "api_base", label: words.addressLabel(e.kind), hint: e.form.addressWithheld, value: e.form.api_base }) }}
+{% endif %}{% if e.takesKey %}{{ passwordField({ name: "key", label: words.editKeyLabel }) }}
+{% endif %}{{ contract(e.form.privacy_contract, e.form.contract_reference) }}
+<p>{{ words.editCheckedNote }}</p>
+{{ button({ text: words.saveEngine }) }}
+</form>
+<p><a href="{{ view.engineHref }}">{{ words.backToEngine }}</a></p>
+{% elif view.kind == "new" %}
+<h2>{{ words.newTitle }}</h2>
+{% if view.localOnly %}<p>{{ words.localOnly }}</p>
+{% elif view.providers | length == 0 %}<p>{{ words.noProviders }}</p>
+{% else %}<p>{{ words.newLede }}</p>
+<ul>{% for p in view.providers %}<li><a href="{{ view.newHref }}&amp;provider={{ p.id | urlencode }}">{{ p.label }}</a>{% if p.note %} {{ p.note }}{% endif %}</li>{% endfor %}</ul>
+{% endif %}<p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>
+{% elif view.kind == "new-form" %}
+{% set p = view.entry %}{% if view.error %}{% set list = [{ text: view.error }] %}{% for m in view.models %}{% set list = (list.push({ text: m }), list) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: list }) }}
+{% endif %}<h2>{{ words.newFormTitle(p.label) }}</h2>
+{% if p.note %}<p>{{ p.note }}</p>
+{% endif %}<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{{ textField({ name: "label", label: words.labelLabel, value: p.label }) }}
+{% if p.addressAsked %}{{ textField({ name: "api_base", label: words.addressAskedLabel }) }}
+{% elif p.address %}<p>{{ words.addressShown(p.address) }}</p>
+{{ textField({ name: "api_base", label: words.addressChangeLabel }) }}
+{% endif %}<p id="jobs-hint">{{ words.jobsHint(p.label) }}</p>
+{% for job in p.jobs %}{{ textField({ id: "role_" + job.role, name: "role_" + job.role, label: words.modelLabel(job.label), hint: words.modelExample(p.example) if p.example else none, attributes: { "aria-describedby": "jobs-hint" } }) }}
+{% endfor %}{% if p.key %}{{ passwordField({ name: "key", label: words.newKeyLabel(p.kind) }) }}
+{% endif %}{{ contract(false, "") }}
+<p>{{ words.checkNote }}</p>
+{{ button({ text: words.check }) }}
+</form>
+<p><a href="{{ view.newHref }}">{{ words.newTitle }}</a></p>
+{% elif view.kind == "checked" %}
+<h2>{{ words.checkPassedTitle }}</h2>
+{% set checkedHtml %}<p>{{ view.words }}</p>{% if view.models | length > 1 %}<ul>{% for m in view.models %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}{% endset %}
+{{ notification({ html: checkedHtml, kind: "success" }) }}
+<form method="post" action="{{ view.addAction }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="check" value="{{ view.check }}">
+{{ button({ text: words.addIt }) }}
+</form>
+<form method="post" action="{{ view.cancelAction }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="check" value="{{ view.check }}">
+{{ button({ text: words.cancelIt, kind: "secondary" }) }}
+</form>
+{% elif view.kind == "defaults" %}
+{% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error }] }) }}
+{% endif %}<h2>{{ words.defaults }}</h2>
+<p>{{ words.defaultsLede }}</p>
+<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{% for job in view.jobs %}{% set items = [] %}{% for c in job.choices %}{% set items = (items.push({ value: c.value, text: c.label, checked: c.chosen }), items) %}{% endfor %}
+{{ radios({ name: "default_" + job.role, id: "default-" + job.role, legend: job.label, items: items }) }}
+{% endfor %}{{ button({ text: words.saveDefaults }) }}
+</form>
+<p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>
+{% elif view.kind == "limits" %}
+{% set e = view.engine %}{% if view.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.error }] }) }}
+{% endif %}<h2>{{ words.limitsTitle(e.label) }}</h2>
+<p>{{ words.limitsLede(e.label) }}</p>
+<form method="post" action="{{ view.action }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{{ textField({ name: "requests_per_minute", label: words.rpmLabel, value: e.limits.requests_per_minute, numeric: true, width: "short" }) }}
+{{ textField({ name: "tokens_per_minute", label: words.tpmLabel, value: e.limits.tokens_per_minute, numeric: true, width: "short" }) }}
+{{ textField({ name: "budget_tokens", label: words.budgetLabel, value: e.limits.budget_tokens, numeric: true, width: "short" }) }}
+{% set items = [] %}{% for o in view.periods %}{% set items = (items.push({ value: o.value, text: o.label, checked: o.value == e.limits.budget_period }), items) %}{% endfor %}
+{{ radios({ name: "budget_period", legend: words.periodLabel, items: items, inline: true }) }}
+{{ button({ text: words.saveLimits }) }}
+</form>
+<p><a href="{{ view.engineHref }}">{{ words.backToEngine }}</a></p>
+{% elif view.kind == "remove-engine" %}
+<h2>{{ words.removeEngineTitle(view.engine.label) }}</h2>
+{{ warning({ text: words.removeEngineLede(view.engine.label) }) }}
+<form method="post" action="{{ view.removeAction }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="confirm" value="yes">
+{{ button({ text: words.removeEngineConfirm, kind: "warning" }) }}
+</form>
+<p><a href="{{ view.engineHref }}">{{ words.keepEngine }}</a></p>
+{% elif view.kind == "message" %}
+<p role="alert">{{ view.words }}</p>
+<p><a href="{{ view.sectionHref }}">{{ words.backToModels }}</a></p>
+{% elif view.kind == "remove" %}
+<h2>{{ words.removeTitle(view.engine.label) }}</h2>
+{{ warning({ text: words.removeLede(view.engine.label) }) }}
+<form method="post" action="{{ view.removeAction }}">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="confirm" value="yes">
+{{ button({ text: words.removeConfirm, kind: "warning" }) }}
+</form>
+<p><a href="{{ view.engineHref }}">{{ words.keepKey }}</a></p>
+{% elif view.kind == "ended" %}
+<p role="alert">{{ ended }}</p>
+{% else %}
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ adminWords.back }}</a></p>
+{% endblock %}

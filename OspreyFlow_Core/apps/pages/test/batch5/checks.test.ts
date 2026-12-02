@@ -20,13 +20,16 @@ const grey = `<button type="submit" class="govuk-button govuk-button--secondary"
 const red = `<button type="submit" class="govuk-button govuk-button--warning" data-module="govuk-button">Remove</button>`;
 
 describe("batch 5's checks", () => {
-  it("CK1 (REQ-002): a raw button, a grey-only form and two green buttons are each found; one green, or one red, passes", () => {
-    expect(buttonProblems(page(`<form><button type="submit" class="btn">Save</button></form>`))).toEqual(['"Save" is not a GOV.UK button', "a form with no main action: Save"]);
-    expect(buttonProblems(page(`<form>${grey}</form>`))).toEqual(["a form with no main action: Cancel"]);
+  it("CK1 (REQ-002): a raw button, a page of grey forms alone, two greys together and two greens are each found; a main action passes", () => {
+    expect(buttonProblems(page(`<form><button type="submit" class="btn">Save</button></form>`))).toEqual(['"Save" is not a GOV.UK button', "a page whose forms have no main action: Save"]);
+    expect(buttonProblems(page(`<form>${grey}</form>`))).toEqual(["a page whose forms have no main action: Cancel"]);
+    expect(buttonProblems(page(`<form>${grey}${grey}</form><form>${green}</form>`))).toEqual(["a form with no main action: Cancel, Cancel"]);
     expect(buttonProblems(page(`<form>${green}${green}</form>`))).toEqual(["a form with 2 main actions: Save, Save"]);
     expect(buttonProblems(page(`<form>${green}${grey}</form>`))).toEqual([]);
     expect(buttonProblems(page(`<form>${red}</form>`))).toEqual([]);
-    // A row's own action in a table cell may be grey alone (the batch's reading); outside a cell the same form is found (above).
+    // A lone grey form is a secondary action of the page (a row's Test connection, a check's Cancel it) beside a main one.
+    expect(buttonProblems(page(`<form>${green}</form><table><tbody><tr><td><form>${grey}</form></td></tr></tbody></table><form>${grey}</form>`))).toEqual([]);
+    // A list whose only forms are its rows' own actions needs no green button; the same grey form outside the table is found.
     expect(buttonProblems(page(`<table><tbody><tr><td><form>${grey}</form></td></tr></tbody></table>`))).toEqual([]);
   });
 

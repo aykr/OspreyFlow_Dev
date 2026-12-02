@@ -25,18 +25,23 @@ export function buttonProblems(html: string): string[] {
     if (button.closest(".govuk-tabs__list, details > summary")) continue;
     if (!button.classList.contains("govuk-button")) found.push(`"${words(button) || button.getAttribute("value")}" is not a GOV.UK button`);
   }
-  for (const form of Array.from(main?.querySelectorAll("form") ?? [])) {
-    const buttons = Array.from(form.querySelectorAll("button")).filter((b) => (b.getAttribute("type") ?? "submit") === "submit");
+  // This batch's reading of "green for the main action of a form, grey for secondary actions, and one main action per form":
+  //  - no form holds two green buttons;
+  //  - a form of several buttons has its main one among them: green, or red where it destroys (GOV.UK's warning button);
+  //  - a page with forms has at least one green or red button. A form of one grey button alone is a secondary action of the page
+  //    (a row's Test connection or Pause, a check's Cancel it beside Add it), so a page of them alone has no main action.
+  const isLead = (b: Element): boolean => isMain(b) || b.classList.contains("govuk-button--warning");
+  const forms = Array.from(main?.querySelectorAll("form") ?? []);
+  const submits = (form: Element): Element[] => Array.from(form.querySelectorAll("button")).filter((b) => (b.getAttribute("type") ?? "submit") === "submit");
+  for (const form of forms) {
+    const buttons = submits(form);
     const mains = buttons.filter(isMain);
     if (mains.length > 1) found.push(`a form with ${mains.length} main actions: ${mains.map(words).join(", ")}`);
-    // A form's own action is its main one: green, or red where it destroys (GOV.UK's warning button). A form of grey buttons alone
-    // has no main action (this batch's reading of "green for the main action of a form"), except a row's own action inside a table
-    // cell, which is a secondary action of the page: a table of green buttons would give one page many main actions.
-    const inRow = form.closest("td, th") !== null;
-    if (!inRow && buttons.length > 0 && mains.length === 0 && !buttons.some((b) => b.classList.contains("govuk-button--warning"))) {
-      found.push(`a form with no main action: ${buttons.map(words).join(", ")}`);
-    }
+    if (buttons.length > 1 && !buttons.some(isLead)) found.push(`a form with no main action: ${buttons.map(words).join(", ")}`);
   }
+  // A row's own action inside a table cell is the row's, not the page's: a list whose only forms are its rows' needs no green button.
+  const all = forms.filter((f) => f.closest("td, th") === null).flatMap(submits);
+  if (all.length > 0 && !all.some(isLead)) found.push(`a page whose forms have no main action: ${all.map(words).join(", ")}`);
   return found;
 }
 

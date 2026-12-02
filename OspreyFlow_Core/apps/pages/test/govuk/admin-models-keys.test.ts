@@ -34,6 +34,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { fieldOf } from "../batch5/support/read.js";
 import { KEY_BODY_REFUSED, KEY_HAS_SPACES, KEY_LOST_502, MANAGE_MODELS, keylessSet, modelsConduit, refusedBy, viewBody } from "./adminModelsConduit.js";
 import type { ModelsConduit, ModelsConduitOptions } from "./adminModelsConduit.js";
 
@@ -355,8 +356,9 @@ describe("Admin › Models, an engine's key (the govuk tree)", () => {
       expect(input).toMatch(/\bspellcheck="false"/);
       for (const optOut of ['data-1p-ignore="true"', 'data-lpignore="true"', 'data-bwignore="true"', 'data-form-type="other"']) expect(input).toContain(optOut);
       expect(input).not.toMatch(/\bvalue=/);
-      const label = /<label for="key">([\s\S]*?)<\/label>/.exec(mainOf(res.text))?.[1] ?? "";
-      expect(textOf(label)).toBe(path === ALPHA ? "New key for Provider Alpha (not shown, never sent back)" : "Key for Provider Beta (not shown, never sent back)");
+      // 0.7.5 batch 5: the label read as GOV.UK draws it (`test/batch5/support/read.ts`).
+      const label = fieldOf(res.text, "key")?.label ?? "";
+      expect(label).toBe(path === ALPHA ? "New key for Provider Alpha (not shown, never sent back)" : "Key for Provider Beta (not shown, never sent back)");
     }
   });
 
