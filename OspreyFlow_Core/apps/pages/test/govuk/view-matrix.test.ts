@@ -193,6 +193,18 @@ describe("the Matrix on the saved view page (scenario GV, GG2d)", () => {
     expect(linkRowsOf([nameless], [], [], () => "named")).toEqual([]);
   });
 
+  it("B2M1: the matrix keeps internal and tool names off the screen (REQ-058): items, where each came from, in plain words", async () => {
+    const w = await world();
+    const res = await getAs(w, viewPath("v-forty"));
+    const entities = table(res.text, "matrix-entities");
+    const links = table(res.text, "matrix-links");
+    expect(entities?.headers).toEqual(["Name", "Type", "Marking", "Where it came from", "Links in view"]);
+    expect(links?.headers).toEqual(["Link", "From", "To", "Marking", "Where it came from"]);
+    expect(entities?.caption).toMatch(/^Items in this view, 40\./);
+    expect(entities?.rows[0]?.[3]).toBe("Recorded");
+    for (const word of ["Asserted", "Provenance", "Entities"]) expect(res.text, word).not.toMatch(new RegExp(`>[^<]*\\b${word}\\b`));
+  });
+
   it("GV18: scripts off, a view of 40 and 60: two tables with spec/02's columns, the name as the row header, provenance in words", async () => {
     const w = await world();
     const res = await getAs(w, viewPath("v-forty"));
