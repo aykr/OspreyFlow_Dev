@@ -34,6 +34,7 @@ import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { checkPage } from "../kit/pageRules.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
@@ -94,7 +95,7 @@ const words = (html: string): string => unescaped(textOf(mainOf(html))).replace(
 const plain = (fragment: string): string => unescaped(textOf(fragment)).replace(/\s+/g, " ").trim();
 const sameFor = (csrf: string, html: string): string => html.split(csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
 const rowsOf = (html: string): string[][] =>
-  [...((/<table class="table strength__table">[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/.exec(mainOf(html))?.[1] as string | undefined) ?? "").matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((r) =>
+  [...((/<table class="govuk-table strength__table">[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/.exec(mainOf(html))?.[1] as string | undefined) ?? "").matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((r) =>
     [...(r[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => plain(c[1] as string)),
   );
 const writesOf = (v: Visit): { method: string; url: string; json: unknown }[] =>
@@ -103,6 +104,12 @@ type Body = Record<string, unknown>;
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 describe("connection strength on the GOV.UK tree", () => {
+  it("B2E7: the page keeps every every-page rule (batch 2, the kit's checkPage)", async () => {
+    const v = await visit();
+    const res = await v.get(PAGE);
+    await checkPage({ html: res.text, url: PAGE });
+  });
+
   it("CN1: each influencer in force, in the order sent, by its label, its layer, the link types it changes, the change in words and when", async () => {
     const v = await visit();
     const res = await v.get(PAGE);

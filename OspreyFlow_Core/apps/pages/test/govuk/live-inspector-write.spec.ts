@@ -110,7 +110,9 @@ test.describe("a link changed from the inspector", () => {
         await onLink(page, base, SAID.supplies);
         await changeButton(page).click();
         const offered = await form(page).getByLabel("Marking").locator("option").allTextContents();
-        expect(offered).toEqual(["OFFICIAL-SENSITIVE", "SECRET"]);
+        // The live world's one handling scheme is the picture fixture's, which answers `GET /v1/handling-scheme` first (GG2h1): four
+        // levels, lowest first. The link is OFFICIAL-SENSITIVE: the Editor is offered it and every level above, never one below.
+        expect(offered).toEqual(["OFFICIAL-SENSITIVE", "SECRET", "TOP SECRET"]);
       },
       { snapshots: [DEPOT_WRITE], inspector: writeWorld(), level: "editor", rights: WRITER },
     );

@@ -5,6 +5,7 @@
 import { RANK_CHOICES, RANK_WORDS, figureOf, memberOfAll, mentionsOf, offeredChoices, pageOfRanking, rankCaption, rankingOf } from "@ospreyflow/glass-shared";
 import type { RankChoice, RankMetric, Ranked, WorkingSetGraph } from "@ospreyflow/glass-shared";
 
+import { choiceControl } from "./choice.js";
 import type { GraphHandle } from "./index.js";
 import { METRICS_WORDS, legendLines, metricsCalls } from "./liveMetrics.js";
 import type { Answer, LegendLike } from "./liveMetrics.js";
@@ -39,9 +40,10 @@ export function attachMetrics(deps: MetricsDeps): { changed(): void } {
   const fold = region.querySelector<HTMLButtonElement>('button[data-action="ranking-fold"]');
   const body = find("live-metrics-body");
   const rightSays = find("live-metrics-right");
-  const by = find<HTMLSelectElement>("live-metrics-by");
+  // Batch 2 (0.7.5, REQ-006 and REQ-021): each a labelled list of choices, radios when short (`choice.ts`); the page serves the boxes.
+  const byBox = find("live-metrics-by");
   const says = find("live-metrics-says");
-  const compare = find<HTMLSelectElement>("live-metrics-compare");
+  const compareBox = find("live-metrics-compare");
   const rankButton = region.querySelector<HTMLButtonElement>('button[data-action="rank"]');
   const status = find("live-metrics-status");
   const tableBox = find("live-metrics-table");
@@ -50,7 +52,9 @@ export function attachMetrics(deps: MetricsDeps): { changed(): void } {
   const legendBox = find("live-metrics-legend");
   const legendFold = region.querySelector<HTMLButtonElement>('button[data-action="strength-legend-fold"]');
   const legendBody = find("live-metrics-legend-body");
-  if (!fold || !body || !by || !compare || !rankButton || !status || !tableBox) return { changed: () => undefined };
+  if (!fold || !body || !byBox || !compareBox || !rankButton || !status || !tableBox) return { changed: () => undefined };
+  const by = choiceControl(byBox, "rank-by", METRICS_WORDS.rankBy);
+  const compare = choiceControl(compareBox, "compare-with", METRICS_WORDS.compareWith);
 
   const calls = metricsCalls(deps.caseId, deps.csrf);
   let offered: RankChoice[] = [];
@@ -67,15 +71,24 @@ export function attachMetrics(deps: MetricsDeps): { changed(): void } {
   };
   const choiceOf = (metric: string): RankChoice | undefined => RANK_CHOICES.find((c) => c.metric === metric);
   const fill = (): void => {
-    by.replaceChildren(...offered.map((c) => Object.assign(el("option", c.label), { value: c.metric })));
-    compare.replaceChildren(Object.assign(el("option", METRICS_WORDS.nothing), { value: "" }), ...offered.map((c) => Object.assign(el("option", c.label), { value: c.metric })));
+    by.set(offered.map((c) => ({ value: c.metric, text: c.label })));
+    compare.set([{ value: "", text: METRICS_WORDS.nothing }, ...offered.map((c) => ({ value: c.metric, text: c.label }))]);
     describe();
     rankButton.disabled = offered.length === 0;
   };
   const describe = (): void => {
     if (says) says.textContent = choiceOf(by.value)?.says ?? "";
   };
-  by.addEventListener("change", describe);
+  // REQ-021: choosing a measure visibly says what it measures and, once a ranking is shown, that Rank applies the choice; nothing is
+  // sent until Rank is pressed (the brief's "a button if it submits").
+  const pending = (): void => {
+    if (primary !== null) say(METRICS_WORDS.pressRank(choiceOf(by.value)?.label ?? ""));
+  };
+  by.onChange(() => {
+    describe();
+    pending();
+  });
+  compare.onChange(pending);
 
   void calls.rights().then((rights) => {
     ready = true;
@@ -165,7 +178,7 @@ export function attachMetrics(deps: MetricsDeps): { changed(): void } {
     page = shown.page;
     const members = memberOfAll(graph.mapEdges((_id, a, source, target) => ({ type: a.data.type, source, target })), (id) => (graph.hasNode(id) ? graph.getNodeAttribute(id, "data").type : ""), name);
     const table = el("table");
-    table.className = "table govuk-table";
+    table.className = "govuk-table";
     table.append(el("caption", rankCaption(shown)));
     const head = el("thead");
     const headRow = el("tr");
@@ -183,7 +196,7 @@ export function attachMetrics(deps: MetricsDeps): { changed(): void } {
       item.scope = "row";
       const button = el("button", name(row.id));
       button.type = "button";
-      button.className = "btn btn--quiet";
+      button.className = "govuk-button govuk-button--secondary";
       button.addEventListener("click", () => deps.focusOn(row.id));
       item.append(button);
       const other = second?.values[row.id];
@@ -197,7 +210,7 @@ export function attachMetrics(deps: MetricsDeps): { changed(): void } {
       const turn = (words: string, to: number): HTMLButtonElement => {
         const b = el("button", words);
         b.type = "button";
-        b.className = "btn";
+        b.className = "govuk-button govuk-button--secondary";
         b.addEventListener("click", () => {
           page = to;
           draw();

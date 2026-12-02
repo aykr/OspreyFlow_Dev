@@ -28,13 +28,18 @@ const UNIT = "north-unit";
 export const CASE_ID = "k-depot";
 export const ROUTE_ID = "k-route";
 
-/** The Explore page's stops: the skip link, the frame's (the reader's place, the sign-out, the account link), each block's next link
- *  and each type, the ways back, and the footer's. */
+/** The Explore page's stops: the skip link, the sign-out, each block's next link and each type, the ways back. */
+// The frame's stops as every GOV.UK walk lists them since the 0.7.5 foundation, and (batch 2, REQ-065) each of the ten most connected,
+// a link that opens it in the Inspector.
 export const EXPLORE_TAB_ORDER = [
   "a: Skip to main content",
   ...GLASS_PLACE_STOPS,
   "button: Sign out",
   "a: Your account",
+  "a: Build a query of your own in the query builder",
+  "a: Ashby Packaging · Supplier · 3,201 links",
+  "a: Northgate Depot · Site · 1,601 links",
+  ...[2, 4, 6, 8, 10, 12, 14, 16].map((n) => `a: Order ${String(n).padStart(4, "0")} · Order · 2 links`),
   "a: Show the next 10 most connected",
   "a: Order · 3,200",
   "a: Endpoint · 2",
@@ -47,7 +52,7 @@ export const EXPLORE_TAB_ORDER = [
   "a: Back to Home",
   ...FOOTER_TAB_STOPS,
 ];
-/** Find connections' first step: the frame's stops, the two names and Find matches, then the ways back and the footer's. */
+/** Find connections' first step: the two names and Find matches, then the ways back. */
 export const CONNECTIONS_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "input: From", "input: To", "button: Find matches", "a: Find paths", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withExplore(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {

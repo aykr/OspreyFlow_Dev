@@ -30,6 +30,18 @@ async function press(page: Page, target: Locator): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
+/** Chooses, on the control that has the focus, the first choice whose words start with `letter`, as a keyboard does: a select by typing
+ * the letter; radios (batch 2, 0.7.5: a list of fewer than seven, REQ-006) by the arrow key until the chosen one's label starts with it. */
+async function chooseHere(page: Page, letter: string): Promise<void> {
+  if ((await page.evaluate(() => document.activeElement?.tagName)) === "SELECT") return page.keyboard.type(letter);
+  for (let i = 0; i < 20; i += 1) {
+    const label = await page.evaluate(() => ((document.activeElement as HTMLInputElement | null)?.labels?.[0]?.textContent ?? "").trim());
+    if (label.toLowerCase().startsWith(letter.toLowerCase())) return;
+    await page.keyboard.press("ArrowDown");
+  }
+  throw new Error(`no choice starts with ${letter}`);
+}
+
 test.describe("the query builder with scripts switched off", () => {
   test("PO1: the empty builder's stops come in the page's order with no script", async ({ page }) => {
     await withPatterns(assets, async (base) => {
@@ -50,17 +62,17 @@ test.describe("the query builder with scripts switched off", () => {
         await page.keyboard.press("Enter");
         await press(page, page.getByRole("button", { name: `Pin in the pattern ${name}` }));
       }
-      await tabTo(page, page.getByRole("combobox", { name: "Type of the part" }));
-      await page.keyboard.type("E");
+      await tabTo(page, page.locator("#part-type"));
+      await chooseHere(page, "E");
       await page.keyboard.press("Tab");
       await page.keyboard.press("Enter");
       for (const from of ["a", "b"]) {
-        await tabTo(page, page.getByRole("combobox", { name: "From part" }));
-        await page.keyboard.type(from);
+        await tabTo(page, page.locator("#link-from"));
+        await chooseHere(page, from);
         await page.keyboard.press("Tab");
-        await page.keyboard.type("C");
+        await chooseHere(page, "C");
         await page.keyboard.press("Tab");
-        await page.keyboard.type("c");
+        await chooseHere(page, "c");
         await page.keyboard.press("Tab");
         await page.keyboard.press("Enter");
       }

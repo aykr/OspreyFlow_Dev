@@ -98,7 +98,7 @@ describe("the Match strictness section the server draws", () => {
     const res = await getAs(e);
     expect(res.status).toBe(200);
     // The case, its views, then the setting and the reader's level: each once.
-    expect(e.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, "GET /v1/investigations", ...FRAME_READS]);
+    expect(e.conduit.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, `GET /v1/investigations/${CASE}/views`, "GET /v1/investigations", "GET /v1/me/rights", ...FRAME_READS]);
     expect(e.fixture.calls.map((c) => `${c.method} ${c.path}`)).toEqual([`GET /v1/investigations/${CASE}/resolution/threshold`]);
     // Drawn after the canvas region and outside it (the region stays hidden without scripts).
     const html = res.text;

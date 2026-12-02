@@ -46,6 +46,7 @@ import { wireNode } from "./exploreConduit.js";
 import type { Canned, ExploreConduitOptions } from "./exploreConduit.js";
 import { CASE, CLEARANCE, GROUPS_ANSWER, NOWHERE, UNIT, calls, depotCase, getAs, routeCase, stopAll, world } from "./exploreWorld.js";
 import type { World, WorldOptions } from "./exploreWorld.js";
+import { checkPage } from "../kit/pageRules.js";
 import {
   closedAddress,
   focusable,
@@ -94,6 +95,8 @@ const READS = (caseId: string, o: { top?: number; type?: string; typeOffset?: nu
   `GET ${ex(caseId, "busiest-days")}?limit=10&offset=${o.days ?? 0}`,
   `GET ${ex(caseId, "groups")}`,
   `GET ${ex(caseId, "whats-new")}`,
+  // Batch 2 (REQ-035): the starter questions, Where to start's own block.
+  `GET ${ex(caseId, "starter-questions")}`,
   ...FRAME_READS,
 ];
 
@@ -119,6 +122,10 @@ function holdsProblems(html: string, expected: { entities: [string, string][]; l
 const textOf2 = (html: string): string => mainText(`<main>${html}</main>`);
 
 /** A ranking block: its sentence, its rows in order, its links (EX2 to EX4). */
+/** The block's own links: the paging and the types, never an item of a ranking (batch 2, REQ-065: each item is a link that opens it
+ * in the Inspector). */
+const blockLinks = (block: string): { text: string; href: string }[] => linksOf(`<main>${block}</main>`).filter((l) => !l.href.includes("item="));
+
 function rankingProblems(block: string, expected: { said: string; rows: string[]; start: number; next: string | null; first: string | null }): string[] {
   const found: string[] = [];
   const words = paragraphsOf(block);
@@ -143,6 +150,97 @@ const TOP_FIRST = [
 ];
 
 describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
+  it("B2E3: the page keeps every every-page rule (batch 2, the kit's checkPage)", async () => {
+    const w = await world();
+    const res = await getAs(w, pageOf(CASE));
+    await checkPage({ html: res.text, url: pageOf(CASE) });
+  });
+
+  // ---------------------------------------------------------------------------------------------- REQ-065 (batch 2; the owner's R24)
+  // ---------------------------------------------------------------------------------------------- REQ-035 (batch 2; the owner's R24)
+  it("B2W1: the starter questions are listed against how many suit the case; an Editor puts one's answer on the graph by a form", async () => {
+    const starters = [{ id: "q-supply", question: "Supplier → Order, by “Placed with”" }, { id: "q-mail", question: "Endpoint → Endpoint, by “Communicated with”" }];
+    const editor = await world({ cases: [depotCase({ starters })], levels: { [CASE]: "editor" } });
+    const res = await getAs(editor, pageOf(CASE));
+    expect(res.status).toBe(200);
+    await checkPage({ html: res.text, url: pageOf(CASE) });
+    const block = sectionOf(res.text, "starters");
+    expect(paragraphsOf(block)).toContain("2 starter questions suit this case.");
+    const forms = [...block.matchAll(/<form method="post" action="([^"]*)"[^>]*>([\s\S]*?)<\/form>/g)];
+    expect(forms.map((f) => f[1])).toEqual([`/cases/graph?case=${CASE}`, `/cases/graph?case=${CASE}`]);
+    expect(forms.map((f) => /name="starter" value="([^"]*)"/.exec(f[2] as string)?.[1])).toEqual(["q-supply", "q-mail"]);
+    expect(forms[0]?.[2]).toContain("Put its answer on the graph");
+    expect(block).toContain("Supplier → Order, by “Placed with”");
+    // A Viewer is shown the questions, and told who may run them, with no form.
+    const viewer = await world({ cases: [depotCase({ starters })] });
+    const seen = sectionOf((await getAs(viewer, pageOf(CASE))).text, "starters");
+    expect(seen).not.toContain("<form");
+    expect(paragraphsOf(seen)).toContain("An Editor of the case can put a question's answer on the graph.");
+  });
+
+  it("B2W2: with no starter question for the case's types, it says so and offers the query builder", async () => {
+    const w = await world();
+    const block = sectionOf((await getAs(w, pageOf(CASE))).text, "starters");
+    expect(paragraphsOf(block).join(" ")).toContain("No starter question suits this case's types.");
+    expect(block).toContain(`href="/cases/patterns?case=${CASE}"`);
+  });
+
+  it("B2X1: each item of a ranking is a link that opens it in the Inspector, by the product's own id in the address alone", async () => {
+    const w = await world();
+    const res = await getAs(w, pageOf(CASE));
+    const top = mainOf(res.text).slice(mainOf(res.text).indexOf('id="top"'));
+    const first = /<li><a href="([^"]*)">([^<]*)<\/a><\/li>/.exec(top);
+    expect(first?.[1]).toBe(`/cases/explore?case=${CASE}&amp;item=n-supplier#inspector`);
+    expect(first?.[2]).toContain("Ashby Packaging");
+    // The id is the address's alone: never in the words a person reads.
+    expect(strip(res.text).replace(/href="[^"]*"/g, "")).not.toContain("n-supplier");
+  });
+
+  it("B2X2: an item chosen is shown in the Inspector: its name, type, marking and its links to items the reader can see", async () => {
+    const w = await world();
+    const res = await getAs(w, pageOf(CASE, "&item=n-supplier"));
+    expect(res.status).toBe(200);
+    await checkPage({ html: res.text, url: pageOf(CASE, "&item=n-supplier") });
+    const inspector = /<section[^>]*id="inspector"[\s\S]*?<\/section>/.exec(mainOf(res.text))?.[0] ?? "";
+    expect(inspector).toContain("<h2 id=\"inspector-heading\">Inspector</h2>");
+    expect(inspector).toContain("Ashby Packaging");
+    expect(inspector).toContain("Supplier");
+    // The same figure the ranking's row says: the route's own degree, of items the reader can see.
+    const row = /Ashby Packaging · Supplier · ([\d,]+) links/.exec(strip(res.text))?.[1];
+    expect(row).toBeDefined();
+    expect(inspector).toMatch(new RegExp(`Links to items you can see</dt>\\s*<dd[^>]*>${row}<`));
+    expect(inspector).toContain(`href="/cases/explore?case=${CASE}#top"`);
+  });
+
+  it("B2X3: an item the reader may not see is never named or counted: the same words as an id that is no item at all", async () => {
+    const w = await world();
+    const hidden = await getAs(w, pageOf(CASE, "&item=n-hidden"));
+    const none = await getAs(w, pageOf(CASE, "&item=n-no-such-item"));
+    expect(hidden.status).toBe(200);
+    expect(none.status).toBe(200);
+    const said = (html: string): string => /<section[^>]*id="inspector"[\s\S]*?<\/section>/.exec(mainOf(html))?.[0] ?? "";
+    expect(said(hidden.text)).toContain("That item is not among those Explore shows you here.");
+    expect(said(hidden.text).replace(/n-hidden/g, "X")).toBe(said(none.text).replace(/n-no-such-item/g, "X"));
+    expect(strip(hidden.text)).not.toContain("Marlow Holdings");
+  });
+
+  it("B2X4: neighbourhood risk is offered from the Inspector to a holder of trace_ownership alone", async () => {
+    const tracer = await world({ rights: ["investigate", "trace_ownership"] });
+    const may = await getAs(tracer, pageOf(CASE, "&item=n-supplier"));
+    expect(may.text).toContain(`href="/cases/risk?case=${CASE}&amp;node=n-supplier&amp;name=Ashby%20Packaging"`);
+    const reader = await world();
+    const mayNot = await getAs(reader, pageOf(CASE, "&item=n-supplier"));
+    expect(mayNot.text).not.toContain("/cases/risk?");
+  });
+
+  it("B2X5: an item asked twice, empty or with a slash is the page of a path nothing serves, and nothing is asked", async () => {
+    const w = await world();
+    for (const extra of ["&item=n-supplier&item=n-northgate", "&item=", "&item=a%2Fb"]) {
+      const res = await getAs(w, pageOf(CASE, extra));
+      expect(res.status, extra).toBe(404);
+    }
+  });
+
   it("EX1: what the case holds: each entity and link type with its count, none left in, no total, and when it was counted", async () => {
     const w = await world();
     const res = await getAs(w, pageOf(CASE));
@@ -203,12 +301,12 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     const small = await world({ cases: [routeCase({ id: CASE })] });
     const all = await getAs(small, pageOf(CASE));
     expect(paragraphsOf(sectionOf(all.text, "top"))).toContain("All 7 shown.");
-    expect(linksOf(`<main>${sectionOf(all.text, "top")}</main>`)).toEqual([]);
+    expect(blockLinks(sectionOf(all.text, "top"))).toEqual([]);
     // Past the total: the route is asked and what it sends is said, with no next link.
     const past = await getAs(w, pageOf(CASE, "&more=top&offset=5000"));
     expect(past.status).toBe(200);
     expect(paragraphsOf(sectionOf(past.text, "top"))).toContain("None past the first 3,204.");
-    expect(linksOf(`<main>${sectionOf(past.text, "top")}</main>`).map((l) => l.text)).toEqual(["Show the first 10 most connected"]);
+    expect(blockLinks(sectionOf(past.text, "top")).map((l) => l.text)).toEqual(["Show the first 10 most connected"]);
   });
 
   it("EX4: by entity type each type is a link; one opened asks its type with limit 5, draws its five most connected, and pages the same way", async () => {
@@ -235,14 +333,14 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       }),
     ).toEqual([]);
     // The opened type is said, not linked; another type's link still opens it.
-    expect(linksOf(`<main>${block}</main>`).map((l) => l.text)).toEqual(["Endpoint · 2", "Site · 1", "Supplier · 1", "Show the next 5 most connected of Order"]);
+    expect(blockLinks(block).map((l) => l.text)).toEqual(["Endpoint · 2", "Site · 1", "Supplier · 1", "Show the next 5 most connected of Order"]);
     w.conduit.calls.splice(0);
     const paged = await getAs(w, pageOf(CASE, "&type=Order&more=type&offset=5"));
     expect(calls(w.conduit)).toEqual(READS(CASE, { type: "Order", typeOffset: 5 }));
     expect(paragraphsOf(sectionOf(paged.text, "types"))).toContain("Most connected 6 to 10 of 3,200.");
     // Paging another block keeps the opened type, at its first page.
     const top = await getAs(w, pageOf(CASE, "&type=Order"));
-    expect(linksOf(`<main>${sectionOf(top.text, "top")}</main>`)[0]?.href).toBe(`${pageOf(CASE)}&type=Order&more=top&offset=10#top`);
+    expect(blockLinks(sectionOf(top.text, "top"))[0]?.href).toBe(`${pageOf(CASE)}&type=Order&more=top&offset=10#top`);
   });
 
   it("EX5: busiest links name both ends from the ranking's own source and target, the type in words and the count by what it counts", async () => {
@@ -437,10 +535,17 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       expect(scriptsOffProblems(res.text), extra).toEqual([]);
     }
     const res = await getAs(w, pageOf(CASE));
+    // Batch 2 (REQ-065): the ten most connected, each a link that opens it in the Inspector, come first in the page's order.
+    const items = linksOf(`<main>${sectionOf(res.text, "top")}</main>`).filter((l) => l.href.includes("item=")).map((l) => `a: ${l.text}`);
+    expect(items).toHaveLength(10);
     expect(focusable(res.text).map((s) => `${s.tag}: ${s.text}`)).toEqual([
       "a: Skip to main content",
+      ...GLASS_PLACE_STOPS,
       "button: Sign out",
       "a: Your account",
+      // Batch 2 (REQ-035): with no starter question, the way to the query builder.
+      "a: Build a query of your own in the query builder",
+      ...items,
       "a: Show the next 10 most connected",
       "a: Order · 3,200",
       "a: Endpoint · 2",
@@ -454,6 +559,7 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       ...FOOTER_TAB_STOPS,
     ]);
     expect(mainOf(res.text).match(/<h2 id="[a-z]+">[^<]+<\/h2>/g)).toEqual([
+      '<h2 id="starters">Starter questions</h2>',
       '<h2 id="holds">What this case holds</h2>',
       '<h2 id="top">Most connected</h2>',
       '<h2 id="types">By entity type</h2>',
@@ -496,7 +602,8 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
     depot.nodes[3]!.properties["name"] = "<b>Ashby</b> & <script>x()</script>";
     const w = await world({ cases: [depot] });
     const res = await getAs(w, pageOf(CASE)).set("Origin", "http://example.invalid").set("Referer", "http://example.invalid/x").set("X-Forwarded-For", "203.0.113.9");
-    expect(w.conduit.calls).toHaveLength(6 + FRAME_READS.length);
+    // Batch 2 (REQ-035): the starter questions are the seventh read.
+    expect(w.conduit.calls).toHaveLength(7 + FRAME_READS.length);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.reader.token}`);
       for (const header of ["cookie", "origin", "referer", "x-csrf-token", "x-forwarded-for"]) expect(call.headers[header], header).toBeUndefined();
@@ -582,7 +689,8 @@ describe("the Explore page on the GOV.UK tree (scenario EX)", () => {
       const w = await world();
       const real = (await getAs(w, pageOf(CASE))).text;
       expect(structureProblems(real)).toEqual([]);
-      expect(structureProblems(real.replace('<h2 id="holds">', '<h3 id="holds">').replace("What this case holds</h2>", "What this case holds</h3>"))).not.toEqual([]);
+      // The page's first second-level heading (batch 2: the starter questions) made a third: a level skipped after the h1.
+      expect(structureProblems(real.replace('<h2 id="starters">', '<h3 id="starters">').replace("Starter questions</h2>", "Starter questions</h3>"))).not.toEqual([]);
       expect(structureProblems(real.replace(/<caption\b[^>]*>[^<]*<\/caption>/, ""))).not.toEqual([]);
       expect(scriptsOffProblems(real.replace("<ol", '<ol style="color: red"'))).not.toEqual([]);
       expect(scriptsOffProblems(real.replace("<a href=", '<a tabindex="2" href='))).not.toEqual([]);
@@ -666,7 +774,8 @@ function cappedProblems(block: string, said: string): string[] {
 
 /** No id of the world's nodes, links, groups, loads or people anywhere in the page (EX9). */
 function idProblems(html: string): string[] {
-  const page = strip(html);
+  // R24 (2 December 2026): an item's own id may be in an address, as `item=` or `node=`, and nowhere else.
+  const page = strip(html).replace(/(item|node)=[A-Za-z0-9._-]+/g, "$1=…");
   const found: string[] = [];
   for (const id of ["n-supplier", "n-northgate", "n-halloran", "n-clearwater", "n-order-0002", "e-mail", "e-supplies", "g-orders", "g-mail", "load-1", "recipe-orders", "acct-person-7", "acct-person-9", "acct-fixture"]) {
     if (page.includes(id)) found.push(`the page shows the id ${JSON.stringify(id)}`);

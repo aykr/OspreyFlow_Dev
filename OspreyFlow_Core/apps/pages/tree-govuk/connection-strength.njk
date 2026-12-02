@@ -16,8 +16,8 @@
 <p>{{ words.lede }}</p>
 <h2>{{ words.inForce }}</h2>
 {% if view.influencers.length == 0 %}<p>{{ words.noInfluencers }}</p>
-{% else %}<table class="table strength__table">
-<caption class="caption">{{ words.caption }}</caption>
+{% else %}<table class="govuk-table strength__table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ words.caption }}</caption>
 <thead>
 <tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
 </thead>

@@ -100,3 +100,7 @@
   .panel-frames--details .panel-frames__side[data-panel-mode="normal"] { top: var(--h-canvas-toolbar); }
   .panel-frames--details .panel-frames__side[data-panel-mode="collapsed"] { display: none; }
 }
+
+/* Batch 2 (0.7.5, REQ-001 and REQ-002): the graph's controls are GOV.UK Frontend's buttons and fields, whose classes set their own
+   display, which would show an element its module has hidden. Inside the frame, `hidden` wins. */
+.panel-frames [hidden] { display: none !important; }

@@ -1,0 +1,43 @@
+{
+  "about": "Batch 2: the case's link types and the form that proposes one, for an Editor of 'c-harbour' (Harbour inquiry) holding investigate and propose_types. The last answer is the read of one link's ends that does not exist yet (B11): its shape is written here first, for the security batch. Synthetic.",
+  "answers": [
+    { "request": "GET /v1/me", "status": 200, "body": { "id": "sub-kit-types", "clearance": "OFFICIAL", "org_unit": "unit-1", "roles": [], "receivable_handling_codes": [] } },
+    { "request": "GET /v1/me/rights", "status": 200, "body": { "rights": ["investigate", "propose_types"] } },
+    { "request": "GET /v1/handling-scheme", "status": 200, "body": { "name": "synthetic", "classification": ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"] } },
+    { "request": "GET /v1/investigations", "status": 200, "body": [{ "id": "c-harbour", "name": "Harbour inquiry", "level": "editor" }] },
+    { "request": "GET /v1/investigations/c-harbour", "status": 200, "body": { "id": "c-harbour", "name": "Harbour inquiry" } },
+    {
+      "request": "GET /v1/investigations/c-harbour/link-types",
+      "status": 200,
+      "body": {
+        "types": [
+          { "definition": { "name": "KNOWS", "from": ["Person"], "to": ["Person"], "directed": false, "temporal": false, "system": false, "basis": "direct", "colour": null, "thickness": null, "label": null, "aliases": [], "direct_since": null, "analyst_defined": false, "hidden": false, "properties": [] }, "proposal_id": null },
+          { "definition": { "name": "SUPPLIES", "from": ["Organisation"], "to": ["Organisation"], "directed": true, "temporal": false, "system": false, "basis": "probabilistic", "colour": null, "thickness": null, "label": "Supplies", "aliases": [], "direct_since": null, "analyst_defined": true, "hidden": false, "properties": [] }, "proposal_id": "p-supplies" }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/ontology",
+      "status": 200,
+      "body": {
+        "version": 1,
+        "entity_types": [
+          { "name": "Person", "pole_class": "person", "identifiers": [], "properties": [] },
+          { "name": "Organisation", "pole_class": "object", "identifiers": [], "properties": [] },
+          { "name": "Vessel", "pole_class": "object", "identifiers": [], "properties": [] }
+        ],
+        "edge_types": []
+      }
+    },
+    {
+      "request": "POST /v1/investigations/c-harbour/link-types",
+      "status": 200,
+      "body": {
+        "id": "p-known", "name": "KNOWN_TO", "label": "Known to", "from_types": ["Person"], "to_types": ["Organisation"], "directed": true, "colour": null, "thickness": null,
+        "investigation_id": "c-harbour", "owning_unit": "unit-1", "proposed_by": "sub-kit-types", "proposed_at": "2026-12-02T12:00:00Z", "reason": "The harbour master knows the company's staff.",
+        "status": "pending", "decided_by": null, "decided_at": null, "decision_reason": null, "basis": null, "promoted_name": null, "direct_since": null, "dataset_id": "d-harbour"
+      }
+    },
+    { "request": "GET /v1/investigations/c-harbour/links/l-quay/ends", "status": 200, "body": { "link_id": "l-quay", "from_type": "Person", "to_type": "Organisation" } }
+  ]
+}

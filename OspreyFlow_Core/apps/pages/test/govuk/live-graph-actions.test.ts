@@ -140,8 +140,16 @@ describe("the live graph's read-only actions and live Matrix (scenario GW, GG2e2
     const after = matrixOf(ws.graph);
     expect(after.entities.total).toBe(43);
     expect(after.links.total).toBe(40);
-    expect(after.entities.caption).toBe("Entities in this view, 43. Sorted by name, A to Z. Rows 1 to 43 of 43.");
+    expect(after.entities.caption).toBe("Items in this view, 43. Sorted by name, A to Z. Rows 1 to 43 of 43.");
     expect(asked).toEqual([]);
+  });
+
+  it("B2M2: the live matrix keeps internal and tool names off the screen (REQ-058), in the saved view's words", () => {
+    const m = matrixOf(storeOf(forty(), []).graph);
+    expect(m.entities.headers).toEqual(["Name", "Type", "Marking", "Source", "Links in view"]);
+    expect(m.entities.caption).toMatch(/^Items in this view, 40\./);
+    expect(m.entities.rows.map((r) => r.cells[3])).toContain("Recorded");
+    expect(JSON.stringify(m)).not.toMatch(/Asserted|Provenance|Entities/);
   });
 
   it("GW19: two readers' stores, two Matrices: each holds only its own rows and no count beyond them", () => {

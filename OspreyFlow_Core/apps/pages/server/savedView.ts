@@ -2,6 +2,7 @@
  * One saved view of a case, drawn read-only, with the same graph as paged tables: a page of the GOV.UK tree (slice GG2b; ADR-144 decision 2;
  * ADR-152 decisions 1, 3, 5, 6, 7, 9 and 12; FUNCTIONS row `saved-view`; scenario GV):
  *
+ *   GET /cases/views?case=<id>   (batch 2, 0.7.5) the case alone: its saved views, `viewsList.ts`
  *   GET /cases/views?case=<id>&view=<id>[&nodes=<n>][&links=<n>]
  *       the view (`GET /v1/investigations/{id}/views/{view_id}`), read once per render, as two tables of `PAGE_SIZE` rows: the items and
  *       the links, each table at its own page (page numbers, never ids). With scripts on, the graph module
@@ -48,6 +49,7 @@ import type { MatrixQuery } from "./views/matrixWords.js";
 import { MODULE_WORDS, SAVED_VIEW_WORDS, limitView, readOpened } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { PATH as RESOLVE_PATH, isResolutionPost, mayResolveIn, resolveForms, viewResolutionPost } from "./viewResolution.js";
+import { viewsListGet } from "./viewsList.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -97,6 +99,8 @@ function context(title: string, view: unknown, extra: Record<string, unknown> = 
 async function savedViewGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   const viewId = req.query["view"];
+  // Batch 2 (0.7.5): the case alone is the case's saved views as a page of their own (`viewsList.ts`); it was a 404.
+  if (plain(caseId) && Object.keys(req.query).length === 1) return viewsListGet(req, res, caseId);
   const query = matrixQuery(req.query);
   if (!plain(caseId) || !plain(viewId) || query === undefined) return notFound(res);
   const toCase = caseHref(caseId);

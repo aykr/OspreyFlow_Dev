@@ -234,7 +234,7 @@ describe("the pathfinder page on the GOV.UK tree (scenario EX)", () => {
       expect(scriptsOffProblems(res.text), JSON.stringify(step)).toEqual([]);
     }
     const blank = await getAs(w, q(ROUTE_CASE));
-    expect(focusable(blank.text).map((s) => `${s.tag}: ${s.text}`).slice(3)).toEqual(["input: ", "input: ", "input: ", "input: ", "button: Find matches", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    expect(focusable(blank.text).map((s) => `${s.tag}: ${s.text}`).slice(3 + GLASS_PLACE_STOPS.length)).toEqual(["input: ", "input: ", "input: ", "input: ", "button: Find matches", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     // The planted faults, each at the real page or the real calls.
     const found = (await getAs(w, q(ROUTE_CASE, FIND("r-halloran", "r-clearwater", { routes: "3" })))).text;
     expect(routesOf(found)).toEqual({ rows: ROUTES_TWO, steps: STEPS_TWO });

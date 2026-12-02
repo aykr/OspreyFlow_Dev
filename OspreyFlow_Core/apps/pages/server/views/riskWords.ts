@@ -24,6 +24,16 @@ export const RISK_WORDS = {
   unreadable: "The neighbourhood risk could not be read just now. Try again in a few minutes.",
   back: "Back to the case's live graph",
   again: "Score again",
+  // Batch 2 (0.7.5): the page with a case alone finds the item first (the F1 look: it was a 404 with a case alone).
+  findLede: "Find the item whose neighbourhood risk you want to see: type part of its name, or a number or other identifier it holds.",
+  findLabel: "Name or identifier",
+  find: "Find the item",
+  tooShort: "Enter at least 2 characters to find an item",
+  chooseCaption: "Choose the item",
+  noMatch: (typed: string): string => `No item in this case matches "${typed}". Check the spelling, or type less of the name.`,
+  more: "More items match than are shown. Type more of the name to narrow them.",
+  needsRightTodo: "Ask an administrator to give you the right to trace ownership. You can still use the case's live graph.",
+  match: (label: string, type: string): string => `${label} (${type})`,
 } as const;
 
 /** The risk page's address, as the inspector's (`packages/glass-shared/src/inspector/inspectorView.ts`, `riskHref`) makes it: the name

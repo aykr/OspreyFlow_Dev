@@ -61,6 +61,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, NOT_FOUND_VIEW, openedOf, savedViewConduit } from "./savedViewConduit.js";
 import type { Item, Link, Reader, SavedViewConduit, SavedViewConduitOptions, View } from "./savedViewConduit.js";
+import { checkPage } from "../kit/pageRules.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
@@ -234,6 +235,13 @@ async function notFoundPage(w: World): Promise<string> {
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("the saved view page (scenario GV)", () => {
+  it("B2E9: a saved view keeps every every-page rule (batch 2, the kit's checkPage)", async () => {
+    const w = await world();
+    const res = await getAs(w, viewPath("v-small"));
+    await checkPage({ html: res.text, url: viewPath("v-small") });
+    // The accessibility check of a page this size takes several seconds under a full run.
+  }, 20_000);
+
   it("GV1: a view of 40 items and 60 links loads the graph module alone, with its nonce; the data block carries ids and words only; the tables hold the same 40 and 60", async () => {
     const w = await world();
     const res = await getAs(w, viewPath("v-small"));
@@ -335,7 +343,7 @@ describe("the saved view page (scenario GV)", () => {
     expect(withoutNonce(alexAgain.text)).toBe(withoutNonce(alex.text));
     // Nothing of what Casey may not see is anywhere in Casey's page, data block included; no figure but Casey's own rows.
     for (const hidden of ["Hale", "Rowan", "Owns", "Seen at", "m-owner", "4 items", "of 4", "view, 4"]) expect(casey.text).not.toContain(hidden);
-    expect(captionOf(casey.text, ENTITIES)).toBe("Entities in this view, 3. Sorted by name, A to Z. Rows 1 to 3 of 3.");
+    expect(captionOf(casey.text, ENTITIES)).toBe("Items in this view, 3. Sorted by name, A to Z. Rows 1 to 3 of 3.");
     expect(captionOf(casey.text, LINKS)).toBe("Links in this view, 1. Sorted by link, A to Z. Rows 1 to 1 of 1.");
     expect(dataBlockOf(casey.text)).toBe(dataBlockOf(alex.text));
     // Each read was made with the reader's own token, once per render.
@@ -391,7 +399,9 @@ describe("the saved view page (scenario GV)", () => {
       expect(w.conduit.calls, path).toHaveLength(1);
       for (const word of [NOT_FOUND_CASE.error, NOT_FOUND_VIEW.error]) expect(res.text).not.toContain(word);
     }
-    for (const path of [PATH, `${PATH}?case=${CASE}`, `${PATH}?view=v-small`, `${PATH}?case=&view=v-small`, `${PATH}?case=${CASE}&view=`, `${PATH}?case=${CASE}&view=.`, `${PATH}?case=..&view=v-small`, `${PATH}?case=${CASE}&view=v-small&view=v-big`, `${PATH}?case=${CASE}&view=v-small%2Fshare`]) {
+    // Batch 2 (0.7.5): the case alone is the case's saved views page (`test/batch2/risk-and-views.test.ts`), not a malformed address;
+    // a case beside an unknown field still is.
+    for (const path of [PATH, `${PATH}?case=${CASE}&extra=1`, `${PATH}?view=v-small`, `${PATH}?case=&view=v-small`, `${PATH}?case=${CASE}&view=`, `${PATH}?case=${CASE}&view=.`, `${PATH}?case=..&view=v-small`, `${PATH}?case=${CASE}&view=v-small&view=v-big`, `${PATH}?case=${CASE}&view=v-small%2Fshare`]) {
       w.conduit.calls.splice(0);
       const res = await getAs(w, path);
       expect(res.status, path).toBe(404);

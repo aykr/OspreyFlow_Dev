@@ -3,6 +3,8 @@
  * and scripts-off specs (slice GG4i1; scenario PQ17). The world is `patternsWorld.json`'s, read by the analyst, who holds the case at the
  * Editor level, so the add and the save are offered. The fixture refuses as the real routes do.
  */
+import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
+import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import type { Page } from "@playwright/test";
 
 import type { Assets } from "./helpServer.js";
@@ -27,13 +29,15 @@ export const ASKED = (WORLD.asks["lines"] as { question: string }).question;
  * and its button, each saved pattern's *Load*, the way to start again, the way back to the case and the way back to Home. The frame's
  * own stops come around them: the reader's place and the account link after the skip link (HM2, SI1), the footer's last (S3). */
 export const EMPTY_TAB_ORDER = [
+  // The frame's stops, as every other GOV.UK page's walk lists them since the 0.7.5 foundation (batch 2 brings this list up to date).
   "a: Skip to main content",
   ...GLASS_PLACE_STOPS,
   "button: Sign out",
   "a: Your account",
   "input: ",
   "button: Propose a pattern",
-  "select: EndpointPersonOrder",
+  // Batch 2 (0.7.5, REQ-006): three types are radios; the group is one stop, its chosen radio.
+  "input: ",
   "button: Add the part",
   "input: ",
   "button: Find",

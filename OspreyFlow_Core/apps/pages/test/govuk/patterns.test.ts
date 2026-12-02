@@ -70,6 +70,7 @@ import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
 import { UNKNOWN_BEARER, addKey, canonical, normalised, patternsConduit, patternsWorld } from "./patternsConduit.js";
 import type { Canned, Json, PatternsConduit, Route, WirePattern, World } from "./patternsConduit.js";
+import { checkPage } from "../kit/pageRules.js";
 
 type OntologySchema = Parameters<typeof conditionableProperties>[0];
 
@@ -354,6 +355,12 @@ function refusalProblems(refused: { status: number; text: string }, unknown: { s
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("the builder and its steps", () => {
+  it("B2E2: the builder keeps every every-page rule (batch 2, the kit's checkPage)", async () => {
+    const e = await world();
+    const res = await getAs(e, builderOf());
+    await checkPage({ html: res.text, url: builderOf() });
+  });
+
   it("PQ1: the builder reads the rights, the case, the reader's cases, the ontology and their patterns, and draws an empty pattern", async () => {
     const e = await world();
     const res = await getAs(e, builderOf());
@@ -361,7 +368,8 @@ describe("the builder and its steps", () => {
     expect(calls(e.conduit)).toEqual([...FRAME, ...FRAME_READS]);
     expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "Query builder: Northgate deliveries" });
     expect(mainText(res.text)).toContain("The pattern has no parts yet.");
-    const types = [...(/<select [^>]*name="type"[^>]*>([\s\S]*?)<\/select>/.exec(mainOf(res.text))?.[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
+    // Batch 2 (0.7.5, REQ-006): fewer than seven types are radios, not a select.
+    const types = [...mainOf(res.text).matchAll(/<input class="govuk-radios__input" id="part-type[^"]*" name="type" type="radio" value="([^"]*)"/g)].map((m) => m[1]);
     expect(types).toEqual(["Endpoint", "Person", "Order"]);
     expect(tablesOf(res.text).find((t) => t.caption === "Your saved patterns")?.rows).toEqual([["Common contacts", "1", "20 November 2026", "Load Common contacts"]]);
     expect(stateOf(res.text)).toEqual(createEmptyPattern());
@@ -543,7 +551,10 @@ describe("conditions", () => {
     const s = addVariableNode(addVariableNode(createEmptyPattern(), "Endpoint"), "Order");
     const drawn = await postAs(e, step("add-part", addVariableNode(createEmptyPattern(), "Endpoint"), [["type", "Order"]]));
     const offered = (part: string): string[] =>
-      [...(new RegExp(`<select [^>]*id="condition-property-${part}"[^>]*>([\\s\\S]*?)</select>`).exec(mainOf(drawn.text))?.[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => m[1] as string);
+      // Batch 2 (0.7.5, REQ-006): a short list is radios, a long one a select; either way, its values in order.
+      [...mainOf(drawn.text).matchAll(new RegExp(`(?:<input class="govuk-radios__input" id="condition-property-${part}[^"]*" name="property" type="radio"|<option)[^>]* value="([^"]*)"`, "g"))]
+        .filter((m) => m[0].startsWith("<input") || new RegExp(`<select [^>]*id="condition-property-${part}"`).test(mainOf(drawn.text)))
+        .map((m) => m[1] as string);
     expect(offered("a")).toEqual(conditionableProperties(ONTOLOGY, "Endpoint").map((p) => p.name));
     expect(offered("a")).toEqual(["name"]);
     expect(offered("b")).toEqual(["name", "status"]);

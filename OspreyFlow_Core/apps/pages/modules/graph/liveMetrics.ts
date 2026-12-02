@@ -33,6 +33,10 @@ export const METRICS_WORDS = {
   noRights: "Your rights could not be read just now, so no ranking is offered. Reload the page to try again.",
   ranking: "Ranking",
   nothing: "Nothing",
+  // Batch 2: the two lists' names, as the page's legends say them (`server/views/liveGraphWords.ts`).
+  rankBy: "Rank by",
+  compareWith: "Compare with",
+  pressRank: (label: string): string => `Press Rank to rank by ${label}.`,
   headers: { rank: "Rank", item: "Item", type: "Type", memberOf: "Member of" },
   strengthLegend: "Strength legend",
   caseOverride: "Case override",

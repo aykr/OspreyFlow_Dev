@@ -90,7 +90,7 @@ describe("add many from a list", () => {
     const res = await getAs(w, FORM);
     expect(res.status).toBe(200);
     expect(mainText(res.text)).toContain("Add many to the graph: Harbour watch");
-    expect(res.text).toContain('<textarea class="input" id="add-identifiers" name="identifiers"');
+    expect(res.text).toContain('<textarea class="govuk-textarea" id="add-identifiers" name="identifiers"');
     expect(res.text).toMatch(/<input type="checkbox" id="add-with-links" name="with_links" value="yes">/);
     expect(w.fixture.cases.calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET /v1/investigations/${CASE}`, ...FRAME_READS]);
     expect(w.fixture.calls).toEqual([]);

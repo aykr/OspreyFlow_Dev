@@ -21,6 +21,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { FAILED_WORDS, QUEUED_WORDS, RUNNING_WORDS, batchConduit } from "./batchConduit.js";
 import type { BatchWorld, Job, Level, Recorded } from "./batchConduit.js";
 import type { Case } from "./casesConduit.js";
+import { checkPage } from "../kit/pageRules.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`, not the package's source (`tsconfig.build.json`); this holds
 // the batch and add-by-list words' declarations there to the package's own types (`npm run typecheck` fails when either side moves).
@@ -123,6 +124,12 @@ describe("starting a batch expansion", () => {
     expect(w.fixture.calls).toEqual([]);
   });
 
+  it("B2E10: a job's page keeps every every-page rule (batch 2, the kit's checkPage)", async () => {
+    const w = await worldOf({ jobs: (token) => [job(token, { id: "bj-running", state: "running", words: "Expanding from 12 nodes." })] });
+    const res = await getAs(w, `${PATH}?case=${CASE}&job=bj-running`);
+    await checkPage({ html: res.text, url: `${PATH}?case=${CASE}&job=bj-running` });
+  });
+
   it("GW44: one already running: 303 to the running job's page, where the route's words are said once", async () => {
     const w = await worldOf({ jobs: (token) => [job(token, { id: "bj-running", state: "running", words: "Expanding from 12 nodes." })] });
     const res = await postAs(w, START, [["node", "n-hale"], ["depth", "1"]]);
@@ -181,7 +188,7 @@ describe("following a batch expansion", () => {
   it("GW46: done: Open the view links to the saved view's page, what it holds is said, and the view's id is not said", async () => {
     const w = await worldOf({ jobs: (token) => [job(token, { state: "done", words: "Saved as the view Expansion of Hale.", view: { id: "v-batch-91", name: "Expansion of Hale" }, nodes: 1204, links: 3310 })] });
     const res = await getAs(w, at);
-    expect(res.text).toContain(`<a class="btn" href="/cases/views?case=${CASE}&amp;view=v-batch-91">Open the view</a>`);
+    expect(res.text).toContain(`<a class="govuk-button govuk-button--secondary" href="/cases/views?case=${CASE}&amp;view=v-batch-91">Open the view</a>`);
     expect(mainText(res.text)).toContain("The view holds 1,204 items and 3,310 links.");
     expect(mainText(res.text)).not.toContain("v-batch-91");
     expect(mainText(res.text)).not.toContain("Check again");

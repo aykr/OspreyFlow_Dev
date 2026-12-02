@@ -53,7 +53,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLE
 const button = (text: string, act: () => void): HTMLButtonElement => {
   const b = el("button", text);
   b.type = "button";
-  b.className = "btn";
+  b.className = "govuk-button govuk-button--secondary";
   b.addEventListener("click", act);
   return b;
 };
@@ -173,16 +173,16 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
         if (type !== null) field("type", type);
         // An optional name for the view it saves (GG2f2): at most 200 characters, which the page's server half checks before it sends.
         const label = el("label", EXPAND_WORDS.batchName);
-        label.className = "label";
+        label.className = "govuk-label";
         label.htmlFor = "live-graph-batch-name";
         const name = el("input");
-        name.className = "input";
+        name.className = "govuk-input";
         name.id = "live-graph-batch-name";
         name.name = "name";
         name.type = "text";
         const run = el("button", EXPAND_WORDS.batch);
         run.type = "submit";
-        run.className = "btn";
+        run.className = "govuk-button govuk-button--secondary";
         form.append(el("p", EXPAND_WORDS.batchSays), label, name, run);
         body.append(form);
       }

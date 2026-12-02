@@ -33,6 +33,7 @@ export function describeEmptyExpansion(result: ExpansionResult): string | null {
   if (leftNodes.length === 0 && result.edgeIds.length === 0) {
     return `No ${ofType}links from this node.`;
   }
-  const linked = name === null ? "linked to this node" : `linked by ${name}`;
-  return `Nothing new: everything ${linked} is already in view.`;
+  // 0.7.5 batch 2 (REQ-028): what happened, and whether anything needs doing.
+  const linked = name === null ? "linked to this item" : `linked by ${name}`;
+  return `Nothing was added: everything ${linked} is already on the graph. Nothing needs doing.`;
 }

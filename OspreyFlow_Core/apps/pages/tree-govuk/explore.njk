@@ -9,7 +9,7 @@
 {% macro ranking(r) %}
 {% if r.counted %}<p>{{ r.counted }}</p>
 {% endif %}<p>{{ r.said }}</p>
-{% if r.rows.length %}<ol start="{{ r.start }}">{% for row in r.rows %}<li>{{ row }}</li>{% endfor %}</ol>
+{% if r.rows.length %}<ol start="{{ r.start }}">{% for row in r.rows %}<li>{% if row.href %}<a href="{{ row.href }}">{{ row.text }}</a>{% else %}{{ row.text }}{% endif %}</li>{% endfor %}</ol>
 {% endif %}{% if r.next %}<p><a href="{{ r.next.href }}">{{ r.next.text }}</a></p>
 {% endif %}{% if r.first %}<p><a href="{{ r.first.href }}">{{ r.first.text }}</a></p>
 {% endif %}
@@ -17,12 +17,33 @@
 {% block content %}
 <h1>{{ title }}</h1>
 {% if view.kind == "explore" %}
-<p>{{ words.lead }}</p>
-<h2 id="holds">{{ words.holds }}</h2>
+{#- REQ-035 (batch 2; the owner's R24): Where to start's starter questions, first; an Editor puts one's answer on the graph by a plain
+    POST form to the graph page, which says what it put there. -#}
+{% set sq = starters %}{#- REQ-065 (batch 2; the owner's R24): the item a row opened, from the page's own read of it; an item not among them is said so, and
+    never named. -#}
+{% if inspector %}<section class="explore__inspector" id="inspector" aria-labelledby="inspector-heading">
+<h2 id="inspector-heading">{{ words.inspector }}</h2>
+{% if inspector.found %}<dl class="govuk-summary-list">
+<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ words.inspectorName }}</dt><dd class="govuk-summary-list__value">{{ inspector.found.name }}</dd></div>
+<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ words.inspectorType }}</dt><dd class="govuk-summary-list__value">{{ inspector.found.type }}</dd></div>
+{% if inspector.found.marking %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ words.inspectorMarking }}</dt><dd class="govuk-summary-list__value">{{ inspector.found.marking }}</dd></div>
+{% endif %}<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">{{ words.inspectorLinks }}</dt><dd class="govuk-summary-list__value">{{ inspector.found.links }}</dd></div>
+</dl>
+{% if inspector.found.risk %}<p><a href="{{ inspector.found.risk }}">{{ words.riskOf }}</a></p>
+{% endif %}{% else %}<p>{{ words.notAmong }}</p>
+{% endif %}<p><a href="{{ inspector.close }}">{{ words.closeInspector }}</a></p>
+</section>
+{% endif %}<p>{{ words.lead }}</p>
+<h2 id="starters">{{ words.starters }}</h2>
+{% if sq.questions.length %}<p>{{ sq.said }}</p>
+<ul>{% for q in sq.questions %}<li><p>{{ q.question }}</p>{% if sq.mayRun %}<form method="post" action="{{ sq.action }}"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="starter" value="{{ q.id }}"><button type="submit" class="govuk-button govuk-button--secondary">{{ words.putOnGraph }}<span class="govuk-visually-hidden">: {{ q.question }}</span></button></form>{% endif %}</li>{% endfor %}</ul>
+{% if not sq.mayRun %}<p>{{ words.editorsRun }}</p>{% endif %}
+{% else %}<p>{{ words.noStarters }} <a href="{{ sq.patterns }}">{{ words.toPatterns }}</a></p>
+{% endif %}<h2 id="holds">{{ words.holds }}</h2>
 {% if view.holds.entities.length or view.holds.links.length %}
 {% if view.holds.counted %}<p>{{ view.holds.counted }}</p>
-{% endif %}{% if view.holds.entities.length %}<table class="table">
-<caption class="caption">{{ words.entityTypes }}</caption>
+{% endif %}{% if view.holds.entities.length %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ words.entityTypes }}</caption>
 <thead>
 <tr>{% for column in words.entityColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
 </thead>
@@ -30,8 +51,8 @@
 {% for row in view.holds.entities %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.count }}</td></tr>
 {% endfor %}</tbody>
 </table>
-{% endif %}{% if view.holds.links.length %}<table class="table">
-<caption class="caption">{{ words.linkTypes }}</caption>
+{% endif %}{% if view.holds.links.length %}<table class="govuk-table">
+<caption class="govuk-table__caption govuk-table__caption--m">{{ words.linkTypes }}</caption>
 <thead>
 <tr>{% for column in words.linkColumns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
 </thead>

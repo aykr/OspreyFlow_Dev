@@ -39,6 +39,21 @@ test.describe("the Explore page with scripts", () => {
     });
   });
 
+  test("B2X6: Enter on an item of the ranking shows it in the Inspector; Enter on Close the Inspector goes back (REQ-065, rule 13)", async ({ page }) => {
+    await withExplore(assets, async (base) => {
+      await openPage(page, base, "explore");
+      await page.getByRole("link", { name: "Ashby Packaging · Supplier · 3,201 links" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(`${base}/cases/explore?case=${CASE_ID}&item=n-supplier#inspector`);
+      const inspector = page.getByRole("region", { name: "Inspector" });
+      await expect(inspector).toContainText("Ashby Packaging");
+      await expect(inspector).toContainText("3,201");
+      await inspector.getByRole("link", { name: "Close the Inspector" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("region", { name: "Inspector" })).toHaveCount(0);
+    });
+  });
+
   test("EK3: Enter on a type opens its five most connected; Enter on the way back opens the case", async ({ page }) => {
     await withExplore(assets, async (base) => {
       await openPage(page, base, "explore");

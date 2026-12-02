@@ -90,7 +90,8 @@ test.describe("playback on the live graph", () => {
     const slow = (await at(page)) - from;
     await page.getByRole("button", { name: "Back to the start" }).focus();
     await page.keyboard.press("Enter");
-    await page.getByLabel("Speed").selectOption("8");
+    // Batch 2 (REQ-006): five speeds, radios.
+    await page.getByRole("radio", { name: "8 times" }).check();
     await play(page);
     await page.clock.runFor(250);
     await play(page);

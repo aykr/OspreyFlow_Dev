@@ -35,6 +35,7 @@ import { FRAME_PATHS } from "../support/frameRead.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, casesConduit, rightRefusal } from "./casesConduit.js";
 import type { Call, Case, CasesConduit, CasesConduitOptions, Reader } from "./casesConduit.js";
+import { checkPage } from "../kit/pageRules.js";
 
 const UNIT = "supply-unit";
 const PATH = "/cases/history";
@@ -155,20 +156,35 @@ const NEVER = ["h-seed", "h-brief", "h-grow", "h-route", EDITED, VIEWED, "ds-", 
 const idProblems = (html: string): string[] => NEVER.filter((word) => mainText(html).includes(word)).map((word) => `the page's words hold ${word}`);
 
 describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
+  it("B2E8: the history keeps every every-page rule (batch 2, the kit's checkPage)", async () => {
+    const w = await world();
+    const list = await getAs(w, listOf(EDITED));
+    await checkPage({ html: list.text, url: listOf(EDITED) });
+  });
+
+  it("B2H1: 'Seeded' and 'Expanded' are said in words a person reads, on the list and when asked to restore (REQ-053, batch 2)", async () => {
+    const w = await world();
+    const list = await getAs(w, listOf(EDITED));
+    const text = mainOf(list.text);
+    expect(text).toContain("Started the graph from an item");
+    expect(text).toContain("Added what is linked to an item");
+    expect(text).not.toMatch(/>\s*(Seeded|Expanded)\s*</);
+  });
+
   it("CS111: an Editor restores a step: listed with Restore, asked with its label and time, one POST with no body, a 303 to the live graph", async () => {
     const w = await world();
     const list = await getAs(w, listOf(EDITED));
     expect(list.status).toBe(200);
     const rows = [...mainOf(list.text).matchAll(/<tr><th scope="row">([^<]*)<\/th><td>([^<]*)<\/td>/g)].map((m) => [m[1], m[2]]);
     expect(rows).toEqual([
-      ["Seeded", "2 Oct 2026 10:42 UTC"],
+      ["Started the graph from an item", "2 Oct 2026 10:42 UTC"],
       ["Edited the brief", "3 Oct 2026 11:00 UTC"],
-      ["Expanded", "4 Oct 2026 12:15 UTC"],
+      ["Added what is linked to an item", "4 Oct 2026 12:15 UTC"],
     ]);
     expect(restoreLinks(list.text)).toEqual([askOf(EDITED, "h-seed"), askOf(EDITED, "h-grow")]);
     const asked = await getAs(w, askOf(EDITED, "h-seed"));
     expect(asked.status).toBe(200);
-    expect(mainText(asked.text)).toContain(HISTORY_WORDS.asks("Seeded", "2 Oct 2026 10:42 UTC"));
+    expect(mainText(asked.text)).toContain(HISTORY_WORDS.asks("Started the graph from an item", "2 Oct 2026 10:42 UTC"));
     expect(mainText(asked.text)).toContain("Everyone working on this case will see the graph change.");
     expect(askForm(asked.text)).toEqual({ action: PATH, fields: [["_csrf", expect.any(String) as unknown as string], ["case", EDITED], ["step", "h-seed"]] });
     w.conduit.calls.splice(0);
@@ -225,7 +241,7 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
     const w = await world();
     const list = await getAs(w, listOf(VIEWED));
     expect(list.status).toBe(200);
-    expect(mainText(list.text)).toContain("Seeded");
+    expect(mainText(list.text)).toContain("Started the graph from an item");
     expect(restoreLinks(list.text)).toEqual([]);
     expect(mainText(list.text)).toContain(HISTORY_WORDS.needsEditor);
     w.conduit.calls.splice(0);
@@ -402,7 +418,7 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
     const list = await getAs(w, listOf(EDITED));
     expect(list.text).toContain("step=h-seed");
     // Planted: a step's id drawn beside its label.
-    expect(idProblems(list.text.replace('<th scope="row">Seeded</th>', '<th scope="row">Seeded (h-seed)</th>'))).not.toEqual([]);
+    expect(idProblems(list.text.replace('<th scope="row">Started the graph from an item</th>', '<th scope="row">Started the graph from an item (h-seed)</th>'))).not.toEqual([]);
   });
 
   it("CS120: the live graph page has the link History and restore, drawn on the server outside the canvas, for every reader who may open it", async () => {
@@ -417,7 +433,8 @@ describe("restoring a step of a case's history (scenario CS, GR1e2)", () => {
     }
     // Planted: the link inside the canvas's region, which is hidden with scripts off.
     const res = await getAs(w, `/cases/graph?case=${EDITED}`);
-    const moved = res.text.replace(`<p><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></p>`, "").replace('<p id="live-graph-help"', `<p><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></p><p id="live-graph-help"`);
+    // Batch 2 (0.7.5): the link is an item of the graph's own list of pages (`graph-tools`), so the plant takes it from there.
+    const moved = res.text.replace(`<li><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></li>`, "").replace('<p id="live-graph-help"', `<p><a href="${listOf(EDITED)}">${LIVE_WORDS.history}</a></p><p id="live-graph-help"`);
     const region = /<div class="live-graph__graph"[\s\S]*?<p id="live-graph-scripts-off">/.exec(moved)?.[0] ?? "";
     expect([...mainOf(moved).replace(region, "").matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => m[2])).not.toContain(LIVE_WORDS.history);
   });

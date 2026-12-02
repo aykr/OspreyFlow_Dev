@@ -43,6 +43,22 @@ test.describe("the live graph past the cap", () => {
     );
   });
 
+  test("B2G1b: the sentence that the types could not be read is written only when the ontology's read has failed", async ({ page }) => {
+    await withLive(
+      assets,
+      async ({ base, streams }) => {
+        await openLive(page, base);
+        await expect(page.locator(READY)).toHaveCount(1);
+        // Served empty: nothing claims a failure before the read (B2G1).
+        await expect(page.locator("#live-graph-over-cap-types")).toHaveText("");
+        streams[0]!.socket.send(JSON.stringify({ seq: 1, op: "view_over_cap", would_be: LIMIT }));
+        await expect(page.locator("#live-graph-over-cap")).toBeVisible();
+        await expect(page.locator("#live-graph-over-cap-types")).toHaveText("The types of item could not be read just now, so only a window of dates can be chosen.");
+      },
+      { world: { around: {}, ontologyFails: true } },
+    );
+  });
+
   test("GW110: Try again sends one resync with no last sequence; the state ends only when a snapshot arrives", async ({ page }) => {
     await withLive(
       assets,
@@ -90,7 +106,12 @@ test.describe("the live graph past the cap", () => {
         await page.waitForURL(`${base}/cases/views`);
         const posts = caseCalls.filter((c) => c.method === "POST" && c.url.endsWith("/views"));
         expect(posts.map((c) => JSON.parse(c.body))).toEqual([{ name: "Smaller view of Harbour watch", filter: { entity_types: ["Supplier", "Order"] } }]);
-        for (const call of caseCalls) expect(tokens).toContain(String(call.headers["authorization"] ?? "").replace("Bearer ", ""));
+        // Every call is the person's own, but the frame's read of the appearance, which is asked as nobody (ADR-152 Amendment 6 point 7,
+        // `server/appearance.ts`): that one carries no bearer at all.
+        for (const call of caseCalls) {
+          if (call.url === "/v1/appearance") expect(call.headers["authorization"]).toBeUndefined();
+          else expect(tokens).toContain(String(call.headers["authorization"] ?? "").replace("Bearer ", ""));
+        }
         // The cases fixture models no opening (500): the view is deleted, said, and the summary has the focus.
         expect(caseCalls.filter((c) => c.method === "DELETE").map((c) => c.url)).toEqual([`/v1/investigations/${CASE}/views/v-made-1`]);
         await expect(page.locator(".govuk-error-summary")).toBeFocused();

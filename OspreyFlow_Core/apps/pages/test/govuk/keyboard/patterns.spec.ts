@@ -37,9 +37,21 @@ async function press(page: Page, target: Locator): Promise<void> {
 
 const parts = (page: Page): Locator => page.locator("#pattern-parts dt");
 
+/** Chooses, on the control that has the focus, the first choice whose words start with `letter`, as a keyboard does: a select by typing
+ * the letter; radios (batch 2, 0.7.5: a list of fewer than seven, REQ-006) by the arrow key until the chosen one's label starts with it. */
+async function chooseHere(page: Page, letter: string): Promise<void> {
+  if ((await page.evaluate(() => document.activeElement?.tagName)) === "SELECT") return page.keyboard.type(letter);
+  for (let i = 0; i < 20; i += 1) {
+    const label = await page.evaluate(() => ((document.activeElement as HTMLInputElement | null)?.labels?.[0]?.textContent ?? "").trim());
+    if (label.toLowerCase().startsWith(letter.toLowerCase())) return;
+    await page.keyboard.press("ArrowDown");
+  }
+  throw new Error(`no choice starts with ${letter}`);
+}
+
 async function addPart(page: Page, letter: string): Promise<void> {
-  await tabTo(page, page.getByRole("combobox", { name: "Type of the part" }));
-  await page.keyboard.type(letter);
+  await tabTo(page, page.locator("#part-type"));
+  await chooseHere(page, letter);
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Add the part" })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -54,12 +66,12 @@ async function findAndPin(page: Page, name: string): Promise<void> {
 }
 
 async function link(page: Page, from: string, edge: string, to: string): Promise<void> {
-  await tabTo(page, page.getByRole("combobox", { name: "From part" }));
-  await page.keyboard.type(from);
+  await tabTo(page, page.locator("#link-from"));
+  await chooseHere(page, from);
   await page.keyboard.press("Tab");
-  await page.keyboard.type(edge);
+  await chooseHere(page, edge);
   await page.keyboard.press("Tab");
-  await page.keyboard.type(to);
+  await chooseHere(page, to);
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Link them" })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -127,8 +139,8 @@ test.describe("the query builder with scripts", () => {
     await withPatterns(assets, async (base) => {
       await openBuilder(page, base);
       await addPart(page, "O");
-      await tabTo(page, page.getByRole("combobox", { name: "Property of part a" }));
-      await page.keyboard.type("s");
+      await tabTo(page, page.locator("#condition-property-a"));
+      await chooseHere(page, "s");
       await page.keyboard.press("Tab");
       await page.keyboard.type("open");
       await page.keyboard.press("Enter");
@@ -204,9 +216,9 @@ test.describe("the query builder with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(parts(page)).toHaveText(["a", "b", "c"]);
       await page.waitForLoadState("load");
-      await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Restore the previous pattern" })).toBeFocused();
-      await page.keyboard.press("Enter");
+      // Reached by Tab alone (rule 13). A single Tab raced the page's own placing of the focus on <main> after the answer (failed two
+      // runs in three on 2 December 2026, batch 2); tabbing until it holds the focus proves the same reach without the race.
+      await press(page, page.getByRole("button", { name: "Restore the previous pattern" }));
       await expect(parts(page)).toHaveText(["a"]);
       await expect(page.locator("#pattern-parts dd.govuk-summary-list__value").first()).toHaveText("a Person");
       await expect(page.getByRole("button", { name: "Restore the previous pattern" })).toHaveCount(0);

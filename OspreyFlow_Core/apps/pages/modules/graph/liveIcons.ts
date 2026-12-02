@@ -12,6 +12,8 @@ import type { StorageLike } from "./liveLabels.js";
 
 /** The words the module writes; the panel's heading, its sentence and its buttons are the server's (`views/liveGraphWords.ts`). */
 export const ICON_WORDS = {
+  // Batch 2: the picture's marking list's name, as the page's legend says it.
+  marking: "Marking",
   drawWith: (type: string): string => `Draw each ${type} with`,
   fromFile: (type: string): string => `Or a picture of your own for each ${type} (png, jpeg, webp or gif, up to 5 MB)`,
   default: "Its type's default",

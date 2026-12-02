@@ -25,7 +25,7 @@ test.describe("the saved view page with scripts switched off", () => {
       await expect(page.locator("#matrix-entities tbody th")).toHaveText(["Hale, Rowan", "Lone caller", "Morning Star", "Night crew", "North quay", "White van"]);
       const links = page.locator("#matrix-links");
       await expect(links.locator("tbody th")).toHaveText(["Moored at", "Owns", "Seen at", "Used by"]);
-      await expect(links.locator("tbody tr").nth(1).locator("td")).toHaveText(["Hale, Rowan", "Morning Star", "OFFICIAL", "Asserted"]);
+      await expect(links.locator("tbody tr").nth(1).locator("td")).toHaveText(["Hale, Rowan", "Morning Star", "OFFICIAL", "Recorded"]);
       await expect(page.locator("#matrix-entities")).not.toHaveAttribute("role", "grid");
       await expect(page.getByRole("application")).toHaveCount(0);
       await expect(page.locator("#saved-view-graph")).toBeHidden();

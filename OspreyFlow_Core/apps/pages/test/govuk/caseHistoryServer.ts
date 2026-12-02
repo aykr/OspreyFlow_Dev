@@ -16,14 +16,14 @@ import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 
 const CASE = "k-harbour";
-const RESTORE = "Restore the step Seeded, 2 Oct 2026 09:10 UTC";
-/** The frame's stops before the page's own: the reader's place, the sign-out and the account link (HM2, SI1). */
-const FRAME_TOP = [...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account"];
+// Batch 2 (REQ-053): "Seeded" is said as what was done.
+const RESTORE = "Restore the step Started the graph from an item, 2 Oct 2026 09:10 UTC";
 
-/** The history page's stops: the skip link, the frame's, the one step's *Restore*, the ways back, the footer's (S3). */
-export const HISTORY_TAB_ORDER = ["a: Skip to main content", ...FRAME_TOP, `a: ${RESTORE}`, "a: Back to the case's graph", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
-/** The asking page's: the frame's, the button, then *Cancel*, then the footer's. */
-export const ASK_TAB_ORDER = ["a: Skip to main content", ...FRAME_TOP, "button: Restore the graph", "a: Cancel", ...FOOTER_TAB_STOPS];
+/** The history page's stops: the skip link, the sign-out, the one step's *Restore*, the ways back. */
+// The frame's stops as every GOV.UK walk lists them since the 0.7.5 foundation (stale here until batch 2).
+export const HISTORY_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", `a: ${RESTORE}`, "a: Back to the case's graph", "a: Back to the case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+/** The asking page's: the button, then *Cancel*. */
+export const ASK_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", "button: Restore the graph", "a: Cancel", ...FOOTER_TAB_STOPS];
 
 /** The focused element as `tabOrder` names it. */
 const focusedStop = (page: Page): Promise<string> =>
@@ -54,7 +54,7 @@ export async function walkHistory(page: Page, assets: Assets): Promise<void> {
     await tabTo(page, `a: ${RESTORE}`);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(`${base}/cases/history?case=${CASE}&step=hk-seed`);
-    await expect(page.getByText("Restore the graph to how it was at Seeded, 2 Oct 2026 09:10 UTC?")).toBeVisible();
+    await expect(page.getByText("Restore the graph to how it was at Started the graph from an item, 2 Oct 2026 09:10 UTC?")).toBeVisible();
     expect(await tabOrder(page)).toEqual(ASK_TAB_ORDER);
     await page.reload();
     await tabTo(page, "a: Cancel");

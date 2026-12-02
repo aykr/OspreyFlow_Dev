@@ -48,6 +48,17 @@ describe("the kit's every-page check", () => {
     expect(rules(page(`<h1>Form</h1>${summary}${marked}`))).not.toContain("REQ-008");
   });
 
+  it("S5d2: REQ-008 for radios, as GOV.UK Frontend draws them: the message is named by the fieldset that holds the first radio (batch 1)", () => {
+    // The pack's `radios` (govukRadios) puts `aria-describedby` on the fieldset, and the summary links to the first radio's id.
+    const summary = `<div class="govuk-error-summary"><h2>There is a problem</h2><ul><li><a href="#pole_class">Choose the class</a></li></ul></div>`;
+    const radios = (described: string, message: string) =>
+      `<div class="govuk-form-group"><fieldset class="govuk-fieldset"${described}><legend class="govuk-fieldset__legend">Class</legend><div id="pole_class-hint" class="govuk-hint">Which kind</div>${message}<div class="govuk-radios" data-module="govuk-radios"><div class="govuk-radios__item"><input class="govuk-radios__input" id="pole_class" name="pole_class" type="radio" value="person"><label class="govuk-label govuk-radios__label" for="pole_class">Person</label></div><div class="govuk-radios__item"><input class="govuk-radios__input" id="pole_class-2" name="pole_class" type="radio" value="object"><label class="govuk-label govuk-radios__label" for="pole_class-2">Object</label></div></div></fieldset></div>`;
+    const message = `<p id="pole_class-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> Choose the class</p>`;
+    expect(rules(page(`<h1>Form</h1>${summary}${radios(` aria-describedby="pole_class-hint pole_class-error"`, message)}`))).not.toContain("REQ-008");
+    // The fieldset names only its hint, so the radios show no message of their own: still refused.
+    expect(rules(page(`<h1>Form</h1>${summary}${radios(` aria-describedby="pole_class-hint"`, "")}`))).toContain("REQ-008");
+  });
+
   it("S5e: REQ-062, the product's name in neither the title nor the header", () => {
     expect(rules(page("<h1>Cases</h1>", { title: "Cases · OspreyFlow" }))).toContain("REQ-062");
     expect(rules(page("<h1>Cases</h1>", { header: "OspreyFlow" }))).toContain("REQ-062");

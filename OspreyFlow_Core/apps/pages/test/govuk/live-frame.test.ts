@@ -171,6 +171,8 @@ describe("the panel frame on the live graph (scenario GW)", () => {
       `GET /v1/investigations/${CASE}`,
       `GET /v1/investigations/${CASE}/views`,
       `GET /v1/investigations/${CASE}/resolution/threshold`,
+      // Batch 2 (0.7.5): the reader's rights, for the graph's own list of pages (neighbourhood risk to a holder of trace_ownership).
+      "GET /v1/me/rights",
       ...FRAME_READS,
     ]);
     expect(/<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1]).not.toMatch(/panel|inspector|metrics/);
