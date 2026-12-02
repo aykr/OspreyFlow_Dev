@@ -47,7 +47,7 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
-import { SEED_WORDS, searchAddress, seedPost } from "./graphSeed.js";
+import { SEED_WORDS, searchAddress, seedPost, seedSaid } from "./graphSeed.js";
 import { caseHref } from "./views/casesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { NOTHING_CHOSEN, SEARCH_WORDS, datePartNames, formOf, readResponse, refusalErrors, requestBody, resultsView } from "./views/searchWords.js";
@@ -134,8 +134,10 @@ async function searchGet(req: Request, res: Response): Promise<void> {
   // GG2f1b: the reader's level on the case, once, only when there is a hit to offer: Editor or above is offered the add on each.
   const mayAdd = view.rows.length > 0 && (await levelOf(req, settings, caseId)) !== "viewer";
   const address = searchAddress(req);
-  const said = req.session.searchSaid?.address === address ? req.session.searchSaid.words : undefined;
-  if (req.session.searchSaid !== undefined) delete req.session.searchSaid;
+  // REQ-028: what an add from this search's hits did, said once, by the name this answer gives the hit; any other page drops it.
+  const added = req.session.searchSaid;
+  const said = added !== undefined && added.address === address ? seedSaid(added, caseId, view.rows) : undefined;
+  if (added !== undefined) delete req.session.searchSaid;
   draw(res, 200, { ...view, add: mayAdd ? { action: address } : undefined }, formOf(caseId, chosen, response), { seed: SEED_WORDS, seedSaid: said });
 }
 

@@ -20,6 +20,8 @@
 {% from "ui/dateInput.njk" import dateInput %}
 {% from "ui/emptyState.njk" import emptyState %}
 {% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/inset.njk" import inset %}
+{% from "ui/notification.njk" import notification %}
 {% from "ui/radios.njk" import radios %}
 {% from "ui/table.njk" import table %}
 {% from "ui/textField.njk" import textField %}
@@ -30,6 +32,15 @@
 <h1 id="search-heading">{{ words.title }}</h1>
 </div>
 <div data-panel-body="search">
+{#- REQ-028 and REQ-069: what an add from a hit did, said once at the top of the results it came from (in the page, over nothing),
+    by the hit's own name; an add taken is a success, announced as it arrives, with the link that opens the case's graph. -#}
+{#- One that could not be added is set apart as inset text, announced by its status: the pack's information banner is a landmark
+    of the same name as the layout's own, which a page may not repeat. -#}
+{% if seedSaid and seedSaid.added %}{% set saidHtml %}<p>{{ seedSaid.words }}</p><p><a href="{{ seedSaid.graph.href }}">{{ seedSaid.graph.text }}</a></p>{% endset %}
+{{ notification({ kind: "success", title: seedSaid.title, html: saidHtml }) }}
+{% elif seedSaid %}{% set saidHtml %}<p role="status"><strong>{{ seedSaid.title }}.</strong> {{ seedSaid.words }}</p>{% endset %}
+{{ inset({ html: saidHtml }) }}
+{% endif %}
 {% if view.kind == "ended" %}
 <p role="alert">{{ ended }}</p>
 {% else %}
@@ -58,8 +69,6 @@
 <p role="alert">{{ words.unreadable }}</p>
 {% elif view.kind == "results" %}
 <h2>{{ words.results }}</h2>
-{% if seedSaid %}<p role="status">{{ seedSaid }}</p>
-{% endif %}
 {% if view.limited %}<p class="search-limited">{{ view.limited }}</p>
 {% endif %}<p>{{ view.summary }}</p>
 {% if view.dated %}<p>{{ view.dated }}</p>

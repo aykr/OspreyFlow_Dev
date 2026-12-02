@@ -10,9 +10,12 @@
  * which would drop `_csrf` silently rather than refuse it. A hand-made node is sent as given; the route reads each id for the reader
  * (rule 3) and counts what it could not add, never which.
  *
- * What it answers: the add taken and all shown, `303` to the case's live graph (`/cases/graph?case=…`), where the node arrives from the
- * stream (scripts on) or the scripts-off sentence stands; `not_shown` above 0, `303` back to the search with "It could not be added." said
- * once; the route's 403 (a Viewer, or no right to investigate), its words for it (a 403); its 404 (another unit's case, no level, none),
+ * What it answers: the add taken, `303` back to the same search, its words and filters kept (REQ-069, 0.7.5: the add used to go to the
+ * case's live graph, whose page has no way back to the results), where a message says once, before the results, what was added, by the
+ * hit's own name, with a link that opens the case's graph (`/cases/graph?case=…`), whose page draws the node from the working set; with
+ * `not_shown` above 0, the same `303` and a message that the hit could not be added, that nothing has changed and that there is nothing
+ * to do (REQ-028). The message is kept in the session by the node and the outcome alone, and its words are made when the search is drawn
+ * again, from that search's own answer: a node the answer does not name is "This result", and no id is ever drawn. The route's 403 (a Viewer, or no right to investigate), its words for it (a 403); its 404 (another unit's case, no level, none),
  * the page of a path nothing serves; the cap (409 `limit_exceeded`), a page in `spec/02`'s words with *Save a smaller view…* and *Cancel*;
  * any other 409, "It could not be added just now. Try again."; a 401, sign in again; anything else, could not be carried out (a 502). A
  * post that is not this form's (another field, an empty or dotted node) is the 404 page and nothing is asked.
@@ -28,15 +31,23 @@ import { refusalWords } from "./views/studioWords.js";
 
 declare module "express-session" {
   interface SessionData {
-    /** What an add from a search hit could not do, for the search it came from to say once (slice GG2f1b). */
-    searchSaid?: { address: string; words: string };
+    /** What an add from a search hit did, for the search it came from to say once (slice GG2f1b; REQ-028 and REQ-069, 0.7.5): the
+     * node the hit is named by, never drawn, and whether it was added. */
+    searchSaid?: { address: string; node: string; added: boolean };
   }
 }
 
 export const SEED_WORDS = {
   add: "Add to the case's graph",
   addLabel: (name: string): string => `Add ${name} to the case's graph`,
-  notShown: "It could not be added.",
+  // REQ-028: what happened, by the hit's own name, and whether anything needs doing. Said once, before the results.
+  addedTitle: "Added",
+  added: (name: string): string => `${name} has been added to the case's graph.`,
+  openGraph: "Open the case's graph",
+  notAddedTitle: "Not added",
+  notAdded: (name: string): string => `${name} could not be added to the case's graph. Nothing has changed, and there is nothing you need to do.`,
+  /** The name of a hit the search's answer does not name (a hand-made post): never its id. */
+  thisResult: "This result",
   needsEditor: "You need the Editor level on this case to change its graph.",
   needsRight: "You need the right to investigate to change the case's graph.",
   capTitle: "Too many for the case's graph",
@@ -100,9 +111,25 @@ export async function seedPost(req: Request, res: Response, caseId: string): Pro
   if (reply.status !== 200 || typeof answer?.not_shown !== "number" || !Number.isInteger(answer.not_shown) || answer.not_shown < 0 || typeof answer.outcome !== "object" || answer.outcome === null) {
     return said(502, SEED_WORDS.failed);
   }
-  if (answer.not_shown > 0) {
-    req.session.searchSaid = { address: back, words: SEED_WORDS.notShown };
-    return void res.redirect(303, back);
-  }
-  res.redirect(303, `/cases/graph?case=${encodeURIComponent(caseId)}`);
+  req.session.searchSaid = { address: back, node, added: answer.not_shown === 0 };
+  res.redirect(303, back);
+}
+
+/** The address of the case's live graph, which the message after an add links to. */
+export const graphHref = (caseId: string): string => `/cases/graph?case=${encodeURIComponent(caseId)}`;
+
+/** What the search page says after an add from one of its hits (REQ-028), by the name its own answer gives the hit. */
+export interface SeedSaid {
+  added: boolean;
+  title: string;
+  words: string;
+  /** The link that opens the case's graph, after an add that was taken. */
+  graph: { text: string; href: string } | undefined;
+}
+
+export function seedSaid(said: { node: string; added: boolean }, caseId: string, rows: { node: string; name: string }[]): SeedSaid {
+  const name = rows.find((row) => row.node === said.node)?.name ?? SEED_WORDS.thisResult;
+  return said.added
+    ? { added: true, title: SEED_WORDS.addedTitle, words: SEED_WORDS.added(name), graph: { text: SEED_WORDS.openGraph, href: graphHref(caseId) } }
+    : { added: false, title: SEED_WORDS.notAddedTitle, words: SEED_WORDS.notAdded(name), graph: undefined };
 }
