@@ -5,12 +5,29 @@
  *
  * Which test fails if the tree is broken (rule 12):
  *  - the component links its current leaf, drops a leaf with no address, or puts the page beside nothing   -> B9T1, B9T2
+ *  - a page of the place without the tree, a leaf out of order or without its case, the wrong current leaf -> B9T3 to B9T12
+ *  - a page of the place that reads no rights drawing fewer Reports leaves for a person lacking a right     -> B9T13
+ *  - a Reports page drawing a Reports leaf the person's rights do not hold (batch 4's rule, kept)          -> B9T14
+ *
+ * Every expected tree below is written out here, not taken from `server/views/rulesAndAlertsNav.ts` (rule 15).
  */
+import type { Express } from "express";
 import { JSDOM } from "jsdom";
 import nunjucks from "nunjucks";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
+import { createApp } from "../../server/app.js";
+import { ALL_PAGES } from "../../server/allPages.js";
 import { packTemplateFolders } from "../../server/pack.js";
+import { MemorySessionStore } from "../../server/sessionStore.js";
+import { closeAll, openPage } from "../kit/page.js";
+import { checkPage } from "../kit/pageRules.js";
+import { testClock } from "../support/clock.js";
+import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
+import type { GoldenConduit } from "../support/goldenConduit.js";
+import { request, signIn } from "../support/http.js";
+import { generateSecret } from "../support/secret.js";
+import { bearer, providerFor } from "../support/studioWorld.js";
 
 /** The pack's side navigation, called with `params`, and with `body` beside it when one is given (a `call` block). */
 function renderSideNav(params: unknown, body?: string): string {
@@ -58,5 +75,228 @@ describe("batch 9, part T: the pack's side navigation", () => {
     dom.window.close();
     expect(renderSideNav(undefined, "<h1>Alone</h1>").trim()).toBe("<h1>Alone</h1>");
     expect(renderSideNav({ label: "Rules and alerts", groups: [] }, "<h1>Alone</h1>").trim()).toBe("<h1>Alone</h1>");
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ the tree on the place's pages
+
+type Item = [text: string, href: string | null];
+interface Drawn {
+  groups: { heading: string; items: Item[]; current: string[] }[];
+}
+
+/** The page's "Rules and alerts" tree, as each group's heading, its leaves (words, address) and the leaves marked current. */
+function treeOf(html: string): Drawn | null {
+  const dom = new JSDOM(html);
+  try {
+    const nav = dom.window.document.querySelector("main nav[aria-label='Rules and alerts']");
+    if (!nav) return null;
+    const groups: Drawn["groups"] = [];
+    for (const h of Array.from(nav.querySelectorAll("h2"))) {
+      const list = h.nextElementSibling;
+      const lis = list ? Array.from(list.querySelectorAll("li")) : [];
+      groups.push({
+        heading: (h.textContent ?? "").trim(),
+        items: lis.map((li) => [(li.textContent ?? "").replace(/\s+/g, " ").trim(), li.querySelector("a")?.getAttribute("href") ?? null]),
+        current: lis.filter((li) => li.querySelector("[aria-current='page']")).map((li) => (li.textContent ?? "").trim()),
+      });
+    }
+    return { groups };
+  } finally {
+    dom.window.close();
+  }
+}
+
+/** The h1 in the column beside the menu: the page's content stands beside the tree. */
+function besideTheTree(html: string): string | null {
+  const dom = new JSDOM(html);
+  try {
+    const nav = dom.window.document.querySelector("main nav[aria-label='Rules and alerts']");
+    const column = nav?.parentElement?.nextElementSibling;
+    return column?.querySelector("h1")?.textContent?.trim() ?? null;
+  } finally {
+    dom.window.close();
+  }
+}
+
+const REPORTS: [string, string, string][] = [
+  ["figures", "Figures", "/reports"],
+  ["trends", "Trends", "/reports/trends"],
+  ["packs", "Packs", "/packs"],
+  ["published", "Published", "/reports/published"],
+  ["feeds", "Data feeds", "/reports/data-feeds"],
+  ["dashboards", "Dashboards", "/reports/dashboards"],
+];
+const EVERY_REPORT = REPORTS.map(([id]) => id);
+
+/** The whole tree in case `k` with `current` marked (no address), and only the Reports leaves `reports` names (every one by default). */
+function expected(k: string, current: string | null, reports: string[] = EVERY_REPORT): Drawn {
+  const leaf = (id: string, text: string, href: string): [string, Item] => [id, [text, id === current ? null : href]];
+  const group = (heading: string, leaves: [string, Item][]): Drawn["groups"][number] => ({
+    heading,
+    items: leaves.map(([, item]) => item),
+    current: leaves.filter(([id]) => id === current).map(([, [text]]) => text),
+  });
+  return {
+    groups: [
+      group("Alert rules", [
+        leaf("rules-one", "One kind of item", `/rules?case=${k}&new=1`),
+        leaf("rules-several", "Several items", `/watches?case=${k}&part=several`),
+        leaf("hotlists", "Hotlists", `/watches?case=${k}&part=hotlists`),
+        leaf("screening", "Screening lists", `/rules?case=${k}&part=screening`),
+        leaf("rules-all", "All alert rules", `/rules?case=${k}`),
+      ]),
+      group("Alerts", [leaf("alerts-open", "Open alerts", `/alert-queue?case=${k}`), leaf("alerts-closed", "Closed alerts", `/alert-queue?case=${k}&status=closed`)]),
+      group(
+        "Reports",
+        REPORTS.filter(([id]) => reports.includes(id) || id === current).map(([id, text, path]) => leaf(id, text, `${path}?case=${k}`)),
+      ),
+    ],
+  };
+}
+
+afterEach(closeAll);
+
+const goldens: GoldenConduit[] = [];
+afterEach(async () => {
+  while (goldens.length > 0) await goldens.pop()?.stop();
+});
+
+function appFor(conduit: { url: string }, token: string): Express {
+  return createApp({
+    store: new MemorySessionStore({ clock: testClock() }),
+    identityProvider: providerFor(token),
+    sessionSecret: generateSecret(48),
+    pages: ALL_PAGES,
+    tree: "govuk",
+    forward: { conduitUrl: conduit.url, bodyMaxBytes: 4096, uploadMaxBytes: 1024, upstreamTimeoutSeconds: 2 },
+    log: () => undefined,
+  });
+}
+
+/** A page opened as `reader` against the golden Conduit over `routes`. */
+async function golden(routes: string[], reader: string, path: string): Promise<{ url: string; status: number; html: string }> {
+  const conduit = await goldenConduit(routes, Object.fromEntries(goldenReaders(routes).map((r) => [r, bearer()])));
+  goldens.push(conduit);
+  const app = appFor(conduit, conduit.tokens[reader] as string);
+  const signed = await signIn(app);
+  const res = await request(app).get(path).set("Cookie", signed.cookie);
+  return { url: path, status: res.status, html: res.text };
+}
+
+const B4 = "case-b4";
+
+describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
+  it("B9T3: the alert queue draws the whole tree, Open alerts current, with the queue beside it", async () => {
+    const page = await openPage(`/alert-queue?case=${B4}`, { recording: "b4-queue-one-alert" });
+    expect(page.status).toBe(200);
+    expect(treeOf(page.html)).toEqual(expected(B4, "alerts-open"));
+    expect(besideTheTree(page.html)).not.toBeNull();
+    await checkPage(page);
+  });
+
+  it("B9T4: the current leaf follows the queue's status filter: Closed alerts for closed, none for all", async () => {
+    const closed = await openPage(`/alert-queue?case=${B4}&status=closed`, { recording: "b4-queue-one-alert" });
+    expect(closed.status).toBe(200);
+    expect(treeOf(closed.html)).toEqual(expected(B4, "alerts-closed"));
+    await checkPage(closed);
+    const all = await openPage(`/alert-queue?case=${B4}&status=all`, { recording: "b4-rules-and-alerts-empty" });
+    expect(treeOf(all.html)).toEqual(expected(B4, null));
+  });
+
+  it("B9T5: All alert rules (the rules inventory) draws the tree, its own leaf current", async () => {
+    const page = await openPage(`/rules?case=${B4}`, { recording: "b4-queue-one-alert" });
+    expect(page.status).toBe(200);
+    expect(treeOf(page.html)).toEqual(expected(B4, "rules-all"));
+    await checkPage(page);
+  });
+
+  it("B9T6: both parts of /watches draw the tree: Hotlists with no part or part=hotlists, Several items for part=several", async () => {
+    for (const [tail, current] of [["", "hotlists"], ["&part=hotlists", "hotlists"], ["&part=several", "rules-several"]] as const) {
+      const page = await openPage(`/watches?case=${B4}${tail}`, { recording: "b4-watches" });
+      expect(page.status).toBe(200);
+      expect(treeOf(page.html), tail).toEqual(expected(B4, current));
+      await checkPage(page);
+    }
+  });
+
+  it("B9T7: the new-rule editor is One kind of item; a draft draws the tree with no leaf current", async () => {
+    const editor = await openPage(`/rules?case=${B4}&new=1`, { recording: "b4-rule-editor" });
+    expect(editor.status).toBe(200);
+    expect(treeOf(editor.html)).toEqual(expected(B4, "rules-one"));
+    await checkPage(editor);
+    const draft = await openPage(`/rules?case=${B4}&draft=rule-b4-1`, { recording: "b4-rule-editor" });
+    expect(draft.status).toBe(200);
+    expect(treeOf(draft.html)).toEqual(expected(B4, null));
+    await checkPage(draft);
+  });
+
+  it("B9T8: an alert's page draws the tree for the alert's case, no leaf current", async () => {
+    const routes = ["alert-address-route", "alert-explain-route", "alert-queue-route", "case-list-route", "me-route", "alert-work-route"];
+    const address = goldenOf("alert-address-route", "alerts", "official-analyst", "", "/v1/alerts/alert-wing-1").body as { investigation_id: string };
+    const page = await golden(routes, "official-analyst", "/alerts?alert=alert-wing-1");
+    expect(page.status).toBe(200);
+    expect(treeOf(page.html)).toEqual(expected(address.investigation_id, null));
+    await checkPage(page);
+  });
+
+  it("B9T9: a rule's page and the case's changes to rules draw the tree, no leaf current", async () => {
+    const k = "case-rulebook";
+    for (const path of [`/rules?case=${k}&rule=rulebook-sentence`, `/rules?case=${k}&changes=1`]) {
+      const page = await golden(["rule-routes"], "rule-author", path);
+      expect(page.status, path).toBe(200);
+      expect(treeOf(page.html), path).toEqual(expected(k, null));
+      await checkPage(page);
+    }
+  });
+
+  it("B9T10: held rows draw the tree, no leaf current", async () => {
+    const page = await golden(["held-routes"], "held-author", "/rules?case=case-held&held=1");
+    expect(page.status).toBe(200);
+    expect(treeOf(page.html)).toEqual(expected("case-held", null));
+    await checkPage(page);
+  });
+
+  it("B9T11: each Reports page draws the whole tree, its own leaf current, the Reports leaves as the person's rights hold them", async () => {
+    const pages: [string, string, string, string[]][] = [
+      ["/reports?case=case-wing", "reports-figures", "figures", EVERY_REPORT],
+      ["/reports/trends?case=case-estuary", "reports-trends", "trends", EVERY_REPORT],
+      ["/packs?case=case-estuary", "reports-packs", "packs", EVERY_REPORT],
+      ["/packs?case=case-estuary&pack=pack-kinds", "reports-packs", "packs", EVERY_REPORT],
+      ["/packs/trends?case=case-estuary&pack=pack-order", "reports-pack-trends", "packs", EVERY_REPORT],
+      ["/reports/published?case=case-estuary", "reports-published", "published", EVERY_REPORT],
+      ["/reports/data-feeds?case=case-wing", "reports-data-feeds", "feeds", EVERY_REPORT],
+      ["/reports/dashboards?case=case-harbour", "reports-dashboards-two", "dashboards", ["figures", "published", "dashboards"]],
+    ];
+    for (const [path, rec, current, reports] of pages) {
+      const page = await openPage(path, { recording: rec });
+      expect(page.status, path).toBe(200);
+      const k = new URL(path, "http://x").searchParams.get("case") as string;
+      expect(treeOf(page.html), path).toEqual(expected(k, current, reports));
+      expect(besideTheTree(page.html), path).not.toBeNull();
+      await checkPage(page);
+    }
+  });
+
+  it("B9T12: every leaf's address carries the case", async () => {
+    const page = await openPage(`/alert-queue?case=${B4}`, { recording: "b4-queue-one-alert" });
+    const hrefs = (treeOf(page.html)?.groups ?? []).flatMap((g) => g.items.map(([, href]) => href)).filter((h): h is string => h !== null);
+    expect(hrefs.length).toBe(12);
+    for (const href of hrefs) expect(new URL(href, "http://x").searchParams.get("case")).toBe(B4);
+  });
+
+  it("B9T13: a person lacking every Reports right still gets the tree, with every Reports leaf, on a page that reads no rights (R25)", async () => {
+    // b4-watches' person holds keep_watches, investigate, read_alert_queue and triage_alerts: no Reports right at all.
+    const page = await openPage(`/watches?case=${B4}`, { recording: "b4-watches" });
+    expect(page.status).toBe(200);
+    expect(treeOf(page.html)).toEqual(expected(B4, "hotlists"));
+    await checkPage(page);
+  });
+
+  it("B9T14: on a Reports page, a person who holds read_reports alone is drawn Figures, Published and Dashboards, and the rest of the tree", async () => {
+    const page = await openPage("/reports/dashboards?case=case-harbour", { recording: "reports-dashboards-two" });
+    const tree = treeOf(page.html);
+    expect(tree?.groups.map((g) => g.heading)).toEqual(["Alert rules", "Alerts", "Reports"]);
+    expect(tree?.groups.find((g) => g.heading === "Reports")?.items.map(([text]) => text)).toEqual(["Figures", "Published", "Dashboards"]);
   });
 });
