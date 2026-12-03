@@ -235,10 +235,12 @@ def _with_this_world(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     from ontology.handling import load_uk_le_scheme
+    from ontology.loader import load_default_ontology
     from services.api.app import (
         app,
         get_handling_scheme,
         get_hotlists_store,
+        get_ontology,
         get_monitors_store,
         get_patterns_store,
         get_principal_names,
@@ -251,5 +253,7 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
     app.dependency_overrides.update({
         get_typology_rules: Rules, get_monitors_store: lambda: Watches("monitor"), get_patterns_store: Patterns,
         get_screening_lists: Lists, get_handling_scheme: load_uk_le_scheme,
+        # R53: the hotlists' list (the About column's read) offers the kinds, from the core domain model.
+        get_ontology: load_default_ontology,
     })  # fmt: skip
     return queue.answer(chosen, monkeypatch, ROUTE_ID, extra={get_principal_names: Names, get_hotlists_store: lambda: Watches("hotlist")})

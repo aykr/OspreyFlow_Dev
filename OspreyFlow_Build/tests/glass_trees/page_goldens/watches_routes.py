@@ -171,7 +171,8 @@ def _datasets() -> Any:
 
 def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     from schemas.domain import Principal
-    from services.api.app import get_datasets, get_monitors_store, get_patterns_store
+    from services.api.app import get_datasets, get_monitors_store, get_patterns_store, get_ontology
+    from ontology.loader import load_default_ontology
 
     monkeypatch.setitem(queue.CASES, "watching", (CASE, "Watching"))
     monkeypatch.setitem(queue.CASES, "watching-drawn", (DRAWN_CASE, "Watching a drawn board"))
@@ -186,6 +187,7 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         from . import hotlists_routes
 
         extra = {get_monitors_store: queue._the(Monitors()), get_patterns_store: queue._the(Patterns()), get_datasets: queue._the(datasets),
-                 get_hotlists_store: queue._the(hotlists_routes.Hotlists()), get_monitoring_settings: queue._the(MonitoringSettings())}  # fmt: skip
+                 get_hotlists_store: queue._the(hotlists_routes.Hotlists()), get_monitoring_settings: queue._the(MonitoringSettings()),
+                 get_ontology: queue._the(load_default_ontology())}  # fmt: skip
         out.update(queue.answer([golden], monkeypatch, ROUTE_ID, extra=extra))
     return out

@@ -95,12 +95,14 @@ class Hotlists:
                 return h
         raise HotlistNotFoundError(hotlist_id)
 
-    async def create(self, principal: Any, *, identifier: str, review_date: date, audience: str) -> Any:
+    async def create(self, principal: Any, *, identifier: str, review_date: date, audience: str, match: str = "exact",
+                     look_in: str = "any") -> Any:  # fmt: skip
         from schemas.domain import Hotlist
 
         self.made += 1
         hotlist = Hotlist(id=f"h-new-{self.made}", identifier=identifier.replace(" ", ""), identifier_typed=identifier, identifier_canonical=True,
-                          owner_id=principal.id, review_date=review_date, created_at=datetime(2026, 11, 23, 9, 0, tzinfo=UTC), audience=audience)  # fmt: skip
+                          owner_id=principal.id, review_date=review_date, created_at=datetime(2026, 11, 23, 9, 0, tzinfo=UTC), audience=audience,
+                          match=match, look_in=look_in)  # fmt: skip
         self.held.append(hotlist)
         return hotlist
 
@@ -118,7 +120,8 @@ class Alerts(queue.QueueStore):
 
 def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     from schemas.domain import Principal
-    from services.api.app import get_datasets, get_hotlists_store, get_monitoring_settings, get_monitors_store, get_patterns_store
+    from ontology.loader import load_default_ontology
+    from services.api.app import get_datasets, get_hotlists_store, get_monitoring_settings, get_monitors_store, get_ontology, get_patterns_store
     from services.api.config import MonitoringSettings
 
     monkeypatch.setitem(queue.CASES, "watching", (CASE, "Watching"))
@@ -130,6 +133,8 @@ def run(chosen: Sequence[Golden], monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         settings = MonitoringSettings(hotlist_audience="only_me", hotlist_audience_editable=golden.world != "fixed")
         extra = {get_monitors_store: queue._the(watches.Monitors()), get_patterns_store: queue._the(watches.Patterns()),
                  get_datasets: queue._the(watches._datasets()), get_hotlists_store: queue._the(Hotlists()),
-                 get_monitoring_settings: queue._the(settings)}  # fmt: skip
+                 get_monitoring_settings: queue._the(settings),
+                 # R53: the kinds a hotlist may look in, and the value's check, read the core domain model.
+                 get_ontology: queue._the(load_default_ontology())}  # fmt: skip
         out.update(queue.answer([golden], monkeypatch, ROUTE_ID, extra=extra, store=Alerts))
     return out
