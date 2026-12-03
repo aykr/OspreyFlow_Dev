@@ -41,9 +41,16 @@
 {{ button({ text: words.zoomIn, type: "button", kind: "secondary", attributes: { "data-action": "zoom-in" } }) }}
 {{ button({ text: words.zoomOut, type: "button", kind: "secondary", attributes: { "data-action": "zoom-out" } }) }}
 </div>
+{#- The map library owns the camera (0.7.5 batch 7, piece 2; R29): turn, tilt, 3D and fit, each a grey button in the tab order. -#}
+<div class="case-map__zoom" role="group" aria-label="Turn and tilt">
+{{ button({ text: words.turnLeft, type: "button", kind: "secondary", attributes: { "data-action": "turn-left" } }) }}
+{{ button({ text: words.turnRight, type: "button", kind: "secondary", attributes: { "data-action": "turn-right" } }) }}
+{{ button({ text: words.northUp, type: "button", kind: "secondary", attributes: { "data-action": "north-up" } }) }}
+{{ button({ text: words.threeD, type: "button", kind: "secondary", attributes: { "data-action": "three-d", "aria-pressed": "false" } }) }}
+{{ button({ text: words.fit, type: "button", kind: "secondary", attributes: { "data-action": "fit" } }) }}
+</div>
 <p class="case-map__status" id="case-map-status">{{ words.drawing }}</p>
-<p>{{ words.northUp }}</p>
-<p id="case-map-keys">{{ words.stepKeys }}</p>
+<p id="case-map-keys">{{ words.keys }}</p>
 <div class="case-map__map" id="map" role="region" aria-label="{{ words.mapLabel }}" aria-describedby="case-map-keys"></div>
 <p class="case-map__place" id="case-map-place" aria-live="polite"></p>
 </div>

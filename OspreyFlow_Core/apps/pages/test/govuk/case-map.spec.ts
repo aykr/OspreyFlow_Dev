@@ -118,9 +118,10 @@ test.describe("the case map with scripts", () => {
     await withCaseMap(assets, async ({ base }) => {
       await openMap(page, base);
       await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
-      // GG5f: the places are Sigma's nodes over the map, and the colour is the pixel Sigma painted at the first, reported once the
-      // graph is ready too.
-      await expect(page.locator('#map[data-graph-state="ready"]')).toHaveCount(1, { timeout: 30_000 });
+      // Batch 7 (piece 2): the places are MapLibre's own symbols again, each its type's shape in its type's colour, and the colour is the
+      // pixel MapLibre painted at the first, reported once the case's layers are drawn.
+      await expect(page.locator('#map[data-layers-state="ready"]')).toHaveCount(1, { timeout: 30_000 });
+      await expect(page.locator("#map[data-place-colours]")).toHaveCount(1, { timeout: 10_000 });
       const [painted, token] = await Promise.all([
         page.locator("#map").getAttribute("data-place-colours"),
         page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ch-ochre").trim()),
@@ -143,6 +144,12 @@ test.describe("the case map with scripts", () => {
         "a: Skip to the table of places",
         "button: Zoom in",
         "button: Zoom out",
+        // Batch 7 (piece 2): turn, tilt, 3D and fit, each a button, before the map.
+        "button: Turn left",
+        "button: Turn right",
+        "button: North up, flat",
+        "button: 3D",
+        "button: Fit to the places",
         `canvas: ${MAP}`,
         // 0.7.5 batch 6 (slice M4): Draw a boundary, straight after the map (REQ-066).
         "textarea: ",

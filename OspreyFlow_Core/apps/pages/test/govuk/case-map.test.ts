@@ -295,8 +295,8 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     const modules = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1] as string).filter((s) => /\ssrc="/.test(s));
     expect(modules).toEqual([` type="module" src="/assets/pages/${MODULE_FILE}" nonce="${nonce}"`]);
     const data = dataOf(res.text);
-    // GG5d1 added `centre`: a chosen place's, or null.
-    expect(Object.keys(data).sort()).toEqual(["basemap", "centre", "links", "page", "places", "words", "worker"]);
+    // GG5d1 added `centre`: a chosen place's, or null. Batch 7 (piece 2) added `shapes`: the places drawn as their own polygons.
+    expect(Object.keys(data).sort()).toEqual(["basemap", "centre", "links", "page", "places", "shapes", "words", "worker"]);
     expect(data.page).toBe("case-map");
     expect(data.worker).toBe(`/assets/pages/${WORKER_FILE}`);
     expect(data.basemap).toBe(`/v1/map/local-source/${PROVIDER}`);
@@ -495,15 +495,15 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     for (const p of data.places) expect(p.colour).toBe(`ch-${channel.get(p.type)}`);
     expect(channelToken("ochre")).toBe("ch-ochre");
     expect(channelToken("not-a-channel")).toBe("text-secondary");
-    // The paint (since GG5f, Sigma's nodes and links over the map): every colour is a token read from the page's stylesheet, never a
-    // value written in the module; the browser's MP30 and MP86 read what was painted.
+    // The paint (since batch 7, the map's own layers): every colour is a token read from the page's stylesheet, never a value written in
+    // the module; each place's icon is drawn in its own colour token; the browser's MP30 reads what was painted.
     const drawing = read(PAGES_DIR, "modules", "map", "case-map.page.ts");
-    expect(drawing).toMatch(/color: tokenValue\(p\.colour\)/);
-    expect(drawing).toMatch(/tokenValue\("border-strong"\)/);
+    expect(drawing).toMatch(/drawIcon\(parts\.shape, tokenValue\(parts\.colour\)/);
+    expect(read(PAGES_DIR, "modules", "map", "caseMapLayers.ts")).toMatch(/resolve\("border-strong"\)/);
     const tokens = read(CORE, "packages", "design", "tokens.css");
     for (const p of data.places) expect(tokens).toContain(`--${p.colour}:`);
     // The module's source: no colour of its own, no style attribute, no markup as a string, and a CSSOM write only in its helper.
-    const source = read(PAGES_DIR, "modules", "map", "case-map.page.ts") + read(PAGES_DIR, "modules", "map", "caseMapLogic.ts");
+    const source = read(PAGES_DIR, "modules", "map", "case-map.page.ts") + read(PAGES_DIR, "modules", "map", "caseMapLogic.ts") + read(PAGES_DIR, "modules", "map", "caseMapLayers.ts");
     expect(source).not.toMatch(/["'`]#[0-9a-fA-F]{3,8}["'`]|rgba?\(|hsla?\(/);
     expect(source).not.toMatch(/setAttribute\(\s*["']style["']/);
     expect(source).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|cssText/);

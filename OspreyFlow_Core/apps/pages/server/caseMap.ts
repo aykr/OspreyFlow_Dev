@@ -54,7 +54,7 @@ import { BOUNDARY_WORDS, MAP_CHOOSE_WORDS, MAP_HEAT_WORDS } from "./views/batch6
 import { viewsPart } from "./views/caseViewsWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { CASE_MAP_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
-import type { DrawnLink, Place } from "./views/caseMapWords.js";
+import type { DrawnLink, Place, PlaceShape } from "./views/caseMapWords.js";
 import { EMPTY_WORDS, PLACES_WORDS, atOf, gazetteerState, readGazetteers, readPlaces, searchOf } from "./views/mapPlacesWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { SAVED_VIEW_WORDS, limitView, readOpened, savedViewHref } from "./views/savedViewWords.js";
@@ -75,11 +75,12 @@ class Unreadable extends Error {}
 
 /** The data block's JSON (decision 1): the places, the links among them by place index (GG5f), the basemap's local source, the worker,
  * the chosen centre (GG5d1) and the words; no `<` can end the element. Built from this render's own reads, never kept. */
-function pageData(places: readonly Place[], links: readonly DrawnLink[], basemap: string | null, worker: string, centre: { lat: number; lng: number; zoom: number } | null, heat?: HeatPart, boundary?: [number, number][]): string {
+function pageData(places: readonly Place[], links: readonly DrawnLink[], basemap: string | null, worker: string, centre: { lat: number; lng: number; zoom: number } | null, heat?: HeatPart, boundary?: [number, number][], shapes: readonly PlaceShape[] = []): string {
   // The heat layer's cells (0.7.5 batch 6, slice M3), as positions and counts alone: never a bin's id. A drawn boundary's ring (slice M4).
   const cells = heat?.heat !== undefined && "cells" in heat.heat ? { heat: heat.heat.cells } : {};
   const ring = boundary !== undefined && boundary.length > 0 ? { boundary } : {};
-  return JSON.stringify({ page: "case-map", basemap, worker, centre, places, links, ...cells, ...ring, words: MODULE_WORDS }).replace(/</g, "\\u003c");
+  // The places drawn as their own shapes (batch 7, piece 2), by place index: a ring and a height, never an id.
+  return JSON.stringify({ page: "case-map", basemap, worker, centre, places, links, shapes, ...cells, ...ring, words: MODULE_WORDS }).replace(/</g, "\\u003c");
 }
 
 /**
@@ -87,15 +88,16 @@ function pageData(places: readonly Place[], links: readonly DrawnLink[], basemap
  * actions are worked out from this render's places alone. With `inside`, the table and the map hold only the places inside, and the
  * map's links only those between two of them (re-numbered to the places kept).
  */
-function boundaryPart(typed: string | undefined, insideField: string | undefined, places: readonly Place[], drawn: readonly DrawnLink[], mapHref: string): {
+function boundaryPart(typed: string | undefined, insideField: string | undefined, places: readonly Place[], drawn: readonly DrawnLink[], mapHref: string, shapes: readonly PlaceShape[] = []): {
   part: Record<string, unknown> | undefined;
   places: readonly Place[];
   drawn: readonly DrawnLink[];
+  shapes: readonly PlaceShape[];
   ring?: [number, number][];
 } {
-  if (typed === undefined) return { part: undefined, places, drawn };
+  if (typed === undefined) return { part: undefined, places, drawn, shapes };
   const read = readBoundary(typed);
-  if ("problem" in read) return { part: { typed, problem: read.problem }, places, drawn };
+  if ("problem" in read) return { part: { typed, problem: read.problem }, places, drawn, shapes };
   const within = places.map((p) => inside({ lat: p.lat, lng: p.lng }, read.corners));
   const names = places.filter((_, i) => within[i]).map((p) => p.name);
   const withBoundary = `${mapHref}&boundary=${encodeURIComponent(typed)}`;
@@ -111,7 +113,7 @@ function boundaryPart(typed: string | undefined, insideField: string | undefined
     showAllHref: withBoundary,
     removeHref: mapHref,
   };
-  if (!only) return { part, places, drawn, ring: ringOf(read.corners) };
+  if (!only) return { part, places, drawn, shapes, ring: ringOf(read.corners) };
   const kept = new Map<number, number>();
   const shown: Place[] = [];
   places.forEach((p, i) => {
@@ -121,7 +123,8 @@ function boundaryPart(typed: string | undefined, insideField: string | undefined
     }
   });
   const links = drawn.flatMap((l) => (kept.has(l.from) && kept.has(l.to) ? [{ from: kept.get(l.from) as number, to: kept.get(l.to) as number }] : []));
-  return { part, places: shown, drawn: links, ring: ringOf(read.corners) };
+  const keptShapes = shapes.flatMap((s) => (kept.has(s.place) ? [{ ...s, place: kept.get(s.place) as number }] : []));
+  return { part, places: shown, drawn: links, shapes: keptShapes, ring: ringOf(read.corners) };
 }
 
 function context(title: string, view: unknown, extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -270,6 +273,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
     // 4. The geometries, once, for the unique references; none when no node carries one.
     const { byNode, unique } = referencesOf(opened.nodes, ontology);
     let places: Place[] = [];
+    let shapes: PlaceShape[] = [];
     let indexOf: ReadonlyMap<string, number> = new Map();
     if (unique.length > 0) {
       const geometries = await call({ method: "POST", path: v1("analytics", "geometries"), json: { geometry_refs: unique } });
@@ -280,7 +284,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       }
       const records = geometries.status === 200 ? readGeometries(geometries.json, new Set(unique)) : undefined;
       if (records === undefined) throw new Unreadable();
-      ({ places, indexOf } = placedOf(opened.nodes, byNode, records, ontology));
+      ({ places, indexOf, shapes } = placedOf(opened.nodes, byNode, records, ontology));
     }
     // The links (GG5f): every one listed, only those between two places drawn, from this render's own read of the view.
     const links = linksOf(opened.nodes, opened.edges, indexOf);
@@ -300,7 +304,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       delete req.session.caseMapSaid;
     }
     // 7. A drawn boundary (0.7.5 batch 6, slice M4), from this render's places alone.
-    const drawnBoundary = boundaryPart(boundaryField, insideField, places, links.drawn, mapHref);
+    const drawnBoundary = boundaryPart(boundaryField, insideField, places, links.drawn, mapHref, shapes);
     const view = {
       kind: "map",
       name: opened.name,
@@ -320,7 +324,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       badAt: atField !== undefined && at === undefined ? PLACES_WORDS.badAt : undefined,
       heat,
     };
-    res.render("case-map", context(CASE_MAP_WORDS.title(opened.name), view, { heatWords: MAP_HEAT_WORDS, pageData: pageData(drawnBoundary.places, drawnBoundary.drawn, basemap, worker, centre, heat, drawnBoundary.ring), draws: true }));
+    res.render("case-map", context(CASE_MAP_WORDS.title(opened.name), view, { heatWords: MAP_HEAT_WORDS, pageData: pageData(drawnBoundary.places, drawnBoundary.drawn, basemap, worker, centre, heat, drawnBoundary.ring, drawnBoundary.shapes), draws: true }));
   } catch (error) {
     if (error instanceof Ended) return ended();
     if (error instanceof Unreadable) return unreadable();
