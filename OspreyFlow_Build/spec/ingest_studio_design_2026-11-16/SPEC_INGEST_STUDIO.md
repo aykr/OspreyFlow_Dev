@@ -66,10 +66,10 @@ is not the amendment.
 
 | Part | State | Where |
 |---|---|---|
-| The 5 November design and rulings R1 to R12 | Agreed | `OspreyFlow_Build/spec/ingest_studio_redesign/` (brief v2, build plan, prototype, wireframes) |
+| The 5 November design and rulings R1 to R12 | Agreed | `spec/ingest_studio_redesign/` (brief v2, build plan, prototype, wireframes) |
 | Domain model per dataset: read, open, save and discard a draft, impact, make live, proposals | Built in the Conduit | routes under `/v1/datasets/{dataset_id}/model` in `services/api/app.py`; `services/api/target_models.py` |
 | The Model tab | A 20-line placeholder | `apps/workspace/src/ingest/studio/ModelTab.tsx` |
-| Why it is missing | Handed from the case lane to the Studio lane and not picked up | `process/lanes/case/REPORT_L3.1b.md`, "Studio's share" |
+| Why it is missing | Handed from the case lane to the Studio lane and not picked up | the case lane's report L3.1b, "Studio's share" (in the private build record) |
 | Sources: register a source, governance, refresh, profile | Built | `apps/workspace/src/ingest/sources/`, `studio/SourcesTab.tsx` |
 | Pipelines: canvas, numbered list, step drawers, expert SQL and fuzzy steps, Map editor | Built | `apps/workspace/src/ingest/dag/`, `ingest/map/` |
 | Staging steps, including a join; a sample of any step; SQL check | Built in the Conduit | `services/ingest/staging_catalogue.py`, `services/api/studio_staging.py` |
@@ -79,7 +79,7 @@ is not the amendment.
 
 Two things seen on the demo that the existing rulings already forbid:
 
-- A "Domain model" box starts every pipeline. Phase 5 of the build plan removed it.
+- A "Domain model" box starts every pipeline. The build removed it.
 - The seeded dataset shows "0 sources · 19 files not registered" beside 19 pipelines, so step 2 looks
   empty while step 3 is full.
 
