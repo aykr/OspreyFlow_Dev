@@ -9,10 +9,10 @@
 A row has its page when its own `route` is in the GOV.UK tree's route list,
 `apps/pages/tree-govuk/routes.yaml` (a `routes:` list of paths), together with each later batch's
 own list beside it in `routes.d/<batch>.yaml` (0.7.5 slice L2, read in name order after it, as the
-page service reads them: `apps/pages/server/gathered.ts`; a path given twice anywhere is refused). The ADR names the list but not its
-file; this path is the one chosen for it. The match is exact: a prefix, a longer path or another
-case is a different route, and a route that sits in the list for another function does not give
-this row a page.
+page service reads them: `apps/pages/server/gathered.ts`; a path given twice anywhere is refused).
+The ADR names the list but not its file; this path is the one chosen for it. The match is exact:
+a prefix, a longer path or another case is a different route, and a route that sits in the list
+for another function does not give this row a page.
 
 Only a line whose `scope` is "whole function" excuses a row. A "part of a function" line leaves the
 rest of its function required, and a "scripts off only" line names a class of behaviour and is
@@ -64,8 +64,8 @@ _PAGES = Path(__file__).resolve().parents[1] / "apps" / "pages"
 FUNCTIONS = _PAGES / "FUNCTIONS.yaml"
 EXCEPTIONS = _PAGES / "PARITY_EXCEPTIONS.yaml"
 ROUTE_LIST = _PAGES / "tree-govuk" / "routes.yaml"
-#: Each batch's own route list, beside `ROUTE_LIST` (0.7.5 slice L2): the folder of that name next to
-#: whichever route list is read, so a fixture tree without one reads its list alone.
+#: Each batch's own route list, beside `ROUTE_LIST` (0.7.5 slice L2): the folder of that name
+#: next to whichever route list is read, so a fixture tree without one reads its list alone.
 ROUTE_FOLDER = "routes.d"
 
 WHOLE_FUNCTION = "whole function"
