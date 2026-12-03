@@ -93,6 +93,14 @@ PLACE_RULES: list[tuple[str, frozenset[str], str]] = [
     # the pages service's own (apps/pages/server/datasetMap.ts), and the workspace's generic dataset calls reach it by their shape.
     (r"^/v1/datasets/\{dataset_id\}/run-order$", frozenset({"ingest"}),
      "the Studio's dataset map (apps/pages/server/datasetMap.ts)"),
+    # ADR-140 Amendment 24 (B1): a dataset's own ontology, read by the Studio's pipeline editor and dataset map with the map's
+    # right (`edit_pipelines`). Without this row the catch-all put it in the Glass, offering `edit_pipelines` alone the Glass.
+    (r"^/v1/datasets/\{dataset_id\}/ontology$", frozenset({"ingest"}),
+     "the Studio's pipeline editor and dataset map (apps/pages/server/datasetMap.ts)"),
+    # ADR-003 Amendment 2: the database commands tab of the dataset map's pipeline panel (`read_store_commands`, with the
+    # Studio's dataset gate); the map is the pages service's own. Without this row the catch-all put it in the Glass.
+    (r"^/v1/datasets/\{dataset_id\}/pipelines/\{pipeline_id\}/store-commands$", frozenset({"ingest"}),
+     "the Studio's dataset map's database commands (apps/pages/server/datasetMap.ts)"),
     # IS6b1: a whole-dataset load, started from the dataset map with Run now's right (`run_pipelines`, the Studio's); the
     # map is the pages service's own, so no workspace call reaches it.
     (r"^/v1/investigations/\{investigation_id\}/datasets/\{dataset_id\}/loads$", frozenset({"ingest"}),
