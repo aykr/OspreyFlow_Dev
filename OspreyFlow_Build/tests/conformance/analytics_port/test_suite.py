@@ -3378,3 +3378,68 @@ async def test_list_events_returns_each_ends_handling_as_written(factory: Analyt
         await adapter.load_events([written])
         (read,) = (await adapter.list_events(EventListRequest(filter=_filter()), CLEARED)).events
     assert (read.source_handling, read.target_handling) == (written.source_handling, written.target_handling)
+
+
+# Lane a1, ADR-010 Amendment 3 decision 7 (D445 decision 7, the owner's choice): a node's marking changed later reaches
+# its events afterwards, in the background. A write records a request (`request_end_handling`); the Conduit's loop
+# applies it (`apply_end_handling_requests`). Until then the events are read at the old marking: the window the record
+# names, asserted here so that a change to it is a change to these cases.
+
+
+async def _totals(adapter: AnalyticsPort) -> tuple[int, int]:
+    return ((await adapter.histogram(_categorical("target_id"), OFFICIAL)).total,
+            (await adapter.histogram(_categorical("target_id"), CLEARED)).total)  # fmt: skip
+
+
+async def test_a_raised_end_is_read_at_its_old_marking_until_its_request_is_applied(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    """`depot-official` is raised to SECRET in the graph store. Its request is recorded: its two events are still read
+    by the OFFICIAL reader (the window). Applied: they are read by the SECRET reader alone, at either end."""
+    events = [*_visible_deliveries(),
+              _delivery(_hour(2), "depot-official", "van-3", edge_id="e-3")]  # fmt: skip
+    async with factory.context(events, ends={}) as adapter:
+        assert await _totals(adapter) == (3, 3)
+        await adapter.request_end_handling([("depot-official", _handling("SECRET"))])
+        assert await _totals(adapter) == (3, 3)  # the window: still read at the old marking
+        assert await adapter.apply_end_handling_requests() == 1
+        assert await _totals(adapter) == (0, 3)
+        listed = (await adapter.list_events(EventListRequest(filter=_filter()), CLEARED)).events
+        ends = {(e.source_id, e.source_handling) for e in listed} | {(e.target_id, e.target_handling) for e in listed}
+        assert ("depot-official", _handling("SECRET")) in ends
+        assert ("depot-official", _handling("OFFICIAL")) not in ends
+
+
+async def test_applying_requests_takes_the_latest_and_twice_changes_nothing(factory: AnalyticsAdapterFactory) -> None:
+    """Two requests for one node: the later one is what its events take. A second apply finds nothing to do. A request
+    for an end not known hides its events from every reader. A lowered marking admits the reader once applied."""
+    async with factory.context(_visible_deliveries(), ends={}) as adapter:
+        await adapter.request_end_handling([("depot-official", _handling("SECRET"))])
+        await adapter.request_end_handling([("depot-official", _handling("OFFICIAL-SENSITIVE"))])
+        assert await adapter.apply_end_handling_requests() == 1
+        assert await adapter.apply_end_handling_requests() == 0
+        assert await _totals(adapter) == (0, 2)
+        await adapter.request_end_handling([("depot-official", None)])
+        await adapter.apply_end_handling_requests()
+        assert await _totals(adapter) == (0, 0)
+        await adapter.request_end_handling([("depot-official", _handling("OFFICIAL"))])
+        await adapter.apply_end_handling_requests()
+        assert await _totals(adapter) == (2, 2)
+
+
+async def test_a_request_reaches_events_set_aside_too(factory: AnalyticsAdapterFactory) -> None:
+    """An event a refresh set aside comes back with the node's marking as it is now, not as it was when set aside."""
+    events = _visible_deliveries()
+    async with factory.context(events, ends={}) as adapter:
+        await adapter.withdraw_events_by_id([events[0].event_id], "load-refresh")
+        await adapter.request_end_handling([("depot-official", _handling("SECRET"))])
+        await adapter.apply_end_handling_requests()
+        await adapter.restore_withdrawn_events("load-refresh")
+        assert await _totals(adapter) == (0, 2)
+
+
+async def test_a_request_for_a_node_no_event_names_changes_no_event(factory: AnalyticsAdapterFactory) -> None:
+    async with factory.context(_visible_deliveries(), ends={}) as adapter:
+        await adapter.request_end_handling([("depot-nowhere", _handling("SECRET"))])
+        assert await adapter.apply_end_handling_requests() == 1
+        assert await _totals(adapter) == (2, 2)
