@@ -84,8 +84,8 @@ test.describe("the cases page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("main")).toBeFocused();
       // About this case, beside the case's name, opens the case's own page (R54). The name itself opens the graph: the last step.
-      // Chromium spaces the hidden part of the name off.
-      await page.getByRole("link", { name: /^About this case ?: Harbour watch$/ }).focus();
+      // The hidden words name the case: "About this case for Harbour watch" (the R54 review's W4).
+      await page.getByRole("link", { name: "About this case for Harbour watch", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");

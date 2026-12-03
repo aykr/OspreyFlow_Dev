@@ -78,8 +78,8 @@ describe("opening a case goes to its graph (R54)", () => {
     const list = await openPage("/cases", { recording: "case-page" });
     expect(list.status).toBe(200);
     expect(rowsOf(list.html)).toEqual([
-      { name: "Quay lights", href: graphHref("c-quay"), others: [["About this case: Quay lights", aboutHref("c-quay")]] },
-      { name: "Ferry routes", href: graphHref("c-ferry"), others: [["About this case: Ferry routes", aboutHref("c-ferry")]] },
+      { name: "Quay lights", href: graphHref("c-quay"), others: [["About this case for Quay lights", aboutHref("c-quay")]] },
+      { name: "Ferry routes", href: graphHref("c-ferry"), others: [["About this case for Ferry routes", aboutHref("c-ferry")]] },
     ]);
     // The list's opening words say where a name goes.
     expect(list.text).toContain("Open a case to work on it: its name opens its graph.");

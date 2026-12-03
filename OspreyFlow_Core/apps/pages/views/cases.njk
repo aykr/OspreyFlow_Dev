@@ -36,7 +36,7 @@
 {% set head = [] %}{% for column in words.columns %}{% if offerAbout or not loop.last %}{% set head = (head.push({ text: column }), head) %}{% endif %}{% endfor %}
 {% set rows = [] %}{% for row in view.rows %}
 {% set nameCell %}<a href="{{ row.href }}">{{ row.name }}</a>{% if lastHref and row.href == lastHref %} <p>{{ words.lastOpened }}</p>{% endif %}{% if row.closed %}<p>{{ words.closed }}</p>{% endif %}{% endset %}
-{% set aboutCell %}<a href="{{ row.aboutHref }}">{{ words.aboutLink }}<span class="visually-hidden">: {{ row.name }}</span></a>{% endset %}
+{% set aboutCell %}<a href="{{ row.aboutHref }}">{{ words.aboutLink }}<span class="visually-hidden"> for {{ row.name }}</span></a>{% endset %}
 {% set datasetsCell %}{% if row.datasets.length %}<ul>{% for dataset in row.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>{% else %}{{ words.noDatasets }}{% endif %}{% endset %}
 {% set cells = [{ html: nameCell }, { text: row.level }, { text: row.domains }, { html: datasetsCell }, { text: row.made }] %}
 {% if offerAbout %}{% set cells = (cells.push({ html: aboutCell }), cells) %}{% endif %}

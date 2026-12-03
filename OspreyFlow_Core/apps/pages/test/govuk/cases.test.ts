@@ -361,7 +361,7 @@ function listProblems(html: string, sent: Case[], hidden: string[]): string[] {
     if (row.href !== graphOf(c.id)) found.push(`row ${i}'s link is ${JSON.stringify(row.href)}, not ${graphOf(c.id)}`);
     const closed = row.cells[0]?.includes(CASES_WORDS.closed) ?? false;
     if (closed !== hidden.includes(c.id)) found.push(`row ${i} ${closed ? "says" : "does not say"} its tab is closed`);
-    const want = [levelName(LEVELS[c.id] as string), domainsSaid(c), c.datasets.length > 0 ? c.datasets.map((d) => d.name).join(" ") : CASES_WORDS.noDatasets, utcStampOf(c.created_at), `${CASES_WORDS.aboutLink} : ${nameSaid(c)}`]; // `textOf` says the hidden part after a space
+    const want = [levelName(LEVELS[c.id] as string), domainsSaid(c), c.datasets.length > 0 ? c.datasets.map((d) => d.name).join(" ") : CASES_WORDS.noDatasets, utcStampOf(c.created_at), `${CASES_WORDS.aboutLink} for ${nameSaid(c)}`]; // the hidden words, " for" and the name (the R54 review's W4)
     if (JSON.stringify(row.cells.slice(1)) !== JSON.stringify(want)) found.push(`row ${i}'s cells are ${JSON.stringify(row.cells.slice(1))}, not ${JSON.stringify(want)}`);
   });
   return found;

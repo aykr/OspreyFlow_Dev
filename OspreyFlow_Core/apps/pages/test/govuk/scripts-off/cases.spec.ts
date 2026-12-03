@@ -53,8 +53,8 @@ test.describe("the cases page with scripts switched off", () => {
   test("CO2: a case's link, its About this case and the ways back work by Enter with no script (R54)", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base);
-      // Chromium spaces the hidden part of the name off.
-      await page.getByRole("link", { name: /^About this case ?: Ferry routes$/ }).focus();
+      // The hidden words name the case: "About this case for Ferry routes" (the R54 review's W4).
+      await page.getByRole("link", { name: "About this case for Ferry routes", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-ferry$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
