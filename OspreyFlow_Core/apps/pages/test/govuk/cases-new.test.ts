@@ -53,6 +53,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { DATASET_REFUSED, casesConduit, datasetOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader, UnitDataset } from "./casesConduit.js";
 import { closedAddress } from "./pageChecks.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration New case added to the package's
 // own type, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
@@ -187,7 +188,8 @@ const size = (c: CasesConduit): { cases: number; datasets: number } => ({ cases:
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 const unescape = (s: string): string => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 const attr = (tag: string, name: string): string | undefined => {
   const found = new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(tag)?.[1];

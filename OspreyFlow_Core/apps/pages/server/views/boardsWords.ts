@@ -65,9 +65,9 @@ const typeSaid = (type: string): string =>
     .toLowerCase();
 
 export const BOARDS_WORDS = {
-  listTitle: "Drawing boards in this case",
-  lede: "The drawing boards of this case you may see: your own, and those shared with the case. Nothing is drawn on this page.",
-  caption: "Drawing boards in this case",
+  listTitle: "Whiteboards in this case",
+  lede: "The whiteboards of this case you may see: your own, and those shared with the case. Nothing is drawn on this page.",
+  caption: "Whiteboards in this case",
   columns: ["Board", "Who can see it", "Drawn items", "Made"],
   // Who can see a board, stated on its own, apart from its name (0.7.5 batch 3, REQ-054).
   shared: "Visible to everyone in the case",
@@ -114,7 +114,7 @@ export const BOARDS_WORDS = {
   unreadableList: "The boards of this case could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   unreadableBoard: "This board could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   // Making, sharing and deleting a board (slice GG4c; the owner's rulings of 26 November 2026). The field's label is the React place's.
-  newTitle: "New drawing board",
+  newTitle: "New whiteboard",
   nameLabel: "Board name",
   nameHint: "It is shown in this case's list of boards.",
   makeButton: "Make the board",

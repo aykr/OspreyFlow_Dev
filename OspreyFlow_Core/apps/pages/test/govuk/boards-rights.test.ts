@@ -105,7 +105,7 @@ describe("a refusal for want of a right says the right (REQ-044)", { timeout: 60
   it("RR3: a person without the right to draw on boards is told why there is no new-board form, and whom to ask", async () => {
     const { page } = await open(LIST, ["investigate"]);
     expect(page.status).toBe(200);
-    expect(new JSDOM(page.html).window.document.querySelector("main form")).toBeNull();
+    expect(new JSDOM(page.html).window.document.querySelector("main form:not([data-case-bar])")).toBeNull(); // the case bar is the frame's (0.7.5 batch 8)
     expect(mainText(page.html)).toContain(`To make a board here, you need the right to draw on boards. ${ASK}`);
     await checkPage(page);
   });

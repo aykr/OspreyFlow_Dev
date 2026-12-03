@@ -9,7 +9,9 @@ import type { Locator, Page } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
 import { OFFERED_BOARD_ACTIONS } from "../../../modules/board/move.js";
-import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
+import { buildScratchAssets, viaProxy } from "../helpServer.js";
+// Told apart by the element, not its words: the case bar's words box and the new-board name are both "input: " (0.7.5 batch 8).
+import { patternTabOrder as tabOrder } from "../patternsServer.js";
 import type { Assets } from "../helpServer.js";
 import { BOARD_TAB_ORDER, CONFIRM_TAB_ORDER, DRAWS, DRAW_BOARD_TAB_ORDER, DRAW_LIST_TAB_ORDER, EMPTY_PATH, LIST_TAB_ORDER, PROMOTES, QUAY_PATH, VIEW_WORLD, openBoards, withBoards } from "../boardsServer.js";
 
@@ -49,8 +51,8 @@ test.describe("the boards page with scripts", () => {
   test("BK1: Tab reaches the skip link, the sign-out, each board's link and the ways back, in the page's order; the table adds no stop", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Drawing boards in this case");
-      await expect(page.getByRole("table", { name: "Drawing boards in this case" }).getByRole("row")).toHaveCount(3);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Whiteboards in this case");
+      await expect(page.getByRole("table", { name: "Whiteboards in this case" }).getByRole("row")).toHaveCount(3);
       expect(await tabOrder(page)).toEqual(LIST_TAB_ORDER);
     });
   });
@@ -80,9 +82,9 @@ test.describe("the boards page with scripts", () => {
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
       // And from the case's page, its link to its boards brings the reader back to them.
-      await page.getByRole("link", { name: "Drawing boards in this case" }).focus();
+      await page.getByRole("link", { name: "Whiteboards in this case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Drawing boards in this case");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Whiteboards in this case");
     });
   });
 

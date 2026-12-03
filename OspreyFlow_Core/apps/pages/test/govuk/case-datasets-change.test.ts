@@ -39,6 +39,7 @@ import { FRAME_READS } from "../support/frameRead.js";
 import { bearer, textOf } from "../support/studioWorld.js";
 import { DATASET_REFUSED, NOT_FOUND_CASE, casesConduit, datasetOf, rightRefusal } from "./casesConduit.js";
 import type { Case, CasesConduit, CasesConduitOptions, Reader, UnitDataset } from "./casesConduit.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 const PATH = "/cases";
 const NOWHERE = "/nothing-is-served-here";
@@ -146,7 +147,8 @@ const FIVE = (id: string): string[] => [`GET /v1/investigations/${id}`, "GET /v1
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 const tidy = (text: string): string => text.replace(/\s+/g, " ").replace(/ ([:,.])/g, "$1").trim();
 const attr = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 const withoutNonce = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"');

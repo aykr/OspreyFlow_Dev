@@ -24,6 +24,7 @@ import type { Running } from "../../server/start.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
+import { CASE_BAR_STOPS } from "../support/caseBar.js";
 
 const UNIT = "keyboard-unit";
 const ME = "acct-k";
@@ -64,7 +65,7 @@ export const BIG_PATH = `/cases/views?case=${CASE}&view=k-big`;
 export const TABLES_TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
-  "a: Your account",
+  "a: Your account", ...CASE_BAR_STOPS,
   "a: Skip to the Matrix",
   ...["Name", "Type", "Marking", "Source", "Links in view", "Link", "From", "To", "Marking", "Source"].map((h) => `a: ${h}`),
   "a: Back to this case",
@@ -72,7 +73,7 @@ export const TABLES_TAB_ORDER = [
   ...FOOTER_TAB_STOPS,
 ];
 /** With the graph drawn: the zoom buttons, the canvas, then each Matrix grid once (its first row's name), and the ways back. */
-export const GRAPH_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Your account", "a: Skip to the Matrix", "button: Zoom in", "button: Zoom out", "button: Fit to view", "div: The saved view as a graph", "th: Hale, Rowan", "th: Moored at", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const GRAPH_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Your account", ...CASE_BAR_STOPS, "a: Skip to the Matrix", "button: Zoom in", "button: Zoom out", "button: Fit to view", "div: The saved view as a graph", "th: Hale, Rowan", "th: Moored at", "a: Back to this case", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export interface SavedViewServer {
   base: string;

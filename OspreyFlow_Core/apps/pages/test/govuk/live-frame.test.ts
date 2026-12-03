@@ -16,6 +16,8 @@
  */
 import { FRAME_READS } from "../support/frameRead.js";
 import { readFileSync } from "node:fs";
+
+import { JSDOM } from "jsdom";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -104,9 +106,12 @@ function frameProblems(html: string, filled: Record<string, string> = {}): strin
 /** Scripts off: no control in the frame, and no style anywhere (GW138, GW145). */
 function markupProblems(html: string): string[] {
   const found: string[] = [];
-  const frame = /<div class="panel-frames[^"]*" data-panel-frames[\s\S]*<\/section>\s*<\/div>/.exec(mainOf(html))?.[0] ?? "";
-  if (frame === "") found.push("no frame");
-  const side = /data-panel-frame="side"[\s\S]*$/.exec(frame)?.[0] ?? "";
+  // Batch 8 (R50 E): read through the DOM, not "up to the last </section></div>", which since the folds under the frame (each a
+  // section inside a details) ran past the frame into match strictness's own form.
+  const doc = new JSDOM(mainOf(html)).window.document;
+  const frameEl = doc.querySelector("[data-panel-frames]");
+  if (frameEl === null) found.push("no frame");
+  const side = frameEl?.querySelector('[data-panel-frame="side"]')?.outerHTML ?? "";
   if (/<(button|input|select|textarea)\b|\stabindex=/.test(side)) found.push("a control in the side column's markup");
   if (/<[^>]*\sstyle\s*=/i.test(strip(html))) found.push("a style attribute");
   return found;
@@ -171,6 +176,8 @@ describe("the panel frame on the live graph (scenario GW)", () => {
       `GET /v1/investigations/${CASE}`,
       `GET /v1/investigations/${CASE}/views`,
       `GET /v1/investigations/${CASE}/resolution/threshold`,
+      // Batch 8 (R50 D): the timeline's histogram, which this fixture does not answer, so nothing more of it is read.
+      "POST /v1/analytics/histogram",
       // Batch 2 (0.7.5): the reader's rights, for the graph's own list of pages (neighbourhood risk to a holder of trace_ownership).
       "GET /v1/me/rights",
       ...FRAME_READS,

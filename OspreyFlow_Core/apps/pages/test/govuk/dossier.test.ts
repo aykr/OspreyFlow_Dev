@@ -22,6 +22,7 @@ import { closeAll, openPage, recording } from "../kit/page.js";
 import type { Recording } from "../kit/page.js";
 import { announced, checkPage } from "../kit/pageRules.js";
 import { follow } from "../kit/scriptsOff.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 afterEach(closeAll);
 
@@ -48,7 +49,8 @@ function dom(html: string): Document {
   return new JSDOM(html).window.document;
 }
 
-const mainOf = (html: string): Element => dom(html).querySelector("main") as Element;
+// The page's own content: the case bar is the frame's (0.7.5 batch 8).
+const mainOf = (html: string): Element => dom(withoutCaseBar(html)).querySelector("main") as Element;
 
 describe("one item's documents, the dossier (slice DS)", () => {
   it("DS1: each document mentioning the item, its passages with the item's words marked, and a link to read it whole", async () => {

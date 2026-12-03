@@ -18,6 +18,11 @@ export const LIVE_WORDS = {
   needsScripts: "The live graph needs scripts switched on. Each of this case's saved views can be read as tables, on its own page:",
   // Batch 2: the graph's own pages, linked outside the canvas so they are there with scripts off (the F1 look: they were unlinked).
   toolsHeading: "Work with this case's graph",
+  // Batch 8 (0.7.5; the owner's R50 (C), sketch 0.3): the graph's toolbar starts with the main button, and a hint sentence (not a
+  // tooltip) says what it does.
+  graphTools: "Graph tools",
+  drawGraph: "Draw your graph",
+  drawHint: '"Draw your graph" opens a whiteboard: sketch people, places and links freely, then turn any of them into case data.',
   tools: {
     whereToStart: "Where to start: the most connected items and starter questions",
     patterns: "Build a query, with measures and cross-filter (query builder)",
@@ -47,6 +52,13 @@ export const LIVE_WORDS = {
   openSaved: "open a saved view",
   asTables: "to see it as tables.",
   viewsCaption: "Saved views of this case",
+  // Batch 8 (0.7.5; the owner's R50 (E), sketch 0.3 key E): the sections under the graph fold, and one control hides them all.
+  belowLabel: "Under the graph",
+  hideBelow: "Hide this section",
+  hideBelowSays: "hides everything but the graph and its side column; each section below also folds on its own.",
+  showBelow: "Show the sections under the graph",
+  showBelowSays: "The matrix view, match strictness and saved views are hidden, so the graph and its side column are the focus.",
+  matrixNeedsScripts: "The matrix view is drawn from the live graph, which needs scripts switched on. Each saved view below has its own matrix view, as tables.",
   noViews: "This case has no saved views.",
   canvasLabel: "The case's live graph",
   connecting: "Opening the live graph…",
@@ -183,6 +195,8 @@ export const CHART_WORDS = {
 /** The words the graph module reads from the page's data block (decision 1: a module's words come from the page). */
 export const LIVE_MODULE_WORDS = {
   canvasLabel: LIVE_WORDS.canvasLabel,
+  showBelow: LIVE_WORDS.showBelow,
+  showBelowSays: LIVE_WORDS.showBelowSays,
   connecting: LIVE_WORDS.connecting,
   ended: "Your session has ended, so the live graph has stopped. Sign in again to carry on.",
   retrying: "The live graph could not be reached. Trying once more…",

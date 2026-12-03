@@ -21,9 +21,10 @@ import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { GLASS_PLACE_STOPS } from "../support/frameRead.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
+import { CASE_BAR_STOPS } from "../support/caseBar.js";
 
 /** The frame's stops before the page's own: the reader's place, the sign-out and the account link (HM2, SI1). */
-const FRAME_TOP = [...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account"];
+const FRAME_TOP = [...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", ...CASE_BAR_STOPS];
 
 const WORLD = ownershipWorld();
 export const CASE_ID = WORLD.case_id;

@@ -14,6 +14,7 @@ import type { Running } from "../../server/start.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { SEARCH_PAGE_BAR_STOPS } from "../support/caseBar.js";
 
 const UNIT = "keyboard-unit";
 
@@ -59,7 +60,7 @@ const DATE_STOPS = ["From date", "To date"].flatMap((legend) => ["Day", "Month",
 export const FIRST_TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
-  "a: Your account",
+  "a: Your account", ...SEARCH_PAGE_BAR_STOPS,
   "input: Words to search for",
   ...DATE_STOPS,
   "button: Search",
@@ -71,7 +72,7 @@ export const FIRST_TAB_ORDER = [
 export const RESULTS_TAB_ORDER = [
   "a: Skip to main content",
   "button: Sign out",
-  "a: Your account",
+  "a: Your account", ...SEARCH_PAGE_BAR_STOPS,
   "input: Words to search for",
   "input: All (23)",
   "input: Quay ledger (12)",
@@ -135,7 +136,8 @@ export const searches = (conduit: SearchConduit): string[] => conduit.calls.map(
 /** Tab through the whole page once, naming each stop by its label (a field) or its text, until focus leaves the last stop. */
 export async function fieldTabOrder(page: Page): Promise<string[]> {
   const seen: string[] = [];
-  for (let i = 0; i < 40; i += 1) {
+  // Room for the results page's every stop, the case bar's Ask among them (0.7.5 batch 8): forty was its count before.
+  for (let i = 0; i < 60; i += 1) {
     await page.keyboard.press("Tab");
     const name = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;

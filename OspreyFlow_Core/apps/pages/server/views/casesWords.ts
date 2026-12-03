@@ -76,7 +76,7 @@ export const CASES_WORDS = {
   unreadableList: "Your cases could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   unreadableCase: "This case could not be read just now. Nothing is shown, and nothing has changed. Try again in a few minutes.",
   // The case's drawing boards (slice GG4a; scenario BD): a link to the boards page, which reads the boards' own route.
-  boards: "Drawing boards in this case",
+  boards: "Whiteboards in this case",
   // The case's timeline (slice GG3c; scenario TL): a link to the timeline page, which reads the case's own counts.
   timeline: "The case's timeline",
   // The case's settings and access (slice GR1f1): a link with the case's facts, after its boards.

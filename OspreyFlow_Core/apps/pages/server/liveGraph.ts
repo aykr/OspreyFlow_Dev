@@ -43,11 +43,15 @@ import { defineHref } from "./linkTypes.js";
 import { historyHref } from "./views/caseHistoryWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { LIVE_MODULE_WORDS, LIVE_WORDS, caseNameOf, viewLinksOf } from "./views/liveGraphWords.js";
+import { ASK_BESIDE_WORDS, ASK_FORM_WORDS, ASK_WORDS, askView, offers } from "./views/askWords.js";
 import { MATCH_WORDS, editsIn, outcomeOf, stopAt, stopNamed, strictnessView, thresholdOf } from "./views/matchStrictnessWords.js";
 import type { Strictness } from "./views/matchStrictnessWords.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
 import { OVER_CAP_WORDS } from "./views/viewOverCapWords.js";
-import { dateWords, windowOf } from "./views/timelineWords.js";
+import { dateWords } from "./views/timelineWords.js";
+import { readGraphTimeline } from "./graphTimeline.js";
+import { timelineAskOf } from "./views/graphTimelineWords.js";
+import type { TimelineAsk } from "./views/graphTimelineWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import {
   CONTACTS_FIRST,
@@ -206,6 +210,30 @@ async function strictnessOf(conduit: Conduit, caseId: string): Promise<Strictnes
   return { kind: "read", value, edits: listed?.status === 200 ? editsIn(listed.json, caseId) : undefined };
 }
 
+/** The timeline as a post's page draws it: nothing asked of it. */
+const NO_TIMELINE: TimelineAsk = { view: "time", asked: false, window: null, cells: null, compare: null, typed: { from: "", to: "", days: [], hourFrom: "", hourTo: "", compare: "" } };
+const timelineProblemTitle = "There is a problem with the timeline";
+
+/**
+ * Batch 8 (R50 B, F): Ask beside the graph. The case's own conversation (`GET .../questions`, as the Ask page reads it, through its strict
+ * reader `askView`), its latest answer drawn with its label, and what the person may do (`offers`, the Ask page's own: the question's
+ * form for `ask_model` at Editor or Author, else the right or level it needs; *Show on the graph* as the Ask page offers it). The posts are
+ * the Ask page's own forms, sent to its address; the question's carries `back=graph`, so the answer comes back here. `"ended"` on a 401.
+ */
+async function askBeside(conduit: Conduit, caseId: string, rights: Reply | undefined): Promise<"ended" | Record<string, unknown>> {
+  const formAction = `/cases/ask?case=${encodeURIComponent(caseId)}`;
+  const base = { formAction, conversationHref: formAction, words: { ...ASK_WORDS, form: ASK_FORM_WORDS, beside: ASK_BESIDE_WORDS } };
+  const read = await ask(conduit, { path: v1("investigations", caseId, "questions") });
+  if (read?.status === 401) return "ended";
+  const conversation = read?.status === 200 ? askView(read.json) : undefined;
+  const cases = await ask(conduit, { path: v1("investigations") });
+  if (cases?.status === 401) return "ended";
+  const may = rights?.status === 200 && cases?.status === 200 ? offers(rights.json, cases.json, caseId) : undefined;
+  if (conversation === undefined) return { ...base, unread: true, may };
+  const latest = conversation.kind === "conversation" ? conversation.entries[conversation.entries.length - 1] : undefined;
+  return { ...base, latest, may };
+}
+
 interface Drawn {
   status?: number;
   error?: string;
@@ -217,6 +245,21 @@ interface Drawn {
   inspect?: Exclude<Inspect, "refused">;
   /** GG3d2: a refused note post, drawn again in the inspector with its text kept. */
   refusedPost?: Refused;
+  /** Batch 8 (R50 D): what the address asks of the timeline (its view, window, cells, compared case); none for a post's page. */
+  timeline?: TimelineAsk;
+  /** Batch 8 (R50 B): Ask open beside the graph (`&ask=open`). */
+  askOpen?: boolean;
+  /** Batch 8 (R50 E): the sections under the graph hidden (`&below=hidden`), and the page's address without `below`, for both ways. */
+  below?: { hidden: boolean; query: URLSearchParams };
+}
+
+/** Batch 8 (R50 E): the two addresses of the sections under the graph: hidden, and shown; each keeps the rest of the page's address. */
+export function belowHrefs(caseId: string, query?: URLSearchParams): { hide: string; show: string } {
+  const kept = new URLSearchParams(query ?? `case=${encodeURIComponent(caseId)}`);
+  kept.delete("below");
+  const shown = `/cases/graph?${kept.toString()}`;
+  kept.append("below", "hidden");
+  return { hide: `/cases/graph?${kept.toString()}#graph-below`, show: `${shown}#graph-below` };
 }
 
 /** The page, read and drawn: the case, its views, the inspector's reads, its match strictness; the banner said once. */
@@ -290,6 +333,11 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   }
   const strictness = drawn.strictness ?? (await strictnessOf(conduit, caseId));
   if (strictness === "ended") return ended(res);
+  // Batch 8 (R50 D): the timeline, under the canvas: the whole case's strip and grid, the choices the address makes, said in words.
+  const timelineAsk = drawn.timeline ?? NO_TIMELINE;
+  const timeline = await readGraphTimeline(conduit, caseId, timelineAsk, drawn.below?.hidden === true);
+  if (timeline === "ended") return ended(res);
+  const timelineProblem = timeline["problem"] as { text: string; href: string } | undefined;
   const said = req.session.strictnessSaid;
   const banner = said !== undefined && said.caseId === caseId ? said.says : undefined;
   if (banner !== undefined) delete req.session.strictnessSaid;
@@ -300,7 +348,7 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const shown = req.session.answerShown;
   const shownSays = req.method === "GET" && shown !== undefined && shown.caseId === caseId ? shown.says : undefined;
   if (shownSays !== undefined) delete req.session.answerShown;
-  const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(lit ? { window: lit } : {}) }).replace(/</g, "\\u003c");
+  const pageData = JSON.stringify({ page: "live-graph", case: caseId, words: LIVE_MODULE_WORDS, ...(lit ? { window: lit } : {}), ...(timeline["pageData"] as object) }).replace(/</g, "\\u003c");
   // PL8c: the side column's four panels (PL8b's frame), each a named slot, filled through `livePanels.ts`'s list alone; the Inspector's
   // slot is GG3d1's, drawn by the template from `inspector`.
   const frame = { frame: LIVE_FRAME, slots: slotsOf(PANEL_FILLERS), panelWords: LIVE_PANEL_WORDS };
@@ -331,9 +379,15 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   const mayDefine = proposes && edits === true;
   // With a link open in the inspector (scripts off), the way to define a type for that link: its ends are then chosen on the form.
   const defineForLink = mayDefine && inspect !== null && "link" in inspect ? `${defineHref(caseId)}&link=${encodeURIComponent(inspect.link)}` : undefined;
+  // Batch 8 (R50 B): Ask beside the graph, read only when it is open: the case's conversation, and what the person may do with it.
+  const askPanel = drawn.askOpen === true ? await askBeside(conduit, caseId, rights) : undefined;
+  if (askPanel === "ended") return ended(res);
   const tools = graphTools(caseId, { mayTrace: Array.isArray(held) && held.includes("trace_ownership"), mayDefine });
-  const view = { kind: "live", heading: LIVE_WORDS.title(name), name, views, toCase, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, error: drawn.error, errorHref, strictness: section, tools, defineForLink, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
-  res.status(drawn.status ?? refusedPost?.status ?? 200).render("live-graph", context(title, view, { pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, ...frame }));
+  const below = { hidden: drawn.below?.hidden === true, ...belowHrefs(caseId, drawn.below?.query) };
+  // A timeline choice the page could not take is the page's one problem when nothing else is (REQ-008): a 400, its field linked.
+  const problemOf = drawn.error === undefined && timelineProblem !== undefined ? timelineProblem : undefined;
+  const view = { kind: "live", below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), name, views, toCase, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, defineForLink, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
+  res.status(drawn.status ?? refusedPost?.status ?? (problemOf ? 400 : 200)).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open#graph-ask` }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, ...frame }));
 }
 
 async function liveGraphGet(req: Request, res: Response): Promise<void> {
@@ -342,13 +396,22 @@ async function liveGraphGet(req: Request, res: Response): Promise<void> {
   if (!plain(caseId)) return notFound(res);
   // GG3h: a window from the timeline, as two plain dates, both or neither, each once (GG3h question 2 (a)); anything else is the one 404,
   // and nothing is opened.
-  const asked = Array.isArray(query["from"]) || Array.isArray(query["to"]) ? { refused: "" } : windowOf(query["from"], query["to"]);
-  if (asked !== null && "refused" in asked) return notFound(res);
+  // Batch 8 (R50 D): a wrong date is no longer the 404: typed on the page, it is said at its field. A malformed address still is.
+  const timelineAsk = timelineAskOf(query);
+  if (timelineAsk === "refused") return notFound(res);
+  const asked = timelineAsk.window;
   const inspect = inspectOf(query);
   if (inspect === "refused") return notFound(res);
+  // Batch 8 (R50 E): the sections under the graph hidden, `&below=hidden`, once; anything else asked of them is the one 404.
+  const belowAsked = query["below"];
+  if (belowAsked !== undefined && belowAsked !== "hidden") return notFound(res);
+  // Batch 8 (R50 B): Ask beside the graph, `&ask=open`, once; anything else asked of it is the one 404.
+  const askAsked = query["ask"];
+  if (askAsked !== undefined && askAsked !== "open") return notFound(res);
+  const below = { hidden: belowAsked === "hidden", query: new URLSearchParams(req.url.slice(req.url.indexOf("?") + 1)) };
   const conduit = await conduitAs(req);
   if (conduit === undefined) return unreadable(res, caseId, 503);
-  return drawPage(req, res, conduit, caseId, { ...(asked === null ? {} : { window: { from: asked.from, to: asked.to } }), inspect });
+  return drawPage(req, res, conduit, caseId, { ...(asked === null ? {} : { window: { from: asked.from, to: asked.to } }), inspect, below, timeline: timelineAsk, askOpen: askAsked === "open" });
 }
 
 function field(body: unknown, name: string): string | undefined {
