@@ -53,6 +53,37 @@ class CreateHotlistRequest(BaseModel):
     #: deployment's `monitoring.hotlist_audience`. A choice other than that default is refused
     #: when the deployment does not let owners choose (`hotlist_audience_editable: false`).
     audience: HotlistAudience | None = None
+    #: R53: how to match the value (`exact`, `starts_with`, `contains`, `pattern`) and where to look
+    #: (`any` identifier, or one of `HotlistList.kinds`). Plain text here, checked by the route, so
+    #: a choice it will not take is refused in words (`hotlist_value_refused`), not as a schema error.
+    match: str = "exact"
+    look_in: str = "any"
+
+
+class HotlistCheckRequest(BaseModel):
+    """`POST …/hotlists/check`'s body (R53): an entry as it would be kept, without its review date."""
+
+    identifier: str
+    match: str = "exact"
+    look_in: str = "any"
+
+
+class HotlistCheckShown(BaseModel):
+    value: str
+    #: The kind of item that holds it, by the domain model's name.
+    kind: str
+
+
+class HotlistCheck(BaseModel):
+    """What an entry would match in the case today, counted only from items the reader may see (R53)."""
+
+    #: How many distinct values it matches.
+    values: int
+    #: False when the case held more than `limit` items to look through: `values` is then "at least" (rule 2).
+    complete: bool
+    limit: int
+    #: The first matching values, in order (at most `hotlist_check.SHOWN`).
+    shown: list[HotlistCheckShown]
 
 
 class HotlistList(BaseModel):
@@ -62,6 +93,8 @@ class HotlistList(BaseModel):
     hotlists: list[Hotlist]
     audience_default: HotlistAudience = "only_me"
     audience_editable: bool = True
+    #: R53: the kinds of item a hotlist may look in, by the domain model's names.
+    kinds: list[str] = []
 
 
 class CreateMonitorRequest(BaseModel):

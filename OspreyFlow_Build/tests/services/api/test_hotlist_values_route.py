@@ -323,7 +323,7 @@ def test_the_check_asks_what_the_hotlists_ask(world: tuple[_World, TestClient]) 
     w.as_ = w.no_right
     refused = _check(client, w, "+447700900418")
     assert refused.status_code == 403
-    assert refused.json()["error"] == "right_required"
+    assert refused.json()["detail"]["error"] == "right_required"
     w.as_ = w.outsider
     assert _check(client, w, "+447700900418").status_code == 404
     del app.dependency_overrides[get_principal]

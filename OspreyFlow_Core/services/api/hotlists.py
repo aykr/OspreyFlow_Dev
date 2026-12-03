@@ -19,7 +19,14 @@ import asyncpg
 
 from conduit_common.identity import new_id
 from knowledge_adapters import REGISTRY, NormalisationError
-from schemas.domain import Hotlist, HotlistAudience, Principal, StoppedReason, WatchStatus
+from schemas.domain import (
+    Hotlist,
+    HotlistAudience,
+    HotlistMatch,
+    Principal,
+    StoppedReason,
+    WatchStatus,
+)
 
 from .dataset_scope import made_in, reach_clause
 from .watch_status import active_note, stopped_why
@@ -53,13 +60,17 @@ ALTER TABLE hotlists ADD COLUMN IF NOT EXISTS identifier_canonical BOOLEAN;
 -- ADR-133 ruling 3: whom its alerts reach in the shared queue. Every hotlist made before keeps
 -- `only_me` (the column's default fills them), until its owner changes it.
 ALTER TABLE hotlists ADD COLUMN IF NOT EXISTS audience TEXT NOT NULL DEFAULT 'only_me';
+-- R53 (ADR-038 Amendment 1): how the value is matched and where it looks. Every hotlist made before
+-- keeps `exact` on `any` identifier (the columns' defaults fill them), as it always matched.
+ALTER TABLE hotlists ADD COLUMN IF NOT EXISTS match TEXT NOT NULL DEFAULT 'exact';
+ALTER TABLE hotlists ADD COLUMN IF NOT EXISTS look_in TEXT NOT NULL DEFAULT 'any';
 """
 
 _log = logging.getLogger(__name__)
 
 _COLUMNS = (
     "id, identifier, identifier_typed, identifier_canonical, owner_id, review_date, status, "
-    "status_detail, unreachable_in_a_row, created_at, dataset_id, audience"
+    "status_detail, unreachable_in_a_row, created_at, dataset_id, audience, match, look_in"
 )
 
 #: A digit string of this length fits `imei` and `imsi` alike, with different canonical forms.
@@ -166,6 +177,8 @@ def _row_to_hotlist(row: asyncpg.Record) -> Hotlist:
         created_at=row["created_at"],
         dataset_id=row["dataset_id"],
         audience=row["audience"],
+        match=row["match"],
+        look_in=row["look_in"],
     )
 
 
@@ -224,11 +237,18 @@ class HotlistStore:
         identifier: str,
         review_date: date,
         audience: HotlistAudience = "only_me",
+        match: HotlistMatch = "exact",
+        look_in: str = "any",
     ) -> Hotlist:
         """`audience` is the route's to choose: the deployment's default, or the owner's choice
         where the deployment lets them make one (ADR-133 ruling 3). The store's own default is the
-        narrower one."""
-        canonical, canonicalised = canonical_identifier(identifier)
+        narrower one. `match` and `look_in` (R53) are checked by the route first
+        (`hotlist_values.entry_test`): the store keeps what it is given. Only an exact value is
+        kept in its canonical form; any other is kept as typed, and matched as `value_match` says."""
+        if match == "exact":
+            canonical, canonicalised = canonical_identifier(identifier)
+        else:
+            canonical, canonicalised = identifier, False
         hotlist = Hotlist(
             id=new_id(),
             identifier=canonical,
@@ -239,13 +259,15 @@ class HotlistStore:
             created_at=datetime.now(UTC),
             dataset_id=made_in(principal),
             audience=audience,
+            match=match,
+            look_in=look_in,
         )
         async with self._pool.acquire() as conn:
             await conn.execute(
                 "INSERT INTO hotlists "
                 "(id, identifier, identifier_typed, identifier_canonical, owner_id, review_date, "
-                "status, created_at, dataset_id, audience) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+                "status, created_at, dataset_id, audience, match, look_in) "
+                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
                 hotlist.id,
                 hotlist.identifier,
                 hotlist.identifier_typed,
@@ -256,6 +278,8 @@ class HotlistStore:
                 hotlist.created_at,
                 hotlist.dataset_id,
                 hotlist.audience,
+                hotlist.match,
+                hotlist.look_in,
             )
         return hotlist
 

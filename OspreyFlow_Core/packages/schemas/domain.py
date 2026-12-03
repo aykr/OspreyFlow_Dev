@@ -1030,6 +1030,12 @@ class Hotlist(BaseModel):
     #: unit). A new hotlist takes the deployment's `monitoring.hotlist_audience`; every hotlist
     #: made before keeps `only_me` until its owner changes it.
     audience: HotlistAudience = "only_me"
+    #: R53 (the owner's ruling of 3 December 2026; ADR-038 Amendment 1): how `identifier` is matched against an item's
+    #: identifier values: `exact` (every hotlist before R53), `starts_with`, `contains` or `pattern` (a regular expression,
+    #: run on a linear-time engine, `services/api/value_match.py`).
+    match: HotlistMatch = "exact"
+    #: R53: where it looks: `any` identifier (every hotlist before R53), or one kind of item, by the domain model's name.
+    look_in: str = "any"
 
 
 #: ADR-146 decision 4: how often a saved pattern runs on its own, beside every load.
@@ -1156,6 +1162,8 @@ AlertSeverity = Literal["low", "medium", "high"]
 AlertKind = Literal["typology", "hotlist", "monitor", "analyst", "drawn_watch"]
 #: ADR-133 ruling 3: whom a hotlist's alerts reach — its owner alone, or its owner's team too.
 HotlistAudience = Literal["only_me", "team"]
+#: R53: how a hotlist value is matched (`services/api/value_match.py`).
+HotlistMatch = Literal["exact", "starts_with", "contains", "pattern"]
 #: Who may see a queued alert, in words the Glass shows: the case's members (a typology alert), the
 #: owner's team (a hotlist with audience `team`, or a monitor), or its owner alone.
 AlertAudience = Literal["case", "team", "owner"]

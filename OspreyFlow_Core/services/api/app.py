@@ -1261,9 +1261,14 @@ from .typology_rules import (
     TypologyRuleStore,
 )
 from .watch_reach import DatasetReach, owner_reaches_dataset_in
+from .hotlist_check import check_values
+from .hotlist_values import entry_test, hotlist_kinds
+from .value_match import ValueRefused
 from .watch_routes import (
     CreateHotlistRequest,
     CreateMonitorRequest,
+    HotlistCheck,
+    HotlistCheckRequest,
     HotlistList,
     MonitorList,
     with_what_fired_it,
@@ -7562,14 +7567,22 @@ async def create_hotlist_route(
     hotlists_store: HotlistsStoreDep,
     monitoring: MonitoringSettingsDep,
     audit: AuditDep,
+    ontology: OntologyDep,
 ) -> Hotlist:
     """ADR-133 ruling 3: a new hotlist takes the deployment's audience, or its owner's choice where
-    the deployment allows one."""
+    the deployment allows one. R53: it keeps how its value is matched and where it looks, once
+    `entry_test` has taken them (422 `hotlist_value_refused`, in words, and nothing kept, if not)."""
+    entry_test(body.identifier, body.match, body.look_in, ontology)
     audience = body.audience or monitoring.hotlist_audience
     if audience != monitoring.hotlist_audience and not monitoring.hotlist_audience_editable:
         raise HotlistAudienceFixed(monitoring.hotlist_audience)
     hotlist = await hotlists_store.create(
-        principal, identifier=body.identifier, review_date=body.review_date, audience=audience
+        principal,
+        identifier=body.identifier,
+        review_date=body.review_date,
+        audience=audience,
+        match=body.match,  # type: ignore[arg-type]  # taken by entry_test above
+        look_in=body.look_in,
     )
     await audit.record(
         principal=principal,
@@ -7592,12 +7605,56 @@ async def list_hotlists_route(
     principal: PrincipalDep,
     hotlists_store: HotlistsStoreDep,
     monitoring: MonitoringSettingsDep,
+    ontology: OntologyDep,
 ) -> HotlistList:
     return HotlistList(
         hotlists=await hotlists_store.list_authorized(principal),
         audience_default=monitoring.hotlist_audience,
         audience_editable=monitoring.hotlist_audience_editable,
+        kinds=hotlist_kinds(ontology),
     )
+
+
+@app.exception_handler(ValueRefused)
+async def _hotlist_value_refused_handler(request: Request, exc: ValueRefused) -> JSONResponse:
+    """R53: a hotlist value the service will not take (a pattern the linear-time engine cannot run
+    or over its limits, an unknown way to match or kind, an empty value), refused in words."""
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={"error": "hotlist_value_refused", "detail": exc.words},
+    )
+
+
+@app.post(
+    "/v1/investigations/{investigation_id}/hotlists/check",
+    dependencies=[
+        Depends(require_right(Right.KEEP_WATCHES)),
+        Depends(require_rules_place),
+    ],
+)
+async def check_hotlist_route(
+    investigation: InvestigationViewerDep,
+    body: HotlistCheckRequest,
+    principal: PrincipalDep,
+    graph: GraphDep,
+    ontology: OntologyDep,
+    audit: AuditDep,
+) -> HotlistCheck:
+    """R53: how many values in the case the entry would match today, read as the person, scoped to
+    the case's datasets (`get_principal`), by the store's own access filter
+    (`hotlist_check.check_values`). Keeps nothing. Audited without the value: the entry's kind of
+    match, where it looks, and the count."""
+    checked = await check_values(
+        graph, principal, ontology, value=body.identifier, match=body.match, look_in=body.look_in
+    )
+    await audit.record(
+        principal=principal,
+        action="hotlists_check",
+        investigation_id=investigation.id,
+        resolved_query={"match": body.match, "look_in": body.look_in, "complete": checked.complete},
+        result_cardinality=checked.values,
+    )
+    return checked
 
 
 _AUDIENCE_WORDS = {"only_me": "only its owner", "team": "its owner's team"}
