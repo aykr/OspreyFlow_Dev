@@ -7,6 +7,12 @@
 //  - the map a fixed 480 px, not the window's width and height; a horizontal scroll; no resize with the window  -> RS1
 //  - the map region shown with scripts off (the grid overriding `hidden`)                                         -> RS1b
 //    (shown red on 3 December with `.case-map[hidden]` taken out of `caseMap.css`: "Expected: hidden, Received: visible")
+//  - no hover card; a card that takes the pointer (ADR-064: the click after a hover must reach the map)          -> RS2
+//  - no card for the place ] and [ step to; Enter not opening its detail; Esc or Close not closing it           -> RS3
+//  - the detail not beside the map, not the place's own, or its row not marked                                -> RS3, RS5
+//  - a row of the table not moving the map to its place and opening its detail in place (no reload)           -> RS4
+//  - pressing a place on the map not opening its detail or marking its row                                    -> RS5
+//  - a page arriving with `place` not centring the map on it or showing its detail beside the map             -> RS6
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -39,6 +45,45 @@ const box = async (page: Page, selector: string): Promise<{ x: number; y: number
   return b;
 };
 
+async function focusMap(page: Page): Promise<void> {
+  await page.locator("#map canvas").first().focus();
+  await expect(page.locator("#map canvas").first()).toBeFocused();
+}
+
+const attr = async (page: Page, name: string): Promise<string> => (await page.locator("#map").getAttribute(name)) ?? "";
+const num = async (page: Page, name: string): Promise<number> => Number(await attr(page, name));
+const centre = async (page: Page): Promise<[number, number]> => (await attr(page, "data-centre")).split(",").map(Number) as [number, number];
+/** caseMapServer's ring of twelve depots: depot `i` at this position. */
+const depot = (i: number): { lng: number; lat: number } => ({ lng: -1.14905 + 0.012 * Math.cos((i / 12) * 2 * Math.PI), lat: 51.43025 + 0.006 * Math.sin((i / 12) * 2 * Math.PI) });
+async function centredOn(page: Page, at: { lng: number; lat: number }): Promise<void> {
+  await expect
+    .poll(async () => {
+      const [lng, lat] = await centre(page);
+      return Math.max(Math.abs(lng - at.lng), Math.abs(lat - at.lat));
+    })
+    .toBeLessThan(0.0002);
+}
+/** The middle of the map, where a place stepped to with ] is drawn once the map has moved to it. */
+async function middle(page: Page): Promise<{ x: number; y: number }> {
+  const b = await box(page, "#map canvas");
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+}
+
+/** Presses Tab until the element matched has focus; fails if it never does. */
+async function tabTo(page: Page, selector: string, limit = 120): Promise<void> {
+  await page.locator("body").focus();
+  for (let i = 0; i < limit; i += 1) {
+    await page.keyboard.press("Tab");
+    if (await page.locator(selector).first().evaluate((el) => el === document.activeElement)) return;
+  }
+  throw new Error("Tab never reached " + selector);
+}
+
+const CARD = "#map .case-map-card";
+const DETAIL = "#case-map #case-map-detail";
+const DETAIL_HEADING = DETAIL + " h2";
+const MARKED = '#case-map-places a[aria-current="true"]';
+
 test.describe("the case map that responds (batch 7, piece 3)", () => {
   test("RS1: the map fills the window's width and most of its height, never scrolls sideways, and resizes with the window", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
@@ -59,6 +104,118 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
     });
   });
 
+  test("RS2: the pointer over a place shows its card, which never takes the pointer: the click that follows reaches the map", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await withCaseMap(assets, async ({ base }) => {
+      await drawn(page, base);
+      // Bring Depot A to the middle of the map by keyboard, then put its card away.
+      await focusMap(page);
+      await page.keyboard.press("]");
+      await centredOn(page, depot(0));
+      await page.keyboard.press("Escape");
+      await expect(page.locator(CARD)).toHaveCount(0);
+      const at = await middle(page);
+      await page.mouse.move(at.x - 40, at.y - 40);
+      await page.mouse.move(at.x, at.y);
+      const card = page.locator(CARD);
+      await expect(card).toBeVisible();
+      await expect(card).toContainText("Depot A");
+      await expect(card).toContainText("Location");
+      await expect(card).toContainText(/51\.\d+ N, 1\.\d+ W/);
+      expect(await card.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
+      // Off the pointer: the card's box does not hold the point under the pointer.
+      const c = await box(page, CARD);
+      expect(at.x >= c.x && at.x <= c.x + c.width && at.y >= c.y && at.y <= c.y + c.height).toBe(false);
+      // What is under the pointer is the map's canvas, and a click there opens the place's detail.
+      expect(await page.evaluate(([x, y]) => document.elementFromPoint(x as number, y as number)?.tagName, [at.x, at.y])).toBe("CANVAS");
+      await page.mouse.click(at.x, at.y);
+      await expect(page.locator(DETAIL)).toBeVisible();
+      await expect(page.locator(DETAIL_HEADING)).toHaveText("Depot A");
+      // Away from the place, the card goes.
+      await page.mouse.move(at.x + 200, at.y + 150);
+      await expect(page.locator(CARD)).toHaveCount(0);
+    });
+  });
+
+  test("RS3: ] shows the card of the place it steps to; Enter opens its detail beside the map and marks its row; Esc closes it", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await withCaseMap(assets, async ({ base }) => {
+      await drawn(page, base);
+      await focusMap(page);
+      await page.keyboard.press("]");
+      await page.keyboard.press("]");
+      await expect(page.locator(CARD)).toContainText("Depot B");
+      registerCovered(REGISTRY, "show-a-place-card-by-keyboard");
+      await page.keyboard.press("Enter");
+      const detail = page.locator(DETAIL);
+      await expect(detail).toBeVisible();
+      await expect(page.locator(DETAIL_HEADING)).toHaveText("Depot B");
+      await expect(detail).toContainText("Location");
+      // Beside the map, on a wide window.
+      const map = await box(page, "#map");
+      const d = await box(page, DETAIL);
+      expect(d.x).toBeGreaterThanOrEqual(map.x + map.width - 1);
+      await expect(page.locator(MARKED)).toHaveText(["Depot B"]);
+      await expect(page.locator("#case-map-place")).toContainText("Depot B");
+      registerCovered(REGISTRY, "open-a-place-detail-by-keyboard");
+      await page.keyboard.press("Escape");
+      await expect(detail).toBeHidden();
+      await expect(page.locator(MARKED)).toHaveCount(0);
+      // And its Close button, by keyboard.
+      await focusMap(page);
+      await page.keyboard.press("]");
+      await page.keyboard.press("Enter");
+      await expect(detail).toBeVisible();
+      await tabTo(page, DETAIL + " button");
+      await expect(page.locator(DETAIL + " button")).toHaveText("Close");
+      await page.keyboard.press("Enter");
+      await expect(detail).toBeHidden();
+      registerCovered(REGISTRY, "close-the-detail-by-keyboard");
+    });
+  });
+
+  test("RS4: a row of the places table, chosen by keyboard, moves the map to its place and opens its detail, without reloading", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await withCaseMap(assets, async ({ base }) => {
+      await drawn(page, base);
+      await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true));
+      await tabTo(page, '#case-map-places a[data-place="4"]');
+      await page.keyboard.press("Enter");
+      await centredOn(page, depot(4));
+      await expect(page.locator(DETAIL_HEADING)).toHaveText("Depot E");
+      await expect(page.locator(MARKED)).toHaveText(["Depot E"]);
+      await expect(page.locator(CARD)).toContainText("Depot E");
+      expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+      expect(new URL(page.url()).searchParams.get("place")).toBe("4");
+      registerCovered(REGISTRY, "choose-a-place-from-the-table-by-keyboard");
+    });
+  });
+
+  test("RS5: pressing a place on the map opens its detail and marks its row", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await withCaseMap(assets, async ({ base }) => {
+      await drawn(page, base);
+      await focusMap(page);
+      for (let i = 0; i < 3; i += 1) await page.keyboard.press("]");
+      await centredOn(page, depot(2));
+      const at = await middle(page);
+      await page.mouse.click(at.x, at.y);
+      await expect(page.locator(DETAIL_HEADING)).toHaveText("Depot C");
+      await expect(page.locator(MARKED)).toHaveText(["Depot C"]);
+      await expect(page.locator("#case-map-places")).toContainText("(shown)");
+    });
+  });
+
+  test("RS6: a page arriving with a place chosen has the map centred on it and its detail beside the map", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await withCaseMap(assets, async ({ base }) => {
+      await drawn(page, base, TWELVE_PATH + "&place=6");
+      await centredOn(page, depot(6));
+      await expect(page.locator(DETAIL_HEADING)).toHaveText("Depot G");
+      await expect(page.locator(MARKED)).toHaveText(["Depot G"]);
+    });
+  });
+
   test.describe("with scripts off", () => {
     test.use({ javaScriptEnabled: false });
     test("RS1b: the map region stays hidden", async ({ page }) => {
@@ -75,4 +232,4 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
   });
 });
 
-void registerCovered;
+
