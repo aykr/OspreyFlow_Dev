@@ -243,8 +243,8 @@ class HotlistStore:
         """`audience` is the route's to choose: the deployment's default, or the owner's choice
         where the deployment lets them make one (ADR-133 ruling 3). The store's own default is the
         narrower one. `match` and `look_in` (R53) are checked by the route first
-        (`hotlist_values.entry_test`): the store keeps what it is given. Only an exact value is
-        kept in its canonical form; any other is kept as typed, and matched as `value_match` says."""
+        (`hotlist_values.entry_test`): the store keeps what it is given. Only an exact value is kept
+        in its canonical form; any other is kept as typed, and matched as `value_match` says."""
         if match == "exact":
             canonical, canonicalised = canonical_identifier(identifier)
         else:

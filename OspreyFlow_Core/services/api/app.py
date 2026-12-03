@@ -826,6 +826,8 @@ from .history_labels import (
     SHARED_CONTACTS,
     STARTER_QUESTION,
 )
+from .hotlist_check import check_values
+from .hotlist_values import entry_test, hotlist_kinds
 from .hotlists import HotlistNotFoundError, HotlistStore
 from .identity_admin import (
     DashboardExistsError,
@@ -1260,10 +1262,8 @@ from .typology_rules import (
     TypologyRuleNotFoundError,
     TypologyRuleStore,
 )
-from .watch_reach import DatasetReach, owner_reaches_dataset_in
-from .hotlist_check import check_values
-from .hotlist_values import entry_test, hotlist_kinds
 from .value_match import ValueRefused
+from .watch_reach import DatasetReach, owner_reaches_dataset_in
 from .watch_routes import (
     CreateHotlistRequest,
     CreateMonitorRequest,
@@ -7573,7 +7573,8 @@ async def create_hotlist_route(
 ) -> Hotlist:
     """ADR-133 ruling 3: a new hotlist takes the deployment's audience, or its owner's choice where
     the deployment allows one. R53: it keeps how its value is matched and where it looks, once
-    `entry_test` has taken them (422 `hotlist_value_refused`, in words, and nothing kept, if not)."""
+    `entry_test` has taken them (422 `hotlist_value_refused`, in words, and nothing kept, if
+    not)."""
     entry_test(body.identifier, body.match, body.look_in, ontology)
     audience = body.audience or monitoring.hotlist_audience
     if audience != monitoring.hotlist_audience and not monitoring.hotlist_audience_editable:

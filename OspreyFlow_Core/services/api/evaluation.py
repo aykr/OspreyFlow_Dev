@@ -62,17 +62,24 @@ from knowledge_adapters import REGISTRY, NormalisationError
 from ontology.handling import HandlingScheme
 from ports.graph import GraphPort
 from principal_auth import PrincipalExchangeError
-from schemas.domain import Alert, Hotlist, Monitor, OntologySchema, Principal, StoppedReason, Subgraph
-
-from .hotlist_values import EntryTest, entry_test, identifier_values
-from .value_match import ValueRefused
+from schemas.domain import (
+    Alert,
+    Hotlist,
+    Monitor,
+    OntologySchema,
+    Principal,
+    StoppedReason,
+    Subgraph,
+)
 
 from .alerts import AlertStore, DisclosurePolicy, record_match
 from .audit import AuditWriter
 from .change_stream import ChangeStreamEntry
+from .hotlist_values import EntryTest, entry_test, identifier_values
 from .hotlists import HotlistStore
 from .monitors import MonitorStore
 from .pattern_store import PatternNotFoundError, PatternStore
+from .value_match import ValueRefused
 from .watch_reach import DatasetReach
 from .watch_status import UNREACHABLE_STOPS_AT, reason_of
 
@@ -299,8 +306,10 @@ async def evaluate_hotlists_for_entry(
                 for i, d, kind in nodes
                 if test.matches(kind, value)
             ]
-        seen: set[str] = set()
-        return [(i, d) for i, d in hits if not (i in seen or seen.add(i))]
+        once: dict[str, list[str]] = {}
+        for node_id, datasets in hits:
+            once.setdefault(node_id, datasets)
+        return list(once.items())
 
     for hotlist in await hotlist_store.list_all_active():
         recipient, why = await _owner_or_why(principal_for_owner, hotlist.owner_id)
@@ -326,7 +335,9 @@ async def evaluate_hotlists_for_entry(
         try:
             test = entry_test(hotlist.identifier, hotlist.match, hotlist.look_in, None)
         except ValueRefused as refused:
-            _log.warning("hotlist:%s not matched: its value is not taken (%s)", hotlist.id, refused.words)
+            _log.warning(
+                "hotlist:%s not matched: its value is not taken (%s)", hotlist.id, refused.words
+            )
             continue
 
         async def _run(
