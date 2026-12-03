@@ -129,7 +129,7 @@ def test_the_real_scan_map_names_every_pure_walker_and_nothing_stale():
 
 def test_the_real_scan_map_selects_test_admin_sections_for_a_change_to_a_section():
     table = scan_select.entries(SRC / "scan_map.tsv")
-    got = scan_select.select(["OspreyFlow_Core/apps/workspace/src/admin/sections/People.tsx"], table)
+    got = scan_select.select(["OspreyFlow_Core/apps/pages/server/admin/people.ts"], table)
     assert "tests/services/api/test_admin_sections.py" in got, got
 
 

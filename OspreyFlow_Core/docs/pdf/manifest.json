@@ -1,6 +1,6 @@
 {
   "administration-guide.md": {
-    "body": "5cc452074a1b72138837085d4346c9a0db936880b435159269417bac309c3710",
+    "body": "914e2be287361e910c707f4eb18a9e885f64d869c48266743c3b3db656a73d3e",
     "images": {
       "images/admin/01-people.png": "ed01f0e8b2c9ddb9460d3efdb3cb009410295e3e31e5093d0a8d1109b6abcb69",
       "images/admin/02-access.png": "c91a213349b4187b57fc18384e42ec4314dc1511c7b7e57e491bc65a0037286d",
@@ -12,22 +12,22 @@
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "5185f41c9e731f6f6bc39f6be428cc144eb43c820c33093abe42ab08a1b77458",
-    "source": "00a0dbd782b3737a0d1b79b16ce1ad0b3461422d38ef273a0bfc1ee4e92c78cf",
-    "version": "2.47"
+    "pdf": "3ae2fc75d11f82f7c195e7ccb7e2a5cd514171b38b893ff3622c71e0a0acf7c8",
+    "source": "d0234dab22d9028aa2733d693b9ae91cad83ff32015b8c93b17f919d7c0c8b3e",
+    "version": "2.48"
   },
   "architecture-guide.md": {
-    "body": "0645e5d05cd20a18dc2d57e4306fa9ed37249c0ffa0e8100192735e2a8852e5a",
+    "body": "25471f06a5aeab2fbca0f623239e9be3455422d0f19239d10935237b7a53e04f",
     "images": {
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/architecture/level-1.svg": "26be1b09cd448cc5209b3e56e40a19a8766a71973e9b9984ece8b02b946e3a55"
     },
-    "pdf": "623769ce4716f71b4173a5064b305cbbb0713acbbd7b9728713ab13b5e38b587",
-    "source": "0e4a1661b33a395838ce2a4fd75e2fbc09fabf633f43585328913cc8230d439e",
-    "version": "1.15"
+    "pdf": "f043a89bb5798aab8d2be9701d35a5a31e085c04bf7f136832c4467fadeeebd4",
+    "source": "1ed66f2fd5ee3528ae2ddfe7a884182493099d3a1365415ed4cee769b58d4413",
+    "version": "1.16"
   },
   "developer-guide.md": {
-    "body": "36ec7322379e2a9b9bab92cbf20e59d36f1ecd8223e05d72cc6aa465d35a77e5",
+    "body": "bc4b5fd47ef54aecc16bcfe523181b35812c650420b59548574dc3f672a6cbcc",
     "images": {
       "images/architecture/level-0.svg": "b44cb62a5b2da7d3ff5eb84c1d77b34e000c38b004431e4c3c12ea746e70c71b",
       "images/developer/01-studio-pipelines.png": "37cef8fe2178bcb0b1b53f406aefd85ba13b389a597f8764eb173a655f72c385",
@@ -45,12 +45,12 @@
       "images/developer/12-verify-would-raise.png": "e00c85fa9c746c8160f12c633e97d7d508af88f495d577b9ce9f826eec5d4763",
       "images/developer/13-checks-on-load.png": "41e838f55d1448a3c20ab70bbc7f587db063982847c85015ab5a656a85c7b492"
     },
-    "pdf": "fae1bc482c349495bc4e6ae3549aa92a5a47b81ef47ffcf185e7c6ebbf73c751",
-    "source": "eda1b47646de148a5b76d666a6f6997335a79519e06f73fb0bae7f8f7374a4a2",
-    "version": "1.45"
+    "pdf": "16a532d0249331d094265fbd262039f5baff7bf0a093dfef38c37f326eee096c",
+    "source": "eea96e07f78a08b4a8e8ee7c476b67917623d9829c232da401864f98159156ed",
+    "version": "1.46"
   },
   "user-guide.md": {
-    "body": "a422a77e7f32079183d82cf0b71914e4076410155cbea59f5ec6b357350a2621",
+    "body": "40fdce0dc20655638ad66aea3bf85fc59254d8904441d0413c0eace7f3039a95",
     "images": {
       "images/user/01-welcome.png": "278d4bd12769ad513659766cb9ff488dc7ed9df48a27849f625d197239386eb1",
       "images/user/02-sign-in.png": "de15dc2714b5c09d30c66dd2abf548cb5881a4b4f31bb55ee3be4cf7084b3022",
@@ -79,8 +79,8 @@
       "images/user/25-scheduled-rule.png": "85fd57e01b357aaa6923a965531bc1a29970cf4cd1b0f503f519988bfe8381e1",
       "images/user/26-second-person.png": "c27f6a95d9a76921c21821823ec56de4334b4670ce2455fe30f964aac38802e8"
     },
-    "pdf": "9e548161e7ae831cc119dab450405ac26cd401aec4ed8eb59ee4e184647936a9",
-    "source": "4d0cfb7e632f1b3dbe9d7a76606ba3e952a55d018f4a787de0a5d5f0ae2f62bc",
-    "version": "1.83"
+    "pdf": "5660560709186350ebde905ae1aa88a8ee1a4b1b4171b9f2a7949689a76eb29b",
+    "source": "7f81b14648c3153fc43c8f2a56e95b84809cd61d455281445e09a468e04b36f1",
+    "version": "1.84"
   }
 }
