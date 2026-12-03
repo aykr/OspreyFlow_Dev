@@ -33,8 +33,15 @@ import { ADD_WORDS } from "./batchWords.js";
 const counted = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 const COUNT = new Intl.NumberFormat("en-GB");
 
+/** Every answer's label, with the AI mark (0.7.5 batch 8; the owner's ruling R50 F), and the line under it. Exported for the graph page,
+ * which says the same of an answer it shows. */
+export const suggestedByAi = "Suggested by AI";
+export const checkAgainstCase = "Check it against the case before you rely on it.";
+
 export const ASK_WORDS = {
   title: "Ask & Chat",
+  suggested: suggestedByAi,
+  checkIt: checkAgainstCase,
   lede: "The case's own conversation: each question and the model's answer to it, oldest first. This page only shows them.",
   noQuestions: "Nobody has asked a question in this case yet.",
   askedOn: (when: string): string => `Asked on ${when}`,

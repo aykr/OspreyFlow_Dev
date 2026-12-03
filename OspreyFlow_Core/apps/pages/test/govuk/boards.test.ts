@@ -53,6 +53,7 @@ import { NOT_FOUND_BOARD, NOT_FOUND_CASE, UNKNOWN_BEARER, boardOf, boardsConduit
 import type { Board, BoardsConduit, BoardsConduitOptions, Item, Link, Reader } from "./boardsConduit.js";
 import { sharedPackageEntries } from "../../scripts/sharedEntries.mjs";
 import { closedAddress } from "./pageChecks.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CORE = join(PAGES_DIR, "..", "..");
@@ -189,7 +190,8 @@ const boardCall = (boardId: string, caseId = CASE): string => `GET /v1/investiga
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 const attr = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 const withoutNonce = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"');
 const unescape = (s: string): string => s.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
@@ -1195,8 +1197,8 @@ describe("the boards page on the GOV.UK tree (scenario BD)", () => {
     expect(boardHref(CASE, "b-quay")).toBe(boardOfPath("b-quay"));
     // The case's own page links to its boards (Scenario CS's page; its own test pins the stops).
     // Slice C1: the link is one of the case's pages, drawn from `casePartsWords.ts` and the pages served (`case-parts.test.ts`).
-    expect(casePartLinks(CASE, new Set(["/cases/boards"])).flatMap((g) => g.links)).toEqual([expect.objectContaining({ href: boardsHref(CASE), text: "Drawing boards in this case" })]);
-    expect(CASES_WORDS.boards).toBe("Drawing boards in this case");
+    expect(casePartLinks(CASE, new Set(["/cases/boards"])).flatMap((g) => g.links)).toEqual([expect.objectContaining({ href: boardsHref(CASE), text: "Whiteboards in this case" })]);
+    expect(CASES_WORDS.boards).toBe("Whiteboards in this case");
     const sources = sourcesOfThePage();
     for (const s of sources) expect([...withoutComments(s.text).matchAll(new RegExp(AMERICAN.source, "gi"))].map((m) => m[0]), s.name).toEqual([]);
     expect(choosingProblems(sources)).toEqual([]);

@@ -60,7 +60,7 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
   {
     heading: "Record what you find",
     parts: [
-      { path: "/cases/boards", text: "Drawing boards in this case", hint: "Draw what the data does not yet say." },
+      { path: "/cases/boards", text: "Whiteboards in this case", hint: "Draw what the data does not yet say." },
       { path: "/cases/assessment", text: "The case's assessment", hint: "Write the case's assessment, and export it with its graph." },
       { path: "/cases/history", text: "The case's history", hint: "Each change to the case, and going back to an earlier step." },
       { path: "/cases/ownership", text: "Ownership and due diligence in this case", hint: "Who owns and controls the companies in the case.", right: "trace_ownership" },

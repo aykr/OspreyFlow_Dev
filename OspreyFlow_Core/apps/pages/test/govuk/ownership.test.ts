@@ -62,6 +62,7 @@ import type { CasesConduit } from "./casesConduit.js";
 import { ROLE_RIGHTS, UNKNOWN_BEARER, ownershipConduit, ownershipWorld, traceKey } from "./ownershipConduit.js";
 import type { Canned, Json, OwnershipConduit, Route, World } from "./ownershipConduit.js";
 import { closedAddress } from "./pageChecks.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration the page added to the package's
 // own: each function's own parameter type is assignable to the stub's shape (the stub asks nothing the package's type lacks) and each
@@ -159,7 +160,8 @@ const ownersOf = (body: Json): Json[] => (body["trace"] as Json)["owners"] as Js
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 const attr = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 const withoutNonce = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"');
 const unescape = (s: string): string => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");

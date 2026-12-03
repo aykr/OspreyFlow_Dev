@@ -1,0 +1,68 @@
+/**
+ * The case bar (0.7.5 batch 8; the owner's ruling R50 B; the approved sketch, `graph_page_sketch_v0.3.html`, key B): "Search this case",
+ * with "Ask AI about this case" beside it, at the top of every case page, above the page's own heading. The frame draws it
+ * (`views/case-bar.njk`, included inside the main landmark before the page's content) from `caseBar`, which this wrapper adds to the
+ * render's options, as `places.ts` adds the places.
+ *
+ * - **A case page** is a path that is `/cases` or under it, whose query names `case` once, as a plain value: not empty, not `.` or
+ *   `..`, holding no slash (the pages' own check of a case id, `cases.ts`'s `plain`). The case list (`/cases` with no case) is not one.
+ * - **Only a page's own render**, below 400 and not the error view, as the places are drawn: the 404 page and every refusal are drawn
+ *   with no bar, so they are the same for every reader. It reads nothing: the bar is the case's id, which the page's address already
+ *   holds, and addresses made from it. Whether the person may search or ask is each page's own to say, and the Conduit's to decide.
+ * - **The Ask address** is the case's Ask page, unless the page's own render passes `caseBar.askHref` (the graph page opens Ask beside
+ *   the graph): that is kept.
+ * - **On the search page** (`/cases/search`) the bar carries the words searched for (`q`) and `searchHere`: the page's own form is this
+ *   case's search, with its filters, and its box already holds the words, so the bar draws no second box there (no two fields share a
+ *   label, and there is one Search button), keeping Ask and its sentence.
+ *
+ * Nothing is drawn for a session that is not signed in.
+ */
+import type { RequestHandler } from "express";
+
+import { CASE_BAR_WORDS } from "./views/caseBarWords.js";
+
+export interface CaseBar {
+  caseId: string;
+  words: typeof CASE_BAR_WORDS;
+  /** The case's search page (the bar's form is a GET to `/cases/search` with the case in a hidden field). */
+  searchHref: string;
+  askHref: string;
+  /** The words searched for, on the search page; empty elsewhere. */
+  q: string;
+  /** Whether this is the search page, whose own form is the case's search. */
+  searchHere: boolean;
+}
+
+const SEARCH_PATH = "/cases/search";
+const plain = (value: unknown): value is string => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !value.includes("/");
+
+/** The bar for a request to `path` with `query`, or `undefined` when it is not a case page. */
+export function caseBarFor(path: string, query: Record<string, unknown>): CaseBar | undefined {
+  if (path !== "/cases" && !path.startsWith("/cases/")) return undefined;
+  const caseId = query["case"];
+  if (!plain(caseId)) return undefined;
+  const id = encodeURIComponent(caseId);
+  const searchHere = path === SEARCH_PATH;
+  const q = searchHere && typeof query["q"] === "string" ? query["q"] : "";
+  return { caseId, words: CASE_BAR_WORDS, searchHref: `${SEARCH_PATH}?case=${id}`, askHref: `/cases/ask?case=${id}`, q, searchHere };
+}
+
+/** Wraps `res.render`: a page's own render of a case page, below 400 and not the error view, is handed `caseBar`. */
+export function caseBarInFrame(): RequestHandler {
+  return (req, res, next) => {
+    const render = res.render.bind(res);
+    res.render = ((view: string, options?: object | ((err: Error, html: string) => void), callback?: (err: Error, html: string) => void) => {
+      const opts = (typeof options === "function" ? {} : (options ?? {})) as Record<string, unknown>;
+      const cb = (typeof options === "function" ? options : callback) as ((err: Error, html: string) => void) | undefined;
+      const bar = view === "error" || res.statusCode >= 400 || !req.session?.auth ? undefined : caseBarFor(req.path, req.query as Record<string, unknown>);
+      if (bar === undefined) {
+        render(view, opts, cb);
+        return;
+      }
+      const own = (opts["caseBar"] ?? {}) as { askHref?: unknown };
+      const askHref = typeof own.askHref === "string" && own.askHref !== "" ? own.askHref : bar.askHref;
+      render(view, { ...opts, caseBar: { ...bar, askHref } }, cb);
+    }) as typeof res.render;
+    next();
+  };
+}

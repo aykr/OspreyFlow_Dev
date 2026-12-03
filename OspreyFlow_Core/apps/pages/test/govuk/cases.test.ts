@@ -60,6 +60,7 @@ import { NOT_FOUND_CASE, SHOWN_LABELS, UNKNOWN_BEARER, briefOf, casesConduit, hi
 import type { Case, CasesConduit, CasesConduitOptions, Reader } from "./casesConduit.js";
 import { sharedPackageEntries } from "../../scripts/sharedEntries.mjs";
 import { closedAddress } from "./pageChecks.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 // The compiled service is checked against `server/types/glassShared.d.ts`; this holds each declaration the cases page added to the
 // package's own type, so that a shape the package changes and the stub still has as it was fails `npm run typecheck`.
@@ -206,7 +207,8 @@ const calls = (c: CasesConduit): string[] => c.calls.map((call) => `${call.metho
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 const attr = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 const withoutNonce = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"');
 const unescape = (s: string): string => s.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');

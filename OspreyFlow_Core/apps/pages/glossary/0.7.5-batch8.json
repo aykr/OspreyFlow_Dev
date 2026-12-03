@@ -1,0 +1,10 @@
+{
+  "//": "Batch 8's glossary terms (0.7.5; the owner's ruling R50 C, 3 December 2026): the drawing boards are whiteboards on screen.",
+  "terms": [
+    {
+      "term": "Whiteboard",
+      "means": "A board in a case where you sketch people, places and links freely, then turn any of them into case data. Only you see a new one until you share it with the case.",
+      "replaces": ["drawing board", "drawing boards", "Drawing board", "Drawing boards"]
+    }
+  ]
+}

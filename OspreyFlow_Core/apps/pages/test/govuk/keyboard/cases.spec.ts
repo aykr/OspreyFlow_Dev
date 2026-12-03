@@ -21,6 +21,7 @@ import type { Assets } from "../helpServer.js";
 import { ALL_PAGES } from "../../../server/allPages.js";
 import { partTexts } from "../../support/caseParts.js";
 import { ASKING_TAB_ORDER, CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, SHARER_SETTINGS_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, focused, openCases, withCases } from "../casesServer.js";
+import { CASE_BAR_STOPS_BY_LABEL } from "../../support/caseBar.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -90,7 +91,7 @@ test.describe("the cases page with scripts", () => {
       expect(await caseTabOrder(page)).toEqual(VIEWS_TAB_ORDER);
       // The case's drawing boards (slice GG4a): Enter on the link opens the boards page of this case; the boards page's own walk is
       // `boards.spec.ts`. Back by the browser's history.
-      await page.getByRole("link", { name: "Drawing boards in this case" }).focus();
+      await page.getByRole("link", { name: "Whiteboards in this case" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour$`));
       await page.goBack();
@@ -248,6 +249,8 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "a: Analyse networks");
         await tabTo(page, "button: Sign out");
         await tabTo(page, "a: Your account");
+        // The case bar (0.7.5 batch 8): the words box, Search and Ask.
+        for (const stop of CASE_BAR_STOPS_BY_LABEL) await tabTo(page, stop);
         await tabTo(page, "a: Open Load data for this case");
         await tabTo(page, "a: About this case");
         await tabTo(page, "a: What you can do in this case");
@@ -258,7 +261,7 @@ test.describe("New case by keyboard", () => {
         // Every page the case has (slice C1), in the list's order.
         for (const words of partTexts("k-harbour", ALL_PAGES)) await tabTo(page, `a: ${words}`);
         await tabTo(page, "a: Change the brief");
-        await tabTo(page, "a: See this case's drawing boards");
+        await tabTo(page, "a: See this case's whiteboards");
         for (const stop of ["input: Name", "input: Day", "input: Month", "input: Year", "input: Day", "input: Month", "input: Year", "button: Save the view"]) await tabTo(page, stop);
         await tabTo(page, "a: Back to your cases");
       },
@@ -271,7 +274,7 @@ test.describe("a case's saved views with scripts", () => {
   test("CK7 (CS60): Tab and typing fill the save form, Enter saves the view, and the case's page says so and lists it", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      await page.getByRole("link", { name: "See this case's drawing boards" }).focus();
+      await page.getByRole("link", { name: "See this case's whiteboards" }).focus();
       await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
       await page.keyboard.type("Spring arrivals");
