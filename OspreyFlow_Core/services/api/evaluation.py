@@ -62,7 +62,7 @@ from knowledge_adapters import REGISTRY, NormalisationError
 from ontology.handling import HandlingScheme
 from ports.graph import GraphPort
 from principal_auth import PrincipalExchangeError
-from schemas.domain import Alert, Hotlist, Monitor, Principal, StoppedReason, Subgraph
+from schemas.domain import Alert, Hotlist, Monitor, OntologySchema, Principal, StoppedReason, Subgraph
 
 from .alerts import AlertStore, DisclosurePolicy, record_match
 from .audit import AuditWriter
@@ -238,6 +238,7 @@ async def evaluate_hotlists_for_entry(
     principal_for_owner: Callable[[str], Awaitable[Principal | None]],
     policy: DisclosurePolicy,
     reaches_dataset: DatasetReach | None = None,
+    ontology: OntologySchema | None = None,
 ) -> list[Alert]:
     """One overlap-guarded evaluation per active hotlist. `principal_for_owner` is supplied by the
     caller, never resolved here — `06_DECISIONS.md` ADR-036's own "resolved fresh, never cached"
