@@ -109,7 +109,7 @@ describe("batch 9, part C: the pages' content", { timeout: 60_000 }, () => {
         valueHint:
           "Exact and starts-with compare the value as the case stores it, so \"07700 900 418\" and \"+44 7700 900418\" are the same number. " +
           "Contains ignores case, spaces and dashes. A pattern runs on the value as the case stores it (a phone number as +447700900418), " +
-          "is case-sensitive, and is at most 200 characters.",
+          "case-sensitively unless it starts with (?i), at most 200 characters.",
         matchLegend: "How to match it",
         match: [
           ["exact", "Exactly this value", true],
@@ -213,13 +213,17 @@ describe("batch 9, part C: the pages' content", { timeout: 60_000 }, () => {
   });
 
   it("B9C6: a value the service will not take is the pack's error summary and the field's own message, in the Conduit's words, on add and on check", async () => {
-    const refusal = { error: "hotlist_value_refused", detail: "This pattern cannot be run in linear time. Remove the back-reference." };
+    // The batch builder's RE2 words (3 December): the page says the Conduit's own, as given.
+    const refusal = {
+      error: "hotlist_value_refused",
+      detail: "The pattern uses look-behind (“(?<=”), which this service does not run. Patterns here run on RE2, an engine that never takes longer than the value is long.",
+    };
     for (const [request, button] of [
       ["POST /v1/investigations/case-b9/hotlists", "Add to the hotlist"],
       ["POST /v1/investigations/case-b9/hotlists/check", "Check what it matches"],
     ] as const) {
       const page = await openPage(HOTLISTS, { recording: answering(request, 422, refusal) });
-      const refused = await submit(page, { button }, { ...ADD, identifier: "(a)\\1", match: "pattern" });
+      const refused = await submit(page, { button }, { ...ADD, identifier: "(?<=07700)900", match: "pattern" });
       expect(refused.status, button).toBe(422);
       const said = within(refused.html, (doc) => ({
         summary: clean(doc.querySelector(".govuk-error-summary a[href='#identifier']")?.textContent),
@@ -227,7 +231,7 @@ describe("batch 9, part C: the pages' content", { timeout: 60_000 }, () => {
         typed: (doc.getElementById("identifier") as HTMLInputElement | null)?.value,
         match: (doc.querySelector("input[name='match']:checked") as HTMLInputElement | null)?.value,
       }));
-      expect(said, button).toEqual({ summary: refusal.detail, field: `Error: ${refusal.detail}`, typed: "(a)\\1", match: "pattern" });
+      expect(said, button).toEqual({ summary: refusal.detail, field: `Error: ${refusal.detail}`, typed: "(?<=07700)900", match: "pattern" });
       expect(refused.html).not.toContain("hotlist_value_refused");
       await checkPage(refused);
     }
