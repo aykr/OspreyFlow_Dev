@@ -220,7 +220,7 @@ describe("the build's font list, which the map's glyph route reads (slice GG5b1)
 function bareImports(code: string): string[] {
   // `from` as the keyword, never the end of a string or a property (slice GG2d: the Matrix's column key `"from"`, followed by the next
   // string on the line, read as an import of `, header: `); `import` and `require` likewise.
-  return [...code.matchAll(/(?:(?<!["'\w.$])from\s*|(?<!["'\w.$])import\s*\(?\s*|(?<!["'\w.$])require\(\s*)["']([^"'./][^"']*)["']/g)]
+  return [...code.matchAll(/(?:(?<!["'\w.$-])from\s*|(?<!["'\w.$])import\s*\(?\s*|(?<!["'\w.$])require\(\s*)["']([^"'./][^"']*)["']/g)]
     .map((match) => match[1] as string)
     .filter((specifier) => !specifier.startsWith("node:"));
 }
