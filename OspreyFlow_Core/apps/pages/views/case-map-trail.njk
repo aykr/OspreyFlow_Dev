@@ -72,7 +72,6 @@
 <h3 id="together-heading">{{ tw.togetherHeading }}</h3>
 {% if t.togetherOff %}<p>{{ t.togetherOff }}</p>
 {% elif tg.notYet %}<p>{{ tg.notYet }}</p>
-{% elif tg.onlyTwo %}<p>{{ tg.onlyTwo }}</p>
 {% elif tg.problem %}<div role="alert"><p>{{ tg.problem }}</p>
 {% if tg.options.length %}<h4>{{ tw.togetherOptionsHeading }}</h4><ul>{% for o in tg.options %}<li>{{ o }}</li>{% endfor %}</ul>{% endif %}</div>
 {% else %}

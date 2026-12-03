@@ -190,7 +190,6 @@ export const TRAIL_WORDS = {
   togetherOptions: { narrow_the_window: "Narrow the time slice.", choose_a_smaller_tolerance: "Choose a smaller tolerance." } as Record<string, string>,
   togetherAsked: "The service could not read how the page asked, so nothing is shown. Check the tolerance and the time slice, and try again.",
   togetherFailed: "When they were seen together could not be read just now. Try again in a few minutes.",
-  togetherOnlyTwo: "Choose two people or vehicles to see when they were read at the same camera.",
   // "Play on the map" from the graph (R32).
   playChosen: (name: string): string => `${name} is chosen, sent from the graph.`,
   playNotHere: "The person or vehicle sent from the graph is not one of this view's vehicles or people, so nobody is chosen. Choose from the list, or open another view.",
