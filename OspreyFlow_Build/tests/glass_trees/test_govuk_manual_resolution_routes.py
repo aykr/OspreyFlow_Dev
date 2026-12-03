@@ -80,6 +80,8 @@ def real_call(data: dict[str, Any], key: str, route: str, body: Any, case: str |
         conduit.get_alerts_store: lambda: None,
         conduit.get_principal_resolver: lambda: None,
         conduit.get_watch_reach: lambda: None,
+        # R53: the link's watch evaluation is handed the domain model; none here, as the evaluator's other stand-ins.
+        conduit.get_ontology: lambda: None,
         conduit.get_investigations: lambda: h._Investigations(data, data["readers"][key]["level"]),
         conduit.get_audit: lambda: h._Audit(),
         conduit.get_graph: lambda: graph,

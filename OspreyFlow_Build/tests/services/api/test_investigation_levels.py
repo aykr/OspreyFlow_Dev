@@ -186,6 +186,7 @@ NEEDS: dict[tuple[str, str], AccessLevel] = {
     # ADR-099 Amendment 3: watches and their alerts are the dataset's.
     ("POST", P + "/hotlists"): E,
     ("GET", P + "/hotlists"): V,
+    ("POST", P + "/hotlists/check"): V,  # R53: what an entry would match, counted as the reader
     ("POST", P + "/monitors"): E,
     ("GET", P + "/monitors"): V,
     # ADR-146 decision 4 (G16): the owner's schedule for their watch, read in a case reading it.

@@ -2479,8 +2479,8 @@ only at the exit gate.
 
 ## 11. Watches: hotlists, monitors and alerts
 
-A hotlist watches a bare identifier; a monitor watches a saved pattern (§8.3); both produce
-alerts when new data matches.
+A hotlist watches a value, matched exactly, by its start, by containing it or by a pattern (R53, ADR-038 Amendment 1); a
+monitor watches a saved pattern (§8.3); both produce alerts when new data matches.
 
 ```python
 WatchStatus = Literal["active", "stopped"]
@@ -2494,6 +2494,8 @@ class Hotlist(BaseModel):
     status: WatchStatus = "active"
     created_at: datetime
     dataset_id: str | None = None   # ADR-099 Amendment 3: the first dataset of the case it was made in
+    match: Literal["exact", "starts_with", "contains", "pattern"] = "exact"   # ADR-038 Amendment 1 (R53)
+    look_in: str = "any"            # any identifier, or one kind of item by the domain model's name
 
 class Monitor(BaseModel):
     id: str

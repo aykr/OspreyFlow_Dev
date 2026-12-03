@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 import pytest
 from fastapi.testclient import TestClient
 from services.api.app import (
+    get_ontology,
     app,
     get_alerts_store,
     get_audit,
@@ -163,6 +164,7 @@ def client() -> TestClient:
     app.dependency_overrides[get_hotlists_store] = lambda: None
     app.dependency_overrides[get_monitors_store] = lambda: None
     app.dependency_overrides[get_patterns_store] = lambda: None
+    app.dependency_overrides[get_ontology] = lambda: None  # R53: handed to the hotlist evaluation
     app.dependency_overrides[get_alerts_store] = lambda: None
 
     test_client = TestClient(app)
