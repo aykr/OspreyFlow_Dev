@@ -59,7 +59,6 @@ LOCAL = PlanHandling(classification="PUBLIC")
 REGIONAL = PlanHandling(
     classification="PUBLIC", originator=REGIONAL_UNIT, owning_unit=REGIONAL_UNIT
 )
-READS_HANDLING = LOCAL
 
 READS_START = datetime(2026, 3, 1, tzinfo=UTC)
 READS_END = datetime(2026, 5, 1, tzinfo=UTC)  # exclusive: to 30 April 23:59
@@ -513,10 +512,14 @@ def build_chapter_12(plan: Plan) -> Chapter12:
 
     rows = tuple(Read(at, v, c, *_CAMERA[c].point) for at, v, c in sorted(reads.rows))
     links: list[PlanLink] = []
+    unit = {e.key: e.handling.owning_unit for e in (*plan.entities, *ents)}
 
-    def link(
-        link_type: str, source: str, target: str, handling: PlanHandling, **kw: object
-    ) -> None:
+    def link(link_type: str, source: str, target: str, **kw: object) -> None:
+        # The plan's unit rule (ADR-127 Amendment 8, decision 11, as `pid_plan`'s `finish` applies
+        # it): a link takes the regional unit when either of its ends has it, so a reader of the
+        # local unit alone is never given a link to an item they may not see.
+        regional = REGIONAL_UNIT in (unit[source], unit[target])
+        handling = REGIONAL if regional else LOCAL
         links.append(PlanLink(
             key=f"c12-{len(links) + 1:06d}", link_type=link_type, source=source, target=target,
             occurrences=int(kw.get("occ", 1)),  # type: ignore[call-overload]
@@ -528,14 +531,11 @@ def build_chapter_12(plan: Plan) -> Chapter12:
     for r in rows:
         pairs.setdefault((r.vehicle, r.camera), []).append(r.at)
     for (vehicle, camera), ats in sorted(pairs.items()):
-        link(
-            "PRESENT_AT", vehicle, camera, READS_HANDLING, occ=len(ats), first=ats[0], last=ats[-1]
-        )
-    regional = plan.entity(WEAKER_KEEPER).handling.owning_unit == REGIONAL_UNIT
-    link("KEEPER_OF", VAN_KEEPER, CLEAR, LOCAL)
-    link("KEEPER_OF", WEAKER_KEEPER, WEAKER, REGIONAL if regional else LOCAL)
-    link("KEEPER_OF", REGULAR_KEEPER, REGULAR, LOCAL)
-    link("USES", VAN_KEEPER, KEEPER_NUMBER, LOCAL)
+        link("PRESENT_AT", vehicle, camera, occ=len(ats), first=ats[0], last=ats[-1])
+    link("KEEPER_OF", VAN_KEEPER, CLEAR)
+    link("KEEPER_OF", WEAKER_KEEPER, WEAKER)
+    link("KEEPER_OF", REGULAR_KEEPER, REGULAR)
+    link("USES", VAN_KEEPER, KEEPER_NUMBER)
     return Chapter12(
         entities=tuple(ents), links=tuple(links), reads=rows,
         moment_of=dict.fromkeys((lk.key for lk in links), "chapter12"),
@@ -652,12 +652,15 @@ def rows_of(plan: Plan, ch: Chapter12, file: str) -> list[dict[str, str]]:
             out.append(row)
         return out
     if file == READS_FILE:
-        vrm = {e.key: str(e.properties["vrm"]) for e in ch.entities if e.entity_type == "Vehicle"}
+        vehicles = {e.key: e for e in ch.entities if e.entity_type == "Vehicle"}
+        # A read takes its vehicle's marking: the camera is the local unit's, so by the plan's
+        # unit rule the vehicle's unit decides (the pickup's reads are the regional unit's).
         return [
             {
-                "vrm": vrm[r.vehicle], "camera_ref": _CAMERA[r.camera].ref,
+                "vrm": str(vehicles[r.vehicle].properties["vrm"]),
+                "camera_ref": _CAMERA[r.camera].ref,
                 "read_at": r.at.isoformat(), "lat": repr(r.lat), "lon": repr(r.lon),
-                **_marking(READS_HANDLING),
+                **_marking(vehicles[r.vehicle].handling),
             }
             for r in ch.reads
         ]  # fmt: skip
@@ -695,7 +698,6 @@ __all__ = [
     "CLEAR",
     "GUIDE_BOUNDARY",
     "NEAR_FIGURES",
-    "READS_HANDLING",
     "REGULAR",
     "STORY_INCIDENTS",
     "STORY_MORNING",

@@ -245,10 +245,10 @@ def test_chapter_12s_data_is_public_and_the_plan_keeps_its_own_marking(
 def test_every_link_and_read_takes_the_regional_unit_when_either_end_has_it(
     plan: pid_plan.Plan, ch: c12.Chapter12
 ) -> None:
-    """The plan's own unit rule (ADR-127 Amendment 8, decision 11; `pid_plan`'s `finish`), which R49's
-    PUBLIC marking does not set aside: a link takes the regional unit when either of its ends has it,
-    and a read takes its vehicle's. Otherwise a reader of the local unit alone is given the pickup's
-    reads, a vehicle they may not see (rule 3; the review's M1)."""
+    """The plan's own unit rule (ADR-127 Amendment 8, decision 11; `pid_plan`'s `finish`), which
+    R49's PUBLIC marking does not set aside: a link takes the regional unit when either of its ends
+    has it, and a read takes its vehicle's. Otherwise a reader of the local unit alone is given the
+    pickup's reads, a vehicle they may not see (rule 3; the review's M1)."""
     handling = {e.key: e.handling for e in (*plan.entities, *ch.entities)}
     assert handling[c12.WEAKER].owning_unit == pid_plan.REGIONAL_UNIT, "the pickup is regional"
     for lk in ch.links:
@@ -265,7 +265,8 @@ def test_every_link_and_read_takes_the_regional_unit_when_either_end_has_it(
         mark = vehicle[row["vrm"]]
         assert (row["owning_unit"], row["originator"]) == (mark.owning_unit, mark.originator), row
     pickup = str(next(e for e in ch.entities if e.key == c12.WEAKER).properties["vrm"])
-    assert sum(r["vrm"] == pickup for r in rows) == sum(r.vehicle == c12.WEAKER for r in ch.reads) > 0
+    in_file = sum(r["vrm"] == pickup for r in rows)
+    assert in_file == sum(r.vehicle == c12.WEAKER for r in ch.reads) > 0
 
 
 def test_chapter_12_adds_and_changes_nothing_of_the_plan(
