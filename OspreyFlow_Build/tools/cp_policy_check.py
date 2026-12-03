@@ -775,12 +775,29 @@ def helm_template(values: str, namespace: str = "ospreyflow-dev") -> list[dict[s
     return template(values, namespace)
 
 
+def _rendered_without_the_page_service_refusal(config: Any) -> Any:
+    """The render, with the one refusal 0.7.5 puts on the whole shape taken out.
+
+    The cloud-platform shape is out of 0.7.5 (the owner's ruling F1 of 1 December 2026): the page
+    service has no sign-in there, so the product refuses every render of the shape
+    (`harness.cloud_platform._page_service_cannot_sign_in`). The chart stays, for the release that
+    gives the page service organisation sign-in, and this check keeps its policies held meanwhile,
+    as the test suite keeps the renderer tested (`tests/conftest.py`). Only that one refusal is
+    taken out, here and for this call; every other refusal of the renderer stands."""
+    from unittest import mock
+
+    from harness import cloud_platform
+    from harness.render import render as render_config
+
+    with mock.patch.object(cloud_platform, "_page_service_cannot_sign_in", lambda _config: None):
+        return render_config(config, resolver=_resolver)
+
+
 def render(config_path: Path) -> Target:
     """The profile's `values.yaml` for `config_path`, and what the check holds it to. A
     configuration of another profile is refused in words, not with a traceback."""
     from harness.cloud_platform.settings import load_platform
     from harness.render import load_config
-    from harness.render import render as render_config
 
     config = load_config(config_path)
     cloud = config.cloud_platform
@@ -793,7 +810,7 @@ def render(config_path: Path) -> Target:
         raise SystemExit(f"{config_path} names no cloud_platform.registry or namespace")
     platform = load_platform(cloud.platform)
     return Target(
-        values=render_config(config, resolver=_resolver).artefacts["values.yaml"],
+        values=_rendered_without_the_page_service_refusal(config).artefacts["values.yaml"],
         registry=cloud.registry,
         namespace=cloud.namespace,
         controller_namespace=platform.ingress.controller_namespace,
