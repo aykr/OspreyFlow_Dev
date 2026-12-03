@@ -154,6 +154,13 @@ test.describe("the case map with scripts", () => {
         // 0.7.5 batch 6 (slice M4): Draw a boundary, straight after the map (REQ-066).
         "textarea: ",
         "button: Draw boundary",
+        // Batch 7 (piece 5): the trail's form, after the boundary's: the view's two people, the slice's two ends, the tolerance.
+        "input: ",
+        "input: ",
+        "input: ",
+        "input: ",
+        "input: ",
+        "button: Show the trail",
         // GG5f's links table's way to the view's Matrix, after the table of places.
         "a: See this view's links in its Matrix",
         // GG5d1's place search, after the table of places.
@@ -197,10 +204,11 @@ test.describe("the case map with scripts off", () => {
       await openMap(page, base);
       await page.locator("body").focus();
       // GG5f's links table's way to the view's Matrix is a stop with scripts off too, after the table of places.
-      // The page's own stops; the frame's come first. 0.7.5 batch 6 (slice M4): Draw a boundary, after the hidden map.
+      // The page's own stops; the frame's come first. 0.7.5 batch 6 (slice M4): Draw a boundary, after the hidden map; batch 7 (piece 5):
+      // the trail's form (two people, the slice's two ends, the tolerance) after it.
       const stops = await tabStops(page, 40);
       expect(stops[0]).toBe("a: Skip to main content");
-      expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual(["a: Skip to the table of places", "textarea: ", "button: Draw boundary", "a: See this view's links in its Matrix", "input: ", "button: Find", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
+      expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual(["a: Skip to the table of places", "textarea: ", "button: Draw boundary", "input: ", "input: ", "input: ", "input: ", "input: ", "button: Show the trail", "a: See this view's links in its Matrix", "input: ", "button: Find", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
     });
   });
 });

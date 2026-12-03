@@ -22,7 +22,8 @@
  * What the page answers:
  *  - a refusal of the view (a 404 or a 403) and a `case` or `view` that is missing, empty, repeated, a dot segment or holds a slash:
  *    a 404 with the page of a path nothing serves, with none of the Conduit's words; but a plain `case` with no other field is the
- *    choice of one of the case's saved views (0.7.5 batch 6, slice M1, `chooseView` below);
+ *    choice of one of the case's saved views (0.7.5 batch 6, slice M1, `chooseView` below), and a `case` with a plain `play` the same
+ *    choice, each view's link carrying `play` on (batch 7, piece 5: "Play on the map", R32);
  *  - a view past the working-set cap: GG2b's typed refusal, a 409 page with its three options in words, and no map and no table (rule 2);
  *  - the geometries route's refusal of the right (a 403): a 403 page saying the person cannot look up where places are, and no map and
  *    no table (never an empty one);
@@ -55,6 +56,7 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { inside, readBoundary, ringOf } from "./views/batch6Boundary.js";
 import { BOUNDARY_WORDS, MAP_CHOOSE_WORDS, MAP_HEAT_WORDS } from "./views/batch6MapWords.js";
+import { PLAY_CHOOSE_WORDS } from "./views/batch7TrailWords.js";
 import { viewsPart } from "./views/caseViewsWords.js";
 import { caseHref } from "./views/casesWords.js";
 import { CASE_MAP_WORDS, MODULE_WORDS, basemapOf, caseMapHref, linksOf, placedOf, readGeometries, readOntology, referencesOf } from "./views/caseMapWords.js";
@@ -196,7 +198,7 @@ function atHref(caseId: string, viewId: string, lat: number, lng: number, name: 
  * the views (`GET /v1/investigations/{id}/views`, behind the case's level) and `GET /v1/me` (whose each view is). A case the reader may
  * not see, or none, is the page of a path nothing serves, as a view's refusal is.
  */
-async function chooseView(req: Request, res: Response, caseId: string): Promise<void> {
+async function chooseView(req: Request, res: Response, caseId: string, play?: string): Promise<void> {
   const toCase = caseHref(caseId);
   const settings = req.app.locals["studio"] as Settings;
   const auth = req.session.auth;
@@ -217,8 +219,10 @@ async function chooseView(req: Request, res: Response, caseId: string): Promise<
     if (me.status === 401) return void res.status(401).render("case-map", context(CASE_MAP_WORDS.unreadable, { kind: "ended", toCase }, { ended: refusalWords(401, undefined, "") }));
     const part = views.status === 200 && me.status === 200 ? viewsPart(caseId, views.json, me.json) : undefined;
     if (part === undefined) return unreadable();
-    const rows = part.rows.map((row) => ({ name: row.name, who: row.shared ? MAP_CHOOSE_WORDS.shared : MAP_CHOOSE_WORDS.onlyYou, href: caseMapHref(caseId, row.id) }));
-    res.render("map-choose", { title: MAP_CHOOSE_WORDS.title, page: "case-map", words: MAP_CHOOSE_WORDS, view: { rows, toCase } });
+    // "Play on the map" (batch 7, piece 5; R32): each view's link carries the subject on, for its map to choose.
+    const carry = play === undefined ? "" : "&play=" + encodeURIComponent(play);
+    const rows = part.rows.map((row) => ({ name: row.name, who: row.shared ? MAP_CHOOSE_WORDS.shared : MAP_CHOOSE_WORDS.onlyYou, href: caseMapHref(caseId, row.id) + carry }));
+    res.render("map-choose", { title: MAP_CHOOSE_WORDS.title, page: "case-map", words: MAP_CHOOSE_WORDS, view: { rows, toCase, playing: play === undefined ? undefined : PLAY_CHOOSE_WORDS.playing } });
   } catch (error) {
     if (error instanceof ConduitUnreachable) return unreadable();
     throw error;
@@ -228,7 +232,10 @@ async function chooseView(req: Request, res: Response, caseId: string): Promise<
 async function caseMapGet(req: Request, res: Response): Promise<void> {
   const caseId = req.query["case"];
   const viewId = req.query["view"];
-  if (viewId === undefined && plain(caseId) && Object.keys(req.query).length === 1) return chooseView(req, res, caseId);
+  // A case and no view: the choice of a view; with `play` (batch 7, piece 5), each view's link carries it on.
+  const fields = Object.keys(req.query);
+  if (viewId === undefined && plain(caseId) && fields.length === 1) return chooseView(req, res, caseId);
+  if (viewId === undefined && plain(caseId) && fields.length === 2 && plain(req.query["play"])) return chooseView(req, res, caseId, req.query["play"] as string);
   const find = req.query["find"];
   const atField = req.query["at"];
   const nameField = req.query["name"];
@@ -335,6 +342,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
           throw new Ended();
         },
       });
+      if (out.notFound === true) return notFound(res);
       if (out.view !== undefined) partViews[name] = out.view;
       if (out.data !== undefined) partData[name] = out.data;
     }

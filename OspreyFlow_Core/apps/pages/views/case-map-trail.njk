@@ -1,2 +1,89 @@
-{#- The case map's trail (0.7.5 batch 7, piece 5): a stub until the piece is built. Included by `case-map.njk`;
-    draws `view.parts.trail` (`server/caseMapTrail.ts`). Every form and link in it works with scripts off. -#}
+{#- The case map's trail (0.7.5 batch 7, piece 5; R32, R33, R37, R41, R47; the brief's section 4). Included by `case-map.njk`; draws
+    `view.parts.trail` (`server/caseMapTrail.ts`), with the words of `server/views/batch7TrailWords.ts`. Whole with scripts off: whom to
+    play and the time slice are a GET form; the sightings are a table, each time a link that marks its row; previous and next sighting are
+    links. With scripts on, the module (`modules/map/caseMapTrail.ts`) shows the player (Play and Pause, previous and next as buttons, the
+    speed, how long the trail stays, and a time slider it makes itself) and draws the trail on the map. No item id is in this part: a
+    subject is its index in the list, a sighting its index in the table. -#}
+{% from "ui/button.njk" import button %}
+{% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/inset.njk" import inset %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% set t = view.parts.trail %}
+{% if t %}{% set tw = t.words %}
+<section class="case-map__trail" id="case-map-trail" aria-labelledby="trail-heading">
+<h2 id="trail-heading">{{ tw.heading }}</h2>
+<p>{{ tw.lede }}</p>
+{% if t.nobody %}<p>{{ t.nobody }}</p>
+{% else %}
+{% if t.problems.length %}<div tabindex="-1">{{ errorSummary({ title: tw.problemTitle, errors: t.problems }) }}</div>{% endif %}
+{% if t.twice %}{{ inset({ text: t.twice }) }}{% endif %}
+{% if t.played %}<div role="status" id="case-map-trail-played">{{ inset({ text: t.played }) }}</div>{% endif %}
+<form method="get" action="/cases/map" id="case-map-trail-form" novalidate>
+<input type="hidden" name="case" value="{{ t.caseId }}">
+<input type="hidden" name="view" value="{{ t.viewId }}">
+{{ checkboxes({ name: "trail", id: "trail", legend: tw.subjectsLegend, hint: tw.subjectsHint, items: t.items, error: t.subjectsError or false }) }}
+{{ textField({ id: "trail-from", name: "trail_from", label: tw.fromLabel, hint: tw.sliceHint, value: t.from, error: t.fromError or false, width: "medium" }) }}
+{{ textField({ id: "trail-to", name: "trail_to", label: tw.toLabel, value: t.to, error: t.toError or false, width: "medium" }) }}
+{{ textField({ id: "trail-tolerance", name: "trail_tolerance", label: tw.toleranceLabel, hint: tw.toleranceHint, value: t.tolerance, error: t.toleranceError or false, numeric: true, width: "short" }) }}
+{{ button({ text: tw.show, kind: "secondary" }) }}
+</form>
+{% if t.off %}<p id="case-map-trail-off">{{ t.off }}</p>{% endif %}
+{% if t.nothing %}<p id="case-map-trail-nothing">{{ t.nothing }}</p>{% endif %}
+{% if t.problem %}<div role="alert" id="case-map-trail-problem"><p>{{ t.problem }}</p></div>{% endif %}
+{% set tr = t.trail %}
+{% if tr %}
+<p id="case-map-trail-slice">{{ tr.slice }}</p>
+{% if tr.defaultSlice %}<p>{{ tr.defaultSlice }}</p>{% endif %}
+<ul id="case-map-trail-counts">{% for c in tr.counts %}<li>{{ c }}</li>{% endfor %}</ul>
+{% for m in tr.mayBeMore %}{{ inset({ text: m }) }}{% endfor %}
+{% if tr.rows.length %}
+<div id="case-map-trail-between">{{ inset({ text: tw.between + " " + tw.betweenMore }) }}</div>
+<h3 id="trail-legend-heading">{{ tw.legendHeading }}</h3>
+<ul id="case-map-trail-legend" aria-labelledby="trail-legend-heading">{% for l in tr.legend %}<li>{{ l }}</li>{% endfor %}</ul>
+{% if tr.badStep %}{{ inset({ text: tr.badStep }) }}{% endif %}
+{% if tr.stepping %}<p role="status" id="case-map-trail-current">{{ tr.stepping }}</p>{% endif %}
+<ul id="case-map-trail-steps" aria-label="{{ tw.headers.time }}">
+{% if tr.previousHref %}<li><a href="{{ tr.previousHref }}">{{ tw.previous }}</a></li>{% endif %}
+{% if tr.nextHref %}<li><a href="{{ tr.nextHref }}">{{ tw.next }}</a></li>{% endif %}
+</ul>
+{#- The player: hidden until the module shows it (scripts on). The time slider is the module's own, made in `#case-map-trail-slider`. -#}
+<div id="case-map-trail-player" role="group" aria-labelledby="trail-player-heading" hidden>
+<h3 id="trail-player-heading">{{ tw.playerHeading }}</h3>
+{{ button({ text: tw.play, type: "button", kind: "secondary", attributes: { "data-trail": "play", "aria-pressed": "false" } }) }}
+{{ button({ text: tw.previous, type: "button", kind: "secondary", attributes: { "data-trail": "previous" } }) }}
+{{ button({ text: tw.next, type: "button", kind: "secondary", attributes: { "data-trail": "next" } }) }}
+<div id="case-map-trail-slider"></div>
+<p id="case-map-trail-now" aria-live="polite"></p>
+{{ radios({ name: "trail_speed", id: "trail-speed", legend: tw.speedLegend, items: tr.speeds, inline: true }) }}
+{{ radios({ name: "trail_tail", id: "trail-tail", legend: tw.tailLegend, items: tr.tails, inline: true }) }}
+</div>
+{% set rows = [] %}{% for r in tr.rows %}{% set timeCell %}{% if r.current %}<strong aria-current="true">{{ r.time }}</strong> {{ tw.current }}{% else %}<a href="{{ r.href }}">{{ r.time }}</a>{% endif %}{% endset %}{% set rows = (rows.push([{ html: timeCell }, { text: r.subject }, { text: r.seenAt }, { text: r.since }]), rows) %}{% endfor %}
+<div id="case-map-trail-sightings">{{ table({ caption: tw.sightingsCaption, head: [{ text: tw.headers.time }, { text: tw.headers.subject }, { text: tw.headers.seenAt }, { text: tw.headers.since }], rows: rows, firstCellIsHeader: true }) }}</div>
+{% else %}<p>{{ tr.empty }}</p>
+{% endif %}
+{% endif %}
+{#- Seen at the same camera (R33), with two subjects: the tolerance used beside the results, shown as inferred. -#}
+{% set tg = t.together %}
+{% if t.togetherOff or tg %}
+<section id="case-map-together" aria-labelledby="together-heading">
+<h3 id="together-heading">{{ tw.togetherHeading }}</h3>
+{% if t.togetherOff %}<p>{{ t.togetherOff }}</p>
+{% elif tg.notYet %}<p>{{ tg.notYet }}</p>
+{% elif tg.problem %}<div role="alert"><p>{{ tg.problem }}</p>
+{% if tg.options.length %}<h4>{{ tw.togetherOptionsHeading }}</h4><ul>{% for o in tg.options %}<li>{{ o }}</li>{% endfor %}</ul>{% endif %}</div>
+{% else %}
+<p id="case-map-together-used">{{ tg.used }}</p>
+<p id="case-map-together-inferred">{{ tw.inferred }}</p>
+{% if tg.rows.length %}{% set rows = [] %}{% for r in tg.rows %}{% set rows = (rows.push([{ text: r.place }, { text: r.first }, { text: r.second }]), rows) %}{% endfor %}
+<div id="case-map-together-pairs">{{ table({ caption: tw.togetherCaption, head: [{ text: tw.togetherHeaders.place }, { text: tg.firstName }, { text: tg.secondName }], rows: rows, firstCellIsHeader: true }) }}</div>
+{% else %}<p>{{ tg.nothing }}</p>{% endif %}
+{% if tg.more %}<p>{{ tg.more }}</p>{% endif %}
+{% endif %}
+</section>
+{% endif %}
+{% endif %}
+</section>
+{% endif %}
