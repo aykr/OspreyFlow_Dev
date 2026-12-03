@@ -134,6 +134,8 @@ describe("the build's GOV.UK tree steps (slice GR2a)", () => {
     expect(bareImports('import { HELP_TITLE } from "@ospreyflow/glass-shared";')).toEqual(["@ospreyflow/glass-shared"]);
     expect(bareImports('import x from "events";\nconst y = require("graphology");\nvoid import("zustand");')).toEqual(["events", "graphology", "zustand"]);
     expect(bareImports('const c = [{ key: "from", header: "From" }, { key: "import", n: "x" }];')).toEqual([]);
+    // Batch 7: a field's id ending in -from, as the trail's form bundles it, is not an import of what follows the string.
+    expect(bareImports('problems.push({ text: fromError, href: "#trail-from" });\n  if (toError !== void 0) problems.push({ text: toError, href: "#trail-to" });')).toEqual([]);
   });
 
   it("the built service, started for the govuk tree from where the workspace package cannot be found, serves /help, / and its error page", () => {
