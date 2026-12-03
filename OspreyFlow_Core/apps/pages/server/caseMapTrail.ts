@@ -29,6 +29,7 @@ import {
   SIGHTINGS_CAP,
   SPEEDS,
   TAILS,
+  TOLERANCE,
   TRAIL_MODULE_WORDS,
   TRAIL_TYPES,
   TRAIL_WORDS,
@@ -108,6 +109,71 @@ async function sightingsOf(input: MapPartInput, id: string, window: { valid_from
   if (rows !== undefined) return { rows };
   const right = rightOf(reply);
   return { problem: right === undefined ? TRAIL_WORDS.failed : TRAIL_WORDS.rightNeeded(rightName(right)) };
+}
+
+/** The page of pairs the page asks for at once (the route's default and the note's example). */
+const TOGETHER_PAGE = 50;
+
+/** `SeenTogether`'s answer (the "near" lane's note, section 2), read strictly against what was sent; `undefined` when it is not one. */
+export function readTogether(body: unknown, ids: readonly string[]): { tolerance: number; total: number; together: { first: number; second: number; lat: number; lng: number }[] } | undefined {
+  if (!isObject(body) || body["state"] !== "inferred") return undefined;
+  const { tolerance_minutes: tolerance, subjects, total, together } = body;
+  if (typeof tolerance !== "number" || !Number.isInteger(tolerance) || tolerance < TOLERANCE.least || tolerance > TOLERANCE.most) return undefined;
+  if (!Array.isArray(subjects) || subjects.length !== ids.length || !subjects.every((s, i) => s === ids[i])) return undefined;
+  if (typeof total !== "number" || !Number.isInteger(total) || !Array.isArray(together) || total < together.length) return undefined;
+  const out: { first: number; second: number; lat: number; lng: number }[] = [];
+  for (const row of together as unknown[]) {
+    if (!isObject(row)) return undefined;
+    const first = timeOf(row["first_at"]);
+    const second = timeOf(row["second_at"]);
+    if (first === undefined || second === undefined || !isCoordinate(row["lat"], 90) || !isCoordinate(row["lon"], 180)) return undefined;
+    out.push({ first, second, lat: row["lat"], lng: row["lon"] });
+  }
+  return { tolerance, total, together: out };
+}
+
+/** A 409's `limit_exceeded`, read strictly: its numbers and the options it offers, each in words; `undefined` when it is not one. */
+function readLimit(body: unknown): { wouldBe: number; cap: number; options: string[] } | undefined {
+  if (!isObject(body) || body["error"] !== "limit_exceeded") return undefined;
+  const { cap, would_be: wouldBe, options } = body;
+  if (typeof cap !== "number" || typeof wouldBe !== "number" || !Array.isArray(options) || options.length === 0) return undefined;
+  const words = (options as unknown[]).map((o) => (typeof o === "string" ? TRAIL_WORDS.togetherOptions[o] : undefined));
+  return words.every((w): w is string => w !== undefined) ? { wouldBe, cap, options: words } : undefined;
+}
+
+/** Seen at the same camera: one read, and what the page says of its answer. */
+async function togetherOf(
+  input: MapPartInput,
+  playing: readonly Subject[],
+  window: { valid_from: string; valid_to: string },
+  tolerance: number,
+  placeAt: (lat: number, lng: number) => string,
+): Promise<Record<string, unknown> | { notFound: true }> {
+  const ids = playing.map((s) => s.id);
+  const [first, second] = playing.map((s) => s.name) as [string, string];
+  const json = { sightings: { investigation_scope: input.caseId, window }, subjects: ids, tolerance_minutes: tolerance, offset: 0, limit: TOGETHER_PAGE };
+  const reply = await input.call({ method: "POST", path: v1("analytics", "seen-together"), json });
+  if (reply.status === 401) input.ended();
+  if (reply.status === 404) return { notFound: true };
+  // R47: refused until A1 lands; said as not yet, never as an error or as nothing found.
+  if (reply.status === 501 && isObject(reply.json) && reply.json["error"] === "not_available_yet") return { notYet: TRAIL_WORDS.togetherNotYet };
+  const right = rightOf(reply);
+  if (right !== undefined) return { problem: TRAIL_WORDS.togetherRight(rightName(right)) };
+  if (reply.status === 409) {
+    const limit = readLimit(reply.json);
+    return limit === undefined ? { problem: TRAIL_WORDS.togetherFailed } : { problem: TRAIL_WORDS.togetherTooMany(limit.wouldBe, limit.cap), options: limit.options };
+  }
+  if (reply.status === 422) return { problem: TRAIL_WORDS.togetherAsked };
+  const read = reply.status === 200 ? readTogether(reply.json, ids) : undefined;
+  if (read === undefined) return { problem: TRAIL_WORDS.togetherFailed };
+  return {
+    used: TRAIL_WORDS.togetherUsed(read.tolerance, first, second),
+    firstName: first,
+    secondName: second,
+    rows: read.together.map((r) => ({ place: placeAt(r.lat, r.lng), first: momentWords(r.first), second: momentWords(r.second) })),
+    nothing: TRAIL_WORDS.togetherNone(read.tolerance),
+    more: read.total > read.together.length ? TRAIL_WORDS.togetherMore(read.together.length, read.total) : undefined,
+  };
 }
 
 /** The trail's part of the page. */
@@ -253,6 +319,13 @@ export async function trailPart(input: MapPartInput): Promise<MapPartOutput> {
     speeds: SPEEDS.map((s, i) => ({ value: String(s.minutes), text: s.words, checked: i === 0 })),
     tails: TAILS.map((s, i) => ({ value: String(s.minutes), text: s.words, checked: i === TAILS.length - 1 })),
   };
+  // Seen at the same camera (R33), with two subjects.
+  if (playing.length === MOST_SUBJECTS) {
+    const tolerance = toleranceTyped === "" ? TOLERANCE.default : Number(toleranceTyped);
+    const together = await togetherOf(input, playing, window, tolerance, placeAt);
+    if ("notFound" in together) return { notFound: true };
+    view["together"] = together;
+  }
   const data =
     named.length === 0
       ? undefined
