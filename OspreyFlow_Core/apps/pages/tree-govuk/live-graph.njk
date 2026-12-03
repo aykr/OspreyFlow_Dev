@@ -12,6 +12,7 @@
     words are `server/views/liveGraphWords.ts`'s and `server/views/matchStrictnessWords.ts`'s. -#}
 {% extends "layout.njk" %}
 {% from "panel-frame.njk" import panelFrame %}
+{% from "ui/button.njk" import button %}
 {% from "inspector.njk" import inspector as drawInspector %}
 {% block content %}
 {% if view.kind == "live" %}
@@ -27,6 +28,25 @@
 {#- PL8c: PL8b's frame, the live graph in its main area and the side column's four panels, each filled through `livePanels.ts` alone,
     but for the Inspector, which GG3d1 draws (with scripts off, open from the address's `&link=` or `&node=`). -#}
 {% call(part) panelFrame(frame) %}{% if part == "main" %}
+{#- Batch 8 (0.7.5; the owner's R50 (C), sketch 0.3 key C): the graph's toolbar, above the canvas region and outside it, so its first
+    control, *Draw your graph* (a link to the case's whiteboards, the main button), and the hint sentence that says what it does are there
+    with scripts off. The canvas's own controls follow it, in a part the module shows: they need the canvas. -#}
+<div class="live-graph__toolbar" role="group" aria-label="{{ words.graphTools }}">
+{{ button({ text: words.drawGraph, href: view.drawHref, attributes: { "aria-describedby": "graph-draw-hint" } }) }}
+<div class="live-graph__toolbar-canvas" id="live-graph-toolbar-canvas" hidden>
+<div class="live-graph__arrange" role="group" aria-label="{{ words.arrange }}">
+<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.layout }}</legend><div id="live-graph-layout"></div></fieldset>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="grid" aria-pressed="true">{{ words.grid }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="previous-positions" aria-pressed="false" hidden>{{ words.previousPositions }}</button>
+<button type="button" class="govuk-button govuk-button--secondary" data-action="clear-graph" hidden>{{ words.clearGraph }}</button>
+<fieldset class="govuk-fieldset" id="live-graph-bubbles-by" hidden><legend class="govuk-fieldset__legend">{{ words.bubblesBy }}</legend><div class="govuk-radios govuk-radios--small"><div class="govuk-radios__item"><input class="govuk-radios__input" id="live-graph-bubbles-by-type" name="bubbles-by" type="radio" value="type" checked> <label class="govuk-label govuk-radios__label" for="live-graph-bubbles-by-type">{{ words.byType }}</label></div><div class="govuk-radios__item"><input class="govuk-radios__input" id="live-graph-bubbles-by-community" name="bubbles-by" type="radio" value="community"> <label class="govuk-label govuk-radios__label" for="live-graph-bubbles-by-community">{{ words.byCommunity }}</label></div></div></fieldset>
+</div>
+<p><button type="button" class="govuk-button govuk-button--secondary" data-action="labels" aria-expanded="false" aria-controls="live-graph-labels">{{ words.labels }}</button> <button type="button" class="govuk-button govuk-button--secondary" data-action="icons" aria-expanded="false" aria-controls="live-graph-icons">{{ words.icons }}</button></p>
+<p><button type="button" class="govuk-button govuk-button--secondary" data-action="links-among" hidden>{{ words.showLinksAmong }}</button></p>
+<p class="live-graph__export"><button type="button" class="govuk-button govuk-button--secondary" data-action="export-chart" hidden>{{ words.exportChart }}</button></p>
+</div>
+</div>
+<p id="graph-draw-hint" class="govuk-hint">{{ words.drawHint }}</p>
 <div class="live-graph__graph" id="live-graph" data-groups-worker="{{ assetIfBuilt('modules/communities-worker.ts') }}" hidden>
 {#- Batch 2 (REQ-033): the main controls, reached from above the canvas without searching the page. -#}
 <ul class="live-graph__jumps" id="live-graph-jumps"><li><a href="#live-matrix">{{ words.matrixEntry }}</a></li><li><a href="#live-metrics">{{ words.rankingEntry }}</a></li><li><a href="#live-graph-communities">{{ words.communities }}</a></li></ul>
@@ -66,7 +86,6 @@
 <button type="button" class="govuk-button govuk-button--secondary" data-action="zoom-out">{{ words.zoomOut }}</button>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="fit">{{ words.fit }}</button>
 </div>
-<p class="live-graph__export"><button type="button" class="govuk-button govuk-button--secondary" data-action="export-chart" hidden>{{ words.exportChart }}</button></p>
 <div class="live-graph__prompt" id="live-graph-export" role="dialog" aria-modal="true" aria-labelledby="live-graph-export-heading" hidden>
 <h2 id="live-graph-export-heading">{{ words.exportChart }}</h2>
 <p>{{ words.exportChartLede }}</p>
@@ -94,7 +113,6 @@
 <ul class="live-graph__legend-icons" id="live-graph-legend-icons" aria-labelledby="live-graph-legend-icons-heading" hidden></ul>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="legend-move">{{ words.moveLegend }}</button>
 </section>
-<p><button type="button" class="govuk-button govuk-button--secondary" data-action="labels" aria-expanded="false" aria-controls="live-graph-labels">{{ words.labels }}</button> <button type="button" class="govuk-button govuk-button--secondary" data-action="icons" aria-expanded="false" aria-controls="live-graph-icons">{{ words.icons }}</button></p>
 <div class="live-graph__labels" id="live-graph-labels" role="group" aria-labelledby="live-graph-labels-heading" hidden>
 <h2 id="live-graph-labels-heading">{{ words.labelsTitle }}</h2>
 <p>{{ words.labelsKept }}</p>
@@ -109,7 +127,6 @@
 <p id="live-graph-icons-status" role="status" aria-live="polite"></p>
 <button type="button" class="govuk-button govuk-button--secondary" data-action="icons-close">{{ words.iconsClose }}</button>
 </div>
-<p><button type="button" class="govuk-button govuk-button--secondary" data-action="links-among" hidden>{{ words.showLinksAmong }}</button></p>
 <div class="live-graph__canvas network-canvas" id="graph" role="application" tabindex="0" aria-label="{{ words.canvasLabel }}" aria-describedby="live-graph-help"></div>
 <p class="live-graph__announce" id="live-graph-announce" role="status" aria-live="polite"></p>
 <p class="live-graph__notice" id="live-graph-notice" role="status" aria-live="polite"></p>
@@ -179,13 +196,6 @@
 <div class="live-graph__menu" id="live-graph-link-menu" hidden>
 <p id="live-graph-link-menu-heading"></p>
 <ul id="live-graph-link-menu-items" role="menu" aria-labelledby="live-graph-link-menu-heading"></ul>
-</div>
-<div class="live-graph__arrange" role="group" aria-label="{{ words.arrange }}">
-<fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend">{{ words.layout }}</legend><div id="live-graph-layout"></div></fieldset>
-<button type="button" class="govuk-button govuk-button--secondary" data-action="grid" aria-pressed="true">{{ words.grid }}</button>
-<button type="button" class="govuk-button govuk-button--secondary" data-action="previous-positions" aria-pressed="false" hidden>{{ words.previousPositions }}</button>
-<button type="button" class="govuk-button govuk-button--secondary" data-action="clear-graph" hidden>{{ words.clearGraph }}</button>
-<fieldset class="govuk-fieldset" id="live-graph-bubbles-by" hidden><legend class="govuk-fieldset__legend">{{ words.bubblesBy }}</legend><div class="govuk-radios govuk-radios--small"><div class="govuk-radios__item"><input class="govuk-radios__input" id="live-graph-bubbles-by-type" name="bubbles-by" type="radio" value="type" checked> <label class="govuk-label govuk-radios__label" for="live-graph-bubbles-by-type">{{ words.byType }}</label></div><div class="govuk-radios__item"><input class="govuk-radios__input" id="live-graph-bubbles-by-community" name="bubbles-by" type="radio" value="community"> <label class="govuk-label govuk-radios__label" for="live-graph-bubbles-by-community">{{ words.byCommunity }}</label></div></div></fieldset>
 </div>
 <ul id="live-graph-bubbles" aria-label="{{ words.bubbles }}" hidden></ul>
 <div class="live-graph__groups" id="live-graph-communities" role="group" aria-label="{{ words.groupsTitle }}">

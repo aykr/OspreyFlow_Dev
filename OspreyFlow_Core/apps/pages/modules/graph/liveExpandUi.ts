@@ -67,7 +67,7 @@ export function attachExpansion(ctx: ExpansionContext): ExpansionHandle {
   const menuHeading = byId("live-graph-menu-heading");
   const menuList = byId("live-graph-menu-items");
   const notice = byId("live-graph-notice");
-  const linksButton = ctx.region.querySelector<HTMLButtonElement>('button[data-action="links-among"]');
+  const linksButton = document.querySelector<HTMLButtonElement>('button[data-action="links-among"]');
   let level: Level | undefined;
   let types: LinkType[] | undefined;
   /** The item a prompt or the menu is open over, or `null` for the links among the view. */

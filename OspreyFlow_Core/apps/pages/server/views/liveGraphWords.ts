@@ -18,6 +18,11 @@ export const LIVE_WORDS = {
   needsScripts: "The live graph needs scripts switched on. Each of this case's saved views can be read as tables, on its own page:",
   // Batch 2: the graph's own pages, linked outside the canvas so they are there with scripts off (the F1 look: they were unlinked).
   toolsHeading: "Work with this case's graph",
+  // Batch 8 (0.7.5; the owner's R50 (C), sketch 0.3): the graph's toolbar starts with the main button, and a hint sentence (not a
+  // tooltip) says what it does.
+  graphTools: "Graph tools",
+  drawGraph: "Draw your graph",
+  drawHint: '"Draw your graph" opens a whiteboard: sketch people, places and links freely, then turn any of them into case data.',
   tools: {
     whereToStart: "Where to start: the most connected items and starter questions",
     patterns: "Build a query, with measures and cross-filter (query builder)",

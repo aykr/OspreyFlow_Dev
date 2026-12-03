@@ -38,13 +38,14 @@ describe("Draw your graph (R50 C)", () => {
   it("B8C2: it is the first control of the graph's toolbar, and the toolbar comes before the canvas", async () => {
     const page = await openPage(GRAPH, { recording: "graph" });
     const main = mainOf(page.html);
-    const toolbar = main.querySelector("[role='toolbar']");
-    expect(toolbar?.getAttribute("aria-label")).toBe("Graph tools");
+    const toolbar = main.querySelector("[role='group'][aria-label='Graph tools']");
+    expect(toolbar).not.toBeNull();
     const first = toolbar?.querySelector("a, button");
     expect((first?.textContent ?? "").trim()).toBe("Draw your graph");
     const html = main.innerHTML;
-    expect(html.indexOf('role="toolbar"')).toBeGreaterThan(-1);
-    expect(html.indexOf('role="toolbar"')).toBeLessThan(html.indexOf('id="graph"'));
+    const at = html.indexOf('aria-label="Graph tools"');
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(html.indexOf('id="graph"'));
   });
 
   it("B8C3: the button, its toolbar and its hint are there with scripts off (nothing around them is hidden)", async () => {

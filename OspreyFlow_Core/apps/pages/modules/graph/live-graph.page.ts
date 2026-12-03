@@ -111,6 +111,9 @@ function start(): void {
   const status = byId("live-graph-status");
   if (!data || !region || !canvas || !status) return;
   region.hidden = false;
+  // Batch 8 (R50 C): the toolbar's canvas controls, outside the region (the toolbar's first control is a link, there with scripts off).
+  const toolbarCanvas = byId("live-graph-toolbar-canvas");
+  if (toolbarCanvas) toolbarCanvas.hidden = false;
   byId("live-graph-scripts-off")?.setAttribute("hidden", "");
   status.textContent = data.words.connecting;
   setCanvasHeight(canvas, CANVAS_HEIGHT_PX);
@@ -439,10 +442,10 @@ function start(): void {
   // Batch 2 (REQ-006): the layouts, the bubbles' grouping and the playback speed are radios, short lists all (`choice.ts`).
   const layoutBox = byId("live-graph-layout");
   const layoutChoice = layoutBox ? choiceControl(layoutBox, "layout", ARRANGE_WORDS.layout) : null;
-  const gridButton = region.querySelector<HTMLButtonElement>('button[data-action="grid"]');
-  const previousButton = region.querySelector<HTMLButtonElement>('button[data-action="previous-positions"]');
+  const gridButton = document.querySelector<HTMLButtonElement>('button[data-action="grid"]');
+  const previousButton = document.querySelector<HTMLButtonElement>('button[data-action="previous-positions"]');
   const previousList = byId("live-graph-previous");
-  const clearButton = region.querySelector<HTMLButtonElement>('button[data-action="clear-graph"]');
+  const clearButton = document.querySelector<HTMLButtonElement>('button[data-action="clear-graph"]');
   const clearBox = byId("live-graph-clear");
   const clearAll = clearBox?.querySelector<HTMLButtonElement>('button[data-action="clear-all"]');
   let previous = new Map<string, { x: number; y: number }>();
@@ -736,7 +739,7 @@ function start(): void {
   // ------------------------------------------------------------------------------------------ exporting the chart (AE3)
   // The gate first, then the picture (`liveChart.ts`): offered to a holder of `export` at Editor; the picture is the live renderer's own
   // drawing at the moment the route clears it, and the route's mark is the one written on it.
-  const chartButton = region.querySelector<HTMLButtonElement>('button[data-action="export-chart"]');
+  const chartButton = document.querySelector<HTMLButtonElement>('button[data-action="export-chart"]');
   const exportBox = byId("live-graph-export");
   const exportStatus = byId("live-graph-export-status");
   const exportProblems = byId("live-graph-export-problems");
@@ -1206,7 +1209,7 @@ function start(): void {
   });
 
   // ------------------------------------------------------------------------------------------ Labels (GG2h2)
-  const labelsButton = region.querySelector<HTMLButtonElement>('button[data-action="labels"]');
+  const labelsButton = document.querySelector<HTMLButtonElement>('button[data-action="labels"]');
   const labelsBox = byId("live-graph-labels");
   const pickersBox = byId("live-graph-labels-pickers");
   /** Names every drawn item again by the choice now in force, then the folded groups' stand-ins, the Matrix and the region. */
@@ -1633,7 +1636,7 @@ function start(): void {
   });
 
   // Icons: one picker and one file control for each type on the canvas, kept in this browser only.
-  const iconsButton = region.querySelector<HTMLButtonElement>('button[data-action="icons"]');
+  const iconsButton = document.querySelector<HTMLButtonElement>('button[data-action="icons"]');
   const iconsBox = byId("live-graph-icons");
   const iconPickers = byId("live-graph-icons-pickers");
   const iconsSaid = byId("live-graph-icons-status");
