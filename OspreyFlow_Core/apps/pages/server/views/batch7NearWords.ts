@@ -21,6 +21,7 @@ const minutes = (n: number): string => plural(n, "minute", "minutes");
 
 export const NEAR_WORDS = {
   title: "Who was read near an incident",
+  inView: (name: string): string => `In the saved view “${name}”.`,
   lede: "The people and vehicles read inside a boundary close in time to one of this case's incidents, most incidents first.",
   boundary: (corners: number): string => `Inside the boundary of ${plural(corners, "corner", "corners")} drawn on the map.`,
   changeBoundary: "Change the boundary on the map",

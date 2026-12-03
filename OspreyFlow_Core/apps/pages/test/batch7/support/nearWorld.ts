@@ -138,7 +138,13 @@ export async function openNear(path: string, rec: Recording): Promise<NearPage> 
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  servers.push({ close: () => new Promise((resolve) => server.close(() => resolve())) });
+  servers.push({
+    close: () =>
+      new Promise((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  });
   const conduitUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const page = await openPage(path, {
     recording: { answers: [] },

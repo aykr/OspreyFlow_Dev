@@ -27,6 +27,8 @@
 <h2>{{ view.boundary.says }}</h2>
 {% if view.boundary.nothingInside %}<p>{{ view.boundary.nothingInside }}</p>{% else %}<p>{{ bw.insideNames }} {{ view.boundary.names }}</p>{% endif %}
 {% if view.boundary.showing %}<p>{{ view.boundary.showing }}</p>{% endif %}
+{#- Batch 7, piece 4: the way on to "who was near" for this boundary, said to be inferred. -#}
+{% if view.parts.draw.nearHref %}<p><a href="{{ view.parts.draw.nearHref }}">{{ view.parts.draw.words.near }}</a>. {{ view.parts.draw.words.nearHint }}</p>{% endif %}
 {% if view.boundary.only %}{{ button({ text: bw.showAll, href: view.boundary.showAllHref }) }}{% elif not view.boundary.nothingInside %}{{ button({ text: bw.showInside, href: view.boundary.showInsideHref }) }}{% endif %}
 {{ button({ text: bw.remove, href: view.boundary.removeHref, kind: "secondary" }) }}
 <p><a href="#case-map-boundary">{{ bw.change }}</a></p>

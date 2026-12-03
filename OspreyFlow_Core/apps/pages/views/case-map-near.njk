@@ -1,0 +1,87 @@
+{#- "Who was near" (0.7.5 batch 7, piece 4 builds piece 6's page; R30, R33, R37, R47; `server/batch7Near.ts`, words
+    `server/views/batch7NearWords.ts`): who was read inside a drawn boundary near one of the case's incidents. Whole without a script: a GET
+    form (its one main button "Find who was near") and the results drawn on the server. The results' tolerance (the answer's echo) is said
+    beside them (R33), and "seen near an incident" is said to be inferred wherever it appears. Until security fix A1 the route refuses (R47)
+    and the page says the results are not available yet: no results, no error, no alert. No node id and no reference is in the page. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/inset.njk" import inset %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% block content %}
+{% if view.kind == "near" %}
+{% set f = view.form %}
+{% set errors = [] %}
+{% if f.minutesProblem %}{% set errors = (errors.push({ text: f.minutesProblem, href: "#near-minutes" }), errors) %}{% endif %}
+{% if f.fromProblem %}{% set errors = (errors.push({ text: f.fromProblem, href: "#near-from" }), errors) %}{% endif %}
+{% if f.toProblem %}{% set errors = (errors.push({ text: f.toProblem, href: "#near-to" }), errors) %}{% endif %}
+{% if errors.length %}<div tabindex="-1" autofocus>{{ errorSummary({ title: words.problemTitle, errors: errors }) }}</div>{% endif %}
+<h1>{{ words.title }}</h1>
+<p>{{ words.inView(view.viewName) }}</p>
+<p>{{ words.lede }}</p>
+{% if view.noBoundary %}
+{{ inset({ text: words.noBoundary }) }}
+<p><a href="{{ view.changeHref }}">{{ words.drawBoundary }}</a></p>
+{% else %}
+<p>{{ view.boundarySays }} <a href="{{ view.changeHref }}">{{ words.changeBoundary }}</a></p>
+<form method="get" action="/cases/map/near" id="near-form" aria-labelledby="near-form-heading" novalidate>
+<h2 id="near-form-heading">{{ words.formHeading }}</h2>
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="view" value="{{ f.viewId }}">
+<input type="hidden" name="boundary" value="{{ f.boundary }}">
+{{ textField({ id: "near-minutes", name: "minutes", label: words.minutesLabel, hint: words.minutesHint, value: f.minutes, numeric: true, width: "short", error: f.minutesProblem or false }) }}
+{{ checkboxes({ id: "near-more", name: "more", legend: words.moreLegend, items: [{ value: "1", text: words.moreText, checked: f.more }] }) }}
+<p>{{ words.incidentsAre }}</p>
+{{ textField({ id: "near-from", name: "from", label: words.windowFrom, hint: words.windowHint, value: f.from, width: "short", error: f.fromProblem or false }) }}
+{{ textField({ id: "near-to", name: "to", label: words.windowTo, value: f.to, width: "short", error: f.toProblem or false }) }}
+{{ button({ text: words.find }) }}
+</form>
+<section id="near-results" aria-labelledby="near-results-heading">
+<h2 id="near-results-heading">{{ words.resultsHeading }}</h2>
+{% if view.notYet %}<div id="near-not-yet">{{ inset({ text: view.notYet }) }}</div>
+{% elif view.limit %}<div id="near-limit" role="alert">
+<p>{{ view.limit.says }}</p>
+<h3>{{ words.whatYouCanDo }}</h3>
+<ul>
+{% for option in view.limit.options %}<li>{{ option }}</li>
+{% endfor %}</ul>
+</div>
+{% elif view.refused %}<div id="near-refused" role="alert"><p>{{ view.refused }}</p></div>
+{% elif view.results %}{% set r = view.results %}
+<p id="near-tolerance"><strong>{{ r.tolerance }}</strong></p>
+{% if view.asked.more %}<p>{{ view.asked.more }}</p>{% endif %}
+{% if view.asked.window %}<p>{{ view.asked.window }}</p>{% endif %}
+<div id="near-inferred">{{ inset({ text: words.inferred }) }}</div>
+<p>{{ r.incidents }}</p>
+{% if r.rows.length %}{% set rows = [] %}{% for row in r.rows %}{% set rows = (rows.push([{ text: row.who }, { text: row.near }, { text: row.where }]), rows) %}{% endfor %}
+{{ table({ caption: r.caption, head: [{ text: words.headers.who }, { text: words.headers.near }, { text: words.headers.where }], rows: rows, firstCellIsHeader: true }) }}
+{% else %}<p>{{ r.nobody }}</p>{% endif %}
+{% if r.others %}<p id="near-others">{{ r.others }}</p>{% endif %}
+{% endif %}
+</section>
+{% endif %}
+<p><a href="{{ view.mapHref }}">{{ words.toMap }}</a></p>
+{% elif view.kind == "right" %}
+<h1>{{ title }}</h1>
+{{ problem(view.needed) }}
+{% elif view.kind == "too-large" %}
+<h1>{{ view.viewWords.tooLargeTitle }}</h1>
+<p>{{ view.says }}</p>
+<h2>{{ view.viewWords.whatYouCanDo }}</h2>
+<ul>
+{% for option in view.options %}<li>{{ option }}</li>
+{% endfor %}</ul>
+<p><a href="{{ view.mapHref }}">{{ words.toMap }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ title }}</h1>
+<div role="alert"><p>{{ view.ended }}</p></div>
+<p><a href="{{ view.mapHref }}">{{ words.toMap }}</a></p>
+{% else %}
+<h1>{{ words.unreadableTitle }}</h1>
+<div role="alert"><p>{{ words.unreadable }}</p></div>
+<p><a href="{{ view.mapHref }}">{{ words.toMap }}</a></p>
+{% endif %}
+{% endblock %}

@@ -205,4 +205,15 @@ describe("who was near (batch 7, piece 6's page)", () => {
     expect(page.status).toBe(401);
     expect(page.text).toMatch(/sign in/i);
   }, 30_000);
+
+  it("NR13: the form sent as served, its dates left empty, asks with no window (found by the browser proof: empty dates were refused)", async () => {
+    const { page, sent } = await openNear(NEAR_PATH, nearWorld([answer200()]));
+    const asked = await submit(page, { button: NEAR_WORDS.find }, { minutes: "20" });
+    expect(asked.status).toBe(200);
+    expect(doc(asked.html).querySelector(".govuk-error-summary")).toBeNull();
+    const second = nearBodies(sent)[1];
+    expect(second?.["tolerance_minutes"]).toBe(20);
+    expect(second?.["incidents"]).toEqual({ investigation_scope: CASE, edge_types: ["occurred_at"] });
+    expect(second?.["sightings"]).toEqual({ investigation_scope: CASE, edge_types: ["present_at"] });
+  }, 30_000);
 });
