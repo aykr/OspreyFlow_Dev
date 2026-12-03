@@ -3483,27 +3483,54 @@ async def test_reconciling_never_lowers_an_end(factory: AnalyticsAdapterFactory)
 async def test_a_failing_node_stops_nothing_else_and_its_events_stay_hidden_until_it_is_applied(
     factory: AnalyticsAdapterFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Two nodes requested; carrying `depot-official` fails (planted at the adapter's per-node step, the call the pass
-    makes for each node). `depot-other` is applied all the same; `depot-official` is reported failed, its request kept,
-    and its events read by no one. The next pass, with the fault gone, applies it."""
+    """Two nodes requested, `depot-official` (A) before `depot-other` (B); A's re-mark fails at the store itself, the
+    adapter's `UPDATE events` (DuckDB) or `ALTER TABLE events UPDATE` (ClickHouse) for A's id (the A1 review's M2).
+    B is applied in the same pass; A is reported failed, its request kept and its events read by no one. The next
+    pass, with the fault gone, applies A from that same kept request: nothing is requested again in between."""
     events = [*_visible_deliveries(), _elsewhere()]
     async with factory.context(events, ends={}) as adapter:
-        carry = adapter._carry  # type: ignore[attr-defined]
-
-        def failing(node_id: str, *args: object) -> object:
-            if node_id == "depot-official":
-                raise ConnectionError("planted: this node's update did not answer")
-            return carry(node_id, *args)
-
-        monkeypatch.setattr(adapter, "_carry", failing)
+        _plant_a_failing_update(adapter, "depot-official", monkeypatch)
         await adapter.request_end_handling([("depot-official", _handling("SECRET")), ("depot-other", _handling("SECRET"))])
         stuck = await adapter.apply_end_handling_requests()
         assert stuck.applied == ["depot-other"]
-        assert stuck.failed == {"depot-official": "ConnectionError"}
-        assert await _totals(adapter) == (0, 1)  # depot-official's two waiting, read by no one; depot-other's SECRET
-        monkeypatch.setattr(adapter, "_carry", carry)
+        assert list(stuck.failed) == ["depot-official"]
+        assert await _totals(adapter) == (0, 1)  # A's two waiting, read by no one; B's one at SECRET
+        monkeypatch.undo()
         assert (await adapter.apply_end_handling_requests()).applied == ["depot-official"]
         assert await _totals(adapter) == (0, 3)
+
+
+def _plant_a_failing_update(adapter: object, node_id: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The store refuses the events update naming `node_id`, and only that one: planted on the adapter's own
+    connection (DuckDB's `_con`, ClickHouse's `_ch.command`), so the statement the pass really sends is the one that
+    fails (rule 15)."""
+
+    def refused(sql: str, params: object) -> bool:
+        return " events " in f" {sql} " and "UPDATE" in sql and isinstance(params, list) and params[-1:] == [node_id]
+
+    if hasattr(adapter, "_con"):
+        real = adapter._con
+
+        class Refusing:
+            def execute(self, sql: str, params: object = None) -> object:
+                if refused(sql, params):
+                    raise OSError("planted: the store refused this node's events update")
+                return real.execute(sql, params) if params is not None else real.execute(sql)
+
+            def __getattr__(self, name: str) -> object:
+                return getattr(real, name)
+
+        monkeypatch.setattr(adapter, "_con", Refusing())
+    else:
+        client = adapter._ch  # type: ignore[attr-defined]
+        command = client.command
+
+        async def refusing(sql: str, params: object = (), *args: object, **kwargs: object) -> object:
+            if refused(sql, params):
+                raise OSError("planted: the store refused this node's events update")
+            return await command(sql, params, *args, **kwargs)
+
+        monkeypatch.setattr(client, "command", refusing)
 
 
 async def test_a_request_for_a_node_no_event_names_changes_no_event(factory: AnalyticsAdapterFactory) -> None:
