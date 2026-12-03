@@ -17,6 +17,8 @@ What each test guards, and what a mistake would do:
   `test_the_story_morning_and_the_call_before_the_van_appears`, `test_the_keepers_and_the_tie`;
 - the marking (R49: chapter 12's data is PUBLIC, the plan's stays OFFICIAL) —
   `test_chapter_12s_data_is_public_and_the_plan_keeps_its_own_marking`;
+- a read or link of the pickup left in the local unit while the pickup is regional —
+  `test_every_link_and_read_takes_the_regional_unit_when_either_end_has_it`;
 - R38: chapter 12 loads after chapter 11 and moves nothing before it —
   `test_chapter_12_adds_and_changes_nothing_of_the_plan`.
 """
@@ -238,6 +240,32 @@ def test_chapter_12s_data_is_public_and_the_plan_keeps_its_own_marking(
     assert units <= {pid_plan.LOCAL_UNIT, pid_plan.REGIONAL_UNIT}
     assert {e.handling.classification for e in plan.entities} == {"OFFICIAL"}
     assert {lk.handling.classification for lk in plan.links} == {"OFFICIAL"}
+
+
+def test_every_link_and_read_takes_the_regional_unit_when_either_end_has_it(
+    plan: pid_plan.Plan, ch: c12.Chapter12
+) -> None:
+    """The plan's own unit rule (ADR-127 Amendment 8, decision 11; `pid_plan`'s `finish`), which R49's
+    PUBLIC marking does not set aside: a link takes the regional unit when either of its ends has it,
+    and a read takes its vehicle's. Otherwise a reader of the local unit alone is given the pickup's
+    reads, a vehicle they may not see (rule 3; the review's M1)."""
+    handling = {e.key: e.handling for e in (*plan.entities, *ch.entities)}
+    assert handling[c12.WEAKER].owning_unit == pid_plan.REGIONAL_UNIT, "the pickup is regional"
+    for lk in ch.links:
+        regional = any(
+            handling[end].owning_unit == pid_plan.REGIONAL_UNIT for end in (lk.source, lk.target)
+        )
+        assert lk.handling == (c12.REGIONAL if regional else c12.LOCAL), lk
+    assert any(lk.link_type == "PRESENT_AT" and lk.source == c12.WEAKER for lk in ch.links)
+    vehicle = {
+        str(e.properties["vrm"]): e.handling for e in ch.entities if e.entity_type == "Vehicle"
+    }
+    rows = c12.rows_of(plan, ch, c12.READS_FILE)
+    for row in rows:
+        mark = vehicle[row["vrm"]]
+        assert (row["owning_unit"], row["originator"]) == (mark.owning_unit, mark.originator), row
+    pickup = str(next(e for e in ch.entities if e.key == c12.WEAKER).properties["vrm"])
+    assert sum(r["vrm"] == pickup for r in rows) == sum(r.vehicle == c12.WEAKER for r in ch.reads) > 0
 
 
 def test_chapter_12_adds_and_changes_nothing_of_the_plan(

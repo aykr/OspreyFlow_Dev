@@ -14,6 +14,8 @@ derived from `build_chapter_12`, never typed. What a mistake would do, and the c
   `test_the_keepers_are_found_or_made_as_the_plan_says`;
 - an element not PUBLIC, or the person chapter 12 finds re-marked (R49) —
   `test_chapter_12_loads_public_and_leaves_pryces_own_marking`;
+- a read of the pickup loaded in the local unit while the pickup is regional (the review's M1) —
+  `test_the_pickups_reads_load_in_its_regional_unit`;
 - a recipe the seed's own checks would refuse — `test_each_recipe_passes_the_seeds_checks`.
 """
 
@@ -175,6 +177,22 @@ async def test_chapter_12_loads_public_and_leaves_pryces_own_marking(world: Any)
     assert "OFFICIAL" in {m for ref, m in marks.items() if ref not in cameras}, "the estate's own"
     (pryce,) = [n for n in _nodes(graph, "Person") if n.properties.get("nino") == "QQ240404C"]
     assert pryce.id in before and pryce.handling.classification == "OFFICIAL"
+
+
+async def test_the_pickups_reads_load_in_its_regional_unit(world: Any) -> None:
+    """A read takes its vehicle's unit, as every link of the plan takes the regional unit when
+    either end has it: the pickup's links and read events load regional, every other read local."""
+    graph, _before, out = world
+    (pickup,) = [n for n in _nodes(graph, "Vehicle") if n.handling.owning_unit == c12.REGIONAL_UNIT]
+    units = Counter(
+        (e.source == pickup.id, e.handling.owning_unit)
+        for e in graph.committed_edges
+        if e.type == "PRESENT_AT"
+    )
+    assert set(units) == {(True, c12.REGIONAL_UNIT), (False, c12.LOCAL.owning_unit)}, units
+    _report, events = out[READS]
+    regional = sum(e.handling.owning_unit == c12.REGIONAL_UNIT for e in events)
+    assert regional == sum(r.vehicle == c12.WEAKER for r in CH.reads) > 0
 
 
 def test_each_recipe_passes_the_seeds_checks() -> None:
