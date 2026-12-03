@@ -7251,7 +7251,7 @@ against an enforced console, and the Docker-backed `apply` test, which has not b
 changes. The theme was written against Keycloak 26's sign-in markup without its own stylesheet list
 to hand, so it may need a second pass once it has been seen.
 
-### Amendment 5 (2 December 2026): the demo admin is also the demo's rule author
+### ADR-051, Amendment 5 (2 December 2026) — the demo admin is also the demo's rule author
 
 **Status: Proposed by 0.7.5 batch 4, on the owner's brief of 2 December 2026** ("give the demo a rule author (a demo account, or the
 demo analyst made one in the demo cases) so the editor can be shown"). It adds one role to one disposable demo account; nothing
