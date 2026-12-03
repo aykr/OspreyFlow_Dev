@@ -25,7 +25,13 @@ from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 
-from adapters.analytics_duckdb.access_filter import AccessFilter, SqlPredicate
+from adapters.analytics_duckdb.access_filter import (
+    END_HANDLING_COLUMNS,
+    AccessFilter,
+    SqlPredicate,
+    end_handling_of,
+    end_handling_values,
+)
 from adapters.analytics_duckdb.alert_facts import (
     FACT_COLUMNS,
     HANDLING_COLUMNS,
@@ -85,11 +91,7 @@ from .schema import EVENT_COLUMNS
 #: The same columns a `CATEGORICAL` dimension may bucket by directly as the DuckDB adapter's.
 _TOP_LEVEL_FIELDS = frozenset({"edge_type", "source_id", "target_id", "cell_site", "direction"})
 
-_EVENT_COLUMNS = (
-    "event_id, edge_id, edge_type, source_id, target_id, occurred_at, duration_s, cell_site, "
-    "lat, lon, direction, properties, investigation_scope, handling_classification, "
-    "handling_code, owning_unit, originator, load_id"
-)
+_EVENT_COLUMNS = EVENT_COLUMNS
 
 _SYNC = " SETTINGS mutations_sync = 2"
 
@@ -160,6 +162,7 @@ def _row_to_event(row: Sequence[Any]) -> EventRecord:
         owning_unit,
         originator,
         load_id,
+        *ends,
     ) = row
     return EventRecord(
         event_id=event_id,
@@ -182,6 +185,8 @@ def _row_to_event(row: Sequence[Any]) -> EventRecord:
             originator=originator,
         ),
         load_id=load_id,
+        source_handling=end_handling_of(ends[:4]),
+        target_handling=end_handling_of(ends[4:]),
     )
 
 
@@ -310,7 +315,8 @@ class AnalyticsClickHouseAdapter:
 
     def _predicate(self, event_filter: EventFilter, principal: Principal) -> SqlPredicate:
         filter_pred = self._event_filter_predicate(event_filter)
-        access_pred = self._access.predicate(principal)
+        # ADR-010 Amendment 3 decision 2: the event's own handling and both its ends'.
+        access_pred = self._access.event_predicate(principal)
         return SqlPredicate(
             f"({filter_pred.where}) AND ({access_pred.where})",
             [*filter_pred.params, *access_pred.params],
@@ -934,6 +940,16 @@ class AnalyticsClickHouseAdapter:
                     "owning_unit": r.handling.owning_unit,
                     "originator": r.handling.originator,
                     "load_id": r.load_id,
+                    **dict(
+                        zip(
+                            END_HANDLING_COLUMNS,
+                            [
+                                *end_handling_values(r.source_handling),
+                                *end_handling_values(r.target_handling),
+                            ],
+                            strict=True,
+                        )
+                    ),
                 }
                 for r in records
             ],

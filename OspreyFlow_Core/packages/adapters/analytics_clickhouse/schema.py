@@ -25,6 +25,8 @@ month)`, and by `(edge_id, timestamp)` within a partition.
 
 from __future__ import annotations
 
+from adapters.analytics_duckdb.access_filter import END_HANDLING_COLUMNS
+
 from .client import ClickHouseClient
 
 CREATE_EVENTS_TABLE = """
@@ -46,7 +48,15 @@ CREATE TABLE IF NOT EXISTS events (
     handling_code String,
     owning_unit String,
     originator String,
-    load_id Nullable(String)
+    load_id Nullable(String),
+    source_handling_classification Nullable(String),
+    source_handling_code Nullable(String),
+    source_owning_unit Nullable(String),
+    source_originator Nullable(String),
+    target_handling_classification Nullable(String),
+    target_handling_code Nullable(String),
+    target_owning_unit Nullable(String),
+    target_originator Nullable(String)
 ) ENGINE = MergeTree
 PARTITION BY (investigation_scope, toYYYYMM(occurred_at))
 ORDER BY (edge_id, occurred_at)
@@ -64,7 +74,17 @@ ADD_EVENTS_LOAD_ID = "ALTER TABLE events ADD COLUMN IF NOT EXISTS load_id Nullab
 EVENT_COLUMNS = (
     "event_id, edge_id, edge_type, source_id, target_id, occurred_at, duration_s, cell_site, lat, "
     "lon, direction, properties, investigation_scope, handling_classification, handling_code, "
-    "owning_unit, originator, load_id"
+    "owning_unit, originator, load_id, " + ", ".join(END_HANDLING_COLUMNS)
+)
+
+#: ADR-010 Amendment 3 decision 1: each end's handling, `Nullable`, so a row with an end not known
+#: reads as `NULL` and is read by no one (decision 3). 0.7.5 is installed fresh (R19); these only
+#: bring forward a store made before the columns, which then goes dark, never leaks. Each `ALTER`
+#: only where `system.columns` finds its column missing, as `load_id`'s.
+ADD_EVENTS_END_HANDLINGS = tuple(
+    (table, column, f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} Nullable(String)")
+    for table in ("events", "withdrawn_events")
+    for column in END_HANDLING_COLUMNS
 )
 
 #: ADR-110 Amendment 8 point 1: the events of links a full snapshot withdrew, set aside with the
@@ -89,7 +109,15 @@ CREATE TABLE IF NOT EXISTS withdrawn_events (
     owning_unit String,
     originator String,
     load_id Nullable(String),
-    withdrawn_by_load String
+    withdrawn_by_load String,
+    source_handling_classification Nullable(String),
+    source_handling_code Nullable(String),
+    source_owning_unit Nullable(String),
+    source_originator Nullable(String),
+    target_handling_classification Nullable(String),
+    target_handling_code Nullable(String),
+    target_owning_unit Nullable(String),
+    target_originator Nullable(String)
 ) ENGINE = MergeTree
 ORDER BY (withdrawn_by_load, edge_id)
 """
@@ -203,6 +231,6 @@ async def create_tables(client: ClickHouseClient) -> None:
         await client.command(statement)
     if not await _has_column(client, "events", "load_id"):
         await client.command(ADD_EVENTS_LOAD_ID)
-    for table, column, statement in ADD_ALERT_FACT_SETS:
+    for table, column, statement in (*ADD_EVENTS_END_HANDLINGS, *ADD_ALERT_FACT_SETS):
         if not await _has_column(client, table, column):
             await client.command(statement)

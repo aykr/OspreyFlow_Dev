@@ -83,13 +83,26 @@ def with_ends(events: Sequence[EventRecord], ends: EndHandlings | None) -> list[
     own cases (`tests/services/api/test_analytics_hidden_end_routes.py`), so the hidden-end cases hold whichever
     way an adapter stores what it is told.
 
-    **Not built yet, deliberately.** Until the owner approves the decision record, `EventRecord` has no field for
-    an end's handling (SE9m's rows 3 and 4 wait for it), so this hands the events on unchanged: the store is told
-    nothing of its events' ends. That is the leak itself, and it is why the SE9m cases are red. The builder of
-    rows 3 and 4 makes this set `source_handling` and `target_handling` from `ends` (an end not named: the
-    event's own handling), and changes nothing in the cases."""
-    del ends  # nothing in the store can carry it yet: see above
-    return list(events)
+    Sets `source_handling` and `target_handling` (ADR-010 Amendment 3 decision 1; lane a1, R51) from `ends`: a
+    node named maps to its handling, or to `None` (not known); an end not named takes the event's own handling,
+    so every older case reads exactly as it did. An end the event already carries (a case that sets it on the
+    record itself) is kept."""
+    named = ends or {}
+
+    def end(node_id: str, carried: Handling | None, own: Handling) -> Handling | None:
+        if node_id in named:
+            return named[node_id]
+        return carried if carried is not None else own
+
+    return [
+        e.model_copy(
+            update={
+                "source_handling": end(e.source_id, e.source_handling, e.handling),
+                "target_handling": end(e.target_id, e.target_handling, e.handling),
+            }
+        )
+        for e in events
+    ]
 
 
 @dataclass(frozen=True)

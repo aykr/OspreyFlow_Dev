@@ -48,6 +48,13 @@ class EventRecord(BaseModel):
     properties: dict[str, Any] = Field(default_factory=dict)
     investigation_scope: str
     handling: Handling
+    #: ADR-010 Amendment 3 decision 1: each end node's handling, carried per row for the same reason
+    #: as `handling` (the link's), so no read joins back to the graph store. `None` is not known, and
+    #: an event with an end not known is read by no one, the most cleared reader included
+    #: (decision 3). A writer sets both to the end nodes' handlings as the graph store holds them
+    #: (decision 5); a node's later re-mark reaches them through `AnalyticsPort.set_end_handling`.
+    source_handling: Handling | None = None
+    target_handling: Handling | None = None
     #: The Studio load that wrote this event (ADR-127 decision 6), so a reverted load's events can
     #: be removed (`AnalyticsPort.retract_load`). `None` for an event from another writer: a seeder,
     #: a manual edit, or one written before the column existed.

@@ -1,0 +1,46 @@
+# Reading 0: SE9m's red cases on lane a1 after the merge (aef44382e), DuckDB legs only, 2026-12-03 16:00 UTC, load average 1.17 (uptime). No stack lease: DuckDB is in-process; no container.
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_categorical_bucket_on_target_id[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_categorical_bucket_on_target_id[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_categorical_bucket_on_source_id[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_categorical_bucket_on_source_id[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_bucket_of_a_cross_filter_dimension[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_a_bucket_of_a_cross_filter_dimension[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_in_first_seen[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_hidden_end_is_not_in_first_seen[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_event_with_a_hidden_end_moves_no_geo_bin[analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_event_with_a_hidden_end_is_no_sighting[analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_event_with_a_hidden_end_moves_nothing_in_any_event_read[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_event_with_a_hidden_end_moves_nothing_in_any_event_read[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_node_ids_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_node_ids_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_value_filters_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_value_filters_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_end_whose_handling_is_not_known_hides_the_event_from_every_reader[not-known-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_end_whose_handling_is_not_known_hides_the_event_from_every_reader[not-in-the-scheme-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_end_whose_marking_the_scheme_does_not_define_hides_the_event_from_every_reader[hidden-target-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_end_whose_marking_the_scheme_does_not_define_hides_the_event_from_every_reader[hidden-source-analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_the_empty_answer_for_a_hidden_end_is_the_answer_for_a_missing_one[analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_a_refusal_is_the_same_for_a_hidden_end_as_for_a_missing_one[analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_the_histogram_route_names_no_hidden_end_as_a_bucket[source_id]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_the_histogram_route_names_no_hidden_end_as_a_bucket[target_id]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_the_hotspot_panels_dimension_is_the_one_this_case_sends
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_the_hotspot_panels_request_draws_no_bar_for_a_hidden_location
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/cross-filter-node_ids]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/cross-filter-value_filters]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/first-seen-node_ids]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/first-seen-value_filters]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/geobins-node_ids]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/geobins-value_filters]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/histogram-node_ids]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/histogram-value_filters]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/sightings-node_ids]
+FAILED ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py::test_a_hidden_end_named_in_the_filter_answers_each_route_as_a_missing_one[/v1/analytics/sightings-value_filters]
+FAILED ../OspreyFlow_Build/tests/services/api/test_alert_transaction_ends.py::test_a_finding_whose_events_have_an_end_outside_its_nodes_is_refused[built with an end left out]
+FAILED ../OspreyFlow_Build/tests/services/api/test_alert_transaction_ends.py::test_a_finding_whose_events_have_an_end_outside_its_nodes_is_refused[narrowed by replace, its events kept]
+FAILED ../OspreyFlow_Build/tests/services/api/test_alert_transaction_ends.py::test_a_corrected_end_is_never_named_by_its_superseded_id
+39 failed, 148 passed, 169 deselected, 1 warning in 32.48s
+[rootlesskit:child ] error: command [sh -c mountpoint -q /etc/hosts || { echo "d246: /etc/hosts is not rootlesskit's own; nothing written" >&2; exit 3; }; printf "127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n127.0.1.1\t%s\n" "$(hostname)" > /etc/hosts && exec unshare --user --map-user=1002 --map-group=1002 env -i "$@" d246-ns PATH=/home/ospreyflow_build/.cache/osprey-d246-run.MsZO4M/no-docker:/home/ospreyflow_build/.local/node/bin:/home/ospreyflow_build/.local/bin:/usr/local/bin:/usr/bin:/bin HOME=/home/ospreyflow_build LANG=C.UTF-8 TMPDIR=/home/ospreyflow_build/.cache/osprey-d246-run.MsZO4M/tmp UV_PYTHON=3.12 UV_OFFLINE=1 PLAYWRIGHT_BROWSERS_PATH=/home/ospreyflow_build/.cache/ms-playwright PYTEST_DEBUG_TEMPROOT=/home/ospreyflow_build/.cache/osprey-d246-run.MsZO4M/pytest OSPREY_LEASE_DIR=/home/ospreyflow_build/.cache/osprey-d246-run.MsZO4M/lease DOCKER_HOST=unix:///home/ospreyflow_build/.cache/osprey-d246-run.MsZO4M/no-docker.sock TEST_WORKERS=6 ARCADEDB_HTTP_PORT=59991 POSTGRES_PORT=59992 VALKEY_PORT=59993 CLICKHOUSE_HTTP_PORT=59994 .venv/bin/python -m pytest -c ../OspreyFlow_Build/pytest.ini -q -p no:cacheprovider ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py ../OspreyFlow_Build/tests/services/api/test_analytics_hidden_end_routes.py ../OspreyFlow_Build/tests/services/api/test_alert_transaction_ends.py -k not analytics_clickhouse] exited: exit status 1
+time="2026-12-03T15:59:55Z" level=error msg="[rootlesskit:parent] cannot receive packets from @, disconnecting: cannot read size from socket: EOF"
+[rootlesskit:parent] error: child exited: exit status 1

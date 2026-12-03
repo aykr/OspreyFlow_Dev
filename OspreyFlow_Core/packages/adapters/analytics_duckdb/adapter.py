@@ -64,7 +64,13 @@ from schemas.analytics import (
 )
 from schemas.domain import Handling, Interval, Principal
 
-from .access_filter import AccessFilter, SqlPredicate
+from .access_filter import (
+    END_HANDLING_COLUMNS,
+    AccessFilter,
+    SqlPredicate,
+    end_handling_of,
+    end_handling_values,
+)
 from .alert_facts import (
     FACT_COLUMNS,
     HANDLING_COLUMNS,
@@ -117,6 +123,7 @@ def _row_to_event(row: tuple[object, ...]) -> EventRecord:
         owning_unit,
         originator,
         load_id,
+        *ends,
     ) = row
     raw = properties
     parsed = json.loads(raw) if isinstance(raw, str) else (raw or {})
@@ -141,6 +148,8 @@ def _row_to_event(row: tuple[object, ...]) -> EventRecord:
             originator=cast(str, originator),
         ),
         load_id=cast(str | None, load_id),
+        source_handling=end_handling_of(ends[:4]),
+        target_handling=end_handling_of(ends[4:]),
     )
 
 
@@ -259,7 +268,8 @@ class AnalyticsDuckDBAdapter:
 
     def _predicate(self, event_filter: EventFilter, principal: Principal) -> SqlPredicate:
         filter_pred = self._event_filter_predicate(event_filter)
-        access_pred = self._access.predicate(principal)
+        # ADR-010 Amendment 3 decision 2: the event's own handling and both its ends'.
+        access_pred = self._access.event_predicate(principal)
         return SqlPredicate(
             f"({filter_pred.where}) AND ({access_pred.where})",
             [*filter_pred.params, *access_pred.params],
@@ -729,7 +739,8 @@ class AnalyticsDuckDBAdapter:
         rows = self._con.execute(
             "SELECT event_id, edge_id, edge_type, source_id, target_id, occurred_at, duration_s, "
             "cell_site, lat, lon, direction, properties, investigation_scope, "
-            "handling_classification, handling_code, owning_unit, originator, load_id "
+            "handling_classification, handling_code, owning_unit, originator, load_id, "
+            f"{', '.join(END_HANDLING_COLUMNS)} "
             f"FROM events WHERE {predicate.where} "
             "ORDER BY occurred_at DESC, event_id DESC LIMIT ? OFFSET ?",
             [*predicate.params, req.limit, req.offset],
@@ -891,7 +902,8 @@ class AnalyticsDuckDBAdapter:
             "INSERT INTO events (event_id, edge_id, edge_type, source_id, target_id, "
             "occurred_at, duration_s, cell_site, lat, lon, direction, properties, "
             "investigation_scope, handling_classification, handling_code, owning_unit, "
-            "originator, load_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            f"originator, load_id, {', '.join(END_HANDLING_COLUMNS)}) "
+            f"VALUES ({', '.join('?' for _ in range(26))})",
             [
                 [
                     r.event_id,
@@ -912,6 +924,8 @@ class AnalyticsDuckDBAdapter:
                     r.handling.owning_unit,
                     r.handling.originator,
                     r.load_id,
+                    *end_handling_values(r.source_handling),
+                    *end_handling_values(r.target_handling),
                 ]
                 for r in records
             ],
