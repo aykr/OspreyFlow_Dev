@@ -69,13 +69,13 @@ class _Client:
 
 
 async def test_the_subscription_client_reads_with_no_socket_timeout_and_checks_its_health() -> None:
-    from valkey.asyncio import Valkey
-
+    """The settings alone: a client built from them is the live test's (`test_change_stream.py`), against a real Valkey."""
     kwargs = ValkeyConfig(host="valkey", port=6379, db=0).subscription_kwargs()
     assert kwargs["socket_timeout"] is None
     assert kwargs["health_check_interval"] > 0
-    pool = Valkey(**kwargs).connection_pool  # no connection is made until a command is sent
-    assert pool.connection_kwargs["socket_timeout"] is None
+    assert {k: v for k, v in kwargs.items() if k not in ("socket_timeout", "health_check_interval")} == (
+        ValkeyConfig(host="valkey", port=6379, db=0).client_kwargs()
+    )
 
 
 async def test_the_stream_waits_on_a_quiet_case_rather_than_ending_on_the_read_timeout() -> None:
