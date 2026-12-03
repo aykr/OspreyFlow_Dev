@@ -9,6 +9,7 @@
  *  - a held row not said as held, or a masked value filled in                                  -> PR2
  *  - the rows told as all the sample when they are its first few (rule 2)                      -> PR1
  *  - a report with no row outcomes drawn as "nothing found"                                   -> PR3
+ *  - an item an earlier row of the sample made said as found, or without the row that made it   -> PR4 (the 1b review, M1)
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -81,6 +82,18 @@ describe("a target item's preview row by row (batch 1, slice 12; the design's §
       ["2", "Matched on nothing", "Would be created"],
     ]);
     expect(textOf(html)).toContain("You aren't cleared for this source's handling marking, so every value this run would create is shown shape-masked");
+  });
+
+  it("PR4: an item an earlier row of the sample made is said made by that row, never found", async () => {
+    const outcomes = [
+      { row_index: 0, item: "org", type: "Organisation", outcome: "created", value: "CO-0042" },
+      { row_index: 1, item: "org", type: "Organisation", outcome: "created", value: "CO-0042", made_by_row: 0 },
+    ];
+    const w = await make({ graph: { ...base, row_outcomes: outcomes, row_outcome_rows: 2 } });
+    expect(rowsTable((await w.get(ITEM(1))).text)?.rows).toEqual([
+      ["1", "CO-0042", "Would be created"],
+      ["2", "CO-0042", "Would be created by row 1 of this sample, and used here"],
+    ]);
   });
 
   it("PR3: a report with no row outcomes draws no row-by-row table, and never says nothing was found", async () => {

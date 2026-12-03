@@ -7,6 +7,9 @@ What a mistake would do, and the case that catches it:
 
 - a row told by counts only, or an item told as created that was found:
   `test_each_row_says_for_each_item_found_created_or_held`;
+- an item an earlier row of the same sample made told as found, when the store does not hold it (the batch 1b review, M1), or
+  a found item met again told as made by the sample:
+  `test_an_item_an_earlier_row_made_is_told_made_by_that_row_never_found`;
 - a node the principal may not see told apart from one that is not there (rule 3):
   `test_a_node_above_the_principals_clearance_is_told_held_exactly_as_a_miss`;
 - the rows told cut short silently (rule 2), or every row of a large sample told:
@@ -73,6 +76,22 @@ async def test_each_row_says_for_each_item_found_created_or_held() -> None:
     # With "use it, or create", the row whose supplier is not there makes it.
     made = await _dry(HiddenGraph(ONTOLOGY), [_row("SUP-0042")], on_match="reference")
     assert [(o.item, o.outcome) for o in made.row_outcomes] == [("supplier", "created"), ("contact", "created")]
+
+
+async def test_an_item_an_earlier_row_made_is_told_made_by_that_row_never_found() -> None:
+    graph = HiddenGraph(ONTOLOGY)
+    await _seed(graph, "SUP-0001")
+    rows = [_row("SUP-0042", "Ashdown"), _row("SUP-0042", "Birch"), _row("SUP-0001", "Cole"), _row("SUP-0001", "Dunn")]
+    result = await _dry(graph, rows, on_match="reference")
+    told = [(o.row_index, o.outcome, o.made_by_row, o.value) for o in result.row_outcomes if o.item == "supplier"]
+    assert told == [
+        (0, "created", None, "SUP-0042"),
+        # The store does not hold it: row 0 makes it, and row 1 uses what row 0 made.
+        (1, "created", 0, "SUP-0042"),
+        (2, "found", None, "SUP-0001"),
+        # A found item met again is still the store's own.
+        (3, "found", None, "SUP-0001"),
+    ]
 
 
 async def test_a_node_above_the_principals_clearance_is_told_held_exactly_as_a_miss() -> None:

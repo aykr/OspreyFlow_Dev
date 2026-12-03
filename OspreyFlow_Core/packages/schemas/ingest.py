@@ -1525,13 +1525,16 @@ class VerifyRowOutcome(BaseModel):
     §5.5): `found` the store already holds it, as the person testing may read the store; `created` the load would make it;
     `held` the row would be held, this item being "use it only" and not found. A node the person may not read is not found,
     exactly as one that is not there (rule 3). `value` is the value it is matched on, shape-masked for a reader who may not clear
-    the row; `None` for an item matched on nothing."""
+    the row; `None` for an item matched on nothing. `made_by_row`: for a `created` item an earlier row of the same sample (or
+    this row) already made, that row's index: the load creates it once, there, and this row uses it; the store does not hold it,
+    so it is never `found` (batch 1b review, M1)."""
 
     row_index: int
     item: str
     type: str | None = None
     outcome: Literal["found", "created", "held"]
     value: str | None = None
+    made_by_row: int | None = None
 
 
 class VerifyEdgeCount(BaseModel):
