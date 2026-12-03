@@ -823,8 +823,8 @@ def test_the_site_plan_holds_the_wall_wings_and_yards_with_the_hotspots_by_the_e
         far = _metres_to_segment(place[demo.site[f"pid:est1:yard:{code}"]], a, b)
         if code in HOTSPOTS:
             assert far <= 200, (code, far)
-        else:
-            assert far > 500, (code, far)
+        else:  # the plan's own separation: beyond 300 m of Wing F and of every hotspot
+            assert far > 300, (code, far)
     assert min(
         _metres_to_segment(place[demo.site[f"pid:est1:yard:{c}"]], a, b) for c in HOTSPOTS
     ) <= 80
