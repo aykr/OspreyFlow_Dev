@@ -15,7 +15,8 @@ What each test guards, and what a mistake would do:
   more than once — `test_who_was_near_finds_the_clear_vehicle_then_the_weaker_then_the_regular`;
 - the story morning (step 3) and the tie (step 4) —
   `test_the_story_morning_and_the_call_before_the_van_appears`, `test_the_keepers_and_the_tie`;
-- the marking (data design section 6) — `test_the_reads_are_marked_above_the_incident_log`;
+- the marking (R49: chapter 12's data is PUBLIC, the plan's stays OFFICIAL) —
+  `test_chapter_12s_data_is_public_and_the_plan_keeps_its_own_marking`;
 - R38: chapter 12 loads after chapter 11 and moves nothing before it —
   `test_chapter_12_adds_and_changes_nothing_of_the_plan`.
 """
@@ -221,14 +222,22 @@ def test_the_keepers_and_the_tie(plan: pid_plan.Plan, ch: c12.Chapter12) -> None
     assert len({ch.entity(k).properties["nino"] for k in new_people}) == 2
 
 
-def test_the_reads_are_marked_above_the_incident_log(ch: c12.Chapter12) -> None:
-    scheme = ("PUBLIC", "OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET")
-    reads = [lk for lk in ch.links if lk.link_type == "PRESENT_AT"]
-    assert {lk.handling.classification for lk in reads} == {"OFFICIAL-SENSITIVE"}
-    others = [lk for lk in ch.links if lk.link_type != "PRESENT_AT"]
-    assert {lk.handling.classification for lk in others} == {"OFFICIAL"}
-    assert {e.handling.classification for e in ch.entities} == {"OFFICIAL"}
-    assert scheme.index("OFFICIAL-SENSITIVE") > scheme.index("OFFICIAL")  # the incident log's
+def test_chapter_12s_data_is_public_and_the_plan_keeps_its_own_marking(
+    plan: pid_plan.Plan, ch: c12.Chapter12
+) -> None:
+    """R49 (the owner, 3 December: "it's a demo so marking is not relevant, make it public"):
+    every camera, vehicle, keeper and read of chapter 12 is marked PUBLIC, with handling code P and
+    its unit; the rest of the prison dataset stays OFFICIAL, as ADR-120 Amendment 16 has it."""
+    marks = {e.handling.classification for e in ch.entities}
+    marks |= {lk.handling.classification for lk in ch.links}
+    assert marks == {"PUBLIC"}
+    assert {e.handling.handling_code for e in ch.entities} == {"P"}
+    units = {e.handling.owning_unit for e in ch.entities} | {
+        lk.handling.owning_unit for lk in ch.links
+    }
+    assert units <= {pid_plan.LOCAL_UNIT, pid_plan.REGIONAL_UNIT}
+    assert {e.handling.classification for e in plan.entities} == {"OFFICIAL"}
+    assert {lk.handling.classification for lk in plan.links} == {"OFFICIAL"}
 
 
 def test_chapter_12_adds_and_changes_nothing_of_the_plan(
