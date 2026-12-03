@@ -53,11 +53,8 @@ test.describe("the cases page with scripts switched off", () => {
   test("CO2: a case's link, its About this case and the ways back work by Enter with no script (R54)", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base);
-      await page.getByRole("link", { name: "Ferry routes", exact: true }).focus();
-      await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-ferry$`));
-      await openCases(page, base);
-      await page.getByRole("link", { name: "About this case: Ferry routes" }).focus();
+      // Chromium spaces the hidden part of the name off.
+      await page.getByRole("link", { name: /^About this case ?: Ferry routes$/ }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-ferry$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
@@ -65,6 +62,10 @@ test.describe("the cases page with scripts switched off", () => {
       await page.getByRole("link", { name: "Back to your cases" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your cases");
+      // The case's name opens its graph (R54). Last, after the case's own page.
+      await page.getByRole("link", { name: "Ferry routes", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-ferry$`));
     });
   });
 

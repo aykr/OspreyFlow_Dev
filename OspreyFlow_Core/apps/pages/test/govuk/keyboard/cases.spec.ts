@@ -83,12 +83,9 @@ test.describe("the cases page with scripts", () => {
       await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("main")).toBeFocused();
-      await page.getByRole("link", { name: "Harbour watch", exact: true }).focus();
-      await page.keyboard.press("Enter");
-      // Opening a case opens its graph (R54); the graph's own walks are `live-graph.spec.ts` and `graph-batch8.spec.ts`. Back by history.
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-harbour$`));
-      await openCases(page, base);
-      await page.getByRole("link", { name: "About this case: Harbour watch" }).focus();
+      // About this case, beside the case's name, opens the case's own page (R54). The name itself opens the graph: the last step.
+      // Chromium spaces the hidden part of the name off.
+      await page.getByRole("link", { name: /^About this case ?: Harbour watch$/ }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
@@ -126,6 +123,12 @@ test.describe("the cases page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");
+      // Opening a case opens its graph (R54); the graph's own walks are `live-graph.spec.ts` and `graph-batch8.spec.ts`. Last, after
+      // the case's own page.
+      await openCases(page, base);
+      await page.getByRole("link", { name: "Harbour watch", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-harbour$`));
     });
   });
 
@@ -263,7 +266,7 @@ test.describe("New case by keyboard", () => {
         // The case bar (0.7.5 batch 8): the words box, Search and Ask.
         for (const stop of CASE_BAR_STOPS_BY_LABEL) await tabTo(page, stop);
         await tabTo(page, "a: Open Load data for this case");
-        await tabTo(page, "a: About this case");
+        await tabTo(page, "a: Case details");
         await tabTo(page, "a: What you can do in this case");
         await tabTo(page, "a: Brief");
         await tabTo(page, "a: History");
