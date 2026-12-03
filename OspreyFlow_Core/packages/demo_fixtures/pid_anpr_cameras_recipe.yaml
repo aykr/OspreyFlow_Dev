@@ -1,0 +1,60 @@
+# The Prison Intelligence Dataset, chapter 12 (the owner's rulings R34, R38 and R45 of 3 December 2026):
+# the cameras, one row per camera. Each is a Location (R34), found or made by its `site_ref`, with its
+# name, its point (the coordinates' `geometry_ref`, as R11's places have theirs) and `camera_kind`,
+# which says it is a camera and of which kind: "number plate" on the approach roads, "perimeter" on
+# the wall (core ontology version 18, R48). Every row is marked PUBLIC (R49). `road` names the road
+# the camera stands on; the place's name says it already. Run first of chapter 12's three.
+id: pid-anpr-cameras
+version: 1
+label: "Cameras (number-plate and perimeter). One row per camera."
+connector:
+  profile: generic-csv
+  source_crs: "EPSG:4326"
+ontology_version: 18
+pack_versions: {}
+
+defaults:
+  legal_basis: Synthetic demonstration data
+  provenance: {state: asserted}
+  handling:
+    classification: PUBLIC
+    handling_code: P
+    originator: fenwick-moor-security
+    owning_unit: fenwick-moor-security
+  units: [fenwick-moor-security, regional-intel-unit]
+  handling_columns:
+    classification: classification
+    handling_code: handling_code
+    action_code: action_code
+    sanitisation_code: sanitisation_code
+    originator: originator
+    owning_unit: owning_unit
+
+deduplicate:
+  key:
+    - {field: camera_ref}
+
+row_template:
+  entities:
+    - ref: camera
+      pole_class: location
+      type: Location
+      match_on: site_ref
+      on_match: reference
+      properties:
+        site_ref: {field: camera_ref}
+        name: {field: name}
+        camera_kind: {field: camera_kind}
+        geometry_ref: {fields: [lon, lat], transform: geometry_ref}
+      handling:
+        classification: {field: classification}
+        handling_code: {field: handling_code}
+        action_code: {field: action_code}
+        sanitisation_code: {field: sanitisation_code}
+        originator: {field: originator}
+        owning_unit: {field: owning_unit}
+
+unmapped_fields:
+  - field: road
+    action: ignore
+    note: "The road the camera stands on. The camera's name says it already."

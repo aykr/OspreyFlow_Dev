@@ -27,11 +27,14 @@ and no background vehicle is read inside the boundary round the perimeter road w
 more than one throw-over. The figures are `NEAR_FIGURES`, computed by `near_incidents` as the "near"
 lane's route defines near.
 
-Standard library only, deterministic from the plan's seed, no file, no clock.
+Standard library only, deterministic from the plan's seed, no clock; no file but those
+`write_chapter_12` writes under `incoming/`, beside chapter 9's.
 """
 
 from __future__ import annotations
 
+import csv
+import hashlib
 import math
 import random
 from collections import Counter
@@ -39,6 +42,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from functools import cached_property
+from pathlib import Path
 from typing import Literal
 
 from . import pid_plan
@@ -554,8 +558,124 @@ def _check_story(plan: Plan, times: Mapping[str, datetime]) -> None:
     assert set(callers) == {f"pin:{CALLING_PRISONER}"}, callers
 
 
+# --- The files (chapter 12's three loads) ------------------------------------------------------
+
+CAMERAS_FILE = "pid_anpr_cameras.csv"
+VEHICLES_FILE = "pid_vehicles.csv"
+READS_FILE = "pid_anpr_reads.csv"
+#: In the order they load: the reads find the cameras and the vehicles by reference.
+CHAPTER_12_FILES = (CAMERAS_FILE, VEHICLES_FILE, READS_FILE)
+RECIPE_OF: Mapping[str, str] = {
+    CAMERAS_FILE: "pid_anpr_cameras_recipe.yaml",
+    VEHICLES_FILE: "pid_vehicles_recipe.yaml",
+    READS_FILE: "pid_anpr_reads_recipe.yaml",
+}
+INCOMING = "incoming"
+_HANDLING = (
+    "classification", "handling_code", "action_code", "sanitisation_code", "originator",
+    "owning_unit",
+)  # fmt: skip
+HEADERS: Mapping[str, tuple[str, ...]] = {
+    CAMERAS_FILE: ("camera_ref", "name", "camera_kind", "road", "lat", "lon", *_HANDLING),
+    VEHICLES_FILE: (
+        "vrm", "colour", "body_type", "keeper_nino", "keeper_given_names", "keeper_family_name",
+        "keeper_date_of_birth", "keeper_phone", *_HANDLING,
+    ),
+    READS_FILE: ("vrm", "camera_ref", "read_at", "lat", "lon", *_HANDLING),
+}  # fmt: skip
+
+
+def _marking(handling: PlanHandling) -> dict[str, str]:
+    return {
+        "classification": handling.classification,
+        "handling_code": handling.handling_code,
+        "action_code": handling.action_code or "",
+        "sanitisation_code": handling.sanitisation_code or "",
+        "originator": handling.originator,
+        "owning_unit": handling.owning_unit,
+    }
+
+
+def _cell(value: object) -> str:
+    if isinstance(value, datetime):
+        return value.isoformat()
+    return "" if value is None else str(value)
+
+
+def rows_of(plan: Plan, ch: Chapter12, file: str) -> list[dict[str, str]]:
+    """The file's rows, as the writer writes them: a camera per row; a vehicle per row with its
+    keeper and the keeper's number where it has them; a read per row, in time order."""
+    if file == CAMERAS_FILE:
+        return [
+            {
+                "camera_ref": c.ref, "name": c.name, "camera_kind": c.kind, "road": c.road,
+                "lat": repr(c.point[0]), "lon": repr(c.point[1]),
+                **_marking(ch.entity(c.key).handling),
+            }
+            for c in CAMERAS
+        ]  # fmt: skip
+    if file == VEHICLES_FILE:
+        keeper = {lk.target: lk.source for lk in ch.links if lk.link_type == "KEEPER_OF"}
+        phone = {lk.source: lk.target for lk in ch.links if lk.link_type == "USES"}
+        out = []
+        for v in (e for e in ch.entities if e.entity_type == "Vehicle"):
+            row = {"vrm": str(v.properties["vrm"]), "colour": str(v.properties["colour"]),
+                   "body_type": str(v.properties["body_type"])}  # fmt: skip
+            who = keeper.get(v.key)
+            person = None
+            if who is not None:
+                person = ch.entity(who) if who in ch._index else plan.entity(who)
+            number = phone.get(who or "")
+            row.update({
+                "keeper_nino": _cell(person and person.properties["nino"]),
+                "keeper_given_names": _cell(person and person.properties.get("given_names")),
+                "keeper_family_name": _cell(person and person.properties.get("family_name")),
+                "keeper_date_of_birth": _cell(person and person.properties.get("date_of_birth")),
+                "keeper_phone": _cell(number and plan.entity(number).properties["value_raw"]),
+            })  # fmt: skip
+            row.update(_marking(v.handling))
+            out.append(row)
+        return out
+    if file == READS_FILE:
+        vrm = {e.key: str(e.properties["vrm"]) for e in ch.entities if e.entity_type == "Vehicle"}
+        return [
+            {
+                "vrm": vrm[r.vehicle], "camera_ref": _CAMERA[r.camera].ref,
+                "read_at": r.at.isoformat(), "lat": repr(r.lat), "lon": repr(r.lon),
+                **_marking(READS_HANDLING),
+            }
+            for r in ch.reads
+        ]  # fmt: skip
+    raise ValueError(f"{file!r} is not one of chapter 12's files: {CHAPTER_12_FILES}")
+
+
+def output_name(file: str) -> str:
+    return f"{INCOMING}/{file}"
+
+
+def write_chapter_12(plan: Plan, out_dir: Path) -> list[tuple[str, int, int, str]]:
+    """Writes the three files under `out_dir/incoming/` (the demo profile only), and answers each
+    as (name, rows, bytes, SHA-256). A second call rewrites them byte for byte."""
+    if plan.profile != "demo":
+        return []
+    ch = build_chapter_12(plan)
+    out = []
+    for file in CHAPTER_12_FILES:
+        rows = rows_of(plan, ch, file)
+        path = out_dir / output_name(file)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=HEADERS[file], lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows)
+        data = path.read_bytes()
+        out.append((output_name(file), len(rows), len(data), hashlib.sha256(data).hexdigest()))
+    return out
+
+
 __all__ = [
     "CAMERAS",
+    "CHAPTER_12_FILES",
     "CLEAR",
     "GUIDE_BOUNDARY",
     "NEAR_FIGURES",
@@ -570,4 +690,6 @@ __all__ = [
     "build_chapter_12",
     "inside",
     "near_incidents",
+    "rows_of",
+    "write_chapter_12",
 ]

@@ -73,10 +73,10 @@ async def _load(graph: MergingGraph, file: str, rows: list[dict[str, str]], stor
 
 @pytest.fixture(scope="module")
 async def world(tmp_path_factory: pytest.TempPathFactory) -> Any:
-    """What chapter 12 finds by reference first: Pryce, from his report's row, and the keeper's
-    number with the PIN account that calls it, from the calls file; then the three files. Loaded
-    once for the module (25,000 reads), so it stages in a folder of its own, as `local_staging`
-    does for each test."""
+    """The seed's own loads that chapter 12 finds by reference, in the seed's order: the estate,
+    the prisoners, Pryce's report row, and the calls to the keeper's number (which make the number
+    and the PIN account that calls it); then chapter 12's three files. Loaded once for the module
+    (25,000 reads), so it stages in a folder of its own, as `local_staging` does for each test."""
     root = tmp_path_factory.mktemp("staging")
     patch = pytest.MonkeyPatch()
     patch.setattr(staging, "filesystem", lambda config: LocalStore(root))
@@ -90,9 +90,11 @@ async def _world() -> Any:
     graph, store = MergingGraph(DATASET_ONTOLOGY), KeyStore()
     pryce = [r for r in rows_of("pid_intel_reports.csv") if "QQ240404C" in r.values()]
     assert pryce, "Pryce's report row"
-    await _load(graph, "pid_intel_reports.csv", pryce, store)
     number = PLAN.entity(c12.KEEPER_NUMBER).properties["value_normalised"]
     calls = [r for r in rows_of("pid_pin_calls.csv") if msisdn(r["called_number"]) == number]
+    for file in ("pid_establishment_plan.csv", "pid_nomis_prisoners.csv"):
+        await _load(graph, file, list(rows_of(file)), store)
+    await _load(graph, "pid_intel_reports.csv", pryce, store)
     await _load(graph, "pid_pin_calls.csv", calls, store)
     before = {n.id for n in graph.live_nodes.values()}
     out = {}
@@ -164,8 +166,13 @@ async def test_chapter_12_loads_public_and_leaves_pryces_own_marking(world: Any)
             assert e.handling.classification == "PUBLIC", e.type
     _report, events = out[READS]
     assert {e.handling.classification for e in events} == {"PUBLIC"}
-    for kind in ("Vehicle", "Location"):
-        assert {n.handling.classification for n in _nodes(graph, kind)} == {"PUBLIC"}
+    assert {n.handling.classification for n in _nodes(graph, "Vehicle")} == {"PUBLIC"}
+    cameras = {c.ref for c in c12.CAMERAS}
+    marks = {
+        n.properties.get("site_ref"): n.handling.classification for n in _nodes(graph, "Location")
+    }
+    assert {marks[ref] for ref in cameras} == {"PUBLIC"}
+    assert "OFFICIAL" in {m for ref, m in marks.items() if ref not in cameras}, "the estate's own"
     (pryce,) = [n for n in _nodes(graph, "Person") if n.properties.get("nino") == "QQ240404C"]
     assert pryce.id in before and pryce.handling.classification == "OFFICIAL"
 
