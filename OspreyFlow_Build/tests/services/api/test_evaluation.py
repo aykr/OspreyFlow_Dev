@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, date, datetime
+from typing import Any
 
 import pytest
 from services.api.alerts import AlertStore
@@ -22,6 +23,8 @@ from services.api.evaluation import (
     LOCK_TTL_SECONDS,
     evaluate_hotlists_for_entry,
     evaluate_monitors_for_entry,
+    forget_monitor_signatures,
+    match_monitor_guarded,
 )
 from services.api.hotlists import HotlistStore
 from services.api.monitors import MonitorStore
@@ -1157,3 +1160,93 @@ async def test_a_monitor_matches_only_within_its_dataset(
         (alert,) = [a for a in alerts if a.rule_id == f"monitor:{monitor.id}"]
         assert alert.dataset_id == "fixture-corp"
         assert set(alert.referent_node_ids) == {mine_person.id, mine_phone.id}
+
+
+# ---- R28: a watch whose match goes away and comes back alerts again (the owner's ruling, 3 December 2026) -----------
+# Batch 4's three named cases (`2026-12-02_2240_batch4-ready.md`). The same link withdrawn and restored keeps its id, so the
+# returning match hashes as the first: the signature alone silenced it. `test_monitor_signature.py` holds the same offline.
+
+
+async def _watched_pair(graph: Any, pattern_store: PatternStore, monitor_store: MonitorStore, name: str) -> tuple[Any, str]:
+    saved = await pattern_store.save(OWNER, pattern_id=None, name=name, definition=_pattern())
+    monitor = await monitor_store.create(OWNER, pattern_id=saved.pattern_id)
+    tx = await graph.begin_transaction()
+    (person_id, endpoint_id) = await graph.upsert_nodes(
+        [
+            _person_write("Returnfixture", owning_unit=OWNER.org_unit),
+            _endpoint_write(f"+44-{uuid.uuid4().hex[:8]}", owning_unit=OWNER.org_unit),
+        ],
+        tx,
+    )
+    await graph.commit_transaction(tx)
+    tx = await graph.begin_transaction()
+    (edge_id,) = await graph.upsert_edges([_uses_edge(person_id, endpoint_id, owning_unit=OWNER.org_unit)], tx)
+    await graph.commit_transaction(tx)
+    return monitor, edge_id
+
+
+async def _take_away(graph: Any, edge_id: str, load_id: str) -> None:
+    tx = await graph.begin_transaction()
+    await graph.withdraw_elements([], [edge_id], load_id, tx)
+    await graph.commit_transaction(tx)
+
+
+async def _bring_back(graph: Any, load_id: str) -> None:
+    tx = await graph.begin_transaction()
+    await graph.restore_withdrawn(load_id, tx)
+    await graph.commit_transaction(tx)
+
+
+def _mine(alerts: list[Any], monitor: Any) -> list[Any]:
+    return [a for a in alerts if a.rule_id == f"monitor:{monitor.id}"]
+
+
+async def test_a_monitor_alerts_again_when_a_match_returns_after_it_went_away(
+    monitor_store, pattern_store, alert_store, audit, valkey
+) -> None:
+    """Match, take the link away (judged: no match), bring the same link back: one alert again."""
+    async with arcadedb_adapter(load_default_ontology(), load_uk_le_scheme()) as graph:
+        monitor, edge_id = await _watched_pair(graph, pattern_store, monitor_store, "R28 returns")
+        kwargs = dict(graph=graph, monitor_store=monitor_store, pattern_store=pattern_store, alert_store=alert_store,
+                      audit=audit, valkey=valkey, principal_for_owner=_principal_for)  # fmt: skip
+        assert len(_mine(await evaluate_monitors_for_entry(_entry([]), **kwargs), monitor)) == 1
+        load_id = f"r28-{uuid.uuid4().hex[:8]}"
+        await _take_away(graph, edge_id, load_id)
+        assert _mine(await evaluate_monitors_for_entry(_entry([]), **kwargs), monitor) == []
+        await _bring_back(graph, load_id)
+        assert len(_mine(await evaluate_monitors_for_entry(_entry([]), **kwargs), monitor)) == 1, (
+            "the returning match was silenced by the signature of the one before it went away"
+        )
+
+
+async def test_a_reverted_and_reloaded_load_raises_its_watch_alert_again(
+    monitor_store, pattern_store, alert_store, audit, valkey
+) -> None:
+    """A revert takes the match away and a reload brings it back with no evaluation between: the revert's own clearing
+    (`forget_monitor_signatures`, which `scripts/revert_load.py`'s `build_revert_deps` calls) lets it alert again."""
+    async with arcadedb_adapter(load_default_ontology(), load_uk_le_scheme()) as graph:
+        monitor, edge_id = await _watched_pair(graph, pattern_store, monitor_store, "R28 reverted")
+        kwargs = dict(graph=graph, monitor_store=monitor_store, pattern_store=pattern_store, alert_store=alert_store,
+                      audit=audit, valkey=valkey, principal_for_owner=_principal_for)  # fmt: skip
+        assert len(_mine(await evaluate_monitors_for_entry(_entry([]), **kwargs), monitor)) == 1
+        load_id = f"r28-{uuid.uuid4().hex[:8]}"
+        await _take_away(graph, edge_id, load_id)
+        assert await forget_monitor_signatures(valkey) >= 1  # the revert's step
+        await _bring_back(graph, load_id)
+        assert len(_mine(await evaluate_monitors_for_entry(_entry([]), **kwargs), monitor)) == 1
+
+
+async def test_a_scheduled_run_after_a_loads_alert_is_judged_by_the_same_signature(
+    monitor_store, pattern_store, alert_store, audit, valkey
+) -> None:
+    """A load's evaluation and the watch's own schedule share one signature (`monitor_schedule.py`): an unchanged match
+    raised by the load is not raised again by the scheduled run."""
+    async with arcadedb_adapter(load_default_ontology(), load_uk_le_scheme()) as graph:
+        monitor, _ = await _watched_pair(graph, pattern_store, monitor_store, "R28 scheduled")
+        kwargs = dict(graph=graph, monitor_store=monitor_store, pattern_store=pattern_store, alert_store=alert_store,
+                      audit=audit, valkey=valkey)  # fmt: skip
+        assert len(_mine(await evaluate_monitors_for_entry(_entry([]), principal_for_owner=_principal_for, **kwargs),
+                         monitor)) == 1  # fmt: skip
+        scheduled = await match_monitor_guarded(monitor, OWNER, investigation_id=None, **kwargs)
+        assert _mine(scheduled, monitor) == []
+

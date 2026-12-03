@@ -252,11 +252,14 @@ def test_the_script_reaches_the_working_sets_the_history_and_the_caches_directly
     (ADR-127 Amendment 23: factored out, not copied)."""
     import inspect
 
-    source = inspect.getsource(script.build_revert_deps)
+    # The cache clear is `_after_a_revert`'s, which also forgets the watches' signatures (R28, 3 December 2026).
+    source = inspect.getsource(script.build_revert_deps) + inspect.getsource(script._after_a_revert)
     for needed in (
         "ValkeyWorkingSetStore",
         "WorkingSetReverter",
         "invalidate_every_cache",
+        "forget_monitor_signatures",
+        "_after_a_revert(",
     ):
         assert needed in source, needed
     assert "working_sets=" in source and "invalidate_caches=" in source

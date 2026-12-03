@@ -148,3 +148,38 @@ async def test_the_stream_stays_near_its_cap_however_many_entries_are_published(
     last = await writer.publish("manual_assertion", edge_ids=[new_id()])
     assert last is not None
     assert last.entry_id in {e.entry_id for e in await writer.read_since()}
+
+
+# ---- R46: the live stream's subscription outlasts the client's 5-second read timeout (3 December 2026) --------------
+
+
+async def test_a_subscription_on_the_subscription_client_waits_past_five_quiet_seconds_and_still_delivers() -> None:
+    """Against a real Valkey: a subscription of the stream's own client (`ValkeyConfig.subscription_kwargs`) waits through 6
+    quiet seconds, where the ordinary client's read gives up at 5, and then delivers what is published."""
+    import asyncio
+
+    cfg = ValkeyConfig.from_env()
+    listening = Valkey(**cfg.subscription_kwargs())
+    publishing = Valkey(**cfg.client_kwargs())
+    channel = f"test:r46:{uuid.uuid4().hex}"
+    pubsub = listening.pubsub()
+    await pubsub.subscribe(channel)
+    got: list[bytes] = []
+
+    async def listen() -> None:
+        async for message in pubsub.listen():
+            if message["type"] == "message":
+                got.append(message["data"])
+                return
+
+    try:
+        task = asyncio.create_task(listen())
+        await asyncio.sleep(6)
+        assert not task.done(), f"the subscription ended on a quiet channel: {task.exception() if task.done() else ''}"
+        await publishing.publish(channel, b"after six quiet seconds")
+        await asyncio.wait_for(task, timeout=5)
+        assert got == [b"after six quiet seconds"]
+    finally:
+        await pubsub.aclose()
+        await listening.aclose()
+        await publishing.aclose()

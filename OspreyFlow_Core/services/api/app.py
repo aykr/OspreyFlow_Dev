@@ -1435,6 +1435,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.graph = graph
     app.state.ontology = ontology
     app.state.valkey = valkey
+    # R46: the live stream's subscriptions, on a client with no read timeout.
+    app.state.valkey_subscriptions = resources.valkey_subscriptions
     # ADR-100 Amendment 3: the Explore panel's figures, kept per access class, cleared on a write
     # (the hook is on the graph, in `build_run_resources`).
     app.state.explore_cache = resources.explore_cache
@@ -23331,7 +23333,10 @@ async def stream(websocket: WebSocket, investigation_id: str) -> None:
     state = _SocketState(admitted=_admission(websocket.app, raw, investigation_id))
     await _send_all(websocket, state, initial_deltas)
 
-    pubsub = valkey.pubsub()
+    # R46 (the owner, 3 December 2026): the subscription waits on a quiet case for as long as the
+    # socket stands, so it is the subscription client's, whose reads have no 5-second timeout.
+    subscriber = getattr(websocket.app.state, "valkey_subscriptions", None) or valkey
+    pubsub = subscriber.pubsub()
     channel = notify_channel(investigation_id)
     await pubsub.subscribe(channel)
     try:

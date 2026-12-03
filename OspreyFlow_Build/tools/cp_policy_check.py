@@ -276,6 +276,9 @@ WHOLE_SECRET_ALLOWED = frozenset({"api", "worker", "report-sync"})
 NAMED_SECRET_ALLOWED: dict[str, frozenset[str]] = {
     "arcadedb": frozenset({"OSPREY_ARCADEDB_CLUSTER_TOKEN", "OSPREY_ARCADEDB_PASSWORD"}),
     "clickhouse": frozenset({"OSPREY_CLICKHOUSE_PASSWORD"}),
+    # The page service, every deployment's front end since 0.7.5 (P1): its own session secret alone
+    # (`harness/pages_service.py`). Its client secret is the realm's (REALM_SECRETS) and is not ours to give.
+    "pages": frozenset({"OSPREY_PAGES_SESSION_SECRET"}),
     # P9's backup (ADR-148 Amendment 7): ArcadeDB's password, to ask ArcadeDB for its backup. Its
     # other pods (the claims' runs, the restores) call ArcadeDB never and hold no key of ours.
     "backup": frozenset({"ARCADEDB_ROOT_PASSWORD"}),

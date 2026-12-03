@@ -10,7 +10,7 @@
  * throughout (rule 9).
  */
 import { createServer, request as forward } from "node:http";
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 
@@ -136,6 +136,16 @@ export interface LiveServer {
   resolution: { stored: number | null };
   /** The ask fixture's calls (`askConduit.ts`, slice GA1e), when the case gave it a world: the conversation and an answer's add. */
   askCalls: AskConduit["calls"];
+}
+
+/**
+ * A forward to an inner fixture the browser gave up on (a page left mid-request: a save's reload aborts what is in flight). A real
+ * proxy answers 502 and goes on; with no listener the request's "error" (ECONNRESET, at connect or at read) was thrown in this test
+ * process and failed the case it happened in (IK6, CI run 47090313947). The answer, if any can still be sent, is 502.
+ */
+function dropped(res: ServerResponse): void {
+  if (!res.headersSent) res.writeHead(502);
+  res.end();
 }
 
 export async function withLive(
@@ -274,6 +284,7 @@ export async function withLive(
         res.writeHead(answer.statusCode ?? 502, answer.headers);
         answer.pipe(res);
       });
+      onward.on("error", () => dropped(res));
       req.pipe(onward);
       return;
     }
@@ -293,6 +304,7 @@ export async function withLive(
         res.writeHead(answer.statusCode ?? 502, answer.headers);
         answer.pipe(res);
       });
+      onward.on("error", () => dropped(res));
       req.pipe(onward);
       return;
     }
@@ -329,7 +341,8 @@ export async function withLive(
       res.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(res);
     });
-    req.pipe(onward);
+    onward.on("error", () => dropped(res));
+      req.pipe(onward);
   });
   front.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     const header = String(req.headers["authorization"] ?? "");
@@ -346,6 +359,9 @@ export async function withLive(
     wss.handleUpgrade(req, socket, head, (ws) => {
       const stream: Stream = { socket: ws, bearer: token, sent: [] };
       state.streams.push(stream);
+      // A browser that leaves the page (a save's reload) resets its socket; ws then emits "error", which with no listener is
+      // thrown in this test process and fails the case though the page did nothing wrong (IK6 in CI run 47090313947).
+      ws.on("error", () => undefined);
       ws.on("message", (data) => {
         const text = data.toString("utf8");
         stream.sent.push(text);

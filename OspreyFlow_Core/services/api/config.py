@@ -36,6 +36,11 @@ def _env_float(name: str, default: float) -> float:
 DEFAULT_ANALYTICS_DB_PATH = "../OspreyFlow_Data/_local-runtime/analytics.duckdb"
 
 
+#: How often the subscription client pings Valkey on an otherwise quiet connection, in seconds, so a
+#: dead connection is found though no read times out (R46).
+SUBSCRIPTION_HEALTH_CHECK_SECONDS = 30
+
+
 @dataclass(frozen=True)
 class ValkeyConfig:
     """The deployment's own Valkey, or a cloud's managed one (`05_DEPLOYMENT.md` §3b), reached with
@@ -65,6 +70,19 @@ class ValkeyConfig:
         if self.tls:
             kwargs["ssl"] = True
         return kwargs
+
+    def subscription_kwargs(self) -> dict[str, Any]:
+        """What the Conduit's client for subscriptions opens Valkey with: the same, with no read
+        timeout and a health check (R46, the owner, 3 December 2026). The library reads with a
+        5-second timeout by default (`valkey` 6.2.0), and a subscription waits on a quiet channel
+        for as long as a live graph stands open: under that timeout every stream ended 5 seconds
+        after its snapshot. The health check (a ping every 30 seconds) still finds a dead
+        connection."""
+        return {
+            **self.client_kwargs(),
+            "socket_timeout": None,
+            "health_check_interval": SUBSCRIPTION_HEALTH_CHECK_SECONDS,
+        }
 
     @property
     def url(self) -> str:

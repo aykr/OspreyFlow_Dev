@@ -106,7 +106,7 @@ ONTOLOGY = SimpleNamespace(entity_types=[], edge_types=[])
 GRAPH = _Graph()
 CONFIG = SimpleNamespace(
     postgres=SimpleNamespace(dsn="postgres://nowhere"),
-    valkey=SimpleNamespace(client_kwargs=lambda: {}),
+    valkey=SimpleNamespace(client_kwargs=lambda: {}, subscription_kwargs=lambda: {}),
     analytics_engine="duckdb",
     analytics_db_path="nowhere.duckdb",
 )
@@ -228,6 +228,7 @@ async def test_closing_closes_everything_the_builder_opened(fakes: _Graph) -> No
         resources.board_items,
         resources.sources,
         resources.valkey,
+        resources.valkey_subscriptions,  # R46: the stream's own client
         resources.arcadedb_client,
         resources.principal_resolver,
     ]

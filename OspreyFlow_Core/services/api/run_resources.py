@@ -137,6 +137,9 @@ class RunResources:
     #: B1 (ADR-140 Amendment 24, draft, decision 6): the graph's dataset types, told of a *Make
     #: live* and of each run's dataset.
     dataset_types: DatasetTypesGraph | None = None
+    #: R46: the client the live stream subscribes on, with no read timeout (`subscription_kwargs`).
+    #: `None` only where a caller builds resources by hand; the stream then falls back to `valkey`.
+    valkey_subscriptions: Valkey | None = None
 
     @property
     def watch_reach(self) -> DatasetReach:
@@ -212,6 +215,8 @@ class RunResources:
         """Closes everything `build_run_resources` opened."""
         await self.arcadedb_client.aclose()
         await self.valkey.aclose()
+        if self.valkey_subscriptions is not None:
+            await self.valkey_subscriptions.aclose()
         await self.audit.close()
         await self.patterns_store.close()
         await self.hotlists_store.close()
@@ -253,6 +258,9 @@ async def build_run_resources(config: ApiConfig) -> RunResources:
     await graph.apply_schema(ontology)
 
     valkey = Valkey(**config.valkey.client_kwargs())
+    # R46: subscriptions wait on a quiet channel for as long as a live graph is open; they get a
+    # client of their own with no read timeout, so the ordinary client keeps its 5 seconds.
+    valkey_subscriptions = Valkey(**config.valkey.subscription_kwargs())
     audit = await AuditWriter.connect(config.postgres.dsn)
     patterns_store = await PatternStore.connect(config.postgres.dsn)
     hotlists_store = await HotlistStore.connect(config.postgres.dsn)
@@ -342,6 +350,7 @@ async def build_run_resources(config: ApiConfig) -> RunResources:
         arcadedb_client=arcadedb_client,
         graph=graph,
         valkey=valkey,
+        valkey_subscriptions=valkey_subscriptions,
         audit=audit,
         patterns_store=patterns_store,
         hotlists_store=hotlists_store,
