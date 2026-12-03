@@ -19,6 +19,8 @@ What each test guards, and what a mistake would do:
   `test_chapter_12s_data_is_public_and_the_plan_keeps_its_own_marking`;
 - a read or link of the pickup left in the local unit while the pickup is regional —
   `test_every_link_and_read_takes_the_regional_unit_when_either_end_has_it`;
+- a plate out of the owner's form (R36), in an item or either file —
+  `test_every_plate_made_is_in_the_owners_form_in_every_file`;
 - R38: chapter 12 loads after chapter 11 and moves nothing before it —
   `test_chapter_12_adds_and_changes_nothing_of_the_plan`.
 """
@@ -30,6 +32,7 @@ import math
 import re
 from collections import Counter
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -37,10 +40,11 @@ from demo_fixtures import pid_chapter12 as c12
 from demo_fixtures import pid_plan
 
 ROADS = {"A338 Salisbury Road", "Priory Road", "North Standen Road", "A4 Bath Road"}
-#: The UK shape since September 2001, with "ZZ" for the area (R36), an age identifier in use by
-#: 30 April 2026 (02 to 26 for March, 51 to 75 for September), and three letters with none of I, Q
-#: and Z. The lane's report says what of the DVLA's rules this rests on.
-PLATE = re.compile(r"^ZZ(0[2-9]|1\d|2[0-6]|5[1-9]|6\d|7[0-5]) [A-HJ-PR-Y]{3}$")
+#: Every demo plate, as the owner set it on 3 December 2026 from the adviser's reading of the DVLA's
+#: published rules (leaflet INF104: I, Q and Z are never used in a memory tag, Z only as a random
+#: letter; the three random letters never use I or Q): "ZZ", a real age identifier (02 to 26, or
+#: 51 to 76), a space, then three letters with no I and no Q (R36).
+PLATE = re.compile(r"^ZZ(0[2-9]|1\d|2[0-6]|5[1-9]|6\d|7[0-6]) [A-HJ-PR-Z]{3}$")
 START = datetime(2026, 3, 1, tzinfo=UTC)
 END = datetime(2026, 5, 1, tzinfo=UTC)
 
@@ -105,11 +109,58 @@ def test_the_vehicles_are_400_to_600_and_three_story_vehicles_with_zz_plates(
     assert 400 <= len(vehicles) - 3 <= 600
     plates = [str(v.properties["vrm"]) for v in vehicles]
     assert len(set(plates)) == len(plates), "every plate once"
-    for plate in plates:
-        assert PLATE.match(plate), plate
-    # Shown able to fail: a real area code, Q in the letters, and an age identifier not yet issued.
-    for bad in ("AB26 XYZ", "ZZ26 QXA", "ZZ76 ABC", "ZZ00 ABC"):
-        assert not PLATE.match(bad), bad
+    assert len(set(plates)) == len(plates)
+
+
+def _plates_breaking_the_form(plan: pid_plan.Plan, ch: c12.Chapter12) -> set[tuple[str, str]]:
+    """Every plate chapter 12 makes, wherever it goes (the vehicle items, the vehicles file and
+    the reads file), that is not in the owner's form, with where it was found."""
+    found = {("item", str(e.properties["vrm"])) for e in ch.entities if e.entity_type == "Vehicle"}
+    for file in (c12.VEHICLES_FILE, c12.READS_FILE):
+        found |= {(file, row["vrm"]) for row in c12.rows_of(plan, ch, file)}
+    return {(where, plate) for where, plate in found if not PLATE.match(plate)}
+
+
+def _with_plate(ch: c12.Chapter12, key: str, plate: str) -> c12.Chapter12:
+    entities = tuple(
+        dataclasses.replace(e, properties={**e.properties, "vrm": plate}) if e.key == key else e
+        for e in ch.entities
+    )
+    return dataclasses.replace(ch, entities=entities)
+
+
+def test_every_plate_made_is_in_the_owners_form_in_every_file(
+    plan: pid_plan.Plan, ch: c12.Chapter12
+) -> None:
+    """R36, as the owner set it on 3 December from the DVLA's rules (`PLATE`): every plate the
+    generator makes, in the vehicle items, `pid_vehicles.csv` and `pid_anpr_reads.csv`, and every
+    plate the guide quotes, is "ZZ", an age identifier of 02 to 26 or 51 to 76, a space, and three
+    letters without I or Q."""
+    assert _plates_breaking_the_form(plan, ch) == set()
+    made = {str(e.properties["vrm"]) for e in ch.entities if e.entity_type == "Vehicle"}
+    guide = (Path(__file__).parents[3] / "OspreyFlow_Core" / "DEMO_GUIDE.md").read_text()
+    quoted = set(re.findall(r"\bZZ\d\d ?[A-Z]{3}\b", guide))
+    assert quoted and quoted <= made, quoted - made
+    # Shown able to fail: a plate breaking each part of the form, planted on the pickup (a vehicle
+    # with reads) as the generator's own property, found in the item and in both files.
+    for bad in (
+        "AB22 TXS",  # a memory tag other than ZZ
+        "ZY22 TXS",
+        "ZZ01 TXS",  # an age outside both ranges
+        "ZZ27 TXS",
+        "ZZ50 TXS",
+        "ZZ77 TXS",
+        "ZZ22 TIS",  # an I among the three letters
+        "ZZ22 QXS",  # a Q among them
+        "ZZ22TXS",  # no space
+    ):
+        planted = _with_plate(ch, c12.WEAKER, bad)
+        assert _plates_breaking_the_form(plan, planted) == {
+            ("item", bad), (c12.VEHICLES_FILE, bad), (c12.READS_FILE, bad),
+        }, bad  # fmt: skip
+    # The form's edges are in it: Z among the letters, and the ages 02, 26, 51 and 76.
+    for good in ("ZZ02 ZZZ", "ZZ26 ABC", "ZZ51 XYZ", "ZZ76 HJK"):
+        assert PLATE.match(good), good
 
 
 def test_the_reads_are_20000_to_30000_in_the_window_each_at_its_camera(ch: c12.Chapter12) -> None:
