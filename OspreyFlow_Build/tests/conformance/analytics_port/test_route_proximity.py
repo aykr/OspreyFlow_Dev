@@ -53,12 +53,8 @@ from tests.services.api.test_link_events import _Cases
 pytestmark = pytest.mark.parametrize("factory", ANALYTICS_PORT_ADAPTERS, ids=str)
 
 CASE = "inv-1"
-ANALYST = Principal(
-    id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"]
-)
-CLEARED = Principal(
-    id="analyst-2", clearance="SECRET", org_unit="unit-1", roles=["analyst"]
-)
+ANALYST = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
+CLEARED = Principal(id="analyst-2", clearance="SECRET", org_unit="unit-1", roles=["analyst"])
 NEAR, TOGETHER = "/v1/analytics/near-incidents", "/v1/analytics/seen-together"
 #: Sunday 8 March 2026, 07:48 UTC; arbitrary coordinates, no real place meant.
 T0 = datetime(2026, 3, 8, 7, 48, tzinfo=UTC)
@@ -112,9 +108,7 @@ class _Audit:
 
 
 class _WorkingSet:
-    async def current_membership(
-        self, investigation_id: str
-    ) -> tuple[list[Any], list[Any]]:
+    async def current_membership(self, investigation_id: str) -> tuple[list[Any], list[Any]]:
         return [], []
 
 
@@ -149,9 +143,7 @@ async def _route(
         app.dependency_overrides[get_working_set] = lambda: _WorkingSet()
         try:
             transport = httpx.ASGITransport(app=app)
-            async with httpx.AsyncClient(
-                transport=transport, base_url="http://conduit"
-            ) as client:
+            async with httpx.AsyncClient(transport=transport, base_url="http://conduit") as client:
                 yield client, audit, counting
         finally:
             app.dependency_overrides.clear()
@@ -192,17 +184,13 @@ async def test_the_route_reads_as_the_person(factory: AnalyticsAdapterFactory) -
         _read("van", day3),
         _read("pickup", T0 - timedelta(minutes=3), classification="SECRET"),
     ]
-    without = [
-        hidden[3]
-    ]  # the one visible read among them, near only the hidden incident
+    without = [hidden[3]]  # the one visible read among them, near only the hidden incident
     for route, body in ((NEAR, _near_body()), (TOGETHER, _together_body())):
         seen = await _post(factory, [*story, *hidden], route, body)
         alone = await _post(factory, [*story, *without], route, body)
         assert seen.status_code == 200, seen.text
         assert seen.json() == alone.json()
-        cleared = await _post(
-            factory, [*story, *hidden], route, body, principal=CLEARED
-        )
+        cleared = await _post(factory, [*story, *hidden], route, body, principal=CLEARED)
         assert cleared.json() != seen.json()
     near = (await _post(factory, [*story, *hidden], NEAR, _near_body())).json()
     assert near["state"] == "inferred" and near["tolerance_minutes"] == 15
@@ -212,9 +200,7 @@ async def test_the_route_reads_as_the_person(factory: AnalyticsAdapterFactory) -
         ("pickup", 1, 1),
     ]
     assert "hidden-car" not in str(near) and "inc-hidden" not in str(near)
-    together = (
-        await _post(factory, [*story, *hidden], TOGETHER, _together_body())
-    ).json()
+    together = (await _post(factory, [*story, *hidden], TOGETHER, _together_body())).json()
     assert together["total"] == 1 and together["state"] == "inferred"
 
 
@@ -232,9 +218,7 @@ async def test_a_reader_cleared_for_the_incidents_but_not_the_reads(
     assert (near["incidents"], near["total"], near["subjects"]) == (2, 0, [])
     together = (await _post(factory, events, TOGETHER, _together_body())).json()
     assert (together["total"], together["together"]) == (0, [])
-    cleared = (
-        await _post(factory, events, NEAR, _near_body(), principal=CLEARED)
-    ).json()
+    cleared = (await _post(factory, events, NEAR, _near_body(), principal=CLEARED)).json()
     assert cleared["total"] == 2
 
 
@@ -242,22 +226,33 @@ async def test_a_reader_cleared_for_the_incidents_but_not_the_reads(
 async def test_a_case_the_person_cannot_see_answers_not_found_and_reads_nothing(
     factory: AnalyticsAdapterFactory, route: str
 ) -> None:
-    body = (
-        _near_body("another-units-case")
-        if route == NEAR
-        else _together_body("another-units-case")
-    )
-    async with _route(factory, _story()) as (client, audit, counting):
-        response = await client.post(route, json=body)
-    assert response.status_code == 404
-    assert counting.asked == 0
-    assert [r["action"] for r in audit.records] == ["access_denied"]
+    """`branch-1` exists, holds events in the store, and the person holds no level on it: it answers
+    exactly as a case that does not exist, reads nothing, and is audited as a refusal."""
+
+    def body(case: str) -> dict[str, Any]:
+        return _near_body(case) if route == NEAR else _together_body(case)
+
+    in_the_hidden_case = [
+        _event(occurred_at=T0, edge_type="occurred_at", source_id="inc-h", target_id="yard",
+               edge_id="occ-h", investigation_scope="branch-1"),
+        _event(occurred_at=T0, edge_type="present_at", source_id="van", target_id="cam-east",
+               lat=10.05, lon=20.05, edge_id="pa-h", investigation_scope="branch-1"),
+        _event(occurred_at=T0, edge_type="present_at", source_id="pickup", target_id="cam-east",
+               lat=10.05, lon=20.05, edge_id="pa-h2", investigation_scope="branch-1"),
+    ]  # fmt: skip
+    answers = []
+    for case in ("branch-1", "no-such-case"):
+        async with _route(factory, [*_story(), *in_the_hidden_case]) as (client, audit, counting):
+            response = await client.post(route, json=body(case))
+        assert response.status_code == 404
+        assert counting.asked == 0
+        assert [r["action"] for r in audit.records] == ["access_denied"]
+        answers.append(response.json())
+    assert answers[0] == answers[1]
 
 
 @pytest.mark.parametrize("route", [NEAR, TOGETHER])
-async def test_an_inherited_sent_is_discarded(
-    factory: AnalyticsAdapterFactory, route: str
-) -> None:
+async def test_an_inherited_sent_is_discarded(factory: AnalyticsAdapterFactory, route: str) -> None:
     """ADR-144 Amendment 1: a case reads its own events alone, whatever `inherited` is sent."""
     other = [
         _event(
@@ -270,22 +265,28 @@ async def test_an_inherited_sent_is_discarded(
         ),
     ]  # fmt: skip
     inherited = {"scopes": ["other-case"], "edge_ids": ["pa-other", "pa-other-2"]}
-    events = [_incident(T0, "inc-1"), *other]
+    other.append(
+        _event(
+            occurred_at=T0, edge_type="occurred_at", source_id="inc-other", target_id="yard",
+            edge_id="occ-other", investigation_scope="other-case",
+        )
+    )  # fmt: skip
+    inherited["edge_ids"].append("occ-other")
+    events = [*other, _read("bike", T0)]
     base = _near_body() if route == NEAR else _together_body()
-    sent = {
-        key: dict(value) if isinstance(value, dict) else value
-        for key, value in base.items()
-    }
-    sent["sightings"]["inherited"] = inherited
+    sent = {key: dict(value) if isinstance(value, dict) else value for key, value in base.items()}
+    for key in ("incidents", "sightings"):
+        if key in sent:
+            sent[key]["inherited"] = inherited
     response = await _post(factory, events, route, sent)
     assert response.status_code == 200, response.text
     assert response.json()["total"] == 0
+    if route == NEAR:  # the other case's incident is not one of this case's
+        assert response.json()["incidents"] == 0
 
 
 @pytest.mark.parametrize("route", [NEAR, TOGETHER])
-async def test_each_read_is_audited(
-    factory: AnalyticsAdapterFactory, route: str
-) -> None:
+async def test_each_read_is_audited(factory: AnalyticsAdapterFactory, route: str) -> None:
     body = _near_body() if route == NEAR else _together_body()
     async with _route(factory, _story()) as (client, audit, _):
         response = await client.post(route, json=body)
@@ -305,9 +306,7 @@ async def test_the_tolerance_sent_is_the_one_used_and_echoed(
     events = [_incident(T0, "inc-1"), _read("van", T0 - timedelta(minutes=20))]
     default = (await _post(factory, events, NEAR, _near_body())).json()
     assert (default["tolerance_minutes"], default["total"]) == (15, 0)
-    wider = (
-        await _post(factory, events, NEAR, _near_body(tolerance_minutes=25))
-    ).json()
+    wider = (await _post(factory, events, NEAR, _near_body(tolerance_minutes=25))).json()
     assert (wider["tolerance_minutes"], wider["total"]) == (25, 1)
 
 
@@ -327,6 +326,21 @@ async def test_past_the_bound_the_route_refuses_in_words(
             "draw_a_smaller_boundary",
             "choose_fewer_incidents",
         ],
+    }
+
+
+async def test_seen_together_past_the_bound_offers_only_the_window(
+    factory: AnalyticsAdapterFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(proximity, "MAX_SIGHTINGS", 2)
+    response = await _post(factory, _story(), TOGETHER, _together_body())
+    assert response.status_code == 409
+    assert response.json() == {
+        "error": "limit_exceeded",
+        "cap_kind": "sightings",
+        "cap": 2,
+        "would_be": 3,
+        "options": ["narrow_the_window"],
     }
 
 

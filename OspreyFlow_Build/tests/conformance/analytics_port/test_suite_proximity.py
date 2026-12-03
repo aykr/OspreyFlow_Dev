@@ -505,3 +505,94 @@ async def test_seen_together_past_the_bound_is_refused(
     assert (refused.value.cap_kind, refused.value.would_be) == ("sightings", 3)
     hidden = _read("van", T0 + _minutes(2), classification="SECRET")
     assert (await _ask_together(factory, [*events, hidden])).total == 1
+
+
+# --- found in the lane's review, 3 December 2026 ---------------------------------------------------
+
+
+async def test_a_closed_boundary_leaves_out_the_notch_as_the_open_one_does(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    """The page sends its boundary closed. A closing corner must not turn the boundary into its
+    bounding box."""
+    ell = [
+        BoundaryCorner(lat=10.0, lon=20.0), BoundaryCorner(lat=10.0, lon=20.2),
+        BoundaryCorner(lat=10.1, lon=20.2), BoundaryCorner(lat=10.1, lon=20.1),
+        BoundaryCorner(lat=10.2, lon=20.1), BoundaryCorner(lat=10.2, lon=20.0),
+    ]  # fmt: skip
+    events = [
+        _incident(T0),
+        _read("in-the-ell", T0, where=(10.15, 20.05)),
+        _read("in-the-notch", T0, where=(10.15, 20.15)),
+    ]
+    for boundary in ([*ell, ell[0]], [ell[0], ell[1], ell[1], *ell[2:]]):
+        result = await _ask(factory, events, req=_near(boundary=boundary))
+        assert [s.node_id for s in result.subjects] == ["in-the-ell"]
+
+
+async def test_more_than_once_is_answered_by_the_store(factory: AnalyticsAdapterFactory) -> None:
+    day2 = T0 + timedelta(days=7)
+    events = [
+        _incident(T0, "inc-1"), _incident(day2, "inc-2"),
+        _read("van", T0), _read("van", day2), _read("pickup", T0),
+    ]  # fmt: skip
+    twice = await _ask(factory, events, req=_near(min_incidents=2))
+    assert _ranked(twice) == [("van", 2, 2)]
+    assert twice.total == 1
+    assert (await _ask(factory, events)).total == 2
+
+
+async def test_an_incident_is_an_event_so_one_with_two_events_counts_twice(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    """The contract written in `NearIncidentsRequest`: each event `incidents` admits is one
+    incident. An incident node linked to two yards at one time is two; the page narrows the filter
+    (one `edge_type`, chosen `event_ids`) when it means otherwise."""
+    second_yard = _event(
+        occurred_at=T0, edge_type="occurred_at", source_id="inc-1", target_id="yard-05",
+        edge_id="occ-inc-1-b",
+    )  # fmt: skip
+    result = await _ask(factory, [_incident(T0, "inc-1"), second_yard, _read("van", T0)])
+    assert result.incidents == 2
+    assert _ranked(result) == [("van", 2, 1)]
+
+
+@pytest.mark.parametrize(
+    "cap_kind,options",
+    [
+        ("incidents", ["narrow_the_window", "choose_fewer_incidents"]),
+        ("sightings", ["narrow_the_window", "draw_a_smaller_boundary", "choose_fewer_incidents"]),
+    ],
+)
+async def test_a_near_refusal_offers_only_what_would_answer_it(
+    factory: AnalyticsAdapterFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    cap_kind: str,
+    options: list[str],
+) -> None:
+    monkeypatch.setattr(
+        proximity, "MAX_INCIDENTS" if cap_kind == "incidents" else "MAX_SIGHTINGS", 0
+    )
+    with pytest.raises(ProximityLimitExceeded) as refused:
+        await _ask(factory, [_incident(T0), _read("van", T0)])
+    assert (refused.value.cap_kind, refused.value.options) == (cap_kind, options)
+
+
+async def test_seen_together_refusals_offer_only_what_would_answer_them(
+    factory: AnalyticsAdapterFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Seen together has no boundary and no incidents: only the window, and for too many pairs the
+    tolerance, can answer it."""
+    events = [_read("van", T0), _read("van", T0 + _minutes(1)), _read("pickup", T0)]
+    monkeypatch.setattr(proximity, "MAX_SIGHTINGS", 2)
+    with pytest.raises(ProximityLimitExceeded) as refused:
+        await _ask_together(factory, events)
+    assert (refused.value.cap_kind, refused.value.options) == ("sightings", ["narrow_the_window"])
+    monkeypatch.setattr(proximity, "MAX_SIGHTINGS", 200_000)
+    monkeypatch.setattr(proximity, "MAX_PAIRS", 1)
+    with pytest.raises(ProximityLimitExceeded) as refused:
+        await _ask_together(factory, events)
+    assert (refused.value.cap_kind, refused.value.cap, refused.value.would_be) == ("pairs", 1, 2)
+    assert refused.value.options == ["narrow_the_window", "choose_a_smaller_tolerance"]
+    monkeypatch.setattr(proximity, "MAX_PAIRS", 2)
+    assert (await _ask_together(factory, events)).total == 2

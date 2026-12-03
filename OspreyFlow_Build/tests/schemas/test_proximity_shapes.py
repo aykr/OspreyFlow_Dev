@@ -153,3 +153,36 @@ def test_the_shapes_are_generated_for_typescript() -> None:
         SeenTogetherResult,
     ):
         assert model in ALL_MODELS
+
+
+# --- found in review, 3 December 2026 ----------------------------------------------------------
+
+
+def test_a_closed_boundary_or_a_repeated_corner_is_taken_as_the_shape_it_draws() -> None:
+    """The page sends its boundary closed (the first corner again at the end), and a double press
+    repeats a corner. Neither is an edge: each is dropped, so the shape is the one drawn."""
+    closed = _near(boundary=[*SQUARE, SQUARE[0]])
+    assert [(c.lat, c.lon) for c in closed.boundary] == [(c["lat"], c["lon"]) for c in SQUARE]
+    doubled = _near(boundary=[SQUARE[0], SQUARE[1], SQUARE[1], SQUARE[2], SQUARE[3]])
+    assert len(doubled.boundary) == 4
+
+
+def test_a_boundary_of_fewer_than_three_different_corners_is_refused() -> None:
+    with pytest.raises(ValidationError, match="three different corners"):
+        _near(boundary=[SQUARE[0], SQUARE[1], SQUARE[0]])
+    with pytest.raises(ValidationError, match="three different corners"):
+        _near(boundary=[SQUARE[0], SQUARE[0], SQUARE[1], SQUARE[1]])
+
+
+def test_a_boundary_across_the_180th_meridian_is_refused_not_answered_wrongly() -> None:
+    with pytest.raises(ValidationError, match="180th meridian"):
+        _near(boundary=[{"lat": 0, "lon": 179}, {"lat": 0, "lon": -179}, {"lat": 1, "lon": -179}])
+
+
+def test_more_than_once_is_asked_for_not_filtered_by_the_page() -> None:
+    """The data design's step 2 asks for vehicles near "more than once": the Conduit answers it, so
+    the page never filters (the owner's ruling of 27 November 2026)."""
+    assert _near().min_incidents == 1
+    assert _near(min_incidents=2).min_incidents == 2
+    with pytest.raises(ValidationError):
+        _near(min_incidents=0)
