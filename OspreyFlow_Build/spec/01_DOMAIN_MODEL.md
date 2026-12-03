@@ -2319,8 +2319,11 @@ class NearIncidentsRequest(BaseModel):
     incidents: EventFilter            # each event admitted is one incident, at its occurred_at
     sightings: EventFilter            # each event admitted with a position is one read; its
                                       # source end is the subject ("present at", vehicle to camera)
-    boundary: list[BoundaryCorner]    # 3..500 corners; a read inside or on the edge counts
+    boundary: list[BoundaryCorner]    # 3..500 corners; a read inside or on the edge counts; a
+                                      # closing or doubled corner is dropped, three different
+                                      # corners must remain; one across the 180th meridian refused
     tolerance_minutes: int = 15       # 1..1440, the person's (R33)
+    min_incidents: int = 1            # "more than once" is 2: asked of the store, never the page
     offset: int = 0
     limit: int = 50                   # 1..200
     # both filters name one case
@@ -2343,7 +2346,7 @@ class NearIncidentsResult(BaseModel):
     state: Literal["inferred"] = "inferred"
     tolerance_minutes: int            # the one used, echoed for the page to show
     incidents: int                    # the incidents the reader may see
-    total: int                        # subjects near at least one
+    total: int                        # subjects near at least min_incidents
     subjects: list[NearSubject]       # most incidents, then most days, then node_id
 
 class SeenTogetherRequest(BaseModel):
@@ -2375,7 +2378,8 @@ the reads through the adapter's own event filter and access predicate, so a read
 reader may not see is never matched, counted or used to rank, and the answer equals the one over a
 store without it. The exact shape, the pairing and the ranking are one module both adapters share
 (`adapters/analytics_duckdb/proximity.py`). Past 10,000 incidents or 200,000 reads the reader may
-see, `ProximityLimitExceeded`: refused, never cut. A vehicle, person or camera hidden as an item,
+see, or 100,000 pairs seen together, `ProximityLimitExceeded`: refused, never cut, a 409 whose
+`options` are only those that would answer it (seen together has no boundary and no incidents). A vehicle, person or camera hidden as an item,
 reached through a read the reader may see, is security fix A1's (SE9m), whose end filter these reads
 go through. Tests: `tests/conformance/analytics_port/test_suite_proximity.py` and
 `test_route_proximity.py`, over both adapters.
