@@ -1,6 +1,6 @@
 """ADR-127 Amendment 23, "The registration": the Prison Intelligence Dataset is a shipped, seeded
-demo, so its generator code, its nineteen recipes and its connector layout travel in the artefact
-and the packaging gate must not refuse them. What would fail if it drifted:
+demo, so its generator code, its twenty-two recipes and its connector layout travel in the
+artefact and the packaging gate must not refuse them. What would fail if it drifted:
 
 - a PID module or recipe added to the folder and left out of the manifest, so the artefact would
   carry it unregistered (`test_the_manifest_lists_every_pid_module_and_recipe_and_nothing_else`);
@@ -38,7 +38,18 @@ def test_the_manifest_lists_every_pid_module_and_recipe_and_nothing_else() -> No
         for pattern in ("pid_*.py", "pid_*_recipe.yaml")
         for p in FIXTURES.glob(pattern)
     }
-    assert len(on_disk) == 6 + 19, "six modules and nineteen recipes (ADR-127 Amendment 41)"
+    # Six modules and nineteen recipes since ADR-127 Amendment 41; seven and twenty-two since
+    # chapter 12 (the owner's rulings R34 to R38 and R48 of 3 December 2026): its generator and its
+    # three recipes, the cameras, the vehicles and the number-plate reads.
+    assert len(on_disk) == 7 + 22, "seven modules and twenty-two recipes"
+    chapter_12 = {
+        f"packages/demo_fixtures/{name}"
+        for name in (
+            "pid_chapter12.py", "pid_anpr_cameras_recipe.yaml", "pid_vehicles_recipe.yaml",
+            "pid_anpr_reads_recipe.yaml",
+        )
+    }  # fmt: skip
+    assert chapter_12 <= listed, chapter_12 - listed
     assert listed == on_disk | {"connectors/pin-calls-csv.yaml"}
 
 

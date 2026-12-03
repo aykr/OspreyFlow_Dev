@@ -72,10 +72,15 @@ async def enter(rec: Recipe) -> Any:
     )  # fmt: skip
 
 
-def test_the_committed_recipes_are_the_nineteen_less_the_reports_recipe() -> None:
-    # Nineteen since ADR-127 Amendment 41 (R18 and R19, chapter 9's monitoring batches).
-    assert len(SEEDED) == 18 and "pid_report_incidents_recipe.yaml" in SEEDED
+def test_the_committed_recipes_are_the_twenty_two_less_the_reports_recipe() -> None:
+    # Nineteen since ADR-127 Amendment 41 (R18 and R19, chapter 9's monitoring batches); twenty-two
+    # since chapter 12 (the owner's rulings R34 to R38 and R48 of 3 December 2026: the cameras, the
+    # vehicles with their keepers, and the number-plate reads, each pinned to core version 18).
+    assert len(SEEDED) == 21 and "pid_report_incidents_recipe.yaml" in SEEDED
     assert {"pid_visit_bookings_recipe.yaml", "pid_pin_new_contacts_recipe.yaml"} <= set(SEEDED)
+    assert {
+        "pid_anpr_cameras_recipe.yaml", "pid_vehicles_recipe.yaml", "pid_anpr_reads_recipe.yaml",
+    } <= set(SEEDED)  # fmt: skip
 
 
 @pytest.mark.parametrize("name", SEEDED)
