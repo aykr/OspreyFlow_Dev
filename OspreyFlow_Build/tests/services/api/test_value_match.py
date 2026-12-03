@@ -1,10 +1,10 @@
 """Hotlists that take any value (R53, the owner's ruling of 3 December 2026; ADR-038 Amendment 1, drafted for the owner):
-`services/api/value_match.py`, the four ways a hotlist value is matched, and the linear-time engine a pattern runs on.
+`services/api/value_match.py`, the four ways a hotlist value is matched, and the engine a pattern runs on (RE2, the owner's ruling of 3 December 2026).
 
 Pure: no store, no graph. What a mistake would do, and the case that catches it:
 
 - a pattern that stalls a load (catastrophic backtracking): `test_a_pattern_that_stalls_a_backtracking_engine_runs_in_time`
-  and `test_the_work_grows_with_the_value_not_exponentially`, which count the engine's own steps;
+  and `test_the_work_grows_with_the_value_not_exponentially`;
 - the engine answering differently from Python's own `re` on a pattern both accept: `test_the_engine_agrees_with_re`;
 - a construct with no linear-time run accepted, or refused with no words: `test_a_construct_the_engine_cannot_run_is_refused_in_words`;
 - a pattern longer than the limit, or one that grows past the state limit, accepted: the two `_limit_` cases;
@@ -23,7 +23,6 @@ import pytest
 
 from services.api.value_match import (
     PATTERN_MAX_LENGTH,
-    STATE_LIMIT,
     ValueRefused,
     compile_pattern,
     value_matcher,
@@ -70,11 +69,12 @@ def test_a_pattern_that_stalls_a_backtracking_engine_runs_in_time() -> None:
 
 
 def test_the_work_grows_with_the_value_not_exponentially() -> None:
-    """The engine's own step count, not the clock: at most (value length + 1) times the program's size, for any value."""
+    """`(x+x+)+y` on a hundred thousand `x`s: exponential for a backtracking engine, a moment on RE2. (Until RE2, this case
+    read the in-tree engine's own step counter, which went with it.)"""
     compiled = compile_pattern(r"(x+x+)+y")
-    for n in (10, 100, 1_000):
-        compiled.search("x" * n)
-        assert compiled.last_steps <= (n + 1) * compiled.size * 4
+    started = time.monotonic()
+    assert compiled.search("x" * 100_000) is False
+    assert time.monotonic() - started < 10
 
 
 @pytest.mark.parametrize(
@@ -86,7 +86,6 @@ def test_the_work_grows_with_the_value_not_exponentially() -> None:
         (r"a(?!b)", "look"),
         (r"(?<=a)b", "look"),
         (r"(?<!a)b", "look"),
-        (r"(?i)abc", "flag"),
         (r"a*+", "possessive"),
         (r"(?>a)", "atomic"),
         (r"(abc", "bracket"),
@@ -113,12 +112,18 @@ def test_a_pattern_over_the_length_limit_is_refused() -> None:
     assert str(PATTERN_MAX_LENGTH) in refused.value.words
 
 
-def test_a_pattern_that_grows_past_the_state_limit_is_refused() -> None:
-    """A short pattern whose counted repeats would build a program past the limit (`(a{50}){50}`)."""
+def test_a_pattern_whose_counts_multiply_past_re2s_limit_is_refused() -> None:
+    """A short pattern whose counts multiply past RE2's 1000 (`(a{50}){50}`); one within it is taken."""
     with pytest.raises(ValueRefused) as refused:
         compile_pattern(r"(a{50}){50}")
     assert "too large" in refused.value.words
-    assert compile_pattern(r"a{10}").size <= STATE_LIMIT
+    assert compile_pattern(r"(a{10}){10}").search("a" * 100)
+
+
+def test_a_pattern_over_the_memory_budget_is_refused() -> None:
+    with pytest.raises(ValueRefused) as refused:
+        compile_pattern(r"\pN{1000}")
+    assert "memory" in refused.value.words
 
 
 def test_exact_compares_the_canonical_form() -> None:

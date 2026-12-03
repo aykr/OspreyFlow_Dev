@@ -4,7 +4,7 @@ version = "0.0.0"
 requires-python = ">=3.12"
 dependencies = [
     "pyarrow>=25.0.1",
-    "pydantic>=2.12",  # Field(exclude_if=...) (ADR-114 Amendment 41)
+    "pydantic>=2.12", # Field(exclude_if=...) (ADR-114 Amendment 41)
     "pyyaml>=6.0",
     "jsonschema>=4.23",
     "python-ulid>=3.0",
@@ -71,6 +71,10 @@ dependencies = [
     # dependencies: jmespath (MIT), python-dateutil and urllib3 (already here). S3 reads go through
     # pyarrow's own filesystem.
     "botocore>=1.43.114",
+    # R53 (the owner, 3 December 2026): a hotlist's regular expression runs on RE2, Google's
+    # linear-time engine (BSD-3-Clause), so no pattern can stall a load (`services/api/value_match.py`).
+    # Pinned exactly: the licence register's row P2 is held to this pin.
+    "google-re2==1.1.20251105",
 ]
 
 [dependency-groups]
