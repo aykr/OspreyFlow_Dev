@@ -81,7 +81,6 @@ from schemas.domain import (
 )
 from schemas.ingest import (
     HANDLING_BINDABLE,
-    VerifyRowOutcome,
     DeduplicateConfig,
     FieldBinding,
     LoadReport,
@@ -92,6 +91,7 @@ from schemas.ingest import (
     RejectionRecord,
     RowElements,
     UnmatchedRow,
+    VerifyRowOutcome,
 )
 from schemas.merge import aggregate_edge_writes, edge_write_key, merge_interval
 
@@ -447,7 +447,8 @@ async def _use_it_only_miss(
 def _held_outcome(
     staged_row: StagedRow, item: str, recipe: Recipe, ontology: OntologySchema
 ) -> VerifyRowOutcome:
-    """Slice 12: the "use it only" item a row would be held for, with the value it was looked for by."""
+    """Slice 12: the "use it only" item a row would be held for, with the value it was looked
+    for by."""
     for staged_entity in staged_row.entities:
         if staged_entity.ref != item:
             continue
@@ -458,7 +459,9 @@ def _held_outcome(
             own_text = (
                 resolved.content["value"] if holds_own_text(entity) and resolved.content else None
             )
-            key = _match_key(entity, _coerced_properties(entity, resolved.properties, ontology, own_text))
+            key = _match_key(
+                entity, _coerced_properties(entity, resolved.properties, ontology, own_text)
+            )
             value = None if key is None else str(key[2])
         return VerifyRowOutcome(
             row_index=staged_row.row_index, item=item, type=entity.type, outcome="held", value=value
@@ -2236,7 +2239,8 @@ class DryRunResult:
     #: IS4f: the rows a load would hold because a "use it only" item is not found, by item. Test
     #: holds nothing; it says what the load would.
     would_hold: dict[str, int] = field(default_factory=dict)
-    #: Slice 12: each item of the first `ROW_OUTCOME_ROWS` rows, found, created or held, and the rows they cover.
+    #: Slice 12: each item of the first `ROW_OUTCOME_ROWS` rows, found, created or held, and the
+    #: rows they cover.
     row_outcomes: list[VerifyRowOutcome] = field(default_factory=list)
     row_outcome_rows: int = 0
 
@@ -2267,8 +2271,9 @@ class _DryRunState:
     would_hold: dict[str, int] = field(default_factory=dict)
     #: Slice 12: the value the last entity was matched on, as `_dry_run_entity` keyed it.
     last_match: str | None = None
-    #: The row that would create each node the sample makes, so a later row's hit on it is told "made by row n", never "found"
-    #: (the 1b review, M1): `local_index` holds the store's found nodes and the sample's own made ones alike.
+    #: The row that would create each node the sample makes, so a later row's hit on it is told
+    #: "made by row n", never "found" (the 1b review, M1): `local_index` holds the store's found
+    #: nodes and the sample's own made ones alike.
     made_by: dict[NodeId, int] = field(default_factory=dict)
 
 
@@ -2587,7 +2592,8 @@ async def dry_run_recipe(
                 if made_here:
                     state.made_by[node_id] = staged_row.row_index
                 if told:
-                    # Created here; created by an earlier row of the sample (the store does not hold it either); or found.
+                    # Created here; created by an earlier row of the sample (the store does not hold
+                    # it either); or found.
                     made_by_row = None if made_here else state.made_by.get(node_id)
                     row_outcomes.append(
                         VerifyRowOutcome(

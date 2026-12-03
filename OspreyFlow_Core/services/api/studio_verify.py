@@ -315,7 +315,8 @@ async def run_verify(
     ]
 
     def _row_masked(row_index: int) -> bool:
-        # A row whose own marking this reader may not view, when the sample is to hand (a staged Test's is not).
+        # A row whose own marking this reader may not view, when the sample is to hand (a staged
+        # Test's is not).
         return not steps and 0 <= row_index < len(sampled) and rejected_row_unreadable(row_index)
 
     def rejected_row_unreadable(row_index: int) -> bool:
@@ -352,8 +353,9 @@ async def run_verify(
         rows_deduplicated=result.rows_deduplicated,
         rows_already_loaded=result.rows_already_loaded,
         would_hold=result.would_hold,
-        # Slice 12: the matched value as the nodes show it: shape-masked for a reader who may not clear the source, or where the
-        # item's own node is masked; a found node's value is the store's, which `find_node` let this reader see.
+        # Slice 12: the matched value as the nodes show it: shape-masked for a reader who may not
+        # clear the source, or where the item's own node is masked; a found node's value is the
+        # store's, which `find_node` let this reader see.
         row_outcomes=[
             o.model_copy(update={"value": _mask_value(o.value)})
             if o.value is not None and (values_masked or _row_masked(o.row_index))

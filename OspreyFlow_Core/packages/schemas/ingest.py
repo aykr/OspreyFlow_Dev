@@ -1521,13 +1521,15 @@ class VerifyEntityCount(BaseModel):
 
 
 class VerifyRowOutcome(BaseModel):
-    """One item of one row of Test's sample, as the load would meet it (batch 1 of 0.7.5, slice 12; the design of 16 November,
-    §5.5): `found` the store already holds it, as the person testing may read the store; `created` the load would make it;
-    `held` the row would be held, this item being "use it only" and not found. A node the person may not read is not found,
-    exactly as one that is not there (rule 3). `value` is the value it is matched on, shape-masked for a reader who may not clear
-    the row; `None` for an item matched on nothing. `made_by_row`: for a `created` item an earlier row of the same sample (or
-    this row) already made, that row's index: the load creates it once, there, and this row uses it; the store does not hold it,
-    so it is never `found` (batch 1b review, M1)."""
+    """One item of one row of Test's sample, as the load would meet it (batch 1 of 0.7.5, slice 12;
+    the design of 16 November, §5.5): `found` the store already holds it, as the person testing may
+    read the store; `created` the load would make it; `held` the row would be held, this item being
+    "use it only" and not found. A node the person may not read is not found, exactly as one that is
+    not there (rule 3). `value` is the value it is matched on, shape-masked for a reader who may not
+    clear the row; `None` for an item matched on nothing. `made_by_row`: for a `created` item an
+    earlier row of the same sample (or this row) already made, that row's index: the load creates it
+    once, there, and this row uses it; the store does not hold it, so it is never `found` (batch 1b
+    review, M1)."""
 
     row_index: int
     item: str
@@ -1577,9 +1579,9 @@ class VerifyReport(BaseModel):
     #: only" is not found, as the person testing reads the graph, by the item's `ref`. Test holds
     #: nothing: these are what a load would hold.
     would_hold: dict[str, int] = Field(default_factory=dict)
-    #: Batch 1 of 0.7.5, slice 12: each item of the first `row_outcome_rows` rows of the sample, found, created or held, in row
-    #: order. Never every row of a large sample, and never cut short without saying so: `row_outcome_rows` is how many rows it
-    #: covers, beside `rows_read`.
+    #: Batch 1 of 0.7.5, slice 12: each item of the first `row_outcome_rows` rows of the sample,
+    #: found, created or held, in row order. Never every row of a large sample, and never cut short
+    #: without saying so: `row_outcome_rows` is how many rows it covers, beside `rows_read`.
     row_outcomes: list[VerifyRowOutcome] = Field(default_factory=list)
     row_outcome_rows: int = 0
     #: §3's own sample-size rule ("10,000 rows or the whole file, whichever
