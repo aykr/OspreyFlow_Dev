@@ -249,6 +249,10 @@ def to_events(
             },
             investigation_scope=investigation_scope,
             handling=handling,
+            # ADR-010 Amendment 3 decision 5: every endpoint is written at the dataset's one marking
+            # (`build_graph_writes`, the same `handling`).
+            source_handling=handling,
+            target_handling=handling,
         )
 
 

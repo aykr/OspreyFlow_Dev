@@ -270,7 +270,7 @@ async def test_b18_the_seeded_sightings_are_the_ones_the_glass_trail_reads(engin
     nodes, edges, landmarks = build_everything()
     scope = "inv-under-test"
     handset = str(landmarks["handset_id"])
-    events = build_sighting_events(edges, investigation_scope=scope)
+    events = build_sighting_events(edges, investigation_scope=scope, nodes=nodes)
 
     present_at = {e.id: e for e in edges if e.type == "PRESENT_AT"}
     assert {ev.edge_id for ev in events} == set(present_at), (

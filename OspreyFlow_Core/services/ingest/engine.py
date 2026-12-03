@@ -1054,11 +1054,11 @@ class _RunState:
     #: load resolves to one node without depending on read-your-own-write
     #: visibility from a query issued inside the same open transaction.
     local_index: dict[tuple[str, str, str], NodeId] = field(default_factory=dict)
-    #: ADR-010 Amendment 3 decision 5: each node this run created or matched, by id, with its handling
-    #: as the graph store holds it once the run's own node writes are made: the write's for a node
-    #: it created, the stored node's own for one it matched (the run writes nothing onto a matched
-    #: node). An event's ends are read from here; an end not in it is `None`, not known, and its
-    #: event is read by no one (decision 3), never given the link's marking in its place.
+    #: ADR-010 Amendment 3 decision 5: each node this run created or matched, by id, with its
+    #: handling as the graph store holds it once the run's own node writes are made: the write's
+    #: for a node it created, the stored node's own for one it matched (the run writes nothing onto
+    #: a matched node). An event's ends are read from here; an end not in it is `None`, not known,
+    #: and its event is read by no one (decision 3), never given the link's marking in its place.
     end_handlings: dict[NodeId, Handling] = field(default_factory=dict)
     #: ADR-094: a row whose entity was loaded but whose file was not found; said in the report.
     content_rejections: list[RejectionRecord] = field(default_factory=list)
@@ -1944,9 +1944,9 @@ async def _count_hidden_merges(state: _RunState) -> None:
 
 
 def _end_handling(state: _RunState, node_id: NodeId) -> Handling | None:
-    """An event's end's handling as stored (ADR-010 Amendment 3 decision 5), from the run's own record
-    of the node (created, matched or found by "use it only"); else `None`, not known, so the event
-    is read by no one."""
+    """An event's end's handling as stored (ADR-010 Amendment 3 decision 5), from the run's own
+    record of the node (created, matched or found by "use it only"); else `None`, not known, so
+    the event is read by no one."""
     return state.end_handlings.get(node_id)
 
 
