@@ -358,9 +358,14 @@ def test_a_render_with_one_store_and_not_the_other_is_refused() -> None:
         backups.backups_values(cfg, load_platform(cfg.cloud_platform.platform), workloads, values["environment"])
 
 
-@pytest.mark.skipif(not rendered.has_the_diff(), reason="P9_render.diff (the platform lane's) not yet applied")
 def test_the_render_carries_the_backups_itself() -> None:
-    """Once the diff is applied: the render's own `backups`, ArcadeDB's claim and `backups.tf`."""
+    """Once the diff is applied: the render's own `backups`, ArcadeDB's claim and `backups.tf`.
+
+    Skipped in the body, not by a `skipif` mark: a mark's condition renders at import, before the
+    suite takes out the cloud-platform shape's refusal (`tests/conftest.py`), so since 0.7.5 slice P1
+    the whole module failed to collect (CI run 46920687213)."""
+    if not rendered.has_the_diff():
+        pytest.skip("P9_render.diff (the platform lane's) not yet applied")
     files = rendered.artefacts()
     assert "terraform/backups.tf" in files
     values = yaml.safe_load(files["values.yaml"])
@@ -391,8 +396,9 @@ def test_an_irsa_account_named_as_a_backups_account_is_refused(field: str, taken
 def test_the_writers_are_the_rendered_workloads_that_write_the_stores_or_mount_the_sets_claims() -> None:
     # No report sync on the profile until it signs in through Entra ID (ADR-148 Amendment 8, the
     # orchestrator's ruling (a)): the production fixture renders none, so it is no writer there.
-    expected = {"development": ["api", "arcadedb", "backup", "backup-claims", "worker", "workspace"],
-                "production": ["api", "arcadedb", "backup", "backup-claims", "worker", "workspace"]}  # fmt: skip
+    # The page service took the workspace's place (0.7.5 slice D2): it calls the Conduit, so it is a writer.
+    expected = {"development": ["api", "arcadedb", "backup", "backup-claims", "pages", "worker"],
+                "production": ["api", "arcadedb", "backup", "backup-claims", "pages", "worker"]}  # fmt: skip
     for fixture, writers in expected.items():
         assert rendered.values(fixture)["backups"]["writers"] == writers, fixture
     for fixture in rendered.fixtures():
