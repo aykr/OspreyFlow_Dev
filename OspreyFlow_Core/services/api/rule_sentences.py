@@ -532,7 +532,8 @@ class SentenceContext:
     ontology: OntologySchema | None = None
     #: The author's own hotlists' identifiers (ADR-038), read as them; `None` when not read.
     hotlisted: frozenset[str] | None = None
-    #: R53: the author's other hotlist entries (a kind other than exact, or looking in one kind), each as its test.
+    #: R53: the author's other hotlist entries (a kind other than exact, or looking in one kind),
+    #: each as its test (`hotlist_values.sentence_hotlists`).
     hotlist_tests: tuple[Any, ...] = ()
     #: Screening-list entries by entity type, reference data (ADR-109 phase F).
     screening_entries: dict[str, list[Any]] = field(default_factory=dict)
@@ -697,7 +698,12 @@ async def _meets_relationship(
         return None
     if relationship.kind == "on_hotlist":
         hotlisted = ctx.hotlisted or frozenset()
-        listed = _identifiers(node, ctx.ontology) & hotlisted
+        values = _identifiers(node, ctx.ontology)
+        # R53: every kind of entry, each kept to its Look in; an exact entry on any identifier is
+        # looked up in the set, as it always was.
+        listed = bool(values & hotlisted) or any(
+            test.matches(node.type, value) for test in ctx.hotlist_tests for value in values
+        )
         return "on one of the author's hotlists" if listed else None
     from .screening import screen
 

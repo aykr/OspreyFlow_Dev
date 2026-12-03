@@ -34,6 +34,7 @@ from schemas.sentences import SentenceRuleParams
 from schemas.strength import ActiveInfluencer
 
 from .dataset_scope import made_in
+from .hotlist_values import sentence_hotlists
 from .kyc_rules import customer_rows
 from .pattern_store import PatternNotFoundError
 from .rule_sentences import (
@@ -180,14 +181,13 @@ async def _context(
             "the rule's drawn pattern is no longer its author's to read; the rule cannot run"
         ) from None
     hotlisted: frozenset[str] | None = None
+    hotlist_tests: tuple[Any, ...] = ()
     relationship = params.sentence.relationship
     if relationship is not None and relationship.kind == "on_hotlist":
         if gate.hotlists is None:
             raise RuntimeError("this run has no hotlist store to read the author's hotlists from")
-        hotlisted = frozenset(
-            h.identifier
-            for h in await gate.hotlists.list_authorized(deployer)
-            if h.status == "active"
+        hotlisted, hotlist_tests = sentence_hotlists(
+            await gate.hotlists.list_authorized(deployer), gate.ontology
         )
     entries: dict[str, list[Any]] = {}
     if relationship is not None and relationship.kind == "on_screening_list":
@@ -212,6 +212,7 @@ async def _context(
         investigation_scope=gate.investigation_id,
         ontology=gate.ontology,
         hotlisted=hotlisted,
+        hotlist_tests=hotlist_tests,
         screening_entries=entries,
         influencers=influencers,
         rarity_exclude_types=exclude,

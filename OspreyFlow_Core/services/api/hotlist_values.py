@@ -86,9 +86,26 @@ def entry_test(value: str, match: str, look_in: str, ontology: OntologySchema | 
     return EntryTest(look_in, predicate)
 
 
-def sentence_hotlists(hotlists: list[Hotlist], ontology: OntologySchema | None) -> tuple[frozenset[str], tuple[EntryTest, ...]]:
-    """Stub (R53): built in the next commit."""
-    return frozenset(), ()
+def sentence_hotlists(
+    hotlists: list[Hotlist], ontology: OntologySchema | None
+) -> tuple[frozenset[str], tuple[EntryTest, ...]]:
+    """A sentence rule's "on one of the author's hotlists" (`rule_sentences`), from the author's
+    hotlists: the active exact entries on any identifier as a set of values, looked up as they
+    always were, and every other active entry as its test (R53). An entry the engine no longer
+    takes is left out, as the evaluator leaves it out of a load."""
+    exact: set[str] = set()
+    tests: list[EntryTest] = []
+    for hotlist in hotlists:
+        if hotlist.status != "active":
+            continue
+        if hotlist.match == "exact" and hotlist.look_in == LOOK_IN_ANY:
+            exact.add(hotlist.identifier)
+            continue
+        try:
+            tests.append(entry_test(hotlist.identifier, hotlist.match, hotlist.look_in, ontology))
+        except ValueRefused:
+            continue
+    return frozenset(exact), tuple(tests)
 
 
 __all__ = [
@@ -98,4 +115,5 @@ __all__ = [
     "entry_test",
     "hotlist_kinds",
     "identifier_values",
+    "sentence_hotlists",
 ]

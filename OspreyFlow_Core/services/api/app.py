@@ -827,7 +827,7 @@ from .history_labels import (
     STARTER_QUESTION,
 )
 from .hotlist_check import check_values
-from .hotlist_values import entry_test, hotlist_kinds
+from .hotlist_values import entry_test, hotlist_kinds, sentence_hotlists
 from .hotlists import HotlistNotFoundError, HotlistStore
 from .identity_admin import (
     DashboardExistsError,
@@ -17685,11 +17685,10 @@ async def _sentence_context(
     Amendment 7 point 8; the orchestrator's review, item 1)."""
     relationship = sentence.relationship
     hotlisted = None
+    hotlist_tests: tuple[Any, ...] = ()
     if relationship is not None and relationship.kind == "on_hotlist":
-        hotlisted = frozenset(
-            h.identifier
-            for h in await hotlists_store.list_authorized(principal)
-            if h.status == "active"
+        hotlisted, hotlist_tests = sentence_hotlists(
+            await hotlists_store.list_authorized(principal), ontology
         )
     entries: dict[str, list[Any]] = {}
     if relationship is not None and relationship.kind == "on_screening_list":
@@ -17713,6 +17712,7 @@ async def _sentence_context(
         investigation_scope=investigation_id,
         ontology=ontology,
         hotlisted=hotlisted,
+        hotlist_tests=hotlist_tests,
         screening_entries=entries,
         influencers=influencers,
         rarity_exclude_types=rarity_exclude,
