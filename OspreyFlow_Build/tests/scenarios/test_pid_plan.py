@@ -787,11 +787,11 @@ def test_the_site_plan_holds_the_wall_wings_and_yards_with_the_hotspots_by_the_e
     demo: View,
 ) -> None:
     """R40 and R45: Fenwick Moor's wall, wings and yards are the case's own shapes (the site plan
-    batch 7 draws), at site A. Every yard and wing lies inside the wall, every yard's point and every
-    throw-over inside its own yard, the four hotspot yards by the east wall (the throw-over story's
-    "four yards by the east wall, beside Wing F") and no other yard near it. Whether a shape lies on
-    a real building is read from the tiles, which are not in the repository: the lane's report
-    records that reading."""
+    batch 7 draws), at site A. Every yard and wing lies inside the wall, every yard's point and
+    every throw-over inside its own yard, the four hotspot yards by the east wall (the throw-over
+    story's "four yards by the east wall, beside Wing F") and no other yard near it. Whether a
+    shape lies on a real building is read from the tiles, which are not in the repository: the
+    lane's report records that reading."""
     plan = pid_plan.SITE_PLAN
     by_ref = {part.ref: part for part in plan}
     assert len(by_ref) == len(plan), "one shape per place"
@@ -826,9 +826,10 @@ def test_the_site_plan_holds_the_wall_wings_and_yards_with_the_hotspots_by_the_e
             assert far <= 200, (code, far)
         else:  # the plan's own separation: beyond 300 m of Wing F and of every hotspot
             assert far > 300, (code, far)
-    assert min(
-        _metres_to_segment(place[demo.site[f"pid:est1:yard:{c}"]], a, b) for c in HOTSPOTS
-    ) <= 80
+    assert (
+        min(_metres_to_segment(place[demo.site[f"pid:est1:yard:{c}"]], a, b) for c in HOTSPOTS)
+        <= 80
+    )
     # Shown able to fail: a yard moved outside the wall is outside it.
     far_out = (wall.ring[0][0] + 0.01, wall.ring[0][1])
     assert not _inside(far_out, wall.ring)
@@ -852,7 +853,8 @@ def test_the_site_plan_as_geojson_is_the_shape_batch_7_draws() -> None:
             "ref": part.ref, "kind": part.kind, "name": part.name, "height_m": part.height_m,
         }  # fmt: skip
     # The text is stable: the same plan writes the same bytes.
-    assert json.dumps(doc, sort_keys=True) == json.dumps(pid_plan.site_plan_geojson(), sort_keys=True)
+    again = pid_plan.site_plan_geojson()
+    assert json.dumps(doc, sort_keys=True) == json.dumps(again, sort_keys=True)
 
 
 # --- The reports: one pattern, the selection, the used reports (brief 5.5) ------------------------

@@ -313,10 +313,10 @@ _WING_F_POINT = (51.40400, -1.53000)
 _M_PER_DEG_LAT = 111_320.0
 _M_PER_DEG_LON = _M_PER_DEG_LAT * math.cos(math.radians(_WING_F_POINT[0]))
 #: The site plan's own frame is turned 50 degrees anticlockwise on the map, so its east wall faces
-#: north-east, towards the A338. Read from the preview's tiles of 3 December: so turned, nothing lies
-#: under the wall (no building, road, water, housing, school, hospital or prison), the nearest
-#: building is 124 m from it, the nearest road 138 m and the nearest housing 336 m. Farm tracks
-#: and paths cross it.
+#: north-east, towards the A338. Read from the preview's tiles of 3 December: so turned, nothing
+#: lies under the wall (no building, road, water, housing, school, hospital or prison), the
+#: nearest building is 124 m from it, the nearest road 138 m and the nearest housing 336 m.
+#: Farm tracks and paths cross it.
 _SITE_TURN = math.radians(-50)
 
 
@@ -421,6 +421,8 @@ SITE_PLAN: tuple[SitePart, ...] = (
         tuple(_offset(*c) for c in _ZONE_CORNERS),
     ),
 )  # fmt: skip
+
+
 def site_plan_geojson() -> dict[str, Any]:
     """`SITE_PLAN` as a GeoJSON FeatureCollection (RFC 7946): one Polygon Feature per shape, its
     ring closed and in (longitude, latitude) order, with `ref`, `kind`, `name` and `height_m`."""
@@ -436,7 +438,9 @@ def site_plan_geojson() -> dict[str, Any]:
                     ],
                 },
                 "properties": {
-                    "ref": part.ref, "kind": part.kind, "name": part.name,
+                    "ref": part.ref,
+                    "kind": part.kind,
+                    "name": part.name,
                     "height_m": part.height_m,
                 },  # fmt: skip
             }
