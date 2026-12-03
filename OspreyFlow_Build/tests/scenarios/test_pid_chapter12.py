@@ -1,6 +1,7 @@
-"""Chapter 12 of the Prison Intelligence demo: throw-overs tied to vehicles and people seen on cameras
-(`THROW_OVER_DEMO_DATA_DESIGN.md` v0.2 section 3; the owner's rulings R34 to R38, R40 and R45 of
-3 December 2026). Proved from `pid_chapter12.build_chapter_12(plan)` alone, without a store.
+"""Chapter 12 of the Prison Intelligence demo: throw-overs tied to vehicles and people seen on
+cameras (`THROW_OVER_DEMO_DATA_DESIGN.md` v0.2 section 3; the owner's rulings R34 to R38, R40
+and R45 of 3 December 2026). Proved from `pid_chapter12.build_chapter_12(plan)` alone, without
+a store.
 
 What each test guards, and what a mistake would do:
 - the cameras: a camera off the four named roads, a perimeter camera off the wall, a number-plate
@@ -138,7 +139,7 @@ def test_who_was_near_finds_the_clear_vehicle_then_the_weaker_then_the_regular(
     assert near == c12.NEAR_FIGURES  # the figures the guide quotes, computed and pinned
     # Every one of the clear vehicle's fourteen is a hotspot throw-over.
     yard_of = {
-        lk.source: lk.properties["yard"] for lk in plan.links if lk.link_type == "OCCURRED_AT"
+        lk.source: lk.properties.get("yard") for lk in plan.links if lk.link_type == "OCCURRED_AT"
     }
     assert all(yard_of[i] in pid_plan.HOTSPOT_YARDS for i in c12.STORY_INCIDENTS[c12.CLEAR])
     # Shown able to fail: a boundary that leaves out the east wall finds the van nowhere.
