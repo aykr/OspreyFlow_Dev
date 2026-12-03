@@ -41,6 +41,7 @@ from schemas.domain import (
     ProvenanceState,
     SourceRef,
 )
+from services.api import app as conduit_app
 from services.api import hotlist_check
 from services.api.app import (
     app,
@@ -279,6 +280,38 @@ def test_an_item_of_a_dataset_the_case_does_not_read_is_not_counted(world: tuple
     w, client = world
     _phone(w, "+447700900418", dataset="ds-other")
     assert _check(client, w, "+447700900418").json()["values"] == 0
+
+
+def plant_a_cleared_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 15's plant, in the shape the route really runs: the route hands `check_values` a SECRET-cleared copy of the reader
+    that also reads the other dataset, as a route reading as the service would. Undone by `monkeypatch` at the test's end."""
+    real = conduit_app.check_values
+
+    async def as_a_cleared_reader(graph: Any, reader: Principal, ontology: Any, **asked: Any) -> Any:
+        cleared = reader.model_copy(update={"clearance": "SECRET", "datasets": [*reader.datasets, "ds-other"]})
+        return await real(graph, cleared, ontology, **asked)
+
+    monkeypatch.setattr(conduit_app, "check_values", as_a_cleared_reader)
+
+
+def the_hidden_values_are_seen_under_the_plant(client: TestClient, w: _World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the plant, the comparisons the access cases make come out the other way: a hidden value is counted and does not
+    answer as a missing one. So those cases fail if the route ever reads as anyone but the person (M2 of the review)."""
+    plant_a_cleared_reader(monkeypatch)
+    hidden = _check(client, w, "+447700900777")
+    missing = _check(client, w, "+447700900666")
+    assert hidden.json()["values"] == 1
+    assert hidden.content != missing.content
+    assert _check(client, w, "+447700900888").json()["values"] == 1
+
+
+def test_the_access_cases_would_see_a_route_reading_as_a_cleared_reader(
+    world: tuple[_World, TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    w, client = world
+    _phone(w, "+447700900777", classification="SECRET")
+    _phone(w, "+447700900888", dataset="ds-other")
+    the_hidden_values_are_seen_under_the_plant(client, w, monkeypatch)
 
 
 def test_a_wholly_hidden_page_does_not_end_the_count(

@@ -29,7 +29,12 @@ from conduit_common.identity import new_node_id
 from ontology.handling import load_uk_le_scheme
 from schemas.domain import Handling, NodeWrite, Provenance, ProvenanceState, SourceRef
 from services.api.app import app, get_graph
-from tests.services.api.test_hotlist_values_route import ONTOLOGY, _check, _World
+from tests.services.api.test_hotlist_values_route import (
+    ONTOLOGY,
+    _check,
+    _World,
+    the_hidden_values_are_seen_under_the_plant,
+)
 from tests.services.api.test_hotlist_values_route import world as offline_world  # noqa: F401 (the fixture)
 
 pytestmark = pytest.mark.store
@@ -119,6 +124,15 @@ def test_on_arcadedb_the_count_is_of_what_the_reader_may_see(world: tuple[_World
     ]
     assert _check(client, w, r"9007", "pattern", "Endpoint").json()["values"] == 0  # the SECRET one is not there
     assert _check(client, w, "+447700900420", "exact", "Endpoint").json()["values"] == 0
+
+
+def test_on_arcadedb_the_access_cases_would_see_a_route_reading_as_a_cleared_reader(
+    world: tuple[_World, TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rule 15 on the real store (the review's M2): with the route handing `check_values` a SECRET-cleared copy of the reader,
+    the store's own filter lets the SECRET and the other dataset's values through, so the two cases above would fail."""
+    w, client = world
+    the_hidden_values_are_seen_under_the_plant(client, w, monkeypatch)
 
 
 def test_on_arcadedb_the_check_is_refused_to_a_reader_without_the_right(world: tuple[_World, TestClient]) -> None:
