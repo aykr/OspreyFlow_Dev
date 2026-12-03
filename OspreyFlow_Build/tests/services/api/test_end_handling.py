@@ -134,3 +134,33 @@ def test_the_conduit_starts_the_loop() -> None:
     flat = " ".join(source.split())
     assert "end_handling_task = asyncio.create_task( end_handling.run_every(" in flat
     assert "end_handling_task.cancel()" in source
+
+
+class _Recorded:
+    def __init__(self) -> None:
+        self.requests: list[tuple[str, Handling | None]] = []
+
+    async def request_end_handling(self, requests: Any) -> None:
+        self.requests.extend(requests)
+
+
+async def test_a_gazetteer_place_raised_and_copied_again_requests_its_copys_new_marking() -> None:
+    """A case holds a copy of a place at OFFICIAL; the gazetteer's place is raised to SECRET and copied again. The
+    store joins the two (never lower), so the copy is SECRET now, and its events are requested to follow. A copy
+    written again unchanged requests nothing."""
+    from services.api.case_gazetteers import copy_id, copy_places
+
+    from tests.services.api.test_case_gazetteers_routes import GAZ, PLACE, _Graph, _node
+
+    scheme = load_uk_le_scheme()
+    held_copy = _node(copy_id(PLACE.id, "case-a"), "case-a", gazetteer=GAZ, name="Cranford")
+    unchanged = _Recorded()
+    await copy_places(_Graph([PLACE, held_copy]), scheme, gazetteer=GAZ, case_dataset="case-a", by="eng",
+                      unit="unit-1", analytics=unchanged)  # fmt: skip
+    assert unchanged.requests == []
+
+    raised = _Recorded()
+    secret_place = PLACE.model_copy(update={"handling": PLACE.handling.model_copy(update={"classification": "SECRET"})})
+    await copy_places(_Graph([secret_place, held_copy]), scheme, gazetteer=GAZ, case_dataset="case-a", by="eng",
+                      unit="unit-1", analytics=raised)  # fmt: skip
+    assert raised.requests == [(held_copy.id, held_copy.handling.model_copy(update={"classification": "SECRET"}))]
