@@ -421,6 +421,30 @@ SITE_PLAN: tuple[SitePart, ...] = (
         tuple(_offset(*c) for c in _ZONE_CORNERS),
     ),
 )  # fmt: skip
+def site_plan_geojson() -> dict[str, Any]:
+    """`SITE_PLAN` as a GeoJSON FeatureCollection (RFC 7946): one Polygon Feature per shape, its
+    ring closed and in (longitude, latitude) order, with `ref`, `kind`, `name` and `height_m`."""
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [[lon, lat] for lat, lon in (*part.ring, part.ring[0])],
+                    ],
+                },
+                "properties": {
+                    "ref": part.ref, "kind": part.kind, "name": part.name,
+                    "height_m": part.height_m,
+                },  # fmt: skip
+            }
+            for part in SITE_PLAN
+        ],
+    }
+
+
 #: The east wall's two corners, (latitude, longitude): the perimeter camera by the hotspot yards
 #: covers it.
 EAST_WALL: tuple[tuple[float, float], tuple[float, float]] = (
