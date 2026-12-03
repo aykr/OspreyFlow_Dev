@@ -25,6 +25,9 @@ test.describe("hotlists with scripts switched off (batch 9)", () => {
     try {
       await page.goto(`${service.base}/session/sign-in`);
       await page.goto(`${service.base}/watches?case=case-b9`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hotlists");
+      // The sign-in's own Home render (its own reads) is not this page's: from here on every request is recorded.
+      conduit.unrecorded.splice(0);
       await page.getByLabel("Value", { exact: true }).fill("07700 900 4");
       await page.getByLabel("Starts with this value", { exact: true }).check();
       await page.getByLabel("Look in", { exact: true }).selectOption("any");
