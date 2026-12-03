@@ -52,6 +52,7 @@ from tools import colour_drift_check, design_check, no_branches_check, ui_words_
 from tools.layout import PAGES_COPY_ROOTS
 
 from tests import react_citation
+from scripts import tree_parity
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -703,7 +704,7 @@ def test_each_gate_reads_the_page_s_own_files() -> None:
 
 def inputs() -> dict[str, list[str]]:
     """What the page's route check reads: the GOV.UK tree's route list."""
-    return {"routes": yaml.safe_load(read(ROUTES))["routes"]}
+    return {"routes": tree_parity.govuk_tree_routes()}
 
 
 def route_problems(data: dict[str, list[str]]) -> list[str]:

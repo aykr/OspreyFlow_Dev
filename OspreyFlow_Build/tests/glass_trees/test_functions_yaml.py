@@ -374,8 +374,10 @@ def test_a_malformed_row_is_caught(mutate: Any, expected: str) -> None:
 def test_a_built_row_names_its_scenario_and_only_the_dataset_map_is_built() -> None:
     functions_doc, exceptions_doc = planted()
     rows = {r["id"]: r for r in functions_doc["functions"]}
-    # Built so far: the dataset map (IS3 with IS6a's order), on the owner's ruling of 24 November 2026.
-    assert {i for i, r in rows.items() if r["status"] == "built"} == {"studio-dataset-map"}
+    # Built so far: the dataset map (IS3 with IS6a's order), on the owner's ruling of 24 November 2026; and the link type
+    # form, `/cases/link-types` (batch 2, B11), at the landing of batch 6, on the owner's word of 3 December 2026.
+    assert {i for i, r in rows.items() if r["status"] == "built"} == {"studio-dataset-map", "inspector-define-link-type"}
+    assert rows["inspector-define-link-type"]["scenario"] and rows["inspector-define-link-type"]["route"] == "/cases/link-types"
     # Its GOV.UK page came with slice GS2, so its route is that page's path; its Default page is what "built" says.
     assert rows["studio-dataset-map"]["scenario"] and rows["studio-dataset-map"]["route"] in ("", "/studio/dataset-map")
     # Red: a built row with no scenario is caught, and "done" is still not a status.

@@ -7,7 +7,9 @@
   "partial"   otherwise.
 
 A row has its page when its own `route` is in the GOV.UK tree's route list,
-`apps/pages/tree-govuk/routes.yaml` (a `routes:` list of paths). The ADR names the list but not its
+`apps/pages/tree-govuk/routes.yaml` (a `routes:` list of paths), together with each later batch's
+own list beside it in `routes.d/<batch>.yaml` (0.7.5 slice L2, read in name order after it, as the
+page service reads them: `apps/pages/server/gathered.ts`; a path given twice anywhere is refused). The ADR names the list but not its
 file; this path is the one chosen for it. The match is exact: a prefix, a longer path or another
 case is a different route, and a route that sits in the list for another function does not give
 this row a page.
@@ -62,6 +64,9 @@ _PAGES = Path(__file__).resolve().parents[1] / "apps" / "pages"
 FUNCTIONS = _PAGES / "FUNCTIONS.yaml"
 EXCEPTIONS = _PAGES / "PARITY_EXCEPTIONS.yaml"
 ROUTE_LIST = _PAGES / "tree-govuk" / "routes.yaml"
+#: Each batch's own route list, beside `ROUTE_LIST` (0.7.5 slice L2): the folder of that name next to
+#: whichever route list is read, so a fixture tree without one reads its list alone.
+ROUTE_FOLDER = "routes.d"
 
 WHOLE_FUNCTION = "whole function"
 
@@ -99,6 +104,26 @@ def _routes(path: Path) -> list[str] | None:
     if not all(isinstance(item, str) for item in items):
         raise ValueError(f"{path.name}: every entry under `routes` must be a string")
     return items
+
+
+def _gathered_routes(route_list: Path) -> list[str] | None:
+    """The route list and then each `routes.d/*.yaml` beside it, in name order; `None` when the
+    route list itself is absent. A path given twice, in one file or across two, is `ValueError`
+    naming it, as the page service refuses to start on one (`server/gathered.ts`)."""
+    routes = _routes(route_list)
+    if routes is None:
+        return None
+    gathered = list(routes)
+    folder = route_list.parent / ROUTE_FOLDER
+    if folder.is_dir():
+        for path in sorted(folder.glob("*.yaml")):
+            gathered += _routes(path) or []
+    seen: set[str] = set()
+    for route in gathered:
+        if route in seen:
+            raise ValueError(f"the GOV.UK tree's route lists give the path '{route}' twice")
+        seen.add(route)
+    return gathered
 
 
 #: The rows that may name a route another row's page serves: the owner's P7 (a) of 28 November
@@ -159,7 +184,7 @@ def govuk_tree_state(
     if not rows:
         return PARTIAL
     _check_unique_routes(rows)
-    routes = _routes(route_list)
+    routes = _gathered_routes(route_list)
     if routes is None:
         return PARTIAL
     lines = _mappings(exceptions, "exceptions") or []
@@ -169,11 +194,12 @@ def govuk_tree_state(
 
 
 def govuk_tree_routes(route_list: Path | None = None) -> list[str]:
-    """The paths the GOV.UK tree has a page for: its route list, as written (empty when the list is
-    absent). The one reading of that file, beside the state derived from it; a renderer routing a
-    function's path to the page service asks this, and reads no list of its own."""
+    """The paths the GOV.UK tree has a page for: its route list and the batches' lists beside it
+    (`routes.d/`), as written (empty when the list is absent). The one reading of those files,
+    beside the state derived from them; a renderer routing a function's path to the page service
+    asks this, and reads no list of its own."""
     route_list = ROUTE_LIST if route_list is None else route_list
-    return list(_routes(route_list) or [])
+    return list(_gathered_routes(route_list) or [])
 
 
 if __name__ == "__main__":

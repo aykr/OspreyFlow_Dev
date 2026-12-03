@@ -25,6 +25,7 @@ from pathlib import Path
 import yaml
 
 from tests import react_citation
+from scripts import tree_parity
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -210,4 +211,4 @@ def test_sg15_the_row_closes_at_the_account_page_and_the_tree_counts_it() -> Non
     page (it is in the route list), so the row closes by a path and the owner's P7 is not needed for it."""
     rows = {row["id"]: row for row in yaml.safe_load(read(FUNCTIONS))["functions"]}
     assert rows[ROW]["route"] == PATH
-    assert PATH in yaml.safe_load(read(ROUTES))["routes"]
+    assert PATH in tree_parity.govuk_tree_routes()

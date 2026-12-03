@@ -173,7 +173,7 @@ def inputs() -> dict[str, Any]:
     return {
         "spec_08": read(SPEC_08),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
-        "routes": yaml.safe_load(read(ROUTES))["routes"],
+        "routes": tree_parity.govuk_tree_routes(),
         "page_test": read(PAGE_TEST),
         "filters_test": read(FILTERS_TEST),
         "template": read(TEMPLATE),

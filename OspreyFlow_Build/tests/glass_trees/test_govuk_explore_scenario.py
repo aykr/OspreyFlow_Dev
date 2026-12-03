@@ -53,6 +53,7 @@ from tests.glass_trees.test_govuk_timeline_scenario import (
     left_out_sentence,
     model_fields,
 )
+from scripts import tree_parity
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -223,7 +224,7 @@ def inputs() -> dict[str, Any]:
     return {
         "spec_08": read(SPEC_08),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
-        "routes": yaml.safe_load(read(ROUTES))["routes"],
+        "routes": tree_parity.govuk_tree_routes(),
         "page_tests": {name: read(path) for name, path in PAGE_TESTS.items()},
         "modules": {name: read(page["module"]) for name, page in PAGES_OF.items()},
         "page_list": read(PAGE_LIST),

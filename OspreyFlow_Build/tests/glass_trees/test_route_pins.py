@@ -15,8 +15,8 @@ import re
 from pathlib import Path
 
 import pytest
-import yaml
 from tools.layout import ROOT
+from scripts import tree_parity
 
 CORE = ROOT / "OspreyFlow_Core"
 BUILD = ROOT / "OspreyFlow_Build"
@@ -73,7 +73,7 @@ COUNT = re.compile(r"\b(?:three|four|five|six|seven|eight|nine|ten|eleven|twelve
 
 
 def routes() -> list[str]:
-    return yaml.safe_load(ROUTES.read_text(encoding="utf-8"))["routes"]
+    return tree_parity.govuk_tree_routes()
 
 
 def scenario(name: str):

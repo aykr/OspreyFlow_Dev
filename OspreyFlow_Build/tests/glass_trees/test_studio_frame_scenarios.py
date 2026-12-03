@@ -52,6 +52,7 @@ import pytest
 import yaml
 
 from tests import react_citation
+from scripts import tree_parity
 
 BUILD = Path(__file__).resolve().parents[2]
 CORE = BUILD.parent / "OspreyFlow_Core"
@@ -344,7 +345,7 @@ def test_the_function_rows_name_the_scenarios() -> None:
 
 def inputs() -> dict[str, list[str]]:
     """What the frame's route check reads: the GOV.UK tree's route list."""
-    return {"routes": yaml.safe_load(read(ROUTES))["routes"]}
+    return {"routes": tree_parity.govuk_tree_routes()}
 
 
 def route_problems(data: dict[str, list[str]]) -> list[str]:

@@ -33,6 +33,7 @@ from typing import Any
 import yaml
 
 from tests import react_citation
+from scripts import tree_parity
 
 BUILD = Path(__file__).resolve().parents[2]
 CORE = BUILD.parent / "OspreyFlow_Core"
@@ -134,7 +135,7 @@ def inputs() -> dict[str, Any]:
         "tests": {name: read(path) for name, path in PAGE_TESTS.items() if path.is_file()},
         "sources": sources,
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
-        "routes": yaml.safe_load(read(ROUTES))["routes"],
+        "routes": tree_parity.govuk_tree_routes(),
         "page_list": read(PAGE_LIST),
         "module": read(MODULE) if MODULE.is_file() else "",
         "words": {name: read(path) for name, path in (("modelProposalsWords.ts", WORDS), ("model-proposals.njk", TEMPLATE)) if path.is_file()},

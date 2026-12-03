@@ -46,6 +46,7 @@ import pytest
 import yaml
 
 from tests import react_citation
+from scripts import tree_parity
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -193,7 +194,7 @@ def inputs() -> dict[str, Any]:
         "sources": {path: read(found) for path in wanted if (found := resolve(path)) is not None},
         "tests": {name: read(path) for name, path in TESTS.items()},
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
-        "routes": yaml.safe_load(read(ROUTES))["routes"],
+        "routes": tree_parity.govuk_tree_routes(),
         "page_list": read(PAGE_LIST),
         "templates": {name: read(path) for name, path in TEMPLATES.items()},
         "server": {name: read(path) for name, path in SERVER_FILES.items()},

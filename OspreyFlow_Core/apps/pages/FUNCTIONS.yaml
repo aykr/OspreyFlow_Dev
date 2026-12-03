@@ -45,8 +45,8 @@ functions:
     where: "apps/workspace/src/linktypes/DefineLinkType.tsx, defineType.ts; mounted only apps/workspace/src/inspector/LinkChange.tsx:6"
     slice: "none named"
     scenario: "B11"
-    route: ""
-    status: "planned"
+    route: "/cases/link-types"
+    status: "built"
   # Dead code: mounted nowhere. A whole-function line in PARITY_EXCEPTIONS.yaml.
   - id: admin-proposed-types
     name: "Admin's Proposed types: dead code"

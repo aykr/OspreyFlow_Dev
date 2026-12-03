@@ -115,6 +115,7 @@ from schemas.questions import ReadSummary, UnusableEngine, WillRead
 from tests import react_citation
 from tests.services.api.test_email_extraction import InMemoryCandidates
 from tests.services.api.working_set.fakes import FakeGraphPort, FakeWorkingSetStore
+from scripts import tree_parity
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -571,7 +572,7 @@ def inputs() -> dict[str, Any]:
     return {
         "spec_08": read(SPEC_08),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
-        "routes": yaml.safe_load(read(ROUTES))["routes"],
+        "routes": tree_parity.govuk_tree_routes(),
         "page_test": read_if_there(PAGE_TEST),
         "post_test": read_if_there(POST_TEST),
         "review_test": read_if_there(REVIEW_TEST),

@@ -116,6 +116,7 @@ from schemas.domain import (
 from tests import react_citation
 from tests.services.api.test_pattern_ask import RecordingModel
 from tests.services.api.working_set.fakes import FakeWorkingSetStore
+from scripts import tree_parity
 
 BUILD = Path(__file__).resolve().parents[2]
 ROOT = BUILD.parent
@@ -922,7 +923,7 @@ def inputs() -> dict[str, Any]:
     return {
         "spec_08": read(SPEC_08),
         "functions": yaml.safe_load(read(FUNCTIONS))["functions"],
-        "routes": yaml.safe_load(read(ROUTES))["routes"],
+        "routes": tree_parity.govuk_tree_routes(),
         "page_test": read(PAGE_TEST),
         "page_module": read(PAGE_MODULE),
         "page_list": read(PAGE_LIST),

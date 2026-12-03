@@ -183,7 +183,8 @@ def test_the_real_tree_is_partial() -> None:
     assert len(real_rows()) == 66
     assert tree_parity.govuk_tree_state() == PARTIAL
     assert tree_parity.ROUTE_LIST.is_file(), "the GOV.UK tree's route list is gone"
-    listed = tree_parity._routes(tree_parity.ROUTE_LIST)
+    # The list and the batches' own lists beside it (`routes.d/`, 0.7.5 slice L2), as the state reads them.
+    listed = tree_parity.govuk_tree_routes()
     assert "/help" in listed and len(set(listed)) == len(listed), listed
     # A row carries a route once its function is complete, and that route is in the list; which rows are complete is each page's
     # own scenario test's to hold, so a row that closes edits nothing here (slice GS3 closed `studio-releases`; this line had named
@@ -445,3 +446,47 @@ def test_the_planted_fault_a_wrong_default_path_is_caught(monkeypatch: pytest.Mo
     monkeypatch.undo()
     monkeypatch.setattr(tree_parity, "ROUTE_LIST", CORE / "apps" / "tree-govuk" / "routes.yaml")
     assert "ROUTE_LIST is not apps/pages/tree-govuk/routes.yaml" in real_defaults_problems()
+
+
+# --- the batches' own route lists (0.7.5 slice L2: `tree-govuk/routes.d/<batch>.yaml`) ---------------------------------
+
+
+def _split_into_a_batch_list(tree: Tree, route: str) -> None:
+    """Move one route out of the tree's list into a batch's own list beside it, as a batch lists its page."""
+    listed = yaml.safe_load(tree.routes.read_text(encoding="utf-8"))["routes"]
+    listed.remove(route)
+    tree.routes.write_text(yaml.safe_dump({"routes": listed}), encoding="utf-8")
+    folder = tree.routes.parent / tree_parity.ROUTE_FOLDER
+    folder.mkdir(exist_ok=True)
+    (folder / "batch9.yaml").write_text(yaml.safe_dump({"routes": [route]}), encoding="utf-8")
+
+
+def test_a_route_a_batch_lists_beside_the_list_counts_as_the_page(tmp_path: Path) -> None:
+    """A row whose route is in a batch's own list has its page (the real `/cases/link-types` is listed so). Red without the
+    batch's list: the same tree with the file taken away is partial."""
+    tree, rows, _ = complete_tree(tmp_path)
+    route = next(row["route"] for row in rows if row["route"])
+    _split_into_a_batch_list(tree, route)
+    assert tree.state() == COMPLETE
+    assert route in tree_parity.govuk_tree_routes(tree.routes)
+    (tree.routes.parent / tree_parity.ROUTE_FOLDER / "batch9.yaml").unlink()
+    assert tree.state() == PARTIAL
+
+
+def test_a_path_given_twice_across_the_lists_is_an_error(tmp_path: Path) -> None:
+    """As the page service refuses to start on one (`apps/pages/server/gathered.ts`): never a quiet state."""
+    tree, rows, _ = complete_tree(tmp_path)
+    route = next(row["route"] for row in rows if row["route"])
+    folder = tree.routes.parent / tree_parity.ROUTE_FOLDER
+    folder.mkdir()
+    (folder / "batch9.yaml").write_text(yaml.safe_dump({"routes": [route]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="twice"):
+        tree.state()
+    with pytest.raises(ValueError, match="twice"):
+        tree_parity.govuk_tree_routes(tree.routes)
+
+
+def test_the_real_batch_lists_are_read() -> None:
+    """The real `routes.d/` is read: batch 2's `/cases/link-types`, which `routes.yaml` does not hold."""
+    assert "/cases/link-types" not in tree_parity._routes(tree_parity.ROUTE_LIST)
+    assert "/cases/link-types" in tree_parity.govuk_tree_routes()
