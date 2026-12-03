@@ -52,8 +52,12 @@ from schemas.analytics import (
     HistogramBucket,
     HistogramBucketing,
     HistogramRequest,
+    NearIncidentsRequest,
+    NearIncidentsResult,
     NodeActivity,
     NodeFrequency,
+    SeenTogetherRequest,
+    SeenTogetherResult,
     Sighting,
     SightingRequest,
     TrendInterval,
@@ -64,6 +68,7 @@ from schemas.analytics import (
 )
 from schemas.domain import Handling, Interval, Principal
 
+from . import proximity
 from .access_filter import AccessFilter, SqlPredicate
 from .alert_facts import (
     FACT_COLUMNS,
@@ -549,6 +554,49 @@ class AnalyticsDuckDBAdapter:
         return [
             Sighting(occurred_at=occurred_at.replace(tzinfo=UTC), lat=lat, lon=lon)
             for occurred_at, lat, lon in rows
+        ]
+
+    # --- who was near, and seen together (0.7.5 piece 6; `proximity.py`) ----------------------
+
+    async def near_incidents(
+        self, req: NearIncidentsRequest, principal: Principal
+    ) -> NearIncidentsResult:
+        found = self._predicate(req.incidents, principal)
+        proximity.refuse_past("incidents", self._count(found))
+        incidents = [
+            proximity.Incident(event_id=e, node_id=n, at=_as_utc(t))
+            for e, n, t in self._con.execute(
+                f"SELECT event_id, source_id, occurred_at FROM events WHERE {found.where}",
+                found.params,
+            ).fetchall()
+        ]
+        if not incidents:
+            return proximity.empty_near(req)
+        bounds, bound_params = proximity.read_bounds(req, incidents)
+        reads = self._predicate(req.sightings, principal)
+        reads = SqlPredicate(f"({reads.where}) AND {bounds}", [*reads.params, *bound_params])
+        proximity.refuse_past("sightings", self._count(reads))
+        return proximity.near(req, incidents, self._reads(reads))
+
+    async def seen_together(
+        self, req: SeenTogetherRequest, principal: Principal
+    ) -> SeenTogetherResult:
+        reads = self._predicate(req.sightings, principal)
+        reads = SqlPredicate(
+            f"({reads.where}) AND source_id IN (?, ?) AND lat IS NOT NULL AND lon IS NOT NULL",
+            [*reads.params, *req.subjects],
+        )
+        proximity.refuse_past("sightings", self._count(reads))
+        return proximity.together(req, self._reads(reads))
+
+    def _reads(self, predicate: SqlPredicate) -> list[proximity.Read]:
+        return [
+            proximity.Read(subject=s, place=p, at=_as_utc(t), lat=lat, lon=lon)
+            for s, p, t, lat, lon in self._con.execute(
+                "SELECT source_id, target_id, occurred_at, lat, lon FROM events "
+                f"WHERE {predicate.where}",
+                predicate.params,
+            ).fetchall()
         ]
 
     # --- containment (owner rulings R9 (c) and R10, round 13cf) -----------------

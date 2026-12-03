@@ -289,13 +289,14 @@ async def test_a_read_the_reader_may_not_see_changes_nothing(
         _read("hidden-car", T0 + timedelta(days=14), **hidden),
     ]  # fmt: skip
     visible_only = [e for e in secret_reads if e.edge_type == "occurred_at"]
-    with_hidden = await _ask(factory, [*_story(), *secret_reads])
-    without = await _ask(factory, [*_story(), *visible_only])
+    story = _story()  # once: the same events, ids and all, in both stores
+    with_hidden = await _ask(factory, [*story, *secret_reads])
+    without = await _ask(factory, [*story, *visible_only])
     assert with_hidden == without
     assert _ranked(with_hidden) == [("van", 2, 2), ("pickup", 1, 1)]
     assert with_hidden.subjects[0].matches[0].read_at == T0 - _minutes(4)
     # The one with the right sees them: the case is not vacuous.
-    cleared = await _ask(factory, [*_story(), *secret_reads], principal=_cleared_for(hidden))
+    cleared = await _ask(factory, [*story, *secret_reads], principal=_cleared_for(hidden))
     assert _ranked(cleared)[0] == ("hidden-car", 3, 3)
     assert cleared.subjects[1].node_id == "van"
     assert cleared.subjects[1].matches[0].read_at == T0 - _minutes(1)
@@ -306,14 +307,18 @@ async def test_an_incident_the_reader_may_not_see_changes_nothing(
     factory: AnalyticsAdapterFactory, hidden: dict[str, str]
 ) -> None:
     hidden_incident = _incident(T0 + timedelta(days=21), "inc-hidden", **hidden)
-    reads_near_it = [_read("pickup", T0 + timedelta(days=21)), _read("bike", T0 + timedelta(days=21))]
-    with_hidden = await _ask(factory, [*_story(), hidden_incident, *reads_near_it])
-    without = await _ask(factory, [*_story(), *reads_near_it])
+    reads_near_it = [
+        _read("pickup", T0 + timedelta(days=21)),
+        _read("bike", T0 + timedelta(days=21)),
+    ]
+    story = _story()  # once: the same events, ids and all, in both stores
+    with_hidden = await _ask(factory, [*story, hidden_incident, *reads_near_it])
+    without = await _ask(factory, [*story, *reads_near_it])
     assert with_hidden == without
     assert with_hidden.incidents == 2
     assert _ranked(with_hidden) == [("van", 2, 2), ("pickup", 1, 1)]
     cleared = await _ask(
-        factory, [*_story(), hidden_incident, *reads_near_it], principal=_cleared_for(hidden)
+        factory, [*story, hidden_incident, *reads_near_it], principal=_cleared_for(hidden)
     )
     assert cleared.incidents == 3
     assert _ranked(cleared) == [("pickup", 2, 2), ("van", 2, 2), ("bike", 1, 1)]
@@ -341,7 +346,10 @@ def _cleared_for(hidden: dict[str, str]) -> Principal:
     if "classification" in hidden:
         return CLEARED
     return Principal(
-        id="analyst-unit-2", clearance="OFFICIAL", org_unit="unit-2", receivable_handling_codes=["R"]
+        id="analyst-unit-2",
+        clearance="OFFICIAL",
+        org_unit="unit-2",
+        receivable_handling_codes=["R"],
     )
 
 
@@ -360,13 +368,24 @@ async def test_past_the_bound_the_answer_is_refused_never_cut(
     # A third incident: refused.
     with pytest.raises(ProximityLimitExceeded) as refused:
         await _ask(factory, [*two, _incident(T0 + _minutes(2), "inc-3"), *three_reads])
-    assert (refused.value.cap_kind, refused.value.cap, refused.value.would_be) == ("incidents", 2, 3)
+    assert (refused.value.cap_kind, refused.value.cap, refused.value.would_be) == (
+        "incidents",
+        2,
+        3,
+    )
     # A fourth read: refused.
     with pytest.raises(ProximityLimitExceeded) as refused:
         await _ask(factory, [*two, *three_reads, _read("d", T0)])
-    assert (refused.value.cap_kind, refused.value.cap, refused.value.would_be) == ("sightings", 3, 4)
+    assert (refused.value.cap_kind, refused.value.cap, refused.value.would_be) == (
+        "sightings",
+        3,
+        4,
+    )
     # What the reader may not see is not counted toward the bound.
-    hidden = [_incident(T0, "inc-s", classification="SECRET"), _read("s", T0, classification="SECRET")]
+    hidden = [
+        _incident(T0, "inc-s", classification="SECRET"),
+        _read("s", T0, classification="SECRET"),
+    ]
     assert (await _ask(factory, [*two, *three_reads, *hidden])).total == 3
 
 
@@ -384,7 +403,7 @@ async def test_the_reads_counted_toward_the_bound_are_those_the_question_could_u
     assert [s.node_id for s in (await _ask(factory, events)).subjects] == ["van"]
 
 
-# --- seen together ---------------------------------------------------------------------------------
+# --- seen together -------------------------------------------------------------------------------
 
 
 def _together(**changes: object) -> SeenTogetherRequest:

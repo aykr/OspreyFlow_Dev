@@ -556,7 +556,9 @@ class SeenTogetherRequest(BaseModel):
         if self.subjects[0] == self.subjects[1]:
             raise ValueError("the two subjects must be different")
         if self.sightings.node_ids:
-            raise ValueError("the subjects are named in `subjects`; sightings.node_ids must be empty")
+            raise ValueError(
+                "the subjects are named in `subjects`; sightings.node_ids must be empty"
+            )
         return self
 
 

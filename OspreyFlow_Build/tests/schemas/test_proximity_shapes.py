@@ -146,5 +146,10 @@ def test_the_answers_round_trip_through_json() -> None:
 
 
 def test_the_shapes_are_generated_for_typescript() -> None:
-    for model in (NearIncidentsRequest, NearIncidentsResult, SeenTogetherRequest, SeenTogetherResult):
+    for model in (
+        NearIncidentsRequest,
+        NearIncidentsResult,
+        SeenTogetherRequest,
+        SeenTogetherResult,
+    ):
         assert model in ALL_MODELS
