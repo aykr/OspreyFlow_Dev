@@ -51,7 +51,21 @@ export const ALERT_WORDS = {
   moreFile: "more file",
   moreFiles: "more files",
   withheldSources: "read from data this case does not read",
-  concernsHeading: "What it concerns",
+  // Batch 9 (R52; the walkthrough v0.5's step 9): every item the alert matched, by name and type, and a way to see them on the graph.
+  matchedHeading: "What matched",
+  matchedCount: (n: number): string => `${COUNT.format(n)} ${n === 1 ? "item" : "items"}:`,
+  show: "Show on the graph",
+  showWill: (n: number): string =>
+    `Show on the graph adds ${n === 1 ? "this item" : `these ${COUNT.format(n)} items`} to the case's graph, which everyone working on this case shares. Anything already on it stays as it is, and nothing is taken off.`,
+  cancel: "Cancel",
+  /** The live graph's message after the items are put on it, said once there (Ask's `answerShown`, `liveGraph.ts`). */
+  put: (n: number): string => `What the alert matched: ${COUNT.format(n)} ${n === 1 ? "item" : "items"} put on the case's graph.`,
+  notShown: (n: number): string => `${COUNT.format(n)} could not be shown.`,
+  showNotKnown: {
+    title: "The items may not have been put on the graph",
+    message: "No answer came back from the server, so the alert's items may or may not have been put on the case's graph. Look at the live graph before you try again.",
+  },
+  tooMany: { title: "Too many for the graph", nothingAdded: "Nothing has been added." },
   linksHeading: "The links it cites",
   linkTo: "to",
   transactionsCaption: "The transactions this alert cites",
@@ -76,6 +90,7 @@ export const CLOSING_REASON_WORDS: Readonly<Record<string, string>> = {
   referred: "Referred",
 };
 
+const COUNT = new Intl.NumberFormat("en-GB");
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const SEVERITIES = ["high", "medium", "low"] as const;
 const AUDIENCES = ["case", "team", "owner"] as const;
@@ -259,6 +274,21 @@ export function alertView(body: unknown, caseId: string, alertId: string, meId?:
       assigneeName: holder,
     },
   };
+}
+
+/**
+ * Batch 9 (R52): the ids of the items an alert matched (its `nodes`, not the Alert node itself), in the order sent, each once: what
+ * *Show on the graph* puts on the case's graph. Read on the server from the person's own read of the explanation, never from a form,
+ * and never drawn (rule 7). `undefined` when the body is not the route's.
+ */
+export function matchedIdsOf(body: unknown): string[] | undefined {
+  if (!isObject(body) || !Array.isArray(body["nodes"])) return undefined;
+  const ids: string[] = [];
+  for (const node of body["nodes"]) {
+    if (!isObject(node) || !isText(node["id"])) return undefined;
+    if (node["type"] !== "Alert" && !ids.includes(node["id"])) ids.push(node["id"]);
+  }
+  return ids;
 }
 
 export { ALERT_PATH, QUEUE_PATH };
