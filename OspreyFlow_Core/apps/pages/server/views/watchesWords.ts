@@ -106,7 +106,7 @@ export const WATCHES_WORDS = {
   identifierHint:
     "Exact and starts-with compare the value as the case stores it, so \"07700 900 418\" and \"+44 7700 900418\" are the same number. " +
     "Contains ignores case, spaces and dashes. A pattern runs on the value as the case stores it (a phone number as +447700900418), " +
-    "is case-sensitive, and is at most 200 characters.",
+    "case-sensitively unless it starts with (?i), at most 200 characters.",
   matchLegend: "How to match it",
   lookIn: "Look in",
   anyKind: "Any identifier",
