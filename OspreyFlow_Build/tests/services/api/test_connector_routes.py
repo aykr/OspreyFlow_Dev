@@ -18,6 +18,8 @@ What a mistake would do, and the case that catches it:
 
 from __future__ import annotations
 
+from ontology.handling import load_uk_le_scheme
+
 import json
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -144,6 +146,8 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[SimpleNam
         "studio_recipes": _Recipes(),
         "audit": audit,
         "connector_readers": readers,
+        # Registration judges the marking against the scheme (batch 1 of 0.7.5).
+        "handling_scheme": load_uk_le_scheme(),
     }
     for name, value in state.items():
         monkeypatch.setattr(app.state, name, value, raising=False)

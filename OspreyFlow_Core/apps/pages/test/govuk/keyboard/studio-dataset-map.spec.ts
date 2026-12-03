@@ -18,14 +18,20 @@ test.beforeEach(async ({ context }) => {
 });
 
 test.describe("the dataset map on the GOV.UK tree by keyboard", () => {
-  test("GD1 (DM12): every stop is a native one, in the page's own order, and Enter on Switch dataset comes back to the map", async ({ page }) => {
+  test("GD1 (DM12, DM60): every stop is a native one, in the page's own order, and a filter typed and sent by Enter comes back to the map", async ({ page }) => {
     await withStudio(
       assets,
       async (base) => {
         await openMap(page, base);
         await proveTheMap(page);
         expect(await mapTabOrder(page)).toEqual(MAP_TAB_ORDER);
-        await page.getByRole("button", { name: "Switch dataset" }).focus();
+        // One dataset offers no switch (batch 1, slice 14); the map's own GET form is its filter (slice 4).
+        await page.getByLabel("Show the pipelines whose name holds").focus();
+        await page.keyboard.type("Visits");
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/\/studio\/dataset-map\?case=case-harbour.*pipelines=Visits/);
+        await expect(page.getByText("Showing 1 of the 2 pipelines you can see")).toBeVisible();
+        await page.getByRole("link", { name: "Show every pipeline" }).focus();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(/\/studio\/dataset-map\?case=case-harbour/);
         await proveTheMap(page);

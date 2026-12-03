@@ -78,7 +78,7 @@ function twinProblems(html: string): string[] {
     if (!listed.has(key)) found.push(`${b.key} is only drawn`);
   }
   // Each line is said once in the figure's own words, by the names of the boxes it joins.
-  const said = [...(/<ul class="govuk-list pipeline-canvas__said">([\s\S]*?)<\/ul>/.exec(figureOf(html))?.[1] ?? "").matchAll(/<li>([^<]*)<\/li>/g)].map((m) => decode(m[1] as string));
+  const said = [...(/<ul class="pipeline-canvas__said">([\s\S]*?)<\/ul>/.exec(figureOf(html))?.[1] ?? "").matchAll(/<li>([^<]*)<\/li>/g)].map((m) => decode(m[1] as string));
   const lines = linesOf(html);
   if (said.length !== lines.length) found.push(`${lines.length} lines drawn, ${said.length} said`);
   const nameOf = (key: string): string => {

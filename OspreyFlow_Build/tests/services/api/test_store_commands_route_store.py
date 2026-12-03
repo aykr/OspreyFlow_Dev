@@ -1,0 +1,110 @@
+"""`GET /v1/datasets/{id}/pipelines/{pipeline}/store-commands` at the route, with one store: the real Postgres pipeline
+store (ruling R16 of 2 December 2026: a new Conduit read path gets its access-control test in the same batch, at the route
+with one store container; ADR-003 Amendment 2, ruling R22). The access cases of `test_store_commands_route.py`, whose
+listing double this replaces with `StudioRecipeStore` in a schema of its own, so which pipelines a reader's own listing
+holds is Postgres's answer, not a fake's.
+
+Run where a Postgres is given (`PostgresConfig.from_env()`): the Conduit's store-backed job, once `ci.yml` lists it (batch 1's
+patch for the owner).
+
+THE FOLDERS THIS TEST WALKS (the conductor's scan-map row): none.
+"""
+
+from __future__ import annotations
+
+# ruff: noqa: F811 - `world`, `dsn` and `recipes` are fixtures, taken by name
+
+from collections.abc import AsyncIterator, Iterator
+from types import SimpleNamespace
+from typing import Any
+
+import asyncpg
+import pytest
+from conduit_common.identity import new_id
+from schemas.domain import Principal
+
+from services.api.app import app
+from services.api.config import PostgresConfig
+from services.api.studio_recipes import StudioRecipeStore
+from tests.services.api import test_store_commands_route as offline
+from tests.services.api.test_store_commands_route import world  # noqa: F401 (the fixture)
+
+pytestmark = pytest.mark.store
+
+HANDLING = {"classification": "OFFICIAL", "handling_code": "P", "originator": "unit-1", "owning_unit": "unit-1"}
+
+
+@pytest.fixture
+async def dsn() -> AsyncIterator[str]:
+    """A schema of its own (asyncpg passes `search_path` on as a server setting)."""
+    base = PostgresConfig.from_env().dsn
+    schema = f"store_commands_{new_id().lower()}"
+    admin = await asyncpg.connect(base)
+    await admin.execute(f'CREATE SCHEMA "{schema}"')
+    yield f"{base}{'&' if '?' in base else '?'}search_path={schema}"
+    await admin.execute(f'DROP SCHEMA "{schema}" CASCADE')
+    await admin.close()
+
+
+async def _made(store: StudioRecipeStore, dataset: str) -> str:
+    """A pipeline of `dataset`, made in the holder's own unit by a person whose case reads it, with the row template."""
+    maker = Principal(id="mk-1", clearance="SECRET", org_unit="unit-1", roles=["data_engineer"], datasets=[dataset])
+    draft = await store.create_draft(maker, label=f"Calls {dataset}", connector_profile="generic-csv",
+                                     source_location=None, handling=HANDLING, legal_basis="Synthetic test basis")  # fmt: skip
+    await store.update_row_template(draft.recipe_id, maker, row_template=offline._template(), unmapped_fields=[])
+    return draft.recipe_id
+
+
+@pytest.fixture
+async def recipes(dsn: str) -> AsyncIterator[SimpleNamespace]:
+    store = await StudioRecipeStore.connect(dsn)
+    made = SimpleNamespace(store=store, here=await _made(store, offline.DATASET), elsewhere=await _made(store, "ds-b"))
+    yield made
+    await store.close()
+
+
+@pytest.fixture
+def pg_world(world: SimpleNamespace, recipes: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
+    """The offline test's app and people, with the Postgres pipeline store in place of its listing double."""
+    monkeypatch.setattr(app.state, "studio_recipes", recipes.store, raising=False)
+    yield SimpleNamespace(client=world.client, recipes=recipes)
+
+
+def _get(w: SimpleNamespace, person: str, pipeline: str, dataset: str = offline.DATASET) -> Any:
+    return w.client.get(f"/v1/datasets/{dataset}/pipelines/{pipeline}/store-commands", headers={"Authorization": f"Bearer {person}"})
+
+
+async def test_on_postgres_a_holder_reads_the_commands_of_the_datasets_pipeline(pg_world: SimpleNamespace) -> None:
+    answer = _get(pg_world, "holder", pg_world.recipes.here)
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["described"] is True
+
+
+async def test_on_postgres_store_commands_are_refused_without_read_store_commands(pg_world: SimpleNamespace) -> None:
+    answer = _get(pg_world, "engineer", pg_world.recipes.here)
+    assert answer.status_code == 403
+    assert "INSERT" not in answer.text
+
+
+async def test_on_postgres_store_commands_are_refused_for_a_pipeline_of_a_dataset_the_reader_cannot_open(pg_world: SimpleNamespace) -> None:
+    other = _get(pg_world, "stranger", pg_world.recipes.here)
+    nowhere = _get(pg_world, "stranger", pg_world.recipes.here, dataset="ds-none")
+    assert other.status_code == 404
+    assert (nowhere.status_code, nowhere.json()) == (other.status_code, other.json())
+    elsewhere = _get(pg_world, "holder", pg_world.recipes.elsewhere)
+    missing = _get(pg_world, "holder", "no-such-pipeline")
+    assert elsewhere.status_code == 404
+    assert (missing.status_code, missing.json()) == (elsewhere.status_code, elsewhere.json())
+
+
+async def test_on_postgres_store_commands_are_refused_to_a_reader_of_the_same_unit_whose_cases_do_not_read_the_dataset(
+    pg_world: SimpleNamespace,
+) -> None:
+    """The review's M2 on the real store: the neighbour is in the pipeline's unit and holds the right; their cases read `ds-b`.
+    On Postgres the listing also keeps to the reader's datasets (`reach_clause`), so the gate is one of two refusals here."""
+    assert _get(pg_world, "neighbour", pg_world.recipes.elsewhere, dataset="ds-b").status_code == 200
+    near = _get(pg_world, "neighbour", pg_world.recipes.here)
+    nowhere = _get(pg_world, "neighbour", pg_world.recipes.here, dataset="ds-none")
+    assert near.status_code == 404
+    assert "INSERT" not in near.text
+    assert (nowhere.status_code, nowhere.json()) == (near.status_code, near.json())

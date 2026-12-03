@@ -45,7 +45,7 @@ from schemas.explore import (
     SharedContacts,
     TypeCounts,
 )
-from schemas.ingest import LinkPriorState
+from schemas.ingest import LinkPriorState, RowTemplate, StoreCommands
 from schemas.strength import (
     ActiveInfluencer,
     LinkStrength,
@@ -1083,3 +1083,12 @@ class BulkGraphLoader(Protocol):
         chunk_size: int = 500,
         progress: Callable[[int, int], None] | None = None,
     ) -> BulkEdgeResult: ...
+
+
+@runtime_checkable
+class DescribesLoads(Protocol):
+    """ADR-003 Amendment 2 point 6: an adapter that can say, read-only, the write commands it sends
+    to load one row of a row template, every value a named parameter. Optional: an adapter that
+    does not implement it cannot describe its writes, and the Studio says so."""
+
+    def describe_load(self, template: RowTemplate) -> StoreCommands: ...

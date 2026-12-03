@@ -86,7 +86,8 @@ function upload(w: World, parts: Part[] = FOLDER, options: { csrf?: string | fal
 
 /** The words of the page's error summary: its title is "There is a problem" and its body the one problem. */
 const said = (html: string): string =>
-  /<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">There is a problem<\/h2><div class="govuk-error-summary__body"><p class="govuk-body">([^<]*)<\/p>/.exec(html)?.[1] ?? "";
+  // The page's own summary, or the frame's problem (the pack's, since batch 1's slice 14) for a session that has ended.
+  /(?:<div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">There is a problem<\/h2><div class="govuk-error-summary__body">|<div class="app-problem" role="alert"><h2 class="govuk-heading-m">There is a problem<\/h2>)<p class="govuk-body">([^<]*)<\/p>/.exec(html)?.[1] ?? "";
 const stagedOf = (html: string): string => /name="staged" value="([^"]+)"/.exec(html)?.[1] ?? "";
 const importCalls = (w: World) => w.conduit.calls.filter((c) => c.path.endsWith("/release/import"));
 const staged = (w: World): string[] => w.store.keys().filter((k) => k.startsWith("pages-staged:"));
@@ -123,7 +124,11 @@ describe("Releases: the page (Scenario S, Releases)", () => {
     expect(call?.query.get("version")).toBe("2");
     expect(call?.headers["authorization"]).toBe(`Bearer ${w.me.token}`);
     const text = textOf(res.text);
-    expect(text).toContain("The release has 3 files. 2 published pipeline(s) are marked above what you may view, so they are not in it.");
+    // Rules 3 and 7 (the Releases known issue: the outcome revealed a hidden item to a less-cleared releaser): the same sentence
+    // whether or not a pipeline was left out, and no count of what the person may not view; rule 2: the bundle is never shown as
+    // whole when it may not be.
+    expect(text).toContain("The release has 3 files. Any published pipeline marked above what you may view is not in it.");
+    expect(text).not.toMatch(/\b2 published pipeline/);
     expect(res.text).toMatch(/<p class="govuk-body" role="status">The release has 3 files\./);
     expect(res.text).toMatch(/<table class="govuk-table">\s*<caption class="govuk-table__caption[^"]*">The release's files<\/caption>/);
     expect(res.text).toMatch(/<div class="govuk-inset-text">To keep the files as a folder, run: /);
@@ -636,7 +641,7 @@ describe("Releases on the GOV.UK tree: what that tree adds", () => {
     const w = await make();
     const res = await w.get(PAGE);
     expect(res.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
-    expect(res.text).toContain("<title>Ingest Studio · Releases</title>");
+    expect(res.text).toContain("<title>Load data · Releases</title>");
     // The layout's own header (its sign-out) is stream Q's; the page itself, in `main`, has no Default class.
     const main = /<main\b[^>]*\bid="main"[^>]*>([\s\S]*)<\/main>/.exec(res.text)?.[1] ?? "";
     expect(main).toContain("Export");
@@ -646,5 +651,18 @@ describe("Releases on the GOV.UK tree: what that tree adds", () => {
       expect(id, control).toBeDefined();
       expect(res.text).toContain(`for="${id}"`);
     }
+  });
+});
+
+describe("Releases' export says nothing of what the person may not view (batch 1: the Releases known issue)", () => {
+  it("SR-B1: an export that left two pipelines out and one that left none out read the same, with no count", async () => {
+    const said = async (leftOut: number): Promise<string> => {
+      const w = await make(person({ leftOut }));
+      const res = await w.get(`${PAGE}&name=wing-release&version=2&export=1`);
+      return /<p class="govuk-body" role="status">([\s\S]*?)<\/p>/.exec(res.text)?.[1] ?? "";
+    };
+    const none = await said(0);
+    expect(none).toContain("Any published pipeline marked above what you may view is not in it.");
+    expect(await said(2)).toBe(none);
   });
 });

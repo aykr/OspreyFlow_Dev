@@ -368,6 +368,7 @@ from schemas.ingest import (
     PipelineRunReportView,
     PipelineYaml,
     PublishRecipeInput,
+    RowTemplate,
     RowTemplateUpdateInput,
     RunRecipeInput,
     SchedulePreview,
@@ -377,6 +378,7 @@ from schemas.ingest import (
     SqlCheckInput,
     StagingPreview,
     StagingPreviewInput,
+    StoreCommandsView,
     StudioRecipeDraft,
     StudioRecipeStatus,
     StudioRole,
@@ -704,6 +706,7 @@ from .dataset_loads import (
     run_the_load,
     summary_of,
 )
+from .dataset_ontology import checked_ontology_of, dataset_ontology_of
 from .dataset_run_order import (
     InMemoryRunOrderStore,
     PostgresRunOrderStore,
@@ -728,6 +731,7 @@ from .dataset_scope import (
     scope_to_case,
     scope_to_dataset,
 )
+from .dataset_types_graph import DatasetTypesGraph
 from .datasets import (
     DRAWN,
     MAX_DATASET_NAME,
@@ -1133,7 +1137,9 @@ from .sources import (
     UnknownConnectionError,
     default_marking_problems,
     governance_marking_problems,
+    marking_problems,
 )
+from .store_commands import describe_load_of
 from .strength_influencers import (
     InfluencerChangeRefused,
     InfluencerRefused,
@@ -1369,6 +1375,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # ADR-140 Amendment 12: opened with the run's resources, which a staged run reads it through,
     # so the Conduit holds one pool for it and closes it with them.
     target_model_store = resources.target_models
+    app.state.dataset_types = resources.dataset_types
     questions_store = await PostgresQuestionStore.connect(config.postgres.dsn)
     # ADR-144: the saved views of each case, holding no data.
     case_view_store = await PostgresCaseViewStore.connect(config.postgres.dsn)
@@ -2826,6 +2833,15 @@ def get_staging_storage(request: Request) -> ObjectStorageConfig:
 
 
 StagingStorageDep = Annotated[ObjectStorageConfig, Depends(get_staging_storage)]
+
+
+def get_dataset_types(request: Request) -> DatasetTypesGraph | None:
+    """B1 (ADR-140 Amendment 24, draft, decision 6): the graph's dataset types, which the lifespan
+    sets; `None` for a test app with no lifespan (the graph's schema as it was applied)."""
+    return cast("DatasetTypesGraph | None", getattr(request.app.state, "dataset_types", None))
+
+
+DatasetTypesDep = Annotated["DatasetTypesGraph | None", Depends(get_dataset_types)]
 
 
 def get_pipeline_recogniser_for(request: Request) -> RecogniserFor:
@@ -12439,6 +12455,65 @@ async def read_dataset_model(
     return DatasetModelView(live=live, draft=draft)
 
 
+@app.get(
+    "/v1/datasets/{dataset_id}/ontology",
+    dependencies=[Depends(require_right(Right.EDIT_PIPELINES))],
+)
+async def read_dataset_ontology(
+    dataset_id: StudioDatasetDep, ontology: OntologyDep, models: TargetModelsDep
+) -> OntologySchema:
+    """A dataset's own ontology (ADR-140 Amendment 24, draft, decisions 3 and 4; backlog B1;
+    rulings R8 and R9): the deployment's, as the dataset's live model's packs filter it, with the
+    live model's own types added; never a draft's, never another dataset's, and no proposal's
+    storage label (`public_ontology`). What the dataset's pipeline editor offers and its map draws,
+    so it asks what the map asks: `edit_pipelines` and the Studio's dataset gate (a dataset none of
+    the person's cases reads is answered as one that does not exist). Schema metadata: no node, no
+    value, no count (rule 7)."""
+    return await dataset_ontology_of(dataset_id, ontology, models)
+
+
+@app.get(
+    "/v1/datasets/{dataset_id}/pipelines/{pipeline_id}/store-commands",
+    dependencies=[Depends(require_right(Right.READ_STORE_COMMANDS))],
+)
+async def read_store_commands(
+    dataset_id: StudioDatasetDep,
+    pipeline_id: str,
+    principal: PrincipalDep,
+    studio_recipes: StudioRecipesDep,
+    graph: GraphDep,
+    audit: AuditDep,
+) -> StoreCommandsView:
+    """The Studio's database commands view (ADR-003 Amendment 2; rulings R6 and R22): the write
+    commands the graph adapter sends to load one row of the pipeline's row template, every value a
+    named parameter, as the adapter renders them; `described` false where it cannot. Read-only: no
+    route accepts a command. Behind `read_store_commands` (granted singly or in a custom role, held
+    by no built-in role) and the dataset's own gate; the pipeline is one of this dataset's in the
+    reader's own listing (the registry's), and any other, or one that does not exist, is answered
+    alike (404). Each read is audited, so `read_audit` shows who looked."""
+    listed = await studio_recipes.list_all(principal)
+    found = next(
+        (p for p in listed if p.recipe_id == pipeline_id and p.dataset_id == dataset_id), None
+    )
+    if found is None or found.row_template is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    template = (
+        found.row_template
+        if isinstance(found.row_template, RowTemplate)
+        else RowTemplate.model_validate(found.row_template)
+    )
+    described = describe_load_of(graph, template)
+    await audit.record(
+        principal=principal,
+        action="read_store_commands",
+        resolved_query={"dataset_id": dataset_id, "pipeline_id": pipeline_id},
+        result_cardinality=1,
+    )
+    if described is None:
+        return StoreCommandsView(described=False)
+    return StoreCommandsView(described=True, language=described.language, text=described.text)
+
+
 @app.get("/v1/datasets/{dataset_id}/model/versions", dependencies=_EDITS_THE_MODEL)
 async def read_dataset_model_versions(
     dataset_id: StudioDatasetDep, principal: PrincipalDep, models: TargetModelsDep, audit: AuditDep
@@ -12597,7 +12672,15 @@ async def make_dataset_model_live(
     # changes anything (the round-1 review's must-fix 8).
     if owners is not None:
         await _make_the_home_case(request, dataset_id, owners, principal, audit)
+    # B1 (ADR-140 Amendment 24, draft, decision 6): a type another dataset holds under the same
+    # name as another kind or class is refused before anything changes; once live, the graph's
+    # schema carries the dataset's types, so its pipelines can load them.
+    dataset_types = getattr(request.app.state, "dataset_types", None)
+    if dataset_types is not None:
+        dataset_types.refuse_a_clash(dataset_id, draft.extensions)
     live, previous = await models.make_live(dataset_id, body.version, principal)
+    if dataset_types is not None:
+        await dataset_types.learn(dataset_id, live.extensions)
     reasons = {p.recipe_id: flag_reason(live, p) for p in impact.pipelines}
     await studio_recipes.flag_for_model(dataset_id, list(reasons.items()))
     for recipe_id, reason in reasons.items():
@@ -13347,12 +13430,41 @@ async def register_dataset_source(
     sources: SourcesDep,
     studio_recipes: StudioRecipesDep,
     audit: AuditDep,
+    handling_scheme: HandlingSchemeDep,
 ) -> SourceTable:
     """Registers a source once (ADR-140 decision 7). A Files source must be a file the dataset's
     listing offers: the same confinement Connect has (`ingest_sources.list_source_files`), so a path
     outside the ingest root, or another dataset's folder, is refused in the same words whether or
     not it exists. A SQL, API or JSON source (Amendment 13) is read once now, into its own file in
-    the dataset's folder, and registered on that file only if the read succeeds."""
+    the dataset's folder, and registered on that file only if the read succeeds. The marking it is
+    registered with is judged as a governance edit judges one (ADR-140 Amendment 19's three checks,
+    `sources.marking_problems`), before anything is read or kept: refused in words (422
+    `source_marking_refused`) when it is no classification of the scheme, above the registrant's
+    clearance or above the deployment's highest marking (batch 1 of 0.7.5: until then only a later
+    edit was judged)."""
+    marking = body.handling.get("classification")
+    if marking is not None:
+        problems = (
+            marking_problems(
+                marking,
+                None,
+                principal,
+                handling_scheme,
+                DeploymentCeiling.from_env(handling_scheme),
+                subject="the marking",
+                lowering="",
+                own_name="",
+            )
+            if isinstance(marking, str)
+            else [
+                f"the marking must be one of the {handling_scheme.name} handling scheme's "
+                "classifications"
+            ]  # fmt: skip
+        )
+        if problems:
+            return JSONResponse(  # type: ignore[return-value]
+                status_code=422, content={"error": "source_marking_refused", "problems": problems}
+            )
     try:
         connection = await sources.connection(body.connection_id)
     except UnknownConnectionError as exc:
@@ -14466,6 +14578,7 @@ async def update_studio_recipe_row_template(
     audit: AuditDep,
     body: RowTemplateUpdateInput,
     ontology: OntologyDep,
+    models: TargetModelsDep,
 ) -> StudioRecipeDraft:
     """Map's save (§4). Every element's own `handling` override is checked
     against the draft's source-level marking before anything is written —
@@ -14490,7 +14603,8 @@ async def update_studio_recipe_row_template(
     )
     check_recipe_rules(
         body.row_template,
-        ontology,
+        # B1 (ADR-140 Amendment 24, draft, decision 5): the pipeline's own dataset's live types too.
+        await checked_ontology_of(recipe.dataset_id, ontology, models),
         source_columns=(
             source_column_names(recipe)
             if binds_handling or draft_handling_columns(recipe)
@@ -14659,6 +14773,8 @@ async def _studio_dry_run(
 ) -> tuple[VerifyReport, list[Any]]:
     """The dry run Test and Preview share (§5; ADR-140 decision 14): the report, and the files it
     read with their hashes. It writes nothing; what Test records afterwards is Test's alone."""
+    # B1 (ADR-140 Amendment 24, draft, decision 5): the pipeline's own dataset's live types too.
+    ontology = await checked_ontology_of(recipe.dataset_id, ontology, models)
     # ADR-127 decision 5: the dry run counts the rows the case already kept as the run would count
     # them, by the draft's own `deduplicate`, asking the store of loaded rows (this case's keys
     # only) and writing nothing.
@@ -15241,6 +15357,7 @@ async def run_studio_recipe(
     sources: SourcesDep = None,  # type: ignore[assignment]
     rule_lists: RuleListsDep = None,  # type: ignore[assignment]
     rule_reach: RuleReachDep = None,  # type: ignore[assignment]
+    dataset_types: DatasetTypesDep = None,
     run_quotas: RunQuotasDep = None,
 ) -> LoadReportView | PipelineRunReportView:
     """§8: "Loader: run a published recipe against a file at or below
@@ -15319,6 +15436,7 @@ async def run_studio_recipe(
             recipe_runs=recipe_runs,
             influencers=influencers,
             target_models=models,
+            dataset_types=dataset_types,
             staging_storage=staging_storage,
             list_store=list_store,
             sources=sources,

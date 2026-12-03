@@ -43,7 +43,9 @@ outside the stated scope of the change — a correction to one section must not 
    confidence threshold that promotes on the analyst's behalf.
 6. **Entities are never merged in storage.** Resolution writes scored `SAME_AS` edges and
    collapses them at query time.
-7. **The Glass never sees Gremlin**, a source-system identifier, or an unfiltered count.
+7. **The Glass never sees Gremlin**, a source-system identifier, or an unfiltered count. The one exception is the
+   Studio's read-only database commands view (ADR-003 Amendment 2), folded away and shown only to holders of
+   `read_store_commands`. It shows commands; it never accepts one.
 8. **No expression or scripting language in the Ingest Studio's guided mode.** Expert mode may
    declare a sandboxed SELECT (ADR-140); transforms in guided mode remain Knowledge Adapters with
    golden test files.

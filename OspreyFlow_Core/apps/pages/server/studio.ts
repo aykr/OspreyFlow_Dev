@@ -42,11 +42,15 @@ import {
   rightName,
   stripItems,
   stripRows,
+  stateLine,
   studioDatasets,
+  studioHeading,
   whyNot,
   studioHomeHref,
 } from "./views/studioWords.js";
 import type { CaseListing, Pipeline, Plan, PlanView, Run, Source, StudioPlace } from "./views/studioWords.js";
+import { domainModelOf, typesMapped } from "./views/datasetMapDrawing.js";
+import type { DomainModel, DrawnPipeline } from "./views/datasetMapDrawing.js";
 
 interface Studio {
   forward: ForwardSettings | undefined;
@@ -120,6 +124,13 @@ export interface Frame {
   runsByPipeline: Record<string, { status: number; list: unknown[] | undefined }> | null;
   tabs: { id: string; label: string; href: string; current: boolean }[];
   reminder: { text: string; tip: string; href: string } | null;
+  /**
+   * The dataset's domain model as its own ontology answered it (batch 1, slice 14: the state line's "n of m types mapped"), read
+   * once for a holder of Edit pipelines and taken by the dataset map; `null` for a read that did not work, absent when not asked.
+   */
+  domainModel?: DomainModel | null;
+  /** How many of the model's types the dataset's pipelines the person sees write, of how many; absent when not counted. */
+  typesMapped?: { mapped: number; of: number };
 }
 
 /** A read the page makes, or `undefined` when it did not work: a failed read is never an empty answer (rule 2), the caller says so. */
@@ -295,10 +306,17 @@ export async function loadFrame(
 
 /** The readiness strip's reads: the case's pipelines, each deployed one's runs, and the dataset's registered sources. */
 async function readStrip(frame: Frame, conduit: Conduit, caseId: string, datasetId: string): Promise<void> {
-  const [registryReply, sourcesReply] = await Promise.all([
-    readWithStatus(conduit, v1("investigations", caseId, "ingest", "recipe-registry")),
-    readWithStatus(conduit, v1("datasets", datasetId, "sources")),
+  // A read the person's own rights say the Conduit will refuse is not made (the F1 look of 2 December, finding 4: every Studio page
+  // asked an analyst's pipelines of the Conduit, which refused each time). Rights not read: the read is made, and the Conduit decides.
+  const may = (right: string): boolean => frame.rights === null || frame.rights.has(right);
+  const notAsked = { status: 403, json: undefined };
+  const [registryReply, sourcesReply, modelReply] = await Promise.all([
+    may("edit_pipelines") ? readWithStatus(conduit, v1("investigations", caseId, "ingest", "recipe-registry")) : Promise.resolve(notAsked),
+    may("add_ingest_files") ? readWithStatus(conduit, v1("datasets", datasetId, "sources")) : Promise.resolve(notAsked),
+    // The model's types, for the state line's count (batch 1, slice 14): asked only where the map's own right is held.
+    may("edit_pipelines") ? readWithStatus(conduit, v1("datasets", datasetId, "ontology")) : Promise.resolve(undefined),
   ]);
+  if (modelReply !== undefined) frame.domainModel = modelReply.status === 200 ? domainModelOf(modelReply.json) : null;
   const registry = asList(registryReply.json) as Pipeline[] | undefined;
   frame.registry = { status: registryReply.status, list: registry };
   const sources = (asList(sourcesReply.json) as Source[] | undefined) ?? "unreadable";
@@ -332,11 +350,16 @@ async function readStrip(frame: Frame, conduit: Conduit, caseId: string, dataset
   frame.pipelinesProblem =
     pipelines !== "unreadable"
       ? null
-      : refused(registryReply.status)
+      : !may("edit_pipelines")
+        ? { words: STUDIO_WORDS.readNeeds("Reading the pipelines", rightName("edit_pipelines")), refused: true }
+        : refused(registryReply.status)
         ? { words: refusalWords(registryReply.status, undefined, "Reading the pipelines"), refused: true }
         : { words: STUDIO_WORDS.pipelinesUnreadable, refused: false };
   frame.runsByPipeline = runsByPipeline;
   frame.strip = stripItems({ packs: frame.servingCase?.domains, pipelines, sources, runs, runsUnread });
+  if (frame.domainModel && pipelines !== "unreadable") {
+    frame.typesMapped = typesMapped(pipelines.filter((p) => p.dataset_id === datasetId) as DrawnPipeline[], frame.domainModel);
+  }
 }
 
 // ------------------------------------------------------------------------------------------------- the templates
@@ -347,6 +370,9 @@ export function context(req: Request, frame: Frame, extra: Record<string, unknow
     page: "studio",
     csrfToken: req.session.auth?.csrfToken,
     words: STUDIO_WORDS,
+    // The frame's heading names the place and the dataset (batch 1, slice 14; the design's row 2), and one line says where it stands.
+    studioHeading: studioHeading(frame),
+    stateLine: frame.strip === null ? null : stateLine(frame.strip, frame.typesMapped),
     needsWords: NEEDS_YOU_WORDS,
     release: RELEASE_WORDS,
     // The GOV.UK tree draws the strip as a summary list (slice GS0); the Default tree's list reads `f.strip` as it is.
@@ -385,7 +411,7 @@ export const studioFrame: PageModule = {
       ...(one(req.query["opening"]) === undefined ? {} : { opening: one(req.query["opening"]) as string }),
     });
     if (frame === "sent") return;
-    res.render("studio/index", context(req, frame, { title: "Ingest Studio" }));
+    res.render("studio/index", context(req, frame, { title: STUDIO_WORDS.place }));
   },
 };
 
@@ -434,7 +460,7 @@ function releaseView(frame: Frame, over: Partial<ReleaseView> = {}): ReleaseView
 }
 
 function renderReleases(req: Request, res: Response, frame: Frame, view: ReleaseView, status = 200): void {
-  res.status(status).render("studio/releases", context(req, frame, { title: "Ingest Studio · Releases", rel: view, refusal: view.problem }));
+  res.status(status).render("studio/releases", context(req, frame, { title: `${STUDIO_WORDS.place} · Releases`, rel: view, refusal: view.problem }));
 }
 
 /** The export, asked of the Conduit as the person: its files, or the words for why not. */

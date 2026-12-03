@@ -90,6 +90,10 @@ class Right(StrEnum):
     # (`right:write_sql_transforms`) or in a custom role; no built-in role holds it (ADR-112
     # Amendment 8).
     WRITE_SQL_TRANSFORMS = "write_sql_transforms"  # D12
+    # ADR-003 Amendment 2 (the owner's rulings R6 and R22, 1 and 2 December 2026): read a pipeline's
+    # database commands on the dataset map, read-only and audited. Granted by an administrator,
+    # singly (`right:read_store_commands`) or in a custom role; no built-in role holds it.
+    READ_STORE_COMMANDS = "read_store_commands"  # D13
     # Reporting
     READ_REPORTS = "read_reports"  # R1, Viewer
     READ_REPORT_FEED = "read_report_feed"  # R2, Viewer

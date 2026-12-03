@@ -73,8 +73,12 @@ async function act(w: World, html: string, fields: Record<string, string>): Prom
 }
 const gateOf = (html: string): string[] =>
   [...(/<ul class="govuk-list govuk-list--bullet pipeline-editor__gate">([\s\S]*?)<\/ul>/.exec(editorOf(html))?.[1] ?? "").matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => decode(m[1] as string));
-const optionsOf = (html: string, name: string): string[] =>
-  [...(new RegExp(`<select class="govuk-select" id="[^"]*" name="${name}"[^>]*>([\\s\\S]*?)</select>`).exec(editorOf(html))?.[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => decode(m[1] as string));
+// A choice among few is radios, among many a select (REQ-006; batch 1, slice 17): its choices either way, in order.
+const optionsOf = (html: string, name: string): string[] => {
+  const select = new RegExp(`<select class="govuk-select" id="[^"]*" name="${name}"[^>]*>([\\s\\S]*?)</select>`).exec(editorOf(html));
+  if (select) return [...(select[1] ?? "").matchAll(/<option value="([^"]*)"/g)].map((m) => decode(m[1] as string));
+  return [...editorOf(html).matchAll(new RegExp(`<input class="govuk-radios__input" id="[^"]*" name="${name}" type="radio" value="([^"]*)"`, "g"))].map((m) => decode(m[1] as string));
+};
 
 const empty = (): Person => editor({ pipelines: [supplierOrders({ pipeline: EMPTY_GRAPH, row_template: null })] });
 
@@ -277,7 +281,7 @@ describe("editing a pipeline by form on the GOV.UK tree (Scenario PE)", () => {
     const page = (await act(w, (await w.get(EDIT)).text, { action: "open:filter_open" })).text;
     const text = textOf(editorOf(page));
     expect(text).not.toMatch(/\brecipe/i);
-    for (const label of ["Add to the pipeline", "Apply step settings", "Remove selected", "Save the pipeline", "Discard changes"]) expect(editorOf(page)).toContain(label);
+    for (const label of ["Add to the pipeline", "Apply step settings", "Remove from the canvas", "Save the pipeline", "Discard changes"]) expect(editorOf(page)).toContain(label);
   });
 
   it("PE18: a save of a pipeline someone changed since editing began is refused in words before anything is sent, the copy kept", async () => {
@@ -317,3 +321,15 @@ export const EDIT_STUB_CONFORMS: [
   Conforms<typeof Real.pipelineEdit.removeLink, typeof Stub.pipelineEdit.removeLink>,
   Conforms<typeof Real.pipelineEdit.writesSomething, typeof Stub.pipelineEdit.writesSomething>,
 ] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+
+describe("back to the dataset map from the editor (batch 1, slice 8; gaps row 29; ruling R9)", () => {
+  it("PE-B1: the editor links back to the map of the pipeline's own dataset, with the pipeline chosen", async () => {
+    const w = await make();
+    const html = (await w.get(EDIT)).text;
+    const editorPart = /<section class="pipeline-editor" id="editor"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+    const link = /<a[^>]*href="([^"]*)"[^>]*>Back to the dataset map<\/a>/.exec(editorPart);
+    expect(link).not.toBeNull();
+    const href = (link?.[1] ?? "").replace(/&amp;/g, "&");
+    expect(href).toBe(`/studio/dataset-map?case=${CASE_ID}&dataset=harbour-extract&chosen=pipeline%3A${PIPELINE_ID}#detail`);
+  });
+});

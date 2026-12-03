@@ -17,8 +17,8 @@
  */
 import { STATUS_WORDS } from "./datasetMapWords.js";
 
-/** The most boxes the map draws, as the pipeline canvas's cap (`pipelineCanvasWords.ts`). */
-export const MAX_BOXES = 60;
+/** The most boxes the map draws: 150, the owner's ruling R7 of 1 December 2026 (the seeded dataset draws 65). */
+export const MAX_BOXES = 150;
 
 export const DRAWING_WORDS = {
   heading: "Where the data comes from and goes",
@@ -38,7 +38,49 @@ export const DRAWING_WORDS = {
   reads: (source: string, pipeline: string) => `${pipeline} reads ${source}.`,
   writes: (pipeline: string, type: string) => `${pipeline} writes ${type}.`,
   linesHeading: "What each line joins",
+  // The whole domain model (batch 1, slice 2; gaps rows 16 and 17; ruling R9).
+  mapped: "mapped",
+  notMapped: "not mapped yet",
+  count: (mapped: number, of: number) => `${mapped} of ${of} types in the domain model are mapped.`,
+  notMappedList: "Not mapped yet:",
+  modelUnread: "The domain model's types could not be read just now, so only the types a pipeline writes are drawn. Try again in a few minutes.",
+  // The filter on the pipelines' column (batch 1, slice 4; the design's §5.3: readable at 19 pipelines).
+  filterLabel: "Show the pipelines whose name holds",
+  filterButton: "Filter the pipelines",
+  filtered: (shown: number, of: number, text: string) => `Showing ${shown} of the ${of} pipelines you can see: those whose name holds “${text}”.`,
+  showEvery: "Show every pipeline",
+  chooseHint: "Choose a box on the map to see its detail here.",
+  // Add a pipeline (batch 1, slice 3; gaps rows 18 and 20).
+  addPipeline: "Add a pipeline",
+  // After a load (batch 1, slice 16): each pipeline's last run, in words.
+  ran: "last run ran",
+  failed: "last run failed",
+  running: "running",
+  notRun: "not run",
+  addFromSource: "Add a pipeline from this source",
 } as const;
+
+/** The dataset's domain model as the map draws it (its own ontology, `GET /v1/datasets/{id}/ontology`): its item types with their
+ * class, and the link types a pipeline could write. */
+export interface DomainModel {
+  items: { type: string; pole: string }[];
+  links: string[];
+}
+
+/** The link types no pipeline may write, whatever the ontology says (`pipelineEdit.linkTypesBetween`'s own list). */
+const NOT_WRITTEN = new Set(["SAME_AS", "NOT_SAME_AS"]);
+
+/** `GET /v1/datasets/{id}/ontology`'s answer as the map draws it, or `null` when it is not one. */
+export function domainModelOf(json: unknown): DomainModel | null {
+  if (!isObject(json) || !Array.isArray(json["entity_types"]) || !Array.isArray(json["edge_types"])) return null;
+  const items = (json["entity_types"] as unknown[]).filter(isObject).map((t) => ({ type: text(t["name"]), pole: text(t["pole_class"]) })).filter((t) => t.type !== "");
+  const links = (json["edge_types"] as unknown[])
+    .filter(isObject)
+    .filter((t) => t["system"] !== true && t["hidden"] !== true && t["basis"] !== "probabilistic" && !NOT_WRITTEN.has(text(t["name"])))
+    .map((t) => text(t["name"]))
+    .filter((n) => n !== "");
+  return { items, links };
+}
 
 /** One pipeline as the registry gives it: what the drawing reads of it. */
 export interface DrawnPipeline {
@@ -62,12 +104,16 @@ export interface MapBox {
   w: number;
   h: number;
   classes: string;
+  /** An item type's class, as the detail panel says it (slice 2: the box's own first line also says whether it is mapped). */
+  klass?: string;
 }
 export interface MapLine {
   from: string;
   to: string;
   d: string;
   head: string;
+  /** Its classes: faded when a box is chosen and the line does not touch it (slice 4). */
+  classes: string;
 }
 export interface MapDrawing {
   width: number;
@@ -76,6 +122,12 @@ export interface MapDrawing {
   boxes: MapBox[];
   lines: MapLine[];
   said: string[];
+  /** How many of the domain model's types a pipeline the person sees writes, of how many; absent when the model was not read. */
+  count?: { mapped: number; of: number };
+  /** The model's types no pipeline the person sees writes, by name: the drawing's twin for them, as they have no line. */
+  notMapped: string[];
+  /** Add a pipeline (slice 3): a new pipeline's Connect form, for a holder of Edit pipelines; drawn as a box and said as a link. */
+  addHref: string | null;
 }
 export interface MapTableRow {
   name: string;
@@ -123,6 +175,46 @@ function typesOf(p: DrawnPipeline): { items: { type: string; pole: string }[]; l
   return { items, links: [...new Set(links)] };
 }
 
+/**
+ * How many of the domain model's types the pipelines write, of how many (batch 1, slice 2): the map's count, and Home's (ruling
+ * R18). A type a pipeline writes that the model does not hold is not counted either way.
+ */
+export function typesMapped(pipelines: readonly DrawnPipeline[], model: DomainModel): { mapped: number; of: number } {
+  const written = new Set<string>();
+  for (const p of pipelines) {
+    const t = typesOf(p);
+    for (const i of t.items) written.add(i.type);
+    for (const l of t.links) written.add(l);
+  }
+  const modelTypes = [...new Set([...model.items.map((i) => i.type), ...model.links])];
+  return { mapped: modelTypes.filter((t) => written.has(t)).length, of: modelTypes.length };
+}
+
+/** The outcomes a run has (`RunRow["outcome"]`), as the map says them after a load (batch 1, slice 16). */
+const WENT: Record<string, string> = {
+  succeeded: DRAWING_WORDS.ran,
+  failed: DRAWING_WORDS.failed,
+  refused: DRAWING_WORDS.failed,
+  blocked: DRAWING_WORDS.failed,
+  running: DRAWING_WORDS.running,
+  skipped: DRAWING_WORDS.notRun,
+  missed: DRAWING_WORDS.notRun,
+};
+const DEPLOYED = new Set(["published", "flagged"]);
+
+/**
+ * How a pipeline's last run went, in words (slice 16): not run for one not deployed or never run; the last run's outcome for one
+ * whose runs were read; nothing at all for one whose runs the person may not read, or that could not be read (never a guess).
+ */
+function lastRunWords(p: DrawnPipeline, runs: Record<string, { status: number; list: unknown[] | undefined }> | null): string | null {
+  if (!DEPLOYED.has(text(p.status))) return DRAWING_WORDS.notRun;
+  const read = runs?.[text(p.recipe_id)];
+  if (read === undefined || read.list === undefined) return null;
+  const last = read.list[0];
+  if (!isObject(last)) return DRAWING_WORDS.notRun;
+  return WENT[text(last["outcome"])] ?? null;
+}
+
 /** The table of the same: a row a pipeline, by name, what it reads and what it writes, in words. */
 export function mapTableOf(pipelines: readonly DrawnPipeline[]): MapTableRow[] {
   return [...pipelines]
@@ -138,20 +230,46 @@ export function mapTableOf(pipelines: readonly DrawnPipeline[]): MapTableRow[] {
  * address with its case and dataset; `registered` names each file by its registered source's name, for a reader who may read
  * the dataset's sources, or is `null`.
  */
-export function mapDrawingOf(pipelines: readonly DrawnPipeline[], at: { here: string; registered: ReadonlyMap<string, string> | null }): MapDrawing | "tooLarge" | null {
-  if (pipelines.length === 0) return null;
+export function mapDrawingOf(
+  pipelines: readonly DrawnPipeline[],
+  at: {
+    here: string;
+    registered: ReadonlyMap<string, string> | null;
+    model?: DomainModel | null;
+    addHref?: string | null;
+    chosen?: string | null;
+    /** Each deployed pipeline's runs, as the frame read them (slice 16): its status and its list when it was read. */
+    runs?: Record<string, { status: number; list: unknown[] | undefined }> | null;
+  },
+): MapDrawing | "tooLarge" | null {
+  const addHref = at.addHref ?? null;
+  // With no pipeline, the map is drawn all the same when it has something to show (slice 3): the sources, the model, Add a pipeline.
+  if (pipelines.length === 0 && (at.registered?.size ?? 0) === 0 && (at.model === null || at.model === undefined) && addHref === null) return null;
   const sorted = [...pipelines].sort((a, b) => nameOf(a).localeCompare(nameOf(b), "en-GB", { numeric: true, sensitivity: "base" }));
   const files: SourceOf[] = [];
   const items = new Map<string, string>();
   const links: string[] = [];
+  const written = new Set<string>();
+  // The whole domain model first (slice 2), then any type a pipeline writes that the model does not hold.
+  for (const i of at.model?.items ?? []) if (!items.has(i.type)) items.set(i.type, i.pole);
+  for (const l of at.model?.links ?? []) if (!links.includes(l)) links.push(l);
   for (const p of sorted) {
     for (const f of sourcesOf(p)) if (!files.some((g) => g.key === f.key)) files.push(f);
     const t = typesOf(p);
-    for (const i of t.items) if (!items.has(i.type)) items.set(i.type, i.pole);
-    for (const l of t.links) if (!links.includes(l)) links.push(l);
+    for (const i of t.items) {
+      written.add(i.type);
+      if (!items.has(i.type)) items.set(i.type, i.pole);
+    }
+    for (const l of t.links) {
+      written.add(l);
+      if (!links.includes(l)) links.push(l);
+    }
   }
+  // Every registered source too (slice 3, the design's S2 and S3), after those the pipelines read: one not yet read is drawn alone.
+  for (const file of [...(at.registered?.keys() ?? [])].sort((a, b) => a.localeCompare(b))) if (!files.some((g) => g.key === file)) files.push({ key: file, file });
+  const status = (type: string): string => (written.has(type) ? DRAWING_WORDS.mapped : DRAWING_WORDS.notMapped);
   const types = [...items.entries()].sort(([a, ca], [b, cb]) => ca.localeCompare(cb) || a.localeCompare(b));
-  const count = files.length + sorted.length + types.length + links.length;
+  const count = files.length + sorted.length + types.length + links.length + (addHref === null ? 0 : 1);
   if (count > MAX_BOXES) return "tooLarge";
   const href = (kind: string, id: string): string => `${at.here}&chosen=${kind}:${encodeURIComponent(id)}#detail`;
   const place = (column: number, row: number): { x: number; y: number } => ({ x: PAD + column * COL_W, y: TOP + row * ROW_H });
@@ -166,10 +284,21 @@ export function mapDrawingOf(pipelines: readonly DrawnPipeline[], at: { here: st
   });
   sorted.forEach((p, i) => {
     const status = STATUS_WORDS[text(p.status)] ?? text(p.status);
-    add(1, i, `pipeline:${text(p.recipe_id)}`, "pipeline", text(p.recipe_id), `${DRAWING_WORDS.pipeline}: ${nameOf(p)} (${status})`, [nameOf(p), status], "pipeline");
+    const went = lastRunWords(p, at.runs ?? null);
+    add(1, i, `pipeline:${text(p.recipe_id)}`, "pipeline", text(p.recipe_id), `${DRAWING_WORDS.pipeline}: ${nameOf(p)} (${status})${went === null ? "" : `, ${went}`}`, [nameOf(p), went === null ? status : `${status} · ${went}`], "pipeline");
   });
-  types.forEach(([type, pole], i) => add(2, i, `type:${type}`, "type", type, `${DRAWING_WORDS.item}: ${type} (${pole})`, [pole, type], "item"));
-  links.forEach((l, i) => add(2, types.length + i, `link:${l}`, "link", l, `${DRAWING_WORDS.link}: ${l}`, [DRAWING_WORDS.links, l], "link"));
+  if (addHref !== null) {
+    add(1, sorted.length, "add:pipeline", "add", "pipeline", DRAWING_WORDS.addPipeline, ["", DRAWING_WORDS.addPipeline], "add");
+    (boxes.at(-1) as MapBox).href = addHref;
+  }
+  // A type's box says whether it is mapped (slice 2) only where the whole model was read; otherwise every type drawn is written.
+  const said0 = (type: string): string => (at.model ? `, ${status(type)}` : "");
+  const cls = (base: string, type: string): string => (at.model && !written.has(type) ? `${base} dataset-map-drawing__box--unmapped` : base);
+  types.forEach(([type, pole], i) => {
+    add(2, i, `type:${type}`, "type", type, `${DRAWING_WORDS.item}: ${type} (${pole})${said0(type)}`, [at.model ? `${pole} · ${status(type)}` : pole, type], cls("item", type));
+    (boxes.at(-1) as MapBox).klass = pole;
+  });
+  links.forEach((l, i) => add(2, types.length + i, `link:${l}`, "link", l, `${DRAWING_WORDS.link}: ${l}${said0(l)}`, [at.model ? `${DRAWING_WORDS.links} · ${status(l)}` : DRAWING_WORDS.links, l], cls("link", l)));
 
   const byKey = new Map(boxes.map((b) => [b.key, b]));
   const lines: MapLine[] = [];
@@ -180,7 +309,7 @@ export function mapDrawingOf(pipelines: readonly DrawnPipeline[], at: { here: st
     if (a === undefined || b === undefined || lines.some((l) => l.from === from && l.to === to)) return;
     const [x1, y1, x2, y2] = [a.x + a.w, a.y + a.h / 2, b.x, b.y + b.h / 2];
     const mid = Math.round((x1 + x2) / 2);
-    lines.push({ from, to, d: `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2 - 6} ${y2}`, head: `M ${x2 - 8} ${y2 - 5} L ${x2} ${y2} L ${x2 - 8} ${y2 + 5} Z` });
+    lines.push({ from, to, d: `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2 - 6} ${y2}`, head: `M ${x2 - 8} ${y2 - 5} L ${x2} ${y2} L ${x2 - 8} ${y2 + 5} Z`, classes: "dataset-map-drawing__line" });
     said.push(words);
   };
   for (const p of sorted) {
@@ -190,8 +319,20 @@ export function mapDrawingOf(pipelines: readonly DrawnPipeline[], at: { here: st
     for (const type of [...new Set(t.items.map((i) => i.type))]) join(key, `type:${type}`, DRAWING_WORDS.writes(nameOf(p), type));
     for (const l of t.links) join(key, `link:${l}`, DRAWING_WORDS.writes(nameOf(p), l));
   }
-  const rows = Math.max(1, files.length, sorted.length, types.length + links.length);
+  // A box chosen (slice 4): it is marked; what a line joins to it stays; every other box and line is faded. Nothing else changes.
+  const chosen = at.chosen ?? null;
+  if (chosen !== null && byKey.has(chosen)) {
+    const near = new Set<string>([chosen]);
+    for (const l of lines) if (l.from === chosen || l.to === chosen) near.add(l.from).add(l.to);
+    for (const b of boxes) b.classes += b.key === chosen ? " dataset-map-drawing__box--chosen" : near.has(b.key) ? "" : " dataset-map-drawing__box--faded";
+    for (const l of lines) if (l.from !== chosen && l.to !== chosen) l.classes += " dataset-map-drawing__line--faded";
+  }
+  const rows = Math.max(1, files.length, sorted.length + (addHref === null ? 0 : 1), types.length + links.length);
+  const modelTypes = at.model ? [...new Set([...at.model.items.map((i) => i.type), ...at.model.links])] : [];
   return {
+    ...(at.model ? { count: typesMapped(sorted, at.model) } : {}),
+    notMapped: modelTypes.filter((t) => !written.has(t)),
+    addHref,
     width: PAD * 2 + 3 * COL_W - (COL_W - BOX_W),
     height: TOP + rows * ROW_H - (ROW_H - BOX_H) + PAD,
     headings: DRAWING_WORDS.columns.map((t, i) => ({ x: PAD + i * COL_W, text: t })),

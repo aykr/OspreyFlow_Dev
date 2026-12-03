@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingest Studio, end to end: model, sources, dataset map, pipeline editor (sketch)</title>
+<style>
+html,body{background:#ffffff;color:#0b0c0c;margin:0}
+body{font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.4}
+*{box-sizing:border-box}
+.wrap{max-width:1320px;margin:0 auto;padding:16px 20px 40px}
+.note{font-size:13px;background:#f3f2f1;border-left:5px solid #1d70b8;padding:8px 12px;margin:0 0 12px;color:#0b0c0c}
+h1{font-size:22px;margin:0 0 4px;color:#0b0c0c}
+h2{font-size:18px;margin:0 0 8px;color:#0b0c0c}
+h3{font-size:15px;margin:12px 0 6px;color:#0b0c0c}
+p{margin:0 0 8px;color:#0b0c0c}
+.hint{color:#505a5f;font-size:14px}
+button{font-family:inherit;font-size:14px;padding:6px 11px;border-radius:0;border:2px solid #0b0c0c;background:#f3f2f1;color:#0b0c0c;cursor:pointer}
+button.go{background:#00703c;border-color:#00703c;color:#ffffff}
+button.on{background:#0b0c0c;color:#ffffff}
+button.link{border:0;background:transparent;color:#1d70b8;text-decoration:underline;padding:0}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid #ffdd00;outline-offset:0;box-shadow:inset 0 0 0 2px #0b0c0c}
+select,input[type=text]{font-family:inherit;font-size:14px;height:34px;border:2px solid #0b0c0c;border-radius:0;background:#ffffff;color:#0b0c0c;padding:0 6px;max-width:100%}
+label{font-weight:700;display:block;margin:8px 0 3px;color:#0b0c0c}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.steps{display:flex;flex-wrap:wrap;gap:0;border-bottom:2px solid #0b0c0c;margin:10px 0 0}
+.steps button{border:2px solid #0b0c0c;border-bottom:0;margin-right:6px;background:#f3f2f1}
+.steps button.on{background:#0b0c0c;color:#ffffff}
+.guide{background:#d2e2f1;border-left:5px solid #144e81;color:#0b0c0c;padding:10px 12px;margin:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.guide b{color:#0b0c0c}
+.tag{display:inline-block;padding:0 7px;font-size:13px;border:1px solid #505a5f;background:#f3f2f1;color:#0b0c0c}
+.tag.ok{background:#cce2d8;border-color:#005a30;color:#005a30}
+.tag.warn{background:#fff2cc;border-color:#594d00;color:#594d00}
+.tag.live{background:#d2e2f1;border-color:#144e81;color:#144e81}
+.err{color:#942514;font-weight:700;margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;border-bottom:2px solid #0b0c0c;padding:5px 6px;color:#0b0c0c}
+td{border-bottom:1px solid #b1b4b6;padding:5px 6px;color:#0b0c0c;vertical-align:top}
+.card{border:1px solid #505a5f;padding:10px 12px;background:#ffffff}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}
+.side{border:1px solid #505a5f;border-top:4px solid #0b0c0c;padding:10px 12px;background:#ffffff;position:sticky;top:8px}
+.editor{border:3px solid #1d70b8;padding:12px 14px;background:#ffffff}
+.ed3{display:grid;grid-template-columns:210px minmax(0,1fr) 300px;gap:12px;align-items:start}
+.pal h3{margin:10px 0 4px}
+.pi{border:1px solid #0b0c0c;background:#ffffff;color:#0b0c0c;padding:4px 8px;margin:0 0 4px;font-size:14px;cursor:grab;user-select:none}
+.pi.ps,.pi.pst{background:#f3f2f1}.pi.pst{border-radius:10px}.pi.pt{border-width:2px}.pi.pl{border-style:dashed}.pi.pj{border-left:6px solid #0b0c0c}
+.pi:hover,.pi:focus{background:#d2e2f1}
+.pg{border-bottom:1px solid #b1b4b6;padding:4px 0}
+.pg summary{cursor:pointer;font-weight:700;color:#0b0c0c;padding:4px 0;font-size:15px}
+.pal{position:relative}
+.tip{display:none;position:absolute;left:100%;margin-left:6px;width:270px;z-index:6;pointer-events:none;border:2px solid #0b0c0c;background:#ffffff;color:#0b0c0c;padding:6px 8px;font-size:13px;box-shadow:3px 3px 0 #b1b4b6}
+.tip.show{display:block}
+.njoin{border-left-width:6px}
+table.pv{font-size:13px}table.pv th,table.pv td{padding:3px 6px;white-space:nowrap}
+.cv{position:relative;height:520px;border:1px solid #505a5f;background:#ffffff;overflow:auto;touch-action:none}
+.cv svg{position:absolute;left:0;top:0;pointer-events:none}
+.cvhint{position:absolute;left:230px;top:200px;width:300px;color:#505a5f;font-size:14px;margin:0}
+.node{position:absolute;width:182px;background:#ffffff;border:1.5px solid #0b0c0c;color:#0b0c0c;font-size:13px;z-index:1}
+.node.sel{border-color:#1d70b8;box-shadow:0 0 0 2px #1d70b8}
+.node .nh{font-weight:700;font-size:14px;padding:4px 8px;cursor:move;border-bottom:1px solid #b1b4b6;color:#0b0c0c;user-select:none}
+.node .nb{padding:4px 8px;color:#505a5f}
+.node .nr{position:relative;padding:3px 8px;color:#0b0c0c;height:24px}
+.nsrc,.nstage{background:#f3f2f1}.nstage{border-radius:12px}.nitem{border-width:2.5px}.nlink{border-style:dashed}
+.port{position:absolute;width:14px;height:14px;border-radius:50%;background:#ffffff;border:2px solid #0b0c0c;cursor:crosshair;z-index:2}
+.port.out{background:#0b0c0c}.port.pend{background:#1d70b8;border-color:#1d70b8;box-shadow:0 0 0 3px #ffdd00}
+.joining{background:#d2e2f1;border-left:5px solid #144e81;padding:6px 10px;margin:6px 0;color:#0b0c0c}
+.pane{border:1px solid #505a5f;padding:10px 12px}
+pre{background:#f3f2f1;color:#0b0c0c;padding:8px 10px;font-size:13px;margin:0;white-space:pre-wrap;font-family:Consolas,Menlo,monospace}
+ul.plain{list-style:none;margin:0;padding:0}
+ul.plain li{padding:4px 0;border-bottom:1px solid #b1b4b6;color:#0b0c0c}
+svg text{font-family:Arial,Helvetica,sans-serif}
+.nd{cursor:pointer}
+.inline{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end}
+.inline > div{min-width:0}
+@media (max-width:1100px){.mapgrid,.cols3{grid-template-columns:1fr}.side{position:static}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="note"><b>A sketch for discussion.</b> It shows the order of work, the layout and the wording. Sizes, fonts and colours are approximate and are not a specification. Everything is clickable; nothing is real, and the data is invented. Each step has a "Do this step for me" button so the whole journey can be walked in a minute.</div>
+<h1>Ingest Studio · Prison Intelligence Dataset</h1>
+<p class="hint" id="strip"></p>
+<div class="steps" id="steps"></div>
+<div class="guide" id="guide"></div>
+<div id="main"></div>
+</div>
+<script>
+// ------------------------------------------------------------------ data
+var CLS = ["Person", "Object", "Location", "Event"];
+var AVAIL = [
+  { id: "reg", n: "Prisoner register", file: "prisoner_register.csv", cols: ["prisoner_no", "name", "dob", "establishment_code", "wing"], marking: "OFFICIAL", refresh: "Every night, new rows only" },
+  { id: "calls", n: "PIN phone calls", file: "pin_calls.csv", cols: ["caller", "called", "call_start", "duration_sec"], marking: "OFFICIAL-SENSITIVE", refresh: "Every hour, new rows only" },
+  { id: "cells", n: "Cell stays", file: "cell_stays.csv", cols: ["prisoner_a", "prisoner_b", "cell", "from_date", "to_date"], marking: "OFFICIAL", refresh: "Every night, whole file" },
+  { id: "vis", n: "Visit bookings", file: "visit_bookings.csv", cols: ["booking_id", "prisoner_no", "visitor_name", "visit_date"], marking: "OFFICIAL", refresh: "Every night, new rows only" }
+];
+var LIB = ["Clean a phone number", "Trim and upper-case", "Parse a date", "Calculate", "Filter rows", "Look up in a list"];
+var LIBTIP = {
+  "Clean a phone number": "Removes spaces and punctuation and puts the number in one standard form, so the same number always matches.",
+  "Trim and upper-case": "Removes spaces at each end and makes the text upper case. Useful for identifiers.",
+  "Parse a date": "Reads a date written in any common form and gives it in one standard form.",
+  "Calculate": "Works out a new value from a column. In this sketch: seconds to minutes.",
+  "Filter rows": "Keeps only the rows that pass a test. In this sketch: the value is more than zero.",
+  "Look up in a list": "Replaces a code with its meaning from a reference list of the domain model.",
+  "join": "Joins two sources side by side where a column in one equals a column in the other. Join a key column into each of its two dots.",
+  "stage": "Holds the rows as they are at this point, for other pipelines to read. It is not in the graph, so a pipeline cannot end here."
+};
+var SAMPLE = {
+  reg: [{ prisoner_no: " a1234bc", name: "Callum Vance", dob: "12/04/1988", establishment_code: "FMP", wing: "A" }, { prisoner_no: "a2231de ", name: "Dean Okafor", dob: "03/11/1991", establishment_code: "FMP", wing: "B" }, { prisoner_no: "A3310FG", name: "Marek Nowak", dob: "27/07/1985", establishment_code: "FMP", wing: "A" }],
+  calls: [{ caller: "07700 900111", called: "07700-900222", call_start: "16/11/2026 14:12", duration_sec: "142" }, { caller: "07700 900222", called: "07700 900333", call_start: "16/11/2026 14:28", duration_sec: "64" }, { caller: "07700 900111", called: "(07700) 900333", call_start: "16/11/2026 16:05", duration_sec: "310" }, { caller: "07700 900111", called: "07700 900222", call_start: "16/11/2026 16:06", duration_sec: "0" }],
+  cells: [{ prisoner_a: "A1234BC", prisoner_b: "A2231DE", cell: "A-2-014", from_date: "01/09/2026", to_date: "14/10/2026" }, { prisoner_a: "A2231DE", prisoner_b: "A3310FG", cell: "B-1-007", from_date: "15/10/2026", to_date: "" }],
+  vis: [{ booking_id: "V-88121", prisoner_no: "A1234BC", visitor_name: "Erin Vance", visit_date: "02/11/2026" }, { booking_id: "V-88140", prisoner_no: "A3310FG", visitor_name: "Ola Nowak", visit_date: "09/11/2026" }]
+};
+var WINGS = { A: "Alpha wing", B: "Bravo wing" };
+function applyLib(lib, v) {
+  v = v === undefined || v === null ? "" : String(v);
+  if (lib === "Clean a phone number") { var d = v.replace(/[^0-9+]/g, ""); return d.charAt(0) === "0" ? "+44" + d.slice(1) : d; }
+  if (lib === "Trim and upper-case") return v.trim().toUpperCase();
+  if (lib === "Parse a date") { var m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})(.*)$/); return m ? m[3] + "-" + m[2] + "-" + m[1] + m[4] : v; }
+  if (lib === "Calculate") return String(Math.round(Number(v) / 6) / 10);
+  if (lib === "Look up in a list") return WINGS[v.trim()] || v;
+  return v;
+}
+var SUGGEST = {
+  reg: { n: "Prisoner register", steps: [{ k: "expr", lib: "Trim and upper-case", col: "prisoner_no", out: "prisoner_number" }, { k: "expr", lib: "Look up in a list", col: "wing", out: "wing_name" }],
+    items: [{ ref: "p", type: "Person", on: "prisoner_number", found: "use it, or create" }, { ref: "e", type: "Establishment", on: "establishment_code", found: "use it, or create" }], links: [{ type: "Held at", a: "p", b: "e" }] },
+  calls: { n: "PIN phone calls", steps: [{ k: "expr", lib: "Clean a phone number", col: "caller", out: "caller_clean" }, { k: "expr", lib: "Clean a phone number", col: "called", out: "called_clean" }, { k: "expr", lib: "Filter rows", col: "duration_sec", out: "(rows kept)" }, { k: "stage", n: "calls_clean" }],
+    items: [{ ref: "a", type: "Phone number", on: "caller_clean", found: "use it, or create" }, { ref: "b", type: "Phone number", on: "called_clean", found: "use it, or create" }], links: [{ type: "Communicated with", a: "a", b: "b" }] },
+  cells: { n: "Cell stays", steps: [{ k: "expr", lib: "Parse a date", col: "from_date", out: "from" }],
+    items: [{ ref: "a", type: "Person", on: "prisoner_a", found: "use it only" }, { ref: "b", type: "Person", on: "prisoner_b", found: "use it only" }], links: [{ type: "Shared cell with", a: "a", b: "b" }] },
+  vis: { n: "Visits", steps: [{ k: "expr", lib: "Parse a date", col: "visit_date", out: "visited_on" }],
+    items: [{ ref: "p", type: "Person", on: "prisoner_no", found: "use it only" }, { ref: "v", type: "Visit", on: "booking_id", found: "create" }], links: [{ type: "Visited", a: "p", b: "v" }] }
+};
+var S = {
+  step: 1,
+  model: { version: 0, draft: true,
+    ents: [{ n: "Person", c: "Person" }, { n: "Phone number", c: "Object" }, { n: "Establishment", c: "Location" }, { n: "Visit", c: "Event" }],
+    links: [{ n: "Held at" }, { n: "Communicated with" }, { n: "Shared cell with" }, { n: "Visited" }],
+    lists: [{ n: "Wings", key: "wing_code", kind: "lookup" }] },
+  reg: [], pipes: [], open: { src: true, tx: true, item: true, link: true }, sel: null, edit: null, tab: "Row template", db: false, err: "", seq: 0, esel: null, pend: null
+};
+function q(i) { return document.getElementById(i); }
+function esc(s) { var d = document.createElement("div"); d.textContent = String(s); return d.innerHTML; }
+function src(id) { return AVAIL.filter(function (a) { return a.id === id; })[0]; }
+function pipe(id) { return S.pipes.filter(function (p) { return p.id === id; })[0]; }
+function typesOf(p) { return p.items.map(function (i) { return i.type; }).concat(p.links.map(function (l) { return l.type; })); }
+function mappedBy(t) { return S.pipes.filter(function (p) { return p.done && typesOf(p).indexOf(t) >= 0; }); }
+function allTypes() { return S.model.ents.map(function (e) { return { n: e.n, k: "e" }; }).concat(S.model.links.map(function (l) { return { n: l.n, k: "l" }; })); }
+function coverage() { var t = allTypes(); return t.filter(function (x) { return mappedBy(x.n).length; }).length + " of " + t.length; }
+function colsOf(p) { var c = []; p.srcs.forEach(function (s) { c = c.concat(src(s).cols); }); p.steps.forEach(function (s) { if (s.k === "expr" && s.out.charAt(0) !== "(") c.push(s.out); }); return c; }
+
+// ------------------------------------------------------------------ frame
+var STEPS = ["1 Domain model", "2 Sources", "3 Dataset map", "4 Pipeline editor"];
+function frame() {
+  q("strip").textContent = "Domain model: " + (S.model.version ? "version " + S.model.version + ", live" : "not live yet") + " · " + S.reg.length + " sources · " + S.pipes.filter(function (p) { return p.done; }).length + " pipelines · " + coverage() + " types mapped";
+  q("steps").innerHTML = STEPS.map(function (s, i) { return "<button data-act='step' data-v='" + (i + 1) + "' class='" + (S.step === i + 1 ? "on" : "") + "'>" + s + "</button>"; }).join("");
+  var g = "";
+  if (S.step === 1) g = "<span><b>Step 1.</b> Declare what the dataset may hold: its entity types, link types and reference lists. Then make the model live.</span><button data-act='auto1' class='go'>Do this step for me</button>";
+  if (S.step === 2) g = "<span><b>Step 2.</b> Register the sources this dataset will read. Each carries its marking and how often it refreshes.</span><button data-act='auto2' class='go'>Do this step for me</button>";
+  if (S.step === 3) g = "<span><b>Step 3 and step 5.</b> The dataset map: sources on the left, the domain model on the right. Pipelines fill the middle as you build them. Select anything to see its detail on the right.</span>" + (S.pipes.filter(function (p) { return p.done; }).length < AVAIL.length && S.reg.length ? "<button data-act='auto3' class='go'>Build the next pipeline for me</button>" : "");
+  if (S.step === 4) g = "<span><b>Step 4.</b> Develop one pipeline on its canvas, left to right: sources, then transformations, then targets. A pipeline must finish in at least one target item or link from the domain model.</span>";
+  q("guide").innerHTML = g;
+  var m = "";
+  if (S.step === 1) m = viewModel();
+  if (S.step === 2) m = viewSources();
+  if (S.step === 3) m = viewMap();
+  if (S.step === 4) m = viewEditor();
+  q("main").innerHTML = m;
+  if (S.step === 4) drawWires();
+}
+
+// ------------------------------------------------------------------ 1 model
+function viewModel() {
+  var M = S.model;
+  var h = "<h2>Domain model</h2><p><span class='tag live'>" + (M.version ? "Live: version " + M.version : "Nothing live yet") + "</span> " + (M.draft ? "<span class='tag ok'>Draft: version " + (M.version + 1) + ", yours</span>" : "<span class='tag'>No draft open</span>") + "</p>";
+  h += "<div class='bar'><button data-act='live' class='go'>Make live</button><span class='hint'>Editing never changes what runs until the draft is made live.</span></div>";
+  if (S.err) h += "<p class='err'>" + esc(S.err) + "</p>";
+  h += "<div class='cols3'><div class='card'><h3 style='margin-top:0'>Entity types</h3><div style='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px'>" + CLS.map(function (c) { return "<div><b>" + c + "</b><br>" + (M.ents.filter(function (e) { return e.c === c; }).map(function (e) { return esc(e.n); }).join("<br>") || "<span class='hint'>none</span>") + "</div>"; }).join("") + "</div>";
+  h += "<div class='inline' style='margin-top:10px'><div><label for='eN'>New entity type</label><input type='text' id='eN' placeholder='Contraband item' style='width:170px'></div><div><label for='eC'>Sits under</label><select id='eC'>" + CLS.map(function (c) { return "<option>" + c + "</option>"; }).join("") + "</select></div><button data-act='addEnt'>Add</button></div></div>";
+  h += "<div class='card'><h3 style='margin-top:0'>Link types</h3><ul class='plain'>" + M.links.map(function (l) { return "<li>" + esc(l.n) + "</li>"; }).join("") + "</ul><div class='inline' style='margin-top:10px'><div><label for='lN'>New link type</label><input type='text' id='lN' placeholder='Paid' style='width:170px'></div><button data-act='addLink'>Add</button></div></div>";
+  h += "<div class='card'><h3 style='margin-top:0'>Reference lists</h3><ul class='plain'>" + M.lists.map(function (l) { return "<li><b>" + esc(l.n) + "</b> <span class='tag'>" + l.kind + "</span><br><span class='hint'>key: " + l.key + "</span></li>"; }).join("") + "</ul><p class='hint' style='margin-top:8px'>Lists are managed here and used by pipelines as look-ups, or by the monitoring rules for screening.</p></div></div>";
+  h += "<div class='bar'><button data-act='step' data-v='2'>Next: sources</button></div>";
+  return h;
+}
+
+// ------------------------------------------------------------------ 2 sources
+function viewSources() {
+  var h = "<h2>Sources</h2><p class='hint'>A source is declared once and can feed any number of pipelines.</p><table><tr><th>Source</th><th>Columns</th><th>Marking</th><th>Refresh</th><th>State</th></tr>";
+  AVAIL.forEach(function (a) {
+    var r = S.reg.indexOf(a.id) >= 0;
+    h += "<tr><td><b>" + a.n + "</b><br><span class='hint'>" + a.file + "</span></td><td>" + a.cols.join(", ") + "</td><td>" + a.marking + "</td><td>" + a.refresh + "</td><td>" + (r ? "<span class='tag ok'>Registered</span>" : "<button data-act='reg' data-v='" + a.id + "'>Register</button>") + "</td></tr>";
+  });
+  h += "</table><div class='bar'><button data-act='step' data-v='1'>Back: domain model</button><button data-act='step' data-v='3'>Next: the dataset map</button></div>";
+  return h;
+}
+
+// ------------------------------------------------------------------ 3 map
+function viewMap() {
+  var types = allTypes(), lists = S.model.lists, done = S.pipes.filter(function (p) { return p.done; });
+  var rows = Math.max(S.reg.length, done.length + 1, 1), H = Math.max(40 + (types.length + lists.length) * 30 + 30, 60 + rows * 54, 260);
+  var SX = 6, SW = 226, PX = 316, PW = 230, TX = 644, TW = 230, o = "";
+  [["Sources", SX + SW / 2], ["Pipelines", PX + PW / 2], ["The domain model", TX + TW / 2]].forEach(function (c) { o += "<text x='" + c[1] + "' y='18' text-anchor='middle' font-size='14' font-weight='700' fill='#0b0c0c'>" + c[0] + "</text>"; });
+  var sy = {}, ty = {};
+  S.reg.forEach(function (id, i) { sy[id] = 34 + i * 54; });
+  types.forEach(function (t, i) { ty[t.n] = 34 + i * 30; });
+  var selP = S.sel && S.sel.k === "pipe" ? S.sel.id : null, selT = S.sel && S.sel.k === "type" ? S.sel.id : null, selS = S.sel && S.sel.k === "src" ? S.sel.id : null;
+  done.forEach(function (p, i) {
+    var y = 34 + i * 54, tps = typesOf(p);
+    var hot = selP === p.id || (selT && tps.indexOf(selT) >= 0) || (selS && p.srcs.indexOf(selS) >= 0), c = hot || !S.sel ? "#0b0c0c" : "#b1b4b6", w = hot ? 2.5 : 1;
+    p.srcs.forEach(function (s) { var y1 = sy[s] + 20, x1 = SX + SW, m = (x1 + PX) / 2; o += "<path d='M" + x1 + " " + y1 + " C" + m + " " + y1 + "," + m + " " + (y + 20) + "," + PX + " " + (y + 20) + "' fill='none' stroke='" + c + "' stroke-width='" + w + "'/>"; });
+    tps.filter(function (t, j) { return tps.indexOf(t) === j; }).forEach(function (t) { var y2 = ty[t] + 12, x1 = PX + PW, m = (x1 + TX) / 2; o += "<path d='M" + x1 + " " + (y + 20) + " C" + m + " " + (y + 20) + "," + m + " " + y2 + "," + TX + " " + y2 + "' fill='none' stroke='" + c + "' stroke-width='" + w + "'/>"; });
+  });
+  S.reg.forEach(function (id) { var a = src(id), y = sy[id], sel = selS === id; o += "<g class='nd' data-act='sel' data-k='src' data-v='" + id + "' tabindex='0' role='button' aria-label='Source " + a.n + "'><rect x='" + SX + "' y='" + y + "' width='" + SW + "' height='40' fill='#f3f2f1' stroke='" + (sel ? "#1d70b8" : "#0b0c0c") + "' stroke-width='" + (sel ? 3 : 1) + "'/><text x='" + (SX + 10) + "' y='" + (y + 17) + "' font-size='14' font-weight='700' fill='#0b0c0c'>" + a.n + "</text><text x='" + (SX + 10) + "' y='" + (y + 33) + "' font-size='12' fill='#505a5f'>" + a.cols.length + " columns · " + a.marking + "</text></g>"; });
+  if (!S.reg.length) o += "<text x='" + (SX + 4) + "' y='56' font-size='13' fill='#505a5f'>No sources yet.</text><text x='" + (SX + 4) + "' y='74' font-size='13' fill='#505a5f'>Register them in step 2.</text>";
+  done.forEach(function (p, i) { var y = 34 + i * 54, sel = selP === p.id; o += "<g class='nd' data-act='sel' data-k='pipe' data-v='" + p.id + "' tabindex='0' role='button' aria-label='Pipeline " + esc(p.n) + "'><rect x='" + PX + "' y='" + y + "' width='" + PW + "' height='40' fill='#ffffff' stroke='" + (sel ? "#1d70b8" : "#0b0c0c") + "' stroke-width='" + (sel ? 3 : 1.5) + "'/><text x='" + (PX + 10) + "' y='" + (y + 17) + "' font-size='14' font-weight='700' fill='#0b0c0c'>" + esc(p.n) + "</text><text x='" + (PX + 10) + "' y='" + (y + 33) + "' font-size='12' fill='#505a5f'>" + p.items.length + " items, " + p.links.length + " links · " + p.state + "</text></g>"; });
+  var ay = 34 + done.length * 54;
+  o += "<g class='nd' data-act='newPipe' tabindex='0' role='button' aria-label='Add a pipeline'><rect x='" + PX + "' y='" + ay + "' width='" + PW + "' height='40' fill='#ffffff' stroke='#0b0c0c' stroke-width='1.5' stroke-dasharray='6 4'/><text x='" + (PX + PW / 2) + "' y='" + (ay + 25) + "' text-anchor='middle' font-size='14' font-weight='700' fill='#1d70b8'>+ Add a pipeline</text></g>";
+  if (!done.length) o += "<text x='" + (PX + PW / 2) + "' y='" + (ay + 60) + "' text-anchor='middle' font-size='13' fill='#505a5f'>No pipelines yet. Nothing is mapped.</text>";
+  types.forEach(function (t) { var y = ty[t.n], by = mappedBy(t.n).length, sel = selT === t.n; o += "<g class='nd' data-act='sel' data-k='type' data-v='" + esc(t.n) + "' tabindex='0' role='button' aria-label='" + esc(t.n) + (by ? ", mapped" : ", not mapped yet") + "'><rect x='" + TX + "' y='" + y + "' width='" + TW + "' height='24' fill='" + (by ? "#ffffff" : "#f3f2f1") + "' stroke='" + (sel ? "#1d70b8" : by ? "#0b0c0c" : "#505a5f") + "' stroke-width='" + (sel ? 3 : by ? 1.5 : 1) + "'" + (t.k === "l" ? " stroke-dasharray='6 3'" : "") + "/><text x='" + (TX + 8) + "' y='" + (y + 16) + "' font-size='13' fill='#0b0c0c'" + (by ? " font-weight='700'" : "") + ">" + esc(t.n) + "</text><text x='" + (TX + TW - 8) + "' y='" + (y + 16) + "' text-anchor='end' font-size='12' fill='" + (by ? "#005a30" : "#505a5f") + "'>" + (by ? "mapped" : "not mapped yet") + "</text></g>"; });
+  var ly = 34 + types.length * 30 + 8;
+  lists.forEach(function (l, i) { var y = ly + i * 30; o += "<rect x='" + TX + "' y='" + y + "' width='" + TW + "' height='24' fill='#f3f2f1' stroke='#505a5f'/><text x='" + (TX + 8) + "' y='" + (y + 16) + "' font-size='13' fill='#0b0c0c'>" + esc(l.n) + " (list)</text><text x='" + (TX + TW - 8) + "' y='" + (y + 16) + "' text-anchor='end' font-size='12' fill='#505a5f'>" + l.kind + "</text>"; });
+  o += "<text x='" + (TX + TW) + "' y='" + (H - 6) + "' text-anchor='end' font-size='12' fill='#505a5f'>Solid: entity type. Dashed: link type. Grey: list.</text>";
+  var h = "<div class='mapgrid'><div><h2>The dataset map</h2><p class='hint'>" + coverage() + " types in the domain model are mapped." + (S.model.version ? "" : " The domain model is not live yet: make it live in step 1.") + "</p><svg viewBox='0 0 880 " + H + "' width='100%' role='img' aria-label='Sources, pipelines and the domain model'>" + o + "</svg></div><aside class='side'>" + sidePanel() + "</aside></div>";
+  return h;
+}
+function sidePanel() {
+  if (!S.sel) return "<h2>Detail</h2><p>Select a source, a pipeline or a type to see it here.</p><table><tr><th>Mapped so far</th><th></th></tr><tr><td>Types in the domain model</td><td>" + coverage() + "</td></tr><tr><td>Sources feeding a pipeline</td><td>" + S.reg.filter(function (r) { return S.pipes.some(function (p) { return p.done && p.srcs.indexOf(r) >= 0; }); }).length + " of " + S.reg.length + "</td></tr><tr><td>Pipelines</td><td>" + S.pipes.filter(function (p) { return p.done; }).length + "</td></tr></table>";
+  if (S.sel.k === "src") { var a = src(S.sel.id); return "<h2>" + a.n + "</h2><p class='hint'>Source</p><table><tr><td>File</td><td>" + a.file + "</td></tr><tr><td>Columns</td><td>" + a.cols.join(", ") + "</td></tr><tr><td>Marking</td><td>" + a.marking + "</td></tr><tr><td>Refresh</td><td>" + a.refresh + "</td></tr><tr><td>Feeds</td><td>" + (S.pipes.filter(function (p) { return p.done && p.srcs.indexOf(a.id) >= 0; }).map(function (p) { return esc(p.n); }).join(", ") || "no pipeline yet") + "</td></tr></table><div class='bar'><button data-act='newPipeFrom' data-v='" + a.id + "'>Add a pipeline from this source</button></div>"; }
+  if (S.sel.k === "type") { var by = mappedBy(S.sel.id); return "<h2>" + esc(S.sel.id) + "</h2><p class='hint'>From the domain model, version " + (S.model.version || "draft") + "</p><p>" + (by.length ? "Written by: " + by.map(function (p) { return "<button class='link' data-act='sel' data-k='pipe' data-v='" + p.id + "'>" + esc(p.n) + "</button>"; }).join(", ") : "<span class='tag warn'>Not mapped yet</span> No pipeline writes this type.") + "</p>"; }
+  var p = pipe(S.sel.id), T = ["Row template", "Checks", "Definition", "Database commands"];
+  var h = "<h2>" + esc(p.n) + "</h2><p class='hint'>Pipeline · " + p.state + " · reads " + p.srcs.map(function (s) { return src(s).n; }).join(", ") + "</p>";
+  h += "<div class='bar'><button data-act='open' data-v='" + p.id + "' class='go'>Open in the pipeline editor</button><button data-act='pstate' data-v='tested'>Test</button><button data-act='pstate' data-v='loaded'>Load now</button><button data-act='pstate' data-v='deployed'>Deploy</button></div>";
+  h += "<div class='bar'>" + T.map(function (t) { return "<button data-act='tab' data-v='" + t + "' class='" + (S.tab === t ? "on" : "") + "'>" + t + "</button>"; }).join("") + "</div>";
+  if (S.tab === "Row template") h += "<p class='hint'>What one row becomes.</p>" + templ(p);
+  if (S.tab === "Checks") h += "<table><tr><th>Check</th><th>Result</th></tr>" + p.items.map(function (i) { return "<tr><td>" + esc(i.type) + " matched on " + esc(i.on) + "</td><td>" + (p.state === "draft" ? "<span class='tag'>Not run</span>" : "<span class='tag ok'>Passed</span>") + "</td></tr>"; }).join("") + "<tr><td>No row loaded twice</td><td>" + (p.state === "draft" ? "<span class='tag'>Not run</span>" : "<span class='tag ok'>Passed</span>") + "</td></tr></table>";
+  if (S.tab === "Definition") h += "<pre>" + esc(yaml(p)) + "</pre>";
+  if (S.tab === "Database commands") h += S.db ? "<pre>-- written by OspreyFlow, sent by the Conduit\n-- after marking and matching, for each row:\n-- 1. find or create each item\n-- 2. create the link between them\n-- for debugging; not edited here</pre>" : "<p>Hidden by default. For debugging.</p><button data-act='db'>Show database commands</button>";
+  return h;
+}
+function templ(p) {
+  if (!p.items.length && !p.links.length) return "<p class='hint'>Nothing declared yet.</p>";
+  var h = "<table><tr><th>Item</th><th>Match on</th><th>If found</th></tr>" + p.items.map(function (i) { return "<tr><td><b>" + esc(i.ref) + "</b>: " + esc(i.type) + "</td><td>" + esc(i.on) + "</td><td>" + esc(i.found) + "</td></tr>"; }).join("") + "</table>";
+  if (p.links.length) h += "<table style='margin-top:8px'><tr><th>Link</th><th>From</th><th>To</th></tr>" + p.links.map(function (l) { return "<tr><td>" + esc(l.type) + "</td><td>" + esc(l.a) + "</td><td>" + esc(l.b) + "</td></tr>"; }).join("") + "</table>";
+  return h;
+}
+function yaml(p) {
+  var y = "pipeline: " + p.n.toLowerCase().replace(/[^a-z0-9]+/g, "_") + "\nmodel_version: " + (S.model.version || "draft") + "\nsources: [" + p.srcs.join(", ") + "]";
+  if (p.steps.length) y += "\nsteps:\n" + p.steps.map(function (s) { return s.k === "stage" ? "  - staging_container: " + s.n : "  - " + s.lib.toLowerCase().replace(/[^a-z]+/g, "_") + ": {from: " + s.col + ", as: " + s.out + "}"; }).join("\n");
+  y += "\nrow_template:\n  items:\n" + (p.items.map(function (i) { return "    - {ref: " + i.ref + ", type: " + i.type + ", match_on: " + i.on + "}"; }).join("\n") || "    []") + "\n  links:\n" + (p.links.map(function (l) { return "    - {type: " + l.type + ", from: " + l.a + ", to: " + l.b + "}"; }).join("\n") || "    []");
+  return y;
+}
+
+// ------------------------------------------------------------------ 4 editor
+// ---- the pipeline as boxes and joins (the editor's own picture); the rest of the page reads srcs/steps/items/links
+function nid() { return "n" + (++S.seq); }
+function buildNodes(p) {
+  var N = [], W = [], byCol = {}, byOut = {}, byRef = {}, y = 14;
+  p.srcs.forEach(function (s) { var id = nid(); N.push({ id: id, k: "src", ref: s, x: 14, y: y }); src(s).cols.forEach(function (c) { byCol[c] = { n: id, p: "col:" + c }; }); y += 46 + src(s).cols.length * 24; });
+  var last = null;
+  p.steps.forEach(function (s, i) { var id = nid();
+    if (s.k === "stage") { N.push({ id: id, k: "stage", name: s.n, x: 250, y: 14 + i * 94 }); if (last) W.push({ a: { n: last, p: "out" }, b: { n: id, p: "in" } }); return; }
+    N.push({ id: id, k: "tx", lib: s.lib, out: s.out, x: 250, y: 14 + i * 94 });
+    var f = byOut[s.col] || byCol[s.col]; if (f) W.push({ a: f, b: { n: id, p: "in" } });
+    byOut[s.out] = { n: id, p: "out" }; last = id; });
+  p.items.forEach(function (it, i) { var id = nid(); N.push({ id: id, k: "item", type: it.type, ref: it.ref, found: it.found, x: 500, y: 14 + i * 112 }); var f = byOut[it.on] || byCol[it.on]; if (f) W.push({ a: f, b: { n: id, p: "in" } }); byRef[it.ref] = id; });
+  p.links.forEach(function (l, i) { var id = nid(); N.push({ id: id, k: "link", type: l.type, x: 500, y: 14 + p.items.length * 112 + 16 + i * 92 }); if (byRef[l.a]) W.push({ a: { n: byRef[l.a], p: "out" }, b: { n: id, p: "from" } }); if (byRef[l.b]) W.push({ a: { n: byRef[l.b], p: "out" }, b: { n: id, p: "to" } }); });
+  p.nodes = N; p.wires = W;
+}
+function node(p, id) { return p.nodes.filter(function (n) { return n.id === id; })[0]; }
+function wireIn(p, id, port) { return p.wires.filter(function (w) { return w.b.n === id && w.b.p === port; })[0]; }
+function feed(p, id, port) { var w = wireIn(p, id, port); if (!w) return null; var a = node(p, w.a.n); if (!a) return null; return a.k === "src" || a.k === "join" ? w.a.p.slice(4) : a.k === "tx" ? a.out : a.k === "item" ? a.ref : null; }
+// the columns and the sample rows a box gives, worked out from what is joined into it
+function colsAt(p, id, d) { d = d || 0; var n = node(p, id); if (!n || d > 12) return [];
+  if (n.k === "src") return src(n.ref).cols.slice();
+  if (n.k === "join") { var l = wireIn(p, id, "left"), r = wireIn(p, id, "right"), c = l ? colsAt(p, l.a.n, d + 1) : []; (r ? colsAt(p, r.a.n, d + 1) : []).forEach(function (x) { c.push(c.indexOf(x) >= 0 ? x + "_2" : x); }); return c; }
+  var w = wireIn(p, id, "in"), base = w ? colsAt(p, w.a.n, d + 1) : [];
+  if (n.k === "tx" && n.lib !== "Filter rows" && base.indexOf(n.out) < 0) base.push(n.out);
+  return base; }
+function rowsAt(p, id, d) { d = d || 0; var n = node(p, id); if (!n || d > 12) return [];
+  if (n.k === "src") return SAMPLE[n.ref].map(function (r) { return Object.assign({}, r); });
+  if (n.k === "join") { var wl = wireIn(p, id, "left"), wr = wireIn(p, id, "right"); if (!wl || !wr) return [];
+    var L = rowsAt(p, wl.a.n, d + 1), R = rowsAt(p, wr.a.n, d + 1), lk = feed(p, id, "left"), rk = feed(p, id, "right"), lc = colsAt(p, wl.a.n, d + 1), out = [];
+    L.forEach(function (l) { var ms = R.filter(function (r) { return String(r[rk]).trim().toUpperCase() === String(l[lk]).trim().toUpperCase(); });
+      if (!ms.length && n.kind === "keep every row of the first") ms = [{}];
+      ms.forEach(function (r) { var o = Object.assign({}, l); Object.keys(r).forEach(function (k) { o[lc.indexOf(k) >= 0 ? k + "_2" : k] = r[k]; }); out.push(o); }); });
+    return out; }
+  var w = wireIn(p, id, "in"); if (!w) return [];
+  var base = rowsAt(p, w.a.n, d + 1), name = feed(p, id, "in");
+  if (n.k !== "tx") return base;
+  if (n.lib === "Filter rows") return base.filter(function (r) { return Number(r[name]) > 0; });
+  return base.map(function (r) { r[n.out] = applyLib(n.lib, r[name]); return r; }); }
+function derive(p) {
+  p.srcs = p.nodes.filter(function (n) { return n.k === "src"; }).map(function (n) { return n.ref; });
+  p.steps = p.nodes.filter(function (n) { return n.k === "tx" || n.k === "stage" || n.k === "join"; }).sort(function (a, b) { return a.x - b.x || a.y - b.y; }).map(function (n) { return n.k === "stage" ? { k: "stage", n: n.name } : n.k === "join" ? { k: "expr", lib: "Join two sources", col: (feed(p, n.id, "left") || "?") + " = " + (feed(p, n.id, "right") || "?"), out: "(joined rows)" } : { k: "expr", lib: n.lib, col: feed(p, n.id, "in") || "(not joined)", out: n.out }; });
+  p.items = p.nodes.filter(function (n) { return n.k === "item"; }).map(function (n) { return { ref: n.ref, type: n.type, on: feed(p, n.id, "in") || "(not joined)", found: n.found }; });
+  p.links = p.nodes.filter(function (n) { return n.k === "link"; }).map(function (n) { return { type: n.type, a: feed(p, n.id, "from") || "?", b: feed(p, n.id, "to") || "?" }; });
+}
+function addNode(p, k, v, x, y) {
+  var n = { id: nid(), k: k, x: Math.max(4, Math.round(x)), y: Math.max(4, Math.round(y)) };
+  if (k === "src") { if (p.nodes.some(function (m) { return m.k === "src" && m.ref === v; })) { S.err = src(v).n + " is already on the canvas."; return; } n.ref = v; }
+  if (k === "tx") { n.lib = v; n.out = v.toLowerCase().replace(/^clean a |^parse a |^look up in a |^join another /, "").replace(/[^a-z]+/g, "_").replace(/^_|_$/g, "") + "_" + (p.nodes.filter(function (m) { return m.k === "tx"; }).length + 1); }
+  if (k === "join") n.kind = "only rows that match";
+  if (k === "stage") n.name = "staging_" + (p.nodes.filter(function (m) { return m.k === "stage"; }).length + 1);
+  if (k === "item") { var used = p.nodes.filter(function (m) { return m.k === "item"; }).map(function (m) { return m.ref; }); n.ref = "abcdefghjk".split("").filter(function (c) { return used.indexOf(c) < 0; })[0]; n.type = v; n.found = "use it, or create"; }
+  if (k === "link") n.type = v;
+  p.nodes.push(n); derive(p); S.esel = { k: "node", v: n.id };
+}
+function join(p, a, b) {
+  var A = node(p, a.n), B = node(p, b.n); if (!A || !B || A === B) return;
+  var toLink = B.k === "link";
+  if (B.k === "join" && A.k === "item") { S.err = "A join takes columns from sources or transformations, not target items."; return; }
+  if (toLink && A.k !== "item") { S.err = "A link joins two target items. Join it from the dot under an item."; return; }
+  if (!toLink && A.k === "item") { S.err = "An item's lower dot joins it to a link. To feed a box, join from a source column or a transformation."; return; }
+  p.wires = p.wires.filter(function (w) { return !(w.b.n === b.n && w.b.p === b.p); });
+  p.wires.push({ a: a, b: b }); derive(p); S.pend = null; S.err = "";
+}
+function viewEditor() {
+  var p = pipe(S.edit);
+  if (!p) return "<h2>Pipeline editor</h2><p>No pipeline is open. Go to the dataset map and choose <b>Add a pipeline</b>, or select a pipeline and open it.</p><div class='bar'><button data-act='step' data-v='3'>Go to the dataset map</button></div>";
+  if (!p.nodes) buildNodes(p);
+  var h = "<div class='editor'><div class='bar' style='margin-top:0'><button data-act='backMap'>Back to the dataset map</button><h2 style='margin:0'>Pipeline: <input type='text' id='pName' value='" + esc(p.n) + "' style='width:240px' aria-label='Pipeline name'></h2><span class='tag'>" + (p.done ? p.state : "draft, not on the map yet") + "</span><span style='flex:1'></span>" + (SUGGEST[p.srcs[0]] ? "<button data-act='suggest'>Use the suggested mapping</button>" : "") + "<button data-act='sql'>Edit as SQL</button></div>";
+  if (S.err) h += "<p class='err'>" + esc(S.err) + "</p>";
+  if (S.pend) h += "<p class='joining'>Joining from <b>" + esc(pendName(p)) + "</b>. Now press the dot on the box it feeds, or press here to <button class='link' data-act='unpend'>cancel</button>.</p>";
+  h += "<div class='ed3'><div class='pane pal'>" + palette(p) + "</div><div class='cv' id='cv'>" + p.nodes.map(function (n) { return nodeHtml(p, n); }).join("") + "<svg id='wires'></svg>" + (p.nodes.length < 2 ? "<p class='cvhint'>Drag sources, transformations and targets from the list on the left onto this canvas. Then join them: drag from a dot on the right of one box to the dot on the left of another.</p>" : "") + "</div><div class='pane'>" + edPanel(p) + "</div></div>";
+  var loose = p.items.filter(function (i) { return i.on === "(not joined)"; }).length + p.links.filter(function (l) { return l.a === "?" || l.b === "?"; }).length;
+  h += "<div class='bar' style='margin-top:12px;border-top:2px solid #0b0c0c;padding-top:10px'><button data-act='finish' class='go'>Finish and return to the dataset map</button><span class='hint'>" + (!(p.items.length || p.links.length) ? "Not ready: a pipeline must end in at least one target item or link." : loose ? "Not ready: " + loose + " target" + (loose === 1 ? " is" : "s are") + " not joined yet." : "Ready: ends in " + p.items.length + " items and " + p.links.length + " links.") + "</span></div></div>";
+  return h;
+}
+function pendName(p) { var a = node(p, S.pend.n); return !a ? "" : a.k === "src" ? S.pend.p.slice(4) : a.k === "tx" ? a.out : a.ref + ": " + a.type; }
+function palette(p) {
+  var it = function (k, v, label, cls, tip) { return "<div class='pi " + (cls || "") + "' draggable='true' data-pk='" + k + "' data-pv='" + esc(v) + "' data-act='padd' data-k='" + k + "' data-v='" + esc(v) + "' data-tip='" + esc(tip) + "' tabindex='0' role='button' aria-label='Add " + esc(label) + " to the canvas. " + esc(tip) + "'>" + esc(label) + "</div>"; };
+  var grp = function (key, title, items) { return "<details class='pg' data-grp='" + key + "'" + (S.open[key] ? " open" : "") + "><summary>" + title + " <span class='hint'>(" + items.length + ")</span></summary>" + items.join("") + "</details>"; };
+  var h = "<p class='hint' style='margin:0 0 6px'>Drag onto the canvas, or press to add. Point at an item to read about it.</p><div class='tip' id='tip' role='tooltip'></div>";
+  h += grp("src", "Sources", S.reg.map(function (r) { var a = src(r); return it("src", r, a.n, "ps", a.file + ". Columns: " + a.cols.join(", ") + ". Marking " + a.marking + ". " + a.refresh + "."); }));
+  h += grp("tx", "Transformations", LIB.map(function (l) { return it("tx", l, l, "", LIBTIP[l]); }).concat([it("join", "join", "Join two sources", "pj", LIBTIP.join), it("stage", "stage", "Staging container", "pst", LIBTIP.stage)]));
+  h += grp("item", "Domain model: items", S.model.ents.map(function (e) { return it("item", e.n, e.n, "pt", "Entity type from the domain model, version " + (S.model.version || "draft") + ". Sits under " + e.c + ". A target item of this pipeline."); }));
+  h += grp("link", "Domain model: links", S.model.links.map(function (l) { return it("link", l.n, l.n, "pl", "Link type from the domain model, version " + (S.model.version || "draft") + ". Joins two target items."); }));
+  return h;
+}
+function port(n, pt, cls, style, label) { var on = S.pend && S.pend.n === n.id && S.pend.p === pt; return "<span class='port " + cls + (on ? " pend" : "") + "' data-n='" + n.id + "' data-p='" + pt + "' style='" + style + "' tabindex='0' role='button' aria-label='" + label + "'></span>"; }
+function nodeHtml(p, n) {
+  var sel = S.esel && S.esel.k === "node" && S.esel.v === n.id, st = "left:" + n.x + "px;top:" + n.y + "px", h = "";
+  if (n.k === "src") { var a = src(n.ref); h = "<div class='nh'>" + a.n + "</div>" + a.cols.map(function (c) { return "<div class='nr'>" + c + port(n, "col:" + c, "out", "right:-8px;top:5px", "Join from " + c) + "</div>"; }).join(""); return "<div class='node nsrc" + (sel ? " sel" : "") + "' data-node='" + n.id + "' style='" + st + "'>" + h + "</div>"; }
+  if (n.k === "tx") return "<div class='node ntx" + (sel ? " sel" : "") + "' data-node='" + n.id + "' style='" + st + "'><div class='nh'>" + esc(n.lib) + "</div><div class='nb'>" + esc(feed(p, n.id, "in") || "not joined") + " → " + esc(n.out) + "</div>" + port(n, "in", "in", "left:-8px;top:22px", "Join into " + esc(n.lib)) + port(n, "out", "out", "right:-8px;top:22px", "Join from " + esc(n.out)) + "</div>";
+  if (n.k === "join") { var jc = colsAt(p, n.id); return "<div class='node njoin" + (sel ? " sel" : "") + "' data-node='" + n.id + "' style='" + st + "'><div class='nh'>Join two sources</div><div class='nr'>first: " + esc(feed(p, n.id, "left") || "not joined") + port(n, "left", "in", "left:-8px;top:5px", "The key column of the first source") + "</div><div class='nr'>second: " + esc(feed(p, n.id, "right") || "not joined") + port(n, "right", "in", "left:-8px;top:5px", "The key column of the second source") + "</div><div class='nb' style='border-top:1px solid #b1b4b6'>" + esc(n.kind) + "</div>" + jc.map(function (c) { return "<div class='nr'>" + esc(c) + port(n, "col:" + c, "out", "right:-8px;top:5px", "Join from " + esc(c)) + "</div>"; }).join("") + "</div>"; }
+  if (n.k === "stage") return "<div class='node nstage" + (sel ? " sel" : "") + "' data-node='" + n.id + "' style='" + st + "'><div class='nh'>Staging container</div><div class='nb'>" + esc(n.name) + " · not in the graph</div>" + port(n, "in", "in", "left:-8px;top:22px", "Join into the staging container") + "</div>";
+  if (n.k === "item") return "<div class='node nitem" + (sel ? " sel" : "") + "' data-node='" + n.id + "' style='" + st + "'><div class='nh'>" + esc(n.ref) + ": " + esc(n.type) + "</div><div class='nb'>match on " + esc(feed(p, n.id, "in") || "not joined") + "</div>" + port(n, "in", "in", "left:-8px;top:22px", "Join into " + esc(n.type)) + port(n, "out", "out bot", "left:50%;bottom:-8px;margin-left:-7px", "Join " + esc(n.type) + " to a link") + "</div>";
+  return "<div class='node nlink" + (sel ? " sel" : "") + "' data-node='" + n.id + "' style='" + st + "'><div class='nh'>" + esc(n.type) + "</div><div class='nb'>link, from " + esc(feed(p, n.id, "from") || "?") + " to " + esc(feed(p, n.id, "to") || "?") + "</div>" + port(n, "from", "in top", "left:25%;top:-8px;margin-left:-7px", "The item this link starts from") + port(n, "to", "in top", "left:75%;top:-8px;margin-left:-7px", "The item this link goes to") + "</div>";
+}
+function edPanel(p) {
+  var n = S.esel && S.esel.k === "node" ? node(p, S.esel.v) : null, h = "";
+  if (!n) h = "<h3 style='margin-top:0'>How to build a pipeline</h3><ol style='margin:0 0 8px 18px;padding:0'><li>Drag a <b>source</b> onto the canvas.</li><li>Drag in <b>transformations</b> for cleaning or calculating.</li><li>Drag in the <b>targets</b>: the items and links this pipeline makes.</li><li><b>Join</b> them: drag from a dot on the right of a box to the dot on the left of the next. For a link, join from the dot under each item.</li></ol><p class='hint'>You can also press one dot and then the other. Drag a box by its title to move it. Select a box to see it here.</p>";
+  else {
+    var ins = p.wires.filter(function (w) { return w.b.n === n.id; });
+    if (n.k === "src") { var a = src(n.ref); h = "<h3 style='margin-top:0'>" + a.n + "</h3><p class='hint'>Source</p><table><tr><td>Marking</td><td>" + a.marking + "</td></tr><tr><td>Refresh</td><td>" + a.refresh + "</td></tr></table>"; }
+    if (n.k === "tx") h = "<h3 style='margin-top:0'>" + esc(n.lib) + "</h3><p class='hint'>Transformation</p><label for='fOut'>Call the result</label><input type='text' id='fOut' data-chg='out' value='" + esc(n.out) + "' style='width:200px'>";
+    if (n.k === "join") h = "<h3 style='margin-top:0'>Join two sources</h3><p class='hint'>Transformation</p><table><tr><th colspan='2'>Join condition</th></tr><tr><td>First source's column</td><td>" + esc(feed(p, n.id, "left") || "not joined yet") + "</td></tr><tr><td>equals second source's column</td><td>" + esc(feed(p, n.id, "right") || "not joined yet") + "</td></tr></table><label for='fKind'>Rows to keep</label><select id='fKind' data-chg='kind'>" + ["only rows that match", "keep every row of the first"].map(function (o) { return "<option" + (o === n.kind ? " selected" : "") + ">" + o + "</option>"; }).join("") + "</select><p class='hint' style='margin-top:8px'>Join a key column from each source into the two dots on its left. Its columns then appear on its right, ready to map.</p>";
+    if (n.k === "stage") h = "<h3 style='margin-top:0'>Staging container</h3><label for='fName'>Name</label><input type='text' id='fName' data-chg='name' value='" + esc(n.name) + "' style='width:200px'><p class='hint' style='margin-top:8px'>Holds the rows at this point for other pipelines to read. It is not in the graph, so a pipeline cannot end here.</p>";
+    if (n.k === "item") h = "<h3 style='margin-top:0'>" + esc(n.ref) + ": " + esc(n.type) + "</h3><p class='hint'>Target item, from the domain model</p><label for='fFound'>If one is already loaded</label><select id='fFound' data-chg='found'>" + ["use it, or create", "use it only", "create"].map(function (o) { return "<option" + (o === n.found ? " selected" : "") + ">" + o + "</option>"; }).join("") + "</select><p class='hint' style='margin-top:8px'>Matched on whatever is joined into its left dot. Marking is the source's own.</p>";
+    if (n.k === "link") h = "<h3 style='margin-top:0'>" + esc(n.type) + "</h3><p class='hint'>Target link, from the domain model. Join an item into each of its two dots.</p>";
+    if (ins.length) h += "<h3>Joined from</h3><table>" + ins.map(function (w) { var i = p.wires.indexOf(w), a = node(p, w.a.n); return "<tr><td>" + esc(a.k === "src" ? src(a.ref).n + ", " + w.a.p.slice(4) : a.k === "tx" ? a.out : a.ref + ": " + a.type) + (n.k === "link" ? " <span class='hint'>(" + w.b.p + ")</span>" : "") + "</td><td><button data-act='wrm' data-v='" + i + "'>Remove join</button></td></tr>"; }).join("") + "</table>";
+    h += preview(p, n) + "<div class='bar'><button data-act='nrm'>Remove from the canvas</button></div>";
+  }
+  h += "<details style='margin-top:12px'><summary style='cursor:pointer;font-weight:700;color:#0b0c0c'>Definition</summary><pre style='margin-top:6px'>" + esc(yaml(p)) + "</pre></details>";
+  return h;
+}
+function preview(p, n) {
+  var h = "<h3>Preview at this step</h3>", rows, cols, tbl = function (cols, rows) { return rows.length ? "<div style='overflow-x:auto'><table class='pv'><tr>" + cols.map(function (c) { return "<th>" + esc(c) + "</th>"; }).join("") + "</tr>" + rows.slice(0, 5).map(function (r) { return "<tr>" + cols.map(function (c) { return "<td>" + esc(r[c] === undefined ? "" : r[c]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></div>" : "<p class='hint'>Nothing to show yet. Join something into this box first.</p>"; };
+  if (n.k === "item") { var name = feed(p, n.id, "in"); rows = rowsAt(p, n.id); var seen = {}, vals = []; rows.forEach(function (r) { var v = String(r[name]); if (!seen[v]) { seen[v] = 1; vals.push({ "would make": n.ref + ": " + n.type, "matched on": v }); } }); return h + tbl(["would make", "matched on"], vals) + (rows.length ? "<p class='hint'>" + rows.length + " sample rows give " + vals.length + " different " + (vals.length === 1 ? "item" : "items") + ".</p>" : ""); }
+  if (n.k === "link") { var wa = wireIn(p, n.id, "from"), wb = wireIn(p, n.id, "to"); if (!wa || !wb) return h + "<p class='hint'>Nothing to show yet. Join an item into each end.</p>"; var ra = rowsAt(p, wa.a.n), rb = rowsAt(p, wb.a.n), ka = feed(p, wa.a.n, "in"), kb = feed(p, wb.a.n, "in"); rows = ra.map(function (r, i) { return { from: r[ka], link: n.type, to: (rb[i] || {})[kb] }; }); return h + tbl(["from", "link", "to"], rows) + "<p class='hint'>One link for each sample row.</p>"; }
+  rows = rowsAt(p, n.id); cols = colsAt(p, n.id);
+  if (n.k === "tx" && n.lib !== "Filter rows") cols = [feed(p, n.id, "in"), n.out].filter(function (c) { return c; });
+  var note = "";
+  if (n.k === "tx" && n.lib === "Filter rows") { var w = wireIn(p, n.id, "in"); note = w ? "<p class='hint'>" + rows.length + " of " + rowsAt(p, w.a.n).length + " sample rows kept.</p>" : ""; }
+  if (n.k === "join") note = "<p class='hint'>" + rows.length + " joined " + (rows.length === 1 ? "row" : "rows") + " from the sample.</p>";
+  return h + tbl(cols, rows) + note + "<p class='hint'>From a few invented sample rows. Nothing is written.</p>";
+}
+// ---- wires, drawn after each render
+function portXY(el, cv) { var r = el.getBoundingClientRect(), c = cv.getBoundingClientRect(); return { x: r.left - c.left + r.width / 2 + cv.scrollLeft, y: r.top - c.top + r.height / 2 + cv.scrollTop }; }
+function wirePath(a, b, vert) { if (vert) { var my = (a.y + b.y) / 2; return "M" + a.x + " " + a.y + " C" + a.x + " " + my + "," + b.x + " " + my + "," + b.x + " " + b.y; } var mx = Math.max(Math.abs(b.x - a.x) / 2, 30); return "M" + a.x + " " + a.y + " C" + (a.x + mx) + " " + a.y + "," + (b.x - mx) + " " + b.y + "," + b.x + " " + b.y; }
+function drawWires(temp) {
+  var cv = q("cv"), sv = q("wires"), p = pipe(S.edit); if (!cv || !sv || !p) return;
+  sv.setAttribute("width", cv.scrollWidth); sv.setAttribute("height", cv.scrollHeight);
+  var o = "";
+  p.wires.forEach(function (w) { var A = cv.querySelector(".port[data-n='" + w.a.n + "'][data-p='" + w.a.p + "']"), B = cv.querySelector(".port[data-n='" + w.b.n + "'][data-p='" + w.b.p + "']"); if (!A || !B) return; var hot = S.esel && S.esel.k === "node" && (S.esel.v === w.a.n || S.esel.v === w.b.n); o += "<path d='" + wirePath(portXY(A, cv), portXY(B, cv), w.b.p === "from" || w.b.p === "to") + "' fill='none' stroke='" + (hot ? "#1d70b8" : "#0b0c0c") + "' stroke-width='" + (hot ? 2.5 : 1.5) + "'" + (w.b.p === "to" ? " stroke-dasharray='5 3'" : "") + "/>"; });
+  if (temp) o += "<path d='" + wirePath(temp.a, temp.b, temp.v) + "' fill='none' stroke='#1d70b8' stroke-width='2.5' stroke-dasharray='4 4'/>";
+  sv.innerHTML = o;
+}
+// ---- pointer work: move a box, pull a join, drop from the list
+var DRAG = null;
+document.addEventListener("pointerdown", function (e) {
+  var p = pipe(S.edit), cv = q("cv"); if (!p || !cv || S.step !== 4) return;
+  var pt = e.target.closest ? e.target.closest(".port") : null, nd = e.target.closest ? e.target.closest(".node") : null;
+  if (pt && pt.className.indexOf("out") >= 0) { DRAG = { k: "wire", a: { n: pt.getAttribute("data-n"), p: pt.getAttribute("data-p") }, from: portXY(pt, cv), v: pt.className.indexOf("bot") >= 0, moved: false }; e.preventDefault(); return; }
+  if (nd && e.target.className === "nh") { var n = node(p, nd.getAttribute("data-node")); DRAG = { k: "node", n: n, el: nd, dx: e.clientX - n.x, dy: e.clientY - n.y, moved: false }; e.preventDefault(); }
+});
+document.addEventListener("pointermove", function (e) {
+  if (!DRAG) return; var cv = q("cv"); if (!cv) return;
+  DRAG.moved = true;
+  if (DRAG.k === "node") { DRAG.n.x = Math.max(4, e.clientX - DRAG.dx); DRAG.n.y = Math.max(4, e.clientY - DRAG.dy); DRAG.el.style.left = DRAG.n.x + "px"; DRAG.el.style.top = DRAG.n.y + "px"; drawWires(); }
+  else { var c = cv.getBoundingClientRect(); drawWires({ a: DRAG.from, b: { x: e.clientX - c.left + cv.scrollLeft, y: e.clientY - c.top + cv.scrollTop }, v: DRAG.v }); }
+});
+document.addEventListener("pointerup", function (e) {
+  if (!DRAG) return; var d = DRAG, p = pipe(S.edit); DRAG = null;
+  if (d.k === "node") { if (d.moved) { derive(p); S.esel = { k: "node", v: d.n.id }; frame(); } else { S.esel = { k: "node", v: d.n.id }; frame(); } return; }
+  var over = document.elementFromPoint(e.clientX, e.clientY), tp = over && over.closest ? over.closest(".port") : null;
+  if (tp && tp.className.indexOf("in") >= 0 && tp.className.indexOf("out") < 0) join(p, d.a, { n: tp.getAttribute("data-n"), p: tp.getAttribute("data-p") });
+  else if (!d.moved) { S.pend = d.a; S.err = ""; }
+  frame();
+});
+document.addEventListener("toggle", function (e) { var g = e.target.getAttribute && e.target.getAttribute("data-grp"); if (g) S.open[g] = e.target.open; }, true);
+function showTip(e) { var t = e.target.closest ? e.target.closest(".pi") : null, box = q("tip"); if (!box) return; if (!t || DRAGGING) { box.className = "tip"; return; } box.textContent = t.getAttribute("data-tip"); box.style.top = t.offsetTop + "px"; box.className = "tip show"; }
+var DRAGGING = false;
+document.addEventListener("mouseover", showTip); document.addEventListener("focusin", showTip);
+document.addEventListener("dragstart", function () { DRAGGING = true; var box = q("tip"); if (box) box.className = "tip"; }, true);
+document.addEventListener("dragend", function () { DRAGGING = false; }, true);
+document.addEventListener("dragstart", function (e) { var t = e.target.closest ? e.target.closest(".pi") : null; if (t) { e.dataTransfer.setData("text/plain", t.getAttribute("data-pk") + "|" + t.getAttribute("data-pv")); e.dataTransfer.effectAllowed = "copy"; } });
+document.addEventListener("dragover", function (e) { if (e.target.closest && e.target.closest("#cv")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
+document.addEventListener("drop", function (e) { var cv = e.target.closest ? e.target.closest("#cv") : null, p = pipe(S.edit); if (!cv || !p) return; e.preventDefault(); var d = (e.dataTransfer.getData("text/plain") || "").split("|"); if (d.length < 2) return; var c = cv.getBoundingClientRect(); S.err = ""; keepName(); addNode(p, d[0], d[1], Math.min(e.clientX - c.left + cv.scrollLeft - 60, cv.clientWidth - 196), e.clientY - c.top + cv.scrollTop - 14); frame(); });
+document.addEventListener("change", function (e) { var k = e.target.getAttribute && e.target.getAttribute("data-chg"), p = pipe(S.edit); if (!k || !p || !S.esel) return; var n = node(p, S.esel.v); if (!n) return; var v = e.target.value.trim(); if (v) n[k] = v; derive(p); frame(); });
+
+// ------------------------------------------------------------------ actions
+function newPipe(from) {
+  if (!S.model.version) { S.step = 1; S.err = "Make the domain model live before adding a pipeline: a pipeline has to end in types from a live model."; return; }
+  if (!S.reg.length) { S.step = 2; return; }
+  var first = from || S.reg.filter(function (r) { return !S.pipes.some(function (p) { return p.srcs[0] === r; }); })[0] || S.reg[0];
+  var p = { id: "p" + (++S.seq), n: SUGGEST[first] ? SUGGEST[first].n : "New pipeline", srcs: [first], steps: [], items: [], links: [], state: "draft", done: false };
+  S.pipes.push(p); S.edit = p.id; S.step = 4; S.err = ""; S.esel = null;
+}
+function applySuggest(p) { var g = SUGGEST[p.srcs[0]]; if (!g) return; p.steps = JSON.parse(JSON.stringify(g.steps)); p.items = JSON.parse(JSON.stringify(g.items)); p.links = JSON.parse(JSON.stringify(g.links)); p.n = g.n; p.nodes = null; }
+function keepName() { var e = q("pName"), p = pipe(S.edit); if (e && p && e.value.trim()) p.n = e.value.trim(); }
+function act(a, v, el) {
+  var p = pipe(S.edit), M = S.model;
+  if (a !== "step" && a !== "live") S.err = "";
+  keepName();
+  if (a === "step") { S.step = +v; S.err = ""; }
+  else if (a === "auto1") { M.version = M.version || 1; M.draft = false; S.step = 2; }
+  else if (a === "live") { M.version += M.draft ? 1 : 0; M.draft = false; S.err = ""; }
+  else if (a === "addEnt") { var n = q("eN").value.trim(); if (!n) S.err = "Enter a name for the entity type."; else { M.ents.push({ n: n, c: q("eC").value }); M.draft = true; } }
+  else if (a === "addLink") { var ln = q("lN").value.trim(); if (!ln) S.err = "Enter a name for the link type."; else { M.links.push({ n: ln }); M.draft = true; } }
+  else if (a === "reg") { S.reg.push(v); }
+  else if (a === "auto2") { S.reg = AVAIL.map(function (x) { return x.id; }); S.step = 3; }
+  else if (a === "auto3") { if (!M.version) { M.version = 1; M.draft = false; } newPipe(); var np = pipe(S.edit); applySuggest(np); np.done = true; np.state = "tested, not loaded"; S.sel = { k: "pipe", id: np.id }; S.edit = null; S.step = 3; }
+  else if (a === "sel") { S.sel = { k: el.getAttribute("data-k"), id: v }; S.tab = "Row template"; S.db = false; }
+  else if (a === "newPipe") { newPipe(); }
+  else if (a === "newPipeFrom") { newPipe(v); }
+  else if (a === "open") { S.edit = v; S.step = 4; S.esel = null; S.pend = null; }
+  else if (a === "padd") { addNode(p, el.getAttribute("data-k"), v, 30 + (p.nodes.length % 5) * 26 + (el.getAttribute("data-k") === "src" ? 0 : el.getAttribute("data-k") === "item" || el.getAttribute("data-k") === "link" ? 470 : 240), 20 + (p.nodes.length % 6) * 40); }
+  else if (a === "unpend") { S.pend = null; }
+  else if (a === "nrm") { var rid = S.esel.v; p.nodes = p.nodes.filter(function (x) { return x.id !== rid; }); p.wires = p.wires.filter(function (w) { return w.a.n !== rid && w.b.n !== rid; }); derive(p); S.esel = null; }
+  else if (a === "wrm") { p.wires.splice(+v, 1); derive(p); }
+  else if (a === "esel") { S.esel = { k: el.getAttribute("data-k"), v: v }; }
+  else if (a === "erm") { var e = S.esel; if (e.k === "src") p.srcs = p.srcs.filter(function (x) { return x !== e.v; }); if (e.k === "step") p.steps.splice(+e.v, 1); if (e.k === "item") { var rf = p.items[+e.v].ref; p.items.splice(+e.v, 1); p.links = p.links.filter(function (l) { return l.a !== rf && l.b !== rf; }); } if (e.k === "link") p.links.splice(+e.v, 1); S.esel = null; }
+  else if (a === "tab") { S.tab = v; }
+  else if (a === "db") { S.db = true; }
+  else if (a === "pstate") { pipe(S.sel.id).state = v; }
+  else if (a === "backMap") { if (p && !p.done && !p.items.length && !p.links.length && !p.steps.length && p.srcs.length < 2) S.pipes = S.pipes.filter(function (x) { return x !== p; }); S.edit = null; S.step = 3; }
+  else if (a === "suggest") { applySuggest(p); S.esel = null; }
+  else if (a === "addSrc") { var ns = q("aSrc").value; p.srcs.push(ns); S.esel = { k: "src", v: ns }; }
+  else if (a === "addStep") { var out = q("sOut").value.trim(); if (!out) S.err = "Give the step's result a name, so later steps and the mapping can use it."; else { p.steps.push({ k: "expr", lib: q("sLib").value, col: q("sCol").value, out: out }); S.esel = { k: "step", v: p.steps.length - 1 }; } }
+  else if (a === "addStage") { var sn = q("sStage").value.trim(); if (!sn) S.err = "Give the staging container a name."; else { p.steps.push({ k: "stage", n: sn }); S.esel = { k: "step", v: p.steps.length - 1 }; } }
+  else if (a === "sql") { S.err = "Edit as SQL opens the step as a query. It is offered to people who hold the right to write SQL steps. Not drawn in this sketch."; }
+  else if (a === "addItem") { var used = p.items.map(function (x) { return x.ref; }), r = "abcdefghjk".split("").filter(function (c) { return used.indexOf(c) < 0; })[0]; p.items.push({ ref: r, type: q("iType").value, on: q("iOn").value, found: q("iFound").value }); S.esel = { k: "item", v: p.items.length - 1 }; }
+  else if (a === "addLinkP") { if (p.items.length < 1) S.err = "Declare the items a link joins before adding the link."; else { p.links.push({ type: q("lType").value, a: q("lA").value, b: q("lB").value }); S.esel = { k: "link", v: p.links.length - 1 }; } }
+  else if (a === "finish") { if (!p.items.length && !p.links.length) S.err = "This pipeline ends in nothing. Drag in at least one target item or link from the domain model before finishing. Transformations and staging containers alone load nothing."; else if (p.items.some(function (i) { return i.on === "(not joined)"; }) || p.links.some(function (l) { return l.a === "?" || l.b === "?"; })) S.err = "Some targets are not joined yet. Join a source column or a transformation into each item, and an item into each end of each link."; else { p.done = true; if (p.state === "draft") p.state = "draft, not tested"; S.sel = { k: "pipe", id: p.id }; S.tab = "Row template"; S.edit = null; S.step = 3; } }
+  frame();
+}
+function findAct(t) { while (t && t !== document.body) { if (t.getAttribute && t.getAttribute("data-act")) return t; t = t.parentNode; } return null; }
+document.addEventListener("click", function (e) {
+  var pt = e.target.closest ? e.target.closest(".port") : null, p = pipe(S.edit);
+  if (pt && p && S.step === 4) { if (S.pend && pt.className.indexOf("out") < 0) { join(p, S.pend, { n: pt.getAttribute("data-n"), p: pt.getAttribute("data-p") }); frame(); } return; }
+  var nd = e.target.closest ? e.target.closest(".node") : null;
+  if (nd && p && S.step === 4 && e.target.className !== "nh") { S.esel = { k: "node", v: nd.getAttribute("data-node") }; frame(); return; }
+  var t = findAct(e.target); if (t) act(t.getAttribute("data-act"), t.getAttribute("data-v"), t); });
+document.addEventListener("keydown", function (e) { if (e.key !== "Enter" && e.key !== " ") return; var t = findAct(e.target); var pk = e.target.closest ? e.target.closest(".port") : null, pp = pipe(S.edit);
+  if (pk && pp) { e.preventDefault(); var ref = { n: pk.getAttribute("data-n"), p: pk.getAttribute("data-p") }; if (pk.className.indexOf("out") >= 0) { S.pend = ref; S.err = ""; } else if (S.pend) join(pp, S.pend, ref); frame(); return; }
+  if (t && (t.tagName.toLowerCase() === "g" || t.className.indexOf("pi") === 0)) { e.preventDefault(); act(t.getAttribute("data-act"), t.getAttribute("data-v"), t); } });
+frame();
+</script>
+</body>
+</html>

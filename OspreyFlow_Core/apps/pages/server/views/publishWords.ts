@@ -22,7 +22,7 @@ export interface Draft {
 }
 
 export const DEPLOY_WORDS = {
-  title: "Ingest Studio · Deploy",
+  title: "Load data · Deploy",
   heading: "Deploy",
   choose: "Choose a pipeline to deploy it, or to run one that is deployed.",
   noPipelines: "No pipeline loads into this dataset yet.",

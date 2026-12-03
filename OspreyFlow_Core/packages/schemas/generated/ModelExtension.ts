@@ -15,6 +15,8 @@ export type MatchOn = string;
 export type OnMatch = "reference" | "create";
 export type PropertyType = "string" | "string[]" | "date" | "datetime" | "integer" | "float" | "boolean" | "enum";
 export type Indexed = boolean;
+export type FromType = string | null;
+export type ToType = string | null;
 
 /**
  * A type or property the dataset's own model adds beyond the core and its packs (ADR-140
@@ -39,6 +41,8 @@ export interface ModelExtension {
   matching?: MatchingRule | null;
   value_type?: PropertyType | null;
   indexed?: Indexed;
+  from_type?: FromType;
+  to_type?: ToType;
 }
 /**
  * A type's rule for when two records are the same (ADR-140 Amendment 22 item 3; the owner's

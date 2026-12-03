@@ -35,6 +35,10 @@ ROUTE_RIGHTS = {
     "make_drawn_dataset": "create_case",
     # A dataset's domain model (ADR-112 Amendment 6, L3.1b), behind the dataset's own gate.
     "read_dataset_model": "edit_target_model",
+    # B1 (ADR-140 Amendment 24, draft): the dataset's own ontology, behind the map's right and gate.
+    "read_dataset_ontology": "edit_pipelines",
+    # ADR-003 Amendment 2 (rulings R6 and R22): the database commands view.
+    "read_store_commands": "read_store_commands",
     "open_dataset_model_draft": "edit_target_model",
     "save_dataset_model_draft": "edit_target_model",
     "discard_dataset_model_draft": "edit_target_model",

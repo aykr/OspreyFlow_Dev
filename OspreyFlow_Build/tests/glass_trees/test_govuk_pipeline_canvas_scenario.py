@@ -20,7 +20,7 @@ copy of what it read. The files: `OspreyFlow_Build/spec/{08_ACCEPTANCE_SCENARIOS
 02_GLASS_FRONTEND.md,06_DECISIONS.md}`; under `OspreyFlow_Core`: `apps/workspace/src/ingest/dag/{pipelineLayout.ts,
 PipelineCanvas.tsx,PipelineCanvas.test.tsx}`, `services/api/app.py`, `apps/pages/PARITY_EXCEPTIONS.yaml`,
 `packages/glass-shared/src/ingest/pipelineLayout.test.ts`, `apps/pages/FUNCTIONS.yaml`,
-`apps/pages/tree-govuk/studio/pipeline-canvas.njk`, `apps/pages/modules/pipeline-canvas.ts`,
+`apps/pages/views/studio/pipeline-canvas.njk`, `apps/pages/modules/pipeline-canvas.ts`,
 `apps/pages/test/govuk/{pipeline-canvas.test.ts,pipeline-canvas-edit.test.ts,pipelineCanvasWalk.ts}`,
 `apps/pages/test/govuk/{keyboard,scripts-off}/pipeline-canvas.spec.ts`.
 """
@@ -54,7 +54,7 @@ TESTS = {
     "govuk/scripts-off/pipeline-canvas.spec.ts": PAGES / "test" / "govuk" / "scripts-off" / "pipeline-canvas.spec.ts",
 }
 WALK = PAGES / "test" / "govuk" / "pipelineCanvasWalk.ts"
-TEMPLATE = PAGES / "tree-govuk" / "studio" / "pipeline-canvas.njk"
+TEMPLATE = PAGES / "views" / "studio" / "pipeline-canvas.njk"
 MODULE = PAGES / "modules" / "pipeline-canvas.ts"
 BRIEF: dict[str, str] = {
     **{f"PC{n}": "pipeline-canvas.test.ts" for n in range(1, 11)},
@@ -70,6 +70,10 @@ BRIEF: dict[str, str] = {
     **{f"PC{n}": "pipeline-canvas-edit.test.ts" for n in range(35, 43)},
     "PC43": "govuk/keyboard/pipeline-canvas.spec.ts",
     "PC44": "govuk/scripts-off/pipeline-canvas.spec.ts",
+    # Batch 1 of 0.7.5, slice 9: the palette's four groups, their counts and the items' tooltips.
+    **{f"PC{n}": "pipeline-canvas-edit.test.ts" for n in range(45, 48)},
+    # Batch 1 of 0.7.5, slice 10: source and Join boxes listing their columns.
+    **{f"PC{n}": "pipeline-canvas-edit.test.ts" for n in range(48, 51)},
 }
 #: Rows proved by a case whose title is not the row's id: several rows one case (PC8 and PC10), or a ported file.
 UNTITLED = {"PC8", "PC10", "PC13"}

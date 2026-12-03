@@ -1,0 +1,31 @@
+{#- The Model step's form to add a link type to the draft (batch 1, slice 1; the owner's ruling R9 of 1 December 2026: its name and
+    its "from" and "to" entity types; gaps row 9). The ends are the deployment's entity types and the draft's own, as radios for fewer
+    than seven and a select from seven (REQ-006). Drawn only for the draft's holder, inside `studio/model.njk`. A plain form that
+    carries the anti-forgery token, the case and the version and revision the copy was read at: complete without a script. Each
+    field shows its own message (REQ-008). Written against the pack's named components (the seam check). -#}
+{% from "ui/textField.njk" import textField %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/select.njk" import select %}
+{% from "ui/button.njk" import button %}
+<section aria-labelledby="add-link-heading">
+<h3 id="add-link-heading">{{ linkWords.heading }}</h3>
+<p>{{ linkWords.intro }}</p>
+{% if linkEnds.unread %}<p role="alert">{{ linkWords.endsUnread }}</p>{% endif %}
+<form method="post" action="/studio/model" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ f.caseId }}">
+<input type="hidden" name="action" value="add-link-type">
+<input type="hidden" name="expected_version" value="{{ mv.draft.version }}">
+<input type="hidden" name="expected_revision" value="{{ mv.draft.revision }}">
+{{ textField({ name: "link_name", label: linkWords.name, hint: linkWords.nameHint, value: addLink.typed.link_name, error: addLink.errors.link_name, width: "medium" }) }}
+{% for end in [{ name: "from_type", label: linkWords.from }, { name: "to_type", label: linkWords.to }] %}
+{%- set items = [] -%}
+{%- if linkEnds.names.length >= 7 -%}{%- set items = (items.push({ value: "", text: "", selected: not addLink.typed[end.name] }), items) -%}{%- endif -%}
+{%- for n in linkEnds.names -%}{%- set items = (items.push({ value: n, text: n, checked: addLink.typed[end.name] == n, selected: addLink.typed[end.name] == n }), items) -%}{%- endfor -%}
+{% if linkEnds.names.length >= 7 %}{{ select({ name: end.name, label: end.label, items: items, error: addLink.errors[end.name] }) }}
+{% else %}{{ radios({ name: end.name, legend: end.label, items: items, error: addLink.errors[end.name] }) }}
+{% endif %}
+{% endfor %}
+{{ button({ text: linkWords.add }) }}
+</form>
+</section>

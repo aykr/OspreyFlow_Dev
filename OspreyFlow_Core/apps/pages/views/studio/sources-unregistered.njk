@@ -1,0 +1,11 @@
+{#- The list's section of the files loaded but not registered (batch 1, slice 7b; scenario SN47, SN52, SN53): each file no source
+    reads, by name, and a link to register them in one step; or why none is offered (the right it needs, or a read that failed). Drawn
+    nothing when every file is registered. Written against the pack's named components (the seam check). -#}
+{% if sv.unregistered %}<section class="studio-unregistered" aria-labelledby="unregistered-heading">
+<h2 id="unregistered-heading">{{ fw.heading }}</h2>
+{% if sv.unregistered.problem %}<p role="note">{{ sv.unregistered.problem }}</p>
+{% else %}<p>{{ fw.intro }}</p>
+<ul>{% for file in sv.unregistered.files %}<li>{{ file }}</li>{% endfor %}</ul>
+<p><a href="{{ sv.unregistered.href }}">{{ fw.link }}</a></p>
+{% endif %}</section>
+{% endif %}

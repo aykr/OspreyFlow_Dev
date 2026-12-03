@@ -134,7 +134,7 @@ export const KIND_WORDS: Record<string, string> = {
 };
 
 export const REGISTER_WORDS = {
-  title: "Ingest Studio · Register a source",
+  title: "Load data · Register a source",
   heading: "Register a source",
   register: "Register a source",
   steps: "Steps",

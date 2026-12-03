@@ -53,7 +53,7 @@ export function onDate(iso: string): string | null {
 }
 
 export const SOURCE_PAGE_WORDS = {
-  title: "Ingest Studio · Source",
+  title: "Load data · Source",
   back: "Back to sources",
   version: (n: number) => `version ${n}`,
   reprofile: "Re-profile",

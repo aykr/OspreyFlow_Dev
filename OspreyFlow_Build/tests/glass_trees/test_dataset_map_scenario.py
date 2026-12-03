@@ -89,6 +89,14 @@ DRAWN_ROWS: dict[str, str] = {
     **{f"DM{n}": PANEL_NAME for n in range(39, 48)},
     "DM48": DRAWN_KEYBOARD_NAME,
     "DM49": DRAWN_SCRIPTS_OFF_NAME,
+    # The whole domain model on the map (batch 1, slice 2; ruling R9).
+    **{f"DM{n}": DRAWN_NAME for n in range(50, 61)},
+    # The chosen pipeline's tabs (batch 1, slice 5).
+    **{f"DM{n}": PANEL_NAME for n in range(61, 64)},
+    # The database commands tab (ADR-003 Amendment 2; rulings R6 and R22).
+    **{f"DM{n}": PANEL_NAME for n in range(64, 68)},
+    # After a load (batch 1, slice 16).
+    **{f"DM{n}": DRAWN_NAME for n in range(68, 70)},
 }
 ROUTES = PAGES / "tree-govuk" / "routes.yaml"
 #: The page's own path, the row's route since slice GS2.
@@ -137,7 +145,7 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "no line between two pipelines, order stored or not": ("DM29",),
     "O13 (a): without add_ingest_files, the files as named, no sources read": ("DM30",),
     "O13 (a): with it, the registered names, read once": ("DM31",),
-    "no pipeline: no figure": ("DM32",),
+    "no pipeline: the sources, the model and Add a pipeline drawn, no line": ("DM32",),
     "past the cap: nothing drawn, said, the table whole": ("DM33",),
     "every refusal is DM8's sentence, nothing drawn": ("DM34",),
     "a failed read: the alert, no drawing": ("DM35",),
@@ -156,6 +164,32 @@ BRIEF: dict[str, tuple[str, ...]] = {
     "no anti-forgery token: refused, nothing sent": ("DM47",),
     "by keyboard: the panel, its actions and Close": ("DM48",),
     "with scripts off: the same": ("DM49",),
+    # The whole domain model (batch 1, slice 2; the gaps' rows 16 and 2; ruling R9).
+    "every model type drawn, mapped or not mapped yet, and the count": ("DM50",),
+    "the model read as the person from the dataset's own ontology (R9)": ("DM51",),
+    "a type only a hidden pipeline writes: not mapped yet, no line, not counted": ("DM52",),
+    "a model that could not be read: said, the pipelines' types drawn, no count": ("DM53",),
+    # Add a pipeline (batch 1, slice 3; the gaps' rows 18 and 20).
+    "Add a pipeline closes the pipelines' column, and is a plain link too": ("DM54",),
+    "Add a pipeline only with Edit pipelines": ("DM55",),
+    "a source chosen: Add a pipeline from this source, Connect with its file": ("DM56",),
+    # The drawing leads the map (batch 1, slice 4; the gaps' rows 15, 19 and 20).
+    "the drawing first, before the table, the order and the load": ("DM57",),
+    "the chosen box's detail beside it; marked, joined kept, the rest faded": ("DM58",),
+    "a filter on the pipelines drawn, said, the table whole": ("DM59",),
+    "the filter with scripts off; every every-page rule": ("DM60",),
+    # The chosen pipeline's tabs (batch 1, slice 5; the gaps' row 22).
+    "the tabs Row template, Checks and Definition; no database commands yet (R6)": ("DM61",),
+    "the Row template tab in words, from the map's own read": ("DM62",),
+    "the Checks tab to the load rules, the Definition tab to the definition": ("DM63",),
+    # The database commands tab (ADR-003 Amendment 2; rulings R6 and R22).
+    "the database commands tab, closed by default, nothing read": ("DM64",),
+    "Show database commands with scripts off; Hide closes them": ("DM65",),
+    "no tab and no read without read_store_commands": ("DM66",),
+    "a store that cannot describe them; a read refused said as one": ("DM67",),
+    # After a load (batch 1, slice 16; the gaps' row 27).
+    "each pipeline's last run in words: ran, failed or not run": ("DM68",),
+    "a run the reader may not read is not said": ("DM69",),
 }
 
 #: A row that is a duty of the page with no counterpart in a source says so, with a reason; no other row may.
@@ -838,7 +872,9 @@ def test_the_govuk_walks_press_every_step() -> None:
     scripts and without."""
     for path in GOVUK_WALKS:
         text = read(path)
-        for needle in ("withStudio(", "setTheOrder(", "refuseTheCycle(", "mapTabOrder(", '"Switch dataset"'):
+        # The map's own GET form is its filter since batch 1 (slice 4); one dataset offers no switch (slice 14), and the switch with
+        # two is the frame's walks' (GF2, GO2).
+        for needle in ("withStudio(", "setTheOrder(", "refuseTheCycle(", "mapTabOrder(", '"Show the pipelines whose name holds"'):
             assert needle in text, f"{path.name} never says {needle!r}"
     assert "javaScriptEnabled: false" in read(GOVUK_WALKS[1])
     walk = read(PAGES / "test" / "govuk" / "studioDatasetMapWalk.ts")

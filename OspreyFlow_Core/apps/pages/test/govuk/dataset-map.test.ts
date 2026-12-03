@@ -275,7 +275,7 @@ describe("the dataset map (Scenario DM)", () => {
     expect(table?.rows).toHaveLength(2);
     expect(table?.rows.every((r) => r[0]?.tag === "th" && /\bscope="row"/.test(r[0].attrs) && r.slice(1).every((c) => c.tag === "td"))).toBe(true);
     expect(tableProblems(res.text)).toEqual([]);
-    expect(res.text).toMatch(/<title>Ingest Studio · Dataset map<\/title>/);
+    expect(res.text).toMatch(/<title>Load data · Dataset map<\/title>/);
     // Drawn complete with no script: the table is in the first response, and the build's script is not what puts it there.
     expect(res.text).not.toMatch(/<script[^>]*src="[^"]*dataset-map/);
   });
@@ -485,7 +485,7 @@ describe("the dataset map (Scenario DM)", () => {
     expect(anon.conduit.calls).toEqual([]);
     const bare = await make(person({ pipelines: [recipe()] }));
     const none = await bare.get("/studio/dataset-map");
-    expect(textOf(none.text)).toContain("Open a case to use the Ingest Studio");
+    expect(textOf(none.text)).toContain("Open a case to load data");
     expect(none.text).not.toContain("<table");
     expect(bare.conduit.calls.filter((c) => c.path.includes("recipe-registry"))).toEqual([]);
   });
@@ -506,9 +506,8 @@ describe("the dataset map (Scenario DM)", () => {
     expect([...place.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((m) => textOf(m[1] as string)).sort()).toEqual(["1 Model", "Loads of this dataset"]);
     expect([...place.matchAll(/<input type="([a-z]+)"/g)].every((m) => m[1] === "hidden" || m[1] === "checkbox")).toBe(true);
     expect(formProblems(res.text)).toEqual([]);
-    // The frame's switch still works from this page: a GET form to this path, with a labelled select.
-    expect(res.text).toMatch(/<form method="get" action="\/studio\/dataset-map"/);
-    expect(res.text).toMatch(/<label[^>]*>\s*(?:<span[^>]*>)?Dataset/);
+    // One dataset is named in the frame's heading and offers no switch (batch 1, slice 14; `studio-frame.test.ts` SF2b).
+    expect(res.text).not.toContain('id="studio-switch"');
     // The only scripts are the page's data block and, once built, the frame's enhancement; no module is the table's.
     expect(res.text).not.toMatch(/<script(?![^>]*(?:application\/json|src=))/);
     expect(res.text).not.toMatch(/Content-Security-Policy[^>]*unsafe-inline/i);
@@ -537,7 +536,9 @@ describe("the dataset map (Scenario DM)", () => {
 
   it("DM14: every check above is red against the real page with one thing changed", async () => {
     const w = await make(person({ pipelines: [recipe(), recipe({ recipe_id: "r2", label: "Calls", status: "draft" })] }));
-    const real = (await w.get(PATH)).text;
+    // GS2's section onwards: the drawing, and its twin table, lead the page since batch 1's slice 4 and are DM25 to DM38's.
+    const page = (await w.get(PATH)).text;
+    const real = page.slice(page.indexOf('<section class="studio-dataset-map"'));
     expect(tableProblems(real)).toEqual([]);
     expect(controlProblems(real)).toEqual([]);
     expect(formProblems(real)).toEqual([]);
@@ -909,6 +910,6 @@ describe("the dataset map on the GOV.UK tree: what that tree adds", () => {
 
 /** A place's tab's address, from the frame's places nav. */
 function tabsHref(html: string, label: string): string | undefined {
-  const nav = /<nav aria-label="Ingest Studio places">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+  const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
   return [...nav.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].find((m) => (m[2] as string).startsWith(label))?.[1];
 }

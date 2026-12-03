@@ -1058,6 +1058,9 @@
 .pipeline-canvas__box:focus rect, .pipeline-canvas__box:hover rect { stroke: var(--focus); }
 .pipeline-canvas__kind { fill: var(--text-secondary); font-size: var(--fs-12); }
 .pipeline-canvas__name { fill: var(--text-primary); font-size: var(--fs-13); }
+/* Batch 1 of 0.7.5, slice 10: a source's or a Join's columns, each on its own line with its dot. */
+.pipeline-canvas__column { fill: var(--text-secondary); font-size: var(--fs-12); }
+.pipeline-canvas__column-dot { fill: var(--border-strong); }
 .pipeline-canvas__warning { fill: var(--text-primary); font-size: var(--fs-13); font-weight: 600; }
 .pipeline-canvas__head { color: var(--border-strong); }
 /* The editor's palette (slice IS4g2a), drawn by `modules/pipeline-canvas.ts` beside the canvas: each item a button. */
@@ -1087,6 +1090,34 @@
 .dataset-map-drawing__kind { fill: var(--text-secondary); font-size: var(--fs-12); }
 .dataset-map-drawing__name { fill: var(--text-primary); font-size: var(--fs-13); }
 .dataset-map-drawing__head { color: var(--border-strong); }
+/* Batch 1 of 0.7.5 (slices 2 to 4): the drawing leads the map with its detail beside it; the chosen box is marked and what it
+   does not touch faded (a box's words keep their colour: the state is said in words too); a type not mapped yet, and Add a
+   pipeline, are dashed. */
+.dataset-map-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); gap: var(--sp-24); align-items: start; }
+@media (max-width: 64em) { .dataset-map-layout { grid-template-columns: minmax(0, 1fr); } }
+.dataset-map-drawing__box--chosen rect { stroke: var(--focus); stroke-width: 3; }
+.dataset-map-drawing__box--faded rect { fill: var(--surface-sunken); stroke: var(--border); }
+.dataset-map-drawing__line--faded { color: var(--border); }
+.dataset-map-drawing__box--unmapped rect { stroke-dasharray: 4 3; }
+.dataset-map-drawing__box--add rect { fill: var(--surface-sunken); stroke-dasharray: 6 4; }
+/* The database commands tab (ADR-003 Amendment 2): read-only text that scrolls within the panel. */
+.dataset-map-commands { overflow-x: auto; max-height: 24rem; padding: var(--sp-8); background: var(--surface-sunken); }
+/* Batch 1 of 0.7.5, slice 15: the Model step's three panels side by side, the types in a column a class. */
+.studio-model-panels { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr) minmax(12rem, 1fr); gap: var(--sp-16); align-items: stretch; margin-bottom: var(--sp-24); }
+@media (max-width: 64em) { .studio-model-panels { grid-template-columns: minmax(0, 1fr); } }
+.studio-model-panels > section { border: 1px solid var(--border-strong); padding: var(--sp-16); background: var(--surface-raised); }
+.studio-model-classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: var(--sp-8); }
+.studio-model-class h4 { border-bottom: 2px solid var(--border-strong); }
+/* Slice 17: the editor's window for the chosen box sits on the right on a wide screen, the forms flowing beside it. */
+@media (min-width: 64em) { .pipeline-editor > .pipeline-drawer { float: right; clear: right; width: 26rem; margin: 0 0 var(--sp-24) var(--sp-24); padding: var(--sp-16); border: 1px solid var(--border-strong); background: var(--surface-raised); } }
+.pipeline-editor::after { content: ""; display: block; clear: both; }
+/* Slice 9: the palette's tooltips, shown on focus and pointing, put away by Escape (`data-tip-away`); always in the description. */
+.pipeline-palette__items li { position: relative; }
+.pipeline-palette__tip { display: none; position: absolute; left: 0; top: 100%; z-index: 2; max-width: 20rem; padding: var(--sp-8); border: 1px solid var(--border-strong); background: var(--surface-raised); color: var(--text-primary); font-size: var(--fs-13); }
+.pipeline-palette__item:hover:not([data-tip-away]) + .pipeline-palette__tip, .pipeline-palette__item:focus:not([data-tip-away]) + .pipeline-palette__tip { display: block; }
+.pipeline-palette__group > summary { cursor: pointer; font-weight: 600; margin-bottom: var(--sp-4); }
+/* Slice 7b: each loaded file's governance in its own box on the one form. */
+.studio-register-file { border: 1px solid var(--border-strong); padding: var(--sp-16); margin-bottom: var(--sp-24); }
 /* The Map step's row template, drawn by the graph module (slice IS4m2a): the canvas's height, and its focus. */
 .map-template__canvas { position: relative; height: 280px; border: 1px solid var(--border); background: var(--surface-raised); }
 .map-template__canvas:focus { outline: 3px solid var(--focus); outline-offset: 0; }

@@ -1,0 +1,4 @@
+{#- The editor's window: the pipeline's definition, folded away beneath it (batch 1, slice 17; the design's §5.4): a link to its
+    own view, which reads it whole. Pack components only (the seam). -#}
+{% from "ui/details.njk" import details as definitionDetails %}
+{{ definitionDetails({ summary: ew.definition, html: "<p>" + (ew.definitionNote | escape) + "</p><p><a href=\"" + (o.definitionHref | escape) + "\">" + (ew.definitionLink | escape) + "</a></p>" }) }}

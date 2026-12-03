@@ -26,7 +26,7 @@ export type Decision = "accept" | "decline";
 export type Basis = "direct" | "probabilistic";
 
 export const PROPOSAL_WORDS = {
-  title: "Ingest Studio · Proposed link types",
+  title: "Load data · Proposed link types",
   heading: (toDecide: number) => `Proposed link types${toDecide > 0 ? ` (${toDecide} to decide)` : ""}`,
   intro: (datasetName: string) =>
     `Analysts proposed these in cases reading ${datasetName}. Added to the draft model, a type is made live with the next model version, and its links can then be promoted into the dataset. Declined, its links stay in their case.`,

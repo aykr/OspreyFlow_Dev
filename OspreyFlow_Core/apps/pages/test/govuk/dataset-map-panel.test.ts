@@ -24,6 +24,9 @@ import { editorConduit, refuseAction } from "../support/pipelineEditorConduit.js
 import { ALL_RIGHTS, CASE_ID, DATASET, caseRow, textOf, world } from "../support/studioWorld.js";
 import type { World } from "../support/studioWorld.js";
 import type { Person } from "../support/fakeConduit.js";
+import { follow } from "../kit/scriptsOff.js";
+import { checkPage } from "../kit/pageRules.js";
+import { worldPage } from "../support/worldPage.js";
 
 const open: World[] = [];
 async function make(me: Person): Promise<World> {
@@ -156,5 +159,97 @@ describe("the dataset map's detail panel (Scenario DM, rows DM39 to DM49)", () =
     expect(w.conduit.calls.length).toBe(before);
     expect(callsTo(w, "POST", "/verify")).toHaveLength(0);
     void RECIPES;
+  });
+});
+
+describe("the chosen pipeline's tabs on the map (batch 1, slice 5; gaps row 22)", () => {
+  const tabsOf = (html: string): { label: string; href: string }[] =>
+    [...panelOf(html).matchAll(/<a class="govuk-tabs__tab" href="([^"]+)">([\s\S]*?)<\/a>/g)].map((m) => ({ href: m[1] as string, label: textOf(m[2] as string) }));
+  const tabPanel = (html: string, id: string): string => new RegExp(`<div class="govuk-tabs__panel[^"]*" id="${id}">([\\s\\S]*?)</div>`).exec(panelOf(html))?.[1] ?? "";
+  const CHOSEN = `${MAP}&chosen=pipeline:r-supplier-orders`;
+
+  it("DM61: a chosen pipeline's panel has the tabs Row template, Checks and Definition, each a link to its own panel, every panel there with scripts off", async () => {
+    const w = await make(actor());
+    const html = (await w.get(CHOSEN)).text;
+    expect(tabsOf(html)).toEqual([
+      { label: "Row template", href: "#pipeline-row-template" },
+      { label: "Checks", href: "#pipeline-checks" },
+      { label: "Definition", href: "#pipeline-definition" },
+    ]);
+    for (const id of ["pipeline-row-template", "pipeline-checks", "pipeline-definition"]) expect(tabPanel(html, id)).not.toBe("");
+    // Database commands is offered only to a holder of read_store_commands (ADR-003 Amendment 2): this person holds it not.
+    expect(panelOf(html)).not.toMatch(/Database commands|Gremlin|INSERT INTO/);
+  });
+
+  it("DM62: the Row template tab says each item and each link the pipeline writes, in words, from what the map already read", async () => {
+    const w = await make(actor());
+    await w.get(MAP);
+    const plain = w.conduit.calls.length;
+    w.conduit.calls.length = 0;
+    const html = (await w.get(CHOSEN)).text;
+    expect(w.conduit.calls.length).toBe(plain);
+    const said = textOf(tabPanel(html, "pipeline-row-template"));
+    expect(said).toContain("Organisation “org”: a new record for every row");
+    expect(said).toContain("Delivery “delivery”: a new record for every row");
+    expect(said).toContain("SUPPLIED_BY: from “delivery” to “org”");
+  });
+
+  it("DM63: the Checks tab leads to the pipeline's load rules, and the Definition tab to its definition", async () => {
+    const w = await make(actor());
+    const html = (await w.get(CHOSEN)).text;
+    expect(tabPanel(html, "pipeline-checks")).toContain(`href="/studio/load-rules?case=${CASE_ID}&amp;pipeline=r-supplier-orders"`);
+    expect(tabPanel(html, "pipeline-definition")).toContain(`href="/studio/pipelines?case=${CASE_ID}&amp;pipeline=r-supplier-orders&amp;view=definition"`);
+  });
+});
+
+describe("the database commands tab (ADR-003 Amendment 2; the owner's rulings R6 and R22)", () => {
+  const COMMANDS = `/v1/datasets/${DATASET}/pipelines/r-supplier-orders/store-commands`;
+  const CHOSEN = `${MAP}&chosen=pipeline:r-supplier-orders`;
+  const holder = (over: Partial<Person> = {}): Person => actor({ rights: [...RIGHTS, "read_store_commands"], ...over });
+  const tabsOf = (html: string): string[] => [...panelOf(html).matchAll(/<a class="govuk-tabs__tab" href="[^"]+">([\s\S]*?)<\/a>/g)].map((m) => textOf(m[1] as string));
+  const tabPanel = (html: string): string => /<div class="govuk-tabs__panel[^"]*" id="pipeline-database-commands">([\s\S]*?)<\/div>/.exec(panelOf(html))?.[1] ?? "";
+  const reads = (w: World) => w.conduit.calls.filter((c) => c.path === COMMANDS);
+
+  it("DM64: a holder of read_store_commands has the fourth tab, closed by default: no command drawn and none read", async () => {
+    const w = await make(holder());
+    const html = (await w.get(CHOSEN)).text;
+    expect(tabsOf(html)).toEqual(["Row template", "Checks", "Definition", "Database commands"]);
+    expect(textOf(tabPanel(html))).toContain("Hidden by default. For debugging: the Studio writes these commands, and they are never edited here.");
+    expect(tabPanel(html)).not.toMatch(/INSERT INTO|addE/);
+    expect(reads(w)).toEqual([]);
+  });
+
+  it("DM65: Show database commands, with scripts off, reads them as the person and draws them read-only; Hide closes them again", async () => {
+    const w = await make(holder());
+    const page = await worldPage(w, CHOSEN);
+    const shown = await follow(page, "Show database commands");
+    expect(reads(w)).toHaveLength(1);
+    expect(String(reads(w)[0]?.headers["authorization"]).startsWith("Bearer ")).toBe(true);
+    const panel = tabPanel(shown.html);
+    expect(panel).toMatch(/<pre data-raw[^>]*>[\s\S]*INSERT INTO mx_Organisation SET id = :id/);
+    expect(textOf(panel)).toContain("ArcadeDB SQL for items, Gremlin for links");
+    expect(panel).not.toMatch(/<form|<textarea|<input(?![^>]*type="hidden")/);
+    await checkPage(shown);
+    const hidden = await follow(shown, "Hide database commands");
+    expect(tabPanel(hidden.html)).not.toMatch(/INSERT INTO/);
+    expect(reads(w)).toHaveLength(1);
+  }, 20_000);
+
+  it("DM66: without read_store_commands there is no fourth tab, and asking by the address draws nothing and reads nothing", async () => {
+    const w = await make(actor());
+    const html = (await w.get(`${CHOSEN}&commands=1`)).text;
+    expect(tabsOf(html)).toEqual(["Row template", "Checks", "Definition"]);
+    expect(panelOf(html)).not.toMatch(/Database commands|INSERT INTO/);
+    expect(reads(w)).toEqual([]);
+  });
+
+  it("DM67: a store that cannot describe its commands is said so; a read refused is said as a refusal, never as the commands", async () => {
+    const cannot = await make(holder({ storeCommands: { described: false, language: null, text: null } }));
+    expect(textOf(tabPanel((await cannot.get(`${CHOSEN}&commands=1`)).text))).toContain("This store does not describe its commands.");
+    const refused = await make(holder());
+    refused.conduit.planted.set(COMMANDS, { status: 403, body: { detail: { error: "right_required", right: "read_store_commands" } } });
+    const said = textOf(tabPanel((await refused.get(`${CHOSEN}&commands=1`)).text));
+    expect(said).toContain("Reading the database commands needs Read store commands. Ask an administrator to give it to you.");
+    expect(said).not.toMatch(/INSERT INTO/);
   });
 });

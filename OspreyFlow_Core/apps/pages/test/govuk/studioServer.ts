@@ -26,7 +26,9 @@ export const FRAME_TAB_ORDER = [
   "a: Load data",
   "button: Sign out",
   "a: Your account",
-  `select: ${DATASET_NAME} ${OTHER_DATASET_NAME}`,
+  // Two datasets: the switch's radios (batch 1, slice 14; REQ-006), one stop at the chosen one (named by its text, which an input
+  // has none of: its label is proved by `studio-frame.test.ts` SF2), and its grey button.
+  "input: ",
   "button: Switch dataset",
   "summary: Roles, teams and Authors",
   "a: 2 proposed link types wait for you on the Model tab.",

@@ -36,15 +36,30 @@ export const MAP_TAB_ORDER = [
   "a: Load data",
   "button: Sign out",
   "a: Your account",
-  "select: Dataset",
-  "button: Switch dataset",
+  // One dataset: named in the heading, no switch (batch 1, slice 14).
   "summary: Roles, teams and Authors",
   "a: 1 Model",
   "a: 2 Sources",
   "a: 3 Pipelines",
   "a: 4 Runs",
   "a: 5 Releases",
-  // The dataset's model, a link to the Model page of this tree (DM10, since slice GS1).
+  // The drawing leads the map (batch 1, slice 4): its filter, then each box a stop, column by column (named here by its text:
+  // the box's title, then its drawn words, which are hidden from assistive technology). Calls and Visits record no file for their
+  // sources. Add a pipeline closes the pipelines' column (slice 3), then the model's types, each not mapped yet (slice 2).
+  "input: Show the pipelines whose name holds",
+  "button: Filter the pipelines",
+  "a: Source: File not recorded Source File not recorded",
+  "a: Source: File not recorded Source File not recorded",
+  // Each pipeline's last run, in words (slice 16): neither has run.
+  "a: Pipeline: Calls (draft), not run Calls draft · not run",
+  "a: Pipeline: Visits (deployed), not run Visits deployed · not run",
+  "a: Add a pipeline Add a pipeline",
+  "a: Domain model item: Location (location), not mapped yet location · not mapped yet Location",
+  "a: Domain model item: Vehicle (object), not mapped yet object · not mapped yet Vehicle",
+  "a: Domain model item: Person (person), not mapped yet person · not mapped yet Person",
+  // The drawing's twin link to Add a pipeline, with scripts off and for a screen reader.
+  "a: Add a pipeline",
+  // GS2's section after it: the dataset's model, a link to the Model page of this tree (DM10, since slice GS1).
   "a: 1 Model",
   "input: Visits",
   "input: Calls (not deployed)",
@@ -52,12 +67,6 @@ export const MAP_TAB_ORDER = [
   // Load this dataset (slice IS6b3): its button, for a person who may run pipelines, and the link to the dataset's loads.
   "button: Load the dataset",
   "a: Loads of this dataset",
-  // The drawn map (slice DM1), after GS2's section: each box a stop, column by column (named here by its text: the box's title,
-  // then its drawn words, which are hidden from assistive technology). Calls and Visits record no file for their sources.
-  "a: Source: File not recorded Source File not recorded",
-  "a: Source: File not recorded Source File not recorded",
-  "a: Pipeline: Calls (draft) Calls draft",
-  "a: Pipeline: Visits (deployed) Visits deployed",
   ...FOOTER_TAB_STOPS,
 ];
 

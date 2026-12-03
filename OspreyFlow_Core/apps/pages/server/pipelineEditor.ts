@@ -36,7 +36,7 @@ import type { Columns, Edited, Gate, OfferedList, Source } from "./pipelineEditi
 import { KIND_NAMES } from "./views/datasetMapWords.js";
 import { DERIVE_OPERATIONS, FUZZY_BLOCKS, FUZZY_METHODS, KEY_LABELS, SETTING_LABELS, drawerOf } from "./views/pipelineWords.js";
 import { readPipeline } from "./views/pipelinesWords.js";
-import { canvasOf, withArticle } from "./views/pipelineCanvasWords.js";
+import { ITEM_TIP, LINK_TIP, SOURCE_TIP, STEP_TIPS, canvasOf, withArticle } from "./views/pipelineCanvasWords.js";
 import type { CanvasView } from "./views/pipelineCanvasWords.js";
 import type { DrawnStep } from "./views/pipelinesWords.js";
 import { TARGET_WORDS, addTargetItem, addTargetLink, applyItem, chooseLink, lineIntoTargets, modelOf, readTemplate, removeTarget, tableName, templateIn, writesSomething } from "./pipelineTargets.js";
@@ -45,6 +45,36 @@ import { actionsView } from "./pipelineActions.js";
 import { catalogueOf, columnsOf as mapColumnsOf, handlingOf, mapActionOf, mapCarried, mapViewOf, readUnmapped } from "./mapStep.js";
 import type { MapState, MapView, Template as MapTemplate } from "./mapStep.js";
 import type { ActionsView } from "./pipelineActions.js";
+import { PREVIEW_WORDS, previewOf } from "./pipelinePreview.js";
+import { ConduitUnreachable, v1 } from "./conduit.js";
+import { readProfile } from "./views/sourcePageWords.js";
+
+/** The pipeline's own source's columns, from its own profile (`GET …/profile`) as the person may read it (slice 10); null when not read. */
+async function ownProfileColumns(conduit: Conduit, at: { caseId: string; pipelineId: string }): Promise<string[] | null> {
+  try {
+    const reply = await conduit({ path: v1("investigations", at.caseId, "ingest", "recipes", at.pipelineId, "profile") });
+    const json = reply.json as { columns?: unknown } | undefined;
+    if (reply.status !== 200 || !Array.isArray(json?.columns)) return null;
+    const names = (json.columns as unknown[]).map((c) => (c as { name?: unknown } | null)?.name).filter((n): n is string => typeof n === "string");
+    return names.length > 0 ? names : null;
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return null;
+    throw error;
+  }
+}
+
+/** A registered source's columns, from its profile as the person may read it (batch 1, slice 10); null when not read. */
+async function profileColumns(conduit: Conduit, datasetId: string, sourceId: string): Promise<string[] | null> {
+  try {
+    const reply = await conduit({ path: v1("datasets", datasetId, "sources", sourceId, "profile") });
+    const profile = reply.status === 200 ? readProfile(reply.json) : undefined;
+    return profile === undefined ? null : profile.columns.map((c) => c.name);
+  } catch (error) {
+    if (error instanceof ConduitUnreachable) return null;
+    throw error;
+  }
+}
+import type { PreviewView } from "./pipelinePreview.js";
 
 type Graph = { nodes?: { id: string; kind: string; label: string; config?: Record<string, unknown> }[]; edges?: { source: string; target: string }[] };
 
@@ -61,6 +91,8 @@ export type Field =
 
 export interface EditView {
   heading: string;
+  /** Back to the dataset map (batch 1, slice 8; ruling R9): the map of the pipeline's own dataset, with the pipeline chosen. */
+  backToMapHref: string;
   notSaved: string;
   working: string;
   base: string;
@@ -86,6 +118,10 @@ export interface EditView {
     editAsSql: boolean;
     /** An SQL step's Check SQL, for a holder alone. */
     checkSql: boolean;
+    /** The window's preview at this step (batch 1, slice 17): of the working copy, as the person may read it. */
+    preview: PreviewView;
+    /** The pipeline's definition, folded away beneath the window: its own view. */
+    definitionHref: string;
   } | null;
   /** What Check SQL said: the sandbox's gate's words, or that it refuses nothing, or why it could not be asked. */
   sqlCheck: { problems: string[]; clean: boolean; refused: string | null } | null;
@@ -354,7 +390,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   if (unmapped === undefined) return { kind: "tampered" };
   let mapState: MapState | null = posted ? mapCarried(form) : at.mapAsked;
   let mapSaid: string | null = null;
-  const model = await modelOf(at.conduit);
+  const model = await modelOf(at.conduit, at.datasetId);
   let targeted: TargetEdit = { template, changed: false, notice: null, open: null };
 
   const rights = (await rightsOf(at.conduit)) ?? [];
@@ -450,6 +486,8 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
   const open = edited.open === null ? null : (graph.nodes ?? []).find((n) => n.id === edited.open) ?? null;
   if (open?.kind === "lookup" && lists === null) lists = await offeredOf(at.conduit, at.datasetId);
   const gate = await gateOf(at.conduit, where, edited.graph);
+  // The chosen step's preview, of the working copy the person is editing, never the saved pipeline (batch 1, slice 17).
+  const preview = open === null ? null : await previewOf(at.conduit, where, { pipeline: edited.graph }, { at: "step", id: open.id });
   const total = changes + (edited.changed ? 1 : 0) + (targeted.changed ? 1 : 0);
   const kept = targeted.template;
   const named = (ref: string): string => kept.entities.find((e) => e.ref === ref)?.ref ?? ref;
@@ -518,6 +556,7 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
         : fieldsOf(open, graph, lists, sides, targeted.template.entities.map((e) => e.ref));
   const view: EditView = {
     heading: EDIT_WORDS.heading(at.name),
+    backToMapHref: `/studio/dataset-map?${new URLSearchParams({ case: at.caseId, dataset: at.datasetId, chosen: `pipeline:${at.pipelineId}` }).toString()}#detail`,
     notSaved: EDIT_WORDS.notSaved(total),
     working: JSON.stringify(edited.graph),
     base: savedBase,
@@ -546,6 +585,8 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
             checkSql: expert && open.kind === "sql",
             words: fields.words,
             lines: linesInto(edited.graph, open.id).map((l) => ({ ...l, action: `unline:${open.id}:${l.from}` })),
+            preview: preview ?? { kind: "words", words: PREVIEW_WORDS.noPreview, alert: false },
+            definitionHref: `/studio/pipelines?${new URLSearchParams({ case: at.caseId, pipeline: at.pipelineId, view: "definition" }).toString()}`,
           },
     line: {
       from: boxes.map((n) => ({ value: n.id, label: `${n.label || n.id} (${KIND_NAMES[n.kind] ?? n.kind})` })),
@@ -581,17 +622,42 @@ export async function editorPage(req: Request, at: At, posted: boolean): Promise
         : openLink !== undefined
           ? `link:${Number(openTarget?.slice(5)) + 1}`
           : null;
+  // Each box's columns as the person may read them (batch 1, slice 10): the pipeline's own source's sample, a registered source's
+  // profile, a Join's output once both its sides are joined. A read refused or failed lists none; nothing is guessed.
+  const boxColumns: Record<string, string[]> = {};
+  for (const n of graph.nodes ?? []) {
+    if (n.kind === "source") {
+      const first = (graph.nodes ?? []).find((m) => m.kind === "source")?.id === n.id;
+      const sourceId = str(n.config?.["source_id"]);
+      if (first) {
+        // The pipeline's own profile (not a sample row, which the Map step reads and counts as its own).
+        const named = await ownProfileColumns(at.conduit, where);
+        if (named !== null) boxColumns[n.id] = named;
+      } else if (sourceId !== "") {
+        const named = await profileColumns(at.conduit, at.datasetId, sourceId);
+        if (named !== null) boxColumns[n.id] = named;
+      }
+    } else if (n.kind === "join" && str(n.config?.["left"]) !== "" && str(n.config?.["right"]) !== "") {
+      const c = await columnsOf(at.conduit, where, edited.graph, n.id);
+      if (c.kind === "known") boxColumns[n.id] = c.columns;
+    }
+  }
   const nouns: Record<string, string> = {};
   for (const s of view.add.sources ?? []) nouns[s.value] = withArticle(s.label).replace(/^an? /, "the source ");
   for (const s of view.add.steps) nouns[s.value] = withArticle(s.label);
   for (const g of targets.types ?? []) for (const o of g.options) nouns[o.value] = withArticle(o.label);
+  // What each is, for its tooltip in the palette (batch 1, slice 9).
+  const tips: Record<string, string> = { link: LINK_TIP };
+  for (const s of view.add.sources ?? []) tips[s.value] = SOURCE_TIP(s.label);
+  for (const s of view.add.steps) tips[s.value] = STEP_TIPS[s.value.slice(5)] ?? s.label;
+  for (const g of targets.types ?? []) for (const o of g.options) tips[o.value] = ITEM_TIP(o.label, g.group);
   view.canvas = canvasOf(
     { ...at.body, pipeline: graph, row_template: kept },
     {
       here: at.here,
       datasetName: at.datasetName,
       chosen: chosenKey,
-      edit: { expertRight: expert, named: nouns, focus: focusAfter(action, edited, targeted, working as Graph, chosenKey), inputs: inputsOf(edited.graph as Graph), linkTypes: linkTypesOf(kept, model) },
+      edit: { expertRight: expert, named: nouns, tips, columns: boxColumns, focus: focusAfter(action, edited, targeted, working as Graph, chosenKey), inputs: inputsOf(edited.graph as Graph), linkTypes: linkTypesOf(kept, model) },
     },
   );
   const refused = edited.refused || problems.length > 0 || (targeted.notice !== null && !(targeted.newLink !== undefined && targeted.notice === TARGET_WORDS.noLinkType));

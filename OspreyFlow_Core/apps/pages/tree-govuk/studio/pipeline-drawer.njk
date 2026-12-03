@@ -30,6 +30,8 @@
 {% elif p.kind == "table" %}{% if p.problems.length > 0 %}<h4 class="govuk-heading-s">{{ prw.problems }}</h4>
 <ul class="govuk-list govuk-list--bullet pipeline-preview__problems">{% for problem in p.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
 {% endif %}{% if p.masked %}<p class="govuk-body">{{ prw.masked }}</p>
+{% endif %}{% if p.kept %}<p class="govuk-body">{{ p.kept }}</p>
+{% endif %}{% if p.note %}<p class="govuk-body">{{ p.note }}</p>
 {% endif %}{% if p.table %}<div class="pipeline-preview__scroll"><table class="govuk-table">
 <caption class="govuk-table__caption govuk-table__caption--s">{{ p.table.caption }}</caption>
 <thead class="govuk-table__head"><tr class="govuk-table__row"><th scope="col" class="govuk-table__header">{{ prw.rowHeader }}</th>{% for c in p.table.columns %}<th scope="col" class="govuk-table__header">{{ c }}</th>{% endfor %}</tr></thead>
@@ -44,6 +46,7 @@
 <p class="govuk-body" id="preview-graph-said" aria-live="polite"></p></div>
 {% endif %}
 <p class="govuk-body">{{ vw.rowsRead(r.rowsRead, r.wholeSource) }}</p>
+{% if p.rows %}{% include "studio/preview-rows.njk" %}{% endif %}
 {% if r.masked %}<p class="govuk-body">{{ vw.masked }}</p>
 {% endif %}{% if r.entities.length > 0 %}<table class="govuk-table">
 <caption class="govuk-table__caption govuk-table__caption--s">{{ vw.entities }}</caption>

@@ -66,7 +66,7 @@ functions:
     name: "Studio: Sources (register, source page, governance)"
     where: "apps/workspace/src/ingest/studio/SourcesTab.tsx, useRegisteredSources.ts, apps/workspace/src/ingest/sources/ except ScreeningLists; uses apps/workspace/src/content/AddFiles.tsx"
     slice: "IS5b"
-    scenario: "B1, B2, B3, B13, SN1, SN2, SN3, SN4, SN5, SN6, SN7, SN8, SN9, SN10, SN11, SN12, SN13, SN14, SN15, SN16, SN17, SN18, SN19, SN20, SN21, SN22, SN23, SN24, SN25, SN26, SN27, SN28, SN29, SN30, SN31, SN32, SN33, SN34, SN35, SN36, SN37, SN38, SN39, SN40, SN41, SN42, SN43, SN44, SN45, SN46"
+    scenario: "B1, B2, B3, B13, SN1, SN2, SN3, SN4, SN5, SN6, SN7, SN8, SN9, SN10, SN11, SN12, SN13, SN14, SN15, SN16, SN17, SN18, SN19, SN20, SN21, SN22, SN23, SN24, SN25, SN26, SN27, SN28, SN29, SN30, SN31, SN32, SN33, SN34, SN35, SN36, SN37, SN38, SN39, SN40, SN41, SN42, SN43, SN44, SN45, SN46, SN47, SN48, SN49, SN50, SN51, SN52, SN53, SN54, SN55, SN56, SN57"
     route: "/studio/sources"
     status: "planned"
   # C2 (spec/08) is proposed, not owner-ruled, so it is not a scenario.
@@ -82,14 +82,14 @@ functions:
     name: "Studio: dataset map"
     where: "does not exist (no file; grep -ri \"dataset map\" apps/workspace/src/ finds only \"dataset maps\" in a ModelTab sentence); the drawing (GOV.UK tree): apps/pages/server/views/datasetMapDrawing.ts and tree-govuk/studio/dataset-map-drawing.njk (DM1); the detail panel and its actions: apps/pages/server/views/datasetMapPanel.ts, through IS4e's pipelineActions.ts (DM2)"
     slice: "IS3"
-    scenario: "DM1, DM2, DM3, DM4, DM5, DM6, DM7, DM8, DM9, DM10, DM11, DM12, DM13, DM14, DM15, DM16, DM17, DM18, DM19, DM20, DM21, DM22, DM23, DM24, DM25, DM26, DM27, DM28, DM29, DM30, DM31, DM32, DM33, DM34, DM35, DM36, DM37, DM38, DM39, DM40, DM41, DM42, DM43, DM44, DM45, DM46, DM47, DM48, DM49, DL35, DL36, DL37, DL38, DL39, DL40, DL41, DL42, DL43, DL44, DL45, DL46, DL47, DL48, DL49, DL50"
+    scenario: "DM1, DM2, DM3, DM4, DM5, DM6, DM7, DM8, DM9, DM10, DM11, DM12, DM13, DM14, DM15, DM16, DM17, DM18, DM19, DM20, DM21, DM22, DM23, DM24, DM25, DM26, DM27, DM28, DM29, DM30, DM31, DM32, DM33, DM34, DM35, DM36, DM37, DM38, DM39, DM40, DM41, DM42, DM43, DM44, DM45, DM46, DM47, DM48, DM49, DM50, DM51, DM52, DM53, DM54, DM55, DM56, DM57, DM58, DM59, DM60, DM61, DM62, DM63, DM64, DM65, DM66, DM67, DM68, DM69, DL35, DL36, DL37, DL38, DL39, DL40, DL41, DL42, DL43, DL44, DL45, DL46, DL47, DL48, DL49, DL50"
     route: "/studio/dataset-map"
     status: "built"
   - id: studio-pipeline-canvas
     name: "Studio: pipeline editor canvas"
     where: "apps/workspace/src/ingest/dag/PipelineCanvas.tsx (read-only, :1–4), pipelineLayout.ts, pipelineGraphEdit.ts; pages: packages/glass-shared/src/ingest/pipelineLayout.ts, apps/pages/server/views/pipelineCanvasWords.ts and tree-govuk/studio/pipeline-canvas.njk (the canvas drawn by the server, read-only, GOV.UK tree: IS4g1); apps/pages/modules/pipeline-canvas.ts (the palette, boxes added, chosen and removed, through the editor's forms: IS4g2a; the dots, lines joined and removed through the line form: IS4g2b; items dropped and links drawn, and the canvas's own address, /studio/pipelines/canvas, which opens the editor: IS4g2c)"
     slice: "IS4"
-    scenario: "PC1, PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9, PC10, PC11, PC12, PC13, PC14, PC15, PC16, PC17, PC18, PC19, PC20, PC21, PC22, PC23, PC24, PC25, PC26, PC27, PC28, PC29, PC30, PC31, PC32, PC33, PC34, PC35, PC36, PC37, PC38, PC39, PC40, PC41, PC42, PC43, PC44"
+    scenario: "PC1, PC2, PC3, PC4, PC5, PC6, PC7, PC8, PC9, PC10, PC11, PC12, PC13, PC14, PC15, PC16, PC17, PC18, PC19, PC20, PC21, PC22, PC23, PC24, PC25, PC26, PC27, PC28, PC29, PC30, PC31, PC32, PC33, PC34, PC35, PC36, PC37, PC38, PC39, PC40, PC41, PC42, PC43, PC44, PC45, PC46, PC47, PC48, PC49, PC50"
     route: "/studio/pipelines/canvas"
     status: "planned"
   # Slice IS4a built the first part, read-only, in both trees: a dataset's pipelines, and one pipeline's steps in order (scenario PP).

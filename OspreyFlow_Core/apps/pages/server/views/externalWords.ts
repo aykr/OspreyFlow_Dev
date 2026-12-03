@@ -34,7 +34,7 @@ export function quotaInWords(q: QuotaUse): string {
 export const CLIENT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 export const EXTERNAL_WORDS = {
-  title: "Ingest Studio · External orchestration and quota",
+  title: "Load data · External orchestration and quota",
   heading: "External orchestration and quota",
   intro:
     "An orchestrator such as Airflow may trigger a deployed pipeline through OspreyFlow's run API. It signs in as a service identity, and each run acts as the person who marks the pipeline owned externally.",

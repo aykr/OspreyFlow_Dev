@@ -13,9 +13,11 @@ The Studio is being rebuilt as a four-step studio — **Model**, **Sources**, **
 opened on a dataset, never a case, with a guided (no-code) and an expert (low-code) mode over one
 pipeline. The decision is **ADR-140** (the owner's rulings R1–R9 and R12 of 4 November 2026 and R13,
 R15–R17 of 5 November); operations and external orchestration are **ADR-141** (R10, R11, R14). The
-design reference is the brief, `spec/ingest_studio_redesign/INGEST_STUDIO_REDESIGN_BRIEF_v2.md`, with
-the clickable prototype `spec/ingest_studio_redesign/ingest_studio_prototype.html` and the wireframes
-beside it; where the brief and ADR-140 differ, the ADR governs.
+design reference is the pack the owner accepted on 16 November 2026, with its revision of 18 November,
+in `spec/ingest_studio_design_2026-11-16/` (start with its `README.md`; ruling R1 of 1 December 2026).
+Where a picture and a ruling disagree, the ruling wins; where the pack and ADR-140 differ, the ADR
+governs. The 5 November brief and prototype in `spec/ingest_studio_redesign/` are older and are not
+the design.
 
 **Where it is built (ADR-152, ADR-140 Amendment 22).** The Studio is rebuilt as server-rendered pages
 from the `pages` service, in both themes, with the dataset map and the pipeline canvas as plain
@@ -285,7 +287,7 @@ screen.
   the files are named as the reader's own pipelines name them; a reader who holds `add_ingest_files`, the right the dataset's sources
   read asks, also sees each registered source's name beside its file, from the Studio frame's own read of the sources (the map makes
   no read of its own). A pipeline the reader may not see is no box and adds no line, a type only it writes is not drawn, and nothing is
-  counted. Past 60 boxes the drawing is not drawn, the page says so, and the table shows every pipeline (rule 2). The drawing is drawn
+  counted. Past 150 boxes (the owner's ruling R7, 1 December 2026; the seeded dataset draws 65) the drawing is not drawn, the page says so, and the table shows every pipeline (rule 2). The drawing is drawn
   only with the table: every refusal is the one sentence above, and a read that failed the alert. Colours are the tokens' by class;
   no script, style attribute or handler. The Default tree's twin is owed for 0.7.5.
 - **The detail panel** (*as built, DM2*; Amendment 23 point 8; Amendment 22 item 7; Scenario DM, rows DM39 to DM49). A box chosen on the

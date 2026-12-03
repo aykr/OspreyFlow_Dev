@@ -29,6 +29,10 @@
 </section>
 {% endif %}{% endmacro %}
 {% block place %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% set fieldErrors = (addType.errorList if addType else []).concat(addLink.errorList if addLink else []) %}
+{% if fieldErrors.length %}{{ errorSummary({ errors: fieldErrors }) }}
+{% endif %}
 {% if problem %}{{ problemSummary(problem) }}
 {% endif %}
 {% if mv.kind == "model" %}
@@ -42,14 +46,14 @@
 {% endif %}{% if notice %}<div class="govuk-inset-text" role="status">{{ notice }}</div>{% endif %}
 {% if f.proposed > 0 and f.datasetId %}{% set proposalsPage = pageHref("studio-model-proposals") %}<p class="govuk-body">{{ modelWords.proposals(f.proposed) }} {% if proposalsPage %}<a class="govuk-link" href="{{ proposalsPage }}">{{ modelWords.proposalsLink }}</a>{% endif %}</p>
 {% endif %}
-{% if offerMakeLive and listsHref %}<p class="govuk-body"><a class="govuk-link" href="{{ listsHref }}">{{ liveWords.listsLink }}</a></p>
-{% endif %}
+{% include "studio/model-panels.njk" %}
 <section aria-labelledby="draft-heading">
 <h3 class="govuk-heading-s" id="draft-heading">{{ modelWords.draftHeading }}</h3>
 {% if mv.draft %}
 <p class="govuk-body">{{ mv.draft.held }}</p>
 <p class="govuk-body">{{ mv.draft.builtOn }}</p>
 {{ types(mv.draft.caption, mv.draft.rows, modelWords.noTypes, modelWords.columns) }}
+{% from "ui/details.njk" import details as yamlDetails %}{{ yamlDetails({ summary: modelWords.showYaml, html: '<pre data-raw class="model-yaml">' + (mv.draft.yaml | escape) + '</pre>' }) }}
 {% if offerMakeLive and makeLiveHref %}<p class="govuk-body"><a class="govuk-link" href="{{ makeLiveHref }}">{{ liveWords.link }}</a></p>
 {% endif %}
 {% if mv.draft.mine %}
@@ -78,6 +82,8 @@
 <input type="hidden" name="expected_revision" value="{{ mv.draft.revision }}">
 <button type="submit" class="govuk-button govuk-button--warning">{{ modelWords.discard }}</button>
 </form>
+{% if addType %}{% include "studio/model-add-type.njk" %}{% endif %}
+{% if addLink %}{% include "studio/model-add-link.njk" %}{% endif %}
 {% else %}
 <p class="govuk-body">{{ mv.draft.notYours }}</p>
 {{ kept(mv.kept, modelWords) }}
@@ -99,6 +105,7 @@
 <p class="govuk-body">{{ mv.live.version }}</p>
 <p class="govuk-body">{{ mv.live.builtOn }}</p>
 {{ types(mv.live.caption, mv.live.rows, modelWords.noTypes, modelWords.columns) }}
+{% from "ui/details.njk" import details as yamlDetails %}{{ yamlDetails({ summary: modelWords.showYaml, html: '<pre data-raw class="model-yaml">' + (mv.live.yaml | escape) + '</pre>' }) }}
 {% if offerMakeLive and versionsHref %}<p class="govuk-body"><a class="govuk-link" href="{{ versionsHref }}">{{ liveWords.historyLink }}</a></p>
 {% endif %}
 {% else %}

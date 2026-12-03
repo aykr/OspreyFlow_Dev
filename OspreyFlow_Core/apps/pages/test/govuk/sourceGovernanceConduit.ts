@@ -50,8 +50,8 @@ const json = (res: ServerResponse, status: number, body: unknown): true => {
 };
 const pydantic = (res: ServerResponse, loc: (string | number)[], msg: string): true => json(res, 422, { detail: [{ type: "value_error", loc, msg }] });
 
-/** `marking_problems`, word for word. */
-function markingProblems(marking: string, own: unknown, clearance: string, subject: string, lowering: string, ownName: string): string[] {
+/** `marking_problems`, word for word (also the registration's own check: `sourceRegisterConduit.ts`). */
+export function markingProblems(marking: string, own: unknown, clearance: string, subject: string, lowering: string, ownName: string): string[] {
   const levels = SCHEME.classification;
   if (!levels.includes(marking)) return [`'${marking}' is not a classification of the ${SCHEME.name} handling scheme: use one of ${levels.join(", ")}`];
   const problems: string[] = [];

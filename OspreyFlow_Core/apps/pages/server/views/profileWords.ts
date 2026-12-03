@@ -102,7 +102,7 @@ export function anomalyLine(a: RecipeProfile["anomalies"][number]): string {
 }
 
 export const PROFILE_WORDS = {
-  title: "Ingest Studio · Profile",
+  title: "Load data · Profile",
   heading: (label: string) => (label ? `Profile — ${label}` : "Profile"),
   continue: "Continue to Profile",
   back: "Back to Connect",

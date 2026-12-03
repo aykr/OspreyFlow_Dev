@@ -84,9 +84,9 @@ export function importOutcomeOf(json: unknown): { words: string; through: boolea
 }
 
 export const MANAGE_WORDS = {
-  importTitle: "Ingest Studio · Import a list",
-  scheduleTitle: "Ingest Studio · Schedule a list",
-  ownTitle: "Ingest Studio · Import rows for one of this dataset's lists",
+  importTitle: "Load data · Import a list",
+  scheduleTitle: "Load data · Schedule a list",
+  ownTitle: "Load data · Import rows for one of this dataset's lists",
   importList: "Import a list",
   listName: "List name",
   template: "Template",

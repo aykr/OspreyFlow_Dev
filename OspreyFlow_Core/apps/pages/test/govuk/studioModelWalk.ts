@@ -67,10 +67,12 @@ export async function focusedName(page: Page): Promise<string> {
 
 export async function modelTabOrder(page: Page): Promise<string[]> {
   const seen: string[] = [];
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 60; i += 1) {
     await page.keyboard.press("Tab");
     const name = await focusedName(page);
-    if (name === "(page)" || seen.includes(name)) break;
+    // The page wrapped round to its first stop, or left: two stops may share a name (the link form's two ends both start with
+    // the same entity type: batch 1), so a repeat alone is not the end.
+    if (name === "(page)" || name === seen[0]) break;
     seen.push(name);
   }
   return seen;
@@ -85,16 +87,24 @@ export const MODEL_TAB_ORDER: string[] = [
   "a: Load data",
   "button: Sign out",
   "a: Your account",
-  "select: Dataset",
-  "button: Switch dataset",
+  // One dataset: named in the heading, no switch (batch 1, slice 14).
   "summary: Roles, teams and Authors",
   "a: 1 Model",
   "a: 2 Sources",
   "a: 3 Pipelines",
   "a: 4 Runs",
   "a: 5 Releases",
-  // Slice IS2c2: under the page's opening words, the link to the dataset's reference lists.
-  "a: Reference lists",
+  // Batch 1, slice 15: the three panels. The starting point's packs as tick boxes and their save; the types (no stop); the
+  // reference lists' page; then See the impact and make it live, and the versions.
+  "input: Financial fraud and AML (FIBO)",
+  "input: Crime case analysis (NIEM)",
+  "input: Cyber threat analytics (STIX 2.1)",
+  "button: Save the starting point",
+  "a: Reference lists, and adding one from a file",
+  "a: See the impact and make it live",
+  "a: Versions, newest first",
+  // Batch 1, slice 6: the draft's YAML, folded away under its table.
+  "summary: Show YAML",
   // Slice IS2b: under the draft's table, the link to make the draft live.
   "a: Make this draft live",
   PIN("Financial fraud and AML (FIBO)"),
@@ -102,6 +112,19 @@ export const MODEL_TAB_ORDER: string[] = [
   PIN("Cyber threat analytics (STIX 2.1)"),
   "button: Save draft",
   "button: Discard draft",
+  // Batch 1, slice 1: the draft's holder adds an entity type, then a link type (each radio group is one stop, at its first choice).
+  "input: Name of the entity type",
+  "input: Person",
+  "input: Identifiers (optional)",
+  "input: Find a record already held by (optional)",
+  "input: Use the record already held",
+  "button: Add the entity type",
+  "input: Name of the link type",
+  "input: Location",
+  "input: Location",
+  "button: Add the link type",
+  // The live version's YAML, folded away under its table (slice 6).
+  "summary: Show YAML",
   // Slice IS2c1: under the live model's table, the link to the version history.
   "a: See the version history",
   ...FOOTER_TAB_STOPS,
@@ -122,9 +145,8 @@ export async function proveTheTables(page: Page): Promise<void> {
 
 /** A pin typed and saved, then the draft discarded, by keyboard alone: the Conduit carries out what the keys asked for. */
 export async function saveThenDiscard(page: Page, conduit: FakeConduit): Promise<void> {
-  await page.getByRole("link", { name: "5 Releases" }).focus();
-  await page.keyboard.press("Tab"); // Reference lists (slice IS2c2)
-  await page.keyboard.press("Tab"); // Make this draft live (slice IS2b)
+  // From the link to make the draft live (slice IS2b), under the draft's table and its YAML: the three panels come before it.
+  await page.getByRole("link", { name: "Make this draft live" }).focus();
   await page.keyboard.press("Tab"); // FIBO
   await page.keyboard.press("Tab"); // NIEM
   expect(await focusedName(page)).toBe(PIN("Crime case analysis (NIEM)"));
@@ -159,9 +181,7 @@ export async function saveThenDiscard(page: Page, conduit: FakeConduit): Promise
 export async function staleSave(page: Page, conduit: FakeConduit): Promise<void> {
   const current = conduit.models.get(DATASET);
   if (!current) throw new Error("no model seeded");
-  await page.getByRole("link", { name: "5 Releases" }).focus();
-  await page.keyboard.press("Tab"); // Reference lists (slice IS2c2)
-  await page.keyboard.press("Tab"); // Make this draft live (slice IS2b)
+  await page.getByRole("link", { name: "Make this draft live" }).focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab"); // NIEM
   await page.keyboard.press("ControlOrMeta+A");
@@ -171,6 +191,6 @@ export async function staleSave(page: Page, conduit: FakeConduit): Promise<void>
   await page.keyboard.press("Tab"); // Save draft
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alert")).toContainText("Your copy of the draft was out of date: it is now version 3. Nothing was saved.");
-  await expect(page.getByLabel(/Crime case analysis \(NIEM\)/)).toHaveValue("9");
+  await expect(page.getByLabel("Version of the Crime case analysis (NIEM) pack (leave blank to leave it out)", { exact: true })).toHaveValue("9");
   expect(conduit.models.get(DATASET)?.draft?.packs).toEqual({ niem: 3 });
 }

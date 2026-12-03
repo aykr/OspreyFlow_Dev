@@ -53,8 +53,7 @@ export const SOURCES_TAB_ORDER = [
   "a: Load data",
   "button: Sign out",
   "a: Your account",
-  "select: Dataset",
-  "button: Switch dataset",
+  // One dataset: named in the heading, no switch (batch 1, slice 14).
   "summary: Roles, teams and Authors",
   "a: 1 Model",
   "a: 2 Sources",
@@ -91,7 +90,7 @@ export async function opensSourcesByKeyboard(page: Page, base: string): Promise<
   const table = page.getByRole("table", { name: "Source tables" });
   await expect(table).toBeVisible();
   await expect(table.getByRole("rowheader")).toHaveText(["Call records 2026", "Subscribers"]);
-  await expect(table.getByRole("columnheader")).toHaveText(["Source", "File", "Marking", "Legal basis", "Version"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["Source", "File", "Marking", "Legal basis", "Version", "Refresh"]); // Refresh: batch 1, slice 7
   await expect(page.getByRole("link", { name: "2 Sources" })).toHaveAttribute("aria-current", "page");
   expect(await mapTabOrder(page)).toEqual(SOURCES_TAB_ORDER);
 }

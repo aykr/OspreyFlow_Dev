@@ -277,7 +277,7 @@ describe("the Model step (Scenario MS)", () => {
     // The draft is said to be whose it is and since when, and the packs in words.
     expect(text).toContain(`Draft version 2, opened by ${ME} on ${OPENED_WORDS}.`);
     expect(text).toContain("Built on: POLE core + Crime case analysis (NIEM)");
-    expect(res.text).toMatch(/<title>Ingest Studio · Model<\/title>/);
+    expect(res.text).toMatch(/<title>Load data · Model<\/title>/);
     // The matching rules the engine knows are said as words, and a retired type says so.
     const other = await mine(
       model({
@@ -633,7 +633,8 @@ describe("the Model step (Scenario MS)", () => {
     const res = await w.get(PATH);
     expect(tablesOf(res.text)).toHaveLength(2);
     const forms = formsOf(res.text);
-    expect(forms.map((f) => f.hidden["action"]).sort()).toEqual(["discard", "save"]);
+    // The starting point's tick boxes are a save of their own (batch 1, slice 15).
+    expect(forms.map((f) => f.hidden["action"]).sort()).toEqual(["add-entity-type", "add-link-type", "discard", "save", "save-starting-point"]);
     for (const form of forms) {
       expect(form.method).toBe("post");
       expect(form.action).toBe("/studio/model");
@@ -702,15 +703,15 @@ describe("the Model step (Scenario MS)", () => {
     // No case: the frame says to open one, and nothing of the model is asked.
     const bare = await mine();
     const none = await bare.get("/studio/model");
-    expect(textOf(none.text)).toContain("Open a case to use the Ingest Studio");
+    expect(textOf(none.text)).toContain("Open a case to load data");
     expect(bare.conduit.calls.filter((c) => c.path.includes("/model"))).toEqual([]);
     // The place is a link to the page (no longer to the workspace), the open one marked, and no other method is answered.
     const frame = await w.get(`/studio/releases?case=${CASE_ID}`);
-    const nav = /<nav aria-label="Ingest Studio places">([\s\S]*?)<\/nav>/.exec(frame.text)?.[1] ?? "";
+    const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(frame.text)?.[1] ?? "";
     const model = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => m[2] === "1 Model");
     expect(model?.[1]).toContain(`href="/studio/model?case=${CASE_ID}"`);
     expect(model?.[1]).not.toContain("data-opens-model");
-    const here = /<nav aria-label="Ingest Studio places">([\s\S]*?)<\/nav>/.exec((await w.get(PATH)).text)?.[1] ?? "";
+    const here = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec((await w.get(PATH)).text)?.[1] ?? "";
     expect(here).toMatch(/<a [^>]*href="\/studio\/model\?case=[^"]*"[^>]*aria-current="page"[^>]*>1 Model/);
     expect((await w.post("/studio/model", { case: CASE_ID, action: "nonsense" })).status).toBe(400);
     const put = await request(w.app).put("/studio/model").set("Cookie", w.signed.cookie).type("form").send({ _csrf: w.signed.csrf });
@@ -729,12 +730,16 @@ describe("the Model step (Scenario MS)", () => {
     const makeLive = /<a class="govuk-link" href="\/studio\/model\?case=[^"&]*&amp;view=make-live">Make this draft live<\/a>/;
     const history = /<a class="govuk-link" href="\/studio\/model\?case=[^"&]*&amp;view=versions">See the version history<\/a>/;
     expect(placeOf(res.text)).toMatch(makeLive);
-    const lists = /<a class="govuk-link" href="\/studio\/model\?case=[^"&]*&amp;view=lists">Reference lists<\/a>/;
+    // The three panels (batch 1, slice 15): the reference lists' page, See the impact and Make live, and the versions.
+    const lists = /<a href="\/studio\/model\?case=[^"&]*&amp;view=lists">Reference lists, and adding one from a file<\/a>/;
+    const impact = /<a href="\/studio\/model\?case=[^"&]*&amp;view=make-live">See the impact and make it live<\/a>/;
+    const versions = /<a href="\/studio\/model\?case=[^"&]*&amp;view=versions">Versions, newest first<\/a>/;
     expect(placeOf(res.text)).toMatch(history);
-    expect(placeOf(res.text)).toMatch(lists);
-    expect(placeOf(res.text).replace(makeLive, "").replace(history, "").replace(lists, "")).not.toMatch(/<(?:select|textarea|a)\b/i);
-    expect(placeOf(res.text)).not.toMatch(/<input\b(?![^>]*type="hidden")(?![^>]*type="text")/i);
-    expect(res.text).toMatch(/<form method="get" action="\/studio\/model"/);
+    for (const link of [lists, impact, versions]) expect(placeOf(res.text)).toMatch(link);
+    expect([makeLive, history, lists, impact, versions].reduce((html, link) => html.replace(link, ""), placeOf(res.text))).not.toMatch(/<(?:select|textarea|a)\b/i);
+    // Text fields and radios: the add-type form's (batch 1, slice 1); tick boxes: the starting point's (slice 15). One dataset offers
+    // no switch (slice 14).
+    expect(placeOf(res.text)).not.toMatch(/<input\b(?![^>]*type="hidden")(?![^>]*type="(?:text|radio|checkbox)")/i);
     expect(res.text).not.toMatch(/Content-Security-Policy[^>]*unsafe-inline/i);
     for (const refused of [await w.post("/studio/model", { case: CASE_ID, action: "discard", expected_version: "9", expected_revision: REV }), await w.get(`${PATH}&dataset=no-such-dataset`)]) {
       expect(controlProblems(refused.text)).toEqual([]);
@@ -842,14 +847,14 @@ describe("the Model step on the GOV.UK tree: what that tree adds", () => {
   it("MS16: on the GOV.UK tree the Model tab is this page, marked here, and asks the workspace for nothing; the dataset map's model words are a link to it", async () => {
     const w = await mine();
     const map = await w.get(`/studio/dataset-map?case=${CASE_ID}`);
-    const nav = /<nav aria-label="Ingest Studio places">([\s\S]*?)<\/nav>/.exec(map.text)?.[1] ?? "";
+    const nav = /<nav aria-label="Load data places">([\s\S]*?)<\/nav>/.exec(map.text)?.[1] ?? "";
     const tab = [...nav.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)].find((m) => (m[2] as string).startsWith("1 Model"));
     expect(tab?.[1]).toContain(`href="/studio/model?case=${CASE_ID}"`);
     expect(tab?.[1]).not.toContain("data-opens-model");
     expect(map.text).toContain(`which is on <a class="govuk-link" href="/studio/model?case=${CASE_ID}">1 Model</a>.`);
     const here = await w.get(PATH);
     expect(here.text).toMatch(/<html lang="en-GB" class="govuk-template" data-tree="govuk">/);
-    expect(here.text).toMatch(/<a class="govuk-link" href="\/studio\/model\?case=[^"]*" aria-current="page">1 Model<\/a>/);
+    expect(here.text).toMatch(/<a href="\/studio\/model\?case=[^"]*" aria-current="page">1 Model<\/a>/);
   });
 
   it("MS1: the tables and forms are the GOV.UK tree's: govuk-table, labelled govuk-input fields in a fieldset, govuk-button; no Default class in the page", async () => {

@@ -117,11 +117,11 @@ export function seedLists(conduit: FakeConduit): void {
   conduit.lists.files.set(DATASET, [{ name: "depots.csv", source_location: `/ingest/uploaded/${DATASET}/depots.csv`, text: "depot_code,depot_name\nD1,North\n" }]);
 }
 
-/** From the Model page: "Reference lists", a list added by its name and key column, then given rows from depots.csv (slice IS2c2). */
+/** From the Model page's Reference lists panel (batch 1, slice 15), a list added by its name and key column, then given rows from depots.csv (slice IS2c2). */
 export async function addAListAndGiveItRows(page: Page, base: string, conduit: FakeConduit): Promise<void> {
   seedLists(conduit);
   await openStudio(page, base, MODEL);
-  await enterOn(page, "Reference lists");
+  await enterOn(page, "Reference lists, and adding one from a file");
   await page.getByLabel("Name", { exact: true }).focus();
   await page.keyboard.type("Depots");
   await page.getByLabel("Key column (the column that identifies a row)").focus();

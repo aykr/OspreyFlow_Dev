@@ -141,6 +141,8 @@ async def test_the_run_route_runs_through_run_recipe_as_as_a_manual_run(
         "rule_lists": given["rule_lists"], "rule_reach": given["rule_reach"],
         # ADR-140 Amendment 12: a staged pipeline's lists and the store their rows are kept in.
         "models": given["target_models"], "staging_storage": given["staging_storage"],
+        # B1: the graph's dataset types, told the run's dataset's live types at its start.
+        "dataset_types": given["dataset_types"],
         # ADR-140 Amendment 13: the deployment-wide lists a staged run's Lookups may subscribe to.
         "list_store": given["list_store"],
         # ADR-140 Amendment 19: the sources whose declared default markings a staged run reads.
@@ -207,7 +209,7 @@ async def test_a_recipe_run_hands_the_pipeline_runner_its_source_store(
         await recipe_run._execute_recipe_run(
             Deps(),  # type: ignore[arg-type]
             principal=object(),  # type: ignore[arg-type]
-            recipe=SimpleNamespace(pipeline=object(), recipe_id="r"),  # type: ignore[arg-type]
+            recipe=SimpleNamespace(pipeline=object(), recipe_id="r", dataset_id=None),  # type: ignore[arg-type]
             investigation_id="case-1",
             source_location=None,
             trigger="manual",

@@ -5,7 +5,8 @@ import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
-import { CASE_ID, FRAME_TAB_ORDER, OTHER_CASE, openStudio, withStudio } from "../studioServer.js";
+import { DATASET_NAME } from "../../support/studioWorld.js";
+import { CASE_ID, FRAME_TAB_ORDER, OTHER_CASE, OTHER_DATASET_NAME, openStudio, withStudio } from "../studioServer.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -20,7 +21,9 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
   test("GO1 (SF6): the frame is complete and its stops come in the same order", async ({ page }) => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
-      await expect(page.getByRole("heading", { name: "Where this dataset stands" })).toBeVisible();
+      // The heading names the place and the dataset, and one line says where it stands (batch 1, slice 14).
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Load data · ${DATASET_NAME}`);
+      await expect(page.locator("p.studio-state")).toBeVisible();
       expect(await tabOrder(page)).toEqual(FRAME_TAB_ORDER);
     });
   });
@@ -28,10 +31,10 @@ test.describe("the GOV.UK Studio frame with scripts switched off", () => {
   test("GO2 (SF2): with no script, choosing a dataset and pressing Enter on Switch dataset switches to the case that serves it", async ({ page }) => {
     await withStudio(assets, async (base) => {
       await openStudio(page, base);
-      await page.getByLabel("Dataset", { exact: true }).focus();
-      // The other dataset by type-ahead ("S": Second dataset), which picks on a closed select on every platform. ArrowDown
-      // does not: on macOS it opens the list and the value stays.
-      await page.keyboard.type("S");
+      // The datasets are radios (batch 1, slice 14; REQ-006): the arrow keys choose the other.
+      await page.getByRole("radio", { name: DATASET_NAME }).focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(page.getByRole("radio", { name: OTHER_DATASET_NAME })).toBeChecked();
       // Nothing happens on its own with no script: the page is still the open case's.
       expect(page.url()).toBe(`${base}/studio?case=${CASE_ID}`);
       await page.getByRole("button", { name: "Switch dataset" }).focus();

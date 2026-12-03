@@ -37,8 +37,12 @@ export interface StudioDataset {
 // ------------------------------------------------------------------------------------------------ the frame's words
 
 export const STUDIO_WORDS = {
-  noCase: "Open a case to use the Ingest Studio: it works on the dataset the case loads into.",
+  noCase: "Open a case to load data: it works on the dataset the case loads into.",
   choosePlace: "Choose a place to work in: Model, Sources, Pipelines, Runs or Releases.",
+  /** A read the person's rights do not open, said with the right it needs and what to do (REQ-044; the F1 look's finding 3). */
+  readNeeds: (what: string, right: string) => `${what} needs ${right}. Ask an administrator to give it to you.`,
+  /** The place's name on screen: the glossary's task name (REQ-050, REQ-051; `glossary/0.7.5-foundation.json`). */
+  place: "Load data",
   noDataset: "This case loads into no dataset",
   datasetLabel: "Dataset",
   switchButton: "Switch dataset",
@@ -52,7 +56,7 @@ export const STUDIO_WORDS = {
   stripLabel: "Where this dataset stands",
   /** The title of a GOV.UK error summary on the Studio's pages (slice GS0). */
   problemTitle: "There is a problem",
-  placesLabel: "Ingest Studio places",
+  placesLabel: "Load data places",
   needsYouCame: (proposed: number, datasetName: string) =>
     proposed > 0
       ? `Needs you sent you here: ${plural(proposed, "proposed link type", "proposed link types")} to decide in ${datasetName}. They are on 1 Model.`
@@ -60,7 +64,7 @@ export const STUDIO_WORDS = {
   help: {
     title: "Roles, teams and Authors",
     intro:
-      "What you can do in the Ingest Studio depends on the rights your roles give you. An administrator gives roles and teams; the Studio says which right an action needs when you do not hold it.",
+      "What you can do in Load data depends on the rights your roles give you. An administrator gives roles and teams; the Studio says which right an action needs when you do not hold it.",
     roles: "Your roles",
     rights: "Your rights",
     nothing: "none",
@@ -216,6 +220,18 @@ export function stripItems(input: {
   ];
 }
 
+/** The frame's heading: the place, and the dataset it is open on when there is one (batch 1, slice 14; the design's row 2). */
+export function studioHeading(frame: { caseId: string | null; datasetId: string | null; datasetName: string; casesProblem: string | null }): string {
+  return frame.caseId !== null && frame.casesProblem === null && frame.datasetId !== null ? `${STUDIO_WORDS.place} · ${frame.datasetName}` : STUDIO_WORDS.place;
+}
+
+/** The strip's items as the one line of state under the heading: "Domain model: …", then the rest, joined (the design's row 2). */
+export function stateLine(items: readonly string[], mapped?: { mapped: number; of: number }): string {
+  const line = items.map((item, i) => (i === 0 ? item.replace(/^Model: /, "Domain model: ") : item));
+  if (mapped !== undefined) line.push(`${mapped.mapped} of ${mapped.of} types mapped`);
+  return line.join(" · ");
+}
+
 /** What each of the strip's four items is about, for a tree that draws the strip as a summary list (the GOV.UK tree: slice GS0). */
 export const STRIP_KEYS = ["Model", "Sources", "Pipelines", "Last run"] as const;
 
@@ -277,7 +293,9 @@ export const RELEASE_WORDS = {
   sessionEnding: "Your sign-in is about to end, so the folder could not be held. Sign in again and choose the folder again.",
   folderRead: (n: number) => `Read ${n} ${n === 1 ? "file" : "files"} from the folder.`,
   exported: (n: number) => `The release has ${n} ${n === 1 ? "file" : "files"}.`,
-  leftOut: (n: number) => ` ${n} published pipeline(s) are marked above what you may view, so they are not in it.`,
+  // The same words whether or not a pipeline was left out, with no count (rules 3 and 7; batch 1, the Releases known issue: the
+  // count told a less-cleared releaser that pipelines above them exist); rule 2: a bundle is never shown as whole when it may not be.
+  leftOut: " Any published pipeline marked above what you may view is not in it.",
   cliHint: (datasetId: string, name: string, version: string) =>
     `To keep the files as a folder, run: ospreyflow release export ${datasetId} --name ${name} --release-version ${version} --out <folder>`,
   missingConnection: (name: string) =>

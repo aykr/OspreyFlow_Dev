@@ -269,7 +269,7 @@ def keyboard_problems(data: dict[str, Any]) -> list[str]:
             found.append(f"{name} presses no key")
         if name.startswith("govuk/scripts-off/") and "javaScriptEnabled: false" not in code:
             found.append(f"{name} never switches scripts off")
-    for needed in ("Add to the pipeline", "Apply step settings", "Save the pipeline", "toBeFocused", "Add the line", "Remove this line", "Keep every left row", "Use it, or create", "Add the link", "Check SQL", "Edit as SQL", "Deploy as v2", "Test"):
+    for needed in ("Add to the pipeline", "Apply step settings", "Save the pipeline", "toBeFocused", "Add the line", "Remove join", "Keep every left row", "Use it, or create", "Add the link", "Check SQL", "Edit as SQL", "Deploy as v2", "Test"):
         if needed not in data["walk"]:
             found.append(f"the editing walk never reaches {needed!r}")
     return found

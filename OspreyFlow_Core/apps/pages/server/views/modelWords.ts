@@ -26,6 +26,9 @@ export interface MatchingRule {
 
 /** An extension as `ModelExtension` serialises it: every field of it, the ones that do not apply null or empty. */
 export interface Extension {
+  /** A link type's ends (B1; ADR-140 Amendment 24, draft, decision 1); absent on an entity type or a property. */
+  from_type?: string | null;
+  to_type?: string | null;
   name: string;
   kind: string;
   on_type?: string | null;
@@ -122,7 +125,9 @@ const CLASS_WORDS: Record<string, string> = {
 };
 
 export const MODEL_WORDS = {
-  title: "Ingest Studio · Model",
+  /** Show YAML (batch 1, slice 6): the version's domain model as YAML, read-only, folded away until opened. */
+  showYaml: "Show YAML",
+  title: "Load data · Model",
   heading: "Domain model",
   intro: "Every pipeline that loads this dataset maps into its domain model, which is the POLE core with the packs and types shown here.",
   draftHeading: "Draft",

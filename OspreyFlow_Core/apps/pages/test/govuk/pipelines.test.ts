@@ -409,7 +409,7 @@ describe("one pipeline's page", () => {
         expect(textOf(place)).toContain("This page only shows pipelines.");
         // 0.7.5 (slice D5): no hand-off to the deleted workspace; the words say when changing a pipeline comes.
         expect(place).not.toMatch(/investigation=|view=ingest/);
-        expect(textOf(place)).toContain("Changing a pipeline on these pages comes with the Ingest Studio's pages.");
+        expect(textOf(place)).toContain("Changing a pipeline on these pages comes with Load data's pages.");
       }
       const drawn = placeOf(tree, (await w.get(one("r-visits"))).text);
       expect(drawn).toMatch(new RegExp(`<a href="/studio/pipelines\\?case=${CASE_ID}">All pipelines of this dataset</a>`));
@@ -630,7 +630,7 @@ describe("what a person may not see", () => {
         const res = await w.get(PATH);
         expect(res.status).toBe(200);
         expect(placeOf(tree, res.text)).toContain(`<a href="${LIST}">Wing review</a>`);
-        expect(res.text).not.toContain('aria-label="Ingest Studio places"');
+        expect(res.text).not.toContain('aria-label="Load data places"');
         expect(ROUTES.match(/^ {2}- \/studio\/pipelines$/gm)).toHaveLength(1);
         // A pipeline asked for with no case is a path nothing serves.
         expect((await w.get(`${PATH}?pipeline=r-visits`)).status).toBe(404);

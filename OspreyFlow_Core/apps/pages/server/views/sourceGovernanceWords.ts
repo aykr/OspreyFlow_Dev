@@ -116,8 +116,8 @@ export function offeredMarkings(levels: readonly string[], clearance: string | n
 }
 
 export const GOVERNANCE_WORDS = {
-  governanceTitle: "Ingest Studio · Edit governance",
-  defaultTitle: "Ingest Studio · Default marking",
+  governanceTitle: "Load data · Edit governance",
+  defaultTitle: "Load data · Default marking",
   editGovernance: "Edit governance",
   changeDefault: "Change the default marking",
   classification: "Classification",

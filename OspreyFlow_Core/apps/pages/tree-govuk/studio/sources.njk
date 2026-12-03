@@ -12,6 +12,7 @@
 {% elif sv.kind == "unreadable" %}
 <div class="govuk-error-summary" role="alert"><h2 class="govuk-error-summary__title">{{ words.problemTitle }}</h2><div class="govuk-error-summary__body"><p class="govuk-body">{{ sv.problem }}</p></div></div>
 {% elif sv.kind == "list" %}
+{% include "studio/sources-registered-banner.njk" %}
 <p class="govuk-body">{{ sw.intro }}</p>
 {% if sv.rows | length == 0 %}<h2 class="govuk-heading-m">{{ sw.caption }}</h2>
 <p class="govuk-body">{{ sw.noSources }}</p>
@@ -23,6 +24,7 @@
 {% endfor %}</tbody>
 </table>
 {% endif %}
+{% include "studio/sources-unregistered.njk" %}
 <p class="govuk-body"><a class="govuk-link" href="{{ sv.registerHref }}">{{ rw.register }}</a></p>
 <p class="govuk-body"><a class="govuk-link" href="{{ sv.listsHref }}">{{ rw.screeningLists }}</a></p>
 <p class="govuk-body"><a class="govuk-link" href="{{ sv.connectHref }}">{{ rw.startPipeline }}</a></p>

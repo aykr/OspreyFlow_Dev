@@ -1,0 +1,19 @@
+{#- The editor's window: the preview at the chosen step (batch 1, slice 17; the design's §5.5), of the working copy, read as the
+    person may read it (`server/pipelinePreview.ts`): the rows as a captioned table, or why there are none, in words; never an empty
+    table, and never Test. Included in the open step's window of `studio/pipeline-editor.njk`. Pack components only (the seam). -#}
+{% from "ui/table.njk" import table as previewTable %}
+{% set p = o.preview %}
+<h4>{{ ew.previewHeading }}</h4>
+<p>{{ prw.notTest }}</p>
+{% if p.kind == "words" %}<p{% if p.alert %} role="alert"{% endif %}>{{ p.words }}</p>
+{% elif p.kind == "table" %}{% if p.problems.length > 0 %}<p>{{ prw.problems }}</p>
+<ul>{% for problem in p.problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+{% endif %}{% if p.masked %}<p>{{ prw.masked }}</p>
+{% endif %}{% if p.kept %}<p>{{ p.kept }}</p>
+{% endif %}{% if p.note %}<p>{{ p.note }}</p>
+{% endif %}{% if p.table %}{%- set head = [{ text: prw.rowHeader }] -%}{%- for c in p.table.columns -%}{%- set head = (head.push({ text: c }), head) -%}{%- endfor -%}
+{%- set rows = [] -%}{%- for r in p.table.rows -%}{%- set cells = [{ text: r.n }] -%}{%- for cell in r.cells -%}{%- set cells = (cells.push({ text: cell }), cells) -%}{%- endfor -%}{%- set rows = (rows.push(cells), rows) -%}{%- endfor -%}
+<div class="pipeline-preview__scroll">{{ previewTable({ caption: p.table.caption, head: head, rows: rows, firstCellIsHeader: true }) }}</div>
+{% else %}<p>{{ p.empty }}</p>
+{% endif %}{% elif p.kind == "graph" %}<p>{{ prw.graphLede }}</p>
+{% endif %}

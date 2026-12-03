@@ -1,0 +1,155 @@
+{
+  "about": "Home for a data engineer (investigate and edit_pipelines) with one case reading one dataset: its pipeline writes one of the three types of the dataset's domain model (batch 1, ruling R18). Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": {
+        "id": "sub-kit-home",
+        "clearance": "OFFICIAL",
+        "org_unit": "unit-1",
+        "roles": [],
+        "receivable_handling_codes": []
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "edit_pipelines",
+          "investigate"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "case-harbour",
+          "name": "Wing review",
+          "level": "author",
+          "created_at": "2026-11-01T09:00:00Z",
+          "created_by": "sub-kit-home",
+          "datasets": [
+            "Harbour records"
+          ],
+          "dataset_ids": [
+            "d-harbour"
+          ]
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/me/needs-you",
+      "status": 200,
+      "body": {
+        "promotions_overdue": [],
+        "schedule_notices": [],
+        "schedule_notices_total": 0,
+        "proposals": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-harbour/explore/counts",
+      "status": 200,
+      "body": {
+        "nodes": {
+          "Location": 4
+        }
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-harbour/ingest/recipes",
+      "status": 200,
+      "body": []
+    },
+    {
+      "request": "GET /v1/investigations/case-harbour/ingest/recipe-registry",
+      "status": 200,
+      "body": [
+        {
+          "recipe_id": "r-visits",
+          "label": "Visits",
+          "status": "published",
+          "dataset_id": "d-harbour",
+          "source_location": "visits.csv",
+          "row_template": {
+            "entities": [
+              {
+                "ref": "wing",
+                "type": "Location",
+                "pole_class": "location"
+              }
+            ],
+            "edges": []
+          }
+        },
+        {
+          "recipe_id": "r-old",
+          "label": "Old visits",
+          "status": "superseded",
+          "dataset_id": "d-harbour",
+          "source_location": "old.csv",
+          "row_template": {
+            "entities": [
+              {
+                "ref": "who",
+                "type": "Person",
+                "pole_class": "person"
+              }
+            ],
+            "edges": []
+          }
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/datasets/d-harbour/ontology",
+      "status": 200,
+      "body": {
+        "version": 1,
+        "entity_types": [
+          {
+            "name": "Person",
+            "pole_class": "person",
+            "channel": "indigo",
+            "shape": "circle",
+            "identifiers": [],
+            "properties": []
+          },
+          {
+            "name": "Vehicle",
+            "pole_class": "object",
+            "channel": "jade",
+            "shape": "triangle",
+            "identifiers": [],
+            "properties": []
+          },
+          {
+            "name": "Location",
+            "pole_class": "location",
+            "channel": "ochre",
+            "shape": "pin",
+            "identifiers": [],
+            "properties": []
+          }
+        ],
+        "edge_types": []
+      }
+    }
+  ]
+}

@@ -702,3 +702,55 @@ def test_a_default_set_to_what_it_already_is_writes_nothing(
     assert answer.json()["needs_attention"] == []
     assert world.sources._sources[made["id"]] == before
     assert len(_set_defaults(world)) == audited and world.recipes.flagged == flagged
+
+
+# --- the marking a source is registered with (batch 1: the Sources page's known issue, "marking unchecked at registration") ---
+
+
+def _register_as(world: SimpleNamespace, person: str, marking: str) -> Any:
+    body = {
+        "connection_id": "files",
+        "name": "Cell stays",
+        "location": str(world.root / "uploaded" / "ds-a" / "cells.csv"),
+        "handling": HANDLING | {"classification": marking},
+        "legal_basis": "Synthetic demonstration",
+    }
+    return world.client.post("/v1/datasets/ds-a/sources", json=body, headers=_as(person))
+
+
+@pytest.mark.parametrize(
+    ("who", "marking", "ceiling", "words"),
+    [
+        # Above the registrant's own clearance: they would mark rows they could not read.
+        ("junior", "SECRET", None, "the marking is above your clearance"),
+        # Above the deployment's highest marking (ADR-148 decision 10).
+        ("engineer", "SECRET", "OFFICIAL-SENSITIVE", "above this deployment's highest marking"),
+        # Not a classification of the scheme at all.
+        ("engineer", "NOT-A-LEVEL", None, "is not a classification of the"),
+    ],
+)
+def test_a_source_registered_with_a_marking_it_may_not_carry_is_refused_and_nothing_is_kept(
+    world: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    who: str,
+    marking: str,
+    ceiling: str | None,
+    words: str,
+) -> None:
+    """ADR-140 Amendment 19's three checks, judged at registration as at a governance edit
+    (`sources.marking_problems`): until batch 1 of 0.7.5 a source could be registered above the
+    registrant's clearance or the deployment's highest marking, and only its later edits were
+    judged."""
+    if ceiling is not None:
+        monkeypatch.setenv("OSPREY_HIGHEST_MARKING", ceiling)
+    response = _register_as(world, who, marking)
+    assert response.status_code == 422, response.text
+    assert response.json()["error"] == "source_marking_refused"
+    assert any(words in p for p in response.json()["problems"])
+    assert world.sources._sources == {}
+
+
+def test_a_source_registered_at_or_below_the_registrants_clearance_is_kept(
+    world: SimpleNamespace,
+) -> None:
+    assert _register_as(world, "junior", "OFFICIAL").status_code == 201

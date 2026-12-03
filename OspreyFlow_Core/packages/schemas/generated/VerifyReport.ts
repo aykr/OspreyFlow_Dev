@@ -3,6 +3,14 @@
 export type RowsRead = number;
 export type RowsDeduplicated = number;
 export type RowsAlreadyLoaded = number;
+export type RowIndex = number;
+export type Item = string;
+export type Type = string | null;
+export type Outcome = "found" | "created" | "held";
+export type Value = string | null;
+export type MadeByRow = number | null;
+export type RowOutcomes = VerifyRowOutcome[];
+export type RowOutcomeRows = number;
 export type SampleIsWholeSource = boolean;
 export type ValuesMasked = boolean;
 export type Created = number;
@@ -10,11 +18,11 @@ export type Referenced = number;
 export type Created1 = number;
 export type Reason = string;
 export type Count = number;
-export type RowIndex = number;
+export type RowIndex1 = number;
 export type Reason1 = string;
 export type Sample = string;
 export type Table = string;
-export type RowIndex1 = number;
+export type RowIndex2 = number;
 export type LoadId = string | null;
 export type Side = ("left" | "right") | null;
 export type Refs = RejectionRef[];
@@ -29,7 +37,7 @@ export type SampleUnreadable = boolean;
 export type Samples = RejectionRecord[];
 export type Rejections = RejectionGroup[];
 export type NodeId = string;
-export type Type = string;
+export type Type1 = string;
 export type ProvenanceState = "asserted" | "inferred" | "unresolved";
 export type DocumentId = string;
 export type Locator = string;
@@ -71,7 +79,7 @@ export type WithdrawnByLoad = string | null;
 export type Datasets = string[];
 export type Nodes = Node[];
 export type EdgeId = string;
-export type Type1 = string;
+export type Type2 = string;
 export type ValidFrom = string;
 export type ValidTo = string | null;
 export type Occurrences = number;
@@ -122,6 +130,8 @@ export interface VerifyReport {
   rows_deduplicated: RowsDeduplicated;
   rows_already_loaded?: RowsAlreadyLoaded;
   would_hold?: WouldHold;
+  row_outcomes?: RowOutcomes;
+  row_outcome_rows?: RowOutcomeRows;
   sample_is_whole_source: SampleIsWholeSource;
   values_masked: ValuesMasked;
   entities_by_type?: EntitiesByType;
@@ -138,6 +148,24 @@ export interface VerifyReport {
 }
 export interface WouldHold {
   [k: string]: number;
+}
+/**
+ * One item of one row of Test's sample, as the load would meet it (batch 1 of 0.7.5, slice 12; the design of 16 November,
+ * §5.5): `found` the store already holds it, as the person testing may read the store; `created` the load would make it;
+ * `held` the row would be held, this item being "use it only" and not found. A node the person may not read is not found,
+ * exactly as one that is not there (rule 3). `value` is the value it is matched on, shape-masked for a reader who may not clear
+ * the row; `None` for an item matched on nothing. `made_by_row`: for a `created` item an earlier row of the same sample (or
+ * this row) already made, that row's index: the load creates it once, there, and this row uses it; the store does not hold it,
+ * so it is never `found` (batch 1b review, M1).
+ */
+export interface VerifyRowOutcome {
+  row_index: RowIndex;
+  item: Item;
+  type?: Type;
+  outcome: Outcome;
+  value?: Value;
+  made_by_row?: MadeByRow;
+  [k: string]: unknown;
 }
 export interface EntitiesByType {
   [k: string]: VerifyEntityCount;
@@ -184,7 +212,7 @@ export interface RejectionGroup {
  * silent coercion (`01_DOMAIN_MODEL.md` §7).
  */
 export interface RejectionRecord {
-  row_index: RowIndex;
+  row_index: RowIndex1;
   reason: Reason1;
   sample: Sample;
   refs?: Refs;
@@ -201,7 +229,7 @@ export interface RejectionRecord {
  */
 export interface RejectionRef {
   table: Table;
-  row_index: RowIndex1;
+  row_index: RowIndex2;
   load_id?: LoadId;
   side?: Side;
 }
@@ -218,7 +246,7 @@ export interface Handling {
 }
 export interface Node {
   id: NodeId;
-  type: Type;
+  type: Type1;
   properties?: Properties;
   provenance: Provenance;
   handling: Handling;
@@ -305,7 +333,7 @@ export interface AuditStub {
 }
 export interface Edge {
   id: EdgeId;
-  type: Type1;
+  type: Type2;
   source: NodeId;
   target: NodeId;
   properties?: Properties1;

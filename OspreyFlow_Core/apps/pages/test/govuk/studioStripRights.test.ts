@@ -66,14 +66,16 @@ describe("the fake Conduit refuses what the real one refuses (rule 15)", () => {
 });
 
 describe("the frame for a person the strip's reads refuse", () => {
-  it("a refusal is not try again: the pipelines' refusal is said in the Conduit's kind of words, and the strip says it could not read them", async () => {
+  it("a person whose rights say no is not asked about the pipelines or the sources (F1 look, finding 4): the note names the right, never try again", async () => {
     const w = await make(person({ rights: ["edit_target_model", "publish_pipelines"] }));
     const res = await w.get(`/studio?case=${CASE_ID}`);
     const text = textOf(res.text);
     expect(res.status).toBe(200);
-    expect(text).toContain(PIPELINES_REFUSED);
+    // No read the Conduit must refuse: the frame knows the person's rights (REQ-044: say which right, F1 finding 3).
+    expect(w.conduit.calls.map((c) => c.path).filter((p) => p.endsWith("/recipe-registry") || p.endsWith("/sources"))).toEqual([]);
+    expect(text).toContain("Reading the pipelines needs Edit pipelines. Ask an administrator to give it to you.");
     // A note, not an alert: it is the person's rights, not a fault, and the alert is kept for what failed.
-    expect(res.text).toMatch(/<p class="govuk-body" role="note">Reading the pipelines is not available to you/);
+    expect(res.text).toMatch(/<p role="note">Reading the pipelines needs Edit pipelines/);
     expect(res.text).not.toMatch(/role="alert"[^>]*>\s*Reading the pipelines/);
     expect(text).not.toContain(TRY_AGAIN);
     expect(text).toContain("pipelines could not be read");
@@ -115,6 +117,6 @@ describe("the frame for a person the strip's reads refuse", () => {
     const text = textOf((await w.get(`/studio?case=${CASE_ID}`)).text);
     expect(text).toContain("The pipelines could not be read just now. Try again in a few minutes.");
     expect(text).not.toContain(PIPELINES_REFUSED);
-    expect((await w.get(`/studio?case=${CASE_ID}`)).text).toMatch(/<p class="govuk-body" role="alert">The pipelines could not be read just now/);
+    expect((await w.get(`/studio?case=${CASE_ID}`)).text).toMatch(/<p role="alert">The pipelines could not be read just now/);
   });
 });

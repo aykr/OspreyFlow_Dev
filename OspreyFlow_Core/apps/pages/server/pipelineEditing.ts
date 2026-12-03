@@ -30,6 +30,7 @@ import { FILTER_TESTS, FUZZY_BLOCKS, FUZZY_METHODS, KEY_LABELS } from "./views/p
 import { PIPELINES_WORDS } from "./views/pipelinesWords.js";
 
 export const EDIT_WORDS = {
+  backToMap: "Back to the dataset map",
   link: "Edit the pipeline",
   heading: (name: string) => `Editing ${name}`,
   lede: "Each change is held on this page until you save it. The save gate judges the whole pipeline when you save.",
@@ -52,7 +53,8 @@ export const EDIT_WORDS = {
   listsUnreadable: "The lists this dataset offers could not be read just now, so a Lookup's list cannot be chosen. Try again in a few minutes.",
   settingsHeading: (name: string) => `Settings of ${name}`,
   apply: "Apply step settings",
-  remove: "Remove selected",
+  // The design's words for the window on the right (batch 1, slice 17).
+  remove: "Remove from the canvas",
   save: "Save the pipeline",
   discard: "Discard changes",
   saved: "The pipeline is saved.",
@@ -115,8 +117,13 @@ export const EDIT_WORDS = {
   lineToLabel: "To",
   lineSide: "Which side (for a Join)",
   lineAdd: "Add the line",
-  linesIn: "Lines into this step",
-  unline: "Remove this line",
+  // A template literal: the build's import check reads the word before a quoted string as an import (buildLayout.test.ts).
+  linesIn: `Joined from`,
+  unline: "Remove join",
+  previewHeading: "Preview at this step",
+  definition: "Definition",
+  definitionLink: "Open the pipeline's definition",
+  definitionNote: "The whole pipeline, its steps and the lines between them, as the Studio keeps them.",
   noLinesIn: "Nothing feeds this step yet.",
   notABox: "That box is not in this pipeline.",
   lineFrom: (from: string, to: string) => `A line from ${from} to ${to} is refused: a line starts from a source or a step.`,

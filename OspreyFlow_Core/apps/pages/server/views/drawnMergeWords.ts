@@ -235,7 +235,7 @@ export const addsInWords = (p: { nodes: number; links: number }): string => {
 };
 
 export const DRAWN_MERGE_WORDS = {
-  title: "Ingest Studio · Merge into a dataset",
+  title: "Load data · Merge into a dataset",
   heading: "Merge into a dataset…",
   intro: (drawn: string) =>
     `${drawn} is a drawing that is its own dataset. As an Author of another dataset who may merge datasets, you may merge it into that one as one load. Afterwards its case reads that dataset, and the drawing becomes a view with its notes.`,

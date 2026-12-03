@@ -36,7 +36,7 @@ export interface ChecksView {
 export type Choice = Record<string, { on: boolean; onHit: OnHit }>;
 
 export const LOAD_RULES_WORDS = {
-  title: "Ingest Studio · Load rules",
+  title: "Load data · Load rules",
   heading: "Load rules",
   intro:
     "Choose which rules judge this pipeline's loads and what a hit does here. Rules are written by analysts in Monitoring; here you attach them. A rule for the whole deployment applies to every pipeline.",

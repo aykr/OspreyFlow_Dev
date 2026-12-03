@@ -67,7 +67,12 @@ export async function canvasEditWalk(page: Page, base: string): Promise<void> {
   const filter = page.locator(".pipeline-palette").getByRole("button", { name: "Filter", exact: true });
   for (let i = 0; i < 80 && !(await filter.evaluate((b) => b === document.activeElement)); i += 1) await page.keyboard.press("Shift+Tab");
   await expect(filter).toBeFocused();
-  await expect(filter).toHaveAccessibleDescription("Adds a Filter reading Orders with suppliers");
+  // Its tooltip (batch 1, slice 9; PC48): shown on focus, read as its description before what Enter will do; Escape puts it away.
+  const tip = filter.locator("xpath=following-sibling::*[@role='tooltip']");
+  await expect(tip).toBeVisible();
+  await expect(filter).toHaveAccessibleDescription(/^Filter: keeps the rows that pass every test you set, and says how many of how many it kept\. Adds a Filter reading Orders with suppliers$/);
+  await page.keyboard.press("Escape");
+  await expect(tip).toBeHidden();
   await page.keyboard.press("Enter");
   await expect(page.locator("#editor").getByRole("status")).toHaveText("Added a Filter reading Orders with suppliers.");
   const added = (await focusedKey(page)) ?? "";
@@ -203,8 +208,9 @@ export async function canvasTargetsScriptsOffWalk(page: Page, base: string): Pro
   await expect(page.getByRole("complementary", { name: /^Settings of / })).toBeVisible();
   await expect(page.locator("#editor").getByRole("status")).toHaveText("Added an Organisation.");
   await page.getByLabel("What to add").selectOption("link");
-  await page.getByLabel("From item", { exact: true }).selectOption("org");
-  await page.getByLabel("To item", { exact: true }).selectOption("depot");
+  // A choice among few is radios (REQ-006; batch 1, slice 17).
+  await page.getByRole("group", { name: "From item" }).locator("input[value='org']").check();
+  await page.getByRole("group", { name: "To item" }).locator("input[value='depot']").check();
   await page.getByRole("button", { name: "Add", exact: true }).focus();
   await page.keyboard.press("Enter");
   const link = page.getByRole("complementary", { name: "A link between two items" });

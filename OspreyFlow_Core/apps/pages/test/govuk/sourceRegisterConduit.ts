@@ -16,7 +16,7 @@
  *     the right to edit pipelines): 403 with `studio_role_refusal`'s words;
  *  4. the body, `RegisterSourceInput`: `name` of 1 to 200 characters, `location` not empty, each read of its kind with no field it does
  *     not declare (`extra="forbid"`), FastAPI's own 422 with a list otherwise;
- *  5. the handler. The connection (404 `{"error": "not_found", "detail": "There is no such connection."}`), and another dataset's
+ *  5. the handler. The marking (422 `source_marking_refused`, `{error, problems}`: batch 1 of 0.7.5), then the connection (404 `{"error": "not_found", "detail": "There is no such connection."}`), and another dataset's
  *     connection answered the same way. Then, for a file: the location offered (422 `source_not_offered`), a refresh that needs a key
  *     (422 `refresh_needs_a_key`), already registered (409 `source_already_registered`). For a connection: its read of its kind (422
  *     `read_needed`), the source's name as a file name (422 `source_name_refused`), a file of that name already there (409
@@ -29,6 +29,7 @@
 import type { ServerResponse } from "node:http";
 
 import type { Person } from "../support/fakeConduit.js";
+import { SCHEME, markingProblems } from "./sourceGovernanceConduit.js";
 
 /** `READ_REFUSED_FOR_AUTHORS` and `READ_OVER_CAP_FOR_AUTHORS`, as `services/api/app.py` words them. */
 export const READ_REFUSED_FOR_AUTHORS =
@@ -170,7 +171,16 @@ export function answerRegister(res: ServerResponse, asked: RegisterAsked): boole
     if (problems.length > 0) return pydantic(res, ["body", "read"], problems[0] as string);
   }
   const refresh = (sent["refresh"] ?? {}) as Record<string, unknown>;
-  // 5: the handler.
+  // 5: the handler. First the marking, judged as a governance edit judges one (batch 1 of 0.7.5; `register_dataset_source`):
+  // 422 `source_marking_refused` with the problems in words, before the connection is looked up or anything read.
+  const marking = ((sent["handling"] ?? {}) as Record<string, unknown>)["classification"];
+  if (marking !== undefined && marking !== null) {
+    const problems =
+      typeof marking === "string"
+        ? markingProblems(marking, null, person.clearance ?? "OFFICIAL", "the marking", "", "")
+        : [`the marking must be one of the ${SCHEME.name} handling scheme's classifications`];
+    if (problems.length > 0) return json(res, 422, { error: "source_marking_refused", problems });
+  }
   const connection = world.connections.find((c) => c.id === sent["connection_id"]);
   if (connection === undefined) return json(res, 404, { detail: { error: "not_found", detail: NO_SUCH_CONNECTION } });
   const location = sent["location"] as string;
