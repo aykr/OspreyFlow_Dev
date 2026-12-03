@@ -141,7 +141,7 @@ from services.ingest.load_revert import Refusal as RevertRefusal
 from services.ingest.load_revert import RevertIncomplete, RevertRefused, RevertResult
 from services.ingest.pipeline import pipeline_rule_violations, pipeline_run_violations
 
-from demo_fixtures import pid_files, pid_monitoring, pid_plan, pid_writes
+from demo_fixtures import pid_chapter12, pid_files, pid_monitoring, pid_plan, pid_writes
 from demo_fixtures.datasets import PID
 from ontology.handling import load_uk_le_scheme
 from ontology.packs import load_deployment_ontology
@@ -454,9 +454,7 @@ async def test_each_recipe_but_the_reports_is_checked_compared_copied_then_enter
     assert len(rows) == 19, "the reports recipe is in the answer too, as the draft"
     stages = (*pid_files.SEED_ORDER, *pid_monitoring.MONITORING_STAGES)
     for _, (recipe_id, kw) in entered:
-        recipe_file = next(
-            s.recipe for s in stages if seed_pid.recipe_id_of(s.recipe) == recipe_id
-        )
+        recipe_file = next(s.recipe for s in stages if seed_pid.recipe_id_of(s.recipe) == recipe_id)
         committed = [d for n, d in calls.log if n == "commit" and d[0] == recipe_id]
         assert len(committed) == 1
         assert committed[0][1] == (FIXTURES / recipe_file).read_bytes(), "byte for byte"
@@ -1607,8 +1605,11 @@ def test_the_reset_chooses_every_monitoring_load_too_newest_first() -> None:
         *_loads(),
         _record("01I", "pid-visit-bookings", _source(root, pid_monitoring.VISIT_BOOKINGS)),
         _record("01J", "pid-pin-new-contacts", _source(root, pid_monitoring.PIN_NEW_CONTACTS)),
-        _record("01K", "pid-pin-new-contacts", "/ingest/uploaded/prison-intelligence/incoming/"
-                + pid_monitoring.PIN_NEW_CONTACTS),  # fmt: skip
+        _record(
+            "01K",
+            "pid-pin-new-contacts",
+            "/ingest/uploaded/prison-intelligence/incoming/" + pid_monitoring.PIN_NEW_CONTACTS,
+        ),  # fmt: skip
     ]
     chosen = [r.load_id for r in seed_pid.choose_reset(loads)]
     assert chosen == ["01K", "01J", "01I", "01G", "01F:source", "01E", "01D", "01C"]
@@ -1866,9 +1867,7 @@ async def test_the_reset_keeps_chapter_9s_release_and_removes_every_other_file_n
     (listed / pid_monitoring.PIN_NEW_CONTACTS).write_text("edited after release", encoding="utf-8")
     await seed_pid.reset_live(**_reset_args(tmp_path, world, said))
     left = sorted(p.name for p in listed.iterdir() if p.is_file())
-    assert left == sorted(
-        {s.file for s in pid_files.SEED_ORDER} | {pid_monitoring.VISIT_BOOKINGS}
-    )
+    assert left == sorted({s.file for s in pid_files.SEED_ORDER} | {pid_monitoring.VISIT_BOOKINGS})
     assert (listed / pid_files.BATCH_2).read_text(encoding="utf-8") == "b2"
     text = "\n".join(said)
     for name in ("corrected_upload.csv", "notes.txt", pid_monitoring.PIN_NEW_CONTACTS):
@@ -3406,3 +3405,118 @@ async def test_the_reset_sets_the_watches_again_then_writes_each_kept_release_af
         assert (listed / name).stat().st_mtime_ns > 1, f"{name} was kept but not written again"
         assert f"kept {name}" in "\n".join(said)
     assert "set chapter 9's three watches again, paused" in "\n".join(said)
+
+
+# --- chapter 12 (the owner's rulings R38 of 3 December 2026): three files, three pipelines -------
+
+
+def _seed_chapter_12(root: Path, *, released: bool) -> None:
+    """The seed's chapter-12 files under `incoming/`, each holding its recipe's name; listed too
+    when `released`."""
+    listed = seed_pid.listed_folder(root)
+    for file in seed_pid.CHAPTER_12_FILES:
+        (listed / "incoming" / file).write_text(pid_chapter12.RECIPE_OF[file], encoding="utf-8")
+        if released:
+            (listed / file).write_text(pid_chapter12.RECIPE_OF[file], encoding="utf-8")
+
+
+def test_release_chapter_12_lists_its_three_files_in_order_and_opens_no_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refuse(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("a store was opened")
+
+    monkeypatch.setattr(seed_pid, "build_run_resources", refuse)
+    root = _root(tmp_path)
+    _seed_folder(root)
+    _seed_chapter_12(root, released=False)
+    assert seed_pid.main(["--release-chapter-12", "--ingest-root", str(root)]) == 0
+    listed = seed_pid.listed_folder(root)
+    out = capsys.readouterr().out
+    assert [line.split()[1] for line in out.splitlines() if line.startswith("released")] == list(
+        pid_chapter12.CHAPTER_12_FILES
+    )
+    for file in pid_chapter12.CHAPTER_12_FILES:
+        assert (listed / file).read_text(encoding="utf-8") == pid_chapter12.RECIPE_OF[file]
+        assert (listed / "incoming" / file).exists(), "the original stays"
+    # Chapter 9's release is its own step: chapter 12's does not touch it.
+    assert seed_pid.main(["--release-chapter-12", "--ingest-root", str(root)]) == 0
+    assert "already" in capsys.readouterr().out
+
+
+def test_release_chapter_12_before_the_seed_says_to_seed_first_and_lists_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _root(tmp_path)
+    _seed_folder(root)
+    _seed_chapter_12(root, released=False)
+    (seed_pid.incoming_folder(root) / pid_chapter12.READS_FILE).unlink()
+    assert seed_pid.main(["--release-chapter-12", "--ingest-root", str(root)]) == 1
+    err = capsys.readouterr().err
+    assert pid_chapter12.READS_FILE in err and "seed" in err.lower()
+    for file in pid_chapter12.CHAPTER_12_FILES:
+        assert not (seed_pid.listed_folder(root) / file).exists(), file
+
+
+async def test_chapter_12s_three_pipelines_each_watch_only_their_own_file_and_start_paused() -> (
+    None
+):
+    """Red if a watch is left running (the reads would load before chapter 12 begins, moving
+    chapter 10's and 11's figures: R38), or a pattern could take another pipeline's file."""
+    store, engineer = _ScheduleStore(), seed_pid.engineer("verify")
+    said = await seed_pid.set_chapter_12_watches(store, engineer, case_id=CASE, now=NOW)
+    watches = seed_pid.chapter_12_watches()
+    assert [w for _, w in watches] == list(pid_chapter12.CHAPTER_12_FILES)
+    assert [r for r, _ in watches] == seed_pid.chapter_12_recipe_ids()
+    schedules = [c for c in store.calls if c[0] == "schedule"]
+    assert [(c[1], c[3]["schedule_watch"]) for c in schedules] == watches
+    for _, _, owner, kwargs in schedules:
+        assert owner == engineer.id and kwargs["schedule_cron"] is None
+        assert kwargs["schedule_case"] == CASE
+    paused = [c for c in store.calls if c[0] == "paused"]
+    assert [(c[1], c[2]) for c in paused] == [(r, True) for r, _ in watches]
+    assert all("chapter 12" in c[3] and "Runs tab" in c[3] for c in paused)
+    for recipe_id, _ in watches:
+        assert [c[0] for c in store.calls if c[1] == recipe_id] == ["schedule", "paused"]
+    assert len(said) == 3
+
+
+def test_the_reset_chooses_every_chapter_12_load() -> None:
+    """Each chapter-12 recipe reads only its own file, so every load of one is a rehearsal's."""
+    root = Path("/ingest")
+    loads = [
+        *_loads(),
+        *(
+            _record(f"01M{i}", recipe_id, _source(root, file))
+            for i, (recipe_id, file) in enumerate(seed_pid.chapter_12_watches())
+        ),
+    ]
+    chosen = [r.load_id for r in seed_pid.choose_reset(loads)]
+    assert chosen[:3] == ["01M2", "01M1", "01M0"]
+    assert seed_pid.chapter_12_recipe_ids() == [
+        "pid-anpr-cameras",
+        "pid-vehicles",
+        "pid-anpr-reads",
+    ]
+
+
+async def test_the_reset_keeps_chapter_12s_release_and_sets_its_watches_again(
+    tmp_path: Path,
+) -> None:
+    world, said = _ResetWorld(_loads()), []
+    root = _root(tmp_path)
+    _seed_folder(root)
+    _seed_chapter_12(root, released=True)
+    await seed_pid.reset_live(**_reset_args(tmp_path, world, said))
+    listed = seed_pid.listed_folder(root)
+    text = "\n".join(said)
+    for file in pid_chapter12.CHAPTER_12_FILES:
+        assert (listed / file).read_text(encoding="utf-8") == pid_chapter12.RECIPE_OF[file]
+        assert f"kept {file}" in text and f"removed {file}" not in text, file
+    assert "chapter 12" in text
+
+
+def test_each_chapter_12_recipe_is_entered_published_with_the_others() -> None:
+    """The three recipes are among those the seed enters, after chapter 9's."""
+    stages = [s.recipe for s in seed_pid.later_stages()]
+    assert stages[-3:] == [pid_chapter12.RECIPE_OF[f] for f in pid_chapter12.CHAPTER_12_FILES]
