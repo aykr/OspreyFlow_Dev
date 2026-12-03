@@ -53,6 +53,9 @@
 <p id="case-map-keys">{{ words.keys }}</p>
 <div class="case-map__map" id="map" role="region" aria-label="{{ words.mapLabel }}" aria-describedby="case-map-keys"></div>
 <p class="case-map__place" id="case-map-place" aria-live="polite"></p>
+{#- Batch 7, piece 3 (the responsive map) and piece 4 (drawing a boundary by pointer): their parts of the map region. -#}
+{% include "case-map-respond.njk" %}
+{% include "case-map-draw.njk" %}
 </div>
 {#- Draw a boundary (0.7.5 batch 6, slice M4, REQ-066): straight after the map, a form of corners whose one main button is "Draw
     boundary"; whole with scripts off and by keyboard. -#}
@@ -63,6 +66,8 @@
 {{ textarea({ id: "case-map-boundary", name: "boundary", label: bw.label, hint: bw.hint, value: view.boundary.typed if view.boundary else "", rows: 4, error: view.boundary.problem if view.boundary and view.boundary.problem else false }) }}
 {{ button({ text: bw.draw }) }}
 </form>
+{#- Batch 7, piece 5: the trail, after the boundary's form. -#}
+{% include "case-map-trail.njk" %}
 {#- The hotspot cells and the heat layer (0.7.5 batch 6, slice M3; acceptance A2 and A3), drawn on the server and whole without a script.
     Each cell is named by its place; no node id and no bin's id is in the page. Each bar is a link that shows its cell alone. Until the
     analytics fix A1 is in, the page asks for neither and says so. -#}

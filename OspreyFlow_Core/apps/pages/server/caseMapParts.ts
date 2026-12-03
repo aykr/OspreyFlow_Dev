@@ -1,0 +1,43 @@
+/**
+ * The case map page's later parts, on the server (0.7.5 batch 7): what each part is given and what it gives back. Each part is a file of
+ * its own (`caseMapRespond.ts`, piece 3; `caseMapDraw.ts`, piece 4; `caseMapTrail.ts`, piece 5), called once a render by `caseMap.ts`
+ * after the places are read, with this render's own reads and the person's own door to the Conduit. A part reads its own fields of the
+ * address (and refuses a field given twice in its own words), makes its own reads as the person, and gives back what its template part
+ * draws (`view`, under `view.parts.<name>`, drawn by `views/case-map-<name>.njk`) and what the map module draws (`data`, put in the data
+ * block under the part's own key, only when it has something). It decides nothing about access: the Conduit does (rules 3 and 4).
+ */
+import type { Request } from "express";
+
+import type { Call, Reply } from "./conduit.js";
+import type { ItemRead, LinkRead } from "./views/savedViewWords.js";
+import type { Place, PlaceShape } from "./views/caseMapWords.js";
+
+export interface MapPartInput {
+  /** The person's own door to the Conduit; a 401 from it is for the part to hand to `ended`. */
+  call: (what: Call) => Promise<Reply>;
+  caseId: string;
+  viewId: string;
+  /** The page's address fields, as Express parsed them: a field given twice is an array. */
+  query: Request["query"];
+  /** This render's places, links and shapes, in the data block's order (a place's index is its position here). */
+  places: readonly Place[];
+  shapes: readonly PlaceShape[];
+  /** Each placed node's index among the places (the server's own: it never leaves the page as an id). */
+  indexOf: ReadonlyMap<string, number>;
+  /** The view's items and links, as the strict reader read them. */
+  nodes: readonly ItemRead[];
+  edges: readonly LinkRead[];
+  /** The map's own address, `/cases/map?case=…&view=…`. */
+  mapHref: string;
+  /** The person's session ended (a 401): the page says so and draws nothing more. */
+  ended: () => never;
+}
+
+export interface MapPartOutput {
+  /** What the part's template draws, as `view.parts.<name>`. */
+  view?: Record<string, unknown>;
+  /** What the map module reads, under the part's own key of the data block. */
+  data?: unknown;
+}
+
+export type MapPart = (input: MapPartInput) => Promise<MapPartOutput>;

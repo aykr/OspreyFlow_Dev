@@ -44,6 +44,10 @@ import { PLACE_ZOOM } from "@ospreyflow/glass-shared";
 
 import { SessionEnded } from "./accessToken.js";
 import { heatPart } from "./caseMapHeat.js";
+import type { MapPart, MapPartOutput } from "./caseMapParts.js";
+import { drawPart } from "./caseMapDraw.js";
+import { respondPart } from "./caseMapRespond.js";
+import { trailPart } from "./caseMapTrail.js";
 import type { HeatPart } from "./caseMapHeat.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
@@ -75,12 +79,19 @@ class Unreadable extends Error {}
 
 /** The data block's JSON (decision 1): the places, the links among them by place index (GG5f), the basemap's local source, the worker,
  * the chosen centre (GG5d1) and the words; no `<` can end the element. Built from this render's own reads, never kept. */
-function pageData(places: readonly Place[], links: readonly DrawnLink[], basemap: string | null, worker: string, centre: { lat: number; lng: number; zoom: number } | null, heat?: HeatPart, boundary?: [number, number][], shapes: readonly PlaceShape[] = []): string {
+/** Batch 7's later parts (pieces 3 to 5), each a file of its own, by the key it has in the view and the data block. */
+const PARTS: readonly (readonly [string, MapPart])[] = [
+  ["respond", respondPart],
+  ["draw", drawPart],
+  ["trail", trailPart],
+];
+
+function pageData(places: readonly Place[], links: readonly DrawnLink[], basemap: string | null, worker: string, centre: { lat: number; lng: number; zoom: number } | null, heat?: HeatPart, boundary?: [number, number][], shapes: readonly PlaceShape[] = [], parts: Record<string, unknown> = {}): string {
   // The heat layer's cells (0.7.5 batch 6, slice M3), as positions and counts alone: never a bin's id. A drawn boundary's ring (slice M4).
   const cells = heat?.heat !== undefined && "cells" in heat.heat ? { heat: heat.heat.cells } : {};
   const ring = boundary !== undefined && boundary.length > 0 ? { boundary } : {};
   // The places drawn as their own shapes (batch 7, piece 2), by place index: a ring and a height, never an id.
-  return JSON.stringify({ page: "case-map", basemap, worker, centre, places, links, shapes, ...cells, ...ring, words: MODULE_WORDS }).replace(/</g, "\\u003c");
+  return JSON.stringify({ page: "case-map", basemap, worker, centre, places, links, shapes, ...cells, ...ring, ...parts, words: MODULE_WORDS }).replace(/</g, "\\u003c");
 }
 
 /**
@@ -305,6 +316,28 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
     }
     // 7. A drawn boundary (0.7.5 batch 6, slice M4), from this render's places alone.
     const drawnBoundary = boundaryPart(boundaryField, insideField, places, links.drawn, mapHref, shapes);
+    // 8. Batch 7's later parts (pieces 3 to 5), each with this render's places as the page shows them, in order.
+    const partViews: Record<string, unknown> = {};
+    const partData: Record<string, unknown> = {};
+    for (const [name, part] of PARTS) {
+      const out: MapPartOutput = await part({
+        call,
+        caseId,
+        viewId,
+        query: req.query,
+        places: drawnBoundary.places,
+        shapes: drawnBoundary.shapes,
+        indexOf,
+        nodes: opened.nodes,
+        edges: opened.edges,
+        mapHref,
+        ended: () => {
+          throw new Ended();
+        },
+      });
+      if (out.view !== undefined) partViews[name] = out.view;
+      if (out.data !== undefined) partData[name] = out.data;
+    }
     const view = {
       kind: "map",
       name: opened.name,
@@ -323,8 +356,9 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
       centredOn: at === undefined ? undefined : PLACES_WORDS.centredOn(at.name),
       badAt: atField !== undefined && at === undefined ? PLACES_WORDS.badAt : undefined,
       heat,
+      parts: partViews,
     };
-    res.render("case-map", context(CASE_MAP_WORDS.title(opened.name), view, { heatWords: MAP_HEAT_WORDS, pageData: pageData(drawnBoundary.places, drawnBoundary.drawn, basemap, worker, centre, heat, drawnBoundary.ring, drawnBoundary.shapes), draws: true }));
+    res.render("case-map", context(CASE_MAP_WORDS.title(opened.name), view, { heatWords: MAP_HEAT_WORDS, pageData: pageData(drawnBoundary.places, drawnBoundary.drawn, basemap, worker, centre, heat, drawnBoundary.ring, drawnBoundary.shapes, partData), draws: true }));
   } catch (error) {
     if (error instanceof Ended) return ended();
     if (error instanceof Unreadable) return unreadable();
