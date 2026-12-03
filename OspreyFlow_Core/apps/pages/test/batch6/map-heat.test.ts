@@ -21,6 +21,7 @@ import { JSDOM } from "jsdom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { MAP_HEAT, MAP_HEAT_WORDS } from "../../server/views/batch6MapWords.js";
+import { switchReads } from "../support/analyticsSeam.js";
 import { closeAll, openPage, recording } from "../kit/page.js";
 import type { Recording } from "../kit/page.js";
 import { announced, checkPage } from "../kit/pageRules.js";
@@ -41,7 +42,7 @@ function withAnswer(rec: Recording, request: string, status: number, body: unkno
 }
 
 afterEach(async () => {
-  MAP_HEAT.reads = false;
+  switchReads({});
   await closeAll();
 });
 
@@ -57,7 +58,7 @@ describe("before A1: the heat layer and hotspot cells ask nothing (slice M3)", (
 
 describe("after A1: the heat layer and hotspot cells (slice M3)", () => {
   beforeEach(() => {
-    MAP_HEAT.reads = true;
+    switchReads({ heat: true });
   });
 
   it("HM1: one geobins read and one categorical histogram on target_id, scoped to the case and the view's items; the cells ranked, named and counted", async () => {

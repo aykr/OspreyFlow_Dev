@@ -4,6 +4,8 @@
  * Slice M1: the map with a case and no view (the F1 look of 2 December 2026, "`/cases/map` answers 404 even with a case"). The map is
  * a saved view's places, so the page lists the case's saved views, each a link to its own map.
  */
+import { readsOn } from "./analyticsGates.js";
+
 export const MAP_CHOOSE_WORDS = {
   title: "Places on a map",
   lede: "A map shows the places in one saved view of this case. Choose a view to see its places on a map.",
@@ -25,7 +27,13 @@ export const MAP_CHOOSE_WORDS = {
  * `test/batch6/map-heat.test.ts` HM0 pins it off until then. It is a constant of the code, not a deployment's setting: no deployment
  * may turn on a read that leaks.
  */
-export const MAP_HEAT: { reads: boolean; readonly precision: number } = { reads: false, precision: 9 };
+export const MAP_HEAT: Readonly<{ reads: boolean; precision: number }> = Object.freeze({
+  /** On only once A1 is in: `ANALYTICS_READS.heat` in `analyticsGates.ts` (batch 7, batch 6's review W4: no longer assignable). */
+  get reads(): boolean {
+    return readsOn("heat");
+  },
+  precision: 9,
+});
 
 const counted = (n: number): string => n.toLocaleString("en-GB");
 const events = (n: number): string => (n === 1 ? "1 event" : `${counted(n)} events`);
