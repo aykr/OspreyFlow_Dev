@@ -571,6 +571,21 @@ RECIPE_OF: Mapping[str, str] = {
     READS_FILE: "pid_anpr_reads_recipe.yaml",
 }
 INCOMING = "incoming"
+
+
+@dataclass(frozen=True)
+class Chapter12Stage:
+    """One of chapter 12's loads, as the seed enters its pipeline and sets its folder watch."""
+
+    file: str
+    recipe: str
+    moment: Literal["chapter12"] = "chapter12"
+
+
+#: Chapter 12's loads in their order: the cameras, the vehicles, the reads.
+STAGES: tuple[Chapter12Stage, ...] = tuple(
+    Chapter12Stage(file, RECIPE_OF[file]) for file in CHAPTER_12_FILES
+)
 _HANDLING = (
     "classification", "handling_code", "action_code", "sanitisation_code", "originator",
     "owning_unit",
@@ -676,6 +691,7 @@ def write_chapter_12(plan: Plan, out_dir: Path) -> list[tuple[str, int, int, str
 __all__ = [
     "CAMERAS",
     "CHAPTER_12_FILES",
+    "STAGES",
     "CLEAR",
     "GUIDE_BOUNDARY",
     "NEAR_FIGURES",

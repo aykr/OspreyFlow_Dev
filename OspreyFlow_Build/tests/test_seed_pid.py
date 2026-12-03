@@ -450,9 +450,10 @@ async def test_each_recipe_but_the_reports_is_checked_compared_copied_then_enter
     rows = await _enter(root, calls)
     entered = [c for c in calls.log if c[0] == "enter"]
     on_disk = sorted(p.name for p in FIXTURES.glob("pid_*_recipe.yaml"))
-    assert len(on_disk) == 19 and len(entered) == 18
-    assert len(rows) == 19, "the reports recipe is in the answer too, as the draft"
-    stages = (*pid_files.SEED_ORDER, *pid_monitoring.MONITORING_STAGES)
+    # Chapter 12's three (R38) are entered with the others.
+    assert len(on_disk) == 22 and len(entered) == 21
+    assert len(rows) == 22, "the reports recipe is in the answer too, as the draft"
+    stages = (*pid_files.SEED_ORDER, *pid_monitoring.MONITORING_STAGES, *pid_chapter12.STAGES)
     for _, (recipe_id, kw) in entered:
         recipe_file = next(s.recipe for s in stages if seed_pid.recipe_id_of(s.recipe) == recipe_id)
         committed = [d for n, d in calls.log if n == "commit" and d[0] == recipe_id]
@@ -2523,8 +2524,9 @@ async def test_the_seed_runs_end_to_end_over_fakes_and_prints_its_checks(
     out = capsys.readouterr().out
     assert code == 0, out
     assert [e for n, e in log if n == "run"] == [s.file for s in pid_files.seed_stages("seed")]
-    # Every recipe but the reports', the two monitoring recipes (ADR-127 Amendment 41) included.
-    assert [n for n, _ in log if n == "commit"] == ["commit"] * 18, "every recipe but the reports'"
+    # Every recipe but the reports', the two monitoring recipes (ADR-127 Amendment 41) and chapter
+    # 12's three (R38) included.
+    assert [n for n, _ in log if n == "commit"] == ["commit"] * 21, "every recipe but the reports'"
     pictured = [edit for n, edit in log if n == "picture"]
     assert len(pictured) == len(PLAN.picture_subjects) and all(pictured), (
         "every picture is attached with the edit right"
@@ -3404,7 +3406,7 @@ async def test_the_reset_sets_the_watches_again_then_writes_each_kept_release_af
     for name in before:
         assert (listed / name).stat().st_mtime_ns > 1, f"{name} was kept but not written again"
         assert f"kept {name}" in "\n".join(said)
-    assert "set chapter 9's three watches again, paused" in "\n".join(said)
+    assert "set the watches of chapters 9 and 12 again, paused" in "\n".join(said)
 
 
 # --- chapter 12 (the owner's rulings R38 of 3 December 2026): three files, three pipelines -------
