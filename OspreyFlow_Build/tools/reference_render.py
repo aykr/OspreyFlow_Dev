@@ -32,6 +32,8 @@ here, so the reference holds the same bytes on every machine and every day:
   turn, and the shell's values are removed for the run. So the stored `deployment.env` holds the
   minted entries as `PINNED_1` onwards (`OSPREY_OIDC_CLIENT_SECRET=PINNED_1` up to
   `MINIO_SECRET_KEY=PINNED_6` for local-lite): placeholders, never a real secret.
+- the account that owns Lite's site key (`OSPREY_PROXY_UID`/`OSPREY_PROXY_GID`, which name whoever
+  ran the render): `PINNED_PROXY_OWNER`.
 
 No clock is read into the output.
 
@@ -89,6 +91,12 @@ PINNED_SECRET_PREFIX = "PINNED_"
 #: `OSPREY_IMAGE_REGISTRY` names every image the deployment owns (`harness.render._owned`), and
 #: `OSPREY_BUILT_FROM_SHA` is what `git_sha` falls back to outside a checkout.
 SHELL_INPUTS = ("OSPREY_IMAGE_REGISTRY", "OSPREY_BUILT_FROM_SHA")
+#: The account that owns Lite's `pki/site-key.pem`, in the stored `deployment.env`
+#: (`OSPREY_PROXY_UID` and `OSPREY_PROXY_GID`, `harness.local_ca.owner_lines`). The render writes
+#: the key as whoever runs it, so the real lines name the runner's own account (1002 on one machine,
+#: 1001 on CI's, 501 on a Mac). A number no usual account has, so a render that loses the pin
+#: differs from the reference on every machine, not only on some.
+PINNED_PROXY_OWNER = 54321
 
 #: What the GOV.UK demo's own configuration sets, with synthetic words. The demo is a Lite
 #: deployment (a named one, `govuk`, on this Mac at an `https://` address on a `.localhost` name,
@@ -161,6 +169,26 @@ def resolver(reference: str) -> str:
     return "sha256:" + hashlib.sha256(reference.encode()).hexdigest()
 
 
+def _pinned_owner_lines() -> Callable[[Path], str]:
+    """`harness.local_ca.owner_lines` as it is, with the two numbers it read from the key's owner
+    (the runner's account) replaced by `PINNED_PROXY_OWNER`. Only those two lines' numbers: the
+    comment and the lines' form are the product's own, so a change to them still shows."""
+    from harness import local_ca
+
+    real = local_ca.owner_lines
+
+    def lines(stage: Path) -> str:
+        text = real(stage)
+        held = (stage / local_ca.FOLDER / local_ca.SITE_KEY).stat()
+        for name, number in (("UID", held.st_uid), ("GID", held.st_gid)):
+            text = text.replace(
+                f"OSPREY_PROXY_{name}={number}\n", f"OSPREY_PROXY_{name}={PINNED_PROXY_OWNER}\n"
+            )
+        return text
+
+    return lines
+
+
 @contextlib.contextmanager
 def pinned_inputs() -> Iterator[None]:
     """Fixes everything a render reads that is not the configuration (see the module's docstring):
@@ -178,6 +206,7 @@ def pinned_inputs() -> Iterator[None]:
         mock.patch(
             "secrets.token_urlsafe", lambda *_a, **_k: f"{PINNED_SECRET_PREFIX}{next(mint)}"
         ),
+        mock.patch("harness.local_ca.owner_lines", _pinned_owner_lines()),
         mock.patch.dict(os.environ),
     ):
         for name in SHELL_INPUTS:
