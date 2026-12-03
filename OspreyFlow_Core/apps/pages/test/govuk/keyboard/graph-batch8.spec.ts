@@ -10,6 +10,7 @@
 //    link first seen in a chosen cell lit)                                                                            -> B8K4
 //  - a drag across the strip not choosing the span under it (the page opened at the span's address, the span said)   -> B8P1
 //  - a drag across the grid not choosing the cells under it                                                          -> B8P2
+//  - the case bar's About this case not reached by Tab from the graph, or Enter not opening the case's page (R54)      -> B8K6
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
@@ -184,3 +185,9 @@ test("B8K5: Ask beside the graph by keyboard: the bar's Ask opens it in the side
     { snapshots: [WORLD], level: "editor", routeLevel: "editor", rights: ["investigate", "ask_model", "extract_files"], ask: askWorld(), world: { around: {} } as ExpandWorld, histogram: HISTOGRAM },
   );
 });
+
+test("B8K6: from the graph, About this case in the case bar by Tab and Enter opens the case's page (R54)", run(GRAPH, async (page) => {
+  await tabTo(page, page.locator("[data-case-bar]").getByRole("link", { name: "About this case", exact: true }));
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/cases\\?case=${CASE}$`));
+}));

@@ -606,8 +606,8 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
       "This case holds no events of its own: events stay with the case they were loaded into. The events of the datasets it reads are in Ferry crossings and an untitled case.",
     );
     expect([...sentence.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2]])).toEqual([
-      ["/cases?case=c-ferry", "Ferry crossings"],
-      ["/cases?case=c-pier", "an untitled case"],
+      ["/cases/graph?case=c-ferry", "Ferry crossings"],
+      ["/cases/graph?case=c-pier", "an untitled case"],
     ]);
     expect(rectsOf(res.text, "timeline-chart__bar")).toEqual([]);
     expect(tablesOf(res.text)).toEqual([]);
@@ -867,11 +867,12 @@ describe("a case's timeline, on the GOV.UK tree (scenario TL)", () => {
     it("TL16: the holders' sentence fails for a holder dropped or named without its link; the empty case for an empty chart", async () => {
       const w = await world({ events: [] });
       const real = (await getAs(w, pageOf(CASE))).text;
-      const links = (html: string): string[][] => [...mainOf(html).matchAll(/<a href="(\/cases\?case=c-(?!harbour)[^"]+)">([^<]+)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2] as string]);
-      const expected = [["/cases?case=c-ferry", "Ferry crossings"], ["/cases?case=c-pier", "an untitled case"]];
+      const links = (html: string): string[][] => [...mainOf(html).matchAll(/<a href="(\/cases\/graph\?case=c-(?!harbour)[^"]+)">([^<]+)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2] as string]);
+      // Each holder opens its case, so its graph (R54).
+      const expected = [["/cases/graph?case=c-ferry", "Ferry crossings"], ["/cases/graph?case=c-pier", "an untitled case"]];
       expect(links(real)).toEqual(expected);
-      expect(links(real.replace(/ and <a href="\/cases\?case=c-pier">an untitled case<\/a>/, ""))).not.toEqual(expected);
-      expect(links(real.replace('<a href="/cases?case=c-ferry">Ferry crossings</a>', "Ferry crossings"))).not.toEqual(expected);
+      expect(links(real.replace(/ and <a href="\/cases\/graph\?case=c-pier">an untitled case<\/a>/, ""))).not.toEqual(expected);
+      expect(links(real.replace('<a href="/cases/graph?case=c-ferry">Ferry crossings</a>', "Ferry crossings"))).not.toEqual(expected);
       const none = await world({ events: [], holders_answer: { status: 200, body: { has_events: false, held_by: [] } } });
       const empty = (await getAs(none, pageOf(CASE))).text;
       expect(mainOf(empty)).not.toMatch(/<(svg|table)\b/);

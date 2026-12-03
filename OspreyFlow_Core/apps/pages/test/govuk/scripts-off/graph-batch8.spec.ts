@@ -81,3 +81,16 @@ test("B8S3: with scripts off the timeline opens, takes typed dates and chosen ce
     { histogram: HISTOGRAM },
   );
 });
+
+test("B8S4: with scripts off, About this case in the graph's case bar opens the case's page (R54)", async ({ page }) => {
+  await withLive(
+    assets,
+    async ({ base, streams }) => {
+      await openLive(page, base, GRAPH);
+      await page.locator("[data-case-bar]").getByRole("link", { name: "About this case", exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/cases\\?case=${CASE}$`));
+      expect(streams).toHaveLength(0);
+    },
+    { histogram: HISTOGRAM },
+  );
+});

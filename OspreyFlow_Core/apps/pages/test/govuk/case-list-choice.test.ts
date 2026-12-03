@@ -29,7 +29,7 @@ describe("which case to open (REQ-064, slice C3)", () => {
   it("C3a: the list says what to do with it, and no case is marked before one is opened", async () => {
     const list = await openPage("/cases", { recording: "case-page" });
     expect(list.status).toBe(200);
-    expect(list.text).toContain("Open a case to work on it: its name takes you to its page.");
+    expect(list.text).toContain("Open a case to work on it: its name opens its graph.");
     expect(rowHeaders(list.html)).toEqual(["Quay lights", "Ferry routes"]);
     await checkPage(list);
   });

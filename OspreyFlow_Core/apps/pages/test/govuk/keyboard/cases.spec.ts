@@ -76,17 +76,24 @@ test.describe("the cases page with scripts", () => {
     });
   });
 
-  test("CK2: Enter on a case's name opens its page; its stops come in order; Enter on the way back returns to the list, and Home is Home", async ({ page }) => {
+  test("CK2: Enter on a case's name opens its graph, and on About this case its page (R54); its stops come in order; Enter on the way back returns to the list, and Home is Home", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base);
       await page.keyboard.press("Tab");
       await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("main")).toBeFocused();
-      await page.getByRole("link", { name: "Harbour watch" }).focus();
+      await page.getByRole("link", { name: "Harbour watch", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      // Opening a case opens its graph (R54); the graph's own walks are `live-graph.spec.ts` and `graph-batch8.spec.ts`. Back by history.
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-harbour$`));
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases$`));
+      await page.getByRole("link", { name: "About this case: Harbour watch" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+      await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
       await expect(page.getByText("Which vessels berth after dark?")).toBeVisible();
       expect(await caseTabOrder(page)).toEqual(VIEWS_TAB_ORDER);
       // The case's drawing boards (slice GG4a): Enter on the link opens the boards page of this case; the boards page's own walk is

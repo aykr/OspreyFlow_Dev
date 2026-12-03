@@ -11,15 +11,15 @@ export const withoutCaseBar = (html: string): string => html.replace(BAR, "");
 
 /**
  * The case bar's tab stops, after the frame's "Your account" and before a case page's own, as each family's walk says a stop: the words
- * box (named by `aria-label` or its text, so empty), Search, and Ask (its text: the AI mark, then its words). A walk is a person's keyboard,
+ * box (named by `aria-label` or its text, so empty), Search, Ask (its text: the AI mark, then its words) and About this case (R54). A walk is a person's keyboard,
  * so it keeps them; they are proved by `keyboard/case-bar.spec.ts`.
  */
-export const CASE_BAR_STOPS = ["input: ", "button: Search", "a: AI Ask AI about this case"];
+export const CASE_BAR_STOPS = ["input: ", "button: Search", "a: AI Ask AI about this case", "a: About this case"];
 /** The same, as the cases pages' walk says a field (its id, then its label). */
-export const CASE_BAR_STOPS_BY_ID = ["input#case-bar-q: Search this case", "button: Search", "a: AI Ask AI about this case"];
+export const CASE_BAR_STOPS_BY_ID = ["input#case-bar-q: Search this case", "button: Search", "a: AI Ask AI about this case", "a: About this case"];
 /** The same, as the cases pages' step-by-step walk names a field (by its label). */
-export const CASE_BAR_STOPS_BY_LABEL = ["input: Search this case", "button: Search", "a: AI Ask AI about this case"];
+export const CASE_BAR_STOPS_BY_LABEL = ["input: Search this case", "button: Search", "a: AI Ask AI about this case", "a: About this case"];
 /** The same, as the document pages' walk past their controls says a field (its id alone). */
-export const CASE_BAR_STOPS_BY_ID_ONLY = ["input#case-bar-q", "button: Search", "a: AI Ask AI about this case"];
+export const CASE_BAR_STOPS_BY_ID_ONLY = ["input#case-bar-q", "button: Search", "a: AI Ask AI about this case", "a: About this case"];
 /** On the search page the bar draws no box of its own (the page's box is the one): Ask alone. */
-export const SEARCH_PAGE_BAR_STOPS = ["a: AI Ask AI about this case"];
+export const SEARCH_PAGE_BAR_STOPS = ["a: AI Ask AI about this case", "a: About this case"];

@@ -1,0 +1,147 @@
+/**
+ * Batch 8, one more slice (0.7.5; the owner's ruling R54, 3 December 2026): opening a case goes straight to its graph, as in 0.7.0. A
+ * case's name in "Your cases", and anywhere a case is opened, opens the graph page (`/cases/graph?case=<id>`). The case's own page
+ * stays, titled "About this case", reached from the case bar (on every other case page) and from a link beside each case in the list.
+ *
+ * Where a case is opened (the reading taken, listed in the slice's report): a case's name in Your cases; the list's "You last opened
+ * this case" (it marks the row whose case was last opened, now on its graph); Home's "Continue:" and its recent cases; a loaded demo
+ * pack's case (Admin); and the cases that hold a case's events, named on the timeline page and on the graph's timeline. A way back to
+ * the case from one of its own pages ("Back to the case") is not an opening and still reaches About this case; New case still lands on
+ * About this case, which carries its "Case made" banner and next step.
+ *
+ * Which test fails if it is broken (rule 12):
+ *  - a case's name in the list opening the case page, not its graph; no About link beside it                 -> B8O1
+ *  - opening a case's graph not counted as opening the case (the list's mark and Home's Continue)           -> B8O2
+ *  - the case page not titled About this case, or no longer naming its case                                 -> B8O3
+ *  - no About this case in the case bar of a case page, or not marked as the page on About this case itself    -> B8O4
+ *  - the cases holding a case's events opening their case pages, not their graphs (the graph's timeline)    -> B8O5
+ *  - any of it needing a script                                                                              -> B8O6
+ * Home's recent cases and Continue, the demo pack's case and the timeline page's holders: HO6, HC2, DP4 and TL7, whose expectations
+ * moved with this slice.
+ */
+import { JSDOM } from "jsdom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { closeAll, openPage, recording } from "../kit/page.js";
+import type { Answer, Recording } from "../kit/page.js";
+import { checkPage } from "../kit/pageRules.js";
+import { follow } from "../kit/scriptsOff.js";
+import { request } from "../support/http.js";
+
+afterEach(closeAll);
+vi.setConfig({ testTimeout: 60_000 });
+
+const doc = (html: string): Document => new JSDOM(html).window.document;
+const words = (el: Element | null | undefined): string => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+/** Recordings put together: the first answer for a request wins, as the kit's recorded Conduit finds it. */
+const joined = (...names: (string | Recording)[]): Recording => ({
+  answers: names.flatMap((name) => (typeof name === "string" ? recording(name) : name).answers) as Answer[],
+});
+/** The graph's recording, made a recording of another case (the case page's `c-quay`). */
+const graphOf = (caseId: string, name = "graph"): Recording => JSON.parse(JSON.stringify(recording(name)).replaceAll("c-harbour", caseId)) as Recording;
+/** Quay lights: the case page's recording, then its graph's, so the list and the case page read as the case page has them. */
+const QUAY = (): Recording => joined("case-page", graphOf("c-quay"));
+
+const graphHref = (id: string): string => `/cases/graph?case=${id}`;
+const aboutHref = (id: string): string => `/cases?case=${id}`;
+
+/** Each row of Your cases: its name's link, and every other link in the row with the words a screen reader is given. */
+function rowsOf(html: string): { name: string; href: string | null; others: [string, string | null][] }[] {
+  return Array.from(doc(html).querySelectorAll("main tbody tr")).map((tr) => {
+    const links = Array.from(tr.querySelectorAll("a"));
+    const head = tr.querySelector("th a");
+    return {
+      name: words(head),
+      href: head?.getAttribute("href") ?? null,
+      others: links.filter((a) => a !== head).map((a) => [words(a), a.getAttribute("href")] as [string, string | null]),
+    };
+  });
+}
+
+describe("opening a case goes to its graph (R54)", () => {
+  it("B8O1: in Your cases a case's name opens its graph, and About this case, named for the case, opens its page", async () => {
+    const list = await openPage("/cases", { recording: "case-page" });
+    expect(list.status).toBe(200);
+    expect(rowsOf(list.html)).toEqual([
+      { name: "Quay lights", href: graphHref("c-quay"), others: [["About this case: Quay lights", aboutHref("c-quay")]] },
+      { name: "Ferry routes", href: graphHref("c-ferry"), others: [["About this case: Ferry routes", aboutHref("c-ferry")]] },
+    ]);
+    // The list's opening words say where a name goes.
+    expect(list.text).toContain("Open a case to work on it: its name opens its graph.");
+    await checkPage(list);
+  });
+
+  it("B8O2: opening a case's graph counts as opening the case: the list marks it, and Home's Continue opens its graph", async () => {
+    const graph = await openPage(graphHref("c-quay"), { recording: QUAY() });
+    expect(graph.status).toBe(200);
+    const list = await request(graph.app).get("/cases").set("Cookie", graph.cookie);
+    expect(list.status).toBe(200);
+    const marked = rowsOf(list.text).map((r) => r.name);
+    expect(marked).toEqual(["Quay lights", "Ferry routes"]);
+    const rows = Array.from(doc(list.text).querySelectorAll("main tbody th")).map(words);
+    expect(rows[0]).toContain("You last opened this case");
+    expect(rows[1]).not.toContain("You last opened this case");
+  });
+
+  it("B8O3: the case's page is titled About this case, and names its case above the heading", async () => {
+    const about = await openPage(aboutHref("c-quay"), { recording: "case-page" });
+    expect(about.status).toBe(200);
+    const d = doc(about.html);
+    expect(words(d.querySelector("title"))).toMatch(/^About this case/);
+    const h1 = d.querySelector("main h1");
+    expect(words(h1)).toBe("About this case");
+    // The case's name, as a caption above the heading: the page still says which case it is about.
+    const caption = d.querySelector("main [data-case-caption]");
+    expect(words(caption)).toBe("Quay lights");
+    expect(caption && h1 ? (caption.compareDocumentPosition(h1) & 4) !== 0 : false).toBe(true);
+    // One heading says About this case: the section of facts below it is named for what it holds.
+    expect(Array.from(d.querySelectorAll("main h1, main h2")).filter((h) => words(h) === "About this case")).toHaveLength(1);
+    await checkPage(about);
+  });
+
+  it("B8O4: the case bar links About this case on every case page, marked as the current page on About this case itself", async () => {
+    const pages: [string, Recording][] = [
+      [graphHref("c-quay"), QUAY()],
+      ["/cases?case=c-quay&brief=1", recording("case-page")],
+      ["/cases?case=c-quay&settings=1", recording("case-page")],
+      ["/cases/timeline?case=c-quay", recording("timeline-days")],
+    ];
+    for (const [path, rec] of pages) {
+      const page = await openPage(path, { recording: rec });
+      expect(page.status, path).toBe(200);
+      const bar = doc(page.html).querySelector("main [data-case-bar]");
+      const about = Array.from(bar?.querySelectorAll("a") ?? []).filter((a) => words(a) === "About this case");
+      expect(about.map((a) => a.getAttribute("href")), path).toEqual([aboutHref("c-quay")]);
+      expect(about[0]?.getAttribute("aria-current"), path).toBeNull();
+      await checkPage(page);
+    }
+    const own = await openPage(aboutHref("c-quay"), { recording: "case-page" });
+    const bar = doc(own.html).querySelector("main [data-case-bar]");
+    // The same stop on every case page, so the bar is learnt once; here it says it is the page the reader is on.
+    const here = Array.from(bar?.querySelectorAll("a") ?? []).filter((a) => words(a) === "About this case");
+    expect(here.map((a) => [a.getAttribute("href"), a.getAttribute("aria-current")])).toEqual([[aboutHref("c-quay"), "page"]]);
+  });
+
+  it("B8O5: the cases holding a case's events, named on the graph's timeline, open their graphs", async () => {
+    const holders: Answer = {
+      request: "GET /v1/investigations/c-harbour/events/holders",
+      status: 200,
+      body: { has_events: false, held_by: [{ investigation_id: "c-ferry", name: "Ferry crossings" }] },
+    };
+    const graph = await openPage(graphHref("c-harbour"), { recording: joined({ answers: [holders] }, "graph") });
+    expect(graph.status).toBe(200);
+    const link = Array.from(doc(graph.html).querySelectorAll("main a")).find((a) => words(a) === "Ferry crossings");
+    expect(link?.getAttribute("href")).toBe(graphHref("c-ferry"));
+  });
+
+  it("B8O6: with no script, a case's name opens its graph, and the bar's About this case opens its page", async () => {
+    const list = await openPage("/cases", { recording: QUAY() });
+    const graph = await follow(list, "Quay lights");
+    expect(graph.status).toBe(200);
+    expect(graph.url).toBe(graphHref("c-quay"));
+    const about = await follow(graph, "About this case");
+    expect(about.status).toBe(200);
+    expect(about.url).toBe(aboutHref("c-quay"));
+    expect(words(doc(about.html).querySelector("main h1"))).toBe("About this case");
+  });
+});
