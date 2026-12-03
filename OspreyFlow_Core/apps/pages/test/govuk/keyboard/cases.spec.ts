@@ -21,6 +21,7 @@ import type { Assets } from "../helpServer.js";
 import { ALL_PAGES } from "../../../server/allPages.js";
 import { partTexts } from "../../support/caseParts.js";
 import { ASKING_TAB_ORDER, CREATOR_LIST_TAB_ORDER, LIST_TAB_ORDER, SETTINGS_TAB_ORDER, SHARER_SETTINGS_TAB_ORDER, VIEWS_TAB_ORDER, caseTabOrder, focused, openCases, withCases } from "../casesServer.js";
+import { CASE_BAR_STOPS_BY_LABEL } from "../../support/caseBar.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -248,6 +249,8 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "a: Analyse networks");
         await tabTo(page, "button: Sign out");
         await tabTo(page, "a: Your account");
+        // The case bar (0.7.5 batch 8): the words box, Search and Ask.
+        for (const stop of CASE_BAR_STOPS_BY_LABEL) await tabTo(page, stop);
         await tabTo(page, "a: Open Load data for this case");
         await tabTo(page, "a: About this case");
         await tabTo(page, "a: What you can do in this case");

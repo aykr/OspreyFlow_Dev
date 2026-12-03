@@ -8,6 +8,7 @@ import { expect, test } from "@playwright/test";
 import { ASKED, ASK_ABOUT, ASK_PATH, ASK_TAB_ORDER, CASE_PATH, SHOWN_MARKER, SHOWN_QUESTION, VIEW_NAME, VIEW_PATH, VIEW_TAB_ORDER, WILL_READ, askTabOrder, openAsk, withAsk } from "../askServer.js";
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
+import { CASE_BAR_STOPS } from "../../support/caseBar.js";
 
 let assets: Assets;
 test.beforeAll(async () => {
@@ -54,7 +55,7 @@ test.describe("the Ask & Chat page with scripts", () => {
       // The skip link, the frame's place link, the sign-out, the account link and the pending proposal's two review buttons
       // (slice GA1c), then the two answers' markers and actions, four stops each (slice GA1e; 0.7.5 slice A3), then the help's summary
       // (0.7.5 slice A1), then the field.
-      for (let i = 0; i < 16; i += 1) await page.keyboard.press("Tab");
+      for (let i = 0; i < 16 + CASE_BAR_STOPS.length; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
       await page.keyboard.type(ASKED);
       await page.keyboard.press("Tab");
@@ -79,7 +80,7 @@ test.describe("the Ask & Chat page with scripts", () => {
   test("AK4: Tab to Accept as inferred on the pending proposal, Enter: the conversation at that answer says accepted, inferred", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      for (let i = 0; i < 5; i += 1) await page.keyboard.press("Tab");
+      for (let i = 0; i < 5 + CASE_BAR_STOPS.length; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Accept as inferred Person · MERCER, Dana · 82%" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}#answer-2`);
@@ -105,7 +106,7 @@ test.describe("the Ask & Chat page with scripts", () => {
       expect(await tabOrder(page)).toEqual(VIEW_TAB_ORDER);
       await page.getByRole("link", { name: "Skip to main content" }).focus();
       // The help's summary is a stop before the field (0.7.5 slice A1).
-      for (let i = 0; i < 7; i += 1) await page.keyboard.press("Tab");
+      for (let i = 0; i < 7 + CASE_BAR_STOPS.length; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Your question" })).toBeFocused();
       await page.keyboard.type(ASKED);
       await page.keyboard.press("Tab");
@@ -124,7 +125,7 @@ test.describe("the Ask & Chat page with scripts", () => {
     await withAsk(assets, async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}${VIEW_PATH}`);
-      for (let i = 0; i < 5; i += 1) await page.keyboard.press("Tab");
+      for (let i = 0; i < 5 + CASE_BAR_STOPS.length; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Accept as inferred Person · HOLT, Robin · 64%" })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${VIEW_PATH}#answer-1`);
@@ -136,9 +137,9 @@ test.describe("the Ask & Chat page with scripts", () => {
   test("AK7: Tab to Save as a view under the graph fact's answer, Enter: the answer again, saying the view was saved, with its link", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      // The skip link, the frame's place, the sign-out and Your account, the pending proposal's two review buttons, Show all on graph,
+      // The skip link, the frame's place, the sign-out and Your account, the case bar's three (0.7.5 batch 8), the pending proposal's two review buttons, Show all on graph,
       // the view's name, then Save as a view; the answer's marker, a link, comes before them (0.7.5 slice A3).
-      for (let i = 0; i < 9; i += 1) await page.keyboard.press("Tab");
+      for (let i = 0; i < 9 + CASE_BAR_STOPS.length; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` })).toBeFocused();
       await expect(page.getByRole("textbox", { name: `View name for “${SHOWN_QUESTION}”` })).toHaveValue(`Answer: ${SHOWN_QUESTION}`);
       await page.keyboard.press("Tab");
@@ -154,7 +155,7 @@ test.describe("the Ask & Chat page with scripts", () => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
       // The answer's marker, a link, comes before its actions (0.7.5 slice A3).
-      for (let i = 0; i < 8; i += 1) await page.keyboard.press("Tab");
+      for (let i = 0; i < 8 + CASE_BAR_STOPS.length; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: `Show all on graph for “${SHOWN_QUESTION}”` })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}/cases/graph?case=c-harbour&answer=q-graph-in`);
@@ -167,8 +168,8 @@ test.describe("the Ask & Chat page with scripts", () => {
   test("AK9: Tab to the graph fact's marker, Enter: what it stands for; Close closes it; Tab to Show on the graph, Enter: the live graph names it", async ({ page }) => {
     await withAsk(assets, async (base) => {
       await openAsk(page, base);
-      // The skip link, the frame's place, the sign-out and Your account, the pending proposal's two review buttons, then the marker.
-      for (let i = 0; i < 7; i += 1) await page.keyboard.press("Tab");
+      // The skip link, the frame's place, the sign-out and Your account, the case bar's three (0.7.5 batch 8), the pending proposal's two review buttons, then the marker.
+      for (let i = 0; i < 7 + CASE_BAR_STOPS.length; i += 1) await page.keyboard.press("Tab");
       await expect(page.getByRole("link", { name: SHOWN_MARKER })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${ASK_PATH}&answer=q-graph-in&marker=g1#marker`);
