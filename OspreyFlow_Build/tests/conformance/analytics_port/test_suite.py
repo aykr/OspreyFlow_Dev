@@ -52,7 +52,7 @@ from schemas.analytics import (
     WeekdayHour,
 )
 from schemas.domain import Handling, Interval, Principal
-from tests.conformance.registry import ANALYTICS_PORT_ADAPTERS, AnalyticsAdapterFactory
+from tests.conformance.registry import ANALYTICS_PORT_ADAPTERS, AnalyticsAdapterFactory, with_ends
 
 pytestmark = pytest.mark.parametrize("factory", ANALYTICS_PORT_ADAPTERS, ids=str)
 
@@ -1487,7 +1487,7 @@ async def test_load_events_and_histogram_round_trips_the_count(
     now = datetime(2026, 1, 1, tzinfo=UTC)
     events = [_event(occurred_at=now), _event(occurred_at=now)]
     async with factory.context([]) as adapter:
-        await adapter.load_events(events)
+        await adapter.load_events(with_ends(events, None))
         result = await adapter.histogram(
             HistogramRequest(
                 filter=_filter(), bucketing=HistogramBucketing.FIXED_INTERVAL, interval_seconds=3600
@@ -1526,11 +1526,11 @@ async def test_unauthorised_histogram_after_load_events_matches_a_corpus_without
     )
 
     async with factory.context([]) as adapter:
-        await adapter.load_events([visible])
+        await adapter.load_events(with_ends([visible], None))
         before = await adapter.histogram(req, OFFICIAL)
 
     async with factory.context([]) as adapter:
-        await adapter.load_events([visible, hidden])
+        await adapter.load_events(with_ends([visible, hidden], None))
         after = await adapter.histogram(req, OFFICIAL)
         after_cleared = await adapter.histogram(req, CLEARED)
 
@@ -3340,3 +3340,41 @@ async def test_a_refusal_is_the_same_for_a_hidden_end_as_for_a_missing_one(
     }
     assert str(cleared["trend"]).startswith(TrendLimitExceeded.__name__), cleared
     assert str(cleared["frequency"]).startswith(AmountTotalOutOfRange.__name__), cleared
+
+
+# Lane a1 (ADR-010 Amendment 3 decisions 1 and 3), at the real write path: `load_events`, given records as a writer
+# makes them, not through the seam.
+
+
+async def test_an_event_written_with_no_end_handling_is_read_by_no_one(factory: AnalyticsAdapterFactory) -> None:
+    """A writer that sets neither end (`EventRecord`'s own default, `None`, not known) writes an event no reader is
+    told of, the most cleared included; the same event written with both ends set is read. So a writer that forgets
+    the ends hides its events and never leaks them."""
+    bare = _delivery(_hour(0), "van-1", "depot-official", edge_id="e-1")
+    assert bare.source_handling is None and bare.target_handling is None  # the record's own default
+    with_both = bare.model_copy(update={"source_handling": bare.handling, "target_handling": bare.handling})
+    only_source = bare.model_copy(update={"source_handling": bare.handling})
+    req = HistogramRequest(filter=_filter(), bucketing=HistogramBucketing.CATEGORICAL, field="target_id")
+    for written, read in ((bare, 0), (only_source, 0), (with_both, 1)):
+        async with factory.context([]) as adapter:
+            await adapter.load_events([written])
+            for reader in (OFFICIAL, CLEARED):
+                assert (await adapter.histogram(req, reader)).total == read, (written, reader.clearance)
+                listed = await adapter.list_events(EventListRequest(filter=_filter()), reader)
+                assert listed.total == read
+
+
+async def test_list_events_returns_each_ends_handling_as_written(factory: AnalyticsAdapterFactory) -> None:
+    """The ends a writer gave come back on the event as given, each end its own, through the store's columns."""
+    written = _delivery(_hour(0), "van-1", "depot-official", edge_id="e-1").model_copy(
+        update={
+            "source_handling": Handling(classification="OFFICIAL", handling_code="P", owning_unit="unit-1",
+                                        originator="unit-2"),
+            "target_handling": Handling(classification="OFFICIAL-SENSITIVE", handling_code="P",
+                                        owning_unit="unit-3", originator="unit-1"),
+        }
+    )  # fmt: skip
+    async with factory.context([]) as adapter:
+        await adapter.load_events([written])
+        (read,) = (await adapter.list_events(EventListRequest(filter=_filter()), CLEARED)).events
+    assert (read.source_handling, read.target_handling) == (written.source_handling, written.target_handling)
