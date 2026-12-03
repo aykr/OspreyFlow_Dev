@@ -90,7 +90,8 @@ def test_a_valkey_with_neither_is_opened_plainly(monkeypatch: pytest.MonkeyPatch
 
 
 def _hand_built(path: Path) -> list[int]:
-    """The lines where `path` calls `Valkey(...)` with anything but `**<…>.client_kwargs()`."""
+    """The lines where `path` calls `Valkey(...)` with anything but `**<…>.client_kwargs()` or `**<…>.subscription_kwargs()`
+    (R46: the same settings, with no read timeout; `test_the_subscription_settings_carry_the_password_and_tls`)."""
     lines = []
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if not (isinstance(node, ast.Call) and getattr(node.func, "id", None) == "Valkey"):
@@ -99,7 +100,7 @@ def _hand_built(path: Path) -> list[int]:
         takes_settings = (
             len(whole) == 1 and not node.args and len(node.keywords) == 1
             and isinstance(whole[0].value, ast.Call)
-            and getattr(whole[0].value.func, "attr", None) == "client_kwargs"
+            and getattr(whole[0].value.func, "attr", None) in {"client_kwargs", "subscription_kwargs"}
         )  # fmt: skip
         if not takes_settings:
             lines.append(node.lineno)
@@ -149,3 +150,16 @@ def test_the_subscription_settings_carry_the_password_and_tls() -> None:
     ordinary, subscription = config.client_kwargs(), config.subscription_kwargs()
     assert {k: subscription.get(k) for k in ordinary} == ordinary
     assert subscription["password"] == "standin-auth-token" and subscription["ssl"] is True
+
+
+def test_the_subscription_client_really_opens_with_the_password_and_tls() -> None:
+    """The real client built from the subscription settings, as `run_resources.py` builds it (building one connects to nothing):
+    its pool holds the password and opens TLS connections, and no read timeout (R46)."""
+    from services.api.config import ValkeyConfig
+
+    config = ValkeyConfig(host="master.standin.cache.amazonaws.com", port=6379, db=0, password="standin-auth-token", tls=True)
+    client = report_sync.Valkey(**config.subscription_kwargs())
+    pool = client.connection_pool
+    assert pool.connection_kwargs.get("password") == "standin-auth-token"
+    assert pool.connection_class.__name__ == "SSLConnection", pool.connection_class
+    assert pool.connection_kwargs.get("socket_timeout") is None
