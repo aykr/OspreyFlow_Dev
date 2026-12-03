@@ -1,0 +1,247 @@
+"""Chapter 12 of the Prison Intelligence demo: throw-overs tied to vehicles and people seen on cameras
+(`THROW_OVER_DEMO_DATA_DESIGN.md` v0.2 section 3; the owner's rulings R34 to R38, R40 and R45 of
+3 December 2026). Proved from `pid_chapter12.build_chapter_12(plan)` alone, without a store.
+
+What each test guards, and what a mistake would do:
+- the cameras: a camera off the four named roads, a perimeter camera off the wall, a number-plate
+  camera inside the boundary round the perimeter road (it would put background traffic "near" every
+  throw-over) — `test_the_cameras_stand_on_the_named_roads_and_on_the_wall`;
+- the vehicles and their plates: a plate of a real shape outside "ZZ", or a duplicate —
+  `test_the_vehicles_are_400_to_600_and_three_story_vehicles_with_zz_plates`;
+- the reads: too many or too few, outside the two months, a read with no position, or a link whose
+  count is not its reads — `test_the_reads_are_20000_to_30000_in_the_window_each_at_its_camera`;
+- the pattern the analyst finds (step 2): the clear vehicle not first, a background vehicle near
+  more than once — `test_who_was_near_finds_the_clear_vehicle_then_the_weaker_then_the_regular`;
+- the story morning (step 3) and the tie (step 4) —
+  `test_the_story_morning_and_the_call_before_the_van_appears`, `test_the_keepers_and_the_tie`;
+- the marking (data design section 6) — `test_the_reads_are_marked_above_the_incident_log`;
+- R38: chapter 12 loads after chapter 11 and moves nothing before it —
+  `test_chapter_12_adds_and_changes_nothing_of_the_plan`.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from collections import Counter
+from datetime import UTC, date, datetime, timedelta
+
+import pytest
+
+from demo_fixtures import pid_chapter12 as c12
+from demo_fixtures import pid_plan
+
+ROADS = {"A338 Salisbury Road", "Priory Road", "North Standen Road", "A4 Bath Road"}
+#: The UK shape since September 2001, with "ZZ" for the area (R36), an age identifier in use by
+#: 30 April 2026 (02 to 26 for March, 51 to 75 for September), and three letters with none of I, Q
+#: and Z. The lane's report says what of the DVLA's rules this rests on.
+PLATE = re.compile(r"^ZZ(0[2-9]|1\d|2[0-6]|5[1-9]|6\d|7[0-5]) [A-HJ-PR-Y]{3}$")
+START = datetime(2026, 3, 1, tzinfo=UTC)
+END = datetime(2026, 5, 1, tzinfo=UTC)
+
+
+@pytest.fixture(scope="module")
+def plan() -> pid_plan.Plan:
+    return pid_plan.build_plan("demo")
+
+
+@pytest.fixture(scope="module")
+def ch(plan: pid_plan.Plan) -> c12.Chapter12:
+    return c12.build_chapter_12(plan)
+
+
+def _metres(a: tuple[float, float], b: tuple[float, float]) -> float:
+    k = math.cos(math.radians((a[0] + b[0]) / 2)) * 111_320
+    return math.hypot((a[1] - b[1]) * k, (a[0] - b[0]) * 111_320)
+
+
+def _to_segment(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
+    k = math.cos(math.radians(p[0])) * 111_320
+    ax, ay = (a[1] - p[1]) * k, (a[0] - p[0]) * 111_320
+    bx, by = (b[1] - p[1]) * k, (b[0] - p[0]) * 111_320
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, -(ax * dx + ay * dy) / (dx * dx + dy * dy)))
+    return math.hypot(ax + t * dx, ay + t * dy)
+
+
+def test_the_cameras_stand_on_the_named_roads_and_on_the_wall(ch: c12.Chapter12) -> None:
+    plates = [c for c in c12.CAMERAS if c.kind == "number plate"]
+    walls = [c for c in c12.CAMERAS if c.kind == "perimeter"]
+    assert 4 <= len(plates) <= 6 and 3 <= len(walls) <= 4
+    assert {c.road for c in plates} == ROADS
+    lat_lo, lat_hi, lon_lo, lon_hi = pid_plan.BASEMAP_EXTENT
+    wall = next(p for p in pid_plan.SITE_PLAN if p.kind == "wall").ring
+    edges = list(zip(wall, [*wall[1:], wall[0]], strict=True))
+    for cam in c12.CAMERAS:
+        assert lat_lo <= cam.point[0] <= lat_hi and lon_lo <= cam.point[1] <= lon_hi
+        inside = c12.inside(cam.point, c12.GUIDE_BOUNDARY)
+        if cam.kind == "perimeter":
+            assert min(_to_segment(cam.point, a, b) for a, b in edges) < 1, cam.ref
+            assert inside, cam.ref
+        else:
+            assert not inside, f"{cam.ref} is inside the boundary round the perimeter road"
+            assert _metres(cam.point, pid_plan.PLACE_POINTS["wing:F"]) < 2_600, cam.ref
+    east = [c for c in walls if _to_segment(c.point, *pid_plan.EAST_WALL) < 1]
+    assert len(east) == 1, "one perimeter camera covers the east wall by the hotspot yards"
+    # R34: each camera is a Location with a property saying it is one and of which kind.
+    for cam in c12.CAMERAS:
+        ent = ch.entity(cam.key)
+        assert ent.entity_type == "Location"
+        assert ent.properties["camera_kind"] == cam.kind
+        assert ent.properties["site_ref"] == cam.ref and cam.ref.startswith("pid:")
+
+
+def test_the_vehicles_are_400_to_600_and_three_story_vehicles_with_zz_plates(
+    ch: c12.Chapter12,
+) -> None:
+    vehicles = [e for e in ch.entities if e.entity_type == "Vehicle"]
+    story = {c12.CLEAR, c12.WEAKER, c12.REGULAR}
+    assert story <= {v.key for v in vehicles}
+    assert 400 <= len(vehicles) - 3 <= 600
+    plates = [str(v.properties["vrm"]) for v in vehicles]
+    assert len(set(plates)) == len(plates), "every plate once"
+    for plate in plates:
+        assert PLATE.match(plate), plate
+    # Shown able to fail: a real area code, Q in the letters, and an age identifier not yet issued.
+    for bad in ("AB26 XYZ", "ZZ26 QXA", "ZZ76 ABC", "ZZ00 ABC"):
+        assert not PLATE.match(bad), bad
+
+
+def test_the_reads_are_20000_to_30000_in_the_window_each_at_its_camera(ch: c12.Chapter12) -> None:
+    assert 20_000 <= len(ch.reads) <= 30_000
+    points = {c.key: c.point for c in c12.CAMERAS}
+    by_pair: Counter[tuple[str, str]] = Counter()
+    for read in ch.reads:
+        assert START <= read.at < END, read
+        assert read.camera in points and (read.lat, read.lon) == points[read.camera]
+        by_pair[(read.vehicle, read.camera)] += 1
+    links = [lk for lk in ch.links if lk.link_type == "PRESENT_AT"]
+    assert {(lk.source, lk.target): lk.occurrences for lk in links} == dict(by_pair)
+    for lk in links:
+        times = sorted(r.at for r in ch.reads if (r.vehicle, r.camera) == (lk.source, lk.target))
+        assert (lk.first_seen, lk.last_seen) == (times[0], times[-1])
+    # Reads are distinct: no vehicle read twice at one camera at the same minute.
+    assert len({(r.vehicle, r.camera, r.at) for r in ch.reads}) == len(ch.reads)
+
+
+def test_who_was_near_finds_the_clear_vehicle_then_the_weaker_then_the_regular(
+    plan: pid_plan.Plan, ch: c12.Chapter12
+) -> None:
+    near = c12.near_incidents(plan, ch, c12.GUIDE_BOUNDARY, tolerance_minutes=15)
+    assert near[c12.CLEAR] == (14, 9)
+    assert near[c12.WEAKER] == (6, 5)
+    assert 2 <= near[c12.REGULAR][0] < 6
+    ranked = sorted(near.items(), key=lambda kv: (-kv[1][0], -kv[1][1], kv[0]))
+    assert [k for k, _ in ranked[:3]] == [c12.CLEAR, c12.WEAKER, c12.REGULAR]
+    background = {k: v for k, v in near.items() if k not in (c12.CLEAR, c12.WEAKER, c12.REGULAR)}
+    assert all(n <= 1 for n, _ in background.values()), "a background vehicle is near once at most"
+    assert near == c12.NEAR_FIGURES  # the figures the guide quotes, computed and pinned
+    # Every one of the clear vehicle's fourteen is a hotspot throw-over.
+    yard_of = {
+        lk.source: lk.properties["yard"] for lk in plan.links if lk.link_type == "OCCURRED_AT"
+    }
+    assert all(yard_of[i] in pid_plan.HOTSPOT_YARDS for i in c12.STORY_INCIDENTS[c12.CLEAR])
+    # Shown able to fail: a boundary that leaves out the east wall finds the van nowhere.
+    away = c12.near_incidents(plan, ch, c12.WEST_HALF_BOUNDARY, tolerance_minutes=15)
+    assert c12.CLEAR not in away
+
+
+def test_the_story_morning_and_the_call_before_the_van_appears(
+    plan: pid_plan.Plan, ch: c12.Chapter12
+) -> None:
+    morning = c12.STORY_MORNING
+    assert morning.weekday() == 6 and pid_plan.WINDOW_START <= morning <= pid_plan.WINDOW_END
+    first, second = c12.STORY_THROW_OVERS
+    at = {lk.source: lk.first_seen for lk in plan.links if lk.link_type == "OCCURRED_AT"}
+    assert at[first].date() == morning == at[second].date() and at[first] < at[second]
+    vans = sorted((r.at, r.camera) for r in ch.reads if r.vehicle == c12.CLEAR)
+    east = next(c.key for c in c12.CAMERAS if _to_segment(c.point, *pid_plan.EAST_WALL) < 1)
+    for inc in (first, second):
+        t = at[inc]
+        assert any(cam == east and timedelta(minutes=2) <= t - r <= timedelta(minutes=5)
+                   for r, cam in vans), inc  # fmt: skip
+        assert any(cam != east and timedelta(minutes=8) <= t - r <= timedelta(minutes=15)
+                   for r, cam in vans), inc  # fmt: skip
+        assert any(cam != east and timedelta(minutes=3) <= r - t <= timedelta(minutes=8)
+                   for r, cam in vans), inc  # fmt: skip
+    # The call: the Wing F prisoner's PIN account calls the keeper's number that morning, before
+    # the van appears for the second throw-over.
+    call = next(
+        lk for lk in plan.links
+        if lk.link_type == "COMMUNICATED_WITH" and lk.target == c12.KEEPER_NUMBER
+    )  # fmt: skip
+    calls = [t for t in pid_plan.link_instants(plan, call) if t.date() == morning]
+    van_at_wall = max(r for r, cam in vans if cam == east and r < at[second])
+    assert calls and min(calls) < van_at_wall
+
+
+def test_the_keepers_and_the_tie(plan: pid_plan.Plan, ch: c12.Chapter12) -> None:
+    keeper = {lk.target: lk.source for lk in ch.links if lk.link_type == "KEEPER_OF"}
+    assert set(keeper) == {c12.CLEAR, c12.WEAKER, c12.REGULAR}, "only the story vehicles"
+    # The weaker vehicle belongs to someone already in the cast (R35): the man arrested outside
+    # the wall, and every one of its reads is before his arrest was reported.
+    assert keeper[c12.WEAKER] == "arrested_outside"
+    reported = plan.entity("report:pryce").properties["sent_at"]
+    assert all(r.at < reported for r in ch.reads if r.vehicle == c12.WEAKER)
+    # The clear vehicle's keeper uses a number a Wing F prisoner's PIN account already calls.
+    van_keeper = keeper[c12.CLEAR]
+    uses = [lk for lk in ch.links if lk.link_type == "USES" and lk.source == van_keeper]
+    assert [lk.target for lk in uses] == [c12.KEEPER_NUMBER]
+    callers = {
+        lk.source for lk in plan.links
+        if lk.link_type == "COMMUNICATED_WITH" and lk.target == c12.KEEPER_NUMBER
+    }  # fmt: skip
+    assert callers == {f"pin:{c12.CALLING_PRISONER}"}
+    cells = {
+        lk.target for lk in plan.links
+        if lk.link_type == "PRESENT_AT" and lk.source == c12.CALLING_PRISONER
+        and (lk.last_seen is None or lk.last_seen >= c12.STORY_MORNING)
+    }  # fmt: skip
+    assert cells and all(c.startswith("cell:F") for c in cells), "a Wing F prisoner"
+    # R40: no invented person is placed anywhere, so at no real address.
+    new_people = {e.key for e in ch.entities if e.entity_type == "Person"}
+    assert new_people == {van_keeper, keeper[c12.REGULAR]}
+    for lk in ch.links:
+        if lk.source in new_people or lk.target in new_people:
+            assert lk.link_type in ("KEEPER_OF", "USES"), lk
+    for e in ch.entities:
+        assert "address" not in e.properties and "lat" not in e.properties
+    # Their names are the PID's own, unused by anyone else in the plan.
+    taken = {
+        (e.properties.get("given_names"), e.properties.get("family_name"))
+        for e in plan.entities if e.entity_type == "Person"
+    }  # fmt: skip
+    for key in new_people:
+        props = ch.entity(key).properties
+        assert (props["given_names"], props["family_name"]) not in taken
+        assert props["family_name"] in pid_plan.SURNAMES
+        assert str(props["nino"]).startswith("QQ")
+    assert len({ch.entity(k).properties["nino"] for k in new_people}) == 2
+
+
+def test_the_reads_are_marked_above_the_incident_log(ch: c12.Chapter12) -> None:
+    scheme = ("PUBLIC", "OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET")
+    reads = [lk for lk in ch.links if lk.link_type == "PRESENT_AT"]
+    assert {lk.handling.classification for lk in reads} == {"OFFICIAL-SENSITIVE"}
+    others = [lk for lk in ch.links if lk.link_type != "PRESENT_AT"]
+    assert {lk.handling.classification for lk in others} == {"OFFICIAL"}
+    assert {e.handling.classification for e in ch.entities} == {"OFFICIAL"}
+    assert scheme.index("OFFICIAL-SENSITIVE") > scheme.index("OFFICIAL")  # the incident log's
+
+
+def test_chapter_12_adds_and_changes_nothing_of_the_plan(
+    plan: pid_plan.Plan, ch: c12.Chapter12
+) -> None:
+    again = pid_plan.build_plan("demo")
+    assert again == plan, "building chapter 12 changes nothing the plan holds"
+    assert c12.build_chapter_12(again) == ch, "deterministic"
+    held = {e.key for e in plan.entities}
+    assert not held & {e.key for e in ch.entities}, "every entity new"
+    plan_pairs = {(lk.link_type, lk.source, lk.target) for lk in plan.links}
+    for lk in ch.links:
+        assert (lk.link_type, lk.source, lk.target) not in plan_pairs
+        for end in (lk.source, lk.target):
+            assert end in held or any(e.key == end for e in ch.entities), lk
+        assert lk.key.startswith("c12-")
+    assert set(ch.moment_of.values()) == {"chapter12"}
+    assert date(2026, 3, 1) <= c12.STORY_MORNING <= date(2026, 4, 30)
