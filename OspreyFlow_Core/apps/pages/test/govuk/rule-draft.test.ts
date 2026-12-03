@@ -130,7 +130,7 @@ describe("a rule's frame and its draft on the GOV.UK rules page", () => {
     // Rule 15: the anti-forgery token is the service's, never sent on.
     expect(JSON.stringify(writesOf(v))).not.toContain(v.csrf);
     const opened = await v.get(saved.headers["location"] as string);
-    expect(words(opened.text)).toContain("Saved as a draft. A draft never runs.");
+    expect(words(opened.text)).toContain("is saved as a draft. A draft never runs."); // batch 4, REQ-027: the rule named, and where it is
   });
 
   it("RU40: a draft reopened is drawn as saved, its dataset fixed and never a choice; saved again, its severity changed, with the rule's own dataset", async () => {
@@ -250,9 +250,17 @@ describe("a rule's frame and its draft on the GOV.UK rules page", () => {
     for (const reader of ["draft-viewer", "draft-no-right"]) {
       const v = await visit(reader);
       const res = await v.get(NEW_PAGE);
-      expect(res.status, reader).toBe(404);
       for (const leak of ["author access is needed", "right_required", "author_rules"]) expect(res.text, reader).not.toContain(leak);
-      expect(sameFor(v.csrf, res.text), reader).toBe(sameFor(v.csrf, (await v.get("/nothing-is-served-here")).text));
+      expect(res.text, reader).not.toContain('name="subject"');
+      if (reader === "draft-viewer") {
+        // The case's own level: the page of a path nothing serves (rule 3).
+        expect(res.status, reader).toBe(404);
+        expect(sameFor(v.csrf, res.text), reader).toBe(sameFor(v.csrf, (await v.get("/nothing-is-served-here")).text));
+      } else {
+        // Batch 4, REQ-044: the right, refused before the case, is named (the F1 look's finding 3).
+        expect(res.status, reader).toBe(403);
+        expect(words(res.text), reader).toContain("You need the right “Author rules” to write a rule.");
+      }
       const posted = await v.post(NEW_PAGE, FRAME);
       expect(posted.status, reader).toBe(403);
       expect(words(posted.text), reader).toContain("Only an Author of this case who may write rules can save a rule.");

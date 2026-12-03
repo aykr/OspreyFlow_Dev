@@ -393,14 +393,19 @@ describe("packs (the govuk tree)", () => {
     expect(words(high.text)).not.toContain(WITHHELD_ITEMS_SENTENCE);
   });
 
-  it("PK8: access control: a pack of another case, a missing pack, a reader with no level and a reader without the right each get one 404 page", async () => {
+  it("PK8: access control: a pack of another case, a missing pack and a reader with no level each get one 404 page; a reader without the right is told it", async () => {
+    // 0.7.5 batch 4 (REQ-044): the pack routes ask record_assessment before the case, so its refusal is the right named, never not found.
+    for (const path of [packPage("pack-kinds"), list()]) {
+      const refused = await (await visit("reports-reader")).get(path);
+      expect(refused.status, path).toBe(403);
+      expect(words(refused.text), path).toContain("You need the right “Record assessment” to work on this case's packs. Ask an administrator to give you the right, then try again.");
+      for (const leak of ["right_required", "record_assessment", "investigation_not_found", NOT_FOUND.message]) expect(refused.text).not.toContain(leak);
+    }
     const pages: string[] = [];
     for (const [reader, path] of [
       ["official-editor", packPage("pack-kinds", OTHER)],
       ["official-editor", packPage("pack-that-is-not-there")],
       ["outsider", list()],
-      ["reports-reader", packPage("pack-kinds")],
-      ["reports-reader", list()],
     ] as [GoldenReader, string][]) {
       const v = await visit(reader);
       const res = await v.get(path);

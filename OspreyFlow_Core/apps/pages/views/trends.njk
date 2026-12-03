@@ -1,0 +1,136 @@
+{#- Trends (slices GR4d1 and GR4d2; scenario TB), on the pack's components (0.7.5 batch 4, slice R5): the case's saved trends as a list of
+    links in React's words; one trend's figures drawn as trends shown together draws one (`reports-parts.njk`: a plain SVG chart with
+    classes and the table of the same figures), with its marking and period; Delete as a link to its confirmation and then a POST form (the
+    warning button); Add to pack as radios of the case's packs and a POST form. A trend past its bound is words with the limit and no figure
+    (rule 2). New trend is two steps with no script: a GET form (title, what it counts, the event types), then a POST form of how to count
+    it, Preview (secondary) and Save trend (main).
+
+    The review's rules (REQ-072): one main button to a form (REQ-002); every field labelled and every group of choices under its legend
+    (REQ-005); a filter's field is radios under seven choices and a select from seven up (REQ-006); the period a text field checked as a
+    number (REQ-007); each problem in the error summary, linked to its field, and said at the field (REQ-008); no saved trend, and no pack,
+    with the next step (REQ-040); a refusal for want of the right named (REQ-044). No id is drawn but in a link or a hidden field. The words
+    are `server/views/trendsWords.ts`'s. No script, no handler, no inline style. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/checkboxes.njk" import checkboxes %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/select.njk" import select %}
+{% from "ui/textField.njk" import textField %}
+{% from "reports-parts.njk" import trendFigures %}
+{% block content %}
+{% if view.kind == "list" %}
+<h1>{{ words.title }}</h1>
+{% include "reports-nav.njk" %}
+{% if view.done %}<p role="status">{{ view.done }}</p>
+{% endif %}<h2>{{ words.saved }}</h2>
+{% if view.trends.length > 0 %}<ul class="trends__saved">
+{% for t in view.trends %}<li><a href="{{ t.href }}">{{ t.title }}</a>{% if t.outside %} <span class="trends__tag">{{ words.outsideTag }}</span>{% endif %}</li>
+{% endfor %}</ul>
+<p><a href="{{ view.newHref }}">{{ build.newTrend }}</a></p>
+{% else %}{{ emptyState({ text: words.noTrends, next: { text: words.buildOne, href: view.newHref } }) }}
+{% endif %}
+{% elif view.kind == "build" %}
+{% if view.errors.length > 0 %}{{ errorSummary({ title: words.errorTitle, errors: view.errors }) }}
+{% endif %}<h1>{{ build.newTrend }}</h1>
+{% if view.limit %}<p role="alert">{{ view.limit }}</p>
+<p>{{ view.limitWay }}</p>
+{% endif %}{% if view.trend %}{% set shown = view.trend %}<h2>{{ shown.title }}</h2>
+<p>{{ shown.sentence }}</p>
+<p>{{ shown.period }}</p>
+<p class="pack__marking">{{ shown.marking }}</p>
+{{ trendFigures(shown, "trend-chart") }}
+{% endif %}{% set err = view.errorAt or {} %}{% if view.step == 1 %}<form method="get" action="{{ view.path }}" novalidate>
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="new" value="1">
+<input type="hidden" name="next" value="1">
+<h2>{{ build.whatToCount }}</h2>
+{{ textField({ id: "trend-title", name: "title", label: build.title, value: view.title, error: err["trend-title"] or false, attributes: { maxlength: "120" } }) }}
+{% set sources = [] %}{% for o in view.sources %}{% set sources = (sources.push({ value: o.value, text: o.label, checked: o.checked }), sources) %}{% endfor %}
+{{ radios({ id: "source", name: "source", legend: build.source, items: sources, error: err["source"] or false }) }}
+{% set types = [] %}{% for t in view.types %}{% set types = (types.push({ value: t.value, text: t.label, checked: t.checked }), types) %}{% endfor %}
+{{ checkboxes({ id: "types", name: "types", legend: build.types, items: types, error: err["types"] or false }) }}
+{{ button({ text: build.next }) }}
+</form>
+{% else %}<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+{% for c in view.carried %}<input type="hidden" name="{{ c[0] }}" value="{{ c[1] }}">
+{% endfor %}<h2>{{ build.how }}</h2>
+{% set measures = [] %}{% for o in view.measures %}{% set measures = (measures.push({ value: o.value, text: o.label, checked: o.checked }), measures) %}{% endfor %}
+{{ radios({ id: "measure", name: "measure", legend: build.measure, items: measures, error: err["measure"] or false }) }}
+{% if view.numbers.length > 0 %}{% set numbers = [] %}{% for o in view.numbers %}{% set numbers = (numbers.push({ value: o.value, text: o.label, checked: o.checked }), numbers) %}{% endfor %}
+{{ radios({ id: "measure-field", name: "measure_field", legend: build.measureField, items: numbers, error: err["measure-field"] or false }) }}
+{% endif %}{% set intervals = [] %}{% for o in view.intervals %}{% set intervals = (intervals.push({ value: o.value, text: o.label, checked: o.checked }), intervals) %}{% endfor %}
+{{ radios({ id: "interval", name: "interval", legend: build.interval, items: intervals, error: err["interval"] or false }) }}
+{{ textField({ id: "trend-weeks", name: "weeks", label: build.weeks, value: view.weeks, width: "short", numeric: true, error: err["trend-weeks"] or false }) }}
+{% set groups = [] %}{% for o in view.groups %}{% set groups = (groups.push({ value: o.value, text: o.label, checked: o.checked }), groups) %}{% endfor %}
+{{ radios({ id: "group-by", name: "group_by", legend: build.groupBy, items: groups, error: err["group-by"] or false }) }}
+<h3>{{ build.filters }}</h3>
+{% for f in view.filters %}{% set fieldWords = build.filterName + " " + f.n + ": " + build.filterField %}
+{% if f.options.length < 7 %}{% set fields = [] %}{% for o in f.options %}{% set fields = (fields.push({ value: o.value, text: o.label, checked: o.selected }), fields) %}{% endfor %}
+{{ radios({ id: "filter-field-" + f.n, name: "filter_field_" + f.n, legend: fieldWords, items: fields, inline: true, error: err["filter-field-" + f.n] or false }) }}
+{% else %}{% set fields = [] %}{% for o in f.options %}{% set fields = (fields.push({ value: o.value, text: o.label, selected: o.selected }), fields) %}{% endfor %}
+{{ select({ id: "filter-field-" + f.n, name: "filter_field_" + f.n, label: fieldWords, items: fields, error: err["filter-field-" + f.n] or false }) }}
+{% endif %}{{ textField({ id: "filter-value-" + f.n, name: "filter_value_" + f.n, label: build.filterName + " " + f.n + ": " + build.filterValue, value: f.value, error: err["filter-value-" + f.n] or false, attributes: { maxlength: "200" } }) }}
+{% endfor %}
+{{ button({ text: build.preview, kind: "secondary", name: "action", value: "preview" }) }}
+{{ button({ text: build.save, name: "action", value: "save" }) }}
+</form>
+{% endif %}<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% elif view.kind == "trend" %}
+{% set shown = view.trend %}
+<h1>{{ shown.title }}</h1>
+{% include "reports-nav.njk" %}
+{% if view.outside %}<p>{{ words.outside }}</p>
+{% endif %}<p>{{ shown.sentence }}</p>
+<p>{{ shown.period }}</p>
+<p>{{ shown.countedOn }}</p>
+<p class="pack__marking">{{ shown.marking }}</p>
+{{ trendFigures(shown, "trend-chart") }}
+{% if view.packs %}{% if view.packs.length > 0 %}<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="add">
+<input type="hidden" name="trend" value="{{ view.trendId }}">
+{% set packs = [] %}{% for p in view.packs %}{% set packs = (packs.push({ value: p.id, text: p.title, checked: p.checked }), packs) %}{% endfor %}
+{{ radios({ id: "pack", name: "pack", legend: words.pack, items: packs }) }}
+{{ button({ text: words.addToPack }) }}
+</form>
+{% else %}{{ emptyState({ text: words.noPack, next: { text: words.noPackLink, href: view.packsHref } }) }}
+{% endif %}{% endif %}
+{% if view.canDelete %}<p><a href="{{ view.deleteHref }}">{{ words.delete }}<span class="visually-hidden"> {{ shown.title }}</span></a></p>
+{% endif %}<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% elif view.kind == "confirm" %}
+<h1>{{ view.title }}</h1>
+<p>{{ view.confirm }}</p>
+<form method="post" action="{{ view.action }}" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="action" value="delete">
+<input type="hidden" name="trend" value="{{ view.trendId }}">
+{{ button({ text: words.yesDelete, kind: "warning" }) }}
+</form>
+<p><a href="{{ view.toList }}">{{ words.cancel }}</a></p>
+{% elif view.kind == "limit" %}
+<h1>{{ view.title }}</h1>
+{% include "reports-nav.njk" %}
+{% if view.outside %}<p>{{ words.outside }}</p>
+{% endif %}<p role="alert">{{ view.limit }}</p>
+<p>{{ words.limitHow }}</p>
+<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% elif view.kind == "level" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ view.level }}</p>
+<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+{% elif view.kind == "right" %}
+<h1>{{ view.title }}</h1>
+{{ problem(view.needed) }}
+{% elif view.kind == "ended" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ view.ended }}</p>
+{% else %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ words.unreadable }}</p>
+{% endif %}
+<p><a href="/">{{ words.back }}</a></p>
+{% endblock %}

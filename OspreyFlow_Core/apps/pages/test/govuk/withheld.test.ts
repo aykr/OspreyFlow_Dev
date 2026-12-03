@@ -129,12 +129,16 @@ describe("the withheld sentence", () => {
 
   it("SB14: a page whose route sends no flag never says a sentence: only the pages that read one call the macro", () => {
     // Which templates call the macro, against which page modules' readers read a `withheld` flag the page draws.
+    // 0.7.5 batch 4: the pack-neutral pages (`views/`, where pack-trends.njk moved) are read as well as the tree's own.
     const tree = join(PAGES_DIR, "tree-govuk");
-    const callers = readdirSync(tree).filter((f) => f.endsWith(".njk") && /\{\{\s*withheld\(/.test(read(tree, f)));
+    const views = join(PAGES_DIR, "views");
+    const callers = [tree, views].flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith(".njk") && /\{\{\s*withheld\(/.test(read(dir, f))));
     expect(callers).toEqual(["pack-trends.njk"]);
     // No template writes a withheld sentence of its own, outside the macro (the words are the shared package's alone).
-    for (const f of readdirSync(tree).filter((n) => n.endsWith(".njk"))) {
-      for (const sentence of SENTENCES) expect(read(tree, f), f).not.toContain(sentence);
+    for (const dir of [tree, views]) {
+      for (const f of readdirSync(dir).filter((n) => n.endsWith(".njk"))) {
+        for (const sentence of SENTENCES) expect(read(dir, f), f).not.toContain(sentence);
+      }
     }
     // The board page reads the provenance's `sources_withheld` and draws no sources, so it calls no sentence.
     expect(read(PAGES_DIR, "server", "views", "boardsWords.ts")).toMatch(/left: \[[^\]]*"sources_withheld"/);

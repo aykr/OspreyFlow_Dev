@@ -104,7 +104,8 @@ const writes = (v: Visit, from: number): string[] => v.conduit.calls.slice(from)
 
 /** The versions table: each row's cells, as words. */
 function versionsOf(html: string): string[][] {
-  const table = /<table\b[^>]*class="table pack__versions"[^>]*>([\s\S]*?)<\/table>/.exec(mainOf(html))?.[1] ?? "";
+  // 0.7.5 batch 4: the pack's table component takes no class of the page's own, so the versions' table is found by its caption.
+  const table = [...mainOf(html).matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/g)].map((m) => m[1] as string).find((t) => t.includes(PACK_PUBLISH_WORDS.versionsCaption)) ?? "";
   const body = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(table)?.[1] ?? "";
   return [...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => [...(r[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => unescaped(textOf(c[1] as string)).replace(/\s+/g, " ").trim()));
 }
@@ -219,11 +220,14 @@ describe("a pack published, withdrawn and its history (the govuk tree)", () => {
     for (const snapshot of snapshots) expect(snapshot).not.toMatch(/<form|pack-item__remove|name="action"/);
   });
 
-  it("PK55: access control, the history: a reader without the right, or with no level, gets the unknown path's page", async () => {
+  it("PK55: access control, the history: a reader with no level, or another case's pack, gets the unknown path's page; a reader without the right is told it", async () => {
+    // 0.7.5 batch 4 (REQ-044): the pack routes ask record_assessment before the case, so its refusal is the right named, never not found.
+    const refused = await (await visit("reports-reader")).get(`${packPage("pack-history")}&history=1`);
+    expect(refused.status).toBe(403);
+    expect(words(refused.text)).toContain("You need the right “Record assessment” to work on this case's packs. Ask an administrator to give you the right, then try again.");
     // Catch-up, 29 November 2026: the brief's case 9 also names a pack of another case, and each refusal is the unknown path's page
     // byte for byte (but for the session's token and the nonce), not only its words.
     for (const [reader, path] of [
-      ["reports-reader", `${packPage("pack-history")}&history=1`],
       ["outsider", `${packPage("pack-history")}&history=1`],
       ["official-editor", "/packs?case=case-moorland&pack=pack-kinds&history=1"],
     ] as [GoldenReader, string][]) {

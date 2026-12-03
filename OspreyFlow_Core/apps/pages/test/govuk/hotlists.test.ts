@@ -88,8 +88,9 @@ const mainOf = (html: string): string => (/<main\b[^>]*>([\s\S]*?)<\/main>/.exec
 const words = (html: string): string => unescaped(textOf(mainOf(html))).replace(/\s+/g, " ").trim();
 const plain = (fragment: string): string => unescaped(textOf(fragment)).replace(/\s+/g, " ").trim();
 const sameFor = (csrf: string, html: string): string => html.split(csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
+// Batch 4 (0.7.5): the pack's table, found by its caption; its rows and body carry the pack's classes.
 const hotlistsOf = (html: string): string[][] =>
-  [...((/<table class="table watches__hotlists">[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/.exec(mainOf(html))?.[1] as string | undefined) ?? "").matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((r) =>
+  [...((new RegExp("<caption\\b[^>]*>\\s*Your hotlists\\s*<\\/caption>[\\s\\S]*?<tbody\\b[^>]*>([\\s\\S]*?)<\\/tbody>").exec(mainOf(html))?.[1] as string | undefined) ?? "").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((r) =>
     [...(r[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].slice(0, 4).map((c) => plain((c[1] as string).replace(/<form[\s\S]*?<\/form>/g, ""))),
   );
 const writesOf = (v: Visit): { method: string; url: string; json: unknown }[] =>
@@ -110,11 +111,15 @@ describe("hotlists on the GOV.UK watches page", () => {
     const v = await visit();
     await v.get(PAGE);
     const res = await v.post({ ...NEW, audience: "team" });
-    expect(res.headers["location"]).toBe(`${PAGE}&done=hotlist`);
+    // Batch 4, REQ-026: the new hotlist's id goes back with the page, so its row is pointed out.
+    expect((res.headers["location"] as string).startsWith(`${PAGE}&done=hotlist&added=`)).toBe(true);
+    expect(res.headers["location"]).toMatch(/&added=[A-Za-z0-9._-]+$/);
     expect(writesOf(v)).toEqual([{ method: "POST", url: HOTLISTS, json: { identifier: "07700 900111", review_date: "2027-03-01", audience: "team" } }]);
     const after = await v.get(res.headers["location"] as string);
-    expect(words(after.text)).toContain("The hotlist is kept. Its alerts reach whom you chose.");
-    expect(hotlistsOf(after.text).map((r) => r[0])).toContain("07700 900111");
+    // Batch 4, REQ-026: the number named.
+    expect(words(after.text)).toContain("07700 900111 is on your hotlists. Its alerts reach whom you chose.");
+    // Batch 4, REQ-026: the new row is the one marked "Just added".
+    expect(hotlistsOf(after.text).map((r) => r[0])).toContain("07700 900111 Just added");
   });
 
   it("WH14: where the deployment fixes the audience, no audience field is drawn and none is sent", async () => {
@@ -123,7 +128,9 @@ describe("hotlists on the GOV.UK watches page", () => {
     expect(mainOf(page.text)).not.toContain('name="audience"');
     expect(words(page.text)).toContain("This deployment fixes who a hotlist's alerts reach.");
     const res = await v.post(NEW);
-    expect(res.headers["location"]).toBe(`${PAGE}&done=hotlist`);
+    // Batch 4, REQ-026: the new hotlist's id goes back with the page, so its row is pointed out.
+    expect((res.headers["location"] as string).startsWith(`${PAGE}&done=hotlist&added=`)).toBe(true);
+    expect(res.headers["location"]).toMatch(/&added=[A-Za-z0-9._-]+$/);
     expect(writesOf(v)).toEqual([{ method: "POST", url: HOTLISTS, json: { identifier: "07700 900111", review_date: "2027-03-01" } }]);
   });
 
@@ -187,10 +194,12 @@ describe("hotlists on the GOV.UK watches page", () => {
     expect(res.text).not.toContain("hotlist_not_found");
   });
 
-  it("WH20: access control: without keep_watches, the unknown path's page", async () => {
+  it("WH20: access control: without keep_watches, the right is named and no hotlist form is drawn (batch 4, REQ-044; was the unknown path's page)", async () => {
     const v = await visit("watch-no-right");
     const res = await v.get(PAGE);
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
+    expect(res.text).toContain("You need the right");
+    expect(res.text).not.toContain('name="identifier"');
   });
 
   it("WH21: a write without the anti-forgery token is refused, and nothing is sent", async () => {

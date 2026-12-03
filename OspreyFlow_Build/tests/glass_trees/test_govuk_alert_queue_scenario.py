@@ -62,7 +62,7 @@ PAGE_TEST = PAGES / "test" / "govuk" / "alert-queue.test.ts"
 #: RM1f: the filters' own page test, which AQ12 onward name.
 FILTERS_TEST = PAGES / "test" / "govuk" / "alert-queue-filters.test.ts"
 KEYBOARD_TEST = PAGES / "test" / "govuk" / "keyboard" / "alert-queue.spec.ts"
-TEMPLATE = PAGES / "tree-govuk" / "alert-queue.njk"
+TEMPLATE = PAGES / "views" / "alert-queue.njk"  # batch 4 (0.7.5): moved to the pack's components
 PAGE_SOURCES = {
     "server/alertQueue.ts": PAGES / "server" / "alertQueue.ts",
     "server/views/alertQueueWords.ts": PAGES / "server" / "views" / "alertQueueWords.ts",
@@ -360,7 +360,7 @@ def source_problems(data: dict[str, Any]) -> list[str]:
                 found.append(f"{name} names {field}: the page draws what an alert says, never what it rests on")
     template = data["template"]
     if not template:
-        found.append("tree-govuk/alert-queue.njk is not a file")
+        found.append("views/alert-queue.njk is not a file")
     code = re.sub(r"\{#.*?#\}", "", template, flags=re.S)
     for count in TEMPLATE_COUNTS:
         if count in code:
@@ -580,8 +580,9 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ("rows sorted by the page", _append("sources", WORDS, "const ordered = rows.sort((a, b) => a.when.localeCompare(b.when));"), source_problems, "sort"),
     ("an alert's evidence named in the words", _append("sources", WORDS, "const cited = alert.citations;"), source_problems, "citations"),
     ("an alert's nodes named in the page", _append("sources", QUEUE, "const nodes = alert.referent_node_ids;"), source_problems, "referent_node_ids"),
-    ("a count in the template", _replace("template", "<table", "<p>{{ rows|length }} alerts</p><table"), source_problems, "count of its own"),
-    ("a form that is not the sign-out", _replace("template", "<table", '<form method="post" action="/alert-queue/close"><table'), source_problems, "not the sign-out"),
+    # Batch 4 (0.7.5): the template draws the pack's table, so the plants anchor on its call.
+    ("a count in the template", _replace("template", "{{ table(", "<p>{{ rows|length }} alerts</p>{{ table("), source_problems, "count of its own"),
+    ("a form that is not the sign-out", _replace("template", "{{ table(", '<form method="post" action="/alert-queue/close">{{ table('), source_problems, "not the sign-out"),
     ("a source that is not there", lambda d: d["sources"].update({QUEUE: ""}), source_problems, "is not a file"),
     ("a keyboard case that uses the pointer", _replace("keyboard_test", "tabOrder", "tabOrder(); await page.getByRole('link').click()"), keyboard_problems, "pointer"),
     ("a keyboard case that does not read the tab order", lambda d: d.update({"keyboard_test": "// nothing"}), keyboard_problems, "tab order"),

@@ -97,7 +97,8 @@ const links = (html: string): { href: string; text: string }[] =>
 function drawn(html: string): { heights: number[]; figures: number[] } {
   const main = mainOf(html);
   const heights = [...main.matchAll(/<rect class="pack-trend__bar"[^>]*height="([^"]+)"/g)].map((m) => Number(m[1]));
-  const figures = [...((/<tbody>([\s\S]*?)<\/tbody>/.exec(main)?.[1] as string | undefined) ?? "").matchAll(/<td>([^<]*)<\/td>/g)].map((m) => Number((m[1] as string).replace(/,/g, "")));
+  // 0.7.5 batch 4: the pack's table component puts its classes on each part.
+  const figures = [...((/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(main)?.[1] as string | undefined) ?? "").matchAll(/<td\b[^>]*>([^<]*)<\/td>/g)].map((m) => Number((m[1] as string).replace(/,/g, "")));
   return { heights, figures };
 }
 
@@ -193,10 +194,14 @@ describe("Trends on the GOV.UK tree", () => {
     expect(words(official.text)).not.toContain("SECRET");
   });
 
-  it("TB10: access control: no run_analysis, no level, another case's trend or a trend not there: one page, the unknown path's, byte for byte", async () => {
+  it("TB10: access control: no level, another case's trend or a trend not there: one page, the unknown path's, byte for byte; no run_analysis, the right named", async () => {
+    // 0.7.5 batch 4 (REQ-044): the trend routes ask run_analysis before the case, so the refusal is the right named, never not found.
+    for (const path of [PAGE, trendPage("trend-ferry")]) {
+      const refused = await (await as("trend-reports-reader")).get(path);
+      expect(refused.status, path).toBe(403);
+      expect(words(refused.text), path).toContain("You need the right “Run analysis” to see and build this case's trends. Ask an administrator to give you the right, then try again.");
+    }
     const cases: [string, string][] = [
-      ["trend-reports-reader", PAGE],
-      ["trend-reports-reader", trendPage("trend-ferry")],
       ["trend-outsider", PAGE],
       ["trend-outsider", trendPage("trend-ferry")],
       ["trend-official", trendPage("trend-that-is-not-there")],

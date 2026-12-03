@@ -40,7 +40,9 @@ const TAB_ORDER = [
   // GR6a1: the Published place, for the Reports Viewer, once its page is served.
   "a: Published",
   "a: Data feeds",
-  "select: Every rule Rapid movement Structuring",
+  "a: Dashboards", // merged with the dashboards builder
+  // 0.7.5 batch 4 (REQ-006): three rule groups and Every rule are radios, one stop for the group (the chosen one).
+  "input: ",
   "button: Show",
   "a: Last 4 weeks",
   "a: Last 26 weeks",
@@ -117,12 +119,14 @@ test.describe("the alert monitoring page with scripts", () => {
     });
   });
 
-  test("AK4: the rule filter by keyboard: a rule chosen in the select, then Enter on Show, opens the page for that rule", async ({ page }) => {
+  test("AK4: the rule filter by keyboard: a rule chosen among the radios, then Enter on Show, opens the page for that rule", async ({ page }) => {
     await withPage(async (base) => {
       await page.goto(`${base}/session/sign-in`);
       await page.goto(`${base}/reports?case=${CASE}`);
-      await page.getByRole("combobox", { name: "Rule" }).focus();
-      await page.keyboard.type("Structuring");
+      // 0.7.5 batch 4 (REQ-006): under seven choices the filter is radios; Space chooses one, Tab leaves the group.
+      await page.getByRole("radio", { name: "Structuring" }).focus();
+      await page.keyboard.press("Space");
+      await expect(page.getByRole("radio", { name: "Structuring" })).toBeChecked();
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Show" })).toBeFocused();
       await page.keyboard.press("Enter");

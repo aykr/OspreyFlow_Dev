@@ -27,15 +27,30 @@ const WING = "case-wing";
 const rows = goldenOf("alert-queue-route", "wing", "official-analyst", "").body as { alert: { id: string }; summary: string }[];
 const cases = goldenOf("case-list-route", "cases", "official-analyst", "").body as { id: string; name: string }[];
 
-/** RM1f: the filter form's stops, in React's order, each named as the browser names a focused field (a select by its options' words). */
-const FILTER_STOPS = [
-  "select: All, suppressed includedMineMy teams'Unassigned",
-  "input: ",
-  "select: Open, claimed and closingClosedAll",
-  "select: Every kindRulesHotlistsWatched patternsRaised by an analystDrawn items",
-  "select: AnyHighMediumLow",
-  "button: Filter",
-];
+/** RM1f: the filter form's stops, in React's order. Batch 4 (0.7.5): the four choices are radios (REQ-006), one stop each group (the
+ * browser's own: Tab reaches the group's checked radio), each named by its field's name (`stops` below). */
+const FILTER_STOPS = ["input: show", "input: older_than_days", "input: status", "input: kind", "input: severity", "button: Filter"];
+/** Batch 4: Rules and alerts' places, after the heading (the F1 look's finding 2). */
+const PLACE_STOPS = ["a: What raises alerts", "a: Watches and hotlists", "a: Reports"];
+
+/** Tab through the page once: each stop as `tag: words`, a field as `input: <its name>` (the help server's `tabOrder` names every field
+ * "input: " and so stops at the second). */
+async function stops(page: Page): Promise<string[]> {
+  const seen: string[] = [];
+  for (let i = 0; i < 60; i += 1) {
+    await page.keyboard.press("Tab");
+    const name = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return "(page)";
+      const tag = el.tagName.toLowerCase();
+      if (tag === "input" || tag === "select" || tag === "textarea") return `input: ${el.getAttribute("name") ?? ""}`;
+      return `${tag}: ${(el.getAttribute("aria-label") ?? el.textContent ?? "").replace(/\s+/g, " ").trim()}`;
+    });
+    if (name === "(page)" || seen.includes(name)) break;
+    seen.push(name);
+  }
+  return seen;
+}
 
 async function withService(run: (service: Govuk, conduit: GoldenConduit) => Promise<void>, reader = "official-analyst"): Promise<void> {
   const conduit = await goldenConduit(ROUTES, Object.fromEntries(goldenReaders(ROUTES).map((r, n) => [r, `tok-keyboard-${n}-${r}`])));
@@ -59,7 +74,7 @@ test.describe("the alert queue page with scripts", () => {
       await openQueue(page, s.base, `/alert-queue?case=${WING}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alert queue");
       await expect(page.getByRole("row")).toHaveCount(rows.length + 1); // the header row and each alert the route sent
-      expect(await tabOrder(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...FILTER_STOPS, ...rows.map((row) => `a: ${row.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+      expect(await stops(page)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...PLACE_STOPS, ...FILTER_STOPS, ...rows.map((row) => `a: ${row.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     });
   });
 
@@ -88,7 +103,7 @@ test.describe("the alert queue page with scripts", () => {
     });
   });
 
-  test("QK3: the skip link takes focus to the main landmark, and the next Tab is the first field inside it (RM1f: Whose alerts)", async ({ page }) => {
+  test("QK3: the skip link takes focus to the main landmark, and the next Tab is the first stop inside it (batch 4: the places' first link)", async ({ page }) => {
     await withService(async (s) => {
       await openQueue(page, s.base, `/alert-queue?case=${WING}`);
       await page.keyboard.press("Tab");
@@ -96,7 +111,7 @@ test.describe("the alert queue page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("main")).toBeFocused();
       await page.keyboard.press("Tab");
-      await expect(page.getByLabel("Whose alerts")).toBeFocused();
+      await expect(page.getByRole("link", { name: "What raises alerts" })).toBeFocused();
     });
   });
 });
@@ -107,13 +122,14 @@ test.describe("the alert queue's filters by keyboard (RM1f)", () => {
   test("QK5: Whose alerts chosen by keyboard alone, and Enter on Filter reads the queue for it", async ({ page }) => {
     await withService(async (s, conduit) => {
       await openQueue(page, s.base, "/alert-queue?case=case-filters");
-      await page.getByLabel("Whose alerts").focus();
+      // Batch 4: a radio group; the arrow key moves to, and chooses, the next choice, as a browser's radios do.
+      await page.getByRole("group", { name: "Whose alerts" }).getByRole("radio", { checked: true }).focus();
       await page.keyboard.press("ArrowDown");
       await page.getByRole("button", { name: "Filter" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(/[?&]show=mine(&|$)/);
       await expect(page.getByRole("link", { name: (filtered[0] as { summary: string }).summary })).toBeVisible();
-      await expect(page.getByLabel("Whose alerts")).toHaveValue("mine");
+      await expect(page.getByRole("group", { name: "Whose alerts" }).getByRole("radio", { name: "Mine" })).toBeChecked();
       expect(conduit.misses.map((m) => `${m.method} ${m.url}`)).toEqual([]);
     }, "filter-official");
   });
@@ -125,7 +141,9 @@ test.describe("the alert queue's filters by keyboard (RM1f)", () => {
       await page.getByLabel("Older than, in days").focus();
       await page.keyboard.type("4000");
       await page.keyboard.press("Enter");
-      await expect(page.getByText("Older than, in days, is a whole number from 1 to 3,650")).toBeVisible();
+      // Batch 4 (REQ-008): the message in the error summary, as a link to the field, and at the field itself.
+      await expect(page.getByRole("link", { name: "Older than, in days, is a whole number from 1 to 3,650" })).toBeVisible();
+      await expect(page.locator("#filter-older_than_days-error")).toContainText("Older than, in days, is a whole number from 1 to 3,650");
       expect(conduit.calls.slice(before).filter((c) => /alert-queue/.test(c.url))).toEqual([]);
     }, "filter-official");
   });
@@ -138,7 +156,7 @@ test.describe("the alert queue's filters with scripts switched off (RM1f)", () =
   test("QK7: Show which alerts set to Closed by the plain GET form, and the route's closed rows drawn", async ({ page }) => {
     await withService(async (s, conduit) => {
       await openQueue(page, s.base, "/alert-queue?case=case-filters");
-      await page.getByLabel("Show which alerts").selectOption("closed");
+      await page.getByRole("group", { name: "Show which alerts" }).getByRole("radio", { name: "Closed" }).check();
       await page.getByRole("button", { name: "Filter" }).press("Enter");
       await expect(page).toHaveURL(/[?&]status=closed(&|$)/);
       await expect(page.getByRole("link", { name: (closed[0] as { summary: string }).summary })).toBeVisible();

@@ -147,11 +147,11 @@ function poleProblems(html: string, pole: Pole): string[] {
   const section = sectionOf(html, "POLE summary");
   if (section === "") return ["the page has no POLE summary"];
   const otherTotal = pole.other.reduce((n, t) => n + t.count, 0);
-  const expected = [...pole.classes.map((c) => [CLASS_NAMES[c.pole_class] ?? c.pole_class, NUMBER.format(c.total)]), ...(pole.other.length > 0 ? [["Other (not in this ontology)", NUMBER.format(otherTotal)]] : [])];
+  const expected = [...pole.classes.map((c) => [CLASS_NAMES[c.pole_class] ?? c.pole_class, NUMBER.format(c.total)]), ...(pole.other.length > 0 ? [["Other (not in this domain model)", NUMBER.format(otherTotal)]] : [])];
   const [classes, types] = tablesOf(section);
   if (JSON.stringify(classes?.rows) !== JSON.stringify(expected)) found.push(`the classes are ${JSON.stringify(classes?.rows)}, not the route's ${JSON.stringify(expected)}, in its order`);
   if (JSON.stringify(barsOf(section)) !== JSON.stringify(expected)) found.push("the chart's bars are not the classes' table");
-  const typeRows = [...pole.classes.flatMap((c) => c.types.map((t) => [t.entity_type, CLASS_NAMES[c.pole_class] ?? c.pole_class, NUMBER.format(t.count)])), ...pole.other.map((t) => [t.entity_type, "Other (not in this ontology)", NUMBER.format(t.count)])];
+  const typeRows = [...pole.classes.flatMap((c) => c.types.map((t) => [t.entity_type, CLASS_NAMES[c.pole_class] ?? c.pole_class, NUMBER.format(t.count)])), ...pole.other.map((t) => [t.entity_type, "Other (not in this domain model)", NUMBER.format(t.count)])];
   if (JSON.stringify(types?.rows) !== JSON.stringify(typeRows)) found.push(`the types are ${JSON.stringify(types?.rows)}, not the route's`);
   const text = textOf(section);
   if (!text.includes(`Links: ${NUMBER.format(pole.links)}`)) found.push("the links are not said");
@@ -176,7 +176,7 @@ function kycProblems(html: string, kyc: Kyc): string[] {
 }
 
 const placesOf = (html: string): string[] =>
-  [...(/<nav aria-label="Reports"[^>]*>([\s\S]*?)<\/nav>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<(a|strong)\b([^>]*)>([^<]*)<\/\1>/g)].map((m) => `${m[1] === "a" ? (attr(m[2] as string, "href") ?? "") : "current"} ${m[3] as string}`);
+  [...(/<nav aria-label="Reports places"[^>]*>([\s\S]*?)<\/nav>/.exec(mainOf(html))?.[1] ?? "").matchAll(/<(a|strong)\b([^>]*)>([^<]*)<\/\1>/g)].map((m) => `${m[1] === "a" ? (attr(m[2] as string, "href") ?? "") : "current"} ${m[3] as string}`);
 
 const DOWNLOAD = "Download the figures (CSV)";
 const downloadHref = (html: string): string | undefined => {
@@ -298,7 +298,7 @@ describe("the CSV download (the govuk tree)", () => {
     expect((await v.get(downloadHref(page) as string)).headers["content-disposition"]).toBe('attachment; filename="case-report-12-weeks.csv"');
   });
 
-  it("AM16: a reader without read_reports_feed is given no link, and following it by hand is the one 404 page, nothing of the Conduit's (rule 4)", async () => {
+  it("AM16: a reader without read_report_feed is given no link, and following it by hand is told the right by name (REQ-044, R25), nothing of the Conduit's", async () => {
     const v = await visit("analyst");
     const page = (await v.get(`/reports?case=${MAIN}`)).text;
     expect(downloadHref(page)).toBeUndefined();
@@ -306,9 +306,10 @@ describe("the CSV download (the govuk tree)", () => {
     const refused = goldenOf("report-feed", "main", "analyst", "format=csv&weeks=12");
     expect(refused.status).toBe(403);
     const res = await v.get(`/reports?case=${MAIN}&weeks=12&format=csv`);
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
     expect(res.headers["content-disposition"]).toBeUndefined();
-    expect(words(res.text)).toContain("This case is not one you can open.");
+    expect(words(res.text)).toContain("You need the right “Read report feed”");
+    expect(words(res.text)).not.toContain("This case is not one you can open.");
     expect(res.text).not.toMatch(/right_required|read_report_feed|section,label/);
   });
 
@@ -324,16 +325,15 @@ describe("the CSV download (the govuk tree)", () => {
     }
   });
 
-  it("AM16: every refused download is the figures page's own 404, byte for byte but for the session's token and the nonce (rule 4, AM6)", async () => {
+  it("AM16: every download refused for the case is the figures page's own 404, byte for byte but for the session's token and the nonce (rule 4, AM6)", async () => {
     // Catch-up, 29 November 2026: AM16 held the refusals to the 404 page's words; AM6 holds the figures page's refusals to one page.
+    // The owner's ruling R25 (3 December 2026): a refusal for the right is said with the right named (the case above), so it is not here.
     const asEditor = await visit("official-editor");
-    const asAnalyst = await visit("analyst", { conduit: asEditor.conduit });
     const asOutsider = await visit("outsider", { conduit: asEditor.conduit });
     const sameFor = (html: string, csrf: string): string => html.split(csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
     const theOne404 = await asEditor.get(`/reports?case=${MISSING}`);
     expect(theOne404.status).toBe(404);
     const refused = [
-      { who: asAnalyst, res: await asAnalyst.get(`/reports?case=${MAIN}&weeks=12&format=csv`) },
       { who: asOutsider, res: await asOutsider.get(`/reports?case=${MAIN}&weeks=12&format=csv`) },
       { who: asEditor, res: await asEditor.get(`/reports?case=${MISSING}&weeks=12&format=csv`) },
     ];
@@ -441,12 +441,13 @@ describe("each check of GR3c is red against the real page with one thing changed
     const v = await visit("official-editor");
     const html = (await v.get(`/reports?case=${CARDS}`)).text;
     const pole = bodyOf("cards", "official-editor")["pole"] as Pole;
-    const person = /<tr><th scope="row">Person<\/th><td>12<\/td><\/tr>/;
-    const object = /<tr><th scope="row">Object<\/th><td>11<\/td><\/tr>/;
+    // 0.7.5 batch 4: the plants follow the pack's table, its classes and its line breaks between cells.
+    const person = /<tr\b[^>]*>\s*<th scope="row"[^>]*>Person<\/th>\s*<td\b[^>]*>12<\/td>\s*<\/tr>/;
+    const object = /<tr\b[^>]*>\s*<th scope="row"[^>]*>Object<\/th>\s*<td\b[^>]*>11<\/td>\s*<\/tr>/;
     expect(person.test(html) && object.test(html)).toBe(true);
     const sorted = html.replace(person, "@@").replace(object, '<tr><th scope="row">Person</th><td>12</td></tr>').replace("@@", '<tr><th scope="row">Object</th><td>11</td></tr>');
     expect(poleProblems(sorted, pole).join()).toMatch(/not the route's/);
-    expect(poleProblems(html.replace(/<tr><th scope="row">Informant<\/th>[\s\S]*?<\/tr>/, ""), pole).join()).toMatch(/the types are/);
+    expect(poleProblems(html.replace(/<tr\b[^>]*>\s*<th scope="row"[^>]*>Informant<\/th>[\s\S]*?<\/tr>/, ""), pole).join()).toMatch(/the types are/);
     expect(poleProblems(html.replace(/counted at [^;]*;/, "counted;"), pole).join()).toMatch(/day the records were counted/);
   });
 
@@ -459,7 +460,7 @@ describe("each check of GR3c is red against the real page with one thing changed
   it("AM17: the places check is red for a fixed list of five links", async () => {
     const v = await visit("official-editor");
     const html = (await v.get(`/reports?case=${MAIN}`)).text;
-    const fixed = html.replace(/(<nav aria-label="Reports"[^>]*>[\s\S]*?)<\/ul>/, `$1<li><a href="/reports/trends?case=${MAIN}">Trends</a></li></ul>`);
+    const fixed = html.replace(/(<nav aria-label="Reports places"[^>]*>[\s\S]*?)<\/ul>/, `$1<li><a href="/reports/trends?case=${MAIN}">Trends</a></li></ul>`);
     expect(placesOf(fixed)).not.toEqual(["current Figures"]);
   });
 });

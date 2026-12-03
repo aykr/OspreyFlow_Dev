@@ -203,7 +203,10 @@ _DEMO_ADMIN_ATTRIBUTES = {
     **_DEMO_ANALYST_ATTRIBUTES,
     # Written out since ADR-113 slimmed the analyst: the admin keeps the Analyst and Data Engineer
     # roles it held, so one login still opens every surface.
-    "roles": [ADMIN_ROLE, "analyst", "data_engineer"],
+    # 0.7.5 batch 4 (the owner's brief of 2 December 2026; ADR-051 Amendment 5, drafted): and Rule
+    # author, so the demo has someone who may write a rule. The admin is already every demo case's
+    # Author, the rules editor's case level; the analyst stays Analyst only (ADR-113 decision 8).
+    "roles": [ADMIN_ROLE, "analyst", "data_engineer", "rule_author"],
 }
 
 

@@ -210,6 +210,8 @@ const trendsPage = (w: World, caseId?: string, packId?: string) => getAs(w, addr
 const calls = (c: PacksConduit): string[] => c.calls.map((call) => `${call.method} ${call.url}`);
 const DRAFT_CALL = `GET /v1/investigations/${CASE}/packs/pack-estuary`;
 const PUBLISHED_CALL = `GET /v1/investigations/${CASE}/packs/pack-estuary/published`;
+/** 0.7.5 batch 4: a drawn page reads the person's rights once for the Reports places (presentation, never a gate). */
+const RIGHTS_CALL = "GET /v1/me/rights";
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
@@ -397,7 +399,7 @@ const leakProblems = (html: string): string[] => NEVER.filter((said) => textOf(m
 
 // ------------------------------------------------------------------------------------------------ the sources
 
-const SOURCES = ["server/packTrends.ts", "server/views/packTrendsWords.ts", "tree-govuk/pack-trends.njk"];
+const SOURCES = ["server/packTrends.ts", "server/views/packTrendsWords.ts", "views/pack-trends.njk"];
 const sourcesOfThePage = (): { name: string; text: string }[] => SOURCES.map((name) => ({ name, text: read(PAGES_DIR, name) }));
 const withoutComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$|\{#[\s\S]*?#\}/gm, "");
 const AMERICAN = /\b(?:color|colors|organization|organizations|center|centers|authorize|authorized|behavior|license|licenses|analyze|favorite|catalog)\b/i;
@@ -779,13 +781,16 @@ describe("trends shown together (the govuk tree)", () => {
     expect(markingProblems(page.replace(anchor, `${anchor}<p>Marked SECRET</p>`))).toEqual(["the page names a marking (SECRET) that no trend it draws carries"]);
   });
 
-  it("TS4: a reader with neither right, or with the reports right for a pack never published, gets the page of a path nothing serves", async () => {
+  it("TS4: a reader with neither right is told the right to read reports; the reports right for a pack never published gets the page of a path nothing serves", async () => {
+    // 0.7.5 batch 4 (REQ-044): the published version's route asks read_reports before the case, so a reader with neither right is told it
+    // by name and to ask an administrator, never the page of a path nothing serves; it says nothing of the case or the pack.
     for (const rights of [[], ["run_analysis"], ["create_case", "export"]]) {
       const w = await world({ rights });
       const refused = await trendsPage(w);
-      expect(refused.status, rights.join()).toBe(404);
-      expect(refusalProblems(refused, await getAs(w, NOWHERE)), rights.join()).toEqual([]);
+      expect(refused.status, rights.join()).toBe(403);
+      expect(textOf(mainOf(refused.text)), rights.join()).toContain("You need the right “Read reports” to read this pack. Ask an administrator to give you the right, then try again.");
       expect(leakProblems(refused.text)).toEqual([]);
+      expect(refused.text).not.toContain("Harbour meetings");
       expect(calls(w.conduit), rights.join()).toEqual([DRAFT_CALL, PUBLISHED_CALL]);
     }
     const unpublished = await world({ rights: [READ_REPORTS] });
@@ -810,7 +815,6 @@ describe("trends shown together (the govuk tree)", () => {
       ["a pack that does not exist", address(CASE, "pack-nowhere")],
       ["a case that does not exist", address("case-nowhere")],
       ["no case", `${PATH}?pack=pack-estuary`],
-      ["no pack", `${PATH}?case=${CASE}`],
       ["neither", PATH],
       ["two cases", `${PATH}?case=${CASE}&case=${OTHER_CASE}&pack=pack-estuary`],
     ] as const) {
@@ -822,11 +826,17 @@ describe("trends shown together (the govuk tree)", () => {
     // The pack is there, in the hidden case, for someone who holds a level in it: the same address answers.
     const member = await world({ packs: [pack({ case_id: HIDDEN_CASE })], cases: { [HIDDEN_CASE]: "viewer" } });
     expect((await getAs(member, address(HIDDEN_CASE))).status).toBe(200);
-    // An address with no case or no pack asks the Conduit nothing.
+    // An address with no case or no pack asks the Conduit nothing (the frame's own reads aside, on the page that asks for a pack).
     const bare = await world();
     await getAs(bare, `${PATH}?pack=pack-estuary`);
     await getAs(bare, PATH);
     expect(bare.conduit.calls).toEqual([]);
+    // 0.7.5 batch 4 (the F1 look's 404): a case and no pack says the page shows one pack's trends, and links to the case's packs.
+    const choose = await getAs(bare, `${PATH}?case=${CASE}`);
+    expect(choose.status).toBe(200);
+    expect(textOf(mainOf(choose.text))).toContain("Choose a pack from the case's packs");
+    expect(mainOf(choose.text)).toContain(`href="/packs?case=${CASE}"`);
+    expect(calls(bare.conduit).filter((c) => !(FRAME_READS as readonly string[]).includes(c))).toEqual([]);
   });
 
   it("TS6: no answer or a 5xx is 'could not be read', with no part of a chart or table; a 401 says to sign in again", async () => {
@@ -897,14 +907,14 @@ describe("trends shown together (the govuk tree)", () => {
     const working = await trendsPage(editor);
     expect(trendsOf(working.text).map((t) => t.title)).toEqual(["Harbour meetings", "Ferry crossings", "Toll payments"]);
     expect(textOf(mainOf(working.text))).toContain("The working pack, as it stands now.");
-    expect(calls(editor.conduit)).toEqual([DRAFT_CALL, ...FRAME_READS]);
+    expect(calls(editor.conduit)).toEqual([DRAFT_CALL, RIGHTS_CALL, ...FRAME_READS]);
     const reader = await world({ packs: [published], rights: [READ_REPORTS] });
     const version = await trendsPage(reader);
     expect(version.status).toBe(200);
     expect(trendsOf(version.text).map((t) => t.title)).toEqual(["Toll payments", "Harbour meetings"]);
     expect(textOf(mainOf(version.text))).toContain("Published version 2, on 3 November 2026.");
     expect(textOf(mainOf(version.text))).not.toContain("The working pack");
-    expect(calls(reader.conduit)).toEqual([DRAFT_CALL, PUBLISHED_CALL, ...FRAME_READS]);
+    expect(calls(reader.conduit)).toEqual([DRAFT_CALL, PUBLISHED_CALL, RIGHTS_CALL, ...FRAME_READS]);
     // A published version's withheld item is said the same way.
     const hiddenThere = await trendsPage(await world({ packs: [published], rights: [READ_REPORTS], hide: ["item-toll"] }));
     expect(trendsOf(hiddenThere.text).map((t) => t.title)).toEqual(["Harbour meetings"]);
@@ -919,7 +929,7 @@ describe("trends shown together (the govuk tree)", () => {
       .set("X-CSRF-Token", w.csrf)
       .set("X-Forwarded-For", "203.0.113.7");
     expect(res.status).toBe(200);
-    expect(calls(w.conduit)).toEqual([DRAFT_CALL, ...FRAME_READS]);
+    expect(calls(w.conduit)).toEqual([DRAFT_CALL, RIGHTS_CALL, ...FRAME_READS]);
     const allowed = new Set(["authorization", "accept", "host", "connection", "user-agent", "accept-language", "accept-encoding", "sec-fetch-mode"]);
     for (const call of w.conduit.calls) {
       expect(call.headers["authorization"]).toBe(`Bearer ${w.token}`);
@@ -951,7 +961,7 @@ describe("trends shown together (the govuk tree)", () => {
     // A plain name, ULIDs and dotted or underscored names included, is sent as it is, once.
     const plain = await world({ packs: [pack({ id: "01J9ZX3K.pack_2-a" })] });
     expect((await getAs(plain, address(CASE, "01J9ZX3K.pack_2-a"))).status).toBe(200);
-    expect(calls(plain.conduit)).toEqual([`GET /v1/investigations/${CASE}/packs/01J9ZX3K.pack_2-a`, ...FRAME_READS]);
+    expect(calls(plain.conduit)).toEqual([`GET /v1/investigations/${CASE}/packs/01J9ZX3K.pack_2-a`, RIGHTS_CALL, ...FRAME_READS]);
     const bare = await world();
     const unsigned = await request(bare.app).get(address());
     expect(unsigned.status).toBe(302);
@@ -972,12 +982,22 @@ describe("trends shown together (the govuk tree)", () => {
       two: ["Move 'Harbour meetings' down", "Move 'Toll payments' up"],
       none: [] as string[],
     };
-    for (const [options, buttons] of [[{}, moves.three], [{ hide: ["item-ferry"] }, moves.two], [{ packs: [pack({ items: [] })] }, moves.none], [{ draft_answer: { status: 503, body: {} } }, moves.none]] as [WorldOptions, string[]][]) {
+    // 0.7.5 batch 4: a drawn pack has the Reports places first (Figures alone here: this Conduit answers no rights read) and the way back
+    // to its pack last; a pack with no trend links to add one (REQ-040).
+    const places = [["Figures", `/reports?case=${CASE}`]];
+    const toPack = [["Back to the pack", `/packs?case=${CASE}&amp;pack=pack-estuary`]];
+    const addOne = [["Add a trend to this pack", `/packs?case=${CASE}&amp;pack=pack-estuary&amp;add=trend`]];
+    for (const [options, buttons, before, after] of [
+      [{}, moves.three, places, toPack],
+      [{ hide: ["item-ferry"] }, moves.two, places, toPack],
+      [{ packs: [pack({ items: [] })] }, moves.none, places, [...addOne, ...toPack]],
+      [{ draft_answer: { status: 503, body: {} } }, moves.none, [], []],
+    ] as [WorldOptions, string[], string[][], string[][]][]) {
       const res = await trendsPage(await world(options));
       expect(structureProblems(res.text), JSON.stringify(options)).toEqual([]);
       const stops = focusable(res.text);
-      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Your account", ...buttons, "Back to Home", ...FOOTER_TEXTS]);
-      expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/account", ...buttons.map(() => undefined), "/", ...FOOTER_HREFS]);
+      expect(stops.map((s) => s.text)).toEqual(["Skip to main content", "Sign out", "Your account", ...before.map((l) => l[0]), ...buttons, ...after.map((l) => l[0]), "Back to Home", ...FOOTER_TEXTS]);
+      expect(stops.map((s) => s.href)).toEqual(["#main", undefined, "/account", ...before.map((l) => l[1]), ...buttons.map(() => undefined), ...after.map((l) => l[1]), "/", ...FOOTER_HREFS]);
     }
     const res = await trendsPage(await world());
     expect(headings(mainOf(res.text))).toEqual([

@@ -266,7 +266,9 @@ function formProblems(html: string): string[] {
   return forms.map((m) => `a form that is not the sign-out:${m[1] as string}`);
 }
 /** RM1f: the filter form's stops, in React's order (whose, how old, which, what kind, how severe), then Filter. */
-const FILTER_STOPS = ["select: ", "input: ", "select: ", "select: ", "select: ", "button: Filter"];
+// Batch 4 (0.7.5): the filters are radios (REQ-006): one stop per choice of "Whose alerts" (4), the day count, then "Show which alerts"
+// (3), "Kind of alert" (6) and "Severity" (4), and the Filter button.
+const FILTER_STOPS = [...Array<string>(4 + 1 + 3 + 6 + 4).fill("input: "), "button: Filter"];
 
 /** A count the page states of its own (AQ7): a number of alerts, rows, results or cases anywhere but in the rows' own words. */
 function countProblems(html: string): string[] {
@@ -560,8 +562,6 @@ describe("the alert queue page (the govuk tree)", () => {
     const refusals: [string, Who, string][] = [
       ["a case the person does not hold", "harbour-analyst", WING],
       ["a case that does not exist", "official-analyst", "no-such-case"],
-      ["the right to read the queue not held", "no-right", WING],
-      ["the rows not offered to the person (the counts are what they may read)", "counts-only", WING],
       ["a case id that is not a plain one", "official-analyst", "../me"],
       ["a case id of two thousand characters", "official-analyst", "x".repeat(2000)],
       // `encodeURIComponent` leaves a dot segment as it is and the address is then resolved, so `.` would read
@@ -591,6 +591,20 @@ describe("the alert queue page (the govuk tree)", () => {
       expect(sameFor(res.text, p.signed.csrf), why).toBe(sameFor((await p.get(NOWHERE)).text, p.signed.csrf));
       expect(res.text, why).not.toMatch(/right_required|read_alert_queue|queue_rows_not_offered|counts|investigation_not_found|insufficient|Viewer|Missing right|triage|rules/i);
       for (const summary of seen) expect(res.text, why).not.toContain(summary);
+    }
+    // Batch 4 (0.7.5), REQ-044: the two refusals about the person (the right not held; the rows not offered, the counts being what
+    // they may read) are checked by the route before the case, so they are said, and said the same whether or not the case exists
+    // (rule 3). Before batch 4 they were in the list above.
+    for (const [who, says] of [
+      ["no-right", "You need the right"],
+      ["counts-only", "Your role shows how many alerts a case has, not the alerts themselves."],
+    ] as [Who, string][]) {
+      const p = await w.as(who);
+      const res = await p.get(queueUrl(WING));
+      expect(res.status, who).toBe(403);
+      expect(res.text, who).toContain(says);
+      expect(res.text, who).not.toMatch(/right_required|read_alert_queue|queue_rows_not_offered|investigation_not_found/);
+      for (const summary of seen) expect(res.text, who).not.toContain(summary);
     }
     // Each plain-named refusal was the route's own golden, never a request no golden answers.
     expect(w.conduit.misses.map((m) => m.path)).toEqual([]);
@@ -720,9 +734,12 @@ describe("the alert queue page (the govuk tree)", () => {
     }
     const order = (html: string): string[] => focusable(html).map((s) => `${s.tag}: ${s.text}`);
     const rows = queueOf("wing", "official-analyst");
-    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
+    // Batch 4 (0.7.5): Rules and alerts' places come after the heading (the F1 look's finding 2).
+    const places = ["a: What raises alerts", "a: Watches and hotlists", "a: Reports"];
+    expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...places, ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     expect(order(list.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
-    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, "/account", ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/", ...FOOTER_HREFS]);
+    const placeHrefs = ["/rules?case=case-wing", "/watches?case=case-wing", "/reports?case=case-wing"];
+    expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, "/account", ...placeHrefs, ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/", ...FOOTER_HREFS]);
   });
 
   it("AQ10: the route is in the tree's list and in its table of pages, the govuk tree serves it", async () => {
@@ -752,7 +769,7 @@ describe("the alert queue page (the govuk tree)", () => {
     };
     walk(exported);
     expect(leaves.length).toBeGreaterThan(8);
-    const template = read("tree-govuk", "alert-queue.njk").replace(/\{#[\s\S]*?#\}/g, "");
+    const template = read("views", "alert-queue.njk").replace(/\{#[\s\S]*?#\}/g, "");
     expect(template).not.toBe("");
     for (const leaf of leaves.filter((l) => l.length > 6)) expect(template, `the template writes ${leaf} again`).not.toContain(leaf);
     const american = /\b(color|colour's|center|organization|favorite|behavior|analyze|recognize|catalog|license(?!d)|gray)\b/i;
@@ -784,9 +801,10 @@ describe("the alert queue page (the govuk tree)", () => {
     const plants: [string, string[], string][] = [
       ["no skip link", structureProblems(real.replace(/<a [^>]*class="govuk-skip-link"[^>]*>[^<]*<\/a>/, "")), "first stop"],
       ["a second heading of the first level", structureProblems(real.replace("<table", "<h1>Again</h1><table")), "headings of the first level"],
-      ["a skipped heading level", structureProblems(real.replace("<table", "<h3>Skipped</h3><table")), "skips from level"],
+      // Batch 4 (0.7.5): the filters' heading is a second level before the table, so the skip planted is to the fourth.
+      ["a skipped heading level", structureProblems(real.replace("<table", "<h4>Skipped</h4><table")), "skips from level"],
       ["a table with no caption", structureProblems(real.replace(/<caption[\s\S]*?<\/caption>/, "")), "no caption"],
-      ["a column header with no scope", structureProblems(real.replace('<th scope="col">Alert</th>', "<th>Alert</th>")), "scope"],
+      ["a column header with no scope", structureProblems(real.replace(/<th scope="col"([^>]*)>Alert<\/th>/, "<th$1>Alert</th>")), "scope"],
       ["a row header with no scope", structureProblems(real.replace(/<th scope="row"/, "<th")), "scope"],
       ["a script", scriptsOffProblems(real.replace("</main>", '<script src="/x.js"></script></main>')), "not a data block"],
       ["a handler", scriptsOffProblems(real.replace("<table", '<table onclick="go()"')), "event-handler"],

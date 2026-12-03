@@ -96,8 +96,11 @@ const mainOf = (html: string): string => (/<main\b[^>]*>([\s\S]*?)<\/main>/.exec
 const words = (html: string): string => unescaped(textOf(mainOf(html))).replace(/\s+/g, " ").trim();
 const plain = (fragment: string): string => unescaped(textOf(fragment)).replace(/\s+/g, " ").trim();
 const sameFor = (csrf: string, html: string): string => html.split(csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
+// Batch 4 (0.7.5): the pack's table, found by its caption; its rows and body carry the pack's classes.
+const bodyOf = (html: string, caption: string): string =>
+  (new RegExp(`<caption\\b[^>]*>\\s*${caption}\\s*<\\/caption>[\\s\\S]*?<tbody\\b[^>]*>([\\s\\S]*?)<\\/tbody>`).exec(mainOf(html))?.[1] as string | undefined) ?? "";
 const rowsOf = (html: string): string[][] =>
-  [...((/<table class="table watches__table">[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/.exec(mainOf(html))?.[1] as string | undefined) ?? "").matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((r) =>
+  [...bodyOf(html, "Your watched patterns").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((r) =>
     [...(r[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].slice(0, 3).map((c) => plain((c[1] as string).replace(/<form[\s\S]*?<\/form>/g, ""))),
   );
 const radiosOf = (html: string, name: string): string[] =>
@@ -131,7 +134,7 @@ describe("watches on the GOV.UK tree", () => {
     const v = await visit();
     const res = await v.get(PAGE);
     expect(res.status).toBe(200);
-    expect(mainOf(res.text)).toContain("<h1>Watches</h1>");
+    expect(mainOf(res.text)).toContain("<h1>Watches and hotlists</h1>"); // batch 4: the place's name
     // Catch-up, 29 November 2026: a word in the address that names no message of the page's (an object's own key) draws nothing.
     for (const key of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
       const junk = mainOf((await (await visit()).get(`${PAGE}&problem=${key}&done=${key}`)).text);
@@ -203,9 +206,11 @@ describe("watches on the GOV.UK tree", () => {
     expect(goldenOf(ROUTE, "watching", "watch-other", "", MONITORS).status).toBe(200);
   });
 
-  it("WH7: access control: without keep_watches, with no level on the case, or a case not there: the unknown path's page, byte for byte", async () => {
+  it("WH7: access control: with no level on the case, or a case not there: the unknown path's page, byte for byte", async () => {
+    // Batch 4 (0.7.5), REQ-044: without keep_watches or the place, the person is told what they lack (WH7b); before batch 4 those
+    // two readers were in this list too.
     const pages: string[] = [];
-    for (const [reader, path] of [["watch-no-right", PAGE], ["watch-no-place", PAGE], ["watch-outsider", PAGE], ["watch-outsider", "/watches?case=no-such-case"]] as [string, string][]) {
+    for (const [reader, path] of [["watch-outsider", PAGE], ["watch-outsider", "/watches?case=no-such-case"]] as [string, string][]) {
       const v = await visit(reader);
       const res = await v.get(path);
       expect(res.status, `${reader} ${path}`).toBe(404);
@@ -215,6 +220,16 @@ describe("watches on the GOV.UK tree", () => {
     }
     expect(new Set(pages).size).toBe(1);
     expect(pages[0]).toContain(NOT_FOUND.message);
+  });
+
+  it("WH7b: access control: without keep_watches or the place, the person is told what they lack (REQ-044); refused before the case, so it says nothing of it (rule 3)", async () => {
+    for (const reader of ["watch-no-right", "watch-no-place"]) {
+      const v = await visit(reader);
+      const res = await v.get(PAGE);
+      expect(res.status, reader).toBe(403);
+      expect(words(res.text), reader).toMatch(/Ask an administrator/);
+      for (const leak of ["right_required", "keep_watches", "place_required", "investigation_not_found"]) expect(res.text, reader).not.toContain(leak);
+    }
   });
 
   it("WH8: a drawn case refuses a watch in words, and nothing is watched", async () => {

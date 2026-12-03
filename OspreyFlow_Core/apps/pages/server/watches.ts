@@ -21,7 +21,9 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { answerRefusal } from "./rulesRefused.js";
 import { refusalWords } from "./views/studioWords.js";
+import { showRulesAndAlerts } from "./rulesAndAlerts.js";
 import { EVERY, WATCHES_WORDS, WEEKDAYS, readHotlists, readMonitors, readPatterns } from "./views/watchesWords.js";
 
 interface Settings {
@@ -67,14 +69,17 @@ async function drawPage(req: Request, res: Response, caseId: string, conduit: Co
   const monitors = await ask(conduit, { path: v1("investigations", caseId, "monitors") });
   if (monitors === undefined || monitors.status >= 500) return draw(res, 502, { kind: "unreadable" });
   if (monitors.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
-  if (monitors.status >= 400) return notFound(res);
+  // Batch 4, REQ-044: a refusal about the person is named; any other is the page of a path nothing serves (rule 3).
+  const refused = (reply: Reply): void =>
+    answerRefusal(res, reply.status, reply.json, { text: WATCHES_WORDS.back, href: "/rules?case=" + encodeURIComponent(caseId) });
+  if (monitors.status >= 400) return refused(monitors);
   const patternsReply = await ask(conduit, { path: v1("investigations", caseId, "patterns") });
   if (patternsReply === undefined || patternsReply.status >= 500) return draw(res, 502, { kind: "unreadable" });
-  if (patternsReply.status >= 400) return notFound(res);
+  if (patternsReply.status >= 400) return refused(patternsReply);
   // RM3b: the reader's own hotlists, and whether the deployment lets them choose who a hotlist's alerts reach.
   const hotlistsReply = await ask(conduit, { path: v1("investigations", caseId, "hotlists") });
   if (hotlistsReply === undefined || hotlistsReply.status >= 500) return draw(res, 502, { kind: "unreadable" });
-  if (hotlistsReply.status >= 400) return notFound(res);
+  if (hotlistsReply.status >= 400) return refused(hotlistsReply);
   const patterns = readPatterns(patternsReply.json);
   const watches = patterns === undefined ? undefined : readMonitors(monitors.json, patterns);
   const hotlists = readHotlists(hotlistsReply.json);
@@ -82,12 +87,17 @@ async function drawPage(req: Request, res: Response, caseId: string, conduit: Co
     settings.log("pages: watches: the watches could not be read (502)");
     return draw(res, 502, { kind: "unreadable" });
   }
+  showRulesAndAlerts(req, res, caseId, "watches");
   const done = typeof req.query["done"] === "string" && Object.hasOwn(WATCHES_WORDS.done, req.query["done"]) ? WATCHES_WORDS.done[req.query["done"]] : undefined;
+  // Batch 4, REQ-026: the hotlist just kept, said by its number and pointed out in the list.
+  const addedId = req.query["done"] === "hotlist" ? identifier(req.query["added"]) : undefined;
+  const added = addedId === undefined ? undefined : hotlists.hotlists.find((h) => h.id === addedId);
   const problem = typeof req.query["problem"] === "string" && Object.hasOwn(WATCHES_WORDS.problems, req.query["problem"]) ? WATCHES_WORDS.problems[req.query["problem"]] : undefined;
   draw(res, status, {
     kind: "page",
     action: pageHref(caseId),
-    said: done,
+    said: added ? undefined : done,
+    added: added ? { text: WATCHES_WORDS.added(added.identifier), href: `#hotlist-${added.id}` } : undefined,
     problem,
     watches: watches.map((w) => ({
       ...w,
@@ -96,7 +106,7 @@ async function drawPage(req: Request, res: Response, caseId: string, conduit: Co
       weekdays: WEEKDAYS.map((d, i) => ({ value: String(i + 1), label: d, selected: i + 1 === w.weekday })),
     })),
     patterns: patterns.map((p) => ({ value: p.id, label: p.name })),
-    hotlists: hotlists.hotlists.map((h) => ({ ...h, choices: WATCHES_WORDS.audienceChoices.map((c) => ({ ...c, checked: c.value === h.audience })) })),
+    hotlists: hotlists.hotlists.map((h) => ({ ...h, justAdded: h.id === added?.id, choices: WATCHES_WORDS.audienceChoices.map((c) => ({ ...c, checked: c.value === h.audience })) })),
     audienceEditable: hotlists.editable,
     newAudience: WATCHES_WORDS.audienceChoices.map((c) => ({ ...c, checked: c.value === hotlists.byDefault })),
     back: `/rules?case=${encodeURIComponent(caseId)}`,
@@ -124,7 +134,7 @@ async function watchesPost(req: Request, res: Response, caseId: string): Promise
   let call: Call;
   if (action === "watch") {
     const pattern = field(req.body, "pattern");
-    if (pattern === "") return drawPage(req, res, caseId, conduit, 400, { errors: { pattern: WATCHES_WORDS.errors["pattern"] } });
+    if (pattern === "") return drawPage(req, res, caseId, conduit, 400, { errors: { pattern: WATCHES_WORDS.errors["pattern"] }, hrefs: { pattern: "#pattern" } });
     const id = identifier(pattern);
     if (id === undefined) return notFound(res);
     call = { method: "POST", path: v1("investigations", caseId, "monitors"), json: { pattern_id: id } };
@@ -134,8 +144,8 @@ async function watchesPost(req: Request, res: Response, caseId: string): Promise
     const hour = field(req.body, "hour");
     const weekday = field(req.body, "weekday");
     if (monitor === undefined || !EVERY.some((e) => e.value === every)) return notFound(res);
-    if (every !== "never" && !/^(?:[0-9]|1[0-9]|2[0-3])$/.test(hour)) return drawPage(req, res, caseId, conduit, 400, { errors: { hour: WATCHES_WORDS.errors["hour"] } });
-    if (every === "weekly" && !/^[1-7]$/.test(weekday)) return drawPage(req, res, caseId, conduit, 400, { errors: { weekday: WATCHES_WORDS.errors["weekday"] } });
+    if (every !== "never" && !/^(?:[0-9]|1[0-9]|2[0-3])$/.test(hour)) return drawPage(req, res, caseId, conduit, 400, { errors: { hour: WATCHES_WORDS.errors["hour"] }, hrefs: { hour: `#hour-${monitor}` }, errorMonitor: monitor });
+    if (every === "weekly" && !/^[1-7]$/.test(weekday)) return drawPage(req, res, caseId, conduit, 400, { errors: { weekday: WATCHES_WORDS.errors["weekday"] }, hrefs: { weekday: `#weekday-${monitor}` }, errorMonitor: monitor });
     const json = every === "never" ? { every } : every === "weekly" ? { every, hour: Number(hour), weekday: Number(weekday) } : { every, hour: Number(hour) };
     call = { method: "PUT", path: v1("investigations", caseId, "monitors", monitor, "schedule"), json };
   } else if (action === "hotlist") {
@@ -149,9 +159,10 @@ async function watchesPost(req: Request, res: Response, caseId: string): Promise
     // A month or day no calendar has (13, 32, 00) is an invalid date, whose `toISOString` throws: not a date, never the service's 500.
     const asDate = review === undefined ? undefined : new Date(`${review}T00:00:00Z`);
     const real = asDate !== undefined && !Number.isNaN(asDate.getTime()) && asDate.toISOString().slice(0, 10) === review;
-    if (identifierTyped === "" || identifierTyped.length > 200) return drawPage(req, res, caseId, conduit, 400, { errors: { identifier: WATCHES_WORDS.errors["identifier"] } });
-    if (!real) return drawPage(req, res, caseId, conduit, 400, { errors: { date: WATCHES_WORDS.errors["date"] } });
-    if ((review as string) <= new Date().toISOString().slice(0, 10)) return drawPage(req, res, caseId, conduit, 400, { errors: { date: WATCHES_WORDS.errors["future"] } });
+    const typed = { identifier: identifierTyped.slice(0, 200), day: d.slice(0, 2), month: m.slice(0, 2), year: y.slice(0, 4) };
+    if (identifierTyped === "" || identifierTyped.length > 200) return drawPage(req, res, caseId, conduit, 400, { errors: { identifier: WATCHES_WORDS.errors["identifier"] }, hrefs: { identifier: "#identifier" }, typed });
+    if (!real) return drawPage(req, res, caseId, conduit, 400, { errors: { date: WATCHES_WORDS.errors["date"] }, hrefs: { date: "#review-day" }, typed });
+    if ((review as string) <= new Date().toISOString().slice(0, 10)) return drawPage(req, res, caseId, conduit, 400, { errors: { date: WATCHES_WORDS.errors["future"] }, hrefs: { date: "#review-day" }, typed });
     const audience = field(req.body, "audience");
     if (audience !== "" && audience !== "only_me" && audience !== "team") return notFound(res);
     call = { method: "POST", path: v1("investigations", caseId, "hotlists"), json: { identifier: identifierTyped, review_date: review, ...(audience ? { audience } : {}) } };
@@ -166,7 +177,11 @@ async function watchesPost(req: Request, res: Response, caseId: string): Promise
   const sent = await ask(conduit, call);
   if (sent === undefined || sent.status >= 500) return draw(res, 502, { kind: "unreadable" });
   if (sent.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
-  if (sent.status === 200 || sent.status === 201) return back(`done=${action === "watch" ? "watched" : action === "schedule" ? "scheduled" : action}`);
+  if (sent.status === 200 || sent.status === 201) {
+    // Batch 4, REQ-026: a new hotlist's id goes back with the page, so its row is pointed out.
+    const id = action === "hotlist" && typeof sent.json === "object" && sent.json !== null ? identifier((sent.json as Record<string, unknown>)["id"]) : undefined;
+    return back(`done=${action === "watch" ? "watched" : action === "schedule" ? "scheduled" : action}${id ? `&added=${encodeURIComponent(id)}` : ""}`);
+  }
   const body = typeof sent.json === "object" && sent.json !== null ? (sent.json as Record<string, unknown>) : {};
   if (sent.status === 404 && body["error"] === "monitor_not_found") return back("problem=notYours");
   if (sent.status === 404 && body["error"] === "pattern_not_found") return back("problem=noPattern");

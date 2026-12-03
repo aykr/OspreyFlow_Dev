@@ -34,7 +34,7 @@ from schemas.deployment import MailConfig, OspreyConfig
 
 ISSUER = "http://kc.test"
 ADMIN_PASSWORD = "the-keycloak-admin-password"
-DEMO_ADMIN_ROLES = [ADMIN_ROLE, "analyst", "data_engineer"]
+DEMO_ADMIN_ROLES = [ADMIN_ROLE, "analyst", "data_engineer", "rule_author"]
 SECRET_SHAPED = "s3cret-value-that-must-never-be-printed"
 
 

@@ -14,7 +14,7 @@ export const FEEDS_CASE = "case-wing";
 // GR6a1's Published place comes before Data feeds once its page is served (the REP1 review: the two streams met).
 /** The page's own stops, in its own order: the skip link, the layout's sign-out, the Reports places but the one shown, the way back. */
 /** With the frame's stops (FRM1): the reader's place (HM2), the account link (SI1) and the footer. */
-export const FEEDS_TAB_ORDER = ["a: Skip to main content", "a: Analyse networks", "button: Sign out", "a: Your account", "a: Figures", "a: Published", "a: Back to Home", ...FOOTER_TAB_STOPS];
+export const FEEDS_TAB_ORDER = ["a: Skip to main content", "a: Analyse networks", "button: Sign out", "a: Your account", "a: Figures", "a: Published", "a: Dashboards", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 const READERS = ["secret-editor", "official-viewer", "colleague", "no-right", "outsider", "analyst", "data-engineer"];
 

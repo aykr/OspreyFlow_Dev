@@ -20,7 +20,8 @@ export const PACK = "pack-estuary";
 export const ADDRESS = `/packs/trends?case=${CASE}&pack=${PACK}`;
 
 /** The stops of the page, in its own order: the skip link, the layout's sign-out and the way back. A chart and a table add none. */
-export const TRENDS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Your account", "a: Back to Home", ...FOOTER_TAB_STOPS];
+// 0.7.5 batch 4: the Reports places (Figures alone: this Conduit answers no rights read) and the way back to the pack.
+export const TRENDS_TAB_ORDER = ["a: Skip to main content", "button: Sign out", "a: Your account", "a: Figures", "a: Back to the pack", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 export async function withTrends(assets: Assets, run: (base: string) => Promise<void>): Promise<void> {
   const token = bearer();
@@ -92,10 +93,19 @@ export const ORDER_TAB_ORDER = [
   "a: Rules and alerts",
   "button: Sign out",
   "a: Your account",
+  // 0.7.5 batch 4: the Reports places this reader's rights hold (Packs, the place the page is under, said and not linked), then the moves
+  // and the way back to the pack.
+  "a: Figures",
+  "a: Trends",
+  "a: Published",
+  "a: Data feeds",
+  // Merged with the dashboards builder: Dashboards, for holders of read_reports, last.
+  "a: Dashboards",
   "button: Move 'Harbour meetings' down",
   "button: Move 'Ferry crossings' up",
   "button: Move 'Ferry crossings' down",
   "button: Move 'Toll payments' up",
+  "a: Back to the pack",
   "a: Back to Home",
   ...FOOTER_TAB_STOPS,
 ];

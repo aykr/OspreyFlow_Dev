@@ -11,10 +11,12 @@
  * above, and refuses a report past its bound; this page adds up the rows it is sent and says them. It makes no new Conduit route
  * (decision 10) and never asks for the Superset list.
  *
- * **One page for every case the person cannot open.** A request that names no case, a case that is not there, a case the person
- * holds no level on (the Conduit answers it as one that is not there) and a person without `read_reports` (the Conduit refuses
- * the right first, 403) are all answered 404 with the same page and the same words, so the page says nothing of which it was (the
- * owner's ruling of 24 November 2026). A report past its bound is a page of words with the route's own 409; a Conduit that cannot
+ * **One page for every case the person cannot open.** A request that names no case, a case that is not there and a case the person
+ * holds no level on (the Conduit answers it as one that is not there) are all answered 404 with the same page and the same words, so the
+ * page says nothing of which it was (the owner's ruling of 24 November 2026). **A right not held is named** (REQ-044; the owner's ruling
+ * R25 of 3 December 2026, ADR-152 invariant I15 amended): both routes ask their right in the decorator, before the case
+ * (`services/api/app.py`, `require_right(Right.READ_REPORTS)` and `require_right(Right.READ_REPORT_FEED)`), so the Conduit's
+ * `403 right_required` is true of the person whatever the case, and is said as the right, by name, and to ask an administrator (rule 3). A report past its bound is a page of words with the route's own 409; a Conduit that cannot
  * be reached, fails, or answers a body that is not the figures is a page of words with 502, and never a figure made from part of
  * what was sent (rule 2).
  *
@@ -24,7 +26,8 @@
  * places (`views/reportsNav.ts`) and the *Download the figures (CSV)* link, drawn for a holder of `read_report_feed` (React's
  * `canDownloadFeed`). The link is the page's own address with `format=csv`: that request makes one call,
  * `GET /v1/investigations/{id}/reports/feed?weeks=…&format=csv`, as the person, and sends the route's CSV as it came, byte for byte,
- * named as React names it. The feed route asks its own right and level: a refusal is the page's one 404, a report past its bound the
+ * named as React names it. The feed route asks its own right and level: a refusal for the right names it, one for the level is the page's
+ * one 404, a report past its bound the
  * page's words for it, and a body that is not the route's CSV the 502 page; the page never makes a CSV of its own.
  *
  * **GR3d.** `rule=<label>:<typology>` chooses one of the reader's own rule groups among the rows the route sent (the route is asked as
@@ -44,7 +47,8 @@ import type { PageModule } from "./pages.js";
 import { ALERT_MONITORING_WORDS, CSV_HEADER, csvName, limitView, monitoringView, periodOf, readLimit, readReport } from "./views/alertMonitoringWords.js";
 import type { MonitoringView, Place } from "./views/alertMonitoringWords.js";
 import { refusalWords } from "./views/studioWords.js";
-import { placesFor, rightsOf } from "./views/reportsNav.js";
+import { RIGHT_HELP, placesFor, rightsOf } from "./views/reportsNav.js";
+import { RIGHT_NEEDED_WORDS, rightNeeded, rightRequired } from "./views/rightNeededWords.js";
 import { identifier } from "./plainName.js";
 import { queueRows } from "./views/alertQueueWords.js";
 import { newestRowsOf } from "./views/alertMonitoringWords.js";
@@ -79,6 +83,23 @@ function ended(req: Request, res: Response, body: unknown): void {
   const back = req.originalUrl;
   const signInHref = safeReturnTo(back) === back && back !== "/" ? `/session/sign-in?returnTo=${encodeURIComponent(back)}` : "/session/sign-in";
   res.status(401).render("session-ended", { title: "Your session has ended", message: refusalWords(401, body, ""), signIn: "Sign in again", signInHref });
+}
+
+/**
+ * A refusal for want of a right (REQ-044, R25): the Conduit's `403 right_required`, asked before the case, said with the right named and
+ * to ask an administrator, with nothing of the case. `false` for any other answer, which the caller answers as before.
+ */
+function refusedForTheRight(res: Response, reply: Reply): boolean {
+  const right = rightRequired(reply.status, reply.json);
+  if (right === undefined) return false;
+  const doing = right === "read_report_feed" ? ALERT_MONITORING_WORDS.feedRightDoing : ALERT_MONITORING_WORDS.rightDoing;
+  res.status(403).render("alert-monitoring", {
+    title: RIGHT_NEEDED_WORDS.title,
+    page: "alert-monitoring",
+    words: ALERT_MONITORING_WORDS,
+    view: { kind: "right", title: RIGHT_NEEDED_WORDS.title, needed: rightNeeded(right, doing, RIGHT_HELP) },
+  });
+  return true;
 }
 
 function draw(res: Response, status: number, caseId: string, view: MonitoringView): void {
@@ -135,7 +156,8 @@ async function sendCsv(res: Response, settings: Settings, conduit: Conduit, aske
     const limit = readLimit(reply.json);
     if (limit !== undefined) return draw(res, 409, asked, limitView(limit, asked, weeks));
   }
-  // 404 (no level, no case) and 403 (no `read_report_feed`, or no `read_reports`): one page, nothing of what the Conduit said.
+  // 403 `right_required` (no `read_report_feed`): the right named (R25). 404 (no level, no case) and any other 403: one page.
+  if (refusedForTheRight(res, reply)) return;
   if (reply.status === 404 || reply.status === 403) return notFound(res);
   if (reply.status === 200) settings.log("pages: reports: the Conduit's answer was not the figures' CSV (502)");
   unreadable(res);
@@ -202,7 +224,9 @@ async function alertMonitoringGet(req: Request, res: Response): Promise<void> {
     ended(req, res, reply.json);
     return;
   }
-  // 404 (a case the person holds no level on is answered as one that is not there) and 403 (no `read_reports`, refused first): one page.
+  // 403 `right_required` (no `read_reports`, refused before the case): the right named (R25).
+  if (refusedForTheRight(res, reply)) return;
+  // 404 (a case the person holds no level on is answered as one that is not there) and any other 403: one page.
   if (reply.status === 404 || reply.status === 403) {
     notFound(res);
     return;

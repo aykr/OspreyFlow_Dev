@@ -44,6 +44,7 @@ import {
 import type { Frame, Offer, TeamOffer } from "./views/ruleDraftWords.js";
 import { RULES_PATH, rulesHref } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
+import { answerRefusal } from "./rulesRefused.js";
 
 interface Settings {
   forward: ForwardSettings | undefined;
@@ -89,20 +90,21 @@ async function open(req: Request, res: Response, settings: Settings): Promise<Co
 }
 
 /** A read the page draws from, as the person: its JSON, or `undefined` once the page's own answer is sent. */
-async function readOrAnswer(conduit: Conduit, path: string, res: Response, settings: Settings): Promise<unknown> {
+async function readOrAnswer(conduit: Conduit, caseId: string, path: string, res: Response, settings: Settings): Promise<unknown> {
   const reply = await ask(conduit, { path });
   if (reply === undefined || reply.status >= 500) return void unreadable(res, settings);
   if (reply.status === 401) return void draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
-  if (reply.status >= 400) return void notFound(res);
+  // Batch 4, REQ-044: a refusal about the person names what is missing; any other is the page of a path nothing serves (rule 3).
+  if (reply.status >= 400) return void answerRefusal(res, reply.status, reply.json, { text: DRAFT_WORDS.back, href: rulesHref(caseId) });
   if (reply.status !== 200) return void unreadable(res, settings);
   return reply.json ?? null;
 }
 
 /** The offers and teams the form is drawn from, or `undefined` once the page's own answer is sent. */
 async function readForm(conduit: Conduit, caseId: string, res: Response, settings: Settings): Promise<{ offers: Offer[]; teams: TeamOffer[] } | undefined> {
-  const offersBody = await readOrAnswer(conduit, v1("investigations", caseId, "rules", "datasets"), res, settings);
+  const offersBody = await readOrAnswer(conduit, caseId, v1("investigations", caseId, "rules", "datasets"), res, settings);
   if (offersBody === undefined) return undefined;
-  const teamsBody = await readOrAnswer(conduit, v1("investigations", caseId, "alert-teams"), res, settings);
+  const teamsBody = await readOrAnswer(conduit, caseId, v1("investigations", caseId, "alert-teams"), res, settings);
   if (teamsBody === undefined) return undefined;
   const offers = readOffers(offersBody);
   const teams = readTeams(teamsBody);
@@ -160,12 +162,12 @@ export async function newRuleGet(req: Request, res: Response, caseId: string): P
 
 /** The draft as its route sends it, with its rule's dataset from the list; `undefined` once the page's own answer is sent. */
 async function readDraft(conduit: Conduit, caseId: string, ruleId: string, res: Response, settings: Settings): Promise<{ datasetId: string; frame: Frame } | undefined> {
-  const rules = await readOrAnswer(conduit, v1("investigations", caseId, "rules"), res, settings);
+  const rules = await readOrAnswer(conduit, caseId, v1("investigations", caseId, "rules"), res, settings);
   if (rules === undefined) return undefined;
   if (!Array.isArray(rules)) return void unreadable(res, settings);
   const rule = (rules as unknown[]).find((r) => typeof r === "object" && r !== null && (r as Record<string, unknown>)["id"] === ruleId) as Record<string, unknown> | undefined;
   if (rule === undefined || typeof rule["dataset_id"] !== "string") return void notFound(res);
-  const version = await readOrAnswer(conduit, v1("investigations", caseId, "rules", ruleId, "draft"), res, settings);
+  const version = await readOrAnswer(conduit, caseId, v1("investigations", caseId, "rules", ruleId, "draft"), res, settings);
   if (version === undefined) return undefined;
   const frame = frameOf(version);
   if (frame === undefined) return void notFound(res);
@@ -187,7 +189,8 @@ export async function draftGet(req: Request, res: Response, caseId: string): Pro
   if (offer === undefined) return notFound(res);
   drawFrame(res, 200, caseId, draftHref(caseId, ruleId), offer, form.teams, draft.frame, {
     title: DRAFT_WORDS.draftTitle(draft.frame.name),
-    said: req.query["done"] === "saved" ? DRAFT_WORDS.saved : undefined,
+    // Batch 4, REQ-027: what was made, and where to find it.
+    said: req.query["done"] === "saved" ? { text: DRAFT_WORDS.savedAs(draft.frame.name), href: rulesHref(caseId) } : undefined,
     problem: problemWords(req),
   });
 }

@@ -64,6 +64,13 @@ export const PACK_TRENDS_WORDS = {
   editorOnly: "Only an editor of this case can change the order.",
   orderFailed: "The order could not be changed just now. Open the trends again to see the pack as it is, then try again.",
   toTrends: "Back to the trends",
+  // 0.7.5 batch 4: the places' name, the way back to the pack, REQ-040's next step, the page reached with no pack, and REQ-044's words.
+  places: "Reports places",
+  toPack: "Back to the pack",
+  addTrend: "Add a trend to this pack",
+  choose: "This page shows the trends of one pack together. Choose a pack, then open its trends shown together.",
+  choosePack: "Choose a pack from the case's packs",
+  rightDoing: "read this pack",
 } as const;
 
 /** One bar of a chart, in the chart's own units (its view box): drawn by attributes of the element and a class, never a style. */

@@ -104,7 +104,7 @@ test.describe("what raises alerts with scripts switched off", () => {
       await page.getByLabel("On a schedule", { exact: true }).check();
       await page.getByLabel("At", { exact: true }).selectOption("7");
       await page.getByRole("button", { name: "Save as a draft" }).press("Enter");
-      await expect(page.getByText("Saved as a draft. A draft never runs.")).toBeVisible();
+      await expect(page.getByText("is saved as a draft. A draft never runs.")).toBeVisible();
       expect(conduit.misses).toEqual([]);
     } finally {
       await service.stop();

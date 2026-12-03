@@ -34,6 +34,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { NOT_FOUND } from "../../server/views/notFoundWords.js";
 import { RULES_WORDS } from "../../server/views/rulesWords.js";
 import { testClock } from "../support/clock.js";
+import { checkPage } from "../kit/pageRules.js";
 import { FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
@@ -256,7 +257,7 @@ describe("what raises alerts (the govuk tree)", () => {
       ["Synthetic sanctions list OFAC SDN list (US Treasury) · synthetic Licence: Public domain (US government work)", "2026-11-20", "1,250", "20 November 2026",
         "Up to date with its last refresh.", "Refreshed every day at 06:00; next 24 November 2026"],
       ["Synthetic UN list UN Security Council consolidated list · synthetic Licence: Synthetic, made for OspreyFlow Synthetic lists only: no open licence was found for the UN consolidated list, and the UN's general terms allow personal, non-commercial use only.",
-        "—", "0", "—", "Not yet read: it is refreshed in the Ingest Studio's Sources.", "By hand only"],
+        "—", "0", "—", "Not yet read: it is refreshed in Load data's Sources.", "By hand only"],
     ]);
     // The only form is the filter (a GET); nothing subscribes, refreshes or posts.
     const forms = [...mainOf(res.text).matchAll(/<form\b[^>]*>/g)].map((m) => m[0]);
@@ -286,11 +287,10 @@ describe("what raises alerts (the govuk tree)", () => {
     expect(official).not.toBe(secret);
   });
 
-  it("RU8: access control: the place not offered, the right not held, no level and a case not there each get the unknown path's page, byte for byte", async () => {
+  it("RU8: access control: no level and a case not there each get the unknown path's page, byte for byte", async () => {
+    // Batch 4 (0.7.5), REQ-044: the place not offered and the right not held are said (RU8b); before batch 4 they were here.
     const pages: string[] = [];
     for (const [reader, path] of [
-      ["rules-no-place", page()],
-      ["rules-no-right", page()],
       ["rules-outsider", page()],
       ["rules-outsider", page("", "no-such-case")],
     ] as [string, string][]) {
@@ -315,13 +315,25 @@ describe("what raises alerts (the govuk tree)", () => {
     expect(v.conduit.calls).toEqual([]);
   });
 
-  it("RU9: access control, the lists' read: refused while the inventory is not, the page is still the unknown path's page, with no lists section", async () => {
+  it("RU8b: access control: the place not offered and the right not held are said, and nothing else is asked (batch 4, REQ-044; refused before the case, rule 3)", async () => {
+    for (const reader of ["rules-no-place", "rules-no-right"]) {
+      const v = await visit(reader);
+      const res = await v.get(page());
+      expect(res.status, reader).toBe(403);
+      expect(words(res.text), reader).toMatch(/Ask an administrator/);
+      for (const leak of ["place_required", "right_required", "read_alert_queue", "investigation_not_found"]) expect(res.text, reader).not.toContain(leak);
+      expect(v.conduit.calls.map((c) => c.url), reader).toEqual([SOURCES]);
+    }
+  });
+
+  it("RU9: access control, the lists' read: refused while the inventory is not, the page draws no lists section and no inventory", async () => {
+    // Batch 4 (0.7.5): the place's refusal is said (REQ-044); before batch 4 it was the unknown path's page.
     const v = await visit();
     v.conduit.fault = { path: LISTS, status: 403, body: { detail: { error: "place_required", place: "rules" } } };
     const res = await v.get(page());
-    expect(res.status).toBe(404);
-    expect(sameFor(v.csrf, res.text)).toBe(sameFor(v.csrf, (await v.get("/nothing-is-served-here")).text));
+    expect(res.status).toBe(403);
     expect(res.text).not.toContain(RULES_WORDS.listsTitle);
+    expect(res.text).not.toContain(RULES_WORDS.caption);
   });
 
   it("RU10: a body missing any field its generated type requires is could not be read (502)", async () => {
@@ -388,5 +400,14 @@ describe("what raises alerts (the govuk tree)", () => {
     expect(words(res.text)).toContain(RULES_WORDS.noSources);
     expect(tableOf(res.text, "rules__table")).toBe("");
     expect(rowsOf(res.text, "rules__lists")).toHaveLength(3);
+  });
+
+  it("B4P1: batch 4 (0.7.5): what raises alerts, unfiltered and filtered to nothing, passes every every-page rule (the kit's checkPage)", async () => {
+    const v = await visit();
+    for (const path of [page(), page("&name=nothing-is-called-this")]) {
+      const res = await v.get(path);
+      expect(res.status, path).toBe(200);
+      await checkPage({ html: res.text, url: path });
+    }
   });
 });

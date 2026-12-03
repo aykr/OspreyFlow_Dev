@@ -18,7 +18,7 @@
  *  - a count of an alert the reader may not see, one fetch shown to everyone, held rows for a Viewer, a second route    -> AM3
  *  - a report past its bound drawn as a figure, or said without the way out                                              -> AM4
  *  - no alerts drawn as an empty chart                                                                                   -> AM5
- *  - a missing case, a non-viewer and a reader without `read_reports` answered differently, or the case id echoed        -> AM6
+ *  - a missing case and a non-viewer answered differently, the case id echoed, or `read_reports` not named (R25)        -> AM6
  *  - a Conduit that fails, or answers a body that is not figures, drawn as a figure                                      -> AM7
  *  - a script, a handler, an inline style, a tab stop above 0, a write answered, a policy with `unsafe-inline`           -> AM8
  *  - the page missing from the route list, the tree's switch, or the Default tree answering the path                     -> AM9
@@ -674,7 +674,7 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     expect((await routeSays(v.conduit, v.token, CASE)).alerts_total).toBe(sum - 1);
   });
 
-  it("AM6: a missing case, no case, a non-viewer and a reader without read_reports are the one page, the same status and the same words", async () => {
+  it("AM6: a missing case, no case and a non-viewer are the one page, the same status and the same words; a reader without read_reports is told the right (R25)", async () => {
     const v = await goldenVisit("official-editor");
     const asNoRight = await goldenVisitOn(v.conduit, "no-right");
     const asOutsider = await goldenVisitOn(v.conduit, "outsider");
@@ -682,54 +682,56 @@ describe("the alert monitoring figures (the govuk tree)", () => {
     const missing = await v.get("/reports?case=case-that-is-not-there");
     const none = await v.get("/reports");
     const nonViewer = await asOutsider.get(`/reports?case=${CASE}`);
-    const withoutRight = await asNoRight.get(`/reports?case=${CASE}`);
-    const withoutRightMissing = await asNoRight.get("/reports?case=case-that-is-not-there");
-    const answers = [
-      sameFor(missing.text, v.csrf),
-      sameFor(none.text, v.csrf),
-      sameFor(nonViewer.text, asOutsider.csrf),
-      sameFor(withoutRight.text, asNoRight.csrf),
-      sameFor(withoutRightMissing.text, asNoRight.csrf),
-    ];
-    for (const res of [missing, none, nonViewer, withoutRight, withoutRightMissing]) expect(res.status).toBe(404);
+    const answers = [sameFor(missing.text, v.csrf), sameFor(none.text, v.csrf), sameFor(nonViewer.text, asOutsider.csrf)];
+    for (const res of [missing, none, nonViewer]) expect(res.status).toBe(404);
     expect(new Set(answers).size).toBe(1);
     expect(words(missing.text)).toContain("This case is not one you can open.");
-    // What the Conduit said to each is what the real route says, and the page flattens it: 404 for a case the person holds no level on, 403 for the right.
+    // What the Conduit said to each is what the real route says, and the page flattens it: 404 for a case the person holds no level on.
     expect(asOutsider.conduit.calls.map((c) => c.path)).toContain(`/v1/investigations/${CASE}/reports`);
     // The case asked for is never echoed, and neither is what the Conduit said.
     for (const text of answers) {
       expect(text).not.toContain("case-that-is-not-there");
       expect(text).not.toMatch(/right_required|investigation_not_found|read_reports|Not Found/);
     }
+    // The owner's ruling R25 (ADR-152 I15 amended): the right, refused before the case, is named (REQ-044), and is not the not-found page.
+    const withoutRight = await asNoRight.get(`/reports?case=${CASE}`);
+    expect(withoutRight.status).toBe(403);
+    expect(words(withoutRight.text)).toContain("You need the right “Read reports”");
+    expect(words(withoutRight.text)).not.toContain("This case is not one you can open.");
     // No Conduit call for a request that names no case.
     expect(v.conduit.calls.filter((c) => c.authorization === `Bearer ${reader.token}`).map((c) => c.path)).toEqual(["/v1/investigations/case-that-is-not-there/reports"]);
   });
 
-  // ADR-152 invariant I15's second test, by the name the owner's approved correction gives it (the page is the alert monitoring figures,
-  // the one a dashboard-viewing reader opens): a reader without `read_reports` is answered exactly as a report that is not there is.
-  it("test_the_dashboard_page_answers_a_reader_without_read_reports_as_a_missing_report", async () => {
+  // ADR-152 invariant I15's second test, as the owner's ruling R25 of 3 December 2026 amends it (it was
+  // test_the_dashboard_page_answers_a_reader_without_read_reports_as_a_missing_report, the ruling of 24 November 2026, item 7): a reader
+  // without `read_reports` is told the right by name (REQ-044), because the Conduit asks the right before any report is looked up; so the
+  // refusal is the same for a case that is there and one that is not, and a missing report and a hidden one stay the same not-found page.
+  it("test_the_dashboard_page_names_read_reports_and_answers_a_hidden_report_as_a_missing_one", async () => {
     const v = await goldenVisit("official-editor");
     const asNoRight = await goldenVisitOn(v.conduit, "no-right");
+    const asOutsider = await goldenVisitOn(v.conduit, "outsider");
     const noRight = { token: asNoRight.token };
-    // The Conduit refuses the right first (403, naming it) and says a case there is not 404 (the real route's two refusals).
     const missing = await v.get("/reports?case=case-that-is-not-there");
+    const hidden = await asOutsider.get(`/reports?case=${CASE}`);
     const withoutRight = await asNoRight.get(`/reports?case=${CASE}`);
     const withoutRightMissing = await asNoRight.get("/reports?case=case-that-is-not-there");
     expect(asNoRight.conduit.calls.filter((c) => c.authorization === `Bearer ${noRight.token}`).map((c) => c.path)).toEqual([
       `/v1/investigations/${CASE}/reports`,
       "/v1/investigations/case-that-is-not-there/reports",
     ]);
-    // The same status (404, never 403), and the same words and markup (apart from the session's own token and nonce).
-    expect(missing.status).toBe(404);
-    for (const res of [withoutRight, withoutRightMissing]) expect(res.status).toBe(404);
-    const same = sameFor(missing.text, v.csrf);
-    expect(sameFor(withoutRight.text, asNoRight.csrf)).toBe(same);
-    expect(sameFor(withoutRightMissing.text, asNoRight.csrf)).toBe(same);
-    expect(words(withoutRight.text)).toContain("This case is not one you can open.");
-    // Nothing on it tells the two apart: no right named, no Conduit error code, no case echoed, no figure or chart.
+    // A missing report and a hidden one: the same status (404) and the same words and markup (apart from the session's token and nonce).
+    for (const res of [missing, hidden]) expect(res.status).toBe(404);
+    expect(sameFor(hidden.text, asOutsider.csrf)).toBe(sameFor(missing.text, v.csrf));
+    // Without the right: 403, the right named and to ask an administrator, the same page whether the case is there or not.
+    for (const res of [withoutRight, withoutRightMissing]) expect(res.status).toBe(403);
+    expect(sameFor(withoutRightMissing.text, asNoRight.csrf)).toBe(sameFor(withoutRight.text, asNoRight.csrf));
+    expect(words(withoutRight.text)).toContain("You need the right “Read reports”");
+    expect(words(withoutRight.text)).toMatch(/ask an administrator/i);
+    // Nothing on it tells of the case: no Conduit error code, no case echoed, no figure or chart.
     for (const text of [withoutRight.text, withoutRightMissing.text]) {
-      expect(text).not.toMatch(/right_required|investigation_not_found|read_reports|reports right|Forbidden|Not Found|[Pp]ermission/);
+      expect(text).not.toMatch(/right_required|investigation_not_found|This case is not one you can open/);
       expect(text).not.toContain("case-that-is-not-there");
+      expect(text).not.toContain(CASE);
       expect(mainOf(text)).not.toMatch(/<svg|<table/);
     }
   });
@@ -1127,7 +1129,8 @@ describe("each check is red against the real page with one thing changed (AM11)"
     ["a chart that says 5 where its table says 4", (h) => h.replace(firstValue(h), firstValue(h).replace(/>4</, ">5<")), chartProblems, /the chart says "5" for/],
     ["a bar a third as wide as its figure", (h) => h.replace(`width="${WIDEST}"`, 'width="80"'), chartProblems, /not in proportion/],
     ["a bar with no class", (h) => h.replace('<rect class="figure-chart__bar"', "<rect"), chartProblems, /has no class figure-chart__bar/],
-    ["a table row dropped", (h) => h.replace(/<tr><th scope="row">[^<]*<\/th><td>4<\/td><\/tr>/, ""), chartProblems, /bars for/],
+    // 0.7.5 batch 4: the plants follow the pack's table, its classes and its line breaks between cells.
+    ["a table row dropped", (h) => h.replace(/<tr\b[^>]*>\s*<th scope="row"[^>]*>[^<]*<\/th>\s*<td\b[^>]*>4<\/td>\s*<\/tr>/, ""), chartProblems, /bars for/],
     ["a chart with no title", (h) => h.replace(/(<svg\b[^>]*>\s*)<title\b[^>]*>[^<]*<\/title>/, "$1"), chartProblems, /no text alternative/],
     ["a chart that is not an image to a reader", (h) => h.replace(' role="img"', ""), chartProblems, /not role="img"/],
     ["a chart that comes after its table", (h) => h.replace(/(<section\b[^>]*>)([\s\S]*?)(<svg[\s\S]*?<\/svg>)([\s\S]*?)(<table[\s\S]*?<\/table>)/, "$1$2$5$3$4"), chartProblems, /comes after its table/],
@@ -1136,12 +1139,12 @@ describe("each check is red against the real page with one thing changed (AM11)"
     ["a handler on a link", (h) => h.replace("<main", '<main onclick="x()"'), scriptsOffProblems, /event-handler/],
     ["a chart that fetches a font from another address", (h) => h.replace("<svg", '<svg><image href="https://cdn.example/x.svg"/><svg'), scriptsOffProblems, /another origin/],
     ["a table with no caption", (h) => h.replace(/<caption\b[^>]*>[^<]*<\/caption>/, ""), structureProblems, /no caption/],
-    ["a column header with no scope", (h) => h.replace('<th scope="col">', "<th>"), structureProblems, /scope="col"/],
-    ["a row header with no scope", (h) => h.replace('<th scope="row">', "<th>"), structureProblems, /scope="row"/],
+    ["a column header with no scope", (h) => h.replace('<th scope="col"', "<th"), structureProblems, /scope="col"/],
+    ["a row header with no scope", (h) => h.replace('<th scope="row"', "<th"), structureProblems, /scope="row"/],
     ["a second heading of the first level", (h) => h.replace("</main>", "<h1>Again</h1></main>"), structureProblems, /exactly one heading of the first level/],
     // The main landmark's first heading of the second level: the frame's banner holds one of its own above it.
     ["a skipped heading level", (h) => h.replace(/(<main\b[\s\S]*?)<h2\b/, "$1<h4"), structureProblems, /skips from level/],
-    ["an open alerts count that is not its table", (h) => h.replace(/<tr><th scope="row">Hotlists<\/th><td>0<\/td><td>0<\/td><td>1<\/td>/, '<tr><th scope="row">Hotlists</th><td>0</td><td>0</td><td>4</td>'), openProblems, /adds up to/],
+    ["an open alerts count that is not its table", (h) => h.replace(/(<th scope="row"[^>]*>Hotlists<\/th>\s*<td\b[^>]*>0<\/td>\s*<td\b[^>]*>0<\/td>\s*<td\b[^>]*>)1(<\/td>)/, "$14$2"), openProblems, /adds up to/],
     ["a hidden rule in the official reader's page", (h) => h.replace("</main>", "<p>Circular flow 7</p></main>"), (h) => leakProblems(h, ["Circular flow"]), /Circular flow/],
   ];
 

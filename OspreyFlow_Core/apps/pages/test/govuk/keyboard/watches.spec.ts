@@ -29,7 +29,7 @@ test.describe("watches with scripts", () => {
       await page.getByRole("button", { name: "Watch it" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByText("Watched. It runs as data loads, and every day at 06:00.")).toBeVisible();
-      const row = page.locator("table.watches__table tbody tr").first();
+      const row = page.locator("table", { has: page.locator("caption", { hasText: "Your watched patterns" }) }).locator("tbody tr").first();
       await row.getByLabel("Every week").focus();
       await page.keyboard.press("Space");
       await row.locator("select[name=hour]").focus();
@@ -57,7 +57,7 @@ test.describe("hotlists with scripts (RM3b)", () => {
     try {
       await page.goto(`${service.base}/session/sign-in`);
       await page.goto(`${service.base}/watches?case=case-watching`);
-      await page.getByLabel("Identifier (e.g. MSISDN, email, account number)").focus();
+      await page.getByLabel("Phone number, email address or account number").focus();
       await page.keyboard.type("07700 900111");
       await page.keyboard.press("Tab");
       await page.keyboard.type("1");
@@ -69,7 +69,7 @@ test.describe("hotlists with scripts (RM3b)", () => {
       await page.keyboard.press("Space");
       await page.getByRole("button", { name: "Keep the hotlist" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByText("The hotlist is kept. Its alerts reach whom you chose.")).toBeVisible();
+      await expect(page.getByText("07700 900111 is on your hotlists. Its alerts reach whom you chose.")).toBeVisible();
       expect(conduit.misses.map((m) => `${m.method} ${m.url}`)).toEqual([]);
     } finally {
       await service.stop();

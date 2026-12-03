@@ -18,8 +18,10 @@ export const EVERY = [
 ] as const;
 
 export const WATCHES_WORDS = {
-  title: "Watches",
-  lede: "Your watched patterns: each runs as data loads into its dataset, and on its own schedule. Only you see your watches.",
+  // Batch 4 (0.7.5): the page's name is the place's ("Watches and hotlists"), and its first words say what a watch is (REQ-057).
+  title: "Watches and hotlists",
+  lede:
+    "A watch runs one of your saved patterns as new data loads into its dataset, and on a schedule if you set one, and raises an alert when it finds a match. A hotlist raises an alert when a phone number, email address or account number on it appears in new data. Only you see your watches and hotlists.",
   tableTitle: "Watched patterns",
   caption: "Your watched patterns",
   columns: ["Pattern", "When it runs", "State", "Schedule"],
@@ -39,6 +41,11 @@ export const WATCHES_WORDS = {
   choose: "Choose a saved pattern…",
   noPatterns: "You have no saved pattern to watch. Save one in the Query builder first.",
   watch: "Watch it",
+  /** Batch 4: a row's own button and fields, named for a screen reader by the pattern or number they change. */
+  setScheduleFor: (name: string): string => `Set the schedule: ${name}`,
+  everyFor: (name: string): string => `How often “${name}” runs on its own`,
+  changeAudienceFor: (identifier: string): string => `Change who its alerts reach: ${identifier}`,
+  audienceFor: (identifier: string): string => `Who alerts from ${identifier} reach`,
   errorTitle: "There is a problem",
   errors: {
     pattern: "Choose a saved pattern",
@@ -76,7 +83,13 @@ export const WATCHES_WORDS = {
   changeAudience: "Change who its alerts reach",
   audienceFixed: "This deployment fixes who a hotlist's alerts reach.",
   newHotlist: "A new hotlist",
-  identifier: "Identifier (e.g. MSISDN, email, account number)",
+  // Batch 4: REQ-058, no tool name ("MSISDN"); REQ-007, typed as text and checked by the service.
+  identifier: "Phone number, email address or account number",
+  identifierHint: "For example, 07700 900123. Type it as you have it: spaces and dashes are fine.",
+  /** Batch 4, REQ-026: the number just added, said and pointed out. */
+  added: (identifier: string): string => `${identifier} is on your hotlists. Its alerts reach whom you chose.`,
+  addedLink: "See it in your hotlists",
+  justAdded: "Just added",
   reviewDate: "Review date",
   reviewHint: "For example, 1 3 2027",
   day: "Day",

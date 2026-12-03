@@ -59,10 +59,18 @@ export const DRAFT_WORDS = {
   every: "How often",
   hour: "At",
   hourChoose: "Choose an hour",
+  hourHint: "Europe/London time",
   weekday: "On",
   weekdayChoose: "Choose a day",
   save: "Save as a draft",
   saved: "Saved as a draft. A draft never runs.",
+  /** Batch 4, REQ-027: what was made, and where to find it. */
+  savedTitle: "Saved",
+  savedAs: (name: string): string => `“${name}” is saved as a draft. A draft never runs.`,
+  savedWhereBefore: "You will find it in",
+  savedWhereLink: "What raises alerts",
+  savedWhereAfter: ", under its name, with every rule and watch of this case.",
+  scheduleHeading: "When a scheduled rule runs",
   back: "Back to what raises alerts",
   errorTitle: "There is a problem",
   errors: {

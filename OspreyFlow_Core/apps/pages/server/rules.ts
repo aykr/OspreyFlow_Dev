@@ -25,11 +25,13 @@ import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
 import { NOT_FOUND } from "./views/notFoundWords.js";
+import { answerRefusal } from "./rulesRefused.js";
 import { FILTERED, RULES_PATH, RULES_WORDS, filtered, readLists, readSources, rulesHref } from "./views/rulesWords.js";
 import type { FilterKey } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { heldGet, heldPost } from "./heldRows.js";
-import { draftGet, framePost, newRuleGet } from "./ruleDraft.js";
+import { showRulesAndAlerts } from "./rulesAndAlerts.js";
+import { draftGet, framePost, newRuleGet, newRuleHref } from "./ruleDraft.js";
 import { changesGet, ruleGet, ruleHref } from "./rule.js";
 
 interface Settings {
@@ -103,7 +105,8 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
     const reply = await ask(conduit, path);
     if (reply === undefined || reply.status >= 500) return unreadable(res, settings);
     if (reply.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
-    if (reply.status >= 400) return notFound(res);
+    // Batch 4, REQ-044: a refusal about the person is named; any other is the page of a path nothing serves (rule 3).
+    if (reply.status >= 400) return answerRefusal(res, reply.status, reply.json, { text: RULES_WORDS.back, href: "/" });
     if (reply.status !== 200) return unreadable(res, settings);
     answers.push(reply);
   }
@@ -111,11 +114,13 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
   const lists = readLists(answers[1]?.json);
   if (rows === undefined || lists === undefined) return unreadable(res, settings);
   const filters = filtersOf(req);
+  showRulesAndAlerts(req, res, caseId, "rules");
   const watches = servedPaths(req).has("/watches") ? `/watches?case=${encodeURIComponent(caseId)}` : undefined;
   const shown = filtered(rows, filters).map((row) => ({ ...row, href: row.isWatch ? watches : ruleHref(caseId, row.id) }));
   draw(res, 200, {
     kind: "inventory",
     caseId,
+    newRuleHref: newRuleHref(caseId),
     action: RULES_PATH,
     filters: FILTERED.map(({ key, label }) => ({ key, label: RULES_WORDS.filterLabel(label), value: filters[key] ?? "" })),
     filtering: Object.keys(filters).length > 0,

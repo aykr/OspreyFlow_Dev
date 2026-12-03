@@ -1,0 +1,127 @@
+{
+  "about": "Batch 4: a rule author writes a new rule on the one dataset the case offers; it is saved as a draft and reopened. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": {
+        "id": "sub-kit-b4",
+        "clearance": "OFFICIAL",
+        "org_unit": "unit-1",
+        "roles": [
+          "rule_author"
+        ],
+        "receivable_handling_codes": []
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "author_rules",
+          "triage_alerts",
+          "read_alert_queue"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "case-b4",
+          "name": "Harbour inquiry"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/rules/datasets",
+      "status": 200,
+      "body": [
+        {
+          "id": "ds-b4",
+          "name": "Harbour calls",
+          "second_person": false,
+          "ontology": {
+            "entity_types": [
+              {
+                "name": "Person"
+              },
+              {
+                "name": "Phone"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-teams",
+      "status": 200,
+      "body": [
+        {
+          "role_id": "team-wing",
+          "display_name": "Wing team",
+          "member_count": 3
+        }
+      ]
+    },
+    {
+      "request": "POST /v1/investigations/case-b4/rules/drafts",
+      "status": 201,
+      "body": {
+        "id": "rule-b4-1"
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/rules",
+      "status": 200,
+      "body": [
+        {
+          "id": "rule-b4-1",
+          "dataset_id": "ds-b4"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/rules/rule-b4-1/draft",
+      "status": 200,
+      "body": {
+        "name": "Night calls to the harbour",
+        "params": {
+          "sentence": {
+            "subject": "Phone",
+            "severity": "high"
+          }
+        }
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-sources",
+      "status": 200,
+      "body": {
+        "sources": []
+      }
+    },
+    {
+      "request": "GET /v1/screening-lists",
+      "status": 200,
+      "body": {
+        "lists": []
+      }
+    }
+  ]
+}

@@ -34,6 +34,7 @@ import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { NOT_FOUND } from "../../server/views/notFoundWords.js";
 import { testClock } from "../support/clock.js";
+import { checkPage } from "../kit/pageRules.js";
 import { FRAME_PATHS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
@@ -343,9 +344,16 @@ describe("one rule's page and Changes on the GOV.UK tree", () => {
       expect(linksOf(rule.text).map((l) => l.text), reader).not.toContain("Changes to this case's rules");
       const before = v.conduit.calls.length;
       const res = await v.get(changesPage());
-      expect(res.status, reader).toBe(404);
       for (const leak of ["author access is needed", "right_required", "read_rule_audit"]) expect(res.text, reader).not.toContain(leak);
-      expect(sameFor(v.csrf, res.text), reader).toBe(await unknownPage(v));
+      if (reader === "rule-viewer") {
+        // The case's own level (the golden's "author access is needed"): the unknown path's page (rule 3).
+        expect(res.status, reader).toBe(404);
+        expect(sameFor(v.csrf, res.text), reader).toBe(await unknownPage(v));
+      } else {
+        // Batch 4 (0.7.5), REQ-044: the right, refused before the case (the golden's right_required), is named.
+        expect(res.status, reader).toBe(403);
+        expect(words(res.text), reader).toContain("to read the changes to rules.");
+      }
       expect(v.conduit.calls.slice(before).map((c) => c.url), reader).toEqual([AUDIT]);
     }
   });
@@ -363,15 +371,18 @@ describe("one rule's page and Changes on the GOV.UK tree", () => {
     expect(v.conduit.calls.map((c) => c.url)).toEqual([RULES]);
   });
 
-  it("RU24: access control, the place not offered: the rule page, a download and Changes are the unknown path's page, and no file is sent", async () => {
+  it("RU24: access control, the place not offered: the rule page, a download and Changes say the place is not open to the person, and no file is sent", async () => {
+    // Batch 4 (0.7.5), REQ-044: the place, refused before the case, is said; before batch 4 these were the unknown path's page.
     const v = await visit("rule-no-place");
+    const said = new Set<string>();
     for (const path of [rulePage(SENTENCE), rulePage(SENTENCE, "&export=bpmn"), changesPage()]) {
       const before = v.conduit.calls.length;
       const res = await v.get(path);
-      expect(res.status, path).toBe(404);
+      expect(res.status, path).toBe(403);
       expect(res.headers["content-disposition"], path).toBeUndefined();
       for (const leak of ["place_required", "read_alert_queue", "bpmn:definitions"]) expect(res.text, path).not.toContain(leak);
-      expect(sameFor(v.csrf, res.text), path).toBe(await unknownPage(v));
+      expect(words(res.text), path).toContain("Rules and alerts is open to people with the right");
+      said.add(words(res.text));
       expect(v.conduit.calls.slice(before).map((c) => c.url), path).toEqual([path.includes("changes") ? AUDIT : RULES]);
     }
   });
@@ -439,5 +450,14 @@ describe("one rule's page and Changes on the GOV.UK tree", () => {
   it("the unknown path's page is the one the refusals are compared with", async () => {
     const v = await visit();
     expect(words((await v.get("/nothing-is-served-here")).text)).toContain(NOT_FOUND.message);
+  });
+
+  it("B4P2: batch 4 (0.7.5): a rule's page and the case's changes pass every every-page rule (the kit's checkPage)", async () => {
+    const v = await visit();
+    for (const path of [rulePage(STRUCTURING), changesPage()]) {
+      const res = await v.get(path);
+      expect(res.status, path).toBe(200);
+      await checkPage({ html: res.text, url: path });
+    }
   });
 });

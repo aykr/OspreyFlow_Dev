@@ -62,6 +62,11 @@ test.describe("what raises alerts with scripts", () => {
         "a: Skip to main content",
         "button: Sign out",
         "a: Your account",
+        // Batch 4 (0.7.5): Rules and alerts' places, and the way to a new rule (the F1 look).
+        "a: Alerts",
+        "a: Watches and hotlists",
+        "a: Reports",
+        "a: Write a new rule",
         "input: Filter by name",
         "input: Filter by maker",
         "input: Filter by source",
@@ -244,7 +249,7 @@ test.describe("a rule's frame with scripts (RM2b1)", () => {
         await page.getByRole("button", { name: "Save as a draft" }).focus();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(/draft=rule-drafted-1&done=saved$/);
-        await expect(page.getByText("Saved as a draft. A draft never runs.")).toBeVisible();
+        await expect(page.getByText("is saved as a draft. A draft never runs.")).toBeVisible();
       },
       "draft-author",
       ["rule-draft-routes"],

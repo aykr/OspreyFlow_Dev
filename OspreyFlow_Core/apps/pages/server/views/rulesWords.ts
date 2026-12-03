@@ -54,17 +54,19 @@ export const RULES_WORDS = {
   suppressedLink: (day: string): string => `One alert suppressed until ${day}`,
   suppressed: (by: string, reason: string): string => ` by ${by}: ${reason}`,
   someone: "someone",
-  noSources: "Nothing raises alerts in this case yet.",
+  // Batch 4, REQ-040: an empty inventory says what to do next, and the page links to it.
+  noSources: "No rule or watch raises alerts in this case yet.",
   noneMatch: "No rule or watch matches the filters.",
   listsTitle: "Screening lists",
   listsLede:
     "Each list is read through its connector from a file in the ingest folder. A new version re-screens every customer against the " +
     "entries that changed, and raises an alert for each new match — a suggestion for a person to confirm, never a finding.",
-  listsStudio: "Lists are subscribed to and refreshed in the Ingest Studio's Sources, not here.",
+  // Batch 4, REQ-050: the place is "Load data" on screen (the glossary).
+  listsStudio: "Lists are subscribed to and refreshed in Load data's Sources, not here.",
   listsCaption: "Screening lists and their versions",
   listColumns: ["List", "Version", "Entries", "Last update", "State", "Schedule"],
   noLists: "No screening list is subscribed yet.",
-  notYetRead: "Not yet read: it is refreshed in the Ingest Studio's Sources.",
+  notYetRead: "Not yet read: it is refreshed in Load data's Sources.",
   upToDate: "Up to date with its last refresh.",
   byHand: "By hand only",
   refreshed: (words: string, next: string | undefined): string => `Refreshed ${words}${next ? `; next ${next}` : ""}`,
@@ -75,6 +77,7 @@ export const RULES_WORDS = {
   syntheticOnly: (note: string | undefined): string => `Synthetic lists only: ${note ?? "a real copy of this list is not read"}.`,
   unreadable: "What raises alerts could not be read just now. Nothing is shown. Try again in a few minutes.",
   back: "Back to Home",
+  newRule: "Write a new rule",
 } as const;
 
 export const rulesHref = (caseId: string): string => `${RULES_PATH}?case=${encodeURIComponent(caseId)}`;

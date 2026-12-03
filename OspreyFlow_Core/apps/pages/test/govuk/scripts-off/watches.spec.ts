@@ -24,12 +24,12 @@ test.describe("watches with scripts switched off", () => {
     try {
       await page.goto(`${service.base}/session/sign-in`);
       await page.goto(`${service.base}/watches?case=case-watching`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Watches");
-      await expect(page.locator("table.watches__table tbody tr")).toHaveCount(2);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Watches and hotlists"); // batch 4: the place's name
+      await expect(page.locator("table", { has: page.locator("caption", { hasText: "Your watched patterns" }) }).locator("tbody tr")).toHaveCount(2);
       await page.getByLabel("Calls after midnight", { exact: true }).check();
       await page.getByRole("button", { name: "Watch it" }).press("Enter");
-      await expect(page.locator("table.watches__table tbody tr")).toHaveCount(3);
-      const row = page.locator("table.watches__table tbody tr").first();
+      await expect(page.locator("table", { has: page.locator("caption", { hasText: "Your watched patterns" }) }).locator("tbody tr")).toHaveCount(3);
+      const row = page.locator("table", { has: page.locator("caption", { hasText: "Your watched patterns" }) }).locator("tbody tr").first();
       await row.getByLabel("Every week").check();
       await row.locator("select[name=hour]").selectOption("9");
       await row.locator("select[name=weekday]").selectOption("2");
@@ -49,14 +49,14 @@ test.describe("watches with scripts switched off", () => {
     try {
       await page.goto(`${service.base}/session/sign-in`);
       await page.goto(`${service.base}/watches?case=case-watching`);
-      await page.getByLabel("Identifier (e.g. MSISDN, email, account number)").fill("07700 900111");
+      await page.getByLabel("Phone number, email address or account number").fill("07700 900111");
       await page.locator("#review-day").fill("1");
       await page.locator("#review-month").fill("3");
       await page.locator("#review-year").fill("2027");
       await page.locator("#new-audience-2").check();
       await page.getByRole("button", { name: "Keep the hotlist" }).press("Enter");
-      await expect(page.getByText("The hotlist is kept. Its alerts reach whom you chose.")).toBeVisible();
-      const first = page.locator("table.watches__hotlists tbody tr").first();
+      await expect(page.getByText("07700 900111 is on your hotlists. Its alerts reach whom you chose.")).toBeVisible();
+      const first = page.locator("table", { has: page.locator("caption", { hasText: "Your hotlists" }) }).locator("tbody tr").first();
       await first.locator("input[value=team]").check();
       await first.getByRole("button", { name: /^Change who its alerts reach/ }).press("Enter");
       await expect(page.getByText("Alerts from that hotlist now reach whom you chose.")).toBeVisible();

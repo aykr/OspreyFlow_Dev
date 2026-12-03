@@ -266,7 +266,7 @@ def test_the_demo_admin_holds_the_admin_role_and_every_role_the_demo_analyst_hol
     (admin,) = [u for u in realm["users"] if u["username"] == DEMO_ADMIN_SUBJECT]
     (analyst,) = [u for u in realm["users"] if u["username"] == DEMO_ANALYST_SUBJECT]
 
-    assert admin["attributes"]["roles"] == [ADMIN_ROLE, "analyst", "data_engineer"]  # ADR-112
+    assert admin["attributes"]["roles"] == [ADMIN_ROLE, "analyst", "data_engineer", "rule_author"]  # ADR-112; batch 4
     assert set(analyst["attributes"]["roles"]) <= set(admin["attributes"]["roles"])
     assert ADMIN_ROLE not in analyst["attributes"]["roles"]
     assert admin["enabled"] is True
@@ -327,11 +327,30 @@ def test_the_four_demo_personas_are_distinct_and_see_the_same_cases() -> None:
              (DEMO_ANALYST_SUBJECT, DEMO_ENGINEER_SUBJECT, DEMO_REPORT_VIEWER_SUBJECT, DEMO_ADMIN_SUBJECT)}  # fmt: skip
     assert roles == {DEMO_ANALYST_SUBJECT: ["analyst"], DEMO_ENGINEER_SUBJECT: ["data_engineer"],
                      DEMO_REPORT_VIEWER_SUBJECT: ["reports_viewer"],
-                     DEMO_ADMIN_SUBJECT: ["osprey-admin", "analyst", "data_engineer"]}  # fmt: skip
+                     DEMO_ADMIN_SUBJECT: ["osprey-admin", "analyst", "data_engineer", "rule_author"]}  # fmt: skip
     for name in roles:
         attrs = users[name]["attributes"]
         assert (attrs["clearance"], attrs["org_unit"], attrs["receivable_handling_codes"]) == (["OFFICIAL"], ["verify"], ["P"])
         assert users[name]["email"].endswith("@ospreyflow.invalid") and users[name]["firstName"] == "Demo"
+
+
+def test_the_demo_has_a_rule_author_who_is_the_author_of_its_cases() -> None:
+    """0.7.5 batch 4 (the owner's brief of 2 December 2026; the F1 look's finding 5): no demo account
+    could open the rules editor, whose first read (`GET …/rules/datasets`) asks `author_rules` and the
+    case's Author level. The demo admin, already every demo case's Author (`scripts/seed_internal.py`'s
+    `_sharing`), holds `rule_author` too, so one demo account can write a rule; the analyst stays
+    Analyst only (ADR-113 decision 8), and the admin's roles still hold no forbidden pair."""
+    from harness.realm import DEMO_ADMIN_SUBJECT, DEMO_ANALYST_SUBJECT, render_realm
+    from schemas.rights import FORBIDDEN_PAIRS, Right, rights_for
+
+    config = OspreyConfig.model_validate({"network": {"public_origin": "http://localhost:8080"}})
+    users = {u["username"]: u for u in render_realm(config, demo_analyst=True)["users"]}
+    admin = rights_for(users[DEMO_ADMIN_SUBJECT]["attributes"]["roles"])
+    assert Right.AUTHOR_RULES in admin
+    assert Right.AUTHOR_RULES not in rights_for(users[DEMO_ANALYST_SUBJECT]["attributes"]["roles"])
+    roles = users[DEMO_ADMIN_SUBJECT]["attributes"]["roles"]
+    for pair in FORBIDDEN_PAIRS:
+        assert not any(set(pair) <= rights_for([role]) for role in roles)
 
 
 # ---- ADR-114 Amendment 33 decision 4 (drop 2, unit 7): the organisation's identity provider -------

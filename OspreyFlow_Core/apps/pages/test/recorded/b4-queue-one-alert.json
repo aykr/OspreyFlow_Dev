@@ -1,0 +1,93 @@
+{
+  "about": "Batch 4: one case with one open alert from a watched pattern; and the same queue filtered to closed alerts, empty. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "case-b4",
+          "name": "Harbour inquiry"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": {
+        "id": "sub-kit-b4",
+        "clearance": "OFFICIAL",
+        "org_unit": "unit-1",
+        "roles": [
+          "analyst",
+          "rule_author"
+        ],
+        "receivable_handling_codes": []
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "read_alert_queue",
+          "triage_alerts",
+          "author_rules",
+          "keep_watches",
+          "investigate",
+          "read_reports"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-queue?status=closed",
+      "status": 200,
+      "body": []
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-queue",
+      "status": 200,
+      "body": [
+        {
+          "summary": "A watched pattern matched a new phone record",
+          "kind": "monitor",
+          "suppressed": false,
+          "assignee_name": null,
+          "alert": {
+            "id": "al-b4-1",
+            "status": "open",
+            "created_at": "2026-12-01T09:30:00Z",
+            "typology": null,
+            "rule_id": null
+          }
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-sources",
+      "status": 200,
+      "body": {
+        "sources": []
+      }
+    },
+    {
+      "request": "GET /v1/screening-lists",
+      "status": 200,
+      "body": {
+        "lists": []
+      }
+    }
+  ]
+}
