@@ -9936,6 +9936,7 @@ async def build_basemap_route(
                 refreshed = await case_gazetteers.refresh_cases(
                     graph, handling_scheme, copies, datasets,
                     map_places.gazetteer_dataset_id(body.region),
+                    analytics=getattr(app.state, "analytics", None),
                 )  # fmt: skip
             except Exception as error:  # noqa: BLE001 - said in words; the build stands
                 _progress(case_gazetteers.UNREFRESHED.format(error=type(error).__name__))
@@ -11161,7 +11162,7 @@ async def add_dataset_gazetteer_route(
     )
     await case_gazetteers.copy_places(
         graph, scheme, gazetteer=gazetteer_id, case_dataset=dataset_id, by=principal.id,
-        unit=dataset.owning_unit,
+        unit=dataset.owning_unit, analytics=getattr(app.state, "analytics", None),
     )  # fmt: skip
     return await _gazetteers_view(dataset, datasets, store)
 

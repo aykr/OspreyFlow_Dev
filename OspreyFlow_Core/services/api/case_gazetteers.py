@@ -60,7 +60,7 @@ from datetime import UTC, datetime
 import asyncpg
 from ulid import ULID
 
-from ontology.handling import HandlingScheme, sources_in_full
+from ontology.handling import HandlingScheme, merge_handling, sources_in_full
 from ports.graph import GraphPort
 from schemas.domain import (
     Node,
@@ -71,6 +71,8 @@ from schemas.domain import (
     ProvenanceState,
     SourceRef,
 )
+
+from .end_handling import request_after_write
 
 #: A copy's one source names the gazetteer it was copied from.
 COPY_SOURCE_PREFIX = "gazetteer:"
@@ -311,6 +313,7 @@ async def copy_places(
     case_dataset: str,
     by: str,
     unit: str,
+    analytics: object | None = None,
 ) -> int:
     """Copies every place of `gazetteer` into `case_dataset`, **a page at a time, each page its own
     transaction** (a region's places are never one unbounded write; a copy that fails part way is
@@ -322,6 +325,7 @@ async def copy_places(
     were written."""
     now = datetime.now(UTC)
     held = await _copies(graph, scheme, gazetteer, case_dataset, unit)
+    held_handling = {c.id: c.handling for c in held}
     the_case_s = {c.id for c in held if not _the_gazetteer_s_alone(c, gazetteer)}
     count = 0
     async for page in _pages(graph, _reader(scheme, [gazetteer], unit), gazetteer):
@@ -341,6 +345,18 @@ async def copy_places(
             await graph.rollback_transaction(tx)
             raise
         count += len(writes)
+        # ADR-010 Amendment 3 decision 7: a copy already held is joined with the write (never
+        # lower, `merge_handling`, as the store does); where that raises it, its events follow in
+        # the background. A new copy has no events yet.
+        raised = [
+            (w.id, joined)
+            for w in writes
+            if w.id in held_handling
+            and (joined := merge_handling(held_handling[w.id], w.handling, scheme))
+            != held_handling[w.id]
+        ]
+        if raised and analytics is not None:
+            await request_after_write(analytics, raised)  # type: ignore[arg-type]
     return count
 
 
@@ -361,7 +377,12 @@ class Refreshed:
 
 
 async def refresh_cases(
-    graph: GraphPort, scheme: HandlingScheme, store: object, datasets: object, gazetteer: str
+    graph: GraphPort,
+    scheme: HandlingScheme,
+    store: object,
+    datasets: object,
+    gazetteer: str,
+    analytics: object | None = None,
 ) -> Refreshed:
     """After a build of `gazetteer` commits: its places copied again into every dataset that holds
     it, not one it was removed from, each on its own: one dataset's failure is said and the others
@@ -378,6 +399,7 @@ async def refresh_cases(
             await copy_places(
                 graph, scheme, gazetteer=gazetteer, case_dataset=added.case_dataset,
                 by=added.added_by, unit=held[added.case_dataset].owning_unit,
+                analytics=analytics,
             )  # fmt: skip
         except Exception as error:  # noqa: BLE001 - said in words, the others still refreshed
             # No dataset is named: the building administrator may be of another unit.
