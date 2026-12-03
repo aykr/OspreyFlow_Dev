@@ -82,6 +82,7 @@ export const RESPOND_MODULE_WORDS = {
   eventsOne: RESPOND_WORDS.events(1),
   eventsMany: "{n} events",
   close: RESPOND_WORDS.close,
+  chosen: RESPOND_WORDS.chosen,
   opened: RESPOND_WORDS.opened("{name}"),
   closedDetail: RESPOND_WORDS.closedDetail,
   group: RESPOND_WORDS.group(2).replace("2", "{n}"),

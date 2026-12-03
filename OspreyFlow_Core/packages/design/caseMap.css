@@ -22,3 +22,34 @@
   .case-map > .case-map__map { grid-column: 1; }
   .case-map > .case-map-respond { grid-column: 2; align-self: start; max-height: max(30rem, calc(100vh - 12rem)); overflow-y: auto; }
 }
+
+/* The hover card (piece 3, part 2). MapLibre's own popup, placed by MapLibre at the place and offset from it; it never takes the pointer
+   (ADR-064: a hover popup anchored at the pointer caught the click that followed), so the click goes to the map under it. */
+.case-map-card { position: absolute; top: 0; left: 0; z-index: 2; display: flex; pointer-events: none; will-change: transform; }
+.case-map-card * { pointer-events: none; }
+.case-map-card .maplibregl-popup-tip { display: none; }
+.case-map-card .maplibregl-popup-content {
+  padding: var(--sp-8) var(--sp-12); font-size: var(--fs-14); line-height: 1.35; color: var(--text-primary);
+  background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--r-1);
+}
+.case-map-card__name { display: block; }
+.case-map-card__line { display: block; color: var(--text-secondary); }
+.case-map--pointing canvas { cursor: pointer; }
+
+/* The place's detail (part 3): above the places table with scripts off; beside (or under) the map once the module has moved it. */
+.case-map-detail { margin: 0 0 var(--sp-16); padding: var(--sp-12) var(--sp-16); border-inline-start: 4px solid var(--border-strong); background: var(--surface-raised); }
+.case-map-detail[hidden] { display: none; }
+.case-map-detail h2 { margin: 0 0 var(--sp-8); font-size: var(--fs-19); }
+.case-map-detail h3 { margin: var(--sp-12) 0 var(--sp-4); font-size: var(--fs-16); }
+.case-map-detail__list { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-4) var(--sp-12); margin: 0; }
+.case-map-detail__list dt { font-weight: 700; }
+.case-map-detail__list dd { margin: 0; }
+.case-map-detail__close {
+  min-height: 2.5rem; padding: var(--sp-6) var(--sp-12); font: inherit; color: var(--text-primary); background: var(--surface-sunken);
+  border: 1px solid var(--border-strong); border-radius: var(--r-1); cursor: pointer;
+}
+.case-map-detail__close:focus-visible { outline: 3px solid var(--text-primary); outline-offset: 2px; }
+
+/* The row of the place shown (part 4): marked by a bar at its start as well as its words "(shown)", never by colour alone. */
+#case-map-places tr:has(a[aria-current="true"]) > * { background: var(--surface-raised); }
+#case-map-places tr:has(a[aria-current="true"]) > :first-child { box-shadow: inset 4px 0 0 var(--text-primary); }

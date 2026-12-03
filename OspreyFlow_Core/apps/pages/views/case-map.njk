@@ -116,7 +116,7 @@
 {% if rp.detail.links.length %}<ul>{% for l in rp.detail.links %}<li>{{ l }}</li>{% endfor %}</ul>{% else %}<p>{{ rp.words.noLinks }}</p>{% endif %}
 <p><a href="{{ rp.detail.closeHref }}" data-respond="close">{{ rp.words.close }}</a></p>{% endif %}
 </div>
-{% if view.places.length %}{% set rows = [] %}{% for p in view.places %}{% set r = rp.rows[loop.index0] %}{% set nameCell %}<a href="{{ r.href }}" data-place="{{ r.index }}"{% if r.current %} aria-current="true"{% endif %}>{{ p.name }}</a>{% if r.current %} {{ rp.words.chosen }}{% endif %}{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: p.type }, { text: p.where }]), rows) %}{% endfor %}
+{% if view.places.length %}{% set rows = [] %}{% for p in view.places %}{% set r = rp.rows[loop.index0] %}{% set nameCell %}<a href="{{ r.href }}" data-place="{{ r.index }}"{% if r.current %} aria-current="true"{% endif %}>{{ p.name }}</a>{% if r.current %}<span class="case-map__chosen"> {{ rp.words.chosen }}</span>{% endif %}{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: p.type }, { text: p.where }]), rows) %}{% endfor %}
 <div id="case-map-places">{{ table({ caption: view.caption, head: [{ text: words.headers.name }, { text: words.headers.type }, { text: words.headers.where }], rows: rows, firstCellIsHeader: true }) }}</div>
 {% else %}<p>{{ words.noPlaces }}</p>
 {% endif %}</section>
