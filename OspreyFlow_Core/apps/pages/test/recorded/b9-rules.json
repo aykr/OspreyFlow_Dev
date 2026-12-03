@@ -1,0 +1,100 @@
+{
+  "about": "Batch 9 (R52): All alert rules in one case, one row of each kind the About column words differently: a sentence rule linking a Person to an Organisation, a sentence rule on a Vehicle, a typology rule (not known), a hotlist in one kind, a hotlist in any identifier, a rule over several items whose saved pattern the person reads, and one whose pattern is gone. The hotlists in the hotlist contract's shape. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": { "id": "sub-kit-b9", "clearance": "OFFICIAL", "org_unit": "unit-1", "roles": ["analyst"], "receivable_handling_codes": [] }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": { "rights": ["keep_watches", "investigate", "read_alert_queue", "triage_alerts"] }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": { "name": "synthetic", "classification": ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"] }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [{ "id": "case-b9", "name": "Perimeter inquiry" }]
+    },
+    {
+      "request": "GET /v1/investigations/case-b9/alert-sources",
+      "status": 200,
+      "body": {
+        "sources": [
+          { "id": "rule-b9-visits", "rule_id": "typology:rule-b9-visits", "name": "Visit bookings to a group member", "source": "rule", "kind": "rule", "maker": "sub-kit-b9", "maker_name": "Kit Analyst", "owner": "sub-kit-b9", "owner_name": "Kit Analyst", "state": "live", "alerts_30_days": 1 },
+          { "id": "rule-b9-grey", "rule_id": "typology:rule-b9-grey", "name": "Grey vehicle on the perimeter road", "source": "rule", "kind": "rule", "maker": "sub-kit-b9", "maker_name": "Kit Analyst", "owner": "sub-kit-b9", "owner_name": "Kit Analyst", "state": "draft" },
+          { "id": "rule-b9-structuring", "rule_id": "typology:rule-b9-structuring", "name": "Payments just under the limit", "source": "rule", "kind": "rule", "maker": "sub-kit-b9", "maker_name": "Kit Analyst", "owner": "sub-kit-b9", "owner_name": "Kit Analyst", "state": "live" },
+          { "id": "hl-b9-2", "rule_id": "hotlist:hl-b9-2", "name": "Hotlist ZZ26 QXA", "source": "watch", "kind": "hotlist", "maker": "sub-kit-b9", "owner": "sub-kit-b9", "state": "live", "expires_on": "2027-02-01" },
+          { "id": "hl-b9-1", "rule_id": "hotlist:hl-b9-1", "name": "Hotlist 07700 900 4", "source": "watch", "kind": "hotlist", "maker": "sub-kit-b9", "owner": "sub-kit-b9", "state": "live", "expires_on": "2027-03-01" },
+          { "id": "mon-b9-1", "rule_id": "monitor:mon-b9-1", "name": "Watched pattern Keeper's vehicle at the wall after a call", "source": "watch", "kind": "watched_pattern", "maker": "sub-kit-b9", "owner": "sub-kit-b9", "state": "live" },
+          { "id": "mon-b9-gone", "rule_id": "monitor:mon-b9-gone", "name": "Watched pattern", "source": "watch", "kind": "watched_pattern", "maker": "sub-kit-b9", "owner": "sub-kit-b9", "state": "live" }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/screening-lists",
+      "status": 200,
+      "body": { "lists": [] }
+    },
+    {
+      "request": "GET /v1/investigations/case-b9/rules",
+      "status": 200,
+      "body": [
+        { "id": "rule-b9-visits", "name": "Visit bookings to a group member", "investigation_id": "case-b9", "owner_id": "sub-kit-b9", "status": "active", "trigger": "post_commit", "params": { "typology": "sentence", "pattern_id": "p-b9-visits", "sentence": { "subject": "Person", "conditions": [], "relationship": { "kind": "linked", "link_type": "BOOKED_VISIT", "other_type": "Organisation" }, "severity": "high", "team": "case", "runs": "post_commit", "on_hit": "load", "scope": "this_case" } } },
+        { "id": "rule-b9-grey", "name": "Grey vehicle on the perimeter road", "investigation_id": "case-b9", "owner_id": "sub-kit-b9", "status": "draft", "trigger": "post_commit", "params": { "typology": "sentence", "pattern_id": "p-b9-grey", "sentence": { "subject": "Vehicle", "conditions": [], "relationship": null, "severity": "medium", "team": "case", "runs": "post_commit", "on_hit": "load", "scope": "this_case" } } },
+        { "id": "rule-b9-structuring", "name": "Payments just under the limit", "investigation_id": "case-b9", "owner_id": "sub-kit-b9", "status": "active", "trigger": "post_commit", "params": { "typology": "structuring", "threshold": 10000, "window_days": 7, "minimum_count": 3 } }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b9/hotlists",
+      "status": 200,
+      "body": {
+        "hotlists": [
+          { "id": "hl-b9-1", "identifier": "07700 900 4", "identifier_typed": "07700 900 4", "owner_id": "sub-kit-b9", "review_date": "2027-03-01", "status": "active", "created_at": "2026-12-03T10:00:00Z", "audience": "only_me", "match": "starts_with", "look_in": "any" },
+          { "id": "hl-b9-2", "identifier": "ZZ26 QXA", "identifier_typed": "ZZ26 QXA", "owner_id": "sub-kit-b9", "review_date": "2027-02-01", "status": "active", "created_at": "2026-12-02T10:00:00Z", "audience": "team", "match": "exact", "look_in": "Vehicle plate" }
+        ],
+        "audience_default": "only_me",
+        "audience_editable": true,
+        "kinds": ["Phone number", "Email address", "Account", "Vehicle plate", "Person", "Device", "Location"]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b9/monitors",
+      "status": 200,
+      "body": {
+        "monitors": [
+          { "id": "mon-b9-1", "pattern_id": "pat-b9-1", "owner_id": "sub-kit-b9", "status": "active", "created_at": "2026-11-20T08:00:00Z", "every": "daily", "hour": 6 },
+          { "id": "mon-b9-gone", "pattern_id": "pat-b9-gone", "owner_id": "sub-kit-b9", "status": "active", "created_at": "2026-11-21T08:00:00Z", "every": "never", "hour": 6 }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b9/patterns",
+      "status": 200,
+      "body": {
+        "patterns": [
+          {
+            "pattern_id": "pat-b9-1",
+            "name": "Keeper's vehicle at the wall after a call",
+            "definition": {
+              "nodes": [
+                { "var": "prisoner", "entity_type": "Person", "node_id": null, "where": {} },
+                { "var": "phone", "entity_type": "Phone number", "node_id": null, "where": {} },
+                { "var": "keeper", "entity_type": "Person", "node_id": null, "where": {} },
+                { "var": "vehicle", "entity_type": "Vehicle", "node_id": null, "where": {} },
+                { "var": "camera", "entity_type": "Location", "node_id": null, "where": {} }
+              ],
+              "edges": [],
+              "limit": 1000
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

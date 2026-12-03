@@ -17,6 +17,8 @@
  *  - Show on the graph writing on a GET, or sending other than exactly the matched items' ids                   -> B9C10
  *  - the graph's refusal or its limit drawn raw, or something added past the limit (rule 2)                    -> B9C11
  *  - Show on the graph offered to a reader who may not investigate, or for nothing to show                     -> B9C12
+ *  - a rule's About not its types, a hotlist's not its Look in, or a guess where the read was refused         -> B9C13, B9C14
+ *  - an About read made for a kind of row that is not there                                                    -> B9C15
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -34,6 +36,8 @@ const REC = "b9-hotlists";
 const ADD = { identifier: "07700 900 4", match: "starts_with", look_in: "any", "review-day": "1", "review-month": "3", "review-year": "2027" };
 const ALERT = "/alerts?alert=alert-b9-s1";
 const ALERT_REC = "b9-alert";
+const RULES = "/rules?case=case-b9";
+const RULES_REC = "b9-rules";
 
 function within<T>(html: string, run: (doc: Document) => T): T {
   const dom = new JSDOM(html);
@@ -350,5 +354,67 @@ describe("batch 9, part C: the pages' content", { timeout: 60_000 }, () => {
     expect(bare.status).toBe(200);
     expect(bare.text).not.toContain("What matched");
     expect(bare.html).not.toMatch(/show=graph/);
+  });
+
+  it("B9C13: All alert rules' About column: a sentence rule's subject and its other type, a hotlist's Look in, a rule over several items' types", async () => {
+    const page = await openPage(RULES, { recording: RULES_REC });
+    expect(page.status).toBe(200);
+    const about = within(page.html, (doc) => {
+      const table = doc.querySelector("main table.rules__table");
+      const head = Array.from(table?.querySelectorAll("thead th") ?? []).map((th) => clean(th.textContent));
+      const at = head.indexOf("About");
+      return {
+        second: head[1],
+        rows: Array.from(table?.querySelectorAll("tbody tr") ?? []).map((tr) => {
+          const cells = Array.from(tr.children);
+          const name = cells[0]?.querySelector("a") ?? cells[0];
+          return [clean(name?.textContent), clean(cells[at]?.textContent)];
+        }),
+      };
+    });
+    expect(about).toEqual({
+      second: "About",
+      rows: [
+        ["Visit bookings to a group member", "Person, Organisation"],
+        ["Grey vehicle on the perimeter road", "Vehicle"],
+        ["Payments just under the limit", "Not known"],
+        ["Hotlist ZZ26 QXA", "Vehicle plate"],
+        ["Hotlist 07700 900 4", "Any identifier"],
+        ["Watched pattern Keeper's vehicle at the wall after a call", "Person, Phone number, Vehicle, Location"],
+        ["Watched pattern", "Several items"],
+      ],
+    });
+    // The About column's reads, each once, after the inventory's own two and before the frame's.
+    expect(page.calls).toEqual([
+      "GET /v1/investigations/case-b9/alert-sources",
+      "GET /v1/screening-lists",
+      "GET /v1/investigations/case-b9/rules",
+      "GET /v1/investigations/case-b9/hotlists",
+      "GET /v1/investigations/case-b9/monitors",
+      "GET /v1/investigations/case-b9/patterns",
+      "GET /v1/me/rights",
+      "GET /v1/handling-scheme",
+    ]);
+    for (const id of ["pat-b9-1", "mon-b9-1", "hl-b9-2", "rule-b9-visits"]) expect(page.text).not.toContain(id);
+    await checkPage(page);
+  });
+
+  it("B9C14: an About read refused or failing leaves the page whole: the rules not known, a rule over several items 'Several items'", async () => {
+    let rec = answering("GET /v1/investigations/case-b9/patterns", 403, { detail: { error: "right_required", right: "investigate" } }, RULES_REC);
+    rec = { ...rec, answers: rec.answers.map((a) => (a.request === "GET /v1/investigations/case-b9/rules" ? { ...a, status: 500, body: { detail: "Internal Server Error" } } : a)) };
+    const page = await openPage(RULES, { recording: rec });
+    expect(page.status).toBe(200);
+    const about = within(page.html, (doc) => Array.from(doc.querySelectorAll("main table.rules__table tbody tr")).map((tr) => clean(tr.children[1]?.textContent)));
+    expect(about).toEqual(["Not known", "Not known", "Not known", "Vehicle plate", "Any identifier", "Several items", "Several items"]);
+    await checkPage(page);
+  });
+
+  it("B9C15: a read is made only for a kind of row that is there", async () => {
+    const rec = recording(RULES_REC);
+    const sources = rec.answers.find((a) => a.request === "GET /v1/investigations/case-b9/alert-sources")?.body as { sources: { kind: string }[] };
+    const onlyRules = answering("GET /v1/investigations/case-b9/alert-sources", 200, { sources: sources.sources.filter((s) => s.kind === "rule") }, RULES_REC);
+    const page = await openPage(RULES, { recording: onlyRules });
+    expect(page.calls.filter((c) => /\/(hotlists|monitors|patterns)$/.test(c))).toEqual([]);
+    expect(page.calls).toContain("GET /v1/investigations/case-b9/rules");
   });
 });
