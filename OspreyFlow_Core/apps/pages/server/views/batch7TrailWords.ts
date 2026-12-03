@@ -51,6 +51,9 @@ export const OFFERED_TRAIL_ACTIONS = [
   "move-the-time-slider-by-keyboard",
   "choose-the-trail-speed-by-keyboard",
   "choose-how-long-the-trail-stays-by-keyboard",
+  // Batch 7 review M4: the chooser (up to two, ticked by Space, sent by Enter; R32) and "seen at the same camera"'s tolerance (R33).
+  "choose-whom-to-play-by-keyboard",
+  "ask-seen-at-the-same-camera-by-keyboard",
 ] as const;
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
