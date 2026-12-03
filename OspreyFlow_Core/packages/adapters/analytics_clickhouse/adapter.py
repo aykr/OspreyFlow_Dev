@@ -18,6 +18,7 @@ Where ClickHouse differs, and what is done about it:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import struct
@@ -609,7 +610,9 @@ class AnalyticsClickHouseAdapter:
         proximity.refuse_past(
             "sightings", await self._count(reads), proximity.NEAR_SIGHTINGS_OPTIONS
         )
-        return proximity.near(req, incidents, await self._reads(reads))
+        found_reads = await self._reads(reads)
+        # Off the event loop: the matching is plain Python over up to the bound's reads.
+        return await asyncio.to_thread(proximity.near, req, incidents, found_reads)
 
     async def seen_together(
         self, req: SeenTogetherRequest, principal: Principal
@@ -626,7 +629,8 @@ class AnalyticsClickHouseAdapter:
         proximity.refuse_past(
             "sightings", await self._count(reads), proximity.TOGETHER_SIGHTINGS_OPTIONS
         )
-        return proximity.together(req, await self._reads(reads))
+        found_reads = await self._reads(reads)
+        return await asyncio.to_thread(proximity.together, req, found_reads)
 
     async def _reads(self, predicate: SqlPredicate) -> list[proximity.Read]:
         return [

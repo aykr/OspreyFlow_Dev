@@ -138,11 +138,20 @@ def near(
     ordered = sorted(incidents, key=lambda i: (i.at, i.event_id))
     times = [i.at for i in ordered]
     best: dict[tuple[str, str], tuple[tuple[timedelta, datetime, float, float], Read]] = {}
+    # The time first, then the shape, and the shape once per position: reads come from a few
+    # cameras, and most reads are near no incident (measured: 200,000 reads in random places, a
+    # 500-corner boundary, 49 s testing every read's shape; the lane's ready report has the rest).
+    inside: dict[tuple[float, float], bool] = {}
     for read in reads:
-        if not covers(req.boundary, read.lat, read.lon):
-            continue
         first = bisect.bisect_left(times, read.at - tolerance)
         last = bisect.bisect_right(times, read.at + tolerance)
+        if first == last:
+            continue
+        where = (read.lat, read.lon)
+        if where not in inside:
+            inside[where] = covers(req.boundary, read.lat, read.lon)
+        if not inside[where]:
+            continue
         for incident in ordered[first:last]:
             rank = (abs(read.at - incident.at), read.at, read.lat, read.lon)
             key = (read.subject, incident.event_id)

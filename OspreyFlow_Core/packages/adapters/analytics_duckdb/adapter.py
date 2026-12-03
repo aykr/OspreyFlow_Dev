@@ -10,6 +10,7 @@ fetches broadly and filters after (`00_ARCHITECTURE.md` §2.2). There is no
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 from collections.abc import Sequence
@@ -576,7 +577,9 @@ class AnalyticsDuckDBAdapter:
         reads = self._predicate(req.sightings, principal)
         reads = SqlPredicate(f"({reads.where}) AND {bounds}", [*reads.params, *bound_params])
         proximity.refuse_past("sightings", self._count(reads), proximity.NEAR_SIGHTINGS_OPTIONS)
-        return proximity.near(req, incidents, self._reads(reads))
+        found_reads = self._reads(reads)
+        # Off the event loop: the matching is plain Python over up to the bound's reads.
+        return await asyncio.to_thread(proximity.near, req, incidents, found_reads)
 
     async def seen_together(
         self, req: SeenTogetherRequest, principal: Principal
@@ -591,7 +594,8 @@ class AnalyticsDuckDBAdapter:
             [*reads.params, *req.subjects],
         )
         proximity.refuse_past("sightings", self._count(reads), proximity.TOGETHER_SIGHTINGS_OPTIONS)
-        return proximity.together(req, self._reads(reads))
+        found_reads = self._reads(reads)
+        return await asyncio.to_thread(proximity.together, req, found_reads)
 
     def _reads(self, predicate: SqlPredicate) -> list[proximity.Read]:
         return [
