@@ -483,7 +483,7 @@ async function askPost(req: Request, res: Response): Promise<void> {
   const fields = askFields(req.body);
   // Not the question's form nor a review's: not there, and nothing is asked.
   if (fields === undefined) return notFound(res);
-  const { question, action } = fields;
+  const { question, action, back } = fields;
   const conduit = await conduitAs(req, () => (action === "ask" ? notAsked(res, at) : checkFailed(res, at)));
   if (conduit === undefined) return;
   const again = (over: Over): Promise<void> => drawPage(req, res, conduit, at, over);
@@ -515,7 +515,8 @@ async function askPost(req: Request, res: Response): Promise<void> {
     throw error;
   }
   // Asked: the conversation has it (the view's, in a view). Nothing is read back on the post; the page it returns to reads it.
-  if (reply.status === 200) return void res.redirect(303, askHref(at));
+  // Batch 8 (R50 B): asked beside the graph, the page it returns to is the graph, with Ask open there (the case's own conversation only).
+  if (reply.status === 200) return void res.redirect(303, back === "graph" && viewId === undefined ? `/cases/graph?case=${encodeURIComponent(caseId)}&ask=open#graph-ask` : askHref(at));
   if (!(await saidRefusal(res, reply, at, again, question))) notAsked(res, at);
 }
 

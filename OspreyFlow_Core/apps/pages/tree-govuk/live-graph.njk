@@ -15,6 +15,7 @@
 {% from "ui/button.njk" import button %}
 {% from "ui/details.njk" import details %}
 {% from "graph-timeline.njk" import graphTimeline %}
+{% from "graph-ask.njk" import graphAsk %}
 {% from "inspector.njk" import inspector as drawInspector %}
 {% block content %}
 {% if view.kind == "live" %}
@@ -277,6 +278,8 @@
 {% endset %}
 {{ graphTimeline(view.timeline, playbackHtml) }}
 {% elif part == "inspector" %}
+{#- Batch 8 (R50 B): Ask beside the graph, at the top of the side column (the frame admits its four panels alone). -#}
+{% if view.ask %}{{ graphAsk(view.ask, csrfToken) }}{% endif %}
 {{ drawInspector(inspector, inspectorWords, csrfToken) }}
 {% if view.defineForLink %}<p id="inspector-define"><a href="{{ view.defineForLink }}">{{ words.defineForLink }}</a></p>{% endif %}
 {% else %}<p>{{ slots[part] or panelWords.empty }}</p>

@@ -13,6 +13,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { askWorld } from "../askConduit.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import type { ExpandWorld, Recorded } from "../expandConduit.js";
@@ -158,3 +159,28 @@ test("B8P2: a drag across the grid chooses the cells under it; the page opens at
   await expect(page.locator(READY)).toHaveCount(1);
   await expect(page.locator("#graph-timeline-cells-chosen")).toHaveText("Chosen: Saturdays and Sundays, 08:00 to 10:59. Clear the cells");
 }));
+
+// Batch 8 (R50 B, F; rule 13): Ask beside the graph, by keyboard. The case bar's Ask on the graph page opens Ask in the side column; a
+// question typed there and sent by Enter is the Ask page's own post, and the page comes back to the graph with Ask open.
+test("B8K5: Ask beside the graph by keyboard: the bar's Ask opens it in the side column, its answer labelled; a question sent by Enter comes back to the graph", async ({ page }) => {
+  await withLive(
+    assets,
+    async (server) => {
+      await openLive(page, server.base, GRAPH);
+      await expect(page.locator(READY)).toHaveCount(1);
+      await tabTo(page, page.getByRole("button", { name: "Ask AI about this case" }));
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/ask=open/);
+      await expect(page.locator('[data-panel-frame="side"] #graph-ask')).toBeVisible();
+      await expect(page.locator("#graph-ask [data-ai-label]")).toContainText("Suggested by AI");
+      await tabTo(page, page.getByLabel("Your question"));
+      await page.keyboard.type("Where is the Kestrel mentioned?");
+      await tabTo(page, page.locator("#graph-ask").getByRole("button", { name: "Ask", exact: true }));
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`/cases/graph\\?case=${CASE}&ask=open`));
+      await expect(page.locator(READY)).toHaveCount(1);
+      expect(server.askCalls.some((c) => c.method === "POST" && c.url.split("?")[0] === `/v1/investigations/${CASE}/questions`)).toBe(true);
+    },
+    { snapshots: [WORLD], level: "editor", routeLevel: "editor", rights: ["investigate", "ask_model", "extract_files"], ask: askWorld(), world: { around: {} } as ExpandWorld, histogram: HISTOGRAM },
+  );
+});

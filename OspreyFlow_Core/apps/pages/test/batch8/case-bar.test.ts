@@ -66,7 +66,7 @@ const CASE_PAGES: [string, string, Recording | string, string][] = [
 ];
 
 /** Checks the bar on a page of `caseId`, with its search box (every case page but the search page's own). */
-function expectBar(page: OpenedPage, caseId: string, name: string): void {
+function expectBar(page: OpenedPage, caseId: string, name: string, askHref = `/cases/ask?case=${caseId}`): void {
   const d = doc(page.html);
   const main = d.querySelector("main") as Element;
   const bar = main.querySelector(BAR);
@@ -93,8 +93,12 @@ function expectBar(page: OpenedPage, caseId: string, name: string): void {
   const search = Array.from(form?.querySelectorAll("button") ?? []).filter((b) => words(b) === "Search");
   expect(search).toHaveLength(1);
   expect(search[0]?.className).not.toContain("secondary");
-  expectAsk(bar as Element, `/cases/ask?case=${caseId}`, name);
+  expectAsk(bar as Element, askHref, name);
 }
+
+/** Where each page's Ask goes: the Ask page, but on the graph page, which opens Ask beside the graph (R50 B; `graph-ask.test.ts`). */
+const askHrefOf = (path: string, caseId: string): string =>
+  path.startsWith("/cases/graph?") ? `/cases/graph?case=${caseId}&ask=open#graph-ask` : `/cases/ask?case=${caseId}`;
 
 function expectAsk(bar: Element, href: string, name: string): void {
   const ask = Array.from(bar.querySelectorAll("a")).find((a) => spoken(a) === "Ask AI about this case");
@@ -111,7 +115,7 @@ describe("the case bar on every case page (R50 B)", () => {
   it.each(CASE_PAGES)("B8B1: %s has the bar above its heading: Search this case, Search, Ask AI about this case and the sentence", async (name, path, rec, caseId) => {
     const page = await openPage(path, { recording: rec });
     expect(page.status, name).toBe(200);
-    expectBar(page, caseId, name);
+    expectBar(page, caseId, name, askHrefOf(path, caseId));
     await checkPage(page);
   });
 
@@ -204,9 +208,10 @@ describe("the case bar with scripts off (R50 B)", () => {
   });
 
   it("B8B6: following Ask AI about this case opens the case's Ask page", async () => {
-    const graph = await openPage("/cases/graph?case=c-harbour", { recording: joined("graph", "ask-editor") });
+    // From a case page other than the graph, whose Ask opens beside the graph instead (`graph-ask.test.ts`, B8G1).
+    const types = await openPage("/cases/link-types?case=c-harbour", { recording: joined("link-types", "ask-editor") });
     // The link's words as a sighted reader sees them: the mark, then its words.
-    const asked = await follow(graph, "AI Ask AI about this case");
+    const asked = await follow(types, "AI Ask AI about this case");
     expect([asked.status, asked.url]).toEqual([200, "/cases/ask?case=c-harbour"]);
     expect(words(doc(asked.html).querySelector("main h1"))).toBe("Ask & Chat");
     await checkPage(asked);
