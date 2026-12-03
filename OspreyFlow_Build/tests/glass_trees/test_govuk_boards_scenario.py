@@ -1331,7 +1331,9 @@ PLANTS: list[tuple[str, Callable[[dict[str, Any]], None], Callable[[dict[str, An
     ),
     (
         "the edit route asking for the board's creator",
-        _app("made = await boards.edit(", "await boards.own_board(investigation.id, item_id, principal.id)\n    made = await boards.edit(", "async def edit_drawn_item("),
+        # The call sits in a `try` since ADR-010 Amendment 3 decision 7 (lane a1), so the planted line
+        # takes its indentation (rule 15: the shape at the real call site).
+        _app("made = await boards.edit(", "await boards.own_board(investigation.id, item_id, principal.id)\n        made = await boards.edit(", "async def edit_drawn_item("),
         write_problems,
         "edit_drawn_item now asks for the board's creator",
     ),

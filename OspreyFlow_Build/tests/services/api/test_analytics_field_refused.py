@@ -72,6 +72,9 @@ BODIES: dict[str, tuple[str, dict[str, Any]]] = {
 
 
 def _seeded() -> EventRecord:
+    handling = Handling(
+        classification="OFFICIAL", handling_code="P", owning_unit="unit-1", originator="unit-1"
+    )
     return EventRecord(
         event_id="01JEVENT000000000000000001",
         edge_id="e1",
@@ -83,9 +86,10 @@ def _seeded() -> EventRecord:
         lon=-0.12,
         properties={"item_type": "bicycle"},
         investigation_scope="inv-1",
-        handling=Handling(
-            classification="OFFICIAL", handling_code="P", owning_unit="unit-1", originator="unit-1"
-        ),
+        handling=handling,
+        # Its ends at its own marking (ADR-010 Amendment 3: an end not known is read by no one).
+        source_handling=handling,
+        target_handling=handling,
     )
 
 

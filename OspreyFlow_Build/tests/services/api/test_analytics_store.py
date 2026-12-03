@@ -47,8 +47,19 @@ async def test_an_engine_it_does_not_know_is_refused_in_words(engine: str, tmp_p
 #: Every table the Conduit makes: the events and geometries, and the alert facts and their
 #: handlings (ADR-134 decision 3). Named, not counted, so an added table is seen to take the engine.
 #: ADR-110 Amendment 8: `withdrawn_events`, a full snapshot's dropped links' events set aside.
-TABLES = ["alert_fact_handlings", "alert_facts", "events", "geometries", "withdrawn_events"]
+TABLES = [
+    "alert_fact_handlings", "alert_facts", "end_handling_requests", "events", "geometries", "withdrawn_events",
+]
 
+
+#: ADR-010 Amendment 3 decision 1: each end's handling, nullable (`None` is not known), in both
+#: event tables, each added once to a store made before them.
+END_ALTERS = [
+    f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {end}_{column} Nullable(String)"
+    for table in ("events", "withdrawn_events")
+    for end in ("source", "target")
+    for column in ("handling_classification", "handling_code", "owning_unit", "originator")
+]
 
 def _names(tables: list[str]) -> list[str]:
     made = (t.split("CREATE TABLE IF NOT EXISTS", 1)[1] for t in tables)
@@ -100,6 +111,7 @@ async def test_a_cluster_makes_its_database_replicated_on_every_node(
     # The server here answers every column missing (an old store), so each is added, once.
     assert [s for s in sent if s.startswith("ALTER")] == [
         "ALTER TABLE events ADD COLUMN IF NOT EXISTS load_id Nullable(String)",
+        *END_ALTERS,
         "ALTER TABLE alert_facts ADD COLUMN IF NOT EXISTS fact_id String DEFAULT alert_id",
         "ALTER TABLE alert_fact_handlings ADD COLUMN IF NOT EXISTS fact_id String DEFAULT alert_id",
         "ALTER TABLE alert_fact_handlings ADD COLUMN IF NOT EXISTS grp UInt8 DEFAULT 0",

@@ -33,7 +33,7 @@ from tests.services.api.test_alert_evidence_withheld import (
     OVER_LINK,
     OVER_TRANSACTION,
     READER,
-    V1,
+    V1 as V1_OVER_N_A,
     Analytics,
     Graph,
     Recorder,
@@ -48,6 +48,11 @@ ANALYST = READER.model_copy(update={"roles": ["analyst"], "datasets": []})
 #: The datasets each case reads.
 READS = {CASE: [DATASET], OTHER_CASE: ["ds-2"]}
 
+
+#: ADR-010 Amendment 3 decision 9: an alert's transactions' ends are among its nodes (a finding that
+#: breaks it is refused where it is made). The analytics double answers every cited transaction with
+#: ends `n-a` and `n-b`, so the alert here names both.
+V1 = V1_OVER_N_A.model_copy(update={"referent_node_ids": ["n-a", "n-b"]})
 
 def _in(alert: Alert, **update: object) -> Alert:
     return alert.model_copy(update={"dataset_id": DATASET, **update})
