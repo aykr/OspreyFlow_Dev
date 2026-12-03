@@ -1036,7 +1036,8 @@ The Prison Intelligence demo's last chapter (the owner's rulings R31 to R49 of 3
 `THROW_OVER_DEMO_DATA_DESIGN.md` v0.2; the generator is `packages/demo_fixtures/pid_chapter12.py`, its
 tests `tests/scenarios/test_pid_chapter12.py` and `tests/ingest/test_pid_chapter12_recipes.py`). All
 synthetic. It loads **after chapter 11**, so no figure chapters 1 to 11 quote moves (R38). Every
-plate begins `ZZ`, which no real registration does (R36). Fenwick Moor is invented and drawn on the
+plate begins `ZZ`, which no real registration does, and is in the form the owner set from the
+DVLA's rules: an age identifier, a space, three letters with no I and no Q (R36). Fenwick Moor is invented and drawn on the
 real map at the south-east edge of Hungerford (R40, R45); no invented person has an address.
 
 **What it adds:**
@@ -1055,7 +1056,9 @@ real map at the south-east edge of Hungerford (R40, R45); no invented person has
 - the tie: Nico Mardleholm uses 0116 496 0383, a number a Wing F prisoner's PIN account (Rhys
   Hallamgate, cell F1-24) has called since September 2025.
 
-Chapter 12's data is marked PUBLIC (R49); the rest of the dataset stays OFFICIAL.
+Chapter 12's data is marked PUBLIC (R49); the rest of the dataset stays OFFICIAL. The pickup, its
+keeper link and every one of its reads are the regional unit's, as Pryce is; the rest of chapter 12
+is the local unit's.
 
 **Before chapter 12:** `python -m scripts.seed_internal prison-intelligence --release-chapter-12` lists
 its three files, and the Conduit stays up. Each loads by its pipeline's **folder watch**, which the

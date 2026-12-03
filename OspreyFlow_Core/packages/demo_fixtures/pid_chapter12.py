@@ -11,11 +11,12 @@ plan and never changes it, as chapter 9's monitoring batches are (`pid_monitorin
   Priory Road, North Standen Road and the A4 Bath Road, R45), and four perimeter cameras on the
   invented wall, one of them on the east wall by the hotspot yards;
 - 480 background vehicles and three story vehicles: a grey van (clear), a white pickup (weaker,
-  kept by a man already in the cast, R35) and a blue hatchback (an innocent regular, a member of
-  staff), each plate in the UK shape with the area code "ZZ" (R36);
-- about 24,000 number-plate reads, 1 March to 30 April 2026: `PRESENT_AT`, vehicle to camera, one
+  kept by a man already in the cast, R35) and a blue hatchback (an innocent regular, read by the
+  south wall on most weekdays; the data does not say who its keeper is beyond that), each plate in
+  the owner's form from the DVLA's rules, with the area code "ZZ" (R36);
+- about 25,000 number-plate reads, 1 March to 30 April 2026: `PRESENT_AT`, vehicle to camera, one
   plan link per pair counting its reads, and each read's minute in `Chapter12.reads`. The reads are
-  marked PUBLIC, as all of chapter 12 is (R49);
+  marked PUBLIC, as all of chapter 12 is (R49), each in its vehicle's unit (the plan's unit rule);
 - the keepers: the van's keeper (invented, with no address) uses a number a Wing F prisoner's PIN
   account already calls; the pickup's keeper is the man arrested outside the wall; the hatchback's
   is invented, with no address (R40).
@@ -274,9 +275,17 @@ def choose_story_incidents(plan: Plan, rng: random.Random) -> dict[str, tuple[st
 
 # --- Plates, names ------------------------------------------------------------------------------
 
-#: The three letters: none of I, Q and Z (see the lane's report on the DVLA's rules).
+# Every plate is in the owner's form of 3 December 2026 (R36), set from the adviser's reading of the
+# DVLA's published rules, leaflet INF104: "ZZ" (I, Q and Z are never used in a memory tag), a real
+# age identifier (02 to 26, or 51 to 76), a space, then three letters with no I and no Q (Z is used
+# only as a random letter). The generator draws from a part of that form, and the test holds every
+# plate it makes to the whole form (`test_every_plate_made_is_in_the_owners_form_in_every_file`).
+#: The three letters: no I and no Q, as the form says. Z is allowed but not drawn, so the plates
+#: the guide quotes stay as they are.
 _PLATE_LETTERS = "ABCDEFGHJKLMNOPRSTUVWXY"
-#: Age identifiers in use by 30 April 2026: March 2002 to March 2026, September 2001 to 2025.
+#: Age identifiers in use by 30 April 2026, the reads' last day: March 2002 to March 2026, and
+#: September 2001 to September 2025. The form's 76 is September 2026's, after the reads, so no car
+#: read in March or April could carry it.
 _AGES = (*range(2, 27), *range(51, 76))
 _COLOURS = ("silver", "black", "white", "grey", "blue", "red", "green", "bronze")
 _BODIES = ("hatchback", "saloon", "estate", "SUV", "van", "pickup", "MPV", "coupe")
@@ -391,8 +400,9 @@ def _ordinary(
 
 
 def _regular(rng: random.Random, reads: _Reads) -> None:
-    """The member of staff's hatchback: an early shift, in by the A338 south and the south wall's
-    staff gate before 07:15, out the same way after 19:00, four or five days a week."""
+    """The innocent regular's hatchback: in by the A338 south and past the south wall before 07:15,
+    out the same way after 19:00, four or five weekdays a week. Its reason is the pattern; the data
+    does not say its keeper works at the prison."""
     for day in _DAYS:
         if day.weekday() >= 5 or rng.random() < 0.12:
             continue
