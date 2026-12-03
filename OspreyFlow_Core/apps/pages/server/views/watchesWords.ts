@@ -97,7 +97,7 @@ export const WATCHES_WORDS = {
   year: "Year",
   keep: "Keep the hotlist",
   unreadable: "Your watches could not be read just now. Nothing is shown. Try again in a few minutes.",
-  back: "Back to what raises alerts",
+  back: "Back to all alert rules",
 } as const;
 
 export interface WatchView {

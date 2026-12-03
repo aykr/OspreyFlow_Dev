@@ -26,7 +26,7 @@ test.describe("what raises alerts with scripts switched off", () => {
       // The sign-in's Home render (FRM1: HM1) reads the case the golden world lists: not the page's, so not a case's misses.
       conduit.misses.splice(0);
       await page.goto(`${service.base}/rules?case=case-rules`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("What raises alerts");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("All alert rules"); // batch 9
       await expect(page.locator("table.rules__table tbody tr")).toHaveCount(5);
       // Batch 9: the lists are a view of their own (the tree's Screening lists leaf), not repeated under the inventory.
       await expect(page.locator("table.rules__lists")).toHaveCount(0);

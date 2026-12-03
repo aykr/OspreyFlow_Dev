@@ -86,7 +86,7 @@ async function open(req: Request, res: Response, settings: Settings): Promise<Co
   }
 }
 
-const RULES_BACK = "Back to what raises alerts";
+const RULES_BACK = "Back to all alert rules";
 /** What raises alerts in the case a call is to (every call here is under `/v1/investigations/{case}/`), or Home. */
 function rulesOfCall(call: Call): string {
   const parts = call.path.split("/");

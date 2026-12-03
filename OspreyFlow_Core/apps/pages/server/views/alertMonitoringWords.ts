@@ -126,7 +126,7 @@ export const ALERT_MONITORING_WORDS = {
   noAlerts: "No alerts were raised in this period.",
   noClosed: "No alerts were closed in this period.",
   // 0.7.5 batch 4: REQ-040's next steps.
-  nothingNext: "See what raises alerts in this case",
+  nothingNext: "See this case's alert rules",
   noClosedNext: "Work the alert queue",
   tableFollows: "The same figures are in the table below.",
   bars: {

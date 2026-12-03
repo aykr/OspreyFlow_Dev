@@ -166,7 +166,7 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
           "a: Show its alerts",
           "a: Changes to this case's rules",
           "a: Held rows",
-          "a: Back to what raises alerts",
+          "a: Back to all alert rules",
           ...FOOTER_TAB_STOPS,
         ]);
         await page.getByRole("link", { name: "Changes to this case's rules" }).focus();
@@ -215,7 +215,7 @@ test.describe("held rows with scripts (RM6)", () => {
           `button: Reject: ${second}`,
         ]);
         // The tail's length follows the footer's (S3 added its third link).
-        expect(order.slice(-(1 + FOOTER_TAB_STOPS.length))).toEqual(["a: Back to what raises alerts", ...FOOTER_TAB_STOPS]);
+        expect(order.slice(-(1 + FOOTER_TAB_STOPS.length))).toEqual(["a: Back to all alert rules", ...FOOTER_TAB_STOPS]);
         await page.locator("section.held__load").first().getByRole("button", { name: /^Release and load/ }).focus();
         await page.keyboard.press("Enter");
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Release and load 2 rows of harbour-payments.csv, held 22 November 2026, 07:30 UTC?");

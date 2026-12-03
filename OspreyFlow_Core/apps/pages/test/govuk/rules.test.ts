@@ -182,7 +182,7 @@ describe("what raises alerts (the govuk tree)", () => {
     const v = await visit();
     const res = await v.get(page());
     expect(res.status).toBe(200);
-    expect(words(res.text)).toContain("What raises alerts");
+    expect(words(res.text)).toContain("All alert rules"); // batch 9: the inventory's heading
     expect(firstCells(res.text)).toEqual([
       "Payments just under the limit",
       "Money moved on within the hour",
