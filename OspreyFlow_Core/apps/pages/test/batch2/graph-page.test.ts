@@ -69,7 +69,8 @@ describe("the graph page's ways to its family (F1 look: the query builder and th
     const main = mainOf(page.html);
     const entry = linksIn(main.querySelector("#live-graph")).find(([words]) => words === "Matrix view: the graph as two tables");
     expect(entry?.[1]).toBe("#live-matrix");
-    expect(main.querySelector("#live-matrix h2")?.textContent).toBe("Matrix view");
+    // Batch 8 (R50 E): the matrix is its own fold under the graph, named by the fold's summary, not a heading of its own.
+    expect(main.querySelector("#live-matrix")?.closest("details")?.querySelector("summary")?.textContent?.trim()).toBe("Matrix view");
     // Above the canvas in reading order, so it is found without searching the page (REQ-033).
     const html = main.innerHTML;
     expect(html.indexOf('href="#live-matrix"')).toBeLessThan(html.indexOf('id="graph"'));

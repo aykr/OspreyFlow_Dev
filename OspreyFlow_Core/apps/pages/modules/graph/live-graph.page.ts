@@ -69,7 +69,7 @@ interface PageData {
   case: string;
   /** GG3h: the timeline's window, as the page's address gave it. */
   window?: { from: string; to: string; fromWords: string; toWords: string };
-  words: LiveWords & { canvasLabel: string; connecting: string; noName: string };
+  words: LiveWords & { canvasLabel: string; connecting: string; noName: string; showBelow?: string; showBelowSays?: string };
 }
 
 /** The canvas's height, the one CSSOM write this module makes (decision 3's named helper). */
@@ -104,6 +104,34 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string): HTMLE
   return made;
 };
 
+/**
+ * Batch 8 (R50 E): *Hide this section* folds the sections under the graph in place, rather than drawing the page again: the sections are
+ * hidden, the control says how to bring them back, and the address says it too (`&below=hidden`), so a reload keeps it. With scripts off
+ * the link draws the page with none of them.
+ */
+function foldBelow(): void {
+  const hide = document.querySelector<HTMLAnchorElement>('a[data-action="hide-below"]');
+  const below = byId("graph-below");
+  if (!hide || !below) return;
+  const hideWords = hide.textContent ?? "";
+  const says = hide.nextSibling;
+  const hideSays = says?.textContent ?? "";
+  const folds = Array.from(below.querySelectorAll<HTMLDetailsElement>(":scope > details"));
+  const data = pageData();
+  hide.addEventListener("click", (event) => {
+    event.preventDefault();
+    const hiding = !folds[0]?.hidden;
+    for (const fold of folds) fold.hidden = hiding;
+    hide.textContent = hiding ? (data?.words.showBelow ?? hideWords) : hideWords;
+    if (says) says.textContent = hiding ? ` ${data?.words.showBelowSays ?? ""}` : hideSays;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("below");
+    if (hiding) url.searchParams.append("below", "hidden");
+    window.history.replaceState(null, "", url.toString());
+    hide.focus();
+  });
+}
+
 function start(): void {
   const data = pageData();
   const region = byId("live-graph");
@@ -114,6 +142,11 @@ function start(): void {
   // Batch 8 (R50 C): the toolbar's canvas controls, outside the region (the toolbar's first control is a link, there with scripts off).
   const toolbarCanvas = byId("live-graph-toolbar-canvas");
   if (toolbarCanvas) toolbarCanvas.hidden = false;
+  // Batch 8 (R50 E): the matrix, under the graph in its own fold, is drawn from the live graph: its controls shown, its sentence hidden.
+  const matrixScripted = byId("live-matrix-scripted");
+  if (matrixScripted) matrixScripted.hidden = false;
+  byId("live-matrix-scripts-off")?.setAttribute("hidden", "");
+  foldBelow();
   byId("live-graph-scripts-off")?.setAttribute("hidden", "");
   status.textContent = data.words.connecting;
   setCanvasHeight(canvas, CANVAS_HEIGHT_PX);
@@ -1124,8 +1157,8 @@ function start(): void {
       redraw();
     });
   };
-  region.querySelector<HTMLButtonElement>('button[data-action="sort-strength"]')?.addEventListener("click", () => askSort("strength"));
-  region.querySelector<HTMLButtonElement>('button[data-action="sort-rarity"]')?.addEventListener("click", () => askSort("rarity"));
+  document.querySelector<HTMLButtonElement>('button[data-action="sort-strength"]')?.addEventListener("click", () => askSort("strength"));
+  document.querySelector<HTMLButtonElement>('button[data-action="sort-rarity"]')?.addEventListener("click", () => askSort("rarity"));
 
   // ------------------------------------------------------------------------------------------ the Ranking section (GG4i2)
   // A row's item focused, selected and said as the canvas says it, then centred where it is drawn (`row-select-and-centre`).

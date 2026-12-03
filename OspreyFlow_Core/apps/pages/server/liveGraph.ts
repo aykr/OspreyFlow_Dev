@@ -217,6 +217,17 @@ interface Drawn {
   inspect?: Exclude<Inspect, "refused">;
   /** GG3d2: a refused note post, drawn again in the inspector with its text kept. */
   refusedPost?: Refused;
+  /** Batch 8 (R50 E): the sections under the graph hidden (`&below=hidden`), and the page's address without `below`, for both ways. */
+  below?: { hidden: boolean; query: URLSearchParams };
+}
+
+/** Batch 8 (R50 E): the two addresses of the sections under the graph: hidden, and shown; each keeps the rest of the page's address. */
+export function belowHrefs(caseId: string, query?: URLSearchParams): { hide: string; show: string } {
+  const kept = new URLSearchParams(query ?? `case=${encodeURIComponent(caseId)}`);
+  kept.delete("below");
+  const shown = `/cases/graph?${kept.toString()}`;
+  kept.append("below", "hidden");
+  return { hide: `/cases/graph?${kept.toString()}#graph-below`, show: `${shown}#graph-below` };
 }
 
 /** The page, read and drawn: the case, its views, the inspector's reads, its match strictness; the banner said once. */
@@ -332,7 +343,8 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // With a link open in the inspector (scripts off), the way to define a type for that link: its ends are then chosen on the form.
   const defineForLink = mayDefine && inspect !== null && "link" in inspect ? `${defineHref(caseId)}&link=${encodeURIComponent(inspect.link)}` : undefined;
   const tools = graphTools(caseId, { mayTrace: Array.isArray(held) && held.includes("trace_ownership"), mayDefine });
-  const view = { kind: "live", heading: LIVE_WORDS.title(name), name, views, toCase, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, error: drawn.error, errorHref, strictness: section, tools, defineForLink, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
+  const below = { hidden: drawn.below?.hidden === true, ...belowHrefs(caseId, drawn.below?.query) };
+  const view = { kind: "live", below, heading: LIVE_WORDS.title(name), name, views, toCase, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, error: drawn.error, errorHref, strictness: section, tools, defineForLink, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
   res.status(drawn.status ?? refusedPost?.status ?? 200).render("live-graph", context(title, view, { pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, ...frame }));
 }
 
@@ -346,9 +358,13 @@ async function liveGraphGet(req: Request, res: Response): Promise<void> {
   if (asked !== null && "refused" in asked) return notFound(res);
   const inspect = inspectOf(query);
   if (inspect === "refused") return notFound(res);
+  // Batch 8 (R50 E): the sections under the graph hidden, `&below=hidden`, once; anything else asked of them is the one 404.
+  const belowAsked = query["below"];
+  if (belowAsked !== undefined && belowAsked !== "hidden") return notFound(res);
+  const below = { hidden: belowAsked === "hidden", query: new URLSearchParams(req.url.slice(req.url.indexOf("?") + 1)) };
   const conduit = await conduitAs(req);
   if (conduit === undefined) return unreadable(res, caseId, 503);
-  return drawPage(req, res, conduit, caseId, { ...(asked === null ? {} : { window: { from: asked.from, to: asked.to } }), inspect });
+  return drawPage(req, res, conduit, caseId, { ...(asked === null ? {} : { window: { from: asked.from, to: asked.to } }), inspect, below });
 }
 
 function field(body: unknown, name: string): string | undefined {

@@ -13,6 +13,7 @@
 {% extends "layout.njk" %}
 {% from "panel-frame.njk" import panelFrame %}
 {% from "ui/button.njk" import button %}
+{% from "ui/details.njk" import details %}
 {% from "inspector.njk" import inspector as drawInspector %}
 {% block content %}
 {% if view.kind == "live" %}
@@ -269,14 +270,6 @@
 </section>
 </div>
 </section>
-<section class="matrix-view matrix-view--in-flow" id="live-matrix" aria-labelledby="live-matrix-heading">
-<h2 id="live-matrix-heading">{{ words.matrix }}</h2>
-<p id="live-matrix-keys" class="govuk-hint">{{ words.matrixKeys }}</p>
-<p><button type="button" class="govuk-button govuk-button--secondary" data-action="sort-strength">{{ words.sortStrength }}</button> <button type="button" class="govuk-button govuk-button--secondary" data-action="sort-rarity">{{ words.sortRarity }}</button></p>
-<p id="live-matrix-sort-status" role="status" aria-live="polite"></p>
-<div id="live-matrix-entities"></div>
-<div id="live-matrix-links"></div>
-</section>
 </div>
 {% elif part == "inspector" %}
 {{ drawInspector(inspector, inspectorWords, csrfToken) }}
@@ -284,8 +277,23 @@
 {% else %}<p>{{ slots[part] or panelWords.empty }}</p>
 {% endif %}{% endcall %}
 <p id="live-graph-scripts-off">{{ words.needsScripts }} {{ words.withoutScripts }} <a href="{{ view.viewsHref }}">{{ words.openSaved }}</a> {{ words.asTables }}</p>
-{% set s = view.strictness %}<section class="match-strictness" id="match-strictness" aria-labelledby="match-strictness-heading">
-<h2 id="match-strictness-heading">{{ matchWords.heading }}</h2>
+{#- Batch 8 (0.7.5; the owner's R50 (E), sketch 0.3 key E): the sections under the graph, each the pack's fold, drawn open; *Hide this
+    section* is a link to this page with `&below=hidden`, which draws none of them (scripts off), and the module folds them in place. -#}
+<section class="live-graph__below" id="graph-below" aria-label="{{ words.belowLabel }}">
+{% if view.below.hidden %}<p>{{ button({ text: words.showBelow, href: view.below.show, kind: "secondary" }) }} {{ words.showBelowSays }}</p>
+{% else %}<p>{{ button({ text: words.hideBelow, href: view.below.hide, kind: "secondary", attributes: { "data-action": "hide-below" } }) }} {{ words.hideBelowSays }}</p>
+{% set matrixHtml %}<section class="matrix-view matrix-view--in-flow" id="live-matrix" aria-label="{{ words.matrix }}">
+<p id="live-matrix-scripts-off">{{ words.matrixNeedsScripts }}</p>
+<div id="live-matrix-scripted" hidden>
+<p id="live-matrix-keys" class="govuk-hint">{{ words.matrixKeys }}</p>
+<p><button type="button" class="govuk-button govuk-button--secondary" data-action="sort-strength">{{ words.sortStrength }}</button> <button type="button" class="govuk-button govuk-button--secondary" data-action="sort-rarity">{{ words.sortRarity }}</button></p>
+<p id="live-matrix-sort-status" role="status" aria-live="polite"></p>
+<div id="live-matrix-entities"></div>
+<div id="live-matrix-links"></div>
+</div>
+</section>
+{% endset %}{{ details({ summary: words.matrix, html: matrixHtml, open: true, id: "graph-below-matrix" }) }}
+{% set s = view.strictness %}{% set strictHtml %}<section class="match-strictness" id="match-strictness" aria-label="{{ matchWords.heading }}">
 {% if s.kind == "read" %}<p id="match-strictness-now">{{ s.now }}</p>
 {% if s.custom %}<p class="govuk-hint">{{ matchWords.customSays }}</p>{% endif %}
 <p class="govuk-hint">{{ matchWords.what }}</p>
@@ -305,12 +313,14 @@
 {% endif %}<p id="match-strictness-explain-scripts">{{ matchWords.explainScriptsOff }}</p>
 <p id="match-strictness-changed" role="status" aria-live="polite"></p>
 </section>
-<h2>{{ words.viewsCaption }}</h2>
-{% if view.views.length %}<ul class="live-graph__views">
+{% endset %}{{ details({ summary: matchWords.heading, html: strictHtml, open: true, id: "graph-below-strictness" }) }}
+{% set viewsHtml %}{% if view.views.length %}<ul class="live-graph__views">
 {% for v in view.views %}<li><a href="{{ v.href }}">{{ v.name }}</a></li>
 {% endfor %}</ul>
 {% else %}<p>{{ words.noViews }}</p>
 {% endif %}
+{% endset %}{{ details({ summary: words.viewsCaption, html: viewsHtml, open: true, id: "graph-below-views" }) }}
+{% endif %}</section>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "ended" %}
