@@ -1264,9 +1264,13 @@ queue on **Alerts**. There is no Watches tab and no separate inbox.
   load."
 - a watched pattern whose saved pattern is no longer its owner's: "Its saved pattern is no longer
   its owner's."
+- a hotlist whose value is no longer one the matching takes (a pattern kept before a limit on patterns
+  was lowered, say): "Its value is no longer one OspreyFlow can match, so it finds nothing. Keep it
+  again in a form that is taken."
 
 A hotlist or watch stopped because its owner could not be acted as is active again at the first load
-that can act as them. One whose saved pattern is no longer its owner's stays stopped until it is.
+that can act as them. One whose saved pattern is no longer its owner's stays stopped until it is. A
+hotlist whose value is not taken is active again at the first load that takes it.
 
 **What raises alerts** says the same words under *Stopped* beside each of your stopped hotlists and
 watched patterns. A rule there that is *Stopped* says nothing more, as a rule's retirement records no

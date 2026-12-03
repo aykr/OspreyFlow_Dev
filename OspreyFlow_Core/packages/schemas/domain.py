@@ -979,7 +979,16 @@ WatchStatus = Literal["active", "stopped"]
 #: they could not be acted as, for no reason the caller was told (`unresolved`); a watch's saved
 #: pattern is no longer theirs (`pattern_gone`). `None` while active.
 StoppedReason = Literal[
-    "revoked", "out_of_date", "not_held", "refused", "unreachable", "unresolved", "pattern_gone"
+    "revoked",
+    "out_of_date",
+    "not_held",
+    "refused",
+    "unreachable",
+    "unresolved",
+    "pattern_gone",
+    # R53 (the review's W2): a hotlist's kept value RE2 no longer takes (a limit lowered, RE2
+    # upgraded).
+    "value_refused",
 ]
 
 
@@ -1030,11 +1039,13 @@ class Hotlist(BaseModel):
     #: unit). A new hotlist takes the deployment's `monitoring.hotlist_audience`; every hotlist
     #: made before keeps `only_me` until its owner changes it.
     audience: HotlistAudience = "only_me"
-    #: R53 (the owner's ruling of 3 December 2026; ADR-038 Amendment 1): how `identifier` is matched against an item's
-    #: identifier values: `exact` (every hotlist before R53), `starts_with`, `contains` or `pattern` (a regular expression,
-    #: run on a linear-time engine, `services/api/value_match.py`).
+    #: R53 (the owner's ruling of 3 December 2026; ADR-038 Amendment 1): how `identifier` is
+    #: matched against an item's identifier values: `exact` (every hotlist before R53),
+    #: `starts_with`, `contains` or `pattern` (a regular expression, run on RE2, a linear-time
+    #: engine, `services/api/value_match.py`).
     match: HotlistMatch = "exact"
-    #: R53: where it looks: `any` identifier (every hotlist before R53), or one kind of item, by the domain model's name.
+    #: R53: where it looks: `any` identifier (every hotlist before R53), or one kind of item, by
+    #: the domain model's name.
     look_in: str = "any"
 
 

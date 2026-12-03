@@ -318,6 +318,19 @@ async def evaluate_hotlists_for_entry(
                 continue
             await hotlist_store.set_status(hotlist.id, "stopped", why)
             continue
+
+        # R53: the entry's test. One kept before a limit was lowered or RE2 was upgraded is not
+        # taken any more: never a silent non-match (the owner's RE2 ruling, 3 December 2026), so
+        # the hotlist is stopped with its reason, shown to its owner beside it (ADR-044 Amendment
+        # 1), and the load's other hotlists still run. A later load that takes it again resumes it.
+        try:
+            test = entry_test(hotlist.identifier, hotlist.match, hotlist.look_in, None)
+        except ValueRefused as refused:
+            _log.warning(
+                "hotlist:%s stopped: its value is not taken (%s)", hotlist.id, refused.words
+            )
+            await hotlist_store.set_status(hotlist.id, "stopped", "value_refused")
+            continue
         await hotlist_store.set_status(hotlist.id, "active")
 
         # ADR-099 Amendment 3: a hotlist made in a case watches that case's dataset, and its owner
@@ -329,16 +342,6 @@ async def evaluate_hotlists_for_entry(
             if narrowed is None:
                 continue
             recipient = narrowed
-
-        # R53: the entry's test. One kept before a limit was lowered, say, is not taken any more:
-        # it matches nothing this load, and says so, and the load's other hotlists still run.
-        try:
-            test = entry_test(hotlist.identifier, hotlist.match, hotlist.look_in, None)
-        except ValueRefused as refused:
-            _log.warning(
-                "hotlist:%s not matched: its value is not taken (%s)", hotlist.id, refused.words
-            )
-            continue
 
         async def _run(
             hotlist: Hotlist = hotlist, recipient: Principal = recipient, test: EntryTest = test

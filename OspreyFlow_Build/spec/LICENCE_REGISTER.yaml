@@ -556,7 +556,11 @@ rows:
       A run-time Python package of the Conduit (`pyproject.toml`, `uv.lock`): Google's RE2 engine, on which a hotlist's
       regular expression runs (R53; `services/api/value_match.py`), so no pattern can stall a load. Added on the owner's
       ruling through the conductor, 3 December 2026 (about 17:05 UTC): RE2, not an engine written in-tree. It ships in the
-      Conduit's image, as every package of `uv.lock` does.
+      Conduit's image, as every package of `uv.lock` does. Its compiled module (`re2/_re2.cpython-312-*.so`) carries two
+      libraries inside it, built in statically and linked to no shared copy: Abseil (Apache-2.0, RE2's own dependency) and
+      pybind11 (BSD-3-Clause, the binding). Both permissive; read in the wheel's module on 3 December 2026 (its `absl::` and
+      `pybind11::` symbols; `ldd` names no Abseil library). The wheel's `licenses/` holds RE2's licence alone, so the
+      release's licence list names the two beside it.
     named_in: [pyproject.toml]
     licence: BSD-3-Clause
     where_read: >-

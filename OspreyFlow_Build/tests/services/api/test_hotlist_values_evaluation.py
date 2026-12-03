@@ -9,7 +9,7 @@ type. What a mistake would do, and the case that catches it:
 - Look in ignored: `test_look_in_one_kind_leaves_another_kinds_value_alone`;
 - a type's declared identifier not looked in for "any": `test_any_identifier_looks_in_a_types_declared_identifiers`;
 - a pattern stalling the load: `test_a_pattern_that_stalls_a_backtracking_engine_does_not_stall_the_load`;
-- an entry kept before a limit was lowered stopping every other hotlist: `test_an_entry_the_engine_now_refuses_is_skipped_alone`;
+- an entry kept before a limit was lowered stopping every other hotlist, or matching nothing in silence: `test_an_entry_the_engine_now_refuses_is_stopped_alone_with_its_reason`;
 - the disclosure barrier moved (ADR-038's addendum): `test_the_owner_is_the_recipient_for_every_kind`;
 - another dataset's item matched: `test_another_datasets_item_never_matches_a_pattern`.
 """
@@ -26,6 +26,7 @@ import pytest
 from ontology.loader import load_default_ontology
 from schemas.domain import Hotlist, Principal
 from services.api.evaluation import evaluate_hotlists_for_entry
+from services.api.watch_status import stopped_why
 from tests.services.api.test_evaluation_touched_nodes import (  # noqa: F401 - `recorded` is a fixture, taken by name
     OWNER,
     SCHEME,
@@ -56,13 +57,25 @@ def _entry_of(n: int, value: str, match: str, look_in: str = "any", dataset_id: 
     )  # fmt: skip
 
 
-async def _run(nodes: dict[str, dict[str, Any]], *hotlists: Hotlist) -> list[Any]:
+class _TellingHotlists(_Hotlists):
+    """`_Hotlists`, also keeping each status it is told, with the hotlist and the reason."""
+
+    def __init__(self, *hotlists: Hotlist) -> None:
+        super().__init__(*hotlists)
+        self.told: list[tuple[str, str, str | None]] = []
+
+    async def set_status(self, hotlist_id: str, status: str, detail: str | None = None) -> None:
+        await super().set_status(hotlist_id, status, detail)
+        self.told.append((hotlist_id, status, detail))
+
+
+async def _run(nodes: dict[str, dict[str, Any]], *hotlists: Hotlist, store: _Hotlists | None = None) -> list[Any]:
     async def owner(owner_id: str) -> Principal | None:
         return OWNER
 
     return await evaluate_hotlists_for_entry(
         _entry(list(nodes)), graph=_TypedGraph(nodes),  # type: ignore[arg-type]
-        scheme=SCHEME, hotlist_store=_Hotlists(*hotlists),  # type: ignore[arg-type]
+        scheme=SCHEME, hotlist_store=store or _Hotlists(*hotlists),  # type: ignore[arg-type]
         alert_store=None, audit=None, valkey=_Valkey(),  # type: ignore[arg-type]
         principal_for_owner=owner, policy="strict", reaches_dataset=_reaches_all, ontology=ONTOLOGY,
     )  # fmt: skip
@@ -119,13 +132,20 @@ async def test_a_pattern_that_stalls_a_backtracking_engine_does_not_stall_the_lo
     assert recorded == []
 
 
-async def test_an_entry_the_engine_now_refuses_is_skipped_alone(
+async def test_an_entry_the_engine_now_refuses_is_stopped_alone_with_its_reason(
     recorded: list[dict[str, Any]], caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A pattern kept before (say) a limit was lowered: that entry matches nothing and says so in the log; the load's other
-    hotlists still run."""
-    await _run(PHONES, _entry_of(1, r"(a)\1", "pattern"), _entry_of(2, "+447700900418", "exact"))
+    """A pattern kept before (say) a limit was lowered or RE2 was upgraded: never a silent non-match (the owner's RE2 ruling,
+    3 December 2026; the review's W2). That hotlist is stopped with its reason, which its owner is shown beside it, as an
+    unreachable owner's is (ADR-044 Amendment 1); the load's other hotlists still run."""
+    store = _TellingHotlists(_entry_of(1, r"(a)\1", "pattern"), _entry_of(2, "+447700900418", "exact"))
+    await _run(PHONES, store=store)
     assert [c["rule_id"] for c in recorded] == ["hotlist:h2"]
+    assert [t for t in store.told if t[0] == "h1"] == [("h1", "stopped", "value_refused")]
+    assert [t for t in store.told if t[0] == "h2"] == [("h2", "active", None)]
+    assert stopped_why("value_refused") == (
+        "Its value is no longer one OspreyFlow can match, so it finds nothing. Keep it again in a form that is taken."
+    )
     assert "hotlist:h1" in caplog.text
 
 
