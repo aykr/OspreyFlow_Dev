@@ -626,6 +626,15 @@ class ProximityLimitExceededBody(BaseModel):
     options: list[ProximityOption]
 
 
+class ProximityNotAvailableBody(BaseModel):
+    """The 501 who was near and seen together answer until security fix A1 lands (the owner's
+    ruling R47, 3 December 2026): until an event carries its ends' marking, a read the reader may
+    see would name an item they may not. The same for every request, so it tells nothing of the
+    case or the body; the page says the reads are not available yet."""
+
+    error: Literal["not_available_yet"] = "not_available_yet"
+
+
 ALL_MODELS: tuple[type[BaseModel], ...] = (
     EventRecord,
     GeometryRecord,
@@ -656,6 +665,7 @@ ALL_MODELS: tuple[type[BaseModel], ...] = (
     TogetherSighting,
     SeenTogetherResult,
     ProximityLimitExceededBody,
+    ProximityNotAvailableBody,
 )
 
 

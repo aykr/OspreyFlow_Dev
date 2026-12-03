@@ -34,6 +34,7 @@ from services.api.app import (
     get_investigations,
     get_principal,
     get_working_set,
+    proximity_reads_on,
 )
 
 from schemas.analytics import EventRecord
@@ -104,6 +105,8 @@ def _seeded() -> EventRecord:
 
 @pytest.fixture
 def overrides() -> Iterator[None]:
+    # Who was near and seen together on, as A1 will turn them (R47).
+    app.dependency_overrides[proximity_reads_on] = lambda: None
     app.dependency_overrides[get_principal] = lambda: ANALYST
     app.dependency_overrides[get_audit] = lambda: _Audit()
     app.dependency_overrides[get_investigations] = lambda: _Cases({"inv-1"})

@@ -127,6 +127,7 @@ export type { SeenTogetherRequest } from "./SeenTogetherRequest";
 export type { TogetherSighting } from "./TogetherSighting";
 export type { SeenTogetherResult } from "./SeenTogetherResult";
 export type { ProximityLimitExceededBody } from "./ProximityLimitExceededBody";
+export type { ProximityNotAvailableBody } from "./ProximityNotAvailableBody";
 export type { TrendRequest } from "./TrendRequest";
 export type { TrendPoint } from "./TrendPoint";
 export type { CountedHandling } from "./CountedHandling";

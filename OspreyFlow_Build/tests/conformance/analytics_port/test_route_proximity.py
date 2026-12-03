@@ -41,6 +41,7 @@ from services.api.app import (
     get_investigations,
     get_principal,
     get_working_set,
+    proximity_reads_on,
 )
 
 from adapters.analytics_duckdb import proximity
@@ -136,6 +137,8 @@ async def _route(
     audit = _Audit()
     async with factory.context(events) as adapter:
         counting = _Counting(adapter)
+        # On, as A1 will turn them (R47): what they answer then is what these cases hold.
+        app.dependency_overrides[proximity_reads_on] = lambda: None
         app.dependency_overrides[get_principal] = lambda: principal
         app.dependency_overrides[get_analytics] = lambda: counting
         app.dependency_overrides[get_audit] = lambda: audit

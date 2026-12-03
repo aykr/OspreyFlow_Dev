@@ -31,6 +31,7 @@ from services.api.app import (
     get_investigations,
     get_principal,
     get_working_set,
+    proximity_reads_on,
 )
 
 from schemas.analytics import (
@@ -122,6 +123,8 @@ def client() -> Any:
     analytics = _Analytics()
     audit = _Audit()
     cases = _Cases({"inv-1", "branch-1"})
+    # Who was near and seen together on, as A1 will turn them (R47).
+    app.dependency_overrides[proximity_reads_on] = lambda: None
     app.dependency_overrides[get_principal] = lambda: ANALYST
     app.dependency_overrides[get_analytics] = lambda: analytics
     app.dependency_overrides[get_audit] = lambda: audit

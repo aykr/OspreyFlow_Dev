@@ -239,6 +239,7 @@ from schemas.analytics import (
     NearIncidentsRequest,
     NearIncidentsResult,
     ProximityLimitExceededBody,
+    ProximityNotAvailableBody,
     SeenTogetherRequest,
     SeenTogetherResult,
     Sighting,
@@ -10480,8 +10481,31 @@ async def sightings_route(
     return result
 
 
-#: Who was near, and seen together: analytics reads, behind `investigate` as the others are.
-_PROXIMITY_READS = [Depends(require_right(Right.INVESTIGATE))]
+#: Who was near and seen together answer only once security fix A1 has landed (the owner's ruling
+#: R47, 3 December 2026; the "near" review's M1). Until an event carries its ends' marking (SE9m),
+#: a read the reader may see would name, count and pair a vehicle, person, camera or incident item
+#: they may not, so the two routes are off, as the trail (R41) and the map's heat are. **A1 sets
+#: this to `True` in the change that lands it**, with both routes in its tests beside the
+#: sightings route's, and removes `proximity_reads_on` once nothing else needs it.
+PROXIMITY_READS_ON: bool = False
+
+
+class ProximityNotAvailable(Exception):
+    """Who was near or seen together asked while `PROXIMITY_READS_ON` is false: answered 501,
+    `ProximityNotAvailableBody`, the same for every request."""
+
+
+async def proximity_reads_on() -> None:
+    """Refuses while the routes are off. It takes nothing, so it runs before the body is read,
+    before the case gate and before any store is asked for; and it comes after the right in the
+    routes' `dependencies`, so a person without `investigate` is told only that (403)."""
+    if not PROXIMITY_READS_ON:
+        raise ProximityNotAvailable
+
+
+#: Who was near, and seen together: analytics reads, behind `investigate` as the others are, and
+#: off until A1 (`PROXIMITY_READS_ON`).
+_PROXIMITY_READS = [Depends(require_right(Right.INVESTIGATE)), Depends(proximity_reads_on)]
 
 
 @app.post("/v1/analytics/near-incidents", dependencies=_PROXIMITY_READS)
@@ -10497,7 +10521,10 @@ async def near_incidents_route(
     the owner's rulings R30 and R33). The matching is the Vault's, read as the person through the
     same event filter as every analytics read (`AnalyticsPort.near_incidents`); the page never
     filters (the owner's ruling of 27 November 2026). Each filter is gated on its case at Viewer,
-    and its `inherited` discarded, as every analytics read's is."""
+    and its `inherited` discarded, as every analytics read's is.
+
+    **Off until security fix A1 lands** (the owner's ruling R47): it answers 501 `not_available_yet`
+    before any store is read. A1 turns it on (`PROXIMITY_READS_ON`) with its tests."""
     body = body.model_copy(
         update={
             "incidents": await _case_event_filter(
@@ -10529,7 +10556,10 @@ async def seen_together_route(
     working_set: WorkingSetDep,
 ) -> SeenTogetherResult:
     """When two subjects were read at the same place within the person's tolerance of each other
-    (0.7.5 piece 6). Read as the person, as `near_incidents_route` is."""
+    (0.7.5 piece 6). Read as the person, as `near_incidents_route` is.
+
+    **Off until security fix A1 lands** (the owner's ruling R47): it answers 501 `not_available_yet`
+    before any store is read. A1 turns it on (`PROXIMITY_READS_ON`) with its tests."""
     body = body.model_copy(
         update={
             "sightings": await _case_event_filter(
@@ -20833,6 +20863,12 @@ async def _proximity_limit(request: Request, exc: ProximityLimitExceeded) -> JSO
         options=exc.options,  # type: ignore[arg-type]
     )
     return JSONResponse(status_code=409, content=body.model_dump())
+
+
+@app.exception_handler(ProximityNotAvailable)
+async def _proximity_not_available(request: Request, exc: ProximityNotAvailable) -> JSONResponse:
+    """Who was near and seen together, off until A1 lands (R47): one answer for every request."""
+    return JSONResponse(status_code=501, content=ProximityNotAvailableBody().model_dump())
 
 
 # --- Case report packs (ADR-113 decisions 3 to 5 and 7, Amendment 1) -------------------------
