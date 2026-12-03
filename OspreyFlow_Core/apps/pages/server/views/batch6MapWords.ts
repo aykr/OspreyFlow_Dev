@@ -18,14 +18,14 @@ export const MAP_CHOOSE_WORDS = {
 /**
  * Slice M3: the heat layer and the hotspot cells (acceptance A2 and A3; `spec/08` "Implementation note — A2's mechanism"; REQ-067).
  *
- * **`MAP_HEAT.reads` is off until the analytics fix A1 (slice SE9m) is in.** The routes these layers read (`POST /v1/analytics/geobins`
- * and `/histogram`) count, bucket and name events by an end the reader may not see (GG5c's conformance case, red on DuckDB, 29 November
- * 2026), and the owner ruled that the fix is the Vault's, "never a page filter" (GG5c Q2 (a), 27 November 2026). So until A1 lands the
- * page asks neither route and says the layers are not available yet. The security batch turns it on in the same change that lands A1;
- * `test/batch6/map-heat.test.ts` HM0 pins it off until then. It is a constant of the code, not a deployment's setting: no deployment
- * may turn on a read that leaks.
+ * **`MAP_HEAT.reads` is on since the analytics fix A1 (slice SE9m, lane a1) is in.** The routes these layers read (`POST /v1/analytics/geobins`
+ * and `/histogram`) counted, bucketed and named events by an end the reader may not see until A1, and the owner ruled that the fix is the
+ * Vault's, "never a page filter" (GG5c Q2 (a), 27 November 2026). A1 is that fix: an event is read only by who may read both its ends,
+ * in the store's own query (ADR-010 Amendment 3), held at the routes by `tests/services/api/test_analytics_hidden_end_routes.py` with an
+ * end hidden on either side of a place of the view. `test/batch6/map-heat.test.ts` HM0 pins it on. It is a constant of the code, not a
+ * deployment's setting.
  */
-export const MAP_HEAT: { reads: boolean; readonly precision: number } = { reads: false, precision: 9 };
+export const MAP_HEAT: { reads: boolean; readonly precision: number } = { reads: true, precision: 9 };
 
 const counted = (n: number): string => n.toLocaleString("en-GB");
 const events = (n: number): string => (n === 1 ? "1 event" : `${counted(n)} events`);
