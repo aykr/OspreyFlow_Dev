@@ -1,0 +1,122 @@
+{
+  "about": "Batch 9 (R53): a person's hotlists in one case, in the hotlist contract's shape (kinds, match, look_in): a number matched by its start, a plate matched exactly in vehicle plates; the case's seven kinds one may look in; a value added; a check that matches three values, complete; and the person's saved patterns and one watched pattern for the several-items part. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": { "id": "sub-kit-b9", "clearance": "OFFICIAL", "org_unit": "unit-1", "roles": ["analyst"], "receivable_handling_codes": [] }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": { "rights": ["keep_watches", "investigate", "read_alert_queue", "triage_alerts"] }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": { "name": "synthetic", "classification": ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"] }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [{ "id": "case-b9", "name": "Perimeter inquiry" }]
+    },
+    {
+      "request": "GET /v1/investigations/case-b9/hotlists",
+      "status": 200,
+      "body": {
+        "hotlists": [
+          {
+            "id": "hl-b9-1",
+            "identifier": "07700 900 4",
+            "identifier_typed": "07700 900 4",
+            "owner_id": "sub-kit-b9",
+            "review_date": "2027-03-01",
+            "status": "active",
+            "created_at": "2026-12-03T10:00:00Z",
+            "audience": "only_me",
+            "match": "starts_with",
+            "look_in": "any"
+          },
+          {
+            "id": "hl-b9-2",
+            "identifier": "ZZ26 QXA",
+            "identifier_typed": "ZZ26 QXA",
+            "owner_id": "sub-kit-b9",
+            "review_date": "2027-02-01",
+            "status": "active",
+            "created_at": "2026-12-02T10:00:00Z",
+            "audience": "team",
+            "match": "exact",
+            "look_in": "Vehicle plate"
+          }
+        ],
+        "audience_default": "only_me",
+        "audience_editable": true,
+        "kinds": ["Phone number", "Email address", "Account", "Vehicle plate", "Person", "Device", "Location"]
+      }
+    },
+    {
+      "request": "POST /v1/investigations/case-b9/hotlists",
+      "status": 201,
+      "body": {
+        "id": "hl-b9-1",
+        "identifier": "07700 900 4",
+        "identifier_typed": "07700 900 4",
+        "owner_id": "sub-kit-b9",
+        "review_date": "2027-03-01",
+        "status": "active",
+        "created_at": "2026-12-03T10:00:00Z",
+        "audience": "only_me",
+        "match": "starts_with",
+        "look_in": "any"
+      }
+    },
+    {
+      "request": "POST /v1/investigations/case-b9/hotlists/check",
+      "status": 200,
+      "body": {
+        "values": 3,
+        "complete": true,
+        "limit": 100000,
+        "shown": [
+          { "value": "+447700900401", "kind": "Phone number" },
+          { "value": "+447700900418", "kind": "Phone number" },
+          { "value": "+447700900452", "kind": "Phone number" }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b9/monitors",
+      "status": 200,
+      "body": {
+        "monitors": [
+          {
+            "id": "mon-b9-1",
+            "pattern_id": "pat-b9-1",
+            "owner_id": "sub-kit-b9",
+            "status": "active",
+            "created_at": "2026-11-20T08:00:00Z",
+            "every": "daily",
+            "hour": 6
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b9/patterns",
+      "status": 200,
+      "body": {
+        "patterns": [
+          { "pattern_id": "pat-b9-1", "name": "Keeper's vehicle at the wall after a call" },
+          { "pattern_id": "pat-b9-2", "name": "Two phones at one address" }
+        ]
+      }
+    },
+    {
+      "request": "POST /v1/investigations/case-b9/monitors",
+      "status": 201,
+      "body": { "id": "mon-b9-2" }
+    }
+  ]
+}
