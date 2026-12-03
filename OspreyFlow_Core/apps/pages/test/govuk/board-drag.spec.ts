@@ -2,6 +2,7 @@
 // before; the link handle dropped on another item opens GG4d's Draw a link form with both ends chosen. The keyboard's own walk is
 // `keyboard/board-module.spec.ts`; this one uses the mouse, which that walk may not.
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { buildScratchAssets, viaProxy } from "./helpServer.js";
 import type { Assets } from "./helpServer.js";
@@ -18,12 +19,22 @@ test.beforeEach(async ({ context }) => {
 
 const fresh = (): BoardsWorld & { layout_calls: string[] } => ({ ...(JSON.parse(JSON.stringify(KEYBOARD_WORLD)) as BoardsWorld), layout_calls: [] });
 
+/**
+ * Brings the whole picture into the window before the mouse is used, as a reader scrolls to it: the mouse acts only on what is on
+ * screen. Since 0.7.5 batch 8 draws the case's search bar above every case page, the picture starts lower than the 720-pixel window's
+ * fold, and a press at an item's centre landed below it on nothing (met at batch 8's landing).
+ */
+async function pictureInView(page: Page): Promise<void> {
+  await page.locator("circle.board-picture__handle").first().evaluate((c) => (c as SVGElement).ownerSVGElement?.scrollIntoView({ block: "start" }));
+}
+
 test("BP1: a drag moves the item and is sent once, on the drop", async ({ page }) => {
   const world = fresh();
   await withBoards(
     assets,
     async (base) => {
       await openBoards(page, base, QUAY_PATH);
+      await pictureInView(page);
       const box = page.getByRole("button", { name: /^Evening Tide\b/ });
       const before = Number(await box.getAttribute("x"));
       const at = await box.boundingBox();
@@ -48,6 +59,7 @@ test("BP2: the link handle dropped on another item opens Draw a link with both e
     assets,
     async (base) => {
       await openBoards(page, base, QUAY_PATH);
+      await pictureInView(page);
       const handle = page.locator("circle.board-picture__handle").first();
       const target = await page.getByRole("button", { name: /^Tall man\b/ }).boundingBox();
       const from = await handle.boundingBox();
