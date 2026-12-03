@@ -112,6 +112,9 @@ export function groupName(label: string, typology: string): string {
 
 export const ALERT_MONITORING_WORDS = {
   title: "Alert monitoring",
+  /** What the person was doing, for a refusal for want of the right (REQ-044, the owner's ruling R25). */
+  rightDoing: "see this case's figures",
+  feedRightDoing: "download this case's figures",
   counted: "Counted for you: an alert concerning anything you cannot see is in no figure here.",
   period: "Period",
   periodLink: (weeks: number): string => `Last ${weeks} weeks`,

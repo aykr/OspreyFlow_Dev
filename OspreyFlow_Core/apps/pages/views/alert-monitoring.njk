@@ -6,14 +6,15 @@
     section the route sent no figure for says so in words, and a report past its bound is a sentence and the links to a shorter period.
 
     The review's rules (REQ-072): the rule filter is radios under seven choices and a select from seven up (REQ-006), with Show its one main
-    button (REQ-002); nothing raised links to what raises alerts in the case, and nothing closed to the alert queue (REQ-040). A refusal
-    for want of `read_reports` stays the one 404 page (ADR-152 invariant I15, the owner's ruling of 24 November 2026), so this page has no
-    state naming a right: REQ-044's reading is not applied here, and the conflict is the owner's to rule on. Every other action on the page
-    is a link. -#}
+    button (REQ-002); nothing raised links to what raises alerts in the case, and nothing closed to the alert queue (REQ-040). A reader
+    without `read_reports`, or without `read_report_feed` for the download, is told the right by name and to ask an administrator
+    (REQ-044; the owner's ruling R25 of 3 December 2026, ADR-152 invariant I15 amended), drawn with the pack's problem component; a case
+    that is not there or one the reader may not see stays the one 404 page. Every other action on the page is a link. -#}
 {% extends "layout.njk" %}
 {% from "ui/button.njk" import button %}
 {% from "ui/emptyState.njk" import emptyState %}
 {% from "ui/inset.njk" import inset %}
+{% from "ui/problem.njk" import problem %}
 {% from "ui/radios.njk" import radios %}
 {% from "ui/select.njk" import select %}
 {% from "ui/table.njk" import table %}
@@ -23,6 +24,10 @@
 {{ table({ caption: caption, head: head, rows: body, firstCellIsHeader: true }) }}
 {%- endmacro %}
 {% block content %}
+{% if view.kind == "right" %}
+<h1>{{ view.title }}</h1>
+{{ problem(view.needed) }}
+{% else %}
 {% include "reports-nav.njk" %}
 <h1>{{ words.title }}</h1>
 {% if view.from %}{% set fromHtml %}<p>{{ words.from.says }}</p>
@@ -80,4 +85,5 @@
 {% endfor %}
 {% endif %}
 <p><a href="/">{{ words.back }}</a></p>
+{% endif %}
 {% endblock %}
