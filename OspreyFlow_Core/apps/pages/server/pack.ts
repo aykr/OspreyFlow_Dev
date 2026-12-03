@@ -9,7 +9,7 @@
  * The template folders a pack adds, searched after the pack-neutral pages (`views/`) and before the tree's legacy templates:
  *  - the pack's own folder, which holds `ui/` (the build copies it to `dist/packs/<name>/`; from source it is the theme's folder);
  *  - the design system's own templates the pack calls: for GOV.UK, GOV.UK Frontend's `govuk/` folder, copied into the build
- *    (`scripts/build.mjs`) and read from the installed package when running from source.
+ *    (`apps/pages/scripts/build.mjs`) and read from the installed package when running from source.
  */
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";

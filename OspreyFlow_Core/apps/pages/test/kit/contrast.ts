@@ -1,7 +1,7 @@
 /**
  * The test kit's colour-contrast check (0.7.5, ruling R18 of 2 December 2026: Home's headings "fail contrast"). `accessible.ts` leaves
  * contrast out, because jsdom computes no styles; this check runs a served page in Chromium (Playwright's, headless, no network), with
- * the stylesheet the build writes (`scripts/build.mjs`: `packages/design`'s files, then the pack's), and measures every element that
+ * the stylesheet the build writes (`apps/pages/scripts/build.mjs`: `packages/design`'s files, then the pack's), and measures every element that
  * draws text of its own.
  *
  * What is measured: WCAG 2.2's contrast ratio (1.4.3, level AA) between the text's computed colour and the background it sits on,
