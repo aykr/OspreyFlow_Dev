@@ -13,7 +13,7 @@
 {% from "ui/button.njk" import button %}
 {% from "ui/textField.njk" import textField %}
 {% if caseBar and caseBar.caseId %}{% set askPart %}{{ aiMark({ words: caseBar.words.ask, href: caseBar.askHref }) }}
-<a class="app-case-bar__about" href="{{ caseBar.aboutHref }}"{% if caseBar.aboutHere %} aria-current="page"{% endif %}>{{ caseBar.words.about }}</a>
+{% if caseBar.aboutOffered %}<a class="app-case-bar__about" href="{{ caseBar.aboutHref }}"{% if caseBar.aboutHere %} aria-current="page"{% endif %}>{{ caseBar.words.about }}</a>{% elif caseBar.aboutSays %}<p class="app-case-bar__about">{{ caseBar.aboutSays }}</p>{% endif %}
 <p class="app-case-bar__said">{{ caseBar.words.suggested }}</p>{% endset %}
 {% if caseBar.searchHere %}<div class="app-case-bar" data-case-bar>
 {{ askPart | safe }}

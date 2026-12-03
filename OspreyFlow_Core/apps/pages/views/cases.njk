@@ -31,12 +31,16 @@
 <h1>{{ words.listTitle }}</h1>
 <p>{{ words.lede }}</p>
 {{ newCaseOffer(offerNewCase, rightsUnread, newCaseHref, words) }}
-{% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
+{% if aboutSays %}<p>{{ aboutSays }}</p>
+{% endif %}{#- The Details column, About this case, only when it is offered (the review's M1). -#}
+{% set head = [] %}{% for column in words.columns %}{% if offerAbout or not loop.last %}{% set head = (head.push({ text: column }), head) %}{% endif %}{% endfor %}
 {% set rows = [] %}{% for row in view.rows %}
 {% set nameCell %}<a href="{{ row.href }}">{{ row.name }}</a>{% if lastHref and row.href == lastHref %} <p>{{ words.lastOpened }}</p>{% endif %}{% if row.closed %}<p>{{ words.closed }}</p>{% endif %}{% endset %}
 {% set aboutCell %}<a href="{{ row.aboutHref }}">{{ words.aboutLink }}<span class="visually-hidden">: {{ row.name }}</span></a>{% endset %}
 {% set datasetsCell %}{% if row.datasets.length %}<ul>{% for dataset in row.datasets %}<li>{{ dataset }}</li>{% endfor %}</ul>{% else %}{{ words.noDatasets }}{% endif %}{% endset %}
-{% set rows = (rows.push([{ html: nameCell }, { text: row.level }, { text: row.domains }, { html: datasetsCell }, { text: row.made }, { html: aboutCell }]), rows) %}
+{% set cells = [{ html: nameCell }, { text: row.level }, { text: row.domains }, { html: datasetsCell }, { text: row.made }] %}
+{% if offerAbout %}{% set cells = (cells.push({ html: aboutCell }), cells) %}{% endif %}
+{% set rows = (rows.push(cells), rows) %}
 {% endfor %}
 {{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
 <p><a href="/">{{ words.back }}</a></p>

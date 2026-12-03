@@ -99,6 +99,10 @@ export const CASES_WORDS = {
   // ruled words (26 November 2026) and `spec/02`'s.
   newCase: "New case",
   rightsUnread: "Whether you can make cases could not be read just now, so New case is not offered.",
+  // The review's M1 (R54): About this case reads the case's brief, which needs the right to investigate; it is offered only to a holder
+  // of the right, and a reader without it is told which right (REQ-044). Said in the list and in the case bar alike.
+  aboutNeedsRight: "About this case needs the right to investigate, which your account does not hold. Ask an administrator to give it to you.",
+  aboutUnread: "Whether you may read About this case could not be read just now, so it is not offered.",
   cannot: "You cannot make cases",
   caseName: "Case name",
   caseNameHint: `Left empty, the case is called ${UNTITLED_CASE}.`,

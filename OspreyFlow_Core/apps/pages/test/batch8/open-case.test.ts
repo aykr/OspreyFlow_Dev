@@ -239,7 +239,6 @@ describe("opening a case goes to its graph (R54)", () => {
     expect(views.status).toBe(200);
     expect(doc(views.html).querySelector("main [data-case-bar]")).not.toBeNull();
     expect(aboutLinks(views.html)).toEqual([]);
-    expect(views.calls).not.toContain("GET /v1/me/rights");
     // The settings, answered on the case's level alone, read the rights: without the right, the bar says which is needed.
     const settings = await openPage("/cases?case=c-quay&settings=1", { recording: joined({ answers: [NO_INVESTIGATE] }, "case-page") });
     expect(settings.status).toBe(200);

@@ -329,8 +329,9 @@
 {% endif %}
 {% endset %}{{ details({ summary: words.viewsCaption, html: viewsHtml, open: true, id: "graph-below-views" }) }}
 {% endif %}</section>
-<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
-<p><a href="/">{{ words.back }}</a></p>
+{#- About this case, offered to a holder of the right to investigate alone (the R54 review's M1); the case bar says why not. -#}
+{% if view.toCase %}<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+{% endif %}<p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "ended" %}
 <h1>{{ words.unreadable }}</h1>
 <div class="govuk-error-summary" role="alert"><p>{{ ended }}</p></div>
