@@ -20,6 +20,6 @@ export async function worldPage(w: World, path: string): Promise<OpenedPage> {
     cookie: w.signed.cookie,
     calls: [],
     unrecorded: [],
-    conduit: { url: "", calls: [], unrecorded: [], close: async () => undefined },
+    conduit: { url: "", calls: [], unrecorded: [], sent: [], close: async () => undefined },
   };
 }
