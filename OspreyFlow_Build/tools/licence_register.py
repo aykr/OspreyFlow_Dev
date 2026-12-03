@@ -28,8 +28,8 @@ for the owner and registered.
 
 **A `package` row** (slice GR2a) is a code package that the package halves of the gate already read for its licence, and
 whose use carries a condition worth writing down. The code names nothing the way it names an image or a weight, so the
-row is held to the manifest instead: each file of its `named_in` must hold `"<name>": "<version>"`, the version being the
-last word of the row's `pin`, so a version the manifest moves to and the row does not follow is a violation. A `package`
+row is held to the manifest instead: each file of its `named_in` must hold `"<name>": "<version>"` (a JSON manifest) or
+`"<name>==<version>"` (a TOML one, `pyproject.toml`: R53's `google-re2`), the version being the last word of the row's `pin`, so a version the manifest moves to and the row does not follow is a violation. A `package`
 row is exempt from "names something no code names", and only from that.
 
 **What it does not fail on, and the release refuses** (`release_refusal`): an `unconfirmed` row, and
@@ -641,10 +641,14 @@ def _package_violations(
         return [f"{label}: a package row's pin is the name and the version, as 'name 1.2.3'"]
     if not listed:
         return [f"{label}: a package row names no manifest in named_in to hold its pin to"]
-    wanted = re.compile(rf'"{re.escape(name)}"\s*:\s*"{re.escape(version)}"')
+    # A JSON manifest (`package.json`) pins as `"name": "version"`; a TOML one (`pyproject.toml`, R53's `google-re2`) as
+    # `"name==version"` in its dependency list. A floor (`>=`) is not a pin.
+    as_json = re.compile(rf'"{re.escape(name)}"\s*:\s*"{re.escape(version)}"')
+    as_toml = re.compile(rf'"{re.escape(name)}\s*==\s*{re.escape(version)}"')
     out: list[str] = []
     for named_in in listed:
         path = core / named_in
+        wanted = as_toml if named_in.endswith(".toml") else as_json
         if path.is_file() and not wanted.search(path.read_text(encoding="utf-8")):
             out.append(f"{label}: pin differs — {named_in} does not pin {name!r} at {version!r}")
     return out

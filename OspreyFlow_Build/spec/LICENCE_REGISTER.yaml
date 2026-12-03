@@ -548,6 +548,28 @@ rows:
       identity switch allows, on gov.uk addresses (ADR-152 decision 14; `00_ARCHITECTURE.md` section 7, the ADR-132 addition and
       the slice GR2a addition).
 
+  - id: P2
+    kind: package
+    name: "google-re2"
+    pin: "google-re2 1.1.20251105"
+    ships: >-
+      A run-time Python package of the Conduit (`pyproject.toml`, `uv.lock`): Google's RE2 engine, on which a hotlist's
+      regular expression runs (R53; `services/api/value_match.py`), so no pattern can stall a load. Added on the owner's
+      ruling through the conductor, 3 December 2026 (about 17:05 UTC): RE2, not an engine written in-tree. It ships in the
+      Conduit's image, as every package of `uv.lock` does.
+    named_in: [pyproject.toml]
+    licence: BSD-3-Clause
+    where_read: >-
+      The installed wheel's own metadata and licence file at 1.1.20251105, the version `uv.lock` resolves:
+      `google_re2-1.1.20251105.dist-info/METADATA` ("Classifier: License :: OSI Approved :: BSD License", "License-File:
+      LICENSE") and `licenses/LICENSE`, "Copyright (c) 2009 The RE2 Authors", the three-clause BSD text (its third clause,
+      "Neither the name of Google Inc. nor the names of its contributors…"), read on 3 December 2026.
+    test: osi-software
+    status: confirmed
+    note: >-
+      The code gate (`make licence-check`'s Python half) already reads the package's declared licence; the row records why
+      the dependency is here (an owner's ruling on a security property, R53) and holds the exact pin, so a bump is seen.
+
   # ---- base images --------------------------------------------------------------------------------
   # Each image's licence is the PROJECT's own, read from its licence file or label at the pin. A tag
   # pin is read as the tag resolved on 21 November 2026 and the index digest it gave is in where_read.
