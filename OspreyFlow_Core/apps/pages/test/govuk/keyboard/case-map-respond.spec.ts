@@ -251,6 +251,31 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
     });
   });
 
+  test("RS8b (batch 7 review W2): pressing a group of two splits it into two places drawn alone, none left grouped", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    // Two synthetic yards about 40 m apart near the middle of the ring: a group of two at the fitted zoom.
+    const yards: Item[] = Array.from({ length: 2 }, (_, i) => ({ id: "b7-pair-" + i, type: "Location", properties: { name: "Pair yard " + (i + 1), geometry_ref: "b7-g-pair-" + i }, marking: "OFFICIAL" }));
+    await withCaseMap(assets, async ({ base, options }) => {
+      options.items.push(...yards);
+      options.geometries.push(...yards.map((_, i) => ({ geometry_ref: "b7-g-pair-" + i, lat: 51.43025, lon: -1.14905 + 0.0006 * i, marking: "OFFICIAL" as const })));
+      options.views[0]?.items.push(...yards.map((y) => y.id));
+      await drawn(page, base);
+      expect(await attr(page, "data-drawn-places")).toBe("14");
+      expect(await attr(page, "data-grouped-places")).toBe("2");
+      await focusMap(page);
+      for (let i = 0; i < 13; i += 1) await page.keyboard.press("]");
+      await centredOn(page, { lng: -1.14905, lat: 51.43025 });
+      const zoom = await num(page, "data-zoom");
+      const at = await middle(page);
+      await page.mouse.move(at.x + 10, at.y - 6);
+      await expect(page.locator(CARD)).toContainText(/2 places close together/);
+      await page.mouse.click(at.x + 10, at.y - 6);
+      await expect.poll(async () => num(page, "data-zoom")).toBeGreaterThan(zoom + 0.5);
+      await expect.poll(async () => attr(page, "data-grouped-places")).toBe("0");
+      expect(await num(page, "data-drawn-places")).toBeGreaterThanOrEqual(2);
+    });
+  });
+
   test("RS7: each layer switch changes the map at once, by keyboard, with nothing reloaded, and the page says what is shown", async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await withCaseMap(
