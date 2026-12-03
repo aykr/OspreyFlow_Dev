@@ -180,7 +180,10 @@ describe("the case bar on every case page (R50 B)", () => {
     const boxes = Array.from(d.querySelectorAll("main input[name='q']")) as HTMLInputElement[];
     expect(boxes).toHaveLength(1);
     expect(boxes[0]?.value).toBe("harbour");
-    const labels = Array.from(d.querySelectorAll("main label")).map(words);
+    // The date fields' Day, Month and Year are each a group's own, named by its legend; every other label is said once.
+    const labels = Array.from(d.querySelectorAll("main label")).map(words).filter((w) => !["Day", "Month", "Year"].includes(w));
+    expect(labels).toContain("Words to search for");
+    expect(labels).not.toContain("Search this case");
     expect(new Set(labels).size).toBe(labels.length);
     expect(Array.from(d.querySelectorAll("main button")).filter((b) => words(b) === "Search")).toHaveLength(1);
     expect(d.querySelectorAll("[role='search'], search").length).toBeLessThanOrEqual(1);
@@ -190,7 +193,7 @@ describe("the case bar on every case page (R50 B)", () => {
 
 describe("the case bar with scripts off (R50 B)", () => {
   it("B8B5: the bar's Search, from the case's page, reaches the case's search results with the words", async () => {
-    const casePage = await openPage("/cases?case=c-quay", { recording: joined("search-results", "case-page") });
+    const casePage = await openPage("/cases?case=c-quay", { recording: joined("case-page", "search-results") });
     const searched = await submit(casePage, { button: "Search" }, { q: "harbour" });
     const at = new URL(searched.url, "https://pages.test");
     expect([searched.status, at.pathname, at.searchParams.get("case"), at.searchParams.get("q")]).toEqual([200, "/cases/search", "c-quay", "harbour"]);

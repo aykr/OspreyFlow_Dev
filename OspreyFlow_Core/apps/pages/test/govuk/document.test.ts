@@ -53,6 +53,7 @@ import { bearer, providerFor } from "../support/studioWorld.js";
 import { NOT_FOUND_CASE, NOT_FOUND_DOCUMENT, PDF_DISPOSITION, PNG, RIGHT_REFUSAL, UNKNOWN_BEARER, documentConduit, readerViewOf } from "./documentConduit.js";
 import type { Case, Doc, DocumentConduit, DocumentConduitOptions, Reader, Span } from "./documentConduit.js";
 import { heldClosedAddress } from "./pageChecks.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 const PAGES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8");
@@ -221,7 +222,8 @@ const calls = (c: DocumentConduit): string[] => c.calls.map((call) => `${call.me
 
 // ------------------------------------------------------------------------------------------------ reading a page
 
-const strip = (html: string): string => html.replace(/<!--[\s\S]*?-->/g, "");
+// The case bar is the frame's, as the sign-out is (0.7.5 batch 8): this page's own checks are of its own content.
+const strip = (html: string): string => withoutCaseBar(html).replace(/<!--[\s\S]*?-->/g, "");
 const attr = (tag: string, name: string): string | undefined => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 const withoutNonce = (html: string): string => html.replace(/nonce="[^"]*"/g, 'nonce="N"');
 const unescape = (s: string): string => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");

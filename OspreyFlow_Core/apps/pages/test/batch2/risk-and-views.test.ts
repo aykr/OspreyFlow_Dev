@@ -51,7 +51,8 @@ describe("the risk page with a case alone", () => {
     const page = await openPage("/cases/risk?case=c-harbour", { recording: "graph" });
     expect(page.status).toBe(200);
     await checkPage(page);
-    const form = mainOf(page.html).querySelector("form");
+    // The page's own form: the case bar above it is the frame's (0.7.5 batch 8).
+    const form = mainOf(page.html).querySelector("form:not([data-case-bar])");
     expect(form?.getAttribute("method")).toBe("get");
     expect(form?.getAttribute("action")).toBe("/cases/risk");
     expect(form?.querySelector("input[name='q']")).not.toBeNull();

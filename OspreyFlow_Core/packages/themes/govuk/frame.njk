@@ -5,7 +5,9 @@
     `frame.markingFloor`), the header (the service's name, never the product's: REQ-062), the places (`framePlaces.links`, with
     the current one marked), the wider list's links, the account link and the sign-out form (a POST with the anti-forgery token,
     which works with scripts off), the phase banner, the context banner (`framePlaces.banner`), the one main landmark, and the
-    footer with the statements' links.
+    footer with the statements' links. Inside the main landmark, before the page's content and so above its heading, the case bar
+    (0.7.5 batch 8, R50 B): the pack-neutral partial `case-bar.njk`, which draws only when the render holds `caseBar`
+    (`apps/pages/server/caseBar.ts`).
 
     The plain GOV.UK-style look is the default (REQ-077): the service navigation, and a footer with no crown and no Crown copyright.
     Only with the identity switch on and the service on a gov.uk address (`frame.crown`, decided by `server/frame.ts` from the
@@ -49,6 +51,7 @@
 {% endif %}<div class="govuk-width-container">
 {% if framePlaces and framePlaces.banner %}{{ govukNotificationBanner({ titleText: "Where you are", text: framePlaces.banner }) }}
 {% endif %}<main class="govuk-main-wrapper" id="main" tabindex="-1">
+{% if caseBar %}{% include "case-bar.njk" %}{% endif %}
 {% block content %}{% endblock %}
 </main>
 </div>

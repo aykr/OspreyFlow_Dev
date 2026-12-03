@@ -44,6 +44,7 @@ import { bearer, providerFor, textOf } from "../support/studioWorld.js";
 import { boardsConduit, openedOf } from "./boardsConduit.js";
 import type { Board, BoardsConduit, BoardsConduitOptions, Item, Link, Marking, Reader } from "./boardsConduit.js";
 import type * as BoardPictureModule from "../../server/views/boardPicture.js";
+import { withoutCaseBar } from "../support/caseBar.js";
 
 /** Case 10's fault, off unless BD55 turns it on: the view model reads the layout's keys rather than the items the route sent. It stands
  * at the view model's one real call (`boardView`'s, which the served page goes through); off, every call is the real one, unchanged. */
@@ -575,7 +576,7 @@ describe("a board drawn as a picture on its GOV.UK page (scenario BD)", () => {
     expect(nameProblems(pictureOf(html))).toEqual([]);
     expect(unescape(attr(pictureOf(html).open, "aria-label") ?? "")).toBe(PICTURE_NAME);
     // A reader offered no write has no control in the main landmark, picture and all.
-    const main = /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? "";
+    const main = /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(withoutCaseBar(html))?.[1] ?? ""; // the case bar is the frame's (0.7.5 batch 8)
     expect(main).not.toMatch(/<(?:form|button|input|select|textarea)\b|\stabindex=/);
   });
 

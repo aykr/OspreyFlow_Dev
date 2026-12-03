@@ -129,7 +129,7 @@ describe("the new-board form (REQ-071, REQ-008, REQ-005, REQ-002, REQ-054, REQ-0
     // REQ-054: who sees a new board, said on its own.
     expect(page.text).toContain(VISIBLE);
     // REQ-002: one button, the main action, green (not secondary).
-    const buttons = Array.from(doc.querySelectorAll<HTMLButtonElement>("main form button"));
+    const buttons = Array.from(doc.querySelectorAll<HTMLButtonElement>("main form:not([data-case-bar]) button"));
     expect(buttons.map((b) => b.textContent?.trim())).toEqual([MAKE]);
     expect(buttons[0]?.className).toMatch(/\bgovuk-button\b/);
     expect(buttons[0]?.className).not.toMatch(/secondary|warning/);
