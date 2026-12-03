@@ -22,6 +22,7 @@ What each test guards, and what a mistake would do:
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import re
 from collections import Counter
@@ -246,3 +247,48 @@ def test_chapter_12_adds_and_changes_nothing_of_the_plan(
         assert lk.key.startswith("c12-")
     assert set(ch.moment_of.values()) == {"chapter12"}
     assert date(2026, 3, 1) <= c12.STORY_MORNING <= date(2026, 4, 30)
+
+
+def _paths(links: list[pid_plan.PlanLink], source: str) -> dict[str, tuple[int, int]]:
+    """Node -> (shortest distance, how many shortest routes) from `source`, every link counted."""
+    adj: dict[str, set[str]] = {}
+    for lk in links:
+        if lk.source != lk.target:
+            adj.setdefault(lk.source, set()).add(lk.target)
+            adj.setdefault(lk.target, set()).add(lk.source)
+    dist, count, queue = {source: 0}, {source: 1}, [source]
+    for here in queue:
+        for there in sorted(adj.get(here, ())):
+            if there not in dist:
+                dist[there], count[there] = dist[here] + 1, count[here]
+                queue.append(there)
+            elif dist[there] == dist[here] + 1:
+                count[there] += count[here]
+    return {k: (dist[k], count[k]) for k in dist}
+
+
+def test_no_path_between_two_cast_members_changes_after_chapter_12(
+    plan: pid_plan.Plan, ch: c12.Chapter12
+) -> None:
+    """OQ1 (parked for the owner): cameras join vehicles to each other, so path answers can change
+    after chapter 12. Between any two people of the cast, none does, in length or in number of
+    routes; the new routes reach only the new keepers and the vehicles (the lane's report lists
+    them). The guide asks no path question through a camera."""
+    before = list(pid_plan.links_at(plan, "chapter9", secret_cleared=False))
+    after = [*before, *ch.links]
+    cast = sorted(pid_plan.CAST)
+
+    def changed(extra: list[pid_plan.PlanLink]) -> list[tuple[str, str]]:
+        out = []
+        for s in cast:
+            a, b = _paths(before, s), _paths([*after, *extra], s)
+            out += [(s, t) for t in cast if t > s and a.get(t) != b.get(t)]
+        return out
+
+    assert changed([]) == []
+    # Shown able to fail: were the unconnected prisoner (Brindle Heath's, joined to nobody) the
+    # van's keeper, he and Pryce would gain a route through a camera where they had none.
+    planted = dataclasses.replace(
+        ch.links[-1], link_type="KEEPER_OF", source="unconnected", target=c12.CLEAR
+    )
+    assert ("arrested_outside", "unconnected") in changed([planted])
