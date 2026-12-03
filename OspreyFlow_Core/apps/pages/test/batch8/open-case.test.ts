@@ -16,6 +16,9 @@
  *  - no About this case in the case bar of a case page, or not marked as the page on About this case itself    -> B8O4
  *  - the cases holding a case's events opening their case pages, not their graphs (the graph's timeline)    -> B8O5
  *  - any of it needing a script                                                                              -> B8O6
+ *  - About this case offered in the list to a reader without the right to investigate, whom its page refuses with
+ *    the 404 page (CS7); the missing right not named; rights that cannot be read offering it                    -> B8O7, B8O8
+ *  - the same on the graph page, in its case bar or its "Back to this case"                                    -> B8O9, B8O10
  * Home's recent cases and Continue, the demo pack's case and the timeline page's holders: HO6, HC2, DP4 and TL7, whose expectations
  * moved with this slice.
  */
@@ -41,6 +44,16 @@ const joined = (...names: (string | Recording)[]): Recording => ({
 const graphOf = (caseId: string, name = "graph"): Recording => JSON.parse(JSON.stringify(recording(name)).replaceAll("c-harbour", caseId)) as Recording;
 /** Quay lights: the case page's recording, then its graph's, so the list and the case page read as the case page has them. */
 const QUAY = (): Recording => joined("case-page", graphOf("c-quay"));
+
+/** The rights of an administrator who holds a level on a case but not the right to investigate (the built-in `osprey-admin`). */
+const NO_INVESTIGATE: Answer = { request: "GET /v1/me/rights", status: 200, body: { rights: ["administer_system", "remove_case", "share_case"] } };
+/** Rights that cannot be read. */
+const RIGHTS_UNREAD: Answer = { request: "GET /v1/me/rights", status: 503, body: { error: "unavailable" } };
+const NEEDS_RIGHT = "About this case needs the right to investigate, which your account does not hold. Ask an administrator to give it to you.";
+const UNREAD = "Whether you may read About this case could not be read just now, so it is not offered.";
+/** Every link in the page's main landmark whose words begin "About this case" or are "Back to this case". */
+const aboutLinks = (html: string): string[] =>
+  Array.from(doc(html).querySelectorAll("main a")).map(words).filter((w) => w.startsWith("About this case") || w === "Back to this case");
 
 const graphHref = (id: string): string => `/cases/graph?case=${id}`;
 const aboutHref = (id: string): string => `/cases?case=${id}`;
@@ -143,5 +156,53 @@ describe("opening a case goes to its graph (R54)", () => {
     expect(about.status).toBe(200);
     expect(about.url).toBe(aboutHref("c-quay"));
     expect(words(doc(about.html).querySelector("main h1"))).toBe("About this case");
+  });
+
+  // The review's M1: About this case reads the brief, which needs the right to investigate; the page answers a reader without it with
+  // the 404 page (CS7, the owner's no-oracle rule). The graph needs the case's level alone, so such a reader can open a case. About this
+  // case is offered only to a holder of the right, and a reader without it is told which right, never sent to the 404 page (REQ-044).
+  it("B8O7: Your cases offers About this case to no one without the right to investigate, and says which right is needed", async () => {
+    const list = await openPage("/cases", { recording: joined({ answers: [NO_INVESTIGATE] }, "case-page") });
+    expect(list.status).toBe(200);
+    expect(rowsOf(list.html)).toEqual([
+      { name: "Quay lights", href: graphHref("c-quay"), others: [] },
+      { name: "Ferry routes", href: graphHref("c-ferry"), others: [] },
+    ]);
+    // No column of empty cells: the table is the case's facts alone.
+    expect(Array.from(doc(list.html).querySelectorAll("main thead th")).map(words)).toEqual(["Case", "Your level", "Domains", "Datasets", "Made"]);
+    expect(aboutLinks(list.html)).toEqual([]);
+    expect(list.text).toContain(NEEDS_RIGHT);
+    await checkPage(list);
+  });
+
+  it("B8O8: rights that cannot be read offer About this case to no one, and the list says so", async () => {
+    const list = await openPage("/cases", { recording: joined({ answers: [RIGHTS_UNREAD] }, "case-page") });
+    expect(list.status).toBe(200);
+    expect(rowsOf(list.html).map((r) => r.others)).toEqual([[], []]);
+    expect(aboutLinks(list.html)).toEqual([]);
+    expect(list.text).toContain(UNREAD);
+    expect(list.text).not.toContain(NEEDS_RIGHT);
+    await checkPage(list);
+  });
+
+  it("B8O9: on the graph, a reader without the right to investigate is offered no About this case, and told which right", async () => {
+    const graph = await openPage(graphHref("c-quay"), { recording: joined({ answers: [NO_INVESTIGATE] }, QUAY()) });
+    expect(graph.status).toBe(200);
+    // Neither the case bar's link nor the graph's own way to the case's page.
+    expect(aboutLinks(graph.html)).toEqual([]);
+    expect(words(doc(graph.html).querySelector("main [data-case-bar]"))).toContain(NEEDS_RIGHT);
+    await checkPage(graph);
+    // The holder of the right is offered it, in the bar and below the graph.
+    const holder = await openPage(graphHref("c-quay"), { recording: QUAY() });
+    expect(aboutLinks(holder.html)).toEqual(["About this case", "Back to this case"]);
+    expect(holder.text).not.toContain(NEEDS_RIGHT);
+  });
+
+  it("B8O10: on the graph, rights that cannot be read offer no About this case, and the bar says so", async () => {
+    const graph = await openPage(graphHref("c-quay"), { recording: joined({ answers: [RIGHTS_UNREAD] }, QUAY()) });
+    expect(graph.status).toBe(200);
+    expect(aboutLinks(graph.html)).toEqual([]);
+    expect(words(doc(graph.html).querySelector("main [data-case-bar]"))).toContain(UNREAD);
+    await checkPage(graph);
   });
 });
