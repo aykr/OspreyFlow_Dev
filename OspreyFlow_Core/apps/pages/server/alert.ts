@@ -5,6 +5,8 @@
  *   GET  /alerts?alert=<id>   the alert, as the person may read it, with the forms they may use on it
  *   POST /alerts              one of Claim, Release or Give to, then a 303 back to the alert with what the route said
  *   GET  /alerts/<id>         its address (Home, a board, an email, the queue): a 303 to the page (`app.ts`, `alertAddress` below)
+ *   GET  /alerts?alert=<id>&show=graph   batch 9 (R52): the same page, saying what *Show on the graph* would change, with its button
+ *   POST /alerts              `action=show`: the items the alert matched put on the case's graph (`showPost` below), a 303 to the graph
  *
  * **The reads, all as the person, as React makes them** (`apps/workspace/src/alerts/address.ts`, then `explainAlert`): the alert's address,
  * `GET /v1/alerts/{id}`, which says which case it is worked in and refuses a missing alert and one the reader may not see in one way (404
@@ -28,7 +30,9 @@ import type { Call, Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
 import { identifier } from "./plainName.js";
-import { ALERT_PATH, ALERT_WORDS, CLOSING_REASON_WORDS, alertView, caseOfAddress } from "./views/alertWords.js";
+import { ALERT_PATH, ALERT_WORDS, CLOSING_REASON_WORDS, alertView, caseOfAddress, matchedIdsOf } from "./views/alertWords.js";
+import { capOf } from "./views/batchWords.js";
+import { notShownOf } from "./views/askWords.js";
 import type { AlertView } from "./views/alertWords.js";
 import { WORK_WORDS, assigneesOf, assignmentProblem, closeProblem, dateOf, isDone, isProblem, suppressProblem, teamMembersOf, wordsOf } from "./views/alertWorkWords.js";
 import type { Done, Person, Problem } from "./views/alertWorkWords.js";
@@ -112,8 +116,9 @@ async function formsFor(conduit: Conduit, view: AlertView, caseId: string, right
   };
 }
 
-/** The alert as the person reads it now: the case and the view, or the answer to send (a refusal, or a read that failed). */
-async function readAlert(conduit: Conduit, alertId: string): Promise<{ caseId: string; view: AlertView; rights: unknown } | "refused" | "failed" | { status: number; json: unknown }> {
+/** The alert as the person reads it now: the case, the view and the explanation as sent, or the answer to send (a refusal, or a read
+ * that failed). */
+async function readAlert(conduit: Conduit, alertId: string): Promise<{ caseId: string; view: AlertView; rights: unknown; explained: unknown } | "refused" | "failed" | { status: number; json: unknown }> {
   const address = await call(conduit, { path: v1("alerts", alertId) });
   // Batch 4, REQ-044: the address's refusal with its body, which says whether it is about the person (`rulesRefused.ts`).
   if (address.status >= 400 && address.status < 500) return { status: address.status, json: address.json };
@@ -127,7 +132,7 @@ async function readAlert(conduit: Conduit, alertId: string): Promise<{ caseId: s
   if (explained.status >= 400 && explained.status < 500) return "refused";
   const meId = typeof me.json === "object" && me.json !== null ? (me.json as Record<string, unknown>)["id"] : undefined;
   const view = explained.status === 200 ? alertView(explained.json, caseId, alertId, typeof meId === "string" ? meId : undefined) : undefined;
-  return view === undefined ? "failed" : { caseId, view, rights: rights.json };
+  return view === undefined ? "failed" : { caseId, view, rights: rights.json, explained: explained.json };
 }
 
 async function conduitOf(req: Request, res: Response, settings: Settings): Promise<Conduit | undefined> {
@@ -168,6 +173,14 @@ async function alertGet(req: Request, res: Response): Promise<void> {
     return answerRefusal(res, found.status, found.json, { text: "Back to Home", href: "/" });
   }
   const forms = await formsFor(conduit, found.view, found.caseId, found.rights);
+  // Batch 9 (R52): *Show on the graph*, offered where the alert matched any item and the person may investigate (presentation only:
+  // the add's route judges the level and each item); `show=graph` is the page that says what it would change, with its button.
+  const showable = found.view.concerns.length > 0 && holds(found.rights, "investigate");
+  const matched = {
+    show: showable ? `${ALERT_PATH}?alert=${encodeURIComponent(alertId)}&show=graph#what-matched` : undefined,
+    confirm: showable && req.query["show"] === "graph",
+    back: `${ALERT_PATH}?alert=${encodeURIComponent(alertId)}`,
+  };
   const done: Done | undefined = isDone(req.query["done"]) ? req.query["done"] : undefined;
   const problem: Problem | undefined = isProblem(req.query["problem"]) ? req.query["problem"] : undefined;
   const untilQuery = req.query["until"];
@@ -194,6 +207,7 @@ async function alertGet(req: Request, res: Response): Promise<void> {
     a: found.view,
     alertId,
     forms,
+    matched,
     banner,
     problem: problem === undefined ? undefined : WORK_WORDS.problems[problem],
     csrfToken: req.session.auth.csrfToken,
@@ -230,6 +244,7 @@ async function alertPost(req: Request, res: Response): Promise<void> {
     res.status(503).render("error", ALERT_WORDS.unavailable);
     return;
   }
+  if (alertId !== undefined && action === "show") return showPost(req, res, alertId);
   // A form the page did not draw (no alert, an action it does not have, a person who is not a plain name) is a path nothing serves.
   if (alertId === undefined || !(ACTIONS as readonly string[]).includes(action ?? "") || (action === "assign" && assignee === undefined)) {
     noAlert(res);
@@ -295,6 +310,49 @@ async function alertPost(req: Request, res: Response): Promise<void> {
   if (sent.status >= 400 && sent.status < 500) return noAlert(res);
   settings.log("pages: alert: a change could not be confirmed (502)");
   res.status(502).render("error", { title: ALERT_WORDS.unreadable.title, message: WORK_WORDS.problems.notKnown });
+}
+
+/** Whether the person's rights (`/v1/me/rights`, as read) hold `right`: what to offer, never a gate. */
+function holds(rights: unknown, right: string): boolean {
+  const list = typeof rights === "object" && rights !== null ? (rights as Record<string, unknown>)["rights"] : undefined;
+  return Array.isArray(list) && list.includes(right);
+}
+
+/**
+ * Batch 9 (R52): *Show on the graph* (Ask's marker, `ask.ts`, for an alert). The alert read again as the person, in the case its address
+ * names, and the items it matched taken from that read (never from the form: the form carries the alert's id alone); then one
+ * `POST …/working-set/add-by-ids` of exactly those ids and no link, and a `303` to the case's live graph, whose message (held in the
+ * person's session, Ask's `answerShown`) says once how many were put on it, and how many could not be shown, never which. An alert the
+ * person may not read, or that matched nothing, is the alert page's one refusal and nothing is written. Past the graph's limit (409
+ * `limit_exceeded`): its sentence, and nothing added (rule 2); the route's 403, the add-by-list page's words on the alert.
+ */
+async function showPost(req: Request, res: Response, alertId: string): Promise<void> {
+  const settings = req.app.locals["studio"] as Settings;
+  if (!req.session.auth || !settings.forward) {
+    res.status(503).render("error", ALERT_WORDS.unavailable);
+    return;
+  }
+  const conduit = await conduitOf(req, res, settings);
+  if (!conduit) return;
+  const found = await readAlert(conduit, alertId);
+  if (found === "refused" || (typeof found === "object" && "status" in found)) return noAlert(res);
+  if (found === "failed") return unreadable(res, settings);
+  const ids = matchedIdsOf(found.explained);
+  if (ids === undefined) return unreadable(res, settings);
+  if (ids.length === 0) return noAlert(res);
+  const sent = await call(conduit, { method: "POST", path: v1("investigations", found.caseId, "working-set", "add-by-ids"), json: { node_ids: ids, link_ids: [] } });
+  const notShown = sent.status === 200 ? notShownOf(sent.json) : undefined;
+  if (notShown !== undefined) {
+    const put = ALERT_WORDS.put(ids.length - notShown);
+    req.session.answerShown = { caseId: found.caseId, says: notShown === 0 ? put : `${put} ${ALERT_WORDS.notShown(notShown)}` };
+    return void res.redirect(303, `/cases/graph?case=${encodeURIComponent(found.caseId)}`);
+  }
+  const cap = sent.status === 409 ? capOf(sent.json) : undefined;
+  if (cap !== undefined) return void res.status(409).render("error", { title: ALERT_WORDS.tooMany.title, message: `${cap} ${ALERT_WORDS.tooMany.nothingAdded}` });
+  if (sent.status === 403) return void res.redirect(303, `${ALERT_PATH}?alert=${encodeURIComponent(alertId)}&problem=graphLevel`);
+  if (sent.status === 404) return noAlert(res);
+  settings.log("pages: alert: its items could not be put on the graph (502)");
+  res.status(502).render("error", ALERT_WORDS.showNotKnown);
 }
 
 /**

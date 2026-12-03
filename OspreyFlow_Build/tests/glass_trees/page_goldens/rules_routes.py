@@ -70,10 +70,16 @@ def _sources(case: str = CASE) -> Ask:
 LISTS = Ask(path="/v1/screening-lists")
 
 
+def _about(case: str = CASE) -> list[Ask]:
+    """Batch 9 (0.7.5, R52): the reads the inventory's *About* column makes, as the reader: the case's rules (a sentence rule's
+    subject), and the reader's own hotlists (a hotlist's Look in), watches and saved patterns (a rule over several items' types)."""
+    return [Ask(path=f"/v1/investigations/{case}/{part}") for part in ("rules", "hotlists", "monitors", "patterns")]
+
+
 def goldens() -> list[Golden]:
     return [
-        Golden("rules", "rules-official", [_sources(), LISTS]),
-        Golden("rules", "rules-secret", [_sources(), LISTS]),
+        Golden("rules", "rules-official", [_sources(), LISTS, *_about()]),
+        Golden("rules", "rules-secret", [_sources(), LISTS, *_about()]),
         Golden("empty", "rules-secret", [_sources(EMPTY_CASE), LISTS]),
         Golden("refused", "rules-no-place", [_sources(), LISTS]),
         Golden("refused", "rules-no-right", [_sources(), LISTS]),
@@ -168,6 +174,10 @@ class Patterns:
         from services.api.pattern_store import PatternNotFoundError
 
         raise PatternNotFoundError(pattern_id)
+
+    async def list_authorized(self, principal: Any) -> list[Any]:
+        """Batch 9 (the About column's read): the reader's own saved patterns, none of them the stopped watch's gone one."""
+        return []
 
 
 #: The deployment's lists, each with the marking the real store filters on.

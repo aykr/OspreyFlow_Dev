@@ -335,14 +335,16 @@ describe("an alert's own page (the govuk tree)", () => {
     const w = await world();
     const p = await w.as("official-analyst");
     const typology = focusable(mainOf((await p.get(pageUrl(CLAIMED))).text)).filter((s) => s.tag === "a").map((s) => [s.text, s.href]);
+    // Batch 9 (R52): an alert that matched any item offers Show on the graph, in its What matched, to a reader who may investigate.
     expect(typology).toEqual([
+      ["Show on the graph", `/alerts?alert=${CLAIMED}&show=graph#what-matched`],
       ["See the trend", `/reports?case=case-wing&rule=${encodeURIComponent("typology:rapid_movement")}&weeks=12&from=${CLAIMED}`],
       ["Back to the queue", "/alert-queue?case=case-wing"],
       ["Back to Home", "/"],
     ]);
     // The links alone (the hotlist alert is open, so RM1d1's Claim is drawn for a holder of the right, as a button).
     const hotlist = focusable(mainOf((await p.get(pageUrl(HOTLIST))).text)).filter((s) => s.tag === "a").map((s) => s.text);
-    expect(hotlist).toEqual(["Back to the queue", "Back to Home"]);
+    expect(hotlist).toEqual(["Show on the graph", "Back to the queue", "Back to Home"]);
     for (const page of [typology.map((t) => t[0]).join(" "), hotlist.join(" ")]) expect(page).not.toMatch(/Open the rule|Open the watch/);
   });
 
@@ -440,7 +442,8 @@ describe("an alert's own page (the govuk tree)", () => {
     expect(focusable(real).filter((s) => s.tag === "a" || s.tag === "button").map((s) => `${s.tag}: ${s.text}`)).toEqual([
       // The frame (FRM1): this reader's two places (HM2), the account link (SI2) and the footer's links, around the page's own.
       "a: Skip to main content", "a: Analyse networks", "a: Rules and alerts", "button: Sign out", "a: Your account",
-      "button: Claim", "button: Close the alert", "a: See the trend", "a: Back to the queue", "a: Back to Home", ...FOOTER_TAB_STOPS,
+      // Batch 9 (R52): Show on the graph, in What matched, before the work forms.
+      "a: Show on the graph", "button: Claim", "button: Close the alert", "a: See the trend", "a: Back to the queue", "a: Back to Home", ...FOOTER_TAB_STOPS,
     ]);
     // Each check is red against the real page with one thing changed.
     for (const [label, planted, expected] of [

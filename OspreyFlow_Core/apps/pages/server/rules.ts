@@ -31,6 +31,7 @@ import type { FilterKey } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { heldGet, heldPost } from "./heldRows.js";
 import { showRulesAndAlerts } from "./rulesAndAlerts.js";
+import { aboutOf } from "./rulesAbout.js";
 import { draftGet, framePost, newRuleGet, newRuleHref } from "./ruleDraft.js";
 import { changesGet, ruleGet, ruleHref } from "./rule.js";
 
@@ -113,6 +114,9 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
   const rows = readSources(answers[0]?.json);
   const lists = readLists(answers[1]?.json);
   if (rows === undefined || lists === undefined) return unreadable(res, settings);
+  // Batch 9 (R52): what each row is about, from the reads the person may make; a refused one leaves its rows' words saying so.
+  const about = await aboutOf(conduit, caseId, rows);
+  rows.forEach((row, at) => (row.about = about[at]));
   const filters = filtersOf(req);
   showRulesAndAlerts(req, res, caseId, "rules");
   const watches = servedPaths(req).has("/watches") ? `/watches?case=${encodeURIComponent(caseId)}` : undefined;

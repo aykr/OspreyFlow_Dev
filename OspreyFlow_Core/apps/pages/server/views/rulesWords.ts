@@ -38,7 +38,8 @@ export const RULES_WORDS = {
   lede: "Every rule of this case and every watch of yours, with when each last fired and how its alerts were closed.",
   caption: "Every rule and watch",
   shown: (shown: number, all: number): string => `${shown} of ${all} shown. Counts are of the alerts you can see.`,
-  columns: ["Name", "Maker", "Source", "Dataset", "Owner", "Draft or live", "Expires", "Last fired", "Alerts, 30 days", "Not of interest"],
+  // Batch 9 (R52): About, the types each row covers (`server/rulesAbout.ts`), after its name, as the walkthrough v0.5 draws it.
+  columns: ["Name", "About", "Maker", "Source", "Dataset", "Owner", "Draft or live", "Expires", "Last fired", "Alerts, 30 days", "Not of interest"],
   filterLegend: "Filter the rules and watches",
   filterHint: "Each filter keeps the rows whose words in that column hold what you type. It filters only what is shown here.",
   filterLabel: (column: string): string => `Filter by ${column.toLowerCase()}`,
@@ -94,6 +95,10 @@ export interface SourceView {
   /** The rule's or watch's own id: only ever in a link's address (RM2a2: a rule's name opens its page). */
   id: string;
   cells: Record<FilterKey, string>;
+  /** Batch 9: the row's kind as the route sends it (`rule`, `hotlist`, `watched_pattern`), for its About; never drawn. */
+  kind: string;
+  /** Batch 9: the types the row covers, in words (`server/rulesAbout.ts`), set once its reads are made. */
+  about?: string;
   isWatch: boolean;
   stoppedWhy: string | undefined;
   suppressed: SuppressedView[];
@@ -147,6 +152,7 @@ export function readSources(body: unknown): SourceView[] | undefined {
         owner: named(s["owner_name"]),
         state: RULES_WORDS.states[s["state"] as string] as string,
       },
+      kind: s["kind"] as string,
       isWatch: s["source"] === "watch",
       stoppedWhy: s["state"] === "stopped" && isText(s["stopped_why"]) ? s["stopped_why"] : undefined,
       suppressed: ((s["suppressed"] as Record<string, unknown>[] | undefined) ?? []).map((q) => ({

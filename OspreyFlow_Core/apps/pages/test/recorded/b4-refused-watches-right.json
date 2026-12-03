@@ -1,8 +1,18 @@
 {
-  "about": "Batch 4: a refusal about the person, checked by the route before the case (services/api/app.py). Synthetic.",
+  "about": "Batch 4: a refusal about the person, checked by the route before the case (services/api/app.py). Synthetic. Batch 9: the Hotlists part (the page with no part) reads the hotlists, refused by the same right, first.",
   "answers": [
     {
       "request": "GET /v1/investigations/case-b4/monitors",
+      "status": 403,
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "keep_watches"
+        }
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/hotlists",
       "status": 403,
       "body": {
         "detail": {

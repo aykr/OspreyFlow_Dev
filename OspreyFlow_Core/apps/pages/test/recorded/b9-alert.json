@@ -1,0 +1,102 @@
+{
+  "about": "Batch 9 (R52): one alert raised by a rule over three items (a phone number, a person and a device; the walkthrough's step 9), with its own Alert node among the items, read by an analyst who may investigate; its items put on the case's graph by id; and the live graph page the add lands on. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": { "id": "sub-kit-b9", "clearance": "OFFICIAL", "org_unit": "unit-1", "roles": ["analyst"], "receivable_handling_codes": [] }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": { "rights": ["investigate", "read_alert_queue"] }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": { "name": "synthetic", "classification": ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"] }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [{ "id": "case-b9", "name": "Perimeter inquiry", "level": "editor", "created_at": "2026-11-01T09:00:00Z", "created_by": "sub-kit-b9", "domains": [], "tab_hidden": false, "datasets": [], "dataset_ids": [] }]
+    },
+    {
+      "request": "GET /v1/alerts/alert-b9-s1",
+      "status": 200,
+      "body": {
+        "investigation_id": "case-b9",
+        "explanation": {
+          "alert": { "id": "alert-b9-s1", "status": "open", "created_at": "2026-12-01T09:00:00Z", "rule_id": "rule-b9-handset", "typology": null, "investigation_id": "case-b9" },
+          "summary": "A number found on a seized handset was called twice from a group member's account",
+          "kind": "analyst",
+          "severity": "high",
+          "audience": "case",
+          "nodes": [],
+          "edges": [],
+          "transactions": [],
+          "suppressed": false
+        }
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b9/alert-queue/alert-b9-s1",
+      "status": 200,
+      "body": {
+        "alert": {
+          "id": "alert-b9-s1",
+          "status": "open",
+          "created_at": "2026-12-01T09:00:00Z",
+          "rule_id": "rule-b9-handset",
+          "typology": null,
+          "investigation_id": "case-b9",
+          "assignee": null,
+          "close_proposed_by": null,
+          "routed_team": null
+        },
+        "summary": "A number found on a seized handset was called twice from a group member's account",
+        "kind": "analyst",
+        "severity": "high",
+        "audience": "case",
+        "assignee_name": null,
+        "close_proposed_by_name": null,
+        "team_name": null,
+        "suppressed": false,
+        "lead": false,
+        "fired_on": null,
+        "hotlist": null,
+        "nodes": [
+          { "id": "n-b9-alert", "type": "Alert", "properties": { "title": "Calls to a number on a seized handset" } },
+          { "id": "n-b9-phone", "type": "Phone number", "properties": { "name": "07700 900418" } },
+          { "id": "n-b9-person", "type": "Person", "properties": { "name": "Robin Third" } },
+          { "id": "n-b9-device", "type": "Device", "properties": { "name": "Handset seized in Wing F" } }
+        ],
+        "edges": [
+          { "id": "e-b9-called", "type": "CALLED", "source": "n-b9-person", "target": "n-b9-phone" },
+          { "id": "e-b9-found", "type": "FOUND_ON", "source": "n-b9-phone", "target": "n-b9-device" }
+        ],
+        "transactions": []
+      }
+    },
+    {
+      "request": "POST /v1/investigations/case-b9/working-set/add-by-ids",
+      "status": 200,
+      "body": { "outcome": { "delta": { "seq": 1, "op": "add", "nodes": [], "edges": [] } }, "not_shown": 0 }
+    },
+    {
+      "request": "GET /v1/investigations/case-b9",
+      "status": 200,
+      "body": { "id": "case-b9", "name": "Perimeter inquiry", "created_at": "2026-11-01T09:00:00Z", "created_by": "sub-kit-b9", "owning_unit": "unit-1", "domains": [] }
+    },
+    {
+      "request": "GET /v1/investigations/case-b9/views",
+      "status": 200,
+      "body": []
+    },
+    {
+      "request": "GET /v1/investigations/case-b9/resolution/threshold",
+      "status": 200,
+      "body": { "threshold": 0.85 }
+    }
+  ]
+}

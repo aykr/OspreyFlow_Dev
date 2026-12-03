@@ -50,6 +50,8 @@ const ROUTE = "rules-routes";
 const CASE = "case-rules";
 const SOURCES = `/v1/investigations/${CASE}/alert-sources`;
 const LISTS = "/v1/screening-lists";
+// Batch 9 (R52): the About column's reads, made after the inventory's two, one for each kind of row the page holds.
+const ABOUT = ["rules", "hotlists", "monitors", "patterns"].map((part) => `/v1/investigations/${CASE}/${part}`);
 const page = (query = "", caseId = CASE): string => `/rules?case=${caseId}${query}`;
 
 function appFor(conduit: { url: string }, token: string): Express {
@@ -188,11 +190,14 @@ describe("what raises alerts (the govuk tree)", () => {
       "Watched pattern",
     ]);
     const [structuring, draft, , hotlist] = rowsOf(res.text);
-    expect(structuring?.slice(1)).toEqual(["Robin Rulewright", "Rule", "harbour-extract", "Robin Rulewright", "Live", "—", "21 November 2026", "2", "50%"]);
-    expect(draft?.slice(1)).toEqual(["someone", "Rule", "—", "someone", "Draft", "—", "Never", "0", "none closed"]);
-    expect(hotlist?.slice(1)).toEqual(["Olu Official", "Watch", "harbour-extract", "Olu Official", "Live", "1 February 2027", "15 November 2026", "1", "none closed"]);
+    // Batch 9 (R52): About second: a typology rule's types are not known; a hotlist made before Look in looks in any identifier.
+    expect(structuring?.slice(1)).toEqual(["Not known", "Robin Rulewright", "Rule", "harbour-extract", "Robin Rulewright", "Live", "—", "21 November 2026", "2", "50%"]);
+    expect(draft?.slice(1)).toEqual(["Not known", "someone", "Rule", "—", "someone", "Draft", "—", "Never", "0", "none closed"]);
+    expect(hotlist?.slice(1)).toEqual(["Any identifier", "Olu Official", "Watch", "harbour-extract", "Olu Official", "Live", "1 February 2027", "15 November 2026", "1", "none closed"]);
+    // The routed rule is a sentence on a Person; the stopped watch's pattern is gone, so it is "Several items".
+    expect(rowsOf(res.text).map((r) => r[1])).toEqual(["Not known", "Not known", "Person", "Any identifier", "Several items"]);
     expect(words(res.text)).toContain(RULES_WORDS.shown(5, 5));
-    expect(v.conduit.calls.map((c) => c.url)).toEqual([SOURCES, LISTS, ...FRAME_PATHS]);
+    expect(v.conduit.calls.map((c) => c.url)).toEqual([SOURCES, LISTS, ...ABOUT, ...FRAME_PATHS]);
     // Rule 15: the same page with its rows sorted by name is not the order sent.
     const sorted = [...firstCells(res.text)].sort();
     expect(sorted).not.toEqual(firstCells(res.text));
@@ -202,7 +207,7 @@ describe("what raises alerts (the govuk tree)", () => {
     const v = await visit();
     const res = await v.get(page());
     const routed = rowsOf(res.text)[2];
-    expect(routed?.[4]).toBe("Wing team");
+    expect(routed?.[5]).toBe("Wing team");
     for (const id of ["robin-rules", "nameless-rules", "analyst-rules-official", "team-wing"]) expect(mainOf(res.text)).not.toContain(id);
     // Rule 15: the owner's id printed is found.
     const planted = mainOf(res.text).replace(">Wing team<", ">team-wing<");
@@ -213,7 +218,7 @@ describe("what raises alerts (the govuk tree)", () => {
     const v = await visit();
     const res = await v.get(page());
     const stopped = rowsOf(res.text)[4];
-    expect(stopped?.[5]).toBe("Stopped Its owner can no longer sign in to OspreyFlow.");
+    expect(stopped?.[6]).toBe("Stopped Its owner can no longer sign in to OspreyFlow.");
   });
 
   it("RU4: a filter on Maker keeps the rows whose shown maker holds the words, over what was sent; the route is asked once, with no filter", async () => {
@@ -221,7 +226,7 @@ describe("what raises alerts (the govuk tree)", () => {
     const res = await v.get(page("&maker=rulewright"));
     expect(firstCells(res.text)).toEqual(["Payments just under the limit", "Payments split across the team's accounts"]);
     expect(words(res.text)).toContain(RULES_WORDS.shown(2, 5));
-    expect(v.conduit.calls.map((c) => c.url)).toEqual([SOURCES, LISTS, ...FRAME_PATHS]);
+    expect(v.conduit.calls.map((c) => c.url)).toEqual([SOURCES, LISTS, ...ABOUT, ...FRAME_PATHS]);
     // "someone" is the shown word of an unnamed maker, so it is matched; an id never is.
     expect(firstCells((await v.get(page("&maker=someone"))).text)).toEqual(["Money moved on within the hour"]);
     expect(firstCells((await v.get(page("&maker=nameless"))).text)).toEqual([]);
@@ -277,10 +282,10 @@ describe("what raises alerts (the govuk tree)", () => {
     const secret = (await (await visit("rules-secret")).get(page())).text;
     expect(firstCells(secret)).toEqual(["Payments just under the limit", "Money moved on within the hour", "Payments split across the team's accounts"]);
     expect(secret).not.toContain("07700 900789");
-    expect(rowsOf(official)[0]?.[8]).toBe("2");
-    expect(rowsOf(secret)[0]?.[8]).toBe("3");
-    expect(rowsOf(official)[0]?.[7]).toBe("21 November 2026");
-    expect(rowsOf(secret)[0]?.[7]).toBe("22 November 2026");
+    expect(rowsOf(official)[0]?.[9]).toBe("2");
+    expect(rowsOf(secret)[0]?.[9]).toBe("3");
+    expect(rowsOf(official)[0]?.[8]).toBe("21 November 2026");
+    expect(rowsOf(secret)[0]?.[8]).toBe("22 November 2026");
     expect(official).not.toContain("Restricted watch list (synthetic)");
     expect(secret).toContain("Restricted watch list (synthetic)");
     // Rule 15: one golden for both readers would draw the same page.

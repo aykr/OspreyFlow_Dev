@@ -36,7 +36,7 @@
 <tr>{% for column in words.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr>
 </thead>
 <tbody>
-{% for row in view.rows %}<tr><th scope="row">{% if row.href %}<a href="{{ row.href }}">{{ row.cells.name }}</a>{% else %}{{ row.cells.name }}{% endif %}{% if row.suppressed.length > 0 %}<ul class="rules__suppressed">{% for q in row.suppressed %}<li><a href="{{ q.href }}">{{ q.link }}</a>{{ q.rest }}</li>{% endfor %}</ul>{% endif %}</th><td>{{ row.cells.maker }}</td><td>{{ row.cells.source }}</td><td>{{ row.cells.dataset }}</td><td>{{ row.cells.owner }}</td><td>{{ row.cells.state }}{% if row.stoppedWhy %} <span class="rules__why">{{ row.stoppedWhy }}</span>{% endif %}</td><td>{{ row.expires }}</td><td>{{ row.lastFired }}</td><td>{{ row.alerts }}</td><td>{{ row.notOfInterest }}</td></tr>
+{% for row in view.rows %}<tr><th scope="row">{% if row.href %}<a href="{{ row.href }}">{{ row.cells.name }}</a>{% else %}{{ row.cells.name }}{% endif %}{% if row.suppressed.length > 0 %}<ul class="rules__suppressed">{% for q in row.suppressed %}<li><a href="{{ q.href }}">{{ q.link }}</a>{{ q.rest }}</li>{% endfor %}</ul>{% endif %}</th><td>{{ row.about }}</td><td>{{ row.cells.maker }}</td><td>{{ row.cells.source }}</td><td>{{ row.cells.dataset }}</td><td>{{ row.cells.owner }}</td><td>{{ row.cells.state }}{% if row.stoppedWhy %} <span class="rules__why">{{ row.stoppedWhy }}</span>{% endif %}</td><td>{{ row.expires }}</td><td>{{ row.lastFired }}</td><td>{{ row.alerts }}</td><td>{{ row.notOfInterest }}</td></tr>
 {% endfor %}</tbody>
 </table>
 {% endif %}

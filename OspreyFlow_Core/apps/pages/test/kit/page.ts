@@ -55,6 +55,8 @@ export interface RecordedConduit {
   calls: string[];
   /** The requests no answer was recorded for. */
   unrecorded: string[];
+  /** Batch 9: each request that carried a body, as `"METHOD /path"` with the body as sent (text), in order. */
+  sent: { request: string; body: string }[];
   close(): Promise<void>;
 }
 
@@ -69,6 +71,7 @@ export async function closeAll(): Promise<void> {
 export async function recordedConduit(rec: Recording, token: string): Promise<RecordedConduit> {
   const calls: string[] = [];
   const unrecorded: string[] = [];
+  const sent: { request: string; body: string }[] = [];
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://recorded");
     const withQuery = `${req.method} ${url.pathname}${url.search}`;
@@ -82,22 +85,28 @@ export async function recordedConduit(rec: Recording, token: string): Promise<Re
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
-    req.resume();
-    if (req.headers.authorization !== `Bearer ${token}`) return send(401, { detail: "Not authenticated" });
-    if (bare === SIGN_IN_REPORT) return send(202, undefined);
-    calls.push(bare);
-    const answer = rec.answers.find((a) => a.request === withQuery) ?? rec.answers.find((a) => a.request === bare);
-    if (!answer) {
-      unrecorded.push(withQuery);
-      return send(501, { detail: `no recording: ${withQuery}` });
-    }
-    send(answer.status, answer.body);
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      if (req.headers.authorization !== `Bearer ${token}`) return send(401, { detail: "Not authenticated" });
+      if (bare === SIGN_IN_REPORT) return send(202, undefined);
+      calls.push(bare);
+      const body = Buffer.concat(chunks).toString("utf8");
+      if (body !== "") sent.push({ request: bare, body });
+      const answer = rec.answers.find((a) => a.request === withQuery) ?? rec.answers.find((a) => a.request === bare);
+      if (!answer) {
+        unrecorded.push(withQuery);
+        return send(501, { detail: `no recording: ${withQuery}` });
+      }
+      send(answer.status, answer.body);
+    });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const conduit: RecordedConduit = {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     calls,
     unrecorded,
+    sent,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
   open.push(conduit);

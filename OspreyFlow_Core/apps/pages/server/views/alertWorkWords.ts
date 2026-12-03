@@ -53,6 +53,8 @@ export const WORK_WORDS = {
     suppressFar: "A suppression ends at most 90 days ahead.",
     suppressRefused: "This alert cannot be suppressed until that day.",
     notKnown: "The change could not be confirmed. Open the alert again to see where it stands.",
+    // Batch 9 (R52): *Show on the graph* refused for the level (the add-by-list page's words).
+    graphLevel: "You need the Editor level on this case to change its graph. Nothing was added.",
   },
   /** RM1d2: closing, the second person, and the proposer's withdrawal, in React's words (`AlertQueue.tsx`, about :505-585). */
   closeLegend: "Close this alert",
