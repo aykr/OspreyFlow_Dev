@@ -2,7 +2,8 @@
  * Drawing a boundary on the case map (0.7.5 batch 6, slice M4; GG5d2's boundary, which was split off and never built; REQ-066 "'Draw
  * boundary' is a prominent, labelled button"; REQ-023 "After a boundary is drawn, the count of points and the actions on them are
  * prominent"; `spec/02` §3.5: "a drawn or selected boundary is a spatial filter like any other"). Run with the kit against answers
- * recorded from the case map's fixture Conduit (`test/recorded/map-depots.json`): twelve depots in a ring.
+ * recorded from the case map's fixture Conduit (`test/recorded/map-depots.json`, with the heat layer's and hotspot cells' answers since
+ * A1: `map-depots-heat.json`): twelve depots in a ring.
  *
  * The boundary is drawn by a form of points, so it works by keyboard and with scripts off alike: one "latitude, longitude" a line, three
  * to 50 of them. Which places it holds is worked out by the page from this render's own places (no Conduit call), so a boundary can
@@ -46,7 +47,7 @@ const before = (html: string, first: string, second: string): boolean => {
 
 describe("drawing a boundary on the case map (slice M4)", () => {
   it("MB1 (REQ-066): 'Draw boundary' is the boundary form's one main button, labelled, with its field labelled and hinted, above the tables", async () => {
-    const page = await openPage(MAP, { recording: "map-depots" });
+    const page = await openPage(MAP, { recording: "map-depots-heat" });
     expect(page.status).toBe(200);
     await checkPage(page);
     const d = doc(page.html);
@@ -66,7 +67,7 @@ describe("drawing a boundary on the case map (slice M4)", () => {
   }, 30_000);
 
   it("MB2 (REQ-023): after a boundary is drawn, the count of places inside is said as the page arrives, above the map, with the actions on them", async () => {
-    const page = await openPage(MAP, { recording: "map-depots" });
+    const page = await openPage(MAP, { recording: "map-depots-heat" });
     const drawn = await submit(page, { button: BOUNDARY_WORDS.draw }, { boundary: EAST });
     expect(drawn.status).toBe(200);
     await checkPage(drawn);
@@ -87,7 +88,7 @@ describe("drawing a boundary on the case map (slice M4)", () => {
   }, 30_000);
 
   it("MB3: 'Show only these places' leaves exactly the places inside in the table and on the map, and offers every place again", async () => {
-    const page = await openPage(MAP, { recording: "map-depots" });
+    const page = await openPage(MAP, { recording: "map-depots-heat" });
     const drawn = await submit(page, { button: BOUNDARY_WORDS.draw }, { boundary: EAST });
     const only = await follow(drawn, BOUNDARY_WORDS.showInside);
     expect(only.status).toBe(200);
@@ -108,7 +109,7 @@ describe("drawing a boundary on the case map (slice M4)", () => {
       [Array.from({ length: 51 }, (_, i) => `51.4, ${(-1.1 - i / 1000).toFixed(3)}`).join("\n"), BOUNDARY_WORDS.tooMany],
       ["", BOUNDARY_WORDS.empty],
     ];
-    const page = await openPage(MAP, { recording: "map-depots" });
+    const page = await openPage(MAP, { recording: "map-depots-heat" });
     for (const [typed, problem] of cases) {
       const drawn = await submit(page, { button: BOUNDARY_WORDS.draw }, { boundary: typed });
       expect(drawn.status, typed).toBe(200);
@@ -122,7 +123,7 @@ describe("drawing a boundary on the case map (slice M4)", () => {
   }, 60_000);
 
   it("MB5: 'Remove the boundary' goes back to the map with no boundary", async () => {
-    const page = await openPage(MAP, { recording: "map-depots" });
+    const page = await openPage(MAP, { recording: "map-depots-heat" });
     const drawn = await submit(page, { button: BOUNDARY_WORDS.draw }, { boundary: EAST });
     const removed = await follow(drawn, BOUNDARY_WORDS.remove);
     expect(removed.url).toBe(MAP);
@@ -130,9 +131,9 @@ describe("drawing a boundary on the case map (slice M4)", () => {
   }, 30_000);
 
   it("MB6: drawing a boundary asks the Conduit nothing more than the map does", async () => {
-    const plain = await openPage(MAP, { recording: "map-depots" });
+    const plain = await openPage(MAP, { recording: "map-depots-heat" });
     const plainCalls = [...plain.calls];
-    const drawn = await openPage(`${MAP}&boundary=${encodeURIComponent(EAST)}`, { recording: "map-depots" });
+    const drawn = await openPage(`${MAP}&boundary=${encodeURIComponent(EAST)}`, { recording: "map-depots-heat" });
     expect(drawn.calls).toEqual(plainCalls);
   }, 30_000);
 });
