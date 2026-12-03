@@ -4,7 +4,9 @@
  * by `modules/map/caseMapTrail.ts`.
  *
  * WHOM TO PLAY (R32). The view's items of type `Vehicle` or `Person`, in the view's order, named as the page names items; the person
- * chooses up to two in a GET form (`trail`, repeated), each by its index in that list, never an item id (MP32).
+ * chooses up to two in a GET form (`trail`, repeated), each by its index in that list, never an item id (MP32). `play=<item id>` (the
+ * graph's "Play on the map", `playOnMapHref`) chooses that one when the form chose nobody and it is in the list, translated to its index
+ * here: the id never reaches the page.
  *
  * THE READS WAIT FOR A1 (R41, R47). Until security fix A1 lands (`readsOn("trail")`, `views/analyticsGates.ts`), the page asks nothing of
  * the sightings route or the "seen together" route and says that the trail is not available yet. Once on:
@@ -198,6 +200,14 @@ export async function trailPart(input: MapPartInput): Promise<MapPartOutput> {
     if (chosen.length > MOST_SUBJECTS) subjectsError = TRAIL_WORDS.tooMany(chosen.length);
   }
   if (subjectsError !== undefined) problems.push({ text: subjectsError, href: "#trail" });
+  // "Play on the map" from the graph (R32): `play=<item id>` chooses that subject when the form chose nobody; the id stops here.
+  const play = field("play");
+  let played: string | undefined;
+  if (raw === undefined && play !== undefined) {
+    const found = subjects.find((s) => s.id === play);
+    if (found) chosen = [found.index];
+    played = found ? TRAIL_WORDS.playChosen(found.name) : TRAIL_WORDS.playNotHere;
+  }
 
   // The slice: both ends typed, or neither (the day of the first sighting).
   const fromTyped = (field("trail_from") ?? "").trim();
@@ -236,6 +246,7 @@ export async function trailPart(input: MapPartInput): Promise<MapPartOutput> {
     to: toTyped,
     tolerance: toleranceTyped,
     twice: twice ? TRAIL_WORDS.twice : undefined,
+    played,
     problems,
   };
   if (twice || problems.length > 0 || chosen.length === 0) return { view };
