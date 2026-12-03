@@ -62,6 +62,7 @@ import hashlib
 import importlib
 import inspect
 import itertools
+import json
 import math
 import os
 import pkgutil
@@ -831,6 +832,27 @@ def test_the_site_plan_holds_the_wall_wings_and_yards_with_the_hotspots_by_the_e
     # Shown able to fail: a yard moved outside the wall is outside it.
     far_out = (wall.ring[0][0] + 0.01, wall.ring[0][1])
     assert not _inside(far_out, wall.ring)
+
+
+def test_the_site_plan_as_geojson_is_the_shape_batch_7_draws() -> None:
+    """The published shape (the lane's first progress report): a GeoJSON FeatureCollection, one
+    Polygon Feature per shape, its ring closed and in GeoJSON's (longitude, latitude) order, with
+    the place's reference, its kind, name and height."""
+    doc = pid_plan.site_plan_geojson()
+    assert doc["type"] == "FeatureCollection"
+    features = doc["features"]
+    assert len(features) == len(pid_plan.SITE_PLAN)
+    for feature, part in zip(features, pid_plan.SITE_PLAN, strict=True):
+        assert feature["type"] == "Feature"
+        assert feature["geometry"]["type"] == "Polygon"
+        (ring,) = feature["geometry"]["coordinates"]
+        assert ring[0] == ring[-1], "a GeoJSON ring is closed"
+        assert [tuple(c) for c in ring[:-1]] == [(lon, lat) for lat, lon in part.ring]
+        assert feature["properties"] == {
+            "ref": part.ref, "kind": part.kind, "name": part.name, "height_m": part.height_m,
+        }  # fmt: skip
+    # The text is stable: the same plan writes the same bytes.
+    assert json.dumps(doc, sort_keys=True) == json.dumps(pid_plan.site_plan_geojson(), sort_keys=True)
 
 
 # --- The reports: one pattern, the selection, the used reports (brief 5.5) ------------------------
