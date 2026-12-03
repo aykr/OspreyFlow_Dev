@@ -631,9 +631,15 @@ def _trust(files: list[str]) -> None:
     """Every TLS context this process makes trusts `files` beside the system's own store, and
     accepts a chain that ends at one of them (`VERIFY_X509_PARTIAL_CHAIN`), so the deployment's own
     certificate is trusted even when its root is in no trust store on this server."""
+    import urllib.request
+
     for file in files:
         if file not in _TRUSTED:
             _TRUSTED.append(file)
+    # `urllib`'s default opener keeps the context it was made with (Python 3.12's `HTTPSHandler`
+    # makes it when built), so a context made before these files were added trusts none of them:
+    # dropped on every call, not only the first, so the next request makes a new one.
+    urllib.request.install_opener(None)
     if getattr(ssl.create_default_context, "_osprey_trust", False):
         return
     underlying = ssl.create_default_context
@@ -648,12 +654,8 @@ def _trust(files: list[str]) -> None:
 
     create_default_context._osprey_trust = True  # type: ignore[attr-defined]
     ssl.create_default_context = create_default_context
-    # `urllib` reaches HTTPS through this one, bound when `ssl` was imported, and its default
-    # opener keeps the context it was made with: dropped, so the next request makes a new one.
+    # `urllib` reaches HTTPS through this one, bound when `ssl` was imported.
     ssl._create_default_https_context = create_default_context
-    import urllib.request
-
-    urllib.request.install_opener(None)
 
 
 def answer_the_deployment_here(config: OspreyConfig) -> None:

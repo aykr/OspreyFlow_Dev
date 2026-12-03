@@ -66,25 +66,18 @@ def _without(folder: Path, name: str) -> None:
 
 
 def _over_https(directory: Path) -> None:
-    """The v0.4.12 install's plain-HTTP Lite address moved to HTTPS: the page service, on every
-    install since 0.7.5, refuses plain HTTP before any variable is asked about (that refusal's own
-    words are `test_page_service_everywhere.py`'s)."""
-    config = directory / "osprey.yaml"
-    text = config.read_text(encoding="utf-8")
-    assert "public_origin: http://ospreyflow.localhost" in text
-    config.write_text(
-        text.replace("public_origin: http://", "public_origin: https://"), encoding="utf-8"
-    )
-    # And what a 0.7.5 `apply` adds for it: the page service's two secrets and its session store's
-    # host, and the proxy's account for Lite's own certificate (values that are not real).
+    """The v0.4.12 install as 0.7.5 serves it: the page service, on every install since 0.7.5,
+    refuses plain HTTP before any variable is asked about (that refusal's own words are
+    `test_page_service_everywhere.py`'s). The `deployment` fixture already moves the address to
+    HTTPS and adds the page service's two secrets and its session store's host (4e107a8e1: R14,
+    P1, R19); this adds what is left of a 0.7.5 `apply`'s lines for it, the proxy's account for
+    Lite's own certificate (P4; values that are not real)."""
+    text = (directory / "osprey.yaml").read_text(encoding="utf-8")
+    assert "public_origin: https://ospreyflow.localhost" in text
     env = directory / "deployment.env"
-    env.write_text(
-        env.read_text(encoding="utf-8")
-        + "OSPREY_PAGES_CLIENT_SECRET=held-pages-client\n"
-        + "OSPREY_PAGES_SESSION_SECRET=held-pages-session\n"
-        + "VALKEY_HOST=valkey\nOSPREY_PROXY_UID=1000\nOSPREY_PROXY_GID=1000\n",
-        encoding="utf-8",
-    )
+    held = env.read_text(encoding="utf-8")
+    assert "OSPREY_PAGES_CLIENT_SECRET=" in held and "OSPREY_PROXY_UID=" not in held
+    env.write_text(held + "OSPREY_PROXY_UID=1000\nOSPREY_PROXY_GID=1000\n", encoding="utf-8")
 
 
 def _start_build(directory: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
@@ -120,7 +113,13 @@ def test_start_build_shows_the_unset_required_refusal_naming_the_variable(
     assert HIDDEN not in said, said
     assert "requires OSPREY_POSTGRES_PASSWORD, which deployment.env does not hold" in said
     assert "ospreyflow apply --name osprey-upg" in said
-    assert "held-" not in said  # names, never a value
+    # Names, never a value: none of the secrets deployment.env holds is in what was shown.
+    held = [
+        line.split("=", 1)[1]
+        for line in (deployment / "deployment.env").read_text(encoding="utf-8").splitlines()
+        if "SECRET=" in line and len(line.split("=", 1)[1]) >= 16
+    ]
+    assert held and not [value for value in held if value in said]
 
 
 def test_update_shows_the_files_step_s_refusal_naming_the_variable(
