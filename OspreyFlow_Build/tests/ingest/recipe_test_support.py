@@ -131,7 +131,7 @@ class ValidatingGraph:
     async def find_node(self, entity_type: str, field: str, value: str, principal: Any) -> Any:
         for node in [*self.committed_nodes, *self.open_nodes]:
             if node.type == entity_type and str(node.properties.get(field)) == value:
-                return SimpleNamespace(id=node.id, type=node.type)
+                return SimpleNamespace(id=node.id, type=node.type, handling=node.handling)
         return None
 
     async def get_nodes(self, node_ids: Sequence[str], principal: Any) -> list[Any]:
@@ -480,7 +480,7 @@ class MergingGraph(ValidatingGraph):
                 and str(node.properties.get(field)) == value
                 and node.id not in self.reverted
             ):
-                return SimpleNamespace(id=node.id, type=node.type)
+                return SimpleNamespace(id=node.id, type=node.type, handling=node.handling)
         return None
 
     async def existing_node_ids(self, node_ids: Sequence[str]) -> set[str]:

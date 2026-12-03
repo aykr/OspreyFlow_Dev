@@ -64,3 +64,14 @@ async def test_a_matched_end_carries_its_stored_handling_not_the_rows() -> None:
     assert event.handling == _h("OFFICIAL")
     assert event.source_handling == _h("OFFICIAL")
     assert event.target_handling == _h("OFFICIAL-SENSITIVE")
+
+
+async def test_a_use_it_only_end_carries_its_stored_handling() -> None:
+    """The same with the payee set to "use it only" (IS4f): found before the row is written, then met again from the
+    run's index, never through `find_node` a second time; its stored marking still reaches the event."""
+    graph = MergingGraph(ONTOLOGY)
+    await _events(graph, [_row("SYN-8", "SYN-9", 1)], "load-1", _marked("OFFICIAL-SENSITIVE"))
+    document = _recipe().model_dump(by_alias=True)
+    document["row_template"]["entities"][1]["on_match"] = "reference_only"
+    (event,) = await _events(graph, [_row("SYN-1", "SYN-9", 2)], "load-2", Recipe.model_validate(document))
+    assert event.target_handling == _h("OFFICIAL-SENSITIVE")
