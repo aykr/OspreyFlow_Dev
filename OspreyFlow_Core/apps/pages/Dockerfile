@@ -63,6 +63,16 @@ FROM node:22-slim
 ARG OSPREY_UPGRADE_STAMP=
 RUN echo "distribution fixes as of ${OSPREY_UPGRADE_STAMP:-an unstamped build}" && apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
+# No npm at run time: the service and its health check run `node` alone, and the base image's npm (with
+# npx and corepack) carried every HIGH and CRITICAL advisory the image's first scan found, in npm's own
+# packages (CI run 46920687213). `test_pages_image_ships_no_npm.py` holds this stage to it.
+RUN rm -rf \
+      /usr/local/lib/node_modules/npm \
+      /usr/local/lib/node_modules/corepack \
+      /usr/local/bin/npm \
+      /usr/local/bin/npx \
+      /usr/local/bin/corepack
+
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=runtime-deps --chown=10001:10001 /app/node_modules ./node_modules
