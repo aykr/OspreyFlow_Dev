@@ -9,6 +9,7 @@ import { formatDay } from "@ospreyflow/glass-shared";
 import { isDay, isList, isNumber, isObject, isText, oneOf, optional } from "./packTrendsWords.js";
 
 type Fields = Record<string, unknown>;
+const COUNT = new Intl.NumberFormat("en-GB");
 
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 export const EVERY = [
@@ -17,15 +18,31 @@ export const EVERY = [
   { value: "never", label: "Never: only as data loads" },
 ] as const;
 
+/** Batch 9 (R52): the page's two parts, each a leaf of the Alert rules tree; no part is Hotlists. */
+export const WATCH_PARTS = ["hotlists", "several"] as const;
+export type WatchPart = (typeof WATCH_PARTS)[number];
+
+/** Batch 9 (R53): how a hotlist's value is matched, in the hotlist contract's codes, with the form's words and the table's. */
+export const MATCHES = [
+  { value: "exact", label: "Exactly this value", short: "Exactly" },
+  { value: "starts_with", label: "Starts with this value", short: "Starts with" },
+  { value: "contains", label: "Contains this value", short: "Contains" },
+  { value: "pattern", label: "Matches a pattern (regular expression)", short: "Pattern" },
+] as const;
+export type Match = (typeof MATCHES)[number]["value"];
+export const ANY_KIND = "any";
+
 export const WATCHES_WORDS = {
-  // Batch 4 (0.7.5): the page's name is the place's ("Watches and hotlists"), and its first words say what a watch is (REQ-057).
-  title: "Watches and hotlists",
-  lede:
-    "A watch runs one of your saved patterns as new data loads into its dataset, and on a schedule if you set one, and raises an alert when it finds a match. A hotlist raises an alert when a phone number, email address or account number on it appears in new data. Only you see your watches and hotlists.",
-  tableTitle: "Watched patterns",
-  caption: "Your watched patterns",
+  // Batch 9 (R52): the page is two leaves of the Alert rules tree, each with its own heading and one line saying what it is (REQ-057
+  // is said once, at the place's first page; the tree is part T's).
+  titles: { hotlists: "Hotlists", several: "Alert rules over several items" } as Record<WatchPart, string>,
+  severalLede:
+    "A rule over several items is drawn as a pattern: the items, their types and the links between them. Draw the pattern in the query builder, then save it here as a rule.",
+  builder: "Draw the pattern in the query builder",
+  tableTitle: "Your rules over several items",
+  caption: "Your rules over several items",
   columns: ["Pattern", "When it runs", "State", "Schedule"],
-  noWatches: "You watch no pattern yet.",
+  noWatches: "You have no rule over several items yet.",
   goneName: "A pattern you can no longer read",
   active: "Active",
   stopped: (why: string | undefined): string => (why ? `Stopped: ${why}` : "Stopped"),
@@ -36,11 +53,11 @@ export const WATCHES_WORDS = {
   weekday: "On",
   weekdayChoose: "Choose a day",
   setSchedule: "Set the schedule",
-  watchTitle: "Watch a saved pattern",
+  watchTitle: "Save a saved pattern as a rule",
   pattern: "Saved pattern",
   choose: "Choose a saved pattern…",
-  noPatterns: "You have no saved pattern to watch. Save one in the Query builder first.",
-  watch: "Watch it",
+  noPatterns: "You have no saved pattern to save as a rule. Draw one in the query builder and save it first.",
+  watch: "Save as a rule",
   /** Batch 4: a row's own button and fields, named for a screen reader by the pattern or number they change. */
   setScheduleFor: (name: string): string => `Set the schedule: ${name}`,
   everyFor: (name: string): string => `How often “${name}” runs on its own`,
@@ -49,30 +66,30 @@ export const WATCHES_WORDS = {
   errorTitle: "There is a problem",
   errors: {
     pattern: "Choose a saved pattern",
-    identifier: "Enter the identifier",
+    identifier: "Enter the value",
     date: "Enter a real review date",
     future: "Enter a review date in the future",
     weekday: "Choose the day of the week it runs on",
     hour: "Choose the hour it runs at",
   } as Record<string, string>,
   done: {
-    watched: "Watched. It runs as data loads, and every day at 06:00.",
+    watched: "Saved as a rule. It runs as data loads, and every day at 06:00.",
     scheduled: "The schedule is set.",
-    hotlist: "The hotlist is kept. Its alerts reach whom you chose.",
+    hotlist: "The value is on your hotlists. Its alerts reach whom you chose.",
     audience: "Alerts from that hotlist now reach whom you chose.",
   } as Record<string, string>,
   problems: {
-    notYours: "That watch is not one of yours, so its schedule was not set.",
-    noPattern: "That pattern is not one of yours, so it was not watched.",
-    drawn: "A pattern cannot be watched over a drawn dataset until its drawn items are judged.",
-    level: "Only an Editor of this case may watch a pattern here.",
+    notYours: "That rule is not one of yours, so its schedule was not set.",
+    noPattern: "That pattern is not one of yours, so it was not saved as a rule.",
+    drawn: "A pattern cannot be saved as a rule over a drawn dataset until its drawn items are judged.",
+    level: "Only an Editor of this case may save a rule here.",
+    hotlistLevel: "Only an Editor of this case may add a value to a hotlist here.",
     audienceFixed: "This deployment fixes who a hotlist's alerts reach, so it was not changed.",
   } as Record<string, string>,
-  // RM3b: hotlists (`apps/workspace/src/watches/HotlistPanel.tsx`).
-  hotlistsTitle: "Hotlists",
-  hotlistsLede: "A list of identifiers with an owner and a review date.",
+  // RM3b: hotlists (`apps/workspace/src/watches/HotlistPanel.tsx`); batch 9 (R53): any value, matched four ways, in any kind or one.
+  hotlistsLede: "A hotlist raises an alert when a value you are watching appears in the case's data.",
   hotlistsCaption: "Your hotlists",
-  hotlistColumns: ["Identifier", "Review date", "State", "Who its alerts reach"],
+  hotlistColumns: ["Value", "Match", "Look in", "Who sees it", "Review date", "State"],
   noHotlists: "You keep no hotlist yet.",
   reach: { only_me: "Alerts reach only you.", team: "Alerts reach you and your team." } as Record<string, string>,
   audienceChoices: [
@@ -82,11 +99,18 @@ export const WATCHES_WORDS = {
   audienceLegend: "Who its alerts reach",
   changeAudience: "Change who its alerts reach",
   audienceFixed: "This deployment fixes who a hotlist's alerts reach.",
-  newHotlist: "A new hotlist",
-  // Batch 4: REQ-058, no tool name ("MSISDN"); REQ-007, typed as text and checked by the service.
-  identifier: "Phone number, email address or account number",
-  identifierHint: "For example, 07700 900123. Type it as you have it: spaces and dashes are fine.",
-  /** Batch 4, REQ-026: the number just added, said and pointed out. */
+  newHotlist: "Add a value to a hotlist",
+  // Batch 4: REQ-058, no tool name ("MSISDN"); REQ-007, typed as text and checked by the service. Batch 9 (R53): any value; the hint
+  // is the hotlist contract's own words for how each match compares it.
+  identifier: "Value",
+  identifierHint:
+    "Exact and starts-with compare the value as the case stores it, so \"07700 900 418\" and \"+44 7700 900418\" are the same number. " +
+    "Contains ignores case, spaces and dashes. A pattern runs on the value as the case stores it (a phone number as +447700900418), " +
+    "is case-sensitive, and is at most 200 characters.",
+  matchLegend: "How to match it",
+  lookIn: "Look in",
+  anyKind: "Any identifier",
+  /** Batch 4, REQ-026: the value just added, said and pointed out. */
   added: (identifier: string): string => `${identifier} is on your hotlists. Its alerts reach whom you chose.`,
   addedLink: "See it in your hotlists",
   justAdded: "Just added",
@@ -95,7 +119,19 @@ export const WATCHES_WORDS = {
   day: "Day",
   month: "Month",
   year: "Year",
-  keep: "Keep the hotlist",
+  keep: "Add to the hotlist",
+  check: "Check what it matches",
+  /** Batch 9 (R53): what *Check what it matches* found, said in an inset; a count the case was too large to finish is "at least"
+   * (rule 2), and the values shown are said to be the first ones when there are more. */
+  wouldMatch: (values: number, complete: boolean): string =>
+    `Would match ${complete ? "" : "at least "}${COUNT.format(values)} value${values === 1 ? "" : "s"} in this case today.`,
+  tooManyAny: (limit: number): string =>
+    `The case holds more than ${COUNT.format(limit)} items to look through, so not all were counted: choose one kind in Look in to count them all.`,
+  tooManyKind: (limit: number): string => `The case holds more than ${COUNT.format(limit)} items of this kind to look through, so not all were counted.`,
+  nothingAdded: "Nothing has been added.",
+  seeThem: "See them",
+  firstOf: (shown: number): string => `The first ${COUNT.format(shown)} of them:`,
+  shownValue: (value: string, kind: string): string => `${value} (${kind})`,
   unreadable: "Your watches could not be read just now. Nothing is shown. Try again in a few minutes.",
   back: "Back to what raises alerts",
 } as const;
@@ -167,7 +203,13 @@ export interface HotlistView {
   state: string;
   audience: string;
   reach: string;
+  /** Batch 9 (R53): how its value is matched, and where it looks, in words. */
+  match: string;
+  lookIn: string;
 }
+
+const MATCH_CODES = MATCHES.map((m) => m.value);
+export const isMatch = (value: unknown): value is Match => isText(value) && (MATCH_CODES as readonly string[]).includes(value);
 
 function isHotlist(h: unknown): h is Fields {
   return (
@@ -180,17 +222,26 @@ function isHotlist(h: unknown): h is Fields {
     optional(h, "status", oneOf("active", "stopped")) &&
     optional(h, "stopped_why", isText, true) &&
     isText(h["created_at"]) &&
-    optional(h, "audience", oneOf("only_me", "team"))
+    optional(h, "audience", oneOf("only_me", "team")) &&
+    // Batch 9 (R53): the hotlist contract's two new fields; a row made before them is matched exactly, in any identifier.
+    optional(h, "match", isMatch) &&
+    optional(h, "look_in", isText)
   );
 }
 
-/** `GET …/hotlists`'s `HotlistList`, strictly: the reader's own hotlists and whether the deployment lets them choose the audience. */
-export function readHotlists(body: unknown): { hotlists: HotlistView[]; editable: boolean; byDefault: string } | undefined {
+/** A hotlist's Look in, in words: "Any identifier", or the kind's own name. */
+export const lookInWords = (lookIn: unknown): string => (isText(lookIn) && lookIn !== ANY_KIND ? lookIn : WATCHES_WORDS.anyKind);
+
+/** `GET …/hotlists`'s `HotlistList`, strictly: the reader's own hotlists, whether the deployment lets them choose the audience, and
+ * (batch 9, R53) the kinds one may look in, in the order sent (none when the service names none). */
+export function readHotlists(body: unknown): { hotlists: HotlistView[]; editable: boolean; byDefault: string; kinds: string[] } | undefined {
   if (!isObject(body) || !isList(body["hotlists"]) || !body["hotlists"].every(isHotlist)) return undefined;
   if (!oneOf("only_me", "team")(body["audience_default"]) || typeof body["audience_editable"] !== "boolean") return undefined;
+  if (!optional(body, "kinds", (k) => isList(k) && k.every(isText))) return undefined;
   return {
     editable: body["audience_editable"],
     byDefault: body["audience_default"] as string,
+    kinds: [...new Set((body["kinds"] as string[] | undefined) ?? [])].filter((k) => k !== ANY_KIND),
     hotlists: (body["hotlists"] as Fields[]).map((h) => {
       const audience = isText(h["audience"]) ? h["audience"] : "only_me";
       return {
@@ -200,7 +251,33 @@ export function readHotlists(body: unknown): { hotlists: HotlistView[]; editable
         state: h["status"] === "stopped" ? WATCHES_WORDS.stopped(isText(h["stopped_why"]) ? h["stopped_why"] : undefined) : WATCHES_WORDS.active,
         audience,
         reach: WATCHES_WORDS.reach[audience] as string,
+        match: MATCHES.find((m) => m.value === (isMatch(h["match"]) ? h["match"] : "exact"))?.short as string,
+        lookIn: lookInWords(h["look_in"]),
       };
     }),
   };
+}
+
+/** `POST …/hotlists/check`'s answer, strictly, as the inset says it; `undefined` when it is not one. */
+export function readCheck(body: unknown, lookIn: string): { says: string; values: string[]; firstOf: string | undefined } | undefined {
+  if (!isObject(body) || !isNumber(body["values"]) || typeof body["complete"] !== "boolean" || !isNumber(body["limit"]) || !isList(body["shown"])) return undefined;
+  const shown = body["shown"];
+  if (!shown.every((s) => isObject(s) && isText(s["value"]) && isText(s["kind"]))) return undefined;
+  const values = body["values"];
+  const complete = body["complete"];
+  const parts = [WATCHES_WORDS.wouldMatch(values, complete)];
+  if (!complete) parts.push(lookIn === ANY_KIND ? WATCHES_WORDS.tooManyAny(body["limit"]) : WATCHES_WORDS.tooManyKind(body["limit"]));
+  parts.push(WATCHES_WORDS.nothingAdded);
+  return {
+    says: parts.join(" "),
+    values: (shown as Fields[]).map((s) => WATCHES_WORDS.shownValue(s["value"] as string, s["kind"] as string)),
+    // The values shown are said to be the first ones whenever the count is more than them, or not whole (rule 2).
+    firstOf: shown.length < values || !complete ? WATCHES_WORDS.firstOf(shown.length) : undefined,
+  };
+}
+
+/** A 422 `hotlist_value_refused`'s words for the person, or `undefined` for any other answer. */
+export function valueRefused(status: number, body: unknown): string | undefined {
+  if (status !== 422 || !isObject(body) || body["error"] !== "hotlist_value_refused" || !isText(body["detail"]) || body["detail"].trim() === "") return undefined;
+  return body["detail"];
 }

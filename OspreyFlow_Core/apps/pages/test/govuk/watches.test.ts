@@ -47,6 +47,8 @@ const CASE = "case-watching";
 const MONITORS = `/v1/investigations/${CASE}/monitors`;
 const PATTERNS = `/v1/investigations/${CASE}/patterns`;
 const PAGE = `/watches?case=${CASE}`;
+// Batch 9 (R52): the watched patterns are Alert rules over several items, the page's `part=several`; its writes come back to it.
+const SEVERAL = `${PAGE}&part=several`;
 
 function appFor(conduit: { url: string }, token: string): Express {
   return createApp({
@@ -100,7 +102,7 @@ const sameFor = (csrf: string, html: string): string => html.split(csrf).join("C
 const bodyOf = (html: string, caption: string): string =>
   (new RegExp(`<caption\\b[^>]*>\\s*${caption}\\s*<\\/caption>[\\s\\S]*?<tbody\\b[^>]*>([\\s\\S]*?)<\\/tbody>`).exec(mainOf(html))?.[1] as string | undefined) ?? "";
 const rowsOf = (html: string): string[][] =>
-  [...bodyOf(html, "Your watched patterns").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((r) =>
+  [...bodyOf(html, "Your rules over several items").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((r) =>
     [...(r[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].slice(0, 3).map((c) => plain((c[1] as string).replace(/<form[\s\S]*?<\/form>/g, ""))),
   );
 const radiosOf = (html: string, name: string): string[] =>
@@ -132,12 +134,12 @@ const DRAWN: Record<string, (m: Body) => void> = {
 describe("watches on the GOV.UK tree", () => {
   it("WH1: each watch by its pattern's name, or a pattern the reader can no longer read, its schedule in React's words", async () => {
     const v = await visit();
-    const res = await v.get(PAGE);
+    const res = await v.get(SEVERAL);
     expect(res.status).toBe(200);
-    expect(mainOf(res.text)).toContain("<h1>Watches and hotlists</h1>"); // batch 4: the place's name
+    expect(mainOf(res.text)).toContain("<h1>Alert rules over several items</h1>"); // batch 9 (R52): the tree's leaf
     // Catch-up, 29 November 2026: a word in the address that names no message of the page's (an object's own key) draws nothing.
     for (const key of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
-      const junk = mainOf((await (await visit()).get(`${PAGE}&problem=${key}&done=${key}`)).text);
+      const junk = mainOf((await (await visit()).get(`${SEVERAL}&problem=${key}&done=${key}`)).text);
       for (const bad of ["native code", "[object Object]", "function"]) expect(junk, `${key}: ${bad}`).not.toContain(bad);
     }
     expect(rowsOf(res.text)).toEqual([
@@ -145,29 +147,29 @@ describe("watches on the GOV.UK tree", () => {
       ["A pattern you can no longer read", "Only as data loads", "Active"],
     ]);
     for (const id of ["pat-new-payees", "pat-deleted", "m-payees", "analyst-watch-owner"]) expect(words(res.text), id).not.toContain(id);
-    // RM3b: the page reads the reader's hotlists too.
-    expect(v.conduit.calls.map((c) => c.url)).toEqual([MONITORS, PATTERNS, `/v1/investigations/${CASE}/hotlists`, ...FRAME_PATHS]);
+    // Batch 9 (R52): Several items reads the watches and the patterns alone; the hotlists are the Hotlists part's.
+    expect(v.conduit.calls.map((c) => c.url)).toEqual([MONITORS, PATTERNS, ...FRAME_PATHS]);
   });
 
-  it("WH2: Watch a saved pattern sends exactly the pattern's id, then a 303 says it is watched", async () => {
+  it("WH2: Save as a rule sends exactly the pattern's id, then a 303 says it is saved", async () => {
     const v = await visit();
-    const page = await v.get(PAGE);
+    const page = await v.get(SEVERAL);
     expect(radiosOf(page.text, "pattern")).toEqual(["pat-new-payees", "pat-midnight-calls"]);
     const res = await v.post({ action: "watch", pattern: "pat-midnight-calls" });
-    expect(res.headers["location"]).toBe(`${PAGE}&done=watched`);
+    expect(res.headers["location"]).toBe(`${SEVERAL}&done=watched`);
     expect(writesOf(v)).toEqual([{ method: "POST", url: MONITORS, json: { pattern_id: "pat-midnight-calls" } }]);
     const after = await v.get(res.headers["location"] as string);
-    expect(words(after.text)).toContain("Watched. It runs as data loads, and every day at 06:00.");
+    expect(words(after.text)).toContain("Saved as a rule. It runs as data loads, and every day at 06:00.");
     expect(rowsOf(after.text).map((r) => r[0])).toContain("Calls after midnight");
   });
 
   it("WH3: a weekly schedule on Tuesday at 09:00 sends exactly those blanks; a daily one names no day", async () => {
     const v = await visit();
-    await v.get(PAGE);
+    await v.get(SEVERAL);
     await v.post({ action: "watch", pattern: "pat-midnight-calls" });
-    await v.get(PAGE);
+    await v.get(SEVERAL);
     const res = await v.post({ action: "schedule", monitor: "m-payees", every: "weekly", hour: "9", weekday: "2" });
-    expect(res.headers["location"]).toBe(`${PAGE}&done=scheduled`);
+    expect(res.headers["location"]).toBe(`${SEVERAL}&done=scheduled`);
     expect(writesOf(v).at(-1)).toEqual({ method: "PUT", url: `${MONITORS}/m-payees/schedule`, json: { every: "weekly", hour: 9, weekday: 2 } });
     const after = await v.get(res.headers["location"] as string);
     expect(rowsOf(after.text)[0]).toEqual(["Payments to new payees", "Weekly, and as data loads", "Active"]);
@@ -181,28 +183,28 @@ describe("watches on the GOV.UK tree", () => {
 
   it("WH4: a schedule set by hand on another's watch is refused by the route, and said in the page's words", async () => {
     const v = await visit("watch-other");
-    await v.get(PAGE);
+    await v.get(SEVERAL);
     const res = await v.post({ action: "schedule", monitor: "m-payees", every: "weekly", hour: "9", weekday: "2" });
-    expect(res.headers["location"]).toBe(`${PAGE}&problem=notYours`);
+    expect(res.headers["location"]).toBe(`${SEVERAL}&problem=notYours`);
     const said = await v.get(res.headers["location"] as string);
-    expect(words(said.text)).toContain("That watch is not one of yours, so its schedule was not set.");
+    expect(words(said.text)).toContain("That rule is not one of yours, so its schedule was not set.");
     expect(said.text).not.toContain("monitor_not_found");
   });
 
   it("WH5: access control, the monitors read: each reader is drawn their own watches alone", async () => {
-    const owner = rowsOf((await (await visit()).get(PAGE)).text).map((r) => r[0]);
-    const other = rowsOf((await (await visit("watch-other")).get(PAGE)).text).map((r) => r[0]);
+    const owner = rowsOf((await (await visit()).get(SEVERAL)).text).map((r) => r[0]);
+    const other = rowsOf((await (await visit("watch-other")).get(SEVERAL)).text).map((r) => r[0]);
     expect(owner).not.toContain("Someone else's pattern");
     expect(other).toEqual(["Someone else's pattern"]);
   });
 
   it("WH6: access control, the patterns read: another's pattern is never offered; watched by hand, the route's refusal in the page's words", async () => {
     const v = await visit("watch-other");
-    const page = await v.get(PAGE);
+    const page = await v.get(SEVERAL);
     expect(radiosOf(page.text, "pattern")).toEqual(["pat-theirs"]);
     await v.post({ action: "schedule", monitor: "m-payees", every: "weekly", hour: "9", weekday: "2" });
     const res = await v.post({ action: "watch", pattern: "pat-new-payees" });
-    expect(res.headers["location"]).toBe(`${PAGE}&problem=noPattern`);
+    expect(res.headers["location"]).toBe(`${SEVERAL}&problem=noPattern`);
     expect(goldenOf(ROUTE, "watching", "watch-other", "", MONITORS).status).toBe(200);
   });
 
@@ -210,7 +212,7 @@ describe("watches on the GOV.UK tree", () => {
     // Batch 4 (0.7.5), REQ-044: without keep_watches or the place, the person is told what they lack (WH7b); before batch 4 those
     // two readers were in this list too.
     const pages: string[] = [];
-    for (const [reader, path] of [["watch-outsider", PAGE], ["watch-outsider", "/watches?case=no-such-case"]] as [string, string][]) {
+    for (const [reader, path] of [["watch-outsider", SEVERAL], ["watch-outsider", "/watches?case=no-such-case&part=several"]] as [string, string][]) {
       const v = await visit(reader);
       const res = await v.get(path);
       expect(res.status, `${reader} ${path}`).toBe(404);
@@ -225,7 +227,7 @@ describe("watches on the GOV.UK tree", () => {
   it("WH7b: access control: without keep_watches or the place, the person is told what they lack (REQ-044); refused before the case, so it says nothing of it (rule 3)", async () => {
     for (const reader of ["watch-no-right", "watch-no-place"]) {
       const v = await visit(reader);
-      const res = await v.get(PAGE);
+      const res = await v.get(SEVERAL);
       expect(res.status, reader).toBe(403);
       expect(words(res.text), reader).toMatch(/Ask an administrator/);
       for (const leak of ["right_required", "keep_watches", "place_required", "investigation_not_found"]) expect(res.text, reader).not.toContain(leak);
@@ -235,8 +237,8 @@ describe("watches on the GOV.UK tree", () => {
   it("WH8: a drawn case refuses a watch in words, and nothing is watched", async () => {
     const v = await visit("watch-drawn");
     const res = await v.post({ action: "watch", pattern: "pat-drawn" }, true, "/watches?case=case-watching-drawn");
-    expect(res.headers["location"]).toBe("/watches?case=case-watching-drawn&problem=drawn");
-    expect(words((await v.get(res.headers["location"] as string)).text)).toContain("A pattern cannot be watched over a drawn dataset until its drawn items are judged.");
+    expect(res.headers["location"]).toBe("/watches?case=case-watching-drawn&part=several&problem=drawn");
+    expect(words((await v.get(res.headers["location"] as string)).text)).toContain("A pattern cannot be saved as a rule over a drawn dataset until its drawn items are judged.");
   });
 
   it("WH9: a write without the anti-forgery token is refused, and nothing is sent", async () => {
@@ -252,7 +254,7 @@ describe("watches on the GOV.UK tree", () => {
     const page = async (body: Body): Promise<{ status: number; text: string }> => {
       const v = await visit();
       v.conduit.fault = { path: MONITORS, status: 200, body };
-      const res = await v.get(PAGE);
+      const res = await v.get(SEVERAL);
       return { status: res.status, text: sameFor(v.csrf, mainOf(res.text)) };
     };
     for (const { field } of fieldsOf("Monitor.ts", "Monitor")) {

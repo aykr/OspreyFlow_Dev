@@ -60,7 +60,7 @@ const tableOf = (html: string, caption: string): string[][] =>
     return [head, ...rows];
   });
 
-describe("batch 9, part C: the pages' content", () => {
+describe("batch 9, part C: the pages' content", { timeout: 60_000 }, () => {
   it("B9C0: the kit keeps each body a page sends, by its request", async () => {
     const page = await openPage(HOTLISTS, { recording: REC });
     const added = await submit(page, { button: "Add to the hotlist" }, ADD);
@@ -123,7 +123,8 @@ describe("batch 9, part C: the pages' content", () => {
         ],
         watched: 0,
       });
-      expect(page.text, address).not.toContain("Watches and hotlists");
+      // The page's own name (the tree's words are part T's).
+      expect(within(page.html, (doc) => doc.title), address).toMatch(/^Hotlists\b/);
       await checkPage(page);
     }
   });

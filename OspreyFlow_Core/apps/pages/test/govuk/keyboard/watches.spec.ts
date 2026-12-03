@@ -23,13 +23,14 @@ test.describe("watches with scripts", () => {
     const service = await startQueueService(assets, conduit.url, conduit.tokens["watch-owner"] as string);
     try {
       await page.goto(`${service.base}/session/sign-in`);
-      await page.goto(`${service.base}/watches?case=case-watching`);
+      // Batch 9 (R52): the watched patterns are Alert rules over several items, saved here as rules.
+      await page.goto(`${service.base}/watches?case=case-watching&part=several`);
       await page.getByLabel("Calls after midnight", { exact: true }).focus();
       await page.keyboard.press("Space");
-      await page.getByRole("button", { name: "Watch it" }).focus();
+      await page.getByRole("button", { name: "Save as a rule" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByText("Watched. It runs as data loads, and every day at 06:00.")).toBeVisible();
-      const row = page.locator("table", { has: page.locator("caption", { hasText: "Your watched patterns" }) }).locator("tbody tr").first();
+      await expect(page.getByText("Saved as a rule. It runs as data loads, and every day at 06:00.")).toBeVisible();
+      const row = page.locator("table", { has: page.locator("caption", { hasText: "Your rules over several items" }) }).locator("tbody tr").first();
       await row.getByLabel("Every week").focus();
       await page.keyboard.press("Space");
       await row.locator("select[name=hour]").focus();
@@ -57,9 +58,10 @@ test.describe("hotlists with scripts (RM3b)", () => {
     try {
       await page.goto(`${service.base}/session/sign-in`);
       await page.goto(`${service.base}/watches?case=case-watching`);
-      await page.getByLabel("Phone number, email address or account number").focus();
+      // Batch 9 (R53): any value; How to match it (exactly, chosen already) lies between it and the review date.
+      await page.getByLabel("Value", { exact: true }).focus();
       await page.keyboard.type("07700 900111");
-      await page.keyboard.press("Tab");
+      await page.locator("#review-day").focus();
       await page.keyboard.type("1");
       await page.keyboard.press("Tab");
       await page.keyboard.type("3");
@@ -67,7 +69,7 @@ test.describe("hotlists with scripts (RM3b)", () => {
       await page.keyboard.type("2027");
       await page.locator("#new-audience-2").focus();
       await page.keyboard.press("Space");
-      await page.getByRole("button", { name: "Keep the hotlist" }).focus();
+      await page.getByRole("button", { name: "Add to the hotlist" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByText("07700 900111 is on your hotlists. Its alerts reach whom you chose.")).toBeVisible();
       expect(conduit.misses.map((m) => `${m.method} ${m.url}`)).toEqual([]);
