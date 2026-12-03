@@ -66,7 +66,7 @@ SHA-256, that never travels inside an artefact (`06_DECISIONS.md` ADR-114 Amendm
 | **Extraction and entity resolution** | `shipped` | Built, **API only** | Demonstrable to engineers through the API; there are no screens yet |
 | **Scenario C — "Fixture Corp"** (Enron-*shaped*, R24, AMLSim-*shaped* generator) | `shipped` | **Built** (`scripts.seed_fixture_corp`) — its four ADR-035 §C5 properties are **verified structurally** (`tests/scenarios/test_fixture_corp_shape.py`). Moving the resolution threshold live is now verified through the Glass. **`explain`, the pathfinder and path-length comparison are not, and currently cannot be: no Fixture Corp entity can be loaded into the working set** — 0 of its 65 Persons carry any of the identifiers search matches on, against 400 of 400 for HMP (measured directly). See §6 and the internal rehearsal log, §4. Not the ~150-employee Enron-shaped corporation §6 and Scenario C (C1–C20) describe — see §6 | See §6 |
 | **Operation Ledger** (preventive AML: structuring ring, onboarding screened before commit, ownership through a trust) | `shipped` | **Built and walked live** (`scripts.seed_ledger_fixture`; ADR-109, ADR-113). **The monitoring week** (ADR-108 Amendment 5, §8b below): the seed also writes the bank's next weekly export out of the Studio's sight and subscribes a synthetic UK Sanctions List (FCDO format; ADR-133 Amendment 6); three mid-demo commands copy files only and leave the Conduit running (`python -m scripts.seed_internal ledger --release-week-2`, `--release-list-update`, `--reset-week-2`). As the week loads, a rapid-movement and a circular-flow rule each raise one alert and a hotlist on a mule's account raises a third; a list update raises a screening alert on an existing customer; the pass-through is closed as *Referred* and goes into the case's pack and the monitoring figures. The reset cannot revert the week's load (it names `scripts.seed_internal ledger --revert-load`, which runs the revert inside the deployment) or retire the rehearsal's rules and hotlist. **Live walkthrough of the week not yet recorded** | Alerts explained in words, ownership traced, trends and report packs; the monitoring week's four alerts in Monitoring |
-| **Prison Intelligence Dataset (synthetic)** (a fictional jail's records, loaded through the Ingest Studio from source files by nineteen recipes; every element is OFFICIAL) | `shipped` | **Built** (`scripts.seed_pid`; ADR-127 Amendments 23, 30 to 32 and 41): seeded, as the demo data engineer, with `ospreyflow demo add prison-intelligence`, which prints and checks the demo's numbers as it finishes, once `components.post_ingest_resolution: false` is set in the deployment's `osprey.yaml` and applied with `ospreyflow apply` (an install that chooses the pack writes it itself; `demo add` refuses while it is on, as do the reset and `--release-batch-2`; ADR-127 Amendment 46); restored between rehearsals with `python -m scripts.seed_internal prison-intelligence --reset-live --stop-api`, and carrying two mid-demo commands that leave the Conduit running (`--release-batch-2`, which lists chapter 9's three files: the second seized-phone batch, the week's visit bookings and the PIN first contacts; `--publish-reports-fallback`, which publishes chapter 4's reports pipeline from its committed file and loads nothing: *Intelligence reports*, then *Report incidents*, are still run from the Studio). **Monitoring in the storyline** (Amendment 41; §8c below): in chapter 9 a hotlist on the coordinator's number fires on the seized-phone batch and again on a visit booking, before the visit, and a rule written as a sentence, previewed and deployed by the case's Author, flags the PIN first contacts' call to the number on a seized handset; chapter 10 closes two of the three as *Referred* (the visit-booking alert by its owner alone; the rule alert's close proposed, and approved by a second person, which the demo shows from a slide since it has one analyst account), adds a weekly alert trend and reads the monitoring figures (from a Superset board where one is registered for the case, otherwise a slide: the Glass shows no monitoring figure); chapter 11's pack carries the first alert, still open. Retire the rehearsal's rule before the next run: the reset cannot. **Live walkthrough not yet recorded** | Data feeds with each source's last run, the live reports load, and chapter 9's three alerts in Monitoring |
+| **Prison Intelligence Dataset (synthetic)** (a fictional jail's records, loaded through the Ingest Studio from source files by twenty-two recipes; every element is OFFICIAL but chapter 12's, which is PUBLIC (R49)) | `shipped` | **Built** (`scripts.seed_pid`; ADR-127 Amendments 23, 30 to 32 and 41): seeded, as the demo data engineer, with `ospreyflow demo add prison-intelligence`, which prints and checks the demo's numbers as it finishes, once `components.post_ingest_resolution: false` is set in the deployment's `osprey.yaml` and applied with `ospreyflow apply` (an install that chooses the pack writes it itself; `demo add` refuses while it is on, as do the reset and `--release-batch-2`; ADR-127 Amendment 46); restored between rehearsals with `python -m scripts.seed_internal prison-intelligence --reset-live --stop-api`, and carrying two mid-demo commands that leave the Conduit running (`--release-batch-2`, which lists chapter 9's three files: the second seized-phone batch, the week's visit bookings and the PIN first contacts; `--publish-reports-fallback`, which publishes chapter 4's reports pipeline from its committed file and loads nothing: *Intelligence reports*, then *Report incidents*, are still run from the Studio). **Monitoring in the storyline** (Amendment 41; §8c below): in chapter 9 a hotlist on the coordinator's number fires on the seized-phone batch and again on a visit booking, before the visit, and a rule written as a sentence, previewed and deployed by the case's Author, flags the PIN first contacts' call to the number on a seized handset; chapter 10 closes two of the three as *Referred* (the visit-booking alert by its owner alone; the rule alert's close proposed, and approved by a second person, which the demo shows from a slide since it has one analyst account), adds a weekly alert trend and reads the monitoring figures (from a Superset board where one is registered for the case, otherwise a slide: the Glass shows no monitoring figure); chapter 11's pack carries the first alert, still open. **Chapter 12** (§8d, release 0.7.5): throw-overs tied to vehicles and people seen on cameras, loaded last by `--release-chapter-12` and three paused watches. Retire the rehearsal's rule before the next run: the reset cannot. **Live walkthrough not yet recorded** | Data feeds with each source's last run, the live reports load, and chapter 9's three alerts in Monitoring |
 | **Prison Intelligence Dataset: scale cohort (synthetic)** (3,000 prisoners and 30,000 links across six establishments, written straight from the generator's plan; every element is OFFICIAL) | `shipped` | **Built** (`scripts.seed_pid_scale`; ADR-127 Amendment 40): seeded with `ospreyflow demo add prison-intelligence-scale`, into its own case, which reads only that dataset. The paste list for Add many from a list is `python -m scripts.write_pid_files --out DIR --profile scale`, which writes `scale_cohort_list.txt`. It makes no load record, so the rehearsal reset does not touch it and a second run changes nothing. **Live walkthrough not yet recorded** | Added with all their links, the 3,000 open as a working set of more than 10,000 links, grouped by community |
 | **Cyber intrusion (synthetic)** (a fictional threat actor's campaign against a water company, as a STIX 2.1 bundle: its backdoor, two command-and-control servers, indicators and observed traffic; documentation-range addresses only) | `shipped` | **Built** (`scripts.seed_cyber_intrusion`; ADR-138): generated deterministically by `packages/demo_fixtures/cyber_intrusion.py` and seeded with `ospreyflow demo add cyber-intrusion` into its own case, whose domains are STIX; the `cyber` starter loads it. **Live walkthrough not yet recorded** | Threat actor, campaign, malware and infrastructure on the graph; the observed traffic on the timeline |
 | **PaySim** (6.36 million simulated mobile-money transactions; CC BY-SA 4.0, Lopez-Rojas, Elmir and Axelsson, EMSS 2016) | `shipped`, as a **download** only — never inside an artefact | **Built** (`scripts.seed_paysim`); the pack is checked by size and SHA-256 before it is seeded, and carries its licence and attribution | The same views at scale: where to start and the timeline over every event |
@@ -1029,6 +1029,80 @@ live on 8 November (in the React workspace, removed in 0.7.5; Amendment 10 has t
 An expert-mode edit of it: **Expert**, then **+ Extract** on the canvas (fed by Map). Open
 **Extract: Extract**, choose an **Extraction library**, then **Apply extract settings**. The edit is the
 pipeline's, and the map is not saved again. Test runs again before Deploy.
+
+## 8d. Prison Intelligence: chapter 12, throw-overs tied to vehicles and people — built in 0.7.5, walked at the close
+
+The Prison Intelligence demo's last chapter (the owner's rulings R31 to R49 of 3 December 2026;
+`THROW_OVER_DEMO_DATA_DESIGN.md` v0.2; the generator is `packages/demo_fixtures/pid_chapter12.py`, its
+tests `tests/scenarios/test_pid_chapter12.py` and `tests/ingest/test_pid_chapter12_recipes.py`). All
+synthetic. It loads **after chapter 11**, so no figure chapters 1 to 11 quote moves (R38). Every
+plate begins `ZZ`, which no real registration does (R36). Fenwick Moor is invented and drawn on the
+real map at the south-east edge of Hungerford (R40, R45); no invented person has an address.
+
+**What it adds:**
+- nine cameras, each a place whose *camera kind* says which (R34):
+  - five number-plate cameras, on the A338 Salisbury Road (north and south of the prison), Priory
+    Road, North Standen Road and the A4 Bath Road;
+  - four perimeter cameras on the wall, one on the east wall beside yards 03 to 06;
+- 483 vehicles, three of them the story's:
+  - a grey van, ZZ22 TXS, kept by Nico Mardleholm;
+  - a white pickup, ZZ20 GUA, kept by Jamie Pryce, the man arrested outside the wall (chapter 4's
+    report IR 0212);
+  - a blue hatchback, ZZ19 GHT, kept by Vic Merrowgate, which comes and goes by the south wall
+    every weekday before 07:15 and after 19:00;
+- 25,307 number-plate reads, 1 March to 30 April 2026, each a "present at" from the vehicle to the
+  camera with its time and position;
+- the tie: Nico Mardleholm uses 0116 496 0383, a number a Wing F prisoner's PIN account (Rhys
+  Hallamgate, cell F1-24) has called since September 2025.
+
+Chapter 12's data is marked PUBLIC (R49); the rest of the dataset stays OFFICIAL.
+
+**Before chapter 12:** `python -m scripts.seed_internal prison-intelligence --release-chapter-12` lists
+its three files, and the Conduit stays up. Each loads by its pipeline's **folder watch**, which the
+seed and every reset set **paused**, as chapter 9's are. As the engineer, on the Studio's **4 Runs**
+tab, resume them in this order, each after the one before has run:
+1. *Cameras* (`pid_anpr_cameras.csv`);
+2. *Vehicles and their keepers* (`pid_vehicles.csv`);
+3. *Number-plate reads* (`pid_anpr_reads.csv`), the largest: 25,307 rows.
+
+The reset reverts the three loads, keeps the released files, and sets the watches again, paused.
+
+**Chapter 12**, as the analyst, on the case's map (the four steps of the design's Throw-overs tab):
+1. **Where and when.** Open the map on the throw-overs. 262 in two months; 136 land in the four
+   yards by the east wall, beside Wing F; they peak on Sundays, 08:00 to 11:00 and 13:00 to 15:00.
+2. **Who was near.** Draw a boundary round the perimeter road. These corners hold the four perimeter
+   cameras and no number-plate camera: 51.39773, -1.53087; 51.39919, -1.53795; 51.40142, -1.54209;
+   51.40244, -1.54123; 51.40574, -1.53608; 51.40611, -1.52865; 51.40451, -1.52662; 51.39975,
+   -1.52690. Ask which vehicles were read inside it within 15 minutes of a throw-over (the default,
+   R33), **more than once**:
+   - the grey van, 14 throw-overs on 9 days;
+   - the white pickup, 6 on 5 days;
+   - the blue hatchback, 3 on 3 days.
+   Asked "at least once", 20 other vehicles were near one throw-over each. The answer is **inferred**
+   (near in time and place), and the page says so.
+3. **Play one morning.** Sunday 15 March 2026, the grey van, from about 08:50 to 11:20:
+   - read on the A338 at 08:59, at the east wall at 09:08, and leaving by Priory Road at 09:18,
+     round the 09:12 throw-over into yard 03 (a mobile phone);
+   - again on the A338 at 11:00, at the east wall at 11:10, and leaving by Priory Road at 11:17,
+     round the 11:13 throw-over into yard 04 (drugs).
+   Between two cameras the position is not known.
+4. **Who is behind it.** Open the van in the graph and follow its links: *keeper of* to Nico
+   Mardleholm, who *uses* 0116 496 0383, which Rhys Hallamgate's PIN account called at 09:46 that
+   morning, between the two throw-overs.
+
+**Ask no path question through a camera.** A camera links every vehicle read at it (OQ1, parked for
+the owner). In particular:
+- never a path between two vehicles;
+- never from Pryce to anyone through his pickup.
+
+Step 4 follows the van's own links, not a path. Chapter 12 changes no path between two people of the
+cast (`test_no_path_between_two_cast_members_changes_after_chapter_12`).
+
+**What it waits for:**
+- **Steps 2 and 3** need the reworked map, its trail and the "who was near" page (batch 7), and stay
+  off until security fix A1 lands (R41, R47).
+- **The screenshots** are taken at the close, once batch 7 and the "near" lane have landed.
+- **Not yet walked.**
 
 ## 9. Related documents
 
