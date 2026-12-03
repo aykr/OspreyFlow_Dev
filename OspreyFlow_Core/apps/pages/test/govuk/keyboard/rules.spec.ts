@@ -4,6 +4,7 @@
 // following it. The service is the real one for the `govuk` tree, over the golden Conduit (the rules routes' own answers). No
 // `page.mouse`, no `.click()`.
 import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
+import { treeStops } from "../../support/placeTree.js";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -62,10 +63,9 @@ test.describe("what raises alerts with scripts", () => {
         "a: Skip to main content",
         "button: Sign out",
         "a: Your account",
-        // Batch 4 (0.7.5): Rules and alerts' places, and the way to a new rule (the F1 look).
-        "a: Alerts",
-        "a: Watches and hotlists",
-        "a: Reports",
+        // Batch 4 (0.7.5): Rules and alerts' places, and the way to a new rule (the F1 look). Batch 9: the places are one tree, All
+        // alert rules current.
+        ...treeStops("case-rules", "rules-all"),
         "a: Write a new rule",
         "input: Filter by name",
         "input: Filter by maker",
@@ -157,6 +157,8 @@ test.describe("one rule and its changes with scripts (RM2a2)", () => {
           "a: Rules and alerts",
           "button: Sign out",
           "a: Your account",
+          // Batch 9: Rules and alerts' tree, beside the rule, no leaf current.
+          ...treeStops("case-rulebook", null),
           "a: Download as BPMN",
           "a: Download as DMN",
           "a: Show its alerts",
@@ -192,7 +194,8 @@ test.describe("held rows with scripts (RM6)", () => {
         // Each load's controls say which load they decide (to a screen reader, after the visible words), so no two stops share a name.
         const first = "2 rows of harbour-payments.csv, held 22 November 2026, 07:30 UTC";
         const second = "1 row of harbour-payments-week-2.csv, held 22 November 2026, 08:15 UTC";
-        expect(order.slice(0, 13)).toEqual([
+        const tree = treeStops("case-held", null);
+        expect(order.slice(0, 13 + tree.length)).toEqual([
           "a: Skip to main content",
           "a: Analyse networks",
           "a: Load data",
@@ -200,6 +203,8 @@ test.describe("held rows with scripts (RM6)", () => {
           "a: Admin",
           "button: Sign out",
           "a: Your account",
+          // Batch 9: Rules and alerts' tree, beside the held rows, no leaf current.
+          ...tree,
           `textarea: Reason (required to reject): ${first}`,
           `button: Release and load: ${first}`,
           `button: Reject: ${first}`,

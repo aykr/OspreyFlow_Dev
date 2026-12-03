@@ -102,7 +102,7 @@ async function dashboardsGet(req: Request, res: Response): Promise<void> {
   const chosen = slug === undefined ? undefined : dashboards.find((d) => d.slug === slug);
   // Not offered to this person is the same as not there (the route's own 404 says the same): nothing more is asked.
   if (slug !== undefined && chosen === undefined) return notFound(res);
-  const places = caseId === undefined ? [] : placesFor(servedPaths(req), await rightsFor(conduit), caseId, "dashboards");
+  const places = caseId === undefined ? null : placesFor(servedPaths(req), await rightsFor(conduit), caseId, "dashboards");
   const links = dashboards.map((d) => ({ title: d.title, href: dashboardsHref(caseId, d.slug), current: d.slug === slug }));
   if (chosen === undefined) {
     return draw(res, 200, { kind: "list", places, links, next: figuresLink(caseId, "none") });

@@ -52,7 +52,8 @@ describe("the Dashboards page lists the dashboards the person may open (scripts 
       { text: "Harbour weekly figures", href: "/reports/dashboards?case=c-harbour&dashboard=harbour-weekly" },
       { text: "Compliance board", href: "/reports/dashboards?case=c-harbour&dashboard=compliance-board" },
     ]);
-    expect(page.html).toMatch(/<nav aria-label="Reports places">[\s\S]*<strong aria-current="page">Dashboards<\/strong>[\s\S]*<\/nav>/);
+    // Batch 9: the Reports places are Rules and alerts' tree (`b9-tree.test.ts`).
+    expect(page.html).toMatch(/<nav class="app-side-nav" aria-label="Rules and alerts">[\s\S]*<strong aria-current="page">Dashboards<\/strong>[\s\S]*<\/nav>/);
     expect(all).toContainEqual({ text: "Figures", href: "/reports?case=c-harbour" });
     // The list, then the person's rights for the places; then the frame's two reads. No pass is asked for a list.
     expect(page.calls).toEqual([LIST, RIGHTS, ...FRAME_READS]);
@@ -62,7 +63,7 @@ describe("the Dashboards page lists the dashboards the person may open (scripts 
     const page = await openPage("/reports/dashboards", { recording: "reports-dashboards-two" });
     expect(page.status).toBe(200);
     await checkPage(page);
-    expect(page.html).not.toContain('aria-label="Reports places"');
+    expect(page.html).not.toContain('aria-label="Rules and alerts"');
     expect(links(page).filter((l) => l.href.startsWith("/reports/dashboards?"))).toEqual([
       { text: "Harbour weekly figures", href: "/reports/dashboards?dashboard=harbour-weekly" },
       { text: "Compliance board", href: "/reports/dashboards?dashboard=compliance-board" },

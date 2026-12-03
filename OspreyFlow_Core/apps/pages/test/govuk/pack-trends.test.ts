@@ -47,6 +47,7 @@ import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer, providerFor, textOf } from "../support/studioWorld.js";
+import { treeLinks } from "../support/placeTree.js";
 import { READ_REPORTS, RECORD_ASSESSMENT, draftBody, figures, packItem, packsConduit, publishedBody, readableFor } from "./packsConduit.js";
 import type { Canned, PacksConduit, Reader, StoredItem, StoredPack } from "./packsConduit.js";
 import { closedAddress } from "./pageChecks.js";
@@ -984,7 +985,8 @@ describe("trends shown together (the govuk tree)", () => {
     };
     // 0.7.5 batch 4: a drawn pack has the Reports places first (Figures alone here: this Conduit answers no rights read) and the way back
     // to its pack last; a pack with no trend links to add one (REQ-040).
-    const places = [["Figures", `/reports?case=${CASE}`]];
+    // Batch 9: the places are Rules and alerts' tree, Packs current, its Reports leaves Figures alone (`b9-tree.test.ts`).
+    const places = treeLinks(CASE, "packs", ["figures"]).map((l) => [l.text, l.href.replace(/&/g, "&amp;")]);
     const toPack = [["Back to the pack", `/packs?case=${CASE}&amp;pack=pack-estuary`]];
     const addOne = [["Add a trend to this pack", `/packs?case=${CASE}&amp;pack=pack-estuary&amp;add=trend`]];
     for (const [options, buttons, before, after] of [

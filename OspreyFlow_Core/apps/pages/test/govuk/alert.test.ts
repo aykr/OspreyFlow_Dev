@@ -27,6 +27,7 @@ import { build } from "../support/build.js";
 import { checkPage } from "../kit/pageRules.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { FRAME_READS } from "../support/frameRead.js";
+import { PAGES_REPORTS, treeLinks, treeStops } from "../support/placeTree.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -335,14 +336,17 @@ describe("an alert's own page (the govuk tree)", () => {
     const w = await world();
     const p = await w.as("official-analyst");
     const typology = focusable(mainOf((await p.get(pageUrl(CLAIMED))).text)).filter((s) => s.tag === "a").map((s) => [s.text, s.href]);
+    // Batch 9: Rules and alerts' tree first, for the alert's case, no leaf current (`b9-tree.test.ts`).
+    const tree = treeLinks("case-wing", null, PAGES_REPORTS).map((l) => [l.text, l.href]);
     expect(typology).toEqual([
+      ...tree,
       ["See the trend", `/reports?case=case-wing&rule=${encodeURIComponent("typology:rapid_movement")}&weeks=12&from=${CLAIMED}`],
       ["Back to the queue", "/alert-queue?case=case-wing"],
       ["Back to Home", "/"],
     ]);
     // The links alone (the hotlist alert is open, so RM1d1's Claim is drawn for a holder of the right, as a button).
     const hotlist = focusable(mainOf((await p.get(pageUrl(HOTLIST))).text)).filter((s) => s.tag === "a").map((s) => s.text);
-    expect(hotlist).toEqual(["Back to the queue", "Back to Home"]);
+    expect(hotlist).toEqual([...tree.map(([text]) => text), "Back to the queue", "Back to Home"]);
     for (const page of [typology.map((t) => t[0]).join(" "), hotlist.join(" ")]) expect(page).not.toMatch(/Open the rule|Open the watch/);
   });
 
@@ -440,6 +444,8 @@ describe("an alert's own page (the govuk tree)", () => {
     expect(focusable(real).filter((s) => s.tag === "a" || s.tag === "button").map((s) => `${s.tag}: ${s.text}`)).toEqual([
       // The frame (FRM1): this reader's two places (HM2), the account link (SI2) and the footer's links, around the page's own.
       "a: Skip to main content", "a: Analyse networks", "a: Rules and alerts", "button: Sign out", "a: Your account",
+      // Batch 9: Rules and alerts' tree, beside the alert, for its case.
+      ...treeStops("case-wing", null, PAGES_REPORTS),
       "button: Claim", "button: Close the alert", "a: See the trend", "a: Back to the queue", "a: Back to Home", ...FOOTER_TAB_STOPS,
     ]);
     // Each check is red against the real page with one thing changed.

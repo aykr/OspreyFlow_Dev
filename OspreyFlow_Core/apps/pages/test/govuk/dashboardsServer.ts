@@ -3,6 +3,7 @@
 // (the way back), and the tab orders the two specs walk. The dashboards' own address is never reached: each spec answers it in the
 // browser with a stand-in page (`STAND_IN`), so no request leaves the machine.
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
+import { treeStops } from "../support/placeTree.js";
 import { generateSecret } from "../support/secret.js";
 import { recordedConduit, recording } from "../kit/page.js";
 import type { Recording } from "../kit/page.js";
@@ -19,10 +20,12 @@ export const PASS = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJ0eXBlIjoiZ3Vlc3QiLCJ
 
 /** The frame's stops, before the page's own: the skip link, the reader's place (HM2), sign-out and the account link (SI1). */
 const FRAME_STOPS = ["a: Skip to main content", "a: Analyse networks", "button: Sign out", "a: Your account"];
-/** The list from a case: the Reports places the reader holds the rights of (Figures, Published), each dashboard, the way back. */
-export const LIST_TAB_ORDER = [...FRAME_STOPS, "a: Figures", "a: Published", "a: Harbour weekly figures", "a: Compliance board", "a: Back to Home", ...FOOTER_TAB_STOPS];
-/** One dashboard chosen, scripts off: the places, the figures drawn without a script, the other dashboard, the list, the way back. */
-export const CHOSEN_TAB_ORDER = [...FRAME_STOPS, "a: Figures", "a: Published", "a: See this case's figures, drawn without a script", "a: Compliance board", "a: See all your dashboards", "a: Back to Home", ...FOOTER_TAB_STOPS];
+/** Rules and alerts' tree (batch 9): Dashboards current, the Reports leaves the reader holds the rights of (Figures, Published). */
+const TREE_STOPS = treeStops(DASHBOARDS_CASE, "dashboards", ["figures", "published"]);
+/** The list from a case: the tree, each dashboard, the way back. */
+export const LIST_TAB_ORDER = [...FRAME_STOPS, ...TREE_STOPS, "a: Harbour weekly figures", "a: Compliance board", "a: Back to Home", ...FOOTER_TAB_STOPS];
+/** One dashboard chosen, scripts off: the tree, the figures drawn without a script, the other dashboard, the list, the way back. */
+export const CHOSEN_TAB_ORDER = [...FRAME_STOPS, ...TREE_STOPS, "a: See this case's figures, drawn without a script", "a: Compliance board", "a: See all your dashboards", "a: Back to Home", ...FOOTER_TAB_STOPS];
 
 /**
  * A stand-in for the dashboards' embedded page: it takes the port the SDK sends on load, and writes each message the SDK sends over it

@@ -87,7 +87,8 @@ async function drawPage(req: Request, res: Response, caseId: string, conduit: Co
     settings.log("pages: watches: the watches could not be read (502)");
     return draw(res, 502, { kind: "unreadable" });
   }
-  showRulesAndAlerts(req, res, caseId, "watches");
+  // Batch 9: `part` chooses only the tree's current leaf (Several items, or Hotlists, which is also the page with no part).
+  showRulesAndAlerts(req, res, caseId, req.query["part"] === "several" ? "rules-several" : "hotlists");
   const done = typeof req.query["done"] === "string" && Object.hasOwn(WATCHES_WORDS.done, req.query["done"]) ? WATCHES_WORDS.done[req.query["done"]] : undefined;
   // Batch 4, REQ-026: the hotlist just kept, said by its number and pointed out in the list.
   const addedId = req.query["done"] === "hotlist" ? identifier(req.query["added"]) : undefined;

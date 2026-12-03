@@ -31,6 +31,7 @@ import type { FilterKey } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { heldGet, heldPost } from "./heldRows.js";
 import { showRulesAndAlerts } from "./rulesAndAlerts.js";
+import type { LeafId } from "./views/rulesAndAlertsNav.js";
 import { draftGet, framePost, newRuleGet, newRuleHref } from "./ruleDraft.js";
 import { changesGet, ruleGet, ruleHref } from "./rule.js";
 
@@ -70,10 +71,21 @@ function filtersOf(req: Request): Partial<Record<FilterKey, string>> {
   return out;
 }
 
+/** The tree's current leaf for the view asked for (`null`: a view that is no leaf of its own). */
+function currentLeaf(req: Request): LeafId | null {
+  const q = req.query;
+  if (q["held"] !== undefined || q["draft"] !== undefined || q["rule"] !== undefined || q["changes"] !== undefined) return null;
+  if (q["new"] !== undefined) return "rules-one";
+  return "rules-all";
+}
+
 async function rulesGet(req: Request, res: Response): Promise<void> {
   const settings = req.app.locals["studio"] as Settings;
   const caseId = identifier(req.query["case"]);
   if (caseId === undefined) return notFound(res);
+  // Batch 9: Rules and alerts' tree on every view of the page. The new-rule editor is One kind of item and the inventory All alert rules;
+  // held rows, a draft, a rule and the changes are no leaf of their own. Presentation only: each view asks its own reads.
+  showRulesAndAlerts(req, res, caseId, currentLeaf(req));
   // RM6: held rows, the one view that writes.
   if (req.query["held"] !== undefined) {
     if (req.query["held"] !== "1") return notFound(res);
@@ -114,7 +126,6 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
   const lists = readLists(answers[1]?.json);
   if (rows === undefined || lists === undefined) return unreadable(res, settings);
   const filters = filtersOf(req);
-  showRulesAndAlerts(req, res, caseId, "rules");
   const watches = servedPaths(req).has("/watches") ? `/watches?case=${encodeURIComponent(caseId)}` : undefined;
   const shown = filtered(rows, filters).map((row) => ({ ...row, href: row.isWatch ? watches : ruleHref(caseId, row.id) }));
   draw(res, 200, {

@@ -1,11 +1,12 @@
 {#- Watches and hotlists (slices RM3a and RM3b; scenario WH; on the pack's components since 0.7.5 batch 4). First what a watch and a
-    hotlist are (REQ-057), and Rules and alerts' places. The reader's watched patterns as a captioned table, each with its own schedule
+    hotlist are (REQ-057), and Rules and alerts' places (batch 9: one tree, beside the page). The reader's watched patterns as a captioned table, each with its own schedule
     as a POST form; a saved pattern to watch, as radios and a POST form. The reader's hotlists, each with who its alerts reach; a new
     hotlist's number typed as text and its review date as a date input, both checked by the service (REQ-007). A number just added is
     said and its row pointed out (REQ-026). Each form has one button: the page's two main forms' green, a row's own change grey (REQ-002).
     What the route said after a write is a notification above; a form's own check an error summary with each message at its field
     (REQ-008). No id is drawn but in a form's hidden field or an anchor. The words are `server/views/watchesWords.ts`'s. -#}
 {% extends "layout.njk" %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% from "ui/button.njk" import button %}
 {% from "ui/dateInput.njk" import dateInput %}
 {% from "ui/emptyState.njk" import emptyState %}
@@ -16,12 +17,13 @@
 {% from "ui/tag.njk" import tag %}
 {% from "ui/textField.njk" import textField %}
 {% block content %}
+{#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/rulesAndAlerts.ts`) with the page beside it, wherever the page set one. -#}
+{% call sideNav(placeTree) %}
 {% if view.kind == "page" %}
 {% set errors = view.errors or {} %}
 {% if view.errors %}{% set listed = [] %}{% for key, message in view.errors %}{% set listed = (listed.push({ text: message, href: view.hrefs[key] if view.hrefs else "#" + key }), listed) %}{% endfor %}{{ errorSummary({ title: words.errorTitle, errors: listed }) }}
 {% endif %}<h1>{{ words.title }}</h1>
 <p>{{ words.lede }}</p>
-{% include "rules-and-alerts-nav.njk" %}
 {#- A status, not the pack's success notification: the kit's REQ-008 check reads an in-page link inside a role="alert" as an error
     summary's (batch 4's report, for the foundation). A status is announced all the same (REQ-020). -#}
 {% if view.added %}<div role="status"><p>{{ view.added.text }} <a href="{{ view.added.href }}">{{ words.addedLink }}</a></p></div>
@@ -95,4 +97,5 @@
 {% else %}
 <p role="alert">{{ words.unreadable }}</p>
 {% endif %}
+{% endcall %}
 {% endblock %}

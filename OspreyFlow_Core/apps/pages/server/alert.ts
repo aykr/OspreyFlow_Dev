@@ -23,6 +23,7 @@ import type { NextFunction, Request, Response } from "express";
 import { SessionEnded } from "./accessToken.js";
 import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import { answerRefusal } from "./rulesRefused.js";
+import { showRulesAndAlerts } from "./rulesAndAlerts.js";
 import { personRefusal } from "./views/rulesRefusedWords.js";
 import type { Call, Conduit } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
@@ -168,6 +169,8 @@ async function alertGet(req: Request, res: Response): Promise<void> {
     return answerRefusal(res, found.status, found.json, { text: "Back to Home", href: "/" });
   }
   const forms = await formsFor(conduit, found.view, found.caseId, found.rights);
+  // Batch 9: Rules and alerts' tree, for the alert's case; an alert is no leaf of its own.
+  showRulesAndAlerts(req, res, found.caseId, null);
   const done: Done | undefined = isDone(req.query["done"]) ? req.query["done"] : undefined;
   const problem: Problem | undefined = isProblem(req.query["problem"]) ? req.query["problem"] : undefined;
   const untilQuery = req.query["until"];

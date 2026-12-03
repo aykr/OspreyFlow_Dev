@@ -10,6 +10,7 @@
 // page is slice RM1c's (`/alerts?alert=<id>`): until it is in the service the address answers as a path nothing serves, and these
 // cases prove the link is reached and followed, which is this page's part.
 import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
+import { treeStops } from "../../support/placeTree.js";
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -37,10 +38,9 @@ const TAB_ORDER = [
   // The frame's place for this reader (HM2).
   "a: Analyse networks",
   "button: Sign out", "a: Your account",
-  // GR6a1: the Published place, for the Reports Viewer, once its page is served.
-  "a: Published",
-  "a: Data feeds",
-  "a: Dashboards", // merged with the dashboards builder
+  // GR6a1: the Published place, for the Reports Viewer, once its page is served. Batch 9: the places are Rules and alerts' tree, Figures
+  // current, the Reports leaves this reader's rights hold (Dashboards merged with the dashboards builder).
+  ...treeStops(CASE, "figures", ["published", "feeds", "dashboards"]),
   // 0.7.5 batch 4 (REQ-006): three rule groups and Every rule are radios, one stop for the group (the chosen one).
   "input: ",
   "button: Show",

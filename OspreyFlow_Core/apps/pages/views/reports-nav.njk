@@ -1,9 +1,0 @@
-{#- The Reports places (slice GR3c; `server/views/reportsNav.ts`): Figures, and each other place whose page this service serves and
-    whose right the person holds, each a link with the case, the place the person is on said and not linked. Presentation only:
-    every place's route asks its own right. Included by every reports page of the GOV.UK tree. -#}
-{% if view.places and view.places.length > 0 %}<nav aria-label="{{ words.places }}">
-<ul>
-{% for place in view.places %}<li>{% if place.href %}<a href="{{ place.href }}">{{ place.text }}</a>{% else %}<strong aria-current="page">{{ place.text }}</strong>{% endif %}</li>
-{% endfor %}</ul>
-</nav>
-{% endif %}

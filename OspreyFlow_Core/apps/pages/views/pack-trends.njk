@@ -12,6 +12,7 @@
     one pack's trends and links to the case's packs (the F1 look's 404); a reader who may read neither the pack nor its published version
     is told the right (REQ-044). Nothing counts: the page draws what it is given. The words are `server/views/packTrendsWords.ts`'s. -#}
 {% extends "layout.njk" %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% from "macros/withheld.njk" import withheld %}
 {% from "ui/button.njk" import button %}
 {% from "ui/emptyState.njk" import emptyState %}
@@ -19,6 +20,8 @@
 {% from "ui/problem.njk" import problem %}
 {% from "reports-parts.njk" import trendFigures %}
 {% block content %}
+{#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/views/reportsNav.ts`) with the page beside it, on the views where batch 4 drew the Reports places. -#}
+{% call sideNav(view.places if view.kind == "trends" else none) %}
 {% if changed %}{{ notification({ title: words.title, text: words.changed }) }}
 {% endif %}
 {% if view.kind == "right" %}
@@ -27,7 +30,6 @@
 {% else %}
 <h1>{{ words.title }}</h1>
 {% if view.kind == "trends" %}
-{% include "reports-nav.njk" %}
 <p>{{ words.lede }}</p>
 <p>{{ view.pack }}</p>
 <p>{{ view.standing }}</p>
@@ -70,4 +72,5 @@
 {% endif %}
 {% endif %}
 <p><a href="/">{{ words.back }}</a></p>
+{% endcall %}
 {% endblock %}

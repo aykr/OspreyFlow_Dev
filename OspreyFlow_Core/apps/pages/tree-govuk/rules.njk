@@ -4,11 +4,13 @@
     rows sent and their shown words alone. Each alert suppressed today is a link to its alert, beside its rule or watch; a stopped watch says
     why. No id is drawn but in a link's address. The words are `server/views/rulesWords.ts`'s. No script, no handler, no inline style. -#}
 {% extends "layout.njk" %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% from "ui/emptyState.njk" import emptyState %}
 {% block content %}
+{#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/rulesAndAlerts.ts`) with the page beside it, wherever the page set one. -#}
+{% call sideNav(placeTree) %}
 <h1>{{ words.title }}</h1>
 {% if view.kind == "inventory" %}
-{% include "rules-and-alerts-nav.njk" %}
 <p>{{ words.lede }}</p>
 {% if view.all == 0 %}{{ emptyState({ text: words.noSources, next: { text: words.newRule, href: view.newRuleHref } }) }}
 {% else %}<p><a href="{{ view.newRuleHref }}">{{ words.newRule }}</a></p>
@@ -63,4 +65,5 @@
 <p role="alert">{{ words.unreadable }}</p>
 {% endif %}
 <p><a href="/">{{ words.back }}</a></p>
+{% endcall %}
 {% endblock %}

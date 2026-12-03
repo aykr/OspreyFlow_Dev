@@ -3,7 +3,10 @@
     model carries; no id is drawn but the alert's own, inside its own links. The forms are the layout's sign-out and RM1d1's (Claim, Release, Give to), each drawn only where the person may use it and
     each posting to /alerts with the anti-forgery token; a person in a radio is drawn by name, their identifier only its value. -#}
 {% extends "layout.njk" %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% block content %}
+{#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/rulesAndAlerts.ts`) with the page beside it, wherever the page set one. -#}
+{% call sideNav(placeTree) %}
 {% if refused %}
 <h1>{{ words.noAlert.title }}</h1>
 <p>{{ words.noAlert.message }}</p>
@@ -133,4 +136,5 @@
 <p><a href="{{ a.backToQueue }}">{{ words.backToQueue }}</a></p>
 {% endif %}
 <p><a href="/">{{ words.back }}</a></p>
+{% endcall %}
 {% endblock %}

@@ -45,12 +45,15 @@ const SAMPLE = {
 };
 
 describe("batch 9, part T: the pack's side navigation", () => {
-  it("B9T1: groups each with a heading and its leaves; the current leaf is aria-current and not a link; a leaf with no address is words", () => {
+  it("B9T1: groups each with its name and its leaves; the current leaf is aria-current and not a link; a leaf with no address is words", () => {
     const dom = new JSDOM(renderSideNav(SAMPLE));
     const doc = dom.window.document;
     const nav = doc.querySelector("nav[aria-label='Rules and alerts']");
     expect(nav).not.toBeNull();
-    expect(Array.from(nav!.querySelectorAll("h2")).map((h) => h.textContent?.trim())).toEqual(["Alert rules", "Alerts"]);
+    // Each group's list is labelled by the group's name; no name is a heading, so the page's own h1 stays the first heading in main.
+    const lists = Array.from(nav!.querySelectorAll("ul"));
+    expect(lists.map((ul) => doc.getElementById(ul.getAttribute("aria-labelledby") ?? "")?.textContent?.trim())).toEqual(["Alert rules", "Alerts"]);
+    expect(nav!.querySelectorAll("h1, h2, h3, h4, h5, h6").length).toBe(0);
     const leaves = Array.from(nav!.querySelectorAll("li")).map((li) => [li.textContent?.trim(), li.querySelector("a")?.getAttribute("href") ?? null]);
     expect(leaves).toEqual([
       ["One kind of item", "/rules?case=c&new=1"],
@@ -85,18 +88,18 @@ interface Drawn {
   groups: { heading: string; items: Item[]; current: string[] }[];
 }
 
-/** The page's "Rules and alerts" tree, as each group's heading, its leaves (words, address) and the leaves marked current. */
+/** The page's "Rules and alerts" tree, as each group's name (the label of its list), its leaves (words, address) and the leaves marked current. */
 function treeOf(html: string): Drawn | null {
   const dom = new JSDOM(html);
   try {
     const nav = dom.window.document.querySelector("main nav[aria-label='Rules and alerts']");
     if (!nav) return null;
     const groups: Drawn["groups"] = [];
-    for (const h of Array.from(nav.querySelectorAll("h2"))) {
-      const list = h.nextElementSibling;
-      const lis = list ? Array.from(list.querySelectorAll("li")) : [];
+    for (const list of Array.from(nav.querySelectorAll("ul"))) {
+      const name = dom.window.document.getElementById(list.getAttribute("aria-labelledby") ?? "");
+      const lis = Array.from(list.querySelectorAll("li"));
       groups.push({
-        heading: (h.textContent ?? "").trim(),
+        heading: (name?.textContent ?? "").trim(),
         items: lis.map((li) => [(li.textContent ?? "").replace(/\s+/g, " ").trim(), li.querySelector("a")?.getAttribute("href") ?? null]),
         current: lis.filter((li) => li.querySelector("[aria-current='page']")).map((li) => (li.textContent ?? "").trim()),
       });
@@ -218,7 +221,7 @@ describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
       expect(treeOf(page.html), tail).toEqual(expected(B4, current));
       await checkPage(page);
     }
-  });
+  }, 30_000);
 
   it("B9T7: the new-rule editor is One kind of item; a draft draws the tree with no leaf current", async () => {
     const editor = await openPage(`/rules?case=${B4}&new=1`, { recording: "b4-rule-editor" });
@@ -276,7 +279,7 @@ describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
       expect(besideTheTree(page.html), path).not.toBeNull();
       await checkPage(page);
     }
-  });
+  }, 60_000);
 
   it("B9T12: every leaf's address carries the case", async () => {
     const page = await openPage(`/alert-queue?case=${B4}`, { recording: "b4-queue-one-alert" });

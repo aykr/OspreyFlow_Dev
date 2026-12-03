@@ -11,6 +11,7 @@
     (REQ-044; the owner's ruling R25 of 3 December 2026, ADR-152 invariant I15 amended), drawn with the pack's problem component; a case
     that is not there or one the reader may not see stays the one 404 page. Every other action on the page is a link. -#}
 {% extends "layout.njk" %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% from "ui/button.njk" import button %}
 {% from "ui/emptyState.njk" import emptyState %}
 {% from "ui/inset.njk" import inset %}
@@ -24,11 +25,12 @@
 {{ table({ caption: caption, head: head, rows: body, firstCellIsHeader: true }) }}
 {%- endmacro %}
 {% block content %}
+{#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/views/reportsNav.ts`) with the page beside it, on the views where batch 4 drew the Reports places. -#}
+{% call sideNav(view.places) %}
 {% if view.kind == "right" %}
 <h1>{{ view.title }}</h1>
 {{ problem(view.needed) }}
 {% else %}
-{% include "reports-nav.njk" %}
 <h1>{{ words.title }}</h1>
 {% if view.from %}{% set fromHtml %}<p>{{ words.from.says }}</p>
 <p><a href="/alerts?alert={{ view.from | urlencode }}">{{ words.from.back }}</a></p>{% endset %}{{ inset({ html: fromHtml }) }}
@@ -86,4 +88,5 @@
 {% endif %}
 <p><a href="/">{{ words.back }}</a></p>
 {% endif %}
+{% endcall %}
 {% endblock %}
