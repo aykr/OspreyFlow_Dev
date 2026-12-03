@@ -1,0 +1,14 @@
+
+Running 10 tests using 1 worker
+
+[1/10] test/govuk/case-map.spec.ts:49:3 › the case map with scripts › MP20: the module reaches ready with the basemap read by range and 12 circles drawn; the table holds the same 12
+[2/10] test/govuk/case-map.spec.ts:94:3 › the case map with scripts › MP26: a basemap not built is the page's own words, with the table whole and no map
+[3/10] test/govuk/case-map.spec.ts:111:3 › the case map with scripts › MP27: no located place is the page's sentence and the basemap drawn at the archive's own centre
+[4/10] test/govuk/case-map.spec.ts:123:3 › the case map with scripts › MP30: each circle's colour is the --ch-* token of its type's channel, read from the page's own stylesheet
+[5/10] test/govuk/case-map.spec.ts:140:3 › the case map with scripts › MP31: Tab reaches the skip link, the zoom buttons, the map and the ways on, in order; the skip link takes focus to the table
+[6/10] test/govuk/case-map.spec.ts:185:3 › the case map with scripts off › MP21: the table of 12 is whole, each place's position in words; the map region stays hidden
+[7/10] test/govuk/case-map.spec.ts:194:3 › the case map with scripts off › MP31: with scripts off Tab reaches the skip link and the ways on, and no zoom button
+[8/10] test/govuk/keyboard/case-map-batch6.spec.ts:41:3 › the case map's batch 6 actions by keyboard › draw-a-boundary-by-keyboard: Tab to the corners, type them, Tab to Draw boundary and Enter; the count inside is said
+[9/10] test/govuk/keyboard/case-map-batch6.spec.ts:63:3 › the case map's batch 6 actions by keyboard › choose-a-hotspot-cell-by-keyboard: Tab to a cell's bar and Enter; the cell is said and shown
+[10/10] test/govuk/keyboard/case-map-batch6.spec.ts:84:3 › the case map's batch 6 actions by keyboard › every action the page offers was proved by keyboard
+  10 passed (25.6s)

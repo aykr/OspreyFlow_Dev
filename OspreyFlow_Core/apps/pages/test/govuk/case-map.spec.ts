@@ -70,6 +70,9 @@ test.describe("the case map with scripts", () => {
         "GET /v1/ontology",
         "GET /v1/map/providers",
         "POST /v1/analytics/geometries",
+        // 0.7.5 batch 6: the heat layer's bins and the hotspot cells' histogram, read with the places since A1 (S3; lane a1).
+        "POST /v1/analytics/geobins",
+        "POST /v1/analytics/histogram",
         // GG5d1's three reads for the place search's gazetteers.
         "GET /v1/me/rights",
         "GET /v1/investigations/k-depots/map/gazetteers",
