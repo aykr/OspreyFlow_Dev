@@ -6,6 +6,6 @@
 import { SEAM_KEY } from "../../server/views/analyticsGates.js";
 
 /** Switches the named reads on for this process; `{}` switches every one off again. */
-export function switchReads(on: { heat?: boolean; trail?: boolean }): void {
+export function switchReads(on: { heat?: boolean; near?: boolean; trail?: boolean }): void {
   (globalThis as Record<symbol, unknown>)[Symbol.for(SEAM_KEY)] = { ...on };
 }

@@ -24,7 +24,7 @@
  *  - any of these pages breaking an every-page rule (the kit's `checkPage`)                                       -> NR1, NR4 to NR10
  */
 import { JSDOM } from "jsdom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { NEAR_WORDS } from "../../server/views/batch7NearWords.js";
 import { rightName } from "../../server/views/helpWords.js";
@@ -32,9 +32,15 @@ import { NOT_FOUND } from "../../server/views/notFoundWords.js";
 import { closeAll } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { submit } from "../kit/scriptsOff.js";
+import { switchReads } from "../support/analyticsSeam.js";
 import { BOUNDARY, CASE, NEAR, NEAR_PATH, IDS, REFUSALS, answer200, closeNear, nearWorld, openNear } from "./support/nearWorld.js";
 
+// The page asks its route only once A1 is in (`analyticsGates.ts`, `near`; batch 7 review M1 (b)): each case switches it on through the
+// test seam, as A1 will in code, except AG4's, which proves that off, nothing is asked.
+beforeEach(() => switchReads({ near: true }));
+
 afterEach(async () => {
+  switchReads({});
   await closeNear();
   await closeAll();
 });
@@ -224,5 +230,15 @@ describe("who was near (batch 7, piece 6's page)", () => {
     await checkPage(page);
     expect(doc(page.html).querySelectorAll("main li").length).toBe(3);
     expect(nearBodies(sent)).toEqual([]);
+  }, 30_000);
+  it("AG4 (batch 7 review M1 (b)): with the near read off in code, as until A1, a whole form asks the route nothing and says not available yet, with no error and no results", async () => {
+    switchReads({});
+    const { page, sent } = await openNear(NEAR_PATH, nearWorld([answer200()]));
+    expect(page.status).toBe(200);
+    await checkPage(page);
+    expect(nearBodies(sent)).toEqual([]);
+    expect(results(page.html)).toContain(NEAR_WORDS.notYet);
+    expect(doc(page.html).querySelectorAll("#near-results table").length).toBe(0);
+    expect(doc(page.html).querySelectorAll("[role='alert']").length).toBe(0);
   }, 30_000);
 });

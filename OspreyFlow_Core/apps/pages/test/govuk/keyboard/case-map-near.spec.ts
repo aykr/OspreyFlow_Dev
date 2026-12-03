@@ -13,6 +13,7 @@ import type { Page } from "@playwright/test";
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
 import { DRAW_WORDS } from "../../../server/views/batch7DrawWords.js";
 import { NEAR_WORDS, OFFERED_MAP_NEAR_ACTIONS } from "../../../server/views/batch7NearWords.js";
+import { switchReads } from "../../support/analyticsSeam.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { TWELVE_PATH, openMap, withCaseMap } from "../caseMapServer.js";
@@ -29,6 +30,7 @@ test.use({ javaScriptEnabled: false });
 test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
+test.afterEach(() => switchReads({}));
 
 /** Presses Tab until the element `selector` has focus, at most `limit` times; fails if it never does (the control is not reachable). */
 async function tabTo(page: Page, selector: string, limit = 80): Promise<void> {
@@ -52,7 +54,8 @@ test.describe("who was near by keyboard (batch 7, piece 6's page)", () => {
       await expect(page.locator("#near-results")).toContainText(NEAR_WORDS.notYet);
       await expect(page.locator("#near-results table")).toHaveCount(0);
       await expect(page.locator("[role='alert']")).toHaveCount(0);
-      expect(calls().filter((c) => c.url === "/v1/analytics/near-incidents")).toHaveLength(1);
+      // Until A1 the page asks its route nothing (`analyticsGates.ts`, `near`; batch 7 review M1 (b)).
+      expect(calls().filter((c) => c.url === "/v1/analytics/near-incidents")).toHaveLength(0);
       registerCovered(REGISTRY, "open-who-was-near-by-keyboard");
     });
   });
@@ -61,6 +64,8 @@ test.describe("who was near by keyboard (batch 7, piece 6's page)", () => {
     await withCaseMap(
       assets,
       async ({ base, calls }) => {
+        // The route A1 turns on, switched on here through the test seam alone.
+        switchReads({ near: true });
         await openMap(page, base, `/cases/map/near?case=k-depots&view=k-twelve&boundary=${encodeURIComponent(BOUNDARY)}`);
         await tabTo(page, "input[name='minutes']");
         await page.keyboard.press("ControlOrMeta+A");

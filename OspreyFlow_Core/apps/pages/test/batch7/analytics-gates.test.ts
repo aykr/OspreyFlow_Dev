@@ -10,6 +10,7 @@
  *  - a module able to switch a read on by assignment (the object not frozen, the switch a writable property)   -> AG1
  *  - a gate on in code before A1                                                                            -> AG1
  *  - the test seam not reaching the page (a test can no longer prove the page's reads once A1 lands)          -> AG2
+ *  - "who was near" asking its route before A1 (batch 7 review M1 (b))                                     -> AG1, AG4
  *  - the seam's key used by any file outside `test/` but the gates' own module (a back door in the product)   -> AG3
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -41,8 +42,9 @@ function filesUnder(dir: string): string[] {
 describe("the reads that wait for A1 (batch 6's review W4)", () => {
   it("AG1: each gate is off in code and cannot be switched on by assignment", () => {
     expect(Object.isFrozen(ANALYTICS_READS)).toBe(true);
-    expect(ANALYTICS_READS).toEqual({ heat: false, trail: false });
+    expect(ANALYTICS_READS).toEqual({ heat: false, near: false, trail: false });
     expect(readsOn("heat")).toBe(false);
+    expect(readsOn("near")).toBe(false);
     expect(readsOn("trail")).toBe(false);
     expect(MAP_HEAT.reads).toBe(false);
     expect(Object.isFrozen(MAP_HEAT)).toBe(true);
