@@ -25,7 +25,7 @@ test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
 test.afterEach(() => {
-  MAP_HEAT.reads = false;
+  MAP_HEAT.reads = true; // the default since A1 (lane a1)
 });
 
 /** Presses Tab until the element `selector` has focus, at most `limit` times; fails if it never does (the control is not reachable). */
