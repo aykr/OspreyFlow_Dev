@@ -7251,6 +7251,30 @@ against an enforced console, and the Docker-backed `apply` test, which has not b
 changes. The theme was written against Keycloak 26's sign-in markup without its own stylesheet list
 to hand, so it may need a second pass once it has been seen.
 
+### Amendment 5 (2 December 2026): the demo admin is also the demo's rule author
+
+**Status: Proposed by 0.7.5 batch 4, on the owner's brief of 2 December 2026** ("give the demo a rule author (a demo account, or the
+demo analyst made one in the demo cases) so the editor can be shown"). It adds one role to one disposable demo account; nothing
+else in the record changes.
+
+- **Why.** The 0.7.5 preview look (F1, 2 December 2026, finding 5) found that no demo account could open the rules editor: its first
+  read, `GET /v1/investigations/{id}/rules/datasets`, asks `author_rules`, Rules and Monitoring's place and the case's Author level,
+  and no demo account held `author_rules`.
+- **What is decided.** The demo admin (rendered only with `apply --demo-analyst`) holds `rule_author` beside `osprey-admin`,
+  `analyst` and `data_engineer`. It is already every synthetic demo case's Author (`scripts/seed_internal.py`'s `_sharing`), so it
+  meets the editor's case level with no change to the seed.
+- **Why the admin and not the analyst.** ADR-113 decision 8 keeps the analyst to the Analyst role alone, so that each persona shows
+  exactly its own rail; the analyst is an Editor, not an Author, of the demo cases. Making the analyst a rule author would change both
+  that decision and the seed. Amendment 3 already made the admin the one login that opens every surface; this keeps to that.
+- **What is not decided or changed.** No role permits anything new, and no role gained a right. The admin's roles hold no
+  `FORBIDDEN_PAIRS` pair (ADR-145 decision 7). Together they hold the *Super user* preset's three roles (ADR-145 decision 7) plus
+  `osprey-admin`, as separate roles and never as one. The Conduit still asks the right, the place and the case's level on every
+  request. A real deployment's administrator gets only what their organisation's provider grants.
+- **On a running Keycloak** the role reaches an existing demo admin when `make register-sign-in` (`ospreyflow repair-sign-in`) is run
+  again, which adds roles and keeps an administrator's changes. Roles are read at sign-in, so the person signs out and in again.
+- **Tests.** `tests/harness/test_realm.py`'s `test_the_demo_has_a_rule_author_who_is_the_author_of_its_cases` was red first (batch 4,
+  `3a012a2d9`) and is green with the change (`0e68a4d00`). The two tests that pinned the admin's role list follow it.
+
 
 ## ADR-052 — Who may open a case, and at what level: Author, Editor, Viewer
 
