@@ -11,9 +11,10 @@ carry nothing yet (see its docstring), which is the leak.
   histogram keys, and the Vault's answer is safe for every reader, so the route answers a corpus with a hidden end
   exactly as one without it (`test_the_histogram_route_names_no_hidden_end_as_a_bucket`). If the owner rules that
   the keys are refused instead, this case becomes the refusal's, in words.
-- Row 8: the workspace map's `HotspotHistogram` sends a `cross-filter` with a `target_id` dimension
-  (`apps/workspace/src/map/HotspotHistogram.tsx`); its body here is that request's, checked against the component's
-  own source, and the reader is given no bucket, so no bar, for a `Location` they cannot see.
+- Row 8: a `target_id` dimension draws no bar for a `Location` the reader cannot see. The React panel that sent it
+  is gone (D3); the case map's heat layer and hotspot cells (`apps/pages/server/caseMapHeat.ts`, S3) are asked here
+  exactly as that page sends them, checked against its source, with a hidden end at either side of a visible place.
+- S1 (R41): the sightings route draws no point of an event with a hidden end; `first-seen` names none (lane a1).
 - Row 6 at the routes: a hidden end named in the filter (`node_ids`, `value_filters`) answers each of the five
   routes with the same status and body as a node that does not exist.
 """
@@ -21,7 +22,6 @@ carry nothing yet (see its docstring), which is the leak.
 from __future__ import annotations
 
 import asyncio
-import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -56,7 +56,8 @@ def _handling(classification: str) -> Handling:
     return Handling(classification=classification, handling_code="P", owning_unit="unit-1", originator="unit-1")
 
 
-ENDS: dict[str, Handling | None] = {SECRET_DEPOT: _handling("SECRET")}
+#: The two nodes the reader cannot see: a depot, and a person seen at a visible depot (S3).
+ENDS: dict[str, Handling | None] = {SECRET_DEPOT: _handling("SECRET"), "person-secret": _handling("SECRET")}
 
 
 def _delivery(hours: int, source: str, target: str, edge_id: str, lat: float = 51.5, lon: float = -0.12) -> EventRecord:
@@ -129,40 +130,97 @@ def test_the_histogram_route_names_no_hidden_end_as_a_bucket(field: str) -> None
     assert with_it == without
 
 
-#: The panel's own dimension, as `HotspotHistogram.tsx` declares it (`TARGET_ID_DIMENSION`); checked against the
-#: component's source below, so a change to the panel's request is a change to this case.
+#: A categorical `target_id` dimension, as the deleted React panel sent it (D3) and a client may still send.
 HOTSPOT_DIMENSION = {"name": "target_id", "bucketing": "categorical", "field": "target_id"}
-_HOTSPOT_TSX = (
-    Path(__file__).resolve().parents[4] / "OspreyFlow_Core" / "apps" / "workspace" / "src" / "map" / "HotspotHistogram.tsx"
-)
 
 
-def _hotspot_body(location_edge_types: list[str]) -> dict[str, Any]:
-    """What the panel sends with no timeline window and no cells (`buildEventFilter(scope, null, null, null)` and
-    the panel's own `edge_types`)."""
-    return {
-        "filter": {"investigation_scope": CASE, "window": None, "node_ids": [], "edge_types": location_edge_types},
-        "dimensions": [HOTSPOT_DIMENSION],
-    }
-
-
-def test_the_hotspot_panels_dimension_is_the_one_this_case_sends() -> None:
-    source = _HOTSPOT_TSX.read_text(encoding="utf-8")
-    declared = re.search(r"const TARGET_ID_DIMENSION = \{(.*?)\};", source, re.S)
-    assert declared, "HotspotHistogram.tsx no longer declares TARGET_ID_DIMENSION: re-read the panel's request"
-    pairs = dict(re.findall(r'(\w+): "([^"]+)"', declared.group(1)))
-    assert pairs == HOTSPOT_DIMENSION
-    assert "fetchCrossFilter(" in source and "dimensions: [TARGET_ID_DIMENSION]" in source
-
-
-def test_the_hotspot_panels_request_draws_no_bar_for_a_hidden_location() -> None:
-    """Row 8: the reader cannot see the `Location` node `depot-secret`. The panel's request is answered with no
-    bucket for it (`rankTargetIdBuckets` draws one bar per bucket), and as for a case without that delivery."""
-    body = _hotspot_body(["DELIVERED_TO"])
+def test_a_target_id_cross_filter_draws_no_bar_for_a_hidden_location() -> None:
+    """Row 8, at the route: the reader cannot see the `Location` node `depot-secret`. A `target_id` dimension is
+    answered with no bucket for it, and as for a case without that delivery."""
+    body = {"filter": {"investigation_scope": CASE, "edge_types": ["DELIVERED_TO"]},
+            "dimensions": [HOTSPOT_DIMENSION]}  # fmt: skip
     without = _answer(VISIBLE, "/v1/analytics/cross-filter", body)
     with_it = _answer([*VISIBLE, _to_secret_depot()], "/v1/analytics/cross-filter", body)
     assert without[0] == 200, without
     assert SECRET_DEPOT not in {b["label"] for b in with_it[1]["target_id"]["buckets"]}
+    assert with_it == without
+
+
+# --- S3: the case map's heat layer and hotspot cells, as the page asks for them (lane a1) -------------------------
+
+_PAGES_SERVER = Path(__file__).resolve().parents[4] / "OspreyFlow_Core" / "apps" / "pages" / "server"
+_CASE_MAP_HEAT = _PAGES_SERVER / "caseMapHeat.ts"
+#: The page's precision (`MAP_HEAT.precision`, `batch6MapWords.ts`), checked against its source below.
+_MAP_HEAT_WORDS = _CASE_MAP_HEAT.parent / "views" / "batch6MapWords.ts"
+SECRET_PERSON = "person-secret"
+
+
+def _case_map_filter(places: list[str]) -> dict[str, Any]:
+    """`heatPart`'s filter: the case and the view's places, each once, sorted."""
+    return {"investigation_scope": CASE, "node_ids": sorted(set(places))}
+
+
+def test_the_case_maps_requests_are_the_ones_these_cases_send() -> None:
+    source = " ".join(_CASE_MAP_HEAT.read_text(encoding="utf-8").split())
+    assert "const filter = { investigation_scope: caseId, node_ids: [...new Set(nodeIds)].sort() };" in source
+    assert 'path: v1("analytics", "geobins"), json: { filter, precision: MAP_HEAT.precision }' in source
+    hotspots = 'path: v1("analytics", "histogram"), json: { filter, bucketing: "categorical", field: "target_id" }'
+    assert hotspots in source
+    words = _MAP_HEAT_WORDS.read_text(encoding="utf-8")
+    assert "precision: 9 }" in words
+
+
+def _seen_at_the_depot_by_a_hidden_person() -> EventRecord:
+    """A SECRET person seen at the OFFICIAL depot: an OFFICIAL link, its source hidden, its target a visible place."""
+    return _delivery(3, SECRET_PERSON, "depot-official", "e-person", lat=51.5, lon=-0.12)
+
+
+def test_the_case_maps_hotspot_cells_count_no_event_with_a_hidden_end() -> None:
+    """`depot-official` is a place of the view. Its cell counts the two visible deliveries, not the hidden person's
+    sighting there; the hidden depot is no cell. Red before A1: a cell of 3, and a bucket for `depot-secret`."""
+    body = {"filter": _case_map_filter(["depot-official", SECRET_DEPOT]), "bucketing": "categorical",
+            "field": "target_id"}  # fmt: skip
+    without = _answer(VISIBLE, "/v1/analytics/histogram", body)
+    with_them = _answer([*VISIBLE, _to_secret_depot(), _seen_at_the_depot_by_a_hidden_person()],
+                        "/v1/analytics/histogram", body)  # fmt: skip
+    assert without[0] == 200, without
+    assert {b["label"]: b["count"] for b in with_them[1]["buckets"]} == {"depot-official": 2}
+    assert with_them == without
+
+
+def test_the_case_maps_heat_layer_counts_no_event_with_a_hidden_end() -> None:
+    body = {"filter": _case_map_filter(["depot-official"]), "precision": 9}
+    without = _answer(VISIBLE, "/v1/analytics/geobins", body)
+    with_them = _answer([*VISIBLE, _to_secret_depot(), _seen_at_the_depot_by_a_hidden_person()],
+                        "/v1/analytics/geobins", body)  # fmt: skip
+    assert without[0] == 200, without
+    assert sum(cell["count"] for cell in with_them[1]) == 2
+    assert with_them == without
+
+
+# --- S1 (R41): the sightings route, read by the reader -------------------------------------------------------------
+
+
+def test_the_sightings_route_draws_no_point_of_an_event_with_a_hidden_end() -> None:
+    """`van-1`'s trail: its deliveries to the OFFICIAL depot are drawn; its delivery to the SECRET depot, earlier and
+    at a point of its own, is not, for the OFFICIAL reader, at either end. The trail stays off until this is green."""
+    body = {"filter": {"investigation_scope": CASE, "node_ids": ["van-1"]}}
+    without = _answer(VISIBLE, "/v1/analytics/sightings", body)
+    for as_source in (False, True):
+        with_it = _answer([*VISIBLE, _to_secret_depot(as_source=as_source)], "/v1/analytics/sightings", body)
+        assert without[0] == 200, without
+        assert (51.43, -0.03) not in {(p["lat"], p["lon"]) for p in with_it[1]}
+        assert with_it == without
+
+
+def test_first_seen_names_no_hidden_end_and_moves_no_first() -> None:
+    """The SECRET depot is not a node of the answer, and `van-1`'s first appearance is not pulled earlier by its
+    hidden delivery. Red before A1: `depot-secret` named, and `van-1` first seen five hours earlier."""
+    body = {"filter": {"investigation_scope": CASE}}
+    without = _answer(VISIBLE, "/v1/analytics/first-seen", body)
+    with_it = _answer([*VISIBLE, _to_secret_depot()], "/v1/analytics/first-seen", body)
+    assert without[0] == 200, without
+    assert SECRET_DEPOT not in with_it[1]["nodes"]
     assert with_it == without
 
 
