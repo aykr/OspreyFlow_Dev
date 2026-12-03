@@ -34,9 +34,6 @@ from typing import Any
 
 import httpx
 import pytest
-from adapters.analytics_duckdb import proximity
-from schemas.analytics import EventRecord
-from schemas.domain import Principal
 from services.api.app import (
     app,
     get_analytics,
@@ -46,6 +43,9 @@ from services.api.app import (
     get_working_set,
 )
 
+from adapters.analytics_duckdb import proximity
+from schemas.analytics import EventRecord
+from schemas.domain import Principal
 from tests.conformance.analytics_port.test_suite import _event
 from tests.conformance.registry import ANALYTICS_PORT_ADAPTERS, AnalyticsAdapterFactory
 from tests.services.api.test_link_events import _Cases
