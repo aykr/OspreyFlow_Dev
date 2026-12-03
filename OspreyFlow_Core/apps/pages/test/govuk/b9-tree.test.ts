@@ -8,6 +8,7 @@
  *  - a page of the place without the tree, a leaf out of order or without its case, the wrong current leaf -> B9T3 to B9T12
  *  - a page of the place that reads no rights drawing fewer Reports leaves for a person lacking a right     -> B9T13
  *  - a Reports page drawing a Reports leaf the person's rights do not hold (batch 4's rule, kept)          -> B9T14
+ *  - the screening lists not a view of their own, read with the rules, or repeated under All alert rules   -> B9T15 to B9T18
  *
  * Every expected tree below is written out here, not taken from `server/views/rulesAndAlertsNav.ts` (rule 15).
  */
@@ -23,6 +24,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { closeAll, openPage } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { testClock } from "../support/clock.js";
+import { FRAME_READS } from "../support/frameRead.js";
 import { goldenConduit, goldenOf, goldenReaders } from "../support/goldenConduit.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -301,5 +303,55 @@ describe("batch 9, part T: one tree on every page of Rules and alerts", () => {
     const tree = treeOf(page.html);
     expect(tree?.groups.map((g) => g.heading)).toEqual(["Alert rules", "Alerts", "Reports"]);
     expect(tree?.groups.find((g) => g.heading === "Reports")?.items.map(([text]) => text)).toEqual(["Figures", "Published", "Dashboards"]);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ the Screening lists leaf
+
+describe("batch 9, part T: Screening lists is a view of its own", () => {
+  const SCREENING = goldenOf("rules-routes", "rules", "rules-official", "", "/v1/screening-lists").body as { lists: { list_name: string }[] };
+
+  it("B9T15: /rules?part=screening shows the read-only screening lists table alone, under its own heading, Screening lists current", async () => {
+    const page = await golden(["rules-routes"], "rules-official", "/rules?case=case-rules&part=screening");
+    expect(page.status).toBe(200);
+    const dom = new JSDOM(page.html);
+    const main = dom.window.document.querySelector("main") as Element;
+    expect(main.querySelector("h1")?.textContent?.trim()).toBe("Screening lists");
+    const captions = Array.from(main.querySelectorAll("caption")).map((c) => c.textContent?.trim());
+    expect(captions).toEqual(["Screening lists and their versions"]);
+    const names = Array.from(main.querySelectorAll("tbody th[scope='row']")).map((th) => th.textContent ?? "");
+    expect(names.length).toBe(SCREENING.lists.length);
+    for (const [i, list] of SCREENING.lists.entries()) expect(names[i]).toContain(list.list_name);
+    // Read-only, as today: the lists are subscribed to and refreshed in Load data, and the page has no form of its own.
+    expect(main.textContent).toContain("Lists are subscribed to and refreshed in Load data's Sources, not here.");
+    expect(main.querySelectorAll("form").length).toBe(0);
+    dom.window.close();
+    expect(treeOf(page.html)).toEqual(expected("case-rules", "screening"));
+    await checkPage(page);
+  });
+
+  it("B9T16: the view reads the screening lists alone, never the case's rules", async () => {
+    const page = await openPage(`/rules?case=${B4}&part=screening`, { recording: "b4-queue-one-alert" });
+    expect(page.status).toBe(200);
+    expect(page.calls).toEqual(["GET /v1/screening-lists", ...FRAME_READS]);
+    expect(page.text).toContain("No screening list is subscribed yet.");
+    await checkPage(page);
+  });
+
+  it("B9T17: All alert rules no longer repeats the screening lists' table: it links to the Screening lists view", async () => {
+    const page = await golden(["rules-routes"], "rules-official", "/rules?case=case-rules");
+    expect(page.status).toBe(200);
+    const dom = new JSDOM(page.html);
+    const main = dom.window.document.querySelector("main") as Element;
+    expect(Array.from(main.querySelectorAll("caption")).map((c) => c.textContent?.trim())).not.toContain("Screening lists and their versions");
+    // The link in the page itself, not only the tree's leaf.
+    const links = Array.from(main.querySelectorAll("a")).filter((a) => !a.closest("nav")).map((a) => [a.textContent?.trim(), a.getAttribute("href")]);
+    expect(links).toContainEqual(["Screening lists", "/rules?case=case-rules&part=screening"]);
+    dom.window.close();
+  });
+
+  it("B9T18: a part the page does not have is the page of a path nothing serves", async () => {
+    const page = await openPage(`/rules?case=${B4}&part=everything`, { recording: "b4-queue-one-alert" });
+    expect(page.status).toBe(404);
   });
 });
