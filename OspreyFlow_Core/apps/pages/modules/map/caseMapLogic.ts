@@ -77,8 +77,11 @@ export interface Layer {
   paint: Record<string, unknown>;
 }
 
+/** The buildings raised by their own height, shown only in 3D (0.7.5 batch 7, piece 1). */
+export const BUILDINGS_3D_LAYER = "building-3d";
+
 /** The basemap's layers: land, water, roads and boundaries of the archive's own source layers, each a token. */
-export function basemapLayers(resolve: Resolve): Layer[] {
+export function basemapLayers(resolve: Resolve, _options: { labels?: boolean } = {}): Layer[] {
   return [
     { id: "background", type: "background", paint: { "background-color": resolve("surface-app") } },
     { id: "landcover", type: "fill", source: BASEMAP_SOURCE, "source-layer": "landcover", paint: { "fill-color": resolve("surface-raised"), "fill-antialias": false } },
