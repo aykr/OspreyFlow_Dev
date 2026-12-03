@@ -114,3 +114,38 @@ def test_every_hand_built_valkey_client_takes_the_whole_settings() -> None:
         if (lines := _hand_built(path))
     }
     assert found == {}, f"Valkey opened without its password and TLS: {found}"
+
+
+# R46 (3 December 2026): the Conduit's subscription client opens Valkey with `**….subscription_kwargs()`, the whole settings
+# with no read timeout. The walk takes that form too, so long as the form itself still carries the password and TLS: the two cases
+# below are what keeps it honest. Met at CI fix 3 (run 47139715048), where the walk read R46's client as a hand-built one.
+
+
+def _flagged(tmp_path: Path, source: str) -> list[int]:
+    planted = tmp_path / "planted.py"
+    planted.write_text(source, encoding="utf-8")
+    return _hand_built(planted)
+
+
+def test_a_subscription_client_on_the_whole_settings_is_not_flagged(tmp_path: Path) -> None:
+    """The shape `services/api/run_resources.py` really writes."""
+    assert _flagged(tmp_path, "valkey_subscriptions = Valkey(**config.valkey.subscription_kwargs())\n") == []
+
+
+def test_a_subscription_client_with_a_setting_of_its_own_is_flagged(tmp_path: Path) -> None:
+    source = (
+        "a = Valkey(**config.valkey.subscription_kwargs(), password=None)\n"
+        "b = Valkey(host=config.valkey.host, port=config.valkey.port, socket_timeout=None)\n"
+        "c = Valkey(**config.valkey.some_other_kwargs())\n"
+    )
+    assert _flagged(tmp_path, source) == [1, 2, 3]
+
+
+def test_the_subscription_settings_carry_the_password_and_tls() -> None:
+    """Every setting the ordinary client opens with, the subscription client opens with too, but the read timeout."""
+    from services.api.config import ValkeyConfig
+
+    config = ValkeyConfig(host="master.standin.cache.amazonaws.com", port=6379, db=0, password="standin-auth-token", tls=True)
+    ordinary, subscription = config.client_kwargs(), config.subscription_kwargs()
+    assert {k: subscription.get(k) for k in ordinary} == ordinary
+    assert subscription["password"] == "standin-auth-token" and subscription["ssl"] is True
