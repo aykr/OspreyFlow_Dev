@@ -28,6 +28,7 @@
  *  - `PUT` and `DELETE /v1/datasets/{dataset}/gazetteers/{gazetteer}`: `run_pipelines` first (403); a dataset that is not a source the
  *    reader's unit holds 404 `not_found`; a composite or a drawing 409; a gazetteer of another unit, or none, the same 404 in words;
  *    then the list as `CaseGazetteers`, with the removal's `said`.
+ * And `POST /v1/analytics/near-incidents` ("who was near", batch 7): the right first (403), then R47's 501 until A1, or a canned answer.
  * Every other path under `/v1/` is a 500, recorded: a read the page should not make shows up as a failure, never as a grant.
  */
 import { createServer } from "node:http";
@@ -261,6 +262,15 @@ export async function caseMapConduit(options: CaseMapConduitOptions): Promise<Ca
         if (typeof who === "string") return unauthorised();
         if (!who.rights.includes("investigate")) return send(res, 403, { detail: { error: "right_required", right: "investigate" } });
         return canned ? send(res, canned.status, canned.body) : send(res, 501, { detail: "not modelled" });
+      }
+      // "Who was near" (0.7.5 batch 7, piece 4 builds piece 6's page; R47): `POST /v1/analytics/near-incidents` as the "near" lane built
+      // it, the bearer, then the right (403 first, so a reader without it is not told the route's state), then, until security fix A1
+      // lands, R47's refusal `501 {"error": "not_available_yet"}` whatever is sent; a canned answer stands in for the route A1 turns on.
+      if (path === "/v1/analytics/near-incidents") {
+        if (method !== "POST") return send(res, 405, { detail: "Method Not Allowed" });
+        if (typeof who === "string") return unauthorised();
+        if (!who.rights.includes("investigate")) return send(res, 403, { detail: { error: "right_required", right: "investigate" } });
+        return canned ? send(res, canned.status, canned.body) : send(res, 501, { error: "not_available_yet" });
       }
       if (path === "/v1/analytics/geometries") {
         if (method !== "POST") return send(res, 405, { detail: "Method Not Allowed" });
