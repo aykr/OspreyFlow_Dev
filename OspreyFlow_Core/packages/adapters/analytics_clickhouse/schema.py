@@ -225,6 +225,22 @@ ORDER BY (node_id, seq)
 """
 
 
+#: ADR-010 Amendment 3 decision 7, the reconciliation: each node's marking as its latest applied
+#: request recorded it (the DuckDB store's table, the same columns). Read by `LIMIT 1 BY node_id`
+#: over `seq`; older rows are removed when a newer one is written.
+CREATE_NODE_END_HANDLINGS_TABLE = """
+CREATE TABLE IF NOT EXISTS node_end_handlings (
+    seq Int64,
+    node_id String,
+    handling_classification Nullable(String),
+    handling_code Nullable(String),
+    owning_unit Nullable(String),
+    originator Nullable(String)
+) ENGINE = MergeTree
+ORDER BY (node_id, seq)
+"""
+
+
 async def _has_column(client: ClickHouseClient, table: str, column: str) -> bool:
     (present,) = await client.rows(
         "SELECT count() FROM system.columns WHERE database = ? AND table = ? AND name = ?",
@@ -241,6 +257,7 @@ async def create_tables(client: ClickHouseClient) -> None:
         CREATE_ALERT_FACTS_TABLE,
         CREATE_ALERT_FACT_HANDLINGS_TABLE,
         CREATE_END_HANDLING_REQUESTS_TABLE,
+        CREATE_NODE_END_HANDLINGS_TABLE,
     ):
         if client.cluster:
             statement = statement.replace("ENGINE = MergeTree", "ENGINE = ReplicatedMergeTree")

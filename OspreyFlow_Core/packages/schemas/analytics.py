@@ -86,6 +86,18 @@ def with_end_handlings(
     ]
 
 
+class EndHandlingPass(BaseModel):
+    """One pass of the Conduit's loop over the analytics store (ADR-010 Amendment 3 decision 7): the
+    nodes whose requests were applied, the nodes some of whose events were reconciled to their
+    recorded marking, and each node that failed with the kind of its failure (an exception's class
+    name, never a value). A failed node's request is kept, so its events stay read by no one, and
+    the next pass tries it again."""
+
+    applied: list[str] = Field(default_factory=list)
+    reconciled: list[str] = Field(default_factory=list)
+    failed: dict[str, str] = Field(default_factory=dict)
+
+
 # --- The geometry reference partition (03_CONDUIT_MIDDLEWARE.md §5.1) ---
 
 

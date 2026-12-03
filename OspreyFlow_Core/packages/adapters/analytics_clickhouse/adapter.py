@@ -27,11 +27,17 @@ from typing import Any, cast
 
 from adapters.analytics_duckdb.access_filter import (
     END_HANDLING_COLUMNS,
+    MARKING_COLUMNS,
+    NOT_WAITING,
     AccessFilter,
     SqlPredicate,
+    differs,
+    end_columns,
     end_handling_of,
     end_handling_values,
+    matching,
     next_request_seq,
+    reconciled_end,
 )
 from adapters.analytics_duckdb.alert_facts import (
     FACT_COLUMNS,
@@ -56,6 +62,7 @@ from schemas.analytics import (
     BaselineResult,
     CountedHandling,
     CrossFilterRequest,
+    EndHandlingPass,
     EventFilter,
     EventListRequest,
     EventListResult,
@@ -316,10 +323,11 @@ class AnalyticsClickHouseAdapter:
 
     def _predicate(self, event_filter: EventFilter, principal: Principal) -> SqlPredicate:
         filter_pred = self._event_filter_predicate(event_filter)
-        # ADR-010 Amendment 3 decision 2: the event's own handling and both its ends'.
+        # ADR-010 Amendment 3 decision 2: the event's own handling and both its ends'; decision 7:
+        # none naming a node whose re-mark is waiting.
         access_pred = self._access.event_predicate(principal)
         return SqlPredicate(
-            f"({filter_pred.where}) AND ({access_pred.where})",
+            f"({filter_pred.where}) AND ({access_pred.where}) AND ({NOT_WAITING})",
             [*filter_pred.params, *access_pred.params],
         )
 
@@ -978,30 +986,104 @@ class AnalyticsClickHouseAdapter:
             ],
         )  # fmt: skip
 
-    async def apply_end_handling_requests(self) -> int:
+    async def apply_end_handling_requests(self) -> EndHandlingPass:
         """Each node's latest request (`LIMIT 1 BY`: an `argMax` would skip a request whose handling
-        is not known, its columns being `NULL`), carried by synchronous mutations, as this adapter's
-        other updates are, then its requests up to that one removed."""
+        is not known, its columns being `NULL`), carried node by node (`_carry`) by synchronous
+        mutations, as this adapter's other updates are; then the reconciliation (`_reconcile`). A
+        node that fails is reported and kept, the rest done all the same."""
         latest = await self._ch.rows(
             "SELECT node_id, seq, handling_classification, handling_code, owning_unit, originator "
             "FROM end_handling_requests ORDER BY node_id, seq DESC LIMIT 1 BY node_id"
         )
+        done = EndHandlingPass()
         for node_id, seq, *handling in latest:
-            for table in ("events", "withdrawn_events"):
-                for end in ("source", "target"):
-                    columns = ", ".join(
-                        f"{column} = ?" for column in END_HANDLING_COLUMNS
-                        if column.startswith(f"{end}_")
-                    )  # fmt: skip
-                    await self._ch.command(
-                        f"ALTER TABLE {table} UPDATE {columns} WHERE {end}_id = ?" + _SYNC,
-                        [*handling, node_id],
+            try:
+                await self._carry(node_id, int(seq), handling)
+                done.applied.append(node_id)
+            except Exception as e:  # noqa: BLE001 - one node's failure is reported, never the pass's
+                done.failed[node_id] = type(e).__name__
+        await self._reconcile(done)
+        return done
+
+    async def _carry(self, node_id: str, seq: int, handling: Sequence[object]) -> None:
+        """One node's request, in the order that survives a stop part-way (no transactions here):
+        the events first, then the recorded marking, then the requests removed, so a stop before
+        the last step leaves the request, its events read by no one, for the next pass to repeat."""
+        for table in ("events", "withdrawn_events"):
+            for end in ("source", "target"):
+                columns = ", ".join(f"{column} = ?" for column in end_columns(end))
+                await self._ch.command(
+                    f"ALTER TABLE {table} UPDATE {columns} WHERE {end}_id = ?" + _SYNC,
+                    [*handling, node_id],
+                )
+        await self._ch.insert(
+            "node_end_handlings",
+            [
+                dict(
+                    zip(
+                        ("seq", "node_id", *MARKING_COLUMNS), [seq, node_id, *handling], strict=True
                     )
-            await self._ch.command(
-                "ALTER TABLE end_handling_requests DELETE WHERE node_id = ? AND seq <= ?" + _SYNC,
-                [node_id, int(seq)],
-            )
-        return len(latest)
+                )
+            ],  # fmt: skip
+        )
+        await self._ch.command(
+            "ALTER TABLE node_end_handlings DELETE WHERE node_id = ? AND seq < ?" + _SYNC,
+            [node_id, seq],
+        )
+        await self._ch.command(
+            "ALTER TABLE end_handling_requests DELETE WHERE node_id = ? AND seq <= ?" + _SYNC,
+            [node_id, seq],
+        )
+
+    async def _reconcile(self, done: EndHandlingPass) -> None:
+        """As the DuckDB adapter's: every event whose end differs from its node's recorded marking
+        (the latest row a node) takes the join of the two, node by node, and only where the join
+        changes something, so a pass with nothing to change runs no mutation."""
+        recorded_now = (
+            f"(SELECT node_id, {', '.join(MARKING_COLUMNS)} FROM node_end_handlings "
+            "ORDER BY node_id, seq DESC LIMIT 1 BY node_id)"
+        )
+        found: dict[str, set[tuple[str, str, tuple[object, ...], tuple[object, ...]]]] = {}
+        for table in ("events", "withdrawn_events"):
+            for end in ("source", "target"):
+                written_cols = [f"e.{c}" for c in end_columns(end)]
+                recorded_cols = [f"n.{c}" for c in MARKING_COLUMNS]
+                rows = await self._ch.rows(
+                    f"SELECT DISTINCT n.node_id, {', '.join([*recorded_cols, *written_cols])} "
+                    f"FROM {table} AS e INNER JOIN {recorded_now} AS n ON e.{end}_id = n.node_id "
+                    f"WHERE {differs(written_cols, recorded_cols)}"
+                )
+                for node_id, *values in rows:
+                    if node_id in done.failed:
+                        continue
+                    found.setdefault(node_id, set()).add(
+                        (table, end, tuple(values[:4]), tuple(values[4:]))
+                    )
+        for node_id in sorted(found):
+            changes = [
+                (table, end, target, written)
+                for table, end, node, written in sorted(found[node_id], key=repr)
+                if (target := reconciled_end(node, written, self._scheme)) is not None
+            ]
+            if not changes:
+                continue
+            try:
+                for table, end, target, written in changes:
+                    columns = ", ".join(f"{column} = ?" for column in end_columns(end))
+                    where, params = matching(end_columns(end), written)
+                    await self._ch.command(
+                        f"ALTER TABLE {table} UPDATE {columns} WHERE {end}_id = ? AND {where}"
+                        + _SYNC,
+                        [*target, node_id, *params],
+                    )
+                done.reconciled.append(node_id)
+            except Exception as e:  # noqa: BLE001 - one node's failure is reported, never the pass's
+                done.failed[node_id] = type(e).__name__
+                recorded_marking = list(next(iter(found[node_id]))[2])
+                try:
+                    await self.request_end_handling([(node_id, end_handling_of(recorded_marking))])
+                except Exception:  # noqa: BLE001, S110 - reported above; the store is away
+                    pass
 
     async def retract_load(self, load_id: str) -> int:
         """`AnalyticsPort.retract_load`: the rows this load wrote, by its id alone. A row with no

@@ -34,6 +34,7 @@ from schemas.analytics import (
     BaselineResult,
     CountedHandling,
     CrossFilterRequest,
+    EndHandlingPass,
     EventFilter,
     EventListRequest,
     EventListResult,
@@ -66,11 +67,17 @@ from schemas.domain import Handling, Interval, NodeId, Principal
 
 from .access_filter import (
     END_HANDLING_COLUMNS,
+    MARKING_COLUMNS,
+    NOT_WAITING,
     AccessFilter,
     SqlPredicate,
+    differs,
+    end_columns,
     end_handling_of,
     end_handling_values,
+    matching,
     next_request_seq,
+    reconciled_end,
 )
 from .alert_facts import (
     FACT_COLUMNS,
@@ -269,10 +276,11 @@ class AnalyticsDuckDBAdapter:
 
     def _predicate(self, event_filter: EventFilter, principal: Principal) -> SqlPredicate:
         filter_pred = self._event_filter_predicate(event_filter)
-        # ADR-010 Amendment 3 decision 2: the event's own handling and both its ends'.
+        # ADR-010 Amendment 3 decision 2: the event's own handling and both its ends'; decision 7:
+        # none naming a node whose re-mark is waiting.
         access_pred = self._access.event_predicate(principal)
         return SqlPredicate(
-            f"({filter_pred.where}) AND ({access_pred.where})",
+            f"({filter_pred.where}) AND ({access_pred.where}) AND ({NOT_WAITING})",
             [*filter_pred.params, *access_pred.params],
         )
 
@@ -946,34 +954,111 @@ class AnalyticsDuckDBAdapter:
              for node_id, handling in requests],
         )  # fmt: skip
 
-    async def apply_end_handling_requests(self) -> int:
+    async def apply_end_handling_requests(self) -> EndHandlingPass:
+        """`AnalyticsPort.apply_end_handling_requests`: each node's latest request carried in a
+        transaction of its own (`_carry`), then the reconciliation (`_reconcile`); a node that fails
+        is reported and kept, the rest done all the same."""
         latest = self._con.execute(
             "SELECT node_id, seq, handling_classification, handling_code, owning_unit, originator "
             "FROM end_handling_requests QUALIFY row_number() OVER "
             "(PARTITION BY node_id ORDER BY seq DESC) = 1 ORDER BY node_id"
         ).fetchall()
+        done = EndHandlingPass()
         for node_id, seq, *handling in latest:
-            self._con.execute("BEGIN TRANSACTION")
             try:
-                for table in ("events", "withdrawn_events"):
-                    for end in ("source", "target"):
-                        columns = ", ".join(
-                            f"{column} = ?" for column in END_HANDLING_COLUMNS
-                            if column.startswith(f"{end}_")
-                        )  # fmt: skip
-                        self._con.execute(
-                            f"UPDATE {table} SET {columns} WHERE {end}_id = ?",
-                            [*handling, node_id],
-                        )
+                self._carry(node_id, seq, handling)
+                done.applied.append(node_id)
+            except Exception as e:  # noqa: BLE001 - one node's failure is reported, never the pass's
+                done.failed[node_id] = type(e).__name__
+        self._reconcile(done)
+        return done
+
+    def _carry(self, node_id: str, seq: int, handling: Sequence[object]) -> None:
+        """One node's request: its events at either end, set aside included, take the handling; it
+        is recorded as the node's marking; its requests up to this one are removed. One transaction:
+        a failure leaves the request, so the events stay read by no one."""
+        self._con.execute("BEGIN TRANSACTION")
+        try:
+            for table in ("events", "withdrawn_events"):
+                for end in ("source", "target"):
+                    columns = ", ".join(f"{column} = ?" for column in end_columns(end))
+                    self._con.execute(
+                        f"UPDATE {table} SET {columns} WHERE {end}_id = ?", [*handling, node_id]
+                    )
+            self._con.execute("DELETE FROM node_end_handlings WHERE node_id = ?", [node_id])
+            self._con.execute(
+                f"INSERT INTO node_end_handlings (seq, node_id, {', '.join(MARKING_COLUMNS)}) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                [seq, node_id, *handling],
+            )
+            self._con.execute(
+                "DELETE FROM end_handling_requests WHERE node_id = ? AND seq <= ?", [node_id, seq]
+            )
+        except Exception:
+            self._con.execute("ROLLBACK")
+            raise
+        self._con.execute("COMMIT")
+
+    def _reconcile(self, done: EndHandlingPass) -> None:
+        """Every event whose end differs from its node's recorded marking takes the join of the two
+        (`reconciled_end`), node by node; a pair already joined is left as it is. A node that fails
+        is given a request at its recorded marking, so its events are read by no one until a pass
+        carries it, and is reported."""
+        found: dict[str, set[tuple[str, str, tuple[object, ...], tuple[object, ...]]]] = {}
+        for table in ("events", "withdrawn_events"):
+            for end in ("source", "target"):
+                written_cols = [f"e.{c}" for c in end_columns(end)]
+                recorded_cols = [f"n.{c}" for c in MARKING_COLUMNS]
+                rows = self._con.execute(
+                    f"SELECT DISTINCT n.node_id, {', '.join([*recorded_cols, *written_cols])} "
+                    f"FROM {table} e JOIN node_end_handlings n ON e.{end}_id = n.node_id "
+                    f"WHERE {differs(written_cols, recorded_cols)}"
+                ).fetchall()
+                for node_id, *values in rows:
+                    if node_id in done.failed:
+                        continue
+                    found.setdefault(node_id, set()).add(
+                        (table, end, tuple(values[:4]), tuple(values[4:]))
+                    )
+        for node_id in sorted(found):
+            changes = [
+                (table, end, target, written)
+                for table, end, node, written in sorted(found[node_id], key=repr)
+                if (target := reconciled_end(node, written, self._scheme)) is not None
+            ]
+            if not changes:
+                continue
+            try:
+                self._reconcile_node(node_id, changes)
+                done.reconciled.append(node_id)
+            except Exception as e:  # noqa: BLE001 - one node's failure is reported, never the pass's
+                done.failed[node_id] = type(e).__name__
+                recorded = next(iter(found[node_id]))[2]
+                try:
+                    self._con.executemany(
+                        "INSERT INTO end_handling_requests (seq, node_id, handling_classification, "
+                        "handling_code, owning_unit, originator) VALUES (?, ?, ?, ?, ?, ?)",
+                        [[next_request_seq(), node_id, *recorded]],
+                    )
+                except Exception:  # noqa: BLE001, S110 - reported above; the store is away
+                    pass
+
+    def _reconcile_node(
+        self, node_id: str, changes: Sequence[tuple[str, str, list[object], tuple[object, ...]]]
+    ) -> None:
+        self._con.execute("BEGIN TRANSACTION")
+        try:
+            for table, end, target, written in changes:
+                columns = ", ".join(f"{column} = ?" for column in end_columns(end))
+                where, params = matching(end_columns(end), written)
                 self._con.execute(
-                    "DELETE FROM end_handling_requests WHERE node_id = ? AND seq <= ?",
-                    [node_id, seq],
+                    f"UPDATE {table} SET {columns} WHERE {end}_id = ? AND {where}",
+                    [*target, node_id, *params],
                 )
-            except Exception:
-                self._con.execute("ROLLBACK")
-                raise
-            self._con.execute("COMMIT")
-        return len(latest)
+        except Exception:
+            self._con.execute("ROLLBACK")
+            raise
+        self._con.execute("COMMIT")
 
     async def retract_load(self, load_id: str) -> int:
         """`AnalyticsPort.retract_load`: the rows this load wrote, by its id alone, those a refresh

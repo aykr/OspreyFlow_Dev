@@ -21,6 +21,7 @@ from schemas.analytics import (
     BaselineRequest,
     BaselineResult,
     CrossFilterRequest,
+    EndHandlingPass,
     EventListRequest,
     EventListResult,
     EventRecord,
@@ -237,17 +238,24 @@ class AnalyticsPort(Protocol):
         self, requests: Sequence[tuple[NodeId, Handling | None]]
     ) -> None:
         """Records that each node's stored handling is now the one given (`None`: not known), for
-        `apply_end_handling_requests` to carry to the events naming it (ADR-010 Amendment 3
-        decision 7, D445 decision 7: in the background). Durable: a row in the analytics store,
-        so a restart loses none. Changes no event: until applied, the events are read at the
-        node's old marking (the window the record names). A backend write, not principal-scoped."""
+        `apply_end_handling_requests` to carry to the events naming it (ADR-010 Amendment 3 decision
+        7, D445 decision 7: in the background). Durable: a row in the analytics store, so a restart
+        loses none. Changes no event's columns, but from the moment it is recorded every event
+        naming the node is read by no one until the request is applied (fail closed: never at the
+        looser marking). A backend write, not principal-scoped."""
         ...
 
-    async def apply_end_handling_requests(self) -> int:
-        """Carries each requested node's latest handling to every event naming it as source or
-        target, set aside included, then removes the requests applied; returns how many nodes it
-        applied. Idempotent: a second call with no new request applies none. A request recorded
-        while this runs is kept for the next call. A backend write, not principal-scoped."""
+    async def apply_end_handling_requests(self) -> EndHandlingPass:
+        """One pass. First, carries each requested node's latest handling to every event naming it
+        as source or target, set aside included, records it as the node's marking, then removes the
+        requests applied. Then reconciles: every event whose end differs from its node's recorded
+        marking (written after the re-mark was applied, by a writer that captured the end before it)
+        takes the join of the two, never lower. Each node is carried and reconciled on its own: one
+        that fails is reported in `failed`, keeps (or is given) a request, so its events stay read
+        by no one, and is tried again by the next pass; the others are done all the same.
+        Idempotent: a second pass with nothing new applies and reconciles nothing. A request
+        recorded while this runs is kept for the next pass. A backend write, not
+        principal-scoped."""
         ...
 
     async def load_alert_facts(self, facts: Sequence[AlertFact]) -> None:

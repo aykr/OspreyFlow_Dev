@@ -15,7 +15,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import cast
 
-from ontology.handling import HandlingScheme
+from ontology.errors import HandlingSchemeError
+from ontology.handling import HandlingScheme, merge_handling
 from schemas.domain import Handling, Principal
 
 
@@ -147,3 +148,65 @@ def end_handling_of(values: Sequence[object]) -> Handling | None:
         return None
     c, code, unit, originator = (str(v) for v in values)
     return Handling(classification=c, handling_code=code, owning_unit=unit, originator=originator)
+
+
+#: ADR-010 Amendment 3 decision 7 (the review's must-fix 2, fail closed): an event naming a node
+#: whose re-mark is waiting is read by no one until the request is applied, never at the looser
+#: marking. Asked in every event read's own `WHERE`, beside the access predicate, in both dialects
+#: (a plain `NOT IN` over the requests table).
+NOT_WAITING = (
+    "source_id NOT IN (SELECT node_id FROM end_handling_requests) "
+    "AND target_id NOT IN (SELECT node_id FROM end_handling_requests)"
+)
+
+#: The four columns of an end, unprefixed (the requests' and the recorded markings' own).
+MARKING_COLUMNS = ("handling_classification", "handling_code", "owning_unit", "originator")
+
+
+def end_columns(end: str) -> list[str]:
+    """The four columns of `end` (`"source"` or `"target"`) on an event."""
+    return [f"{end}_{column}" for column in MARKING_COLUMNS]
+
+
+def matching(columns: Sequence[str], values: Sequence[object]) -> tuple[str, list[object]]:
+    """A clause matching rows whose `columns` hold exactly `values`, a `NULL` matched as `IS
+    NULL`."""
+    clauses: list[str] = []
+    params: list[object] = []
+    for column, value in zip(columns, values, strict=True):
+        if value is None:
+            clauses.append(f"{column} IS NULL")
+        else:
+            clauses.append(f"{column} = ?")
+            params.append(value)
+    return " AND ".join(clauses), params
+
+
+def differs(left: Sequence[str], right: Sequence[str]) -> str:
+    """A clause true where the columns `left` and `right` differ in any value, a `NULL` counted as a
+    value of its own (an empty string is no marking either way, and reads as not known)."""
+    pairs = zip(left, right, strict=True)
+    return " OR ".join(f"coalesce({a}, '') <> coalesce({b}, '')" for a, b in pairs)
+
+
+def reconciled_end(
+    recorded: Sequence[object], written: Sequence[object], scheme: HandlingScheme
+) -> list[object] | None:
+    """ADR-010 Amendment 3 decision 7, the reconciliation (the review's must-fix 1): the end an
+    event takes when it was written with `written` after its node's marking `recorded` was applied
+    (a Studio run that matched the node before the re-mark and loaded after it). The join of the
+    two, never lower than either; `None` when that is already what is written, so a pass finding
+    nothing to change writes nothing. A recorded end not known makes the end not known; an end
+    written not known takes the recorded marking (the node's own); a pair the scheme cannot join is
+    not known (fail closed)."""
+    node, event = end_handling_of(recorded), end_handling_of(written)
+    if node is None:
+        target = end_handling_values(None)
+    elif event is None:
+        target = end_handling_values(node)
+    else:
+        try:
+            target = end_handling_values(merge_handling(node, event, scheme))
+        except HandlingSchemeError:
+            target = end_handling_values(None)
+    return None if list(target) == list(written) else target

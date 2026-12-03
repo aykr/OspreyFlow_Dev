@@ -48,7 +48,8 @@ async def test_an_engine_it_does_not_know_is_refused_in_words(engine: str, tmp_p
 #: handlings (ADR-134 decision 3). Named, not counted, so an added table is seen to take the engine.
 #: ADR-110 Amendment 8: `withdrawn_events`, a full snapshot's dropped links' events set aside.
 TABLES = [
-    "alert_fact_handlings", "alert_facts", "end_handling_requests", "events", "geometries", "withdrawn_events",
+    "alert_fact_handlings", "alert_facts", "end_handling_requests", "events", "geometries", "node_end_handlings",
+    "withdrawn_events",
 ]
 
 

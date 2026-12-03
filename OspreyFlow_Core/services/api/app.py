@@ -20603,6 +20603,7 @@ async def system_status_route(
     # identity provider's line and whether the Conduit can act for people; a refusal is Keycloak
     # answering, so the identity provider's line stays green and the next line says what to run.
     credential = await identity_admin.credential_check()
+    marking_changes = end_handling.BOOK.health()
     components = [
         await check("Graph store", lambda: graph.type_counts(nobody)),
         await check("Case and rule stores (Postgres)", lambda: investigations.list_for(principal)),
@@ -20614,6 +20615,10 @@ async def system_status_route(
         ComponentHealth(name="Acting for people", ok=credential.state == "accepted",
                         millis=credential.millis, detail=credential.detail,
                         notice=CREDENTIAL_NOTICES.get(credential.state)),
+        # ADR-010 Amendment 3 decision 7: a node's marking change not yet on its events, counted
+        # with its tries (the review's must-fix 2), from the loop's own book; no node is named.
+        ComponentHealth(name=end_handling.SYSTEM_LINE, ok=marking_changes[0], millis=0,
+                        detail=marking_changes[1]),
     ]  # fmt: skip
     # ADR-114 decision 11, ADR-135: each role's model and where it runs, each engine and whether
     # its key is present, from names only — never a key.
