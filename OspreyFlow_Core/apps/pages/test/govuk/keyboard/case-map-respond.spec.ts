@@ -16,6 +16,7 @@
 //  - a page arriving with `place` not centring the map on it or showing its detail beside the map             -> RS6
 //  - a layer switch that reloads, does not change the map at once, or is not said; 3D bringing back a layer
 //    switched off                                                                                              -> RS7
+//    (shown red on 3 December with the switches not applied again after 3D: buildings reported drawn)
 import { expect, test } from "@playwright/test";
 import { ringLinks } from "../caseMapGraphWorld.js";
 import type { Page } from "@playwright/test";
@@ -249,9 +250,11 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
         await tabTo(page, '#case-map-side input[value="buildings"]');
         await page.keyboard.press("Space");
         await expect.poll(async () => (await attr(page, "data-shown-layers")).split(",")).not.toContain("buildings");
+        // Read from a reading taken once the map is tilted (the module reads the map again each time it is idle), so a report from
+        // before the 3D move cannot pass for one after it.
         await page.getByRole("button", { name: "3D" }).press("Enter");
-        await expect.poll(async () => attr(page, "data-3d")).toBe("on");
-        await expect.poll(async () => (await attr(page, "data-shown-layers")).split(",")).not.toContain("buildings");
+        await expect.poll(async () => num(page, "data-shown-pitch")).toBeGreaterThan(55);
+        expect((await attr(page, "data-shown-layers")).split(",")).not.toContain("buildings");
         // Names off.
         await tabTo(page, '#case-map-side input[value="names"]');
         await page.keyboard.press("Space");

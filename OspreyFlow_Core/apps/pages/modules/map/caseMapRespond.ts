@@ -9,6 +9,10 @@
 //  - PRESS FOR DETAIL. Pressing a place (or Enter on the place `]` stepped to) opens its detail in the panel beside the map (the page's own
 //    `#case-map-detail`, drawn on the server when the address names a place, moved beside the map here), marks its row in the places
 //    table, brings the row into view when the table is on screen, and says so in the live line. Esc or Close closes it.
+//  - LAYERS SWITCHED IN PLACE. The panel's switches (the pack's checkboxes, drawn by the server) turn the map's own layers on and off at
+//    once (`setLayoutProperty` visibility; nothing reloads), and the line under them says what is shown. 3D and North up, flat change
+//    which buildings and shapes are drawn, so the switches are applied again after either; a layer switched off stays off. The
+//    container reports what the map is drawing, read from the map itself (`data-shown-layers`).
 //  - THE TABLE, BOTH WAYS. A row's link (`&place=<index>`, whole with scripts off) moves the map to its place and opens its detail in place,
 //    with no reload; the address follows, so a reload shows the same.
 //
@@ -18,7 +22,9 @@ import { Popup } from "maplibre-gl";
 import type { MapGeoJSONFeature, MapMouseEvent } from "maplibre-gl";
 
 import type { CaseMapContext } from "./caseMapContext.js";
-import { PLACES_LAYER, SHAPES_LAYER } from "./caseMapLayers.js";
+import { LINKS_LAYER, PLACES_LAYER, SHAPES_3D_LAYER, SHAPES_EDGE_LAYER, SHAPES_LAYER } from "./caseMapLayers.js";
+import { BASEMAP_SOURCE, BUILDINGS_3D_LAYER, BUILDINGS_FLAT_LAYER } from "./caseMapLogic.js";
+import { HEAT_LAYER_ID } from "./heatLayer.js";
 
 interface RespondPlace {
   where: string;
@@ -221,6 +227,59 @@ export function wireRespond(context: CaseMapContext): void {
     event.preventDefault();
     close();
   });
+  wireLayers(context, word);
   // A place named in the address: the map centred on it and its detail beside the map from the start.
   if (respond.chosen !== null) openDetail(respond.chosen, { move: "jump", fromMap: false, quiet: true });
+}
+
+/** The layer switches (part 5): each changes the map at once, and the page says what is shown. */
+function wireLayers(context: CaseMapContext, word: (key: string) => string): void {
+  const { map, region, container } = context;
+  let inputs = Array.from(region.querySelectorAll<HTMLInputElement>('#case-map-side input[name="layer"]'));
+  // The heat switch is offered once the page asks for the heat layer; when the read drew nothing, the map has no layer to switch.
+  for (const input of inputs) if (input.value === "heat" && map.getLayer(HEAT_LAYER_ID) === undefined) input.parentElement?.remove();
+  inputs = inputs.filter((input) => input.isConnected);
+  const line = document.getElementById("case-map-layers-shown");
+  const on = (value: string): boolean => inputs.find((input) => input.value === value)?.checked ?? true;
+  const names = (map.getStyle().layers ?? []).filter((l) => l.type === "symbol" && "source" in l && l.source === BASEMAP_SOURCE).map((l) => l.id);
+  const placeNames: unknown = map.getLayer(PLACES_LAYER) ? map.getLayoutProperty(PLACES_LAYER, "text-field") : undefined;
+  const set = (id: string, show: boolean): void => {
+    if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", show ? "visible" : "none");
+  };
+  const visible = (id: string): boolean => map.getLayer(id) !== undefined && (map.getLayoutProperty(id, "visibility") ?? "visible") === "visible";
+  const report = (): void => {
+    const said = inputs.filter((input) => input.checked).map((input) => word("layer-" + input.value));
+    if (line) line.textContent = said.length === 0 ? word("shownNone") : word("shownSome").replace("{names}", said.join(", "));
+    const drawing: string[] = [];
+    if (visible(PLACES_LAYER)) drawing.push("places");
+    if (visible(LINKS_LAYER)) drawing.push("links");
+    if (visible(SHAPES_LAYER)) drawing.push("shapes");
+    if (visible(BUILDINGS_FLAT_LAYER) || visible(BUILDINGS_3D_LAYER)) drawing.push("buildings");
+    if (names.some(visible)) drawing.push("names");
+    if (visible(HEAT_LAYER_ID)) drawing.push("heat");
+    container.setAttribute("data-shown-layers", drawing.join(","));
+    // The tilt the reading was taken at, so a test reads what is drawn once 3D has settled, never a timer.
+    container.setAttribute("data-shown-pitch", map.getPitch().toFixed(0));
+  };
+  const apply = (): void => {
+    const raised = container.getAttribute("data-3d") === "on";
+    set(PLACES_LAYER, on("places"));
+    set(LINKS_LAYER, on("links"));
+    set(SHAPES_LAYER, on("shapes"));
+    set(SHAPES_EDGE_LAYER, on("shapes"));
+    set(SHAPES_3D_LAYER, on("shapes") && raised);
+    set(BUILDINGS_FLAT_LAYER, on("buildings") && !raised);
+    set(BUILDINGS_3D_LAYER, on("buildings") && raised);
+    for (const id of names) set(id, on("names"));
+    if (map.getLayer(PLACES_LAYER) && placeNames !== undefined) map.setLayoutProperty(PLACES_LAYER, "text-field", on("names") ? placeNames : "");
+    set(HEAT_LAYER_ID, on("heat"));
+    report();
+  };
+  for (const input of inputs) input.addEventListener("change", apply);
+  // 3D and North up, flat (the page's own buttons, whose handlers run first) choose which buildings and shapes are drawn: applied again.
+  for (const button of region.querySelectorAll<HTMLButtonElement>('button[data-action="three-d"], button[data-action="north-up"]')) button.addEventListener("click", apply);
+  // What the map draws is read from the map again each time it is idle, never only after a switch: a layer anything else brings back is
+  // reported as drawn.
+  map.on("idle", report);
+  report();
 }

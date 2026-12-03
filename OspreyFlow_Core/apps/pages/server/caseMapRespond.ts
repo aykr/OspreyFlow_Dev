@@ -15,7 +15,9 @@
  * these, so the page with scripts on says what the page with scripts off says.
  */
 import type { MapPartInput, MapPartOutput } from "./caseMapParts.js";
-import { RESPOND_MODULE_WORDS, RESPOND_WORDS } from "./views/batch7RespondWords.js";
+import { readsOn } from "./views/analyticsGates.js";
+import { LAYER_WORDS, RESPOND_MODULE_WORDS, RESPOND_WORDS } from "./views/batch7RespondWords.js";
+import type { LayerName } from "./views/batch7RespondWords.js";
 import { linksOf } from "./views/caseMapWords.js";
 import type { Place } from "./views/caseMapWords.js";
 
@@ -54,6 +56,15 @@ export function nodesOfPlaces(places: readonly Place[], indexOf: ReadonlyMap<str
   return out;
 }
 
+/**
+ * The layers the switches offer (part 5), each only where the map has it: links only when one is drawn between two places, shapes only
+ * when a place has its own, the heat layer only when the page asks for it (after A1; the module leaves the switch out when the read
+ * drew nothing).
+ */
+export function layersOf(drawnLinks: boolean, shapes: boolean, heat: boolean): LayerName[] {
+  return (["places", "links", "shapes", "buildings", "names", "heat"] as const).filter((l) => (l === "links" ? drawnLinks : l === "shapes" ? shapes : l === "heat" ? heat : true));
+}
+
 /** Each place's links in this view, by name: the link's type and the other end's name, in the view's order. */
 function linksByPlace(input: MapPartInput, nodeAt: readonly (string | undefined)[]): string[][] {
   const out: string[][] = input.places.map(() => []);
@@ -86,6 +97,9 @@ export async function respondPart(input: MapPartInput): Promise<MapPartOutput> {
   const boundary = typeof query["boundary"] === "string" ? `&boundary=${encodeURIComponent(query["boundary"])}` : "";
   const inside = typeof query["inside"] === "string" && boundary !== "" ? `&inside=${encodeURIComponent(query["inside"])}` : "";
   const here = mapHref + boundary + inside;
+  const placed = new Set(nodeAt.filter((id): id is string => id !== undefined));
+  const drawnLinks = input.edges.some((e) => placed.has(e.source) && placed.has(e.target));
+  const layers = layersOf(drawnLinks, input.shapes.length > 0, readsOn("heat")).map((l) => ({ value: l, text: LAYER_WORDS[l], checked: true }));
   const chosen = chosenOf(query["place"], places.length);
   const index = chosen !== undefined && "index" in chosen ? chosen.index : null;
   const rows = places.map((p, i) => ({ name: p.name, href: `${here}&place=${i}`, current: i === index, index: i }));
@@ -95,7 +109,14 @@ export async function respondPart(input: MapPartInput): Promise<MapPartOutput> {
       ? undefined
       : { name: place.name, type: place.type, where: place.where, events: details[index]?.events ?? null, links: details[index]?.links ?? [], closeHref: here };
   return {
-    view: { rows, detail, problem: chosen !== undefined && "problem" in chosen ? chosen.problem : undefined, words: RESPOND_WORDS },
+    view: {
+      rows,
+      detail,
+      problem: chosen !== undefined && "problem" in chosen ? chosen.problem : undefined,
+      layers,
+      shown: RESPOND_WORDS.shown(layers.map((l) => l.text)),
+      words: RESPOND_WORDS,
+    },
     data: { places: details, chosen: index, words: RESPOND_MODULE_WORDS },
   };
 }
