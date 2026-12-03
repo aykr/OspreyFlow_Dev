@@ -35,6 +35,7 @@ import { MemorySessionStore } from "../../server/sessionStore.js";
 import { planBearing } from "@ospreyflow/glass-shared";
 
 import { CORNERS, SITE_WORDS, bearingSentence } from "../../server/views/sitePlansWords.js";
+import { SITE_LIST_WORDS } from "../../server/views/batch6SitesWords.js";
 import { testClock } from "../support/clock.js";
 import { cookieFrom, csrfFromPage, request } from "../support/http.js";
 import { noSessionEvents } from "../support/noSessionEvents.js";
@@ -185,7 +186,8 @@ describe("site plans (scenario MP, GG5e1)", () => {
 
   it("MP49: the upload offers the scheme's markings; none chosen, one not in the scheme, or one above the clearance is said in words", async () => {
     const w = await world({ listRoute: true, readers: [{ clearance: "OFFICIAL" }] });
-    const list = await request(w.app).get(`/cases/sites?case=${CASE}`).set("Cookie", w.cookies[0] as string);
+    // The upload is on its own page since 0.7.5 batch 6 (slice S2, `&add=1`), the list's main action.
+    const list = await request(w.app).get(`/cases/sites?case=${CASE}&add=1`).set("Cookie", w.cookies[0] as string);
     for (const m of CLASSIFICATIONS) expect(list.text).toContain(`name="marking" type="radio" value="${m}"`);
     const none = await upload(w, pngOf(800, 600), "yard.png", 0, true, null);
     expect(none.status).toBe(422);
@@ -222,7 +224,7 @@ describe("site plans (scenario MP, GG5e1)", () => {
 
   it("MP49: a reader whose markings cannot be read is not offered the upload, in words", async () => {
     const w = await world({ listRoute: true, answers: { "GET /v1/handling-scheme": { status: 503, body: {} } } });
-    const list = await request(w.app).get(`/cases/sites?case=${CASE}`).set("Cookie", w.cookies[0] as string);
+    const list = await request(w.app).get(`/cases/sites?case=${CASE}&add=1`).set("Cookie", w.cookies[0] as string);
     expect(mainText(list.text)).toContain(SITE_WORDS.markingsFailed);
     expect(list.text).not.toContain('data-site="upload"');
   });
@@ -329,7 +331,8 @@ describe("site plans (scenario MP, GG5e1)", () => {
     expect(res.text).toMatch(/<img [^>]*src="\/v1\/investigations\/c-yard\/sites\/site-yard\/image"/);
     const svg = /<svg[^>]*id="site-plan-grid"[\s\S]*?<\/svg>/.exec(res.text)?.[0] ?? "";
     expect((svg.match(/<line /g) ?? []).length).toBe(4 + 1 + 5 + 1);
-    const rows = [...(/<table[^>]*id="site-plan-points"[\s\S]*?<\/table>/.exec(res.text)?.[0] ?? "").matchAll(/<tr><th scope="row"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
+    // The pack's table takes no id since 0.7.5 batch 6 (slice S4): a wrapper carries it.
+    const rows = [...(/id="site-plan-points"[\s\S]*?<\/table>/.exec(res.text)?.[0] ?? "").matchAll(/<tr\b[^>]*>\s*<th scope="row"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
     expect(rows).toEqual(CORNERS.map((c) => SITE_WORDS.cornerName[c]));
     // The picture is read through the forwarder, as the person.
     const image = await getAs(w, "/v1/investigations/c-yard/sites/site-yard/image");
@@ -393,11 +396,11 @@ describe("site plans (scenario MP, GG5e1)", () => {
     const without = await world();
     const res = await getAs(without, `/cases/sites?case=${CASE}`);
     expect(res.status).toBe(200);
-    expect(mainText(res.text)).toContain(SITE_WORDS.listUnavailable);
+    expect(mainText(res.text)).toContain(SITE_LIST_WORDS.unavailable);
     expect(mainText(res.text)).not.toContain(SITE_WORDS.noSites);
     const withRoute = await world({ listRoute: true });
     const listed = await getAs(withRoute, `/cases/sites?case=${CASE}`);
-    const links = [...listed.text.matchAll(/<a href="(\/cases\/sites\?case=c-yard&amp;site=[^"]+)">([^<]+)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2]]);
+    const links = [...listed.text.matchAll(/<a href="(\/cases\/sites\?case=c-yard&amp;site=[^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [unescape(m[1] as string), m[2]]);
     expect(links).toEqual([[`/cases/sites?case=${CASE}&site=site-yard`, "North yard"]]);
     expect(listed.text).not.toContain("site-elsewhere");
     expect(listed.text).not.toContain("site-other-case");

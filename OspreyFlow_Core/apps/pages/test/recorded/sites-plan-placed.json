@@ -1,0 +1,91 @@
+{
+  "about": "Batch 6: a site plan with its four points and no grid yet, read by a reader who may edit the graph: the turn buttons and the grid form are drawn. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate",
+          "edit_graph"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-harbour/sites/site-north",
+      "status": 200,
+      "body": {
+        "id": "site-north",
+        "investigation_id": "c-harbour",
+        "owning_unit": "unit-1",
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by": "acct-reader",
+        "label": "North depot yard",
+        "image_object_key": "sites/site-north",
+        "image_width_px": 800,
+        "image_height_px": 600,
+        "control_points": [
+          {
+            "px": 0,
+            "py": 0,
+            "lon": -1.15,
+            "lat": 51.44
+          },
+          {
+            "px": 800,
+            "py": 0,
+            "lon": -1.13,
+            "lat": 51.44
+          },
+          {
+            "px": 800,
+            "py": 600,
+            "lon": -1.13,
+            "lat": 51.42
+          },
+          {
+            "px": 0,
+            "py": 600,
+            "lon": -1.15,
+            "lat": 51.42
+          }
+        ],
+        "grid_rows": null,
+        "grid_cols": null,
+        "marking": "OFFICIAL"
+      }
+    },
+    {
+      "request": "GET /v1/map/providers",
+      "status": 200,
+      "body": {
+        "default": "synthetic-local",
+        "providers": [
+          {
+            "id": "synthetic-local",
+            "label": "Synthetic basemap",
+            "kind": "vector",
+            "style": null,
+            "attribution": "Synthetic tiles",
+            "licence_id": "synthetic",
+            "licence_note": null,
+            "client_scope": "open",
+            "source": "/v1/map/local-source/synthetic-local"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{#- Site plans (slice GG5e1; scenario MP49 to MP65), drawn on the server and complete without a script: the case's list and the upload; one
+    plan's picture with its grid drawn over it as lines (`site-plan-grid`, an SVG in the picture's own pixels) and the table of its four
+    points; the points' four steps and the grid as plain forms, for a reader holding `edit_graph`. With scripts on, the map module
+    (`modules/map/site-plan.page.ts`) shows the map region and draws the picture at its four points over the basemap. The words are
+    `server/views/sitePlansWords.ts`'s.
+    0.7.5 batch 6 (slice S4): moved to `views/` on the design-system pack's named components, with no design system's class of its own;
+    REQ-002: each form's own action is its one green button, and the map's turn and tilt buttons are grey. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/inset.njk" import inset %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% block content %}
+{% if view.kind == "list" %}
+{% set lw = view.listWords %}
+<h1>{{ words.listTitle }}</h1>
+{#- A refusal for want of a right (0.7.5 batch 6, slice S1; REQ-044): which right, and what to do. -#}
+{% if view.refused %}{{ problem({ happened: view.refused.happened, todo: view.refused.todo, next: { text: words.toCase, href: view.toCase } }) }}
+{% else %}
+<p>{{ words.listLede }}</p>
+{% if view.addHref %}{{ button({ text: lw.add, href: view.addHref }) }}{% endif %}
+{% if view.says %}<p>{{ view.says }}</p>{% endif %}
+{#- The list, to the A11 route's answer (slice S1): each plan's name a link to it, its marking, whether it is on the map, its grid. -#}
+{% if view.sites and view.sites.length %}{% set rows = [] %}{% for s in view.sites %}{% set nameCell %}<a href="{{ s.href }}">{{ s.label }}</a>{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: s.marking }, { text: s.onMap }, { text: s.grid }]), rows) %}{% endfor %}
+<div id="site-plans">{{ table({ caption: lw.caption, head: [{ text: lw.headers.name }, { text: lw.headers.marking }, { text: lw.headers.map }, { text: lw.headers.grid }], rows: rows, firstCellIsHeader: true }) }}</div>{% endif %}
+{% if view.needsEdit %}<p>{{ view.needsEdit }}</p>{% endif %}
+<p><a href="{{ view.toMap }}">{{ lw.toMap }}</a></p>
+{% endif %}
+{#- The upload moved to its own page, `&add=1` (0.7.5 batch 6, slice S2): the list's main action, "Add a site plan", goes there. -#}
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "site" %}
+<h1>{{ words.title(view.label) }}</h1>
+{% if view.nextStep %}<p id="site-next-step"><strong>{{ view.nextStep }}</strong></p>{% endif %}
+{% if view.said %}{{ inset({ text: view.said }) }}{% endif %}
+{% if view.points %}<div class="site-plan__map" id="site-plan-map" hidden>
+<p class="site-plan__status" id="site-plan-status">{{ words.drawing }}</p>
+<div class="site-plan__turn" role="group" aria-label="{{ words.turnGroup }}">
+{% if not view.mirrored %}{{ button({ text: words.turnToPlan, type: "button", kind: "secondary", attributes: { "data-turn": "plan" } }) }}
+{% endif %}{{ button({ text: words.northUp, type: "button", kind: "secondary", attributes: { "data-turn": "north" } }) }}
+{{ button({ text: words.turnLeft, type: "button", kind: "secondary", attributes: { "data-turn": "left" } }) }}
+{{ button({ text: words.turnRight, type: "button", kind: "secondary", attributes: { "data-turn": "right" } }) }}
+{{ button({ text: words.tilt30, type: "button", kind: "secondary", attributes: { "data-tilt": "30" } }) }}
+{{ button({ text: words.tilt60, type: "button", kind: "secondary", attributes: { "data-tilt": "60" } }) }}
+{{ button({ text: words.flat, type: "button", kind: "secondary", attributes: { "data-tilt": "0" } }) }}
+</div>
+<div id="site-map" role="region" aria-label="{{ words.mapLabel }}"></div>
+</div>{% endif %}
+{% if view.bearingSays %}<p>{{ view.bearingSays }}</p>{% endif %}
+{% if view.mirrored %}{{ inset({ text: words.mirrored }) }}{% endif %}
+{% if view.badTurn %}{{ inset({ text: words.badTurn }) }}{% endif %}
+<figure class="site-plan__picture">
+{#- The picture as uploaded; then, once a grid is drawn, the same picture with the grid's lines over it, in one SVG (its own pixels, no
+    stylesheet needed to lay one over the other; the lines take the text's colour, `currentColor`, so no colour is written here). -#}
+<img src="{{ view.image }}" alt="{{ words.pictureAlt(view.label) }}" width="{{ view.width }}" height="{{ view.height }}">
+{% if view.lines.length %}<svg id="site-plan-grid" class="site-plan__grid" viewBox="0 0 {{ view.width }} {{ view.height }}" width="{{ view.width }}" height="{{ view.height }}" role="img" aria-label="{{ words.gridLabel }}"><image href="{{ view.image }}" x="0" y="0" width="{{ view.width }}" height="{{ view.height }}" />{% for l in view.lines %}<line x1="{{ l.x1 }}" y1="{{ l.y1 }}" x2="{{ l.x2 }}" y2="{{ l.y2 }}" stroke="currentColor" stroke-width="2" />{% endfor %}</svg>{% endif %}
+</figure>
+{% if view.points %}{% set rows = [] %}{% for p in view.points %}{% set rows = (rows.push([{ text: p.corner }, { text: p.px, numeric: true }, { text: p.py, numeric: true }, { text: p.where }]), rows) %}{% endfor %}
+<div id="site-plan-points">{{ table({ caption: words.pointsCaption, head: [{ text: words.pointsHeaders.corner }, { text: words.pointsHeaders.across, numeric: true }, { text: words.pointsHeaders.down, numeric: true }, { text: words.pointsHeaders.where }], rows: rows, firstCellIsHeader: true }) }}</div>{% else %}<p>{{ words.notCalibrated }}</p>{% endif %}
+{% if view.offerPoints %}<h2>{{ words.pointsHeading }}</h2>
+<form method="post" action="/cases/sites">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="site" value="{{ view.siteId }}">
+<input type="hidden" name="action" value="point">
+<input type="hidden" name="step" value="{{ view.step }}">
+{% for c in view.carried %}<input type="hidden" name="{{ c.name }}" value="{{ c.value }}">
+{% endfor %}<fieldset><legend>{{ view.stepTitle }}</legend>
+{% if view.stepProblem %}<div role="alert"><p>{{ view.stepProblem }}</p></div>{% endif %}
+<p>{{ words.pickHint }}</p>
+{#- 0.7.5 batch 6 (slice S4): the picture button that read a click's pixel (`<input type="image">`) is gone: the pack seam allows no
+    raw control in `views/`, and the pack has no image-button component yet (asked of the conductor in batch 6's report). The corner's
+    pixel is typed, as by keyboard; `pixelOf` still reads `pick.x`/`pick.y` should a component bring the button back. -#}
+{{ textField({ id: "site-px", name: "px", label: words.pixelX, numeric: true, width: "short" }) }}
+{{ textField({ id: "site-py", name: "py", label: words.pixelY, numeric: true, width: "short" }) }}
+{{ textField({ id: "site-where", name: "where", label: words.where, hint: words.whereHint, width: "medium" }) }}
+</fieldset>
+{{ button({ text: words.next if view.step < 4 else words.save, attributes: { "data-site": "point" } }) }}
+</form>
+{% endif %}
+{% if view.gridProblem and not view.offerGrid %}<div role="alert"><p>{{ view.gridProblem }}</p></div>{% endif %}
+{% if view.mayEdit and not view.points %}<p>{{ words.needsPoints }}</p>{% endif %}
+{% if view.offerGrid %}<h2>{{ words.gridHeading }}</h2>
+{% if view.gridProblem %}<div role="alert"><p>{{ view.gridProblem }}</p></div>{% endif %}
+<form method="post" action="/cases/sites">
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="site" value="{{ view.siteId }}">
+<input type="hidden" name="action" value="grid">
+{{ textField({ id: "site-rows", name: "rows", label: words.rows, value: "10", numeric: true, width: "short" }) }}
+{{ textField({ id: "site-cols", name: "cols", label: words.cols, value: "10", numeric: true, width: "short" }) }}
+{{ button({ text: words.draw, attributes: { "data-site": "grid" } }) }}
+</form>{% endif %}
+<p><a href="{{ view.toList }}">{{ words.toList }}</a></p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.changeFailed }}</h1>
+<div role="alert"><p>{{ ended }}</p></div>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<h1>{{ view.says }}</h1>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}
+{% block page_data %}{% if draws %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block scripts %}{% if draws %}{% set map = assetIfBuilt('modules/map/site-plan.page.ts') %}{% if map %}<script type="module" src="{{ map }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}{% endblock %}

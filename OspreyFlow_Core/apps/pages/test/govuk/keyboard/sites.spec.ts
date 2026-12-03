@@ -35,6 +35,10 @@ test.describe("the site plans by keyboard", () => {
       assets,
       async ({ base, calls }) => {
         await openSites(page, base, LIST_PATH);
+        // Since 0.7.5 batch 6 (slice S2) the upload is its own page, the list's main action: reached by Tab and Enter from the list.
+        await tabTo(page, 'a[href$="&add=1"]');
+        await page.keyboard.press("Enter");
+        await expect(page).toHaveURL(/add=1/);
         await tabTo(page, 'input[name="label"]');
         await page.keyboard.type("Keyboard yard");
         await tabTo(page, 'input[name="marking"]');

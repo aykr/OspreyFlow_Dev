@@ -116,7 +116,7 @@ const dataOf = (html: string): Record<string, unknown> => JSON.parse(/<script ty
 /** The links table's rows: from, to, the link and whether it is on the map. */
 function linkRows(html: string): string[][] {
   const table = /<table\b[^>]*>\s*<caption[^>]*>Links between places<\/caption>([\s\S]*?)<\/table>/.exec(mainOf(html))?.[1] ?? "";
-  return [...table.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].slice(1).map((m) => [...(m[1] as string).matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1] as string)));
+  return [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].slice(1).map((m) => [...(m[1] as string).matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1] as string)));
 }
 
 describe("the graph over the case map (scenario MP)", () => {

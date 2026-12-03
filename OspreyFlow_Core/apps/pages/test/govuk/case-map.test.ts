@@ -246,10 +246,11 @@ const mainOf = (html: string): string => /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(
 const mainText = (html: string): string => unescape(textOf(mainOf(html)));
 const dataBlockOf = (html: string): string => /<script type="application\/json" id="page-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
 const TABLE = "case-map-places";
+/** The rows of the table the element `id` holds (0.7.5 batch 6, slice M5: the pack's table takes no id, so a wrapper carries it). */
 function tableRows(html: string): string[][] {
-  const table = new RegExp(`<table\\b[^>]*id="${TABLE}"[^>]*>([\\s\\S]*?)</table>`).exec(strip(html))?.[1];
+  const table = new RegExp(`id="${TABLE}"[^>]*>\\s*<table\\b[^>]*>([\\s\\S]*?)</table>`).exec(strip(html))?.[1];
   if (table === undefined) return [];
-  const body = /<tbody>([\s\S]*?)<\/tbody>/.exec(table)?.[1] ?? "";
+  const body = /<tbody\b[^>]*>([\s\S]*?)<\/tbody>/.exec(table)?.[1] ?? "";
   return [...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((row) => [...(row[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map((cell) => unescape(textOf(cell[1] as string))));
 }
 
@@ -467,7 +468,8 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
       expect(w.conduit.calls, path).toHaveLength(1);
       for (const word of [NOT_FOUND_CASE.error, NOT_FOUND_VIEW.error]) expect(res.text).not.toContain(word);
     }
-    for (const path of [PATH, `${PATH}?case=${CASE}`, `${PATH}?view=v-depots`, `${PATH}?case=&view=v-depots`, `${PATH}?case=..&view=v-depots`, `${PATH}?case=${CASE}&view=v-depots&view=v-none`, `${PATH}?case=${CASE}&view=v-depots%2Fshare`]) {
+    // A case and no view is no longer a 404: it chooses one of the case's views (0.7.5 batch 6, slice M1; `test/batch6/map-choose.test.ts`).
+    for (const path of [PATH, `${PATH}?view=v-depots`, `${PATH}?case=&view=v-depots`, `${PATH}?case=..&view=v-depots`, `${PATH}?case=${CASE}&view=v-depots&view=v-none`, `${PATH}?case=${CASE}&view=v-depots%2Fshare`]) {
       w.conduit.calls.splice(0);
       const res = await getAs(w, path);
       expect(res.status, path).toBe(404);

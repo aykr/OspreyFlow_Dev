@@ -1,0 +1,34 @@
+{
+  "about": "Batch 6, the case's site plans before A11: the Conduit has no GET on the sites path, so it answers 405. Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "investigate",
+          "edit_graph"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-harbour/sites",
+      "status": 405,
+      "body": {
+        "detail": "Method Not Allowed"
+      }
+    }
+  ]
+}

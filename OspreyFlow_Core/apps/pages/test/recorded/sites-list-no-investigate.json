@@ -1,0 +1,34 @@
+{
+  "about": "Batch 6, the case's site plans: a reader without the right to investigate (the route's right, checked before the case). Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/c-harbour/sites",
+      "status": 403,
+      "body": {
+        "detail": {
+          "error": "right_required",
+          "right": "investigate"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{#- Adding a site plan: the upload-and-calibrate page (0.7.5 batch 6, slice S2; `/cases/sites?case=…&add=1`), on the pack's components.
+    The three steps are named, the first marked current; then the upload form, whose one main action is "Upload and continue". The
+    anti-forgery token is the form's first part (`upload.ts` reads it before anything else). A problem with what was sent is said in an
+    error summary above the heading, each linked to its field, and at the field (REQ-008). A reader without the right to edit the graph
+    is told which right, with no form (REQ-044). The upload opens the new plan at step 2, where its four corners are placed. The words
+    are `server/views/batch6SitesWords.ts`'s and `server/views/sitePlansWords.ts`'s. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/fileUpload.njk" import fileUpload %}
+{% from "ui/problem.njk" import problem %}
+{% from "ui/radios.njk" import radios %}
+{% from "ui/textField.njk" import textField %}
+{% block content %}
+{% if view.errors and view.errors.length %}<div tabindex="-1" autofocus>{{ errorSummary({ errors: view.errors }) }}</div>{% endif %}
+<h1>{{ addWords.title }}</h1>
+{% if view.refused %}{{ problem({ happened: view.refused.happened, todo: view.refused.todo, next: { text: addWords.toList, href: view.toList } }) }}
+{% else %}
+<p>{{ addWords.lede }}</p>
+<h2 id="site-add-steps-heading">{{ addWords.stepsHeading }}</h2>
+<ol id="site-add-steps" aria-labelledby="site-add-steps-heading">
+{% for step in addWords.steps %}<li{% if loop.first %} aria-current="step"{% endif %}>{% if loop.first %}<strong>{{ step }}</strong>{% else %}{{ step }}{% endif %}</li>
+{% endfor %}</ol>
+{% if view.markingsFailed %}<div role="alert"><p>{{ words.markingsFailed }}</p></div>
+{% else %}
+<form method="post" action="/cases/sites" enctype="multipart/form-data" novalidate>
+<input type="hidden" name="_csrf" value="{{ csrfToken }}">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+{{ textField({ id: "site-label", name: "label", label: words.labelField, value: view.typed.label, error: view.fieldErrors.label or false }) }}
+{% set items = [] %}{% for m in view.markings %}{% set items = (items.push({ value: m, text: m, checked: m == view.typed.marking }), items) %}{% endfor %}
+{{ radios({ id: "site-marking", name: "marking", legend: words.markingField, items: items, error: view.fieldErrors.marking or false }) }}
+{{ fileUpload({ id: "site-image", name: "image", label: words.fileField, error: view.fieldErrors.image or false }) }}
+{{ button({ text: addWords.upload, attributes: { "data-site": "upload" } }) }}
+</form>
+{% endif %}
+{% endif %}
+<p><a href="{{ view.toList }}">{{ addWords.toList }}</a></p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+{% endblock %}

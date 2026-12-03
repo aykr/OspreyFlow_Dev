@@ -68,7 +68,7 @@ export const SITE_WORDS = {
   notCalibrated: "This plan has no points yet, so it is not on the map.",
   pointsHeading: "Place the four points",
   pointStep: (n: number, corner: Corner): string => `Point ${n} of 4: the plan's ${SITE_WORDS.cornerName[corner].toLowerCase()} corner`,
-  pickHint: "Choose the corner on the picture, or type its pixel below.",
+  pickHint: "Find the corner on the picture above, then type its pixel below: across from the left, down from the top.",
   pixelX: "Across, in pixels from the left",
   pixelY: "Down, in pixels from the top",
   where: "Where it is on the map: latitude, longitude",

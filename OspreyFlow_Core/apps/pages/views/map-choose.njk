@@ -1,0 +1,18 @@
+{#- The map with a case and no view (0.7.5 batch 6, slice M1): the case's saved views, each a link to its own map, or, for a case with
+    none, that there is none and what to do (REQ-040). Drawn on the server, whole without a script, on the pack's components. The words
+    are `server/views/batch6MapWords.ts`'s. No view's id is in the page's words: it travels in a link's address alone. -#}
+{% extends "layout.njk" %}
+{% from "ui/emptyState.njk" import emptyState %}
+{% block content %}
+<h1>{{ words.title }}</h1>
+<p>{{ words.lede }}</p>
+{% if view.rows.length %}
+<h2 id="map-choose-views">{{ words.listHeading }}</h2>
+<ul aria-labelledby="map-choose-views">
+{% for row in view.rows %}<li><a href="{{ row.href }}">{{ row.name }}</a> ({{ row.who }})</li>
+{% endfor %}</ul>
+{% else %}
+{{ emptyState({ text: words.noView, next: { text: words.noneNext, href: view.toCase } }) }}
+{% endif %}
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+{% endblock %}

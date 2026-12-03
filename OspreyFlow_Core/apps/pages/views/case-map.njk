@@ -1,0 +1,168 @@
+{#- A saved view's places on a case map, read-only (slice GG5b2; scenario MP's case-map rows), drawn on the server and complete without a
+    script: the places as a table, with a caption, column headers (th, scope col) and a row header for each place, in the route's order,
+    each place's position in words. With scripts on, the map module (`modules/map/case-map.page.ts`) shows the map region, which stays
+    hidden without it, and draws the same places over the basemap. The keyboard reaches the skip link ("Skip to the table of places"),
+    the map's zoom buttons, the map and the ways on, in that order. No form; nothing writes. The words are
+    `server/views/caseMapWords.ts`'s.
+    The graph over the map (slice GG5f): the view's links between two places drawn over the same map by the module, every link listed in
+    the links table below the places, whole without a script, with a link to the view's Matrix. With the graph drawn, the map stays north
+    up and flat, and says so; on the focused map ] and [ step from place to place, and the live line says each one's name.
+    0.7.5 batch 6 (slice M5): moved to `views/` on the design-system pack's named components, with no design system's class of its own;
+    REQ-002's reading: "Draw boundary" is the page's one main (green) button, every other button is grey. -#}
+{% extends "layout.njk" %}
+{% from "ui/button.njk" import button %}
+{% from "ui/errorSummary.njk" import errorSummary %}
+{% from "ui/inset.njk" import inset %}
+{% from "ui/textarea.njk" import textarea %}
+{% from "ui/table.njk" import table %}
+{% from "ui/textField.njk" import textField %}
+{% block content %}
+{% if view.kind == "map" %}
+{% set bw = view.boundaryWords %}
+{% if view.boundary.problem %}<div tabindex="-1" autofocus>{{ errorSummary({ title: bw.problemTitle, errors: [{ text: view.boundary.problem, href: "#case-map-boundary" }] }) }}</div>{% endif %}
+<h1>{{ words.title(view.name) }}</h1>
+{#- A drawn boundary (0.7.5 batch 6, slice M4, REQ-023): the count of places inside, said as the page arrives, above the map, with the
+    actions on them. -#}
+{% if view.boundary and not view.boundary.problem %}<div id="case-map-inside" role="status">
+<h2>{{ view.boundary.says }}</h2>
+{% if view.boundary.nothingInside %}<p>{{ view.boundary.nothingInside }}</p>{% else %}<p>{{ bw.insideNames }} {{ view.boundary.names }}</p>{% endif %}
+{% if view.boundary.showing %}<p>{{ view.boundary.showing }}</p>{% endif %}
+{% if view.boundary.only %}{{ button({ text: bw.showAll, href: view.boundary.showAllHref }) }}{% elif not view.boundary.nothingInside %}{{ button({ text: bw.showInside, href: view.boundary.showInsideHref }) }}{% endif %}
+{{ button({ text: bw.remove, href: view.boundary.removeHref, kind: "secondary" }) }}
+<p><a href="#case-map-boundary">{{ bw.change }}</a></p>
+</div>{% endif %}
+{#- A hotspot cell chosen (0.7.5 batch 6, slice M3, REQ-067): said as the page arrives, above the map, with the way back. -#}
+{% if view.heat.chosen %}<div role="status" id="case-map-chosen">{{ inset({ text: view.heat.chosen.says }) }}</div>
+<p><a href="{{ view.heat.chosen.allHref }}">{{ heatWords.showAll }}</a></p>{% endif %}
+<p><a href="#places-heading">{{ words.skip }}</a></p>
+<p>{{ words.lede }}</p>
+<div class="case-map" id="case-map" hidden>
+<div class="case-map__zoom" role="group" aria-label="Zoom">
+{{ button({ text: words.zoomIn, type: "button", kind: "secondary", attributes: { "data-action": "zoom-in" } }) }}
+{{ button({ text: words.zoomOut, type: "button", kind: "secondary", attributes: { "data-action": "zoom-out" } }) }}
+</div>
+<p class="case-map__status" id="case-map-status">{{ words.drawing }}</p>
+<p>{{ words.northUp }}</p>
+<p id="case-map-keys">{{ words.stepKeys }}</p>
+<div class="case-map__map" id="map" role="region" aria-label="{{ words.mapLabel }}" aria-describedby="case-map-keys"></div>
+<p class="case-map__place" id="case-map-place" aria-live="polite"></p>
+</div>
+{#- Draw a boundary (0.7.5 batch 6, slice M4, REQ-066): straight after the map, a form of corners whose one main button is "Draw
+    boundary"; whole with scripts off and by keyboard. -#}
+<form method="get" action="/cases/map" id="case-map-boundary-form" aria-labelledby="boundary-heading" novalidate>
+<h2 id="boundary-heading">{{ bw.heading }}</h2>
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="view" value="{{ view.viewId }}">
+{{ textarea({ id: "case-map-boundary", name: "boundary", label: bw.label, hint: bw.hint, value: view.boundary.typed if view.boundary else "", rows: 4, error: view.boundary.problem if view.boundary and view.boundary.problem else false }) }}
+{{ button({ text: bw.draw }) }}
+</form>
+{#- The hotspot cells and the heat layer (0.7.5 batch 6, slice M3; acceptance A2 and A3), drawn on the server and whole without a script.
+    Each cell is named by its place; no node id and no bin's id is in the page. Each bar is a link that shows its cell alone. Until the
+    analytics fix A1 is in, the page asks for neither and says so. -#}
+{% set heat = view.heat %}
+{% if heat.off %}<p id="case-map-heat-off">{{ heat.off }}</p>
+{% else %}
+<section aria-labelledby="hotspots-heading">
+<h2 id="hotspots-heading">{{ heatWords.hotspotsHeading }}</h2>
+{% if heat.badCell %}{{ inset({ text: heat.badCell }) }}{% endif %}
+{% if heat.hotspots.problem %}<div role="alert"><p>{{ heat.hotspots.problem }}</p></div>
+{% else %}
+<p>{{ heatWords.hotspotsLede }}</p>
+<p>{{ heat.hotspots.total }}</p>
+{% if heat.hotspots.rows.length %}
+<h3 id="hotspot-bars-heading">{{ heatWords.barsHeading }}</h3>
+<svg class="timeline-chart" id="case-map-hotspot-bars" aria-labelledby="hotspot-bars-heading" viewBox="0 0 720 {{ heat.hotspots.height }}">
+{% for r in heat.hotspots.rows %}<a href="{{ r.href }}"{% if r.current %} aria-current="true"{% endif %}><rect class="timeline-chart__bar" x="0" y="{{ r.y }}" width="{{ r.width * 6 }}" height="20"></rect><text class="timeline-chart__axis" x="{{ r.width * 6 + 8 }}" y="{{ r.y + 15 }}">{{ r.bar }}</text></a>
+{% endfor %}</svg>
+{% set rows = [] %}{% for r in heat.hotspots.rows %}{% set placeCell %}{% if r.current %}<strong aria-current="true">{{ r.name }}</strong> ({{ heatWords.shown }}){% else %}<a href="{{ r.href }}">{{ r.name }}</a>{% endif %}{% endset %}{% set rows = (rows.push([{ html: placeCell }, { text: r.count, numeric: true }, { text: r.share, numeric: true }]), rows) %}{% endfor %}
+<div id="case-map-hotspots">{{ table({ caption: heatWords.hotspotsCaption, head: [{ text: heatWords.hotspotHeaders.place }, { text: heatWords.hotspotHeaders.events, numeric: true }, { text: heatWords.hotspotHeaders.share, numeric: true }], rows: rows, firstCellIsHeader: true }) }}</div>
+{% else %}<p>{{ heat.hotspots.empty }}</p>{% endif %}
+{% if heat.hotspots.elsewhere %}<p>{{ heat.hotspots.elsewhere }}</p>{% endif %}
+{% endif %}
+</section>
+<section aria-labelledby="heat-heading">
+<h2 id="heat-heading">{{ heatWords.heatHeading }}</h2>
+{% if heat.heat.problem %}<div role="alert"><p>{{ heat.heat.problem }}</p></div>
+{% elif heat.heat.rows.length %}<p>{{ heatWords.heatLede }}</p>
+{% set rows = [] %}{% for r in heat.heat.rows %}{% set rows = (rows.push([{ text: r.where }, { text: r.count, numeric: true }]), rows) %}{% endfor %}
+<div id="case-map-heat">{{ table({ caption: heatWords.heatCaption, head: [{ text: heatWords.heatHeaders.where }, { text: heatWords.heatHeaders.events, numeric: true }], rows: rows, firstCellIsHeader: true }) }}</div>
+{% else %}<p>{{ heatWords.noHeat }}</p>{% endif %}
+</section>
+{% endif %}
+<section class="case-map__places" aria-labelledby="places-heading">
+<h2 id="places-heading" tabindex="-1">{{ words.tableHeading }}</h2>
+{% if view.places.length %}{% set rows = [] %}{% for p in view.places %}{% set rows = (rows.push([{ text: p.name }, { text: p.type }, { text: p.where }]), rows) %}{% endfor %}
+<div id="case-map-places">{{ table({ caption: view.caption, head: [{ text: words.headers.name }, { text: words.headers.type }, { text: words.headers.where }], rows: rows, firstCellIsHeader: true }) }}</div>
+{% else %}<p>{{ words.noPlaces }}</p>
+{% endif %}</section>
+{#- The links between places (slice GG5f): every link of the view, drawn on the server; a link with an end that has no map position is
+    listed and said, never dropped (rule 2). -#}
+<section class="case-map__links" aria-labelledby="links-heading">
+<h2 id="links-heading">{{ words.linksHeading }}</h2>
+{% if view.links.length %}{% set rows = [] %}{% for l in view.links %}{% set rows = (rows.push([{ text: l.from }, { text: l.to }, { text: l.link }, { text: l.onMap }]), rows) %}{% endfor %}
+<div id="case-map-links">{{ table({ caption: words.linksCaption, head: [{ text: words.linkHeaders.from }, { text: words.linkHeaders.to }, { text: words.linkHeaders.link }, { text: words.linkHeaders.onMap }], rows: rows, firstCellIsHeader: true }) }}</div>
+{% else %}<p>{{ words.noLinks }}</p>
+{% endif %}<p><a href="{{ view.toMatrix }}">{{ words.toMatrix }}</a></p>
+</section>
+{#- The place search and the case's gazetteers (slice GG5d1): plain forms, whole with scripts off. -#}
+<section class="case-map__find" aria-labelledby="find-heading">
+<h2 id="find-heading">{{ placesWords.heading }}</h2>
+{% if view.centredOn %}{{ inset({ text: view.centredOn }) }}{% endif %}
+{% if view.badAt %}{{ inset({ text: view.badAt }) }}{% endif %}
+<form method="get" action="/cases/map">
+<input type="hidden" name="case" value="{{ view.caseId }}">
+<input type="hidden" name="view" value="{{ view.viewId }}">
+{{ textField({ id: "case-map-find", name: "find", label: placesWords.label, hint: placesWords.hint, value: view.search.find, error: view.search.searchProblem or false }) }}
+{{ button({ text: placesWords.button, kind: "secondary" }) }}
+</form>
+{% if view.search.found %}<p>{{ view.search.found.says }}</p>
+{% if view.search.found.places.length %}{% set rows = [] %}{% for p in view.search.found.places %}{% set showCell %}<a href="{{ p.href }}">{{ placesWords.show }}<span class="visually-hidden">: {{ p.name }}</span></a>{% endset %}{% set rows = (rows.push([{ text: p.name }, { text: p.where }, { html: showCell }]), rows) %}{% endfor %}
+<div id="case-map-found">{{ table({ caption: placesWords.caption, head: [{ text: placesWords.headers.name }, { text: placesWords.headers.where }, { text: placesWords.headers.show }], rows: rows, firstCellIsHeader: true }) }}</div>{% endif %}
+{% if view.search.found.more %}<p>{{ placesWords.more }}</p>{% endif %}
+{% endif %}</section>
+<section class="case-map__gazetteers" aria-labelledby="gazetteers-heading">
+<h2 id="gazetteers-heading">{{ placesWords.gazetteersHeading }}</h2>
+{% if view.said %}<div{% if view.said.refused %} role="alert"{% endif %}>{{ inset({ text: view.said.said }) }}</div>{% endif %}
+{% if view.search.gazetteersProblem %}<p>{{ view.search.gazetteersProblem }}</p>
+{% elif view.search.gazetteersEmpty %}<p>{{ view.search.gazetteersEmpty }}</p>
+{% elif view.search.gazetteers %}<p>{{ placesWords.gazetteersHint }}</p>
+{% set head = [{ text: placesWords.gazetteerHeaders.name }, { text: placesWords.gazetteerHeaders.state }] %}{% if view.search.mayChange %}{% set head = (head.push({ text: placesWords.gazetteerHeaders.change }), head) %}{% endif %}
+{% set rows = [] %}{% for g in view.search.gazetteers %}{% set row = [{ text: g.name }, { text: placesWords.added if g.added else placesWords.notAdded }] %}{% if view.search.mayChange %}{% set act = "remove" if g.added else "add" %}{% set actWords = placesWords.remove if g.added else placesWords.add %}{% set changeCell %}<form method="post" action="/cases/map"><input type="hidden" name="_csrf" value="{{ csrfToken }}"><input type="hidden" name="case" value="{{ view.caseId }}"><input type="hidden" name="view" value="{{ view.viewId }}"><input type="hidden" name="action" value="{{ act }}"><input type="hidden" name="dataset" value="{{ view.search.datasetId }}"><input type="hidden" name="gazetteer" value="{{ g.datasetId }}">{{ button({ text: actWords, kind: "secondary", attributes: { "data-gazetteer": act, "aria-label": actWords + ": " + g.name } }) }}</form>{% endset %}{% set row = (row.push({ html: changeCell }), row) %}{% endif %}{% set rows = (rows.push(row), rows) %}{% endfor %}
+<div id="case-map-gazetteers">{{ table({ head: head, rows: rows, firstCellIsHeader: true }) }}</div>
+{% endif %}</section>
+<p><a href="{{ view.toView }}">{{ words.toView }}</a></p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "too-large" %}
+<h1>{{ viewWords.tooLargeTitle }}</h1>
+<p>{{ view.says }}</p>
+<h2>{{ viewWords.whatYouCanDo }}</h2>
+<ul>
+{% for option in view.options %}<li>{{ option }}</li>
+{% endfor %}</ul>
+<p>{{ viewWords.noPageYet }}</p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "cannot-place" %}
+<h1>{{ words.cannotPlaceTitle }}</h1>
+<div role="alert"><p>{{ words.cannotPlace }}</p><p>{{ words.cannotPlaceTodo }}</p></div>
+<p><a href="{{ view.toView }}">{{ words.toView }}</a></p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% elif view.kind == "change-failed" %}
+<h1>{{ placesWords.changeFailed }}</h1>
+<p><a href="{{ view.toView }}">{{ words.toMap }}</a></p>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+{% elif view.kind == "ended" %}
+<h1>{{ words.unreadable }}</h1>
+<div role="alert"><p>{{ ended }}</p></div>
+<p><a href="/">{{ words.back }}</a></p>
+{% else %}
+<h1>{{ words.unreadableTitle }}</h1>
+<div role="alert"><p>{{ words.unreadable }}</p></div>
+<p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
+<p><a href="/">{{ words.back }}</a></p>
+{% endif %}
+{% endblock %}
+{% block page_data %}{% if draws %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block scripts %}{% if draws %}{% set map = assetIfBuilt('modules/map/case-map.page.ts') %}{% if map %}<script type="module" src="{{ map }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}{% endblock %}
