@@ -14,11 +14,13 @@
 //  - a row of the table not moving the map to its place and opening its detail in place (no reload)           -> RS4
 //  - pressing a place on the map not opening its detail or marking its row                                    -> RS5
 //  - a page arriving with `place` not centring the map on it or showing its detail beside the map             -> RS6
+//  - crowded places not grouped; a grouped place not counted as drawn; a group's press not splitting it         -> RS8
 //  - a layer switch that reloads, does not change the map at once, or is not said; 3D bringing back a layer
 //    switched off                                                                                              -> RS7
 //    (shown red on 3 December with the switches not applied again after 3D: buildings reported drawn)
 import { expect, test } from "@playwright/test";
 import { ringLinks } from "../caseMapGraphWorld.js";
+import type { Item } from "../savedViewConduit.js";
 import type { Page } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
@@ -218,6 +220,33 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
       await centredOn(page, depot(6));
       await expect(page.locator(DETAIL_HEADING)).toHaveText("Depot G");
       await expect(page.locator(MARKED)).toHaveText(["Depot G"]);
+    });
+  });
+
+  test("RS8: places close together are grouped with their count, still counted as drawn; pressing the group zooms in and splits it", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    // Four synthetic yards about 40 m apart, near the middle of the ring: one group at the fitted zoom.
+    const yards: Item[] = Array.from({ length: 4 }, (_, i) => ({ id: "b7-yard-" + i, type: "Location", properties: { name: "Close yard " + (i + 1), geometry_ref: "b7-g-yard-" + i }, marking: "OFFICIAL" }));
+    await withCaseMap(assets, async ({ base, options }) => {
+      options.items.push(...yards);
+      options.geometries.push(...yards.map((_, i) => ({ geometry_ref: "b7-g-yard-" + i, lat: 51.43025 + 0.0004 * (i % 2), lon: -1.14905 + 0.0006 * Math.floor(i / 2), marking: "OFFICIAL" as const })));
+      options.views[0]?.items.push(...yards.map((y) => y.id));
+      await drawn(page, base);
+      expect(await attr(page, "data-drawn-places")).toBe("16");
+      expect(await attr(page, "data-grouped-places")).toBe("4");
+      // The group is at the middle of the ring: bring the map there by keyboard (the thirteenth place is the first yard).
+      await focusMap(page);
+      for (let i = 0; i < 13; i += 1) await page.keyboard.press("]");
+      await centredOn(page, { lng: -1.14905, lat: 51.43025 });
+      const zoom = await num(page, "data-zoom");
+      // The group's own card, in words, under the pointer's neighbour.
+      const at = await middle(page);
+      await page.mouse.move(at.x + 10, at.y - 6);
+      await expect(page.locator(CARD)).toContainText(/4 places close together/);
+      await page.mouse.click(at.x + 10, at.y - 6);
+      await expect.poll(async () => num(page, "data-zoom")).toBeGreaterThan(zoom + 0.5);
+      await expect.poll(async () => attr(page, "data-grouped-places")).toBe("0");
+      expect(await attr(page, "data-drawn-places")).not.toBe("0");
     });
   });
 

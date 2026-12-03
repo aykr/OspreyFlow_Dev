@@ -22,6 +22,9 @@ export const SHAPES_SOURCE = "case-shapes";
 export const SHAPES_LAYER = "case-shapes";
 export const SHAPES_EDGE_LAYER = "case-shapes-edge";
 export const SHAPES_3D_LAYER = "case-shapes-3d";
+/** Crowded places grouped (batch 7, piece 3): a group's circle and its count, drawn from the places source's own clusters. */
+export const CLUSTERS_LAYER = "case-place-groups";
+export const CLUSTER_COUNT_LAYER = "case-place-group-counts";
 /** The place symbols' icon prefix; an icon's id is `place:<shape>:<colour token>`. */
 const ICON_PREFIX = "place:";
 /** The shapes the module can draw; any other shape the ontology names is drawn as a circle. */
@@ -40,6 +43,11 @@ export interface LayerData {
   places: readonly LayerPlace[];
   links: readonly { from: number; to: number }[];
   shapes?: readonly { place: number; ring: [number, number][]; height: number | null }[];
+}
+
+/** A place's symbol size for its events, of the most any place holds (batch 7, piece 3): a stub until the piece is built. */
+export function sizeOf(_events: number | null, _most: number): number {
+  return 1;
 }
 
 /** The icon's id for a type's shape in a colour token. */
