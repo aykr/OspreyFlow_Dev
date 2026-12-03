@@ -100,3 +100,78 @@ def test_a_lite_deployment_is_answered_as_before(
     monkeypatch.delenv(refresh.DEPLOYMENT_DIR_VARIABLE, raising=False)
     assert refresh._deployment_dir(tmp_path) == folder
     assert answered == {}
+
+
+def test_a_certificate_trusted_after_a_request_is_trusted_by_the_next(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`urllib`'s default opener keeps the TLS context it was built with (Python 3.12's
+    `HTTPSHandler` makes it at construction), so a certificate trusted after a request in the same
+    process must drop that opener, every time and not only the first: found in CI on 3 December
+    2026, where `test_proxy_tls_caddy.py`'s host-tools case ran after another test had already
+    trusted a file in the same process, and the name it had just trusted failed verification.
+
+    Measured with a real TLS server on loopback and `urllib` as the tools use it: a deployment's
+    certificate is answered, a request made, a second deployment's answered, and the second
+    deployment's name must verify."""
+    import socket
+    import ssl
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from .tls_fixtures import write_set
+
+    monkeypatch.setattr(socket, "getaddrinfo", socket.getaddrinfo)
+    monkeypatch.setattr(ssl, "create_default_context", ssl.create_default_context)
+    monkeypatch.setattr(ssl, "_create_default_https_context", ssl._create_default_https_context)
+    monkeypatch.setattr(urllib.request, "_opener", None)
+    monkeypatch.setattr(site, "_HERE", {})
+    monkeypatch.setattr(site, "_TRUSTED", [])
+
+    def small(files: object, host: str) -> OspreyConfig:
+        return OspreyConfig.model_validate({
+            "profile": "small",
+            "network": {"public_origin": f"https://{host}",
+                        "tls": {"certificate": str(files.certificate),  # type: ignore[attr-defined]
+                                "key": str(files.key), "ca": str(files.ca)}},  # type: ignore[attr-defined]
+        })  # fmt: skip
+
+    first_host, second_host = "alpha.example.internal", "beta.example.internal"
+    first = write_set(
+        tmp_path / "first", names=(first_host, f"id.{first_host}", f"bi.{first_host}")
+    )
+    second = write_set(
+        tmp_path / "second", names=(second_host, f"id.{second_host}", f"bi.{second_host}")
+    )
+
+    class Answer(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802
+            self.send_response(204)
+            self.end_headers()
+
+        def log_message(self, *_args: object) -> None:
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Answer)
+    served = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    served.load_cert_chain(str(second.certificate), str(second.key))
+    server.socket = served.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        url = f"https://id.{second_host}:{port}/realms/osprey"
+        # An earlier tool in this process answered another deployment, and made a request.
+        site.answer_the_deployment_here(small(first, first_host))
+        site._HERE[f"id.{second_host}"] = "127.0.0.1"
+        with pytest.raises(urllib.error.URLError) as before:
+            urllib.request.urlopen(url, timeout=10)
+        assert "CERTIFICATE_VERIFY_FAILED" in str(before.value)
+        # Now this deployment is answered: its certificate is trusted for the next request.
+        site.answer_the_deployment_here(small(second, second_host))
+        with urllib.request.urlopen(url, timeout=10) as reached:
+            assert reached.status == 204
+    finally:
+        server.shutdown()
+        server.server_close()
