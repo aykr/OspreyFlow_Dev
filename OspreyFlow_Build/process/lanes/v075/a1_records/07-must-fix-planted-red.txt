@@ -1,0 +1,28 @@
+# Lane a1 must-fix, each fault planted at its call site in df4b7d68d and restored (rule 15); DuckDB; 2026-12-03 20:41 UTC
+## Planted: a waiting node's events read at the old marking (NOT_WAITING left out of _predicate)
+E   assert (4, 4) == (1, 1)
+E   assert (2, 3) == (0, 1)
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_a_requested_nodes_events_are_read_by_no_one_until_the_request_is_applied[analytics_duckdb]
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_a_failing_node_stops_nothing_else_and_its_events_stay_hidden_until_it_is_applied[analytics_duckdb]
+2 failed, 354 deselected in 1.36s
+
+## Planted: one failing node stops the pass (the failure raised, as before)
+E   ConnectionError: planted: this node's update did not answer
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_a_failing_node_stops_nothing_else_and_its_events_stay_hidden_until_it_is_applied[analytics_duckdb]
+1 failed, 355 deselected in 1.28s
+
+## Planted: no reconciliation in the pass
+E   assert (1, 3) == (0, 3)
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_an_event_written_after_its_ends_re_mark_was_applied_is_reconciled_on_the_next_pass[analytics_duckdb]
+1 failed, 355 deselected in 1.29s
+
+## Planted: the reconciliation lowers (the recorded marking taken, not the join)
+E   AssertionError: assert ([], ['depot-official'], {}) == ([], [], {})
+FAILED ../OspreyFlow_Build/tests/conformance/analytics_port/test_suite.py::test_reconciling_never_lowers_an_end[analytics_duckdb]
+1 failed, 355 deselected in 1.26s
+
+## Planted: a failing node not counted for Admin -> System
+E   assert True is False
+FAILED ../OspreyFlow_Build/tests/services/api/test_end_handling.py::test_a_failing_node_is_retried_and_counted_where_an_administrator_sees_it
+1 failed, 6 deselected, 1 warning in 3.18s
+
