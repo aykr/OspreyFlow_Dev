@@ -37,7 +37,7 @@ what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 1.45** · 2026-12-01 · For OspreyFlow v0.7.0 · Issued
+**Version 1.46** · 2026-12-02 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |

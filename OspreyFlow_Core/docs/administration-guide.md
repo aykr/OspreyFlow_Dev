@@ -46,11 +46,11 @@ fullest account, with what holds each constraint today and what is "coming".
 <!-- document-control:begin -->
 ## Document control
 
-**Version 2.47** · 2026-12-01 · For OspreyFlow v0.7.0 · Issued
+**Version 2.48** · 2026-12-01 · For OspreyFlow v0.7.0 · Issued
 
 | Version | Date | What changed |
 | --- | --- | --- |
-| 2.48 | 2026-12-01 | Appendix A: the `pages` section and `pages.enabled` are gone (0.7.5, the owner's ruling F1 of 1 December 2026: the page service is the front end of every install and there is no switch; a `pages:` key is now refused as unknown), and `network.public_origin`'s default is `https://ospreyflow.localhost`, as a Lite install writes it. §13: Lite's own certificate authority (`pki/`) is in no backup set, its key above all (the owner's ruling R13 of 2 December 2026); a restore says which root to trust, and a `pki/` without its key is given a new authority at the next apply. §1, §1a, §4.1, §5a, §6a, §8.2, §10 and §13: there is no guided install page (R12, the owner's ruling of 2 December 2026); §4.1 says so, and every install is answered in the terminal, by flags or from an answers file. §1 and §1a.1: Lite serves HTTPS at `https://ospreyflow.localhost` (a named deployment at `https://<name>.localhost:<port>`) with a certificate authority the install makes on this computer for the deployment alone, whose root you trust once (B20; the owner's ruling R2 of 1 December 2026); "Lite serves plain HTTP" and "Lite has no HTTPS option" are struck, and plain HTTP is refused for a `.localhost` name. Version set at merge. |
+| 2.48 | 2026-12-01 | Appendix A: the `pages` section and `pages.enabled` are gone (0.7.5, the owner's ruling F1 of 1 December 2026: the page service is the front end of every install and there is no switch; a `pages:` key is now refused as unknown), and `network.public_origin`'s default is `https://ospreyflow.localhost`, as a Lite install writes it. §13: Lite's own certificate authority (`pki/`) is in no backup set, its key above all (the owner's ruling R13 of 2 December 2026); a restore says which root to trust, and a `pki/` without its key is given a new authority at the next apply. §1, §1a, §4.1, §5a, §6a, §8.2, §10 and §13: there is no guided install page (R12, the owner's ruling of 2 December 2026); §4.1 says so, and every install is answered in the terminal, by flags or from an answers file. §1 and §1a.1: Lite serves HTTPS at `https://ospreyflow.localhost` (a named deployment at `https://<name>.localhost:<port>`) with a certificate authority the install makes on this computer for the deployment alone, whose root you trust once (B20; the owner's ruling R2 of 1 December 2026); "Lite serves plain HTTP" and "Lite has no HTTPS option" are struck, and plain HTTP is refused for a `.localhost` name. §6a.2's proof-of-concept tables, written from the manifest: the page service's row where the workspace's was (D2, D3). Version set at merge. |
 | 2.47 | 2026-12-01 | The release: the guide is for OspreyFlow v0.7.0. |
 | 2.46 | 2026-11-30 | *Admin › Themes* (ADR-152 Amendment 6): §8's command table has `ospreyflow appearance show` and `ospreyflow appearance reset`; §6a.8 backs up and restores the appearance settings (`appearance-settings`); Appendix A, from the schema, has the wider list's keys (`appearance.header_links`, `appearance.footer_links`, `appearance.footer_statement`, `appearance.sign_in_sentence`, `appearance.accessibility_statement`, `appearance.privacy_notice`, `appearance.cookies`). Each of the two link lists holds at most 8 links, each its words (`text`) and its address (`href`). `ospreyflow appearance show` says which appearance is in force and whether *Admin › Themes* set it. `ospreyflow appearance reset` removes the settings and the logo that *Admin › Themes* saved, so the `appearance` section of `osprey.yaml` is in force again; it is audited as `appearance_reset`, by the machine account that ran it. Both commands need the Conduit running. The appearance settings are backed up beside the model settings and the map settings. PDF made again. |
 | 2.45 | 2026-11-25 | Appendix A: the `pages` section's row, the `pages` service's app-registration row (`cloud_platform.claims.pages_client_id`) and the 2.35 row below now say what the `pages.enabled` row says: the setting exists, is off and is not for use yet. No sentence in a guide or the release notes says it is turned on. The rows come from the schema and the options tool. Version set at merge, after 2.44. |
@@ -1356,7 +1356,7 @@ entry marked *pending* is one the release adds that is not yet rendered.
 
 | Workload | Kind | Count | Image | CPU request / limit | Memory request / limit | Ready when |
 |---|---|---|---|---|---|---|
-| workspace | Deployment | 1 | `ospreyflow/workspace` | 100m / 500m | 128Mi / 256Mi | http://127.0.0.1:8080/ |
+| pages | Deployment | 1 | `ospreyflow/pages` | 100m / 500m | 256Mi / 512Mi | http://127.0.0.1:8090/healthz |
 | api | Deployment | 1 | `ospreyflow/api` | 500m / 2 | 2Gi / 4Gi | http://127.0.0.1:8000/healthz |
 | worker | Deployment | 1 | `ospreyflow/worker` | 500m / 2 | 2Gi / 4Gi | none |
 | ner | Deployment | 1 | `ospreyflow/ner` | 250m / 1 | 1Gi / 2Gi | http://127.0.0.1:8000/healthz |
@@ -1366,7 +1366,7 @@ entry marked *pending* is one the release adds that is not yet rendered.
 | clickhouse | StatefulSet | 1 | `clickhouse/clickhouse-server` | 1 / 2 | 8Gi / 8Gi | http://localhost:8123/ping |
 | superset | Deployment | 1 | `ospreyflow/superset` | 250m / 500m | 1Gi / 2Gi | http://127.0.0.1:8088/health |
 | report-sync | Deployment | 1 | `ospreyflow/report-sync` | 100m / 500m | 256Mi / 512Mi | python -m services.report_sync --health |
-| **Total** | | **10** | | **4.2 / 11.5 CPU** | **27.88 / 35.75 GiB** | |
+| **Total** | | **10** | | **4.2 / 11.5 CPU** | **28 / 36 GiB** | |
 | litellm/litellm-db (init) | | | `postgres` | 100m / 500m | 256Mi / 512Mi | runs first |
 
 #### Jobs and CronJobs
