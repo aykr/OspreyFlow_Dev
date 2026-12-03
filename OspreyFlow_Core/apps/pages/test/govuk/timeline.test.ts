@@ -311,7 +311,7 @@ function idProblems(html: string, ids: readonly string[]): string[] {
   const found = NEVER.filter((word) => strip(html).includes(word)).map((word) => `the page shows ${JSON.stringify(word)}`);
   // The case's id in a link's query, and in the window form's own `case` field (GG3h), which sends it as that query does.
   const page = strip(html)
-    .replace(/\shref="\/cases(?:\/timeline)?\?case=([^"&]+)(?:&amp;view=(?:time|week))?"/g, "")
+    .replace(/\shref="\/cases(?:\/timeline|\/graph)?\?case=([^"&]+)(?:&amp;view=(?:time|week))?"/g, "")
     .replace(/<input type="hidden" name="case" value="[^"]+">/, "");
   for (const id of ids) if (page.includes(id)) found.push(`the page shows the id ${JSON.stringify(id)} outside a link's query`);
   return found;

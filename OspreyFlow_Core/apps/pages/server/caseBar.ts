@@ -15,6 +15,10 @@
  *   case's search, with its filters, and its box already holds the words, so the bar draws no second box there (no two fields share a
  *   label, and there is one Search button), keeping Ask and its sentence.
  *
+ * - **About this case** (the owner's ruling R54): opening a case opens its graph, so the case's own page (`/cases?case=<id>`) is linked
+ *   from the bar on every case page, the same stop everywhere; on that page itself (the case named and nothing else asked) it is marked
+ *   as the current page.
+ *
  * Nothing is drawn for a session that is not signed in.
  */
 import type { RequestHandler } from "express";
@@ -27,6 +31,9 @@ export interface CaseBar {
   /** The case's search page (the bar's form is a GET to `/cases/search` with the case in a hidden field). */
   searchHref: string;
   askHref: string;
+  /** The case's own page, About this case (R54), and whether this is it. */
+  aboutHref: string;
+  aboutHere: boolean;
   /** The words searched for, on the search page; empty elsewhere. */
   q: string;
   /** Whether this is the search page, whose own form is the case's search. */
@@ -44,7 +51,8 @@ export function caseBarFor(path: string, query: Record<string, unknown>): CaseBa
   const id = encodeURIComponent(caseId);
   const searchHere = path === SEARCH_PATH;
   const q = searchHere && typeof query["q"] === "string" ? query["q"] : "";
-  return { caseId, words: CASE_BAR_WORDS, searchHref: `${SEARCH_PATH}?case=${id}`, askHref: `/cases/ask?case=${id}`, q, searchHere };
+  const aboutHere = path === "/cases" && Object.keys(query).length === 1;
+  return { caseId, words: CASE_BAR_WORDS, searchHref: `${SEARCH_PATH}?case=${id}`, askHref: `/cases/ask?case=${id}`, aboutHref: `/cases?case=${id}`, aboutHere, q, searchHere };
 }
 
 /** Wraps `res.render`: a page's own render of a case page, below 400 and not the error view, is handed `caseBar`. */

@@ -61,7 +61,7 @@ export const LIST_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, 
  * saved views' link to the boards and the save form (slice GR1d), the way back to the cases, the way back to Home. Each field is named
  * by its id, as two of them share a label ("Day"). */
 const CONTENTS_STOPS = [
-  "a: About this case",
+  "a: Case details",
   "a: What you can do in this case",
   "a: Brief",
   "a: History",

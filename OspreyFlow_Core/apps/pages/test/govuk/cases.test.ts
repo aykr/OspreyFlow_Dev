@@ -80,6 +80,8 @@ const read = (...parts: string[]): string => readFileSync(join(...parts), "utf8"
 const PATH = "/cases";
 const NOWHERE = "/nothing-is-served-here";
 const pageOf = (id: string): string => `${PATH}?case=${encodeURIComponent(id)}`;
+/** Where a case is opened (R54): its graph. */
+const graphOf = (id: string): string => `/cases/graph?case=${encodeURIComponent(id)}`;
 
 // ------------------------------------------------------------------------------------------------ the world
 
@@ -355,10 +357,11 @@ function listProblems(html: string, sent: Case[], hidden: string[]): string[] {
     const row = table.rows[i];
     if (!row) return;
     if (row.head !== nameSaid(c)) found.push(`row ${i} is ${JSON.stringify(row.head)}, not ${JSON.stringify(nameSaid(c))}`);
-    if (row.href !== pageOf(c.id)) found.push(`row ${i}'s link is ${JSON.stringify(row.href)}, not ${pageOf(c.id)}`);
+    // A case's name opens its graph (R54); its own page is the About this case link in the row's last cell (B8O1).
+    if (row.href !== graphOf(c.id)) found.push(`row ${i}'s link is ${JSON.stringify(row.href)}, not ${graphOf(c.id)}`);
     const closed = row.cells[0]?.includes(CASES_WORDS.closed) ?? false;
     if (closed !== hidden.includes(c.id)) found.push(`row ${i} ${closed ? "says" : "does not say"} its tab is closed`);
-    const want = [levelName(LEVELS[c.id] as string), domainsSaid(c), c.datasets.length > 0 ? c.datasets.map((d) => d.name).join(" ") : CASES_WORDS.noDatasets, utcStampOf(c.created_at)];
+    const want = [levelName(LEVELS[c.id] as string), domainsSaid(c), c.datasets.length > 0 ? c.datasets.map((d) => d.name).join(" ") : CASES_WORDS.noDatasets, utcStampOf(c.created_at), `${CASES_WORDS.aboutLink} : ${nameSaid(c)}`]; // `textOf` says the hidden part after a space
     if (JSON.stringify(row.cells.slice(1)) !== JSON.stringify(want)) found.push(`row ${i}'s cells are ${JSON.stringify(row.cells.slice(1))}, not ${JSON.stringify(want)}`);
   });
   return found;
@@ -565,7 +568,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     const w = await world();
     const res = await getAs(w, pageOf("c-harbour"));
     expect(res.status).toBe(200);
-    expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "Wharf watch" });
+    // Titled About this case (R54), the case's name the caption above it (B8O3).
+    expect(headings(mainOf(res.text))[0]).toEqual({ level: 1, text: "About this case" });
     expect(inOrderProblems(mainText(res.text), caseWordsInOrder(harbour, w.reader))).toEqual([]);
     // The attachment the reader may not read is not sent, and so not drawn: two kinds under the first requirement, not three.
     expect(mainText(res.text)).not.toContain(CASES_WORDS.kinds.assessment);
@@ -786,7 +790,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
     expect(one.text).toContain('<h2 id="saved-views">Saved views</h2>');
     expect(structureProblems(withoutViews(one.text))).toEqual([]);
     const hrefs = (html: string): (string | undefined)[] => focusable(html).map((s) => s.href ?? s.text);
-    expect(hrefs(list.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...MINE.map(pageOf), "/", ...FOOTER_HREFS]);
+    // Each case's name, its graph, then its About this case (R54).
+    expect(hrefs(list.text)).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...MINE.flatMap((id) => [graphOf(id), pageOf(id)]), "/", ...FOOTER_HREFS]);
     expect(hrefs(withoutViews(one.text))).toEqual(["#main", ...GLASS_PLACE_HREFS, "Sign out", "/account", ...CONTENTS, "/cases?case=c-harbour&settings=1", ...partHrefs("c-harbour", PAGES), "/cases?case=c-harbour&brief=1", PATH, "/", ...FOOTER_HREFS]);
     expect(focusable(withoutViews(one.text)).map((s) => s.text).slice(3 + GLASS_PLACE_HREFS.length)).toEqual([...CASES_WORDS.contents.map((c) => c.text), CASES_WORDS.settings, ...partTexts("c-harbour", PAGES), CASES_WORDS.changeBrief, CASES_WORDS.toCases, CASES_WORDS.back, ...FOOTER_TEXTS]);
     expect(headings(mainOf(withoutViews(one.text))).map((h) => h.level)).toEqual([1, 2, 2, 2, ...Array<number>(partGroups("c-harbour", PAGES)).fill(3), 2, 3, 3, 2]);
@@ -975,7 +980,8 @@ describe("the cases page on the GOV.UK tree (scenario CS)", () => {
 
 /** The case page's contents, in order: its parts' addresses on the page. */
 const CONTENTS = ["#about", "#parts", "#brief", "#history", "#saved-views"];
-const CONTENTS_TEXT = ["About this case", "What you can do in this case", "Brief", "History", "Saved views"];
+// The page is titled About this case (R54), so its facts' part is named Case details.
+const CONTENTS_TEXT = ["Case details", "What you can do in this case", "Brief", "History", "Saved views"];
 const HISTORY_CAPTION = "Changes to this case, in the order the case records them";
 const HISTORY_COLUMNS = ["Step", "When", "Restore"];
 const CAN = "Can be restored";

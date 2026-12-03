@@ -88,6 +88,7 @@ import {
   BLANK_FIELDS,
   CASES_WORDS,
   NEW_CASE_HREF,
+  caseGraphHref,
   caseHref,
   caseView,
   createCaseBody,
@@ -317,7 +318,8 @@ async function drawCase(req: Request, res: Response, conduit: Conduit, caseId: s
   if (req.method === "GET" && (over.status ?? 200) === 200) req.session.lastCaseId = caseId;
   res.status(over.status ?? 200).render(
     "cases",
-    context(failed ? `${VIEWS_WORDS.errorPrefix} ${view.name}` : view.name, view, {
+    // Titled About this case (R54), with the case's name, so a tab or a history entry still says which case.
+    context(failed ? `${VIEWS_WORDS.errorPrefix} ${CASES_WORDS.about}: ${view.name}` : `${CASES_WORDS.about}: ${view.name}`, view, {
       made,
       caseId,
       viewsPart: part,
@@ -576,7 +578,7 @@ async function casesGet(req: Request, res: Response): Promise<void> {
     const may = rights?.status === 200 ? mayMakeCases(rights.json) : undefined;
     // REQ-064 (slice C3): the case this person last opened is marked in words, the list keeping the Conduit's order.
     const last = req.session.lastCaseId;
-    res.render("cases", context(title, view, { offerNewCase: may === true, rightsUnread: may === undefined, lastHref: last === undefined ? undefined : caseHref(last) }));
+    res.render("cases", context(title, view, { offerNewCase: may === true, rightsUnread: may === undefined, lastHref: last === undefined ? undefined : caseGraphHref(last) }));
     return;
   }
 

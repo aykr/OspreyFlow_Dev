@@ -387,7 +387,11 @@ async function drawPage(req: Request, res: Response, conduit: Conduit, caseId: s
   // A timeline choice the page could not take is the page's one problem when nothing else is (REQ-008): a 400, its field linked.
   const problemOf = drawn.error === undefined && timelineProblem !== undefined ? timelineProblem : undefined;
   const view = { kind: "live", below, timeline, ask: askPanel, error: drawn.error, errorHref, ...(problemOf ? { error: problemOf.text, errorHref: problemOf.href, errorTitle: timelineProblemTitle } : {}), heading: LIVE_WORDS.title(name), name, views, toCase, caseId, history: historyHref(caseId), action: graphHref(caseId), banner: spoken === "" ? undefined : spoken, strictness: section, tools, defineForLink, drawHref: `/cases/boards?case=${encodeURIComponent(caseId)}`, viewsHref: `/cases/views?case=${encodeURIComponent(caseId)}` };
-  res.status(drawn.status ?? refusedPost?.status ?? (problemOf ? 400 : 200)).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open#graph-ask` }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, ...frame }));
+  const status = drawn.status ?? refusedPost?.status ?? (problemOf ? 400 : 200);
+  // Opening a case opens its graph (R54): the graph drawn for the person is the case they last opened, for the list's mark and Home's
+  // Continue, as the case's own page has been since slice C3.
+  if (req.method === "GET" && status === 200) req.session.lastCaseId = caseId;
+  res.status(status).render("live-graph", context(title, view, { caseBar: { askHref: `${graphHref(caseId)}&ask=open#graph-ask` }, pageData, draws: true, overCap: OVER_CAP_WORDS, inspector, inspectorWords: INSPECTOR_WORDS, ...frame }));
 }
 
 async function liveGraphGet(req: Request, res: Response): Promise<void> {

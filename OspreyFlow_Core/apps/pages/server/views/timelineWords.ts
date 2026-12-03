@@ -294,6 +294,8 @@ export function dateWords(date: string): string {
 }
 /** GR1a's page of a case. */
 export const caseHref = (caseId: string): string => `/cases?case=${encodeURIComponent(caseId)}`;
+/** Where another case is opened from here, its graph (R54); `caseHref` stays the way back to this case's own page. */
+export const caseGraphHref = (caseId: string): string => `/cases/graph?case=${encodeURIComponent(caseId)}`;
 
 interface Chart {
   title: string;
@@ -418,7 +420,7 @@ export function gridBody(read: { cells: Cell[]; total: number }): Body {
 /** A case with no events of its own: the cases named as holding them, each a link to its case, or that it has no dated events. */
 export function emptyBody(parts: EventsElsewhereParts | null): Body {
   if (parts === null) return { kind: "none", sentence: TIMELINE_WORDS.noEvents };
-  return { kind: "elsewhere", lead: parts.lead, cases: parts.cases.map((c) => ({ name: c.name, href: caseHref(c.investigation_id), after: c.after })) };
+  return { kind: "elsewhere", lead: parts.lead, cases: parts.cases.map((c) => ({ name: c.name, href: caseGraphHref(c.investigation_id), after: c.after })) };
 }
 
 /** The page's view: the two views' links (the current one not a link), the body, the way back to the case. */

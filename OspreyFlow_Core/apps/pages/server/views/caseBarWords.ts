@@ -10,5 +10,7 @@ export const CASE_BAR_WORDS = {
   hint: "People, numbers, places, documents",
   search: "Search",
   ask: "Ask AI about this case",
+  /** The case's own page (R54): opening a case opens its graph, and this is the way to its brief, history, saved views and settings. */
+  about: "About this case",
   suggested: "Answers are suggested by AI. Check them against the case before you rely on them.",
 } as const;
