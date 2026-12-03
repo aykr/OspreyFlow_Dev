@@ -38,6 +38,7 @@ import { ConduitUnreachable, conduitFor, v1 } from "./conduit.js";
 import type { Call, Conduit, Reply } from "./conduit.js";
 import type { ForwardSettings } from "./config.js";
 import type { PageModule } from "./pages.js";
+import { readsOn } from "./views/analyticsGates.js";
 import { readBoundary } from "./views/batch6Boundary.js";
 import type { Corner } from "./views/batch6Boundary.js";
 import { MORE_THAN_ONCE, NEAR_LIMIT, NEAR_WORDS, notAvailableYet, readNear, readNearLimit, toleranceOf } from "./views/batch7NearWords.js";
@@ -196,7 +197,8 @@ async function nearGet(req: Request, res: Response): Promise<void> {
     const chosen = window !== null && !("refused" in window) ? window : null;
     const more = moreField === "1";
 
-    // 2. Who was near.
+    // 2. Who was near: asked only once A1 is in (`analyticsGates.ts`, `near`); until then said as not available yet, as R47's 501 is.
+    if (!readsOn("near")) return render(200, NEAR_WORDS.title, { ...shown, notYet: NEAR_WORDS.notYet });
     const near = await call({ method: "POST", path: v1("analytics", "near-incidents"), json: nearRequest(caseId, read.corners, tolerance, more, chosen) });
     if (notAvailableYet(near.status, near.json)) return render(200, NEAR_WORDS.title, { ...shown, notYet: NEAR_WORDS.notYet });
     const right = rightRequired(near.status, near.json);
