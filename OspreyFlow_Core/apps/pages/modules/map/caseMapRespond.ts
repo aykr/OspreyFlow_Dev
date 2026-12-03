@@ -21,7 +21,7 @@
 // Everything is built with `createElement` and `textContent`; no markup as a string, no style written (the stylesheet gives the card its
 // look; MapLibre places the popup), no colour of its own.
 import { Popup } from "maplibre-gl";
-import type { GeoJSONSource, MapGeoJSONFeature, MapMouseEvent } from "maplibre-gl";
+import type { GeoJSONSource, MapGeoJSONFeature, MapMouseEvent, SymbolLayerSpecification } from "maplibre-gl";
 
 import type { CaseMapContext } from "./caseMapContext.js";
 import { CLUSTERS_LAYER, CLUSTER_COUNT_LAYER, LINKS_LAYER, PLACES_LAYER, PLACES_SOURCE, SHAPES_3D_LAYER, SHAPES_EDGE_LAYER, SHAPES_LAYER } from "./caseMapLayers.js";
@@ -265,7 +265,9 @@ function wireLayers(context: CaseMapContext, word: (key: string) => string): voi
   const line = document.getElementById("case-map-layers-shown");
   const on = (value: string): boolean => inputs.find((input) => input.value === value)?.checked ?? true;
   const names = (map.getStyle().layers ?? []).filter((l) => l.type === "symbol" && "source" in l && l.source === BASEMAP_SOURCE).map((l) => l.id);
-  const placeNames: unknown = map.getLayer(PLACES_LAYER) ? map.getLayoutProperty(PLACES_LAYER, "text-field") : undefined;
+  // The places' own names, as the layer was drawn, put back when Names is switched on again (typed as the layer's own layout field).
+  type TextField = NonNullable<SymbolLayerSpecification["layout"]>["text-field"];
+  const placeNames = map.getLayer(PLACES_LAYER) ? (map.getLayoutProperty(PLACES_LAYER, "text-field") as TextField) : undefined;
   const set = (id: string, show: boolean): void => {
     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", show ? "visible" : "none");
   };
