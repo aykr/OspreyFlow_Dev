@@ -187,7 +187,7 @@ def test_case_b_s_cases(rendered: tuple[list[dict[str, Any]], dict[str, Any], st
     docs, values, _ = rendered
     pods = _pods(docs)
     s3 = next(h for h in values["egress"]["hosts"] if h["host"].startswith("s3."))
-    for source in ("ner", "workspace"):
+    for source in ("ner", "pages"):  # the page service, the Glass of every deployment since 0.7.5 (D2, D3)
         assert not _reaches(docs, values, source, {"ip": _one_address(s3["nets"]), "port": 443})
         assert not _reaches(
             docs,
@@ -202,7 +202,7 @@ def test_case_b_s_cases(rendered: tuple[list[dict[str, Any]], dict[str, Any], st
         ]
         paths = load_profile().egress.paths
         assert callers == sorted(s for s in pods if "litellm" in paths.get(s, []))
-        assert "api" in callers and not {"workspace", "ner", "superset"} & set(callers)
+        assert "api" in callers and not {"pages", "ner", "superset"} & set(callers)
 
 
 # ---- the rules, each red on the shape it refuses -----------------------------------------------
@@ -268,7 +268,8 @@ def _kubernetes_policy(name: str, **rules: list[dict[str, Any]]) -> dict[str, An
     }
 
 
-@pytest.mark.parametrize("workload", ["workspace", "ner", "superset"])
+# The workspace read none until 0.7.5 deleted it (D3); the page service reads its own keys, so it is not one of these.
+@pytest.mark.parametrize("workload", ["ner", "superset"])
 def test_the_whole_secret_to_a_pod_that_reads_none_is_refused(
     rendered: tuple[list[dict[str, Any]], dict[str, Any], str], workload: str,
 ) -> None:  # fmt: skip

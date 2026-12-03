@@ -97,7 +97,7 @@ def test_the_render_is_valid_kubernetes(rendered: tuple[dict[str, Any], str]) ->
 
 
 def test_the_ingress_routes_each_path_and_admits_each_path_s_service(tmp_path: Path) -> None:
-    """Helm's own Ingress for a GOV.UK deployment: `id.<host>/assets/govuk` to the workspace before
+    """Helm's own Ingress for a GOV.UK deployment: `id.<host>/assets/govuk` to the page service before
     `/` to Keycloak (as Caddy routes it), the named certificate, and the controller admitted to
     both services; the values alone cannot show the template reads them."""
     raw = yaml.safe_load((FIXTURES / "development.yaml").read_text(encoding="utf-8"))
@@ -117,8 +117,8 @@ def test_the_ingress_routes_each_path_and_admits_each_path_s_service(tmp_path: P
         if d["kind"] == "NetworkPolicy" and d["metadata"]["name"] == "ospreyflow-from-ingress"
     )  # fmt: skip
     admitted = policy["spec"]["podSelector"]["matchExpressions"][0]["values"]
-    assert set(admitted) == {"workspace"}
-    assert {p["port"] for p in policy["spec"]["ingress"][0]["ports"]} == {8080}
+    assert set(admitted) == {"pages"}  # the page service, the front of every deployment since 0.7.5 (D2, D3)
+    assert {p["port"] for p in policy["spec"]["ingress"][0]["ports"]} == {8090}
 
 
 def test_our_dockerfiles_pass() -> None:
@@ -194,7 +194,7 @@ def test_a_privileged_container_is_refused(development: tuple[dict[str, Any], st
 
 def test_a_port_below_1024_is_refused(development: tuple[dict[str, Any], str]) -> None:
     values, registry = copy.deepcopy(development)
-    _workload(values, "workspace")["ports"] = [{"port": 80, "target": 80}]
+    _workload(values, "pages")["ports"] = [{"port": 80, "target": 80}]
     assert _rules(values, registry) == {"low-port"}
 
 
@@ -573,7 +573,7 @@ def test_a_dropped_internal_policy_leaves_pods_open_and_is_refused(
     # The doors stay selected by the controller's policy; every other pod is left open.
     assert ("ingress-isolation", "Deployment/api",
             "no ingress policy selects its pods, so any address may reach them") in found  # fmt: skip
-    assert not [w for _, w, _ in found if w in {"Deployment/workspace"}]
+    assert not [w for _, w, _ in found if w in {"Deployment/pages"}]
 
 
 def test_a_widened_ingress_policy_is_refused(development: tuple[dict[str, Any], str]) -> None:
@@ -682,7 +682,7 @@ def test_a_calico_ingress_allow_from_a_selector_alone_passes(
     """The branch's other side: a source of a selector alone (this namespace's pods, by name)
     passes."""
     docs, registry = _helm(development)
-    _with_calico_ingress(docs, {"selector": "app.kubernetes.io/name == 'workspace'"})
+    _with_calico_ingress(docs, {"selector": "app.kubernetes.io/name == 'pages'"})
     assert _isolation(docs, registry) == []
 
 
@@ -791,7 +791,7 @@ def test_a_poc_container_without_a_cpu_limit_is_refused(
 
 
 # Superset and Keycloak are not rendered on this profile since P10 part 2 (ADR-148 Amendment 8).
-@pytest.mark.parametrize("workload", ["workspace", "ner", "arcadedb", "clickhouse", "litellm"])
+@pytest.mark.parametrize("workload", ["pages", "ner", "arcadedb", "clickhouse", "litellm"])
 def test_a_token_mounted_where_no_kubernetes_api_is_called_is_refused(
     rendered: tuple[dict[str, Any], str], workload: str
 ) -> None:
@@ -826,7 +826,7 @@ def test_the_irsa_pods_mount_their_tokens_and_pass(rendered: tuple[dict[str, Any
     for name in {"api", "worker", "report-sync"} & set(specs):
         assert specs[name]["automountServiceAccountToken"] is True, name
         assert specs[name]["serviceAccountName"], name
-    assert specs["workspace"]["automountServiceAccountToken"] is False
+    assert specs["pages"]["automountServiceAccountToken"] is False
     # An IRSA pod that lost its account is refused, though named as one that may hold a token.
     values = copy.deepcopy(values)
     api = next(w for w in values["workloads"] if w["name"] == "api")
@@ -940,7 +940,7 @@ def test_our_secret_by_volume_is_refused(
     """Item 2: our Secret mounted, not only read into the environment: a `secret` volume (whole,
     or by its items), or a `projected` volume's `secret` source, on a pod given none."""
     docs, registry = _helm(development)
-    spec = pod_spec(_doc(docs, "Deployment", "workspace"))
+    spec = pod_spec(_doc(docs, "Deployment", "ner"))
     assert spec is not None
     items = [{"key": "OSPREY_ARCADEDB_PASSWORD", "path": "arcadedb"}]
     volume = {
@@ -968,7 +968,7 @@ def test_the_secret_s_name_is_the_values() -> None:
     target = render(FIXTURES / "development.yaml")
     values = yaml.safe_load(target.values)
     values["secrets"]["name"] = "tenant-app-secrets"
-    _workload(values, "workspace")["noSecret"] = False  # the chart then gives it ours whole
+    _workload(values, "ner")["noSecret"] = False  # the chart then gives it ours whole
     _, found = check(dataclasses.replace(target, values=yaml.safe_dump(values)))
     assert [(v.rule, v.detail) for v in found] == [
         ("whole-secret", "reads tenant-app-secrets whole")
@@ -1098,8 +1098,8 @@ def test_the_gateway_never_runs_as_the_bucket_role() -> None:
         ("token", "Deployment/litellm"),
     ]
     values, registry = _bedrock()
-    # The workspace: Superset, which this planted on, is not rendered since P10 part 2.
-    _workload(values, "workspace")["serviceAccountName"] = irsa  # no token, the role all the same
+    # The page service (the workspace's place since 0.7.5; Superset, which this planted on, is not rendered since P10 part 2).
+    _workload(values, "pages")["serviceAccountName"] = irsa  # no token, the role all the same
     found = check_manifests(helm_template(yaml.safe_dump(values)), registry)
     assert [(v.rule, v.detail) for v in found if v.rule == "token"] == [
         ("token", f"runs as {irsa}, the bucket role's account")
@@ -1175,25 +1175,25 @@ def test_a_keyless_single_provider_s_key_is_refused_to_the_gateway(tmp_path: Pat
 
 def test_the_gateway_s_account_on_another_pod_is_refused() -> None:
     """Item 2: the gateway's own account (Bedrock's role) is the gateway's alone: on another pod
-    (the workspace; the dashboards are not rendered since P10 part 2), even with no token mounted,
+    (the page service, in the workspace's place since 0.7.5; the dashboards are not rendered since P10 part 2), even with no token mounted,
     refused."""
     values, registry = _bedrock()
     gateway = _workload(values, "litellm")["serviceAccountName"]
-    _workload(values, "workspace")["serviceAccountName"] = gateway
+    _workload(values, "pages")["serviceAccountName"] = gateway
     found = check_manifests(helm_template(yaml.safe_dump(values)), registry)
     assert [(v.rule, v.where, v.detail) for v in found if v.rule == "token"] == [
-        ("token", "Deployment/workspace", f"runs as {gateway}, the gateway's account")
+        ("token", "Deployment/pages", f"runs as {gateway}, the gateway's account")
     ]
 
 
 def test_the_older_service_account_field_is_read() -> None:
     """Item 5: Kubernetes still reads `serviceAccount` when `serviceAccountName` is unset, so the
-    bucket role's account named there on the workspace (the dashboards are not rendered since P10
+    bucket role's account named there on the page service (the dashboards are not rendered since P10
     part 2) is refused as by the newer field."""
     values, registry = _bedrock()
     irsa = _workload(values, "api")["serviceAccountName"]
     docs = helm_template(yaml.safe_dump(values))
-    spec = pod_spec(_doc(docs, "Deployment", "workspace"))
+    spec = pod_spec(_doc(docs, "Deployment", "pages"))
     assert spec is not None and "serviceAccountName" not in spec
     spec["serviceAccount"] = irsa
     assert [(v.rule, v.detail) for v in check_manifests(docs, registry) if v.rule == "token"] == [
@@ -1219,7 +1219,7 @@ def test_an_allow_by_a_range_or_a_named_port_is_refused(
 @pytest.mark.parametrize(
     "ends",
     [
-        {"notSelector": "app.kubernetes.io/name == 'workspace'"},
+        {"notSelector": "app.kubernetes.io/name == 'pages'"},
         {"serviceAccounts": {"selector": "all()"}},
         {"notNamespaceSelector": "kubernetes.io/metadata.name == 'kube-system'"},
     ],
