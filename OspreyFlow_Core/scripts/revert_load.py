@@ -62,6 +62,7 @@ from services.api.audit import AuditWriter
 from services.api.cache import invalidate_every_cache
 from services.api.change_stream import ChangeStreamWriter
 from services.api.config import DEFAULT_ANALYTICS_DB_PATH, PostgresConfig, ValkeyConfig
+from services.api.evaluation import forget_monitor_signatures
 from services.api.held_rows import HeldRowStore
 from services.api.history import InvestigationHistoryStore
 from services.api.recipe_runs import RecipeRunStore
@@ -241,9 +242,16 @@ def build_revert_deps(
         alerts=alerts,
         audit=audit,
         working_sets=working_sets,
-        invalidate_caches=lambda: invalidate_every_cache(valkey),
+        invalidate_caches=lambda: _after_a_revert(valkey),
         links_changed=lambda edge_ids, case: _links_changed(valkey, edge_ids, case),
     )
+
+
+async def _after_a_revert(valkey: Valkey) -> None:
+    """The kept results cleared, and every watch's last match signature forgotten, so a match
+    the revert took away alerts again when a later load brings it back (R28, 3 December 2026)."""
+    await invalidate_every_cache(valkey)
+    await forget_monitor_signatures(valkey)
 
 
 async def _links_changed(valkey: Valkey, edge_ids: list[str], case: str | None) -> None:

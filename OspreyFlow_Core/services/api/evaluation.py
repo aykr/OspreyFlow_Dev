@@ -100,6 +100,23 @@ _MONITOR_LOCK_PREFIX = "monitor:running:"
 _MONITOR_LAST_SIGNATURE_PREFIX = "monitor:last_signature:"
 
 
+async def forget_monitor_signatures(valkey: Valkey) -> int:
+    """Every watch's last match signature (`monitor:last_signature:*`), deleted; how many were.
+
+    A revert calls it (`scripts/revert_load.py`'s `build_revert_deps`), so a match the reverted
+    load took away alerts again when it is loaded again, though no evaluation saw it gone (R28,
+    the owner, 3 December 2026). By `SCAN`, never `KEYS`."""
+    deleted = 0
+    cursor = 0
+    while True:
+        pattern = f"{_MONITOR_LAST_SIGNATURE_PREFIX}*"
+        cursor, keys = await valkey.scan(cursor, match=pattern, count=500)
+        if keys:
+            deleted += await valkey.delete(*keys)
+        if not cursor:
+            return deleted
+
+
 @dataclass(frozen=True)
 class EvaluationResult:
     skipped: bool
@@ -403,10 +420,13 @@ async def match_monitor(
         return []
     await monitor_store.set_status(monitor.id, "active")
     subgraph = await graph.match(saved.definition, recipient)
+    sig_key = f"{_MONITOR_LAST_SIGNATURE_PREFIX}{monitor.id}"
     if not subgraph.nodes and not subgraph.edges:
+        # R28 (the owner, 3 December 2026): the match is gone, so when it comes back, even with
+        # the same ids (a link withdrawn and restored), it is a new match and alerts again.
+        await valkey.delete(sig_key)
         return []
     signature = _match_signature(subgraph)
-    sig_key = f"{_MONITOR_LAST_SIGNATURE_PREFIX}{monitor.id}"
     last = await valkey.get(sig_key)
     last_str = last.decode() if isinstance(last, bytes) else last
     if last_str == signature:
@@ -427,7 +447,12 @@ async def match_monitor(
         # ADR-133 stage (a): a monitor's alert goes to its owner's team in the one queue.
         team=recipient.org_unit,
     )
-    return [alert] if alert is not None else []
+    if alert is None:
+        # R28: nothing was raised (a match with an element the owner may not see), so nothing
+        # was told: the signature written above must not silence it once it can be raised.
+        await valkey.delete(sig_key)
+        return []
+    return [alert]
 
 
 async def match_monitor_guarded(
