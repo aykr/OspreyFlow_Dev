@@ -165,7 +165,8 @@ def write_caddyfile(folder: Path, port: int, plain: int, stand_in: int, *, ask: 
         ("https_port 8443", f"https_port {port}"),
         ("http_port 8080", f"http_port {plain}"),
         (":8080 {", f":{plain} {{"),
-        ("workspace:8080", f"127.0.0.1:{stand_in}"),
+        # The page service is the site's front since 0.7.5 (D2, D3: the workspace is gone).
+        ("pages:8090", f"127.0.0.1:{stand_in}"),
         ("keycloak:8080", f"127.0.0.1:{stand_in}"),
         ("superset:8088", f"127.0.0.1:{stand_in}"),
     ):
