@@ -68,7 +68,10 @@ def test_every_lane_has_a_row_and_no_two_share_a_slot() -> None:
 
 def test_no_block_meets_another_a_stack_s_port_or_the_owner_s() -> None:
     bases = base_ports()
-    assert {5183, 5184, 5185, 5186, 5191, 5192, 5193, 5194, 7217, 7218, 7219, 7220} <= bases, bases
+    # Until 0.7.5 slice D3 the React workspace's Playwright configs held these bases (5183 to 5194, 7217 to 7220); the
+    # workspace is deleted, and no config of the page service calls `lanePort` (its specs take a free port each). So no
+    # base is pinned now: whatever a config adds later is read here and checked below as before
+    # (`test_the_check_finds_a_shared_slot_and_a_spoken_port` shows that check red).
     stacks = {int(row[3]) for row in _rows(BUILD / "scripts" / "lane_stacks.tsv")}
     assert clashes(slots(), bases, stacks | OWNER) == []
 

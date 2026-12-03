@@ -43,6 +43,28 @@ def deployment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """The v0.4.12 release install, kept by name, with a checkout of today's beside it."""
     out = tmp_path / "home" / ".ospreyflow" / "deployments" / "osprey-upg"
     shutil.copytree(FIXTURE, out)
+    # The release install kept its plain-HTTP Lite address, which the page service's sign-in refuses since 0.7.5 (a
+    # `.localhost` name is not loopback: R2; every render now derives the page service's addresses). The install gives Lite
+    # its HTTPS address (R14), so the copy carries that one; the fixture's own file stays as the release wrote it.
+    config = out / "osprey.yaml"
+    text = config.read_text(encoding="utf-8")
+    assert text.count("public_origin: http://ospreyflow.localhost\n") == 1
+    config.write_text(text.replace("public_origin: http://", "public_origin: https://"), encoding="utf-8")
+    # The page service, every install's front end since 0.7.5 (P1), reads three values the release's install never wrote;
+    # a 0.7.5 install writes them (`harness.realm`'s two keys, `harness.apply`'s VALKEY_HOST). 0.7.5 installs fresh only
+    # (R19), so the copy holds them as such an install does, each value made here at run time.
+    import secrets
+
+    env = out / "deployment.env"
+    held = env.read_text(encoding="utf-8")
+    assert held.count("=http://") == 4  # the four origins, at the release's plain-HTTP address as above
+    env.write_text(
+        held.replace("=http://", "=https://")
+        + f"OSPREY_PAGES_CLIENT_SECRET={secrets.token_hex(16)}\n"
+        + f"OSPREY_PAGES_SESSION_SECRET={secrets.token_hex(32)}\n"
+        + "VALKEY_HOST=valkey\n",
+        encoding="utf-8",
+    )
     (out / "deployment.env").chmod(0o600)
     tokens = tmp_path / "checkout" / "packages" / "design" / "tokens.css"
     tokens.parent.mkdir(parents=True)
@@ -281,11 +303,14 @@ def test_every_named_volume_a_mount_refers_to_is_declared(deployment: Path) -> N
     refresh.files_up_to_date(_checkout(deployment))
     document = _compose(deployment)
     declared = set(document.get("volumes") or {})
+    # The short syntax `name:/path`, and the long one (a mapping), which names a volume only with `type: volume`, as
+    # `scripts/refresh.py` reads it: the page service's mounts are long-syntax binds since 0.7.5.
     mounted = {
-        str(volume).split(":", 1)[0]
+        str(volume.get("source")) if isinstance(volume, dict) else str(volume).split(":", 1)[0]
         for service in document["services"].values()
         for volume in service.get("volumes") or []
-        if ":" in str(volume) and not str(volume).startswith((".", "/", "~", "$"))
+        if (volume.get("type") == "volume" if isinstance(volume, dict)
+            else ":" in str(volume) and not str(volume).startswith((".", "/", "~", "$")))
     }
     assert {"map-settings", "model-settings"} <= mounted  # what refresh gave the Conduit
     assert sorted(mounted - declared) == []

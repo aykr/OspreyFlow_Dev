@@ -713,7 +713,7 @@ def test_a_deployment_built_from_source_moves_its_gateway_to_the_one_we_build(re
     assert set(secrets_before.splitlines()) <= set(env_after)
 
 
-def _workspace_built_with(repo: Path, *, identity: bool) -> Path:
+def _pages_built_with(repo: Path, *, identity: bool) -> Path:
     """A deployment built from source (`apply --build`: the copied `osprey.yaml` carries no `source_path`, the mode is
     read from the Conduit's own `build`) whose compose file was rendered with the GOV.UK identity switch as given."""
     import yaml
@@ -725,40 +725,41 @@ def _workspace_built_with(repo: Path, *, identity: bool) -> Path:
     return out
 
 
-def _workspace_build(out: Path) -> dict:
+def _pages_build(out: Path) -> dict:
     import yaml
 
-    return yaml.safe_load((out / "compose.yaml").read_text())["services"]["workspace"]["build"]
+    return yaml.safe_load((out / "compose.yaml").read_text())["services"]["pages"]["build"]
 
 
-def _workspace_image(out: Path) -> str:
+def _pages_image(out: Path) -> str:
     import yaml
 
-    return yaml.safe_load((out / "compose.yaml").read_text())["services"]["workspace"]["image"]
+    return yaml.safe_load((out / "compose.yaml").read_text())["services"]["pages"]["image"]
 
 
-def _workspace_lock_tag(out: Path) -> str:
+def _pages_lock_tag(out: Path) -> str:
     import yaml
 
     rows = yaml.safe_load((out / "versions.lock").read_text())["images"]
-    return next(r["tag"] for r in rows if r["service"] == "workspace")
+    return next(r["tag"] for r in rows if r["service"] == "pages")
 
 
-def test_turning_the_identity_on_reaches_the_workspace_build_of_a_deployment_built_from_source(
+def test_turning_the_identity_on_reaches_the_pages_build_of_a_deployment_built_from_source(
     repo: Path,
 ) -> None:
     """A finding of PL7c's round 3: `_pins_moved` skipped every service that already had a `build`, so the new argument
-    never reached the stanza, the default image was rebuilt and the type fell back to arial in silence."""
-    out = _workspace_built_with(repo, identity=True)
-    assert "args" not in _workspace_build(out)  # as the render before the switch left it
+    never reached the stanza, the default image was rebuilt and the type fell back to arial in silence. Since 0.7.5 (D2,
+    D3) the page service is the one build the switch reaches (`harness.render.GOVUK_IDENTITY_SERVICES`)."""
+    out = _pages_built_with(repo, identity=True)
+    assert "args" not in _pages_build(out)  # as the render before the switch left it
 
     refresh.refresh(repo, run=Recorder(), register=Registrar())
 
-    assert _workspace_build(out)["args"] == {"OSPREY_GOVUK_IDENTITY": "1"}
+    assert _pages_build(out)["args"] == {"OSPREY_GOVUK_IDENTITY": "1"}
     # Round 4: the image is per deployment as the switch is, so the stanza's tag and the lock's row move with the argument
     # (the tag the default build holds would otherwise be rebuilt over, or run, by a deployment that wants the other).
-    assert _workspace_image(out) == "osprey/workspace:local-govuk"
-    assert _workspace_lock_tag(out) == "local-govuk"
+    assert _pages_image(out) == "osprey/pages:local-govuk"
+    assert _pages_lock_tag(out) == "local-govuk"
 
 
 def test_turning_the_identity_off_takes_the_argument_off_and_leaves_an_operators_own(
@@ -766,11 +767,11 @@ def test_turning_the_identity_off_takes_the_argument_off_and_leaves_an_operators
 ) -> None:
     import yaml
 
-    out = _workspace_built_with(repo, identity=True)
+    out = _pages_built_with(repo, identity=True)
     refresh.refresh(repo, run=Recorder(), register=Registrar())
-    assert "OSPREY_GOVUK_IDENTITY" in _workspace_build(out)["args"]
+    assert "OSPREY_GOVUK_IDENTITY" in _pages_build(out)["args"]
     document = yaml.safe_load((out / "compose.yaml").read_text())
-    document["services"]["workspace"]["build"]["args"]["OPERATOR_ARG"] = "kept"
+    document["services"]["pages"]["build"]["args"]["OPERATOR_ARG"] = "kept"
     text = (out / "compose.yaml").read_text()
     (out / "compose.yaml").write_text(
         text[: text.index("\nname:") + 1] + yaml.safe_dump(document, sort_keys=False)
@@ -781,20 +782,20 @@ def test_turning_the_identity_off_takes_the_argument_off_and_leaves_an_operators
 
     refresh.refresh(repo, run=Recorder(), register=Registrar())
 
-    assert _workspace_build(out)["args"] == {"OPERATOR_ARG": "kept"}
-    assert _workspace_image(out) == "osprey/workspace:local"
-    assert _workspace_lock_tag(out) == "local"
+    assert _pages_build(out)["args"] == {"OPERATOR_ARG": "kept"}
+    assert _pages_image(out) == "osprey/pages:local"
+    assert _pages_lock_tag(out) == "local"
 
 
-def test_a_deployment_with_the_identity_off_keeps_a_workspace_build_with_no_args_as_it_was(
+def test_a_deployment_with_the_identity_off_keeps_a_pages_build_with_no_args_as_it_was(
     repo: Path,
 ) -> None:
-    out = _workspace_built_with(repo, identity=False)
+    out = _pages_built_with(repo, identity=False)
     before = (out / "compose.yaml").read_text()
     refresh.refresh(repo, run=Recorder(), register=Registrar())
-    assert "args" not in _workspace_build(out)
+    assert "args" not in _pages_build(out)
     assert "OSPREY_GOVUK_IDENTITY" not in (out / "compose.yaml").read_text()
-    assert before.count("workspace") == (out / "compose.yaml").read_text().count("workspace")
+    assert before.count("pages") == (out / "compose.yaml").read_text().count("pages")
 
 
 def _pulled_with_identity(repo: Path, *, identity: bool) -> Path:
@@ -1128,7 +1129,7 @@ def _installed_from_a_release(out: Path, registry: str) -> dict[str, str]:
     document = yaml.safe_load(text)
     pinned: dict[str, str] = {}
     rows = []
-    for number, name in enumerate(("api", "workspace", "ingest", "ner"), start=1):
+    for number, name in enumerate(("api", "pages", "ingest", "ner"), start=1):
         service = document["services"][name]
         service.pop("build", None)
         digest = f"sha256:{number:064x}"
