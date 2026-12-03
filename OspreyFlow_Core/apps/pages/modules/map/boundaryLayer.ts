@@ -15,3 +15,10 @@ export function boundaryStyle(ring: readonly [number, number][] | undefined, tok
     layer: { id: BOUNDARY_LAYER_ID, type: "line", source: BOUNDARY_SOURCE_ID, paint: { "line-color": token("border-strong"), "line-width": 3 } },
   };
 }
+
+// Red stub (batch 7, piece 4): the drawn boundary's light fill, built in the next commit.
+export const BOUNDARY_FILL_SOURCE_ID = "case-map-boundary-fill";
+export const BOUNDARY_FILL_LAYER_ID = "case-map-boundary-fill";
+export function boundaryFillStyle(_ring: readonly [number, number][] | undefined, _token: (name: string) => string): { source: unknown; layer: unknown } | undefined {
+  return undefined;
+}
