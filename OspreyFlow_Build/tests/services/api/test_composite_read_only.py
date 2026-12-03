@@ -791,14 +791,26 @@ async def test_the_run_routes_dependency_alone_holds_it() -> None:
 
 async def test_the_studios_dependency_alone_holds_its_routes() -> None:
     """The Studio's own route of a composite, with its dependency alone removed: it goes on to its
-    own check of the file, and answers that (422), never the read-only answer."""
-    from services.api.app import get_sources, get_studio_recipes, refuse_loading_a_composite
+    own check of the file, and answers that (422), never the read-only answer. The route judges a
+    source's marking against the deployment's scheme (d357fac5d), which no lifespan has set here."""
+    from services.api.app import (
+        get_handling_scheme,
+        get_sources,
+        get_studio_recipes,
+        refuse_loading_a_composite,
+    )
+
+    from ontology.handling import load_uk_le_scheme
 
     answer = await _http(
         "POST",
         "/v1/datasets/{dataset}/sources",
         FakeGraphPort(Subgraph(nodes=[], edges=[])),
-        {get_studio_recipes: _RecipesReached, get_sources: _RecipesReached},
+        {
+            get_studio_recipes: _RecipesReached,
+            get_sources: _RecipesReached,
+            get_handling_scheme: load_uk_le_scheme,
+        },
         body={"location": "uploaded/nowhere.csv", "kind": "files"},
         without_dependency=refuse_loading_a_composite,
     )

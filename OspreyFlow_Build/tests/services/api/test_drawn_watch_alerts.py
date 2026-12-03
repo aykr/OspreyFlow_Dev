@@ -338,6 +338,9 @@ async def test_a_recipe_run_runs_the_drawn_watches_on_the_dataset_it_loaded_into
         "media": InMemoryMediaStore(), "config": SimpleNamespace(post_ingest_resolution=False),
         # ADR-141 decision 6 (L1.7): no quota, so the run's start judges none.
         "run_quotas": None,
+        # B1 (ADR-140 Amendment 24): no model store, so the run reads the deployment's ontology
+        # alone and teaches the graph no dataset's types, as both fields' defaults are.
+        "target_models": None, "dataset_types": None,
     }  # fmt: skip
     names = [f.name for f in dataclasses.fields(run_module.RecipeRunDeps)]
     deps = run_module.RecipeRunDeps(**{n: stand_ins.get(n, object()) for n in names})

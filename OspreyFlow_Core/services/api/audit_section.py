@@ -245,6 +245,9 @@ READS_AND_OTHER: tuple[str, ...] = (
     "offered_reference_lists",
     # IS2c1 and IS2c2 (ADR-152 X6): a dataset's model versions and its reference lists read.
     "read_model_versions", "read_reference_lists",
+    # ADR-003 Amendment 2 decision 7: the Studio's database commands view read, so Audit shows who
+    # looked (the dataset and the pipeline; never the commands' text).
+    "read_store_commands",
     # Rules' L2.10 (ADR-146 Amendment 4): the lead's hand-off and Suppress until…, Raise an alert…,
     # a watched pattern's own schedule set, What raises alerts read; with the other alert actions.
     "alert_handed_off", "alert_suppressed", "alert_raised", "monitor_schedule_set",
