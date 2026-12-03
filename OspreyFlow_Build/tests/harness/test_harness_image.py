@@ -81,13 +81,31 @@ def built_image() -> str:
     return IMAGE_TAG
 
 
+#: The name the install gives a Lite deployment (the owner's ruling R14, 2 December 2026).
+LITE_ORIGIN = "https://ospreyflow.localhost"
+
+
+def _lite_config(folder: Path) -> Path:
+    """The checkout's `osprey.yaml` with the address the install command would give it, written
+    into `folder` (mounted into the image as `/workspace-out`). The checkout's own file keeps its
+    old plain-HTTP origin, which the page service's sign-in refuses since 0.7.5 (`.localhost` is not
+    loopback: R2), and R14 says no test depends on it; so this test renders a copy, as the install
+    would, and leaves the file untouched."""
+    raw = yaml.safe_load((CORE / "osprey.yaml").read_text(encoding="utf-8"))
+    raw["network"]["public_origin"] = LITE_ORIGIN
+    path = folder / "osprey.yaml"
+    path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+    return path
+
+
 @pytest.fixture(scope="module")
 def rendered_out_root(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Rendered once, on the host, and read by both the host CLI and the containerized one below
     — the comparison is only meaningful against the identical rendered compose file."""
     out_root = tmp_path_factory.mktemp("harness-image-test")
     result = subprocess.run(
-        [sys.executable, "-m", "harness.render", "--out-root", str(out_root), "--build"],
+        [sys.executable, "-m", "harness.render", "--config", str(_lite_config(out_root)), "--out-root", str(out_root),
+         "--build"],
         cwd=CORE,
         env={**os.environ, "PYTHONPATH": "packages"},
         capture_output=True,
@@ -164,7 +182,8 @@ def test_containerized_preflight_reaches_the_same_result_as_the_host_cli(
     _wait_for_ports_bindable(rendered_out_root)
 
     host = subprocess.run(
-        [sys.executable, "-m", "harness.preflight", "--out-root", str(rendered_out_root)],
+        [sys.executable, "-m", "harness.preflight", "--config", str(rendered_out_root / "osprey.yaml"),
+         "--out-root", str(rendered_out_root)],
         cwd=CORE,
         env={**os.environ, "PYTHONPATH": "packages"},
         capture_output=True,
@@ -190,7 +209,7 @@ def test_containerized_preflight_reaches_the_same_result_as_the_host_cli(
             built_image,
             "preflight",
             "--config",
-            "/workspace/osprey.yaml",
+            "/workspace-out/osprey.yaml",
             "--out-root",
             "/workspace-out",
         ],
@@ -491,7 +510,8 @@ def test_the_image_renders_local_lite_pull_mode_with_only_an_empty_workspace_mou
     compose_path = tmp_path / "generated" / "local-lite" / "compose.yaml"
     assert compose_path.is_file(), render_result.stdout + render_result.stderr
     compose_text = compose_path.read_text(encoding="utf-8")
-    for service in ("workspace", "api", "ingest"):
+    # The page service is every deployment's front end since 0.7.5 (slices D2 and D3: no workspace).
+    for service in ("pages", "api", "ingest"):
         assert f"ghcr.io/ospreyflow/{service}" in compose_text, (
             f"{service}: pull-mode reference missing from the rendered compose file"
         )
