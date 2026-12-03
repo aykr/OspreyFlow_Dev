@@ -57,9 +57,9 @@ class TrendLimitExceeded(Exception):
 
 
 class ProximityLimitExceeded(Exception):
-    """ "Who was near" or "seen together" past its bound (rule 2): more incidents, or more reads,
-    than one answer works through. Refused, never cut. `would_be` counts only what the reader may
-    see, so the refusal discloses nothing."""
+    """A "who was near" or "seen together" question past its bound (rule 2): more incidents, or
+    more reads, than one answer works through. Refused, never cut. `would_be` counts only what the
+    reader may see, so the refusal discloses nothing."""
 
     def __init__(self, cap_kind: str, cap: int, would_be: int) -> None:
         super().__init__(f"the question would read {would_be} {cap_kind}; the bound is {cap}")

@@ -584,6 +584,25 @@ class SeenTogetherResult(BaseModel):
     together: list[TogetherSighting] = Field(default_factory=list)
 
 
+ProximityOption = Literal["narrow_the_window", "draw_a_smaller_boundary", "choose_fewer_incidents"]
+_PROXIMITY_OPTIONS: tuple[ProximityOption, ...] = (
+    "narrow_the_window",
+    "draw_a_smaller_boundary",
+    "choose_fewer_incidents",
+)
+
+
+class ProximityLimitExceededBody(BaseModel):
+    """The 409 a question past its bound answers (rule 2): what was past it, the bound, how many the
+    reader may see, and what to do instead. Never a part answer."""
+
+    error: Literal["limit_exceeded"] = "limit_exceeded"
+    cap_kind: Literal["incidents", "sightings"]
+    cap: int
+    would_be: int
+    options: list[ProximityOption] = Field(default_factory=lambda: list(_PROXIMITY_OPTIONS))
+
+
 ALL_MODELS: tuple[type[BaseModel], ...] = (
     EventRecord,
     GeometryRecord,
@@ -613,6 +632,7 @@ ALL_MODELS: tuple[type[BaseModel], ...] = (
     SeenTogetherRequest,
     TogetherSighting,
     SeenTogetherResult,
+    ProximityLimitExceededBody,
 )
 
 

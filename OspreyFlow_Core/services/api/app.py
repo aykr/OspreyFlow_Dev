@@ -148,6 +148,7 @@ from ports.analytics import (
     AmountTotalOutOfRange,
     AnalyticsFieldRefused,
     AnalyticsPort,
+    ProximityLimitExceeded,
     TrendLimitExceeded,
 )
 from ports.compute import ComputePort
@@ -235,6 +236,11 @@ from schemas.analytics import (
     GeometryRecord,
     Histogram,
     HistogramRequest,
+    NearIncidentsRequest,
+    NearIncidentsResult,
+    ProximityLimitExceededBody,
+    SeenTogetherRequest,
+    SeenTogetherResult,
     Sighting,
     SightingRequest,
 )
@@ -10470,6 +10476,74 @@ async def sightings_route(
         investigation_id=body.filter.investigation_scope,
         resolved_query=body.model_dump(mode="json"),
         result_cardinality=len(result),
+    )
+    return result
+
+
+#: Who was near, and seen together: analytics reads, behind `investigate` as the others are.
+_PROXIMITY_READS = [Depends(require_right(Right.INVESTIGATE))]
+
+
+@app.post("/v1/analytics/near-incidents", dependencies=_PROXIMITY_READS)
+async def near_incidents_route(
+    body: NearIncidentsRequest,
+    principal: PrincipalDep,
+    analytics: AnalyticsDep,
+    audit: AuditDep,
+    investigations: InvestigationsDep,
+    working_set: WorkingSetDep,
+) -> NearIncidentsResult:
+    """Who was read inside a boundary within the person's tolerance of an incident (0.7.5 piece 6;
+    the owner's rulings R30 and R33). The matching is the Vault's, read as the person through the
+    same event filter as every analytics read (`AnalyticsPort.near_incidents`); the page never
+    filters (the owner's ruling of 27 November 2026). Each filter is gated on its case at Viewer,
+    and its `inherited` discarded, as every analytics read's is."""
+    body = body.model_copy(
+        update={
+            "incidents": await _case_event_filter(
+                body.incidents, principal, investigations, audit, working_set
+            ),
+            "sightings": await _case_event_filter(
+                body.sightings, principal, investigations, audit, working_set
+            ),
+        }
+    )
+    result = await analytics.near_incidents(body, principal)
+    await audit.record(
+        principal=principal,
+        action="analytics_near_incidents",
+        investigation_id=body.incidents.investigation_scope,
+        resolved_query=body.model_dump(mode="json"),
+        result_cardinality=result.total,
+    )
+    return result
+
+
+@app.post("/v1/analytics/seen-together", dependencies=_PROXIMITY_READS)
+async def seen_together_route(
+    body: SeenTogetherRequest,
+    principal: PrincipalDep,
+    analytics: AnalyticsDep,
+    audit: AuditDep,
+    investigations: InvestigationsDep,
+    working_set: WorkingSetDep,
+) -> SeenTogetherResult:
+    """When two subjects were read at the same place within the person's tolerance of each other
+    (0.7.5 piece 6). Read as the person, as `near_incidents_route` is."""
+    body = body.model_copy(
+        update={
+            "sightings": await _case_event_filter(
+                body.sightings, principal, investigations, audit, working_set
+            )
+        }
+    )
+    result = await analytics.seen_together(body, principal)
+    await audit.record(
+        principal=principal,
+        action="analytics_seen_together",
+        investigation_id=body.sightings.investigation_scope,
+        resolved_query=body.model_dump(mode="json"),
+        result_cardinality=result.total,
     )
     return result
 
@@ -20745,6 +20819,14 @@ async def _amount_total_out_of_range(request: Request, exc: AmountTotalOutOfRang
 @app.exception_handler(TrendLimitExceeded)
 async def _trend_limit(request: Request, exc: TrendLimitExceeded) -> JSONResponse:
     body = TrendLimitExceededBody(cap_kind=exc.cap_kind, cap=exc.cap, would_be=exc.would_be)  # type: ignore[arg-type]
+    return JSONResponse(status_code=409, content=body.model_dump())
+
+
+@app.exception_handler(ProximityLimitExceeded)
+async def _proximity_limit(request: Request, exc: ProximityLimitExceeded) -> JSONResponse:
+    """A "who was near" or "seen together" question past its bound (rule 2): refused whole, with
+    the counts the reader may see and what to do, never a part answer."""
+    body = ProximityLimitExceededBody(cap_kind=exc.cap_kind, cap=exc.cap, would_be=exc.would_be)  # type: ignore[arg-type]
     return JSONResponse(status_code=409, content=body.model_dump())
 
 

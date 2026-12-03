@@ -278,6 +278,9 @@ ROUTE_RIGHTS = {
     "first_seen_route": "investigate",
     "geo_bins_route": "investigate",
     "sightings_route": "investigate",
+    # 0.7.5 piece 6 (R30): who was near an incident, and seen together.
+    "near_incidents_route": "investigate",
+    "seen_together_route": "investigate",
     "geometries_route": "investigate",
     "create_site": "edit_graph",
     "get_site": "investigate",

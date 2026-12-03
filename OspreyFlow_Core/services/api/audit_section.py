@@ -267,7 +267,9 @@ READS_AND_OTHER: tuple[str, ...] = (
     "alert_assigned", "alert_canvas", "alert_claimed", "alert_close_approved",
     "alert_close_proposed", "alert_close_sent_back", "alert_disposed", "alert_released",
     "analytics_cross_filter", "analytics_first_seen", "analytics_geo_bins", "analytics_geometries",
-    "analytics_histogram", "analytics_sightings", "ask_question", "case_brief_add_requirement",
+    "analytics_histogram", "analytics_sightings", "ask_question",
+    # 0.7.5 piece 6 (R30): who was near an incident, and two subjects seen together.
+    "analytics_near_incidents", "analytics_seen_together", "case_brief_add_requirement",
     "case_brief_attach", "case_brief_detach", "case_brief_edit_requirement",
     "case_brief_remove_requirement", "case_brief_set_priority", "case_brief_set_status",
     "case_strength_influencers_set", "connections", "create_investigation", "create_pack",
