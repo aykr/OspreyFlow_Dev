@@ -3380,10 +3380,13 @@ async def test_list_events_returns_each_ends_handling_as_written(factory: Analyt
     assert (read.source_handling, read.target_handling) == (written.source_handling, written.target_handling)
 
 
-# Lane a1, ADR-010 Amendment 3 decision 7 (D445 decision 7, the owner's choice): a node's marking changed later reaches
-# its events afterwards, in the background. A write records a request (`request_end_handling`); the Conduit's loop
-# applies it (`apply_end_handling_requests`). Until then the events are read at the old marking: the window the record
-# names, asserted here so that a change to it is a change to these cases.
+# Lane a1, ADR-010 Amendment 3 decision 7 (D445 decision 7, the owner's choice; the review's two must-fix items of
+# 3 December): a node's marking changed later reaches its events afterwards, in the background. A write records a request
+# (`request_end_handling`); the Conduit's loop applies it (`apply_end_handling_requests`). From the request until it is
+# applied, the node's events are read by no one (fail closed: never at the looser marking). Each pass also reconciles
+# the events written after a re-mark was applied (a Studio run that matched the node before it and loaded after it)
+# against the node's recorded marking, never lowering an end. One node failing stops nothing else: it is reported,
+# its request stays, and its events stay hidden until a pass applies it.
 
 
 async def _totals(adapter: AnalyticsPort) -> tuple[int, int]:
@@ -3391,19 +3394,24 @@ async def _totals(adapter: AnalyticsPort) -> tuple[int, int]:
             (await adapter.histogram(_categorical("target_id"), CLEARED)).total)  # fmt: skip
 
 
-async def test_a_raised_end_is_read_at_its_old_marking_until_its_request_is_applied(
+def _elsewhere() -> EventRecord:
+    """A delivery naming neither end any case here re-marks: read by both readers throughout."""
+    return _delivery(_hour(3), "van-4", "depot-other", edge_id="e-4")
+
+
+async def test_a_requested_nodes_events_are_read_by_no_one_until_the_request_is_applied(
     factory: AnalyticsAdapterFactory,
 ) -> None:
-    """`depot-official` is raised to SECRET in the graph store. Its request is recorded: its two events are still read
-    by the OFFICIAL reader (the window). Applied: they are read by the SECRET reader alone, at either end."""
-    events = [*_visible_deliveries(),
-              _delivery(_hour(2), "depot-official", "van-3", edge_id="e-3")]  # fmt: skip
+    """`depot-official` is raised to SECRET in the graph store and its request recorded: its three events (at either
+    end) are read by no one, not at the old marking, until the request is applied; then by the SECRET reader alone.
+    The event naming neither end is read by both throughout."""
+    events = [*_visible_deliveries(), _delivery(_hour(2), "depot-official", "van-3", edge_id="e-3"), _elsewhere()]
     async with factory.context(events, ends={}) as adapter:
-        assert await _totals(adapter) == (3, 3)
+        assert await _totals(adapter) == (4, 4)
         await adapter.request_end_handling([("depot-official", _handling("SECRET"))])
-        assert await _totals(adapter) == (3, 3)  # the window: still read at the old marking
-        assert await adapter.apply_end_handling_requests() == 1
-        assert await _totals(adapter) == (0, 3)
+        assert await _totals(adapter) == (1, 1)  # waiting: read by no one, never at the looser marking
+        assert (await adapter.apply_end_handling_requests()).applied == ["depot-official"]
+        assert await _totals(adapter) == (1, 4)
         listed = (await adapter.list_events(EventListRequest(filter=_filter()), CLEARED)).events
         ends = [(e.source_id, e.source_handling) for e in listed] + [(e.target_id, e.target_handling) for e in listed]
         depot = [h for node, h in ends if node == "depot-official"]
@@ -3411,13 +3419,14 @@ async def test_a_raised_end_is_read_at_its_old_marking_until_its_request_is_appl
 
 
 async def test_applying_requests_takes_the_latest_and_twice_changes_nothing(factory: AnalyticsAdapterFactory) -> None:
-    """Two requests for one node: the later one is what its events take. A second apply finds nothing to do. A request
+    """Two requests for one node: the later one is what its events take. A second pass finds nothing to do. A request
     for an end not known hides its events from every reader. A lowered marking admits the reader once applied."""
     async with factory.context(_visible_deliveries(), ends={}) as adapter:
         await adapter.request_end_handling([("depot-official", _handling("SECRET"))])
         await adapter.request_end_handling([("depot-official", _handling("OFFICIAL-SENSITIVE"))])
-        assert await adapter.apply_end_handling_requests() == 1
-        assert await adapter.apply_end_handling_requests() == 0
+        assert (await adapter.apply_end_handling_requests()).applied == ["depot-official"]
+        again = await adapter.apply_end_handling_requests()
+        assert (again.applied, again.reconciled, again.failed) == ([], [], {})
         assert await _totals(adapter) == (0, 2)
         await adapter.request_end_handling([("depot-official", None)])
         await adapter.apply_end_handling_requests()
@@ -3438,8 +3447,67 @@ async def test_a_request_reaches_events_set_aside_too(factory: AnalyticsAdapterF
         assert await _totals(adapter) == (0, 2)
 
 
+async def test_an_event_written_after_its_ends_re_mark_was_applied_is_reconciled_on_the_next_pass(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    """The must-fix race: a Studio run matches `depot-official` at OFFICIAL, the node is raised to SECRET and the
+    request applied, then the run commits and loads its event with the end it captured (OFFICIAL). The next pass
+    reconciles it to the node's recorded marking; a pass after that has nothing to do."""
+    async with factory.context(_visible_deliveries(), ends={}) as adapter:
+        await adapter.request_end_handling([("depot-official", _handling("SECRET"))])
+        await adapter.apply_end_handling_requests()
+        late = _delivery(_hour(4), "van-5", "depot-official", edge_id="e-5")
+        await adapter.load_events(with_ends([late], None))  # the end as the run captured it: OFFICIAL
+        assert await _totals(adapter) == (1, 3)  # until the next pass: the end as captured
+        reconciled = await adapter.apply_end_handling_requests()
+        assert await _totals(adapter) == (0, 3)
+        assert (reconciled.applied, reconciled.reconciled, reconciled.failed) == ([], ["depot-official"], {})
+        again = await adapter.apply_end_handling_requests()
+        assert (again.applied, again.reconciled, again.failed) == ([], [], {})
+
+
+async def test_reconciling_never_lowers_an_end(factory: AnalyticsAdapterFactory) -> None:
+    """`depot-official` is lowered: its request applied at OFFICIAL. An event written afterwards carries the SECRET
+    end its writer captured earlier. Reconciling joins the two (never lower), so the event stays SECRET at that end,
+    and a pass that finds the join already held writes nothing and reports nothing."""
+    async with factory.context(_visible_deliveries(), ends={}) as adapter:
+        await adapter.request_end_handling([("depot-official", _handling("OFFICIAL"))])
+        await adapter.apply_end_handling_requests()
+        late = _delivery(_hour(4), "van-5", "depot-official", edge_id="e-5")
+        await adapter.load_events(with_ends([late], {"depot-official": _handling("SECRET")}))
+        first = await adapter.apply_end_handling_requests()
+        assert (first.applied, first.reconciled, first.failed) == ([], [], {})
+        assert await _totals(adapter) == (2, 3)
+
+
+async def test_a_failing_node_stops_nothing_else_and_its_events_stay_hidden_until_it_is_applied(
+    factory: AnalyticsAdapterFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two nodes requested; carrying `depot-official` fails (planted at the adapter's per-node step, the call the pass
+    makes for each node). `depot-other` is applied all the same; `depot-official` is reported failed, its request kept,
+    and its events read by no one. The next pass, with the fault gone, applies it."""
+    events = [*_visible_deliveries(), _elsewhere()]
+    async with factory.context(events, ends={}) as adapter:
+        carry = adapter._carry  # type: ignore[attr-defined]
+
+        def failing(node_id: str, *args: object) -> object:
+            if node_id == "depot-official":
+                raise ConnectionError("planted: this node's update did not answer")
+            return carry(node_id, *args)
+
+        monkeypatch.setattr(adapter, "_carry", failing)
+        await adapter.request_end_handling([("depot-official", _handling("SECRET")), ("depot-other", _handling("SECRET"))])
+        stuck = await adapter.apply_end_handling_requests()
+        assert stuck.applied == ["depot-other"]
+        assert stuck.failed == {"depot-official": "ConnectionError"}
+        assert await _totals(adapter) == (0, 1)  # depot-official's two waiting, read by no one; depot-other's SECRET
+        monkeypatch.setattr(adapter, "_carry", carry)
+        assert (await adapter.apply_end_handling_requests()).applied == ["depot-official"]
+        assert await _totals(adapter) == (0, 3)
+
+
 async def test_a_request_for_a_node_no_event_names_changes_no_event(factory: AnalyticsAdapterFactory) -> None:
     async with factory.context(_visible_deliveries(), ends={}) as adapter:
         await adapter.request_end_handling([("depot-nowhere", _handling("SECRET"))])
-        assert await adapter.apply_end_handling_requests() == 1
+        assert (await adapter.apply_end_handling_requests()).applied == ["depot-nowhere"]
         assert await _totals(adapter) == (2, 2)

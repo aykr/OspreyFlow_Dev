@@ -2,11 +2,13 @@
 events were written reaches them afterwards, in the background, and the window between is the one the record names.
 
 - The board's edit of a drawn item raised in place (`PATCH /v1/investigations/{case}/board-items/{item}`) records a
-  request in the analytics store; until the Conduit's loop applies it, an event naming the item is read at the old
-  marking (the window); applied, it is read by no one below the new one
+  request in the analytics store; until the Conduit's loop applies it, an event naming the item is read by no one,
+  never at the old marking; applied, it is read by no one below the new one
   (`test_raising_a_drawn_item_reaches_its_events_once_the_loop_applies_it`).
-- A failed apply loses nothing: the request stays and the next pass applies it
+- A failed pass loses nothing: the request stays, the events stay hidden, and the next pass applies it
   (`test_a_failed_pass_keeps_its_requests_for_the_next`).
+- A node that fails is retried every pass and counted on Admin -> System until it is applied, and the others in the
+  pass are applied all the same (`test_a_failing_node_is_retried_and_counted_where_an_administrator_sees_it`).
 - A request that cannot be recorded fails the write in words, after a few tries, never silently
   (`test_a_request_that_cannot_be_recorded_fails_in_words`).
 - The loop is started with the Conduit (`test_the_conduit_starts_the_loop`).
@@ -31,12 +33,14 @@ from services.api.app import app
 
 from adapters.analytics_duckdb.testing import duckdb_adapter
 from ontology.handling import load_uk_le_scheme
-from schemas.analytics import EventFilter, EventRecord, HistogramBucketing, HistogramRequest
+from schemas.analytics import EndHandlingPass, EventFilter, EventRecord, HistogramBucketing, HistogramRequest
 from schemas.domain import Handling, Principal
+from tests.services.api.test_admin_routes import ADMIN, _system_as, client  # noqa: F401 (the fixture)
 from tests.services.api.test_boards import K, _as, _board, _item, world  # noqa: F401 (the fixture)
 
 OFFICIAL_READER = Principal(id="reader-o", clearance="OFFICIAL", org_unit="unit-1")
 SENSITIVE_READER = Principal(id="reader-os", clearance="OFFICIAL-SENSITIVE", org_unit="unit-1")
+SECRET_READER = Principal(id="reader-s", clearance="SECRET", org_unit="unit-1")
 
 
 def _h(classification: str) -> Handling:
@@ -76,9 +80,10 @@ def test_raising_a_drawn_item_reaches_its_events_once_the_loop_applies_it(analyt
     raised = _as("alice").patch(f"/v1/investigations/{K}/board-items/{made['item_id']}",
                                 json={"marking": "OFFICIAL-SENSITIVE"})  # fmt: skip
     assert raised.status_code == 200, raised.text
-    assert _counted(analytics, OFFICIAL_READER) == 1  # the window: read at the old marking until applied
+    # Waiting: read by no one, not at the old marking (the review's must-fix 2, fail closed).
+    assert (_counted(analytics, OFFICIAL_READER), _counted(analytics, SENSITIVE_READER)) == (0, 0)
 
-    assert analytics.run(end_handling.apply_once(analytics.adapter)) == 1
+    assert analytics.run(end_handling.apply_once(analytics.adapter)).applied == [made["element_id"]]
     assert _counted(analytics, OFFICIAL_READER) == 0
     assert _counted(analytics, SENSITIVE_READER) == 1
 
@@ -87,7 +92,7 @@ def test_an_edit_that_keeps_the_marking_records_no_request(analytics: SimpleName
     made = _item(_board())
     kept = _as("alice").patch(f"/v1/investigations/{K}/board-items/{made['item_id']}", json={"label": "Taller"})
     assert kept.status_code == 200, kept.text
-    assert analytics.run(end_handling.apply_once(analytics.adapter)) == 0
+    assert analytics.run(end_handling.apply_once(analytics.adapter)).applied == []
 
 
 class _Flaky:
@@ -96,11 +101,11 @@ class _Flaky:
     def __init__(self, inner: Any, fails: int) -> None:
         self.inner, self.fails = inner, fails
 
-    async def apply_end_handling_requests(self) -> int:
+    async def apply_end_handling_requests(self) -> Any:
         if self.fails:
             self.fails -= 1
             raise ConnectionError("the analytics store did not answer")
-        return int(await self.inner.apply_end_handling_requests())
+        return await self.inner.apply_end_handling_requests()
 
     async def request_end_handling(self, requests: Any) -> None:
         if self.fails:
@@ -113,11 +118,14 @@ def test_a_failed_pass_keeps_its_requests_for_the_next(analytics: SimpleNamespac
     analytics.run(analytics.adapter.load_events([_sighting("p-1")]))
     analytics.run(analytics.adapter.request_end_handling([("p-1", _h("SECRET"))]))
     flaky = _Flaky(analytics.adapter, fails=1)
-    assert analytics.run(end_handling.apply_once(flaky)) == 0
+    book = end_handling.EndHandlingBook()
+    assert analytics.run(end_handling.apply_once(flaky, book)).applied == []
     assert "could not be carried" in caplog.text
-    assert _counted(analytics, OFFICIAL_READER) == 1  # still waiting, not lost
-    assert analytics.run(end_handling.apply_once(flaky)) == 1
-    assert _counted(analytics, OFFICIAL_READER) == 0
+    assert book.health()[0] is False
+    assert (_counted(analytics, OFFICIAL_READER), _counted(analytics, SECRET_READER)) == (0, 0)  # waiting, not lost
+    assert analytics.run(end_handling.apply_once(flaky, book)).applied == ["p-1"]
+    assert (_counted(analytics, OFFICIAL_READER), _counted(analytics, SECRET_READER)) == (0, 1)
+    assert book.health() == (True, None)
 
 
 def test_a_request_that_cannot_be_recorded_fails_in_words(analytics: SimpleNamespace) -> None:
@@ -164,3 +172,50 @@ async def test_a_gazetteer_place_raised_and_copied_again_requests_its_copys_new_
     await copy_places(_Graph([secret_place, held_copy]), scheme, gazetteer=GAZ, case_dataset="case-a", by="eng",
                       unit="unit-1", analytics=raised)  # fmt: skip
     assert raised.requests == [(held_copy.id, held_copy.handling.model_copy(update={"classification": "SECRET"}))]
+
+
+class _OneNodeFails:
+    """A store whose pass reports `p-1` failed `times` times (as the adapter reports a node whose update failed), the
+    other node applied; then `p-1` applied."""
+
+    def __init__(self, times: int) -> None:
+        self.times = times
+
+    async def apply_end_handling_requests(self) -> EndHandlingPass:
+        if self.times:
+            self.times -= 1
+            return EndHandlingPass(applied=["p-2"], failed={"p-1": "ConnectionError"})
+        return EndHandlingPass(applied=["p-1"])
+
+    async def request_end_handling(self, requests: Any) -> None:  # pragma: no cover - not asked here
+        raise AssertionError
+
+
+def test_a_failing_node_is_retried_and_counted_where_an_administrator_sees_it(
+    client: Any, monkeypatch: pytest.MonkeyPatch, caplog: Any
+) -> None:
+    """The review's must-fix 2: a node that fails is retried each pass, counted on Admin -> System (the line
+    "Marking changes reaching events", not ok, with the count and the tries in words, never a node id or a marking),
+    and the line is ok again once it is applied. Red before: one failing node stopped the whole pass, with a log line
+    alone."""
+    book = end_handling.EndHandlingBook()
+    monkeypatch.setattr(end_handling, "BOOK", book)
+    store = _OneNodeFails(times=2)
+    loop = asyncio.new_event_loop()
+    try:
+        for _ in range(2):
+            assert loop.run_until_complete(end_handling.apply_once(store)).applied == ["p-2"]
+        assert "p-1" not in caplog.text and "1 node" in caplog.text
+        line = {c["name"]: c for c in _system_as(client, monkeypatch, ADMIN).json()["components"]}[
+            end_handling.SYSTEM_LINE
+        ]
+        assert line["ok"] is False
+        assert "1 node" in line["detail"] and "2 tries" in line["detail"] and "read by no one" in line["detail"]
+        assert "p-1" not in line["detail"]
+        assert loop.run_until_complete(end_handling.apply_once(store)).applied == ["p-1"]
+        line = {c["name"]: c for c in _system_as(client, monkeypatch, ADMIN).json()["components"]}[
+            end_handling.SYSTEM_LINE
+        ]
+        assert line["ok"] is True and line["detail"] is None
+    finally:
+        loop.close()
