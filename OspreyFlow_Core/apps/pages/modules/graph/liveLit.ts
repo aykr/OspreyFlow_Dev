@@ -29,14 +29,26 @@ export function litWindowOf(window: PageWindow): LitWindow {
 }
 
 /** The filter the page sends: the case and the window alone, never a selection or a type (as the workspace's dimming read). */
-export function litFilterOf(caseId: string, window: LitWindow): { investigation_scope: string; window: { valid_from: string; valid_to: string | null } } {
-  return { investigation_scope: caseId, window: { valid_from: window.validFrom, valid_to: window.validTo } };
+export function litFilterOf(
+  caseId: string,
+  window: LitWindow,
+  cells?: readonly LitCell[],
+): { investigation_scope: string; window: { valid_from: string; valid_to: string | null }; weekday_hours?: LitCell[] } {
+  // Batch 8 (R50 D): the cells chosen on the weekly grid, as 0.7.0's cross-filter sent them (`EventFilter.weekday_hours`); no key at all
+  // when none is chosen, which the route reads as no restriction.
+  return { investigation_scope: caseId, window: { valid_from: window.validFrom, valid_to: window.validTo }, ...(cells && cells.length > 0 ? { weekday_hours: cells.map((c) => ({ weekday: c.weekday, hour: c.hour })) } : {}) };
+}
+
+/** Batch 8 (R50 D): one cell of the weekly grid, Monday 0, hour 0 to 23 (UTC), as `EventFilter.weekday_hours` takes it. */
+export interface LitCell {
+  weekday: number;
+  hour: number;
 }
 
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
 /** One first-seen read for the case and the window, as the person, read against `links` (the store's own). */
-export async function readLitLive(caseId: string, csrf: string, window: LitWindow, links: readonly LitLink[], fetcher: Fetcher = (u, i) => fetch(u, i)): Promise<LitRead> {
+export async function readLitLive(caseId: string, csrf: string, window: LitWindow, links: readonly LitLink[], fetcher: Fetcher = (u, i) => fetch(u, i), cells?: readonly LitCell[]): Promise<LitRead> {
   return readLitWith(
     async (filter) => {
       const answer = await fetcher("/v1/analytics/first-seen", {
@@ -48,7 +60,7 @@ export async function readLitLive(caseId: string, csrf: string, window: LitWindo
       if (!answer.ok) throw new Error(`the read answered ${answer.status}`);
       return (await answer.json()) as { nodes?: Record<string, string>; edges?: Record<string, string> };
     },
-    litFilterOf(caseId, window),
+    litFilterOf(caseId, window, cells),
     window,
     links,
   );

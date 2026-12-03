@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { rightName } from "../../server/views/helpWords.js";
 import { closeAll } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { follow, submit } from "../kit/scriptsOff.js";
@@ -168,7 +169,7 @@ describe("the timeline on the graph page (R50 D)", () => {
     expect(choices).toEqual(["c-moor", "c-quay"]);
     const compared = await submit(page, { button: "Compare" }, { compare: "c-quay" });
     expect(compared.status).toBe(200);
-    const quayRead = histogramsSent(compared).find((b) => (b["filter"] as Record<string, unknown>)["investigation_scope"] === "c-quay");
+    const quayRead = histogramsSent(page).find((b) => (b["filter"] as Record<string, unknown>)["investigation_scope"] === "c-quay");
     expect(quayRead).toMatchObject({ bucketing: "fixed_interval", interval_seconds: 86400 });
     const doc = docOf(compared.html);
     expect(words(doc.querySelector("#graph-timeline-compared"))).toBe("Compared with Quay inquiry: 105 dated events, 20 March to 15 May 2026. Stop comparing");
@@ -199,7 +200,7 @@ describe("the timeline on the graph page (R50 D)", () => {
   it("B8D8: a case with no dated events says so in the fold, with where its datasets' events are, and offers no strip, grid or play", async () => {
     const empty = { bucketing: "fixed_interval", buckets: [], total: 0 };
     const rec = replacing(REC, (a) => (harbourHistograms(a) ? { ...a, body: a.when?.["bucketing"] === "weekday_hour" ? { bucketing: "weekday_hour", buckets: [], total: 0 } : empty } : a));
-    rec.answers.push({ request: "GET /v1/investigations/c-harbour/events/holders", status: 200, body: { has_events: true, held_by: [{ investigation_id: "c-quay", name: "Quay inquiry" }] } });
+    rec.answers.push({ request: "GET /v1/investigations/c-harbour/events/holders", status: 200, body: { has_events: false, held_by: [{ investigation_id: "c-quay", name: "Quay inquiry" }] } });
     const page = await openMatched(GRAPH, rec);
     const doc = docOf(page.html);
     expect(words(doc.querySelector("#graph-timeline summary"))).toBe("Timeline: no dated events");
@@ -223,7 +224,7 @@ describe("the timeline on the graph page (R50 D)", () => {
     const page = await openMatched(GRAPH, rec);
     expect(page.status).toBe(200);
     const doc = docOf(page.html);
-    expect(words(section(doc))).toContain("investigate");
+    expect(words(section(doc))).toContain(`You need the right “${rightName("investigate")}”`);
     expect(words(doc.querySelector("#graph-timeline summary"))).toBe("Timeline: needs a right you do not hold");
     expect(doc.querySelector("#graph-draw-hint")).not.toBeNull();
     await checkPage(page);

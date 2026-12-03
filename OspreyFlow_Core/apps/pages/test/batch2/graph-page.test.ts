@@ -115,7 +115,9 @@ describe("a starter question's answer put on the graph (REQ-035; the owner's R24
 
   it("B2W3: one POST to the run route, with nothing of the form sent on; the graph says once what was put on it", async () => {
     const { conduit, page } = await run({ request: RUN, status: 200, body: { delta: { seq: 4, nodes: [], edges: [] }, added_nodes: 3, added_links: 2 } });
-    expect(conduit.sent.filter((c) => c.request.startsWith("POST "))).toEqual([{ request: RUN, body: undefined }]);
+    // The graph page the run lands on reads its timeline's histogram by a POST (batch 8, R50 D): a read, left out by name, so the one
+    // write is still the run alone.
+    expect(conduit.sent.filter((c) => c.request.startsWith("POST ") && c.request !== "POST /v1/analytics/histogram")).toEqual([{ request: RUN, body: undefined }]);
     expect(announced(page)).toContain("The starter question put 3 items and 2 links on the graph.");
   });
 

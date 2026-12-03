@@ -60,6 +60,7 @@ import type { Clock, FirstSeenAnswer } from "./livePlayback.js";
 import type { LiveQuery, LiveTable } from "./liveMatrix.js";
 import { cycle } from "./savedViewLogic.js";
 import { attachInspector } from "./liveInspector.js";
+import { startTimeline } from "./liveTimeline.js";
 import type { Selected } from "./liveInspector.js";
 import { PATH_WORDS, findPaths, lightRoute, routeCycle, routeSaid, tableHref } from "./livePaths.js";
 import type { LiveRoute } from "./livePaths.js";
@@ -69,6 +70,10 @@ interface PageData {
   case: string;
   /** GG3h: the timeline's window, as the page's address gave it. */
   window?: { from: string; to: string; fromWords: string; toWords: string };
+  /** Batch 8 (R50 D): the weekly grid's chosen cells, from the address. */
+  cells?: { weekday: number; hour: number }[];
+  /** Batch 8 (R50 D): the timeline's strip axis, and what is lit said in words when cells are chosen. */
+  timeline?: { t0: string; t1: string; litSays?: string };
   words: LiveWords & { canvasLabel: string; connecting: string; noName: string; showBelow?: string; showBelowSays?: string };
 }
 
@@ -147,6 +152,7 @@ function start(): void {
   if (matrixScripted) matrixScripted.hidden = false;
   byId("live-matrix-scripts-off")?.setAttribute("hidden", "");
   foldBelow();
+  startTimeline(data.timeline);
   byId("live-graph-scripts-off")?.setAttribute("hidden", "");
   status.textContent = data.words.connecting;
   setCanvasHeight(canvas, CANVAS_HEIGHT_PX);
@@ -1334,8 +1340,9 @@ function start(): void {
 
   // ------------------------------------------------------------------------------------------ what is lit (GG3h)
   const litSaid = byId("live-graph-lit");
-  const selectLitButton = region.querySelector<HTMLButtonElement>('button[data-action="select-lit"]');
-  const litWindow = data.window ? litWindowOf(data.window) : null;
+  const selectLitButton = document.querySelector<HTMLButtonElement>('button[data-action="select-lit"]');
+  // Batch 8 (R50 D): cells chosen with no span light within the whole strip: the window is the strip's own, and the cells narrow it.
+  const litWindow = data.window ? litWindowOf(data.window) : data.cells && data.timeline ? { validFrom: data.timeline.t0, validTo: data.timeline.t1 } : null;
   let litNodes: Set<string> | null = null;
   let litAsked = false;
   const storeLinks = () => graph()?.mapEdges((id, _a, source, target) => ({ id, source, target })) ?? [];
@@ -1356,7 +1363,7 @@ function start(): void {
   };
   // The page's one first-seen read at load (GG3h's dimming and GG3i's playback ask the same filter: the case and the window), made once.
   let loadRead: Promise<FirstSeenAnswer | undefined> | null = null;
-  const firstSeenOnce = (): Promise<FirstSeenAnswer | undefined> => (loadRead ??= readFirstSeen(data.case, csrf, litWindow));
+  const firstSeenOnce = (): Promise<FirstSeenAnswer | undefined> => (loadRead ??= readFirstSeen(data.case, csrf, litWindow, undefined, data.cells));
   const askLit = (): void => {
     if (litWindow === null || litAsked || !graph()) return;
     litAsked = true;
@@ -1367,14 +1374,14 @@ function start(): void {
       if (!answer && noticeBox) noticeBox.textContent = LIT_WORDS.failed;
     });
   };
-  if (data.window && litSaid && selectLitButton) {
+  if (litWindow && litSaid && selectLitButton) {
     litSaid.hidden = false;
-    litSaid.textContent = LIT_WORDS.lit(data.window.fromWords, data.window.toWords);
+    litSaid.textContent = data.timeline?.litSays ?? (data.window ? LIT_WORDS.lit(data.window.fromWords, data.window.toWords) : "");
     selectLitButton.hidden = false;
     selectLitButton.addEventListener("click", () => {
       if (litWindow === null) return;
       const atPress = [...ring];
-      void readLitLive(data.case, csrf, litWindow, storeLinks()).then((read) => {
+      void readLitLive(data.case, csrf, litWindow, storeLinks(), undefined, data.cells).then((read) => {
         const outcome = lits.applied(atPress, ring, read, (id) => graph()?.hasNode(id) === true);
         if ("says" in outcome) {
           if (noticeBox) noticeBox.textContent = outcome.says;

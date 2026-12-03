@@ -127,16 +127,23 @@ test.describe("what is lit on the live graph", () => {
     `/cases/graph?case=${CASE}&from=2026-01-01&to=2026-01-02`,
   ));
 
-  test("GW117: a window not two plain dates, both or neither, is the one 404 and opens nothing; no internal id is said", async ({ page }) => {
+  // Batch 8 (R50 D): the window is typed on the graph page itself now, so a wrong one is said at its field (a 400, REQ-008) and lights
+  // nothing; an address that names a date twice is still malformed, the one 404, and opens nothing.
+  test("GW117: a window not two plain dates, both or neither, is said at its field and lights nothing; a date named twice is the one 404; no internal id is said", async ({ page }) => {
     await withLive(
       assets,
       async (server) => {
         await page.goto(`${server.base}/session/sign-in`);
-        for (const query of ["&from=2026-03-03", "&from=2026-03-09&to=2026-03-03", "&from=3%20March&to=2026-03-09", "&from=2026-03-03&from=2026-03-04&to=2026-03-09"]) {
+        for (const query of ["&from=2026-03-03", "&from=2026-03-09&to=2026-03-03", "&from=3%20March&to=2026-03-09"]) {
           const answer = await page.goto(`${server.base}/cases/graph?case=${CASE}${query}`);
-          expect(answer?.status(), query).toBe(404);
+          expect(answer?.status(), query).toBe(400);
+          await expect(page.locator(".govuk-error-summary a"), query).toHaveAttribute("href", /^#graph-timeline-(from|to)$/);
+          await expect(page.locator("#live-graph-lit"), query).toBeHidden();
         }
-        expect(server.streams).toHaveLength(0);
+        const streamsBefore = server.streams.length;
+        const twice = await page.goto(`${server.base}/cases/graph?case=${CASE}&from=2026-03-03&from=2026-03-04&to=2026-03-09`);
+        expect(twice?.status()).toBe(404);
+        expect(server.streams).toHaveLength(streamsBefore);
         await page.goto(`${server.base}${WINDOW}`);
         await expect(page.locator(READY)).toHaveCount(1);
         for (const box of ["#live-graph-lit", "#live-graph-notice", "#live-graph-announce"]) expect(await page.locator(box).innerText()).not.toContain(ID);

@@ -138,10 +138,21 @@ export interface LiveServer {
   askCalls: AskConduit["calls"];
 }
 
+/**
+ * Batch 8 (R50 D): the case's histogram answers for the timeline under the canvas, by bucketing (`day`: `fixed_interval` by the day;
+ * `week`: `weekday_hour`), each the route's own shape. A case that gives none is answered as the cases fixture answers any path it
+ * does not hold, and the page says the timeline could not be read. The route's refusals are kept: no bearer of the case's readers, 401;
+ * a filter naming another case, 404 (`_case_event_filter`); a bucketing that is neither, 422.
+ */
+export interface TimelineHistograms {
+  day: unknown;
+  week: unknown;
+}
+
 export async function withLive(
   assets: Assets,
   run: (server: LiveServer) => Promise<void>,
-  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; rightsByReader?: string[][]; levelsByReader?: Level[]; world?: ExpandWorld; batch?: BatchWorld; paths?: ExploreCase; pathsAnswer?: Canned; metrics?: MetricsOptions; resolution?: ResolutionOptions; pictures?: PictureWorld; clearance?: number; manual?: { hidden?: string[]; after?: unknown[] }; ask?: AskWorld; inspector?: InspectorWorld; chart?: Partial<ChartWorld>; chartClearance?: ChartMarking } = {},
+  options: { readers?: number; snapshots?: unknown[]; views?: View[]; snapshotOnOpen?: boolean; level?: Level; routeLevel?: Level; rights?: string[]; rightsByReader?: string[][]; levelsByReader?: Level[]; world?: ExpandWorld; batch?: BatchWorld; paths?: ExploreCase; pathsAnswer?: Canned; metrics?: MetricsOptions; resolution?: ResolutionOptions; pictures?: PictureWorld; clearance?: number; manual?: { hidden?: string[]; after?: unknown[] }; ask?: AskWorld; inspector?: InspectorWorld; chart?: Partial<ChartWorld>; chartClearance?: ChartMarking; histogram?: TimelineHistograms } = {},
 ): Promise<void> {
   const readers = options.readers ?? 1;
   const tokens = Array.from({ length: readers }, () => bearer());
@@ -315,6 +326,31 @@ export async function withLive(
       const chunks: Buffer[] = [];
       req.on("data", (chunk: Buffer) => chunks.push(chunk));
       req.on("end", () => void chart.handle(req, res, Buffer.concat(chunks).toString("utf8")));
+      return;
+    }
+    // Batch 8 (R50 D): the timeline's histogram, when the case gives one, with the route's refusals.
+    if (options.histogram && req.method === "POST" && (req.url ?? "").split("?")[0] === "/v1/analytics/histogram") {
+      const histogram = options.histogram;
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => {
+        const send = (status: number, body: unknown): void => {
+          res.writeHead(status, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(body));
+        };
+        const token = String(req.headers["authorization"] ?? "").replace(/^Bearer /, "");
+        if (!tokens.includes(token)) return send(401, { detail: "Not authenticated" });
+        let body: { filter?: { investigation_scope?: unknown }; bucketing?: unknown } = {};
+        try {
+          body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as typeof body;
+        } catch {
+          return send(422, { detail: [{ msg: "JSON decode error" }] });
+        }
+        if (body.filter?.investigation_scope !== CASE) return send(404, { detail: "Not Found" });
+        if (body.bucketing === "fixed_interval") return send(200, histogram.day);
+        if (body.bucketing === "weekday_hour") return send(200, histogram.week);
+        return send(422, { detail: [{ msg: "Input should be 'fixed_interval', 'weekday_hour' or 'categorical'", loc: ["body", "bucketing"] }] });
+      });
       return;
     }
     // The working-set routes are the expansion fixture's (GG2f1a); every other path is the cases fixture's.

@@ -1,5 +1,5 @@
 {
-  "about": "Batch 2: the graph page for an analyst who is an Editor of the case 'c-harbour' (Harbour inquiry) and holds investigate, edit_graph and trace_ownership; two saved views, the match strictness balanced. Synthetic.",
+  "about": "Batch 2: the graph page for an analyst who is an Editor of the case 'c-harbour' (Harbour inquiry) and holds investigate, edit_graph and trace_ownership; two saved views, the match strictness balanced. Batch 8: the case has no dated events (the timeline's histogram and its events' holders answer so). Synthetic.",
   "answers": [
     { "request": "GET /v1/me", "status": 200, "body": { "id": "sub-kit-graph", "clearance": "OFFICIAL", "org_unit": "unit-1", "roles": [], "receivable_handling_codes": [] } },
     { "request": "GET /v1/me/rights", "status": 200, "body": { "rights": ["investigate", "edit_graph", "trace_ownership"] } },
@@ -22,6 +22,8 @@
         }
       ]
     },
-    { "request": "GET /v1/investigations/c-harbour/resolution/threshold", "status": 200, "body": { "threshold": 0.95 } }
+    { "request": "GET /v1/investigations/c-harbour/resolution/threshold", "status": 200, "body": { "threshold": 0.95 } },
+    { "request": "POST /v1/analytics/histogram", "status": 200, "body": { "bucketing": "fixed_interval", "buckets": [], "total": 0 } },
+    { "request": "GET /v1/investigations/c-harbour/events/holders", "status": 200, "body": { "has_events": false, "held_by": [] } }
   ]
 }
