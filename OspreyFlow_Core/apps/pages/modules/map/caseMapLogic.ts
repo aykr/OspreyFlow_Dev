@@ -11,7 +11,8 @@
 export const CHANNELS = ["ochre", "rose", "plum", "violet", "indigo", "azure", "cyan", "jade", "moss"] as const;
 /** The token a place of an unknown channel is drawn in. */
 export const FALLBACK_TOKEN = "text-secondary";
-/** The one fontstack the font list names for map glyphs (`packages/design/fonts.json`, role `map-glyphs`). */
+/** The one fontstack the font list names for map glyphs (`packages/design/fonts.json`, role `map-glyphs`). Each style writes it out as
+ * a string in its `text-font` (batch 7), as the font list's scan reads it there: never this name, which a bundle renames. */
 export const GLYPH_FONT = "Noto Sans Regular";
 /** Where the labels' glyphs come from: the page service's own glyph route (slice GG5b1), on the page's origin. Written as a style's
  * `glyphs` template so the font list's check reads it (`tests/glass_trees/test_fonts_list.py`); the module puts the origin before it. */
@@ -132,7 +133,7 @@ export function basemapLayers(resolve: Resolve, options: { labels?: boolean } = 
     },
   ];
   if (!options.labels) return layers;
-  const text = { "text-font": [GLYPH_FONT], "text-field": ["get", "name"] };
+  const text = { "text-font": ["Noto Sans Regular"], "text-field": ["get", "name"] };
   const halo = { "text-color": resolve("map-label"), "text-halo-color": resolve("map-label-halo"), "text-halo-width": 1.5 };
   layers.push(
     { id: "water-name", type: "symbol", ...src, "source-layer": "water_name", layout: { ...text, "text-size": 12 }, paint: { ...halo, "text-color": resolve("map-label-water") } },

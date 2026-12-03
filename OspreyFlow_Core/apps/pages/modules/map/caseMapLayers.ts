@@ -14,7 +14,6 @@
  * resolved by the caller from the page's own stylesheet; the icons are drawn by the module from the same tokens (`iconParts`).
  */
 import type { Layer } from "./caseMapLogic.js";
-import { GLYPH_FONT } from "./caseMapLogic.js";
 
 export const PLACES_SOURCE = "case-places";
 export const PLACES_LAYER = "case-places";
@@ -135,7 +134,7 @@ export function caseLayers(resolve: (token: string) => string, data: LayerData):
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
         "text-field": ["step", ["zoom"], "", 14, ["get", "name"]],
-        "text-font": [GLYPH_FONT],
+        "text-font": ["Noto Sans Regular"],
         "text-size": 12,
         "text-offset": [0, 1.2],
         "text-anchor": "top",
@@ -161,7 +160,7 @@ export function caseLayers(resolve: (token: string) => string, data: LayerData):
       type: "symbol",
       source: PLACES_SOURCE,
       filter: ["has", "point_count"],
-      layout: { "text-field": ["to-string", ["get", "point_count"]], "text-font": [GLYPH_FONT], "text-size": 13, "text-allow-overlap": true, "text-ignore-placement": true },
+      layout: { "text-field": ["to-string", ["get", "point_count"]], "text-font": ["Noto Sans Regular"], "text-size": 13, "text-allow-overlap": true, "text-ignore-placement": true },
       paint: { "text-color": resolve("map-label-halo") },
     },
   ];

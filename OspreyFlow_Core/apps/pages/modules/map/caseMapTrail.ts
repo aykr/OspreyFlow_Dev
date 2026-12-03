@@ -21,7 +21,6 @@
 import type { GeoJSONSource } from "maplibre-gl";
 
 import type { CaseMapContext } from "./caseMapContext.js";
-import { GLYPH_FONT } from "./caseMapLogic.js";
 
 export const TRAIL_LINES_SOURCE = "trail-lines";
 export const TRAIL_MARKS_SOURCE = "trail-marks";
@@ -140,7 +139,7 @@ export function wireTrail(context: CaseMapContext): void {
     type: "symbol",
     source: TRAIL_NOW_SOURCE,
     filter: ["!", ["get", "known"]],
-    layout: { "text-field": "?", "text-font": [GLYPH_FONT], "text-size": 13, "text-allow-overlap": true, "text-ignore-placement": true },
+    layout: { "text-field": "?", "text-font": ["Noto Sans Regular"], "text-size": 13, "text-allow-overlap": true, "text-ignore-placement": true },
     paint: { "text-color": colourOf },
   } as never);
 
