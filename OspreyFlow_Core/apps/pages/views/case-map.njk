@@ -101,9 +101,22 @@
 {% else %}<p>{{ heatWords.noHeat }}</p>{% endif %}
 </section>
 {% endif %}
+{#- The places table (batch 7, piece 3, parts 3 and 4): each row names its place as a link to its own detail (`&place=<index>`, an index
+    into this render's places, never an id), whole with scripts off; the chosen place's detail is drawn above the table and its row is
+    marked. With scripts on, the map module moves the detail beside the map, and a row's link moves the map to its place instead of
+    reloading (`modules/map/caseMapRespond.ts`). -#}
+{% set rp = view.parts.respond %}
 <section class="case-map__places" aria-labelledby="places-heading">
 <h2 id="places-heading" tabindex="-1">{{ words.tableHeading }}</h2>
-{% if view.places.length %}{% set rows = [] %}{% for p in view.places %}{% set rows = (rows.push([{ text: p.name }, { text: p.type }, { text: p.where }]), rows) %}{% endfor %}
+{% if rp.problem %}<div id="case-map-place-problem">{{ inset({ text: rp.problem }) }}</div>{% endif %}
+<div class="case-map-detail" id="case-map-detail" role="region" aria-labelledby="case-map-detail-heading" tabindex="-1"{% if not rp.detail %} hidden{% endif %}>
+{% if rp.detail %}<h2 id="case-map-detail-heading">{{ rp.detail.name }}</h2>
+<dl class="case-map-detail__list"><dt>{{ rp.words.detailType }}</dt><dd>{{ rp.detail.type }}</dd><dt>{{ rp.words.detailWhere }}</dt><dd>{{ rp.detail.where }}</dd>{% if rp.detail.events !== null %}<dt>{{ rp.words.detailEvents }}</dt><dd>{{ rp.words.events(rp.detail.events) }}</dd>{% endif %}</dl>
+<h3>{{ rp.words.detailLinks }}</h3>
+{% if rp.detail.links.length %}<ul>{% for l in rp.detail.links %}<li>{{ l }}</li>{% endfor %}</ul>{% else %}<p>{{ rp.words.noLinks }}</p>{% endif %}
+<p><a href="{{ rp.detail.closeHref }}" data-respond="close">{{ rp.words.close }}</a></p>{% endif %}
+</div>
+{% if view.places.length %}{% set rows = [] %}{% for p in view.places %}{% set r = rp.rows[loop.index0] %}{% set nameCell %}<a href="{{ r.href }}" data-place="{{ r.index }}"{% if r.current %} aria-current="true"{% endif %}>{{ p.name }}</a>{% if r.current %}<span class="case-map__chosen"> {{ rp.words.chosen }}</span>{% endif %}{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: p.type }, { text: p.where }]), rows) %}{% endfor %}
 <div id="case-map-places">{{ table({ caption: view.caption, head: [{ text: words.headers.name }, { text: words.headers.type }, { text: words.headers.where }], rows: rows, firstCellIsHeader: true }) }}</div>
 {% else %}<p>{{ words.noPlaces }}</p>
 {% endif %}</section>

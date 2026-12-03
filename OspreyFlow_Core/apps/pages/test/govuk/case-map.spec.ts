@@ -138,7 +138,7 @@ test.describe("the case map with scripts", () => {
       await expect(page.locator(READY)).toHaveCount(1, { timeout: 30_000 });
       await page.locator("body").focus();
       // The page's own stops, from its skip link to its last way on; the frame's come first (the 0.7.5 foundation's frame).
-      const stops = await tabStops(page, 40);
+      const stops = await tabStops(page, 80);
       expect(stops[0]).toBe("a: Skip to main content");
       expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual([
         "a: Skip to the table of places",
@@ -161,6 +161,8 @@ test.describe("the case map with scripts", () => {
         "input: ",
         "input: ",
         "button: Show the trail",
+        // Batch 7 (piece 3): each row of the table of places names its place as a link to its own detail.
+        "a: Depot A", "a: Depot B", "a: Depot C", "a: Depot D", "a: Depot E", "a: Depot F", "a: Depot G", "a: Depot H", "a: Depot I", "a: Depot J", "a: Depot K", "a: Depot L",
         // GG5f's links table's way to the view's Matrix, after the table of places.
         "a: See this view's links in its Matrix",
         // GG5d1's place search, after the table of places.
@@ -205,10 +207,10 @@ test.describe("the case map with scripts off", () => {
       await page.locator("body").focus();
       // GG5f's links table's way to the view's Matrix is a stop with scripts off too, after the table of places.
       // The page's own stops; the frame's come first. 0.7.5 batch 6 (slice M4): Draw a boundary, after the hidden map; batch 7 (piece 5):
-      // the trail's form (two people, the slice's two ends, the tolerance) after it.
-      const stops = await tabStops(page, 40);
+      // the trail's form (two people, the slice's two ends, the tolerance) after it; batch 7 (piece 3): each place's row a link.
+      const stops = await tabStops(page, 80);
       expect(stops[0]).toBe("a: Skip to main content");
-      expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual(["a: Skip to the table of places", "textarea: ", "button: Draw boundary", "input: ", "input: ", "input: ", "input: ", "input: ", "button: Show the trail", "a: See this view's links in its Matrix", "input: ", "button: Find", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
+      expect(stops.slice(stops.indexOf("a: Skip to the table of places"), stops.indexOf("a: Back to Home") + 1)).toEqual(["a: Skip to the table of places", "textarea: ", "button: Draw boundary", "input: ", "input: ", "input: ", "input: ", "input: ", "button: Show the trail", "a: Depot A", "a: Depot B", "a: Depot C", "a: Depot D", "a: Depot E", "a: Depot F", "a: Depot G", "a: Depot H", "a: Depot I", "a: Depot J", "a: Depot K", "a: Depot L", "a: See this view's links in its Matrix", "input: ", "button: Find", "a: See this view as a graph", "a: Back to this case", "a: Back to Home"]);
     });
   });
 });

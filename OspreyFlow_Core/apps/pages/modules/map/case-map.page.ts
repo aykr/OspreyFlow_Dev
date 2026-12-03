@@ -20,19 +20,20 @@
 // (`caseMapContext.ts`): the responsive map (piece 3), drawing a boundary (piece 4) and the trail (piece 5), each a file of its own.
 //
 // WHAT IT REPORTS, on the container (`#map`), read by the tests, never a timer: `data-map-state` (GG5b1's `watchReady`); after each move,
-// `data-zoom`, `data-centre`, `data-bearing`, `data-pitch` and `data-3d`; once the map is idle after drawing, `data-drawn-places`,
+// `data-zoom`, `data-centre`, `data-bearing`, `data-pitch` and `data-3d`; once the map is idle after drawing, `data-drawn-places` (every
+// place drawn, those inside a group included), `data-grouped-places` (batch 7, piece 3),
 // `data-drawn-links`, `data-drawn-shapes` and `data-raised-shapes` (what MapLibre rendered of each layer, counted by place), then
 // `data-layers-state="ready"`; and `data-key-lag-ms`, the time from a key on the map to the map's first move, the lag the page records.
 //
 // A failure keeps the tables and says why in place of the map; it never leaves a blank map. No inline style attribute and no markup
 // written as a string (decision 3): text is set with `textContent`, and the one CSSOM write of this module is `setMapHeight`, the named
-// helper (MapLibre places its own layers by CSSOM).
+// helper (the map's least height; its size is the stylesheet's, batch 7 piece 3) (MapLibre places its own layers by CSSOM).
 import { Map as MapLibreMap } from "maplibre-gl";
 import type { LngLatBoundsLike, MapGeoJSONFeature, StyleSpecification } from "maplibre-gl";
 
 import { BASEMAP_SOURCE, BUILDINGS_3D_LAYER, BUILDINGS_FLAT_LAYER, GLYPH_SOURCE, archiveCentre, basemapLayers, boundsOf } from "./caseMapLogic.js";
 import { BOUNDARY_SOURCE_ID, boundaryStyle } from "./boundaryLayer.js";
-import { LINKS_LAYER, PLACES_LAYER, SHAPES_3D_LAYER, SHAPES_LAYER, caseLayers, iconParts } from "./caseMapLayers.js";
+import { CLUSTERS_LAYER, LINKS_LAYER, PLACES_LAYER, SHAPES_3D_LAYER, SHAPES_LAYER, caseLayers, groupedPlaces, iconId, iconParts } from "./caseMapLayers.js";
 import type { CaseMapContext, CaseMapData, CaseMapPart } from "./caseMapContext.js";
 import { wireDraw } from "./caseMapDraw.js";
 import { wireRespond } from "./caseMapRespond.js";
@@ -45,8 +46,10 @@ const PARTS: readonly CaseMapPart[] = [wireRespond, wireDraw, wireTrail];
 
 /** The map's own readiness of its case layers, on the same container. */
 const LAYERS_ATTRIBUTE = "data-layers-state";
-/** The map's height, the one CSSOM write this module makes (decision 3's named helper). */
-const MAP_HEIGHT_PX = 480;
+/** The map's least height, the one CSSOM write this module makes (decision 3's named helper): a floor, so the map never folds to nothing
+ * without the stylesheet. Its size is the stylesheet's (`packages/design/caseMap.css`, batch 7 piece 3): the window's width and most of
+ * its height, and MapLibre follows it when the window changes. */
+const MAP_MIN_HEIGHT_PX = 480;
 /** GG5b2's fit: the places' box with this padding, never closer than this zoom. */
 const FIT_PADDING = 48;
 const FIT_MAX_ZOOM = 16;
@@ -59,7 +62,7 @@ const ICON_PX = 18;
 const ICON_RATIO = 2;
 
 function setMapHeight(element: HTMLElement, pixels: number): void {
-  element.style.height = `${pixels}px`;
+  element.style.minHeight = `${pixels}px`;
 }
 
 const isPair = (p: unknown): boolean => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number" && Number.isFinite(n));
@@ -230,7 +233,10 @@ function record(container: HTMLElement, map: MapLibreMap): void {
 }
 
 function measure(container: HTMLElement, map: MapLibreMap): void {
-  container.setAttribute("data-drawn-places", String(renderedPlaces(map, PLACES_LAYER)));
+  // Every place drawn, those inside a group included (batch 7, piece 3); the grouped ones also on their own.
+  const grouped = groupedPlaces(map.getLayer(CLUSTERS_LAYER) && map.getLayoutProperty(CLUSTERS_LAYER, "visibility") !== "none" ? (map.queryRenderedFeatures({ layers: [CLUSTERS_LAYER] }) as MapGeoJSONFeature[]) : []);
+  container.setAttribute("data-drawn-places", String(renderedPlaces(map, PLACES_LAYER) + grouped));
+  container.setAttribute("data-grouped-places", String(grouped));
   container.setAttribute("data-drawn-links", String(renderedPlaces(map, LINKS_LAYER)));
   container.setAttribute("data-drawn-shapes", String(renderedPlaces(map, SHAPES_LAYER)));
   container.setAttribute("data-raised-shapes", String(map.getLayoutProperty(SHAPES_3D_LAYER, "visibility") === "visible" ? renderedPlaces(map, SHAPES_3D_LAYER) : 0));
@@ -257,13 +263,17 @@ function draw(region: HTMLElement, container: HTMLElement, status: HTMLElement, 
   const canvas = map.getCanvas();
   canvas.tabIndex = 0;
   canvas.setAttribute("aria-label", data.words["mapLabel"] ?? "");
-  // Each place icon, drawn the first time a layer asks for it.
-  map.on("styleimagemissing", (event: { id: string }) => {
-    const parts = iconParts(event.id);
-    if (!parts || map.hasImage(event.id)) return;
+  // Each place icon, drawn before any tile is laid out (batch 7, piece 3): with the places source grouped, tiles laid out at the same
+  // time asked for a missing icon together and only the first was given it, so places in the other tiles lost their icon. The event stays
+  // for any icon not known here.
+  const addIcon = (id: string): void => {
+    const parts = iconParts(id);
+    if (!parts || map.hasImage(id)) return;
     const image = drawIcon(parts.shape, tokenValue(parts.colour), tokenValue("map-place-edge"));
-    if (image) map.addImage(event.id, image, { pixelRatio: ICON_RATIO });
-  });
+    if (image) map.addImage(id, image, { pixelRatio: ICON_RATIO });
+  };
+  for (const id of new Set(data.places.map((p) => iconId(p.shape, p.colour)))) addIcon(id);
+  map.on("styleimagemissing", (event: { id: string }) => addIcon(event.id));
   const said = document.getElementById("case-map-place");
   const box = boxOf(data);
   const fit = (animate: boolean): void => {
@@ -378,7 +388,7 @@ async function start(): Promise<void> {
     say(status, checked.failed === "not-built" ? (data.words["basemapNotBuilt"] ?? "") : (data.words["mapFailed"] ?? ""), true);
     return;
   }
-  setMapHeight(container, MAP_HEIGHT_PX);
+  setMapHeight(container, MAP_MIN_HEIGHT_PX);
   try {
     const style = prepareMap(styleOf(data, window.location.origin), { workerUrl: data.worker }) as StyleSpecification;
     draw(region, container, status, data, style, archiveCentre(checked.header));

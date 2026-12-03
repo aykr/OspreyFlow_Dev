@@ -335,6 +335,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
         places: drawnBoundary.places,
         shapes: drawnBoundary.shapes,
         indexOf,
+        ...(heat.counts !== undefined ? { events: heat.counts } : {}),
         nodes: opened.nodes,
         edges: opened.edges,
         mapHref,

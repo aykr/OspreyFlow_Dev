@@ -24,6 +24,11 @@ export interface MapPartInput {
   shapes: readonly PlaceShape[];
   /** Each placed node's index among the places (the server's own: it never leaves the page as an id). */
   indexOf: ReadonlyMap<string, number>;
+  /**
+   * Each place's event count, where the page read one (batch 6's hotspot histogram, asked only once security fix A1 is in), keyed by the
+   * place itself so it holds whichever places a boundary leaves; absent when the page read none.
+   */
+  events?: ReadonlyMap<Place, number>;
   /** The view's items and links, as the strict reader read them. */
   nodes: readonly ItemRead[];
   edges: readonly LinkRead[];

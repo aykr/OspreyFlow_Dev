@@ -295,8 +295,9 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     const modules = [...res.text.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1] as string).filter((s) => /\ssrc="/.test(s));
     expect(modules).toEqual([` type="module" src="/assets/pages/${MODULE_FILE}" nonce="${nonce}"`]);
     const data = dataOf(res.text);
-    // GG5d1 added `centre`: a chosen place's, or null. Batch 7 (piece 2) added `shapes`: the places drawn as their own polygons.
-    expect(Object.keys(data).sort()).toEqual(["basemap", "centre", "links", "page", "places", "shapes", "words", "worker"]);
+    // GG5d1 added `centre`: a chosen place's, or null. Batch 7 (piece 2) added `shapes`: the places drawn as their own polygons; batch 7
+    // (piece 3) added `respond`: each place's detail by index, for the hover card and the detail beside the map.
+    expect(Object.keys(data).sort()).toEqual(["basemap", "centre", "links", "page", "places", "respond", "shapes", "words", "worker"]);
     expect(data.page).toBe("case-map");
     expect(data.worker).toBe(`/assets/pages/${WORKER_FILE}`);
     expect(data.basemap).toBe(`/v1/map/local-source/${PROVIDER}`);
@@ -314,7 +315,8 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     const rows = tableRows(res.text);
     expect(rows).toHaveLength(12);
     for (const row of rows) expect(row[2]).toMatch(/^\d{1,2}\.\d{4} [NS], \d{1,3}\.\d{4} [EW]$/);
-    expect(res.text).toContain('<th scope="row" class="govuk-table__header">North depot</th>');
+    // Batch 7 (piece 3): the row header names the place as a link to its own detail, by index (`respond-detail.test.ts`).
+    expect(res.text).toMatch(/<th scope="row" class="govuk-table__header"><a href="[^"]*&amp;place=\d+" data-place="\d+">North depot<\/a><\/th>/);
     expect(res.text).toContain("<td class=\"govuk-table__cell\">51.5072 N, 0.1276 W</td>");
     expect(positionWords(51.5072, -0.1276)).toBe("51.5072 N, 0.1276 W");
     expect(positionWords(-33.8688, 151.2093)).toBe("33.8688 S, 151.2093 E");
