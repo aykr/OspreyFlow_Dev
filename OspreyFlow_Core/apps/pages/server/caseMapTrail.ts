@@ -7,17 +7,45 @@
  * chooses up to two in a GET form (`trail`, repeated), each by its index in that list, never an item id (MP32).
  *
  * THE READS WAIT FOR A1 (R41, R47). Until security fix A1 lands (`readsOn("trail")`, `views/analyticsGates.ts`), the page asks nothing of
- * the sightings route or the "seen together" route and says that the trail is not available yet.
+ * the sightings route or the "seen together" route and says that the trail is not available yet. Once on:
+ *  - `POST /v1/analytics/sightings`, one subject a call: `{filter: {investigation_scope, node_ids: [id], window}}`, answered as
+ *    `[{occurred_at, lat, lon}]`, earliest first; behind `investigate` (a 403 names the right) and the case's level (a 404 is the
+ *    not-found page). The window is the slice the person typed (`trail_from`, `trail_to`, UTC, to the minute, the last minute whole);
+ *  - with no slice typed, the slice is the day (UTC) of the first sighting of any chosen subject: one read with no window per subject
+ *    finds it (the answer is earliest first), then the slice's own read. The page says so, and fills the fields with it.
+ * An answer as long as the adapters' cap (`SIGHTINGS_CAP`) is said to be perhaps cut short (rule 2): the adapters cut it silently.
+ * A sighting is named by the case place at that exact position (this render's places, already read and access-checked), otherwise "a
+ * camera" (R37). The sightings are listed in time order, both subjects together; `trail_at=<n>` marks the n-th, and the map centres on it.
  *
  * The page filters nothing the Conduit sends and decides nothing about access (rules 3 and 4).
  */
+import { v1 } from "./conduit.js";
+import type { Reply } from "./conduit.js";
 import type { MapPartInput, MapPartOutput } from "./caseMapParts.js";
 import { readsOn } from "./views/analyticsGates.js";
-import { MOST_SUBJECTS, TRAIL_TYPES, TRAIL_WORDS } from "./views/batch7TrailWords.js";
+import {
+  MOST_SUBJECTS,
+  PATTERNS,
+  SIGHTINGS_CAP,
+  SPEEDS,
+  TAILS,
+  TRAIL_MODULE_WORDS,
+  TRAIL_TYPES,
+  TRAIL_WORDS,
+  fieldWords,
+  isoMinute,
+  momentWords,
+  readMoment,
+  sinceWords,
+} from "./views/batch7TrailWords.js";
+import { rightName } from "./views/helpWords.js";
 
 /** The address fields this part reads; each but `trail` is one string or absent. */
 const SINGLE_FIELDS = ["trail_from", "trail_to", "trail_at", "trail_tolerance", "play"] as const;
 type Single = (typeof SINGLE_FIELDS)[number];
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 
 interface Subject {
   index: number;
@@ -30,7 +58,57 @@ interface Problem {
   href: string;
 }
 
+/** One sighting as the page holds it: its time (ms, UTC) and position. */
+interface Seen {
+  t: number;
+  lat: number;
+  lng: number;
+}
+
+type Read = { rows: Seen[] } | { problem: string } | { notFound: true };
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isIndex = (value: unknown, length: number): value is string => typeof value === "string" && /^(0|[1-9][0-9]{0,4})$/.test(value) && Number(value) < length;
+const isCoordinate = (value: unknown, limit: number): value is number => typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= limit;
+
+/** A moment as the Conduit sends it: with its zone, or with none, which is UTC (Pydantic writes a plain `datetime` with no offset). */
+function timeOf(value: unknown): number | undefined {
+  if (typeof value !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)?$/.test(value)) return undefined;
+  const ms = Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(value) ? value : `${value}Z`);
+  return Number.isFinite(ms) ? ms : undefined;
+}
+
+/** `list[Sighting]`, read strictly; `undefined` when it is not one. */
+export function readSightings(body: unknown): Seen[] | undefined {
+  if (!Array.isArray(body)) return undefined;
+  const out: Seen[] = [];
+  for (const row of body as unknown[]) {
+    if (!isObject(row)) return undefined;
+    const t = timeOf(row["occurred_at"]);
+    if (t === undefined || !isCoordinate(row["lat"], 90) || !isCoordinate(row["lon"], 180)) return undefined;
+    out.push({ t, lat: row["lat"], lng: row["lon"] });
+  }
+  return out;
+}
+
+/** The right a `403` refuses for, when its detail is `right_required` naming one. */
+export function rightOf(reply: Reply): string | undefined {
+  if (reply.status !== 403 || !isObject(reply.json)) return undefined;
+  const detail = reply.json["detail"];
+  return isObject(detail) && detail["error"] === "right_required" && typeof detail["right"] === "string" && /^[a-z][a-z_]*$/.test(detail["right"]) ? detail["right"] : undefined;
+}
+
+/** One subject's sightings, in the window or in all. */
+async function sightingsOf(input: MapPartInput, id: string, window: { valid_from: string; valid_to: string } | undefined): Promise<Read> {
+  const filter = { investigation_scope: input.caseId, node_ids: [id], ...(window ? { window } : {}) };
+  const reply = await input.call({ method: "POST", path: v1("analytics", "sightings"), json: { filter } });
+  if (reply.status === 401) input.ended();
+  if (reply.status === 404) return { notFound: true };
+  const rows = reply.status === 200 ? readSightings(reply.json) : undefined;
+  if (rows !== undefined) return { rows };
+  const right = rightOf(reply);
+  return { problem: right === undefined ? TRAIL_WORDS.failed : TRAIL_WORDS.rightNeeded(rightName(right)) };
+}
 
 /** The trail's part of the page. */
 export async function trailPart(input: MapPartInput): Promise<MapPartOutput> {
@@ -55,13 +133,42 @@ export async function trailPart(input: MapPartInput): Promise<MapPartOutput> {
   }
   if (subjectsError !== undefined) problems.push({ text: subjectsError, href: "#trail" });
 
+  // The slice: both ends typed, or neither (the day of the first sighting).
+  const fromTyped = (field("trail_from") ?? "").trim();
+  const toTyped = (field("trail_to") ?? "").trim();
+  let fromError: string | undefined;
+  let toError: string | undefined;
+  let typed: { from: number; to: number } | undefined;
+  if (fromTyped !== "" || toTyped !== "") {
+    const from = fromTyped === "" ? undefined : readMoment(fromTyped);
+    const to = toTyped === "" ? undefined : readMoment(toTyped);
+    if (fromTyped === "") fromError = TRAIL_WORDS.oneEnd;
+    else if (from === undefined) fromError = TRAIL_WORDS.badFrom;
+    if (toTyped === "") toError = TRAIL_WORDS.oneEnd;
+    else if (to === undefined) toError = TRAIL_WORDS.badTo;
+    if (from !== undefined && to !== undefined) {
+      if (to <= from) toError = TRAIL_WORDS.backwards;
+      else typed = { from, to };
+    }
+  }
+  if (fromError !== undefined) problems.push({ text: fromError, href: "#trail-from" });
+  if (toError !== undefined) problems.push({ text: toError, href: "#trail-to" });
+
+  const toleranceTyped = (field("trail_tolerance") ?? "").trim();
+  let toleranceError: string | undefined;
+  if (toleranceTyped !== "" && !(/^[0-9]{1,4}$/.test(toleranceTyped) && Number(toleranceTyped) >= 1 && Number(toleranceTyped) <= 1440)) toleranceError = TRAIL_WORDS.badTolerance;
+  if (toleranceError !== undefined) problems.push({ text: toleranceError, href: "#trail-tolerance" });
+
   const view: Record<string, unknown> = {
     ...base,
     items: subjects.map((s) => ({ value: String(s.index), text: s.name, checked: chosen.includes(s.index) })),
     subjectsError,
-    from: field("trail_from") ?? "",
-    to: field("trail_to") ?? "",
-    tolerance: field("trail_tolerance") ?? "",
+    fromError,
+    toError,
+    toleranceError,
+    from: fromTyped,
+    to: toTyped,
+    tolerance: toleranceTyped,
     twice: twice ? TRAIL_WORDS.twice : undefined,
     problems,
   };
@@ -72,5 +179,92 @@ export async function trailPart(input: MapPartInput): Promise<MapPartOutput> {
     if (chosen.length === MOST_SUBJECTS) view["togetherOff"] = TRAIL_WORDS.togetherNotYet;
     return { view };
   }
-  return { view };
+
+  const playing = chosen.map((i) => subjects[i] as Subject);
+  // No slice typed: the day (UTC) of the first sighting of any of them.
+  let slice = typed;
+  if (slice === undefined) {
+    let first: number | undefined;
+    for (const s of playing) {
+      const read = await sightingsOf(input, s.id, undefined);
+      if ("notFound" in read) return { notFound: true };
+      if ("problem" in read) return { view: { ...view, problem: read.problem } };
+      const t = read.rows[0]?.t;
+      if (t !== undefined && (first === undefined || t < first)) first = t;
+    }
+    if (first === undefined) return { view: { ...view, nothing: TRAIL_WORDS.noneAtAll } };
+    const day = Math.floor(first / DAY) * DAY;
+    slice = { from: day, to: day + DAY - MINUTE };
+    view["from"] = fieldWords(slice.from);
+    view["to"] = fieldWords(slice.to);
+  }
+  const window = { valid_from: isoMinute(slice.from), valid_to: isoMinute(slice.to).replace(/:00Z$/, ":59Z") };
+
+  // The slice's own read, one subject a call.
+  const seen: (Seen & { s: number })[] = [];
+  const counts: string[] = [];
+  const mayBeMore: string[] = [];
+  for (const [k, s] of playing.entries()) {
+    const read = await sightingsOf(input, s.id, window);
+    if ("notFound" in read) return { notFound: true };
+    if ("problem" in read) return { view: { ...view, problem: read.problem } };
+    counts.push(TRAIL_WORDS.counted(s.name, read.rows.length));
+    if (read.rows.length >= SIGHTINGS_CAP) mayBeMore.push(TRAIL_WORDS.mayBeMore(s.name));
+    for (const row of read.rows) seen.push({ ...row, s: k });
+  }
+  seen.sort((a, b) => a.t - b.t || a.s - b.s);
+
+  // Each sighting named by the case place at that exact position (R37), and the time since its own subject's last.
+  const placeAt = (lat: number, lng: number): string => input.places.find((p) => p.lat === lat && p.lng === lng)?.name ?? TRAIL_WORDS.aCamera;
+  const last = new Map<number, number>();
+  const named = seen.map((row) => {
+    const before = last.get(row.s);
+    last.set(row.s, row.t);
+    return { ...row, at: placeAt(row.lat, row.lng), since: sinceWords(before === undefined ? undefined : row.t - before) };
+  });
+
+  // The chosen step, and the links to the steps either side (scripts off), each carrying the slice and never an item id.
+  const stepField = field("trail_at");
+  const current = stepField !== undefined && isIndex(stepField, named.length) ? Number(stepField) : undefined;
+  const stepBase = `${input.mapHref}${chosen.map((i) => `&trail=${i}`).join("")}&trail_from=${encodeURIComponent(fieldWords(slice.from))}&trail_to=${encodeURIComponent(fieldWords(slice.to))}${toleranceTyped !== "" ? `&trail_tolerance=${toleranceTyped}` : ""}`;
+  const stepHref = (n: number): string => `${stepBase}&trail_at=${n}`;
+  const pattern = (k: number): (typeof PATTERNS)[number] => PATTERNS[k] as (typeof PATTERNS)[number];
+  const rows = named.map((row, i) => ({
+    time: momentWords(row.t),
+    subject: TRAIL_WORDS.subjectCell((playing[row.s] as Subject).name, pattern(row.s).words),
+    seenAt: row.at,
+    since: row.since,
+    href: stepHref(i),
+    current: i === current,
+  }));
+  const at = current === undefined ? undefined : named[current];
+  view["trail"] = {
+    slice: TRAIL_WORDS.slice(slice.from, slice.to),
+    defaultSlice: typed === undefined ? TRAIL_WORDS.defaultSlice : undefined,
+    counts,
+    mayBeMore,
+    rows,
+    empty: TRAIL_WORDS.noneInSlice,
+    legend: playing.map((s, k) => TRAIL_WORDS.legendItem(s.name, pattern(k).words)),
+    badStep: stepField !== undefined && current === undefined ? TRAIL_WORDS.badStep : undefined,
+    stepping: at === undefined || current === undefined ? undefined : TRAIL_WORDS.stepping(current + 1, named.length, (playing[at.s] as Subject).name, at.at, momentWords(at.t)),
+    previousHref: current !== undefined && current > 0 ? stepHref(current - 1) : undefined,
+    nextHref: named.length === 0 ? undefined : current === undefined ? stepHref(0) : current < named.length - 1 ? stepHref(current + 1) : undefined,
+    speeds: SPEEDS.map((s, i) => ({ value: String(s.minutes), text: s.words, checked: i === 0 })),
+    tails: TAILS.map((s, i) => ({ value: String(s.minutes), text: s.words, checked: i === TAILS.length - 1 })),
+  };
+  const data =
+    named.length === 0
+      ? undefined
+      : {
+          subjects: playing.map((s, k) => ({ name: s.name, pattern: pattern(k).words, dashes: [...pattern(k).dashes], colour: pattern(k).colour })),
+          sightings: named.map((row) => ({ t: row.t, lat: row.lat, lng: row.lng, s: row.s, at: row.at })),
+          from: Date.parse(window.valid_from),
+          to: Date.parse(window.valid_to),
+          current: current ?? null,
+          speeds: SPEEDS.map((s) => s.minutes),
+          tails: TAILS.map((s) => s.minutes),
+          words: TRAIL_MODULE_WORDS,
+        };
+  return { view, ...(data ? { data } : {}) };
 }

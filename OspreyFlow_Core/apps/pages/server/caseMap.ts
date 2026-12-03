@@ -335,6 +335,7 @@ async function caseMapGet(req: Request, res: Response): Promise<void> {
           throw new Ended();
         },
       });
+      if (out.notFound === true) return notFound(res);
       if (out.view !== undefined) partViews[name] = out.view;
       if (out.data !== undefined) partData[name] = out.data;
     }

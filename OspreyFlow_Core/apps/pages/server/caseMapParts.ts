@@ -38,6 +38,8 @@ export interface MapPartOutput {
   view?: Record<string, unknown>;
   /** What the map module reads, under the part's own key of the data block. */
   data?: unknown;
+  /** A read of the part found the case gone for this person (a 404): the page answers as a path nothing serves (batch 7, piece 5). */
+  notFound?: boolean;
 }
 
 export type MapPart = (input: MapPartInput) => Promise<MapPartOutput>;

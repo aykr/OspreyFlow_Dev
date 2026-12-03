@@ -31,6 +31,7 @@
 {{ button({ text: tw.show, kind: "secondary" }) }}
 </form>
 {% if t.off %}<p id="case-map-trail-off">{{ t.off }}</p>{% endif %}
+{% if t.nothing %}<p id="case-map-trail-nothing">{{ t.nothing }}</p>{% endif %}
 {% if t.problem %}<div role="alert" id="case-map-trail-problem"><p>{{ t.problem }}</p></div>{% endif %}
 {% set tr = t.trail %}
 {% if tr %}
