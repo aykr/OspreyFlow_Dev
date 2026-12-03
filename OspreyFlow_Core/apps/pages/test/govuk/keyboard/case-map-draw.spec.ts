@@ -110,7 +110,11 @@ test.describe("drawing a boundary on the case map (batch 7, piece 4)", () => {
   test("pointer: on a map turned 90° and tilted, each corner is where the person pressed", async ({ page }) => {
     await withCaseMap(assets, async ({ base }) => {
       await drawn(page, base);
-      for (let i = 0; i < 6; i += 1) await page.getByRole("button", { name: "Turn right" }).click();
+      // One turn at a time, each waited for: the camera's own buttons are piece 2's, and a press during a turn is theirs to settle.
+      for (let i = 1; i <= 6; i += 1) {
+        await page.getByRole("button", { name: "Turn right" }).click();
+        await expect.poll(async () => num(page, "data-bearing")).toBeCloseTo(15 * i, 0);
+      }
       await expect.poll(async () => num(page, "data-bearing")).toBeCloseTo(90, 0);
       await page.getByRole("button", { name: "3D" }).click();
       await expect.poll(async () => num(page, "data-pitch")).toBeGreaterThan(55);

@@ -1,2 +1,17 @@
-{#- The case map's boundary drawn by pointer (0.7.5 batch 7, piece 4): a stub until the piece is built. Included by `case-map.njk`;
-    draws `view.parts.draw` (`server/caseMapDraw.ts`). Every form and link in it works with scripts off. -#}
+{#- The case map's boundary drawn by pointer (0.7.5 batch 7, piece 4; R31; the owner's ruling of 3 December, item 4). Included by
+    `case-map.njk` inside the map region; draws `view.parts.draw` (`server/caseMapDraw.ts`), wired by `modules/map/caseMapDraw.ts`. Script
+    buttons only, every one grey ("Draw boundary", the typed form's, stays the page's one main button: REQ-002, MB1), and the whole group
+    hidden until the module has drawn the map: with scripts off the typed form below does the same work. -#}
+{% set dw = view.parts.draw %}
+{% if dw %}
+<div id="case-map-draw" role="group" aria-label="{{ dw.words.groupLabel }}" hidden>
+{{ button({ text: dw.words.start, type: "button", kind: "secondary", attributes: { "data-draw": "start", "aria-pressed": "false", "aria-controls": "case-map-draw-controls" } }) }}
+<div id="case-map-draw-controls" hidden>
+<p id="case-map-draw-hint">{{ dw.words.hint }}</p>
+{{ button({ text: dw.words.addCentre, type: "button", kind: "secondary", attributes: { "data-draw": "add-centre" } }) }}
+{{ button({ text: dw.words.undo, type: "button", kind: "secondary", attributes: { "data-draw": "undo" } }) }}
+{{ button({ text: dw.words.finish, type: "button", kind: "secondary", attributes: { "data-draw": "finish" } }) }}
+{{ button({ text: dw.words.cancel, type: "button", kind: "secondary", attributes: { "data-draw": "cancel" } }) }}
+</div>
+</div>
+{% endif %}
