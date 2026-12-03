@@ -6,6 +6,7 @@
 // Which test fails if it is broken (rule 12):
 //  - the map a fixed 480 px, not the window's width and height; a horizontal scroll; no resize with the window  -> RS1
 //  - the map region shown with scripts off (the grid overriding `hidden`)                                         -> RS1b
+//    (shown red on 3 December with `.case-map[hidden]` taken out of `caseMap.css`: "Expected: hidden, Received: visible")
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -44,8 +45,11 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
     await withCaseMap(assets, async ({ base }) => {
       await drawn(page, base);
       const map = await box(page, "#map");
-      // Wider than the GOV.UK column (960 px) and taller than batch 6's 480 px.
-      expect(map.width).toBeGreaterThan(960);
+      // The region spans the window (less a margin each side and a scroll bar), out of the page's column; the map takes most of it,
+      // beside its panel; and it is taller than batch 6's fixed 480 px.
+      const region = await box(page, "#case-map");
+      expect(region.width).toBeGreaterThan(1400 - 2 * 24 - 20);
+      expect(map.width).toBeGreaterThan(region.width * 0.6);
       expect(map.height).toBeGreaterThan(600);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
       const canvas = await box(page, "#map canvas");

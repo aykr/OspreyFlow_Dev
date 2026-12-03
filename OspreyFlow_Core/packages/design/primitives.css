@@ -7,6 +7,8 @@
 @import "./scale.css";
 /* The Glass page's panels and menus on the page's own type scale, GOV.UK's look included. */
 @import "./panelType.css";
+/* The case map that responds (0.7.5 batch 7, piece 3): the map filling the window beside its panel, the hover card, the key. */
+@import "./caseMap.css";
 
 
 .btn {

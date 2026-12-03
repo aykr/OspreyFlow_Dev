@@ -1,0 +1,24 @@
+/* The case map that responds (the page service's case-map.njk; 0.7.5 batch 7, piece 3; R31; the owner on batch 6's map: "looks very
+   bland" and "not responsive"). Imported by primitives.css, so the pages' one stylesheet carries it. Colours are tokens only.
+
+   The map region fills the window's width (out of the page's column, never past the window: no sideways scroll) and most of its height,
+   with its panel (the place's detail, the key and the layer switches) beside it on a wide window and under it on a narrow one. The
+   region is a grid, so `hidden` (with scripts off the region stays hidden) is restated: an author's `display` beats the browser's own
+   rule for `hidden`. The map module writes no size of its own but a floor (`setMapHeight`'s `min-height`), and MapLibre follows the box
+   it is given when the window changes (its own resize observer). */
+.case-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: row dense;
+  column-gap: var(--sp-24);
+  width: calc(100vw - 2 * var(--sp-24));
+  margin-inline: calc(50% - 50vw + var(--sp-24));
+}
+.case-map[hidden] { display: none; }
+.case-map > * { grid-column: 1 / -1; min-width: 0; }
+.case-map > .case-map__map { height: max(30rem, calc(100vh - 12rem)); }
+@media (min-width: 60rem) {
+  .case-map { grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); }
+  .case-map > .case-map__map { grid-column: 1; }
+  .case-map > .case-map-respond { grid-column: 2; align-self: start; max-height: max(30rem, calc(100vh - 12rem)); overflow-y: auto; }
+}
