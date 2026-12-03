@@ -65,7 +65,7 @@ def routes_taking_a_command(app: FastAPI) -> list[str]:
     for route in app.routes:
         if not isinstance(route, APIRoute):
             continue
-        writes = sorted(route.methods & {"POST", "PUT", "PATCH"})
+        writes = sorted((route.methods or set()) & {"POST", "PUT", "PATCH"})
         if not writes:
             continue
         body = route.body_field
