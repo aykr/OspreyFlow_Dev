@@ -83,6 +83,8 @@ test.describe("what raises alerts with scripts", () => {
         // RM3a: each of the reader's watches opens the Watches page, now that it is served.
         "a: Hotlist 07700 900789",
         "a: Watched pattern",
+        // Batch 9: the screening lists are a view of their own, linked here rather than repeated.
+        "a: See the screening lists",
         "a: Back to Home",
         ...FOOTER_TAB_STOPS,
       ]);

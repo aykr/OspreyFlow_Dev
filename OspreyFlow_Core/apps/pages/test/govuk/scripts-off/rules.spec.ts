@@ -28,10 +28,13 @@ test.describe("what raises alerts with scripts switched off", () => {
       await page.goto(`${service.base}/rules?case=case-rules`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("What raises alerts");
       await expect(page.locator("table.rules__table tbody tr")).toHaveCount(5);
-      await expect(page.locator("table.rules__lists tbody tr")).toHaveCount(2);
+      // Batch 9: the lists are a view of their own (the tree's Screening lists leaf), not repeated under the inventory.
+      await expect(page.locator("table.rules__lists")).toHaveCount(0);
       await page.getByLabel("Filter by source").fill("watch");
       await page.getByRole("button", { name: "Filter" }).press("Enter");
       await expect(page.locator("table.rules__table tbody tr")).toHaveCount(2);
+      await page.goto(`${service.base}/rules?case=case-rules&part=screening`);
+      await expect(page.locator("table.rules__lists tbody tr")).toHaveCount(2);
       expect(conduit.misses).toEqual([]);
     } finally {
       await service.stop();

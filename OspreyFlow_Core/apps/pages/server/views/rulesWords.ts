@@ -58,6 +58,8 @@ export const RULES_WORDS = {
   noSources: "No rule or watch raises alerts in this case yet.",
   noneMatch: "No rule or watch matches the filters.",
   listsTitle: "Screening lists",
+  /** Batch 9: All alert rules links to the screening lists' own view (the tree's Screening lists leaf) instead of repeating them. */
+  listsLink: "See the screening lists",
   listsLede:
     "Each list is read through its connector from a file in the ingest folder. A new version re-screens every customer against the " +
     "entries that changed, and raises an alert for each new match — a suggestion for a person to confirm, never a finding.",

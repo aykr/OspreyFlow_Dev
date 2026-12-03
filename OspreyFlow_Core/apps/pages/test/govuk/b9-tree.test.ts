@@ -346,7 +346,7 @@ describe("batch 9, part T: Screening lists is a view of its own", () => {
     expect(Array.from(main.querySelectorAll("caption")).map((c) => c.textContent?.trim())).not.toContain("Screening lists and their versions");
     // The link in the page itself, not only the tree's leaf.
     const links = Array.from(main.querySelectorAll("a")).filter((a) => !a.closest("nav")).map((a) => [a.textContent?.trim(), a.getAttribute("href")]);
-    expect(links).toContainEqual(["Screening lists", "/rules?case=case-rules&part=screening"]);
+    expect(links).toContainEqual(["See the screening lists", "/rules?case=case-rules&part=screening"]);
     dom.window.close();
   });
 

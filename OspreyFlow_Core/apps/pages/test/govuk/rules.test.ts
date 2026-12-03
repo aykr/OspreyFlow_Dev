@@ -51,6 +51,8 @@ const CASE = "case-rules";
 const SOURCES = `/v1/investigations/${CASE}/alert-sources`;
 const LISTS = "/v1/screening-lists";
 const page = (query = "", caseId = CASE): string => `/rules?case=${caseId}${query}`;
+/** Batch 9: the screening lists are a view of their own, the tree's Screening lists leaf; the inventory no longer reads or draws them. */
+const SCREENING = "&part=screening";
 
 function appFor(conduit: { url: string }, token: string): Express {
   return createApp({
@@ -120,7 +122,8 @@ const listsOf = (b: Body): Body[] => b["lists"] as Body[];
 async function through(path: string, body: Body, reader = "rules-secret"): Promise<{ status: number; text: string }> {
   const v = await visit(reader);
   v.conduit.fault = { path, status: 200, body };
-  const res = await v.get(page());
+  // Batch 9: the lists' read is the screening view's alone.
+  const res = await v.get(page(path === LISTS ? SCREENING : ""));
   return { status: res.status, text: mainOf(res.text) };
 }
 
@@ -192,7 +195,7 @@ describe("what raises alerts (the govuk tree)", () => {
     expect(draft?.slice(1)).toEqual(["someone", "Rule", "—", "someone", "Draft", "—", "Never", "0", "none closed"]);
     expect(hotlist?.slice(1)).toEqual(["Olu Official", "Watch", "harbour-extract", "Olu Official", "Live", "1 February 2027", "15 November 2026", "1", "none closed"]);
     expect(words(res.text)).toContain(RULES_WORDS.shown(5, 5));
-    expect(v.conduit.calls.map((c) => c.url)).toEqual([SOURCES, LISTS, ...FRAME_PATHS]);
+    expect(v.conduit.calls.map((c) => c.url)).toEqual([SOURCES, ...FRAME_PATHS]);
     // Rule 15: the same page with its rows sorted by name is not the order sent.
     const sorted = [...firstCells(res.text)].sort();
     expect(sorted).not.toEqual(firstCells(res.text));
@@ -221,7 +224,7 @@ describe("what raises alerts (the govuk tree)", () => {
     const res = await v.get(page("&maker=rulewright"));
     expect(firstCells(res.text)).toEqual(["Payments just under the limit", "Payments split across the team's accounts"]);
     expect(words(res.text)).toContain(RULES_WORDS.shown(2, 5));
-    expect(v.conduit.calls.map((c) => c.url)).toEqual([SOURCES, LISTS, ...FRAME_PATHS]);
+    expect(v.conduit.calls.map((c) => c.url)).toEqual([SOURCES, ...FRAME_PATHS]);
     // "someone" is the shown word of an unnamed maker, so it is matched; an id never is.
     expect(firstCells((await v.get(page("&maker=someone"))).text)).toEqual(["Money moved on within the hour"]);
     expect(firstCells((await v.get(page("&maker=nameless"))).text)).toEqual([]);
@@ -247,9 +250,9 @@ describe("what raises alerts (the govuk tree)", () => {
     expect(words(res.text.replace(">One alert suppressed until 1 December 2026<", ">alert-rules-1<"))).toContain("alert-rules-1");
   });
 
-  it("RU6: the screening lists beneath, read-only, in React's columns and sentences, with no control to subscribe or refresh", async () => {
+  it("RU6: the screening lists, read-only, in React's columns and sentences, with no control to subscribe or refresh (batch 9: their own view)", async () => {
     const v = await visit();
-    const res = await v.get(page());
+    const res = await v.get(page(SCREENING));
     expect(words(res.text)).toContain(RULES_WORDS.listsTitle);
     expect(words(res.text)).toContain(RULES_WORDS.listsStudio);
     expect([...tableOf(res.text, "rules__lists").matchAll(/<th scope="col">([^<]*)<\/th>/g)].map((m) => m[1])).toEqual(RULES_WORDS.listColumns);
@@ -259,10 +262,9 @@ describe("what raises alerts (the govuk tree)", () => {
       ["Synthetic UN list UN Security Council consolidated list · synthetic Licence: Synthetic, made for OspreyFlow Synthetic lists only: no open licence was found for the UN consolidated list, and the UN's general terms allow personal, non-commercial use only.",
         "—", "0", "—", "Not yet read: it is refreshed in Load data's Sources.", "By hand only"],
     ]);
-    // The only form is the filter (a GET); nothing subscribes, refreshes or posts.
-    const forms = [...mainOf(res.text).matchAll(/<form\b[^>]*>/g)].map((m) => m[0]);
-    expect(forms).toEqual(['<form method="get" action="/rules" class="rules__filters" novalidate>']);
-    expect([...mainOf(res.text).matchAll(/<button\b[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual([RULES_WORDS.filterButton]);
+    // No form at all (batch 9: the inventory's filter is not on this view); nothing subscribes, refreshes or posts.
+    expect([...mainOf(res.text).matchAll(/<form\b[^>]*>/g)].map((m) => m[0])).toEqual([]);
+    expect([...mainOf(res.text).matchAll(/<button\b[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual([]);
     expect(mainOf(res.text)).not.toMatch(/method="post"/i);
     // No list at all: React's sentence (the route's own answer with its lists emptied: what a reader cleared for none is sent).
     const none = await through(LISTS, { ...listsBody(), lists: [] });
@@ -281,8 +283,11 @@ describe("what raises alerts (the govuk tree)", () => {
     expect(rowsOf(secret)[0]?.[8]).toBe("3");
     expect(rowsOf(official)[0]?.[7]).toBe("21 November 2026");
     expect(rowsOf(secret)[0]?.[7]).toBe("22 November 2026");
-    expect(official).not.toContain("Restricted watch list (synthetic)");
-    expect(secret).toContain("Restricted watch list (synthetic)");
+    // Batch 9: the lists are the screening view's.
+    const officialLists = (await (await visit("rules-official")).get(page(SCREENING))).text;
+    const secretLists = (await (await visit("rules-secret")).get(page(SCREENING))).text;
+    expect(officialLists).not.toContain("Restricted watch list (synthetic)");
+    expect(secretLists).toContain("Restricted watch list (synthetic)");
     // Rule 15: one golden for both readers would draw the same page.
     expect(official).not.toBe(secret);
   });
@@ -330,7 +335,8 @@ describe("what raises alerts (the govuk tree)", () => {
     // Batch 4 (0.7.5): the place's refusal is said (REQ-044); before batch 4 it was the unknown path's page.
     const v = await visit();
     v.conduit.fault = { path: LISTS, status: 403, body: { detail: { error: "place_required", place: "rules" } } };
-    const res = await v.get(page());
+    // Batch 9: the lists are read by the screening view alone.
+    const res = await v.get(page(SCREENING));
     expect(res.status).toBe(403);
     expect(res.text).not.toContain(RULES_WORDS.listsTitle);
     expect(res.text).not.toContain(RULES_WORDS.caption);
@@ -393,13 +399,13 @@ describe("what raises alerts (the govuk tree)", () => {
     expect(read(PAGES_DIR, "test", "govuk", "scripts-off", "rules.spec.ts")).toContain("RUO1");
   });
 
-  it("RU13: a case nothing raises alerts in says so, with no table, and the lists still beneath", async () => {
+  it("RU13: a case nothing raises alerts in says so, with no table, and the lists still on their own view", async () => {
     const v = await visit("rules-secret");
     const res = await v.get(page("", "case-rules-empty"));
     expect(res.status).toBe(200);
     expect(words(res.text)).toContain(RULES_WORDS.noSources);
     expect(tableOf(res.text, "rules__table")).toBe("");
-    expect(rowsOf(res.text, "rules__lists")).toHaveLength(3);
+    expect(rowsOf((await v.get(page(SCREENING, "case-rules-empty"))).text, "rules__lists")).toHaveLength(3);
   });
 
   it("B4P1: batch 4 (0.7.5): what raises alerts, unfiltered and filtered to nothing, passes every every-page rule (the kit's checkPage)", async () => {

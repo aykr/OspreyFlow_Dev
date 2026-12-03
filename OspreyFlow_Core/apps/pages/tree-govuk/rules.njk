@@ -1,6 +1,7 @@
 {#- Rules and Monitoring's *What raises alerts* (slice RM2a1; scenario RU): every rule of the case and every watch of the reader's as a
     captioned table in the order sent (a column header is a th with scope col, a row's name a th with scope row), with a GET form of one text
-    field per filtered column above it, and the screening lists beneath as a second table, read-only. The filter is the page's, over the
+    field per filtered column above it, and a link to the screening lists, which are a view of their own (`part=screening`, batch 9), a
+    table, read-only. The filter is the page's, over the
     rows sent and their shown words alone. Each alert suppressed today is a link to its alert, beside its rule or watch; a stopped watch says
     why. No id is drawn but in a link's address. The words are `server/views/rulesWords.ts`'s. No script, no handler, no inline style. -#}
 {% extends "layout.njk" %}
@@ -9,7 +10,7 @@
 {% block content %}
 {#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/rulesAndAlerts.ts`) with the page beside it, wherever the page set one. -#}
 {% call sideNav(placeTree) %}
-<h1>{{ words.title }}</h1>
+<h1>{{ words.listsTitle if view.kind == "screening" else words.title }}</h1>
 {% if view.kind == "inventory" %}
 <p>{{ words.lede }}</p>
 {% if view.all == 0 %}{{ emptyState({ text: words.noSources, next: { text: words.newRule, href: view.newRuleHref } }) }}
@@ -43,7 +44,9 @@
 </table>
 {% endif %}
 {% endif %}
-<h2>{{ words.listsTitle }}</h2>
+{#- Batch 9: the screening lists are a view of their own (the tree's Screening lists leaf), linked here, not repeated. -#}
+<p><a href="{{ view.screeningHref }}">{{ words.listsLink }}</a></p>
+{% elif view.kind == "screening" %}
 <p>{{ words.listsLede }}</p>
 <p>{{ words.listsStudio }}</p>
 {% if view.lists.length > 0 %}
