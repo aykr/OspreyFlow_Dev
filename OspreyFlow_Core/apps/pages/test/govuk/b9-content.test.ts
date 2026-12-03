@@ -13,6 +13,10 @@
  *  - the Conduit's refusal of a value drawn raw, or not at the field                                           -> B9C6
  *  - a short Look in drawn as a select (REQ-006), or a Look in drawn with no kind to choose                    -> B9C7
  *  - Several items reading hotlists, or its form, its words or its way back other than a rule's                -> B9C8
+ *  - an alert's What matched missing an item, naming the Alert itself, an item without its type, or an id        -> B9C9
+ *  - Show on the graph writing on a GET, or sending other than exactly the matched items' ids                   -> B9C10
+ *  - the graph's refusal or its limit drawn raw, or something added past the limit (rule 2)                    -> B9C11
+ *  - Show on the graph offered to a reader who may not investigate, or for nothing to show                     -> B9C12
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -20,7 +24,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { closeAll, openPage, recording } from "../kit/page.js";
 import type { Recording } from "../kit/page.js";
 import { announced, checkPage } from "../kit/pageRules.js";
-import { submit } from "../kit/scriptsOff.js";
+import { follow, submit } from "../kit/scriptsOff.js";
 
 afterEach(closeAll);
 
@@ -28,6 +32,8 @@ const HOTLISTS = "/watches?case=case-b9";
 const SEVERAL = "/watches?case=case-b9&part=several";
 const REC = "b9-hotlists";
 const ADD = { identifier: "07700 900 4", match: "starts_with", look_in: "any", "review-day": "1", "review-month": "3", "review-year": "2027" };
+const ALERT = "/alerts?alert=alert-b9-s1";
+const ALERT_REC = "b9-alert";
 
 function within<T>(html: string, run: (doc: Document) => T): T {
   const dom = new JSDOM(html);
@@ -278,5 +284,71 @@ describe("batch 9, part C: the pages' content", { timeout: 60_000 }, () => {
     expect(saved.conduit.sent.map((s) => [s.request, JSON.parse(s.body)])).toEqual([["POST /v1/investigations/case-b9/monitors", { pattern_id: "pat-b9-2" }]]);
     expect(announced(saved.html)).toContain("Saved as a rule.");
     await checkPage(saved);
+  });
+
+  it("B9C9: an alert's What matched lists every item it matched (not the Alert itself), each by name and type, with Show on the graph", async () => {
+    const page = await openPage(ALERT, { recording: ALERT_REC });
+    expect(page.status).toBe(200);
+    const matched = within(page.html, (doc) => {
+      const heading = Array.from(doc.querySelectorAll("main h2")).find((h) => clean(h.textContent) === "What matched");
+      const section = heading?.parentElement;
+      return {
+        heading: heading !== undefined,
+        count: clean(heading?.nextElementSibling?.textContent),
+        items: Array.from(heading?.nextElementSibling?.nextElementSibling?.querySelectorAll("li") ?? []).map((li) => clean(li.textContent)),
+        show: Array.from(section?.querySelectorAll("a") ?? []).filter((a) => clean(a.textContent) === "Show on the graph").map((a) => a.getAttribute("href")),
+      };
+    });
+    expect(matched).toEqual({
+      heading: true,
+      count: "3 items:",
+      items: ["07700 900418 (Phone number)", "Robin Third (Person)", "Handset seized in Wing F (Device)"],
+      show: ["/alerts?alert=alert-b9-s1&show=graph#what-matched"],
+    });
+    // What it found is said as before; no item's id is drawn (rule 7).
+    expect(page.text).toContain("A number found on a seized handset was called twice from a group member's account");
+    for (const id of ["n-b9-phone", "n-b9-person", "n-b9-device", "n-b9-alert"]) expect(page.text).not.toContain(id);
+    await checkPage(page);
+  });
+
+  it("B9C10: Show on the graph, scripts off: the link says what it would change and writes nothing; its button puts exactly those items on the case's graph", async () => {
+    const page = await openPage(ALERT, { recording: ALERT_REC });
+    const asked = await follow(page, "Show on the graph");
+    expect([asked.status, asked.url]).toEqual([200, `${ALERT}&show=graph`]);
+    expect(asked.text).toContain("Show on the graph adds these 3 items to the case's graph, which everyone working on this case shares. Anything already on it stays as it is, and nothing is taken off.");
+    expect(asked.conduit.sent).toEqual([]);
+    await checkPage(asked);
+    const shown = await submit(asked, { button: "Show on the graph" }, {});
+    expect([shown.status, shown.url]).toEqual([200, "/cases/graph?case=case-b9"]);
+    expect(shown.conduit.sent.map((s) => [s.request, JSON.parse(s.body)])).toEqual([
+      ["POST /v1/investigations/case-b9/working-set/add-by-ids", { node_ids: ["n-b9-phone", "n-b9-person", "n-b9-device"], link_ids: [] }],
+    ]);
+    expect(shown.text).toContain("What the alert matched: 3 items put on the case's graph.");
+  });
+
+  it("B9C11: Show on the graph refused for the level, or past the graph's limit: said in words, and nothing added", async () => {
+    const level = await openPage(`${ALERT}&show=graph`, { recording: answering("POST /v1/investigations/case-b9/working-set/add-by-ids", 403, { detail: "Editor level required" }, ALERT_REC) });
+    const refused = await submit(level, { button: "Show on the graph" }, {});
+    expect(refused.url).toBe(`${ALERT}&problem=graphLevel`);
+    expect(refused.text).toContain("You need the Editor level on this case to change its graph. Nothing was added.");
+    await checkPage(refused);
+    const cap = await openPage(`${ALERT}&show=graph`, { recording: answering("POST /v1/investigations/case-b9/working-set/add-by-ids", 409, { error: "limit_exceeded", cap: 2, would_be: 4 }, ALERT_REC) });
+    const over = await submit(cap, { button: "Show on the graph" }, {});
+    expect(over.status).toBe(409);
+    expect(over.text).toContain("Nothing has been added.");
+  });
+
+  it("B9C12: no Show on the graph for a reader who may not investigate, nor for an alert that matched nothing but itself", async () => {
+    const rec = recording(ALERT_REC);
+    const noRight = answering("GET /v1/me/rights", 200, { rights: ["read_alert_queue"] }, ALERT_REC);
+    const page = await openPage(ALERT, { recording: noRight });
+    expect(page.text).toContain("What matched");
+    expect(page.html).not.toMatch(/show=graph/);
+    const explained = rec.answers.find((a) => a.request === "GET /v1/investigations/case-b9/alert-queue/alert-b9-s1")?.body as Record<string, unknown>;
+    const alone = answering("GET /v1/investigations/case-b9/alert-queue/alert-b9-s1", 200, { ...explained, nodes: (explained["nodes"] as { type: string }[]).filter((n) => n.type === "Alert"), edges: [] }, ALERT_REC);
+    const bare = await openPage(ALERT, { recording: alone });
+    expect(bare.status).toBe(200);
+    expect(bare.text).not.toContain("What matched");
+    expect(bare.html).not.toMatch(/show=graph/);
   });
 });
