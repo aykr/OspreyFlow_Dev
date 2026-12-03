@@ -11,7 +11,7 @@ label: "VAST Challenge 2012 MC2: firewall log (fictional network)"
 connector:
   profile: generic-csv
   date_order: dmy
-ontology_version: 17
+ontology_version: 18
 pack_versions: {}
 
 defaults:

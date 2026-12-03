@@ -10,7 +10,7 @@ version: 1
 label: "Visits and contacts. One booking: its establishment, the contact number given and who owns it."
 connector:
   profile: generic-csv
-ontology_version: 17
+ontology_version: 18
 pack_versions: {}
 
 defaults:
