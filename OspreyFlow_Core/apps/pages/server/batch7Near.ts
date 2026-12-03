@@ -165,7 +165,7 @@ async function nearGet(req: Request, res: Response): Promise<void> {
     if (viewReply.status === 409) {
       const limit = limitView(viewReply.json);
       if (limit === undefined) throw new Unreadable();
-      return render(409, SAVED_VIEW_WORDS.tooLargeTitle, { kind: "too-large", ...limit, viewWords: SAVED_VIEW_WORDS });
+      return render(409, SAVED_VIEW_WORDS.tooLargeTitle, { ...limit, viewWords: SAVED_VIEW_WORDS });
     }
     if (viewReply.status === 403 || viewReply.status === 404) return notFound();
     const opened = viewReply.status === 200 ? readOpened(caseId, viewId, viewReply.json) : undefined;

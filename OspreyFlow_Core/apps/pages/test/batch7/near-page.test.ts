@@ -216,4 +216,13 @@ describe("who was near (batch 7, piece 6's page)", () => {
     expect(second?.["incidents"]).toEqual({ investigation_scope: CASE, edge_types: ["occurred_at"] });
     expect(second?.["sightings"]).toEqual({ investigation_scope: CASE, edge_types: ["present_at"] });
   }, 30_000);
+
+  it("NR14 (rule 2): a view past the working-set cap is the typed refusal's page, its options in words, and nothing more is asked", async () => {
+    const cap = { request: "GET /v1/investigations/k-depots/views/k-twelve", status: 409, body: { error: "limit_exceeded", cap_kind: "nodes", cap: 10, would_be: 19, options: ["save_as_view", "filter", "promote_to_batch"] } };
+    const { page, sent } = await openNear(NEAR_PATH, nearWorld([answer200()], { answers: [cap] }));
+    expect(page.status).toBe(409);
+    await checkPage(page);
+    expect(doc(page.html).querySelectorAll("main li").length).toBe(3);
+    expect(nearBodies(sent)).toEqual([]);
+  }, 30_000);
 });
