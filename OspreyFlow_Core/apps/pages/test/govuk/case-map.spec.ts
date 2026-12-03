@@ -151,6 +151,9 @@ test.describe("the case map with scripts", () => {
         "button: 3D",
         "button: Fit to the places",
         `canvas: ${MAP}`,
+        // Batch 7 (piece 4): drawing a boundary on the map, a grey button in the map region after the map; its other controls show only
+        // while drawing (case-map-draw.spec.ts).
+        "button: Draw on the map",
         // 0.7.5 batch 6 (slice M4): Draw a boundary, straight after the map (REQ-066).
         "textarea: ",
         "button: Draw boundary",

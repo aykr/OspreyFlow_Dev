@@ -1,0 +1,15 @@
+# Batch 7's function ids (0.7.5, "the case map reworked, and the snail trail"; slice L2's per-batch file). Read after ../FUNCTIONS.yaml,
+# which no batch edits.
+#
+# Who was near (piece 4 builds piece 6's page; R30, R33, R47): who was read inside a drawn boundary near one of the case's incidents, a
+# page of its own at /cases/map/near?case=…&view=…&boundary=…, reached from a drawn boundary's result on the case map. A row of its own
+# because one id is one page in a tree (the case map is `map-and-site-plans`). Its scenario is proposed in the piece's report; its route
+# stays empty until I8, as the case map's does.
+functions:
+  - id: who-was-near
+    name: "Map: who was read inside a drawn boundary near an incident (inferred)"
+    where: "apps/pages/server/batch7Near.ts, apps/pages/server/views/batch7NearWords.ts, apps/pages/views/case-map-near.njk"
+    slice: "B7-4"
+    scenario: ""
+    route: ""
+    status: "planned"

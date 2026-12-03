@@ -1,0 +1,3 @@
+# Batch 7's GOV.UK paths (0.7.5, "the case map reworked, and the snail trail"), read after `../routes.yaml` (`server/gathered.ts`).
+routes:
+  - /cases/map/near

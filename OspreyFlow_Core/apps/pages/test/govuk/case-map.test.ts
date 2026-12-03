@@ -296,8 +296,9 @@ describe("the case map page (scenario MP, the case-map rows)", () => {
     expect(modules).toEqual([` type="module" src="/assets/pages/${MODULE_FILE}" nonce="${nonce}"`]);
     const data = dataOf(res.text);
     // GG5d1 added `centre`: a chosen place's, or null. Batch 7 (piece 2) added `shapes`: the places drawn as their own polygons; batch 7
-    // (piece 3) added `respond`: each place's detail by index, for the hover card and the detail beside the map.
-    expect(Object.keys(data).sort()).toEqual(["basemap", "centre", "links", "page", "places", "respond", "shapes", "words", "worker"]);
+    // (piece 3) added `respond`: each place's detail by index, for the hover card and the detail beside the map. Batch 7 (piece 4) added
+    // `draw`: the drawing module's words, under its part's key (`caseMapParts.ts`; its own test is draw-controls DR2).
+    expect(Object.keys(data).sort()).toEqual(["basemap", "centre", "draw", "links", "page", "places", "respond", "shapes", "words", "worker"]);
     expect(data.page).toBe("case-map");
     expect(data.worker).toBe(`/assets/pages/${WORKER_FILE}`);
     expect(data.basemap).toBe(`/v1/map/local-source/${PROVIDER}`);
