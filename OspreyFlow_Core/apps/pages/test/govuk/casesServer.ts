@@ -69,7 +69,7 @@ const CONTENTS_STOPS = [
   ...partTexts("k-harbour", ALL_PAGES).map((words) => `a: ${words}`),
 ];
 const FORM_STOPS = ["input#view-name: Name", "input#from-day: Day", "input#from-month: Month", "input#from-year: Year", "input#to-day: Day", "input#to-month: Month", "input#to-year: Year", "button: Save the view"];
-const END_STOPS = ["a: See this case's drawing boards", ...FORM_STOPS, "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
+const END_STOPS = ["a: See this case's whiteboards", ...FORM_STOPS, "a: Back to your cases", "a: Back to Home", ...FOOTER_TAB_STOPS];
 export const CASE_TAB_ORDER = ["a: Skip to main content", ...GLASS_PLACE_STOPS, "button: Sign out", "a: Your account", ...CONTENTS_STOPS, ...END_STOPS];
 /** The stops of the keyboard's case with its two views: each view's link, then share and delete on the person's own, among the rest. */
 export const VIEWS_TAB_ORDER = [

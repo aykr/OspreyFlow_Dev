@@ -21,7 +21,7 @@ test.describe("the boards page with scripts switched off", () => {
   test("BO1: both pages are complete and their stops come in the same order", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base);
-      await expect(page.getByRole("table", { name: "Drawing boards in this case" }).getByRole("row")).toHaveCount(3);
+      await expect(page.getByRole("table", { name: "Whiteboards in this case" }).getByRole("row")).toHaveCount(3);
       expect(await tabOrder(page)).toEqual(LIST_TAB_ORDER);
       await openBoards(page, base, QUAY_PATH);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quay sketch");
@@ -44,13 +44,13 @@ test.describe("the boards page with scripts switched off", () => {
       await expect(page.getByText("No items are shown on this board.")).toBeVisible();
       await page.getByRole("link", { name: "Back to this case's boards" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Drawing boards in this case");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Whiteboards in this case");
       await page.getByRole("link", { name: "Back to this case" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
-      await page.getByRole("link", { name: "Drawing boards in this case" }).focus();
+      await page.getByRole("link", { name: "Whiteboards in this case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Drawing boards in this case");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Whiteboards in this case");
       await page.getByRole("link", { name: "Back to Home" }).focus();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Home");

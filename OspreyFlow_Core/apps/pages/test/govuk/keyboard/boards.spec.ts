@@ -49,8 +49,8 @@ test.describe("the boards page with scripts", () => {
   test("BK1: Tab reaches the skip link, the sign-out, each board's link and the ways back, in the page's order; the table adds no stop", async ({ page }) => {
     await withBoards(assets, async (base) => {
       await openBoards(page, base);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Drawing boards in this case");
-      await expect(page.getByRole("table", { name: "Drawing boards in this case" }).getByRole("row")).toHaveCount(3);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Whiteboards in this case");
+      await expect(page.getByRole("table", { name: "Whiteboards in this case" }).getByRole("row")).toHaveCount(3);
       expect(await tabOrder(page)).toEqual(LIST_TAB_ORDER);
     });
   });
@@ -80,9 +80,9 @@ test.describe("the boards page with scripts", () => {
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
       // And from the case's page, its link to its boards brings the reader back to them.
-      await page.getByRole("link", { name: "Drawing boards in this case" }).focus();
+      await page.getByRole("link", { name: "Whiteboards in this case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Drawing boards in this case");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Whiteboards in this case");
     });
   });
 

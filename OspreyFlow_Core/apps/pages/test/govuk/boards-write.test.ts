@@ -52,7 +52,7 @@ const ASK_DELETE = "Delete this board?";
 const STAYS = "What was drawn on it stays in the case.";
 const SHARE = "Share with the case";
 const NOT_UNDONE = "cannot be undone";
-const NEW_BOARD = "New drawing board";
+const NEW_BOARD = "New whiteboard";
 const PROBLEM = "There is a problem";
 
 // ------------------------------------------------------------------------------------------------ the world
@@ -323,7 +323,7 @@ function formProblems(html: string, csrf: string): string[] {
 // ------------------------------------------------------------------------------------------------ the cases
 
 describe("making, sharing and deleting a drawing board on the GOV.UK tree (scenario BD)", () => {
-  it("BD18: New drawing board is offered when the person's rights hold both, from one more read; without draw_on_boards it is not", async () => {
+  it("BD18: New whiteboard is offered when the person's rights hold both, from one more read; without draw_on_boards it is not", async () => {
     const w = await world();
     const res = await getAs(w, listOf());
     expect(res.status).toBe(200);

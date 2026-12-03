@@ -90,7 +90,7 @@ test.describe("the cases page with scripts", () => {
       expect(await caseTabOrder(page)).toEqual(VIEWS_TAB_ORDER);
       // The case's drawing boards (slice GG4a): Enter on the link opens the boards page of this case; the boards page's own walk is
       // `boards.spec.ts`. Back by the browser's history.
-      await page.getByRole("link", { name: "Drawing boards in this case" }).focus();
+      await page.getByRole("link", { name: "Whiteboards in this case" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/boards\\?case=k-harbour$`));
       await page.goBack();
@@ -258,7 +258,7 @@ test.describe("New case by keyboard", () => {
         // Every page the case has (slice C1), in the list's order.
         for (const words of partTexts("k-harbour", ALL_PAGES)) await tabTo(page, `a: ${words}`);
         await tabTo(page, "a: Change the brief");
-        await tabTo(page, "a: See this case's drawing boards");
+        await tabTo(page, "a: See this case's whiteboards");
         for (const stop of ["input: Name", "input: Day", "input: Month", "input: Year", "input: Day", "input: Month", "input: Year", "button: Save the view"]) await tabTo(page, stop);
         await tabTo(page, "a: Back to your cases");
       },
@@ -271,7 +271,7 @@ test.describe("a case's saved views with scripts", () => {
   test("CK7 (CS60): Tab and typing fill the save form, Enter saves the view, and the case's page says so and lists it", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      await page.getByRole("link", { name: "See this case's drawing boards" }).focus();
+      await page.getByRole("link", { name: "See this case's whiteboards" }).focus();
       await page.keyboard.press("Tab");
       await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
       await page.keyboard.type("Spring arrivals");
