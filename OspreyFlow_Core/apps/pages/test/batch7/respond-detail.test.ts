@@ -53,11 +53,13 @@ describe("press for detail, with scripts off (batch 7, piece 3)", () => {
     const detail = c.getElementById("case-map-detail");
     expect(detail?.hasAttribute("hidden")).toBe(false);
     expect(text(detail?.querySelector("h2"))).toBe("Depot C");
-    const said = text(detail);
-    expect(said).toContain(`${RESPOND_WORDS.detailType} Location`);
-    expect(said).toContain(RESPOND_WORDS.detailWhere);
-    expect(said).toMatch(/51\.\d+° N/);
-    expect(said).toContain(RESPOND_WORDS.noLinks);
+    const pairs = Array.from(detail?.querySelectorAll("dt") ?? []).map((dt) => [text(dt), text(dt.nextElementSibling)]);
+    expect(pairs[0]).toEqual([RESPOND_WORDS.detailType, "Location"]);
+    expect(pairs[1]?.[0]).toBe(RESPOND_WORDS.detailWhere);
+    expect(pairs[1]?.[1]).toMatch(/^51\.\d+ N, 1\.\d+ W$/);
+    // No events before A1: the page has none, so it names none.
+    expect(pairs).toHaveLength(2);
+    expect(text(detail)).toContain(RESPOND_WORDS.noLinks);
     // Its row marked, and only its row.
     const marked = Array.from(c.querySelectorAll('#case-map-places [aria-current="true"]'));
     expect(marked.map((m) => text(m))).toEqual(["Depot C"]);
@@ -100,7 +102,7 @@ describe("press for detail, with scripts off (batch 7, piece 3)", () => {
     expect(data.respond?.places).toHaveLength(data.places.length);
     const wing = data.places.findIndex((p) => p.name === "Wing F");
     expect(data.respond?.places[wing]?.links).toEqual(["Uses: Yard 04"]);
-    expect(data.respond?.places[wing]?.where).toMatch(/° N/);
+    expect(data.respond?.places[wing]?.where).toMatch(/^51\.\d+ N, 1\.\d+ W$/);
     // No event counts before A1: the page has none.
     expect(data.respond?.places.every((p) => p.events === null)).toBe(true);
     for (const s of SHAPES) {
