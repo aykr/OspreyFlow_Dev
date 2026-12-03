@@ -46,6 +46,7 @@ HOSTILE = "item_type'); DROP TABLE events; --"
 CASE = {"investigation_scope": "inv-1"}
 HOSTILE_FILTER = {**CASE, "value_filters": {HOSTILE: ["x"]}}
 CATEGORICAL = [{"name": "c", "field": "item_type", "bucketing": "categorical"}]
+BOUNDARY = [{"lat": 51, "lon": -1}, {"lat": 51, "lon": 0}, {"lat": 52, "lon": 0}]
 
 #: Each analytics route a caller names a field through, with the field where it sends it.
 BODIES: dict[str, tuple[str, dict[str, Any]]] = {
@@ -68,6 +69,18 @@ BODIES: dict[str, tuple[str, dict[str, Any]]] = {
     "first-seen value_filters": ("/v1/analytics/first-seen", {"filter": HOSTILE_FILTER}),
     "geobins value_filters": ("/v1/analytics/geobins", {"filter": HOSTILE_FILTER, "precision": 4}),
     "sightings value_filters": ("/v1/analytics/sightings", {"filter": HOSTILE_FILTER}),
+    "near-incidents incidents value_filters": (
+        "/v1/analytics/near-incidents",
+        {"incidents": HOSTILE_FILTER, "sightings": CASE, "boundary": BOUNDARY},
+    ),
+    "near-incidents sightings value_filters": (
+        "/v1/analytics/near-incidents",
+        {"incidents": CASE, "sightings": HOSTILE_FILTER, "boundary": BOUNDARY},
+    ),
+    "seen-together value_filters": (
+        "/v1/analytics/seen-together",
+        {"sightings": HOSTILE_FILTER, "subjects": ["a", "b"]},
+    ),
 }
 
 
