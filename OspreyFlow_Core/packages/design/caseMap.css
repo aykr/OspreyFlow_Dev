@@ -53,3 +53,8 @@
 /* The row of the place shown (part 4): marked by a bar at its start as well as its words "(shown)", never by colour alone. */
 #case-map-places tr:has(a[aria-current="true"]) > * { background: var(--surface-raised); }
 #case-map-places tr:has(a[aria-current="true"]) > :first-child { box-shadow: inset 4px 0 0 var(--text-primary); }
+
+/* The panel's key and layer switches (parts 5 and 8). */
+.case-map-respond__key h2 { margin: 0 0 var(--sp-8); font-size: var(--fs-19); }
+.case-map-respond__key ul { margin: 0 0 var(--sp-8); padding-inline-start: var(--sp-20); }
+.case-map-respond__key p, #case-map-layers-shown { font-size: var(--fs-14); color: var(--text-secondary); }

@@ -10,13 +10,16 @@
  *                the map is centred on it (`respond.chosen`). Anything else in `place` is said, and no place is chosen; `place` given
  *                twice is said in its own words.
  *
+ * Places are sized by their events where the page read a count (`input.events`: batch 6's hotspot histogram, asked only once security
+ * fix A1 is in); otherwise every place is one size and the key says why.
+ *
  * The data block's `respond` key carries, for the map module (`modules/map/caseMapRespond.ts`), each place's detail by index (where in
  * words, events or `null`, links by name), the chosen place and the module's words: the module draws the hover card and the detail from
  * these, so the page with scripts on says what the page with scripts off says.
  */
 import type { MapPartInput, MapPartOutput } from "./caseMapParts.js";
 import { readsOn } from "./views/analyticsGates.js";
-import { LAYER_WORDS, RESPOND_MODULE_WORDS, RESPOND_WORDS } from "./views/batch7RespondWords.js";
+import { LAYER_WORDS, RESPOND_MODULE_WORDS, RESPOND_WORDS, SHAPE_WORDS } from "./views/batch7RespondWords.js";
 import type { LayerName } from "./views/batch7RespondWords.js";
 import { linksOf } from "./views/caseMapWords.js";
 import type { Place } from "./views/caseMapWords.js";
@@ -65,6 +68,17 @@ export function layersOf(drawnLinks: boolean, shapes: boolean, heat: boolean): L
   return (["places", "links", "shapes", "buildings", "names", "heat"] as const).filter((l) => (l === "links" ? drawnLinks : l === "shapes" ? shapes : l === "heat" ? heat : true));
 }
 
+/** The key (part 8): each type on the map with its shape in words, then how links, shapes and groups are drawn, and how places are sized. */
+export function keyOf(places: readonly Place[], drawnLinks: boolean, shapes: boolean, sized: boolean): { lines: string[]; sizing: string } {
+  const types = new Map<string, string>();
+  for (const p of places) if (!types.has(p.type)) types.set(p.type, SHAPE_WORDS[p.shape] ?? (SHAPE_WORDS["circle"] as string));
+  const lines = [...types.entries()].map(([type, shape]) => RESPOND_WORDS.legendType(type, shape));
+  if (drawnLinks) lines.push(RESPOND_WORDS.legendLink);
+  if (shapes) lines.push(RESPOND_WORDS.legendShape);
+  lines.push(RESPOND_WORDS.legendGroup);
+  return { lines, sizing: sized ? RESPOND_WORDS.sizedByEvents : RESPOND_WORDS.notSized };
+}
+
 /** Each place's links in this view, by name: the link's type and the other end's name, in the view's order. */
 function linksByPlace(input: MapPartInput, nodeAt: readonly (string | undefined)[]): string[][] {
   const out: string[][] = input.places.map(() => []);
@@ -92,7 +106,8 @@ export async function respondPart(input: MapPartInput): Promise<MapPartOutput> {
   const labelOf = new Map(input.nodes.map((n) => [n.id, n.label]));
   const nodeAt = nodesOfPlaces(places, input.indexOf, labelOf);
   const links = linksByPlace(input, nodeAt);
-  const details: PlaceDetail[] = places.map((p, i) => ({ where: p.where, events: null, links: links[i] ?? [] }));
+  // Each place's events, where the page read them (batch 6's hotspot histogram, after A1); `null` where it read none.
+  const details: PlaceDetail[] = places.map((p, i) => ({ where: p.where, events: input.events === undefined ? null : (input.events.get(p) ?? 0), links: links[i] ?? [] }));
   // A row's link keeps what numbers the places: the boundary and whether only the places inside are shown.
   const boundary = typeof query["boundary"] === "string" ? `&boundary=${encodeURIComponent(query["boundary"])}` : "";
   const inside = typeof query["inside"] === "string" && boundary !== "" ? `&inside=${encodeURIComponent(query["inside"])}` : "";
@@ -114,6 +129,7 @@ export async function respondPart(input: MapPartInput): Promise<MapPartOutput> {
       detail,
       problem: chosen !== undefined && "problem" in chosen ? chosen.problem : undefined,
       layers,
+      key: keyOf(places, drawnLinks, input.shapes.length > 0, input.events !== undefined),
       shown: RESPOND_WORDS.shown(layers.map((l) => l.text)),
       words: RESPOND_WORDS,
     },

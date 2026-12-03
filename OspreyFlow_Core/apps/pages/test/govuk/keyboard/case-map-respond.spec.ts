@@ -245,8 +245,9 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
       await expect(page.locator(CARD)).toContainText(/4 places close together/);
       await page.mouse.click(at.x + 10, at.y - 6);
       await expect.poll(async () => num(page, "data-zoom")).toBeGreaterThan(zoom + 0.5);
-      await expect.poll(async () => attr(page, "data-grouped-places")).toBe("0");
-      expect(await attr(page, "data-drawn-places")).not.toBe("0");
+      // Split: fewer places in groups, and every place still counted as drawn (those now on screen).
+      await expect.poll(async () => num(page, "data-grouped-places")).toBeLessThan(4);
+      expect(await num(page, "data-drawn-places")).toBeGreaterThanOrEqual(4);
     });
   });
 

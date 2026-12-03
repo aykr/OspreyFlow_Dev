@@ -13,16 +13,18 @@
 //    once (`setLayoutProperty` visibility; nothing reloads), and the line under them says what is shown. 3D and North up, flat change
 //    which buildings and shapes are drawn, so the switches are applied again after either; a layer switched off stays off. The
 //    container reports what the map is drawing, read from the map itself (`data-shown-layers`).
+//  - CROWDED PLACES GROUPED. A group (MapLibre's own clustering of the places source, `caseMapLayers.ts`) shows a card with its count in
+//    words, and pressing it zooms in until it splits.
 //  - THE TABLE, BOTH WAYS. A row's link (`&place=<index>`, whole with scripts off) moves the map to its place and opens its detail in place,
 //    with no reload; the address follows, so a reload shows the same.
 //
 // Everything is built with `createElement` and `textContent`; no markup as a string, no style written (the stylesheet gives the card its
 // look; MapLibre places the popup), no colour of its own.
 import { Popup } from "maplibre-gl";
-import type { MapGeoJSONFeature, MapMouseEvent } from "maplibre-gl";
+import type { GeoJSONSource, MapGeoJSONFeature, MapMouseEvent } from "maplibre-gl";
 
 import type { CaseMapContext } from "./caseMapContext.js";
-import { LINKS_LAYER, PLACES_LAYER, SHAPES_3D_LAYER, SHAPES_EDGE_LAYER, SHAPES_LAYER } from "./caseMapLayers.js";
+import { CLUSTERS_LAYER, CLUSTER_COUNT_LAYER, LINKS_LAYER, PLACES_LAYER, PLACES_SOURCE, SHAPES_3D_LAYER, SHAPES_EDGE_LAYER, SHAPES_LAYER } from "./caseMapLayers.js";
 import { BASEMAP_SOURCE, BUILDINGS_3D_LAYER, BUILDINGS_FLAT_LAYER } from "./caseMapLogic.js";
 import { HEAT_LAYER_ID } from "./heatLayer.js";
 
@@ -166,17 +168,28 @@ export function wireRespond(context: CaseMapContext): void {
   };
 
   // ---------------------------------------------------------------------------------------------------- the pointer
-  const pressable = (): string[] => [PLACES_LAYER, SHAPES_LAYER].filter((id) => map.getLayer(id) !== undefined);
+  const pressable = (): string[] => [PLACES_LAYER, CLUSTERS_LAYER, SHAPES_LAYER].filter((id) => map.getLayer(id) !== undefined);
   const under = (event: MapMouseEvent): MapGeoJSONFeature | undefined => {
     const found = map.queryRenderedFeatures(event.point, { layers: pressable() }) as MapGeoJSONFeature[];
-    // A place's own symbol before the shape it stands on.
-    return found.find((f) => f.layer.id === PLACES_LAYER) ?? found[0];
+    // A place's own symbol, then a group, before the shape either stands on.
+    return found.find((f) => f.layer.id === PLACES_LAYER) ?? found.find((f) => f.layer.id === CLUSTERS_LAYER) ?? found[0];
+  };
+  const groupOf = (f: MapGeoJSONFeature): { id: number; count: number; at: [number, number] } | undefined => {
+    if (f.layer.id !== CLUSTERS_LAYER || f.geometry.type !== "Point") return undefined;
+    const [lng, lat] = f.geometry.coordinates as [number, number];
+    return { id: Number(f.properties["cluster_id"]), count: Number(f.properties["point_count"]), at: [lng, lat] };
   };
   map.on("mousemove", (event: MapMouseEvent) => {
     const f = under(event);
     container.classList.toggle("case-map--pointing", f !== undefined);
     if (f === undefined) {
       if (container.hasAttribute("data-card")) hideCard();
+      return;
+    }
+    const group = groupOf(f);
+    if (group) {
+      const mark = "group:" + String(group.id);
+      if (container.getAttribute("data-card") !== mark) showCardAt(group.at, cardBody(word("group").replace("{n}", group.count.toLocaleString("en-GB")), []), mark);
       return;
     }
     const i = Number(f.properties["i"]);
@@ -189,6 +202,16 @@ export function wireRespond(context: CaseMapContext): void {
   map.on("click", (event: MapMouseEvent) => {
     const f = under(event);
     if (f === undefined) return;
+    const group = groupOf(f);
+    if (group) {
+      // Pressing a group zooms in until it splits (MapLibre's own answer for the zoom it parts at).
+      hideCard();
+      void (map.getSource(PLACES_SOURCE) as GeoJSONSource | undefined)
+        ?.getClusterExpansionZoom(group.id)
+        .then((zoom) => map.easeTo({ center: group.at, zoom: zoom + 0.01, duration: 400 }))
+        .catch(() => map.easeTo({ center: group.at, zoom: map.getZoom() + 2, duration: 400 }));
+      return;
+    }
     openDetail(Number(f.properties["i"]), { move: "none", fromMap: true });
   });
 
@@ -264,6 +287,8 @@ function wireLayers(context: CaseMapContext, word: (key: string) => string): voi
   const apply = (): void => {
     const raised = container.getAttribute("data-3d") === "on";
     set(PLACES_LAYER, on("places"));
+    set(CLUSTERS_LAYER, on("places"));
+    set(CLUSTER_COUNT_LAYER, on("places"));
     set(LINKS_LAYER, on("links"));
     set(SHAPES_LAYER, on("shapes"));
     set(SHAPES_EDGE_LAYER, on("shapes"));

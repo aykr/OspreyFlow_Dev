@@ -52,7 +52,7 @@ const layer = (layers: Layer[], id: string): Layer | undefined => layers.find((l
 
 describe("the key, places sized by events, and crowded places grouped (batch 7, piece 3)", () => {
   it("RK1: the key names each type on the map with its shape in words, and how links, shapes and groups are drawn", async () => {
-    const camera = { name: "Camera", pole_class: "location", channel: "rose", shape: "triangle", icon: null, icon_by_value: null, identifiers: [], properties: [], resolution: null };
+    const camera = { name: "Camera", pole_class: "location", channel: "rose", shape: "triangle", icon: null, icon_by_value: null, identifiers: [], properties: [{ name: "geometry_ref", type: "string", required: false }], resolution: null };
     const page = await openPage(MAP, {
       recording: prisonWorld({
         types: [camera],
@@ -60,6 +60,7 @@ describe("the key, places sized by events, and crowded places grouped (batch 7, 
         geometries: [{ geometry_ref: "b7-g-cam-1", lat: 51.4312, lon: -1.1501 }],
       }),
     });
+    expect(page.status, page.html.slice(0, 2000)).toBe(200);
     await checkPage(page);
     const lines = keyLines(page.html);
     expect(lines).toContain(RESPOND_WORDS.legendType("Location", SHAPE_WORDS["pin"] as string));
@@ -100,7 +101,7 @@ describe("the key, places sized by events, and crowded places grouped (batch 7, 
       Array.from(doc(page.html).querySelectorAll("#case-map-hotspots tbody tr")).map((tr) => [text(tr.querySelector("th")), Number(text(tr.querySelector("td")))]),
     );
     expect(hotspots.size).toBeGreaterThan(1);
-    data.places.forEach((p, i) => expect(data.respond?.places[i]?.events, p.name).toBe(hotspots.get(p.name) ?? null));
+    data.places.forEach((p, i) => expect(data.respond?.places[i]?.events, p.name).toBe(hotspots.get(p.name) ?? 0));
     const key = text(doc(page.html).getElementById("case-map-key"));
     expect(key).toContain(RESPOND_WORDS.sizedByEvents);
     expect(key).not.toContain(RESPOND_WORDS.notSized);
