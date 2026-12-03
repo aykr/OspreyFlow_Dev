@@ -71,10 +71,10 @@ export const DRAFT_WORDS = {
   savedTitle: "Saved",
   savedAs: (name: string): string => `“${name}” is saved as a draft. A draft never runs.`,
   savedWhereBefore: "You will find it in",
-  savedWhereLink: "What raises alerts",
-  savedWhereAfter: ", under its name, with every rule and watch of this case.",
+  savedWhereLink: "All alert rules",
+  savedWhereAfter: ", under its name, with every alert rule of this case.",
   scheduleHeading: "When a scheduled rule runs",
-  back: "Back to what raises alerts",
+  back: "Back to all alert rules",
   errorTitle: "There is a problem",
   errors: {
     name: "Enter the rule's name",

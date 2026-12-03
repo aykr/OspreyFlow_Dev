@@ -11,6 +11,7 @@
     and said at the field (REQ-008); each empty state with its next step (REQ-040); a refusal for want of the right named (REQ-044). The
     words are `server/views/packsWords.ts`'s and `server/views/packItemWords.ts`'s. -#}
 {% extends "layout.njk" %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% from "ui/button.njk" import button %}
 {% from "ui/emptyState.njk" import emptyState %}
 {% from "ui/errorSummary.njk" import errorSummary %}
@@ -22,6 +23,8 @@
 {% from "ui/textField.njk" import textField %}
 {% from "reports-parts.njk" import itemBody, itemHeading %}
 {% block content %}
+{#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/views/reportsNav.ts`) with the page beside it, on the views where batch 4 drew the Reports places. -#}
+{% call sideNav(view.places if (view.kind == "list" or view.kind == "pack") else none) %}
 {% if view.kind == "list" and view.make and view.make.wrong %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: words.titleError, href: "#pack-title" }] }) }}
 {% endif %}
 {% if view.kind == "pack" and view.add and view.add.error %}{{ errorSummary({ title: words.errorTitle, errors: [{ text: view.add.errorWords, href: "#pack-add-" + view.add.error }] }) }}
@@ -32,7 +35,6 @@
 {% endif %}
 {% if view.kind == "list" %}
 <h1>{{ words.title }}</h1>
-{% include "reports-nav.njk" %}
 <p>{{ words.lede }}</p>
 {% if view.rows.length > 0 %}
 {% set head = [] %}{% for column in words.columns %}{% set head = (head.push({ text: column }), head) %}{% endfor %}
@@ -51,7 +53,6 @@
 {% endif %}
 {% elif view.kind == "pack" %}
 <h1>{{ view.title }}</h1>
-{% include "reports-nav.njk" %}
 <p>{{ words.working }}</p>
 {% if view.marking %}<p class="pack__marking">{{ words.packMarking(view.marking) }}</p>
 {% endif %}
@@ -198,4 +199,5 @@
 <p role="alert">{{ words.unreadable }}</p>
 {% endif %}
 <p><a href="/">{{ words.back }}</a></p>
+{% endcall %}
 {% endblock %}

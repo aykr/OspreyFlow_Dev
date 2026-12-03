@@ -30,8 +30,8 @@ describe("batch 4: the alert queue's UX rows", () => {
     const page = await openPage(QUEUE, { recording: "b4-rules-and-alerts-empty" });
     expect(page.status).toBe(200);
     expect(page.text).toContain("There are no alerts for you to see in this case.");
-    expect(page.html).toMatch(/<a [^>]*href="\/rules\?case=case-b4"[^>]*>Set up what raises alerts<\/a>/);
-    const rules = await follow(page, "Set up what raises alerts");
+    expect(page.html).toMatch(/<a [^>]*href="\/rules\?case=case-b4"[^>]*>Set up alert rules<\/a>/);
+    const rules = await follow(page, "Set up alert rules");
     expect([rules.url, rules.status]).toEqual(["/rules?case=case-b4", 200]);
     await checkPage(page);
   });

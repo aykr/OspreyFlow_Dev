@@ -89,7 +89,7 @@ async function readLoads(conduit: Conduit, caseId: string, res: Response, settin
   if (reply === undefined || reply.status >= 500) return void unreadable(res, settings);
   if (reply.status === 401) return void draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
   // Batch 4, REQ-044: a refusal about the person is named; any other is the page of a path nothing serves (rule 3).
-  if (reply.status >= 400) return void answerRefusal(res, reply.status, reply.json, { text: "Back to what raises alerts", href: rulesHref(caseId) });
+  if (reply.status >= 400) return void answerRefusal(res, reply.status, reply.json, { text: HELD_WORDS.back, href: rulesHref(caseId) });
   const loads = reply.status === 200 ? readHeld(reply.json) : undefined;
   if (loads === undefined) return void unreadable(res, settings);
   return loads;

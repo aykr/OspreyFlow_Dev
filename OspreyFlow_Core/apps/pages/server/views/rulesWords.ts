@@ -34,7 +34,8 @@ export const CONNECTORS: Record<string, string> = {
 };
 
 export const RULES_WORDS = {
-  title: "What raises alerts",
+  // Batch 9 (R52): the place's list is "All alert rules", the tree's leaf; "Alert rules", never "What raises alerts" or plain "Rules".
+  title: "All alert rules",
   lede: "Every rule of this case and every watch of yours, with when each last fired and how its alerts were closed.",
   caption: "Every rule and watch",
   shown: (shown: number, all: number): string => `${shown} of ${all} shown. Counts are of the alerts you can see.`,
@@ -59,6 +60,8 @@ export const RULES_WORDS = {
   noSources: "No rule or watch raises alerts in this case yet.",
   noneMatch: "No rule or watch matches the filters.",
   listsTitle: "Screening lists",
+  /** Batch 9: All alert rules links to the screening lists' own view (the tree's Screening lists leaf) instead of repeating them. */
+  listsLink: "See the screening lists",
   listsLede:
     "Each list is read through its connector from a file in the ingest folder. A new version re-screens every customer against the " +
     "entries that changed, and raises an alert for each new match — a suggestion for a person to confirm, never a finding.",
@@ -76,7 +79,7 @@ export const RULES_WORDS = {
   licence: (licence: string): string => `Licence: ${licence}`,
   closed: (note: string): string => `Closed list: ${note}.`,
   syntheticOnly: (note: string | undefined): string => `Synthetic lists only: ${note ?? "a real copy of this list is not read"}.`,
-  unreadable: "What raises alerts could not be read just now. Nothing is shown. Try again in a few minutes.",
+  unreadable: "The alert rules could not be read just now. Nothing is shown. Try again in a few minutes.",
   back: "Back to Home",
   newRule: "Write a new rule",
 } as const;

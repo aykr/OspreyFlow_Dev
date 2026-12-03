@@ -65,7 +65,7 @@ async function rightsOf_(conduit: Conduit): Promise<ReadonlySet<string> | undefi
   return reply?.status === 200 ? rightsOf(reply.json) : undefined;
 }
 
-async function placesOf(req: Request, conduit: Conduit, caseId: string, rights?: ReadonlySet<string>): Promise<Place[]> {
+async function placesOf(req: Request, conduit: Conduit, caseId: string, rights?: ReadonlySet<string>): Promise<Place> {
   return placesFor(servedPaths(req), rights ?? (await rightsOf_(conduit)), caseId, "published");
 }
 

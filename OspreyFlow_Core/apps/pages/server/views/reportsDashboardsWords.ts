@@ -7,7 +7,6 @@ import { identifier } from "../plainName.js";
 
 export const DASHBOARDS_WORDS = {
   title: "Dashboards",
-  places: "Reports places",
   lede: "Dashboards you may open. Each shows figures counted across the cases it was given, so it is offered only if you could see every figure in it.",
   listHeading: "Choose a dashboard",
   /** REQ-040: what is empty, and what to do next. */

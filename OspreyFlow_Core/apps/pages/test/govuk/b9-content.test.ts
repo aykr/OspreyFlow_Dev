@@ -389,10 +389,10 @@ describe("batch 9, part C: the pages' content", { timeout: 60_000 }, () => {
         ["Watched pattern", "Several items"],
       ],
     });
-    // The About column's reads, each once, after the inventory's own two and before the frame's.
+    // The About column's reads, each once, after the inventory's own and before the frame's (the screening lists are their own
+    // view since part T, so the inventory no longer reads them).
     expect(page.calls).toEqual([
       "GET /v1/investigations/case-b9/alert-sources",
-      "GET /v1/screening-lists",
       "GET /v1/investigations/case-b9/rules",
       "GET /v1/investigations/case-b9/hotlists",
       "GET /v1/investigations/case-b9/monitors",

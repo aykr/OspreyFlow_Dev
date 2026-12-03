@@ -1,0 +1,249 @@
+{
+  "about": "Batch 9, part T: the tree's walks in one case (case-b4): the queue with one open alert and none closed, All alert rules and Screening lists (none), the new-rule editor, and Figures with nothing raised (case-quiet's figures, as case-b4's). Made from b4-queue-one-alert, b4-rule-editor and reports-figures. And what the sign-in's own Home render reads of the case (its counts, none). Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "case-b4",
+          "name": "Harbour inquiry"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": {
+        "id": "sub-kit-b4",
+        "clearance": "OFFICIAL",
+        "org_unit": "unit-1",
+        "roles": [
+          "analyst",
+          "rule_author"
+        ],
+        "receivable_handling_codes": []
+      }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": {
+        "rights": [
+          "read_alert_queue",
+          "triage_alerts",
+          "author_rules",
+          "keep_watches",
+          "investigate",
+          "read_reports"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": {
+        "name": "synthetic",
+        "classification": [
+          "OFFICIAL",
+          "OFFICIAL-SENSITIVE",
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-queue?status=closed",
+      "status": 200,
+      "body": []
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-queue",
+      "status": 200,
+      "body": [
+        {
+          "summary": "A watched pattern matched a new phone record",
+          "kind": "monitor",
+          "suppressed": false,
+          "assignee_name": null,
+          "alert": {
+            "id": "al-b4-1",
+            "status": "open",
+            "created_at": "2026-12-01T09:30:00Z",
+            "typology": null,
+            "rule_id": null
+          }
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-sources",
+      "status": 200,
+      "body": {
+        "sources": []
+      }
+    },
+    {
+      "request": "GET /v1/screening-lists",
+      "status": 200,
+      "body": {
+        "lists": []
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/rules/datasets",
+      "status": 200,
+      "body": [
+        {
+          "id": "ds-b4",
+          "name": "Harbour calls",
+          "second_person": false,
+          "ontology": {
+            "entity_types": [
+              {
+                "name": "Person"
+              },
+              {
+                "name": "Phone"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/alert-teams",
+      "status": 200,
+      "body": [
+        {
+          "role_id": "team-wing",
+          "display_name": "Wing team",
+          "member_count": 3
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/rules",
+      "status": 200,
+      "body": [
+        {
+          "id": "rule-b4-1",
+          "dataset_id": "ds-b4"
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/rules/rule-b4-1/draft",
+      "status": 200,
+      "body": {
+        "name": "Night calls to the harbour",
+        "params": {
+          "sentence": {
+            "subject": "Phone",
+            "severity": "high"
+          }
+        }
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/reports",
+      "status": 200,
+      "body": {
+        "alerts_by_week": [],
+        "alerts_total": 0,
+        "as_of": "2026-11-23",
+        "drawing": null,
+        "generated_at": "2026-11-23T09:00:00Z",
+        "held": {
+          "held": 2,
+          "rejected": 1,
+          "released": 5
+        },
+        "kyc": null,
+        "monitoring": {
+          "closed_by_outcome": [],
+          "hotlist_matches": [],
+          "open_by_source": [],
+          "raised_by_rule": [],
+          "team": [],
+          "time_to_close": [
+            {
+              "label": "under a day",
+              "value": 0
+            },
+            {
+              "label": "1 to 7 days",
+              "value": 0
+            },
+            {
+              "label": "7 to 30 days",
+              "value": 0
+            },
+            {
+              "label": "over 30 days",
+              "value": 0
+            }
+          ]
+        },
+        "open_by_age": [
+          {
+            "label": "under a day",
+            "value": 0
+          },
+          {
+            "label": "1 to 7 days",
+            "value": 0
+          },
+          {
+            "label": "7 to 30 days",
+            "value": 0
+          },
+          {
+            "label": "over 30 days",
+            "value": 0
+          }
+        ],
+        "outcomes": [],
+        "period_weeks": 12,
+        "pole": {
+          "classes": [
+            {
+              "pole_class": "person",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "object",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "location",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "event",
+              "total": 0,
+              "types": []
+            },
+            {
+              "pole_class": "organisation",
+              "total": 0,
+              "types": []
+            }
+          ],
+          "counted_at": "2026-11-23T09:00:00Z",
+          "links": 0,
+          "other": []
+        }
+      }
+    },
+    {
+      "request": "GET /v1/investigations/case-b4/explore/counts",
+      "status": 200,
+      "body": {
+        "nodes": {}
+      }
+    }
+  ]
+}

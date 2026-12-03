@@ -64,8 +64,8 @@ export const PACK_TRENDS_WORDS = {
   editorOnly: "Only an editor of this case can change the order.",
   orderFailed: "The order could not be changed just now. Open the trends again to see the pack as it is, then try again.",
   toTrends: "Back to the trends",
-  // 0.7.5 batch 4: the places' name, the way back to the pack, REQ-040's next step, the page reached with no pack, and REQ-044's words.
-  places: "Reports places",
+  // 0.7.5 batch 4: the way back to the pack, REQ-040's next step, the page reached with no pack, and REQ-044's words (the places' name is
+  // Rules and alerts' tree's since batch 9).
   toPack: "Back to the pack",
   addTrend: "Add a trend to this pack",
   choose: "This page shows the trends of one pack together. Choose a pack, then open its trends shown together.",

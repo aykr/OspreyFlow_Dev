@@ -133,7 +133,7 @@ export const WATCHES_WORDS = {
   firstOf: (shown: number): string => `The first ${COUNT.format(shown)} of them:`,
   shownValue: (value: string, kind: string): string => `${value} (${kind})`,
   unreadable: "Your watches could not be read just now. Nothing is shown. Try again in a few minutes.",
-  back: "Back to what raises alerts",
+  back: "Back to all alert rules",
 } as const;
 
 export interface WatchView {

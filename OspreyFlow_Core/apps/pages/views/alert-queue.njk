@@ -1,10 +1,11 @@
 {#- The alert queue, read-only (slice RM1a; scenario AQ; moved to the pack's components in 0.7.5 batch 4): one case's queue as a captioned
     table, or the cases to choose from as a list of links, with the empty and unreadable cases in words. Every word is
     `server/views/alertQueueWords.ts`'s, and every row is one the Conduit sent: no count and no field of an alert beyond the five the view
-    model carries. Batch 4: what raises alerts, with "watch" explained, before the places name watches (REQ-057); Rules and alerts' places;
+    model carries. Batch 4: what raises alerts, with "watch" explained, before the places name watches (REQ-057); Rules and alerts' places (batch 9: one tree, beside the page);
     the filters as radios (REQ-006) and only where there is something to filter or a filter to change (REQ-041); an empty queue's next
     step, linked (REQ-040). The forms are the GET filter form and the layout's sign-out. -#}
 {% extends "layout.njk" %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% from "ui/button.njk" import button %}
 {% from "ui/emptyState.njk" import emptyState %}
 {% from "ui/errorSummary.njk" import errorSummary %}
@@ -16,11 +17,12 @@
 {{ radios({ name: s.name, id: "filter-" + s.name, legend: s.label, items: items, inline: s.options.length <= 4 }) }}
 {%- endmacro %}
 {% block content %}
+{#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/rulesAndAlerts.ts`) with the page beside it, wherever the page set one. -#}
+{% call sideNav(placeTree) %}
 {% set olderError = q.filters.errors[0] if (q.filters and q.filters.errors.length > 0) else none %}
 {% if olderError %}{{ errorSummary({ title: words.filters.errorTitle, errors: [{ text: olderError, href: "#filter-older_than_days" }] }) }}
 {% endif %}<h1>{{ words.title }}</h1>
 {% if q.kind != "cases" and q.kind != "message" %}<p>{{ words.raisedBy }}</p>
-{% include "rules-and-alerts-nav.njk" %}
 {% endif %}
 {% if q.filters %}<form method="get" action="/alert-queue" novalidate>
 <input type="hidden" name="case" value="{{ q.filters.caseId }}">
@@ -50,4 +52,5 @@
 <p><a href="/alert-queue">{{ words.allCases }}</a></p>
 {% endif %}
 <p><a href="/">{{ words.back }}</a></p>
+{% endcall %}
 {% endblock %}

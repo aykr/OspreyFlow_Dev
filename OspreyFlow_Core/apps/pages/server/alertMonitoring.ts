@@ -106,7 +106,7 @@ function draw(res: Response, status: number, caseId: string, view: MonitoringVie
   res.status(status).render("alert-monitoring", { title: ALERT_MONITORING_WORDS.title, page: "alert-monitoring", words: ALERT_MONITORING_WORDS, caseId, view });
 }
 
-const placesOf = (req: Request, rights: ReadonlySet<string> | undefined, caseId: string): Place[] => placesFor(servedPaths(req), rights, caseId, "figures");
+const placesOf = (req: Request, rights: ReadonlySet<string> | undefined, caseId: string): Place => placesFor(servedPaths(req), rights, caseId, "figures");
 
 /** The paths of the pages this service serves for its tree (`app.ts`), which decide the Reports places drawn. */
 const servedPaths = (req: Request): ReadonlySet<string> => (req.app.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set();

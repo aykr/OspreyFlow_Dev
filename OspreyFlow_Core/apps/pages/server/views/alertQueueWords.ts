@@ -26,12 +26,13 @@ export const ALERT_QUEUE_WORDS = {
   thisCase: "This case",
   empty: "There are no alerts for you to see in this case.",
   /** Batch 4, REQ-040: where alerts are set up, with the case. */
-  emptyNext: "Set up what raises alerts",
+  emptyNext: "Set up alert rules",
   /** Batch 4, REQ-040: a filtered queue with nothing in it. */
   showAll: "Show every alert",
-  /** Batch 4, REQ-057: "watch" explained where it is first met, before the places name watches. */
+  /** Batch 4, REQ-057: "watch" explained where it is first met. Batch 9: said once, here at the top of the place's first page, with "alert
+   * rule" for "rule", and a hotlist taking any value (the walkthrough v0.5, step 1; R53). */
   raisedBy:
-    "Alerts are raised by rules, which run on the case's data for everyone in it. A watch is a saved pattern of yours that raises an alert when new data matches it, and a hotlist raises one when a number or address on it appears.",
+    "An alert rule raises an alert when the case's data matches a pattern. A watch is a saved pattern of yours, checked as new data loads and on a schedule if you set one. A hotlist raises an alert when a value you are watching appears in the case's data.",
   unreadable: "The alert queue could not be read. Nothing has changed. Try again in a few minutes.",
   noCases: "You do not hold any case yet.",
   casesUnreadable: "The list of your cases could not be read. Try again in a few minutes.",

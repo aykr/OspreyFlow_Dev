@@ -73,8 +73,9 @@ describe("batch 4: the rules editor's UX rows", () => {
     expect(saved.url).toBe("/rules?case=case-b4&draft=rule-b4-1&done=saved");
     const said = announced(saved.html);
     expect(said).toContain("“Night calls to the harbour” is saved as a draft.");
-    expect(said).toContain("You will find it in What raises alerts");
-    expect(saved.html).toMatch(/<a [^>]*href="\/rules\?case=case-b4"[^>]*>What raises alerts<\/a>/);
+    // Batch 9: the place's list is All alert rules.
+    expect(said).toContain("You will find it in All alert rules");
+    expect(saved.html).toMatch(/You will find it in <a [^>]*href="\/rules\?case=case-b4"[^>]*>All alert rules<\/a>/);
     await checkPage(saved);
   });
 

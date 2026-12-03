@@ -122,7 +122,7 @@ async function drawPage(req: Request, res: Response, caseId: string, conduit: Co
       settings.log("pages: watches: the rules over several items could not be read (502)");
       return unreadable();
     }
-    showRulesAndAlerts(req, res, caseId, "watches");
+    showRulesAndAlerts(req, res, caseId, "rules-several");
     const served = (req.app.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set<string>();
     return draw(res, status, {
       ...common,
@@ -147,7 +147,7 @@ async function drawPage(req: Request, res: Response, caseId: string, conduit: Co
     settings.log("pages: watches: the hotlists could not be read (502)");
     return unreadable();
   }
-  showRulesAndAlerts(req, res, caseId, "watches");
+  showRulesAndAlerts(req, res, caseId, "hotlists");
   // Batch 4, REQ-026: the hotlist just kept, said by its value and pointed out in the list.
   const addedId = req.query["done"] === "hotlist" ? identifier(req.query["added"]) : undefined;
   const added = addedId === undefined ? undefined : hotlists.hotlists.find((h) => h.id === addedId);

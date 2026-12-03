@@ -1,31 +1,121 @@
 /**
- * Rules and alerts' places, named once for the place's pages (0.7.5 batch 4; the F1 look of 2 December 2026, finding 2): the alert
- * queue (where the frame's "Rules and alerts" opens, `server/places.ts`), what raises alerts, watches and hotlists, and the reports,
- * each with the case. A place is drawn when its page is served in this tree; the place the person is on is said and not linked.
+ * Rules and alerts as one tree (0.7.5 batch 9, part T; ruling R52; the walkthrough v0.5), drawn by the pack's side navigation
+ * (`ui/sideNav.njk`) on every page of the place: **Alert rules** (one kind of item, several items, hotlists, screening lists, all alert
+ * rules), then **Alerts** (open, closed), then **Reports** (Figures, Trends, Packs, Published, Data feeds, Dashboards). It replaces batch 4's
+ * two flat lists (the place's four places, and the Reports places). "Alert rules", never plain "Rules": "load rules" and "matching rules"
+ * are other things. Each leaf's address carries the case.
  *
- * **Presentation only, never a gate.** Each place's route asks its own right, and a refusal about the person is said in words
- * (`server/rulesRefused.ts`, REQ-044). The person's rights are not read here: the place's pages are tested against the real Conduit's
- * recorded answers, and every place the links lead to names what a person lacks rather than failing silently (batch 4's reading).
+ * **Presentation only, never a gate.** Each leaf's route asks its own right, and a refusal about the person is said in words
+ * (`server/rulesRefused.ts`, `views/rightNeededWords.ts`; REQ-044, R25). A leaf is drawn when its page is served in this tree (the current
+ * leaf always). The Reports leaves are drawn two ways (batch 9's reading):
+ *  - on a Reports page, which reads the person's rights already (`GET /v1/me/rights`), as batch 4 drew the Reports places: Figures always,
+ *    and each other leaf where its page is served and the rights hold its right; rights that cannot be read are no rights (Figures alone);
+ *  - on any other page of the place, which reads no rights (batch 4's reading 3), every served Reports leaf: the page it leads to names
+ *    the right a person lacks rather than failing silently.
  */
-export interface RulesAndAlertsPlace {
-  id: "alerts" | "rules" | "watches" | "reports";
-  text: string;
-  path: string;
-}
 
 export const RULES_AND_ALERTS_LABEL = "Rules and alerts";
 
-export const RULES_AND_ALERTS_PLACES: readonly RulesAndAlertsPlace[] = [
-  { id: "alerts", text: "Alerts", path: "/alert-queue" },
-  { id: "rules", text: "What raises alerts", path: "/rules" },
-  { id: "watches", text: "Watches and hotlists", path: "/watches" },
-  { id: "reports", text: "Reports", path: "/reports" },
+/** The tree's leaves, one id each (batch 9's brief, "the tree's leaves": both parts use these ids). */
+export type LeafId =
+  | "rules-one"
+  | "rules-several"
+  | "hotlists"
+  | "screening"
+  | "rules-all"
+  | "alerts-open"
+  | "alerts-closed"
+  | "figures"
+  | "trends"
+  | "packs"
+  | "published"
+  | "feeds"
+  | "dashboards";
+
+export interface Leaf {
+  id: LeafId;
+  text: string;
+  /** The page's path, which must be served for the leaf to be drawn. */
+  path: string;
+  /** What follows the case in the leaf's address (`&new=1`), or nothing. */
+  tail: string;
+  /** For a Reports leaf, the right it needs to be drawn on a Reports page; `null` for one drawn for whoever reads the page. */
+  right: string | null;
+}
+
+export interface LeafGroup {
+  heading: string;
+  leaves: readonly Leaf[];
+}
+
+const leaf = (id: LeafId, text: string, path: string, tail = "", right: string | null = null): Leaf => ({ id, text, path, tail, right });
+
+/** The Reports leaves, in React's order and words (`apps/workspace/src/reports/ReportsPlace.tsx`), each with the right it needs. */
+export const REPORTS_LEAVES: readonly Leaf[] = [
+  leaf("figures", "Figures", "/reports"),
+  leaf("trends", "Trends", "/reports/trends", "", "run_analysis"),
+  leaf("packs", "Packs", "/packs", "", "record_assessment"),
+  leaf("published", "Published", "/reports/published", "", "read_reports"),
+  leaf("feeds", "Data feeds", "/reports/data-feeds", "", "read_data_feeds"),
+  leaf("dashboards", "Dashboards", "/reports/dashboards", "", "read_reports"),
 ];
 
-/** The places for a person on `current` in `caseId`: each whose page is served, the current one with no address. */
-export function rulesAndAlertsPlaces(served: ReadonlySet<string>, caseId: string, current: RulesAndAlertsPlace["id"]): { text: string; href: string | null }[] {
-  return RULES_AND_ALERTS_PLACES.filter((place) => place.id === current || served.has(place.path)).map((place) => ({
-    text: place.text,
-    href: place.id === current ? null : `${place.path}?case=${encodeURIComponent(caseId)}`,
-  }));
+export const TREE: readonly LeafGroup[] = [
+  {
+    heading: "Alert rules",
+    leaves: [
+      leaf("rules-one", "One kind of item", "/rules", "&new=1"),
+      leaf("rules-several", "Several items", "/watches", "&part=several"),
+      leaf("hotlists", "Hotlists", "/watches", "&part=hotlists"),
+      leaf("screening", "Screening lists", "/rules", "&part=screening"),
+      leaf("rules-all", "All alert rules", "/rules"),
+    ],
+  },
+  {
+    heading: "Alerts",
+    leaves: [leaf("alerts-open", "Open alerts", "/alert-queue"), leaf("alerts-closed", "Closed alerts", "/alert-queue", "&status=closed")],
+  },
+  { heading: "Reports", leaves: REPORTS_LEAVES },
+];
+
+export interface TreeItem {
+  text: string;
+  /** The leaf's address with the case; `null` for the current leaf, which is said and not linked. */
+  href: string | null;
+  current: boolean;
+}
+
+/** What the pack's side navigation draws (`ui/sideNav.njk`): its name and its groups, each with a heading and its leaves. */
+export interface PlaceTree {
+  label: string;
+  groups: { heading: string; items: TreeItem[] }[];
+}
+
+/**
+ * Which Reports leaves to draw: every served one (`"every-served"`, a page that reads no rights), or, on a Reports page, those the
+ * person's rights hold (`rights` `undefined` when they could not be read: Figures alone).
+ */
+export type ReportsRights = "every-served" | { rights: ReadonlySet<string> | undefined };
+
+/** The leaf's address in `caseId`. */
+export const leafHref = (l: Leaf, caseId: string): string => `${l.path}?case=${encodeURIComponent(caseId)}${l.tail}`;
+
+/**
+ * The tree for a person on `current` (`null`: a page of the place that is no leaf of its own, such as an alert or a rule) in `caseId`:
+ * each leaf whose page is served, the current one always and with no address; a group with no leaf drawn is left out.
+ */
+export function placeTree(served: ReadonlySet<string>, caseId: string, current: LeafId | null, reports: ReportsRights = "every-served"): PlaceTree {
+  const drawn = (l: Leaf, inReports: boolean): boolean => {
+    if (l.id === current) return true;
+    if (!inReports || reports === "every-served") return served.has(l.path);
+    if (l.right === null) return true;
+    return served.has(l.path) && reports.rights?.has(l.right) === true;
+  };
+  const groups = TREE.map((group) => ({
+    heading: group.heading,
+    items: group.leaves
+      .filter((l) => drawn(l, group.leaves === REPORTS_LEAVES))
+      .map((l) => ({ text: l.text, href: l.id === current ? null : leafHref(l, caseId), current: l.id === current })),
+  })).filter((group) => group.items.length > 0);
+  return { label: RULES_AND_ALERTS_LABEL, groups };
 }

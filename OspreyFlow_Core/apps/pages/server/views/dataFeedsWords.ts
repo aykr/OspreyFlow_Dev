@@ -27,7 +27,6 @@ export const DATA_FEEDS_WORDS = {
   withheld: "some of what it loaded is above your clearance or restricted to another unit",
   outcomes: { running: "Running", succeeded: "Succeeded", failed: "Failed", refused: "Refused", blocked: "Blocked", skipped: "Skipped", missed: "Missed" } as Record<string, string>,
   back: "Back to Home",
-  places: "Reports places",
   notFound: { title: "Case not found", message: "This case is not one you can open." },
   // REQ-044 (0.7.5 batch 4): a refusal for want of the right is said with the right named (`rightNeededWords.ts`).
   rightDoing: "see this case's data feeds",

@@ -54,7 +54,7 @@ export const HELD_WORDS = {
   } as Record<string, string>,
   unreadable: "The held rows could not be read just now. Nothing is shown. Try again in a few minutes.",
   notConfirmed: "The decision could not be confirmed. Read the list again before you try once more.",
-  back: "Back to what raises alerts",
+  back: "Back to all alert rules",
 } as const;
 
 /** `sourceLocator.ts`'s `sourceName`: a file by its file name, never the server's path to it. */

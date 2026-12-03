@@ -5,7 +5,10 @@
     and Show more as a link to the next page. No id is drawn but in a link's address. The words are `server/views/ruleWords.ts`'s. No
     script, no handler, no inline style. -#}
 {% extends "layout.njk" %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% block content %}
+{#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/rulesAndAlerts.ts`) with the page beside it, wherever the page set one. -#}
+{% call sideNav(placeTree) %}
 {% if view.kind == "rule" %}
 {% if view.from %}<div class="govuk-inset-text">
 <p>{{ words.openedFrom(view.from.title) }}</p>
@@ -70,4 +73,5 @@
 {% else %}
 <p role="alert">{{ view.message }}</p>
 {% endif %}
+{% endcall %}
 {% endblock %}

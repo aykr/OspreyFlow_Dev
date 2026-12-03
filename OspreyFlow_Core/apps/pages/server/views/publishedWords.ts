@@ -26,7 +26,6 @@ export const PUBLISHED_WORDS = {
   noItems: "This version holds no item you may see.",
   toList: "All published packs of this case",
   back: "Back to Home",
-  places: "Reports places",
   someone: "someone",
   unreadable: "The published packs could not be read just now. Nothing is shown. Try again in a few minutes.",
 } as const;
