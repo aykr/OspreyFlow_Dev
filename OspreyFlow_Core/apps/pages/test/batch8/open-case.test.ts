@@ -19,6 +19,8 @@
  *  - About this case offered in the list to a reader without the right to investigate, whom its page refuses with
  *    the 404 page (CS7); the missing right not named; rights that cannot be read offering it                    -> B8O7, B8O8
  *  - the same on the graph page, in its case bar or its "Back to this case"                                    -> B8O9, B8O10
+ *  - the bar offering it on a page that does not show the reader holds the right (one answered on the case's
+ *    level alone, which read no rights), or the settings page, which did, not saying which right is needed      -> B8O11
  * Home's recent cases and Continue, the demo pack's case and the timeline page's holders: HO6, HC2, DP4 and TL7, whose expectations
  * moved with this slice.
  */
@@ -196,6 +198,54 @@ describe("opening a case goes to its graph (R54)", () => {
     const holder = await openPage(graphHref("c-quay"), { recording: QUAY() });
     expect(aboutLinks(holder.html)).toEqual(["About this case", "Back to this case"]);
     expect(holder.text).not.toContain(NEEDS_RIGHT);
+  });
+
+  it("B8O11: the bar offers About this case only where the reader is shown to hold the right to investigate", async () => {
+    // The pages the Conduit answers only for a holder (their own render shows it), by path and the query that picks the page, against
+    // the pages it answers on the case's level or another right alone (the review's audit of the Conduit's gates).
+    const { holderOnly } = await import("../../server/caseBar.js");
+    const holder: [string, Record<string, string>][] = [
+      ["/cases", { case: "c" }],
+      ["/cases", { case: "c", brief: "1" }],
+      ["/cases/search", { case: "c", q: "boat" }],
+      ["/cases/ask", { case: "c" }],
+      ["/cases/timeline", { case: "c" }],
+      ["/cases/history", { case: "c" }],
+      ["/cases/explore", { case: "c" }],
+      ["/cases/boards", { case: "c" }],
+      ["/cases/document", { case: "c", document: "d" }],
+      ["/cases/link-types", { case: "c" }],
+    ];
+    const levelAlone: [string, Record<string, string>][] = [
+      ["/cases", { case: "c", settings: "1" }],
+      ["/cases/graph", { case: "c" }],
+      ["/cases/graph/add", { case: "c" }],
+      ["/cases/graph/batch", { case: "c", job: "j" }],
+      ["/cases/views", { case: "c" }],
+      ["/cases/map", { case: "c" }],
+      ["/cases/search", { case: "c" }],
+      ["/cases/sites", { case: "c" }],
+      ["/cases/risk", { case: "c", node: "n" }],
+      ["/cases/ownership", { case: "c", node: "n", type: "t" }],
+      ["/cases/paths", { case: "c" }],
+      ["/cases/connections", { case: "c" }],
+      ["/cases/link-types", { case: "c", new: "1" }],
+      ["/cases/document", { case: "c", add: "1" }],
+    ];
+    for (const [path, query] of holder) expect(holderOnly(path, query), `${path} ${JSON.stringify(query)}`).toBe(true);
+    for (const [path, query] of levelAlone) expect(holderOnly(path, query), `${path} ${JSON.stringify(query)}`).toBe(false);
+    // The real page: the case's saved views, answered on the case's level alone, reading no rights: no About this case, nothing said.
+    const views = await openPage("/cases/views?case=c-quay", { recording: "case-page" });
+    expect(views.status).toBe(200);
+    expect(doc(views.html).querySelector("main [data-case-bar]")).not.toBeNull();
+    expect(aboutLinks(views.html)).toEqual([]);
+    expect(views.calls).not.toContain("GET /v1/me/rights");
+    // The settings, answered on the case's level alone, read the rights: without the right, the bar says which is needed.
+    const settings = await openPage("/cases?case=c-quay&settings=1", { recording: joined({ answers: [NO_INVESTIGATE] }, "case-page") });
+    expect(settings.status).toBe(200);
+    expect(aboutLinks(settings.html)).toEqual([]);
+    expect(words(doc(settings.html).querySelector("main [data-case-bar]"))).toContain(NEEDS_RIGHT);
+    await checkPage(settings);
   });
 
   it("B8O10: on the graph, rights that cannot be read offer no About this case, and the bar says so", async () => {
