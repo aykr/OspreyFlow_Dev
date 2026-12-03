@@ -87,7 +87,7 @@ from adapters.compute_rustworkx.adapter import ComputeRustworkxAdapter
 from adapters.graph_arcadedb.access_filter import AccessFilter
 from adapters.graph_arcadedb.builders import MatchBuilder
 from adapters.graph_arcadedb.weight import compute_weight
-from demo_fixtures import pid_names, pid_plan
+from demo_fixtures import pid_chapter12, pid_names, pid_plan
 from knowledge_adapters.errors import NormalisationError
 from knowledge_adapters.imei import imei
 from knowledge_adapters.imsi import imsi
@@ -1422,6 +1422,28 @@ def test_j5_principal_and_relay_4_are_two_degrees_apart_by_6_routes(demo: View) 
                 )
             found[kind] += 1
     assert set(found) == {"a", "b", "c", "d"}, found
+    # The fifth kind (R35), from chapter 12, which loads after chapter 11 and so after every figure
+    # above: (e) a cast member is the keeper of a story vehicle. Every chapter-12 link at the cast
+    # is of this kind, and there is exactly one: Pryce keeps the white pickup.
+    chapter_12 = pid_chapter12.build_chapter_12(demo.plan)
+    story = {pid_chapter12.CLEAR, pid_chapter12.WEAKER, pid_chapter12.REGULAR}
+
+    def fifth(link: pid_plan.PlanLink) -> str | None:
+        ends = {link.source, link.target}
+        if not ends & actors:
+            return None
+        if link.link_type == "KEEPER_OF" and link.source in CAST_PEOPLE and link.target in story:
+            return "e"
+        raise AssertionError(f"an uninvited chapter-12 link at the cast: {link}")
+
+    kinds = Counter(k for k in map(fifth, chapter_12.links) if k is not None)
+    assert kinds == {"e": 1}, kinds
+    # Shown able to fail: the coordinator's number read as a vehicle's keeper is refused.
+    planted = dataclasses.replace(
+        chapter_12.links[-1], link_type="USES", source="coordinator", target=pid_chapter12.CLEAR
+    )
+    with pytest.raises(AssertionError, match="uninvited chapter-12 link"):
+        fifth(planted)
     # The principal and relay_1..5 share cells with nobody but as the table says.
     table = {
         "principal": {"cellmate_1", "cellmate_2", "cellmate_3", "relay_2", "cellmate_4",
