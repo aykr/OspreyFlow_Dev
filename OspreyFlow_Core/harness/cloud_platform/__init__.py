@@ -866,6 +866,9 @@ def _egress_by_workload(
             entry["toKubeApi"] = True
         if name in egress.managed:
             entry["managed"] = True
+            if name in egress.managed_ports_of:
+                # Only these of the managed stores' ports (the chart's `managedPorts` otherwise).
+                entry["managedPorts"] = sorted(egress.managed_ports_of[name])
         if hosts:
             entry["hosts"] = hosts
         out.append(entry)

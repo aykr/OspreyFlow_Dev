@@ -216,6 +216,9 @@ class EgressHosts(_Strict):
     #: The managed stores' ports (RDS, ElastiCache); the OpenSearch domain's 443 is added when the
     #: deployment searches with it.
     managed_ports: list[int] = Field(default_factory=list)
+    #: A managed pod that reaches only some of `managed_ports`, and which (the page service: the
+    #: cache alone). A pod not named here reaches every one of them.
+    managed_ports_of: dict[str, list[int]] = Field(default_factory=dict)
     paths: dict[str, list[str]] = Field(default_factory=dict)
 
     @field_validator("reach")
@@ -228,6 +231,18 @@ class EgressHosts(_Strict):
                 f"reaches ({', '.join(HOST_KINDS)})"
             )
         return reach
+
+    @model_validator(mode="after")
+    def _narrowed_ports_are_managed(self) -> EgressHosts:
+        for name, ports in self.managed_ports_of.items():
+            if name not in self.managed:
+                raise ValueError(f"egress.managed_ports_of names {name}, which is not in managed")
+            if not ports or set(ports) - set(self.managed_ports):
+                raise ValueError(
+                    f"egress.managed_ports_of gives {name} {ports}: some of managed_ports "
+                    f"({self.managed_ports}), and at least one"
+                )
+        return self
 
 
 _QUANTITY = r"^[0-9]+(\.[0-9]+)?(m|Ki|Mi|Gi|Ti)?$"
