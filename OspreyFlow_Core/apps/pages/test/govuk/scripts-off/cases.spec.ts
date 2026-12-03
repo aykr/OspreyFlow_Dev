@@ -40,7 +40,9 @@ test.describe("the cases page with scripts switched off", () => {
       await expect(page.getByRole("table", { name: "Your cases" }).getByRole("row")).toHaveCount(3);
       expect(await tabOrder(page)).toEqual(LIST_TAB_ORDER);
       await openCases(page, base, "/cases?case=k-harbour");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
+      // The case's page is About this case, its name the caption above the heading (R54).
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+      await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
       await expect(page.getByText("A saved trend")).toBeVisible();
       expect(await caseTabOrder(page)).toEqual(VIEWS_TAB_ORDER);
       await openCases(page, base, "/cases?case=k-harbour&delete=kv-night");
@@ -54,7 +56,7 @@ test.describe("the cases page with scripts switched off", () => {
       await page.getByRole("link", { name: "Ferry routes", exact: true }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-ferry$`));
-      await page.goBack();
+      await openCases(page, base);
       await page.getByRole("link", { name: "About this case: Ferry routes" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-ferry$`));
@@ -69,7 +71,8 @@ test.describe("the cases page with scripts switched off", () => {
   test("CO3: each of the contents' links works by Enter with no script, and a case with no step says so", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      for (const [name, part] of [["About this case", "about"], ["Brief", "brief"]] as const) {
+      // The facts' part is Case details, the page itself About this case (R54).
+      for (const [name, part] of [["Case details", "about"], ["Brief", "brief"]] as const) {
         await page.getByRole("link", { name, exact: true }).focus();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#${part}$`));
@@ -104,7 +107,9 @@ test.describe("the cases page with scripts switched off", () => {
         await page.keyboard.type("No script");
         await page.getByRole("button", { name: "Create case" }).focus();
         await page.keyboard.press("Enter");
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("No script");
+        // The case's page is About this case, its name the caption above the heading (R54).
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+        await expect(page.locator("[data-case-caption]")).toHaveText("No script");
         await expect(page.getByRole("alert")).toContainText("Case made. Its data is loaded in Load data");
         await expect(page.getByRole("link", { name: "Open Load data for this case" })).toBeVisible();
       },
@@ -158,7 +163,9 @@ test.describe("the cases page with scripts switched off", () => {
       expect(await caseTabOrder(page)).toEqual(SETTINGS_TAB_ORDER);
       await page.getByRole("link", { name: "Back to the case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
+      // The case's page is About this case, its name the caption above the heading (R54).
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+      await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
     });
   });
   test("CO7 (CS84): with no script the change of what a case reads is chosen by Space and sent by Enter, and the page says what was done", async ({ page }) => {

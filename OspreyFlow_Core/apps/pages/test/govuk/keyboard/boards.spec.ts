@@ -80,7 +80,9 @@ test.describe("the boards page with scripts", () => {
       await page.getByRole("link", { name: "Back to this case" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
+      // The case's page is About this case, its name the caption above the heading (R54).
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+      await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
       // And from the case's page, its link to its boards brings the reader back to them.
       await page.getByRole("link", { name: "Whiteboards in this case" }).focus();
       await page.keyboard.press("Enter");

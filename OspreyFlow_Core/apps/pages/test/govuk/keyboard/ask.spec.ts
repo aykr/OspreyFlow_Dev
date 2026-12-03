@@ -39,7 +39,9 @@ test.describe("the Ask & Chat page with scripts", () => {
       await page.getByRole("link", { name: "Back to the case" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${base}${CASE_PATH}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
+      // The case's page is About this case, its name the caption above the heading (R54).
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+      await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
       await openAsk(page, base);
       await page.getByRole("link", { name: "Back to Home" }).focus();
       await page.keyboard.press("Enter");

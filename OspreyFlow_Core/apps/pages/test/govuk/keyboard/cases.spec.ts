@@ -87,8 +87,7 @@ test.describe("the cases page with scripts", () => {
       await page.keyboard.press("Enter");
       // Opening a case opens its graph (R54); the graph's own walks are `live-graph.spec.ts` and `graph-batch8.spec.ts`. Back by history.
       await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=k-harbour$`));
-      await page.goBack();
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases$`));
+      await openCases(page, base);
       await page.getByRole("link", { name: "About this case: Harbour watch" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
@@ -133,7 +132,8 @@ test.describe("the cases page with scripts", () => {
   test("CK4: Enter on each of the contents' links takes the reader to its part; the history is a table of the steps with no stop of its own", async ({ page }) => {
     await withCases(assets, async (base) => {
       await openCases(page, base, "/cases?case=k-harbour");
-      for (const [name, part] of [["About this case", "about"], ["Brief", "brief"]] as const) {
+      // The facts' part is Case details, the page itself About this case (R54).
+      for (const [name, part] of [["Case details", "about"], ["Brief", "brief"]] as const) {
         await page.getByRole("link", { name, exact: true }).focus();
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour#${part}$`));
@@ -165,7 +165,7 @@ test.describe("the cases page with scripts", () => {
       await expect(page.getByRole("banner")).toHaveCount(1);
       await expect(page.getByRole("main")).toHaveCount(1);
       const table = page.getByRole("table", { name: "Your cases" });
-      await expect(table.getByRole("columnheader")).toHaveText(["Case", "Your level", "Domains", "Datasets", "Made"]);
+      await expect(table.getByRole("columnheader")).toHaveText(["Case", "Your level", "Domains", "Datasets", "Made", "Details"]);
       await expect(table.getByRole("rowheader")).toHaveText(["Harbour watch", /^Ferry routes\s*You closed this case's tab$/]);
     });
   });
@@ -223,7 +223,9 @@ test.describe("New case by keyboard", () => {
         await tabTo(page, "button: Create case");
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=c-made-1$`));
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keyboard watch");
+        // The case's page is About this case, its name the caption above the heading (R54).
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+        await expect(page.locator("[data-case-caption]")).toHaveText("Keyboard watch");
         await expect(page.getByRole("alert")).toContainText("Case made. Its data is loaded in Load data");
         await expect(page.getByRole("main")).toContainText("Quay ledger");
         await expect(page.getByRole("main")).toContainText("Financial fraud and AML (FIBO)");
@@ -250,7 +252,9 @@ test.describe("New case by keyboard", () => {
         await page.keyboard.type("Night berths");
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=c-made-1$`));
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Untitled case");
+        // The case's page is About this case, its name the caption above the heading (R54).
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+        await expect(page.locator("[data-case-caption]")).toHaveText("Untitled case");
         await tabTo(page, "a: Skip to main content");
         // The frame's places (slice HM2): this reader's rights open the Glass, named by its task since H1.
         await tabTo(page, "a: Analyse networks");
@@ -361,7 +365,9 @@ test.describe("a case's saved views with scripts", () => {
       await page.getByRole("link", { name: "Back to the case" }).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=k-harbour$`));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Harbour watch");
+      // The case's page is About this case, its name the caption above the heading (R54).
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+      await expect(page.locator("[data-case-caption]")).toHaveText("Harbour watch");
     });
   });
   test("CK11 (CS84): Tab reaches the checked radio, an arrow key chooses another, and Enter on the button changes what the case reads", async ({ page }) => {

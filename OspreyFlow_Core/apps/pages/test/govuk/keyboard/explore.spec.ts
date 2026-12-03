@@ -67,7 +67,9 @@ test.describe("the Explore page with scripts", () => {
       await expect(page.getByText("Most connected 6 to 10 of 3,200.")).toBeVisible();
       await page.getByRole("link", { name: "Back to the case" }).focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Depot deliveries");
+      // The case's page is About this case, its name the caption above the heading (R54).
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("About this case");
+      await expect(page.locator("[data-case-caption]")).toHaveText("Depot deliveries");
     });
   });
 });

@@ -117,7 +117,8 @@ async function focusedStop(page: Page): Promise<string> {
 /** Tab through a case's page once, and say what each stop was, until focus leaves the page's last stop. */
 export async function caseTabOrder(page: Page): Promise<string[]> {
   const seen: string[] = [];
-  for (let i = 0; i < 60; i += 1) {
+  // 80: a case page's stops with the case bar's (R50 B, R54) are more than 60.
+  for (let i = 0; i < 80; i += 1) {
     await page.keyboard.press("Tab");
     const name = await focusedStop(page);
     if (name === "(page)" || seen.includes(name)) break;

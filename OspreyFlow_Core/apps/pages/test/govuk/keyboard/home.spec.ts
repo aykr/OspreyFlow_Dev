@@ -36,7 +36,7 @@ test.describe("the GOV.UK Home with scripts", () => {
       const recent = page.getByRole("table").getByRole("link").first();
       await recent.focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=`));
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=`)); // Opening a case opens its graph (R54).
     });
   });
 
@@ -50,7 +50,7 @@ test.describe("the GOV.UK Home with scripts", () => {
       expect(name).not.toBe("");
       await recent.focus();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(new RegExp(`^${base}/cases\\?case=`));
+      await expect(page).toHaveURL(new RegExp(`^${base}/cases/graph\\?case=`)); // Opening a case opens its graph (R54).
       const opened = page.url();
       // Home again in the same session (not signed in afresh): the session keeps the last case.
       await page.goto(base + "/");
