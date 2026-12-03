@@ -207,7 +207,6 @@ describe("opening a case goes to its graph (R54)", () => {
     const holder: [string, Record<string, string>][] = [
       ["/cases", { case: "c" }],
       ["/cases", { case: "c", brief: "1" }],
-      ["/cases/search", { case: "c", q: "boat" }],
       ["/cases/ask", { case: "c" }],
       ["/cases/timeline", { case: "c" }],
       ["/cases/history", { case: "c" }],
@@ -224,6 +223,8 @@ describe("opening a case goes to its graph (R54)", () => {
       ["/cases/views", { case: "c" }],
       ["/cases/map", { case: "c" }],
       ["/cases/search", { case: "c" }],
+      ["/cases/search", { case: "c", q: "boat" }],
+      ["/cases/ownership", { case: "c", q: "boat" }],
       ["/cases/sites", { case: "c" }],
       ["/cases/risk", { case: "c", node: "n" }],
       ["/cases/ownership", { case: "c", node: "n", type: "t" }],

@@ -77,14 +77,13 @@ const aboutSaid = (investigates: unknown): string => (investigates === false ? C
 /**
  * The case pages the Conduit answers only for a holder of the right to investigate, by path and the query that picks the page (the review's
  * audit, from `services/api/app.py`'s gates): their own render shows the reader holds it. Left out: the graph and its add and batch pages,
- * the views and a saved view, the map, the settings, the sites' list and add form, Search before its words, the risk, ownership,
- * pathfinder and connections forms and their entity pages, Define a link type, and Add a file (each answered on the case's level or
- * another right alone); and the dossier, answered to no one.
+ * the views and a saved view, the map, the settings, the sites' list and add form, Search, Risk, Ownership, the pathfinder and Find
+ * connections (kept off whole, so a page's bar is the same at every step of it), Define a link type, and Add a file: each answered on the
+ * case's level or another right alone, at least at its first step; and the dossier, answered to no one.
  */
 const HOLDER_ONLY: Readonly<Record<string, (query: Record<string, unknown>) => boolean>> = {
   // The case's own page, its brief, and the page that asks before a view is deleted (they read the brief); not its settings.
   "/cases": (query) => query["settings"] === undefined,
-  "/cases/search": (query) => query["q"] !== undefined,
   "/cases/ask": () => true,
   "/cases/timeline": () => true,
   "/cases/history": () => true,
@@ -95,8 +94,6 @@ const HOLDER_ONLY: Readonly<Record<string, (query: Record<string, unknown>) => b
   "/cases/document": (query) => query["add"] === undefined,
   "/cases/link-types": (query) => query["new"] === undefined,
   "/cases/sites": (query) => query["site"] !== undefined && query["add"] === undefined,
-  "/cases/risk": (query) => query["q"] !== undefined && query["node"] === undefined,
-  "/cases/ownership": (query) => query["q"] !== undefined && query["node"] === undefined,
 };
 
 /** Whether a page at `path` with `query` is drawn only for a holder of the right to investigate. */

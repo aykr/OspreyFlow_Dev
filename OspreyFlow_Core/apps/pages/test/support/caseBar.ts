@@ -21,5 +21,10 @@ export const CASE_BAR_STOPS_BY_ID = ["input#case-bar-q: Search this case", "butt
 export const CASE_BAR_STOPS_BY_LABEL = ["input: Search this case", "button: Search", "a: AI Ask AI about this case", "a: About this case"];
 /** The same, as the document pages' walk past their controls says a field (its id alone). */
 export const CASE_BAR_STOPS_BY_ID_ONLY = ["input#case-bar-q", "button: Search", "a: AI Ask AI about this case", "a: About this case"];
-/** On the search page the bar draws no box of its own (the page's box is the one): Ask alone. */
-export const SEARCH_PAGE_BAR_STOPS = ["a: AI Ask AI about this case", "a: About this case"];
+/** On the search page the bar draws no box of its own (the page's box is the one): Ask alone. The search page is answered on the case's
+ * level alone before its words, so its bar offers no About this case (the R54 review's M1, `server/caseBar.ts` `holderOnly`). */
+export const SEARCH_PAGE_BAR_STOPS = ["a: AI Ask AI about this case"];
+/** The bar on a page the Conduit answers on the case's level alone, which reads no rights: no About this case (the R54 review's M1). */
+export const CASE_BAR_STOPS_LEVEL_ALONE = ["input: ", "button: Search", "a: AI Ask AI about this case"];
+/** The same, as the document pages' walk says a field (its id alone). */
+export const CASE_BAR_STOPS_BY_ID_ONLY_LEVEL_ALONE = ["input#case-bar-q", "button: Search", "a: AI Ask AI about this case"];

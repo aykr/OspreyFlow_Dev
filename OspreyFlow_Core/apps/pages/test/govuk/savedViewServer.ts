@@ -24,7 +24,8 @@ import type { Running } from "../../server/start.js";
 import { FOOTER_TAB_STOPS } from "../support/footerStops.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
-import { CASE_BAR_STOPS } from "../support/caseBar.js";
+// A saved view is answered on the case's level alone: its bar offers no About this case (R54 review M1).
+import { CASE_BAR_STOPS_LEVEL_ALONE as CASE_BAR_STOPS } from "../support/caseBar.js";
 
 const UNIT = "keyboard-unit";
 const ME = "acct-k";

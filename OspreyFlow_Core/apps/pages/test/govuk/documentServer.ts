@@ -28,7 +28,7 @@ import type { Running } from "../../server/start.js";
 import { generateSecret } from "../support/secret.js";
 import { bearer } from "../support/studioWorld.js";
 import { CASE_BAR_STOPS } from "../support/caseBar.js";
-import { CASE_BAR_STOPS_BY_ID_ONLY } from "../support/caseBar.js";
+import { CASE_BAR_STOPS_BY_ID_ONLY_LEVEL_ALONE } from "../support/caseBar.js";
 
 const UNIT = "keyboard-unit";
 export const CASE_ID = "k-harbour";
@@ -179,7 +179,7 @@ export const ADD_TAB_ORDER = [
   "a: Skip to main content",
   ...GLASS_PLACE_STOPS,
   "button: Sign out",
-  "a: Your account", ...CASE_BAR_STOPS_BY_ID_ONLY,
+  "a: Your account", ...CASE_BAR_STOPS_BY_ID_ONLY_LEVEL_ALONE, // Add a file: its gate is a right other than investigate (R54 review M1)
   "input#marking",
   "input#legal-basis",
   "input#file-to-add",
