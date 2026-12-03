@@ -14,6 +14,8 @@
 //  - the speed or how long the trail stays not chosen by keyboard                                          -> MT4
 //  - the player shown, or the links hidden, with scripts off; the next link not working there               -> MT5
 //  - the sightings route asked before A1, or the trail drawn                                                -> MT6
+//  - whom to play not chosen by keyboard: a vehicle not ticked by Space, or the form not sent by Enter (R32)  -> MT7
+//  - seen at the same camera's tolerance not sent by keyboard, or the minutes used not said, inferred (R33)  -> MT8
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -193,6 +195,57 @@ test.describe("the case map's trail (batch 7, piece 5)", () => {
       await expect(page.locator(TRAIL)).toHaveCount(0);
       await expect(page.locator("#case-map-trail-player")).toHaveCount(0);
     }, WORLD);
+  });
+
+  test("MT7: whom to play is chosen by keyboard: two vehicles ticked by Space, the slice typed, Show the trail sent by Enter (R32)", async ({ page }) => {
+    switchReads({ trail: true });
+    await withCaseMap(assets, async ({ base }) => {
+      await openMap(page, base, `/cases/map?case=${CASE}&view=k-trail`);
+      await expect(page.locator(DRAWN)).toHaveCount(1, { timeout: 30_000 });
+      await expect(page.locator("#case-map-trail-form legend")).toContainText(TRAIL_WORDS.subjectsLegend);
+      await tabTo(page, "the first vehicle", (el) => el.name === "trail" && el.value === "0");
+      await page.keyboard.press("Space");
+      await tabTo(page, "the second vehicle", (el) => el.name === "trail" && el.value === "1");
+      await page.keyboard.press("Space");
+      await expect(page.locator("input[name='trail']:checked")).toHaveCount(2);
+      await tabTo(page, "the slice's start", (el) => el.name === "trail_from");
+      await page.keyboard.type("8 March 2026 07:00");
+      await tabTo(page, "the slice's end", (el) => el.name === "trail_to");
+      await page.keyboard.type("8 March 2026 09:00");
+      await tabToButton(page, TRAIL_WORDS.show);
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/trail=0&trail=1/);
+      await expect(page.locator(TRAIL)).toHaveCount(1, { timeout: 30_000 });
+      await expect(page.locator("#case-map-trail-counts li")).toHaveCount(2);
+      await expect(page.locator("#case-map-trail-sightings tbody tr")).toHaveCount(4);
+      registerCovered(REGISTRY, "choose-whom-to-play-by-keyboard");
+    }, WORLD);
+  });
+
+  test("MT8: seen at the same camera by keyboard: the tolerance typed and sent by Enter, the minutes used said beside the results, inferred (R33)", async ({ page }) => {
+    switchReads({ trail: true });
+    const together = {
+      state: "inferred",
+      tolerance_minutes: 30,
+      subjects: [VAN.id, HATCH.id],
+      total: 1,
+      together: [{ first_at: "2026-03-08T07:36:00Z", second_at: "2026-03-08T07:33:00Z", lat: DOCK.lat, lon: DOCK.lon }],
+    };
+    await withCaseMap(assets, async ({ base, calls }) => {
+      await drawn(page, base);
+      await tabTo(page, "the tolerance", (el) => el.name === "trail_tolerance");
+      await page.keyboard.press("ControlOrMeta+A");
+      await page.keyboard.type("30");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/trail_tolerance=30/);
+      await expect(page.locator(TRAIL)).toHaveCount(1, { timeout: 30_000 });
+      await expect(page.locator("#case-map-together-used")).toHaveText(TRAIL_WORDS.togetherUsed(30, "ZZ26 VXA", "ZZ19 KPT"));
+      await expect(page.locator("#case-map-together-inferred")).toHaveText(TRAIL_WORDS.inferred);
+      await expect(page.locator("#case-map-together-pairs tbody tr")).toHaveCount(1);
+      await expect(page.locator("#case-map-together-pairs tbody tr")).toContainText("Dock Approach camera");
+      expect(calls().filter((c) => c.url === "/v1/analytics/seen-together").length).toBeGreaterThanOrEqual(2);
+      registerCovered(REGISTRY, "ask-seen-at-the-same-camera-by-keyboard");
+    }, { ...WORLD, answers: { "POST /v1/analytics/seen-together": { status: 200, body: together } } });
   });
 });
 
