@@ -337,3 +337,45 @@ def test_the_check_is_audited_without_the_value(world: tuple[_World, TestClient]
     (record,) = [r for r in w.audit.records if r["action"] == "hotlists_check"]
     assert record["result_cardinality"] == 1
     assert "900418" not in repr(record)
+
+
+# --- R53 on RE2 (the owner, through the conductor, 3 December 2026, about 17:05 UTC) ------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("pattern", "words"),
+    [
+        (r"\pN{1000}", "memory"),  # over the engine's memory budget
+        (r"[\p{L}\d]{1000}", "memory"),
+        (r"(a{50}){50}", "1000"),  # RE2's repeat limit, counts multiplied
+        (r"a{1001}", "1000"),
+        (r"(?<=a)b", "look-behind"),
+        (r"(a)\1", "back-reference"),
+    ],
+)
+def test_a_pattern_re2_refuses_is_422_in_words_at_both_routes(
+    world: tuple[_World, TestClient], pattern: str, words: str
+) -> None:
+    """In the shape the route receives: a JSON body with the pattern as typed, `match: pattern`. Never a 500, never a
+    silent non-match (a 200 that counts nothing), and nothing kept."""
+    w, client = world
+    body = {"identifier": pattern, "match": "pattern", "look_in": "any"}
+    for path, extra in (("hotlists", {"review_date": "2027-01-01"}), ("hotlists/check", {})):
+        refused = client.post(f"/v1/investigations/{w.case}/{path}", json={**body, **extra})
+        assert refused.status_code == 422, (path, refused.status_code, refused.text)
+        assert refused.json()["error"] == "hotlist_value_refused"
+        assert words in refused.json()["detail"], refused.json()["detail"]
+    assert w.hotlists.kept == []
+
+
+@pytest.mark.parametrize("pattern", [r"(?i)zz26", r"\p{Lu}{2}26", r"7{3}|a{1000}"])
+def test_a_pattern_re2_runs_is_kept_and_checked(world: tuple[_World, TestClient], pattern: str) -> None:
+    """What RE2 runs in linear time is taken: a case-insensitive flag, a Unicode class, a count up to RE2's 1000."""
+    w, client = world
+    w.graph.add("Endpoint", {"value_normalised": "ZZ26 QXA"})
+    checked = _check(client, w, pattern, "pattern")
+    assert checked.status_code == 200, checked.text
+    made = client.post(f"/v1/investigations/{w.case}/hotlists",
+                       json={"identifier": pattern, "match": "pattern", "review_date": "2027-01-01"})  # fmt: skip
+    assert made.status_code == 201, made.text
+    assert _check(client, w, r"(?i)zz26", "pattern").json()["values"] == 1
