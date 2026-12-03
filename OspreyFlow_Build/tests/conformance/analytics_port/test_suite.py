@@ -3405,9 +3405,9 @@ async def test_a_raised_end_is_read_at_its_old_marking_until_its_request_is_appl
         assert await adapter.apply_end_handling_requests() == 1
         assert await _totals(adapter) == (0, 3)
         listed = (await adapter.list_events(EventListRequest(filter=_filter()), CLEARED)).events
-        ends = {(e.source_id, e.source_handling) for e in listed} | {(e.target_id, e.target_handling) for e in listed}
-        assert ("depot-official", _handling("SECRET")) in ends
-        assert ("depot-official", _handling("OFFICIAL")) not in ends
+        ends = [(e.source_id, e.source_handling) for e in listed] + [(e.target_id, e.target_handling) for e in listed]
+        depot = [h for node, h in ends if node == "depot-official"]
+        assert depot and all(h == _handling("SECRET") for h in depot), depot
 
 
 async def test_applying_requests_takes_the_latest_and_twice_changes_nothing(factory: AnalyticsAdapterFactory) -> None:

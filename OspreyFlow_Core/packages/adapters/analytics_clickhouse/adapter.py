@@ -31,6 +31,7 @@ from adapters.analytics_duckdb.access_filter import (
     SqlPredicate,
     end_handling_of,
     end_handling_values,
+    next_request_seq,
 )
 from adapters.analytics_duckdb.alert_facts import (
     FACT_COLUMNS,
@@ -83,7 +84,7 @@ from schemas.analytics import (
     TrendRequest,
     TrendResult,
 )
-from schemas.domain import Handling, Interval, Principal
+from schemas.domain import Handling, Interval, NodeId, Principal
 
 from .client import ClickHouseClient, utc_text
 from .schema import EVENT_COLUMNS
@@ -954,6 +955,53 @@ class AnalyticsClickHouseAdapter:
                 for r in records
             ],
         )
+
+    # --- a node's later re-mark (ADR-010 Amendment 3 decision 7) ---------------------------------
+
+    async def request_end_handling(
+        self, requests: Sequence[tuple[NodeId, Handling | None]]
+    ) -> None:
+        if not requests:
+            return
+        await self._ch.insert(
+            "end_handling_requests",
+            [
+                dict(
+                    zip(
+                        ("seq", "node_id", "handling_classification", "handling_code",
+                         "owning_unit", "originator"),
+                        [next_request_seq(), node_id, *end_handling_values(handling)],
+                        strict=True,
+                    )
+                )
+                for node_id, handling in requests
+            ],
+        )  # fmt: skip
+
+    async def apply_end_handling_requests(self) -> int:
+        """Each node's latest request (`LIMIT 1 BY`: an `argMax` would skip a request whose handling
+        is not known, its columns being `NULL`), carried by synchronous mutations, as this adapter's
+        other updates are, then its requests up to that one removed."""
+        latest = await self._ch.rows(
+            "SELECT node_id, seq, handling_classification, handling_code, owning_unit, originator "
+            "FROM end_handling_requests ORDER BY node_id, seq DESC LIMIT 1 BY node_id"
+        )
+        for node_id, seq, *handling in latest:
+            for table in ("events", "withdrawn_events"):
+                for end in ("source", "target"):
+                    columns = ", ".join(
+                        f"{column} = ?" for column in END_HANDLING_COLUMNS
+                        if column.startswith(f"{end}_")
+                    )  # fmt: skip
+                    await self._ch.command(
+                        f"ALTER TABLE {table} UPDATE {columns} WHERE {end}_id = ?" + _SYNC,
+                        [*handling, node_id],
+                    )
+            await self._ch.command(
+                "ALTER TABLE end_handling_requests DELETE WHERE node_id = ? AND seq <= ?" + _SYNC,
+                [node_id, int(seq)],
+            )
+        return len(latest)
 
     async def retract_load(self, load_id: str) -> int:
         """`AnalyticsPort.retract_load`: the rows this load wrote, by its id alone. A row with no

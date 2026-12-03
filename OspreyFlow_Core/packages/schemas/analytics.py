@@ -17,6 +17,7 @@ between the two fails the build (`tools/schemas_check.py`).
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
@@ -48,11 +49,12 @@ class EventRecord(BaseModel):
     properties: dict[str, Any] = Field(default_factory=dict)
     investigation_scope: str
     handling: Handling
-    #: ADR-010 Amendment 3 decision 1: each end node's handling, carried per row for the same reason
-    #: as `handling` (the link's), so no read joins back to the graph store. `None` is not known, and
-    #: an event with an end not known is read by no one, the most cleared reader included
-    #: (decision 3). A writer sets both to the end nodes' handlings as the graph store holds them
-    #: (decision 5); a node's later re-mark reaches them through `AnalyticsPort.set_end_handling`.
+    #: ADR-010 Amendment 3 decision 1: each end node's handling, carried per row for the same
+    #: reason as `handling` (the link's), so no read joins back to the graph store. `None` is not
+    #: known, and an event with an end not known is read by no one, the most cleared reader
+    #: included (decision 3). A writer sets both to the end nodes' handlings as the graph store
+    #: holds them (decision 5); a node's later re-mark reaches them through
+    #: `AnalyticsPort.set_end_handling`, in the background (decision 7).
     source_handling: Handling | None = None
     target_handling: Handling | None = None
     #: The Studio load that wrote this event (ADR-127 decision 6), so a reverted load's events can
@@ -65,6 +67,23 @@ class EventRecord(BaseModel):
         if (self.lat is None) != (self.lon is None):
             raise ValueError("lat and lon must be both present or both null")
         return self
+
+
+def with_end_handlings(
+    events: Iterable[EventRecord], handling_of: Callable[[str], Handling | None]
+) -> list[EventRecord]:
+    """The events with each end's handling set from `handling_of(node_id)` (ADR-010 Amendment 3
+    decision 5): for a writer that knows the nodes it wrote, as the graph store holds them. An end
+    `handling_of` answers `None` for is not known, so its event is read by no one (decision 3)."""
+    return [
+        e.model_copy(
+            update={
+                "source_handling": handling_of(e.source_id),
+                "target_handling": handling_of(e.target_id),
+            }
+        )
+        for e in events
+    ]
 
 
 # --- The geometry reference partition (03_CONDUIT_MIDDLEWARE.md §5.1) ---

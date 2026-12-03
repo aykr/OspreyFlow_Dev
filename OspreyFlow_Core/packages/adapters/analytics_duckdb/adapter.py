@@ -62,7 +62,7 @@ from schemas.analytics import (
     TrendRequest,
     TrendResult,
 )
-from schemas.domain import Handling, Interval, Principal
+from schemas.domain import Handling, Interval, NodeId, Principal
 
 from .access_filter import (
     END_HANDLING_COLUMNS,
@@ -70,6 +70,7 @@ from .access_filter import (
     SqlPredicate,
     end_handling_of,
     end_handling_values,
+    next_request_seq,
 )
 from .alert_facts import (
     FACT_COLUMNS,
@@ -930,6 +931,49 @@ class AnalyticsDuckDBAdapter:
                 for r in records
             ],
         )
+
+    # --- a node's later re-mark (ADR-010 Amendment 3 decision 7) ---------------------------------
+
+    async def request_end_handling(
+        self, requests: Sequence[tuple[NodeId, Handling | None]]
+    ) -> None:
+        if not requests:
+            return
+        self._con.executemany(
+            "INSERT INTO end_handling_requests (seq, node_id, handling_classification, "
+            "handling_code, owning_unit, originator) VALUES (?, ?, ?, ?, ?, ?)",
+            [[next_request_seq(), node_id, *end_handling_values(handling)]
+             for node_id, handling in requests],
+        )  # fmt: skip
+
+    async def apply_end_handling_requests(self) -> int:
+        latest = self._con.execute(
+            "SELECT node_id, seq, handling_classification, handling_code, owning_unit, originator "
+            "FROM end_handling_requests QUALIFY row_number() OVER "
+            "(PARTITION BY node_id ORDER BY seq DESC) = 1 ORDER BY node_id"
+        ).fetchall()
+        for node_id, seq, *handling in latest:
+            self._con.execute("BEGIN TRANSACTION")
+            try:
+                for table in ("events", "withdrawn_events"):
+                    for end in ("source", "target"):
+                        columns = ", ".join(
+                            f"{column} = ?" for column in END_HANDLING_COLUMNS
+                            if column.startswith(f"{end}_")
+                        )  # fmt: skip
+                        self._con.execute(
+                            f"UPDATE {table} SET {columns} WHERE {end}_id = ?",
+                            [*handling, node_id],
+                        )
+                self._con.execute(
+                    "DELETE FROM end_handling_requests WHERE node_id = ? AND seq <= ?",
+                    [node_id, seq],
+                )
+            except Exception:
+                self._con.execute("ROLLBACK")
+                raise
+            self._con.execute("COMMIT")
+        return len(latest)
 
     async def retract_load(self, load_id: str) -> int:
         """`AnalyticsPort.retract_load`: the rows this load wrote, by its id alone, those a refresh

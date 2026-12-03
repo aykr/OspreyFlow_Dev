@@ -262,6 +262,20 @@ ADD_ALERT_FACT_SETS = (
 )
 
 
+#: ADR-010 Amendment 3 decision 7: a node's re-mark waiting to reach its events. `seq` orders
+#: requests for one node (the latest wins); an end not known is four `NULL`s.
+CREATE_END_HANDLING_REQUESTS_TABLE = """
+CREATE TABLE IF NOT EXISTS end_handling_requests (
+    seq BIGINT,
+    node_id VARCHAR,
+    handling_classification VARCHAR,
+    handling_code VARCHAR,
+    owning_unit VARCHAR,
+    originator VARCHAR
+)
+"""
+
+
 def create_events_table(con: duckdb.DuckDBPyConnection) -> None:
     """The events table, and the alert facts beside it: every store that holds events can be asked
     for an alert trend, so the two are made together."""
@@ -270,6 +284,7 @@ def create_events_table(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(CREATE_WITHDRAWN_EVENTS_TABLE)
     for statement in ADD_EVENTS_END_HANDLINGS:
         con.execute(statement)
+    con.execute(CREATE_END_HANDLING_REQUESTS_TABLE)
     con.execute(CREATE_ALERT_FACTS_TABLE)
     con.execute(CREATE_ALERT_FACT_HANDLINGS_TABLE)
     for statement in ADD_ALERT_FACT_SETS:

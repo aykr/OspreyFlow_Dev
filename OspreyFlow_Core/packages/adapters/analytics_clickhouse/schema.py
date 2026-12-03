@@ -210,6 +210,21 @@ ADD_ALERT_FACT_SETS = (
 )  # fmt: skip
 
 
+#: ADR-010 Amendment 3 decision 7: a node's re-mark waiting to reach its events (the DuckDB
+#: store's table, the same columns). `seq` orders requests for one node: the latest wins.
+CREATE_END_HANDLING_REQUESTS_TABLE = """
+CREATE TABLE IF NOT EXISTS end_handling_requests (
+    seq Int64,
+    node_id String,
+    handling_classification Nullable(String),
+    handling_code Nullable(String),
+    owning_unit Nullable(String),
+    originator Nullable(String)
+) ENGINE = MergeTree
+ORDER BY (node_id, seq)
+"""
+
+
 async def _has_column(client: ClickHouseClient, table: str, column: str) -> bool:
     (present,) = await client.rows(
         "SELECT count() FROM system.columns WHERE database = ? AND table = ? AND name = ?",
@@ -225,6 +240,7 @@ async def create_tables(client: ClickHouseClient) -> None:
         CREATE_GEOMETRIES_TABLE,
         CREATE_ALERT_FACTS_TABLE,
         CREATE_ALERT_FACT_HANDLINGS_TABLE,
+        CREATE_END_HANDLING_REQUESTS_TABLE,
     ):
         if client.cluster:
             statement = statement.replace("ENGINE = MergeTree", "ENGINE = ReplicatedMergeTree")

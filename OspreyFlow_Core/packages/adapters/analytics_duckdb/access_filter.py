@@ -10,6 +10,7 @@ the same records whichever store answers the query.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import cast
@@ -57,8 +58,9 @@ class AccessFilter:
         return [c for c in principal.receivable_handling_codes if c in self._restricted_codes]
 
     def predicate(self, principal: Principal, prefix: str = "") -> SqlPredicate:
-        """The scheme's access rule over one handling's four columns, `{prefix}handling_classification`,
-        `{prefix}handling_code`, `{prefix}owning_unit` and `{prefix}originator`. The prefix is one of
+        """The scheme's access rule over one handling's four columns,
+        `{prefix}handling_classification`, `{prefix}handling_code`, `{prefix}owning_unit` and
+        `{prefix}originator`. The prefix is one of
         this module's own constants, never a caller's text. A row whose columns are `NULL` (a
         handling not known) or hold a marking the scheme does not define passes for no principal
         (ADR-010 Amendment 3 decision 3). Each column is asked `IS NOT NULL` first, so every part
@@ -125,6 +127,18 @@ def end_handling_values(handling: object) -> list[object]:
         return [None, None, None, None]
     h = cast(Handling, handling)
     return [h.classification, h.handling_code, h.owning_unit, h.originator]
+
+
+_last_seq = 0
+
+
+def next_request_seq() -> int:
+    """An increasing order for end-handling requests (ADR-010 Amendment 3 decision 7): the clock in
+    nanoseconds, never repeated or going back within a process, so a later request for a node is
+    always applied over an earlier one written by the same Conduit."""
+    global _last_seq
+    _last_seq = max(time.time_ns(), _last_seq + 1)
+    return _last_seq
 
 
 def end_handling_of(values: Sequence[object]) -> Handling | None:

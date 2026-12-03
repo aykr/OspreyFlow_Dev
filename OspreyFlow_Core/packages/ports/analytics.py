@@ -40,7 +40,7 @@ from schemas.analytics import (
     TrendRequest,
     TrendResult,
 )
-from schemas.domain import Principal
+from schemas.domain import Handling, NodeId, Principal
 
 
 class TrendLimitExceeded(Exception):
@@ -231,6 +231,23 @@ class AnalyticsPort(Protocol):
         alerts name and never listing a load's events. A route must never call it
         (`tests/test_unfiltered_node_lookup_confined.py`). An id no event holds, and an event of
         another load or of none, are absent from the answer; no ids give the empty set."""
+        ...
+
+    async def request_end_handling(
+        self, requests: Sequence[tuple[NodeId, Handling | None]]
+    ) -> None:
+        """Records that each node's stored handling is now the one given (`None`: not known), for
+        `apply_end_handling_requests` to carry to the events naming it (ADR-010 Amendment 3
+        decision 7, D445 decision 7: in the background). Durable: a row in the analytics store,
+        so a restart loses none. Changes no event: until applied, the events are read at the
+        node's old marking (the window the record names). A backend write, not principal-scoped."""
+        ...
+
+    async def apply_end_handling_requests(self) -> int:
+        """Carries each requested node's latest handling to every event naming it as source or
+        target, set aside included, then removes the requests applied; returns how many nodes it
+        applied. Idempotent: a second call with no new request applies none. A request recorded
+        while this runs is kept for the next call. A backend write, not principal-scoped."""
         ...
 
     async def load_alert_facts(self, facts: Sequence[AlertFact]) -> None:
