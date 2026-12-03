@@ -258,7 +258,7 @@ function rowsOf(report: Report, item: string | null): { caption: string; rows: s
   if (told.length === 0 || report.outcomeRows === 0) return null;
   return {
     caption: ROW_OUTCOME_WORDS.caption(report.outcomeRows, report.rowsRead),
-    rows: told.map((o) => [String(o.row), o.value ?? ROW_OUTCOME_WORDS.nothing, ROW_OUTCOME_WORDS[o.outcome]]),
+    rows: told.map((o) => [String(o.row), o.value ?? ROW_OUTCOME_WORDS.nothing, o.madeByRow !== null ? ROW_OUTCOME_WORDS.madeBy(o.madeByRow) : ROW_OUTCOME_WORDS[o.outcome]]),
   };
 }
 

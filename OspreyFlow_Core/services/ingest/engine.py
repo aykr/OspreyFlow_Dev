@@ -2267,6 +2267,9 @@ class _DryRunState:
     would_hold: dict[str, int] = field(default_factory=dict)
     #: Slice 12: the value the last entity was matched on, as `_dry_run_entity` keyed it.
     last_match: str | None = None
+    #: The row that would create each node the sample makes, so a later row's hit on it is told "made by row n", never "found"
+    #: (the 1b review, M1): `local_index` holds the store's found nodes and the sample's own made ones alike.
+    made_by: dict[NodeId, int] = field(default_factory=dict)
 
 
 def _fuzzy_problems(recipe: Recipe) -> None:
@@ -2580,14 +2583,20 @@ async def dry_run_recipe(
             )
             if node_id is not None:
                 refs[staged_entity.ref] = node_id
+                made_here = len(state.created_node_ids) > made_before
+                if made_here:
+                    state.made_by[node_id] = staged_row.row_index
                 if told:
+                    # Created here; created by an earlier row of the sample (the store does not hold it either); or found.
+                    made_by_row = None if made_here else state.made_by.get(node_id)
                     row_outcomes.append(
                         VerifyRowOutcome(
                             row_index=staged_row.row_index,
                             item=staged_entity.ref,
                             type=resolved_entity.entity.type,
-                            outcome="created" if len(state.created_node_ids) > made_before else "found",
+                            outcome="created" if made_here or made_by_row is not None else "found",
                             value=state.last_match,
+                            made_by_row=made_by_row,
                         )
                     )
         for staged_edge in staged_row.edges:

@@ -21,7 +21,7 @@ export interface Report {
   notJudged: string[];
   judged: number;
   /** Batch 1, slice 12: each item of the first rows read, found, created or held, with its matched value (null: matched on nothing). */
-  rowOutcomes: { row: number; item: string; outcome: "found" | "created" | "held"; value: string | null }[];
+  rowOutcomes: { row: number; item: string; outcome: "found" | "created" | "held"; value: string | null; madeByRow: number | null }[];
   /** How many rows they cover, of `rowsRead`; 0 for a report that tells no row. */
   outcomeRows: number;
 }
@@ -32,6 +32,8 @@ export const ROW_OUTCOME_WORDS = {
   columns: ["Row", "Matched on", "What the load would do"],
   found: "Found: the store already holds it",
   created: "Would be created",
+  // An item an earlier row of the same sample would create: the store does not hold it, so never "found" (the 1b review, M1).
+  madeBy: (row: number) => `Would be created by row ${row} of this sample, and used here`,
   held: "Held: it is set to use it only, and it is not found",
   nothing: "Matched on nothing",
 } as const;
@@ -70,7 +72,7 @@ export function readReport(value: unknown): Report | undefined {
     judged: count(r["checks_judged"]),
     rowOutcomes: (Array.isArray(r["row_outcomes"]) ? (r["row_outcomes"] as Record<string, unknown>[]) : [])
       .filter((o) => isCount(o?.["row_index"]) && typeof o?.["item"] === "string" && ["found", "created", "held"].includes(String(o?.["outcome"])))
-      .map((o) => ({ row: (o["row_index"] as number) + 1, item: o["item"] as string, outcome: o["outcome"] as "found" | "created" | "held", value: typeof o["value"] === "string" ? o["value"] : null })),
+      .map((o) => ({ row: (o["row_index"] as number) + 1, item: o["item"] as string, outcome: o["outcome"] as "found" | "created" | "held", value: typeof o["value"] === "string" ? o["value"] : null, madeByRow: o["outcome"] === "created" && isCount(o["made_by_row"]) ? o["made_by_row"] + 1 : null })),
     outcomeRows: count(r["row_outcome_rows"]),
   };
 }
