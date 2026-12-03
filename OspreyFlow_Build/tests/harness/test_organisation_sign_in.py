@@ -144,15 +144,21 @@ def _start_keycloak(
 def _wait_ready(keycloak: Keycloak, seconds: int = 180) -> None:
     deadline = time.monotonic() + seconds
     url = f"{keycloak.origin}/realms/master/.well-known/openid-configuration"
+    last: BaseException | None = None
     while time.monotonic() < deadline:
         try:
             with urllib.request.urlopen(url, timeout=5) as answer:
                 if answer.status == 200:
                     return
-        except (OSError, urllib.error.URLError):
-            pass
+        except (OSError, urllib.error.URLError) as refused:
+            last = refused
         time.sleep(2)
-    raise AssertionError(f"{keycloak.name} never became ready:\n{keycloak.logs()[-3000:]}")
+    # The last refusal is named: a Keycloak that started but is refused by this side (a TLS context
+    # that does not trust it, as on 3 December 2026) is not a Keycloak that never started.
+    raise AssertionError(
+        f"{keycloak.name} never became ready (the last request: {last!r}):\n"
+        f"{keycloak.logs()[-3000:]}"
+    )
 
 
 def _admin(keycloak: Keycloak) -> str:
