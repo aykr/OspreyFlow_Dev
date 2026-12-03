@@ -1,0 +1,11 @@
+{
+  "params": {
+    "name": "pick",
+    "src": "/v1/sample/image",
+    "alt": "Press the plan where its top left corner is",
+    "width": 400,
+    "height": 300,
+    "focusable": false
+  },
+  "shows": []
+}

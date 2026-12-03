@@ -1,0 +1,7 @@
+{#- imageButton (0.7.5 batch 7; batch 6's review W2): a picture that is a submit button, so a press on it sends the press's pixel as
+    `<name>.x` and `<name>.y` with the form, with no script. name; src (the page's own origin); alt (what pressing it does, in words);
+    width and height (the picture's own pixels, so a press is read at the picture's scale); focusable (false keeps it out of the tab order,
+    for a form whose keyboard way is a typed field beside it). -#}
+{% macro imageButton(p) -%}
+<input type="image" name="{{ p.name }}" src="{{ p.src }}" alt="{{ p.alt }}"{% if p.width %} width="{{ p.width }}"{% endif %}{% if p.height %} height="{{ p.height }}"{% endif %}{% if p.focusable === false %} tabindex="-1"{% endif %}>
+{%- endmacro %}
