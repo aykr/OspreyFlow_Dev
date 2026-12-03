@@ -8,12 +8,16 @@
 //  - the map region shown with scripts off (the grid overriding `hidden`)                                         -> RS1b
 //    (shown red on 3 December with `.case-map[hidden]` taken out of `caseMap.css`: "Expected: hidden, Received: visible")
 //  - no hover card; a card that takes the pointer (ADR-064: the click after a hover must reach the map)          -> RS2
+//    (shown red on 3 December with the card's `pointer-events` planted as `auto`: "Expected: none, Received: auto")
 //  - no card for the place ] and [ step to; Enter not opening its detail; Esc or Close not closing it           -> RS3
 //  - the detail not beside the map, not the place's own, or its row not marked                                -> RS3, RS5
 //  - a row of the table not moving the map to its place and opening its detail in place (no reload)           -> RS4
 //  - pressing a place on the map not opening its detail or marking its row                                    -> RS5
 //  - a page arriving with `place` not centring the map on it or showing its detail beside the map             -> RS6
+//  - a layer switch that reloads, does not change the map at once, or is not said; 3D bringing back a layer
+//    switched off                                                                                              -> RS7
 import { expect, test } from "@playwright/test";
+import { ringLinks } from "../caseMapGraphWorld.js";
 import type { Page } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
@@ -214,6 +218,49 @@ test.describe("the case map that responds (batch 7, piece 3)", () => {
       await expect(page.locator(DETAIL_HEADING)).toHaveText("Depot G");
       await expect(page.locator(MARKED)).toHaveText(["Depot G"]);
     });
+  });
+
+  test("RS7: each layer switch changes the map at once, by keyboard, with nothing reloaded, and the page says what is shown", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await withCaseMap(
+      assets,
+      async ({ base }) => {
+        await drawn(page, base);
+        await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true));
+        const shown = page.locator("#case-map-layers-shown");
+        await expect(shown).toContainText("Links between places");
+        expect(await attr(page, "data-drawn-links")).toBe("9");
+        // Links off, by Tab and Space.
+        await tabTo(page, '#case-map-side input[value="links"]');
+        await page.keyboard.press("Space");
+        await expect.poll(async () => attr(page, "data-drawn-links")).toBe("0");
+        await expect(shown).not.toContainText("Links between places");
+        expect((await attr(page, "data-shown-layers")).split(",")).not.toContain("links");
+        // And on again.
+        await page.keyboard.press("Space");
+        await expect.poll(async () => attr(page, "data-drawn-links")).toBe("9");
+        await expect(shown).toContainText("Links between places");
+        registerCovered(REGISTRY, "switch-a-layer-by-keyboard");
+        // Places off: none drawn.
+        await tabTo(page, '#case-map-side input[value="places"]');
+        await page.keyboard.press("Space");
+        await expect.poll(async () => num(page, "data-drawn-places")).toBe(0);
+        // Buildings off stays off when 3D raises the map.
+        await tabTo(page, '#case-map-side input[value="buildings"]');
+        await page.keyboard.press("Space");
+        await expect.poll(async () => (await attr(page, "data-shown-layers")).split(",")).not.toContain("buildings");
+        await page.getByRole("button", { name: "3D" }).press("Enter");
+        await expect.poll(async () => attr(page, "data-3d")).toBe("on");
+        await expect.poll(async () => (await attr(page, "data-shown-layers")).split(",")).not.toContain("buildings");
+        // Names off.
+        await tabTo(page, '#case-map-side input[value="names"]');
+        await page.keyboard.press("Space");
+        await expect.poll(async () => (await attr(page, "data-shown-layers")).split(",")).not.toContain("names");
+        await expect(shown).toHaveText("Shown on the map: Links between places.");
+        expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+      },
+      { links: ringLinks("k") },
+    );
   });
 
   test.describe("with scripts off", () => {
