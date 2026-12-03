@@ -14,13 +14,13 @@ from __future__ import annotations
 
 # ruff: noqa: F811 - `world`, `dsn` and `models` are fixtures, taken by name
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from types import SimpleNamespace
 
 import asyncpg
+import httpx
 import pytest
 from conduit_common.identity import new_id
-from fastapi.testclient import TestClient
 from schemas.dataset_model import ModelExtension, TargetModelDraftInput
 
 from services.api.app import app
@@ -64,14 +64,17 @@ async def models(dsn: str) -> AsyncIterator[PostgresTargetModelStore]:
 
 
 @pytest.fixture
-def pg_world(
+async def pg_world(
     world: SimpleNamespace,
     models: PostgresTargetModelStore,
     monkeypatch: pytest.MonkeyPatch,
-) -> Iterator[SimpleNamespace]:
-    """The harness's app and people, with the Postgres store in place of the in-memory one."""
+) -> AsyncIterator[SimpleNamespace]:
+    """The harness's app and people, with the Postgres store in place of the in-memory one, the app driven in the test's own
+    event loop (`httpx.ASGITransport`), the loop the store's pool was made in: a `TestClient` serves the app from a loop of its own
+    on another thread, where asyncpg's connections fail ("another operation is in progress", CI run 47194164105)."""
     monkeypatch.setattr(app.state, "target_models", models, raising=False)
-    yield SimpleNamespace(client=TestClient(app), models=models)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+        yield SimpleNamespace(client=client, models=models)
 
 
 async def _seed(models: PostgresTargetModelStore) -> None:
@@ -96,7 +99,7 @@ async def test_on_postgres_the_route_answers_the_live_types_and_not_the_draft(
     pg_world: SimpleNamespace,
 ) -> None:
     await _seed(pg_world.models)
-    answer = pg_world.client.get(URL, headers=harness._headers("bob"))
+    answer = await pg_world.client.get(URL, headers=harness._headers("bob"))
     assert answer.status_code == 200, answer.text
     names = {t["name"] for t in answer.json()["entity_types"]}
     assert "Berth" in names and "Quay" not in names
@@ -107,7 +110,7 @@ async def test_on_postgres_the_route_is_refused_without_edit_pipelines(
     pg_world: SimpleNamespace,
 ) -> None:
     await _seed(pg_world.models)
-    answer = pg_world.client.get(URL, headers=harness._headers("analyst"))
+    answer = await pg_world.client.get(URL, headers=harness._headers("analyst"))
     assert answer.status_code == 403
     assert "Berth" not in answer.text
 
@@ -116,8 +119,8 @@ async def test_on_postgres_the_route_is_refused_for_a_dataset_the_reader_cannot_
     pg_world: SimpleNamespace,
 ) -> None:
     await _seed(pg_world.models)
-    mine_not = pg_world.client.get(URL, headers=harness._headers("stranger"))
-    nowhere = pg_world.client.get(
+    mine_not = await pg_world.client.get(URL, headers=harness._headers("stranger"))
+    nowhere = await pg_world.client.get(
         "/v1/datasets/ds-none/ontology", headers=harness._headers("stranger")
     )
     assert mine_not.status_code == 404

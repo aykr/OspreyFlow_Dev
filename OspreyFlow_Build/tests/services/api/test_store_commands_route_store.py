@@ -14,11 +14,12 @@ from __future__ import annotations
 
 # ruff: noqa: F811 - `world`, `dsn` and `recipes` are fixtures, taken by name
 
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from types import SimpleNamespace
 from typing import Any
 
 import asyncpg
+import httpx
 import pytest
 from conduit_common.identity import new_id
 from schemas.domain import Principal
@@ -64,35 +65,40 @@ async def recipes(dsn: str) -> AsyncIterator[SimpleNamespace]:
 
 
 @pytest.fixture
-def pg_world(world: SimpleNamespace, recipes: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleNamespace]:
-    """The offline test's app and people, with the Postgres pipeline store in place of its listing double."""
+async def pg_world(world: SimpleNamespace, recipes: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[SimpleNamespace]:
+    """The offline test's app and people, with the Postgres pipeline store in place of its listing double.
+
+    The app is driven in the test's own event loop (`httpx.ASGITransport`), the loop the store's pool was made in. The offline
+    `world`'s `TestClient` runs the app in a loop of its own on another thread, and asyncpg's connections belong to the loop that
+    made them: on CI's first real run (run 47194164105) every read of the store failed with "another operation is in progress"."""
     monkeypatch.setattr(app.state, "studio_recipes", recipes.store, raising=False)
-    yield SimpleNamespace(client=world.client, recipes=recipes)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+        yield SimpleNamespace(client=client, recipes=recipes)
 
 
-def _get(w: SimpleNamespace, person: str, pipeline: str, dataset: str = offline.DATASET) -> Any:
-    return w.client.get(f"/v1/datasets/{dataset}/pipelines/{pipeline}/store-commands", headers={"Authorization": f"Bearer {person}"})
+async def _get(w: SimpleNamespace, person: str, pipeline: str, dataset: str = offline.DATASET) -> Any:
+    return await w.client.get(f"/v1/datasets/{dataset}/pipelines/{pipeline}/store-commands", headers={"Authorization": f"Bearer {person}"})
 
 
 async def test_on_postgres_a_holder_reads_the_commands_of_the_datasets_pipeline(pg_world: SimpleNamespace) -> None:
-    answer = _get(pg_world, "holder", pg_world.recipes.here)
+    answer = await _get(pg_world, "holder", pg_world.recipes.here)
     assert answer.status_code == 200, answer.text
     assert answer.json()["described"] is True
 
 
 async def test_on_postgres_store_commands_are_refused_without_read_store_commands(pg_world: SimpleNamespace) -> None:
-    answer = _get(pg_world, "engineer", pg_world.recipes.here)
+    answer = await _get(pg_world, "engineer", pg_world.recipes.here)
     assert answer.status_code == 403
     assert "INSERT" not in answer.text
 
 
 async def test_on_postgres_store_commands_are_refused_for_a_pipeline_of_a_dataset_the_reader_cannot_open(pg_world: SimpleNamespace) -> None:
-    other = _get(pg_world, "stranger", pg_world.recipes.here)
-    nowhere = _get(pg_world, "stranger", pg_world.recipes.here, dataset="ds-none")
+    other = await _get(pg_world, "stranger", pg_world.recipes.here)
+    nowhere = await _get(pg_world, "stranger", pg_world.recipes.here, dataset="ds-none")
     assert other.status_code == 404
     assert (nowhere.status_code, nowhere.json()) == (other.status_code, other.json())
-    elsewhere = _get(pg_world, "holder", pg_world.recipes.elsewhere)
-    missing = _get(pg_world, "holder", "no-such-pipeline")
+    elsewhere = await _get(pg_world, "holder", pg_world.recipes.elsewhere)
+    missing = await _get(pg_world, "holder", "no-such-pipeline")
     assert elsewhere.status_code == 404
     assert (missing.status_code, missing.json()) == (elsewhere.status_code, elsewhere.json())
 
@@ -102,9 +108,9 @@ async def test_on_postgres_store_commands_are_refused_to_a_reader_of_the_same_un
 ) -> None:
     """The review's M2 on the real store: the neighbour is in the pipeline's unit and holds the right; their cases read `ds-b`.
     On Postgres the listing also keeps to the reader's datasets (`reach_clause`), so the gate is one of two refusals here."""
-    assert _get(pg_world, "neighbour", pg_world.recipes.elsewhere, dataset="ds-b").status_code == 200
-    near = _get(pg_world, "neighbour", pg_world.recipes.here)
-    nowhere = _get(pg_world, "neighbour", pg_world.recipes.here, dataset="ds-none")
+    assert await _get(pg_world, "neighbour", pg_world.recipes.elsewhere, dataset="ds-b").status_code == 200
+    near = await _get(pg_world, "neighbour", pg_world.recipes.here)
+    nowhere = await _get(pg_world, "neighbour", pg_world.recipes.here, dataset="ds-none")
     assert near.status_code == 404
     assert "INSERT" not in near.text
     assert (nowhere.status_code, nowhere.json()) == (near.status_code, near.json())
