@@ -1,0 +1,47 @@
+{
+  "about": "Batch 9 (R52): a rule author writes a new rule on a dataset whose domain model declares nine kinds of item (the walkthrough v0.5's step 2: any type, not only a number). Synthetic.",
+  "answers": [
+    {
+      "request": "GET /v1/me",
+      "status": 200,
+      "body": { "id": "sub-kit-b9", "clearance": "OFFICIAL", "org_unit": "unit-1", "roles": ["rule_author"], "receivable_handling_codes": [] }
+    },
+    {
+      "request": "GET /v1/me/rights",
+      "status": 200,
+      "body": { "rights": ["author_rules", "triage_alerts", "read_alert_queue"] }
+    },
+    {
+      "request": "GET /v1/handling-scheme",
+      "status": 200,
+      "body": { "name": "synthetic", "classification": ["OFFICIAL", "OFFICIAL-SENSITIVE", "SECRET"] }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [{ "id": "case-b9", "name": "Perimeter inquiry" }]
+    },
+    {
+      "request": "GET /v1/investigations/case-b9/rules/datasets",
+      "status": 200,
+      "body": [
+        {
+          "id": "ds-b9",
+          "name": "Perimeter records",
+          "second_person": false,
+          "ontology": {
+            "entity_types": [
+              { "name": "Vehicle" }, { "name": "Person" }, { "name": "Location" }, { "name": "Incident" }, { "name": "Phone number" },
+              { "name": "Document" }, { "name": "Device" }, { "name": "Visit" }, { "name": "Organisation" }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "request": "GET /v1/investigations/case-b9/alert-teams",
+      "status": 200,
+      "body": []
+    }
+  ]
+}

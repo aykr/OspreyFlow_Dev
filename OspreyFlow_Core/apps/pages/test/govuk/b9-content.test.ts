@@ -19,6 +19,7 @@
  *  - Show on the graph offered to a reader who may not investigate, or for nothing to show                     -> B9C12
  *  - a rule's About not its types, a hotlist's not its Look in, or a guess where the read was refused         -> B9C13, B9C14
  *  - an About read made for a kind of row that is not there                                                    -> B9C15
+ *  - the new rule's heading not the leaf's, or its subject not every declared kind, with its hint and count   -> B9C16
  */
 import { JSDOM } from "jsdom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -416,5 +417,32 @@ describe("batch 9, part C: the pages' content", { timeout: 60_000 }, () => {
     const page = await openPage(RULES, { recording: onlyRules });
     expect(page.calls.filter((c) => /\/(hotlists|monitors|patterns)$/.test(c))).toEqual([]);
     expect(page.calls).toContain("GET /v1/investigations/case-b9/rules");
+  });
+
+  it("B9C16: One kind of item: 'Write a new rule', and the subject any kind the domain model declares, as radios, with its hint and the count", async () => {
+    const choose = await openPage("/rules?case=case-b9&new=1", { recording: "b9-rule-new" });
+    expect(choose.status).toBe(200);
+    expect(within(choose.html, (doc) => clean(doc.querySelector("main h1")?.textContent))).toBe("Write a new rule");
+    await checkPage(choose);
+    const page = await openPage("/rules?case=case-b9&new=1&dataset=ds-b9", { recording: "b9-rule-new" });
+    expect(page.status).toBe(200);
+    const subject = within(page.html, (doc) => {
+      const group = doc.querySelector("fieldset:has(input[name='subject'])");
+      return {
+        h1: clean(doc.querySelector("main h1")?.textContent),
+        legend: clean(group?.querySelector(":scope > legend")?.textContent),
+        hint: clean(group?.querySelector(".govuk-hint")?.textContent),
+        kinds: Array.from(group?.querySelectorAll("input[name='subject']") ?? []).map((i) => (i as HTMLInputElement).value),
+        selects: doc.querySelectorAll("select[name='subject']").length,
+      };
+    });
+    expect(subject).toEqual({
+      h1: "Write a new rule",
+      legend: "When a …",
+      hint: "Any kind of item the domain model declares for this dataset: 9 kinds.",
+      kinds: ["Vehicle", "Person", "Location", "Incident", "Phone number", "Document", "Device", "Visit", "Organisation"],
+      selects: 0,
+    });
+    await checkPage(page);
   });
 });
