@@ -147,6 +147,17 @@ export async function sitesConduit(options: SitesConduitOptions): Promise<SitesC
         const canned = options.answers?.[`${method} ${path}`];
         if (canned) return send(res, canned.status, canned.body);
         if (path === "/v1/me/rights") return send(res, 200, { rights: [...reader.rights].sort() });
+        // The reader's case list (`GET /v1/investigations`), with their level on each case of their unit (batch 7, W3): a case they
+        // hold no level on, or another unit's, is not listed, as the real route leaves it out.
+        if (path === "/v1/investigations" && method === "GET") {
+          return send(
+            res,
+            200,
+            options.cases
+              .filter((c) => c.owning_unit === reader.unit && reader.levels[c.id] !== undefined)
+              .map((c) => ({ id: c.id, name: c.id, level: reader.levels[c.id], created_at: "2026-08-01T09:00:00Z", created_by: "acct-senior", domains: [], tab_hidden: false, datasets: [], dataset_ids: [] })),
+          );
+        }
         if (path === "/v1/handling-scheme") return send(res, 200, { classification: CLASSIFICATIONS });
         if (path === "/v1/map/providers") {
           return send(res, 200, {
