@@ -517,8 +517,8 @@ def test_the_run_s_header_names_its_workers_and_databases(tmp_path: Path) -> Non
 
 def test_a_file_that_starts_containers_is_grouped_and_one_that_fakes_docker_is_not(tmp_path: Path) -> None:
     """The shapes the real files take (10 November 2026: at 8 workers each worker's own module-scoped Keycloak in
-    `test_organisation_sign_in.py` "never became ready"): `run -d` with options between (`test_workspace_bundle.py`'s
-    `run --rm -d`), the TLS fixtures imported relatively as all four of their users do. A file that only fakes
+    `test_organisation_sign_in.py` "never became ready"): `run -d` with options between (the deleted `test_workspace_bundle.py`'s
+    `run --rm -d`, planted as test_h), the TLS fixtures imported relatively as all four of their users do. A file that only fakes
     `docker`, or names it in a string, is not grouped. Container files join the serial group, so none runs beside a
     serial file tearing down a fixed compose project."""
     from tests.worker_isolation import pytest_collection_modifyitems, starts_containers
@@ -548,14 +548,15 @@ def test_a_file_that_starts_containers_is_grouped_and_one_that_fakes_docker_is_n
         def add_marker(self, mark: pytest.MarkDecorator) -> None:
             self.marks.append(mark)
 
+    # `test_workspace_bundle.py` (the `run --rm -d` shape, still planted as test_h above) went with the workspace (D3).
     real = ["organisation_sign_in", "proxy_tls_caddy", "render_memory", "apply_env", "deployment_guard",
-            "workspace_bundle", "tls_check"]  # fmt: skip
+            "tls_check"]  # fmt: skip
     items = [_Item(BUILD / f"tests/harness/test_{n}.py") for n in real]
     pytest_collection_modifyitems(None, items)  # type: ignore[arg-type]
     assert {i.path.stem: [m.mark.args for m in i.marks] for i in items} == {
         "test_organisation_sign_in": [("serial",)], "test_proxy_tls_caddy": [("serial",)],
         "test_render_memory": [("serial",)], "test_apply_env": [("serial",)], "test_deployment_guard": [],
-        "test_workspace_bundle": [("serial",)], "test_tls_check": [("serial",)],
+        "test_tls_check": [("serial",)],
     }  # fmt: skip
 
 

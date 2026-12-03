@@ -85,7 +85,6 @@ SERIAL = {
     "tests/test_worker_isolation_live.py": "its red run's child pytest opens the shared names",
     "tests/conformance/model_port/test_ci_model_setting.py": "child pytests of the pipeline and recall tests",
     "tests/harness/test_apply_env.py": "the fixed compose project osprey-local-lite, down -v on 8080/8081",
-    "tests/harness/test_six_screen_live_exit.py": "a fixed compose project (COMPOSE_PROJECT), down -v",
     "tests/harness/test_sustained_load.py": "the fixed compose project osprey-local-lite, down -v",
 }
 
