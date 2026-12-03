@@ -563,6 +563,7 @@ from . import (
     alert_queue,
     alert_sources,
     case_gazetteers,
+    end_handling,
     map_places,
     model_calls,
     raised_alerts,
@@ -775,6 +776,7 @@ from .email_extraction import (
     ExtractEmailRequest,
     NotDocumentsError,
 )
+from .end_handling import EndHandlingNotRecorded
 from .entity_pictures import (
     PICTURE_TYPES,
     EntityPicture,
@@ -1774,6 +1776,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if job_loop_in_conduit()
         else None
     )
+    # ADR-010 Amendment 3 decision 7: a node's raised marking carried to its events in the
+    # background, every `end_handling.INTERVAL_SECONDS`, from the requests in the analytics store.
+    end_handling_task = asyncio.create_task(
+        end_handling.run_every(lambda: getattr(app.state, "analytics", None))
+    )
     promotion_task = asyncio.create_task(
         promotion_ageing_module.run_every(
             app.state.promotion_sweep,
@@ -1799,6 +1806,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         schedule_task.cancel()
         monitoring_task.cancel()
         promotion_task.cancel()
+        end_handling_task.cancel()
         # The job loop and the feed, under one deadline, before the stores they read are closed.
         await stop_background(job_loop_task, job_loop_stop, index_feed)
         await investigations.close()
@@ -5210,6 +5218,7 @@ def get_boards(
         cap_breach=_cap_breach,
         case_types=getattr(request.app.state, "link_types", None),
         deployment_ceiling=_deployment_ceiling(request),
+        analytics=getattr(request.app.state, "analytics", None),
     )
 
 
@@ -5431,7 +5440,13 @@ async def edit_drawn_item(
     """The author edits their own item; a marking is never lowered (decision 5). An item waiting
     for review raises its promotion's marking with its own (ADR-143 Amendment 5 decision 6a)."""
     _graded_in_the_deployments_scheme(body.grading, grading)
-    made = await boards.edit(investigation.id, item_id, body, principal)
+    not_recorded: EndHandlingNotRecorded | None = None
+    try:
+        made = await boards.edit(investigation.id, item_id, body, principal)
+    except EndHandlingNotRecorded as refused:
+        # ADR-010 Amendment 3 decision 7: the item is written; only its events' marking waits. The
+        # rest of the edit (the promotion's marking, the audit) is done, then the reader is told.
+        not_recorded, made = refused, None  # type: ignore[assignment]
     if body.marking is not None:
         # `PromotionsDep` is declared below this route: the store is reached directly, as
         # `Promotions.item_marked` does (FastAPI drops a dependency it cannot resolve here).
@@ -5440,6 +5455,8 @@ async def edit_drawn_item(
         )
     await _audit_board(audit, principal, "edit_drawn_item", investigation.id, item_id=item_id,
                        changed=sorted(body.model_dump(exclude_none=True)))  # fmt: skip
+    if not_recorded is not None:
+        raise HTTPException(status_code=503, detail=str(not_recorded))
     return made
 
 

@@ -131,5 +131,6 @@ def test_a_request_that_cannot_be_recorded_fails_in_words(analytics: SimpleNames
 def test_the_conduit_starts_the_loop() -> None:
     """The loop is a task of the Conduit's lifespan, cancelled at shutdown with the others."""
     source = (Path(__file__).resolve().parents[4] / "OspreyFlow_Core/services/api/app.py").read_text(encoding="utf-8")
-    assert "asyncio.create_task(end_handling.run_every(" in source
+    flat = " ".join(source.split())
+    assert "end_handling_task = asyncio.create_task( end_handling.run_every(" in flat
     assert "end_handling_task.cancel()" in source
