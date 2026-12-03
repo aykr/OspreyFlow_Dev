@@ -41,6 +41,8 @@ export interface EventRecord {
   properties?: Properties;
   investigation_scope: InvestigationScope;
   handling: Handling;
+  source_handling?: Handling | null;
+  target_handling?: Handling | null;
   load_id?: LoadId;
   [k: string]: unknown;
 }
