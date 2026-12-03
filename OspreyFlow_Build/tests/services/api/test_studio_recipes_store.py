@@ -661,7 +661,7 @@ async def test_update_pipeline_rejects_once_the_recipe_is_no_longer_a_draft(
     await store.publish(
         made.recipe_id,
         AUTHOR,
-        ontology_version=17,
+        ontology_version=18,
         pack_versions={},
         git_path="recipes/p.yaml",
         schedule_cron=None,

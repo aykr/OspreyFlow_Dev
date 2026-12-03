@@ -7,6 +7,7 @@ Amendments 25 to 27 and 30 to 32; Brief 2 sections 5, 7 and 8).
     python -m scripts.seed_pid --reset-live --case-name ... [--show-ids]   # the rehearsal reset
     python -m scripts.seed_pid --check --case-name ...       # the demo numbers, loading nothing
     python -m scripts.seed_pid --release-batch-2             # chapter 9's files (Conduit stays up)
+    python -m scripts.seed_pid --release-chapter-12          # chapter 12's files (Conduit stays up)
     python -m scripts.seed_pid --publish-reports-fallback    # chapter 4 fallback: publishes, loads
                                                              # nothing (Conduit stays up)
 
@@ -159,7 +160,7 @@ from services.ingest.recipe_rules import RecipeRuleError
 
 from adapters.graph_arcadedb.adapter import GraphArcadeDBAdapter
 from adapters.graph_arcadedb.client import ArcadeDBClient, ArcadeDBConfig
-from demo_fixtures import pid_files, pid_monitoring, pid_plan, pid_writes
+from demo_fixtures import pid_chapter12, pid_files, pid_monitoring, pid_plan, pid_writes
 from demo_fixtures.datasets import PID
 from demo_fixtures.pid_files import SEED_ORDER, SeedStage, seed_stages
 from ontology.handling import HandlingScheme, load_uk_le_scheme
@@ -513,6 +514,15 @@ CHAPTER_9_FILES: tuple[str, ...] = (
     pid_files.BATCH_2,
     *(stage.file for stage in pid_monitoring.MONITORING_STAGES),
 )
+#: Chapter 12's files (R38), in the order the engineer loads them: the cameras, the vehicles, the
+#: reads. Released by their own step, after chapter 11.
+CHAPTER_12_FILES: tuple[str, ...] = pid_chapter12.CHAPTER_12_FILES
+
+
+def later_stages() -> tuple[Any, ...]:
+    """The loads the seed's own order does not run, whose pipelines it enters all the same: chapter
+    9's two monitoring batches, then chapter 12's three files."""
+    return (*pid_monitoring.MONITORING_STAGES, *pid_chapter12.STAGES)
 
 
 def _release_one(root: Path, file: str) -> str:
@@ -590,6 +600,55 @@ async def set_chapter_9_watches(
     return said
 
 
+#: What the three chapter-12 watches say while they wait (R38).
+CHAPTER_12_PAUSED = "waiting for its chapter 12 step: resume it on the Studio's Runs tab"
+
+
+def chapter_12_recipe_ids() -> list[str]:
+    """Chapter 12's three recipes, in its order: each reads only its own file."""
+    return [recipe_id_of(stage.recipe) for stage in pid_chapter12.STAGES]
+
+
+def chapter_12_watches() -> list[tuple[str, str]]:
+    """Each chapter-12 pipeline and the one file its folder watch takes, in chapter 12's order."""
+    return [(recipe_id_of(stage.recipe), stage.file) for stage in pid_chapter12.STAGES]
+
+
+async def set_chapter_12_watches(
+    store: _Schedules, principal: Principal, *, case_id: str, now: datetime
+) -> list[str]:
+    """Chapter 12 loads as chapter 9 does (R38; ADR-140 Amendment 3): each pipeline watches the
+    listed folder for its own file, owned by `principal` (the demo engineer), in the case, and
+    starts paused, so nothing loads before chapter 12, after every figure chapters 10 and 11 quote.
+    Set before any release, so every release is the watch's."""
+    said: list[str] = []
+    for recipe_id, file in chapter_12_watches():
+        await store.update_schedule(
+            recipe_id,
+            principal,
+            schedule_cron=None,
+            schedule_watch=file,
+            now=now,
+            schedule_case=case_id,
+        )
+        await store.set_paused(recipe_id, paused=True, reason=CHAPTER_12_PAUSED)
+        said.append(f"watch set on {file}, paused until its chapter 12 step")
+    return said
+
+
+def release_chapter_12(root: Path) -> str:
+    """Chapter 12: copies the cameras, the vehicles and the reads from `incoming/` into the listed
+    folder, in that order. A file copy only, so the Conduit stays up. Refuses, before copying
+    anything, when the seed has not written one."""
+    for file in CHAPTER_12_FILES:
+        if not (incoming_folder(root) / file).is_file():
+            raise SeedRefusal(
+                f"{file} is not at {incoming_folder(root) / file}: seed the dataset first "
+                "(`ospreyflow demo add prison-intelligence`)"
+            )
+    return "\n".join(_release_one(root, file) for file in CHAPTER_12_FILES)
+
+
 def release_batch_2(root: Path) -> str:
     """Chapter 9: copies batch 2, and the two monitoring batches after it (ADR-127 Amendment 41),
     from `incoming/` into the listed folder. A file copy only, so the Conduit stays up. Refuses,
@@ -634,7 +693,7 @@ async def enter_recipes(
     committed nor published. Answers each recipe's row by its id."""
     rows: dict[str, Any] = {}
     reports_file = reports_recipe_file()
-    for stage in (*SEED_ORDER, *pid_monitoring.MONITORING_STAGES):
+    for stage in (*SEED_ORDER, *later_stages()):
         recipe = _recipe(stage.recipe)
         if recipe.id in rows:
             continue
@@ -1796,7 +1855,10 @@ def choose_reset(records: Sequence[LoadRecord]) -> list[LoadRecord]:
     incident-to-report recipe, of the reports recipe and of the two monitoring recipes (ADR-127
     Amendment 41), and of the seized-phone recipe only where its source is batch 2 under the
     dataset's folder (listed, or still under `incoming/`)."""
-    wanted = {incidents_recipe_id(), reports_recipe_id(), *monitoring_recipe_ids()}
+    wanted = {
+        incidents_recipe_id(), reports_recipe_id(), *monitoring_recipe_ids(),
+        *chapter_12_recipe_ids(),
+    }  # fmt: skip
     return sorted(
         (r for r in records if r.recipe_id in wanted or is_batch_2(r)),
         key=lambda r: r.load_id,
@@ -1933,7 +1995,13 @@ async def reset_live(
     files."""
     found = await ledger.unreverted_loads(
         case_id,
-        [incidents_recipe_id(), reports_recipe_id(), comms_recipe_id(), *monitoring_recipe_ids()],
+        [
+            incidents_recipe_id(),
+            reports_recipe_id(),
+            comms_recipe_id(),
+            *monitoring_recipe_ids(),
+            *chapter_12_recipe_ids(),
+        ],  # fmt: skip
     )
     chosen = choose_reset(found)
     done: list[str] = []
@@ -1983,19 +2051,24 @@ async def reset_live(
         # ADR-140 Amendment 3: each watch set again, paused, before a kept release is written
         # again below, so the next rehearsal's watch takes it as a file that arrived after it.
         await set_watches()
-        say("set chapter 9's three watches again, paused")
+        say("set the watches of chapters 9 and 12 again, paused")
     listed = listed_folder(root)
     keep = {stage.file for stage in SEED_ORDER if stage.file not in CHAPTER_9_FILES}
+    released = {
+        **dict.fromkeys(CHAPTER_9_FILES, "chapter 9"),
+        **dict.fromkeys(CHAPTER_12_FILES, "chapter 12"),
+    }
     if listed.is_dir():
         for path in sorted(listed.iterdir()):
             if not path.is_file() or path.name in keep:
                 continue
-            if path.name in CHAPTER_9_FILES and _is_released_copy(root, path.name):
+            if path.name in released and _is_released_copy(root, path.name):
                 # Amendment 45: chapter 9's release stands, so its loads are ready again. Written
                 # again (ADR-140 Amendment 3): a watch takes a file once, by its name, size and
                 # modification time, and only one that arrived after the watch was set.
                 _place(incoming_folder(root) / path.name, path)
-                say(f"kept {path.name} (chapter 9's release, written again for its watch)")
+                chapter = released[path.name]
+                say(f"kept {path.name} ({chapter}'s release, written again for its watch)")
                 continue
             path.unlink()
             say(f"removed {path.name} from the listed folder")
@@ -2241,6 +2314,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         ),
     )
     modes.add_argument(
+        "--release-chapter-12",
+        action="store_true",
+        help="Chapter 12: list the cameras, the vehicles and the reads (Conduit stays up).",
+    )
+    modes.add_argument(
         "--publish-reports-fallback",
         action="store_true",
         help=(
@@ -2253,6 +2331,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "reset" if args.reset_live
         else "check" if args.check
         else "release" if args.release_batch_2
+        else "release12" if args.release_chapter_12
         else "fallback" if args.publish_reports_fallback
         else "seed"
     )  # fmt: skip
@@ -2457,9 +2536,11 @@ async def _seed_into(
         return moment, await run_demo_checks(resources.graph, principal, plan, moment)
 
     async def watches(principal: Principal) -> None:
-        for line in await set_chapter_9_watches(
-            store, principal, case_id=case_id, now=datetime.now(UTC)
-        ):
+        now = datetime.now(UTC)
+        for line in [
+            *await set_chapter_9_watches(store, principal, case_id=case_id, now=now),
+            *await set_chapter_12_watches(store, principal, case_id=case_id, now=now),
+        ]:
             print(f"  {line}")
 
     _, results, summary, (moment, numbers) = await seed_all(
@@ -2638,7 +2719,9 @@ async def _reset(args: argparse.Namespace, root: Path) -> int:
 
 
 async def _set_watches_quietly(store: _Schedules, principal: Principal, case_id: str) -> None:
-    await set_chapter_9_watches(store, principal, case_id=case_id, now=datetime.now(UTC))
+    now = datetime.now(UTC)
+    await set_chapter_9_watches(store, principal, case_id=case_id, now=now)
+    await set_chapter_12_watches(store, principal, case_id=case_id, now=now)
 
 
 async def _fallback(args: argparse.Namespace, root: Path) -> int:
@@ -2677,6 +2760,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.mode == "release":
             require_resolution_off()
             print(release_batch_2(root))
+            return 0
+        if args.mode == "release12":
+            require_resolution_off()
+            print(release_chapter_12(root))
             return 0
         if args.mode == "reset":
             return asyncio.run(_reset(args, root))

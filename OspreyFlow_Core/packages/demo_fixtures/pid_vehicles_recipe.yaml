@@ -1,0 +1,90 @@
+# The Prison Intelligence Dataset, chapter 12 (the owner's rulings R35, R36 and R38 of 3 December 2026):
+# the vehicles, one row per vehicle, from a keeper register. Each vehicle is found or made by its plate
+# (`vrm`), with its colour and body. Where the register names a keeper, the person is found or made by
+# National Insurance number (the pickup's keeper is already in the case, from his report), and
+# `KEEPER_OF` links them; where it gives the keeper's phone, the number is found or made by its
+# normalised form (the van keeper's is a number the PIN calls already hold) and `USES` links them.
+# `vrm`, `colour`, `body_type` and `KEEPER_OF` are core ontology version 18's (R48). Every row is marked
+# PUBLIC (R49); a person it finds keeps the marking their own load gave them. Run after the cameras.
+id: pid-vehicles
+version: 1
+label: "Vehicles and their keepers (keeper register). One row per vehicle."
+connector:
+  profile: generic-csv
+ontology_version: 18
+pack_versions: {}
+
+defaults:
+  legal_basis: Synthetic demonstration data
+  provenance: {state: asserted}
+  handling:
+    classification: PUBLIC
+    handling_code: P
+    originator: fenwick-moor-security
+    owning_unit: fenwick-moor-security
+  units: [fenwick-moor-security, regional-intel-unit]
+  handling_columns:
+    classification: classification
+    handling_code: handling_code
+    action_code: action_code
+    sanitisation_code: sanitisation_code
+    originator: originator
+    owning_unit: owning_unit
+
+deduplicate:
+  key:
+    - {field: vrm}
+
+row_template:
+  entities:
+    - ref: vehicle
+      pole_class: object
+      type: Vehicle
+      match_on: vrm
+      on_match: reference
+      properties:
+        vrm: {field: vrm}
+        colour: {field: colour}
+        body_type: {field: body_type}
+      handling: &marking
+        classification: {field: classification}
+        handling_code: {field: handling_code}
+        action_code: {field: action_code}
+        sanitisation_code: {field: sanitisation_code}
+        originator: {field: originator}
+        owning_unit: {field: owning_unit}
+    - ref: keeper
+      pole_class: person
+      type: Person
+      match_on: nino
+      on_match: reference
+      when: {field: keeper_nino, is: not_null}
+      properties:
+        nino: {field: keeper_nino}
+        family_name: {field: keeper_family_name}
+        given_names: {field: keeper_given_names, optional: true}
+        date_of_birth: {field: keeper_date_of_birth, optional: true}
+      handling: *marking
+    - ref: number
+      pole_class: object
+      type: Endpoint
+      match_on: value_normalised
+      on_match: reference
+      when: {field: keeper_phone, is: not_null}
+      properties:
+        value_raw: {field: keeper_phone}
+        value_normalised: {field: keeper_phone, transform: msisdn}
+        e164: {field: keeper_phone, transform: msisdn}
+        endpoint_kind: {literal: msisdn}
+      handling: *marking
+  edges:
+    - type: KEEPER_OF
+      from: keeper
+      to: vehicle
+      when: {field: keeper_nino, is: not_null}
+      handling: *marking
+    - type: USES
+      from: keeper
+      to: number
+      when: {field: keeper_phone, is: not_null}
+      handling: *marking

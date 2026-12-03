@@ -17,7 +17,7 @@ version: 1
 label: "Visit bookings. One row per booking: the visitor, the prisoner, when, and the contact number given."
 connector:
   profile: generic-csv
-ontology_version: 17
+ontology_version: 18
 pack_versions: {}
 
 defaults:

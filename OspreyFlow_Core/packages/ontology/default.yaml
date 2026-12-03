@@ -114,7 +114,15 @@
 # by it (`match_on: message_id, on_match: reference`). It was not, the store found nothing for the
 # PID report incidents' lookup, and the engine made an empty report for every row. Every recipe
 # fixture pinned to 16 is bumped to 17 alongside this.
-version: 17
+#
+# v18 (the owner's ruling R48 of 3 December 2026, for the prison demo's chapter 12): a `Vehicle` is
+# found by its plate (`vrm`, an identifier, indexed) and carries its colour and body type; a
+# `Location` may say it is a camera and of which kind (`camera_kind`, R34); `PRESENT_AT` may carry
+# the position it was seen at (`lat`, `lon`), as an event takes its position from its link; and
+# `KEEPER_OF` runs from a person to the vehicle they keep. Additions only, all optional, so nothing
+# loaded before is refused. Every recipe fixture pinned to 17 is bumped to 18 alongside this, and a
+# published recipe is flagged once to be reopened and published again.
+version: 18
 entity_types:
   - name: Person
     pole_class: person
@@ -172,6 +180,8 @@ entity_types:
       # v7: a gazetteer place name — optional, since a site-grid cell or
       # an administrative boundary has none.
       - {name: name, type: string, indexed: true}
+      # v18 (R34): a camera is a place; this says so, and of which kind (number plate, perimeter).
+      - {name: camera_kind, type: string, indexed: true}
 
   - name: Organisation
     pole_class: organisation
@@ -228,6 +238,12 @@ entity_types:
     channel: jade
     shape: triangle
     icon: vehicle
+    # v18: found by its registration mark.
+    identifiers: [vrm]
+    properties:
+      - {name: vrm, type: string, indexed: true}
+      - {name: colour, type: string}
+      - {name: body_type, type: string}
 
   - name: Asset
     pole_class: object
@@ -260,7 +276,18 @@ edge_types:
   - {name: USES,              from: [Person, Organisation], to: [Endpoint, Device], directed: true, basis: direct}
   # v16, ADR-109 phase F: a customer to the document that verifies them.
   - {name: VERIFIED_BY,       from: [Person, Organisation], to: [Document], directed: true, basis: direct}
-  - {name: PRESENT_AT,        from: [Person, Device, Vehicle], to: [Location], directed: true, temporal: true, basis: direct}
+  # v18: where it was seen, as an event takes its position from its link (a number-plate read).
+  - name: PRESENT_AT
+    from: [Person, Device, Vehicle]
+    to: [Location]
+    directed: true
+    temporal: true
+    basis: direct
+    properties:
+      - {name: lat, type: float}
+      - {name: lon, type: float}
+  # v18: the keeper of a vehicle, as a keeper register records it.
+  - {name: KEEPER_OF,         from: [Person], to: [Vehicle], directed: true, basis: direct}
   - {name: MENTIONED_IN,      from: ["*"], to: [Document], directed: true, basis: direct}
   # v15, ADR-109: an alert to what it concerns. A rule's finding, so Probabilistic; a system link,
   # so never offered to an analyst to draw.
