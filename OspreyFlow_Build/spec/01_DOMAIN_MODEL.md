@@ -2384,6 +2384,13 @@ reached through a read the reader may see, is security fix A1's (SE9m), whose en
 go through. Tests: `tests/conformance/analytics_port/test_suite_proximity.py` and
 `test_route_proximity.py`, over both adapters.
 
+**Off until A1 lands** (the owner's ruling R47, 3 December 2026). Until then both routes answer
+501 `ProximityNotAvailableBody` (`{"error": "not_available_yet"}`) to every reader holding
+`investigate`, the same whatever is asked, before the body, the case or any store is read; the
+page says the reads are not available yet. A1 turns them on (`services/api/app.py`
+`PROXIMITY_READS_ON`) in the change that lands it, with both routes in its tests. Test:
+`tests/services/api/test_proximity_until_a1.py`.
+
 ```python
 class BaselineRequest(BaseModel):
     filter: EventFilter
