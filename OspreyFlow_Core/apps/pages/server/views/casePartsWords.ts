@@ -76,6 +76,9 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
       { path: "/packs", text: "Packs", hint: "Collections of findings to share." },
       { path: "/reports/published", text: "Published packs", hint: "Packs that have been published." },
       { path: "/reports/data-feeds", text: "Data feeds", hint: "The data that feeds this case, and when it last arrived." },
+      // Batch 4's page (the owner's ruling of 1 December 2026), met at batches 1 and 4's landing (batch 4's review, W6). Like
+      // the other Reports pages it takes the case for its navigation, and says the right it is refused for (REQ-044).
+      { path: "/reports/dashboards", text: "Dashboards", hint: "The dashboards you may open, drawn on the page." },
     ],
   },
   {
