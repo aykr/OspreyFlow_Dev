@@ -151,6 +151,10 @@ test.describe("the case map with scripts", () => {
         "button: 3D",
         "button: Fit to the places",
         `canvas: ${MAP}`,
+        // Batch 7 (piece 3): the panel beside the map, its layer switches (Places, Buildings, Names: this view has no links, shapes or heat).
+        "input: ",
+        "input: ",
+        "input: ",
         // Batch 7 (piece 4): drawing a boundary on the map, a grey button in the map region after the map; its other controls show only
         // while drawing (case-map-draw.spec.ts).
         "button: Draw on the map",
