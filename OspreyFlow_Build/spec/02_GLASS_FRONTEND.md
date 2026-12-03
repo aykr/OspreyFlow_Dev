@@ -2173,8 +2173,8 @@ a key on the map to its first move (`data-key-lag-ms`). A browser with no WebGL 
 With scripts off, or beside the map, the page lists every place and every link of the view in tables (a link with an end that has no
 map position is listed and says so, never dropped), with a link to the view's Matrix. Proved by `apps/pages/test/batch7/` (the basemap's
 and the layers' cases), `apps/pages/test/govuk/case-map-graph.test.ts` and `keyboard/case-map-camera.spec.ts` (Scenario MP's rows
-MP77 to MP91, rewritten by batch 7). `@sigma/layer-maplibre` stays pinned in `apps/pages` and allowed for the `map` folder (MP83,
-MP84), though the case map no longer imports it.
+MP77 to MP91, rewritten by batch 7). The `map` folder's bundle allows `maplibre-gl` alone now, since the module imports nothing else
+(MP83); `@sigma/layer-maplibre` stays pinned in `apps/pages`'s dependencies and held by I20's check (MP84), unused.
 
 The bundled basemap and its overlays (the heat layer, a trail, a boundary) take their colours from
 the themed palette (ADR-070) and are drawn again when the theme changes: land the raised surface,

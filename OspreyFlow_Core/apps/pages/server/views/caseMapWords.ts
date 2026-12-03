@@ -75,6 +75,8 @@ export const CASE_MAP_WORDS = {
   toMap: "Back to the map",
   toCase: "Back to this case",
   back: "Back to Home",
+  // Batch 7 (batch 6's review W5): the saved view's page links to its map with these words.
+  fromView: "See this view's places on a map",
 } as const;
 
 /**

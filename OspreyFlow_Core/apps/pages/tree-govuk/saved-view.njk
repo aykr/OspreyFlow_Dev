@@ -119,6 +119,8 @@
 </form>
 </section>
 {% endfor %}{% endif %}
+{#- 0.7.5 batch 7 (batch 6's review W5): the way to this view's places on a map. -#}
+<p><a href="{{ view.toMap }}">{{ view.toMapWords }}</a></p>
 <p><a href="{{ view.toCase }}">{{ words.toCase }}</a></p>
 <p><a href="/">{{ words.back }}</a></p>
 {% elif view.kind == "too-large" %}
