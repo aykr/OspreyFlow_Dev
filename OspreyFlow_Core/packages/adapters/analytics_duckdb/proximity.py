@@ -42,6 +42,15 @@ from schemas.analytics import (
 MAX_INCIDENTS = 10_000
 #: The most reads one answer works through: the demo's two months hold 20,000 to 30,000 in all.
 MAX_SIGHTINGS = 200_000
+#: The most pairs "seen together" works through, counted before one is built.
+MAX_PAIRS = 100_000
+
+#: What would answer each refusal (rule 2: options that resolve it, and only those). Seen together
+#: has no boundary and no incidents; a smaller tolerance answers too many pairs.
+NEAR_INCIDENTS_OPTIONS = ("narrow_the_window", "choose_fewer_incidents")
+NEAR_SIGHTINGS_OPTIONS = ("narrow_the_window", "draw_a_smaller_boundary", "choose_fewer_incidents")
+TOGETHER_SIGHTINGS_OPTIONS = ("narrow_the_window",)
+TOGETHER_PAIRS_OPTIONS = ("narrow_the_window", "choose_a_smaller_tolerance")
 
 
 @dataclass(frozen=True)
@@ -60,12 +69,12 @@ class Read:
     lon: float
 
 
-def refuse_past(cap_kind: str, would_be: int) -> None:
-    """Raises `ProximityLimitExceeded` when `would_be` is past the bound for `cap_kind`. The
-    bound is read at the call, so a test can lower it."""
-    cap = MAX_INCIDENTS if cap_kind == "incidents" else MAX_SIGHTINGS
+def refuse_past(cap_kind: str, would_be: int, options: Sequence[str]) -> None:
+    """Raises `ProximityLimitExceeded`, offering `options`, when `would_be` is past the bound for
+    `cap_kind`. The bound is read at the call, so a test can lower it."""
+    cap = {"incidents": MAX_INCIDENTS, "sightings": MAX_SIGHTINGS, "pairs": MAX_PAIRS}[cap_kind]
     if would_be > cap:
-        raise ProximityLimitExceeded(cap_kind, cap, would_be)
+        raise ProximityLimitExceeded(cap_kind, cap, would_be, options)
 
 
 def read_bounds(
@@ -93,8 +102,11 @@ def read_bounds(
 
 def _on_segment(lat: float, lon: float, a: BoundaryCorner, b: BoundaryCorner) -> bool:
     """The point on the segment from `a` to `b`: collinear with it, within rounding, and between
-    its ends (as the ClickHouse adapter's `_on_ring`)."""
+    its ends (as the ClickHouse adapter's `_on_ring`). A segment of no length (a corner repeated)
+    is no edge: every point would be "on" it."""
     dx, dy = b.lon - a.lon, b.lat - a.lat
+    if dx == 0 and dy == 0:
+        return False
     cross = dx * (lat - a.lat) - dy * (lon - a.lon)
     length2 = dx * dx + dy * dy
     dot = (lon - a.lon) * dx + (lat - a.lat) * dy
@@ -158,6 +170,7 @@ def near(
             matches=sorted(found, key=lambda m: (m.incident_at, m.incident_event_id)),
         )
         for subject, found in matches.items()
+        if len(found) >= req.min_incidents
     ]
     subjects.sort(key=lambda s: (-s.incidents, -s.days, s.node_id))
     return NearIncidentsResult(
@@ -179,14 +192,21 @@ def together(req: SeenTogetherRequest, reads: Sequence[Read]) -> SeenTogetherRes
             seconds[read.place].append(read)
     for found in seconds.values():
         found.sort(key=lambda r: (r.at, r.lat, r.lon))
-    pairs: list[TogetherSighting] = []
+    times = {place: [r.at for r in found] for place, found in seconds.items()}
+    spans: list[tuple[Read, int, int]] = []
     for read in reads:
-        if read.subject != first_id:
+        if read.subject != first_id or read.place not in times:
             continue
-        there = seconds.get(read.place, [])
-        times = [r.at for r in there]
-        lo = bisect.bisect_left(times, read.at - tolerance)
-        hi = bisect.bisect_right(times, read.at + tolerance)
+        when = times[read.place]
+        lo = bisect.bisect_left(when, read.at - tolerance)
+        hi = bisect.bisect_right(when, read.at + tolerance)
+        if hi > lo:
+            spans.append((read, lo, hi))
+    # Counted before any pair is built, so the bound holds memory too, not only the answer.
+    refuse_past("pairs", sum(hi - lo for _, lo, hi in spans), TOGETHER_PAIRS_OPTIONS)
+    pairs: list[TogetherSighting] = []
+    for read, lo, hi in spans:
+        there = seconds[read.place]
         pairs.extend(
             TogetherSighting(first_at=read.at, second_at=other.at, lat=read.lat, lon=read.lon)
             for other in there[lo:hi]

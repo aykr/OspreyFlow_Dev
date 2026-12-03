@@ -61,9 +61,11 @@ class ProximityLimitExceeded(Exception):
     more reads, than one answer works through. Refused, never cut. `would_be` counts only what the
     reader may see, so the refusal discloses nothing."""
 
-    def __init__(self, cap_kind: str, cap: int, would_be: int) -> None:
+    def __init__(self, cap_kind: str, cap: int, would_be: int, options: Sequence[str] = ()) -> None:
         super().__init__(f"the question would read {would_be} {cap_kind}; the bound is {cap}")
         self.cap_kind, self.cap, self.would_be = cap_kind, cap, would_be
+        #: What would answer it instead, as `ProximityLimitExceededBody.options` names them.
+        self.options = list(options)
 
 
 #: What a field name may be, said whenever one is refused: the rule, never what was sent (spec 08's

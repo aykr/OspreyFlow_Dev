@@ -493,8 +493,29 @@ class NearIncidentsRequest(BaseModel):
     sightings: EventFilter
     boundary: list[BoundaryCorner] = Field(min_length=3, max_length=MAX_BOUNDARY_CORNERS)
     tolerance_minutes: int = _tolerance()
+    #: Only subjects near at least this many incidents ("more than once" is 2), asked of the store
+    #: so the page never filters (the owner's ruling of 27 November 2026). `total` counts these.
+    min_incidents: int = Field(default=1, ge=1)
     offset: int = Field(default=0, ge=0)
     limit: int = Field(default=50, ge=1, le=200)
+
+    @field_validator("boundary")
+    @classmethod
+    def _the_shape_drawn(cls, corners: list[BoundaryCorner]) -> list[BoundaryCorner]:
+        """A closed boundary (the first corner again at the end) and a repeated corner (a double
+        press) are each dropped: a corner repeated is no edge. Three different corners must remain,
+        and the shape may not cross the 180th meridian, which a flat map of degrees cannot draw."""
+        shape: list[BoundaryCorner] = []
+        for corner in corners:
+            if not shape or corner != shape[-1]:
+                shape.append(corner)
+        while len(shape) > 1 and shape[-1] == shape[0]:
+            shape.pop()
+        if len(shape) < 3:
+            raise ValueError("a boundary needs at least three different corners")
+        if max(c.lon for c in shape) - min(c.lon for c in shape) > 180:
+            raise ValueError("a boundary may not cross the 180th meridian")
+        return shape
 
     @model_validator(mode="after")
     def _one_case(self) -> NearIncidentsRequest:
@@ -584,12 +605,12 @@ class SeenTogetherResult(BaseModel):
     together: list[TogetherSighting] = Field(default_factory=list)
 
 
-ProximityOption = Literal["narrow_the_window", "draw_a_smaller_boundary", "choose_fewer_incidents"]
-_PROXIMITY_OPTIONS: tuple[ProximityOption, ...] = (
+ProximityOption = Literal[
     "narrow_the_window",
     "draw_a_smaller_boundary",
     "choose_fewer_incidents",
-)
+    "choose_a_smaller_tolerance",
+]
 
 
 class ProximityLimitExceededBody(BaseModel):
@@ -597,10 +618,12 @@ class ProximityLimitExceededBody(BaseModel):
     reader may see, and what to do instead. Never a part answer."""
 
     error: Literal["limit_exceeded"] = "limit_exceeded"
-    cap_kind: Literal["incidents", "sightings"]
+    cap_kind: Literal["incidents", "sightings", "pairs"]
     cap: int
     would_be: int
-    options: list[ProximityOption] = Field(default_factory=lambda: list(_PROXIMITY_OPTIONS))
+    #: Only what would answer this refusal: it depends on the question and on what was past its
+    #: bound (seen together has no boundary and no incidents).
+    options: list[ProximityOption]
 
 
 ALL_MODELS: tuple[type[BaseModel], ...] = (

@@ -20826,7 +20826,12 @@ async def _trend_limit(request: Request, exc: TrendLimitExceeded) -> JSONRespons
 async def _proximity_limit(request: Request, exc: ProximityLimitExceeded) -> JSONResponse:
     """A "who was near" or "seen together" question past its bound (rule 2): refused whole, with
     the counts the reader may see and what to do, never a part answer."""
-    body = ProximityLimitExceededBody(cap_kind=exc.cap_kind, cap=exc.cap, would_be=exc.would_be)  # type: ignore[arg-type]
+    body = ProximityLimitExceededBody(
+        cap_kind=exc.cap_kind,  # type: ignore[arg-type]
+        cap=exc.cap,
+        would_be=exc.would_be,
+        options=exc.options,  # type: ignore[arg-type]
+    )
     return JSONResponse(status_code=409, content=body.model_dump())
 
 

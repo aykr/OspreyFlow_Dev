@@ -22,6 +22,7 @@ export type Boundary = [BoundaryCorner, BoundaryCorner, BoundaryCorner, ...Bound
 export type Lat = number;
 export type Lon = number;
 export type ToleranceMinutes = number;
+export type MinIncidents = number;
 export type Offset = number;
 export type Limit = number;
 
@@ -41,6 +42,7 @@ export interface NearIncidentsRequest {
   sightings: EventFilter;
   boundary: Boundary;
   tolerance_minutes?: ToleranceMinutes;
+  min_incidents?: MinIncidents;
   offset?: Offset;
   limit?: Limit;
   [k: string]: unknown;

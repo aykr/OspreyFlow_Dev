@@ -507,7 +507,7 @@ async def test_seen_together_past_the_bound_is_refused(
     assert (await _ask_together(factory, [*events, hidden])).total == 1
 
 
-# --- found in the lane's review, 3 December 2026 ---------------------------------------------------
+# --- found in the lane's review, 3 December 2026 ------------------------------------------------
 
 
 async def test_a_closed_boundary_leaves_out_the_notch_as_the_open_one_does(

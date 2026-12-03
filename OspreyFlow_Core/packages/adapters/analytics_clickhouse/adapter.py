@@ -591,7 +591,9 @@ class AnalyticsClickHouseAdapter:
         self, req: NearIncidentsRequest, principal: Principal
     ) -> NearIncidentsResult:
         found = self._predicate(req.incidents, principal)
-        proximity.refuse_past("incidents", await self._count(found))
+        proximity.refuse_past(
+            "incidents", await self._count(found), proximity.NEAR_INCIDENTS_OPTIONS
+        )
         incidents = [
             proximity.Incident(event_id=e, node_id=n, at=_time(t))
             for e, n, t in await self._ch.rows(
@@ -604,18 +606,26 @@ class AnalyticsClickHouseAdapter:
         bounds, bound_params = proximity.read_bounds(req, incidents)
         reads = self._predicate(req.sightings, principal)
         reads = SqlPredicate(f"({reads.where}) AND {bounds}", [*reads.params, *bound_params])
-        proximity.refuse_past("sightings", await self._count(reads))
+        proximity.refuse_past(
+            "sightings", await self._count(reads), proximity.NEAR_SIGHTINGS_OPTIONS
+        )
         return proximity.near(req, incidents, await self._reads(reads))
 
     async def seen_together(
         self, req: SeenTogetherRequest, principal: Principal
     ) -> SeenTogetherResult:
-        reads = self._predicate(req.sightings, principal)
+        # The subjects go in as the filter's own `node_ids`, as every analytics read names a node,
+        # so security fix A1's check on a named node reaches this read too; the reads are then
+        # narrowed to those whose source end is a subject.
+        named = req.sightings.model_copy(update={"node_ids": list(req.subjects)})
+        reads = self._predicate(named, principal)
         reads = SqlPredicate(
             f"({reads.where}) AND source_id IN (?, ?) AND lat IS NOT NULL AND lon IS NOT NULL",
             [*reads.params, *req.subjects],
         )
-        proximity.refuse_past("sightings", await self._count(reads))
+        proximity.refuse_past(
+            "sightings", await self._count(reads), proximity.TOGETHER_SIGHTINGS_OPTIONS
+        )
         return proximity.together(req, await self._reads(reads))
 
     async def _reads(self, predicate: SqlPredicate) -> list[proximity.Read]:
