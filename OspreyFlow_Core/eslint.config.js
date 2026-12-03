@@ -45,11 +45,13 @@ export default [
     ],
   },
   {
-    // Plain Node scripts. (The React workspace's `compute-tier1/harness.mjs` was here until 0.7.5 slice D3 deleted the workspace.)
+    // Plain Node scripts. ComputePort Tier 1's Node script moved with 0.7.5 slice D3 from the deleted workspace to
+    // `apps/pages/compute-tier1/` and is still one; D3 dropped its entry here instead of moving it.
     files: [
       "scripts/**/*.mjs",
       "tools/**/*.mjs", // the Build folder's checks, linted from there (ADR-054)
       "apps/pages/scripts/**/*.mjs",
+      "apps/pages/compute-tier1/**/*.mjs",
     ],
     languageOptions: {
       globals: { process: "readonly", console: "readonly" },
