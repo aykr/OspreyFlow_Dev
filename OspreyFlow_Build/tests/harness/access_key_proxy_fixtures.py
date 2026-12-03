@@ -152,7 +152,9 @@ def write_caddyfile(folder: Path, port: int, plain: int, stand_in: int, *, ask: 
     config = OspreyConfig.model_validate({
         "profile": "small",
         "network": {"public_origin": f"https://{HOST}", "access_key": ask,
-                    "tls": {"certificate": str(cert), "key": str(key)}},
+                    # The certificate is self-signed, so it is its own root: named as `ca`, which the page
+                    # service needs to trust the identity name (0.7.5 P3, `page_addresses._needs_ca`).
+                    "tls": {"certificate": str(cert), "key": str(key), "ca": str(cert)}},
         "reporting": {"superset": True},
     })  # fmt: skip
     text = render_caddyfile(config, doors=False)
