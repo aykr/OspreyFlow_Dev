@@ -222,3 +222,53 @@ def test_only_a_package_row_is_exempt_from_naming_something_in_the_code(
     assert any(
         "P1" in v and "names something no code names" in v for v in found
     ), found
+
+
+# --- a Python package row (R53 on RE2, the owner through the conductor, 3 December 2026): `google-re2`, held to the pin
+# `OspreyFlow_Core/pyproject.toml` writes, `"google-re2==<version>"`, the shape a TOML manifest's dependency list holds
+
+
+def test_the_real_register_has_the_google_re2_package_row(real_rows: list[dict[str, Any]]) -> None:
+    row = next(r for r in real_rows if r["id"] == "P2")
+    assert (row["kind"], row["name"], row["licence"], row["test"], row["named_in"]) == (
+        "package", "google-re2", "BSD-3-Clause", "osi-software", ["pyproject.toml"],
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("what", "change", "says"),
+    [
+        (
+            "a version pyproject.toml does not pin",
+            lambda r: r.update(pin="google-re2 1.1.20240702"),
+            "pin differs — pyproject.toml does not pin 'google-re2' at '1.1.20240702'",
+        ),
+        (
+            "another name than pyproject.toml's",
+            lambda r: r.update(name="google-re3"),
+            "does not pin 'google-re3' at",
+        ),
+    ],
+)
+def test_a_python_package_row_is_held_to_its_pyproject_pin(
+    real_rows: list[dict[str, Any]],
+    named: list[reg.Named],
+    what: str,
+    change: Callable[[dict[str, Any]], None],
+    says: str,
+) -> None:
+    """Green on the real register (P2 agrees with `pyproject.toml`), and red for each planted difference."""
+    assert _found(real_rows, named) == []
+    found = _found(_planted(real_rows, "P2", change), named)
+    assert any("P2" in v and says in v for v in found), (what, found)
+
+
+def test_a_pyproject_pin_that_is_only_a_floor_does_not_hold_a_package_row(tmp_path: Any) -> None:
+    """`>=` is not a pin: a row is held to the version the manifest fixes, `==` alone."""
+    (tmp_path / "pyproject.toml").write_text('dependencies = [\n    "google-re2>=1.1.20251105",\n]\n')
+    row = {"id": "P9", "name": "google-re2", "pin": "google-re2 1.1.20251105", "named_in": ["pyproject.toml"]}
+    assert reg._package_violations(row, "P9", ["pyproject.toml"], tmp_path) == [
+        "P9: pin differs — pyproject.toml does not pin 'google-re2' at '1.1.20251105'"
+    ]
+    (tmp_path / "pyproject.toml").write_text('dependencies = [\n    "google-re2==1.1.20251105",\n]\n')
+    assert reg._package_violations(row, "P9", ["pyproject.toml"], tmp_path) == []
