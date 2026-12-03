@@ -532,6 +532,8 @@ class SentenceContext:
     ontology: OntologySchema | None = None
     #: The author's own hotlists' identifiers (ADR-038), read as them; `None` when not read.
     hotlisted: frozenset[str] | None = None
+    #: R53: the author's other hotlist entries (a kind other than exact, or looking in one kind), each as its test.
+    hotlist_tests: tuple[Any, ...] = ()
     #: Screening-list entries by entity type, reference data (ADR-109 phase F).
     screening_entries: dict[str, list[Any]] = field(default_factory=dict)
     #: The entry each subject matched (`on_screening_list`), by the subject's id: its list's marking

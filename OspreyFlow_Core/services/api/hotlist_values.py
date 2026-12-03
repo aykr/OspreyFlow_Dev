@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
-from schemas.domain import OntologySchema
+from schemas.domain import Hotlist, OntologySchema
 
 from .value_match import MATCH_KINDS, MatchKind, ValueRefused, value_matcher
 
@@ -84,6 +84,11 @@ def entry_test(value: str, match: str, look_in: str, ontology: OntologySchema | 
         )
     predicate = value_matcher(value, match)  # type: ignore[arg-type]
     return EntryTest(look_in, predicate)
+
+
+def sentence_hotlists(hotlists: list[Hotlist], ontology: OntologySchema | None) -> tuple[frozenset[str], tuple[EntryTest, ...]]:
+    """Stub (R53): built in the next commit."""
+    return frozenset(), ()
 
 
 __all__ = [
