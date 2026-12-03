@@ -1,0 +1,22 @@
+$ cd OspreyFlow_Core && REPO=~/away-leak bash ~/osprey-d246/d246_ns.sh .venv/bin/python -m pytest -c ../OspreyFlow_Build/pytest.ini -q -p no:cacheprovider ../OspreyFlow_Build/tests/services/api/test_alert_transaction_ends.py -rA --tb=line
+FF.F                                                                     [100%]
+=================================== FAILURES ===================================
+E   Failed: DID NOT RAISE ValueError
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_alert_transaction_ends.py:73: Failed: DID NOT RAISE ValueError
+E   Failed: DID NOT RAISE ValueError
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_alert_transaction_ends.py:73: Failed: DID NOT RAISE ValueError
+E   AssertionError: [ExplainedTransaction(event_id='t-1', edge_id='e-x', source_id='n-a', target_id='n-b', occurred_at=datetime.datetime(2026, 11, 7, 9, 0, tzinfo=datetime.timezone.utc), amount=None)]
+    assert 'n-b' not in {'n-a', 'n-b'}
+/home/ospreyflow_build/away-leak/OspreyFlow_Build/tests/services/api/test_alert_transaction_ends.py:108: AssertionError: [ExplainedTransaction(event_id='t-1', edge_id='e-x', source_id='n-a', target_id='n-b', occurred_at=datetime.datetime(2026, 11, 7, 9, 0, tzinfo=datetime.timezone.utc), amount=None)]
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED ../OspreyFlow_Build/tests/services/api/test_alert_transaction_ends.py::test_a_finding_whose_nodes_hold_every_end_is_made_as_before
+FAILED ../OspreyFlow_Build/tests/services/api/test_alert_transaction_ends.py::test_a_finding_whose_events_have_an_end_outside_its_nodes_is_refused[built with an end left out]
+FAILED ../OspreyFlow_Build/tests/services/api/test_alert_transaction_ends.py::test_a_finding_whose_events_have_an_end_outside_its_nodes_is_refused[narrowed by replace, its events kept]
+FAILED ../OspreyFlow_Build/tests/services/api/test_alert_transaction_ends.py::test_a_corrected_end_is_never_named_by_its_superseded_id
+3 failed, 1 passed in 5.22s
+
+Row 9's case can go green: in the scratch worktree only, a check in Finding.__post_init__ (every event end among node_ids, else ValueError naming the stray ids), restored after:
+$ ... test_alert_transaction_ends.py -k finding
+3 passed, 1 deselected in 4.90s
+Row 10's green is not checked here: its fix (map each end to its current revision from the settle's record, or refuse) is not built.

@@ -29,7 +29,7 @@ discipline `GraphPort`/`AnalyticsPort` already established, not a fake.
 from __future__ import annotations
 
 import importlib.util
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -42,6 +42,7 @@ if TYPE_CHECKING:
     from ports.model import ModelPort
     from ports.recognise import RecognisePort
     from schemas.analytics import EventRecord
+    from schemas.domain import Handling
 
 
 @dataclass(frozen=True)
@@ -70,15 +71,38 @@ def _graph_arcadedb_factories() -> list[GraphAdapterFactory]:
     return [GraphAdapterFactory(label="graph_arcadedb", dialect="gremlin", context=_context)]
 
 
+#: SE9m (ADR-010 Amendment 3, proposed in `process/lanes/v062/SE9m_ADR.diff`): what the Vault is told of the
+#: handling of an event's ends, by node id. A node a case names maps to its `Handling`, or to `None` for an end
+#: whose handling is not known. An end a case does not name takes the event's own handling, so every older case
+#: reads exactly as it did.
+EndHandlings = Mapping[str, "Handling | None"]
+
+
+def with_ends(events: Sequence[EventRecord], ends: EndHandlings | None) -> list[EventRecord]:
+    """The one place the suite's declared end handlings reach a store, for both adapters and for the Conduit's
+    own cases (`tests/services/api/test_analytics_hidden_end_routes.py`), so the hidden-end cases hold whichever
+    way an adapter stores what it is told.
+
+    **Not built yet, deliberately.** Until the owner approves the decision record, `EventRecord` has no field for
+    an end's handling (SE9m's rows 3 and 4 wait for it), so this hands the events on unchanged: the store is told
+    nothing of its events' ends. That is the leak itself, and it is why the SE9m cases are red. The builder of
+    rows 3 and 4 makes this set `source_handling` and `target_handling` from `ends` (an end not named: the
+    event's own handling), and changes nothing in the cases."""
+    del ends  # nothing in the store can carry it yet: see above
+    return list(events)
+
+
 @dataclass(frozen=True)
 class AnalyticsAdapterFactory:
     """One conformance-testable `AnalyticsPort` adapter. `context()` takes
     the calling test's own `EventRecord` fixtures — there is no shared
     schema to apply once, the way `GraphAdapterFactory` applies an
-    ontology, since every test's event population is its own fixture."""
+    ontology, since every test's event population is its own fixture —
+    and, for SE9m's cases, `ends=`: the handling of the events' ends
+    (`EndHandlings`, through `with_ends`)."""
 
     label: str
-    context: Callable[[Sequence[EventRecord]], AbstractAsyncContextManager[AnalyticsPort]]
+    context: Callable[..., AbstractAsyncContextManager[AnalyticsPort]]
 
     def __str__(self) -> str:  # pytest parametrize id
         return self.label
@@ -91,9 +115,9 @@ def _analytics_duckdb_factories() -> list[AnalyticsAdapterFactory]:
     scheme = load_uk_le_scheme()
 
     def _context(
-        events: Sequence[EventRecord],
+        events: Sequence[EventRecord], ends: EndHandlings | None = None
     ) -> AbstractAsyncContextManager[AnalyticsPort]:
-        return duckdb_adapter(events, scheme)
+        return duckdb_adapter(with_ends(events, ends), scheme)
 
     return [AnalyticsAdapterFactory(label="analytics_duckdb", context=_context)]
 
@@ -107,9 +131,9 @@ def _analytics_clickhouse_factories() -> list[AnalyticsAdapterFactory]:
     scheme = load_uk_le_scheme()
 
     def _context(
-        events: Sequence[EventRecord],
+        events: Sequence[EventRecord], ends: EndHandlings | None = None
     ) -> AbstractAsyncContextManager[AnalyticsPort]:
-        return clickhouse_adapter(events, scheme)
+        return clickhouse_adapter(with_ends(events, ends), scheme)
 
     return [AnalyticsAdapterFactory(label="analytics_clickhouse", context=_context)]
 
