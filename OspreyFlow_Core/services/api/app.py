@@ -6221,6 +6221,7 @@ async def link_resolution_route(
     alerts_store: AlertsStoreDep,
     principal_resolver: PrincipalResolverDep,
     watch_reach: WatchReachDep,
+    ontology: OntologyDep,
 ) -> ResolutionOutcome:
     """Phase 7 Stage 6c: a manual link is a `SAME_AS` write that can grow a saved pattern's own
     match set (`06_DECISIONS.md` ADR-037's own change-stream amendment names manual assertion as
@@ -6247,6 +6248,7 @@ async def link_resolution_route(
             action_on_failure="watch_evaluation_failed",
             principal_resolver=principal_resolver,
             watch_reach=watch_reach,
+            ontology=ontology,
         )
     await audit.record(
         principal=principal,
