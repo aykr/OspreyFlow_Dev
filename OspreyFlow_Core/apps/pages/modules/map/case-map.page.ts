@@ -166,7 +166,7 @@ function styleOf(data: PageData, origin: string): StyleSpecification {
     version: 8,
     glyphs: origin + GLYPH_SOURCE.glyphs,
     sources: { [BASEMAP_SOURCE]: { type: "vector", url: `pmtiles://${origin}${data.basemap}` }, ...(heat ? { [HEAT_SOURCE_ID]: heat.source } : {}), ...(boundary ? { [BOUNDARY_SOURCE_ID]: boundary.source } : {}) } as StyleSpecification["sources"],
-    layers: [...(basemapLayers(tokenValue) as StyleSpecification["layers"]), ...(heat ? [heat.layer] : []), ...(boundary ? [boundary.layer] : [])] as StyleSpecification["layers"],
+    layers: [...(basemapLayers(tokenValue, { labels: true }) as StyleSpecification["layers"]), ...(heat ? [heat.layer] : []), ...(boundary ? [boundary.layer] : [])] as StyleSpecification["layers"],
   };
 }
 

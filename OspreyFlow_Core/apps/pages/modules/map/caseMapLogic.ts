@@ -73,20 +73,78 @@ export interface Layer {
   type: string;
   source?: string;
   "source-layer"?: string;
+  filter?: unknown;
+  minzoom?: number;
   layout?: Record<string, unknown>;
   paint: Record<string, unknown>;
 }
 
 /** The buildings raised by their own height, shown only in 3D (0.7.5 batch 7, piece 1). */
 export const BUILDINGS_3D_LAYER = "building-3d";
+/** The flat buildings, shown when the map is flat. */
+export const BUILDINGS_FLAT_LAYER = "building";
 
-/** The basemap's layers: land, water, roads and boundaries of the archive's own source layers, each a token. */
-export function basemapLayers(resolve: Resolve, _options: { labels?: boolean } = {}): Layer[] {
-  return [
-    { id: "background", type: "background", paint: { "background-color": resolve("surface-app") } },
-    { id: "landcover", type: "fill", source: BASEMAP_SOURCE, "source-layer": "landcover", paint: { "fill-color": resolve("surface-raised"), "fill-antialias": false } },
-    { id: "water", type: "fill", source: BASEMAP_SOURCE, "source-layer": "water", paint: { "fill-color": resolve("surface-sunken"), "fill-antialias": false } },
-    { id: "road", type: "line", source: BASEMAP_SOURCE, "source-layer": "transportation", paint: { "line-color": resolve("border"), "line-width": 2 } },
-    { id: "boundary", type: "line", source: BASEMAP_SOURCE, "source-layer": "boundary", paint: { "line-color": resolve("border-strong"), "line-width": 1 } },
+/** A line width that grows with the zoom: `[z, width, z, width, ...]`. */
+const widths = (...stops: number[]): unknown[] => ["interpolate", ["exponential", 1.5], ["zoom"], ...stops];
+/** The road classes of OpenMapTiles' `transportation` layer, by rank. */
+const MAJOR = ["motorway", "trunk", "primary"];
+const MIDDLE = ["secondary", "tertiary"];
+const MINOR = ["minor", "service", "track"];
+const isClass = (classes: readonly string[]): unknown[] => ["in", ["get", "class"], ["literal", classes]];
+
+/**
+ * The basemap's layers (0.7.5 batch 7, piece 1; R31), from the archive's own OpenMapTiles source layers, every colour a `--map-*` token:
+ * land, parks, woods and grass, water and rivers, buildings (flat, and raised by their own `render_height` in 3D), roads by class with a
+ * casing (main roads wider and coloured apart), railways and boundaries; with `labels`, the names of towns and villages, of roads along
+ * their line, and of water, in the font list's one map font. The site plan's map, which has no glyphs, asks for none.
+ */
+export function basemapLayers(resolve: Resolve, options: { labels?: boolean } = {}): Layer[] {
+  const src = { source: BASEMAP_SOURCE } as const;
+  const layers: Layer[] = [
+    { id: "background", type: "background", paint: { "background-color": resolve("map-land") } },
+    { id: "landcover", type: "fill", ...src, "source-layer": "landcover", filter: isClass(["wood", "forest"]), paint: { "fill-color": resolve("map-wood"), "fill-antialias": false } },
+    { id: "landcover-grass", type: "fill", ...src, "source-layer": "landcover", filter: isClass(["grass", "farmland", "wetland"]), paint: { "fill-color": resolve("map-park"), "fill-opacity": 0.55, "fill-antialias": false } },
+    { id: "park", type: "fill", ...src, "source-layer": "park", paint: { "fill-color": resolve("map-park"), "fill-antialias": false } },
+    { id: "water", type: "fill", ...src, "source-layer": "water", paint: { "fill-color": resolve("map-water"), "fill-antialias": false } },
+    { id: "waterway", type: "line", ...src, "source-layer": "waterway", paint: { "line-color": resolve("map-water-line"), "line-width": widths(10, 0.5, 16, 4) } },
+    { id: BUILDINGS_FLAT_LAYER, type: "fill", ...src, "source-layer": "building", minzoom: 13, paint: { "fill-color": resolve("map-building"), "fill-outline-color": resolve("map-building-edge") } },
+    { id: "road-minor-casing", type: "line", ...src, "source-layer": "transportation", filter: isClass(MINOR), layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": resolve("map-road-casing"), "line-width": widths(12, 1, 18, 14) } },
+    { id: "road-middle-casing", type: "line", ...src, "source-layer": "transportation", filter: isClass(MIDDLE), layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": resolve("map-road-casing"), "line-width": widths(8, 1.5, 18, 22) } },
+    { id: "road-major-casing", type: "line", ...src, "source-layer": "transportation", filter: isClass(MAJOR), layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": resolve("map-road-major-casing"), "line-width": widths(6, 2, 18, 30) } },
+    { id: "road-minor", type: "line", ...src, "source-layer": "transportation", filter: isClass(MINOR), layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": resolve("map-road-minor"), "line-width": widths(12, 0.5, 18, 11) } },
+    { id: "road-middle", type: "line", ...src, "source-layer": "transportation", filter: isClass(MIDDLE), layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": resolve("map-road"), "line-width": widths(8, 1, 18, 18) } },
+    { id: "road-major", type: "line", ...src, "source-layer": "transportation", filter: isClass(MAJOR), layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": resolve("map-road-major"), "line-width": widths(6, 1.5, 18, 26) } },
+    { id: "rail", type: "line", ...src, "source-layer": "transportation", filter: isClass(["rail"]), paint: { "line-color": resolve("map-rail"), "line-width": widths(10, 1, 18, 3), "line-dasharray": [3, 2] } },
+    { id: "boundary", type: "line", ...src, "source-layer": "boundary", paint: { "line-color": resolve("map-boundary"), "line-width": 1, "line-dasharray": [4, 2] } },
+    {
+      id: BUILDINGS_3D_LAYER,
+      type: "fill-extrusion",
+      ...src,
+      "source-layer": "building",
+      minzoom: 13,
+      layout: { visibility: "none" },
+      paint: {
+        "fill-extrusion-color": resolve("map-building-side"),
+        "fill-extrusion-height": ["coalesce", ["get", "render_height"], 5],
+        "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+        "fill-extrusion-opacity": 0.85,
+      },
+    },
   ];
+  if (!options.labels) return layers;
+  const text = { "text-font": [GLYPH_FONT], "text-field": ["get", "name"] };
+  const halo = { "text-color": resolve("map-label"), "text-halo-color": resolve("map-label-halo"), "text-halo-width": 1.5 };
+  layers.push(
+    { id: "water-name", type: "symbol", ...src, "source-layer": "water_name", layout: { ...text, "text-size": 12 }, paint: { ...halo, "text-color": resolve("map-label-water") } },
+    { id: "road-name", type: "symbol", ...src, "source-layer": "transportation_name", minzoom: 13, layout: { ...text, "symbol-placement": "line", "text-size": 11 }, paint: halo },
+    {
+      id: "place-name",
+      type: "symbol",
+      ...src,
+      "source-layer": "place",
+      layout: { ...text, "text-size": ["match", ["get", "class"], ["city", "town"], 16, "village", 13, 11], "text-transform": ["match", ["get", "class"], ["city", "town"], "uppercase", "none"] },
+      paint: halo,
+    },
+  );
+  return layers;
 }
