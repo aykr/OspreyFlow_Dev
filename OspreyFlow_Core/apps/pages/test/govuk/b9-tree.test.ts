@@ -9,6 +9,7 @@
  *  - a page of the place that reads no rights drawing fewer Reports leaves for a person lacking a right     -> B9T13
  *  - a Reports page drawing a Reports leaf the person's rights do not hold (batch 4's rule, kept)          -> B9T14
  *  - the screening lists not a view of their own, read with the rules, or repeated under All alert rules   -> B9T15 to B9T18
+ *  - "What raises alerts" naming the place's list, or REQ-057's explanation missing or repeated          -> B9T19 to B9T22
  *
  * Every expected tree below is written out here, not taken from `server/views/rulesAndAlertsNav.ts` (rule 15).
  */
@@ -353,5 +354,48 @@ describe("batch 9, part T: Screening lists is a view of its own", () => {
   it("B9T18: a part the page does not have is the page of a path nothing serves", async () => {
     const page = await openPage(`/rules?case=${B4}&part=everything`, { recording: "b4-queue-one-alert" });
     expect(page.status).toBe(404);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ the place's words
+
+describe("batch 9, part T: the place's words", () => {
+  it("B9T19: the rules inventory is headed All alert rules, and nothing names the place's list What raises alerts", async () => {
+    const page = await openPage(`/rules?case=${B4}`, { recording: "b4-queue-one-alert" });
+    const dom = new JSDOM(page.html);
+    expect(dom.window.document.querySelector("main h1")?.textContent?.trim()).toBe("All alert rules");
+    expect(dom.window.document.title).toMatch(/^All alert rules/);
+    dom.window.close();
+    expect(page.text).not.toMatch(/what raises alerts/i);
+  });
+
+  it("B9T20: the saved-draft message, a draft's way back and a rule's way back name All alert rules", async () => {
+    const saved = await openPage(`/rules?case=${B4}&draft=rule-b4-1&done=saved`, { recording: "b4-rule-editor" });
+    expect(saved.status).toBe(200);
+    // The message's own link, not the tree's leaf of the same words.
+    expect(saved.html).toMatch(/You will find it in <a [^>]*href="\/rules\?case=case-b4"[^>]*>All alert rules<\/a>/);
+    expect(saved.text).not.toMatch(/what raises alerts/i);
+    const rule = await golden(["rule-routes"], "rule-author", "/rules?case=case-rulebook&rule=rulebook-sentence");
+    expect(rule.html).toMatch(/<a [^>]*href="\/rules\?case=case-rulebook"[^>]*>Back to all alert rules<\/a>/);
+    expect(rule.html).not.toMatch(/what raises alerts/i);
+  });
+
+  it("B9T21 (REQ-057): the alert queue, where the place opens, says once at its top what an alert rule and a hotlist are", async () => {
+    for (const rec of ["b4-rules-and-alerts-empty", "b4-queue-one-alert"]) {
+      const page = await openPage(`/alert-queue?case=${B4}`, { recording: rec });
+      const dom = new JSDOM(page.html);
+      const h1 = dom.window.document.querySelector("main h1") as Element;
+      const said = (h1.nextElementSibling?.textContent ?? "").replace(/\s+/g, " ");
+      dom.window.close();
+      expect(said, rec).toMatch(/^An alert rule raises an alert when /);
+      expect(said, rec).toMatch(/A hotlist raises an alert when a value you are watching appears/);
+      expect(page.text.split("An alert rule raises an alert when").length - 1, rec).toBe(1);
+    }
+  });
+
+  it("B9T22 (REQ-057): the explanation is said once, on the queue: All alert rules does not repeat it", async () => {
+    const page = await openPage(`/rules?case=${B4}`, { recording: "b4-queue-one-alert" });
+    expect(page.text).not.toContain("An alert rule raises an alert when");
+    expect(page.text).not.toContain("A hotlist raises an alert when");
   });
 });
