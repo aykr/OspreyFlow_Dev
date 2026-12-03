@@ -15,7 +15,7 @@ plan and never changes it, as chapter 9's monitoring batches are (`pid_monitorin
   staff), each plate in the UK shape with the area code "ZZ" (R36);
 - about 24,000 number-plate reads, 1 March to 30 April 2026: `PRESENT_AT`, vehicle to camera, one
   plan link per pair counting its reads, and each read's minute in `Chapter12.reads`. The reads are
-  marked OFFICIAL-SENSITIVE, above the incident log (data design section 6);
+  marked PUBLIC, as all of chapter 12 is (R49);
 - the keepers: the van's keeper (invented, with no address) uses a number a Wing F prisoner's PIN
   account already calls; the pickup's keeper is the man arrested outside the wall; the hatchback's
   is invented, with no address (R40).
@@ -43,14 +43,19 @@ from typing import Literal
 
 from . import pid_plan
 from .pid_names import FORENAMES, SURNAMES
-from .pid_plan import LOCAL, REGIONAL, REGIONAL_UNIT, Plan, PlanEntity, PlanHandling, PlanLink
+from .pid_plan import REGIONAL_UNIT, Plan, PlanEntity, PlanHandling, PlanLink
 
 Point = tuple[float, float]
 CameraKind = Literal["number plate", "perimeter"]
 
-#: Above the incident log's OFFICIAL (data design section 6): a reader without that clearance sees
-#: the throw-overs and not the reads.
-READS_HANDLING = PlanHandling(classification="OFFICIAL-SENSITIVE")
+#: Chapter 12's markings (R49, the owner, 3 December: "it's a demo so marking is not relevant, make
+#: it public"): every camera, vehicle, keeper and read is PUBLIC, handling code P, with the unit
+#: the plan's rule gives it; the rest of the dataset stays OFFICIAL (ADR-120 Amendment 16).
+LOCAL = PlanHandling(classification="PUBLIC")
+REGIONAL = PlanHandling(
+    classification="PUBLIC", originator=REGIONAL_UNIT, owning_unit=REGIONAL_UNIT
+)
+READS_HANDLING = LOCAL
 
 READS_START = datetime(2026, 3, 1, tzinfo=UTC)
 READS_END = datetime(2026, 5, 1, tzinfo=UTC)  # exclusive: to 30 April 23:59
@@ -459,10 +464,14 @@ def build_chapter_12(plan: Plan) -> Chapter12:
     story = (
         (CLEAR, "grey", "van"), (WEAKER, "white", "pickup"), (REGULAR, "blue", "hatchback"),
     )  # fmt: skip
+    # The pickup's row names Pryce, of the regional unit, so it takes that unit (a row takes the
+    # regional unit when any element it names does, as the plan's rows do).
+    pryce_unit = plan.entity(WEAKER_KEEPER).handling.owning_unit
     for key, colour, body in story:
+        mark = REGIONAL if key == WEAKER and pryce_unit == REGIONAL_UNIT else LOCAL
         ents.append(PlanEntity(
             key, "Vehicle", {"vrm": _plate(rng, plates), "colour": colour, "body_type": body},
-            LOCAL,
+            mark,
         ))  # fmt: skip
     background = [f"vehicle:{i:04d}" for i in range(1, 481)]
     for key in background:
