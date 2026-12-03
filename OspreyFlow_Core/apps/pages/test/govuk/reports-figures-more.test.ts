@@ -298,7 +298,7 @@ describe("the CSV download (the govuk tree)", () => {
     expect((await v.get(downloadHref(page) as string)).headers["content-disposition"]).toBe('attachment; filename="case-report-12-weeks.csv"');
   });
 
-  it("AM16: a reader without read_reports_feed is given no link, and following it by hand is the one 404 page, nothing of the Conduit's (rule 4)", async () => {
+  it("AM16: a reader without read_report_feed is given no link, and following it by hand is told the right by name (REQ-044, R25), nothing of the Conduit's", async () => {
     const v = await visit("analyst");
     const page = (await v.get(`/reports?case=${MAIN}`)).text;
     expect(downloadHref(page)).toBeUndefined();
@@ -306,9 +306,10 @@ describe("the CSV download (the govuk tree)", () => {
     const refused = goldenOf("report-feed", "main", "analyst", "format=csv&weeks=12");
     expect(refused.status).toBe(403);
     const res = await v.get(`/reports?case=${MAIN}&weeks=12&format=csv`);
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
     expect(res.headers["content-disposition"]).toBeUndefined();
-    expect(words(res.text)).toContain("This case is not one you can open.");
+    expect(words(res.text)).toContain("You need the right “Read report feed”");
+    expect(words(res.text)).not.toContain("This case is not one you can open.");
     expect(res.text).not.toMatch(/right_required|read_report_feed|section,label/);
   });
 
@@ -324,16 +325,15 @@ describe("the CSV download (the govuk tree)", () => {
     }
   });
 
-  it("AM16: every refused download is the figures page's own 404, byte for byte but for the session's token and the nonce (rule 4, AM6)", async () => {
+  it("AM16: every download refused for the case is the figures page's own 404, byte for byte but for the session's token and the nonce (rule 4, AM6)", async () => {
     // Catch-up, 29 November 2026: AM16 held the refusals to the 404 page's words; AM6 holds the figures page's refusals to one page.
+    // The owner's ruling R25 (3 December 2026): a refusal for the right is said with the right named (the case above), so it is not here.
     const asEditor = await visit("official-editor");
-    const asAnalyst = await visit("analyst", { conduit: asEditor.conduit });
     const asOutsider = await visit("outsider", { conduit: asEditor.conduit });
     const sameFor = (html: string, csrf: string): string => html.split(csrf).join("CSRF").replace(/nonce="[^"]*"/g, 'nonce="N"');
     const theOne404 = await asEditor.get(`/reports?case=${MISSING}`);
     expect(theOne404.status).toBe(404);
     const refused = [
-      { who: asAnalyst, res: await asAnalyst.get(`/reports?case=${MAIN}&weeks=12&format=csv`) },
       { who: asOutsider, res: await asOutsider.get(`/reports?case=${MAIN}&weeks=12&format=csv`) },
       { who: asEditor, res: await asEditor.get(`/reports?case=${MISSING}&weeks=12&format=csv`) },
     ];

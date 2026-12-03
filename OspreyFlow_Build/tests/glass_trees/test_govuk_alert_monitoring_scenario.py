@@ -679,7 +679,8 @@ def test_the_leak_check_fails_for_one_identity_read_for_every_reader(monkeypatch
 
 I15_PAGE_TESTS = (
     "test_the_alert_monitoring_page_shows_only_the_readers_own_counts",
-    "test_the_dashboard_page_answers_a_reader_without_read_reports_as_a_missing_report",
+    # The owner's ruling R25 of 3 December 2026 amends I15: the right is named (REQ-044); a missing report and a hidden one stay one 404.
+    "test_the_dashboard_page_names_read_reports_and_answers_a_hidden_report_as_a_missing_one",
 )
 
 
