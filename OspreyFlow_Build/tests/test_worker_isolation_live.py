@@ -147,10 +147,18 @@ def _objects(step):
         return None
     if step == "read":
         return sorted(i.base_name for i in s3.get_file_info(pa_fs.FileSelector(folder, allow_not_found=True)))
-    if s3.get_file_info(f"{folder}/{WORKER}").type != pa_fs.FileType.NotFound:
+    # The red run shares the folder: both workers see it empty and either may delete it first, so the other finds it gone.
+    # Gone is what removal wants, so a folder or a file that is already gone is not a failure (CI run 47090313947: worker a
+    # raised here before its barrier, and worker b timed out waiting at it).
+    try:
         s3.delete_file(f"{folder}/{WORKER}")
-    if s3.get_file_info(folder).type != pa_fs.FileType.NotFound and not s3.get_file_info(pa_fs.FileSelector(folder)):
-        s3.delete_dir(folder)
+    except FileNotFoundError:
+        pass
+    if not s3.get_file_info(pa_fs.FileSelector(folder, allow_not_found=True)):
+        try:
+            s3.delete_dir(folder)
+        except FileNotFoundError:
+            pass
     _barrier("objects-removed")  # both workers' objects gone before the bucket the red run made is
     if (SHARED / f"made-bucket-{WORKER}").exists():
         from services.api.object_transfer import store_from_env
