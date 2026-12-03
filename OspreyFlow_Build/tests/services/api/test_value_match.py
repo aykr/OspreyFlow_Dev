@@ -15,6 +15,7 @@ Pure: no store, no graph. What a mistake would do, and the case that catches it:
 
 from __future__ import annotations
 
+import random
 import re
 import time
 
@@ -176,3 +177,34 @@ def test_an_empty_value_is_refused_for_every_kind(kind: str) -> None:
 def test_an_unknown_kind_is_refused() -> None:
     with pytest.raises(ValueRefused):
         value_matcher("a", "fuzzy")  # type: ignore[arg-type]
+
+
+def _random_pattern(rng: random.Random, depth: int = 0) -> str:
+    """A pattern both engines accept, built from the constructs a hotlist pattern uses."""
+    choice = rng.randrange(9 if depth < 3 else 4)
+    if choice == 0:
+        return rng.choice("ab")
+    if choice == 1:
+        return rng.choice([".", r"\d", "[ab]", "[^a]", "[a-c]"])
+    if choice == 2:
+        return rng.choice(["^", "$", r"\b"]) + rng.choice("ab")
+    if choice == 3:
+        return rng.choice("ab1")
+    if choice in (4, 5):
+        return "".join(_random_pattern(rng, depth + 1) for _ in range(rng.randint(2, 3)))
+    if choice == 6:
+        return f"(?:{_random_pattern(rng, depth + 1)}|{_random_pattern(rng, depth + 1)})"
+    item = f"(?:{_random_pattern(rng, depth + 1)})"
+    return item + rng.choice(["*", "+", "?", "{1,2}", "{2}", "*?", "{0,}"])
+
+
+def test_the_engine_agrees_with_re_on_random_patterns() -> None:
+    rng = random.Random(53)
+    for _ in range(1_500):
+        pattern = _random_pattern(rng)
+        if rng.random() < 0.5:
+            pattern = f"^(?:{pattern})$"  # whole-value patterns: a count read wrongly changes their answer
+        compiled = compile_pattern(pattern)
+        for _ in range(8):
+            value = "".join(rng.choice("ab1 ") for _ in range(rng.randint(0, 8)))
+            assert compiled.search(value) == (re.search(pattern, value) is not None), (pattern, value)
