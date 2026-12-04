@@ -73,7 +73,7 @@ NOT_A_SECTION_S = {
     # (`test_the_routes_no_section_calls_still_declare_a_right`).
     r"^/v1/admin/people/\{user_id\}/ownership$": "the React People screen's, deleted with D3",
     r"^/v1/admin/geospatial/build-basemap$": "the React Maps screen's, deleted with D3",
-    # The security batch's S4 (REQ-075): batch 5's Admin › Places and views (`server/admin/places.ts`)
+    # The security batch's S4 (REQ-075): batch 5's Places and views (`server/admin/places.ts`)
     # calls it, and is not yet in this branch. When it lands, this rule names a route a section
     # calls, and the check below fails until the entry is removed.
     r"^/v1/admin/places-shown$": "batch 5's Places and views, not yet merged here",
