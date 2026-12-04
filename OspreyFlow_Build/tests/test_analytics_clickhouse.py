@@ -32,6 +32,7 @@ from adapters.analytics_clickhouse.schema import (
     drop_database,
 )
 from adapters.analytics_clickhouse.testing import clickhouse_adapter
+from adapters.analytics_duckdb.access_filter import END_HANDLING_COLUMNS
 from adapters.analytics_duckdb.testing import duckdb_adapter
 from ontology.handling import load_uk_le_scheme
 from schemas.analytics import (
@@ -55,6 +56,10 @@ CASE = "case-1"
 
 
 def _event(*, lat: float | None = None, lon: float | None = None, **props: object) -> EventRecord:
+    """An event as a writer stores it (ADR-010 Amendment 3 decision 5), each end with a handling: an
+    end not known is read by no one (decision 3), so an event without them would be counted by
+    nobody and every count here would be 0 whatever the adapter did. No graph here: each end at the
+    event's own marking."""
     return EventRecord(
         event_id=str(ULID()),
         edge_id="e1",
@@ -67,6 +72,8 @@ def _event(*, lat: float | None = None, lon: float | None = None, **props: objec
         properties=dict(props),
         investigation_scope=CASE,
         handling=HANDLING,
+        source_handling=HANDLING,
+        target_handling=HANDLING,
     )
 
 
@@ -213,16 +220,23 @@ async def test_the_conduit_opens_clickhouse_when_the_deployment_names_it(
 
 async def test_a_store_made_before_load_id_is_brought_forward_and_keeps_its_rows() -> None:
     """`CREATE TABLE IF NOT EXISTS` leaves an old `events` table as it was; `create_tables` must
-    add the column to it, or every later `load_events` fails on it."""
+    add the column to it, or every later `load_events` fails on it.
+
+    Such a store predates ADR-010 Amendment 3's end handlings too, so the same start adds those, and
+    the old row reads as ends not known: kept, and read by no one (decision 3: dark, never leaking),
+    as `test_load_id_migration.py` finds for DuckDB. Its keeping is read in the table itself."""
     database = f"conformance_{str(ULID()).lower()}"
     client = ClickHouseClient(ClickHouseSettings.from_env(database))
     await client.command(create_database(database, client.cluster), database=None)
     try:
-        await client.command(CREATE_EVENTS_TABLE.replace(",\n    load_id Nullable(String)", ""))
+        old = CREATE_EVENTS_TABLE.replace(",\n    load_id Nullable(String)", "")
+        for column in END_HANDLING_COLUMNS:
+            old = old.replace(f",\n    {column} Nullable(String)", "")
+        await client.command(old)
         columns = await client.rows(
             "SELECT name FROM system.columns WHERE database = ? AND table = 'events'", [database]
         )
-        assert "load_id" not in {row[0] for row in columns}
+        assert not {"load_id", *END_HANDLING_COLUMNS} & {row[0] for row in columns}
         await client.insert(
             "events",
             [
@@ -243,12 +257,11 @@ async def test_a_store_made_before_load_id_is_brought_forward_and_keeps_its_rows
         page = await adapter.list_events(
             EventListRequest(filter=EventFilter(investigation_scope=CASE)), READER
         )
-        assert {e.event_id: e.load_id for e in page.events} == {"old": None, "new": "load-1"}
+        assert {e.event_id: e.load_id for e in page.events} == {"new": "load-1"}
+        kept = "SELECT event_id, load_id FROM events ORDER BY event_id"
+        assert [tuple(r) for r in await client.rows(kept)] == [("new", "load-1"), ("old", None)]
         assert await adapter.retract_load("load-1") == 1
-        page = await adapter.list_events(
-            EventListRequest(filter=EventFilter(investigation_scope=CASE)), READER
-        )
-        assert [e.event_id for e in page.events] == ["old"]
+        assert [tuple(r) for r in await client.rows(kept)] == [("old", None)]
     finally:
         await client.command(drop_database(database, client.cluster), database=None)
         await client.aclose()
