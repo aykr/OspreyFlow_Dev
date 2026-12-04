@@ -21,7 +21,9 @@ SUPERSET = CORE / "deploy" / "superset" / "Dockerfile"
 
 def _runs(text: str) -> list[str]:
     return [
-        rest for word, _, rest in (i.partition(" ") for i in _instructions(text)) if word.upper() == "RUN"
+        rest
+        for word, _, rest in (i.partition(" ") for i in _instructions(text))
+        if word.upper() == "RUN"
     ]
 
 
@@ -41,11 +43,16 @@ def test_debian_is_reached_over_https_before_the_first_update() -> None:
     runs = _runs(SUPERSET.read_text(encoding="utf-8"))
     first = next(i for i, run in enumerate(runs) if "apt-get update" in run)
     before = " ".join(runs[: first + 1]).split("apt-get update")[0]
-    assert "https://deb.debian.org" in before and "/etc/apt/sources.list.d/debian.sources" in before
+    assert (
+        "https://deb.debian.org" in before
+        and "/etc/apt/sources.list.d/debian.sources" in before
+    )
 
 
 def test_the_check_fails_for_an_update_that_only_warns() -> None:
-    planted = SUPERSET.read_text(encoding="utf-8").replace("apt-get update --error-on=any", "apt-get update", 1)
+    planted = SUPERSET.read_text(encoding="utf-8").replace(
+        "apt-get update --error-on=any", "apt-get update", 1
+    )
     assert any(
         not part.lstrip().startswith("--error-on=any")
         for run in _updates(planted)
