@@ -21,6 +21,14 @@
  *  - the same on the graph page, in its case bar or its "Back to this case"                                    -> B8O9, B8O10
  *  - the bar offering it on a page that does not show the reader holds the right (one answered on the case's
  *    level alone, which read no rights), or the settings page, which did, not saying which right is needed      -> B8O11
+ *  - the graph offering a reader without the right to investigate its tools that need it (Where to start, the query
+ *    builder, Explore, History and restore), whose pages answer such a reader with the 404 page, or a way to About
+ *    this case anywhere on it; the right not named (the R54 fixes' review, N1)                                  -> B8O12
+ *  - "Back to the case" on a page a reader without the right can reach (one answered on the case's level or another
+ *    right alone, or the page that says a right is needed) leading to About this case, not the graph (N3)         -> B8O13
+ *  - the bar's rule held by the real pages: a page answered on the level alone, the settings, and a holder-only page
+ *    refusing for want of the right (its 403 draws no bar link)                                                    -> B8O14
+ * The graph's expansion for a reader without the right (N2): `test/govuk/graph-investigate.spec.ts`, B8E1 and B8E2.
  * Home's recent cases and Continue, the demo pack's case and the timeline page's holders: HO6, HC2, DP4 and TL7, whose expectations
  * moved with this slice.
  */
@@ -59,6 +67,24 @@ const aboutLinks = (html: string): string[] =>
 
 const graphHref = (id: string): string => `/cases/graph?case=${id}`;
 const aboutHref = (id: string): string => `/cases?case=${id}`;
+/** Every link in the main landmark that leads to About this case (the case's own page, or a part of it). */
+const toAbout = (html: string, id: string): string[] =>
+  Array.from(doc(html).querySelectorAll("main a"))
+    .map((a) => a.getAttribute("href") ?? "")
+    .filter((href) => href === aboutHref(id) || href.startsWith(`${aboutHref(id)}#`));
+/** The graph's tools, as their links' words and addresses. */
+const toolsOf = (html: string): [string, string][] =>
+  Array.from(doc(html).querySelectorAll("main nav.live-graph__tools a")).map((a) => [words(a), a.getAttribute("href") ?? ""] as [string, string]);
+const TOOLS_NEED_RIGHT =
+  "Where to start, the query builder, Explore the case and History and restore need the right to investigate, which your account does not hold. Ask an administrator to give it to you.";
+const TOOLS_UNREAD = "Whether you may use Where to start, the query builder, Explore the case and History and restore could not be read just now, so they are not offered.";
+/** The histogram's refusal for want of the right (the timeline under the graph). */
+const HISTOGRAM_NO_RIGHT: Answer = { request: "POST /v1/analytics/histogram", status: 403, body: { detail: { error: "right_required", right: "investigate" } } };
+/** "Back to the case" and "Back to this case" in the main landmark, as their addresses. */
+const backToCase = (html: string): string[] =>
+  Array.from(doc(html).querySelectorAll("main a"))
+    .filter((a) => /^Back to th(e|is) case$/.test(words(a)))
+    .map((a) => a.getAttribute("href") ?? "");
 
 /** Each row of Your cases: its name's link, and every other link in the row with the words a screen reader is given. */
 function rowsOf(html: string): { name: string; href: string | null; others: [string, string | null][] }[] {
@@ -235,6 +261,9 @@ describe("opening a case goes to its graph (R54)", () => {
     ];
     for (const [path, query] of holder) expect(holderOnly(path, query), `${path} ${JSON.stringify(query)}`).toBe(true);
     for (const [path, query] of levelAlone) expect(holderOnly(path, query), `${path} ${JSON.stringify(query)}`).toBe(false);
+  });
+
+  it("B8O14: the real pages hold the bar's rule: none on a page answered on the level alone, the right named on the settings, none on a holder-only page's refusal", async () => {
     // The real page: the case's saved views, answered on the case's level alone, reading no rights: no About this case, nothing said.
     const views = await openPage("/cases/views?case=c-quay", { recording: "case-page" });
     expect(views.status).toBe(200);
@@ -246,6 +275,11 @@ describe("opening a case goes to its graph (R54)", () => {
     expect(aboutLinks(settings.html)).toEqual([]);
     expect(words(doc(settings.html).querySelector("main [data-case-bar]"))).toContain(NEEDS_RIGHT);
     await checkPage(settings);
+    // A page the Conduit answers only for a holder, refusing for want of the right (the timeline's 403 right_required): no About this
+    // case in its bar, so a page moved into `HOLDER_ONLY` without its gate is caught (the R54 fixes' review's recommendation).
+    const timeline = await openPage("/cases/timeline?case=c-harbour", { recording: "timeline-no-right" });
+    expect(timeline.status).toBe(403);
+    expect(aboutLinks(timeline.html)).toEqual([]);
   });
 
   it("B8O10: on the graph, rights that cannot be read offer no About this case, and the bar says so", async () => {
@@ -254,5 +288,57 @@ describe("opening a case goes to its graph (R54)", () => {
     expect(aboutLinks(graph.html)).toEqual([]);
     expect(words(doc(graph.html).querySelector("main [data-case-bar]"))).toContain(UNREAD);
     await checkPage(graph);
+  });
+
+  // The R54 fixes' review, N1: the graph is the way into a case, so what it offers is what its reader may open (REQ-044).
+  it("B8O12: the graph offers its tools that need the right to investigate only to a holder, says which right otherwise, and links nowhere to About this case", async () => {
+    const needs = ["/cases/explore?case=c-quay#starters", "/cases/patterns?case=c-quay", "/cases/explore?case=c-quay", "/cases/history?case=c-quay"];
+    const holder = await openPage(graphHref("c-quay"), { recording: QUAY() });
+    expect(toolsOf(holder.html).map(([, href]) => href)).toEqual(expect.arrayContaining(needs));
+    expect(holder.text).not.toContain(TOOLS_NEED_RIGHT);
+    // Without the right: none of the four, the right named beside the tools, and no link to About this case anywhere on the page, the
+    // timeline's own refusal included.
+    const graph = await openPage(graphHref("c-quay"), { recording: joined({ answers: [NO_INVESTIGATE, HISTOGRAM_NO_RIGHT] }, QUAY()) });
+    expect(graph.status).toBe(200);
+    const hrefs = toolsOf(graph.html).map(([, href]) => href);
+    for (const href of needs) expect(hrefs).not.toContain(href);
+    expect(hrefs).toContain("/cases/views?case=c-quay");
+    expect(words(doc(graph.html).querySelector("main nav.live-graph__tools"))).toContain(TOOLS_NEED_RIGHT);
+    expect(toAbout(graph.html, "c-quay")).toEqual([]);
+    await checkPage(graph);
+    // Rights that cannot be read: none of the four, and said so.
+    const unread = await openPage(graphHref("c-quay"), { recording: joined({ answers: [RIGHTS_UNREAD] }, QUAY()) });
+    const unreadHrefs = toolsOf(unread.html).map(([, href]) => href);
+    for (const href of needs) expect(unreadHrefs).not.toContain(href);
+    expect(words(doc(unread.html).querySelector("main nav.live-graph__tools"))).toContain(TOOLS_UNREAD);
+    await checkPage(unread);
+  });
+
+  // N3: "Back to the case" on a page a reader without the right can reach goes to the case's graph, which every reader of the case can
+  // open (the review's recommendation; the owner's reading 1 of the R54 fixes).
+  it("B8O13: on the pages a reader without the right to investigate can reach, Back to the case opens the case's graph, never About this case", async () => {
+    const pages: [string, string, string, number][] = [
+      ["search", "/cases/search?case=c-quay&q=harbour", "search-results", 200],
+      ["paths", "/cases/paths?case=c-quay", "case-page", 200],
+      ["connections", "/cases/connections?case=c-quay", "case-page", 200],
+      ["saved views", "/cases/views?case=c-quay", "case-page", 200],
+      ["ownership", "/cases/ownership?case=c-harbour", "ownership-analyst", 200],
+      ["ownership, no right", "/cases/ownership?case=c-harbour", "ownership-no-right", 403],
+      ["map", "/cases/map?case=c-harbour", "map-choose", 200],
+      ["sites", "/cases/sites?case=c-harbour", "sites-list", 200],
+      ["add a file", "/cases/document?case=c-quay&add=1", "document-add", 200],
+      ["timeline, no right", "/cases/timeline?case=c-harbour", "timeline-no-right", 403],
+      ["assessment, no right", "/cases/assessment?case=c-supply", "assessment-no-right", 403],
+      ["document, no right", "/cases/document?case=c-quay&document=d-gate", "document-no-right", 403],
+    ];
+    for (const [name, path, rec, status] of pages) {
+      const caseId = new URLSearchParams(path.slice(path.indexOf("?") + 1)).get("case") ?? "";
+      const page = await openPage(path, { recording: rec });
+      expect(page.status, name).toBe(status);
+      expect(toAbout(page.html, caseId), name).toEqual([]);
+      const backs = backToCase(page.html);
+      expect(backs.length, `${name}: a way back to the case`).toBeGreaterThan(0);
+      for (const href of backs) expect(href, name).toBe(graphHref(caseId));
+    }
   });
 });
