@@ -525,6 +525,7 @@ def _pages_build(scratch: Path, script: str) -> tuple[subprocess.CompletedProces
     (core / "apps" / "pages" / "scripts" / PAGES_SCRIPT.name).write_text(script, "utf-8")
     (core / "packages" / "design").mkdir(parents=True)
     copied = (
+        "caseMap.css",  # batch 7 (0.7.5): primitives.css imports it
         "fonts.json",
         "graphPage.css",  # batch 8 (0.7.5): panelFrame.css imports it
         "panelFrame.css",
