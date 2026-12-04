@@ -142,13 +142,18 @@ class JobWorker:
             )
             return
         await self._jobs.mark_running(job_id)
-        if self._before_each is not None:
-            await self._before_each()
-        tx = await self._graph.begin_transaction()
+        tx: Any = None
         try:
+            # Inside the job's `try` (the security batch's review, item 4): a step or a transaction
+            # that cannot start fails the job, as the handler's own failure does, and never leaves
+            # it running with its stream entry unacknowledged.
+            if self._before_each is not None:
+                await self._before_each()
+            tx = await self._graph.begin_transaction()
             result = await handler(record.payload, graph=self._graph, tx=tx)
         except Exception as exc:  # noqa: BLE001 - a job's own failure must not crash the worker
-            await self._graph.rollback_transaction(tx)
+            if tx is not None:
+                await self._graph.rollback_transaction(tx)
             await self._jobs.mark_failed(job_id, str(exc))
             logger.exception("worker: job %s (job_type=%s) failed", job_id, job_type)
             return
