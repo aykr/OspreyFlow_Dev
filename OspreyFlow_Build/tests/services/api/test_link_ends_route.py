@@ -37,6 +37,12 @@ CLEARED = Principal(id="analyst-2", clearance="SECRET", org_unit="unit-1", roles
 #: Holds no right but reading reports: `investigate` is not theirs.
 NO_RIGHT = Principal(id="viewer-1", clearance="SECRET", org_unit="unit-1", roles=["reports_viewer"])
 STRANGER = Principal(id="analyst-9", clearance="SECRET", org_unit="unit-1", roles=["analyst"])
+#: A reader whose case reads one dataset (ADR-099): cleared for everything seeded, so only the
+#: datasets can hide a part from them.
+HERE, ELSEWHERE = "ds-harbour", "ds-elsewhere"
+SCOPED = Principal(
+    id="analyst-3", clearance="SECRET", org_unit="unit-1", roles=["analyst"], datasets=[HERE]
+)
 
 FROM, TO, LINK = "person-7f3a", "org-3c9b", "link-quay-9d2e"
 
@@ -86,16 +92,23 @@ async def seed(
     source: str | None = "OFFICIAL",
     target: str | None = "OFFICIAL",
     link: str | None = "OFFICIAL",
+    elsewhere: str | None = None,
 ) -> None:
     """A Person linked to an Organisation in `case`. Each of the link and its two ends is
     stored at the classification given, or, at `None`, is not in the case at all."""
-    ends = [node(FROM, source)] if source is not None else []
+
+    # Each part is in the case's dataset, `HERE`, but the one `elsewhere` names ("source",
+    # "target" or "link"), which is in data the case does not read.
+    def where(part: str) -> dict[str, list[str]]:
+        return {"datasets": [ELSEWHERE if elsewhere == part else HERE]}
+
+    ends = [node(FROM, source).model_copy(update=where("source"))] if source is not None else []
     if target is not None:
-        ends.append(node(TO, target).model_copy(update={"type": "Organisation"}))
+        ends.append(node(TO, target).model_copy(update={"type": "Organisation", **where("target")}))
     if ends:
         await store.add_nodes(case, ends)
     if link is not None:
-        await store.add_edges(case, [edge(LINK, FROM, TO, link)])
+        await store.add_edges(case, [edge(LINK, FROM, TO, link).model_copy(update=where("link"))])
 
 
 async def answer(
@@ -183,6 +196,32 @@ async def test_a_hidden_link_answers_byte_for_byte_as_one_never_in_the_case(
     half, third = await world.fresh(**absent)
     assert (await answer(half, third, READER)).content == withheld.content
     assert FROM not in withheld.text and TO not in withheld.text
+
+
+ELSEWHERE_AND_ABSENT = [
+    pytest.param("source", {"source": None}, id="its-from-end-in-data-the-case-does-not-read"),
+    pytest.param("target", {"target": None}, id="its-to-end-in-data-the-case-does-not-read"),
+    pytest.param("link", {"link": None}, id="the-link-in-data-the-case-does-not-read"),
+]
+
+
+@pytest.mark.parametrize(("elsewhere", "absent"), ELSEWHERE_AND_ABSENT)
+async def test_a_link_or_end_in_data_the_case_does_not_read_answers_as_one_never_there(
+    world: SimpleNamespace, elsewhere: str, absent: dict[str, Any]
+) -> None:
+    """The security batch's review, item 3 (rule 3; ADR-099): the case's datasets are asked as
+    well as the marking. A reader cleared for every part, whose case reads `HERE` alone, is
+    answered for a part held in `ELSEWHERE` byte for byte as for that part never written. The
+    plant: the parts judged by marking alone, and the link is answered."""
+    readable, case = await world.fresh()
+    got = await answer(readable, case, SCOPED)
+    assert (got.status_code, got.json()["to_type"]) == (200, "Organisation")
+    held, case = await world.fresh(elsewhere=elsewhere)
+    withheld = await answer(held, case, SCOPED)
+    never, other = await world.fresh(**absent)
+    not_there = await answer(never, other, SCOPED)
+    assert withheld.status_code == 404, withheld.text
+    assert (withheld.status_code, withheld.content) == (not_there.status_code, not_there.content)
 
 
 async def test_a_link_the_reader_may_not_see_is_answered_alike_whatever_the_other_parts(

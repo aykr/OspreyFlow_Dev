@@ -28,6 +28,7 @@ from conduit_common.identity import new_id
 from tests.services.api.test_link_ends_route import (
     seed,
     test_a_hidden_link_answers_byte_for_byte_as_one_never_in_the_case,
+    test_a_link_or_end_in_data_the_case_does_not_read_answers_as_one_never_there,
     test_a_link_the_reader_may_not_see_is_answered_alike_whatever_the_other_parts,
     test_a_link_the_reader_may_see_answers_its_ends_types_and_nothing_else,
     test_a_reader_cleared_for_a_secret_link_and_ends_is_answered,
