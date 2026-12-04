@@ -5,7 +5,7 @@ on:
   push:
     # The owner, 3 December 2026: each landing branch is pushed first and runs the whole of CI, and main is pushed only
     # once that run is green. workflow_dispatch lets a run be started by hand.
-    branches: [main, 'away/v075-land-*']
+    branches: ['away/v075-land-*']
   workflow_dispatch:
 
 # A newer push to the same branch cancels the run it supersedes, so pushes do not queue full runs behind one
