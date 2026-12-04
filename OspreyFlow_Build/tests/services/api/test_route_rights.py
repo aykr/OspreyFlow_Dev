@@ -290,6 +290,7 @@ ROUTE_RIGHTS = {
     "seen_together_route": "investigate",
     "geometries_route": "investigate",
     "create_site": "edit_graph",
+    "list_sites": "investigate",
     "get_site": "investigate",
     "get_site_image": "investigate",
     "set_site_control_points": "edit_graph",

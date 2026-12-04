@@ -1317,6 +1317,7 @@ entities within two hops: 409 `neighbourhood_too_large`, never a part-score.
 ### 3.9 Sites
 
 ```
+GET    /v1/investigations/{id}/sites                          the case's site plans the caller may see, oldest first: `[{id, label, marking, calibrated, grid_drawn}]`, a summary alone (not the image's key or the control points); the owning unit and the marking asked in the store's own `WHERE` as `get_authorized` asks them, a plan stored before the marking read as `unmarked_reads_as` (ADR-010 Amendment 2), so a plan above the caller is never read; investigate (403 `right_required`), Viewer (the security batch's S7, slice A11)
 POST   /v1/investigations/{id}/sites                          create; multipart, a label, a marking and the image itself (ADR-010 Amendment 2)
 GET    /v1/investigations/{id}/sites/{site_id}                one site's own metadata
 GET    /v1/investigations/{id}/sites/{site_id}/image           the site's uploaded image, proxied

@@ -42,7 +42,9 @@ from .test_link_ends_route import Audit, Cases
 pytestmark = pytest.mark.store
 
 CASE = "c-harbour"
-READER = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
+READER = Principal(
+    id="analyst-1", clearance="OFFICIAL-SENSITIVE", org_unit="unit-1", roles=["analyst"]
+)
 CLEARED = READER.model_copy(update={"id": "analyst-2", "clearance": "SECRET"})
 NO_RIGHT = READER.model_copy(update={"id": "viewer-1", "roles": ["reports_viewer"]})
 #: `Cases` refuses this id: they hold no level in the case.
@@ -158,12 +160,15 @@ async def test_an_unmarked_plan_is_read_as_the_shipped_recipes_marking(
     world: SimpleNamespace,
 ) -> None:
     """A plan stored before the marking reads as `unmarked_reads_as` (OFFICIAL here): listed with
-    that marking to an OFFICIAL reader. Asked in the `WHERE` with `COALESCE`, as `get_authorized`."""
+    that marking to a reader cleared for it, and left out for one below it (the `COALESCE` in the
+    `WHERE`, as `get_authorized` asks it)."""
     store = await world.fresh()
     async with store._pool.acquire() as conn:  # the one row a plan from before the marking has
         await conn.execute("UPDATE sites SET marking = NULL WHERE id = 'site-north'")
     got = await ask(store)
     assert got.json()[0] == NORTH
+    public = READER.model_copy(update={"clearance": "PUBLIC"})
+    assert (await ask(store, public)).json() == []
 
 
 async def test_another_units_or_cases_plan_is_not_listed(world: SimpleNamespace) -> None:

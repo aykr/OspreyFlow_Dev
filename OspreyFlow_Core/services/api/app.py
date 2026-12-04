@@ -1135,6 +1135,7 @@ from .sites import (
     SiteMarkingRefused,
     SiteNotFoundError,
     SiteStore,
+    SiteSummary,
     cell_marking,
 )
 from .source_refresh import StoredSourceWatches
@@ -10828,6 +10829,31 @@ async def _site_upload_marking(
             f"be marked above {ceiling}",
         )
     return marking
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/sites",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def list_sites(
+    investigation: InvestigationViewerDep,
+    principal: PrincipalDep,
+    sites: SitesDep,
+    audit: AuditDep,
+) -> list[SiteSummary]:
+    """The case's site plans the caller may see, oldest first, each a summary alone (security
+    batch S7, slice A11). The owning unit and the marking are asked in the store's own `WHERE`, as
+    `get_authorized` asks them (rule 3), so a plan above the caller is never read. Audited as
+    `get_site` is."""
+    listed = await sites.summaries_of_case(investigation.id, principal)
+    await audit.record(
+        principal=principal,
+        action="list_sites",
+        investigation_id=investigation.id,
+        resolved_query={},
+        result_cardinality=len(listed),
+    )
+    return listed
 
 
 @app.post(
