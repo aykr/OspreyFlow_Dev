@@ -4,11 +4,12 @@
  * (`test/recorded/map-depots-heat.json`), whose shape is the analytics routes' as they will answer once the security fix A1 (slice SE9m)
  * is in: no bucket names or counts an end the reader cannot see.
  *
- * **Until A1 lands the page asks nothing of the analytics routes** (`MAP_HEAT.reads` is off): the owner's ruling of 27 November 2026
- * (GG5c Q2 (a)) is that the leak is fixed in the Vault, "never a page filter", so the page does not go live on a route that leaks.
+ * **The reads are on since A1 landed** (`MAP_HEAT.reads`, lane a1, S3): the owner's ruling of 27 November 2026 (GG5c Q2 (a)) is that
+ * the leak is fixed in the Vault, "never a page filter"; A1 is that fix, and the routes' own tests hold it
+ * (`tests/services/api/test_analytics_hidden_end_routes.py`: the case map's two reads with an end hidden on either side).
  *
  * Which test fails if it is broken (rule 12):
- *  - the page asking an analytics route before A1, or saying nothing of the missing layers                       -> HM0
+ *  - the page not asking the two reads now A1 is in, or still saying the layers are not available             -> HM0
  *  - the reads not scoped to the case and the view's own items, or the cells not ranked, named and counted     -> HM1
  *  - a node id (a bucket's label) in the page or its data block; a bucket that is not a place dropped unsaid    -> HM2
  *  - choosing a bar with no visible, announced effect: no banner, no centring, no marked row, no way back       -> HM3
@@ -46,13 +47,17 @@ afterEach(async () => {
   await closeAll();
 });
 
-describe("before A1: the heat layer and hotspot cells ask nothing (slice M3)", () => {
-  it("HM0: with the reads off (the default), the page makes no analytics read but the geometries' and says the layers are not available yet", async () => {
-    expect(MAP_HEAT.reads).toBe(false);
-    const page = await openPage(MAP, { recording: "map-depots" });
+describe("since A1: the heat layer and hotspot cells are read by default (slice M3, lane a1)", () => {
+  it("HM0: with the reads on (the default since A1), the page asks the geometries, then the geobins and the histogram, and no longer says the layers are not available", async () => {
+    expect(MAP_HEAT.reads).toBe(true);
+    const page = await openPage(MAP, { recording: "map-depots-heat" });
     expect(page.status).toBe(200);
-    expect(page.calls.filter((c) => c.startsWith("POST /v1/analytics/"))).toEqual(["POST /v1/analytics/geometries"]);
-    expect(mainText(page.html)).toContain(MAP_HEAT_WORDS.notYet);
+    expect(page.calls.filter((c) => c.startsWith("POST /v1/analytics/"))).toEqual([
+      "POST /v1/analytics/geometries",
+      "POST /v1/analytics/geobins",
+      "POST /v1/analytics/histogram",
+    ]);
+    expect(mainText(page.html)).not.toContain(MAP_HEAT_WORDS.notYet);
   }, 30_000);
 });
 

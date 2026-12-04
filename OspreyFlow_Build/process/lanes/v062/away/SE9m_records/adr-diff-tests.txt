@@ -1,0 +1,24 @@
+SE9m_ADR.diff, sha256 f0219d3652725d3a43bcb957b27c9e574b146cdd0f68a06dae3488758c708c77 (149 lines), applied to a scratch
+worktree (git worktree add --detach ~/se9m-scratch 7a256e323), never to this branch's spec files.
+
+$ cd ~/se9m-scratch/OspreyFlow_Core && REPO=$HOME/se9m-scratch bash ~/osprey-d246/d246_ns.sh \
+    ~/away-leak/OspreyFlow_Core/.venv/bin/python -m pytest -c ../OspreyFlow_Build/pytest.ini -q -p no:cacheprovider \
+    tests/test_adr_reservations.py tests/test_adr_reservations_against.py tests/test_decision_log_publication_check.py \
+    tests/test_ledger_union_merge.py tests/test_spec_doc_paths.py tests/test_layout.py tests/test_product_tree_link_check.py \
+    tests/test_provenance_annotation_check.py tests/test_publish_seed.py tests/licence_check/test_spec_object_store.py \
+    tests/licence_check/test_register_pins.py tests/test_user_guide_saved_views.py \
+    tests/harness/test_postgres_connections_setting.py tests/services/api/test_stale_engine_keys_are_named.py
+217 passed in 22.41s
+(every test file under OspreyFlow_Build that opens 06_DECISIONS.md or ADR_RESERVATIONS.md by name, found by grep)
+
+$ python -m tools.adr_reservations_check
+adr-reservations-check: every heading above the baseline is reserved.
+$ python -m tools.adr_reservations_check --against main
+adr-reservations-check --against: only rows added in the table and status flips since main.
+$ python -m tools.decision_log_publication_check
+decision-log-publication-check: 2 known (allowlisted) reference(s), 0 new. ...
+
+The check reads the scratch copy, shown red: with the diff's reservation row taken out,
+$ python -m tools.adr_reservations_check
+  - ADR-010 Amendment 3 has a heading but no reservation row          (exit 1)
+and with the row put back the diff's sha256 is again f0219d36...c77.

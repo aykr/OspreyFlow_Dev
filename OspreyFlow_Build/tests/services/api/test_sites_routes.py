@@ -50,7 +50,13 @@ from schemas.domain import Handling, Principal
 from tests.services.api.test_app import _FakeAudit, _FakeInvestigations
 
 # `world` is a fixture: the real routes, store SQL, recipe engine and DuckDB analytics adapter.
-from tests.services.api.test_site_marking import _QUARTERS, _SITE_ROUTES, _World, world  # noqa: F401
+from tests.services.api.test_site_marking import (  # noqa: F401
+    ENDS_AT_OWN_MARKING,
+    _QUARTERS,
+    _SITE_ROUTES,
+    _World,
+    world,
+)
 
 PRINCIPAL = Principal(id="analyst-1", clearance="OFFICIAL", org_unit="unit-1", roles=["analyst"])
 
@@ -379,6 +385,7 @@ def test_grid_moves_each_cell_ref_to_its_polygon_and_geocodes_incidents(
             [event_id, f"edge-{event_id}", f"person-{event_id}", lat, lon, classification,
              originator],
         )
+        con.execute(ENDS_AT_OWN_MARKING, [event_id])
 
     grid = {"rows": 2, "cols": 2}
     response = client.post("/v1/investigations/inv-1/sites/site-1/grid", json=grid)

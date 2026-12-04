@@ -187,6 +187,17 @@ class _NoModels:
         return None
 
 
+#: ADR-010 Amendment 3: each end of an incident at the incident's own marking (an end not known is
+#: read by no one), set on the row as written.
+ENDS_AT_OWN_MARKING = (
+    "UPDATE events SET source_handling_classification = handling_classification, "
+    "source_handling_code = handling_code, source_owning_unit = owning_unit, "
+    "source_originator = originator, target_handling_classification = handling_classification, "
+    "target_handling_code = handling_code, target_owning_unit = owning_unit, "
+    "target_originator = originator WHERE event_id = ?"
+)
+
+
 class _World:
     def __init__(self) -> None:
         self.reader = SECRET
@@ -258,6 +269,7 @@ class _World:
             "TIMESTAMP '2026-01-05 10:00:00', ?, ?, '{}', 'inv-1', ?, 'P', 'unit-1', 'unit-1')",
             [event_id, f"edge-{event_id}", f"person-{event_id}", lat, lon, classification],
         )
+        self.analytics_con.execute(ENDS_AT_OWN_MARKING, [event_id])
 
     def cell_recorded_on(self) -> dict[str, str | None]:
         return dict(

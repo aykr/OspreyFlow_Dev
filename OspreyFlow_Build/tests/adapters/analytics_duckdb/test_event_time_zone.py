@@ -23,6 +23,8 @@ from schemas.domain import Handling, Interval, Principal
 
 READER = Principal(id="p", clearance="OFFICIAL", org_unit="u")
 AT = datetime(2026, 9, 1, 9, 0, tzinfo=UTC)
+#: The event's own handling, and its ends' (ADR-010 Amendment 3: an end not known is read by no one).
+HANDLING = Handling(classification="OFFICIAL", handling_code="P", originator="u", owning_unit="u")
 
 
 async def test_an_event_reads_back_at_the_instant_it_was_loaded() -> None:
@@ -35,8 +37,7 @@ async def test_an_event_reads_back_at_the_instant_it_was_loaded() -> None:
             EventRecord(
                 event_id="e1", edge_id="x", edge_type="TRANSACTED", source_id="a",
                 target_id="b", occurred_at=AT, investigation_scope="case",
-                handling=Handling(classification="OFFICIAL", handling_code="P",
-                                  originator="u", owning_unit="u"),
+                handling=HANDLING, source_handling=HANDLING, target_handling=HANDLING,
             )  # fmt: skip
         ]
     )

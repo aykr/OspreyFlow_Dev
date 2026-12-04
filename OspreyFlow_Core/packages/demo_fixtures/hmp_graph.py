@@ -57,6 +57,7 @@ from schemas.domain import (
     SourceRef,
 )
 
+from .event_ends import with_stored_ends
 from .hmp import HOTSPOT_YARDS, PEAK_HOURS, generate_hmp_events
 from .hmp_population import (
     PRINCIPAL_SUBJECT_INDEX,
@@ -409,6 +410,9 @@ async def build_hmp_graph(
         for event, edge_id in zip(prior_events_placeholder, prior_edge_ids, strict=True)
     ]
 
+    # ADR-010 Amendment 3 decision 5: each end as the graph store holds it, now the ids are real.
+    current_window_events = await with_stored_ends(current_window_events, graph, principal)
+    prior_period_events = await with_stored_ends(prior_period_events, graph, principal)
     return HmpGraphResult(
         yard_node_ids=yard_ids,
         person_node_ids=person_ids,

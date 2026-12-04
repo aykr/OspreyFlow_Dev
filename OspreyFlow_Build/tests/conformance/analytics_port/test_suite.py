@@ -52,7 +52,7 @@ from schemas.analytics import (
     WeekdayHour,
 )
 from schemas.domain import Handling, Interval, Principal
-from tests.conformance.registry import ANALYTICS_PORT_ADAPTERS, AnalyticsAdapterFactory
+from tests.conformance.registry import ANALYTICS_PORT_ADAPTERS, AnalyticsAdapterFactory, with_ends
 
 pytestmark = pytest.mark.parametrize("factory", ANALYTICS_PORT_ADAPTERS, ids=str)
 
@@ -1487,7 +1487,7 @@ async def test_load_events_and_histogram_round_trips_the_count(
     now = datetime(2026, 1, 1, tzinfo=UTC)
     events = [_event(occurred_at=now), _event(occurred_at=now)]
     async with factory.context([]) as adapter:
-        await adapter.load_events(events)
+        await adapter.load_events(with_ends(events, None))
         result = await adapter.histogram(
             HistogramRequest(
                 filter=_filter(), bucketing=HistogramBucketing.FIXED_INTERVAL, interval_seconds=3600
@@ -1526,11 +1526,11 @@ async def test_unauthorised_histogram_after_load_events_matches_a_corpus_without
     )
 
     async with factory.context([]) as adapter:
-        await adapter.load_events([visible])
+        await adapter.load_events(with_ends([visible], None))
         before = await adapter.histogram(req, OFFICIAL)
 
     async with factory.context([]) as adapter:
-        await adapter.load_events([visible, hidden])
+        await adapter.load_events(with_ends([visible, hidden], None))
         after = await adapter.histogram(req, OFFICIAL)
         after_cleared = await adapter.histogram(req, CLEARED)
 
@@ -2971,3 +2971,570 @@ async def test_a_field_name_that_is_not_one_is_refused_in_the_ports_words(
             filter=_filter(), bucketing=HistogramBucketing.FIXED_INTERVAL, interval_seconds=3600
         )
         assert (await adapter.histogram(ok, CLEARED)).total == 1
+
+
+# --- Hidden ends (SE9m; ADR-010 Amendment 3, proposed in process/lanes/v062/SE9m_ADR.diff) ---------------------
+#
+# A visible event whose source or target the reader may not read. The graph store reads a link only with both its
+# ends (rule 3); its events must be read the same way, so that no analytics read counts, buckets, groups, orders or
+# names an event by an end the reader cannot see. Each case declares the end's handling through the factory's one
+# seam (`context(events, ends=...)`, `registry.with_ends`), so it holds whichever way the adapters come to store it.
+# Every case compares the reader's answer over a corpus with the hidden end's event against the same corpus without
+# it, and asks the cleared reader too, so the case cannot pass by a read that answers nothing to anyone.
+
+SECRET_END = "depot-secret"
+#: A node no store holds: the answer for a hidden end must be the answer for this one.
+NO_SUCH_NODE = "depot-nowhere"
+_HIDDEN_ENDS: dict[str, Handling | None] = {SECRET_END: _handling("SECRET")}
+_SE9M_T0 = datetime(2026, 4, 2, 9, tzinfo=UTC)
+
+
+def _hour(n: int) -> datetime:
+    from datetime import timedelta
+
+    return _SE9M_T0 + timedelta(hours=n)
+
+
+def _delivery(at: datetime, source: str, target: str, *, edge_id: str, lat: float = 51.5,
+              lon: float = -0.12, amount: float = 10.0, **kwargs: object) -> EventRecord:  # fmt: skip
+    return _event(occurred_at=at, edge_type="DELIVERED_TO", source_id=source, target_id=target, lat=lat, lon=lon,
+                  cell_site=f"site-{target}", edge_id=edge_id, properties={"amount": amount, "item": "pallet"},
+                  **kwargs)  # type: ignore[arg-type]  # fmt: skip
+
+
+def _visible_deliveries() -> list[EventRecord]:
+    """Two OFFICIAL deliveries to an OFFICIAL depot: what the OFFICIAL reader may see either way."""
+    return [
+        _delivery(_hour(0), "van-1", "depot-official", edge_id="e-1"),
+        _delivery(_hour(1), "van-2", "depot-official", edge_id="e-2"),
+    ]
+
+
+def _to_hidden_end(*, as_source: bool = False, **kwargs: object) -> EventRecord:
+    """One OFFICIAL delivery whose far end is SECRET in the graph store. It differs from a visible one in every
+    respect a read could show: earlier than any (so it would move `van-1`'s first sighting), at a point of its own
+    (so it would add a geo-bin), on a link of its own, with a large amount (so it would move a total)."""
+    source, target = (SECRET_END, "van-1") if as_source else ("van-1", SECRET_END)
+    return _delivery(_hour(-5), source, target, edge_id="e-hidden", lat=51.43, lon=-0.03, amount=5000.0, **kwargs)  # type: ignore[arg-type]
+
+
+async def _answers(factory: AnalyticsAdapterFactory, events: list[EventRecord], read: object,
+                   principal: Principal, ends: dict[str, Handling | None] | None = None) -> object:  # fmt: skip
+    async with factory.context(events, ends=_HIDDEN_ENDS if ends is None else ends) as adapter:
+        return await read(adapter, principal)  # type: ignore[operator]
+
+
+def _categorical(field: str, **filter_kwargs: object) -> HistogramRequest:
+    return HistogramRequest(filter=_filter(**filter_kwargs), bucketing=HistogramBucketing.CATEGORICAL, field=field)
+
+
+@pytest.mark.parametrize("as_source", [False, True], ids=["hidden-target", "hidden-source"])
+async def test_hidden_end_is_not_a_categorical_bucket_on_target_id(
+    factory: AnalyticsAdapterFactory, as_source: bool
+) -> None:
+    """GG5c's case (`away/GG5c`, `GG5c_HIDDEN_END_CASE.diff`), its end now declared SECRET through the seam: the
+    hotspot cells' categorical histogram on `target_id`. Red on main: the OFFICIAL reader is given a bucket named
+    with the SECRET node's id, with its count, and the total counts it."""
+    visible = _visible_deliveries()
+
+    async def read(a: AnalyticsPort, p: Principal) -> object:
+        return (await a.histogram(_categorical("target_id"), p)).model_dump()
+
+    before = await _answers(factory, visible, read, OFFICIAL)
+    after = await _answers(factory, [*visible, _to_hidden_end(as_source=as_source)], read, OFFICIAL)
+    assert after == before
+    assert SECRET_END not in {b["label"] for b in after["buckets"]}  # type: ignore[index]
+    # The cleared reader is counted the event: the access step is real, not a read that hides everything.
+    cleared = await _answers(factory, [*visible, _to_hidden_end(as_source=as_source)], read, CLEARED)
+    assert cleared != await _answers(factory, visible, read, CLEARED)
+
+
+@pytest.mark.parametrize("as_source", [False, True], ids=["hidden-target", "hidden-source"])
+async def test_hidden_end_is_not_a_categorical_bucket_on_source_id(
+    factory: AnalyticsAdapterFactory, as_source: bool
+) -> None:
+    visible = _visible_deliveries()
+
+    async def read(a: AnalyticsPort, p: Principal) -> object:
+        return (await a.histogram(_categorical("source_id"), p)).model_dump()
+
+    before = await _answers(factory, visible, read, OFFICIAL)
+    after = await _answers(factory, [*visible, _to_hidden_end(as_source=as_source)], read, OFFICIAL)
+    assert after == before
+    assert SECRET_END not in {b["label"] for b in after["buckets"]}  # type: ignore[index]
+    cleared = await _answers(factory, [*visible, _to_hidden_end(as_source=as_source)], read, CLEARED)
+    assert cleared != await _answers(factory, visible, read, CLEARED)
+
+
+@pytest.mark.parametrize("as_source", [False, True], ids=["hidden-target", "hidden-source"])
+async def test_hidden_end_is_not_a_bucket_of_a_cross_filter_dimension(
+    factory: AnalyticsAdapterFactory, as_source: bool
+) -> None:
+    """The workspace map's hotspot panel asks `cross_filter` with a `target_id` dimension; a `source_id` one and a
+    time one beside it, as a brushed timeline does."""
+    req = CrossFilterRequest(
+        filter=_filter(),
+        dimensions=[
+            CrossFilterDimension(name="to", bucketing=HistogramBucketing.CATEGORICAL, field="target_id"),
+            CrossFilterDimension(name="from", bucketing=HistogramBucketing.CATEGORICAL, field="source_id"),
+            CrossFilterDimension(name="hour", bucketing=HistogramBucketing.FIXED_INTERVAL, interval_seconds=3600),
+        ],
+    )
+
+    async def read(a: AnalyticsPort, p: Principal) -> object:
+        return {name: h.model_dump() for name, h in (await a.cross_filter(req, p)).items()}
+
+    visible = _visible_deliveries()
+    before = await _answers(factory, visible, read, OFFICIAL)
+    after = await _answers(factory, [*visible, _to_hidden_end(as_source=as_source)], read, OFFICIAL)
+    assert after == before
+    for dimension in ("to", "from"):
+        assert SECRET_END not in {b["label"] for b in after[dimension]["buckets"]}  # type: ignore[index]
+    cleared = await _answers(factory, [*visible, _to_hidden_end(as_source=as_source)], read, CLEARED)
+    assert cleared != await _answers(factory, visible, read, CLEARED)
+
+
+@pytest.mark.parametrize("as_source", [False, True], ids=["hidden-target", "hidden-source"])
+async def test_hidden_end_is_not_in_first_seen(factory: AnalyticsAdapterFactory, as_source: bool) -> None:
+    """`first_seen` keys its answer by every end: a hidden one is not a key, and its event moves neither the visible
+    end's first sighting nor the link's."""
+    async def read(a: AnalyticsPort, p: Principal) -> object:
+        return (await a.first_seen(FirstSeenRequest(filter=_filter()), p)).model_dump()
+
+    visible = _visible_deliveries()
+    before = await _answers(factory, visible, read, OFFICIAL)
+    after = await _answers(factory, [*visible, _to_hidden_end(as_source=as_source)], read, OFFICIAL)
+    assert SECRET_END not in after["nodes"]  # type: ignore[index]
+    assert after == before
+    cleared = await _answers(factory, [*visible, _to_hidden_end(as_source=as_source)], read, CLEARED)
+    assert SECRET_END in cleared["nodes"]  # type: ignore[index]
+
+
+async def test_an_event_with_a_hidden_end_moves_no_geo_bin(factory: AnalyticsAdapterFactory) -> None:
+    async def read(a: AnalyticsPort, p: Principal) -> object:
+        return [b.model_dump() for b in await a.geo_bins(GeoBinRequest(filter=_filter(), precision=10), p)]
+
+    visible = _visible_deliveries()
+    before = await _answers(factory, visible, read, OFFICIAL)
+    assert await _answers(factory, [*visible, _to_hidden_end()], read, OFFICIAL) == before
+    assert await _answers(factory, [*visible, _to_hidden_end()], read, CLEARED) != before
+
+
+async def test_an_event_with_a_hidden_end_is_no_sighting(factory: AnalyticsAdapterFactory) -> None:
+    """A snail trail is asked for one entity (`node_ids`): the visible van's sightings do not include the point of
+    its delivery to the SECRET depot."""
+    async def read(a: AnalyticsPort, p: Principal) -> object:
+        return [s.model_dump() for s in await a.list_sightings(SightingRequest(filter=_filter(node_ids=["van-1"])), p)]
+
+    visible = _visible_deliveries()
+    before = await _answers(factory, visible, read, OFFICIAL)
+    assert await _answers(factory, [*visible, _to_hidden_end()], read, OFFICIAL) == before
+    assert await _answers(factory, [*visible, _to_hidden_end()], read, CLEARED) != before
+
+
+async def _every_event_read(adapter: object, principal: Principal, **filter_kwargs: object) -> dict[str, object]:
+    """Every read of the port that takes an `EventFilter`, each in a shape that can count, bucket, group, order or
+    name by an end, as plain data, so two stores can be compared whole. `filter_kwargs` narrows every one alike
+    (row 2's oracle). `geocode_events` last: it writes what it covers."""
+    a: AnalyticsPort = adapter  # type: ignore[assignment]
+    f = _filter(**filter_kwargs)
+    subjects = filter_kwargs.get("node_ids") or ["van-1"]
+    week = Interval(valid_from=datetime(2026, 4, 1, tzinfo=UTC), valid_to=datetime(2026, 4, 8, tzinfo=UTC))
+    windowed = f.model_copy(update={"window": week, "node_ids": subjects})
+    answers: dict[str, object] = {}
+    for field in ("source_id", "target_id"):
+        answers[f"histogram {field}"] = (await a.histogram(
+            HistogramRequest(filter=f, bucketing=HistogramBucketing.CATEGORICAL, field=field), principal)).model_dump()
+        answers[f"cross_filter {field}"] = {n: h.model_dump() for n, h in (await a.cross_filter(CrossFilterRequest(
+            filter=f, dimensions=[CrossFilterDimension(
+                name="d", bucketing=HistogramBucketing.CATEGORICAL, field=field)]), principal)).items()}
+        answers[f"trend by {field}"] = (await a.trend(TrendRequest(filter=f, group_by=field), principal)).model_dump()
+    answers["histogram hour"] = (await a.histogram(HistogramRequest(
+        filter=f, bucketing=HistogramBucketing.FIXED_INTERVAL, interval_seconds=3600), principal)).model_dump()
+    answers["trend sum"] = (await a.trend(TrendRequest(
+        filter=f, measure=TrendMeasure.SUM, measure_field="amount"), principal)).model_dump()
+    answers["baseline"] = (await a.baseline(BaselineRequest(
+        filter=f, baseline_window=Interval(valid_from=_hour(-24), valid_to=_hour(-2)),
+        comparison_window=Interval(valid_from=_hour(-2), valid_to=_hour(20)),
+        bucketing=HistogramBucketing.FIXED_INTERVAL, interval_seconds=3600), principal)).model_dump()
+    answers["list_events"] = (await a.list_events(EventListRequest(filter=f, limit=200), principal)).model_dump()
+    answers["first_seen"] = (await a.first_seen(FirstSeenRequest(filter=f), principal)).model_dump()
+    answers["geo_bins"] = [b.model_dump() for b in await a.geo_bins(GeoBinRequest(filter=f, precision=10), principal)]
+    answers["sightings"] = [s.model_dump() for s in await a.list_sightings(SightingRequest(filter=f), principal)]
+    answers["event_frequency"] = (await a.event_frequency(FrequencyRequest(
+        filter=windowed, span_days=7, amount_property="amount"), principal)).model_dump()
+    answers["account_activity"] = (await a.account_activity(ActivityRequest(
+        filter=windowed, baseline_days=7, amount_property="amount"), principal)).model_dump()
+    await a.load_geometries([_boundary(geometry_ref="cell-1")])  # type: ignore[attr-defined]
+    answers["geocode_events"] = [g.model_dump() for g in await a.geocode_events(
+        GeocodeRequest(filter=f, cells={"cell-1": "node-cell-1"}), principal)]
+    return answers  # fmt: skip
+
+
+def _differing(left: dict[str, object], right: dict[str, object]) -> list[str]:
+    return sorted(k for k in left if left[k] != right[k])
+
+
+def _assert_same(left: object, right: object, who: str = "") -> None:
+    """The two answers read the same, read by read; the failure names every read that differs."""
+    differ = _differing(left, right)  # type: ignore[arg-type]
+    assert not differ, f"{who} reads that differ: {', '.join(differ)}".strip()
+
+
+@pytest.mark.parametrize("as_source", [False, True], ids=["hidden-target", "hidden-source"])
+async def test_an_event_with_a_hidden_end_moves_nothing_in_any_event_read(
+    factory: AnalyticsAdapterFactory, as_source: bool
+) -> None:
+    """Every read, wider than the routes the brief names: `trend`, `baseline`, `list_events`, `event_frequency`,
+    `account_activity` and `geocode_events` count or name an end too, and rule 3 puts the check in the adapter, not
+    in whichever Conduit route happens to check both ends today. The reads that differ are named in the failure."""
+    visible = _visible_deliveries()
+    hidden = _to_hidden_end(as_source=as_source)
+    before = await _answers(factory, visible, _every_event_read, OFFICIAL)
+    after = await _answers(factory, [*visible, hidden], _every_event_read, OFFICIAL)
+    _assert_same(after, before)
+    cleared_before = await _answers(factory, visible, _every_event_read, CLEARED)
+    cleared_after = await _answers(factory, [*visible, hidden], _every_event_read, CLEARED)
+    assert _differing(cleared_after, cleared_before)  # type: ignore[arg-type]
+
+
+# Row 2, the oracle: naming the hidden end in the filter answers as naming a node that does not exist.
+
+
+@pytest.mark.parametrize("as_source", [False, True], ids=["hidden-target", "hidden-source"])
+async def test_node_ids_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist(
+    factory: AnalyticsAdapterFactory, as_source: bool
+) -> None:
+    events = [*_visible_deliveries(), _to_hidden_end(as_source=as_source)]
+
+    async def naming(node: str) -> dict[str, object]:
+        async def read(a: AnalyticsPort, p: Principal) -> object:
+            return await _every_event_read(a, p, node_ids=[node])
+
+        return await _answers(factory, events, read, OFFICIAL)  # type: ignore[return-value]
+
+    hidden, missing = await naming(SECRET_END), await naming(NO_SUCH_NODE)
+    _assert_same(hidden, missing)
+    # The cleared reader finds the node: the filter is real.
+    async def cleared(a: AnalyticsPort, p: Principal) -> object:
+        return (await a.histogram(_categorical("target_id", node_ids=[SECRET_END]), p)).total
+
+    assert await _answers(factory, events, cleared, CLEARED) == 1
+
+
+@pytest.mark.parametrize("as_source", [False, True], ids=["hidden-target", "hidden-source"])
+async def test_value_filters_naming_a_hidden_end_answer_as_for_a_node_that_does_not_exist(
+    factory: AnalyticsAdapterFactory, as_source: bool
+) -> None:
+    """`value_filters` on the field that holds the hidden end (`source_id` for a hidden source, `target_id` for a
+    hidden target): on the other field neither id is ever found, and such a case could not fail."""
+    field = "source_id" if as_source else "target_id"
+    events = [*_visible_deliveries(), _to_hidden_end(as_source=as_source)]
+
+    async def naming(node: str) -> dict[str, object]:
+        async def read(a: AnalyticsPort, p: Principal) -> object:
+            return await _every_event_read(a, p, value_filters={field: [node]})
+
+        return await _answers(factory, events, read, OFFICIAL)  # type: ignore[return-value]
+
+    _assert_same(await naming(SECRET_END), await naming(NO_SUCH_NODE))
+
+
+# Row 5, fail closed: an end whose handling is not known, or is a marking the scheme does not define, is read by no
+# one, the most cleared reader included.
+
+@pytest.mark.parametrize("end", [None, _handling("NOT-A-MARKING")], ids=["not-known", "not-in-the-scheme"])
+async def test_an_end_whose_handling_is_not_known_hides_the_event_from_every_reader(
+    factory: AnalyticsAdapterFactory, end: Handling | None
+) -> None:
+    """`not-known`: the store holds no handling for the end (`None` through the seam, as an event written before the
+    columns existed reads). `not-in-the-scheme`: a marking the deployment's scheme does not define. Either way, no
+    reader is told of the event: not counted, not a bucket, not a key, not returned."""
+    from ontology.handling import load_uk_le_scheme
+
+    assert CLEARED.clearance == load_uk_le_scheme().classification[-1]  # the most cleared reader there is
+    visible = _visible_deliveries()
+    ends: dict[str, Handling | None] = {SECRET_END: end}
+    for reader in (OFFICIAL, CLEARED):
+        before = await _answers(factory, visible, _every_event_read, reader, ends)
+        after = await _answers(factory, [*visible, _to_hidden_end()], _every_event_read, reader, ends)
+        _assert_same(after, before, reader.clearance)
+
+
+@pytest.mark.parametrize("as_source", [False, True], ids=["hidden-target", "hidden-source"])
+async def test_an_end_whose_marking_the_scheme_does_not_define_hides_the_event_from_every_reader(
+    factory: AnalyticsAdapterFactory, as_source: bool
+) -> None:
+    """The same, with the undefined marking at either end, read by the most cleared reader through the categorical
+    histograms that name an end."""
+    events = [*_visible_deliveries(), _to_hidden_end(as_source=as_source)]
+    ends: dict[str, Handling | None] = {SECRET_END: _handling("NOT-A-MARKING")}
+    for field in ("source_id", "target_id"):
+        async def read(a: AnalyticsPort, p: Principal, field: str = field) -> object:
+            return (await a.histogram(_categorical(field), p)).model_dump()
+
+        shown = await _answers(factory, events, read, CLEARED, ends)
+        assert SECRET_END not in {b["label"] for b in shown["buckets"]}  # type: ignore[index]
+        assert shown["total"] == 2  # type: ignore[index]
+
+
+# Row 6: the same answer whatever is hidden: the empty case and the refused case.
+
+
+async def test_the_empty_answer_for_a_hidden_end_is_the_answer_for_a_missing_one(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    """A store whose only event the reader could be told of is the one with the hidden end: every read answers as
+    for a store holding no event at all (the empty answers, not an error and not a zero bucket named by the end)."""
+    nothing = await _answers(factory, [], _every_event_read, OFFICIAL)
+    only_hidden = await _answers(factory, [_to_hidden_end()], _every_event_read, OFFICIAL)
+    _assert_same(only_hidden, nothing)
+    narrowed_hidden = await _answers(factory, [_to_hidden_end()], lambda a, p: _every_event_read(
+        a, p, node_ids=[SECRET_END]), OFFICIAL)
+    narrowed_missing = await _answers(factory, [_to_hidden_end()], lambda a, p: _every_event_read(
+        a, p, node_ids=[NO_SUCH_NODE]), OFFICIAL)
+    _assert_same(narrowed_hidden, narrowed_missing)
+
+
+async def _refusal(call: object) -> str:
+    try:
+        await call  # type: ignore[misc]
+    except Exception as refused:  # noqa: BLE001 — the refusal itself, its kind and words, is what is compared
+        return f"{type(refused).__name__}: {refused}"
+    return "answered"
+
+
+async def test_a_refusal_is_the_same_for_a_hidden_end_as_for_a_missing_one(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    """Two refusals that depend on what is stored: a trend past its bound of series (the hidden end would be a
+    series of its own) and a total past the decimal's range (the hidden end's amount would push the visible van's
+    total out of it). For the OFFICIAL reader each answers as for a store without the hidden end's event; for the
+    cleared reader the refusal is real."""
+    from ports.analytics import AmountTotalOutOfRange
+
+    visible = _visible_deliveries()  # one series by target, `depot-official`
+
+    def by_target(a: AnalyticsPort, p: Principal) -> object:
+        return _refusal(a.trend(TrendRequest(filter=_filter(), group_by="target_id", max_series=1), p))
+
+    huge = 6e27  # one fits under the limit (10^28), two do not: ADR-133 Amendment 10
+    big_visible = [_delivery(_hour(0), "van-1", "depot-official", edge_id="e-1", amount=huge)]
+    big_hidden = _delivery(_hour(-5), "van-1", SECRET_END, edge_id="e-hidden", amount=huge)
+    week = Interval(valid_from=datetime(2026, 4, 1, tzinfo=UTC), valid_to=datetime(2026, 4, 8, tzinfo=UTC))
+
+    def frequency(a: AnalyticsPort, p: Principal) -> object:
+        return _refusal(a.event_frequency(FrequencyRequest(
+            filter=_filter(node_ids=["van-1"], window=week), span_days=7, amount_property="amount"), p))
+
+    official = {
+        "trend, with the hidden end": await _answers(factory, [*visible, _to_hidden_end()], by_target, OFFICIAL),
+        "trend, without it": await _answers(factory, visible, by_target, OFFICIAL),
+        "frequency, with the hidden end": await _answers(factory, [*big_visible, big_hidden], frequency, OFFICIAL),
+        "frequency, without it": await _answers(factory, big_visible, frequency, OFFICIAL),
+    }
+    assert official == dict.fromkeys(official, "answered")
+    cleared = {
+        "trend": await _answers(factory, [*visible, _to_hidden_end()], by_target, CLEARED),
+        "frequency": await _answers(factory, [*big_visible, big_hidden], frequency, CLEARED),
+    }
+    assert str(cleared["trend"]).startswith(TrendLimitExceeded.__name__), cleared
+    assert str(cleared["frequency"]).startswith(AmountTotalOutOfRange.__name__), cleared
+
+
+# Lane a1 (ADR-010 Amendment 3 decisions 1 and 3), at the real write path: `load_events`, given records as a writer
+# makes them, not through the seam.
+
+
+async def test_an_event_written_with_no_end_handling_is_read_by_no_one(factory: AnalyticsAdapterFactory) -> None:
+    """A writer that sets neither end (`EventRecord`'s own default, `None`, not known) writes an event no reader is
+    told of, the most cleared included; the same event written with both ends set is read. So a writer that forgets
+    the ends hides its events and never leaks them."""
+    bare = _delivery(_hour(0), "van-1", "depot-official", edge_id="e-1")
+    assert bare.source_handling is None and bare.target_handling is None  # the record's own default
+    with_both = bare.model_copy(update={"source_handling": bare.handling, "target_handling": bare.handling})
+    only_source = bare.model_copy(update={"source_handling": bare.handling})
+    req = HistogramRequest(filter=_filter(), bucketing=HistogramBucketing.CATEGORICAL, field="target_id")
+    for written, read in ((bare, 0), (only_source, 0), (with_both, 1)):
+        async with factory.context([]) as adapter:
+            await adapter.load_events([written])
+            for reader in (OFFICIAL, CLEARED):
+                assert (await adapter.histogram(req, reader)).total == read, (written, reader.clearance)
+                listed = await adapter.list_events(EventListRequest(filter=_filter()), reader)
+                assert listed.total == read
+
+
+async def test_list_events_returns_each_ends_handling_as_written(factory: AnalyticsAdapterFactory) -> None:
+    """The ends a writer gave come back on the event as given, each end its own, through the store's columns."""
+    written = _delivery(_hour(0), "van-1", "depot-official", edge_id="e-1").model_copy(
+        update={
+            "source_handling": Handling(classification="OFFICIAL", handling_code="P", owning_unit="unit-1",
+                                        originator="unit-2"),
+            "target_handling": Handling(classification="OFFICIAL-SENSITIVE", handling_code="P",
+                                        owning_unit="unit-3", originator="unit-1"),
+        }
+    )  # fmt: skip
+    async with factory.context([]) as adapter:
+        await adapter.load_events([written])
+        (read,) = (await adapter.list_events(EventListRequest(filter=_filter()), CLEARED)).events
+    assert (read.source_handling, read.target_handling) == (written.source_handling, written.target_handling)
+
+
+# Lane a1, ADR-010 Amendment 3 decision 7 (D445 decision 7, the owner's choice; the review's two must-fix items of
+# 3 December): a node's marking changed later reaches its events afterwards, in the background. A write records a request
+# (`request_end_handling`); the Conduit's loop applies it (`apply_end_handling_requests`). From the request until it is
+# applied, the node's events are read by no one (fail closed: never at the looser marking). Each pass also reconciles
+# the events written after a re-mark was applied (a Studio run that matched the node before it and loaded after it)
+# against the node's recorded marking, never lowering an end. One node failing stops nothing else: it is reported,
+# its request stays, and its events stay hidden until a pass applies it.
+
+
+async def _totals(adapter: AnalyticsPort) -> tuple[int, int]:
+    return ((await adapter.histogram(_categorical("target_id"), OFFICIAL)).total,
+            (await adapter.histogram(_categorical("target_id"), CLEARED)).total)  # fmt: skip
+
+
+def _elsewhere() -> EventRecord:
+    """A delivery naming neither end any case here re-marks: read by both readers throughout."""
+    return _delivery(_hour(3), "van-4", "depot-other", edge_id="e-4")
+
+
+async def test_a_requested_nodes_events_are_read_by_no_one_until_the_request_is_applied(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    """`depot-official` is raised to SECRET in the graph store and its request recorded: its three events (at either
+    end) are read by no one, not at the old marking, until the request is applied; then by the SECRET reader alone.
+    The event naming neither end is read by both throughout."""
+    events = [*_visible_deliveries(), _delivery(_hour(2), "depot-official", "van-3", edge_id="e-3"), _elsewhere()]
+    async with factory.context(events, ends={}) as adapter:
+        assert await _totals(adapter) == (4, 4)
+        await adapter.request_end_handling([("depot-official", _handling("SECRET"))])
+        assert await _totals(adapter) == (1, 1)  # waiting: read by no one, never at the looser marking
+        assert (await adapter.apply_end_handling_requests()).applied == ["depot-official"]
+        assert await _totals(adapter) == (1, 4)
+        listed = (await adapter.list_events(EventListRequest(filter=_filter()), CLEARED)).events
+        ends = [(e.source_id, e.source_handling) for e in listed] + [(e.target_id, e.target_handling) for e in listed]
+        depot = [h for node, h in ends if node == "depot-official"]
+        assert depot and all(h == _handling("SECRET") for h in depot), depot
+
+
+async def test_applying_requests_takes_the_latest_and_twice_changes_nothing(factory: AnalyticsAdapterFactory) -> None:
+    """Two requests for one node: the later one is what its events take. A second pass finds nothing to do. A request
+    for an end not known hides its events from every reader. A lowered marking admits the reader once applied."""
+    async with factory.context(_visible_deliveries(), ends={}) as adapter:
+        await adapter.request_end_handling([("depot-official", _handling("SECRET"))])
+        await adapter.request_end_handling([("depot-official", _handling("OFFICIAL-SENSITIVE"))])
+        assert (await adapter.apply_end_handling_requests()).applied == ["depot-official"]
+        again = await adapter.apply_end_handling_requests()
+        assert (again.applied, again.reconciled, again.failed) == ([], [], {})
+        assert await _totals(adapter) == (0, 2)
+        await adapter.request_end_handling([("depot-official", None)])
+        await adapter.apply_end_handling_requests()
+        assert await _totals(adapter) == (0, 0)
+        await adapter.request_end_handling([("depot-official", _handling("OFFICIAL"))])
+        await adapter.apply_end_handling_requests()
+        assert await _totals(adapter) == (2, 2)
+
+
+async def test_a_request_reaches_events_set_aside_too(factory: AnalyticsAdapterFactory) -> None:
+    """An event a refresh set aside comes back with the node's marking as it is now, not as it was when set aside."""
+    events = _visible_deliveries()
+    async with factory.context(events, ends={}) as adapter:
+        await adapter.withdraw_events_by_id([events[0].event_id], "load-refresh")
+        await adapter.request_end_handling([("depot-official", _handling("SECRET"))])
+        await adapter.apply_end_handling_requests()
+        await adapter.restore_withdrawn_events("load-refresh")
+        assert await _totals(adapter) == (0, 2)
+
+
+async def test_an_event_written_after_its_ends_re_mark_was_applied_is_reconciled_on_the_next_pass(
+    factory: AnalyticsAdapterFactory,
+) -> None:
+    """The must-fix race: a Studio run matches `depot-official` at OFFICIAL, the node is raised to SECRET and the
+    request applied, then the run commits and loads its event with the end it captured (OFFICIAL). The next pass
+    reconciles it to the node's recorded marking; a pass after that has nothing to do."""
+    async with factory.context(_visible_deliveries(), ends={}) as adapter:
+        await adapter.request_end_handling([("depot-official", _handling("SECRET"))])
+        await adapter.apply_end_handling_requests()
+        late = _delivery(_hour(4), "van-5", "depot-official", edge_id="e-5")
+        await adapter.load_events(with_ends([late], None))  # the end as the run captured it: OFFICIAL
+        assert await _totals(adapter) == (1, 3)  # until the next pass: the end as captured
+        reconciled = await adapter.apply_end_handling_requests()
+        assert await _totals(adapter) == (0, 3)
+        assert (reconciled.applied, reconciled.reconciled, reconciled.failed) == ([], ["depot-official"], {})
+        again = await adapter.apply_end_handling_requests()
+        assert (again.applied, again.reconciled, again.failed) == ([], [], {})
+
+
+async def test_reconciling_never_lowers_an_end(factory: AnalyticsAdapterFactory) -> None:
+    """`depot-official` is lowered: its request applied at OFFICIAL. An event written afterwards carries the SECRET
+    end its writer captured earlier. Reconciling joins the two (never lower), so the event stays SECRET at that end,
+    and a pass that finds the join already held writes nothing and reports nothing."""
+    async with factory.context(_visible_deliveries(), ends={}) as adapter:
+        await adapter.request_end_handling([("depot-official", _handling("OFFICIAL"))])
+        await adapter.apply_end_handling_requests()
+        late = _delivery(_hour(4), "van-5", "depot-official", edge_id="e-5")
+        await adapter.load_events(with_ends([late], {"depot-official": _handling("SECRET")}))
+        first = await adapter.apply_end_handling_requests()
+        assert (first.applied, first.reconciled, first.failed) == ([], [], {})
+        assert await _totals(adapter) == (2, 3)
+
+
+async def test_a_failing_node_stops_nothing_else_and_its_events_stay_hidden_until_it_is_applied(
+    factory: AnalyticsAdapterFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two nodes requested, `depot-official` (A) before `depot-other` (B); A's re-mark fails at the store itself, the
+    adapter's `UPDATE events` (DuckDB) or `ALTER TABLE events UPDATE` (ClickHouse) for A's id (the A1 review's M2).
+    B is applied in the same pass; A is reported failed, its request kept and its events read by no one. The next
+    pass, with the fault gone, applies A from that same kept request: nothing is requested again in between."""
+    events = [*_visible_deliveries(), _elsewhere()]
+    async with factory.context(events, ends={}) as adapter:
+        _plant_a_failing_update(adapter, "depot-official", monkeypatch)
+        await adapter.request_end_handling([("depot-official", _handling("SECRET")), ("depot-other", _handling("SECRET"))])
+        stuck = await adapter.apply_end_handling_requests()
+        assert stuck.applied == ["depot-other"]
+        assert list(stuck.failed) == ["depot-official"]
+        assert await _totals(adapter) == (0, 1)  # A's two waiting, read by no one; B's one at SECRET
+        monkeypatch.undo()
+        assert (await adapter.apply_end_handling_requests()).applied == ["depot-official"]
+        assert await _totals(adapter) == (0, 3)
+
+
+def _plant_a_failing_update(adapter: object, node_id: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The store refuses the events update naming `node_id`, and only that one: planted on the adapter's own
+    connection (DuckDB's `_con`, ClickHouse's `_ch.command`), so the statement the pass really sends is the one that
+    fails (rule 15)."""
+
+    def refused(sql: str, params: object) -> bool:
+        return " events " in f" {sql} " and "UPDATE" in sql and isinstance(params, list) and params[-1:] == [node_id]
+
+    if hasattr(adapter, "_con"):
+        real = adapter._con
+
+        class Refusing:
+            def execute(self, sql: str, params: object = None) -> object:
+                if refused(sql, params):
+                    raise OSError("planted: the store refused this node's events update")
+                return real.execute(sql, params) if params is not None else real.execute(sql)
+
+            def __getattr__(self, name: str) -> object:
+                return getattr(real, name)
+
+        monkeypatch.setattr(adapter, "_con", Refusing())
+    else:
+        client = adapter._ch  # type: ignore[attr-defined]
+        command = client.command
+
+        async def refusing(sql: str, params: object = (), *args: object, **kwargs: object) -> object:
+            if refused(sql, params):
+                raise OSError("planted: the store refused this node's events update")
+            return await command(sql, params, *args, **kwargs)
+
+        monkeypatch.setattr(client, "command", refusing)
+
+
+async def test_a_request_for_a_node_no_event_names_changes_no_event(factory: AnalyticsAdapterFactory) -> None:
+    async with factory.context(_visible_deliveries(), ends={}) as adapter:
+        await adapter.request_end_handling([("depot-nowhere", _handling("SECRET"))])
+        assert (await adapter.apply_end_handling_requests()).applied == ["depot-nowhere"]
+        assert await _totals(adapter) == (2, 2)

@@ -1,7 +1,8 @@
 /**
  * The case map on the design-system pack (0.7.5 batch 6, slice M5): its templates in `views/`, written against the pack's named
  * components with no design system's class of their own (the foundation's rule: "never a `govuk-` class in a page template"), and
- * REQ-002's buttons. Run with the kit against answers recorded from the case map's fixture Conduit (`test/recorded/map-depots.json`).
+ * REQ-002's buttons. Run with the kit against answers recorded from the case map's fixture Conduit (`test/recorded/map-depots.json`;
+ * with the heat and hotspot answers since A1, `map-depots-heat.json`).
  *
  * The reading taken for REQ-002 on this page (recorded in the batch report): each form has one main action, and the page's own main
  * action is "Draw boundary" (REQ-066), so it is the one green button in the page; the place search, the gazetteers' Add and Remove and
@@ -35,7 +36,7 @@ describe("the case map on the design-system pack (slice M5)", () => {
   });
 
   it("ML2 (REQ-002): every button is GOV.UK's, one main action a form, and 'Draw boundary' is the page's one green button", async () => {
-    const page = await openPage(MAP, { recording: "map-depots" });
+    const page = await openPage(MAP, { recording: "map-depots-heat" });
     expect(page.status).toBe(200);
     await checkPage(page);
     // The reader holds run_pipelines, so the gazetteers' Add and Remove forms are drawn too.

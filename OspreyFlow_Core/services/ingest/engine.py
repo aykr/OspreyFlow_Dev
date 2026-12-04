@@ -1054,6 +1054,12 @@ class _RunState:
     #: load resolves to one node without depending on read-your-own-write
     #: visibility from a query issued inside the same open transaction.
     local_index: dict[tuple[str, str, str], NodeId] = field(default_factory=dict)
+    #: ADR-010 Amendment 3 decision 5: each node this run created or matched, by id, with its
+    #: handling as the graph store holds it once the run's own node writes are made: the write's
+    #: for a node it created, the stored node's own for one it matched (the run writes nothing onto
+    #: a matched node). An event's ends are read from here; an end not in it is `None`, not known,
+    #: and its event is read by no one (decision 3), never given the link's marking in its place.
+    end_handlings: dict[NodeId, Handling] = field(default_factory=dict)
     #: ADR-094: a row whose entity was loaded but whose file was not found; said in the report.
     content_rejections: list[RejectionRecord] = field(default_factory=list)
     #: Documents already written this load, so one file held twice is written once.
@@ -1689,6 +1695,7 @@ async def _write_entity(
         )
         if existing is not None:
             state.local_index[match_key] = existing.id
+            state.end_handlings[existing.id] = existing.handling
             state.nodes_referenced += 1
             _note_referenced(state, existing.id)
             state.node_types[existing.id] = entity.type
@@ -1718,6 +1725,8 @@ async def _write_entity(
         recipe_version=state.recipe.version,
     )
     (node_id,) = await state.graph.upsert_nodes([write], state.tx)
+    # A fresh id, so nothing stored to join with: the node holds the write's handling.
+    state.end_handlings[node_id] = handling
     state.created_node_ids.append(node_id)
     state.created_node_lookup.add(node_id)
     state.node_types[node_id] = entity.type
@@ -1934,6 +1943,13 @@ async def _count_hidden_merges(state: _RunState) -> None:
     state.edges_created += sum(1 for edge_id in state.merged_link_ids if edge_id not in readable)
 
 
+def _end_handling(state: _RunState, node_id: NodeId) -> Handling | None:
+    """An event's end's handling as stored (ADR-010 Amendment 3 decision 5), from the run's own
+    record of the node (created, matched or found by "use it only"); else `None`, not known, so
+    the event is read by no one."""
+    return state.end_handlings.get(node_id)
+
+
 async def _write_edge(
     resolved: _ResolvedEdge,
     refs: Mapping[str, NodeId],
@@ -2023,6 +2039,8 @@ async def _write_edge(
             properties=event_properties,
             investigation_scope=state.investigation_scope,
             handling=handling,
+            source_handling=_end_handling(state, source_id),
+            target_handling=_end_handling(state, target_id),
             # ADR-127 decision 6: so a revert can retract this event with its load.
             load_id=state.load_id,
         )
@@ -2827,6 +2845,9 @@ async def run_recipe(
             principal=principal,
             ontology=ontology,
             local_index=state.local_index,
+            # ADR-010 Amendment 3 decision 5: a node found here is met again from the index, so its
+            # stored handling is kept now, for the events that name it.
+            found=lambda node: state.end_handlings.__setitem__(node.id, node.handling),
         )
         if miss is not None:
             state.unmatched.append(miss)

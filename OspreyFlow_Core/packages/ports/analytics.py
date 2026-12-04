@@ -21,6 +21,7 @@ from schemas.analytics import (
     BaselineRequest,
     BaselineResult,
     CrossFilterRequest,
+    EndHandlingPass,
     EventListRequest,
     EventListResult,
     EventRecord,
@@ -35,12 +36,16 @@ from schemas.analytics import (
     GeometryRecord,
     Histogram,
     HistogramRequest,
+    NearIncidentsRequest,
+    NearIncidentsResult,
+    SeenTogetherRequest,
+    SeenTogetherResult,
     Sighting,
     SightingRequest,
     TrendRequest,
     TrendResult,
 )
-from schemas.domain import Principal
+from schemas.domain import Handling, NodeId, Principal
 
 
 class TrendLimitExceeded(Exception):
@@ -50,6 +55,18 @@ class TrendLimitExceeded(Exception):
     def __init__(self, cap_kind: str, cap: int, would_be: int) -> None:
         super().__init__(f"the trend would have {would_be} {cap_kind}; the bound is {cap}")
         self.cap_kind, self.cap, self.would_be = cap_kind, cap, would_be
+
+
+class ProximityLimitExceeded(Exception):
+    """A "who was near" or "seen together" question past its bound (rule 2): more incidents, or
+    more reads, than one answer works through. Refused, never cut. `would_be` counts only what the
+    reader may see, so the refusal discloses nothing."""
+
+    def __init__(self, cap_kind: str, cap: int, would_be: int, options: Sequence[str] = ()) -> None:
+        super().__init__(f"the question would read {would_be} {cap_kind}; the bound is {cap}")
+        self.cap_kind, self.cap, self.would_be = cap_kind, cap, would_be
+        #: What would answer it instead, as `ProximityLimitExceededBody.options` names them.
+        self.options = list(options)
 
 
 #: What a field name may be, said whenever one is refused: the rule, never what was sent (spec 08's
@@ -108,6 +125,26 @@ class AnalyticsPort(Protocol):
         a disclosed gap. Ordered by `occurred_at` ascending; a row with
         no `lat`/`lon` is excluded, the same `lat IS NOT NULL AND lon IS NOT NULL` filter
         `geo_bins` already applies."""
+        ...
+
+    async def near_incidents(
+        self, req: NearIncidentsRequest, principal: Principal
+    ) -> NearIncidentsResult:
+        """Who was read inside `req.boundary` within `req.tolerance_minutes` of an incident (0.7.5
+        piece 6; the owner's rulings R30 and R33). `NearIncidentsRequest`'s docstring has the
+        meaning. Access control is in the query: the incidents and the reads are each read
+        through the same event filter and access predicate as every read here, so a read or an
+        incident the principal may not see is never matched, counted or used to rank, and the
+        answer equals the one over a store without it. Past the bound it raises
+        `ProximityLimitExceeded`, counted from what the principal may see — never a part answer."""
+        ...
+
+    async def seen_together(
+        self, req: SeenTogetherRequest, principal: Principal
+    ) -> SeenTogetherResult:
+        """When the two subjects were read at the same place within the tolerance of each other
+        (0.7.5 piece 6). Access control as `near_incidents`: a read the principal may not see is
+        never paired or counted. Past the bound it raises `ProximityLimitExceeded`."""
         ...
 
     async def geocode_events(
@@ -231,6 +268,30 @@ class AnalyticsPort(Protocol):
         alerts name and never listing a load's events. A route must never call it
         (`tests/test_unfiltered_node_lookup_confined.py`). An id no event holds, and an event of
         another load or of none, are absent from the answer; no ids give the empty set."""
+        ...
+
+    async def request_end_handling(
+        self, requests: Sequence[tuple[NodeId, Handling | None]]
+    ) -> None:
+        """Records that each node's stored handling is now the one given (`None`: not known), for
+        `apply_end_handling_requests` to carry to the events naming it (ADR-010 Amendment 3 decision
+        7, D445 decision 7: in the background). Durable: a row in the analytics store, so a restart
+        loses none. Changes no event's columns, but from the moment it is recorded every event
+        naming the node is read by no one until the request is applied (fail closed: never at the
+        looser marking). A backend write, not principal-scoped."""
+        ...
+
+    async def apply_end_handling_requests(self) -> EndHandlingPass:
+        """One pass. First, carries each requested node's latest handling to every event naming it
+        as source or target, set aside included, records it as the node's marking, then removes the
+        requests applied. Then reconciles: every event whose end differs from its node's recorded
+        marking (written after the re-mark was applied, by a writer that captured the end before it)
+        takes the join of the two, never lower. Each node is carried and reconciled on its own: one
+        that fails is reported in `failed`, keeps (or is given) a request, so its events stay read
+        by no one, and is tried again by the next pass; the others are done all the same.
+        Idempotent: a second pass with nothing new applies and reconciles nothing. A request
+        recorded while this runs is kept for the next pass. A backend write, not
+        principal-scoped."""
         ...
 
     async def load_alert_facts(self, facts: Sequence[AlertFact]) -> None:

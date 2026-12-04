@@ -148,6 +148,7 @@ from ports.analytics import (
     AmountTotalOutOfRange,
     AnalyticsFieldRefused,
     AnalyticsPort,
+    ProximityLimitExceeded,
     TrendLimitExceeded,
 )
 from ports.compute import ComputePort
@@ -235,6 +236,11 @@ from schemas.analytics import (
     GeometryRecord,
     Histogram,
     HistogramRequest,
+    NearIncidentsRequest,
+    NearIncidentsResult,
+    ProximityLimitExceededBody,
+    SeenTogetherRequest,
+    SeenTogetherResult,
     Sighting,
     SightingRequest,
 )
@@ -563,6 +569,7 @@ from . import (
     alert_queue,
     alert_sources,
     case_gazetteers,
+    end_handling,
     map_places,
     model_calls,
     raised_alerts,
@@ -775,6 +782,7 @@ from .email_extraction import (
     ExtractEmailRequest,
     NotDocumentsError,
 )
+from .end_handling import EndHandlingNotRecorded
 from .entity_pictures import (
     PICTURE_TYPES,
     EntityPicture,
@@ -1774,6 +1782,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if job_loop_in_conduit()
         else None
     )
+    # ADR-010 Amendment 3 decision 7: a node's raised marking carried to its events in the
+    # background, every `end_handling.INTERVAL_SECONDS`, from the requests in the analytics store.
+    end_handling_task = asyncio.create_task(
+        end_handling.run_every(lambda: getattr(app.state, "analytics", None))
+    )
     promotion_task = asyncio.create_task(
         promotion_ageing_module.run_every(
             app.state.promotion_sweep,
@@ -1799,6 +1812,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         schedule_task.cancel()
         monitoring_task.cancel()
         promotion_task.cancel()
+        end_handling_task.cancel()
         # The job loop and the feed, under one deadline, before the stores they read are closed.
         await stop_background(job_loop_task, job_loop_stop, index_feed)
         await investigations.close()
@@ -5210,6 +5224,7 @@ def get_boards(
         cap_breach=_cap_breach,
         case_types=getattr(request.app.state, "link_types", None),
         deployment_ceiling=_deployment_ceiling(request),
+        analytics=getattr(request.app.state, "analytics", None),
     )
 
 
@@ -5431,7 +5446,14 @@ async def edit_drawn_item(
     """The author edits their own item; a marking is never lowered (decision 5). An item waiting
     for review raises its promotion's marking with its own (ADR-143 Amendment 5 decision 6a)."""
     _graded_in_the_deployments_scheme(body.grading, grading)
-    made = await boards.edit(investigation.id, item_id, body, principal)
+    not_recorded: EndHandlingNotRecorded | None = None
+    made: DrawnItemMade | None = None
+    try:
+        made = await boards.edit(investigation.id, item_id, body, principal)
+    except EndHandlingNotRecorded as refused:
+        # ADR-010 Amendment 3 decision 7: the item is written; only its events' marking waits. The
+        # rest of the edit (the promotion's marking, the audit) is done, then the reader is told.
+        not_recorded = refused
     if body.marking is not None:
         # `PromotionsDep` is declared below this route: the store is reached directly, as
         # `Promotions.item_marked` does (FastAPI drops a dependency it cannot resolve here).
@@ -5440,6 +5462,9 @@ async def edit_drawn_item(
         )
     await _audit_board(audit, principal, "edit_drawn_item", investigation.id, item_id=item_id,
                        changed=sorted(body.model_dump(exclude_none=True)))  # fmt: skip
+    if not_recorded is not None:
+        raise HTTPException(status_code=503, detail=str(not_recorded))
+    assert made is not None  # the edit returned: nothing was refused
     return made
 
 
@@ -9919,6 +9944,7 @@ async def build_basemap_route(
                 refreshed = await case_gazetteers.refresh_cases(
                     graph, handling_scheme, copies, datasets,
                     map_places.gazetteer_dataset_id(body.region),
+                    analytics=getattr(app.state, "analytics", None),
                 )  # fmt: skip
             except Exception as error:  # noqa: BLE001 - said in words; the build stands
                 _progress(case_gazetteers.UNREFRESHED.format(error=type(error).__name__))
@@ -10488,6 +10514,84 @@ async def sightings_route(
         investigation_id=body.filter.investigation_scope,
         resolved_query=body.model_dump(mode="json"),
         result_cardinality=len(result),
+    )
+    return result
+
+
+#: Who was near, and seen together: analytics reads, behind `investigate` as the others are. They
+#: were off until security fix A1 landed (the owner's ruling R47, 3 December 2026): every event they
+#: read now passes the reader's access rule for its own marking and both its ends' (ADR-010
+#: Amendment 3), in each adapter's own `WHERE`, so no vehicle, person, camera or incident item the
+#: reader may not see is named, counted, timed or paired (S2; `test_route_proximity.py`).
+_PROXIMITY_READS = [Depends(require_right(Right.INVESTIGATE))]
+
+
+@app.post("/v1/analytics/near-incidents", dependencies=_PROXIMITY_READS)
+async def near_incidents_route(
+    body: NearIncidentsRequest,
+    principal: PrincipalDep,
+    analytics: AnalyticsDep,
+    audit: AuditDep,
+    investigations: InvestigationsDep,
+    working_set: WorkingSetDep,
+) -> NearIncidentsResult:
+    """Who was read inside a boundary within the person's tolerance of an incident (0.7.5 piece 6;
+    the owner's rulings R30 and R33). The matching is the Vault's, read as the person through the
+    same event filter as every analytics read (`AnalyticsPort.near_incidents`); the page never
+    filters (the owner's ruling of 27 November 2026). Each filter is gated on its case at Viewer,
+    and its `inherited` discarded, as every analytics read's is.
+
+    An event is read only if the person may read its own marking and both its ends' (security fix
+    A1, ADR-010 Amendment 3; S2)."""
+    body = body.model_copy(
+        update={
+            "incidents": await _case_event_filter(
+                body.incidents, principal, investigations, audit, working_set
+            ),
+            "sightings": await _case_event_filter(
+                body.sightings, principal, investigations, audit, working_set
+            ),
+        }
+    )
+    result = await analytics.near_incidents(body, principal)
+    await audit.record(
+        principal=principal,
+        action="analytics_near_incidents",
+        investigation_id=body.incidents.investigation_scope,
+        resolved_query=body.model_dump(mode="json"),
+        result_cardinality=result.total,
+    )
+    return result
+
+
+@app.post("/v1/analytics/seen-together", dependencies=_PROXIMITY_READS)
+async def seen_together_route(
+    body: SeenTogetherRequest,
+    principal: PrincipalDep,
+    analytics: AnalyticsDep,
+    audit: AuditDep,
+    investigations: InvestigationsDep,
+    working_set: WorkingSetDep,
+) -> SeenTogetherResult:
+    """When two subjects were read at the same place within the person's tolerance of each other
+    (0.7.5 piece 6). Read as the person, as `near_incidents_route` is.
+
+    An event is read only if the person may read its own marking and both its ends' (security fix
+    A1, ADR-010 Amendment 3; S2)."""
+    body = body.model_copy(
+        update={
+            "sightings": await _case_event_filter(
+                body.sightings, principal, investigations, audit, working_set
+            )
+        }
+    )
+    result = await analytics.seen_together(body, principal)
+    await audit.record(
+        principal=principal,
+        action="analytics_seen_together",
+        investigation_id=body.sightings.investigation_scope,
+        resolved_query=body.model_dump(mode="json"),
+        result_cardinality=result.total,
     )
     return result
 
@@ -11144,7 +11248,7 @@ async def add_dataset_gazetteer_route(
     )
     await case_gazetteers.copy_places(
         graph, scheme, gazetteer=gazetteer_id, case_dataset=dataset_id, by=principal.id,
-        unit=dataset.owning_unit,
+        unit=dataset.owning_unit, analytics=getattr(app.state, "analytics", None),
     )  # fmt: skip
     return await _gazetteers_view(dataset, datasets, store)
 
@@ -20590,6 +20694,7 @@ async def system_status_route(
     # identity provider's line and whether the Conduit can act for people; a refusal is Keycloak
     # answering, so the identity provider's line stays green and the next line says what to run.
     credential = await identity_admin.credential_check()
+    marking_changes = end_handling.BOOK.health()
     components = [
         await check("Graph store", lambda: graph.type_counts(nobody)),
         await check("Case and rule stores (Postgres)", lambda: investigations.list_for(principal)),
@@ -20601,6 +20706,10 @@ async def system_status_route(
         ComponentHealth(name="Acting for people", ok=credential.state == "accepted",
                         millis=credential.millis, detail=credential.detail,
                         notice=CREDENTIAL_NOTICES.get(credential.state)),
+        # ADR-010 Amendment 3 decision 7: a node's marking change not yet on its events, counted
+        # with its tries (the review's must-fix 2), from the loop's own book; no node is named.
+        ComponentHealth(name=end_handling.SYSTEM_LINE, ok=marking_changes[0], millis=0,
+                        detail=marking_changes[1]),
     ]  # fmt: skip
     # ADR-114 decision 11, ADR-135: each role's model and where it runs, each engine and whether
     # its key is present, from names only — never a key.
@@ -20870,6 +20979,19 @@ async def _amount_total_out_of_range(request: Request, exc: AmountTotalOutOfRang
 @app.exception_handler(TrendLimitExceeded)
 async def _trend_limit(request: Request, exc: TrendLimitExceeded) -> JSONResponse:
     body = TrendLimitExceededBody(cap_kind=exc.cap_kind, cap=exc.cap, would_be=exc.would_be)  # type: ignore[arg-type]
+    return JSONResponse(status_code=409, content=body.model_dump())
+
+
+@app.exception_handler(ProximityLimitExceeded)
+async def _proximity_limit(request: Request, exc: ProximityLimitExceeded) -> JSONResponse:
+    """A "who was near" or "seen together" question past its bound (rule 2): refused whole, with
+    the counts the reader may see and what to do, never a part answer."""
+    body = ProximityLimitExceededBody(
+        cap_kind=exc.cap_kind,  # type: ignore[arg-type]
+        cap=exc.cap,
+        would_be=exc.would_be,
+        options=exc.options,  # type: ignore[arg-type]
+    )
     return JSONResponse(status_code=409, content=body.model_dump())
 
 

@@ -10,8 +10,8 @@
  * The filter is the case and the view's own items (each id from this render's read of the view, which holds only what the person may
  * see). Both routes are behind `investigate`, and their adapters filter in their own `WHERE` (rule 3).
  *
- * **Neither is asked until the analytics fix A1 is in** (`MAP_HEAT.reads`, `views/batch6MapWords.ts`): until then the page says the
- * layers are not available yet.
+ * **Both are asked since the analytics fix A1 is in** (`MAP_HEAT.reads`, `views/batch6MapWords.ts`, on); with it off the page would say
+ * the layers are not available yet.
  *
  * What the page shows, and what it never shows:
  *  - each cell by its place's name, from this render's places; never a bucket's label (a node id) or a bin's `cell_id`;

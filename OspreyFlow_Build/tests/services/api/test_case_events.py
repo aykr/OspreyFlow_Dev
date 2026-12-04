@@ -121,7 +121,8 @@ class World:
         handling = Handling(classification=classification, handling_code="P", owning_unit=UNIT, originator=UNIT)
         await self.analytics.load_events([EventRecord(
             event_id=f"{case.id}-{classification}", edge_id=f"e-{case.id}", edge_type="TRANSACTED",
-            source_id="a", target_id="b", occurred_at=WHEN, investigation_scope=case.id, handling=handling)])  # fmt: skip
+            source_id="a", target_id="b", occurred_at=WHEN, investigation_scope=case.id, handling=handling,
+            source_handling=handling, target_handling=handling)])  # fmt: skip (ends: ADR-010 Amendment 3)
 
     def holders(self, case: Investigation, who: Principal | None = None) -> Any:
         self.principal = who or ANALYST

@@ -78,7 +78,7 @@ from ontology.handling import load_uk_le_scheme
 from ontology.loader import load_default_ontology
 from ports.analytics import AnalyticsPort
 from ports.graph import GraphPort
-from schemas.analytics import EventFilter, EventListRequest, EventRecord
+from schemas.analytics import EventFilter, EventListRequest, EventRecord, with_end_handlings
 from schemas.domain import (
     AuditStub,
     Edge,
@@ -300,7 +300,9 @@ def build_sightings(legs: DeviceLegs) -> tuple[list[Node], list[Edge]]:
     return nodes, edges
 
 
-def build_sighting_events(edges: Sequence[Edge], *, investigation_scope: str) -> list[EventRecord]:
+def build_sighting_events(
+    edges: Sequence[Edge], *, investigation_scope: str, nodes: Sequence[Node]
+) -> list[EventRecord]:
     """**B18's trail, in the store the Glass reads it from — round 13cde.**
 
     The graph edges above are what B15/B17 pivot and brush on; the Glass's snail trail is a
@@ -339,7 +341,9 @@ def build_sighting_events(edges: Sequence[Edge], *, investigation_scope: str) ->
                 handling=edge.handling,
             )
         )
-    return events
+    # ADR-010 Amendment 3 decision 5: each end at the marking this module writes its node at.
+    written = {node.id: node.handling for node in nodes}
+    return with_end_handlings(events, written.get)
 
 
 async def load_sighting_events(
@@ -458,7 +462,7 @@ async def _run(args: argparse.Namespace) -> int:
         loaded = await load_sighting_events(
             analytics,
             seeder,
-            build_sighting_events(edges, investigation_scope=args.investigation_scope),
+            build_sighting_events(edges, investigation_scope=args.investigation_scope, nodes=nodes),
         )
 
     print(
