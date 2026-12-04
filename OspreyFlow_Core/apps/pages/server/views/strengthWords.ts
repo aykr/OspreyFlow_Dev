@@ -46,6 +46,8 @@ export const STRENGTH_WORDS = {
   saved: "This case's influencers are saved.",
   addToCase: "Add an influencer to this case",
   level: "Only an Author of this case can change how strength is worked out in it.",
+  needsRight: (right: string): string => `Connection strength needs the right to ${right}, which your account does not hold. Ask an administrator to give it to you.`,
+  toGraph: "Open the case's live graph",
   refused: (label: string, reason: string): string => `${label}: ${reason}`,
   errorTitle: "There is a problem",
   whyTooLong: "Why, in words, is at most 500 characters",

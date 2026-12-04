@@ -134,6 +134,10 @@
 {% endif %}<button type="submit" class="govuk-button">{{ form.add }}</button>
 {% endif %}</form>
 <p><a href="{{ view.back }}">{{ form.back }}</a></p>
+{% elif view.kind == "right" %}
+<h1>{{ words.title }}</h1>
+<p role="alert">{{ view.says }}</p>
+<p><a href="{{ view.graph }}">{{ words.toGraph }}</a></p>
 {% elif view.kind == "level" %}
 <h1>{{ words.title }}</h1>
 <p role="alert">{{ words.level }}</p>
