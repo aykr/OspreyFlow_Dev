@@ -591,6 +591,7 @@ from . import model_admin as model_admin_module
 from . import model_usage as model_usage_module
 from . import needs_you as needs_you_module
 from . import ownership as ownership_module
+from . import places_shown as places_shown_module
 from . import promotion_ageing as promotion_ageing_module
 from . import readiness as readiness_module
 from . import reports as reports_module
@@ -1365,6 +1366,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     sites = await SiteStore.connect(config.postgres.dsn, handling_scheme)
     judgements_store = await JudgementStore.connect(config.postgres.dsn)
     link_notes_store = await LinkNoteStore.connect(config.postgres.dsn)
+    # REQ-075 (the security batch's S4): which places and views the deployment shows.
+    places_shown_store = await places_shown_module.PlacesShownStore.connect(config.postgres.dsn)
     # ADR-128 decision 3: each case's brief (its information requirements).
     case_brief_store = await CaseBriefStore.connect(config.postgres.dsn)
     link_changes_store = await LinkChangeStore.connect(config.postgres.dsn)
@@ -1509,6 +1512,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.dataset_load_tasks = set()
     app.state.judgements_store = judgements_store
     app.state.link_notes = LinkNoteService(link_notes_store, app.state.working_set)
+    app.state.places_shown = places_shown_store
     # ADR-128 decision 3, rule 3: an attachment is shown to a reader only with the title its own
     # store gives that reader (`case_brief_resolvers.py`); each kind keeps its own access rule.
     app.state.case_brief = CaseBriefService(
@@ -1851,6 +1855,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await sites.close()
         await judgements_store.close()
         await link_notes_store.close()
+        await places_shown_store.close()
         await case_brief_store.close()
         await link_changes_store.close()
         await link_type_store.close()
@@ -2591,6 +2596,10 @@ MapConfigDep = Annotated[MapConfig, Depends(get_map_config)]
 MapAdminDep = Annotated[map_admin_module.MapAdmin, Depends(get_map_admin)]
 
 
+def get_places_shown(request: Request) -> places_shown_module.PlacesShownStore:
+    return request.app.state.places_shown  # type: ignore[no-any-return]
+
+
 def get_link_notes(request: Request) -> LinkNoteService:
     return request.app.state.link_notes  # type: ignore[no-any-return]
 
@@ -2736,6 +2745,7 @@ def get_superset_embedder(request: Request) -> SupersetEmbedder | None:
 
 SupersetEmbedderDep = Annotated[SupersetEmbedder | None, Depends(get_superset_embedder)]
 LinkNotesDep = Annotated[LinkNoteService, Depends(get_link_notes)]
+PlacesShownDep = Annotated[places_shown_module.PlacesShownStore, Depends(get_places_shown)]
 CaseBriefDep = Annotated[CaseBriefService, Depends(get_case_brief)]
 
 
@@ -11464,6 +11474,44 @@ async def list_ingest_connections(
             continue
         shown.append(c.model_copy(update={"settings": None, "datasets": []}))
     return shown
+
+
+@app.get("/v1/admin/places-shown", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
+async def get_places_shown_route(
+    store: PlacesShownDep,
+) -> places_shown_module.PlacesShown:
+    """REQ-075 (the security batch's S4): each place and view this deployment names, shown or
+    not, for Admin › Places and views. Admin is never among them: it cannot be hidden."""
+    return places_shown_module.answer(await store.hidden())
+
+
+@app.put("/v1/admin/places-shown", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
+async def put_places_shown_route(
+    body: places_shown_module.PlacesShownChange,
+    principal: PrincipalDep,
+    store: PlacesShownDep,
+    audit: AuditDep,
+) -> places_shown_module.PlacesShown:
+    """REQ-075: exactly `{"hidden": [ids]}`, the rest shown; answers as the `GET` does. `admin` is
+    refused (422 `admin_always_shown`), and so is an id the deployment does not name (422
+    `unknown_place`), with nothing changed. Each change is audited in its own transaction, with
+    what was hidden before."""
+    try:
+        hidden = await store.change(body.hidden, principal, audit)
+    except places_shown_module.AdminAlwaysShownError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error": "admin_always_shown",
+                "message": "Admin is always shown: it is where this choice is made and undone.",
+            },
+        ) from None
+    except places_shown_module.UnknownPlaceError as unknown:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"error": "unknown_place", "message": f"No such place or view: {unknown}."},
+        ) from None
+    return places_shown_module.answer(hidden)
 
 
 @app.get("/v1/admin/connections", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])

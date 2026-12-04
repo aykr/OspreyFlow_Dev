@@ -304,6 +304,8 @@ ROUTE_RIGHTS = {
     # ADR-140 Amendment 4: connections and registered sources, on dataset routes.
     "list_ingest_connections": "add_ingest_files",
     "list_admin_connections": "administer_system",
+    "get_places_shown_route": "administer_system",
+    "put_places_shown_route": "administer_system",
     "add_admin_connection": "administer_system",
     "list_dataset_source_files": "add_ingest_files",
     "list_dataset_sources": "add_ingest_files",
