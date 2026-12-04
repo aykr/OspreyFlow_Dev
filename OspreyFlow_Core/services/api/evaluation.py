@@ -343,8 +343,18 @@ async def evaluate_hotlists_for_entry(
                 continue
             recipient = narrowed
 
+        # The owner's ruling of 4 December 2026 (the batch 9 review's M3, option (a)): under
+        # `notify`, only an exact entry writes a stub for a match its owner may not see. A
+        # starts-with, contains or pattern entry would let its owner narrow a hidden value load by
+        # load (`^\+4477009007`, then one digit more), so its hidden match is suppressed and
+        # audited exactly as under `strict`. A match its owner may see raises in full either way.
+        disclosure: DisclosurePolicy = policy if hotlist.match == "exact" else "strict"
+
         async def _run(
-            hotlist: Hotlist = hotlist, recipient: Principal = recipient, test: EntryTest = test
+            hotlist: Hotlist = hotlist,
+            recipient: Principal = recipient,
+            test: EntryTest = test,
+            disclosure: DisclosurePolicy = disclosure,
         ) -> list[Alert]:
             found: list[Alert] = []
             for node_id, datasets in await matching(test, hotlist):
@@ -360,7 +370,7 @@ async def evaluate_hotlists_for_entry(
                     rule_id=f"hotlist:{hotlist.id}",
                     matched_identifier=hotlist.identifier,
                     triggering_node_ids=[node_id],
-                    policy=policy,
+                    policy=disclosure,
                     investigation_id=entry.investigation_id,
                     dataset_id=hotlist.dataset_id,
                     # ADR-133: the owner's team, which sees it while the hotlist's audience is

@@ -11,6 +11,9 @@ type. What a mistake would do, and the case that catches it:
 - a pattern stalling the load: `test_a_pattern_that_stalls_a_backtracking_engine_does_not_stall_the_load`;
 - an entry kept before a limit was lowered stopping every other hotlist, or matching nothing in silence: `test_an_entry_the_engine_now_refuses_is_stopped_alone_with_its_reason`;
 - the disclosure barrier moved (ADR-038's addendum): `test_the_owner_is_the_recipient_for_every_kind`;
+- a wider entry under `notify` writing a stub for a hidden item, a probe of hidden identifiers (the owner's ruling of
+  4 December 2026, option (a)): `test_under_notify_a_wider_entry_writes_no_stub_for_a_hidden_item_and_is_audited_as_strict`,
+  with `test_under_notify_an_exact_entry_still_writes_its_stub_for_a_hidden_item` beside it;
 - another dataset's item matched: `test_another_datasets_item_never_matches_a_pattern`.
 """
 
@@ -69,16 +72,95 @@ class _TellingHotlists(_Hotlists):
         self.told.append((hotlist_id, status, detail))
 
 
-async def _run(nodes: dict[str, dict[str, Any]], *hotlists: Hotlist, store: _Hotlists | None = None) -> list[Any]:
+async def _run(
+    nodes: dict[str, dict[str, Any]], *hotlists: Hotlist, store: _Hotlists | None = None, graph: _Graph | None = None,
+    alert_store: Any = None, audit: Any = None, policy: str = "strict",
+) -> list[Any]:
     async def owner(owner_id: str) -> Principal | None:
         return OWNER
 
     return await evaluate_hotlists_for_entry(
-        _entry(list(nodes)), graph=_TypedGraph(nodes),  # type: ignore[arg-type]
+        _entry(list(nodes)), graph=graph or _TypedGraph(nodes),  # type: ignore[arg-type]
         scheme=SCHEME, hotlist_store=store or _Hotlists(*hotlists),  # type: ignore[arg-type]
-        alert_store=None, audit=None, valkey=_Valkey(),  # type: ignore[arg-type]
-        principal_for_owner=owner, policy="strict", reaches_dataset=_reaches_all, ontology=ONTOLOGY,
+        alert_store=alert_store, audit=audit, valkey=_Valkey(),
+        principal_for_owner=owner, policy=policy, reaches_dataset=_reaches_all, ontology=ONTOLOGY,  # type: ignore[arg-type]
     )  # fmt: skip
+
+
+class _HidingGraph(_TypedGraph):
+    """`_TypedGraph`, read whole by the evaluator (its unscoped read) but holding back `hidden` from the hotlist's owner, as
+    the real store's filter does when `record_match` reads an item as its recipient (ADR-038)."""
+
+    def __init__(self, nodes: dict[str, dict[str, Any]], hidden: set[str]) -> None:
+        super().__init__(nodes)
+        self.hidden = hidden
+
+    async def get_node(self, node_id: str, principal: Principal, **_: Any) -> Any:
+        if node_id in self.hidden and principal.id == OWNER.id:
+            return None
+        found = await super().get_nodes([node_id], principal)
+        return SimpleNamespace(**vars(found[0]), handling=None) if found else None
+
+
+class _Saved:
+    """The alert store, keeping each alert `record_match` writes."""
+
+    def __init__(self) -> None:
+        self.alerts: list[Any] = []
+
+    async def save(self, alert: Any, handlings: Any = None) -> None:
+        self.alerts.append(alert)
+
+
+class _Told:
+    """The audit, keeping each record."""
+
+    def __init__(self) -> None:
+        self.records: list[dict[str, Any]] = []
+
+    async def record(self, **kw: Any) -> None:
+        self.records.append(kw)
+
+
+HIDDEN_PHONE = {"n9": {"properties": {"value_normalised": "+447700900999"}}}
+
+
+async def _notify_on_a_hidden_item(entry: Hotlist) -> tuple[_Saved, _Told]:
+    """One load touching one item the owner may not see, under `notify`, with the real `record_match`."""
+    saved, told = _Saved(), _Told()
+    await _run(HIDDEN_PHONE, entry, graph=_HidingGraph(HIDDEN_PHONE, {"n9"}), alert_store=saved, audit=told, policy="notify")
+    return saved, told
+
+
+@pytest.mark.parametrize(
+    ("value", "match"), [("07700 9009", "starts_with"), ("900 999", "contains"), (r"^\+44770090099\d$", "pattern")]
+)
+async def test_under_notify_a_wider_entry_writes_no_stub_for_a_hidden_item_and_is_audited_as_strict(
+    value: str, match: str
+) -> None:
+    """The owner's ruling of 4 December 2026 on the review's M3, option (a): under `notify`, a starts-with, contains or
+    pattern entry matching an item its owner may not see writes no stub, which would let the owner narrow a hidden value
+    across loads; it is suppressed and audited exactly as under `strict`."""
+    saved, told = await _notify_on_a_hidden_item(_entry_of(1, value, match))
+    assert saved.alerts == []
+    assert [(r["action"], r["resolved_query"], r["result_cardinality"]) for r in told.records] == [
+        ("hotlist_match_suppressed", {"identifier": value, "mode": "strict"}, 0)
+    ]
+    assert told.records[0]["principal"].id == OWNER.id
+
+
+async def test_under_notify_an_exact_entry_still_writes_its_stub_for_a_hidden_item() -> None:
+    saved, told = await _notify_on_a_hidden_item(_entry_of(1, "+447700900999", "exact"))
+    assert [(a.mode.value, a.referent_node_ids) for a in saved.alerts] == [("notify_stub", [])]
+    assert [(r["action"], r["resolved_query"]["mode"]) for r in told.records] == [("hotlist_match_notified", "notify")]
+
+
+async def test_under_notify_a_wider_entry_still_raises_in_full_on_an_item_its_owner_may_see() -> None:
+    saved, told = _Saved(), _Told()
+    await _run(PHONES, _entry_of(1, "07700 900418", "starts_with"), graph=_HidingGraph(PHONES, set()), alert_store=saved,
+               audit=told, policy="notify")  # fmt: skip
+    assert [(a.mode.value, a.referent_node_ids) for a in saved.alerts] == [("full", ["n1"])]
+    assert told.records == []
 
 
 PHONES = {
