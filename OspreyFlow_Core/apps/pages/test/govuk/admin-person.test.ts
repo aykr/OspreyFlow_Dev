@@ -54,16 +54,23 @@ interface World {
   conduit: AdminConduit;
   cookie: string;
   csrf: string;
+  /** The reader's own id, as the fixture's `GET /v1/me` gives it. */
+  self: string;
 }
 
-async function world(options: Partial<Omit<AdminConduitOptions, "readers">> & { reader?: Partial<Reader> } = {}): Promise<World> {
+async function world(
+  options: Partial<Omit<AdminConduitOptions, "readers">> & { reader?: Partial<Reader>; selfAccount?: Partial<Account> } = {},
+): Promise<World> {
   const token = bearer();
-  const { reader, ...rest } = options;
+  const self = `id-${token.slice(0, 6)}`;
+  const { reader, selfAccount, ...rest } = options;
+  const listed = rest.people ?? people();
   const conduit = await adminConduit({
     readers: [{ token, rights: [MANAGE_PEOPLE], clearance: "OFFICIAL-SENSITIVE", codes: ["OPEN"], ...reader }],
-    people: people(),
     custom: [{ id: "night-desk", name: "Night desk", rights: ["create_case"] }],
     ...rest,
+    // The reader's own account, under the id the fixture's `GET /v1/me` gives them (AD3e1 point 2).
+    people: selfAccount === undefined ? listed : [...listed, account({ username: "self.giver", name: "Self Giver", ...selfAccount, id: self })],
   });
   conduits.push(conduit);
   const app = createApp({
@@ -77,7 +84,7 @@ async function world(options: Partial<Omit<AdminConduitOptions, "readers">> & { 
   const cookie = cookieFrom(await request(app).get("/session/sign-in"));
   const home = await request(app).get("/").set("Cookie", cookie);
   conduit.calls.splice(0);
-  return { app, conduit, cookie, csrf: csrfFromPage(home.text) };
+  return { app, conduit, cookie, csrf: csrfFromPage(home.text), self };
 }
 
 const getAs = (w: World, path: string) => request(w.app).get(path).set("Cookie", w.cookie);
@@ -215,6 +222,12 @@ describe("a person's page (the govuk tree)", () => {
       const w = await world({ reader: { rights: ["administer_system"] } });
       expect(notFoundProblems(await post(w, fields), await getAs(w, NOWHERE)), String(fields["action"])).toEqual([]);
       expect(writes(w.conduit)).toEqual([]);
+      // The security batch's S8 (AD3d): the write's own refusal, reached. The right withdrawn after the reads, the PUT is sent and refused
+      // by the Conduit, and that too is the 404 page; a page that said it in words is red here.
+      const late = await world({ rights_withdrawn_before_write: true });
+      const refused = await post(late, fields);
+      expect(writes(late.conduit).map((c) => c.split(" ")[0]), String(fields["action"])).toEqual([`/v1/admin/people/p-blake/${String(fields["action"])}`]);
+      expect(notFoundProblems(refused, await getAs(late, NOWHERE)), String(fields["action"])).toEqual([]);
     }
   });
 
@@ -245,8 +258,17 @@ describe("a person's page (the govuk tree)", () => {
   });
 
   it("AP37: the giver's own page offers the same forms (O-A2 (a)); the Conduit decides", async () => {
-    const w = await world({ people: [...people(), account({ id: "p-self", username: "self.giver", name: "Self Giver", roles: ["osprey-admin"] })] });
-    const own = await getAs(w, "/admin?section=people&person=p-self");
+    // AD3e1 point 2 (the security batch's S8): the person IS the reader (their `GET /v1/me` id), holding Admin, the only one who
+    // manages people. Both forms are drawn, and a save that takes Admin away is sent and said as the Conduit refuses it.
+    const blake = people().filter((p) => p.id === "p-blake");
+    const w = await world({ people: blake, selfAccount: { roles: ["osprey-admin"] } });
+    const own = await getAs(w, `/admin?section=people&person=${w.self}`);
+    expect(own.status).toBe(200);
     expect([...mainOf(own.text).matchAll(/<form\b/g)].length).toBe(2);
+    const saved = await post(w, { action: "roles", person: w.self, roles: ["analyst"] });
+    expect(writes(w.conduit)).toEqual([`/v1/admin/people/${w.self}/roles {"roles":["analyst"]}`]);
+    expect(saved.status).toBe(409);
+    expect(textOf(mainOf(saved.text))).toContain(ADMIN_PERSON_WORDS.locksOut);
+    expect(saved.text).not.toContain("locks_out_administrators");
   });
 });
