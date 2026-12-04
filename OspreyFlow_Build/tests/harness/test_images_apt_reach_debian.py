@@ -71,7 +71,13 @@ def apt_problems(text: str) -> list[str]:
     return problems
 
 
-APT = [p for p in OURS if p != SUPERSET and "apt-get update" in _text(p)]
+def runs_an_update(text: str) -> bool:
+    """Whether any stage's `RUN` updates apt's lists."""
+    return "apt-get update" in text
+
+
+APT = [p for p in OURS if p != SUPERSET and runs_an_update(_text(p))]
+WORKER = CORE / "services" / "worker" / "Dockerfile"
 
 
 def test_every_debian_image_is_found() -> None:
@@ -114,6 +120,38 @@ def test_the_check_fails_for_an_update_that_only_warns(dockerfile: Path) -> None
         "apt-get update --error-on=any", "apt-get update", 1
     )
     assert any("only warns" in p for p in apt_problems(planted))
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        # B: the update given apt's options before its command, and no `--error-on=any`.
+        ("apt-get update --error-on=any", "apt-get -qq update"),
+        # C: apt's own front end, `apt`, for the update and the upgrade.
+        (
+            "apt-get update --error-on=any && apt-get upgrade -y",
+            "apt update && apt upgrade -y",
+        ),
+    ],
+    ids=["apt-get -qq update", "apt update"],
+)
+def test_the_check_fails_for_another_form_of_the_update(old: str, new: str) -> None:
+    """The review's plants B and C (R43), in the worker's real text: a new image written this way
+    must be found, and its update must be held to `--error-on=any`."""
+    planted = _text(WORKER).replace(old, new, 1)
+    assert planted != _text(WORKER)
+    assert runs_an_update(planted)
+    assert any("only warns" in p for p in apt_problems(planted))
+
+
+@pytest.mark.parametrize(
+    "form",
+    ["apt-get -qq update --error-on=any", "apt-get update -qq --error-on=any"],
+)
+def test_an_update_with_other_options_and_the_error_flag_passes(form: str) -> None:
+    planted = _text(WORKER).replace("apt-get update --error-on=any", form, 1)
+    assert planted != _text(WORKER)
+    assert apt_problems(planted) == []
 
 
 @pytest.mark.parametrize("dockerfile", APT, ids=lambda p: str(p.relative_to(CORE)))
