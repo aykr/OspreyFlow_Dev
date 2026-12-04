@@ -1,5 +1,5 @@
 {
- "about": "Batch 8: the case map of one saved view with nothing on it, for an analyst holding investigate; no basemap, no gazetteer. Synthetic.",
+ "about": "Batch 8: the case map of one saved view with nothing on it, for an analyst holding investigate; no basemap, no gazetteer. Synthetic. With the heat layer's and hotspot cells' two reads since A1 (group 2's landing): nothing on the view, so no bin and no bucket.",
  "answers": [
   {
    "request": "GET /v1/investigations/c-quay/views/v-quay",
@@ -41,6 +41,20 @@
    "body": {
     "default": null,
     "providers": []
+   }
+  },
+  {
+   "request": "POST /v1/analytics/geobins",
+   "status": 200,
+   "body": []
+  },
+  {
+   "request": "POST /v1/analytics/histogram",
+   "status": 200,
+   "body": {
+    "bucketing": "categorical",
+    "buckets": [],
+    "total": 0
    }
   },
   {
