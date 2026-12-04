@@ -127,6 +127,7 @@ async def test_an_alert_over_a_transaction_the_reader_cannot_read_leaves_the_sco
 
     from adapters.analytics_duckdb.adapter import AnalyticsDuckDBAdapter
     from adapters.analytics_duckdb.schema import create_events_table
+    from demo_fixtures.event_ends import with_stored_ends
     from schemas.analytics import EventRecord
 
     con = duckdb.connect(":memory:")
@@ -134,12 +135,19 @@ async def test_an_alert_over_a_transaction_the_reader_cannot_read_leaves_the_sco
     analytics = AnalyticsDuckDBAdapter(con, SCHEME)
     case = f"case-{new_id()}"
     target, seen = _person("Target"), _person("Seen")
-    secret = EventRecord(event_id=new_id(), edge_id=new_edge_id(), edge_type="TRANSACTED", source_id=seen.id,
-                         target_id=target.id, occurred_at=NOW, investigation_scope=case,
-                         handling=_handling("SECRET"))  # fmt: skip
-    await analytics.load_events([secret])
     async with arcadedb_adapter(ONTOLOGY, SCHEME) as graph:
         await _write(graph, [target, seen], [_knows(target, seen)])
+        # Both ends' handling as the graph store holds them (ADR-010 Amendment 3 decision 5), as the
+        # product's writers set them: an end not known is read by no one (decision 3), which would
+        # hide the transaction from the cleared reader too and withhold it from OFFICIAL for that
+        # reason alone, not for its SECRET marking.
+        (secret,) = await with_stored_ends([EventRecord(
+            event_id=new_id(), edge_id=new_edge_id(), edge_type="TRANSACTED", source_id=seen.id,
+            target_id=target.id, occurred_at=NOW, investigation_scope=case,
+            handling=_handling("SECRET"),
+        )], graph, SECRET)  # fmt: skip
+        assert secret.source_handling is not None and secret.target_handling is not None
+        await analytics.load_events([secret])
         await _alert(alerts, case, seen)
         await alerts.save(Alert(
             id=new_id(), rule_id="typology:r", owner_id="deployer", mode=AlertMode.FULL,
