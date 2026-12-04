@@ -19,6 +19,7 @@ The model gateway is Wolfi (`apk`) and runs no `apt-get`; Superset is held by it
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -53,27 +54,40 @@ def _stages(text: str) -> list[list[str]]:
     return stages
 
 
+# An update of apt's lists in any form (review R43, item 1): `apt-get` or apt's own front end `apt`,
+# with options before the command (`-qq`, `-o Key=value`) or after it, up to the shell's next `&&`,
+# `||`, `;` or `|`.
+UPDATE = re.compile(
+    r"\bapt(?:-get)?(?P<pre>(?:\s+(?:-o\s+\S+|-\S+))*)\s+update\b(?P<post>[^;&|]*)"
+)
+
+
+def _fails_on_any_error(update: re.Match[str]) -> bool:
+    return "--error-on=any" in (update["pre"] + update["post"]).split()
+
+
 def apt_problems(text: str) -> list[str]:
-    """What is wrong: an `apt-get update` that only warns, or a stage whose first update comes before
-    Debian is switched to HTTPS (in an earlier `RUN` of the stage, or earlier in the same one)."""
+    """What is wrong: an update that only warns, or a stage whose first update comes before Debian is
+    switched to HTTPS (in an earlier `RUN` of the stage, or earlier in the same one)."""
     problems: list[str] = []
     for runs in _stages(text):
-        first = next((i for i, run in enumerate(runs) if "apt-get update" in run), None)
+        first = next((i for i, run in enumerate(runs) if UPDATE.search(run)), None)
         if first is None:
             continue
-        before = " ".join(runs[: first + 1]).split("apt-get update")[0]
-        if SWITCH not in before:
+        joined = " ".join(runs[: first + 1])
+        update = UPDATE.search(joined)
+        assert update is not None
+        if SWITCH not in joined[: update.start()]:
             problems.append(f"Debian is not reached over HTTPS before: {runs[first]}")
         for run in runs:
-            for part in run.split("apt-get update")[1:]:
-                if not part.lstrip().startswith("--error-on=any"):
-                    problems.append(f"an apt-get update that only warns: {run}")
+            if not all(_fails_on_any_error(u) for u in UPDATE.finditer(run)):
+                problems.append(f"an apt update that only warns: {run}")
     return problems
 
 
 def runs_an_update(text: str) -> bool:
-    """Whether any stage's `RUN` updates apt's lists."""
-    return "apt-get update" in text
+    """Whether any stage's `RUN` updates apt's lists, read from the instructions (comments left out)."""
+    return any(UPDATE.search(run) for runs in _stages(text) for run in runs)
 
 
 APT = [p for p in OURS if p != SUPERSET and runs_an_update(_text(p))]
@@ -91,7 +105,8 @@ def test_every_debian_image_is_found() -> None:
 
 def test_the_model_gateway_runs_no_apt() -> None:
     litellm = _text(CORE / "deploy" / "litellm" / "Dockerfile")
-    assert "apt-get" not in "\n".join(_instructions(litellm))
+    assert not runs_an_update(litellm)
+    assert not re.search(r"\bapt(-get)?\b", "\n".join(_instructions(litellm)))
 
 
 @pytest.mark.parametrize("dockerfile", APT, ids=lambda p: str(p.relative_to(CORE)))
@@ -103,10 +118,7 @@ def test_debian_is_reached_over_https_and_a_failed_fetch_is_an_error(
 
 def test_the_pages_update_reads_a_ca_bundle_it_does_not_ship() -> None:
     runs = [
-        run
-        for stage in _stages(_text(PAGES))
-        for run in stage
-        if "apt-get update" in run
+        run for stage in _stages(_text(PAGES)) for run in stage if UPDATE.search(run)
     ]
     assert runs and all(run.startswith(CA_MOUNT) for run in runs)
 
@@ -180,7 +192,5 @@ def test_the_check_fails_for_a_switch_in_another_stage() -> None:
 def test_the_check_fails_for_a_pages_update_without_the_ca_bundle() -> None:
     planted = _text(PAGES).replace(f"RUN {CA_MOUNT} \\\n", "RUN ", 1)
     assert planted != _text(PAGES)
-    runs = [
-        run for stage in _stages(planted) for run in stage if "apt-get update" in run
-    ]
+    runs = [run for stage in _stages(planted) for run in stage if UPDATE.search(run)]
     assert not all(run.startswith(CA_MOUNT) for run in runs)
