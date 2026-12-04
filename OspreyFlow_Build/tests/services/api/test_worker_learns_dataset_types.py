@@ -118,3 +118,36 @@ def test_worker_main_builds_its_graph_so() -> None:
     source = inspect.getsource(worker_main.main)
     assert "worker_graph(" in source
     assert "before_each=" in source
+
+
+class _FailingJobs(_Jobs):
+    """Records a failed job instead of refusing it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.failed: list[tuple[str, str]] = []
+
+    async def mark_failed(self, job_id: str, error: str) -> None:
+        self.failed.append((job_id, error))
+
+
+async def test_a_learn_that_fails_marks_the_job_failed_not_stuck_running() -> None:
+    """The security batch's review, item 4: `before_each` (a Postgres read, then perhaps a schema
+    apply) ran after `mark_running` and outside the job's `try`, so a failure left the job running
+    for ever, its stream entry never acknowledged. It now fails the job, as a handler's failure
+    does, and the handler is never called."""
+    called: list[str] = []
+
+    async def handler(payload: Any, *, graph: Any, tx: Any) -> dict[str, str]:
+        called.append("handler")
+        return {}
+
+    async def learn_fails() -> None:
+        raise ConnectionError("the model store could not be read")
+
+    jobs = _FailingJobs()
+    worker = JobWorker(None, jobs, _Graph(), before_each=learn_fails)  # type: ignore[arg-type]
+    await worker._process("merge", "job-1", handler)
+    assert [job for job, _ in jobs.failed] == ["job-1"]
+    assert "could not be read" in jobs.failed[0][1]
+    assert (jobs.done, called) == ([], [])
