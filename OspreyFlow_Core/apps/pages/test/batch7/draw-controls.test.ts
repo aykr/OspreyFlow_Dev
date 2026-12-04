@@ -30,6 +30,7 @@ import { DRAW_LINE_LAYER, DRAW_POINTS_LAYER, cornersText, distinctCount, drawDat
 import { readBoundary } from "../../server/views/batch6Boundary.js";
 import { BOUNDARY_WORDS } from "../../server/views/batch6MapWords.js";
 import { DRAW_MODULE_WORDS, DRAW_WORDS } from "../../server/views/batch7DrawWords.js";
+import { mainActions } from "../batch6/support/buttons.js";
 import { closeAll, openPage } from "../kit/page.js";
 import { checkPage } from "../kit/pageRules.js";
 import { MAP, mapWorld } from "./support/mapWorld.js";
@@ -68,8 +69,8 @@ describe("drawing a boundary on the map with the pointer (batch 7, piece 4)", ()
     // The typed form stays, whole, its "Draw boundary" the one main button (REQ-002, MB1).
     const form = d.querySelector("form#case-map-boundary-form");
     expect(Array.from(form?.querySelectorAll("button") ?? []).map(words)).toEqual([BOUNDARY_WORDS.draw]);
-    const mains = Array.from(d.querySelectorAll("main button, main a.govuk-button")).filter((b) => !/secondary|warning/.test(b.className));
-    expect(mains.map(words)).toEqual([BOUNDARY_WORDS.draw]);
+    // The page's one main action, read as batch 6's checks read it: batch 8's case bar (its Search) is the frame's, not this page's.
+    expect(mainActions(page.html)).toEqual([BOUNDARY_WORDS.draw]);
   }, 30_000);
 
   it("DR2: the module is given its words under the part's key, and nothing that names an item", async () => {
