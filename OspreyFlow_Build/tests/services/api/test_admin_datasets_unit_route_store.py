@@ -1,6 +1,6 @@
-"""`GET /v1/admin/datasets` is cut to the administrator's own unit, at the route on the real Postgres
-dataset store (security batch S8, AD3h; batch 5's ready report, "For the security batch" 2; rules
-3 and 4; ruling R16).
+"""`GET /v1/admin/datasets` is cut to the administrator's own unit, at the route on the real
+Postgres dataset store (security batch S8, AD3h; batch 5's ready report, "For the security
+batch" 2; rules 3 and 4; ruling R16).
 
 Every route on one dataset (its egress, its policy, its cases) already answers another unit's
 dataset as no dataset at all (SE4c, `_admin_dataset_of_own_unit`); the list did not, and gave every

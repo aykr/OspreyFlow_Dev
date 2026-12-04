@@ -22793,12 +22793,18 @@ async def set_promotion_alert_days(
 
 
 @app.get("/v1/admin/datasets", dependencies=[Depends(require_right(Right.ADMINISTER_SYSTEM))])
-async def admin_datasets_route(datasets: DatasetsDep) -> list[AdminDataset]:
-    """ADR-136 decision 2: every dataset of the deployment, with the unit that holds it and its
-    egress, for the administrator who sets where each may go. Names and settings only: nothing of
-    what a dataset holds, and no count. ADR-145 Amendment 4 decision 6: its kind and, decision 8,
-    its promotion policy."""
-    return [_admin_dataset(d) for d in await datasets.list_all()]
+async def admin_datasets_route(
+    datasets: DatasetsDep, principal: PrincipalDep
+) -> list[AdminDataset]:
+    """ADR-136 decision 2: the datasets of the administrator's own unit, with their egress, for the
+    administrator who sets where each may go. Names and settings only: nothing of what a dataset
+    holds, and no count. ADR-145 Amendment 4 decision 6: its kind and, decision 8, its promotion
+    policy. The security batch's S8 (AD3h): cut to the unit, as every route on one dataset already
+    is (SE4c, `_admin_dataset_of_own_unit`), the unit asked in the store's read; an administrator
+    with no unit is listed none."""
+    if principal.org_unit is None:
+        return []
+    return [_admin_dataset(d) for d in await datasets.list_of_unit(principal.org_unit)]
 
 
 def _admin_dataset(d: Dataset) -> AdminDataset:

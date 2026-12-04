@@ -310,8 +310,10 @@ def test_the_admin_list_is_refused_to_a_person_with_no_role(client: Any, who: Pr
         assert name not in response.text
 
 
-def test_the_admin_list_is_unchanged_for_an_administrator(client: Any) -> None:
+def test_the_admin_list_is_the_administrators_own_units(client: Any) -> None:
+    """The security batch's S8 (AD3h): the list is cut to the administrator's unit, as every route
+    on one dataset is (SE4c); another unit's `theirs` is no longer listed."""
     _as(client, ADMIN)
     response = client.get("/v1/admin/datasets")
     assert response.status_code == 200, response.text
-    assert sorted(d["id"] for d in response.json()) == ["enron", "fixture", "theirs"]
+    assert sorted(d["id"] for d in response.json()) == ["enron", "fixture"]
