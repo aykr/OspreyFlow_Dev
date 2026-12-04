@@ -1,14 +1,17 @@
-"""`GET /v1/investigations/{id}/links/{edge_id}/ends` at the route (security batch S5; ruling R23 of 2 December 2026; ADR-152
-decision 11 row X11, proposed): the entity types of one link's two ends, and nothing else, for the link-type page to choose them
+"""`GET /v1/investigations/{id}/links/{edge_id}/ends` at the route (security batch S5; ruling
+R23 of 2 December 2026; ADR-152 decision 11 row X11, proposed): the entity types of one link's
+two ends, and nothing else, for the link-type page to choose them
 (`apps/pages/server/linkTypes.ts`, batch 2's B2T8 and B2T9).
 
-The access cases (rules 3 and 4; R16), each asked at the route over a working-set store, the in-memory `FakeWorkingSetStore` here and
-the real Valkey store in `test_link_ends_route_store.py`, which runs these same cases:
+The access cases (rules 3 and 4; R16), each asked at the route over a working-set store, the
+in-memory `FakeWorkingSetStore` here and the real Valkey store in
+`test_link_ends_route_store.py`, which runs these same cases:
 - a reader who may not open the case is answered as a case that does not exist;
-- a link above the reader, or one with an end above the reader, or one whose end has left the case, is answered byte for byte as a
-  link that was never in the case: nothing says which;
+- a link above the reader, or one with an end above the reader, or one whose end has left the
+  case, is answered byte for byte as a link that was never in the case: nothing says which;
 - the right's refusal (403 `right_required`, `investigate`) comes before the case is looked for;
-- a link the reader may see answers exactly its three fields: not the link's own type, its ends' ids, names or markings.
+- a link the reader may see answers exactly its three fields: not the link's own type, its
+  ends' ids, names or markings.
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ from typing import Any
 
 import httpx
 import pytest
-from services.api.app import app, get_investigations, get_principal, get_working_set
+from services.api.app import app, get_audit, get_investigations, get_principal, get_working_set
 from services.api.investigations import AccessLevel, Investigation, InvestigationNotFoundError
 from services.api.working_set.service import WorkingSetService
 
@@ -39,7 +42,8 @@ FROM, TO, LINK = "person-7f3a", "org-3c9b", "link-quay-9d2e"
 
 
 class Cases:
-    """One case, `case`, which every person may open at Viewer level but `STRANGER`; any other id is not a case."""
+    """One case, `case`, which every person may open at Viewer level but `STRANGER`; any other
+    id is not a case."""
 
     def __init__(self, case: str) -> None:
         self.case = case
@@ -48,18 +52,43 @@ class Cases:
     async def get(self, investigation_id: str) -> Investigation:
         if investigation_id != self.case:
             raise InvestigationNotFoundError(investigation_id)
-        return Investigation(id=self.case, name="Harbour inquiry", created_at=datetime(2026, 1, 1, tzinfo=UTC), created_by="alice", owning_unit="unit-1")
+        return Investigation(
+            id=self.case,
+            name="Harbour inquiry",
+            created_at=datetime(2026, 1, 1, tzinfo=UTC),
+            created_by="alice",
+            owning_unit="unit-1",
+        )
 
-    async def get_authorized(self, investigation_id: str, principal: Principal, *, need: AccessLevel) -> Investigation:
+    async def get_authorized(
+        self, investigation_id: str, principal: Principal, *, need: AccessLevel
+    ) -> Investigation:
         self.asked.append(investigation_id)
         if principal.id == STRANGER.id:
             raise InvestigationNotFoundError(investigation_id)
         return await self.get(investigation_id)
 
 
-async def seed(store: Any, case: str, *, source: str | None = "OFFICIAL", target: str | None = "OFFICIAL", link: str | None = "OFFICIAL") -> None:
-    """A Person linked to an Organisation in `case`. Each of the link and its two ends is stored at the classification given, or, at
-    `None`, is not in the case at all."""
+class Audit:
+    """Keeps what the route records; the case gate records a refusal."""
+
+    def __init__(self) -> None:
+        self.records: list[dict[str, object]] = []
+
+    async def record(self, **kwargs: object) -> None:
+        self.records.append(kwargs)
+
+
+async def seed(
+    store: Any,
+    case: str,
+    *,
+    source: str | None = "OFFICIAL",
+    target: str | None = "OFFICIAL",
+    link: str | None = "OFFICIAL",
+) -> None:
+    """A Person linked to an Organisation in `case`. Each of the link and its two ends is
+    stored at the classification given, or, at `None`, is not in the case at all."""
     ends = [node(FROM, source)] if source is not None else []
     if target is not None:
         ends.append(node(TO, target).model_copy(update={"type": "Organisation"}))
@@ -69,15 +98,22 @@ async def seed(store: Any, case: str, *, source: str | None = "OFFICIAL", target
         await store.add_edges(case, [edge(LINK, FROM, TO, link)])
 
 
-async def answer(store: Any, case: str, principal: Principal, *, path_case: str | None = None, link: str = LINK) -> httpx.Response:
-    """The route's answer to `principal` over `store`, driven in the test's own event loop (the loop a real store's client was made
-    in)."""
+async def answer(
+    store: Any, case: str, principal: Principal, *, path_case: str | None = None, link: str = LINK
+) -> httpx.Response:
+    """The route's answer to `principal` over `store`, driven in the test's own event loop (the
+    loop a real store's client was made in)."""
     cases = Cases(case)
     app.dependency_overrides[get_principal] = lambda: principal
     app.dependency_overrides[get_investigations] = lambda: cases
-    app.dependency_overrides[get_working_set] = lambda: WorkingSetService(FakeGraphPort(Subgraph(nodes=[], edges=[])), store, SCHEME)
+    app.dependency_overrides[get_audit] = Audit
+    app.dependency_overrides[get_working_set] = lambda: WorkingSetService(
+        FakeGraphPort(Subgraph(nodes=[], edges=[])), store, SCHEME
+    )
     try:
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as client:
             return await client.get(f"/v1/investigations/{path_case or case}/links/{link}/ends")
     finally:
         app.dependency_overrides.clear()
@@ -85,7 +121,7 @@ async def answer(store: Any, case: str, principal: Principal, *, path_case: str 
 
 @pytest.fixture
 async def world() -> AsyncIterator[SimpleNamespace]:
-    """The in-memory store; `test_link_ends_route_store.py` gives the real one under the same name."""
+    """The in-memory store; `test_link_ends_route_store.py` gives the real one by this name."""
 
     async def fresh(**seeded: Any) -> tuple[FakeWorkingSetStore, str]:
         store = FakeWorkingSetStore()
@@ -98,7 +134,9 @@ async def world() -> AsyncIterator[SimpleNamespace]:
 # The answer to a reader who may see the link.
 
 
-async def test_a_link_the_reader_may_see_answers_its_ends_types_and_nothing_else(world: SimpleNamespace) -> None:
+async def test_a_link_the_reader_may_see_answers_its_ends_types_and_nothing_else(
+    world: SimpleNamespace,
+) -> None:
     store, case = await world.fresh()
     got = await answer(store, case, READER)
     assert got.status_code == 200, got.text
@@ -107,10 +145,15 @@ async def test_a_link_the_reader_may_see_answers_its_ends_types_and_nothing_else
         assert withheld not in got.text
 
 
-async def test_a_reader_cleared_for_a_secret_link_and_ends_is_answered(world: SimpleNamespace) -> None:
+async def test_a_reader_cleared_for_a_secret_link_and_ends_is_answered(
+    world: SimpleNamespace,
+) -> None:
     store, case = await world.fresh(source="SECRET", target="SECRET", link="SECRET")
     got = await answer(store, case, CLEARED)
-    assert (got.status_code, got.json()) == (200, {"link_id": LINK, "from_type": "Person", "to_type": "Organisation"})
+    assert (got.status_code, got.json()) == (
+        200,
+        {"link_id": LINK, "from_type": "Person", "to_type": "Organisation"},
+    )
 
 
 # Rule 3: hidden reads as never there.
@@ -123,7 +166,9 @@ HIDDEN_AND_ABSENT = [
 
 
 @pytest.mark.parametrize(("hidden", "absent"), HIDDEN_AND_ABSENT)
-async def test_a_hidden_link_answers_byte_for_byte_as_one_never_in_the_case(world: SimpleNamespace, hidden: dict[str, Any], absent: dict[str, Any]) -> None:
+async def test_a_hidden_link_answers_byte_for_byte_as_one_never_in_the_case(
+    world: SimpleNamespace, hidden: dict[str, Any], absent: dict[str, Any]
+) -> None:
     held, case = await world.fresh(**hidden)
     withheld = await answer(held, case, READER)
     never, other = await world.fresh(link=None, source=None, target=None)
@@ -134,16 +179,23 @@ async def test_a_hidden_link_answers_byte_for_byte_as_one_never_in_the_case(worl
         not_there.content,
         not_there.headers.get("content-length"),
     )
-    # The same for the half-case: the hidden part stored, against the same world with that part never written.
+    # The hidden part stored, against the same world with that part never written.
     half, third = await world.fresh(**absent)
     assert (await answer(half, third, READER)).content == withheld.content
     assert FROM not in withheld.text and TO not in withheld.text
 
 
-async def test_a_link_the_reader_may_not_see_is_answered_alike_whatever_the_other_parts(world: SimpleNamespace) -> None:
-    """Nothing in the refusal follows which part was hidden: three different hidden parts, one answer."""
+async def test_a_link_the_reader_may_not_see_is_answered_alike_whatever_the_other_parts(
+    world: SimpleNamespace,
+) -> None:
+    """Nothing in the refusal follows which part was hidden: four hidden parts, one answer."""
     bodies = set()
-    for hidden in ({"source": "SECRET"}, {"target": "SECRET"}, {"link": "SECRET"}, {"source": "SECRET", "target": "SECRET", "link": "SECRET"}):
+    for hidden in (
+        {"source": "SECRET"},
+        {"target": "SECRET"},
+        {"link": "SECRET"},
+        {"source": "SECRET", "target": "SECRET", "link": "SECRET"},
+    ):
         store, case = await world.fresh(**hidden)
         got = await answer(store, case, READER)
         bodies.add((got.status_code, got.content))
@@ -153,7 +205,9 @@ async def test_a_link_the_reader_may_not_see_is_answered_alike_whatever_the_othe
 # The case's gate and the right.
 
 
-async def test_a_reader_who_may_not_open_the_case_is_answered_as_a_case_that_does_not_exist(world: SimpleNamespace) -> None:
+async def test_a_reader_who_may_not_open_the_case_is_answered_as_a_case_that_does_not_exist(
+    world: SimpleNamespace,
+) -> None:
     store, case = await world.fresh()
     refused = await answer(store, case, STRANGER)
     nowhere = await answer(store, case, READER, path_case="no-such-case")
@@ -162,7 +216,9 @@ async def test_a_reader_who_may_not_open_the_case_is_answered_as_a_case_that_doe
     assert "Person" not in refused.text
 
 
-async def test_without_investigate_the_right_is_refused_before_the_case_is_looked_for(world: SimpleNamespace) -> None:
+async def test_without_investigate_the_right_is_refused_before_the_case_is_looked_for(
+    world: SimpleNamespace,
+) -> None:
     store, case = await world.fresh()
     refused = await answer(store, case, NO_RIGHT)
     assert refused.status_code == 403

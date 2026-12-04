@@ -1295,6 +1295,7 @@ from .working_set.models import (
     DeltaViewOverCap,
     ExpansionOutcome,
     LimitExceededError,
+    LinkEnds,
     LinksAmongOutcome,
     LinksAmongRequest,
     NodeNotInWorkingSetError,
@@ -8062,6 +8063,26 @@ async def link_history_route(
     and a link they cannot see answers as one that does not exist. Not audited, like the other
     case reads here."""
     return await link_changes.history(investigation.id, edge_id, principal)
+
+
+@app.get(
+    "/v1/investigations/{investigation_id}/links/{edge_id}/ends",
+    dependencies=[Depends(require_right(Right.INVESTIGATE))],
+)
+async def link_ends_route(
+    investigation: InvestigationViewerDep,
+    edge_id: str,
+    principal: PrincipalDep,
+    working_set: WorkingSetDep,
+) -> LinkEnds:
+    """The entity types of one link's two ends, and nothing else (security batch S5; ADR-152
+    decision 11 row X11), for the link-type page to choose them. Judged as `visible_edge` judges
+    the link: one above the reader, one with an end above the reader, and one not in the case all
+    answer 404 `link_not_found`, alike. Not audited, like the other case reads here."""
+    types = await working_set.visible_link_end_types(investigation.id, edge_id, principal)
+    if types is None:
+        raise LinkNotFoundError(edge_id)
+    return LinkEnds(link_id=edge_id, from_type=types[0], to_type=types[1])
 
 
 @app.get(

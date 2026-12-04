@@ -20,7 +20,7 @@ from collections.abc import Container
 from datetime import datetime
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, Field, PrivateAttr, TypeAdapter, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, TypeAdapter, model_validator
 
 from ontology.handling import withhold_sources
 from schemas.domain import ClusterId, Edge, EdgeId, Handling, Node, NodeId, Principal
@@ -414,6 +414,18 @@ class LinksAmongOutcome(BaseModel):
     #: with every route on the canvas nothing is added, and that is not "no routes". Counted from
     #: the reader's own search, as `unconnected_pairs` is (rule 3).
     connected_pairs: int = 0
+
+
+class LinkEnds(BaseModel):
+    """`GET .../links/{edge_id}/ends` (security batch S5; ADR-152 decision 11 row X11): the entity
+    types of one link's two ends, for the link-type page to choose them, and nothing else: not the
+    link's own type, its ends' ids, names or markings."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    link_id: str
+    from_type: str
+    to_type: str
 
 
 class NodeNotInWorkingSetError(Exception):

@@ -1660,6 +1660,31 @@ class WorkingSetService:
         _, visible, _ = self._project(ends, [edge], principal)
         return visible[0] if visible else None
 
+    async def visible_link_end_types(
+        self, investigation_id: str, edge_id: EdgeId, principal: Principal
+    ) -> tuple[str, str] | None:
+        """The entity types of the link `edge_id`'s source and target, as `principal` may see
+        them, or `None` exactly where `visible_edge` gives `None` (security batch S5, ADR-152
+        decision 11 row X11): the same one read of the link and its two ends and the same
+        `_project`, so a link above the reader, one with an end above the reader and one not in
+        the case all give the one answer."""
+        edge = await self._store.get_edge(investigation_id, edge_id)
+        if edge is None:
+            return None
+        ends = [
+            end
+            for end in (
+                await self._store.get_node(investigation_id, edge.source),
+                await self._store.get_node(investigation_id, edge.target),
+            )
+            if end is not None
+        ]
+        seen, visible, _ = self._project(ends, [edge], principal)
+        if not visible:
+            return None
+        types = {node.id: node.type for node in seen}
+        return types[visible[0].source], types[visible[0].target]
+
     async def visible_ends_and_link(
         self,
         investigation_id: str,
