@@ -36,7 +36,8 @@ const words = (el: Element | null | undefined): string => (el?.textContent ?? ""
 const mainText = (html: string): string => words(doc(html).querySelector("main"));
 const answering = (rec: Recording, ...extra: Answer[]): Recording => ({ ...rec, answers: [...rec.answers.filter((a) => !extra.some((e) => e.request === a.request)), ...extra] });
 const DEPOTS = Array.from({ length: 12 }, (_, i) => `Depot ${String.fromCharCode(65 + i)}`);
-const UNPLACED = ["Night driver", "Day driver", "Order 2042", "Order 2043", "Delivery district"];
+/** The depots' view holds two more items with no place of their own (`map-depots-heat`). */
+const UNPLACED = ["Night driver", "Order 2042"];
 
 /** The switch: the nav straight after the page's h1, its two links' words, addresses and which is marked as the page. */
 function switchOf(html: string): { label: string; links: { text: string; href: string; current: string | null }[] } | undefined {

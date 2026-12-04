@@ -40,7 +40,11 @@ export function graphMapWorld(change: WorldChange = {}): Recording {
 /** The same, for a reader without `investigate`: the geometries read refuses them (batch 6's recording of that reader). */
 export function graphMapWorldNoInvestigate(): Recording {
   const base = recording("map-depots-no-investigate");
-  return withGraphNow(base);
+  // The heat's two reads, which a view's map never reached for this reader (its geometries' refusal ended the page), refuse them too:
+  // both are behind `investigate` (`services/api/app.py`'s analytics routes), answered as the geometries read is.
+  const refused = { detail: { error: "right_required", right: "investigate" } };
+  const heat: Answer[] = ["POST /v1/analytics/geobins", "POST /v1/analytics/histogram"].map((request) => ({ request, status: 403, body: refused }));
+  return withGraphNow({ ...base, answers: [...base.answers, ...heat] });
 }
 
 /** A recording of case `k-depots` moved to `caseId` (its requests and its case's ids), to meet another page's recording. */

@@ -17,9 +17,12 @@
 {% from "graph-timeline.njk" import graphTimeline %}
 {% from "graph-ask.njk" import graphAsk %}
 {% from "inspector.njk" import inspector as drawInspector %}
+{% from "graph-map-switch.njk" import graphMapSwitch %}
 {% block content %}
 {% if view.kind == "live" %}
 <h1>{{ view.heading }}</h1>
+{#- Batch 7 (R68): the Graph | Map switch, under the case's title. -#}
+{{ graphMapSwitch(view.graphSwitch) }}
 {% if view.banner %}<div class="govuk-notification-banner" role="status"><p>{{ view.banner }}</p></div>{% endif %}
 {% if view.error %}<div class="govuk-error-summary" role="alert" aria-labelledby="problem-title"><h2 class="govuk-error-summary__title" id="problem-title">{{ view.errorTitle or matchWords.problem }}</h2><ul class="govuk-list govuk-error-summary__list"><li><a href="{{ view.errorHref }}">{{ view.error }}</a></li></ul></div>{% endif %}
 <p>{{ words.lede }}</p>
@@ -283,6 +286,8 @@
 {% if view.ask %}{{ graphAsk(view.ask, csrfToken) }}{% endif %}
 {{ drawInspector(inspector, inspectorWords, csrfToken) }}
 {% if view.defineForLink %}<p id="inspector-define"><a href="{{ view.defineForLink }}">{{ words.defineForLink }}</a></p>{% endif %}
+{#- Batch 7 (R32, R62): an item open in the inspector (scripts off) offers to play it on the graph's map. -#}
+{% if view.playOnMap %}<p id="inspector-play"><a href="{{ view.playOnMap.href }}">{{ view.playOnMap.text }}</a></p>{% endif %}
 {% else %}<p>{{ slots[part] or panelWords.empty }}</p>
 {% endif %}{% endcall %}
 <p id="live-graph-scripts-off">{{ words.needsScripts }} {{ words.withoutScripts }} <a href="{{ view.viewsHref }}">{{ words.openSaved }}</a> {{ words.asTables }}</p>

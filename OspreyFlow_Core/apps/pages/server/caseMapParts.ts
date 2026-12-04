@@ -16,7 +16,10 @@ export interface MapPartInput {
   /** The person's own door to the Conduit; a 401 from it is for the part to hand to `ended`. */
   call: (what: Call) => Promise<Reply>;
   caseId: string;
-  viewId: string;
+  /** The saved view the map draws; absent on the graph's map (R68, `graph=now`). */
+  viewId?: string;
+  /** The fields the map's own forms keep beside the case: the view's (`view`), or the graph's (`graph=now`). */
+  keep: readonly { name: string; value: string }[];
   /** The page's address fields, as Express parsed them: a field given twice is an array. */
   query: Request["query"];
   /** This render's places, links and shapes, in the data block's order (a place's index is its position here). */
@@ -32,7 +35,7 @@ export interface MapPartInput {
   /** The view's items and links, as the strict reader read them. */
   nodes: readonly ItemRead[];
   edges: readonly LinkRead[];
-  /** The map's own address, `/cases/map?case=…&view=…`. */
+  /** The map's own address, `/cases/map?case=…&view=…`, or the graph's, `/cases/map?case=…&graph=now` (R68). */
   mapHref: string;
   /** The person's session ended (a 401): the page says so and draws nothing more. */
   ended: () => never;
