@@ -3,13 +3,14 @@
 // control with Tab and works it with the keyboard, and a last case checks every offered id was proved (`assertAllCovered`). The page's
 // forms and links are plain HTML, so the cases run with scripts off, as the page's other keyboard spec does.
 //
-// The hotspot case turns the analytics reads on (`MAP_HEAT.reads`) in this process, where the page service runs, and gives the fixture
-// Conduit the two analytics answers in the shape A1 will leave them; until A1 lands the page asks neither (map-heat.test.ts HM0).
+// The hotspot case turns the analytics reads on (`switchReads`, the test seam of `analyticsGates.ts`) in this process, where the page service runs, and gives the fixture
+// Conduit the two analytics answers in the shape A1 leaves them; the page asks both by default since A1 (map-heat.test.ts HM0).
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { assertAllCovered, registerCovered } from "../../../../provedActions.js";
-import { MAP_HEAT, OFFERED_MAP_BATCH6_ACTIONS } from "../../../server/views/batch6MapWords.js";
+import { OFFERED_MAP_BATCH6_ACTIONS } from "../../../server/views/batch6MapWords.js";
+import { switchReads } from "../../support/analyticsSeam.js";
 import { buildScratchAssets, viaProxy } from "../helpServer.js";
 import type { Assets } from "../helpServer.js";
 import { TWELVE_PATH, openMap, withCaseMap } from "../caseMapServer.js";
@@ -25,7 +26,7 @@ test.beforeEach(async ({ context }) => {
   await viaProxy(context);
 });
 test.afterEach(() => {
-  MAP_HEAT.reads = true; // the default since A1 (lane a1)
+  switchReads({});
 });
 
 /** Presses Tab until the element `selector` has focus, at most `limit` times; fails if it never does (the control is not reachable). */
@@ -61,7 +62,7 @@ test.describe("the case map's batch 6 actions by keyboard", () => {
   });
 
   test("choose-a-hotspot-cell-by-keyboard: Tab to a cell's bar and Enter; the cell is said and shown", async ({ page }) => {
-    MAP_HEAT.reads = true;
+    switchReads({ heat: true });
     await withCaseMap(
       assets,
       async ({ base }) => {

@@ -2151,27 +2151,30 @@ says so and offers no Turn to the plan. The page writes a bearing from 0 to 359 
 reload or a shared link keeps the view; MapLibre reads a bearing back from −180 to 180, and the page compares like with like. An
 out-of-range `bearing` or `pitch` in the address is said in words and ignored. With scripts off nothing turns: the plan's picture is
 shown as uploaded, with the sentence "The top of this plan points 135° east of north" (or west). MapLibre's own keys (Shift and the
-arrows) turn and tilt the map when it has focus. A map that draws the graph over it (GG5f) cannot turn or tilt: the layer resets
-both, so it offers none of these, said in words.
+arrows) turn and tilt the map when it has focus. The case's map turns and tilts as well since 0.7.5 batch 7 (below), which removed
+GG5f's graph layer.
 
-**The graph over a case's map on the page service (slice GG5f; ADR-152 decision 9; the owner's (a) to GG5f's questions 1, 2, 4, 5,
-6 and 8).** On a case's map page (`/cases/map`), the view's located nodes and the links between two of them are drawn by Sigma 4,
-bound to MapLibre by `@sigma/layer-maplibre` 4.0.1 (pinned exactly in `apps/pages`, and held to the workspace's copy by I20's check),
-so the graph draws over the map in the same projection: each node at MapLibre's projection of its place, within a pixel. The graph
-replaces GG5b's circles. The layer makes the map itself, non-interactive, from the style the module gives it (the basemap alone, so
-the package's default style address is never asked for), and Sigma's camera moves both: the zoom buttons, the arrows, `+` and `-`,
-and `]` and `[` (the next and the previous place, centred and named in a live line) all move Sigma's camera, which the map follows.
-The map stays north up and flat, and the page says so. Sigma is given `MAP_SIGMA_SETTINGS` (`packages/glass-shared/src/map/`: a
-node's size in screen pixels, unscaled by zoom; labels from five pixels), the one set both front ends read, in `options.settings`.
-The map is ready (`data-graph-state="ready"`) only once Sigma has drawn a frame after the map's `load` (the layer follows Sigma's
-camera only from then), the map has gone idle after it, and Sigma has drawn again. A browser with no WebGL 2 is told so in the
-map's place, with the tables whole. With scripts off, or beside the map, the page lists every link of the view in a links table
-(its two ends by name, its type, and whether it is drawn: a link with an end that has no map position is listed and says so,
-never dropped), with a link to the view's Matrix. The bundle rule reads a scoped import by its first two segments
-(`apps/pages/scripts/assets.mjs`'s `drawingAllowed`), so the map module may import `maplibre-gl`, `sigma` and
-`@sigma/layer-maplibre` and nothing else of `@sigma/*`; a named package's own declared dependency (`@sigma/utils`, the layer's) is
-that package's, and refused from a page's own source. Proved by `apps/pages/test/govuk/case-map-graph.test.ts` and
-`case-map-graph.spec.ts` (Scenario MP's rows MP77 to MP91).
+**The case map: the map library owns the camera (0.7.5 batch 7, piece 2; the owner's ruling R29 of 3 December 2026, which reverses
+the ruling on slice GG5f that the graph layer replaces the map's own markers; R40).** On a case's map page (`/cases/map`), MapLibre
+draws everything and its own handlers are on: drag to move, scroll to zoom, the right button or Ctrl to turn and tilt, and its own keys
+(the arrows move, `+` and `-` zoom, Shift with left or right turns, Shift with up or down tilts). The view's located places, the links
+between two of them and the places' own shapes are MapLibre's layers of three GeoJSON sources the module builds from the data block, by
+place index, never an id (`apps/pages/modules/map/caseMapLayers.ts`): each place a symbol, its icon the type's own shape (the ontology's
+`shape`) in the type's own colour, drawn by the module on a canvas from the tokens, so colour is never the only signal; each link a line;
+a place whose geometry is a polygon drawn as its shape, flat, and raised in 3D by its own `height_m` where it has one (no type of the
+core ontology declares a height; the demo lane's site plan uses `height_m`). The basemap is restyled (piece 1): names of places, roads
+and water, roads by class with casings, parks, woods, water, and buildings, flat and raised by their own `render_height` in 3D, every
+colour a `--map-*` token of `packages/design/tokens.css`, defined in each theme. Each camera action is a grey button too (dragging is
+never the only way): zoom in and out, Turn left and Turn right (15°), North up, flat, 3D (the map tilted to 60° and the buildings and
+shapes raised) and Fit to the places; on the focused map `]` and `[` step to the next and the previous place, centred and named in a
+live line. The map is ready for its tests (`data-layers-state="ready"`) once it has gone idle after drawing the case's layers; it
+reports what it rendered of each (`data-drawn-places`, `data-drawn-links`, `data-drawn-shapes`, `data-raised-shapes`) and the time from
+a key on the map to its first move (`data-key-lag-ms`). A browser with no WebGL 2 is told so in the map's place, with the tables whole.
+With scripts off, or beside the map, the page lists every place and every link of the view in tables (a link with an end that has no
+map position is listed and says so, never dropped), with a link to the view's Matrix. Proved by `apps/pages/test/batch7/` (the basemap's
+and the layers' cases), `apps/pages/test/govuk/case-map-graph.test.ts` and `keyboard/case-map-camera.spec.ts` (Scenario MP's rows
+MP77 to MP91, rewritten by batch 7). The `map` folder's bundle allows `maplibre-gl` alone now, since the module imports nothing else
+(MP83); `@sigma/layer-maplibre` stays pinned in `apps/pages`'s dependencies and held by I20's check (MP84), unused.
 
 The bundled basemap and its overlays (the heat layer, a trail, a boundary) take their colours from
 the themed palette (ADR-070) and are drawn again when the theme changes: land the raised surface,

@@ -84,6 +84,16 @@
 
   --overlay-shadow:0 8px 24px -8px rgba(0,0,0,.7);
 
+  /* Map palette (0.7.5 batch 7, piece 1; R31: "colours become map tokens in the design-system pack"). The case map's basemap and its
+     own shapes draw only these, read from the page's stylesheet by name (`apps/pages/modules/map/caseMapLogic.ts`). Land, parks,
+     water and buildings apart from each other; main roads apart from lanes; labels on a halo at 4.5:1. Each theme block defines all. */
+  --map-land:#161a1b; --map-park:#1c2a21; --map-wood:#1a271e; --map-water:#0a3537; --map-water-line:#1d575a;
+  --map-building:#2b2f30; --map-building-edge:#3a3e3f; --map-building-side:#202425;
+  --map-road-major:#5a4a2a; --map-road-major-casing:#090d0e; --map-road:#3a3e3f; --map-road-casing:#101314; --map-road-minor:#2b2f30;
+  --map-rail:#66696a; --map-boundary:#66696a;
+  --map-label:#e8eced; --map-label-halo:#101314; --map-label-water:#5de1e8;
+  --map-place-edge:#101314; --map-shape:#202425; --map-shape-edge:#a2a5a6;
+
   /* Focus (ADR-132): the ring every interactive element draws, read from tokens so a deployment
      brand can replace it. Under the OspreyFlow brand it is the brass at 2px, 2px out (DESIGN.md §8). */
   --focus:var(--brass);
@@ -167,6 +177,15 @@
   --div-5:#8cb0ca; --div-6:#478ebc; --div-7:#006aaa;
 
   --overlay-shadow:0 6px 20px -6px rgba(25,27,28,.18);
+
+  /* Map palette, light (0.7.5 batch 7, piece 1): the approved sketch's (case_map_sketch_v0.4.html), the owner's "exactly as I had
+     envisioned". */
+  --map-land:#f4f1ea; --map-park:#cfe3c4; --map-wood:#bcd7b0; --map-water:#b5d0e8; --map-water-line:#8db4d9;
+  --map-building:#ddd5c8; --map-building-edge:#b9ae9d; --map-building-side:#cfc5b4;
+  --map-road-major:#fff6d6; --map-road-major-casing:#b1b4b6; --map-road:#ffffff; --map-road-casing:#cecece; --map-road-minor:#ffffff;
+  --map-rail:#6f777b; --map-boundary:#8a8f91;
+  --map-label:#0b0c0c; --map-label-halo:#ffffff; --map-label-water:#1d4e7a;
+  --map-place-edge:#ffffff; --map-shape:#e9e6df; --map-shape-edge:#3d4447;
 }
 
 /* Deployment brand: GOV.UK (ADR-132, DESIGN.md §11). Chosen per deployment in osprey.yaml
@@ -192,6 +211,15 @@
   --r-control:0; --r-panel:0; --r-overlay:0;
   /* GOV.UK tags are square too (ADR-132). */
   --r-chip:0;
+
+  /* Map palette, GOV.UK (always light) (0.7.5 batch 7, piece 1): the approved sketch's (case_map_sketch_v0.4.html), the owner's "exactly as I had
+     envisioned". */
+  --map-land:#f4f1ea; --map-park:#cfe3c4; --map-wood:#bcd7b0; --map-water:#b5d0e8; --map-water-line:#8db4d9;
+  --map-building:#ddd5c8; --map-building-edge:#b9ae9d; --map-building-side:#cfc5b4;
+  --map-road-major:#fff6d6; --map-road-major-casing:#b1b4b6; --map-road:#ffffff; --map-road-casing:#cecece; --map-road-minor:#ffffff;
+  --map-rail:#6f777b; --map-boundary:#8a8f91;
+  --map-label:#0b0c0c; --map-label-halo:#ffffff; --map-label-water:#1d4e7a;
+  --map-place-edge:#ffffff; --map-shape:#e9e6df; --map-shape-edge:#3d4447;
 }
 
 /* The GOV.UK typeface, only with the GOV.UK identity switch on **and** on a gov.uk address (`appearance.govuk_identity`,

@@ -6,6 +6,7 @@
 {% block content %}
 <h1>{{ words.title }}</h1>
 <p>{{ words.lede }}</p>
+{% if view.playing %}<p>{{ view.playing }}</p>{% endif %}
 {% if view.rows.length %}
 <h2 id="map-choose-views">{{ words.listHeading }}</h2>
 <ul aria-labelledby="map-choose-views">

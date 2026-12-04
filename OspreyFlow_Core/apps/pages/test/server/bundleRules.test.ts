@@ -101,7 +101,7 @@ describe("the bundle refuses a drawing library", () => {
  */
 describe("the budget page's bundle alone may carry Sigma", () => {
   it("names the two drawing modules, and for each only what it imports", () => {
-    expect(assets.DRAWING_MODULES).toEqual({ graph: ["sigma", "@sigma/node-image", "@sigma/export-image"], map: ["maplibre-gl", "sigma", "@sigma/layer-maplibre"] });
+    expect(assets.DRAWING_MODULES).toEqual({ graph: ["sigma", "@sigma/node-image", "@sigma/export-image"], map: ["maplibre-gl"] });
     const source = readFileSync(GRAPH_MODULE, "utf8");
     const imported = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)";/gms)].map((match) => match[1]);
     expect(imported.sort()).toEqual(["@sigma/node-image", "graphology", "sigma", "sigma/rendering"]);
@@ -169,7 +169,8 @@ describe("the budget page's bundle alone may carry Sigma", () => {
     expect(written.length).toBeGreaterThan(1);
     const withSigma = written.filter((name) => readFileSync(join(outDir, name), "utf8").includes("sigma-mouse"));
     // Slice GG5f: and the case map's, which draws the graph over the map; the site plan's, which draws none, carries no Sigma.
-    expect(withSigma.sort()).toEqual([...graphEntries, "modules/map/case-map.page.ts"].map((key) => manifest[key]).sort());
+    // Since 0.7.5 batch 7 (R29) the case map draws with MapLibre alone, so its entry holds no Sigma.
+    expect(withSigma.sort()).toEqual(graphEntries.map((key) => manifest[key]).sort());
     expect(withSigma).not.toContain(manifest["modules/map/site-plan.page.ts"]);
   }, 60_000);
 

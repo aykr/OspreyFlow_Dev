@@ -27,6 +27,8 @@
 <h2>{{ view.boundary.says }}</h2>
 {% if view.boundary.nothingInside %}<p>{{ view.boundary.nothingInside }}</p>{% else %}<p>{{ bw.insideNames }} {{ view.boundary.names }}</p>{% endif %}
 {% if view.boundary.showing %}<p>{{ view.boundary.showing }}</p>{% endif %}
+{#- Batch 7, piece 4: the way on to "who was near" for this boundary, said to be inferred. -#}
+{% if view.parts.draw.nearHref %}<p><a href="{{ view.parts.draw.nearHref }}">{{ view.parts.draw.words.near }}</a>. {{ view.parts.draw.words.nearHint }}</p>{% endif %}
 {% if view.boundary.only %}{{ button({ text: bw.showAll, href: view.boundary.showAllHref }) }}{% elif not view.boundary.nothingInside %}{{ button({ text: bw.showInside, href: view.boundary.showInsideHref }) }}{% endif %}
 {{ button({ text: bw.remove, href: view.boundary.removeHref, kind: "secondary" }) }}
 <p><a href="#case-map-boundary">{{ bw.change }}</a></p>
@@ -41,11 +43,21 @@
 {{ button({ text: words.zoomIn, type: "button", kind: "secondary", attributes: { "data-action": "zoom-in" } }) }}
 {{ button({ text: words.zoomOut, type: "button", kind: "secondary", attributes: { "data-action": "zoom-out" } }) }}
 </div>
+{#- The map library owns the camera (0.7.5 batch 7, piece 2; R29): turn, tilt, 3D and fit, each a grey button in the tab order. -#}
+<div class="case-map__zoom" role="group" aria-label="Turn and tilt">
+{{ button({ text: words.turnLeft, type: "button", kind: "secondary", attributes: { "data-action": "turn-left" } }) }}
+{{ button({ text: words.turnRight, type: "button", kind: "secondary", attributes: { "data-action": "turn-right" } }) }}
+{{ button({ text: words.northUp, type: "button", kind: "secondary", attributes: { "data-action": "north-up" } }) }}
+{{ button({ text: words.threeD, type: "button", kind: "secondary", attributes: { "data-action": "three-d", "aria-pressed": "false" } }) }}
+{{ button({ text: words.fit, type: "button", kind: "secondary", attributes: { "data-action": "fit" } }) }}
+</div>
 <p class="case-map__status" id="case-map-status">{{ words.drawing }}</p>
-<p>{{ words.northUp }}</p>
-<p id="case-map-keys">{{ words.stepKeys }}</p>
+<p id="case-map-keys">{{ words.keys }}</p>
 <div class="case-map__map" id="map" role="region" aria-label="{{ words.mapLabel }}" aria-describedby="case-map-keys"></div>
 <p class="case-map__place" id="case-map-place" aria-live="polite"></p>
+{#- Batch 7, piece 3 (the responsive map) and piece 4 (drawing a boundary by pointer): their parts of the map region. -#}
+{% include "case-map-respond.njk" %}
+{% include "case-map-draw.njk" %}
 </div>
 {#- Draw a boundary (0.7.5 batch 6, slice M4, REQ-066): straight after the map, a form of corners whose one main button is "Draw
     boundary"; whole with scripts off and by keyboard. -#}
@@ -56,6 +68,8 @@
 {{ textarea({ id: "case-map-boundary", name: "boundary", label: bw.label, hint: bw.hint, value: view.boundary.typed if view.boundary else "", rows: 4, error: view.boundary.problem if view.boundary and view.boundary.problem else false }) }}
 {{ button({ text: bw.draw }) }}
 </form>
+{#- Batch 7, piece 5: the trail, after the boundary's form. -#}
+{% include "case-map-trail.njk" %}
 {#- The hotspot cells and the heat layer (0.7.5 batch 6, slice M3; acceptance A2 and A3), drawn on the server and whole without a script.
     Each cell is named by its place; no node id and no bin's id is in the page. Each bar is a link that shows its cell alone. Until the
     analytics fix A1 is in, the page asks for neither and says so. -#}
@@ -89,9 +103,22 @@
 {% else %}<p>{{ heatWords.noHeat }}</p>{% endif %}
 </section>
 {% endif %}
+{#- The places table (batch 7, piece 3, parts 3 and 4): each row names its place as a link to its own detail (`&place=<index>`, an index
+    into this render's places, never an id), whole with scripts off; the chosen place's detail is drawn above the table and its row is
+    marked. With scripts on, the map module moves the detail beside the map, and a row's link moves the map to its place instead of
+    reloading (`modules/map/caseMapRespond.ts`). -#}
+{% set rp = view.parts.respond %}
 <section class="case-map__places" aria-labelledby="places-heading">
 <h2 id="places-heading" tabindex="-1">{{ words.tableHeading }}</h2>
-{% if view.places.length %}{% set rows = [] %}{% for p in view.places %}{% set rows = (rows.push([{ text: p.name }, { text: p.type }, { text: p.where }]), rows) %}{% endfor %}
+{% if rp.problem %}<div id="case-map-place-problem">{{ inset({ text: rp.problem }) }}</div>{% endif %}
+<div class="case-map-detail" id="case-map-detail" role="region" aria-labelledby="case-map-detail-heading" tabindex="-1"{% if not rp.detail %} hidden{% endif %}>
+{% if rp.detail %}<h2 id="case-map-detail-heading">{{ rp.detail.name }}</h2>
+<dl class="case-map-detail__list"><dt>{{ rp.words.detailType }}</dt><dd>{{ rp.detail.type }}</dd><dt>{{ rp.words.detailWhere }}</dt><dd>{{ rp.detail.where }}</dd>{% if rp.detail.events !== null %}<dt>{{ rp.words.detailEvents }}</dt><dd>{{ rp.words.events(rp.detail.events) }}</dd>{% endif %}</dl>
+<h3>{{ rp.words.detailLinks }}</h3>
+{% if rp.detail.links.length %}<ul>{% for l in rp.detail.links %}<li>{{ l }}</li>{% endfor %}</ul>{% else %}<p>{{ rp.words.noLinks }}</p>{% endif %}
+<p><a href="{{ rp.detail.closeHref }}" data-respond="close">{{ rp.words.close }}</a></p>{% endif %}
+</div>
+{% if view.places.length %}{% set rows = [] %}{% for p in view.places %}{% set r = rp.rows[loop.index0] %}{% set nameCell %}<a href="{{ r.href }}" data-place="{{ r.index }}"{% if r.current %} aria-current="true"{% endif %}>{{ p.name }}</a>{% if r.current %}<span class="case-map__chosen"> {{ rp.words.chosen }}</span>{% endif %}{% endset %}{% set rows = (rows.push([{ html: nameCell }, { text: p.type }, { text: p.where }]), rows) %}{% endfor %}
 <div id="case-map-places">{{ table({ caption: view.caption, head: [{ text: words.headers.name }, { text: words.headers.type }, { text: words.headers.where }], rows: rows, firstCellIsHeader: true }) }}</div>
 {% else %}<p>{{ words.noPlaces }}</p>
 {% endif %}</section>

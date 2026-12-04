@@ -26,6 +26,8 @@
  */
 import { coordinatesFrom, linkRowsOf, locationGeometryRefs, placeableTypes } from "@ospreyflow/glass-shared";
 
+import { heightOf, polygonRing } from "./batch7Shapes.js";
+
 import { channelToken } from "../../modules/map/caseMapLogic.js";
 import type { ItemRead, LinkRead } from "./savedViewWords.js";
 
@@ -53,8 +55,13 @@ export const CASE_MAP_WORDS = {
   cannotPlaceTodo: "Ask an administrator to give you the right, then try again. The view itself is on its own page, without a map.",
   unreadable: "This view's places could not be read just now. Nothing is shown. Try again in a few minutes.",
   unreadableTitle: "The places could not be read",
-  // The graph over the map (slice GG5f).
-  northUp: "This map stays north up and flat: it cannot be turned or tilted while the graph is drawn over it.",
+  // The map library owns the camera (0.7.5 batch 7, piece 2; R29): it turns and tilts, by its buttons and by the keys of the sketch's Keys tab.
+  turnLeft: "Turn left",
+  turnRight: "Turn right",
+  northUp: "North up, flat",
+  threeD: "3D",
+  fit: "Fit to the places",
+  keys: "On the map: the arrow keys move it, + and - zoom, Shift with left or right turns it, Shift with up or down tilts it, and ] and [ step from one place to the next and back, saying each one's name. Every action also has a button.",
   stepKeys: "On the map, press ] to move from one place to the next and [ to move back; the map centres on each place and says its name.",
   noWebgl: "This map needs a browser with WebGL 2. The tables below show the same places and links.",
   linksHeading: "The links between places in this view",
@@ -68,6 +75,8 @@ export const CASE_MAP_WORDS = {
   toMap: "Back to the map",
   toCase: "Back to this case",
   back: "Back to Home",
+  // Batch 7 (batch 6's review W5): the saved view's page links to its map with these words.
+  fromView: "See this view's places on a map",
 } as const;
 
 /**
@@ -76,6 +85,12 @@ export const CASE_MAP_WORDS = {
  * The page's own: the React Map view has no step between places, so these are not `MAP_VIEW_ACTIONS`' ids, which its walk holds.
  */
 export const OFFERED_MAP_GRAPH_ACTIONS = ["step-between-places-by-keyboard", "zoom-the-graph-map-by-keyboard"] as const;
+
+/**
+ * The map's camera actions this page offers by keyboard (0.7.5 batch 7, piece 2; rule 13), each proved end to end by a case of
+ * `test/govuk/case-map-camera.spec.ts` registered under `CASE_MAP_CAMERA_ACTIONS`, and a last case that checks every id was proved.
+ */
+export const OFFERED_MAP_CAMERA_ACTIONS = ["move-the-map-by-keyboard", "zoom-the-map-by-keyboard", "turn-the-map-by-keyboard", "tilt-the-map-by-keyboard", "step-between-places-by-keyboard", "turn-and-tilt-by-buttons", "show-3d-by-button", "fit-to-the-places-by-button"] as const;
 
 /** The words the map module reads from the page's data block (decision 1: a module's words come from the page). */
 export const MODULE_WORDS = {
@@ -116,6 +131,8 @@ export function caseMapHref(caseId: string, viewId: string): string {
 export interface OntologyRead {
   placeable: ReadonlySet<string>;
   channelOf: ReadonlyMap<string, string>;
+  /** Each type's own shape (`EntityTypeDef.shape`), so colour is never the only signal on the map (batch 7, piece 2). */
+  shapeOf: ReadonlyMap<string, string>;
 }
 
 /** `GET /v1/ontology`'s answer, read for its types' names, channels and properties' names; `undefined` when it is not one. */
@@ -123,14 +140,16 @@ export function readOntology(body: unknown): OntologyRead | undefined {
   if (!isObject(body) || !Array.isArray(body["entity_types"])) return undefined;
   const types: { name: string; properties: { name: string }[] }[] = [];
   const channelOf = new Map<string, string>();
+  const shapeOf = new Map<string, string>();
   for (const entity of body["entity_types"] as unknown[]) {
     if (!isObject(entity) || !isText(entity["name"]) || !isText(entity["channel"]) || !Array.isArray(entity["properties"])) return undefined;
     const properties = entity["properties"] as unknown[];
     if (!properties.every((p) => isObject(p) && isText(p["name"]))) return undefined;
     types.push({ name: entity["name"], properties: properties as { name: string }[] });
     channelOf.set(entity["name"], entity["channel"]);
+    if (isText(entity["shape"])) shapeOf.set(entity["name"], entity["shape"]);
   }
-  return { placeable: placeableTypes({ entity_types: types } as never), channelOf };
+  return { placeable: placeableTypes({ entity_types: types } as never), channelOf, shapeOf };
 }
 
 /** The default provider's local source (`/v1/map/local-source/<id>`, as `public_view` writes it), or `null` for anything else. */
@@ -183,6 +202,15 @@ export interface Place {
   lng: number;
   /** The token of the place's colour, `ch-<channel>`. */
   colour: string;
+  /** Its type's shape, as the ontology names it (`circle` when it names none). */
+  shape: string;
+}
+
+/** A place drawn as its own polygon (batch 7, piece 2; R40): its index in `places`, its ring (lon, lat, closed), its height or none. */
+export interface PlaceShape {
+  place: number;
+  ring: [number, number][];
+  height: number | null;
 }
 
 /** The view's references to resolve, keyed by node, in the route's order, and the unique references in first-seen order. */
@@ -202,17 +230,23 @@ export function placedOf(
   byNode: ReadonlyMap<string, string>,
   records: readonly GeometryRead[],
   ontology: OntologyRead,
-): { places: Place[]; indexOf: ReadonlyMap<string, number> } {
+): { places: Place[]; indexOf: ReadonlyMap<string, number>; shapes: PlaceShape[] } {
   const coordinates = coordinatesFrom(byNode, records as never);
+  const recordOf = new Map(records.map((r) => [r.geometry_ref, r]));
   const places: Place[] = [];
+  const shapes: PlaceShape[] = [];
   const indexOf = new Map<string, number>();
   for (const node of nodes) {
     const at = coordinates.get(node.id);
     if (at === undefined) continue;
     indexOf.set(node.id, places.length);
-    places.push({ name: node.label, type: node.type, where: positionWords(at.lat, at.lng), lat: at.lat, lng: at.lng, colour: channelToken(ontology.channelOf.get(node.type)) });
+    // A polygon place keeps its ring (batch 7, piece 2): drawn as its shape, raised by its own `height_m` where it has one.
+    const wkb = recordOf.get(byNode.get(node.id) ?? "")?.geometry_wkb;
+    const ring = wkb ? polygonRing(wkb) : null;
+    if (ring) shapes.push({ place: places.length, ring, height: heightOf(node.properties) });
+    places.push({ name: node.label, type: node.type, where: positionWords(at.lat, at.lng), lat: at.lat, lng: at.lng, colour: channelToken(ontology.channelOf.get(node.type)), shape: ontology.shapeOf.get(node.type) ?? "circle" });
   }
-  return { places, indexOf };
+  return { places, indexOf, shapes };
 }
 
 /** One row of the links table: its two ends by name, its type by label, and whether the map draws it. */

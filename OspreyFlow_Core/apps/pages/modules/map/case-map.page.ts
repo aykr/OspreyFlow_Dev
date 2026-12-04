@@ -1,117 +1,91 @@
-// The case map page's map (slice GG5b2; ADR-152 decisions 1, 3, 8 and 9; scenario MP's case-map rows), with the view's graph drawn
-// over it (slice GG5f; scenario MP77 to MP91): a page entry of the map module, built into the production bundle by `apps/pages/scripts/assets.mjs`
-// under the `map` folder's allowance (`maplibre-gl`, `sigma` and `@sigma/layer-maplibre`, by package name), and loaded by
-// `tree-govuk/case-map.njk` alone.
+// The case map page's map (slice GG5b2; ADR-152 decisions 1, 3, 8 and 9; scenario MP's case-map rows), reworked in 0.7.5 batch 7 so the map
+// library owns the camera (piece 2; R29, which reverses the ruling on slice GG5f that Sigma's graph layer replaces the map's own markers;
+// R40): a page entry of the map module, built into the production bundle by `apps/pages/scripts/assets.mjs` under the `map` folder's
+// allowance, and loaded by `views/case-map.njk` alone.
 //
-// It reads the places, the links among them (by place index), the basemap's local source, the worker's address and its words from the
-// page's data block, and asks the Conduit for nothing about them: the server read them once for the render. Before it draws, it checks
-// the browser has WebGL 2 (both libraries need it; without it the page says so in the map's place, and the tables stay whole), then
-// reads the archive's first 127 bytes by range through the `/v1` forwarder, as the workspace's preflight does
-// (`apps/workspace/src/map/basemapAvailability.ts`): a 404 is a basemap not built, said in the page's own words (never the route's
-// detail, which names a server path), and the header gives the archive's own centre for a view with no place.
+// It reads the places, the links among them and the places' own shapes (each by place index, never an id), the basemap's local source,
+// the worker's address and its words from the page's data block, and asks the Conduit for nothing about them: the server read them once
+// for the render. Before it draws, it checks the browser has WebGL 2 (without it the page says so in the map's place, and the tables stay
+// whole), then reads the archive's first 127 bytes by range through the `/v1` forwarder: a 404 is a basemap not built, said in the page's
+// own words (never the route's detail, which names a server path), and the header gives the archive's own centre for a view with no place.
 //
-// THE GRAPH OVER THE MAP (GG5f; the owner's (a) to its question 1: the graph replaces GG5b's circles). Sigma 4 draws the places as
-// nodes and the links between two places as edges, and `@sigma/layer-maplibre` 4.0.1 binds MapLibre beneath it, in the same
-// projection: the layer makes the map itself (non-interactive: Sigma's camera moves both), from the style this module gives it (the
-// basemap alone, so the package's default style address is never asked for, I3). Sigma is given `MAP_SIGMA_SETTINGS`, the one set
-// (I11), in `options.settings`, where Sigma 4 reads them. WS4b's two lessons are kept: a node's size is the screen's, unscaled by the
-// layer's tiny camera ratio, and Sigma draws once more after the map's `load`, since the layer follows Sigma's camera only from then.
-// Each node is coloured by its type's token and each link by `--border-strong`, read from the page's own stylesheet.
+// THE MAP. One MapLibre map, with its own handlers on: drag to move, scroll to zoom, the right button or Ctrl to turn and tilt, and its
+// own keys (the arrows move, `+` and `-` zoom, Shift with an arrow turns or tilts). Over the restyled basemap (piece 1), the case's own
+// layers (`caseLayers`): the places as symbols, each its type's shape in its type's colour; the links as lines; a place with a polygon as
+// its shape, raised by its own height in 3D. The buttons do what the keys and the pointer do (dragging is never the only way): zoom in
+// and out, turn left and right 15°, north up and flat, 3D (the buildings and the shapes raised, the map tilted to 60°) and fit to the
+// places. On the focused map, `]` and `[` step to the next and the previous place, centre it and say its name in the live line.
 //
-// The camera is placed at the map's `load`, as GG5b2's was: a chosen place (GG5d1) at its zoom, otherwise the places' box fitted with
-// GG5b2's padding, otherwise the archive's own centre; MapLibre's own `cameraForBounds` works out where, and Sigma's camera is set to
-// it. The map stays north up and flat (the layer locks pitch and Sigma's rotation; the map's own turning handlers are disabled too).
+// THE PARTS. Once the map has loaded, each part of the page that draws on it is given the map and the data block
+// (`caseMapContext.ts`): the responsive map (piece 3), drawing a boundary (piece 4) and the trail (piece 5), each a file of its own.
 //
-// WHAT IT REPORTS. The container (`#map`) carries `data-map-state` (GG5b1's `watchReady`: `ready` at the map's first `idle` after its
-// `load`). Once Sigma has drawn a frame after the map's `load` and the map has gone idle after it (so it has followed Sigma), the
-// container says `data-map-idle` and `data-graph-offset` (the largest distance, in pixels, between a node where Sigma's camera puts it
-// and MapLibre's projection of its place, read from the two cameras as they stand, with no frame drawn first); then, inside the next
-// Sigma frame: `data-graph-nodes` and `data-graph-links` (what Sigma holds), `data-drawn-places` (the nodes Sigma drew inside the map),
-// `data-node-size` (a node's size on the screen), `data-sigma-settings` (read back from the live renderer), `data-node-colour` and
-// `data-link-colour` (what Sigma resolved for the first of each) and `data-place-colours` (the pixel Sigma painted at the first place);
-// then `data-sigma-drawn`, and `data-graph-state="ready"` only once both marks hold. After each later move, once the camera has stopped
-// and the map is idle, the offset, the size and the count are measured again. `data-zoom`, `data-centre`, `data-bearing` and
-// `data-pitch` follow the map's own moves. A test reads these, never a timer.
-//
-// BY KEYBOARD (rule 13). The map's canvas is a stop. On it, `]` and `[` step to the next and the previous place, centre the map on it
-// and say its name in the live line (`#case-map-place`); the arrows move the map and `+` and `-` zoom it; Shift with an arrow does not
-// turn or tilt it. The zoom buttons zoom it.
+// WHAT IT REPORTS, on the container (`#map`), read by the tests, never a timer: `data-map-state` (GG5b1's `watchReady`); after each move,
+// `data-zoom`, `data-centre`, `data-bearing`, `data-pitch` and `data-3d`; once the map is idle after drawing, `data-drawn-places` (every
+// place drawn, those inside a group included), `data-grouped-places` (batch 7, piece 3),
+// `data-drawn-links`, `data-drawn-shapes` and `data-raised-shapes` (what MapLibre rendered of each layer, counted by place), then
+// `data-layers-state="ready"`; and `data-key-lag-ms`, the time from a key on the map to the map's first move, the lag the page records.
 //
 // A failure keeps the tables and says why in place of the map; it never leaves a blank map. No inline style attribute and no markup
 // written as a string (decision 3): text is set with `textContent`, and the one CSSOM write of this module is `setMapHeight`, the named
-// helper (Sigma and the layer place their own layers by CSSOM, as MapLibre does).
-import { MAP_SIGMA_SETTINGS } from "@ospreyflow/glass-shared";
-import bindMaplibreLayer, { latlngToGraph } from "@sigma/layer-maplibre";
-import Graph from "graphology";
-import { LngLat } from "maplibre-gl";
-import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
-import Sigma from "sigma";
+// helper (the map's least height; its size is the stylesheet's, batch 7 piece 3) (MapLibre places its own layers by CSSOM).
+import { Map as MapLibreMap } from "maplibre-gl";
+import type { LngLatBoundsLike, MapGeoJSONFeature, StyleSpecification } from "maplibre-gl";
 
-import { BASEMAP_SOURCE, GLYPH_SOURCE, archiveCentre, basemapLayers, cameraOf } from "./caseMapLogic.js";
+import { BASEMAP_SOURCE, BUILDINGS_3D_LAYER, BUILDINGS_FLAT_LAYER, GLYPH_SOURCE, archiveCentre, basemapLayers, boundsOf } from "./caseMapLogic.js";
 import { BOUNDARY_SOURCE_ID, boundaryStyle } from "./boundaryLayer.js";
+import { CLUSTERS_LAYER, LINKS_LAYER, PLACES_LAYER, SHAPES_3D_LAYER, SHAPES_LAYER, caseLayers, groupedPlaces, iconId, iconParts } from "./caseMapLayers.js";
+import type { CaseMapContext, CaseMapData, CaseMapPart } from "./caseMapContext.js";
+import { wireDraw } from "./caseMapDraw.js";
+import { wireRespond } from "./caseMapRespond.js";
+import { wireTrail } from "./caseMapTrail.js";
 import { HEAT_SOURCE_ID, heatStyle } from "./heatLayer.js";
-import type { HeatCell } from "./heatLayer.js";
 import { ERROR_VALUE, READY_ATTRIBUTE, READY_VALUE, prepareMap, watchReady } from "./index.js";
 
-interface Place {
-  name: string;
-  type: string;
-  lat: number;
-  lng: number;
-  colour: string;
-}
+/** The parts drawn on the map once it has loaded, each a file of its own (batch 7, pieces 3 to 5). */
+const PARTS: readonly CaseMapPart[] = [wireRespond, wireDraw, wireTrail];
 
-interface PageData {
-  page: string;
-  basemap: string | null;
-  worker: string;
-  /** A chosen place's centre (slice GG5d1), or null. */
-  centre: { lat: number; lng: number; zoom: number } | null;
-  places: Place[];
-  /** The links between two places, by their indices in `places` (slice GG5f). */
-  links: { from: number; to: number }[];
-  /** The heat layer's cells (0.7.5 batch 6, slice M3), when the page read them. */
-  heat?: HeatCell[];
-  /** A drawn boundary's ring, longitude and latitude pairs, closed (0.7.5 batch 6, slice M4). */
-  boundary?: [number, number][];
-  words: { mapLabel: string; drawing: string; basemapNotBuilt: string; noBasemap: string; mapFailed: string; noWebgl: string; mapShowsOne: string; mapShowsMany: string };
-}
-
-/** The graph's own readiness, on the same container (GG2a's attribute name). */
-const GRAPH_ATTRIBUTE = "data-graph-state";
-/** The map's height, the one CSSOM write this module makes (decision 3's named helper). */
-const MAP_HEIGHT_PX = 480;
-/** A node's size, in screen pixels (`itemSizesReference` is the screen's). */
-const NODE_SIZE = 6;
-const LINK_SIZE = 1.5;
+/** The map's own readiness of its case layers, on the same container. */
+const LAYERS_ATTRIBUTE = "data-layers-state";
+/** The map's least height, the one CSSOM write this module makes (decision 3's named helper): a floor, so the map never folds to nothing
+ * without the stylesheet. Its size is the stylesheet's (`packages/design/caseMap.css`, batch 7 piece 3): the window's width and most of
+ * its height, and MapLibre follows it when the window changes. */
+const MAP_MIN_HEIGHT_PX = 480;
 /** GG5b2's fit: the places' box with this padding, never closer than this zoom. */
 const FIT_PADDING = 48;
 const FIT_MAX_ZOOM = 16;
-/** How far an arrow moves the map, as a share of the view. */
-const PAN_SHARE = 0.1;
+/** A turn of the buttons, in degrees, as MapLibre's own Shift and arrow keys turn. */
+const TURN_STEP = 15;
+/** The tilt of 3D: MapLibre's own most is 60° by default (the sketch's 3D button tilts about 50°). */
+const TILT_3D = 60;
+/** An icon's size in CSS pixels, drawn at twice that for a sharp edge. */
+const ICON_PX = 18;
+const ICON_RATIO = 2;
 
 function setMapHeight(element: HTMLElement, pixels: number): void {
-  element.style.height = `${pixels}px`;
+  element.style.minHeight = `${pixels}px`;
 }
 
-function pageData(): PageData | undefined {
+const isPair = (p: unknown): boolean => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number" && Number.isFinite(n));
+
+function pageData(): CaseMapData | undefined {
   const block = document.getElementById("page-data");
   if (!block) return undefined;
   try {
-    const data = JSON.parse(block.textContent ?? "") as PageData;
+    const data = JSON.parse(block.textContent ?? "") as CaseMapData;
     if (data.page !== "case-map" || !Array.isArray(data.places) || typeof data.worker !== "string") return undefined;
     const placed = (i: unknown): boolean => Number.isInteger(i) && (i as number) >= 0 && (i as number) < data.places.length;
     if (!Array.isArray(data.links) || !data.links.every((l) => placed(l.from) && placed(l.to))) return undefined;
+    data.shapes = Array.isArray(data.shapes) ? data.shapes : [];
+    if (!data.shapes.every((s) => placed(s.place) && Array.isArray(s.ring) && s.ring.length >= 4 && s.ring.every(isPair) && (s.height === null || typeof s.height === "number"))) return undefined;
     return data;
   } catch {
     return undefined;
   }
 }
 
-/** A token's value from the page's own stylesheet (`packages/design/tokens.css`, bundled into `pages.css`). */
+/** A token's value from the page's own stylesheet (`packages/design/tokens.css`, bundled into `pages.css`), read once a token. */
 const tokens = new Map<string, string>();
 function tokenValue(token: string): string {
-  // Read once a token: a view of thousands of places asks for the same few, and each read asks the browser for the page's style.
   let value = tokens.get(token);
   if (value === undefined) {
     value = getComputedStyle(document.documentElement).getPropertyValue(`--${token}`).trim();
@@ -120,7 +94,7 @@ function tokenValue(token: string): string {
   return value;
 }
 
-/** Whether this browser can draw with WebGL 2, which MapLibre 6 and Sigma 4 both need. */
+/** Whether this browser can draw with WebGL 2, which MapLibre 6 needs. */
 function webgl2Available(): boolean {
   try {
     return document.createElement("canvas").getContext("webgl2") !== null;
@@ -153,242 +127,237 @@ function say(status: HTMLElement, words: string, alert: boolean): void {
   else status.removeAttribute("role");
 }
 
-function shows(data: PageData, n: number): string {
-  return n === 1 ? data.words.mapShowsOne : data.words.mapShowsMany.replace("{n}", n.toLocaleString("en-GB"));
+function shows(data: CaseMapData, n: number): string {
+  return n === 1 ? (data.words["mapShowsOne"] ?? "") : (data.words["mapShowsMany"] ?? "").replace("{n}", n.toLocaleString("en-GB"));
 }
 
-/** The basemap alone: the places are Sigma's to draw. */
-function styleOf(data: PageData, origin: string): StyleSpecification {
-  // The heat layer (0.7.5 batch 6, slice M3) over the basemap, under Sigma's places, which draws on its own canvas above the map.
+/** The basemap, then the heat and the boundary (batch 6), then the case's own shapes, links and places on top. */
+function styleOf(data: CaseMapData, origin: string): StyleSpecification {
   const heat = heatStyle(data.heat, tokenValue);
   const boundary = boundaryStyle(data.boundary, tokenValue);
+  const own = caseLayers(tokenValue, data);
   return {
     version: 8,
     glyphs: origin + GLYPH_SOURCE.glyphs,
-    sources: { [BASEMAP_SOURCE]: { type: "vector", url: `pmtiles://${origin}${data.basemap}` }, ...(heat ? { [HEAT_SOURCE_ID]: heat.source } : {}), ...(boundary ? { [BOUNDARY_SOURCE_ID]: boundary.source } : {}) } as StyleSpecification["sources"],
-    layers: [...(basemapLayers(tokenValue) as StyleSpecification["layers"]), ...(heat ? [heat.layer] : []), ...(boundary ? [boundary.layer] : [])] as StyleSpecification["layers"],
+    sources: {
+      [BASEMAP_SOURCE]: { type: "vector", url: `pmtiles://${origin}${data.basemap}` },
+      ...(heat ? { [HEAT_SOURCE_ID]: heat.source } : {}),
+      ...(boundary ? { [BOUNDARY_SOURCE_ID]: boundary.source } : {}),
+      ...own.sources,
+    } as StyleSpecification["sources"],
+    layers: [...basemapLayers(tokenValue, { labels: true }), ...(heat ? [heat.layer] : []), ...(boundary ? [boundary.layer] : []), ...own.layers] as StyleSpecification["layers"],
   };
 }
 
-/** The view's places and the links between them, as Sigma draws them: each node at its place (`lat`, `lng`, which the layer projects). */
-function graphOf(data: PageData): Graph {
-  const graph = new Graph({ multi: true, type: "undirected" });
-  data.places.forEach((p, i) => {
-    graph.addNode(`p${i}`, { lat: p.lat, lng: p.lng, x: 0, y: 0, size: NODE_SIZE, label: p.name, color: tokenValue(p.colour) });
-  });
-  const line = tokenValue("border-strong");
-  data.links.forEach((l, i) => {
-    graph.addEdgeWithKey(`l${i}`, `p${l.from}`, `p${l.to}`, { size: LINK_SIZE, color: line });
-  });
-  return graph;
+/** A place icon, the type's shape in its colour with an edge, drawn on a 2D canvas: never a picture fetched from anywhere. */
+function drawIcon(shape: string, fill: string, edge: string): ImageData | undefined {
+  const size = ICON_PX * ICON_RATIO;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const g = canvas.getContext("2d");
+  if (!g) return undefined;
+  const c = size / 2;
+  const r = size / 2 - 4;
+  g.beginPath();
+  if (shape === "square") g.rect(c - r * 0.85, c - r * 0.85, r * 1.7, r * 1.7);
+  else if (shape === "diamond") {
+    g.moveTo(c, c - r);
+    g.lineTo(c + r, c);
+    g.lineTo(c, c + r);
+    g.lineTo(c - r, c);
+    g.closePath();
+  } else if (shape === "triangle") {
+    g.moveTo(c, c - r);
+    g.lineTo(c + r, c + r * 0.8);
+    g.lineTo(c - r, c + r * 0.8);
+    g.closePath();
+  } else if (shape === "hexagon") {
+    for (let k = 0; k < 6; k += 1) {
+      const a = (Math.PI / 3) * k + Math.PI / 6;
+      if (k === 0) g.moveTo(c + r * Math.cos(a), c + r * Math.sin(a));
+      else g.lineTo(c + r * Math.cos(a), c + r * Math.sin(a));
+    }
+    g.closePath();
+  } else if (shape === "page") {
+    g.moveTo(c - r * 0.7, c - r);
+    g.lineTo(c + r * 0.3, c - r);
+    g.lineTo(c + r * 0.7, c - r * 0.6);
+    g.lineTo(c + r * 0.7, c + r);
+    g.lineTo(c - r * 0.7, c + r);
+    g.closePath();
+  } else if (shape === "pin") {
+    g.arc(c, c - r * 0.25, r * 0.7, Math.PI * 0.85, Math.PI * 0.15);
+    g.lineTo(c, c + r);
+    g.closePath();
+  } else g.arc(c, c, r * 0.8, 0, Math.PI * 2);
+  g.fillStyle = fill;
+  g.fill();
+  g.lineWidth = 3;
+  g.strokeStyle = edge;
+  g.stroke();
+  return g.getImageData(0, 0, size, size);
 }
 
-/** A pixel of a canvas, read by drawing it on a 2D canvas inside the frame it was drawn in (a WebGL canvas is cleared once shown). */
-function pixelAt(canvas: HTMLCanvasElement, x: number, y: number): string | undefined {
+/** The number of distinct places (by their `i`) MapLibre rendered in a layer. */
+function renderedPlaces(map: MapLibreMap, layer: string): number {
+  if (!map.getLayer(layer)) return 0;
+  const seen = new Set<number>();
+  for (const f of map.queryRenderedFeatures({ layers: [layer] }) as MapGeoJSONFeature[]) seen.add(Number(f.properties["i"]));
+  return seen.size;
+}
+
+/** The colour MapLibre painted at a place, read inside the frame it was drawn in (a WebGL canvas is cleared once shown). */
+function paintedAt(map: MapLibreMap, lng: number, lat: number): string | undefined {
+  const canvas = map.getCanvas();
+  const at = map.project([lng, lat]);
   const scale = canvas.width / Math.max(1, canvas.clientWidth);
   const copy = document.createElement("canvas");
   copy.width = 1;
   copy.height = 1;
-  const context = copy.getContext("2d");
-  if (!context) return undefined;
-  context.drawImage(canvas, Math.round(x * scale), Math.round(y * scale), 1, 1, 0, 0, 1, 1);
-  const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data as unknown as [number, number, number, number];
+  const g = copy.getContext("2d");
+  if (!g) return undefined;
+  g.drawImage(canvas, Math.round(at.x * scale), Math.round(at.y * scale), 1, 1, 0, 0, 1, 1);
+  const [r, gr, b, a] = g.getImageData(0, 0, 1, 1).data as unknown as [number, number, number, number];
   if (a === 0) return undefined;
   const two = (v: number): string => v.toString(16).padStart(2, "0");
-  return "#" + two(r) + two(g) + two(b);
-}
-
-interface Drawn {
-  renderer: Sigma;
-  graph: Graph;
-  map: MapLibreMap;
-}
-
-/** Sigma's camera set where MapLibre would put its own: GG5b2's camera (a chosen centre, the places' box, or the archive's centre). */
-function placeCamera(drawn: Drawn, data: PageData, archive: { lng: number; lat: number; zoom: number } | undefined): void {
-  const { renderer, map } = drawn;
-  const camera = cameraOf(data.places, data.centre);
-  let target: { lng: number; lat: number; zoom: number } | undefined;
-  if (camera && "centre" in camera) target = camera.centre;
-  else if (camera) {
-    const fitted = map.cameraForBounds(camera.bounds, { padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM });
-    if (fitted?.center !== undefined && fitted.zoom !== undefined) {
-      const { lng, lat } = LngLat.convert(fitted.center);
-      target = { lng, lat, zoom: fitted.zoom };
-    }
-  } else target = archive;
-  if (!target) return;
-  // The map is following Sigma's present camera, so the ratio a zoom needs is this one scaled by the zooms between them.
-  const state = renderer.getCamera().getState();
-  // The layer's own projection into Sigma's graph space, the one it places each node by.
-  const at = latlngToGraph({ lat: target.lat, lng: target.lng });
-  renderer.getCamera().setState({ x: at.x, y: at.y, ratio: state.ratio * 2 ** (map.getZoom() - target.zoom) });
-}
-
-/**
- * The largest distance, in pixels, between a node where Sigma's camera puts it and MapLibre's projection of its place, from the two
- * cameras as they stand: read at the map's `idle` without drawing a frame first, so a map that never followed Sigma is caught, not
- * healed by the measurement (WS4b's defect, MP77).
- */
-function offsetOf(drawn: Drawn): number {
-  const { renderer, graph, map } = drawn;
-  let offset = 0;
-  graph.forEachNode((_node, attrs) => {
-    const sigmaAt = renderer.graphToViewport({ x: attrs["x"] as number, y: attrs["y"] as number });
-    const mapAt = map.project([attrs["lng"] as number, attrs["lat"] as number]);
-    offset = Math.max(offset, Math.hypot(sigmaAt.x - mapAt.x, sigmaAt.y - mapAt.y));
-  });
-  return offset;
-}
-
-/**
- * Everything else the module reports of what it drew: the offset again when `offset` is set, and the pixel Sigma painted at the first
- * place when `paint` is (read only inside a Sigma frame, where the canvas still holds what it drew).
- */
-function measure(drawn: Drawn, container: HTMLElement, offset: boolean, paint: boolean): void {
-  const { renderer, graph, map } = drawn;
-  const { width, height } = renderer.getDimensions();
-  const stage = [...container.querySelectorAll<HTMLCanvasElement>(":scope > canvas")];
-  let inside = 0;
-  let painted: string | undefined;
-  graph.forEachNode((node, attrs) => {
-    const sigmaAt = renderer.graphToViewport({ x: attrs["x"] as number, y: attrs["y"] as number });
-    const mapAt = map.project([attrs["lng"] as number, attrs["lat"] as number]);
-    const shown = renderer.getNodeDisplayData(node)?.visibility !== "hidden" && sigmaAt.x >= 0 && sigmaAt.y >= 0 && sigmaAt.x <= width && sigmaAt.y <= height;
-    if (shown) inside += 1;
-    if (paint && shown && painted === undefined) {
-      for (const canvas of stage) {
-        painted = pixelAt(canvas, mapAt.x, mapAt.y);
-        if (painted !== undefined) break;
-      }
-    }
-  });
-  const first = graph.order > 0 ? renderer.getNodeDisplayData(graph.nodes()[0] as string) : undefined;
-  const firstLink = graph.size > 0 ? renderer.getEdgeDisplayData(graph.edges()[0] as string) : undefined;
-  const ratio = renderer.getCamera().getState().ratio;
-  container.setAttribute("data-graph-nodes", String(graph.order));
-  container.setAttribute("data-graph-links", String(graph.size));
-  container.setAttribute("data-drawn-places", String(inside));
-  if (offset) container.setAttribute("data-graph-offset", offsetOf(drawn).toFixed(2));
-  if (first) container.setAttribute("data-node-size", renderer.scaleSize(first.size, ratio).toFixed(2));
-  container.setAttribute(
-    "data-sigma-settings",
-    JSON.stringify({
-      itemSizesReference: renderer.getSetting("itemSizesReference"),
-      labelRenderedSizeThreshold: renderer.getSetting("labelRenderedSizeThreshold"),
-      zoomToSizeRatio: renderer.getSetting("zoomToSizeRatioFunction")(ratio),
-    }),
-  );
-  if (first) container.setAttribute("data-node-colour", first.color);
-  if (firstLink) container.setAttribute("data-link-colour", firstLink.color);
-  if (painted !== undefined) container.setAttribute("data-place-colours", painted);
+  return "#" + two(r) + two(gr) + two(b);
 }
 
 function record(container: HTMLElement, map: MapLibreMap): void {
   const centre = map.getCenter();
   container.setAttribute("data-zoom", map.getZoom().toFixed(3));
   container.setAttribute("data-centre", `${Number(centre.lng.toFixed(5))},${Number(centre.lat.toFixed(5))}`);
-  // The map's own turn and tilt, after every move of it, whatever moved it: a map turned by anything is reported turned (MP87).
-  container.setAttribute("data-bearing", String(map.getBearing()));
-  container.setAttribute("data-pitch", String(map.getPitch()));
+  container.setAttribute("data-bearing", map.getBearing().toFixed(1));
+  container.setAttribute("data-pitch", map.getPitch().toFixed(1));
 }
 
-/** The buttons and keys: each moves Sigma's camera, which the layer's map follows. */
-function wireKeys(region: HTMLElement, drawn: Drawn, data: PageData, words: { mapLabel: string }): void {
-  const { renderer, graph, map } = drawn;
-  const camera = renderer.getCamera();
-  for (const button of region.querySelectorAll<HTMLButtonElement>("button[data-action]")) {
-    button.addEventListener("click", () => {
-      if (button.dataset["action"] === "zoom-in") void camera.zoomIn({ duration: 200 });
-      else void camera.zoomOut({ duration: 200 });
-    });
-  }
-  const said = document.getElementById("case-map-place");
+function measure(container: HTMLElement, map: MapLibreMap): void {
+  // Every place drawn, those inside a group included (batch 7, piece 3); the grouped ones also on their own.
+  const grouped = groupedPlaces(map.getLayer(CLUSTERS_LAYER) && map.getLayoutProperty(CLUSTERS_LAYER, "visibility") !== "none" ? (map.queryRenderedFeatures({ layers: [CLUSTERS_LAYER] }) as MapGeoJSONFeature[]) : []);
+  container.setAttribute("data-drawn-places", String(renderedPlaces(map, PLACES_LAYER) + grouped));
+  container.setAttribute("data-grouped-places", String(grouped));
+  container.setAttribute("data-drawn-links", String(renderedPlaces(map, LINKS_LAYER)));
+  container.setAttribute("data-drawn-shapes", String(renderedPlaces(map, SHAPES_LAYER)));
+  container.setAttribute("data-raised-shapes", String(map.getLayoutProperty(SHAPES_3D_LAYER, "visibility") === "visible" ? renderedPlaces(map, SHAPES_3D_LAYER) : 0));
+}
+
+/** The box of every place and every point of every shape, or none. */
+function boxOf(data: CaseMapData): LngLatBoundsLike | undefined {
+  const points = [...data.places, ...data.shapes.flatMap((s) => s.ring.map(([lng, lat]) => ({ lat, lng })))];
+  return boundsOf(points);
+}
+
+/** 3D on or off: the buildings and the shapes raised and the map tilted, or flat again. */
+function setThreeD(map: MapLibreMap, container: HTMLElement, button: HTMLButtonElement | null, on: boolean): void {
+  map.setLayoutProperty(BUILDINGS_3D_LAYER, "visibility", on ? "visible" : "none");
+  map.setLayoutProperty(BUILDINGS_FLAT_LAYER, "visibility", on ? "none" : "visible");
+  map.setLayoutProperty(SHAPES_3D_LAYER, "visibility", on ? "visible" : "none");
+  container.setAttribute("data-3d", on ? "on" : "off");
+  button?.setAttribute("aria-pressed", String(on));
+}
+
+function draw(region: HTMLElement, container: HTMLElement, status: HTMLElement, data: CaseMapData, style: StyleSpecification, archive: { lng: number; lat: number; zoom: number } | undefined): void {
+  const map = new MapLibreMap({ container, style, attributionControl: false, maxPitch: TILT_3D });
+  watchReady(container, map);
   const canvas = map.getCanvas();
   canvas.tabIndex = 0;
-  canvas.setAttribute("aria-label", words.mapLabel);
+  canvas.setAttribute("aria-label", data.words["mapLabel"] ?? "");
+  // Each place icon, drawn before any tile is laid out (batch 7, piece 3): with the places source grouped, tiles laid out at the same
+  // time asked for a missing icon together and only the first was given it, so places in the other tiles lost their icon. The event stays
+  // for any icon not known here.
+  const addIcon = (id: string): void => {
+    const parts = iconParts(id);
+    if (!parts || map.hasImage(id)) return;
+    const image = drawIcon(parts.shape, tokenValue(parts.colour), tokenValue("map-place-edge"));
+    if (image) map.addImage(id, image, { pixelRatio: ICON_RATIO });
+  };
+  for (const id of new Set(data.places.map((p) => iconId(p.shape, p.colour)))) addIcon(id);
+  map.on("styleimagemissing", (event: { id: string }) => addIcon(event.id));
+  const said = document.getElementById("case-map-place");
+  const box = boxOf(data);
+  const fit = (animate: boolean): void => {
+    if (data.centre) map.jumpTo({ center: [data.centre.lng, data.centre.lat], zoom: data.centre.zoom });
+    else if (box) map.fitBounds(box, { padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM, duration: animate ? 300 : 0 });
+    else if (archive) map.jumpTo({ center: [archive.lng, archive.lat], zoom: archive.zoom });
+  };
+  const threeD = region.querySelector<HTMLButtonElement>('button[data-action="three-d"]');
+  let on3d = false;
+  // Where the buttons are taking the map: a second press during a move steps on from where the first is going, not from where the map
+  // happens to be in the middle of it (two presses of Zoom in are two zooms).
+  let goal: { zoom: number; bearing: number } | undefined;
+  const goalOf = (): { zoom: number; bearing: number } => goal ?? { zoom: map.getZoom(), bearing: map.getBearing() };
+  map.on("moveend", () => {
+    if (!map.isMoving()) goal = undefined;
+  });
+  for (const button of region.querySelectorAll<HTMLButtonElement>("button[data-action]")) {
+    button.addEventListener("click", () => {
+      const action = button.dataset["action"];
+      const at = goalOf();
+      if (action === "zoom-in" || action === "zoom-out") {
+        goal = { ...at, zoom: at.zoom + (action === "zoom-in" ? 1 : -1) };
+        map.zoomTo(goal.zoom, { duration: 200 });
+      } else if (action === "turn-left" || action === "turn-right") {
+        goal = { ...at, bearing: at.bearing + (action === "turn-right" ? TURN_STEP : -TURN_STEP) };
+        map.rotateTo(goal.bearing, { duration: 200 });
+      }
+      else if (action === "north-up") {
+        on3d = false;
+        setThreeD(map, container, threeD, false);
+        map.easeTo({ bearing: 0, pitch: 0, duration: 300 });
+      } else if (action === "three-d") {
+        on3d = !on3d;
+        setThreeD(map, container, threeD, on3d);
+        map.easeTo({ pitch: on3d ? TILT_3D : 0, duration: 400 });
+      } else if (action === "fit") fit(true);
+    });
+  }
+  // `]` and `[` step from place to place; MapLibre's own keyboard handler does the arrows, `+`, `-` and Shift with an arrow.
   let at = -1;
+  let keyAt = 0;
+  canvas.addEventListener("keydown", () => (keyAt = performance.now()), { capture: true });
   canvas.addEventListener("keydown", (event: KeyboardEvent) => {
-    const state = camera.getState();
-    const step = state.ratio * PAN_SHARE;
-    if ((event.key === "]" || event.key === "[") && data.places.length > 0) {
-      const n = data.places.length;
-      at = event.key === "]" ? (at + 1) % n : (at - 1 + n) % n;
-      const node = graph.getNodeAttributes(`p${at}`);
-      void camera.animate({ x: node["x"] as number, y: node["y"] as number }, { duration: 200 });
-      if (said) said.textContent = (data.places[at] as Place).name;
-    } else if (event.shiftKey && event.key.startsWith("Arrow")) {
-      // No turning and no tilting: the map stays north up and flat.
-    } else if (event.key === "ArrowLeft") void camera.animate({ x: state.x - step }, { duration: 100 });
-    else if (event.key === "ArrowRight") void camera.animate({ x: state.x + step }, { duration: 100 });
-    else if (event.key === "ArrowUp") void camera.animate({ y: state.y + step }, { duration: 100 });
-    else if (event.key === "ArrowDown") void camera.animate({ y: state.y - step }, { duration: 100 });
-    else if (event.key === "+" || event.key === "=") void camera.zoomIn({ duration: 200 });
-    else if (event.key === "-") void camera.zoomOut({ duration: 200 });
-    else return;
+    if ((event.key !== "]" && event.key !== "[") || data.places.length === 0) return;
+    const n = data.places.length;
+    at = event.key === "]" ? (at + 1) % n : (at - 1 + n) % n;
+    const place = data.places[at];
+    if (!place) return;
+    map.easeTo({ center: [place.lng, place.lat], duration: 200 });
+    if (said) said.textContent = place.name;
     event.preventDefault();
   });
-}
-
-function draw(region: HTMLElement, container: HTMLElement, status: HTMLElement, data: PageData, style: StyleSpecification, archive: { lng: number; lat: number; zoom: number } | undefined): void {
-  const graph = graphOf(data);
-  // The one set of settings (I11), where Sigma 4 reads them: `options.settings`.
-  const renderer = new Sigma(graph, container, { settings: { ...MAP_SIGMA_SETTINGS } });
-  const layer = bindMaplibreLayer(renderer, { mapOptions: { style, attributionControl: false } });
-  const map = layer.map;
-  // The layer leaves the map without input; should a later version give it some, it still never turns or tilts.
-  map.dragRotate.disable();
-  map.touchZoomRotate.disableRotation();
-  map.keyboard.disableRotation();
-  watchReady(container, map);
-  const drawn: Drawn = { renderer, graph, map };
-  wireKeys(region, drawn, data, data.words);
-  map.on("moveend", () => record(container, map));
-  let mapIdle = false;
-  let sigmaDrawn = false;
-  const settle = (): void => {
-    if (mapIdle && sigmaDrawn) container.setAttribute(GRAPH_ATTRIBUTE, READY_VALUE);
-  };
-  map.once("load", () => {
-    // Each later move is measured again once the map has followed it and gone idle, so a test reads the size and the offset after
-    // a zoom (MP78). Not on every Sigma frame: measured that way, a view of 2,000 places took 1.3 s from an arrow to the map's first
-    // move, and a frame measured before the layer's sync lags the map by a frame (8.65 px mid-zoom).
-    map.on("idle", () => {
-      // The map can go idle between two frames of Sigma's camera animation, and after its last, before Sigma has drawn the camera's
-      // final state (measured: 3.35 px, one run in twelve, MP78). So once the camera has stopped, the measure is taken inside Sigma's
-      // next frame, in which the layer has made the map follow first; a frame that changes nothing moves the map no further.
-      if (!sigmaDrawn || renderer.getCamera().isAnimating()) return;
-      renderer.once("afterRender", () => measure(drawn, container, true, false));
-      renderer.scheduleRender();
-    });
-    placeCamera(drawn, data, archive);
-    // The map is idle only once it has followed Sigma: after Sigma's first frame since `load` (the layer syncs the map inside it), and
-    // the map's own frame after that. Waiting on the map's `idle` alone reads it before Sigma has drawn (measured: 60 px, MP77).
-    renderer.once("afterRender", () => {
-      map.once("idle", idle);
-      map.triggerRepaint();
-    });
-    // WS4b's fix: the layer follows Sigma's camera only after the map's `load`, so Sigma draws once more now.
-    renderer.scheduleRender();
+  map.on("move", () => {
+    if (keyAt === 0) return;
+    container.setAttribute("data-key-lag-ms", (performance.now() - keyAt).toFixed(1));
+    keyAt = 0;
   });
-  /** The map has followed Sigma and is idle: the offset read from the two cameras as they stand, then the rest inside a Sigma frame. */
-  const idle = (): void => {
-    mapIdle = true;
-    container.setAttribute("data-map-idle", "true");
-    record(container, map);
-    container.setAttribute("data-graph-offset", offsetOf(drawn).toFixed(2));
-    renderer.once("afterRender", () => {
-      measure(drawn, container, false, true);
-      sigmaDrawn = true;
-      container.setAttribute("data-sigma-drawn", "true");
+  map.on("moveend", () => record(container, map));
+  container.setAttribute("data-3d", "off");
+  map.once("load", () => {
+    fit(false);
+    const context: CaseMapContext = { map, data, region, container, said, token: tokenValue, fit };
+    for (const part of PARTS) part(context);
+    map.once("idle", () => {
+      record(container, map);
+      measure(container, map);
+      container.setAttribute(LAYERS_ATTRIBUTE, READY_VALUE);
       say(status, shows(data, data.places.length), false);
-      settle();
+      // The colour painted at the first place, for the colour test (MP30), read inside the next frame.
+      const first = data.places[0];
+      if (first) {
+        map.once("render", () => {
+          const painted = paintedAt(map, first.lng, first.lat);
+          if (painted) container.setAttribute("data-place-colours", painted);
+        });
+        map.triggerRepaint();
+      }
+      // Each later move is measured again once the map is idle, so a test reads what is drawn after a zoom, a turn or 3D.
+      map.on("idle", () => measure(container, map));
     });
-    renderer.scheduleRender();
-  };
+  });
   const watch = new MutationObserver(() => {
     if (container.getAttribute(READY_ATTRIBUTE) === ERROR_VALUE) {
-      say(status, data.words.mapFailed, true);
+      say(status, data.words["mapFailed"] ?? "", true);
       watch.disconnect();
     } else if (container.getAttribute(READY_ATTRIBUTE) === READY_VALUE) watch.disconnect();
   });
@@ -404,28 +373,28 @@ async function start(): Promise<void> {
   region.hidden = false;
   if (!webgl2Available()) {
     container.hidden = true;
-    say(status, data.words.noWebgl, true);
+    say(status, data.words["noWebgl"] ?? "", true);
     return;
   }
   if (data.basemap === null) {
     container.hidden = true;
-    say(status, data.words.noBasemap, true);
+    say(status, data.words["noBasemap"] ?? "", true);
     return;
   }
   const checked = await preflight(data.basemap);
   if ("failed" in checked) {
     container.hidden = true;
     container.setAttribute(READY_ATTRIBUTE, checked.failed === "not-built" ? "not-built" : ERROR_VALUE);
-    say(status, checked.failed === "not-built" ? data.words.basemapNotBuilt : data.words.mapFailed, true);
+    say(status, checked.failed === "not-built" ? (data.words["basemapNotBuilt"] ?? "") : (data.words["mapFailed"] ?? ""), true);
     return;
   }
-  setMapHeight(container, MAP_HEIGHT_PX);
+  setMapHeight(container, MAP_MIN_HEIGHT_PX);
   try {
     const style = prepareMap(styleOf(data, window.location.origin), { workerUrl: data.worker }) as StyleSpecification;
     draw(region, container, status, data, style, archiveCentre(checked.header));
   } catch {
     container.hidden = true;
-    say(status, data.words.mapFailed, true);
+    say(status, data.words["mapFailed"] ?? "", true);
   }
 }
 

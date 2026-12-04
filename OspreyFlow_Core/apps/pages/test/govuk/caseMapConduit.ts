@@ -28,6 +28,7 @@
  *  - `PUT` and `DELETE /v1/datasets/{dataset}/gazetteers/{gazetteer}`: `run_pipelines` first (403); a dataset that is not a source the
  *    reader's unit holds 404 `not_found`; a composite or a drawing 409; a gazetteer of another unit, or none, the same 404 in words;
  *    then the list as `CaseGazetteers`, with the removal's `said`.
+ * And `POST /v1/analytics/near-incidents` ("who was near", batch 7): the right first (403), then R47's 501 until A1, or a canned answer.
  * Every other path under `/v1/` is a 500, recorded: a read the page should not make shows up as a failure, never as a grant.
  */
 import { createServer } from "node:http";
@@ -104,6 +105,8 @@ export interface CaseMapConduitOptions {
   cap?: number;
   /** Replace one route's answer: by `GET /v1/ontology`-style key. */
   answers?: Record<string, { status: number; body: unknown }>;
+  /** Each subject's sightings, by item id, for the trail (0.7.5 batch 7, piece 5); none when not given. */
+  sightings?: Record<string, { occurred_at: string; lat: number; lon: number }[]>;
 }
 
 export interface Seen {
@@ -261,6 +264,45 @@ export async function caseMapConduit(options: CaseMapConduitOptions): Promise<Ca
         if (typeof who === "string") return unauthorised();
         if (!who.rights.includes("investigate")) return send(res, 403, { detail: { error: "right_required", right: "investigate" } });
         return canned ? send(res, canned.status, canned.body) : send(res, 501, { detail: "not modelled" });
+      }
+      // The trail's reads (0.7.5 batch 7, piece 5), each in the real route's order. `POST /v1/analytics/sightings` (`sightings_route`):
+      // the bearer, `investigate` (403), the body as `SightingRequest` reads it (422), the case's Viewer gate (404), then the subject's
+      // sightings in the window, both ends included, earliest first. `POST /v1/analytics/seen-together` (the "near" lane's route): the
+      // bearer, `investigate`, then 501 `not_available_yet` whatever is sent (R47), unless a test cans an answer.
+      if (path === "/v1/analytics/sightings" || path === "/v1/analytics/seen-together") {
+        if (method !== "POST") return send(res, 405, { detail: "Method Not Allowed" });
+        if (typeof who === "string") return unauthorised();
+        if (!who.rights.includes("investigate")) return send(res, 403, { detail: { error: "right_required", right: "investigate" } });
+        if (canned) return send(res, canned.status, canned.body);
+        if (path === "/v1/analytics/seen-together") return send(res, 501, { error: "not_available_yet" });
+        let asked: { filter?: { investigation_scope?: unknown; node_ids?: unknown; window?: { valid_from?: unknown; valid_to?: unknown } } };
+        try {
+          asked = JSON.parse(body) as typeof asked;
+        } catch {
+          return send(res, 422, { detail: [{ type: "json_invalid" }] });
+        }
+        const filter = asked.filter;
+        if (typeof filter !== "object" || filter === null || typeof filter.investigation_scope !== "string") return send(res, 422, { detail: [{ type: "missing", loc: ["body", "filter"] }] });
+        const scope = filter.investigation_scope;
+        const found = options.cases.find((c) => c.id === scope);
+        if (!found || found.owning_unit !== who.unit || !who.cases.includes(scope)) return send(res, 404, NOT_FOUND_CASE);
+        const ids = Array.isArray(filter.node_ids) ? (filter.node_ids as string[]) : [];
+        const from = typeof filter.window?.valid_from === "string" ? Date.parse(filter.window.valid_from) : -Infinity;
+        const to = typeof filter.window?.valid_to === "string" ? Date.parse(filter.window.valid_to) : Infinity;
+        const rows = ids
+          .flatMap((id) => options.sightings?.[id] ?? [])
+          .filter((r) => Date.parse(r.occurred_at) >= from && Date.parse(r.occurred_at) <= to)
+          .sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at));
+        return send(res, 200, rows);
+      }
+      // "Who was near" (0.7.5 batch 7, piece 4 builds piece 6's page; R47): `POST /v1/analytics/near-incidents` as the "near" lane built
+      // it, the bearer, then the right (403 first, so a reader without it is not told the route's state), then, until security fix A1
+      // lands, R47's refusal `501 {"error": "not_available_yet"}` whatever is sent; a canned answer stands in for the route A1 turns on.
+      if (path === "/v1/analytics/near-incidents") {
+        if (method !== "POST") return send(res, 405, { detail: "Method Not Allowed" });
+        if (typeof who === "string") return unauthorised();
+        if (!who.rights.includes("investigate")) return send(res, 403, { detail: { error: "right_required", right: "investigate" } });
+        return canned ? send(res, canned.status, canned.body) : send(res, 501, { error: "not_available_yet" });
       }
       if (path === "/v1/analytics/geometries") {
         if (method !== "POST") return send(res, 405, { detail: "Method Not Allowed" });

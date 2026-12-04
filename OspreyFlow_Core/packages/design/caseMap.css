@@ -1,0 +1,60 @@
+/* The case map that responds (the page service's case-map.njk; 0.7.5 batch 7, piece 3; R31; the owner on batch 6's map: "looks very
+   bland" and "not responsive"). Imported by primitives.css, so the pages' one stylesheet carries it. Colours are tokens only.
+
+   The map region fills the window's width (out of the page's column, never past the window: no sideways scroll) and most of its height,
+   with its panel (the place's detail, the key and the layer switches) beside it on a wide window and under it on a narrow one. The
+   region is a grid, so `hidden` (with scripts off the region stays hidden) is restated: an author's `display` beats the browser's own
+   rule for `hidden`. The map module writes no size of its own but a floor (`setMapHeight`'s `min-height`), and MapLibre follows the box
+   it is given when the window changes (its own resize observer). */
+.case-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: row dense;
+  column-gap: var(--sp-24);
+  width: calc(100vw - 2 * var(--sp-24));
+  margin-inline: calc(50% - 50vw + var(--sp-24));
+}
+.case-map[hidden] { display: none; }
+.case-map > * { grid-column: 1 / -1; min-width: 0; }
+.case-map > .case-map__map { height: max(30rem, calc(100vh - 12rem)); }
+@media (min-width: 60rem) {
+  .case-map { grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); }
+  .case-map > .case-map__map { grid-column: 1; }
+  .case-map > .case-map-respond { grid-column: 2; align-self: start; max-height: max(30rem, calc(100vh - 12rem)); overflow-y: auto; }
+}
+
+/* The hover card (piece 3, part 2). MapLibre's own popup, placed by MapLibre at the place and offset from it; it never takes the pointer
+   (ADR-064: a hover popup anchored at the pointer caught the click that followed), so the click goes to the map under it. */
+.case-map-card { position: absolute; top: 0; left: 0; z-index: 2; display: flex; pointer-events: none; will-change: transform; }
+.case-map-card * { pointer-events: none; }
+.case-map-card .maplibregl-popup-tip { display: none; }
+.case-map-card .maplibregl-popup-content {
+  padding: var(--sp-8) var(--sp-12); font-size: var(--fs-14); line-height: 1.35; color: var(--text-primary);
+  background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--r-1);
+}
+.case-map-card__name { display: block; }
+.case-map-card__line { display: block; color: var(--text-secondary); }
+.case-map--pointing canvas { cursor: pointer; }
+
+/* The place's detail (part 3): above the places table with scripts off; beside (or under) the map once the module has moved it. */
+.case-map-detail { margin: 0 0 var(--sp-16); padding: var(--sp-12) var(--sp-16); border: 1px solid var(--border-strong); background: var(--surface-raised); }
+.case-map-detail[hidden] { display: none; }
+.case-map-detail h2 { margin: 0 0 var(--sp-8); font-size: var(--fs-19); }
+.case-map-detail h3 { margin: var(--sp-12) 0 var(--sp-4); font-size: var(--fs-16); }
+.case-map-detail__list { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-4) var(--sp-12); margin: 0; }
+.case-map-detail__list dt { font-weight: 700; }
+.case-map-detail__list dd { margin: 0; }
+.case-map-detail__close {
+  min-height: 2.5rem; padding: var(--sp-6) var(--sp-12); font: inherit; color: var(--text-primary); background: var(--surface-sunken);
+  border: 1px solid var(--border-strong); border-radius: var(--r-1); cursor: pointer;
+}
+.case-map-detail__close:focus-visible { outline: 3px solid var(--text-primary); outline-offset: 2px; }
+
+/* The row of the place shown (part 4): marked by its words "(shown)" and bold type as well as its shade, never by colour alone. */
+#case-map-places tr:has(a[aria-current="true"]) > * { background: var(--surface-raised); }
+#case-map-places tr:has(a[aria-current="true"]) > :first-child { font-weight: 700; }
+
+/* The panel's key and layer switches (parts 5 and 8). */
+.case-map-respond__key h2 { margin: 0 0 var(--sp-8); font-size: var(--fs-19); }
+.case-map-respond__key ul { margin: 0 0 var(--sp-8); padding-inline-start: var(--sp-20); }
+.case-map-respond__key p, #case-map-layers-shown { font-size: var(--fs-14); color: var(--text-secondary); }

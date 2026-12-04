@@ -99,6 +99,13 @@ async function mayEdit(conduit: Conduit): Promise<boolean> {
 }
 
 /** The deployment's classifications, lowest first, for the upload's marking (ADR-010 Amendment 2); `undefined` if they cannot be read. */
+/** Whether the person holds the Editor level (or Author) on the case, from their own case list (batch 7, batch 6's review W3). */
+async function isEditorOf(conduit: Conduit, caseId: string): Promise<boolean> {
+  const listed = await ask(conduit, { path: v1("investigations") });
+  if (listed.status !== 200 || !Array.isArray(listed.json)) return false;
+  return (listed.json as Record<string, unknown>[]).some((row) => row["id"] === caseId && (row["level"] === "editor" || row["level"] === "author"));
+}
+
 async function markingsOf(conduit: Conduit): Promise<string[] | undefined> {
   const reply = await ask(conduit, { path: v1("handling-scheme") });
   const list = reply.status === 200 ? (reply.json as Record<string, unknown> | undefined)?.["classification"] : undefined;
@@ -190,6 +197,9 @@ async function drawAdd(res: Response, conduit: Conduit, caseId: string, over: { 
   const base = { caseId, toList: listHref(caseId), toCase: caseGraphHref(caseId) };
   const render = (status: number, view: Record<string, unknown>): void => void res.status(status).render("site-add", { title: SITE_ADD_WORDS.title, page: "site-plans", words: SITE_WORDS, addWords: SITE_ADD_WORDS, view: { ...base, ...view } });
   if (!(await mayEdit(conduit))) return render(403, { refused: { happened: SITE_ADD_WORDS.needsEdit, todo: SITE_LIST_WORDS.askAdmin } });
+  // The upload route also needs the case's Editor level (batch 6's review W3): read from the person's own case list, as
+  // `viewResolution.ts` does, so a Viewer is told before the form, not after the upload. The Conduit refuses the upload all the same.
+  if (!(await isEditorOf(conduit, caseId))) return render(403, { refused: { happened: SITE_ADD_WORDS.needsEditor, todo: SITE_ADD_WORDS.needsEditorTodo } });
   const markings = await markingsOf(conduit);
   if (markings === undefined) return render(over.status ?? 200, { markingsFailed: true });
   const anchor = over.field === "marking" ? "#site-marking" : over.field === "image" ? "#site-image" : "#site-label";

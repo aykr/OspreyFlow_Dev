@@ -46,6 +46,8 @@ export interface HeatPart {
   hotspots?: { rows: HotspotRow[]; total: string; elsewhere?: string; height: number; empty?: string } | { problem: string };
   chosen?: { says: string; allHref: string; centre: { lat: number; lng: number } };
   badCell?: string;
+  /** Each place's event count from the hotspot histogram, keyed by the place (batch 7, piece 3: places sized by their events). */
+  counts?: ReadonlyMap<Place, number>;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -134,6 +136,7 @@ export async function heatPart(
     if (index === undefined || bucket.count === 0) elsewhere += bucket.count;
     else byPlace.set(index, (byPlace.get(index) ?? 0) + bucket.count);
   }
+  part.counts = new Map([...byPlace.entries()].flatMap(([index, n]) => (places[index] ? [[places[index] as Place, n] as const] : [])));
   const ranked = [...byPlace.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   const chosenIndex = cellOf(cellField, places.length);
   const chosen = chosenIndex !== undefined && byPlace.has(chosenIndex) ? chosenIndex : undefined;

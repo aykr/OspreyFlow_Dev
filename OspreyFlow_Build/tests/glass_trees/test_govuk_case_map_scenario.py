@@ -77,7 +77,8 @@ SITE_TESTS = {
     "keyboard/sites.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "sites.spec.ts",
 }
 BROWSER_ONLY = {"MP31"}
-#: GG5f's rows: the graph drawn over the case map (Sigma 4 through `@sigma/layer-maplibre`), with their own test files.
+#: GG5f's rows: the graph drawn over the case map (Sigma 4 through `@sigma/layer-maplibre`), with their own test files; rewritten by
+#: 0.7.5 batch 7 (piece 2; R29: the map library owns the camera, places and links are the map's own layers), same ids.
 GRAPH_IDS = [f"MP{n}" for n in range(77, 92)]
 #: GG5b1's two rows of its second round on the Mac (the built glyph list, no glyph installed), written as MP20 and MP21 there
 #: and renumbered after GG5f's at EXT1's catch-up (30 November 2026); they are GG5b1's, with MP1 to MP19.
@@ -87,7 +88,7 @@ GLYPH_IDS = ["MP92", "MP93"]
 BATCH6_IDS = [f"MP{n}" for n in range(94, 106)]
 GRAPH_TESTS = {
     "case-map-graph.test.ts": PAGES / "test" / "govuk" / "case-map-graph.test.ts",
-    "case-map-graph.spec.ts": PAGES / "test" / "govuk" / "case-map-graph.spec.ts",
+    "keyboard/case-map-camera.spec.ts": PAGES / "test" / "govuk" / "keyboard" / "case-map-camera.spec.ts",
 }
 
 #: What each behaviour of the brief is, by id: a behaviour with no row is one nobody will build or test.
@@ -108,17 +109,17 @@ BRIEF: dict[str, str] = {
     "14 the moved steps": "MP33",
     "15 the page's own path": "MP34",
     # GG5f's table.
-    "graph 1 12 nodes and 9 links at the map's projection": "MP77",
-    "graph 2 the marker's size at two zooms": "MP78",
-    "graph 3 the settings read back": "MP79",
+    "graph 1 12 places and 9 links as the map's own layers (batch 7)": "MP77",
+    "graph 2 the arrows move and + and - zoom (batch 7)": "MP78",
+    "graph 3 no Sigma: the map's own layers (batch 7)": "MP79",
     "graph 4 a link with an unlocated end": "MP80",
-    "graph 5 readiness, both": "MP81",
+    "graph 5 readiness of the case's layers (batch 7)": "MP81",
     "graph 6 no WebGL 2": "MP82",
     "graph 7 the scoped allow-list": "MP83",
     "graph 8 I20 and the pin": "MP84",
     "graph 9 the policy and other origins": "MP85",
-    "graph 10 the look": "MP86",
-    "graph 11 no turning": "MP87",
+    "graph 10 shapes, and 3D by their heights (batch 7)": "MP86",
+    "graph 11 turning and tilting (batch 7)": "MP87",
     "graph 12 scripts off": "MP88",
     "graph 13 two readers": "MP89",
     "graph 14 over the cap": "MP90",

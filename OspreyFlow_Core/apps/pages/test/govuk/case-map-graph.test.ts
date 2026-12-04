@@ -1,14 +1,15 @@
 /**
  * The graph drawn over the case map, its server half and its rules (slice GG5f; ADR-152 decision 9; `spec/02` §3.5; scenario MP's rows
- * MP77 to MP91, written first). `tests/glass_trees/test_govuk_case_map_scenario.py` holds the scenario and this file in step; the
- * browser's cases are `case-map-graph.spec.ts`.
+ * MP77 to MP91, written first), reworked in 0.7.5 batch 7 (piece 2; R29: the map library owns the camera, and places and links are the
+ * map's own layers). `tests/glass_trees/test_govuk_case_map_scenario.py` holds the scenario and this file in step; the browser's cases
+ * are `keyboard/case-map-camera.spec.ts` (batch 7; `case-map-graph.spec.ts`, Sigma's, is gone).
  *
  * Which test fails if the invariant is broken (rule 12):
- *  - the settings a copy, or not WS4b's                                                       -> MP79
+ *  - Sigma drawing the places again, or the places and links not the map's own layers         -> MP79
  *  - a link with an unlocated end dropped from the table, or handed to the module             -> MP80
- *  - every `@sigma/*` package let in, or the layer refused                                     -> MP83
+ *  - Sigma or its layer let in to the map module, or the scoped reading lost                    -> MP83
  *  - the layer at a range, or left out of I20's check                                          -> MP84
- *  - a turn or a tilt offered with the layer                                                   -> MP87
+ *  - no turn, tilt, 3D or fit offered, or the map's own turning switched off                   -> MP87
  *  - the links table drawn only by the module                                                  -> MP88
  *  - one reader's links in another's page                                                      -> MP89
  *  - a part of a view past the cap drawn                                                       -> MP90
@@ -18,11 +19,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { MAP_SIGMA_SETTINGS } from "@ospreyflow/glass-shared";
 import type { Express } from "express";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { buildAssets, bundledBy, drawingAllowed, DRAWING_MODULES } from "../../scripts/assets.mjs";
+import { buildAssets, drawingAllowed, DRAWING_MODULES } from "../../scripts/assets.mjs";
 import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
@@ -120,12 +120,13 @@ function linkRows(html: string): string[][] {
 }
 
 describe("the graph over the case map (scenario MP)", () => {
-  it("MP79: the map's Sigma settings are the shared package's one set, WS4b's, which the module reads", () => {
-    expect(MAP_SIGMA_SETTINGS).toMatchObject({ itemSizesReference: "screen", labelRenderedSizeThreshold: 5 });
-    expect(MAP_SIGMA_SETTINGS.zoomToSizeRatioFunction(7)).toBe(1);
+  it("MP79: (batch 7, R29) the places and links are MapLibre's own layers of the module's GeoJSON sources, not Sigma's nodes", () => {
     const module = read(PAGES_DIR, "modules", "map", "case-map.page.ts");
-    expect(module).toMatch(/import \{[^}]*MAP_SIGMA_SETTINGS[^}]*\} from "@ospreyflow\/glass-shared"/);
-    expect(module).not.toMatch(/itemSizesReference:\s*"screen"/);
+    expect(module).not.toMatch(/MAP_SIGMA_SETTINGS|from "sigma"|@sigma\/layer-maplibre/);
+    expect(module).toMatch(/caseLayers\(tokenValue, data\)/);
+    const layers = read(PAGES_DIR, "modules", "map", "caseMapLayers.ts");
+    expect(layers).toMatch(/source: PLACES_SOURCE/);
+    expect(layers).toMatch(/id: LINKS_LAYER, type: "line"/);
   });
 
   it("MP80: a link with one end not on the map is listed as such and never handed to the module; the nine are", async () => {
@@ -142,30 +143,25 @@ describe("the graph over the case map (scenario MP)", () => {
     expect(JSON.stringify(dataOf(res.text))).not.toMatch(/g-depot|g-l-|g-person/);
   });
 
-  it("MP83: the allow-list reads a scoped import's first two segments: the layer is let in to the map module, @sigma/node-image is not", async () => {
+  it("MP83: (batch 7) the map module may import MapLibre alone; the allow-list still reads a scoped import's first two segments", async () => {
     const MAP = DRAWING_MODULES["map"] ?? [];
     const GRAPH = DRAWING_MODULES["graph"] ?? [];
-    expect(DRAWING_MODULES["map"]).toEqual(["maplibre-gl", "sigma", "@sigma/layer-maplibre"]);
-    expect(drawingAllowed("@sigma/layer-maplibre", MAP)).toBe(true);
-    expect(drawingAllowed("@sigma/node-image", MAP)).toBe(false);
-    expect(drawingAllowed("sigma/rendering", MAP)).toBe(true);
+    // Only what the module imports (the owner's ruling 4(a) of GG2a): since R29 the case map imports no Sigma and no layer.
+    expect(DRAWING_MODULES["map"]).toEqual(["maplibre-gl"]);
+    expect(drawingAllowed("maplibre-gl", MAP)).toBe(true);
+    expect(drawingAllowed("sigma", MAP)).toBe(false);
+    expect(drawingAllowed("@sigma/layer-maplibre", MAP)).toBe(false);
     expect(drawingAllowed("maplibre-gl", GRAPH)).toBe(false);
-    // The layer's own dependency is the layer's: let in when the layer imports it, refused from anywhere else.
-    const layerFile = join(PAGES_DIR, "node_modules", "@sigma", "layer-maplibre", "dist", "sigma-layer-maplibre.esm.js");
-    expect(bundledBy(layerFile, "@sigma/utils", MAP)).toBe("@sigma/layer-maplibre");
-    expect(bundledBy(layerFile, "@sigma/node-image", MAP)).toBeUndefined();
-    expect(bundledBy(layerFile, "@sigma/utils", GRAPH)).toBeUndefined();
-    expect(bundledBy(join(PAGES_DIR, "modules", "map", "case-map.page.ts"), "@sigma/utils", MAP)).toBeUndefined();
-    // The real build, with a planted page entry in a scratch copy of the map module that imports @sigma/node-image: refused in words.
+    // The scoped reading: the graph's one `@sigma/*` package by its whole name lets in no other.
+    expect(drawingAllowed("@sigma/node-image", GRAPH)).toBe(true);
+    expect(drawingAllowed("@sigma/node-border", GRAPH)).toBe(false);
+    // The real build, with a planted page entry in a scratch copy of the map module that imports Sigma's layer: refused in words.
     const scratch = mkdtempSync(join(PAGES_DIR, "node_modules", ".cache", "map-plant-"));
     try {
       mkdirSync(join(scratch, "modules", "map"), { recursive: true });
       writeFileSync(join(scratch, "modules", "map", "index.ts"), 'export const MAP = 1;\n');
-      writeFileSync(join(scratch, "modules", "map", "planted.page.ts"), 'import createNodeImageProgram from "@sigma/node-image";\nexport const planted = createNodeImageProgram;\n');
-      await expect(buildAssets({ outDir: join(scratch, "out"), modulesDir: join(scratch, "modules") })).rejects.toThrow(/@sigma\/node-image is imported by .*a drawing library is not bundled/);
-      // The layer's own dependency, imported by a page entry itself, is refused the same way.
-      writeFileSync(join(scratch, "modules", "map", "planted.page.ts"), 'import { getCameraStateToFitViewportToNodes } from "@sigma/utils";\nexport const planted = getCameraStateToFitViewportToNodes;\n');
-      await expect(buildAssets({ outDir: join(scratch, "out"), modulesDir: join(scratch, "modules") })).rejects.toThrow(/@sigma\/utils is imported by .*planted\.page\.ts: a drawing library is not bundled/);
+      writeFileSync(join(scratch, "modules", "map", "planted.page.ts"), 'import bindMaplibreLayer from "@sigma/layer-maplibre";\nexport const planted = bindMaplibreLayer;\n');
+      await expect(buildAssets({ outDir: join(scratch, "out"), modulesDir: join(scratch, "modules") })).rejects.toThrow(/@sigma\/layer-maplibre is imported by .*a drawing library is not bundled/);
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
@@ -179,12 +175,13 @@ describe("the graph over the case map (scenario MP)", () => {
     expect(read(CORE, "scripts", "same_drawing_versions_check.mjs")).toContain('"@sigma/layer-maplibre"');
   });
 
-  it("MP87: no turn or tilt is offered with the graph layer, and the page says so", async () => {
+  it("MP87: (batch 7, R29) the map turns and tilts, by its buttons and its own keys, and the page says how", async () => {
     const w = await world();
     const res = await page(w);
-    expect(textOf(mainOf(res.text))).toContain(CASE_MAP_WORDS.northUp);
-    expect(mainOf(res.text)).not.toMatch(/data-action="(turn|tilt|north)/);
-    expect(read(PAGES_DIR, "modules", "map", "case-map.page.ts")).toMatch(/disableRotation\(\)/);
+    expect(textOf(mainOf(res.text))).toContain(CASE_MAP_WORDS.keys);
+    expect(textOf(mainOf(res.text))).not.toContain("stays north up and flat");
+    for (const action of ["turn-left", "turn-right", "north-up", "three-d", "fit"]) expect(mainOf(res.text)).toContain('data-action="' + action + '"');
+    expect(read(PAGES_DIR, "modules", "map", "case-map.page.ts")).not.toMatch(/disableRotation\(\)|dragRotate\.disable/);
   });
 
   it("MP88: with scripts off the places table, the links table and a link to the view's Matrix are whole", async () => {
@@ -218,7 +215,7 @@ describe("the graph over the case map (scenario MP)", () => {
   it("MP91: the page says how the keyboard moves from one place to the next on the map", async () => {
     const w = await world();
     const res = await page(w);
-    expect(textOf(mainOf(res.text))).toContain(CASE_MAP_WORDS.stepKeys);
+    expect(textOf(mainOf(res.text))).toContain(CASE_MAP_WORDS.keys);
     expect(read(PAGES_DIR, "modules", "map", "case-map.page.ts")).toMatch(/event\.key === "\]"/);
   });
 });

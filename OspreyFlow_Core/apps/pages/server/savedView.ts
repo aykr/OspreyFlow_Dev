@@ -46,6 +46,7 @@ import { NOT_FOUND } from "./views/notFoundWords.js";
 import { RISK_WORDS, riskLink } from "./views/riskWords.js";
 import { DEFAULT_QUERY, ENTITY_SORTS, LINK_SORTS, MATRIX_WORDS, ORDERS, matrixView } from "./views/matrixWords.js";
 import type { MatrixQuery } from "./views/matrixWords.js";
+import { CASE_MAP_WORDS, caseMapHref } from "./views/caseMapWords.js";
 import { MODULE_WORDS, SAVED_VIEW_WORDS, limitView, readOpened } from "./views/savedViewWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { PATH as RESOLVE_PATH, isResolutionPost, mayResolveIn, resolveForms, viewResolutionPost } from "./viewResolution.js";
@@ -180,7 +181,7 @@ async function savedViewGet(req: Request, res: Response): Promise<void> {
   const resolutionHeld = req.session.viewResolutionSaid;
   const resolveSaid = resolutionHeld !== undefined && resolutionHeld.caseId === caseId && resolutionHeld.viewId === viewId ? resolutionHeld : undefined;
   if (resolveSaid !== undefined) delete req.session.viewResolutionSaid;
-  const view = { kind: "view", name: opened.name, missing: opened.missing > 0 ? SAVED_VIEW_WORDS.missing(opened.missing) : undefined, matrix, toCase, firstSeen, resolve, resolveSaid, resolveAction: RESOLVE_PATH, caseId, viewId };
+  const view = { kind: "view", name: opened.name, missing: opened.missing > 0 ? SAVED_VIEW_WORDS.missing(opened.missing) : undefined, matrix, toCase, toMap: caseMapHref(caseId, viewId), toMapWords: CASE_MAP_WORDS.fromView, firstSeen, resolve, resolveSaid, resolveAction: RESOLVE_PATH, caseId, viewId };
   res.render("saved-view", context(opened.name, view, { pageData: pageData(caseId, viewId), draws: true, matrixWords: MATRIX_WORDS, firstSeenWords: FIRST_SEEN_WORDS }));
 }
 

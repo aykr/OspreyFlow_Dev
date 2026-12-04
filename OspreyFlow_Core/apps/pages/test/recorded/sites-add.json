@@ -1,5 +1,5 @@
 {
-  "about": "Batch 6, adding a site plan: a reader who may edit the graph; the upload is stored as site-new, a plan with no points yet. Synthetic.",
+  "about": "Batch 6, adding a site plan: a reader who may edit the graph; the upload is stored as site-new, a plan with no points yet. Synthetic. Batch 7 (W3) adds the reader's case list, Editor on c-harbour.",
   "answers": [
     {
       "request": "GET /v1/handling-scheme",
@@ -22,6 +22,23 @@
           "edit_graph"
         ]
       }
+    },
+    {
+      "request": "GET /v1/investigations",
+      "status": 200,
+      "body": [
+        {
+          "id": "c-harbour",
+          "name": "Harbour watch",
+          "level": "editor",
+          "created_at": "2026-08-01T09:00:00Z",
+          "created_by": "acct-senior",
+          "domains": [],
+          "tab_hidden": false,
+          "datasets": [],
+          "dataset_ids": []
+        }
+      ]
     },
     {
       "request": "POST /v1/investigations/c-harbour/sites",

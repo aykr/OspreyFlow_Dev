@@ -22,6 +22,7 @@ carry nothing yet (see its docstring), which is the leak.
 from __future__ import annotations
 
 import asyncio
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -166,8 +167,19 @@ def test_the_case_maps_requests_are_the_ones_these_cases_send() -> None:
     assert 'path: v1("analytics", "geobins"), json: { filter, precision: MAP_HEAT.precision }' in source
     hotspots = 'path: v1("analytics", "histogram"), json: { filter, bucketing: "categorical", field: "target_id" }'
     assert hotspots in source
-    words = _MAP_HEAT_WORDS.read_text(encoding="utf-8")
-    assert "precision: 9 }" in words
+    assert _map_heat_precisions(_MAP_HEAT_WORDS.read_text(encoding="utf-8")) == ["9"]
+
+
+def _map_heat_precisions(words: str) -> list[str]:
+    """Every `precision:` value in `MAP_HEAT`'s own frozen object in `batch6MapWords.ts`, in order.
+
+    Read from `MAP_HEAT`'s `Object.freeze({` to its closing `});`, so neither its type (`precision: number`) nor a precision
+    elsewhere in the file counts, and whatever follows the number (`,` in batch 7's form with the `reads` getter, `}` in
+    A1's one-line form) is allowed.
+    One property, its value exactly 9: a second precision, or 8 or 90, fails."""
+    start = words.index("Object.freeze({", words.index("export const MAP_HEAT:"))
+    body = words[start : words.index("});", start)]
+    return re.findall(r"\bprecision:\s*([^\s,}]+)", body)
 
 
 def _seen_at_the_depot_by_a_hidden_person() -> EventRecord:

@@ -7,6 +7,7 @@
     REQ-002: each form's own action is its one green button, and the map's turn and tilt buttons are grey. -#}
 {% extends "layout.njk" %}
 {% from "ui/button.njk" import button %}
+{% from "ui/imageButton.njk" import imageButton %}
 {% from "ui/inset.njk" import inset %}
 {% from "ui/problem.njk" import problem %}
 {% from "ui/table.njk" import table %}
@@ -69,9 +70,9 @@
 {% endfor %}<fieldset><legend>{{ view.stepTitle }}</legend>
 {% if view.stepProblem %}<div role="alert"><p>{{ view.stepProblem }}</p></div>{% endif %}
 <p>{{ words.pickHint }}</p>
-{#- 0.7.5 batch 6 (slice S4): the picture button that read a click's pixel (`<input type="image">`) is gone: the pack seam allows no
-    raw control in `views/`, and the pack has no image-button component yet (asked of the conductor in batch 6's report). The corner's
-    pixel is typed, as by keyboard; `pixelOf` still reads `pick.x`/`pick.y` should a component bring the button back. -#}
+{#- 0.7.5 batch 7 (batch 6's review W2): the plan as the pack's image button, so a mouse with scripts off presses the corner and the
+    form sends its pixel (`pick.x`, `pick.y`, read by `pixelOf`); out of the tab order, since a keyboard types the pixel below. -#}
+{{ imageButton({ name: "pick", src: view.image, alt: view.stepTitle, width: view.width, height: view.height, focusable: false }) }}
 {{ textField({ id: "site-px", name: "px", label: words.pixelX, numeric: true, width: "short" }) }}
 {{ textField({ id: "site-py", name: "py", label: words.pixelY, numeric: true, width: "short" }) }}
 {{ textField({ id: "site-where", name: "where", label: words.where, hint: words.whereHint, width: "medium" }) }}

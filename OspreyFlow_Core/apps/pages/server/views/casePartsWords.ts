@@ -52,6 +52,7 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
       { path: "/cases/connections", text: "Find connections", hint: "Whether two items are connected, and through what." },
       { path: "/cases/paths", text: "Find paths", hint: "The routes between two items, link by link." },
       { path: "/cases/timeline", text: "The case's timeline", hint: "When things happened, by day and by hour of the week." },
+      { path: "/cases/map", text: "The case map", hint: "The places of a saved view on a map you can turn and tilt, and the trail of a vehicle or a person." },
       { path: "/cases/sites", text: "Site plans", hint: "Plans of a site with its places marked on them." },
       { path: "/cases/graph/add", text: "Add items from a list", hint: "Paste a list of names or numbers to add them to the graph together." },
       { path: "/connection-strength", text: "Connection strength", hint: "What makes a link count as strong in this case." },
@@ -95,7 +96,7 @@ export const CASE_PART_GROUPS: readonly { heading: string; parts: readonly CaseP
 
 export const ONE_THING_PAGES: readonly OneThingPage[] = [
   { path: "/cases/views", needs: "a saved view", linkedFrom: "/cases" },
-  { path: "/cases/map", needs: "a saved view", linkedFrom: "/cases" },
+  { path: "/cases/map/near", needs: "a boundary drawn on the case map", linkedFrom: "/cases/map" },
   { path: "/cases/risk", needs: "an item", linkedFrom: "/cases/graph" },
   { path: "/cases/document", needs: "a document", linkedFrom: "/cases/graph" },
   { path: "/cases/graph/batch", needs: "a batch of items being added", linkedFrom: "/cases/graph" },
