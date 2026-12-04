@@ -62,14 +62,24 @@ from knowledge_adapters import REGISTRY, NormalisationError
 from ontology.handling import HandlingScheme
 from ports.graph import GraphPort
 from principal_auth import PrincipalExchangeError
-from schemas.domain import Alert, Hotlist, Monitor, Principal, StoppedReason, Subgraph
+from schemas.domain import (
+    Alert,
+    Hotlist,
+    Monitor,
+    OntologySchema,
+    Principal,
+    StoppedReason,
+    Subgraph,
+)
 
 from .alerts import AlertStore, DisclosurePolicy, record_match
 from .audit import AuditWriter
 from .change_stream import ChangeStreamEntry
+from .hotlist_values import EntryTest, entry_test, identifier_values
 from .hotlists import HotlistStore
 from .monitors import MonitorStore
 from .pattern_store import PatternNotFoundError, PatternStore
+from .value_match import ValueRefused
 from .watch_reach import DatasetReach
 from .watch_status import UNREACHABLE_STOPS_AT, reason_of
 
@@ -238,6 +248,7 @@ async def evaluate_hotlists_for_entry(
     principal_for_owner: Callable[[str], Awaitable[Principal | None]],
     policy: DisclosurePolicy,
     reaches_dataset: DatasetReach | None = None,
+    ontology: OntologySchema | None = None,
 ) -> list[Alert]:
     """One overlap-guarded evaluation per active hotlist. `principal_for_owner` is supplied by the
     caller, never resolved here — `06_DECISIONS.md` ADR-036's own "resolved fresh, never cached"
@@ -258,24 +269,47 @@ async def evaluate_hotlists_for_entry(
         return []
     matcher = service_principal(scheme)
     all_alerts: list[Alert] = []
-    #: The entry's nodes by `value_normalised`, read **once** however many hotlists are active
-    #: (H hotlists over N nodes cost ceil(N / 200) reads, not H times that), and only when a hotlist
-    #: needs them. Each holds only a node's id and datasets: the match is on the value alone.
-    index: dict[str, list[tuple[str, list[str]]]] | None = None
+    #: The entry's nodes by identifier value (`hotlist_values.identifier_values`: what hotlists
+    #: have always watched, and each type's declared identifiers), read **once** however many
+    #: hotlists are active (H hotlists over N nodes cost ceil(N / 200) reads, not H times that), and
+    #: only when a hotlist needs them. Each holds only a node's id, datasets and type: the match is
+    #: on the value, and R53's Look in on the type.
+    index: dict[str, list[tuple[str, list[str], str | None]]] | None = None
 
-    async def nodes_by_value() -> dict[str, list[tuple[str, list[str]]]]:
+    async def nodes_by_value() -> dict[str, list[tuple[str, list[str], str | None]]]:
         nonlocal index
         if index is None:
-            built: dict[str, list[tuple[str, list[str]]]] = {}
+            built: dict[str, list[tuple[str, list[str], str | None]]] = {}
             # Every node of the entry is read (rule 2), a chunk at a time: the cap bounds the
             # cost of one read, never how much of the entry is looked at. A hidden or absent id
             # is left out of a chunk's answer alike.
             for chunk in touched_chunks(entry.node_ids):
                 for node in await graph.get_nodes(chunk, matcher):
-                    for value in sorted(watched_values(node.properties)):
-                        built.setdefault(value, []).append((node.id, list(node.datasets)))
+                    kind = getattr(node, "type", None)
+                    for value in sorted(identifier_values(kind, node.properties, ontology)):
+                        built.setdefault(value, []).append((node.id, list(node.datasets), kind))
             index = built  # only once whole: a failed read leaves nothing half-read behind
         return index
+
+    async def matching(test: EntryTest, hotlist: Hotlist) -> list[tuple[str, list[str]]]:
+        """The touched nodes the entry matches, each once. An exact entry looks its value up, as
+        every hotlist always has; any other kind (R53) is tried on each value of the load, on the
+        linear-time engine for a pattern (`value_match`)."""
+        by_value = await nodes_by_value()
+        if hotlist.match == "exact":
+            candidates = by_value.get(hotlist.identifier, [])
+            hits = [(i, d) for i, d, kind in candidates if test.looks_at(kind)]
+        else:
+            hits = [
+                (i, d)
+                for value, nodes in by_value.items()
+                for i, d, kind in nodes
+                if test.matches(kind, value)
+            ]
+        once: dict[str, list[str]] = {}
+        for node_id, datasets in hits:
+            once.setdefault(node_id, datasets)
+        return list(once.items())
 
     for hotlist in await hotlist_store.list_all_active():
         recipient, why = await _owner_or_why(principal_for_owner, hotlist.owner_id)
@@ -283,6 +317,19 @@ async def evaluate_hotlists_for_entry(
             if await _still_counting(hotlist_store, hotlist.id, why, f"hotlist:{hotlist.id}"):
                 continue
             await hotlist_store.set_status(hotlist.id, "stopped", why)
+            continue
+
+        # R53: the entry's test. One kept before a limit was lowered or RE2 was upgraded is not
+        # taken any more: never a silent non-match (the owner's RE2 ruling, 3 December 2026), so
+        # the hotlist is stopped with its reason, shown to its owner beside it (ADR-044 Amendment
+        # 1), and the load's other hotlists still run. A later load that takes it again resumes it.
+        try:
+            test = entry_test(hotlist.identifier, hotlist.match, hotlist.look_in, None)
+        except ValueRefused as refused:
+            _log.warning(
+                "hotlist:%s stopped: its value is not taken (%s)", hotlist.id, refused.words
+            )
+            await hotlist_store.set_status(hotlist.id, "stopped", "value_refused")
             continue
         await hotlist_store.set_status(hotlist.id, "active")
 
@@ -296,9 +343,21 @@ async def evaluate_hotlists_for_entry(
                 continue
             recipient = narrowed
 
-        async def _run(hotlist: Hotlist = hotlist, recipient: Principal = recipient) -> list[Alert]:
+        # The owner's ruling of 4 December 2026 (the batch 9 review's M3, option (a)): under
+        # `notify`, only an exact entry writes a stub for a match its owner may not see. A
+        # starts-with, contains or pattern entry would let its owner narrow a hidden value load by
+        # load (`^\+4477009007`, then one digit more), so its hidden match is suppressed and
+        # audited exactly as under `strict`. A match its owner may see raises in full either way.
+        disclosure: DisclosurePolicy = policy if hotlist.match == "exact" else "strict"
+
+        async def _run(
+            hotlist: Hotlist = hotlist,
+            recipient: Principal = recipient,
+            test: EntryTest = test,
+            disclosure: DisclosurePolicy = disclosure,
+        ) -> list[Alert]:
             found: list[Alert] = []
-            for node_id, datasets in (await nodes_by_value()).get(hotlist.identifier, []):
+            for node_id, datasets in await matching(test, hotlist):
                 # Another dataset's node is not in the hotlist's world: not even a `notify` stub,
                 # which would say that something matched there.
                 if hotlist.dataset_id is not None and hotlist.dataset_id not in datasets:
@@ -311,7 +370,7 @@ async def evaluate_hotlists_for_entry(
                     rule_id=f"hotlist:{hotlist.id}",
                     matched_identifier=hotlist.identifier,
                     triggering_node_ids=[node_id],
-                    policy=policy,
+                    policy=disclosure,
                     investigation_id=entry.investigation_id,
                     dataset_id=hotlist.dataset_id,
                     # ADR-133: the owner's team, which sees it while the hotlist's audience is

@@ -37,8 +37,10 @@ describe("Data feeds against the UX rows (batch 4, R1)", () => {
     }
     expect(existsSync(join(PAGES_DIR, "views", "data-feeds.njk"))).toBe(true);
     expect(existsSync(join(PAGES_DIR, "tree-govuk", "data-feeds.njk"))).toBe(false);
-    expect(existsSync(join(PAGES_DIR, "views", "reports-nav.njk"))).toBe(true);
+    // Batch 9: the Reports places are Rules and alerts' tree, drawn by the pack's side navigation; batch 4's flat list is gone.
+    expect(existsSync(join(PAGES_DIR, "views", "reports-nav.njk"))).toBe(false);
     expect(existsSync(join(PAGES_DIR, "tree-govuk", "reports-nav.njk"))).toBe(false);
+    expect(existsSync(join(PAGES_DIR, "ui-contract", "sideNav.json"))).toBe(true);
   }, 30_000);
 
   it("RDF2: a reader without the right to read data feeds is told the right by name and to ask an administrator, never not found", async () => {

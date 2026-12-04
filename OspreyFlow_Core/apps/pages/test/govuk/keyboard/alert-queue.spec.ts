@@ -4,6 +4,7 @@
 // it says. The service is the real one for the `govuk` tree; the Conduit answers with the real queue route's and case list's own answers (the
 // golden Conduit, slice RM1b), so the rows and the cases are the route's. No `page.mouse`, no `.click()`.
 import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
+import { treeStops } from "../../support/placeTree.js";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -30,8 +31,8 @@ const cases = goldenOf("case-list-route", "cases", "official-analyst", "").body 
 /** RM1f: the filter form's stops, in React's order. Batch 4 (0.7.5): the four choices are radios (REQ-006), one stop each group (the
  * browser's own: Tab reaches the group's checked radio), each named by its field's name (`stops` below). */
 const FILTER_STOPS = ["input: show", "input: older_than_days", "input: status", "input: kind", "input: severity", "button: Filter"];
-/** Batch 4: Rules and alerts' places, after the heading (the F1 look's finding 2). */
-const PLACE_STOPS = ["a: What raises alerts", "a: Watches and hotlists", "a: Reports"];
+/** Batch 4: Rules and alerts' places (the F1 look's finding 2). Batch 9: one tree beside the queue, before it, Open alerts current. */
+const PLACE_STOPS = treeStops(WING, "alerts-open");
 
 /** Tab through the page once: each stop as `tag: words`, a field as `input: <its name>` (the help server's `tabOrder` names every field
  * "input: " and so stops at the second). */
@@ -103,7 +104,7 @@ test.describe("the alert queue page with scripts", () => {
     });
   });
 
-  test("QK3: the skip link takes focus to the main landmark, and the next Tab is the first stop inside it (batch 4: the places' first link)", async ({ page }) => {
+  test("QK3: the skip link takes focus to the main landmark, and the next Tab is the first stop inside it (batch 9: the tree's first leaf)", async ({ page }) => {
     await withService(async (s) => {
       await openQueue(page, s.base, `/alert-queue?case=${WING}`);
       await page.keyboard.press("Tab");
@@ -111,7 +112,7 @@ test.describe("the alert queue page with scripts", () => {
       await page.keyboard.press("Enter");
       await expect(page.getByRole("main")).toBeFocused();
       await page.keyboard.press("Tab");
-      await expect(page.getByRole("link", { name: "What raises alerts" })).toBeFocused();
+      await expect(page.getByRole("link", { name: "One kind of item" })).toBeFocused();
     });
   });
 });

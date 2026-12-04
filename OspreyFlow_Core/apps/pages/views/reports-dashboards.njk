@@ -4,12 +4,14 @@
     above when the page was reached from a case. No pass for a dashboard is ever in this page: the script asks for its own. The words
     are `server/views/reportsDashboardsWords.ts`'s. -#}
 {% extends "layout.njk" %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% from "ui/emptyState.njk" import emptyState %}
 {% from "ui/problem.njk" import problem %}
 {% block content %}
+{#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/views/reportsNav.ts`) with the page beside it, on the views where batch 4 drew the Reports places. -#}
+{% call sideNav(view.places if (view.kind == "list" or view.kind == "chosen") else none) %}
 {% if view.kind == "list" or view.kind == "chosen" %}
 <h1>{{ view.chosen.title if view.kind == "chosen" else words.title }}</h1>
-{% include "reports-nav.njk" %}
 {% if view.kind == "chosen" %}
 {% if view.failed %}
 <div role="alert"><p>{{ words.failed }} <a href="{{ view.figures.href }}">{{ view.figures.text }}</a></p></div>
@@ -41,6 +43,7 @@
 <p>{{ words.unreadable }}</p>
 {% endif %}
 <p><a href="/">{{ words.back }}</a></p>
+{% endcall %}
 {% endblock %}
 {% block page_data %}{% if pageData %}<script type="application/json" id="page-data" nonce="{{ cspNonce }}">{{ pageData | safe }}</script>{% else %}{{ super() }}{% endif %}{% endblock %}
 {% block scripts %}{% if pageData %}{% set drawing = assetIfBuilt('modules/reports-dashboards.ts') %}{% if drawing %}<script type="module" src="{{ drawing }}" nonce="{{ cspNonce }}"></script>{% endif %}{% endif %}{% endblock %}

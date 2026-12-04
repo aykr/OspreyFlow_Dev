@@ -1,0 +1,40 @@
+{
+  "params": {
+    "label": "Rules and alerts",
+    "groups": [
+      {
+        "heading": "Alert rules",
+        "items": [
+          {
+            "text": "One kind of item",
+            "href": "/rules?case=case-1&new=1"
+          },
+          {
+            "text": "All alert rules",
+            "current": true
+          }
+        ]
+      },
+      {
+        "heading": "Alerts",
+        "items": [
+          {
+            "text": "Open alerts",
+            "href": "/alert-queue?case=case-1"
+          },
+          {
+            "text": "Closed alerts"
+          }
+        ]
+      }
+    ]
+  },
+  "shows": [
+    "Alert rules",
+    "One kind of item",
+    "All alert rules",
+    "Alerts",
+    "Open alerts",
+    "Closed alerts"
+  ]
+}

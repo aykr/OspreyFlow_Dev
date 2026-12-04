@@ -47,6 +47,7 @@ import { treesOf } from "../../server/pages.js";
 import { queueRows, typologyWords } from "../../server/views/alertQueueWords.js";
 import { build } from "../support/build.js";
 import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
+import { PAGES_REPORTS, treeLinks, treeStops } from "../support/placeTree.js";
 import type { GoldenConduit } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
 import type { Signed } from "../support/http.js";
@@ -734,11 +735,12 @@ describe("the alert queue page (the govuk tree)", () => {
     }
     const order = (html: string): string[] => focusable(html).map((s) => `${s.tag}: ${s.text}`);
     const rows = queueOf("wing", "official-analyst");
-    // Batch 4 (0.7.5): Rules and alerts' places come after the heading (the F1 look's finding 2).
-    const places = ["a: What raises alerts", "a: Watches and hotlists", "a: Reports"];
+    // Batch 9: Rules and alerts' tree, beside the queue and before it, Open alerts current (batch 4's three places, the F1 look's finding 2,
+    // became the tree: `b9-tree.test.ts`).
+    const places = treeStops(WING, "alerts-open", PAGES_REPORTS);
     expect(order(queue.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...places, ...FILTER_STOPS, ...rows.map((r) => `a: ${r.summary}`), "a: All cases", "a: Back to Home", ...FOOTER_TAB_STOPS]);
     expect(order(list.text)).toEqual(["a: Skip to main content", "button: Sign out", "a: Your account", ...casesOf("official-analyst").map((c) => `a: ${c.name}`), "a: Back to Home", ...FOOTER_TAB_STOPS]);
-    const placeHrefs = ["/rules?case=case-wing", "/watches?case=case-wing", "/reports?case=case-wing"];
+    const placeHrefs = treeLinks(WING, "alerts-open", PAGES_REPORTS).map((l) => l.href.replace(/&/g, "&amp;"));
     expect(focusable(queue.text).map((s) => s.href)).toEqual(["#main", undefined, "/account", ...placeHrefs, ...FILTER_STOPS.map(() => undefined), ...rows.map((r) => `/alerts?alert=${encodeURIComponent(r.alert.id)}`), "/alert-queue", "/", ...FOOTER_HREFS]);
   });
 

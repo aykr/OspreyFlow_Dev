@@ -1,9 +1,0 @@
-{#- Rules and alerts' places (0.7.5 batch 4; `server/views/rulesAndAlertsNav.ts`): the alert queue, what raises alerts, watches and
-    hotlists and the reports, each a link with the case, the place the person is on said and not linked. Presentation only: every
-    place's route asks its own right. Included by the place's pages when `raPlaces` is set. -#}
-{% if raPlaces and raPlaces.length > 0 %}<nav aria-label="{{ raLabel }}">
-<ul>
-{% for place in raPlaces %}<li>{% if place.href %}<a href="{{ place.href }}">{{ place.text }}</a>{% else %}<strong aria-current="page">{{ place.text }}</strong>{% endif %}</li>
-{% endfor %}</ul>
-</nav>
-{% endif %}

@@ -1590,8 +1590,9 @@ version) and *Load a saved pattern* lists the analyst's own. A pattern is privat
 belongs to the dataset of the case it was saved in, so it is listed and loaded only in cases reading
 that dataset (ADR-099 Amendment 3). Sharing a pattern is not built.
 
-**Hotlists and watchlists.** A list of identifiers with an owner and a review date. Any ingest
-that touches a listed identifier raises an alert. The CoLP journey turns on exactly this — a SIM
+**Hotlists and watchlists.** A list of values with an owner and a review date, each matched exactly, by its start, by
+containing it or by a pattern, in any identifier or in one kind of item (ADR-038 Amendment 1); before a value is kept, the
+page shows how many values in the case it would match today. Any ingest that touches a listed value raises an alert. The CoLP journey turns on exactly this — a SIM
 seized in a warrant matches a number already logged, and an officer is notified. Alerts carry
 the matched identifier, the triggering document, and a one-click jump into a pre-populated
 investigation.

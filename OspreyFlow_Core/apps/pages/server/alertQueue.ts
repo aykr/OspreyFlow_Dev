@@ -100,6 +100,8 @@ async function alertQueueGet(req: Request, res: Response): Promise<void> {
   // RM1f: the filters, read from the address; each value the route takes is sent to it as its own parameter, and the page filters nothing.
   const filters = readFilters(req.query as Record<string, unknown>);
   const form = (errors: string[] = []): FilterForm => ({ caseId: caseId ?? "", selects: filters.selects, olderThan: filters.olderThan, errors });
+  // Batch 9: the tree's Alerts leaf follows the status filter (Open alerts by default, Closed alerts for closed; neither for all).
+  if (caseId !== null) showRulesAndAlerts(req, res, caseId, filters.status === "closed" ? "alerts-closed" : filters.status === "active" ? "alerts-open" : null);
   if (caseId !== null && filters.wrong) {
     // A day count typed out of range: said before any call (Q1 (a)), never the route's 422.
     draw(res, 400, { kind: "wrong", filters: form([ALERT_QUEUE_WORDS.filters.olderWrong]) });
@@ -125,7 +127,6 @@ async function alertQueueGet(req: Request, res: Response): Promise<void> {
     else draw(res, 200, { kind: "cases", cases: caseLinks(cases) });
     return;
   }
-  showRulesAndAlerts(req, res, caseId, "alerts");
   // The queue and the case's name, as the person, at once: the name is for the caption and the Case column and decides nothing.
   const [queue, cases] = await Promise.all([readAs(conduit, v1("investigations", caseId, "alert-queue"), filters.sent), readAs(conduit, v1("investigations"))]);
   if (queue.status === 401 || cases.status === 401) return ended(req, res, queue.status === 401 ? queue.json : cases.json);

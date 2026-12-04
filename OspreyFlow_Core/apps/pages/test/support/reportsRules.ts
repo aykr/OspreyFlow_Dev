@@ -3,7 +3,8 @@
  * Trends shown together, Published and Data feeds). `checkPage` (`test/kit/pageRules.ts`) holds the every-page rows and `checkForms`
  * (`formRules.ts`, batch 3's, unchanged) the review's form rows; this reads the rest the Reports pages' tests need:
  *
- *  - `reportsPlaces`: the Reports places' navigation, each place's words and link (`null` for the place the person is on);
+ *  - `reportsPlaces`: the Reports leaves of Rules and alerts' tree (batch 9), each leaf's words and link (`null` for the leaf the person
+ *    is on);
  *  - `emptyNext`: the link an empty state gives as its next step (REQ-040), found by the empty state's own words;
  *  - `rightRefusal`: whether the page says a right is needed, naming it, and to ask an administrator (REQ-044);
  *  - `isNotFound`: whether the page is the page of a path nothing serves (a 404 stays one: rule 3).
@@ -28,15 +29,19 @@ function read<T>(html: string, fn: (doc: Document) => T): T {
   }
 }
 
-/** The navigation's name, one for every Reports page: a screen reader hears the same landmark wherever it is drawn. */
-export const PLACES_LABEL = "Reports places";
+/** The navigation's name, one for every page of Rules and alerts (batch 9: one tree, whose last group is the Reports leaves). */
+export const PLACES_LABEL = "Rules and alerts";
+/** The name of the tree's group of Reports leaves, which labels its list. */
+export const REPORTS_GROUP = "Reports";
 
-/** The Reports places drawn in the main landmark under `PLACES_LABEL`, in order; `[]` when there is no such navigation. */
+/** The Reports leaves drawn in the main landmark, in the tree named `PLACES_LABEL`, in the list its group's name `REPORTS_GROUP` labels,
+ * in order; `[]` when there is no such navigation or group. */
 export function reportsPlaces(html: string): PlaceLink[] {
   return read(html, (doc) => {
     const nav = doc.querySelector(`main nav[aria-label='${PLACES_LABEL}']`);
-    if (!nav) return [];
-    return Array.from(nav.querySelectorAll("li")).map((li) => {
+    const list = nav ? Array.from(nav.querySelectorAll("ul[aria-labelledby]")).find((ul) => words(doc.getElementById(ul.getAttribute("aria-labelledby") ?? "")) === REPORTS_GROUP) : undefined;
+    if (!list) return [];
+    return Array.from(list.querySelectorAll("li")).map((li) => {
       const a = li.querySelector("a");
       return { text: words(li), href: a ? a.getAttribute("href") : null };
     });

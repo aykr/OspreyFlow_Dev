@@ -23,13 +23,14 @@ test.describe("watches with scripts switched off", () => {
     const service = await startQueueService(assets, conduit.url, conduit.tokens["watch-owner"] as string);
     try {
       await page.goto(`${service.base}/session/sign-in`);
-      await page.goto(`${service.base}/watches?case=case-watching`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Watches and hotlists"); // batch 4: the place's name
-      await expect(page.locator("table", { has: page.locator("caption", { hasText: "Your watched patterns" }) }).locator("tbody tr")).toHaveCount(2);
+      await page.goto(`${service.base}/watches?case=case-watching&part=several`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Alert rules over several items"); // batch 9 (R52): the tree's leaf
+      const rules = page.locator("table", { has: page.locator("caption", { hasText: "Your rules over several items" }) }).locator("tbody tr");
+      await expect(rules).toHaveCount(2);
       await page.getByLabel("Calls after midnight", { exact: true }).check();
-      await page.getByRole("button", { name: "Watch it" }).press("Enter");
-      await expect(page.locator("table", { has: page.locator("caption", { hasText: "Your watched patterns" }) }).locator("tbody tr")).toHaveCount(3);
-      const row = page.locator("table", { has: page.locator("caption", { hasText: "Your watched patterns" }) }).locator("tbody tr").first();
+      await page.getByRole("button", { name: "Save as a rule" }).press("Enter");
+      await expect(rules).toHaveCount(3);
+      const row = rules.first();
       await row.getByLabel("Every week").check();
       await row.locator("select[name=hour]").selectOption("9");
       await row.locator("select[name=weekday]").selectOption("2");
@@ -49,12 +50,12 @@ test.describe("watches with scripts switched off", () => {
     try {
       await page.goto(`${service.base}/session/sign-in`);
       await page.goto(`${service.base}/watches?case=case-watching`);
-      await page.getByLabel("Phone number, email address or account number").fill("07700 900111");
+      await page.getByLabel("Value", { exact: true }).fill("07700 900111");
       await page.locator("#review-day").fill("1");
       await page.locator("#review-month").fill("3");
       await page.locator("#review-year").fill("2027");
       await page.locator("#new-audience-2").check();
-      await page.getByRole("button", { name: "Keep the hotlist" }).press("Enter");
+      await page.getByRole("button", { name: "Add to the hotlist" }).press("Enter");
       await expect(page.getByText("07700 900111 is on your hotlists. Its alerts reach whom you chose.")).toBeVisible();
       const first = page.locator("table", { has: page.locator("caption", { hasText: "Your hotlists" }) }).locator("tbody tr").first();
       await first.locator("input[value=team]").check();

@@ -39,6 +39,7 @@ import { createApp } from "../../server/app.js";
 import { PAGES } from "../../server/pageList.js";
 import { MemorySessionStore } from "../../server/sessionStore.js";
 import { testClock } from "../support/clock.js";
+import { treeLinks } from "../support/placeTree.js";
 import { goldenConduit, goldenOf } from "../support/goldenConduit.js";
 import type { GoldenConduit, GoldenReader, Seen } from "../support/goldenConduit.js";
 import { request, signIn } from "../support/http.js";
@@ -801,10 +802,9 @@ describe("the alert monitoring figures (the govuk tree)", () => {
       ...GLASS_PLACE_HREFS.map((href, i) => `${href} ${(GLASS_PLACE_STOPS[i] as string).replace(/^a: /, "")}`),
       "button Sign out",
       "/account Your account",
-      // GR6a1: the Published place, drawn for the Reports Viewer (who holds read_reports) once its page is served.
-      `/reports/published?case=${CASE} Published`,
-      // GR6b: the Reports places, Data feeds the one this reader's rights hold besides Figures (the page they are on).
-      `/reports/data-feeds?case=${CASE} Data feeds`,
+      // Batch 9: Rules and alerts' tree, Figures current; its Reports leaves those this reader's rights hold (GR6a1: Published, for the
+      // Reports Viewer, who holds read_reports; GR6b: Data feeds; Dashboards' page is not in this app's page list).
+      ...treeLinks(CASE, "figures", ["published", "feeds"]).map((l) => `${l.href} ${l.text}`),
       // GR3d: the rule filter's button (its select is a stop too, not matched here: `keyboard/alert-monitoring.spec.ts` has it).
       "button Show",
       `/reports?case=${CASE}&weeks=4 Last 4 weeks`,

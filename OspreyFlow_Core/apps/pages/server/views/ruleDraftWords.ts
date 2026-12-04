@@ -36,7 +36,8 @@ export const EVERY = [
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 
 export const DRAFT_WORDS = {
-  newTitle: "A new rule",
+  // Batch 9 (R52): the Alert rules tree's "One kind of item" leaf, in the walkthrough v0.5's words (step 2).
+  newTitle: "Write a new rule",
   chooseTitle: "Which dataset does this rule watch?",
   chooseHint: "A rule watches one dataset, chosen first and never changed. Its conditions are offered from that dataset's model.",
   secondPerson: "Making a rule live on it waits for a second person's approval.",
@@ -47,6 +48,8 @@ export const DRAFT_WORDS = {
   name: "Rule name",
   nameHint: "Up to 120 characters. It names the rule and its alerts.",
   subject: "When a …",
+  /** Batch 9 (R52): the subject is any kind of item the dataset's domain model declares, and how many it declares. */
+  subjectHint: (n: number): string => `Any kind of item the domain model declares for this dataset: ${n} ${n === 1 ? "kind" : "kinds"}.`,
   severity: "… raise an alert of severity",
   team: "… for",
   caseTeam: "This case's team",
@@ -68,10 +71,10 @@ export const DRAFT_WORDS = {
   savedTitle: "Saved",
   savedAs: (name: string): string => `“${name}” is saved as a draft. A draft never runs.`,
   savedWhereBefore: "You will find it in",
-  savedWhereLink: "What raises alerts",
-  savedWhereAfter: ", under its name, with every rule and watch of this case.",
+  savedWhereLink: "All alert rules",
+  savedWhereAfter: ", under its name, with every alert rule of this case.",
   scheduleHeading: "When a scheduled rule runs",
-  back: "Back to what raises alerts",
+  back: "Back to all alert rules",
   errorTitle: "There is a problem",
   errors: {
     name: "Enter the rule's name",

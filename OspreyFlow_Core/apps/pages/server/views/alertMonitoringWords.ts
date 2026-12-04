@@ -18,6 +18,8 @@
  * on the same inputs as the shared one, so a copy that drifts is red.
  */
 
+import type { PlaceTree } from "./rulesAndAlertsNav.js";
+
 export const PERIODS = [4, 12, 26, 52] as const;
 export const DEFAULT_PERIOD = 12;
 
@@ -124,7 +126,7 @@ export const ALERT_MONITORING_WORDS = {
   noAlerts: "No alerts were raised in this period.",
   noClosed: "No alerts were closed in this period.",
   // 0.7.5 batch 4: REQ-040's next steps.
-  nothingNext: "See what raises alerts in this case",
+  nothingNext: "See this case's alert rules",
   noClosedNext: "Work the alert queue",
   tableFollows: "The same figures are in the table below.",
   bars: {
@@ -220,7 +222,6 @@ export const ALERT_MONITORING_WORDS = {
     none: "No records are counted for you in this case.",
   },
   download: "Download the figures (CSV)",
-  places: "Reports places",
   // GR3d: the rule filter (React's `AlertMonitoringBoard.tsx`), opened from an alert, and the *Alerts* panel's newest (`AlertsPanel.tsx`).
   filter: { label: "Rule", every: "Every rule", show: "Show", everyRule: " (every rule)" },
   from: { says: "Opened from an alert", back: "← Back to the alert" },
@@ -473,11 +474,8 @@ export interface Figure {
   newest?: NewestView | undefined;
 }
 
-/** One of the Reports places, drawn by `views/reportsNav.ts`: a link, or the place the person is on. */
-export interface Place {
-  text: string;
-  href: string | null;
-}
+/** Rules and alerts' tree on a Reports page (`views/reportsNav.ts`, batch 9): drawn by the pack's side navigation; `null` for none. */
+export type Place = PlaceTree | null;
 
 export interface Period {
   weeks: number;
@@ -517,8 +515,8 @@ export interface NewestView {
 }
 
 export type MonitoringView =
-  | { kind: "figures"; headline: string; countedOn: string | null; periods: Period[]; nothing: string | null; figures: Figure[]; download: string | null; places: Place[]; filter: FilterView; from: string | null }
-  | { kind: "limit"; sentence: string; periods: Period[]; places: Place[] };
+  | { kind: "figures"; headline: string; countedOn: string | null; periods: Period[]; nothing: string | null; figures: Figure[]; download: string | null; places: Place; filter: FilterView; from: string | null }
+  | { kind: "limit"; sentence: string; periods: Period[]; places: Place };
 
 /** `/reports?case=…&weeks=…&format=csv`: the page's own address for the CSV, which it reads of the feed route as the person (GR3c). */
 export const downloadHref = (caseId: string, weeks: number): string => `${periodHref(caseId, weeks)}&format=csv`;
@@ -667,7 +665,7 @@ function poleFigure(pole: Pole): Figure {
 /** The report as a page: sections in the React board's order, each figure the sum of rows the route sent. */
 export interface Extras {
   download: boolean;
-  places: Place[];
+  places: Place;
   /** The rule group asked for (`rule=<label>:<typology>`); one the reader's figures do not hold is every rule. */
   rule?: string | undefined;
   /** The alert the page was opened from, a plain name already checked. */
@@ -675,7 +673,7 @@ export interface Extras {
   newest?: Newest;
 }
 
-export function monitoringView(report: Report, caseId: string, extras: Extras = { download: false, places: [] }): MonitoringView {
+export function monitoringView(report: Report, caseId: string, extras: Extras = { download: false, places: null }): MonitoringView {
   const words = ALERT_MONITORING_WORDS;
   // The filter chooses among the rows the reader was sent and decides nothing about access (rule 3): the route was asked as before.
   const chosen = chosenGroup(report, extras.rule);
@@ -790,7 +788,7 @@ export function monitoringView(report: Report, caseId: string, extras: Extras = 
  * shorter period; the customers' bound does not (it counts every verifying document the reader can see, with no date), so for it the page
  * offers no link that would answer the same and says so.
  */
-export function limitView(limit: Limit, caseId: string, current: number, places: Place[] = []): MonitoringView {
+export function limitView(limit: Limit, caseId: string, current: number, places: Place = null): MonitoringView {
   const words = ALERT_MONITORING_WORDS.limit;
   const sentence = words.would(limit.wouldBe, limit.what, limit.cap);
   if (limit.what === "customers") return { kind: "limit", sentence: `${sentence} ${words.notByPeriod}`, periods: [], places };

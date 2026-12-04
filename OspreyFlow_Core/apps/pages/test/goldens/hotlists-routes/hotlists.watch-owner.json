@@ -105,6 +105,8 @@
             "identifier": "07700900222",
             "identifier_canonical": true,
             "identifier_typed": "07700 900222",
+            "look_in": "any",
+            "match": "exact",
             "owner_id": "analyst-watch-owner",
             "review_date": "2027-01-15",
             "status": "active",
@@ -121,6 +123,8 @@
             "identifier": "orders@example.org",
             "identifier_canonical": true,
             "identifier_typed": "orders@example.org",
+            "look_in": "any",
+            "match": "exact",
             "owner_id": "analyst-watch-owner",
             "review_date": "2027-02-01",
             "status": "active",
@@ -129,6 +133,13 @@
             "stopped_why": null,
             "unreachable_in_a_row": 0
           }
+        ],
+        "kinds": [
+          "Device",
+          "Endpoint",
+          "Location",
+          "Organisation",
+          "Person"
         ]
       },
       "method": "GET",
@@ -145,6 +156,8 @@
         "identifier": "07700900111",
         "identifier_canonical": true,
         "identifier_typed": "07700 900111",
+        "look_in": "any",
+        "match": "exact",
         "owner_id": "analyst-watch-owner",
         "review_date": "2027-03-01",
         "status": "active",
@@ -268,6 +281,8 @@
             "identifier": "07700900222",
             "identifier_canonical": true,
             "identifier_typed": "07700 900222",
+            "look_in": "any",
+            "match": "exact",
             "owner_id": "analyst-watch-owner",
             "review_date": "2027-01-15",
             "status": "active",
@@ -284,6 +299,8 @@
             "identifier": "orders@example.org",
             "identifier_canonical": true,
             "identifier_typed": "orders@example.org",
+            "look_in": "any",
+            "match": "exact",
             "owner_id": "analyst-watch-owner",
             "review_date": "2027-02-01",
             "status": "active",
@@ -300,6 +317,8 @@
             "identifier": "07700900111",
             "identifier_canonical": true,
             "identifier_typed": "07700 900111",
+            "look_in": "any",
+            "match": "exact",
             "owner_id": "analyst-watch-owner",
             "review_date": "2027-03-01",
             "status": "active",
@@ -308,6 +327,13 @@
             "stopped_why": null,
             "unreachable_in_a_row": 0
           }
+        ],
+        "kinds": [
+          "Device",
+          "Endpoint",
+          "Location",
+          "Organisation",
+          "Person"
         ]
       },
       "method": "GET",
@@ -324,6 +350,8 @@
         "identifier": "07700900222",
         "identifier_canonical": true,
         "identifier_typed": "07700 900222",
+        "look_in": "any",
+        "match": "exact",
         "owner_id": "analyst-watch-owner",
         "review_date": "2027-01-15",
         "status": "active",
@@ -445,6 +473,8 @@
             "identifier": "07700900222",
             "identifier_canonical": true,
             "identifier_typed": "07700 900222",
+            "look_in": "any",
+            "match": "exact",
             "owner_id": "analyst-watch-owner",
             "review_date": "2027-01-15",
             "status": "active",
@@ -461,6 +491,8 @@
             "identifier": "orders@example.org",
             "identifier_canonical": true,
             "identifier_typed": "orders@example.org",
+            "look_in": "any",
+            "match": "exact",
             "owner_id": "analyst-watch-owner",
             "review_date": "2027-02-01",
             "status": "active",
@@ -477,6 +509,8 @@
             "identifier": "07700900111",
             "identifier_canonical": true,
             "identifier_typed": "07700 900111",
+            "look_in": "any",
+            "match": "exact",
             "owner_id": "analyst-watch-owner",
             "review_date": "2027-03-01",
             "status": "active",
@@ -485,6 +519,13 @@
             "stopped_why": null,
             "unreachable_in_a_row": 0
           }
+        ],
+        "kinds": [
+          "Device",
+          "Endpoint",
+          "Location",
+          "Organisation",
+          "Person"
         ]
       },
       "method": "GET",

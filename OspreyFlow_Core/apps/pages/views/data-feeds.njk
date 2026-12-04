@@ -4,15 +4,17 @@
     no feed is said in words, with no table, and with its next step, loading data for the case (REQ-040). A reader without the right to read
     data feeds is told the right by name and to ask an administrator (REQ-044). Read-only: every action on the page is a link. -#}
 {% extends "layout.njk" %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% from "ui/emptyState.njk" import emptyState %}
 {% from "ui/problem.njk" import problem %}
 {% from "ui/table.njk" import table %}
 {% block content %}
+{#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/views/reportsNav.ts`) with the page beside it, on the views where batch 4 drew the Reports places. -#}
+{% call sideNav(view.places) %}
 {% if view.kind == "right" %}
 <h1>{{ view.title }}</h1>
 {{ problem(view.needed) }}
 {% else %}
-{% include "reports-nav.njk" %}
 <h1>{{ words.title }}</h1>
 <p>{{ words.says }}</p>
 {% if view.rows.length == 0 %}{{ emptyState({ text: words.noFeeds, next: { text: words.noFeedsNext, href: view.loadHref } }) }}
@@ -21,4 +23,5 @@
 {% set cells = [{ html: name }] %}{% for cell in row.cells %}{% set cells = (cells.push({ text: cell }), cells) %}{% endfor %}{% set rows = (rows.push(cells), rows) %}{% endfor %}
 {{ table({ caption: words.caption, head: head, rows: rows, firstCellIsHeader: true }) }}
 {% endif %}{% endif %}<p><a href="/">{{ words.back }}</a></p>
+{% endcall %}
 {% endblock %}

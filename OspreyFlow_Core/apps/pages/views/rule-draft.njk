@@ -5,6 +5,7 @@
     each message at its field (REQ-008). A saved draft says what was made and where to find it (REQ-027). No id is drawn as text. The words
     are `server/views/ruleDraftWords.ts`'s. No script, no handler, no inline style. -#}
 {% extends "layout.njk" %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% from "ui/button.njk" import button %}
 {% from "ui/errorSummary.njk" import errorSummary %}
 {% from "ui/notification.njk" import notification %}
@@ -16,8 +17,10 @@
 {{ radios({ name: name, legend: legend, items: choices, hint: hint, error: view.errors[name] if view.errors else none }) }}
 {%- endmacro %}
 {% block content %}
+{#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/rulesAndAlerts.ts`) with the page beside it, wherever the page set one. -#}
+{% call sideNav(placeTree) %}
 {% if view.kind == "choose" %}
-<h1>{{ words.chooseTitle }}</h1>
+<h1>{{ words.newTitle }}</h1>
 {% if view.offers.length == 0 %}<p>{{ words.noDatasets }}</p>
 {% else %}<form method="get" action="{{ view.action }}" novalidate>
 <input type="hidden" name="case" value="{{ view.caseId }}">
@@ -39,7 +42,7 @@
 <input type="hidden" name="_csrf" value="{{ csrfToken }}">
 {% if view.isNew %}<input type="hidden" name="dataset" value="{{ view.offer.id }}">
 {% endif %}{{ textField({ name: "name", label: words.name, hint: words.nameHint, value: view.frame.name, error: view.errors.name if view.errors else none, attributes: { maxlength: "120" } }) }}
-{{ group("subject", words.subject, view.groups.subject) }}
+{{ group("subject", words.subject, view.groups.subject, words.subjectHint(view.groups.subject.length)) }}
 {{ group("severity", words.severity, view.groups.severity) }}
 {{ group("team", words.team, view.groups.team) }}
 {{ group("runs", words.runs, view.groups.runs) }}
@@ -63,4 +66,5 @@
 {% else %}
 <p role="alert">{{ view.message }}</p>
 {% endif %}
+{% endcall %}
 {% endblock %}

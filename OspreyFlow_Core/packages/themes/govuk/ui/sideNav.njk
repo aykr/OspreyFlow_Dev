@@ -1,0 +1,31 @@
+{#- sideNav (0.7.5 batch 9, part T; ruling R52): label (the navigation's accessible name); groups [{ heading, items [{ text, href,
+    current }] }]. Each group is its name, in bold, and the list of its leaves, which the name labels (aria-labelledby), in the order
+    given. A group's name is not a heading: the page's own heading stays the first in the main landmark, and the page's outline its own.
+    The current leaf is said, marked aria-current="page", and not linked; a leaf with no `href` is words alone. Plain links: no control
+    and no script.
+
+    Called as `{% call sideNav(p) %}…{% endcall %}`, the page's content stands beside the menu: the menu a quarter of the width on the
+    left, the content the rest, each column full width and the menu above on a narrow screen (GOV.UK Frontend's grid, no stylesheet of
+    the pack's own). With no group to draw, the content is drawn alone. Called as `{{ sideNav(p) }}`, the menu alone. -#}
+{% macro sideNavMenu(p) -%}
+<nav class="app-side-nav" aria-label="{{ p.label }}">
+{% for group in p.groups %}<p class="govuk-body govuk-!-font-weight-bold govuk-!-margin-bottom-2{% if not loop.first %} govuk-!-margin-top-6{% endif %}" id="side-nav-group-{{ loop.index }}">{{ group.heading }}</p>
+<ul class="govuk-list" aria-labelledby="side-nav-group-{{ loop.index }}">
+{% for item in group.items %}<li>{% if item.current %}<strong aria-current="page">{{ item.text }}</strong>{% elif item.href %}<a class="govuk-link" href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>
+{% endfor %}</ul>
+{% endfor %}</nav>
+{%- endmacro %}
+{% macro sideNav(p) -%}
+{%- set drawn = p and p.groups and p.groups.length > 0 -%}
+{%- if caller -%}
+{%- if drawn -%}
+<div class="govuk-grid-row"><div class="govuk-grid-column-one-quarter">{{ sideNavMenu(p) }}</div><div class="govuk-grid-column-three-quarters">
+{{ caller() }}
+</div></div>
+{%- else -%}
+{{ caller() }}
+{%- endif -%}
+{%- elif drawn -%}
+{{ sideNavMenu(p) }}
+{%- endif -%}
+{%- endmacro %}

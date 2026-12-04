@@ -249,10 +249,12 @@ describe("data feeds (the govuk tree)", () => {
     expect(readFileSync(join(PAGES_DIR, "tree-govuk", "routes.yaml"), "utf8").match(/^ {2}- \/reports\/data-feeds$/gm)?.length).toBe(1);
   });
 
-  it("DF8: the Reports places are drawn above it, Data feeds the place the person is on", async () => {
+  it("DF8: the Reports places are drawn beside it, Data feeds the place the person is on", async () => {
     const v = await visit("official-editor");
-    const nav = /<nav aria-label="Reports places"[^>]*>([\s\S]*?)<\/nav>/.exec(mainOf((await v.get(page())).text))?.[1] ?? "";
-    expect([...nav.matchAll(/<(a|strong)\b([^>]*)>([^<]*)<\/\1>/g)].map((m) => `${m[1] === "a" ? (/href="([^"]*)"/.exec(m[2] as string)?.[1] ?? "") : "current"} ${m[3] as string}`)).toEqual([
+    // Batch 9: the Reports places are the last group of Rules and alerts' tree, its list labelled "Reports" (`b9-tree.test.ts`).
+    const nav = /<nav\b[^>]*aria-label="Rules and alerts"[^>]*>([\s\S]*?)<\/nav>/.exec(mainOf((await v.get(page())).text))?.[1] ?? "";
+    const reports = /<p\b[^>]*id="([^"]+)"[^>]*>Reports<\/p>\s*<ul\b[^>]*aria-labelledby="\1"[^>]*>([\s\S]*?)<\/ul>/.exec(nav)?.[2] ?? "";
+    expect([...reports.matchAll(/<(a|strong)\b([^>]*)>([^<]*)<\/\1>/g)].map((m) => `${m[1] === "a" ? (/href="([^"]*)"/.exec(m[2] as string)?.[1] ?? "") : "current"} ${m[3] as string}`)).toEqual([
       `/reports?case=${MAIN} Figures`,
       // GR6a1: the Published place, for the Reports Viewer, once its page is served (it comes before Data feeds, in React's order).
       `/reports/published?case=${MAIN} Published`,

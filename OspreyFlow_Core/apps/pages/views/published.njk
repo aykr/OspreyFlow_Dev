@@ -8,6 +8,7 @@
     button; the override's problems are in the error summary, each linked to its field, and said at the field (REQ-008). The words are
     `server/views/publishedWords.ts`'s. -#}
 {% extends "layout.njk" %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% from "ui/button.njk" import button %}
 {% from "ui/emptyState.njk" import emptyState %}
 {% from "ui/errorSummary.njk" import errorSummary %}
@@ -16,9 +17,10 @@
 {% from "ui/textField.njk" import textField %}
 {% from "reports-parts.njk" import itemBody, itemHeading, trendFigures %}
 {% block content %}
+{#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/views/reportsNav.ts`) with the page beside it, on the views where batch 4 drew the Reports places. -#}
+{% call sideNav(view.places if (view.kind == "list" or view.kind == "version") else none) %}
 {% if view.kind == "list" %}
 <h1>{{ words.title }}</h1>
-{% include "reports-nav.njk" %}
 <p>{{ words.lede }}</p>
 {% if view.links.length > 0 %}
 <ul class="published__list">
@@ -29,7 +31,6 @@
 {% endif %}
 {% elif view.kind == "version" %}
 <h1>{{ view.title }}</h1>
-{% include "reports-nav.njk" %}
 <p>{{ view.line }}</p>
 {% if view.marking %}<p class="pack__marking">{{ words.marking(view.marking) }}</p>
 {% endif %}
@@ -111,4 +112,5 @@
 <p role="alert">{{ words.unreadable }}</p>
 {% endif %}
 <p><a href="/">{{ words.back }}</a></p>
+{% endcall %}
 {% endblock %}

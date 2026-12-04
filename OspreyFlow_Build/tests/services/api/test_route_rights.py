@@ -187,6 +187,7 @@ ROUTE_RIGHTS = {
     "patterns_load_route": "investigate",
     "create_hotlist_route": "keep_watches",
     "list_hotlists_route": "keep_watches",
+    "check_hotlist_route": "keep_watches",  # R53: how many values an entry would match
     "set_hotlist_audience_route": "keep_watches",  # ADR-133 ruling 3
     "save_judgement_route": "record_assessment",
     "list_judgements_route": "investigate",

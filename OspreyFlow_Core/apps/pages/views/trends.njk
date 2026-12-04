@@ -11,6 +11,7 @@
     with the next step (REQ-040); a refusal for want of the right named (REQ-044). No id is drawn but in a link or a hidden field. The words
     are `server/views/trendsWords.ts`'s. No script, no handler, no inline style. -#}
 {% extends "layout.njk" %}
+{% from "ui/sideNav.njk" import sideNav %}
 {% from "ui/button.njk" import button %}
 {% from "ui/checkboxes.njk" import checkboxes %}
 {% from "ui/emptyState.njk" import emptyState %}
@@ -21,9 +22,10 @@
 {% from "ui/textField.njk" import textField %}
 {% from "reports-parts.njk" import trendFigures %}
 {% block content %}
+{#- Batch 9: Rules and alerts' tree (the pack's side navigation, `server/views/reportsNav.ts`) with the page beside it, on the views where batch 4 drew the Reports places. -#}
+{% call sideNav(view.places if (view.kind == "list" or view.kind == "trend" or view.kind == "limit") else none) %}
 {% if view.kind == "list" %}
 <h1>{{ words.title }}</h1>
-{% include "reports-nav.njk" %}
 {% if view.done %}<p role="status">{{ view.done }}</p>
 {% endif %}<h2>{{ words.saved }}</h2>
 {% if view.trends.length > 0 %}<ul class="trends__saved">
@@ -82,7 +84,6 @@
 {% elif view.kind == "trend" %}
 {% set shown = view.trend %}
 <h1>{{ shown.title }}</h1>
-{% include "reports-nav.njk" %}
 {% if view.outside %}<p>{{ words.outside }}</p>
 {% endif %}<p>{{ shown.sentence }}</p>
 <p>{{ shown.period }}</p>
@@ -113,7 +114,6 @@
 <p><a href="{{ view.toList }}">{{ words.cancel }}</a></p>
 {% elif view.kind == "limit" %}
 <h1>{{ view.title }}</h1>
-{% include "reports-nav.njk" %}
 {% if view.outside %}<p>{{ words.outside }}</p>
 {% endif %}<p role="alert">{{ view.limit }}</p>
 <p>{{ words.limitHow }}</p>
@@ -133,4 +133,5 @@
 <p role="alert">{{ words.unreadable }}</p>
 {% endif %}
 <p><a href="/">{{ words.back }}</a></p>
+{% endcall %}
 {% endblock %}

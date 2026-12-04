@@ -31,6 +31,8 @@ import type { FilterKey } from "./views/rulesWords.js";
 import { refusalWords } from "./views/studioWords.js";
 import { heldGet, heldPost } from "./heldRows.js";
 import { showRulesAndAlerts } from "./rulesAndAlerts.js";
+import { aboutOf } from "./rulesAbout.js";
+import type { LeafId } from "./views/rulesAndAlertsNav.js";
 import { draftGet, framePost, newRuleGet, newRuleHref } from "./ruleDraft.js";
 import { changesGet, ruleGet, ruleHref } from "./rule.js";
 
@@ -70,10 +72,22 @@ function filtersOf(req: Request): Partial<Record<FilterKey, string>> {
   return out;
 }
 
+/** The tree's current leaf for the view asked for (`null`: a view that is no leaf of its own). */
+function currentLeaf(req: Request): LeafId | null {
+  const q = req.query;
+  if (q["held"] !== undefined || q["draft"] !== undefined || q["rule"] !== undefined || q["changes"] !== undefined) return null;
+  if (q["new"] !== undefined) return "rules-one";
+  if (q["part"] === "screening") return "screening";
+  return "rules-all";
+}
+
 async function rulesGet(req: Request, res: Response): Promise<void> {
   const settings = req.app.locals["studio"] as Settings;
   const caseId = identifier(req.query["case"]);
   if (caseId === undefined) return notFound(res);
+  // Batch 9: Rules and alerts' tree on every view of the page. The new-rule editor is One kind of item and the inventory All alert rules;
+  // held rows, a draft, a rule and the changes are no leaf of their own. Presentation only: each view asks its own reads.
+  showRulesAndAlerts(req, res, caseId, currentLeaf(req));
   // RM6: held rows, the one view that writes.
   if (req.query["held"] !== undefined) {
     if (req.query["held"] !== "1") return notFound(res);
@@ -89,6 +103,10 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
   // RM2a2: one rule, its file, or the case's Changes, on the same page.
   if (req.query["rule"] !== undefined) return ruleGet(req, res, caseId);
   if (req.query["changes"] !== undefined) return req.query["changes"] === "1" ? changesGet(req, res, caseId) : notFound(res);
+  // Batch 9: the screening lists, a view of their own (the tree's Screening lists leaf); any other part is a path nothing serves.
+  const part = req.query["part"];
+  if (part !== undefined && part !== "screening") return notFound(res);
+  const screening = part === "screening";
   const auth = req.session.auth;
   if (!auth || !settings.forward) return unreadable(res, settings, 503);
   let conduit: Conduit;
@@ -99,9 +117,9 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
     settings.log("pages: rules: the person's access could not be prepared (502)");
     return draw(res, 502, { kind: "unreadable" });
   }
-  // One read at a time: once the inventory is refused, nothing else is asked (the place's refusal is the same for both).
+  // One read: the inventory's, or for the screening view the lists' (batch 9: the inventory no longer draws the lists, so reads none).
   const answers: Reply[] = [];
-  for (const path of [v1("investigations", caseId, "alert-sources"), v1("screening-lists")]) {
+  for (const path of [screening ? v1("screening-lists") : v1("investigations", caseId, "alert-sources")]) {
     const reply = await ask(conduit, path);
     if (reply === undefined || reply.status >= 500) return unreadable(res, settings);
     if (reply.status === 401) return draw(res, 401, { kind: "ended", ended: refusalWords(401, undefined, "") });
@@ -110,11 +128,17 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
     if (reply.status !== 200) return unreadable(res, settings);
     answers.push(reply);
   }
+  if (screening) {
+    const lists = readLists(answers[0]?.json);
+    if (lists === undefined) return unreadable(res, settings);
+    return void res.status(200).render("rules", { title: RULES_WORDS.listsTitle, page: "rules", words: RULES_WORDS, view: { kind: "screening", lists } });
+  }
   const rows = readSources(answers[0]?.json);
-  const lists = readLists(answers[1]?.json);
-  if (rows === undefined || lists === undefined) return unreadable(res, settings);
+  if (rows === undefined) return unreadable(res, settings);
+  // Batch 9 (R52): what each row is about, from the reads the person may make; a refused one leaves its rows' words saying so.
+  const about = await aboutOf(conduit, caseId, rows);
+  rows.forEach((row, at) => (row.about = about[at]));
   const filters = filtersOf(req);
-  showRulesAndAlerts(req, res, caseId, "rules");
   const watches = servedPaths(req).has("/watches") ? `/watches?case=${encodeURIComponent(caseId)}` : undefined;
   const shown = filtered(rows, filters).map((row) => ({ ...row, href: row.isWatch ? watches : ruleHref(caseId, row.id) }));
   draw(res, 200, {
@@ -128,7 +152,7 @@ async function rulesGet(req: Request, res: Response): Promise<void> {
     all: rows.length,
     shown: RULES_WORDS.shown(shown.length, rows.length),
     rows: shown,
-    lists,
+    screeningHref: `${rulesHref(caseId)}&part=screening`,
   });
 }
 

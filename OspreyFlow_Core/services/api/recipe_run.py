@@ -525,6 +525,7 @@ async def _execute_recipe_run(
             error_context={"load_id": load_id},
             principal_resolver=deps.principal_resolver,
             watch_reach=deps.watch_reach,
+            ontology=deps.ontology,
         )
         # L3.H1: the run's report says how many drawn-watch alerts it raised for its own principal.
         report.drawn_watch_alerts = await _run_drawn_watches_best_effort(
@@ -768,6 +769,7 @@ async def _evaluate_watches_best_effort(
     principal_resolver: PrincipalResolver,
     error_context: dict[str, Any] | None = None,
     watch_reach: DatasetReach | None = None,
+    ontology: OntologySchema | None = None,
 ) -> None:
     """Shared by every producer route wired to synchronous evaluation this stage
     (`run_studio_recipe`, `link_resolution_route`) — the identical `principal_for_owner` and the
@@ -798,6 +800,8 @@ async def _evaluate_watches_best_effort(
             principal_for_owner=_principal_for_owner,
             policy=config.hotlist_alert_policy,
             reaches_dataset=watch_reach,
+            # R53: "any identifier" reads each type's declared identifiers.
+            ontology=ontology,
         )
         await evaluate_monitors_for_entry(
             entry,

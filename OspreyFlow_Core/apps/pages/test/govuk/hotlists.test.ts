@@ -91,18 +91,19 @@ const sameFor = (csrf: string, html: string): string => html.split(csrf).join("C
 // Batch 4 (0.7.5): the pack's table, found by its caption; its rows and body carry the pack's classes.
 const hotlistsOf = (html: string): string[][] =>
   [...((new RegExp("<caption\\b[^>]*>\\s*Your hotlists\\s*<\\/caption>[\\s\\S]*?<tbody\\b[^>]*>([\\s\\S]*?)<\\/tbody>").exec(mainOf(html))?.[1] as string | undefined) ?? "").matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((r) =>
-    [...(r[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].slice(0, 4).map((c) => plain((c[1] as string).replace(/<form[\s\S]*?<\/form>/g, ""))),
+    [...(r[1] as string).matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].slice(0, 6).map((c) => plain((c[1] as string).replace(/<form[\s\S]*?<\/form>/g, ""))),
   );
 const writesOf = (v: Visit): { method: string; url: string; json: unknown }[] =>
   v.conduit.calls.filter((c) => c.method !== "GET").map((c) => ({ method: c.method, url: c.url, json: c.json }));
 
 describe("hotlists on the GOV.UK watches page", () => {
-  it("WH12: each of the reader's hotlists by its identifier as typed, its review date, its state and React's audience words", async () => {
+  it("WH12: each of the reader's hotlists by its value as typed, how it matches, where it looks, React's audience words, its review date and its state", async () => {
     const v = await visit();
     const res = await v.get(PAGE);
+    // Batch 9 (R53): a hotlist made before `match` and `look_in` is matched exactly, in any identifier.
     expect(hotlistsOf(res.text)).toEqual([
-      ["07700 900222", "15 January 2027", "Active", "Alerts reach only you."],
-      ["orders@example.org", "1 February 2027", "Active", "Alerts reach you and your team."],
+      ["07700 900222", "Exactly", "Any identifier", "Alerts reach only you.", "15 January 2027", "Active"],
+      ["orders@example.org", "Exactly", "Any identifier", "Alerts reach you and your team.", "1 February 2027", "Active"],
     ]);
     expect(words(res.text)).not.toContain("only_me");
   });
@@ -144,7 +145,7 @@ describe("hotlists on the GOV.UK watches page", () => {
       [{ "review-day": "32", "review-month": "1" }, "Enter a real review date"],
       [{ "review-day": "00", "review-month": "1" }, "Enter a real review date"],
       [{ "review-year": "2020" }, "Enter a review date in the future"],
-      [{ identifier: " " }, "Enter the identifier"],
+      [{ identifier: " " }, "Enter the value"],
     ] as [Record<string, string>, string][]) {
       const res = await v.post({ ...NEW, audience: "team", ...change });
       expect(res.status, said).toBe(400);

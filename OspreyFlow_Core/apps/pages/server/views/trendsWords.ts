@@ -13,7 +13,6 @@ import type { Fields, TrendView } from "./packTrendsWords.js";
 
 export const TRENDS_WORDS = {
   title: "Trends",
-  places: "Reports places",
   saved: "Saved trends",
   noTrends: "No trends are saved in this case yet.",
   // 0.7.5 batch 4: REQ-040's next step, and REQ-044's words for a right not held.

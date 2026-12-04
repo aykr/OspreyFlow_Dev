@@ -69,6 +69,8 @@
             "identifier": "07700900333",
             "identifier_canonical": true,
             "identifier_typed": "07700 900333",
+            "look_in": "any",
+            "match": "exact",
             "owner_id": "analyst-watch-other",
             "review_date": "2027-01-20",
             "status": "active",
@@ -77,6 +79,13 @@
             "stopped_why": null,
             "unreachable_in_a_row": 0
           }
+        ],
+        "kinds": [
+          "Device",
+          "Endpoint",
+          "Location",
+          "Organisation",
+          "Person"
         ]
       },
       "method": "GET",
@@ -165,6 +174,8 @@
             "identifier": "07700900333",
             "identifier_canonical": true,
             "identifier_typed": "07700 900333",
+            "look_in": "any",
+            "match": "exact",
             "owner_id": "analyst-watch-other",
             "review_date": "2027-01-20",
             "status": "active",
@@ -173,6 +184,13 @@
             "stopped_why": null,
             "unreachable_in_a_row": 0
           }
+        ],
+        "kinds": [
+          "Device",
+          "Endpoint",
+          "Location",
+          "Organisation",
+          "Person"
         ]
       },
       "method": "GET",

@@ -174,6 +174,176 @@
       "path": "/v1/screening-lists",
       "query": {},
       "status": 200
+    },
+    {
+      "body": [
+        {
+          "budget_ms": 5000,
+          "created_at": "2026-11-01T09:00:00Z",
+          "dataset_id": "harbour-extract",
+          "id": "structuring-rules",
+          "investigation_id": "case-rules",
+          "just_me": false,
+          "name": "Payments just under the limit",
+          "owner_id": "robin-rules",
+          "params": {
+            "minimum_count": 3,
+            "threshold": 10000.0,
+            "typology": "structuring",
+            "window_days": 7
+          },
+          "pending_action": null,
+          "pending_asked_by": null,
+          "pending_by": null,
+          "pending_by_name": null,
+          "pending_make_live": false,
+          "pending_version": null,
+          "retired_at": null,
+          "status": "active",
+          "trigger": "post_commit",
+          "version": 1
+        },
+        {
+          "budget_ms": 5000,
+          "created_at": "2026-11-01T09:00:00Z",
+          "dataset_id": null,
+          "id": "draft-rules",
+          "investigation_id": "case-rules",
+          "just_me": false,
+          "name": "Money moved on within the hour",
+          "owner_id": "nameless-rules",
+          "params": {
+            "minimum_count": 3,
+            "threshold": 10000.0,
+            "typology": "structuring",
+            "window_days": 7
+          },
+          "pending_action": null,
+          "pending_asked_by": null,
+          "pending_by": null,
+          "pending_by_name": null,
+          "pending_make_live": false,
+          "pending_version": null,
+          "retired_at": null,
+          "status": "draft",
+          "trigger": "post_commit",
+          "version": 1
+        },
+        {
+          "budget_ms": 5000,
+          "created_at": "2026-11-01T09:00:00Z",
+          "dataset_id": null,
+          "id": "routed-rules",
+          "investigation_id": "case-rules",
+          "just_me": false,
+          "name": "Payments split across the team's accounts",
+          "owner_id": "robin-rules",
+          "params": {
+            "max_matches": 200,
+            "pattern_id": "p-rules",
+            "sentence": {
+              "conditions": [],
+              "frequency": null,
+              "on_hit": "load",
+              "relationship": null,
+              "runs": "post_commit",
+              "schedule": null,
+              "scope": "this_case",
+              "severity": "medium",
+              "strength": null,
+              "subject": "Person",
+              "team": "team",
+              "team_id": "team-wing"
+            },
+            "typology": "sentence"
+          },
+          "pending_action": null,
+          "pending_asked_by": null,
+          "pending_by": null,
+          "pending_by_name": null,
+          "pending_make_live": false,
+          "pending_version": null,
+          "retired_at": null,
+          "status": "active",
+          "trigger": "post_commit",
+          "version": 1
+        }
+      ],
+      "method": "GET",
+      "path": "/v1/investigations/case-rules/rules",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "audience_default": "only_me",
+        "audience_editable": true,
+        "hotlists": [
+          {
+            "audience": "only_me",
+            "created_at": "2026-11-01T00:00:00Z",
+            "dataset_id": "harbour-extract",
+            "id": "h-rules",
+            "identifier": "07700900789",
+            "identifier_canonical": true,
+            "identifier_typed": "07700 900789",
+            "look_in": "any",
+            "match": "exact",
+            "owner_id": "analyst-rules-official",
+            "review_date": "2027-02-01",
+            "status": "active",
+            "status_detail": null,
+            "status_note": null,
+            "stopped_why": null,
+            "unreachable_in_a_row": 0
+          }
+        ],
+        "kinds": [
+          "Device",
+          "Endpoint",
+          "Location",
+          "Organisation",
+          "Person"
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rules/hotlists",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "monitors": [
+          {
+            "created_at": "2026-11-01T00:00:00Z",
+            "dataset_id": null,
+            "every": "daily",
+            "hour": 6,
+            "id": "m-rules-stopped",
+            "owner_id": "analyst-rules-official",
+            "pattern_id": "p-gone",
+            "status": "stopped",
+            "status_detail": "revoked",
+            "status_note": null,
+            "stopped_why": "Its owner can no longer sign in to OspreyFlow.",
+            "unreachable_in_a_row": 0,
+            "weekday": null
+          }
+        ]
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rules/monitors",
+      "query": {},
+      "status": 200
+    },
+    {
+      "body": {
+        "patterns": []
+      },
+      "method": "GET",
+      "path": "/v1/investigations/case-rules/patterns",
+      "query": {},
+      "status": 200
     }
   ],
   "clearance": "OFFICIAL",

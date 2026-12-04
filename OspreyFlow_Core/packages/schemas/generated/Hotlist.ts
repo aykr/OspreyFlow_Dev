@@ -8,13 +8,25 @@ export type OwnerId = string;
 export type ReviewDate = string;
 export type Status = "active" | "stopped";
 export type StatusDetail =
-  ("revoked" | "out_of_date" | "not_held" | "refused" | "unreachable" | "unresolved" | "pattern_gone") | null;
+  | (
+      | "revoked"
+      | "out_of_date"
+      | "not_held"
+      | "refused"
+      | "unreachable"
+      | "unresolved"
+      | "pattern_gone"
+      | "value_refused"
+    )
+  | null;
 export type StoppedWhy = string | null;
 export type UnreachableInARow = number;
 export type StatusNote = string | null;
 export type CreatedAt = string;
 export type DatasetId = string | null;
 export type Audience = "only_me" | "team";
+export type Match = "exact" | "starts_with" | "contains" | "pattern";
+export type LookIn = string;
 
 /**
  * A watched identifier — `02_GLASS_FRONTEND.md` §3.3: "A list of identifiers with an owner
@@ -46,5 +58,7 @@ export interface Hotlist {
   created_at: CreatedAt;
   dataset_id?: DatasetId;
   audience?: Audience;
+  match?: Match;
+  look_in?: LookIn;
   [k: string]: unknown;
 }

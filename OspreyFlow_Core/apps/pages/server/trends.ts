@@ -92,7 +92,7 @@ async function needed(conduit: Conduit, res: Response, path: string): Promise<Re
   return reply;
 }
 
-async function rightsAndPlaces(req: Request, conduit: Conduit, caseId: string): Promise<{ rights: ReadonlySet<string> | undefined; places: Place[] }> {
+async function rightsAndPlaces(req: Request, conduit: Conduit, caseId: string): Promise<{ rights: ReadonlySet<string> | undefined; places: Place }> {
   const reply = await ask(conduit, { path: v1("me", "rights") });
   const rights = reply?.status === 200 ? rightsOf(reply.json) : undefined;
   return { rights, places: placesFor(servedPaths(req), rights, caseId, "trends") };

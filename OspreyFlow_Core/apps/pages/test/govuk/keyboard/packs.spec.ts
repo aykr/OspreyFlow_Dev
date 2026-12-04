@@ -2,6 +2,7 @@
 // decision 6 and I4; scenario PK15). Over the pack routes' goldens: the stops in the page's order, each pack's link followed by Enter,
 // and Create pack used by keyboard alone. No `page.mouse`, no `.click()`.
 import { FOOTER_TAB_STOPS } from "../../support/footerStops.js";
+import { treeStops } from "../../support/placeTree.js";
 import { expect, test } from "@playwright/test";
 
 import { buildScratchAssets, tabOrder, viaProxy } from "../helpServer.js";
@@ -24,11 +25,8 @@ const LIST_STOPS = [
   "a: Rules and alerts",
   "button: Sign out",
   "a: Your account",
-  "a: Figures",
-  "a: Trends",
-  "a: Published",
-  "a: Data feeds",
-  "a: Dashboards", // merged with the dashboards builder
+  // Batch 9: Rules and alerts' tree, Packs current, every Reports leaf for this reader (Dashboards merged with the dashboards builder).
+  ...treeStops("case-estuary", "packs"),
   "a: Estuary movements",
   "a: Quayside review",
   // The title field: an input has no text of its own, and is named by its label for a screen reader.

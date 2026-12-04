@@ -1,14 +1,16 @@
 /**
- * Rules and alerts' places on a page (0.7.5 batch 4): sets the response's `raPlaces` and `raLabel`, which the place's templates draw
- * through `views/rules-and-alerts-nav.njk`. Presentation only (`views/rulesAndAlertsNav.ts`).
+ * Rules and alerts' tree on a page (0.7.5 batch 9, part T; R52): sets the response's `placeTree`, which the place's templates draw with
+ * the pack's side navigation (`{% call sideNav(placeTree) %}`), the page's content beside it. For a page that reads no rights: every
+ * served Reports leaf is drawn (a Reports page draws its own tree from the rights it reads, `views/reportsNav.ts`). Presentation only,
+ * never a gate (`views/rulesAndAlertsNav.ts`).
  */
 import type { Request, Response } from "express";
 
-import { RULES_AND_ALERTS_LABEL, rulesAndAlertsPlaces } from "./views/rulesAndAlertsNav.js";
-import type { RulesAndAlertsPlace } from "./views/rulesAndAlertsNav.js";
+import { placeTree } from "./views/rulesAndAlertsNav.js";
+import type { LeafId } from "./views/rulesAndAlertsNav.js";
 
-export function showRulesAndAlerts(req: Request, res: Response, caseId: string, current: RulesAndAlertsPlace["id"]): void {
+/** `current`: the leaf the page is, or `null` for a page of the place that is no leaf of its own (an alert, a rule, a draft). */
+export function showRulesAndAlerts(req: Request, res: Response, caseId: string, current: LeafId | null): void {
   const served = (req.app.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set<string>();
-  res.locals["raPlaces"] = rulesAndAlertsPlaces(served, caseId, current);
-  res.locals["raLabel"] = RULES_AND_ALERTS_LABEL;
+  res.locals["placeTree"] = placeTree(served, caseId, current);
 }

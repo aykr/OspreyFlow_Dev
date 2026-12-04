@@ -117,7 +117,7 @@ async function rightsFor(conduit: Conduit): Promise<ReadonlySet<string> | undefi
 }
 
 const servedPaths = (req: Request): ReadonlySet<string> => (req.app.locals["pagePaths"] as ReadonlySet<string> | undefined) ?? new Set();
-const placesOf = (req: Request, rights: ReadonlySet<string> | undefined, caseId: string): Place[] => placesFor(servedPaths(req), rights, caseId, "packs");
+const placesOf = (req: Request, rights: ReadonlySet<string> | undefined, caseId: string): Place => placesFor(servedPaths(req), rights, caseId, "packs");
 
 /**
  * A refusal for want of a right, said with the right named and to ask an administrator (0.7.5 batch 4, REQ-044): every pack route asks
