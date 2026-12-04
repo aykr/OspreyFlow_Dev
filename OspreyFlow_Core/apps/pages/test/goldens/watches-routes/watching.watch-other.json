@@ -85,7 +85,8 @@
           "Endpoint",
           "Location",
           "Organisation",
-          "Person"
+          "Person",
+          "Vehicle"
         ]
       },
       "method": "GET",
@@ -192,7 +193,8 @@
           "Endpoint",
           "Location",
           "Organisation",
-          "Person"
+          "Person",
+          "Vehicle"
         ]
       },
       "method": "GET",
