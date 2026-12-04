@@ -14,14 +14,19 @@ USER root
 # The day's stamp (`harness/upgrade_stamp.py`): every build passes today's date, so this upgrade's
 # layer is made again each day and a builder's cached copy cannot keep the distribution's old fixes.
 ARG OSPREY_UPGRADE_STAMP=
-RUN echo "distribution fixes as of ${OSPREY_UPGRADE_STAMP:-an unstamped build}" && apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
+# Debian over HTTPS, and a failed fetch is an error (release gate B3b, 4 December 2026): `apt-get
+# update` only warns when it cannot reach an index, so on a builder that refuses outbound HTTP every
+# upgrade below ran on the image's old lists and upgraded nothing, in silence.
+RUN echo "distribution fixes as of ${OSPREY_UPGRADE_STAMP:-an unstamped build}" \
+    && sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update --error-on=any && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 # The PostgreSQL client libraries named, upgraded and checked (v0.6.0: 192 HIGH CVEs in libpq,
 # libecpg, libecpg-compat and libpgtypes at 15.19-0+deb12u1, each fixed in 15.20-0+deb12u1). The step
 # above is one layer whose text never changes, so a build reusing its cached copy keeps whatever
 # Debian held when it was first made, and `--pull` cannot reach it (the pinned base is unchanged).
 # This step's floor is the fix: the build stops, in words, if any of them is older.
 ARG PG_CLIENT_FLOOR=15.20-0+deb12u1
-RUN apt-get update \
+RUN apt-get update --error-on=any \
     && pkgs="$(dpkg-query -W -f='${db:Status-Status} ${Package}\n' 'libpq5' 'libecpg*' 'libpgtypes*' \
         2>/dev/null | awk '$1 == "installed" {print $2}')" \
     && test -n "$pkgs" \
