@@ -1,0 +1,265 @@
+/**
+ * The R54 sweep (batch 8, after the N1 to N3 review): a reader who may open a case but does not hold the right to investigate is never
+ * sent to "Page not found" by anything the graph, or a page answered on the case's level alone, offers (REQ-044; CS7 answers a refusal
+ * on a holder-only page with the 404 page, so offering such a page to this reader is the breach).
+ *
+ *  1. The reader holds the Analyst level on the case and every right but `investigate` (`GET /v1/me/rights`).
+ *  2. The Conduit is a fake that refuses what the real one refuses: every route `services/api/app.py` gates on
+ *     `require_right(Right.INVESTIGATE)`, read from the Conduit's own source, answers 403 `right_required` (rule 15). Every other request
+ *     is answered from the recordings, made one case's; a request no recording answers fails the test by name.
+ *  3. From the graph and each page answered on the level alone, every link in the page's main landmark (the case bar's among them) is
+ *     followed, and every form there sent by GET is sent with its own values (a search's words filled in). A page of the case reached that way is walked in turn.
+ *  4. The test fails naming each page, link and address that lands on "Page not found".                                       -> B8S1
+ */
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { JSDOM } from "jsdom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { createApp } from "../../server/app.js";
+import { ALL_PAGES } from "../../server/allPages.js";
+import { MemorySessionStore } from "../../server/sessionStore.js";
+import { closeAll, openPage, recording } from "../kit/page.js";
+import type { Answer } from "../kit/page.js";
+import { testClock } from "../support/clock.js";
+import { cookieFrom, request } from "../support/http.js";
+import { generateSecret } from "../support/secret.js";
+import { bearer, providerFor } from "../support/studioWorld.js";
+
+vi.setConfig({ testTimeout: 180_000 });
+
+const CASE = "c-harbour";
+const APP_PY = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "services", "api", "app.py");
+
+/** Every route the Conduit gates on the right to investigate, as its method and a pattern of its path, read from `app.py`: the
+ * decorator's own `dependencies`, inline or by a module-level list's name. */
+export function investigateGates(source: string): { method: string; path: RegExp; route: string }[] {
+  const lists = new Set<string>();
+  for (const m of source.matchAll(/^(_[A-Z_]+)\s*=\s*\[([\s\S]*?)\]\n/gm)) if ((m[2] ?? "").includes("Right.INVESTIGATE")) lists.add(m[1] ?? "");
+  const gates: { method: string; path: RegExp; route: string }[] = [];
+  for (const m of source.matchAll(/@app\.(get|post|put|patch|delete)\(\s*"([^"]+)"([\s\S]*?)\)\n(?:@|async def|def)/g)) {
+    const deps = m[3] ?? "";
+    const gated = deps.includes("Right.INVESTIGATE") || [...lists].some((name) => new RegExp(`dependencies=${name}\\b`).test(deps));
+    if (!gated) continue;
+    const route = m[2] ?? "";
+    const pattern = route.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{[^}:]+:path\}/g, ".+").replace(/\{[^}]+\}/g, "[^/]+");
+    gates.push({ method: (m[1] ?? "").toUpperCase(), path: new RegExp(`^${pattern}$`), route });
+  }
+  return gates;
+}
+
+const RIGHT_REQUIRED = { detail: { error: "right_required", right: "investigate" } };
+/** Every right a built-in role gives, but the right to investigate. */
+const NO_INVESTIGATE: Answer = {
+  request: "GET /v1/me/rights",
+  status: 200,
+  body: { rights: ["administer_system", "remove_case", "share_case", "edit_graph", "trace_ownership", "draw_on_boards", "extract_files"] },
+};
+
+/** The recordings the pages of one case are answered from, each with the names it is made `c-harbour`'s by. The first answer for a
+ * request wins. The map's saved view is made each of the graph's two saved views. */
+const SOURCES: [string, [string, string][]][] = [
+  ["graph", []],
+  ["case-page", [["c-quay", CASE]]],
+  ["search-results", [["c-quay", CASE]]],
+  ["ownership-analyst", []],
+  ["map-choose", []],
+  ["sites-list", []],
+  ["document-add", [["c-quay", CASE]]],
+  ["batch8-case-map", [["c-quay", CASE]]],
+  ["batch8-case-map", [["c-quay", CASE], ["v-quay", "v-spring"]]],
+  // An item's dossier, which Search links to (its Conduit read, `…/nodes/{node}/documents`, is not yet a route of the Conduit's).
+  ["dossier-item", [["c-quay", CASE]]],
+  // Home, which a page's "Back" leads to: not a page of the case, so opened and not walked.
+  ["home", []],
+];
+/** Home's read of the service's health, which an administrator's Home makes (as `test/govuk/home.test.ts` answers it). */
+const SYSTEM: Answer = { request: "GET /v1/admin/system", status: 200, body: { components: [{ name: "Graph store", ok: true }] } };
+function answers(): Answer[] {
+  return SOURCES.flatMap(([name, names]) => {
+    let text = JSON.stringify(recording(name));
+    for (const [from, to] of names) text = text.replaceAll(from, to);
+    return (JSON.parse(text) as { answers: Answer[] }).answers;
+  });
+}
+
+interface World {
+  /** The page at `path`, and the Conduit's routes it was refused for want of the right. */
+  get(path: string): Promise<{ status: number; html: string; location?: string; refusedBy: string[] }>;
+  unrecorded: Set<string>;
+  refused: Set<string>;
+  close(): Promise<void>;
+}
+
+async function world(): Promise<World> {
+  const token = bearer();
+  const gates = investigateGates(readFileSync(APP_PY, "utf8"));
+  const known = [NO_INVESTIGATE, SYSTEM, ...answers()];
+  const unrecorded = new Set<string>();
+  const refused = new Set<string>();
+  let current = "";
+  let refusedNow: string[] = [];
+  const server: Server = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://fake");
+    const send = (status: number, body?: unknown): void => {
+      res.writeHead(status, body === undefined ? {} : { "content-type": "application/json" });
+      res.end(body === undefined ? undefined : JSON.stringify(body));
+    };
+    req.resume();
+    if (req.headers.authorization !== `Bearer ${token}`) return send(401, { detail: "Not authenticated" });
+    if (`${req.method} ${url.pathname}` === "POST /v1/session-events") return send(202);
+    if (gates.some((g) => g.method === req.method && g.path.test(url.pathname))) {
+      refused.add(`${req.method} ${url.pathname}`);
+      refusedNow.push(`${req.method} ${url.pathname}`);
+      return send(403, RIGHT_REQUIRED);
+    }
+    const answer = known.find((a) => a.request === `${req.method} ${url.pathname}${url.search}`) ?? known.find((a) => a.request === `${req.method} ${url.pathname}`);
+    if (!answer) {
+      unrecorded.add(`${req.method} ${url.pathname}${url.search} (for ${current})`);
+      return send(501, { detail: "no recording" });
+    }
+    send(answer.status, answer.body);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const app = createApp({
+    store: new MemorySessionStore({ clock: testClock() }),
+    identityProvider: providerFor(token),
+    sessionSecret: generateSecret(48),
+    pages: ALL_PAGES,
+    tree: "govuk",
+    forward: { conduitUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, bodyMaxBytes: 1 << 20, uploadMaxBytes: 1 << 20, upstreamTimeoutSeconds: 2 },
+  });
+  const cookie = cookieFrom(await request(app).get("/session/sign-in"));
+  return {
+    async get(path) {
+      current = path;
+      refusedNow = [];
+      const res = await request(app).get(path).set("Cookie", cookie);
+      const location = res.headers["location"];
+      return { status: res.status, html: res.text, refusedBy: refusedNow, ...(typeof location === "string" ? { location } : {}) };
+    },
+    unrecorded,
+    refused,
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+  };
+}
+
+const words = (el: Element): string => (el.textContent ?? "").replace(/\s+/g, " ").trim();
+const isNotFound = (page: { status: number; html: string }): boolean => page.status === 404 || /<title>\s*Page not found/.test(page.html);
+/** Whether an address is one of the case's own pages (walked in turn), not the service's header, help or sign-out. */
+const ofTheCase = (path: string): boolean => new URL(path, "https://pages.test").searchParams.get("case") === CASE;
+
+/** Every way on from a page with no script: each link to the service, and each form sent by GET with its own values. */
+function waysOn(html: string, at: string): { how: string; to: string }[] {
+  const dom = new JSDOM(html);
+  const d = dom.window.document;
+  const ways: { how: string; to: string }[] = [];
+  for (const a of Array.from(d.querySelectorAll("main a[href]"))) {
+    const href = a.getAttribute("href") ?? "";
+    if (href.startsWith("#") || /^\s*(javascript|mailto):/i.test(href)) continue;
+    const target = new URL(href, `https://pages.test${at}`);
+    if (target.host !== "pages.test" || target.pathname.startsWith("/session/") || /\.(css|js|svg|png|ico|woff2?)$/.test(target.pathname)) continue;
+    ways.push({ how: `link "${words(a)}"`, to: target.pathname + target.search });
+  }
+  for (const form of Array.from(d.querySelectorAll("main form"))) {
+    if ((form.getAttribute("method") ?? "get").toLowerCase() !== "get") continue;
+    const target = new URL(form.getAttribute("action") || at, `https://pages.test${at}`);
+    const body = new URLSearchParams();
+    for (const c of Array.from(form.querySelectorAll("input, select, textarea")) as HTMLInputElement[]) {
+      if (!c.name || c.disabled || ["submit", "button", "reset", "file", "image"].includes(c.type)) continue;
+      if (["checkbox", "radio"].includes(c.type) && !c.checked) continue;
+      // An empty field of words is given a search's words; a number's field is sent as served (empty asks the page's own default).
+      const wordsField = (["text", "search"].includes(c.type) && c.getAttribute("inputmode") !== "numeric") || c.tagName === "TEXTAREA";
+      body.append(c.name, c.value || (wordsField ? "harbour" : ""));
+    }
+    // The button pressed sends its own name and value, as a browser's does.
+    const button = form.querySelector("button:not([type=button]), input[type=submit]") as HTMLButtonElement | null;
+    if (button?.name) body.append(button.name, button.value);
+    target.search = body.toString();
+    ways.push({ how: `form "${button ? words(button) || (button.getAttribute("value") ?? "") : "?"}"`, to: target.pathname + target.search });
+  }
+  dom.window.close();
+  return ways;
+}
+
+/** The pages answered on the case's level alone (B8O11's list, made this case's), from which the walk starts with the graph. */
+const STARTS = [
+  `/cases/graph?case=${CASE}`,
+  `/cases?case=${CASE}&settings=1`,
+  `/cases/graph/add?case=${CASE}`,
+  `/cases/views?case=${CASE}`,
+  `/cases/map?case=${CASE}`,
+  `/cases/search?case=${CASE}`,
+  `/cases/search?case=${CASE}&q=harbour`,
+  `/cases/ownership?case=${CASE}`,
+  `/cases/sites?case=${CASE}`,
+  `/cases/paths?case=${CASE}`,
+  `/cases/connections?case=${CASE}`,
+  `/cases/link-types?case=${CASE}&new=1`,
+  `/cases/document?case=${CASE}&add=1`,
+  `/cases/dossier?case=${CASE}&node=n-crane`,
+];
+
+describe("the sweep: nothing a reader without the right to investigate is offered leads to Page not found (R54)", () => {
+  let w: World | undefined;
+  afterEach(async () => {
+    await w?.close();
+    await closeAll();
+  });
+
+  it("B8S1: from the graph and every page answered on the case's level alone, no link or GET form lands on Page not found", async () => {
+    w = await world();
+    // Each address is opened once; every way to it is judged by what it opened, so each page offering a way to Page not found is named.
+    const opened = new Map<string, string | null>();
+    const lost: string[] = [];
+    const queue: { from: string; how: string; to: string }[] = STARTS.map((to) => ({ from: "(start)", how: "opened", to }));
+    while (queue.length > 0 && opened.size < 400) {
+      const next = queue.shift();
+      if (!next) break;
+      if (!opened.has(next.to)) {
+        let page = await w.get(next.to);
+        let at = next.to;
+        for (let i = 0; i < 5 && page.status >= 300 && page.status < 400 && page.location; i++) {
+          const u = new URL(page.location, `https://pages.test${at}`);
+          at = u.pathname + u.search;
+          page = await w.get(at);
+        }
+        const notFound = isNotFound(page);
+        opened.set(next.to, notFound ? `${at} (${page.status}${page.refusedBy.length > 0 ? `; refused ${page.refusedBy.join(", ")}` : ""})` : null);
+        if (!notFound && ofTheCase(at)) for (const way of waysOn(page.html, at)) queue.push({ from: at, ...way });
+      }
+      const landed = opened.get(next.to);
+      if (landed) lost.push(`${next.from}: ${next.how} -> ${landed}`);
+    }
+    // What lands on Page not found, and any request no recording answers (a page given a 501 is not a page walked), together.
+    expect({ lost, unrecorded: [...w.unrecorded] }).toEqual({ lost: [], unrecorded: [] });
+    // The walk reached the pages it set out from, and the Conduit's gates were met (the fake refused something).
+    expect(opened.size).toBeGreaterThan(STARTS.length);
+    expect(w.refused.size).toBeGreaterThan(0);
+  });
+
+  it("B8S3: the graph that could not be read offers no way to About this case: its way on opens the graph again", async () => {
+    const failed: Answer = { request: `GET /v1/investigations/${CASE}/views`, status: 503, body: { detail: "unavailable" } };
+    const page = await openPage(`/cases/graph?case=${CASE}`, { recording: { answers: [NO_INVESTIGATE, failed, ...recording("graph").answers] } });
+    expect(page.status).toBe(502);
+    const hrefs = Array.from(new JSDOM(page.html).window.document.querySelectorAll("main a")).map((a) => a.getAttribute("href") ?? "");
+    expect(hrefs.filter((href) => href === `/cases?case=${CASE}` || href.startsWith(`/cases?case=${CASE}#`))).toEqual([]);
+    expect(hrefs).toContain(`/cases/graph?case=${CASE}`);
+  });
+
+  it("B8S2: the gates are read from the Conduit's own source: the expansion, the strength influencers and the connections are among them", () => {
+    const gates = investigateGates(readFileSync(APP_PY, "utf8"));
+    const gated = (method: string, path: string): boolean => gates.some((g) => g.method === method && g.path.test(path));
+    expect(gated("POST", "/v1/investigations/c/expand")).toBe(true);
+    expect(gated("GET", "/v1/investigations/c/strength-influencers")).toBe(true);
+    expect(gated("POST", "/v1/investigations/c/connections")).toBe(true);
+    // A route on the case's level alone is not.
+    expect(gated("GET", "/v1/me/rights")).toBe(false);
+    expect(gates.length).toBeGreaterThanOrEqual(74);
+  });
+});
