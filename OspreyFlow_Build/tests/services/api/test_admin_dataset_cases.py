@@ -593,7 +593,16 @@ def test_admin_delete_takes_only_this_cases_dry_run_of_the_layer_as_it_is_now(
 def test_a_confirm_that_is_not_ascii_is_refused_as_no_dry_run(world: SimpleNamespace) -> None:
     """The review's AD3j "can wait" (a): `hmac.compare_digest` on a `str` raises for non-ASCII, so
     `{"confirm": "é"}` was a 500. It is the same 409 as any confirm that is not the dry run's."""
-    refused = world.client.post(
-        "/v1/admin/datasets/ds-a/cases/gone-1/delete", json={"confirm": "é"}, headers=_as("admin")
-    )
+
+    class _Promotions:
+        async def delete_layer(self, *args: Any, **kwargs: Any) -> Any:
+            raise AssertionError("nothing is deleted")
+
+    app.dependency_overrides[app_module.get_promotions] = _Promotions
+    try:
+        refused = world.client.post(
+            "/v1/admin/datasets/ds-a/cases/gone-1/delete", json={"confirm": "é"}, headers=_as("admin")
+        )
+    finally:
+        app.dependency_overrides.pop(app_module.get_promotions, None)
     assert (refused.status_code, refused.json()["error"]) == (409, "dry_run_first")

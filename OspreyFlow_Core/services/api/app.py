@@ -12700,8 +12700,9 @@ async def _delete_layer(
     _, row, layer = await _removed_case(
         dataset_id, investigation_id, principal, datasets, investigations, graph
     )
+    # As bytes: `compare_digest` on a `str` raises for non-ASCII, a 500 (the review's AD3j).
     if confirm is not None and not hmac.compare_digest(
-        confirm, _layer_delete_confirm(dataset_id, row, layer, principal)
+        confirm.encode("utf-8"), _layer_delete_confirm(dataset_id, row, layer, principal).encode()
     ):
         raise LayerActionRefused(
             409, "dry_run_first",
