@@ -588,3 +588,12 @@ def test_admin_delete_takes_only_this_cases_dry_run_of_the_layer_as_it_is_now(
         assert deleted == ["gone-1"]
     finally:
         app.dependency_overrides.pop(app_module.get_promotions, None)
+
+
+def test_a_confirm_that_is_not_ascii_is_refused_as_no_dry_run(world: SimpleNamespace) -> None:
+    """The review's AD3j "can wait" (a): `hmac.compare_digest` on a `str` raises for non-ASCII, so
+    `{"confirm": "é"}` was a 500. It is the same 409 as any confirm that is not the dry run's."""
+    refused = world.client.post(
+        "/v1/admin/datasets/ds-a/cases/gone-1/delete", json={"confirm": "é"}, headers=_as("admin")
+    )
+    assert (refused.status_code, refused.json()["error"]) == (409, "dry_run_first")
