@@ -5058,12 +5058,20 @@ async def working_set_members(
     case's graph may read it, `investigate` or not. It answers `visible_membership`, the same
     projection the stream's snapshot runs for this reader (`_project`): an item they may not see,
     and a link to one, are left out, and nothing counts or orders by what was left out (rule 3;
-    sorted by id). It writes nothing; it is bounded by the working-set cap every add enforces."""
+    sorted by id). It sends no cluster: the items are listed uncollapsed.
+
+    A shared case's stored set may hold more than the cap (ADR-124 decision 2): the reader's own
+    projected view is counted first, as `sync` counts it, and past a cap the route answers rule 2's
+    typed `limit_exceeded` (a 409, the reader's own figures and the three options), never the
+    bodies. It writes no item; like the stream, it first clears stored copies a settle re-marked."""
     # As the stream does before a snapshot (ADR-109 Amendment 10): a node a settle re-marked leaves
     # every stored copy before one is sent. A deployment's app always holds the alerts store.
     alerts_store = getattr(request.app.state, "alerts_store", None)
     if alerts_store is not None:
         await purge_remarked_copies(alerts_store, working_set)
+    breach = await working_set.view_breach(investigation.id, principal)
+    if breach is not None:
+        raise LimitExceededError(breach)
     nodes, edges = await working_set.visible_membership(investigation.id, principal)
     await audit.record(
         principal=principal,
