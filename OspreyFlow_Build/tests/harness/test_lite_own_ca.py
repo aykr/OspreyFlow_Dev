@@ -234,9 +234,14 @@ def _pki(folder: Path) -> dict[str, bytes]:
     return {p.name: p.read_bytes() for p in sorted((folder / local_ca.FOLDER).iterdir())}
 
 
-def test_an_apply_stages_the_authority_and_keeps_the_root(tmp_path: Path) -> None:
+def test_an_apply_stages_the_authority_and_keeps_the_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from harness.apply import move_into_place
 
+    # Rootful Docker, pinned: the proxy runs as the key's own host ids. A rootless runner's Docker would
+    # answer 0 (`local_ca.proxy_ids`, held in `test_local_ca.py`), which is not what this test is about.
+    monkeypatch.setattr(local_ca, "docker_is_rootless", lambda: False)
     config, path, out_dir = _named(tmp_path, "https://alpha.localhost:8090")
     stage = _stage(config, path, out_dir)
     for name, mode in local_ca.MODES.items():

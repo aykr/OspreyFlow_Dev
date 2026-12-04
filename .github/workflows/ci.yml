@@ -198,7 +198,8 @@ jobs:
 
   slice-line-check:
     # The owner's self-hosted runner on the build server (4 December 2026): one job at a time, capped.
-    runs-on: [self-hosted, osprey]
+    # Second runner (R75, 4 December 2026): this job runs on the runner labelled `suite`, beside conformance.
+    runs-on: [self-hosted, osprey, suite]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -477,7 +478,8 @@ jobs:
 
   conformance:
     # The owner's self-hosted runner on the build server (4 December 2026): one job at a time, capped.
-    runs-on: [self-hosted, osprey]
+    # Second runner (R75, 4 December 2026): the conformance parts run on the runner labelled `conformance`.
+    runs-on: [self-hosted, osprey, conformance]
     # CO3d (the owner, 27 November 2026 about 11:15, item 3; 28 November about 07:20, item 2): the job runs in
     # two parts, so a lost runner (8de2b2a and 023d2f9 left no log at all) costs half the suite, not all of it.
     # Both parts stand up the same stores; `stores` runs the port suites and ingest, `services` the Conduit's
@@ -888,6 +890,7 @@ jobs:
           ../OspreyFlow_Build/tests/services/api/test_pid_access_control.py
       - name: Remove the hand-started containers (a self-hosted runner keeps them otherwise)
         if: ${{ always() }}
+        working-directory: ${{ runner.temp }}  # exists even when checkout never ran (R75)
         run: docker rm -f azurite objectstore 2>/dev/null || true
 
   # `ModelPort`'s conformance suite (Phase 6 Stage 1) — needs a live LiteLLM
@@ -1073,7 +1076,8 @@ jobs:
 
   test:
     # The owner's self-hosted runner on the build server (4 December 2026): one job at a time, capped.
-    runs-on: [self-hosted, osprey]
+    # Second runner (R75, 4 December 2026): this job runs on the runner labelled `suite`, beside conformance.
+    runs-on: [self-hosted, osprey, suite]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
@@ -1309,7 +1313,8 @@ jobs:
   # specs (R18 follow-up).
   test-pages:
     # The owner's self-hosted runner on the build server (4 December 2026): one job at a time, capped.
-    runs-on: [self-hosted, osprey]
+    # Second runner (R75, 4 December 2026): this job runs on the runner labelled `suite`, beside conformance.
+    runs-on: [self-hosted, osprey, suite]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
