@@ -1,7 +1,7 @@
-Lane a1, S2 (R47): who was near and seen together at the route, on, over the real DuckDB store. 2026-12-04T06:59:28Z, at b064afce9, inside d246_ns.sh.
-Before the routes were turned on (acfa91620) the same eight cases were red at 501 not_available_yet.
+Lane a1, S2 (R47): who was near and seen together at the route, on, over the real DuckDB store. 2026-12-04T07:00:43Z, at 237615bf8, inside d246_ns.sh.
+Before the routes were turned on (acfa91620) the first eight cases were red at 501 not_available_yet; the ninth (the trail's shape) was added after.
 
-## (a) the routes on (as shipped), the event predicate cut back to the event's own marking
+## (a) the routes on, the event predicate cut back to the event's own marking
 E   AssertionError: assert (200, {'state...tal': 3, ...}) == (200, {'state...tal': 2, ...})
 E   AssertionError: assert (200, {'state...tal': 2, ...}) == (200, {'state...tal': 2, ...})
 E   AssertionError: assert (200, {'state...tal': 2, ...}) == (200, {'state...tal': 2, ...})
@@ -10,6 +10,7 @@ E   AssertionError: assert (200, {'state...tal': 3, ...}) == (200, {'state...tal
 E   AssertionError: assert ((200, {'state...tal': 2, ...}) == (200, {'state...tal': 1, ...})
 E   AssertionError: assert {'state': 'in...lon': 20.05}]} == {'state': 'in...together': []}
 E   AssertionError: assert (409, {'error..._be': 5, ...}) == (200, {'state...tal': 2, ...})
+E   AssertionError: assert ((200, {'state...tal': 3, ...}) == (200, {'state...tal': 1, ...})
 tests/conformance/analytics_port/test_route_proximity.py::test_near_counts_ranks_and_times_no_read_or_incident_by_an_end_the_person_cannot_see[subject-analytics_duckdb]
 tests/conformance/analytics_port/test_route_proximity.py::test_near_counts_ranks_and_times_no_read_or_incident_by_an_end_the_person_cannot_see[camera-analytics_duckdb]
 tests/conformance/analytics_port/test_route_proximity.py::test_near_counts_ranks_and_times_no_read_or_incident_by_an_end_the_person_cannot_see[incident item-analytics_duckdb]
@@ -18,7 +19,8 @@ tests/conformance/analytics_port/test_route_proximity.py::test_an_end_not_known_
 tests/conformance/analytics_port/test_route_proximity.py::test_seen_together_pairs_no_read_by_an_end_the_person_cannot_see[camera-analytics_duckdb]
 tests/conformance/analytics_port/test_route_proximity.py::test_seen_together_pairs_no_read_by_an_end_the_person_cannot_see[subject-analytics_duckdb]
 tests/conformance/analytics_port/test_route_proximity.py::test_a_read_by_a_hidden_end_moves_no_bound_at_the_route[analytics_duckdb]
-8 failed, 2 passed, 38 deselected in 4.51s
+tests/conformance/analytics_port/test_route_proximity.py::test_seen_together_as_the_trail_asks_pairs_nothing_by_a_hidden_end[analytics_duckdb]
+9 failed, 2 passed, 39 deselected in 4.48s
 
-## (b) the routes on (as shipped), unplanted
-10 passed, 38 deselected in 5.06s
+## (b) the routes on, unplanted
+11 passed, 39 deselected in 5.26s
