@@ -464,11 +464,15 @@ POST   /v1/investigations/{id}/working-set/add-by-ids  an Ask & Chat answer's it
 
 **`working-set/members`, the owner's ruling R68 (4 December 2026, option (b)).** A plain read of the case's working set, for the
 case map's "the graph now" mode (`/cases/map?case=<id>&graph=now`) and the pages' Graph | Map switch. Behind the case's level alone,
-as the stream and the views are, so every reader of the case's graph reads it, with `investigate` or without; it writes nothing and is
-bounded by the working-set cap every add already enforces (rule 2). It answers `WorkingSetService.visible_membership`, the projection
-the stream's snapshot runs for the same reader (`_project`): an item the reader may not see, an item of a dataset the case does not
-read, and a link to either are left out, and the answer is a `Subgraph`, `{nodes, edges}` sorted by id, with no count of what was left
-out, so a working set that held a hidden item answers byte for byte as one that never did (rule 3). A reader with no level on the case
+as the stream and the views are, so every reader of the case's graph reads it, with `investigate` or without. It writes no item; like
+the stream, it first clears the stored copies a settle re-marked (ADR-109 Amendment 10). A shared case's stored set may hold more than
+the cap (ADR-124 decision 2), so the route first counts the reader's own projected view, as `sync` does before a snapshot
+(`WorkingSetService.view_breach`): past a cap it answers rule 2's typed `limit_exceeded`, a 409 with the reader's own figures and the
+three options, and no item. Within the caps it answers `WorkingSetService.visible_membership`, the projection the stream's snapshot
+runs for the same reader (`_project`): an item the reader may not see, an item of a dataset the case does not read, and a link to
+either are left out, and the answer is a `Subgraph`, `{nodes, edges}` sorted by id, with no count of what was left out, so a working
+set that held a hidden item answers byte for byte as one that never did (rule 3). Unlike the snapshot, it carries no reader's clusters
+(step 3h): the map lists the items uncollapsed. A reader with no level on the case
 is the same 404 as a case that does not exist. Its access-control test is at the route, offline and on Postgres and ArcadeDB
 (`tests/services/api/test_working_set_members_route.py`, `test_working_set_members_route_store.py`; rule 4, R16), shown red with the
 projection handed a SECRET-cleared reader.
